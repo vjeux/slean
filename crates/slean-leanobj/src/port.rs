@@ -292,6 +292,14 @@ pub fn every_port_on() -> bool {
     true
 }
 
+/// Whether this build has check mode at all (spec 004 FR27): false under `slean_release` and
+/// `slean_no_crosscheck`. The export glue tests it before calling a comparison wrapper
+/// ([`object`], [`crate::crosscheck_m::monadic`] ...), so that without check mode no wrapper is
+/// instantiated per port at all: `checked` being false only folded their bodies, after LLVM had
+/// been handed every instance (slean-grammar: 1,133 `monadic_unless` instances, 38 MB of
+/// unoptimized code in one codegen unit, optimized to 0.14 MB).
+pub const CHECK_MODE: bool = !cfg!(any(slean_release, slean_no_crosscheck));
+
 /// Whether calls of `module`'s entry points are cross-checked (`SLEAN_RUST_CHECK`). `#[inline]`,
 /// as [`enabled`]: asked by every port entry point.
 #[cfg(not(any(slean_release, slean_no_crosscheck)))]

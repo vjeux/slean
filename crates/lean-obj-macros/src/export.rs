@@ -1299,7 +1299,8 @@ fn entry(
             // SAFETY: each argument is what the IR declares (owned or borrowed per its flags); the
             // handle borrows the trailing arguments for the call.
             let rust = move || { #body };
-            #check
+            // spec 004 FR27: without check mode the entry is its Rust call, no wrapper instantiated.
+            if ::slean_leanobj::port::CHECK_MODE { #check } else { rust() }
         }
     })
 }
@@ -2559,6 +2560,33 @@ mod tests {
             "{s}"
         );
         assert!(!s.contains("monadic_cells"), "{s}");
+    }
+
+    /// spec 004 FR27: an entry calls its comparison wrapper (`port::object`, `crosscheck_m::*`)
+    /// only under `port::CHECK_MODE`, its Rust call otherwise, so that a build without check mode
+    /// instantiates no wrapper per port.
+    #[test]
+    fn comparison_wrappers_are_called_only_in_check_mode() {
+        for port in [
+            r#"port "Lean.Meta.f" = crate::f {
+                fn l_f(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+            }"#,
+            r#"port "Lean.Meta.Sym.go" = crate::go {
+                fn l_go(x0: lean_types::lean::expr::Expr, x1: lean_obj::Obj) -> lean_obj::Obj;
+            }"#,
+        ] {
+            let s = expanded(port);
+            let gate = "if :: slean_leanobj :: port :: CHECK_MODE {";
+            let at = s
+                .find(gate)
+                .unwrap_or_else(|| panic!("no CHECK_MODE gate: {s}"));
+            let wrapper = s
+                .find(":: slean_leanobj :: crosscheck_m ::")
+                .or_else(|| s.find(":: slean_leanobj :: port :: object ("))
+                .unwrap_or_else(|| panic!("no comparison wrapper: {s}"));
+            assert!(wrapper > at, "the wrapper is inside the gate: {s}");
+            assert!(s[wrapper..].contains("} else { rust () }"), "{s}");
+        }
     }
 
     /// spec 016 FR5: restored cells (grind's goal, grind and sym states) go to `monadic_cells`,
