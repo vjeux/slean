@@ -976,7 +976,7 @@ pub fn mk_lambda_fvars_masked(
 
 /// `mkLambdaFVarsMasked xs e (checkTypeCorrect := c)` (v4.37): without the check as before; with
 /// it, when the plain abstraction is not type correct, again skipping each variable whose
-/// abstraction is not (its mask entry stays `true`).
+/// abstraction is not (its mask entry `false`, as for a let-bound variable).
 pub fn mk_lambda_fvars_masked_with(
     m: &mut MetaM<'_>,
     xs: &[Expr],
@@ -1006,11 +1006,13 @@ fn mk_lambda_fvars_masked_go(
                 let is_let = lm::basic::is_let_var(m, fvar_id.clone(), false)?;
                 if !is_let {
                     let e2 = mk_lambda_fvars(m, std::slice::from_ref(&discr), e.clone())?;
+                    // Abstracted only when type correct (or unchecked); otherwise the variable stays,
+                    // its mask entry `false` like a let-bound one.
                     if !check || slean_meta::check::is_type_correct(m, &e2)? {
                         e = e2;
+                        mask.push(true);
+                        continue;
                     }
-                    mask.push(true);
-                    continue;
                 }
             }
         }
