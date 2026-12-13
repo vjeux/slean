@@ -197,7 +197,7 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     if slean_meta::infer_type::exports::is_prop_former_type(m, ind_cval.r#type().clone())? {
         return Ok(());
     }
-    let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone());
+    let cases_on_name = slean_core::aux_recursor::mk_cases_on_name(ind_name.clone());
     let cases_on_info = slean_core::rt::monad_env::get_const_info(m, (&cases_on_name).clone())?;
     let cases_on_lps = slean_data::vocab::declaration::to_constant_val(&cases_on_info)
         .level_params()

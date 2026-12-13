@@ -99,7 +99,7 @@ pub fn mk_cases_on_via_projs_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<
                     let value = mk_lambda_fvars(m, &ys, mk_app_n(minor.clone(), &fields))?;
                     Ok(Some(mk_definition_val_inferring_unsafe(
                         m,
-                        lean_calls::lean::aux_recursor::mk_cases_on_name(decl_name.clone()),
+                        slean_core::aux_recursor::mk_cases_on_name(decl_name.clone()),
                         rec_info.to_constant_val().level_params().clone(),
                         ty,
                         value,
@@ -120,7 +120,7 @@ pub fn mk_cases_on(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
         default_trace_result,
         move |_, _| Ok(m!(msg_name)),
         |m| {
-            let name = lean_calls::lean::aux_recursor::mk_cases_on_name(decl_name.clone());
+            let name = slean_core::aux_recursor::mk_cases_on_name(decl_name.clone());
             let decl = match mk_cases_on_via_projs_q(m, decl_name)? {
                 Some(d) => Declaration::defn_decl(d),
                 None => {

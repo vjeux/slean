@@ -147,15 +147,13 @@ pub fn set_reducible_attribute(m: &mut MetaM<'_>, decl_name: &Name) {
 /// `modifyEnv fun env => markAuxRecursor env declName`.
 pub fn mark_aux_recursor(m: &mut MetaM<'_>, decl_name: &Name) {
     let n = decl_name.clone();
-    modify_env(m, |env| {
-        lean_calls::lean::aux_recursor::mark_aux_recursor(env, n)
-    })
+    modify_env(m, |env| slean_core::aux_recursor::mark_aux_recursor(env, n))
 }
 
 /// `modifyEnv fun env => addProtected env declName`.
 pub fn add_protected(m: &mut MetaM<'_>, decl_name: &Name) {
     let n = decl_name.clone();
-    modify_env(m, |env| lean_calls::lean::modifiers::add_protected(env, n))
+    modify_env(m, |env| slean_core::modifiers::add_protected(env, n))
 }
 
 /// `enableRealizationsForConst n` (`Lean/CoreM.lean`).
@@ -212,8 +210,8 @@ pub fn ctor_elim_name(ind_name: &Name) -> Name {
 /// `asPrivateAs n1 n2` (`Lean/Meta/Constructions/CtorElim.lean`): `n1`'s user name, made private
 /// like `n2`.
 pub fn as_private_as(n1: &Name, n2: &Name) -> Name {
-    let user = lean_calls::lean::private_name::private_to_user_name(n1.clone());
-    match lean_calls::lean::private_name::private_prefix_q(n2).get() {
+    let user = slean_core::private_name::private_to_user_name(n1.clone());
+    match slean_core::private_name::private_prefix_q(n2).get() {
         Some(p) => lean_calls::init::prelude::name_append_core(p, user),
         None => user,
     }

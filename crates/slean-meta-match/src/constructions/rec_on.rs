@@ -7,7 +7,7 @@ use lean_types::lean::declaration::{ConstantValApi, RecursorValApi};
 /// `mkRecOnViaCasesOn? declName`: `recOn` as `casesOn`, for the types whose `casesOn` is built
 /// from projections.
 pub fn mk_rec_on_via_cases_on_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<DefinitionVal>> {
-    let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(decl_name.clone());
+    let cases_on_name = slean_core::aux_recursor::mk_cases_on_name(decl_name.clone());
     if !has_const(m, &cases_on_name) {
         return Ok(None);
     }
@@ -25,7 +25,7 @@ pub fn mk_rec_on_via_cases_on_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option
     let value = Expr::r#const(cases_on_name, us);
     Ok(Some(mk_definition_val_inferring_unsafe(
         m,
-        lean_calls::lean::aux_recursor::mk_rec_on_name(decl_name.clone()),
+        slean_core::aux_recursor::mk_rec_on_name(decl_name.clone()),
         lps,
         cases_on_info.r#type().clone(),
         value,
@@ -67,7 +67,7 @@ pub fn mk_rec_on(m: &mut MetaM<'_>, n: &Name) -> R<()> {
                 let value = mk_lambda_fvars(m, &vs, e)?;
                 Ok(mk_definition_val_inferring_unsafe(
                     m,
-                    lean_calls::lean::aux_recursor::mk_rec_on_name(n.clone()),
+                    slean_core::aux_recursor::mk_rec_on_name(n.clone()),
                     cval.level_params().clone(),
                     ty,
                     value,

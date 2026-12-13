@@ -68,9 +68,7 @@ pub fn match_matcher_app_q(
             slice(&args, np + 1 + nd + na, args.len()),
         )));
     }
-    if also_cases_on
-        && lean_calls::lean::aux_recursor::is_cases_on_recursor(m.env(), decl_name.clone())
-    {
+    if also_cases_on && slean_core::aux_recursor::is_cases_on_recursor(m.env(), decl_name.clone()) {
         let ind_name = name_get_prefix(decl_name);
         let ind_info = slean_core::rt::monad_env::get_const_info(m, (&ind_name).clone())?;
         let ConstantInfoView::InductInfo { val: info } = ind_info.view() else {
@@ -266,7 +264,7 @@ pub mod generic {
         let env = LeanEnvironment::from_obj(env);
         let decl_name = caps_decl_name(c);
         if !(also_cases_on
-            && lean_calls::lean::aux_recursor::is_cases_on_recursor(env, decl_name.clone()))
+            && slean_core::aux_recursor::is_cases_on_recursor(env, decl_name.clone()))
         {
             return d.pure(none());
         }

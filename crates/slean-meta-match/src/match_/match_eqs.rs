@@ -806,7 +806,7 @@ fn with_local_decls_dnd<T>(
 pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<MatchEqns> {
     use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi};
     use lean_types::lean::meta::r#match::match_eqs_ext::{MatchEqnsExtState, MatchEqnsExtStateApi};
-    let base_name = lean_calls::lean::modifiers::mk_private_name(&m.env(), match_decl_name.clone());
+    let base_name = slean_core::modifiers::mk_private_name(&m.env(), match_decl_name.clone());
     let splitter_name = Name::str(base_name.clone(), lean_obj::LString::new("splitter"));
     let (a, b, c) = (
         lean_obj::Shared::new(match_decl_name.clone()),
@@ -1040,7 +1040,7 @@ pub mod private_entries {
         if !(slean_meta::eqns::is_eqn_reserved_name_suffix(s) || s == "splitter") {
             return lean_types::Option::none();
         }
-        let Some(p) = lean_calls::lean::private_name::private_to_user_name_q(pre.clone())
+        let Some(p) = slean_core::private_name::private_to_user_name_q(pre.clone())
             .get()
             .cloned()
         else {

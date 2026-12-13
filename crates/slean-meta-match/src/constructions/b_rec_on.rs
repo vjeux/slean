@@ -211,7 +211,7 @@ pub fn mk_below(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                 return Ok(());
             }
             let rec_name = slean_data::vocab::declaration::mk_rec_name(ind_name.clone());
-            let below_name = lean_calls::lean::aux_recursor::mk_below_name(ind_name.clone());
+            let below_name = slean_core::aux_recursor::mk_below_name(ind_name.clone());
             let np = small(ind_val.num_params());
             mk_below_from_rec(m, &rec_name, np, &below_name)?;
             if ind_val.all().iter().next() == Some(ind_name) {
@@ -398,7 +398,7 @@ pub fn mk_b_rec_on_from_rec(
         let belows: Vec<Expr> = (0..p.motives.len())
             .map(|i| {
                 let below_name = match all.get(i) {
-                    Some(n) => lean_calls::lean::aux_recursor::mk_below_name(n.clone()),
+                    Some(n) => slean_core::aux_recursor::mk_below_name(n.clone()),
                     None => Name::str(
                         all[0].clone(),
                         LString::new(&format!(
@@ -567,7 +567,7 @@ pub fn mk_b_rec_on(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                 return Ok(());
             }
             let rec_name = slean_data::vocab::declaration::mk_rec_name(ind_name.clone());
-            let brec_on_name = lean_calls::lean::aux_recursor::mk_b_rec_on_name(ind_name.clone());
+            let brec_on_name = slean_core::aux_recursor::mk_b_rec_on_name(ind_name.clone());
             let np = small(ind_val.num_params());
             let all = vec_of(ind_val.all());
             mk_b_rec_on_from_rec(m, &rec_name, np, &all, &brec_on_name)?;

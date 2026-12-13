@@ -252,7 +252,7 @@ pub fn erase_macro_scopes(n: &Name) -> Name {
 
 /// `isPrivateName n`.
 pub fn is_private_name(n: &Name) -> bool {
-    lean_calls::lean::private_name::is_private_name(n)
+    slean_core::private_name::is_private_name(n)
 }
 
 /// `a.isSuffixOf b` on names.

@@ -226,7 +226,7 @@ pub fn mk_no_confusion_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let use_linear = info.ctors().len() > 2
         && linear_option(m)
         && has_const(m, &super::ctor_elim_name(ind_name));
-    let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone());
+    let cases_on_name = slean_core::aux_recursor::mk_cases_on_name(ind_name.clone());
     let cases_on_info = get_const_val(m, &cases_on_name)?;
     let (v, us) = split_cases_on_levels(m, cases_on_info.level_params())?;
     let e0 = mk_const(
@@ -499,7 +499,7 @@ pub fn mk_no_confusion_core_imp(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
         unreachable!()
     };
-    let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone());
+    let cases_on_name = slean_core::aux_recursor::mk_cases_on_name(ind_name.clone());
     let cases_on_info = get_const_val(m, &cases_on_name)?;
     let (v, us) = split_cases_on_levels(m, cases_on_info.level_params())?;
     trace(m, MK_NO_CONFUSION.get(), || {
@@ -614,7 +614,7 @@ pub fn mk_no_confusion_core_imp(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let rhs_pos = 1 + 2 * np + 2 * ni + 1;
     let n = decl_name.clone();
     modify_env(m, |env| {
-        lean_calls::lean::aux_recursor::mark_no_confusion(
+        slean_core::aux_recursor::mark_no_confusion(
             env,
             n,
             NoConfusionInfo::regular(nat(arity), nat(lhs_pos), nat(rhs_pos)),
@@ -750,7 +750,7 @@ pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
                                         let arity = np + 1 + 2 * nf + eqvs.len();
                                         let fields = slean_data::vocab::expr::get_num_head_foralls(&k_type);
                                         modify_env(m, |env| {
-                                            lean_calls::lean::aux_recursor::mark_no_confusion(env, name, NoConfusionInfo::per_ctor(nat(arity), fields))
+                                            slean_core::aux_recursor::mark_no_confusion(env, name, NoConfusionInfo::per_ctor(nat(arity), fields))
                                         });
                                         Ok(())
                                     })
@@ -948,7 +948,7 @@ fn mk_no_confusion_enum_no_confusion(m: &mut MetaM<'_>, enum_name: &Name) -> R<(
                                 set_reducible_attribute(m, &decl_name);
                                 let n = decl_name.clone();
                                 modify_env(m, |env| {
-                                    lean_calls::lean::aux_recursor::mark_no_confusion(
+                                    slean_core::aux_recursor::mark_no_confusion(
                                         env,
                                         n,
                                         NoConfusionInfo::regular(nat(4), nat(1), nat(2)),

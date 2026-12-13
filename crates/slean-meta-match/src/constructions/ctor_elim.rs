@@ -136,7 +136,7 @@ fn mk_ctor_elim_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     if info.ctors().len() == 0 {
         return Ok(());
     }
-    let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone());
+    let cases_on_name = slean_core::aux_recursor::mk_cases_on_name(ind_name.clone());
     let cases_on_info = get_const_val(m, &cases_on_name)?;
     let np = small(info.num_params());
     let ni = small(info.num_indices());
@@ -188,7 +188,7 @@ fn mk_ind_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
         unreachable!()
     };
     let ctor_elim_type_name = mk_ctor_elim_type_name(ind_name);
-    let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone());
+    let cases_on_name = slean_core::aux_recursor::mk_cases_on_name(ind_name.clone());
     let cases_on_info = get_const_val(m, &cases_on_name)?;
     let lv: Vec<Level> = vec_of(cases_on_info.level_params())
         .into_iter()
@@ -330,7 +330,7 @@ fn mk_constructor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
         unreachable!()
     };
-    let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone());
+    let cases_on_name = slean_core::aux_recursor::mk_cases_on_name(ind_name.clone());
     let cases_on_info = get_const_val(m, &cases_on_name)?;
     let lv: Vec<Level> = vec_of(cases_on_info.level_params())
         .into_iter()
@@ -401,7 +401,7 @@ fn mk_constructor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
         mark_aux_recursor(m, &decl_name);
         let n = decl_name.clone();
         modify_env(m, |env| {
-            lean_calls::lean::aux_recursor::mark_sparse_cases_on(env, n)
+            slean_core::aux_recursor::mark_sparse_cases_on(env, n)
         });
         let n = decl_name.clone();
         modify_env(m, |env| {
@@ -494,8 +494,8 @@ pub mod private_entries {
     }
     /// `asPrivateAs n1 n2`: `n1`'s user name under `n2`'s private prefix, if any.
     pub fn as_private_as_e(n1: Name, n2: &Name) -> Name {
-        let user = lean_calls::lean::private_name::private_to_user_name(n1);
-        match lean_calls::lean::private_name::private_prefix_q(n2).get() {
+        let user = slean_core::private_name::private_to_user_name(n1);
+        match slean_core::private_name::private_prefix_q(n2).get() {
             Some(p) => lean_calls::init::prelude::name_append_core(p, user),
             None => user,
         }

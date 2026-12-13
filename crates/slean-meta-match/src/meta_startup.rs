@@ -380,7 +380,7 @@ pub fn match_pattern_attr_validate(
     use slean_core::rt::core_m::CoreOps as _;
     use slean_core::rt::trace::TraceM as _;
     let name = lean_types::init::prelude::Name::from_obj(decl);
-    let is_exporting = !lean_calls::lean::private_name::is_private_name(&name);
+    let is_exporting = !slean_core::private_name::is_private_name(&name);
     let env = c.env();
     let old = {
         use lean_types::lean::environment::LeanEnvironmentApi as _;

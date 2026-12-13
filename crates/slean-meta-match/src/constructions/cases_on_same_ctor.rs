@@ -140,7 +140,7 @@ pub fn mk_cases_on_same_ctor_het(m: &mut MetaM<'_>, decl_name: &Name, ind_name: 
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
         unreachable!()
     };
-    let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone());
+    let cases_on_name = slean_core::aux_recursor::mk_cases_on_name(ind_name.clone());
     let cases_on_info = get_const_val(m, &cases_on_name)?;
     let lv = levels(cases_on_info.level_params());
     let Some((v, us)) = lv.split_first() else {
@@ -214,7 +214,7 @@ pub fn mk_cases_on_same_ctor_het(m: &mut MetaM<'_>, decl_name: &Name, ind_name: 
                                                 mk_lambda_fvars(m, zs2, mk_app_n(alts[i].clone(), &concat(&[&zs1, zs2])))
                                             })?;
                                             let e = if num_ctors == 1 {
-                                                let cases_on = mk_const(lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone()), cons_level(&v, &us));
+                                                let cases_on = mk_const(slean_core::aux_recursor::mk_cases_on_name(ind_name.clone()), cons_level(&v, &us));
                                                 mk_app_n(cases_on, &concat(&[&params, std::slice::from_ref(&motive2), &ism2, &[alt]]))
                                             } else {
                                                 let cases_on = mk_const(constructor_elim_name(ind_name, ctor_name), cons_level(&v, &us));
@@ -459,7 +459,7 @@ pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Nam
     };
     let het = name_append(decl_name, HET.get());
     mk_cases_on_same_ctor_het(m, &het, ind_name)?;
-    let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone());
+    let cases_on_name = slean_core::aux_recursor::mk_cases_on_name(ind_name.clone());
     let cases_on_info = get_const_val(m, &cases_on_name)?;
     let lv = levels(cases_on_info.level_params());
     let Some((v, us)) = lv.split_first() else {

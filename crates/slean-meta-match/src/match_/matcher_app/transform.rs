@@ -471,8 +471,7 @@ pub fn transform(
     };
     let matcher_name = ma.matcher_name().clone();
     // `isCasesOnRecursor (← getEnv) matcherApp.matcherName`
-    let is_cases_on =
-        lean_calls::lean::aux_recursor::is_cases_on_recursor(m.env(), matcher_name.clone());
+    let is_cases_on = slean_core::aux_recursor::is_cases_on_recursor(m.env(), matcher_name.clone());
     let num_discr_eqs = if is_cases_on {
         0
     } else {
@@ -1242,7 +1241,7 @@ pub mod generic_transform {
         // `let isCasesOn := isCasesOnRecursor (← getEnv) matcherApp.matcherName`
         d.bind_with(get_env, caps, move |c, env| {
             let name = ma(c).matcher_name().clone();
-            let is_cases_on = lean_calls::lean::aux_recursor::is_cases_on_recursor(
+            let is_cases_on = slean_core::aux_recursor::is_cases_on_recursor(
                 LeanEnvironment::from_obj(env),
                 name.clone(),
             );
