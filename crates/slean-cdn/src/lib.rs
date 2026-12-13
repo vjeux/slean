@@ -374,11 +374,40 @@ impl Fetcher {
     }
 }
 
-/// Downloads `url` (https or file) to `to` with the system's curl (DEC-2), resuming a partial
-/// file when `resume` is set.
+/// The protocols curl may use for `url` (DEC-2): https and file, and plain http only to this
+/// machine (a loopback mirror: a benchmark's, a local one), where nothing sits in between.
+/// Redirects go to https or file only, whatever the first request was.
+pub fn protocols(url: &str) -> &'static str {
+    if is_loopback_http(url) {
+        "=https,file,http"
+    } else {
+        "=https,file"
+    }
+}
+
+/// Whether `url` is plain http to a loopback address (`localhost`, `127.0.0.0/8`, `::1`).
+fn is_loopback_http(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("http://") else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host_port = authority.rsplit('@').next().unwrap_or(authority);
+    let host = match host_port.strip_prefix('[') {
+        Some(h) => h.split(']').next().unwrap_or(""),
+        None => host_port.split(':').next().unwrap_or(""),
+    };
+    host.eq_ignore_ascii_case("localhost")
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|a| a.is_loopback())
+}
+
+/// Downloads `url` (https or file; http to this machine, [`protocols`]) to `to` with the system's
+/// curl (DEC-2), resuming a partial file when `resume` is set.
 pub fn curl(curl: &Path, url: &str, to: &Path, resume: bool) -> Result<(), String> {
     let mut cmd = Command::new(curl);
-    cmd.args(["-fsSL", "--retry", "3", "--proto", "=https,file"]);
+    cmd.args(["-fsSL", "--retry", "3", "--proto", protocols(url)])
+        .args(["--proto-redir", "=https,file"]);
     if resume && to.exists() {
         cmd.args(["-C", "-"]);
     }
@@ -467,6 +496,33 @@ mod tests {
 
     /// spec 037 FR2: an index round-trips, unknown fields are ignored, and a newer schema, an
     /// unknown format version or layout, or a malformed digest is refused.
+    /// spec 037 DEC-2: curl fetches over https or from files, and over plain http only from this
+    /// machine (a loopback mirror, perf-sat's benchmark): nothing between to tamper, and objects
+    /// are checked by digest anyway (FR1).
+    #[test]
+    fn only_loopback_mirrors_may_be_plain_http() {
+        for ok in [
+            "http://127.0.0.1:8080/v4.36.0-f6.2/index.json",
+            "http://localhost/x",
+            "http://LOCALHOST:9/x",
+            "http://[::1]:9/x",
+            "http://127.1.2.3/x",
+            "http://user@127.0.0.1/x",
+        ] {
+            assert_eq!(protocols(ok), "=https,file,http", "{ok}");
+        }
+        for no in [
+            "http://example.com/x",
+            "http://127.0.0.1.example.com/x",
+            "http://127.0.0.1@example.com/x",
+            "http://10.0.0.1/x",
+            "https://127.0.0.1/x",
+            "file:///tmp/x",
+        ] {
+            assert_eq!(protocols(no), "=https,file", "{no}");
+        }
+    }
+
     #[test]
     fn indexes_refuse_what_this_slean_cannot_read() {
         let entry = Entry {
