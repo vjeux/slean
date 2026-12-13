@@ -497,6 +497,9 @@ pub struct Plan {
     pub lake_default_jobs: Vec<String>,
     /// The packages the plan's modules belong to (Lake counts an `extraDep` job for each).
     lake_pkgs: usize,
+    /// The jobs Lake registers for the targets only Lake evaluates that the plan's libraries need
+    /// (their probes', each caption once, packages' `extraDep` jobs left to `lake_pkgs`).
+    lake_custom: Vec<ProbeJob>,
     /// The root modules, in the order the targets name them.
     root_order: Vec<usize>,
     /// The executable targets (spec 031 FR17).
@@ -522,10 +525,44 @@ pub struct PlanExe {
     pub objs: Vec<usize>,
 }
 
+/// Lake's probe of a library that needs targets only Lake evaluates (custom `target`s: its `needs`,
+/// its `extraDepTargets` or its package's; spec 031 FR20, lean-patches/0071): its `extraDep` job
+/// fetched with nothing built, the jobs that fetch registered, and whether one of them needs
+/// building (or failed).
+#[derive(Clone, Debug, PartialEq)]
+pub struct LakeProbe {
+    pub lib: String,
+    pub stale: bool,
+    /// The library's `extraDep` trace's hash, which every module of the library mixes into its
+    /// `depHash` (`Module.recFetchPreSetup`).
+    pub trace: Hash,
+    pub jobs: Vec<ProbeJob>,
+}
+
+/// A job a probe registered, as Lake's monitor would report it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProbeJob {
+    pub caption: String,
+    /// `JobAction.verb`: `Ran`, `Replayed`, `Fetched`, ….
+    pub verb: String,
+    pub log: Vec<LogEntry>,
+}
+
 /// A library's `extraDep` trace: computed by slean, or recovered from Lake on first use.
 enum ExtraDep {
     Native(BuildTrace),
     Delegated(OnceLock<Result<BuildTrace, String>>),
+}
+
+/// Adds a probe's jobs to the plan's (spec 031 FR20): each caption once (a target several
+/// libraries need is one job in Lake's build), the packages' `extraDep` jobs (`pkg_extra`) left
+/// out, as the plan counts them already.
+fn add_probe_jobs(custom: &mut Vec<ProbeJob>, jobs: Vec<ProbeJob>, pkg_extra: &[String]) {
+    for j in jobs {
+        if !pkg_extra.contains(&j.caption) && !custom.iter().any(|c| c.caption == j.caption) {
+            custom.push(j);
+        }
+    }
 }
 
 /// Serializes updates of the delegated `extraDep` cache (`solve_extra_dep`).
@@ -1041,6 +1078,7 @@ impl Plan {
             lake_targets: 0,
             lake_default_jobs: Vec::new(),
             lake_pkgs,
+            lake_custom: Vec::new(),
             root_order,
             exes: Vec::new(),
             cos: Vec::new(),
@@ -1082,7 +1120,8 @@ impl Plan {
     }
 
     /// The number of jobs Lake's monitor counts for building this plan (`lake build`'s
-    /// `Build completed successfully (N jobs).`): each package's `extraDep`, two per module (the
+    /// `Build completed successfully (N jobs).`): each package's `extraDep`, the jobs of the targets
+    /// only Lake evaluates that the libraries need (spec 031 FR20), two per module (the
     /// module and its `irArts`), each object file and executable (spec 031 FR17), and each library
     /// target's `default` facet.
     pub fn lake_job_count(&self) -> usize {
@@ -1103,8 +1142,10 @@ impl Plan {
         }
     }
 
+    /// The jobs Lake numbers before any module's: each package's `extraDep`, then the jobs of the
+    /// targets only Lake evaluates (spec 031 FR20).
     fn lake_pkg_count(&self) -> usize {
-        self.lake_pkgs
+        self.lake_pkgs + self.lake_custom.len()
     }
 
     /// A failed module job as Lake reports it: `✖ [k/N] Building M (time)`, then its whole log.
@@ -1324,7 +1365,11 @@ impl Plan {
     /// and each package's `extraDep`, in the order Lake registers them (a package when the walk
     /// from the targets first reaches one of its modules, before their imports).
     fn lake_report_start(&self, opts: &BuildOptions) {
-        if !(opts.lake_output && opts.verbose) {
+        if !opts.lake_output {
+            return;
+        }
+        if !opts.verbose {
+            self.lake_report_custom(opts);
             return;
         }
         let mut out = self.lake_ran(0, "job computation");
@@ -1345,6 +1390,22 @@ impl Plan {
             out.push_str(&self.lake_ran(j + 1, &format!("{name}:extraDep")));
         }
         lake_write(opts, &out);
+        self.lake_report_custom(opts);
+    }
+
+    /// The jobs of the targets only Lake evaluates that the plan's libraries need, as Lake reported
+    /// them in its probe (spec 031 FR20), numbered after the packages' `extraDep` jobs.
+    fn lake_report_custom(&self, opts: &BuildOptions) {
+        for (j, c) in self.lake_custom.iter().enumerate() {
+            self.lake_report_job(
+                self.lake_pkgs + j + 1,
+                &c.verb,
+                &c.caption,
+                None,
+                &c.log,
+                opts,
+            );
+        }
     }
 
     /// The jobs Lake's verbose monitor shows after the modules': each library target's
@@ -1459,6 +1520,67 @@ impl Plan {
                 )
             };
             self.extra_dep.insert((pi, li), e);
+        }
+        Ok(())
+    }
+
+    /// The libraries of the plan whose `extraDep` only Lake evaluates (they need custom targets),
+    /// to probe (spec 031 FR20): each package's directory (canonical) and the library's name.
+    pub fn probes_needed(&self) -> Vec<(PathBuf, String)> {
+        let mut libs: Vec<(usize, usize)> = self
+            .extra_dep
+            .iter()
+            .filter(|(_, e)| matches!(e, ExtraDep::Delegated(_)))
+            .map(|(k, _)| *k)
+            .collect();
+        libs.sort_unstable();
+        libs.into_iter()
+            .map(|(pi, li)| {
+                let p = &self.ws.packages[pi];
+                let dir = std::fs::canonicalize(&p.dir).unwrap_or_else(|_| p.dir.clone());
+                (dir, p.config.lean_libs[li].name.to_string())
+            })
+            .collect()
+    }
+
+    /// Lake's probes of those libraries (spec 031 FR20): each library takes its probed `extraDep`
+    /// trace, and the plan counts and reports the probed jobs (each caption once). `Err` when a
+    /// probe is stale (a target only Lake builds needs building, or a job failed): Lake's own build
+    /// decides then.
+    pub fn apply_probes(&mut self, probes: Vec<(PathBuf, LakeProbe)>) -> Result<(), String> {
+        let pkg_extra: Vec<String> = self
+            .ws
+            .packages
+            .iter()
+            .map(|q| format!("{}:extraDep", q.base_name))
+            .collect();
+        for (dir, probe) in probes {
+            let key = self.extra_dep.keys().copied().find(|&(pi, li)| {
+                let p = &self.ws.packages[pi];
+                std::fs::canonicalize(&p.dir).unwrap_or_else(|_| p.dir.clone()) == dir
+                    && p.config.lean_libs[li].name.to_string() == probe.lib
+            });
+            let Some((pi, li)) = key else {
+                return Err(format!(
+                    "{}: a probe of a library not in the plan",
+                    probe.lib
+                ));
+            };
+            let p = &self.ws.packages[pi];
+            let l = &p.config.lean_libs[li];
+            if probe.stale {
+                return Err(format!(
+                    "{}/{}: a target only Lake builds needs building",
+                    p.pretty_name(),
+                    l.name
+                ));
+            }
+            let caption = format!("{}/{}:extraDep", p.base_name, l.name);
+            add_probe_jobs(&mut self.lake_custom, probe.jobs, &pkg_extra);
+            self.extra_dep.insert(
+                (pi, li),
+                ExtraDep::Native(BuildTrace::of_hash(probe.trace, caption)),
+            );
         }
         Ok(())
     }
@@ -2764,4 +2886,44 @@ pub fn lean_version_line(lean: &Path, cache: Option<&Path>) -> Result<String, St
         }
     }
     Ok(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn job(caption: &str) -> ProbeJob {
+        ProbeJob {
+            caption: caption.into(),
+            verb: "Ran".into(),
+            log: Vec::new(),
+        }
+    }
+
+    /// spec 031 FR20: a target two libraries need is one job of Lake's build, and the packages'
+    /// `extraDep` jobs, which the plan counts itself, are not added again.
+    #[test]
+    fn probed_jobs_count_once() {
+        let pkg_extra = vec!["proofwidgets:extraDep".to_string()];
+        let mut custom = Vec::new();
+        add_probe_jobs(
+            &mut custom,
+            vec![
+                job("proofwidgets:extraDep"),
+                job("widgetJsSrcs"),
+                job("proofwidgets/widgetJsAll"),
+            ],
+            &pkg_extra,
+        );
+        add_probe_jobs(
+            &mut custom,
+            vec![
+                job("proofwidgets:extraDep"),
+                job("proofwidgets/widgetJsAll"),
+            ],
+            &pkg_extra,
+        );
+        let captions: Vec<&str> = custom.iter().map(|j| j.caption.as_str()).collect();
+        assert_eq!(captions, ["widgetJsSrcs", "proofwidgets/widgetJsAll"]);
+    }
 }

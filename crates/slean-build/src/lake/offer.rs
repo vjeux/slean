@@ -11,6 +11,7 @@
 //! A bridge until SAFETY.md's generated export glue lets slean call the same description
 //! in-process (PORTING.md).
 
+use super::build::LakeProbe;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus};
@@ -73,6 +74,43 @@ impl Pending {
             Ok(s) if s.code() == Some(NATIVE_CODE) => Ok(()),
             Ok(s) => Err(exit_code(s)),
             Err(_) => Err(1),
+        }
+    }
+
+    /// Asks Lake to probe `libs` (each package's directory and the library's name; spec 031
+    /// FR20): `<dir>/probe.txt` (a line each, the two separated by a tab), then the verdict `probe`;
+    /// Lake answers in `<dir>/probes.json` and waits for the next verdict. `Err` when Lake exited instead (the verdict then has no
+    /// effect: [`Pending::lake_runs`] gives its exit code).
+    pub fn probe(
+        &mut self,
+        libs: &[(PathBuf, String)],
+    ) -> Result<Vec<(PathBuf, LakeProbe)>, String> {
+        let req: String = libs
+            .iter()
+            .map(|(dir, lib)| format!("{}\t{lib}\n", dir.display()))
+            .collect();
+        let tmp = self.dir.join("probe.txt.tmp");
+        std::fs::write(&tmp, req)
+            .and_then(|()| std::fs::rename(&tmp, self.dir.join("probe.txt")))
+            .and_then(|()| self.verdict("probe"))
+            .map_err(|e| format!("asking Lake to probe: {e}"))?;
+        let answer = self.dir.join("probes.json");
+        let mut wait = Duration::from_millis(1);
+        loop {
+            if answer.is_file() {
+                let text = std::fs::read_to_string(&answer).map_err(|e| e.to_string())?;
+                let _ = std::fs::remove_file(&answer);
+                return parse_probes(&text);
+            }
+            match self.child.try_wait() {
+                Ok(Some(s)) => {
+                    return Err(format!("lake exited ({}) instead of probing", exit_code(s)));
+                }
+                Ok(None) => {}
+                Err(e) => return Err(format!("waiting for lake: {e}")),
+            }
+            std::thread::sleep(wait);
+            wait = (wait * 2).min(Duration::from_millis(10));
         }
     }
 }
@@ -206,6 +244,59 @@ pub fn parse_description(text: &str) -> Result<Description, String> {
     })
 }
 
+/// Lake's answer to a probe request (`probes.json`, spec 031 FR20): per library, its package's
+/// directory (canonical) and its probe.
+pub fn parse_probes(text: &str) -> Result<Vec<(PathBuf, LakeProbe)>, String> {
+    let v: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    v.as_array()
+        .ok_or("probes")?
+        .iter()
+        .map(|p| {
+            let dir = p["dir"].as_str().ok_or("probe: dir")?;
+            let dir = std::fs::canonicalize(dir).map_err(|e| format!("{dir}: {e}"))?;
+            Ok((dir, parse_probe(p)?))
+        })
+        .collect()
+}
+
+/// One library's probe (lean-patches/0071's `sleanProbe`, spec 031 FR20).
+fn parse_probe(v: &serde_json::Value) -> Result<LakeProbe, String> {
+    let s = |v: &serde_json::Value, k: &str| -> Result<String, String> {
+        v[k].as_str()
+            .map(str::to_string)
+            .ok_or_else(|| format!("probe: {k}"))
+    };
+    let jobs = v["jobs"]
+        .as_array()
+        .ok_or("probe: jobs")?
+        .iter()
+        .map(|j| {
+            let log = j["log"]
+                .as_array()
+                .ok_or("probe: log")?
+                .iter()
+                .map(|e| {
+                    Ok(super::trace::LogEntry {
+                        level: s(e, "level")?,
+                        message: s(e, "message")?,
+                    })
+                })
+                .collect::<Result<_, String>>()?;
+            Ok(super::build::ProbeJob {
+                caption: s(j, "caption")?,
+                verb: s(j, "verb")?,
+                log,
+            })
+        })
+        .collect::<Result<_, String>>()?;
+    Ok(super::build::LakeProbe {
+        lib: s(v, "lib")?,
+        stale: v["stale"].as_bool().ok_or("probe: stale")?,
+        trace: super::hash::Hash::from_hex(&s(v, "trace")?).ok_or("probe: trace")?,
+        jobs,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -223,6 +314,35 @@ mod tests {
         std::os::unix::fs::symlink("lean", d.join("lake")).unwrap();
         assert_eq!(as_lake(&d.join("lean")), d.join("lake"));
         assert_eq!(as_lake(&d.join("lake")), d.join("lake"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 031 FR20: Lake answers a probe request with each library's package directory and
+    /// probe.
+    #[test]
+    fn probe_answers_parse() {
+        let d = std::env::temp_dir().join(format!("slean-offer-probe-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let text = serde_json::json!([{
+            "dir": d.to_str().unwrap(),
+            "lib": "ProofWidgets",
+            "stale": false,
+            "trace": "00000000000000ab",
+            "jobs": [{"caption": "proofwidgets/widgetJsAll", "verb": "Replayed",
+                "log": [{"level": "trace", "message": "npm run build"}]}]
+        }])
+        .to_string();
+        let probes = parse_probes(&text).unwrap();
+        let (dir, probe) = &probes[0];
+        assert_eq!(dir, &std::fs::canonicalize(&d).unwrap());
+        assert_eq!(probe.lib, "ProofWidgets");
+        assert!(!probe.stale);
+        assert_eq!(
+            probe.trace,
+            super::super::hash::Hash::from_hex("00000000000000ab").unwrap()
+        );
+        assert_eq!(probe.jobs[0].verb, "Replayed");
+        assert_eq!(probe.jobs[0].log[0].message, "npm run build");
         let _ = std::fs::remove_dir_all(&d);
     }
 

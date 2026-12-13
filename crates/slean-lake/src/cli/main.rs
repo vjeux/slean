@@ -2064,6 +2064,18 @@ impl DaemonLoad {
             .map(|s| s.as_str().to_string())
     }
 
+    /// Lake's probes of `libs` (each package's directory and the library's name; spec 031 FR20), as
+    /// the child of `--slean-describe` answers them ([`crate::cli::serve::slean_probes`]).
+    pub fn probe(&self, libs: &[(std::path::PathBuf, String)]) -> String {
+        let req: String = libs
+            .iter()
+            .map(|(dir, lib)| format!("{}\t{lib}\n", dir.display()))
+            .collect();
+        crate::cli::serve::slean_probes(&self.ws, &req)
+            .as_str()
+            .to_string()
+    }
+
     /// Prints the entries the load logged, as the cold `lake` printed them while it loaded (the
     /// options' level and ANSI mode).
     pub fn replay(&self) {

@@ -143,10 +143,11 @@ fn join(
 
 /// The description `Lake.sleanDescribe ws dir header?` writes (slean's lean-patches/0071), as its
 /// compressed JSON: when every package declares only targets a `lakefile.toml` can express
-/// (libraries, executables, input files and directories), the root's directory, the packages
-/// (directory, configuration file, and the TOML `translate-config` writes) and the setup header;
-/// `None` otherwise. A warm daemon's `lake build` takes it in-process (spec 030 FR19), the child
-/// of `--slean-describe` through files ([`slean_describe`]).
+/// (libraries, executables, input files and directories) or custom `target`s (whose libraries
+/// slean asks Lake to probe, [`slean_probes`]), the root's directory, the packages (directory,
+/// configuration file, and the TOML `translate-config` writes) and the setup header; `None`
+/// otherwise. A warm daemon's `lake build` takes it in-process (spec
+/// 030 FR19), the child of `--slean-describe` through files ([`slean_describe`]).
 pub fn slean_description(
     ws: &Obj,
     header_q: &lean_types::Option<lean_types::lean::setup::ModuleHeader>,
@@ -160,8 +161,10 @@ pub fn slean_description(
         lean_exe_config_kind(),
         input_file_config_kind(),
         input_dir_config_kind(),
+        // A custom `target` (spec 031 FR20): what needs it is probed below.
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(),
     ];
-    // `unless ws.packages.all (·.targetDecls.all (tomlKind ·.kind)) do return`
+    // `unless ws.packages.all (·.targetDecls.all (describable ·.kind)) do return`
     let not_toml = packages.iter().any(|pkg| {
         LArray::<Obj>::cast_ref(field(pkg, 15)).iter().any(|decl| {
             let kind = lean_types::init::prelude::Name::cast_ref(field(decl, 2));
@@ -207,10 +210,157 @@ pub fn slean_description(
     Some(slean_data::data::json::compress(Value::from_obj(desc)))
 }
 
+/// A `Json.bool`.
+fn json_bool(b: bool) -> Obj {
+    Obj::new_ctor(1, [], 1).u8(0, u8::from(b)).finish()
+}
+
+/// A `Json.arr`.
+fn json_arr(v: Vec<Obj>) -> Obj {
+    Obj::new_ctor(4, [LArray::from_vec(v).into_obj()], 0).finish()
+}
+
+/// Whether a library needs targets that only Lake evaluates (custom `target`s, spec 031 FR20):
+/// its `needs` (its configuration's field 5), its `extraDepTargets`, or its package's
+/// `extraDepTargets` (the `PackageConfig`'s field 2).
+fn needs_lake_targets(pkg: &Obj, lib: &Obj) -> bool {
+    !LArray::<Obj>::cast_ref(field(field(lib, 2), 5)).is_empty()
+        || !crate::config::lean_lib::extra_dep_targets(lib).is_empty()
+        || !LArray::<Obj>::cast_ref(field(field(pkg, 6), 2)).is_empty()
+}
+
+/// Lake's answer to slean's probe request (lean-patches/0071's `sleanProbes`, spec 031 FR20): the
+/// request (`probe.txt`) names a library per line, its package's directory and its name separated
+/// by a tab; the answer is a JSON array of each library's probe ([`probe_extra_dep`]) with the
+/// directory. A library not found, or that needs no target only Lake evaluates, or whose package is
+/// neither the root nor built (fetching its `extraDep` may download its build archive first,
+/// `Package.maybeFetchBuildCache`), is `stale`: Lake's own build decides then.
+pub fn slean_probes(ws: &Obj, request: &str) -> LString {
+    let packages = LArray::<Obj>::cast_ref(field(ws, 4));
+    let canonical = |p: &str| std::fs::canonicalize(p).ok();
+    let mut out = Vec::new();
+    for line in request.lines() {
+        let Some((dir, lib_name)) = line.split_once('\t') else {
+            continue;
+        };
+        let want = canonical(dir);
+        let found = packages
+            .iter()
+            .find(|pkg| {
+                want.is_some() && canonical(LString::cast_ref(field(pkg, 4)).as_str()) == want
+            })
+            .and_then(|pkg| {
+                let built = crate::config::package::is_root(pkg)
+                    || lean_calls::init::system::io::path_exists(
+                        &crate::config::package::build_dir(pkg.clone()),
+                    );
+                crate::config::config_target::lean_libs(pkg.clone())
+                    .iter()
+                    .find(|lib| lib_name_string(lib) == lib_name)
+                    .filter(|lib| built && needs_lake_targets(pkg, lib))
+                    .cloned()
+            });
+        let (lib, probe) = match found {
+            Some(lib) => (lib_name_string(&lib), probe_extra_dep(ws, &lib)),
+            None => (lib_name.to_string(), stale_probe()),
+        };
+        let mut fields = vec![
+            ("dir", json_str(LString::new(dir).into_obj())),
+            ("lib", json_str(LString::new(&lib).into_obj())),
+        ];
+        fields.extend(probe);
+        out.push(json_mk_obj(fields));
+    }
+    slean_data::data::json::compress(Value::from_obj(json_arr(out)))
+}
+
+/// A library's name as `Name.toString` writes it (escaped).
+fn lib_name_string(lib: &Obj) -> String {
+    lean_calls::init::data::to_string::name::to_string(
+        lean_types::init::prelude::Name::cast_ref(field(lib, 1)).clone(),
+        true,
+    )
+    .as_str()
+    .to_string()
+}
+
+/// The probe of a library slean may not build natively.
+fn stale_probe() -> Vec<(&'static str, Obj)> {
+    vec![
+        ("stale", json_bool(true)),
+        (
+            "trace",
+            json_str(crate::build::trace::hex(crate::build::trace::NIL).into_obj()),
+        ),
+        ("jobs", json_arr(Vec::new())),
+    ]
+}
+
+/// lean-patches/0071's probe of a library's `extraDep` (spec 031 FR20), as JSON fields: `stale`,
+/// its `extraDep` trace's hash (hexadecimal), and each job the fetch registered (its caption,
+/// `JobAction.verb`, and log as Lake's JSON entries). See
+/// [`crate::build::run::workspace_slean_probe`].
+fn probe_extra_dep(ws: &Obj, lib: &Obj) -> Vec<(&'static str, Obj)> {
+    let info = lean_obj::Shared::new(crate::build::infos::lean_lib_extra_dep(lib.clone()));
+    // `lib.extraDep.fetch`.
+    let build = Closure::from_fn(7, move |a| {
+        crate::build::fetch::build_info_fetch(
+            info.get().clone(),
+            a[0].clone(),
+            LOption::<Obj>::cast_ref(&a[1]),
+            &a[2],
+            crate::build::job_m::Store::cast_ref(&a[3]),
+            &a[4],
+            a[5].clone(),
+        )
+    })
+    .into_obj();
+    let p = crate::build::run::workspace_slean_probe(ws.clone(), build);
+    let pc = p.ctor().expect("a SleanProbe");
+    // `SleanProbe`: `jobs`, then the bytes of `trace` and `stale`.
+    let (jobs, trace, stale) = (pc.field(0), pc.u64(0), pc.u8(8) != 0);
+    let jobs: Vec<Obj> = LArray::<Obj>::cast_ref(jobs)
+        .iter()
+        .map(|j| {
+            // `(caption, verb, log)`.
+            let (caption, rest) = (field(j, 0), field(j, 1));
+            let (verb, log) = (field(rest, 0), field(rest, 1));
+            // A `Log` is its array of entries.
+            let log: Vec<Obj> = LArray::<Obj>::cast_ref(log)
+                .iter()
+                .map(|e| {
+                    let c = e.ctor().expect("a LogEntry");
+                    json_mk_obj(vec![
+                        (
+                            "level",
+                            json_str(crate::util::log::level_to_string(c.u8(0)).into_obj()),
+                        ),
+                        ("message", json_str(c.field(0).clone())),
+                    ])
+                })
+                .collect();
+            json_mk_obj(vec![
+                ("caption", json_str(caption.clone())),
+                ("verb", json_str(verb.clone())),
+                ("log", json_arr(log)),
+            ])
+        })
+        .collect();
+    vec![
+        ("stale", json_bool(stale)),
+        (
+            "trace",
+            json_str(crate::build::trace::hex(trace).into_obj()),
+        ),
+        ("jobs", json_arr(jobs)),
+    ]
+}
+
 /// `Lake.sleanDescribe ws dir header?` (slean's lean-patches/0071): the description
 /// ([`slean_description`]), when there is one, to `<dir>/workspace.json` (through a `.tmp` and a
 /// rename); then up to 600000 polls, a millisecond apart, for `<dir>/verdict`: `native` exits
-/// with 254, anything else returns.
+/// with 254, `probe` answers slean's probe request ([`slean_probes`]: `probe.txt` in,
+/// `probes.json` out) and waits for the next verdict, anything else returns.
 pub fn slean_describe(
     ws: Obj,
     dir: lean_types::init::system::file_path::FilePath,
@@ -225,8 +375,22 @@ pub fn slean_describe(
     let verdict = join(&dir, "verdict");
     for _ in 0..600000u32 {
         if lean_calls::init::system::io::path_exists(&verdict) {
-            if lean_calls::init::system::io::read_file(&verdict)?.as_str() == "native" {
-                lean_calls::init::system::io::exit::<Obj>(254)?;
+            match lean_calls::init::system::io::read_file(&verdict)?.as_str() {
+                "native" => {
+                    lean_calls::init::system::io::exit::<Obj>(254)?;
+                }
+                // slean asks for probes (spec 031 FR20): `probe.txt` in, `probes.json` out, then
+                // the next verdict.
+                "probe" => {
+                    lean_calls::init::system::io::remove_file(&verdict)?;
+                    let req = lean_calls::init::system::io::read_file(&join(&dir, "probe.txt"))?;
+                    let answer = slean_probes(&ws, req.as_str());
+                    let tmp = join(&dir, "probes.json.tmp");
+                    lean_calls::init::system::io::write_file(&tmp, &answer)?;
+                    lean_calls::init::system::io::rename(&tmp, &join(&dir, "probes.json"))?;
+                    continue;
+                }
+                _ => {}
             }
             return Ok(Obj::boxed(0));
         }

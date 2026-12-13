@@ -18,6 +18,14 @@ pub const USAGE: &str = "  daemon-check --lake [--slean BIN] [--modules N] [--ru
       (the native path), served, and SLEAN_LAKE_NATIVE=0 (Lake's port end to end); prints the
       best and median times. BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
+  daemon-check --lake --custom [--slean BIN] [--reference LAKE]
+      Checks slean's `lake build` against Lean's (--reference, default /bin/lake)
+      in a generated `lakefile.lean` workspace whose library `needs` a custom `target` (spec 031
+      FR20): each in its own copy through the same steps (first build, no-op, `-v` no-op, the
+      target's input edited, no-op again). Exit codes, stdout and stderr (each copy's directory
+      as `<ws>`, durations aside, lines in any order) must be identical, and the no-op steps must
+      have run natively (SLEAN_LAKE_NATIVE_LOG); a library no step builds needs a target that
+      writes on every fetch, which must never run.
 ";
 
 /// One run's outcome: exit code, stdout and stderr (the workspace's directory as `<ws>`).
@@ -94,21 +102,26 @@ fn comparable(text: &str) -> Vec<String> {
     lines
 }
 
-/// A monitor line with its job counter (`[69/74]`) as `[_/74]`.
+/// A monitor line with its job counter (`[69/74]`) as `[_/_]`: Lake's total grows as jobs register,
+/// slean's native report knows it from the start.
 fn without_counter(line: &str) -> String {
-    match line.find('[') {
-        Some(i) => {
-            let digits = line[i + 1..]
-                .find(|c: char| !c.is_ascii_digit())
-                .unwrap_or(line.len() - i - 1);
-            if digits > 0 && line[i + 1 + digits..].starts_with('/') {
-                format!("{}[_{}", &line[..i], &line[i + 1 + digits..])
-            } else {
-                line.to_string()
-            }
-        }
-        None => line.to_string(),
+    let Some(i) = line.find('[') else {
+        return line.to_string();
+    };
+    let rest = &line[i + 1..];
+    let k = rest
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(rest.len());
+    let Some(after) = rest[k..].strip_prefix('/') else {
+        return line.to_string();
+    };
+    let n = after
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(after.len());
+    if k == 0 || n == 0 || !after[n..].starts_with(']') {
+        return line.to_string();
     }
+    format!("{}[_/_]{}", &line[..i], &after[n + 1..])
 }
 
 /// `text` with the durations Lake's monitor prints (`(257ms)`, `(1.2s)`) as `(<time>)`.
@@ -349,6 +362,156 @@ fn check(ctx: &Ctx, cold: &Path, served: &Path, n: usize, runs: usize) -> Result
         times.join("\n")
     );
     Ok(())
+}
+
+// ----- `--custom`: a custom target a library needs (spec 031 FR20)
+
+const CUSTOM_LAKEFILE: &str = "import Lake\nopen Lake DSL System\n\npackage custom\n\ninput_file data where\n  path := \"data.txt\"\n  text := true\n\n/-- A file made from `data.txt`, as ProofWidgets' `widgetJsAll` makes its JavaScript. -/\ntarget stamp pkg : FilePath := do\n  let src ← data.fetch\n  let out := pkg.dir / \"stamp.txt\"\n  buildFileAfterDep (text := true) out src fun srcFile => do\n    logInfo \"stamping\"\n    IO.FS.writeFile out (← IO.FS.readFile srcFile)\n\n/-- A target that writes on every fetch (as Lake's `targets` test's `caw`), for a library no build here\nneeds: probing it would write `mark.txt`. -/\ntarget mark pkg : Unit := do\n  IO.FS.writeFile (pkg.dir / \"mark.txt\") \"marked\"\n  return .nil\n\n@[default_target]\nlean_lib Custom where\n  needs := #[stamp]\n\nlean_lib Other where\n  needs := #[mark]\n";
+
+/// The `--custom` workspace in `dir`: `Custom` (two modules) needs `stamp`, made from `data.txt`.
+fn generate_custom(dir: &Path) -> Result<(), String> {
+    write(&dir.join("lakefile.lean"), CUSTOM_LAKEFILE)?;
+    write(&dir.join("data.txt"), "one\n")?;
+    write(
+        &dir.join("Custom.lean"),
+        "import Custom.A\n\ndef b : Nat := a + 1\n",
+    )?;
+    write(&dir.join("Custom/A.lean"), "def a : Nat := 1\n")?;
+    write(&dir.join("Other.lean"), "def o : Nat := 0\n")
+}
+
+/// Runs `lake <args>` (`lake` at `exe`) in `dir`: its outcome, and the last line slean's native
+/// path logged (`native: …` or `delegated …`), if any.
+fn run_lake(
+    exe: &Path,
+    dir: &Path,
+    args: &[&str],
+    log: &Path,
+) -> Result<(Outcome, String), String> {
+    let _ = std::fs::remove_file(log);
+    let o = Command::new(exe)
+        .args(args)
+        .current_dir(dir)
+        .env("SLEAN_LAKE_NATIVE_LOG", log)
+        .env_remove("SLEAN_DAEMON")
+        .env_remove("SLEAN_LAKE_NATIVE")
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("{}: {e}", exe.display()))?;
+    let ws = dir.display().to_string();
+    // Each `lake` runs the `lean` beside it, and a job shows its time only past a threshold.
+    let lean = exe.with_file_name("lean").display().to_string();
+    let norm = |b: &[u8]| {
+        without_times(
+            &String::from_utf8_lossy(b)
+                .replace(&ws, "<ws>")
+                .replace(&lean, "<lean>"),
+        )
+        .replace(" (<time>)", "")
+    };
+    let path = std::fs::read_to_string(log)
+        .unwrap_or_default()
+        .lines()
+        .last()
+        .unwrap_or("")
+        .to_string();
+    Ok((
+        Outcome {
+            code: o.status.code().unwrap_or(-1),
+            out: norm(&o.stdout),
+            err: norm(&o.stderr),
+        },
+        path,
+    ))
+}
+
+fn edit_data(dir: &Path) -> Result<(), String> {
+    write(&dir.join("data.txt"), "two\n")
+}
+
+fn keep(_: &Path) -> Result<(), String> {
+    Ok(())
+}
+
+/// `--custom` (spec 031 FR20): each step, whether slean must have built natively, its arguments.
+const CUSTOM_STEPS: &[(&str, fn(&Path) -> Result<(), String>, bool, &[&str])] = &[
+    ("first build", keep, false, &["build"]),
+    ("no-op", keep, true, &["build"]),
+    ("verbose no-op", keep, true, &["build", "-v"]),
+    ("input edited", edit_data, false, &["build"]),
+    ("no-op again", keep, true, &["build"]),
+];
+
+pub fn run_custom(args: &Args) -> Result<(), String> {
+    let lake = args
+        .value("slean")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| repo_root().join("target/slean-toolchain/bin/lake"));
+    let lake = std::path::absolute(&lake).map_err(|e| format!("{}: {e}", lake.display()))?;
+    let reference = match args.value("reference") {
+        Some(r) => PathBuf::from(r),
+        None => PathBuf::from(
+            std::env::var_os("LEAN_SYSROOT").ok_or("set LEAN_SYSROOT or pass --reference")?,
+        )
+        .join("bin/lake"),
+    };
+    let scratch = repo_root().join("target/daemon-check-lake-custom");
+    let _ = std::fs::remove_dir_all(&scratch);
+    let (ours, theirs) = (scratch.join("slean"), scratch.join("lean"));
+    generate_custom(&ours)?;
+    generate_custom(&theirs)?;
+    let log = scratch.join("native.log");
+    let mut failures = Vec::new();
+    for (i, (name, edit, native, step_args)) in CUSTOM_STEPS.iter().enumerate() {
+        edit(&ours)?;
+        edit(&theirs)?;
+        let (s, path) = run_lake(&lake, &ours, step_args, &log)?;
+        let (r, _) = run_lake(&reference, &theirs, step_args, &log)?;
+        let same = s.code == r.code
+            && comparable(&s.out) == comparable(&r.out)
+            && comparable(&s.err) == comparable(&r.err);
+        let ran_native = path.starts_with("native");
+        println!(
+            "{:>2}. {name:<14} lake {:<10} exit {} {}  slean: {}",
+            i + 1,
+            step_args.join(" "),
+            s.code,
+            if same { "same as Lean's" } else { "DIFFERENT" },
+            if path.is_empty() { "?" } else { &path }
+        );
+        if !same {
+            let dir = scratch.join(format!("step{}", i + 1));
+            write(&dir.join("slean.out"), &s.out)?;
+            write(&dir.join("slean.err"), &s.err)?;
+            write(&dir.join("lean.out"), &r.out)?;
+            write(&dir.join("lean.err"), &r.err)?;
+            failures.push(format!(
+                "step {} ({name}): texts in {}",
+                i + 1,
+                dir.display()
+            ));
+        }
+        if *native && !ran_native {
+            failures.push(format!("step {} ({name}): not native ({path})", i + 1));
+        }
+    }
+    // No step built `Other`, so nothing may have fetched `mark` (spec 031 FR20: only the plan's
+    // libraries are probed).
+    for (side, dir) in [("slean", &ours), ("Lean", &theirs)] {
+        if dir.join("mark.txt").exists() {
+            failures.push(format!(
+                "{side}: mark.txt exists: a library no build needed was fetched"
+            ));
+        }
+    }
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "daemon-check --lake --custom:\n  {}",
+            failures.join("\n  ")
+        ))
+    }
 }
 
 #[cfg(test)]

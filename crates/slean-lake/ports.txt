@@ -1821,6 +1821,7 @@ Lake.SavedTrace.replayOrFetchIfUpToDate = build::common::replay_or_fetch_if_up_t
 Lake.Workspace.runFetchM = build::run::workspace_run_fetch_m
 Lake.Workspace.runBuild = build::run::workspace_run_build
 Lake.Workspace.checkNoBuild = build::run::workspace_check_no_build
+Lake.Workspace.sleanProbe = build::run::workspace_slean_probe
 Lake.runBuild = build::run::lake_run_build
 Lake.Package.key = build::enum_helpers::package_key
 Lake.Package.targetKey = build::enum_helpers::package_target_key

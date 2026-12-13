@@ -117,7 +117,9 @@ impl Engine for LakeEngine {
         let planned = load
             .description()
             .ok_or_else(|| "a target lakefile.toml cannot express".to_string())
-            .and_then(|d| slean_build::lake::native::plan_described(args, &d));
+            .and_then(|d| {
+                slean_build::lake::native::plan_described(args, &d, &mut |libs| load.probe(libs))
+            });
         let plan_ms = ms(t);
         let t = Instant::now();
         match planned {

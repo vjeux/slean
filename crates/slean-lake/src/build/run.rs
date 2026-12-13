@@ -1050,7 +1050,7 @@ pub fn workspace_run_build(
 
 /// The default `BuildConfig` with `noBuild` set: log to stderr at `info` (failing on errors,
 /// automatic ANSI), trusting hashes, normal verbosity.
-fn no_build_config() -> Obj {
+pub(crate) fn no_build_config() -> Obj {
     let log_cfg = Obj::new_ctor(0, [Obj::boxed(1)], 3)
         .u8(0, 3)
         .u8(1, 1)
@@ -1087,6 +1087,49 @@ pub fn workspace_check_no_build(ws: Obj, build: Obj) -> bool {
     let result = monitor_build(&mctx, job);
     let r = ctor_field(&result, 1);
     r.ctor().expect("an Except").tag() == 1
+}
+
+/// `Lake.Workspace.sleanProbe ws build` (slean's lean-patches/0071, spec 031 FR20): `build` run as
+/// `checkNoBuild` runs it (a job queue of its own, `noBuild`, nothing printed): whether a job
+/// failed (a target that needs building, or any failure), the hash of the trace of the job `build`
+/// computed (`Hash.nil` unless it succeeded), and each job registered on the way as `(caption,
+/// verb, log)` (`JobAction.verb`). A `SleanProbe` holds `jobs`, then the bytes of `trace` and
+/// `stale`.
+pub fn workspace_slean_probe(ws: Obj, build: Obj) -> Obj {
+    let jobs = crate::build::context::mk_job_queue();
+    let bctx = mk_build_context(ws, no_build_config(), jobs.clone(), LOption::none());
+    let root = start_build(&bctx, build, LString::new("job computation"));
+    // The computation's job, then the job it computed.
+    let r = crate::build::job_monad::wait(root);
+    let rc = r.ctor().expect("a JobResult");
+    let mut stale = rc.tag() != 0;
+    let mut hash = crate::build::trace::NIL;
+    if !stale {
+        let inner = crate::build::job_monad::wait(rc.field(0).clone());
+        let ic = inner.ctor().expect("a JobResult");
+        stale = ic.tag() != 0;
+        if !stale {
+            // The job state's trace (field 1).
+            hash = crate::build::trace::fields(ctor_field(ic.field(1), 1)).3;
+        }
+    }
+    let mut out = Vec::new();
+    for j in LArray::<Obj>::cast_ref(&st_ref_get_c(&jobs)).iter() {
+        let jr = crate::build::job_monad::wait(j.clone());
+        let jc = jr.ctor().expect("a JobResult");
+        let failed = jc.tag() != 0;
+        stale |= failed;
+        let st = jc.field(1);
+        let (action, _, _) = crate::build::job_basic::state_flags(st);
+        let verb = LString::new(crate::build::job_basic::verb_str(failed, action));
+        // `(caption, verb, log)`: a job holds its caption at field 2, a state its log at 0.
+        let rest = Obj::new_ctor(0, [verb.into_obj(), ctor_field(st, 0).clone()], 0).finish();
+        out.push(Obj::new_ctor(0, [ctor_field(j, 2).clone(), rest], 0).finish());
+    }
+    Obj::new_ctor(0, [LArray::from_vec(out).into_obj()], 9)
+        .u64(0, hash)
+        .u8(8, u8::from(stale))
+        .finish()
 }
 
 /// `Lake.runBuild build cfg` in `LakeT IO`: the workspace's `runBuild` (the `Lake.Context`'s

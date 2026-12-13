@@ -236,10 +236,14 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             "arg",
             "modules",
             "runs",
+            "reference",
         ],
     )?;
     if args.has("lake") {
-        args.check(&["lake", "slean", "modules", "runs"])?;
+        args.check(&["lake", "slean", "modules", "runs", "custom", "reference"])?;
+        if args.has("custom") {
+            return crate::daemon_check_lake::run_custom(&args);
+        }
         return crate::daemon_check_lake::run(&args);
     }
     args.check(&[

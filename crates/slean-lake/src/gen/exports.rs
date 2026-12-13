@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 64e75cd69792d1ae
+//! ports.txt fingerprint: d7c3f324f0a6c719
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -2888,6 +2888,10 @@ lean_obj::export! {
         boxed l_Lake_Workspace_checkNoBuild___boxed;
         red_arg l_Lake_Workspace_checkNoBuild___redArg(x1, x2, void) boxed l_Lake_Workspace_checkNoBuild___redArg___boxed;
     }
+    port "Lake.Workspace.sleanProbe" = crate::build::run::workspace_slean_probe {
+        fn l_Lake_Workspace_sleanProbe(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lake_Workspace_sleanProbe___boxed;
+    }
     port "Lake.runBuild" = crate::build::run::lake_run_build {
         fn l_Lake_runBuild(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> eio lean_obj::Obj;
         boxed l_Lake_runBuild___boxed;
@@ -4649,8 +4653,9 @@ lean_obj::export! {
         Lake_Util_IO: runtime_initialize_Lake_Util_IO, initialize_Lake_Util_IO;
         Lake_CLI_Translate_Toml: runtime_initialize_Lake_CLI_Translate_Toml, initialize_Lake_CLI_Translate_Toml;
         Lake_Toml_Data_Value: runtime_initialize_Lake_Toml_Data_Value, initialize_Lake_Toml_Data_Value;
+        Init_Data_String_Legacy: runtime_initialize_Init_Data_String_Legacy, initialize_Init_Data_String_Legacy;
     ];
-    phases runtime [runtime_initialize_Lake_Load_Config, runtime_initialize_Lake_Build_Context, runtime_initialize_Lake_Util_Exit, runtime_initialize_Lake_Config_Workspace, runtime_initialize_Lake_Build_Run, runtime_initialize_Lake_Build_Module, runtime_initialize_Lake_Load_Package, runtime_initialize_Lake_Load_Lean_Elab, runtime_initialize_Lake_Load_Workspace, runtime_initialize_Lake_Util_IO, runtime_initialize_Lake_CLI_Translate_Toml, runtime_initialize_Lake_Toml_Data_Value] meta [];
+    phases runtime [runtime_initialize_Lake_Load_Config, runtime_initialize_Lake_Build_Context, runtime_initialize_Lake_Util_Exit, runtime_initialize_Lake_Config_Workspace, runtime_initialize_Lake_Build_Run, runtime_initialize_Lake_Build_Module, runtime_initialize_Lake_Load_Package, runtime_initialize_Lake_Load_Lean_Elab, runtime_initialize_Lake_Load_Workspace, runtime_initialize_Lake_Util_IO, runtime_initialize_Lake_CLI_Translate_Toml, runtime_initialize_Lake_Toml_Data_Value, runtime_initialize_Init_Data_String_Legacy] meta [];
     forward [
     ];
     aliases [];

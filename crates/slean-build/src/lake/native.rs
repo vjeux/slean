@@ -109,13 +109,22 @@ pub struct Planned {
 
 /// Plans `lake <args>` from the workspace a warm daemon's Lake loaded, described as
 /// lean-patches/0071 describes it (`description`, its JSON), as [`build_through_lake`] plans a
-/// child's description. `Err` names why not; nothing is printed then.
-pub fn plan_described(args: &[String], description: &str) -> Result<Planned, String> {
+/// child's description: `probe` answers Lake's probes of the plan's libraries that need custom
+/// targets (spec 031 FR20), as JSON (`probes.json`'s). `Err` names why not; nothing is printed
+/// then.
+pub fn plan_described(
+    args: &[String],
+    description: &str,
+    probe: &mut dyn FnMut(&[(PathBuf, String)]) -> String,
+) -> Result<Planned, String> {
     let mut inv = Invocation::parse(args).map_err(|_| "arguments")?;
     inv.process_options().map_err(|_| "arguments")?;
     let desc = super::offer::parse_description(description)?;
     let (ws, toolchain) = described_workspace(&desc)?;
-    let plan = Plan::new(ws, toolchain, &inv.args).map_err(|e| format!("plan: {e}"))?;
+    let mut plan = Plan::new(ws, toolchain, &inv.args).map_err(|e| format!("plan: {e}"))?;
+    probe_plan(&mut plan, &mut |libs| {
+        super::offer::parse_probes(&probe(libs))
+    })?;
     Ok(Planned { plan, inv })
 }
 
@@ -599,6 +608,23 @@ fn described_workspace(d: &super::offer::Description) -> Result<(Workspace, Tool
     Ok((ws, toolchain))
 }
 
+/// Lake's probes of the plan's libraries whose `extraDep` only Lake evaluates (spec 031 FR20),
+/// through `probe` (the child's files, or the warm daemon's Lake in-process), applied to the plan;
+/// `Err` when a probe is stale, Lake's own build deciding then.
+pub fn probe_plan(
+    plan: &mut Plan,
+    probe: &mut dyn FnMut(
+        &[(PathBuf, String)],
+    ) -> Result<Vec<(PathBuf, super::build::LakeProbe)>, String>,
+) -> Result<(), String> {
+    let needed = plan.probes_needed();
+    if needed.is_empty() {
+        return Ok(());
+    }
+    let probes = probe(&needed)?;
+    plan.apply_probes(probes).map_err(|e| format!("plan: {e}"))
+}
+
 /// A child Lake ran the command (`why` names the reason): logged as delegated.
 fn ran_through_lake(why: &str, args: &[String], code: i32) -> Result<i32, Delegated> {
     log_line(&format!(
@@ -612,12 +638,16 @@ fn ran_through_lake(why: &str, args: &[String], code: i32) -> Result<i32, Delega
 /// and describes it; slean builds when it plans the described workspace, else Lake runs the
 /// command it already loaded.
 fn build_through_lake(inv: &Invocation, args: &[String]) -> Result<i32, Delegated> {
-    let pending = match super::offer::offer(args)? {
+    let mut pending = match super::offer::offer(args)? {
         super::offer::Offer::Ran(code) => return ran_through_lake("not described", args, code),
         super::offer::Offer::Described(p) => p,
     };
     let planned = described_workspace(&pending.description)
-        .and_then(|(ws, tc)| Plan::new(ws, tc, &inv.args).map_err(|e| format!("plan: {e}")));
+        .and_then(|(ws, tc)| Plan::new(ws, tc, &inv.args).map_err(|e| format!("plan: {e}")))
+        .and_then(|mut plan| {
+            probe_plan(&mut plan, &mut |libs| pending.probe(libs))?;
+            Ok(plan)
+        });
     let plan = match planned {
         Ok(plan) => plan,
         Err(why) => return ran_through_lake(&why, args, pending.lake_runs()),
@@ -636,7 +666,7 @@ fn setup_file_through_lake(
     args: &[String],
     file: &str,
 ) -> Result<i32, Delegated> {
-    let pending = match super::offer::offer(args)? {
+    let mut pending = match super::offer::offer(args)? {
         super::offer::Offer::Ran(code) => return ran_through_lake("not described", args, code),
         super::offer::Offer::Described(p) => p,
     };
@@ -647,7 +677,9 @@ fn setup_file_through_lake(
     };
     let prepared = header.and_then(|h| {
         let (ws, tc) = described_workspace(&pending.description)?;
-        prepare_setup(ws, tc, path, h).map_err(|d| d.why)
+        let (mut plan, edited) = prepare_setup(ws, tc, path, h).map_err(|d| d.why)?;
+        probe_plan(&mut plan, &mut |libs| pending.probe(libs))?;
+        Ok((plan, edited))
     });
     let (plan, edited) = match prepared {
         Ok(p) => p,
