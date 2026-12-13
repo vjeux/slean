@@ -10,6 +10,7 @@
 #[cfg(not(slean_non_default_abi))]
 #[path = "gen/derived.rs"]
 pub mod derived;
+pub mod ext_calls;
 slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-lean-core.rs";);
 
 pub mod aux_recursor;

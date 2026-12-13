@@ -1484,7 +1484,22 @@ pub fn parser_extension_mk_initial() -> IoResult<State> {
         builtin_ref(lean_calls::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF.get())?;
     let categories: lean_obj::monad::LeanRef<ParserCategories> =
         builtin_ref(lean_calls::lean::parser::extension::BUILTIN_PARSER_CATEGORIES_REF.get())?;
-    Ok(State::mk(tokens.get(), kinds.get(), categories.get()))
+    // v4.37's state also holds the parser aliases (`parserAliasesRef`, which imported
+    // initializers may have extended).
+    slean_version::if_else_ge_4_37!({
+        {
+            let aliases: lean_obj::monad::LeanRef<Obj> =
+                builtin_ref(lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get())?;
+            Ok(State::mk(
+                tokens.get(),
+                kinds.get(),
+                categories.get(),
+                aliases.get(),
+            ))
+        }
+    } else {
+        Ok(State::mk(tokens.get(), kinds.get(), categories.get()))
+    })
 }
 
 /// `updateBuiltinTokens info declName` (private): the parser's tokens added to the builtin token
@@ -1665,8 +1680,28 @@ pub fn entry_to_olean_entry(e: &Entry) -> lean_types::lean::parser::extension::O
             cat_name,
             decl_name,
             prio,
+            leading,
+            p,
             ..
-        } => OLeanEntry::parser(cat_name.clone(), decl_name.clone(), prio.clone()),
+        } => {
+            // v4.37 also keeps whether the parser is leading and its first tokens
+            // (`p.info.firstTokens`), so that importing it can defer its compilation.
+            let _ = (leading, p);
+            slean_version::if_else_ge_4_37!({
+                {
+                    use lean_types::lean::parser::types::{ParserApi as _, ParserInfoApi as _};
+                    OLeanEntry::parser(
+                        cat_name.clone(),
+                        decl_name.clone(),
+                        leading,
+                        p.info().first_tokens().clone(),
+                        prio.clone(),
+                    )
+                }
+            } else {
+                OLeanEntry::parser(cat_name.clone(), decl_name.clone(), prio.clone())
+            })
+        }
         EntryView::_Phantom(never, _) => match never {},
     }
 }
@@ -2042,13 +2077,19 @@ pub fn mk_parser_of_constant(
 }
 
 /// `ParserExtension.OLeanEntry.toEntry s e` (private, ImportM): an imported entry, its parser
-/// rebuilt from its constant.
+/// rebuilt from its constant. v4.37 defers that compilation (`mkLazyImportedParser`): there this
+/// port is held (ports-compat) and fails rather than build the parser eagerly.
 pub fn olean_entry_to_entry(
     s: &State,
     e: &lean_types::lean::parser::extension::OLeanEntry,
     ctx: &Obj,
 ) -> IoResult<Entry> {
     use lean_types::lean::parser::extension::{EntryApi as _, OLeanEntryView as V};
+    if slean_version::if_else_ge_4_37!({ true } else { false }) {
+        return Err(user_error(
+            "ParserExtension.OLeanEntry.toEntry: held on v4.37 (its compiled original imports parser entries)".to_string(),
+        ));
+    }
     Ok(match e.view() {
         V::Token { val } => Entry::token(val.clone()),
         V::Kind { val } => Entry::kind(val.clone()),
@@ -2061,6 +2102,7 @@ pub fn olean_entry_to_entry(
             cat_name,
             decl_name,
             prio,
+            ..
         } => {
             let (leading, p) = mk_parser_of_constant(s.categories(), decl_name.clone(), ctx)?;
             Entry::parser(

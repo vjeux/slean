@@ -179,14 +179,27 @@ pub mod rest {
             ext.as_obj(),
         );
         let async_mode = pext.to_env_extension().async_mode().clone();
-        lean_calls::lean::env_extension::find_q(
-            lean_types::init::prelude::Inhabited::<T>::from_obj(inh),
-            ext,
-            env.clone(),
-            decl_name.clone(),
-            &async_mode,
-            1,
-        )
+        let inst = lean_types::init::prelude::Inhabited::<T>::from_obj(inh);
+        // v4.37's compiled `MapDeclarationExtension.find?` borrows the instance.
+        slean_version::if_else_ge_4_37!({
+            lean_calls::lean::env_extension::find_q(
+                &inst,
+                ext,
+                env.clone(),
+                decl_name.clone(),
+                &async_mode,
+                1,
+            )
+        } else {
+            lean_calls::lean::env_extension::find_q(
+                inst,
+                ext,
+                env.clone(),
+                decl_name.clone(),
+                &async_mode,
+                1,
+            )
+        })
     }
 
     /// `findInternalDocString? env declName includeBuiltin`: the declaration's own Markdown or

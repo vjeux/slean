@@ -1,7 +1,6 @@
 //! Port of Lean v4.36.0's `src/Lean/OriginalConstKind.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0): the kind of a declaration as originally declared, not as exported.
 
-use lean_calls::lean::env_extension::find_q;
 use lean_calls::lean::environment::{find_async_q, set_exporting};
 use lean_calls::lean::original_const_kind::PRIVATE_CONST_KINDS_EXT;
 use lean_types::init::prelude::{Inhabited, Name};
@@ -18,7 +17,7 @@ pub fn get_original_const_kind_q(
     env: LeanEnvironment,
     decl_name: Name,
 ) -> LOption<Boxed<ConstantKind>> {
-    let found = find_q(
+    let found = crate::ext_calls::find_q(
         Inhabited::mk(Boxed::new(ConstantKind::Defn)),
         PRIVATE_CONST_KINDS_EXT.get(),
         env.clone(),

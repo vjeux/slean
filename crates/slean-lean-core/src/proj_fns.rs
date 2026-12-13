@@ -3,7 +3,7 @@
 //! wrappers and the derived `Repr` instances stay compiled (a closure over a port needs
 //! import!'s `pap` form).
 
-use lean_calls::lean::env_extension::{contains, find_q, insert};
+use lean_calls::lean::env_extension::insert;
 use lean_calls::lean::environment::environment_find_q_;
 use lean_calls::lean::proj_fns::{
     AUX_PARENT_PROJ_INFO_EXT, INST_INHABITED_AUX_PARENT_PROJECTION_INFO_DEFAULT,
@@ -60,7 +60,7 @@ pub fn get_projection_fn_info_q(
     let default = INST_INHABITED_PROJECTION_FUNCTION_INFO_DEFAULT
         .get()
         .clone();
-    find_q(
+    crate::ext_calls::find_q(
         Inhabited::mk(default),
         ext,
         env,
@@ -77,7 +77,7 @@ pub fn is_projection_fn(env: LeanEnvironment, decl_name: Name) -> bool {
         .get()
         .clone();
     slean_version::if_else_ge_4_36!({
-        contains(
+        crate::ext_calls::contains(
             Inhabited::mk(default),
             ext,
             env,
@@ -85,7 +85,7 @@ pub fn is_projection_fn(env: LeanEnvironment, decl_name: Name) -> bool {
             default_async_mode(ext),
         )
     } else {
-        contains(Inhabited::mk(default), ext, env, decl_name)
+        lean_calls::lean::env_extension::contains(Inhabited::mk(default), ext, env, decl_name)
     })
 }
 
@@ -134,7 +134,7 @@ pub fn get_aux_parent_projection_info_q(
     let default = INST_INHABITED_AUX_PARENT_PROJECTION_INFO_DEFAULT
         .get()
         .clone();
-    find_q(
+    crate::ext_calls::find_q(
         Inhabited::mk(default),
         ext,
         env,

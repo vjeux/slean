@@ -556,6 +556,82 @@ slean_version::if_else_ge_4_37!({
         crate::lean_std::data::hash_map::basic::HashMap<Name, lean_obj::Nat>;
 });
 
+/// `ModuleParserState.mk pos recovering`, its leading-whitespace field the version's: v4.37's
+/// `leadingStartPos? : Option String.Pos.Raw` (where the first token's leading whitespace
+/// starts, `none` once associated or discarded); up to v4.36 `hasLeading : Bool`, which is
+/// `leadingStartPos?.isSome` with the start always 0 (spec 036 FR4).
+#[inline]
+pub fn module_parser_state_mk(
+    pos: crate::init::prelude::PosRaw,
+    recovering: bool,
+    leading_start: std::option::Option<crate::init::prelude::PosRaw>,
+) -> crate::lean::parser::module::ModuleParserState {
+    use crate::lean::parser::module::{ModuleParserState, ModuleParserStateApi as _};
+    slean_version::if_else_ge_4_37!({
+        ModuleParserState::mk(
+            pos,
+            recovering,
+            <crate::Option<_> as crate::containers::OptionApi<_>>::from_option(leading_start),
+        )
+    } else {
+        ModuleParserState::mk(pos, recovering, leading_start.is_some())
+    })
+}
+
+/// The leading-whitespace start of a `ModuleParserState`: v4.37's `leadingStartPos?`; up to
+/// v4.36 `some 0` when `hasLeading` (spec 036 FR4).
+#[inline]
+pub fn module_parser_state_leading_start(
+    s: &crate::lean::parser::module::ModuleParserState,
+) -> std::option::Option<crate::init::prelude::PosRaw> {
+    use crate::lean::parser::module::ModuleParserStateApi as _;
+    slean_version::if_else_ge_4_37!({
+        crate::containers::OptionApi::get(s.leading_start_pos_q()).cloned()
+    } else {
+        s.has_leading().then(|| {
+            use crate::init::prelude::PosRawApi as _;
+            crate::init::prelude::PosRaw::mk(lean_obj::Nat::small(0))
+        })
+    })
+}
+
+slean_version::if_ge_4_36! {
+/// `{ options, base, extGens, baseTrackedGen, baseChangeLogPos, baseConstGen : RecordedDeps }`:
+/// v4.37's `localInstClasses` and `instClassChanges` at their defaults `#[]` (spec 036 FR4).
+#[inline]
+pub fn recorded_deps_mk(
+    options: LArray<Name>,
+    base: crate::lean::data::options::Options,
+    ext_gens: LArray<crate::Prod<lean_obj::Nat, lean_obj::Nat>>,
+    base_tracked_gen: lean_obj::Nat,
+    base_change_log_pos: lean_obj::Nat,
+    base_const_gen: lean_obj::Nat,
+) -> crate::lean::core_m::RecordedDeps {
+    use crate::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
+    slean_version::if_else_ge_4_37!({
+        RecordedDeps::mk(
+            options,
+            base,
+            ext_gens,
+            base_tracked_gen,
+            base_change_log_pos,
+            base_const_gen,
+            LArray::new(),
+            LArray::new(),
+        )
+    } else {
+        RecordedDeps::mk(
+            options,
+            base,
+            ext_gens,
+            base_tracked_gen,
+            base_change_log_pos,
+            base_const_gen,
+        )
+    })
+}
+}
+
 /// Construct `Lean.ModuleData` from the fields every version has; v4.37's prefix trees
 /// (`constTrie?`, `extraConstTrie?`) are left at their default `none`, which
 /// `saveModuleDataParts`/`ModuleData.setupTries` fill in (spec 036 FR4).

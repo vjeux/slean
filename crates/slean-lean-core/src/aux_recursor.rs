@@ -8,7 +8,7 @@ use lean_calls::lean::aux_recursor::{
     AUX_REC_EXT, BELOW_SUFFIX, BREC_ON_SUFFIX, CASES_ON_SUFFIX, DEFAULT, NO_CONFUSION_EXT,
     REC_ON_SUFFIX, SPARSE_CASES_ON_EXT,
 };
-use lean_calls::lean::env_extension::{contains, find_q, insert, is_tagged, tag};
+use lean_calls::lean::env_extension::{insert, is_tagged, tag};
 use lean_obj::{LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, Name, NameView};
 use lean_types::lean::aux_recursor::{NoConfusionInfo, NoConfusionInfoView};
@@ -164,7 +164,7 @@ pub fn mark_no_confusion(env: LeanEnvironment, n: Name, info: NoConfusionInfo) -
 pub fn is_no_confusion(env: LeanEnvironment, n: Name) -> bool {
     let ext = NO_CONFUSION_EXT.get();
     slean_version::if_else_ge_4_36!({
-        contains(
+        crate::ext_calls::contains(
             Inhabited::mk(DEFAULT.get().clone()),
             ext,
             env,
@@ -172,7 +172,7 @@ pub fn is_no_confusion(env: LeanEnvironment, n: Name) -> bool {
             no_confusion_async_mode(ext),
         )
     } else {
-        contains(Inhabited::mk(DEFAULT.get().clone()), ext, env, n)
+        lean_calls::lean::env_extension::contains(Inhabited::mk(DEFAULT.get().clone()), ext, env, n)
     })
 }
 
@@ -180,7 +180,7 @@ pub fn is_no_confusion(env: LeanEnvironment, n: Name) -> bool {
 pub fn get_no_confusion_info(env: LeanEnvironment, n: Name) -> NoConfusionInfo {
     let ext = NO_CONFUSION_EXT.get();
     let inhabited = Inhabited::mk(DEFAULT.get().clone());
-    let found = find_q(
+    let found = crate::ext_calls::find_q(
         inhabited.clone(),
         ext,
         env,
