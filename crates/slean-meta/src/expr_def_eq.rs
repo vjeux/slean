@@ -1546,7 +1546,9 @@ fn check_assignment_aux(
         ctx: &ctx,
         cache: HashMap::new(),
     };
-    match ch.check(m, v) {
+    let r = ch.check(m, v);
+    charge_visited(ch.cache.len());
+    match r {
         Ok(e) => Ok(Some(e)),
         Err(CheckFail::Check | CheckFail::OutOfScope) => Ok(None),
         Err(CheckFail::Ex(e)) => Err(e),
@@ -1592,7 +1594,7 @@ fn check_assignment_quick(
     }
     let mut visited: FxHashSet<usize> = FxHashSet::default();
     let fvars_arr = expr_array(fvars);
-    quick_visit(
+    let r = quick_visit(
         has_ctx_locals,
         mctx,
         lctx,
@@ -1602,7 +1604,21 @@ fn check_assignment_quick(
         &fvars_arr,
         e,
         &mut visited,
-    )
+    );
+    charge_visited(visited.len());
+    r
+}
+
+/// spec 001 FR5: the heartbeats of a walk Lean runs in `StateM` over a hash set or map of the
+/// nodes it has seen (`PtrSet Expr` in `CheckAssignmentQuick` and `typeOccursCheck`, `ExprSet` in
+/// `occursCheck`, `CheckAssignment`'s `ExprStructMap` cache), which the Rust walk keeps in a Rust
+/// set and does not allocate for: each node Lean records costs it at least two small objects (the
+/// bucket's `AssocList.cons` and the visit's `(result, state)` pair), so `n` recorded nodes charge
+/// `2 n`. Without it, a search whose terms grow (a doomed `synthInstance` building ever deeper
+/// coercion types) ran several times more steps than Lean before `synthInstance.maxHeartbeats`
+/// stopped it, each step costlier than the last.
+fn charge_visited(n: usize) {
+    slean_leanobj::abi::add_heartbeats(2 * n as u64);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1707,6 +1723,18 @@ pub fn occurs_check(m: &MetaM<'_>, id: &MVarId, e: &Expr) -> bool {
 
 fn occurs_check_in(mctx: &MetavarContext, id: &MVarId, e: &Expr) -> bool {
     let mut visited: HashSet<StructEq> = HashSet::new();
+    let r = occurs_check_walk(mctx, id, e, &mut visited);
+    charge_visited(visited.len());
+    r
+}
+
+/// `occursCheck`'s walk, recording the nodes it meets in `visited`.
+fn occurs_check_walk(
+    mctx: &MetavarContext,
+    id: &MVarId,
+    e: &Expr,
+    visited: &mut HashSet<StructEq>,
+) -> bool {
     let mut stack = vec![e.clone()];
     while let Some(e) = stack.pop() {
         if !e.has_expr_mvar() {
@@ -1769,6 +1797,18 @@ fn type_occurs_check(mctx: &MetavarContext, id: &MVarId, v: &Expr) -> bool {
         return true;
     }
     let mut visited: FxHashSet<usize> = FxHashSet::default();
+    let r = type_occurs_check_walk(mctx, id, v, &mut visited);
+    charge_visited(visited.len());
+    r
+}
+
+/// `typeOccursCheckImp.visit`'s walk, recording the nodes it meets in `visited`.
+fn type_occurs_check_walk(
+    mctx: &MetavarContext,
+    id: &MVarId,
+    v: &Expr,
+    visited: &mut FxHashSet<usize>,
+) -> bool {
     let mut stack = vec![v.clone()];
     while let Some(e) = stack.pop() {
         if !e.has_expr_mvar() {

@@ -144,6 +144,8 @@ struct TableEntry {
 
 struct TableKey<'m> {
     next_idx: usize,
+    /// The nodes with metavariables `normExpr` visited (spec 001 FR5: see `mk_table_key`).
+    visits: usize,
     lmap: HashMap<LevelMVarId, Level>,
     emap: HashMap<MVarId, Expr>,
     mctx: &'m MetavarContext,
@@ -193,6 +195,7 @@ impl TableKey<'_> {
         if !e.has_mvar() {
             return e.clone();
         }
+        self.visits += 1;
         match e.view() {
             ExprView::Const { us, .. } => {
                 let ls: Vec<Level> = us.iter().map(|u| self.norm_level(u)).collect();
@@ -261,11 +264,16 @@ pub fn mk_table_key(m: &mut MetaM<'_>, e: &Expr) -> Expr {
     m.with_mctx_ref(|mctx| {
         let mut s = TableKey {
             next_idx: 0,
+            visits: 0,
             lmap: HashMap::new(),
             emap: HashMap::new(),
             mctx,
         };
-        s.norm_expr(e)
+        let k = s.norm_expr(e);
+        // spec 001 FR5: Lean's `normExpr` runs in `StateM`, a `(result, state)` pair per visit of
+        // a node with metavariables, which this walk does not allocate.
+        slean_leanobj::abi::add_heartbeats(s.visits as u64);
+        k
     })
 }
 
