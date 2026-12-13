@@ -264,8 +264,8 @@ pub unsafe extern "C-unwind" fn lean_profileit(
     }
 }
 
-/// `displayCumulativeProfilingTimes : BaseIO Unit`: written to the process's standard error
-/// directly, like `std::cerr`.
+/// `displayCumulativeProfilingTimes : BaseIO Unit`: written to the process's standard error as
+/// `std::cerr` writes it, `stdout` flushed first (spec 010 FR15).
 #[cfg(feature = "lean-lib")]
 #[unsafe(no_mangle)]
 pub extern "C-unwind" fn lean_display_cumulative_profiling_times() -> lean_obj_res {
@@ -280,7 +280,7 @@ pub extern "C-unwind" fn lean_display_cumulative_profiling_times() -> lean_obj_r
             s.push('\n');
         }
         // output atomically, like IO.print
-        crate::object::raw_stderr(s.as_bytes());
+        crate::object::cerr(s.as_bytes());
     }
     lean_box(0)
 }

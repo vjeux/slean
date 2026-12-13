@@ -32,5 +32,9 @@ fn out_of_memory_ends_the_process_at_once() {
         .unwrap();
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(1), "{}", stderr);
-    assert!(stderr.contains("INTERNAL PANIC: out of memory"), "{}", stderr);
+    assert!(
+        stderr.contains("INTERNAL PANIC: out of memory"),
+        "{}",
+        stderr
+    );
 }

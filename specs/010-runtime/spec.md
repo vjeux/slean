@@ -32,6 +32,7 @@ The runtime also has a debug mode (`cargo xtask slean --memcheck`) that turns me
 - **FR12 — Runtime messages through Lean's stderr stream.** A message the runtime prints (a panic's, an uncaught error's, a deadlock report) MUST be written as `IO.eprintln` writes it: the line and a newline through the `putStr` of the thread's current stderr stream (`IO.getStderr`), so that a redirected stream (`IO.setStderr`, `withIsolatedStreams`) receives it, without calling Lean's `Init` (unit tests link without it); when the runtime's streams are not set up, to the process's stderr.
 - **FR13 — Exiting threads leave their heaps to later threads.** A thread's heap MUST be abandoned when the thread exits, after its thread-local destructors (which may allocate: the runtime is slean's global allocator), and a later thread MUST adopt an abandoned heap before mapping new segments: a process whose threads come and go (a daemon's build workers, a server's request threads) maps no new segments once its heaps settle, whichever thread allocated and whichever freed.
 - **FR14 — Out of memory ends the process at once.** An allocation the system refuses (the runtime's segments, its large objects, and Rust's allocations from the runtime's heaps) MUST end the process at once with status 1 after writing Lean's `INTERNAL PANIC: out of memory` to file descriptor 2, without allocating, taking a lock or unwinding on the way: never through Rust's allocation error handler, whose report takes std's backtrace lock, which the thread itself may hold while it prints a panic's backtrace (builds under `ulimit -d` then hung for good, every other thread waiting on the task manager's lock that thread held).
+- **FR15 — Standard error writes keep their order with standard output.** What the runtime writes to the process's standard error where Lean's runtime writes to `std::cerr` (the cumulative profiling times, an uncaught exception, `INTERNAL PANIC`) MUST first flush the C library's `stdout`, as `std::cerr`'s tie to `std::cout` (which shares `stdout`'s buffer) does: in output merged from both streams, what was written to standard output before comes first.
 
 ## Verification plan
 
@@ -51,6 +52,7 @@ The runtime also has a debug mode (`cargo xtask slean --memcheck`) that turns me
 | FR12 | `runtime_messages_go_to_the_current_stderr_stream` (slean-rt-core's tests/eprintln.rs, linked without Init); `oracle lean-tests` (panics inside evaluated commands and the language server's isolated streams, compared with the reference) | unit, integration |
 | FR13 | `exiting_threads_leave_their_heaps_to_later_threads` (slean-rt-core's tests/heap_reuse.rs: rounds of eight threads that allocate, free locally, hand blocks to another thread and exit, some allocating from their thread-local destructors) | unit |
 | FR14 | `out_of_memory_ends_the_process_at_once` (slean-rt-core's tests/oom.rs: a child limited to 1 GiB of data asks for 4 GiB through the runtime's Rust allocator) | unit |
+| FR15 | `cerr_writes_flush_stdout_first` (slean-rt-core's tests/cerr_order.rs: a line buffered in the C library's stdout, then INTERNAL PANIC, both streams into one pipe) | unit |
 
 ## Decision log
 

@@ -339,7 +339,7 @@ pub unsafe extern "C-unwind" fn lean_io_result_show_error(r: b_lean_obj_arg) {
         let mut msg = b"uncaught exception: ".to_vec();
         msg.extend_from_slice(lean_string_bytes(s));
         msg.push(b'\n');
-        crate::object::raw_stderr(&msg);
+        crate::object::cerr(&msg);
         lean_dec(s);
     }
 }

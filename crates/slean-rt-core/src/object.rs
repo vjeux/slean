@@ -44,9 +44,18 @@ pub(crate) fn raw_stderr(bytes: &[u8]) {
     let _ = std::io::stderr().write_all(bytes);
 }
 
+/// Writes `bytes` as Lean's runtime writes to `std::cerr`: the C library's `stdout` flushed first
+/// (`std::cerr` is tied to `std::cout`, which shares `stdout`'s buffer), so output merged from both
+/// streams keeps the order of the writes (spec 010 FR15: under `-Dprofiler=true` the cumulative
+/// profiling times came before every buffered "took" line of stdout).
+pub(crate) fn cerr(bytes: &[u8]) {
+    crate::io::flush_std_streams();
+    raw_stderr(bytes);
+}
+
 /// `lean_internal_panic` as a Rust function (usable without the `abi` feature).
 pub fn internal_panic(msg: &[u8]) -> ! {
-    raw_stderr(b"INTERNAL PANIC: ");
+    cerr(b"INTERNAL PANIC: ");
     raw_stderr(msg);
     raw_stderr(b"\n");
     abort_on_panic();
