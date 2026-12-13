@@ -290,6 +290,27 @@ pub fn unseal<'a>(bytes: &'a [u8], key: &[u8; 32]) -> Result<&'a [u8], String> {
     Ok(body)
 }
 
+/// An image file is used only when its owner is `euid` and neither its group nor others may write
+/// it: the image is mapped copy-on-write, so a write after its authentication by anyone who may
+/// write the file would show in the mapping (a file in a shared directory owned by someone else,
+/// even a byte-for-byte copy of a valid image, is refused).
+pub fn writable_only_by_owner(meta: &std::fs::Metadata, euid: u32) -> Result<(), String> {
+    use std::os::unix::fs::MetadataExt;
+    if meta.uid() != euid {
+        return Err(format!(
+            "the image is owned by uid {}, not this user",
+            meta.uid()
+        ));
+    }
+    if meta.mode() & 0o022 != 0 {
+        return Err(format!(
+            "others may write the image (mode {:o})",
+            meta.mode() & 0o777
+        ));
+    }
+    Ok(())
+}
+
 /// Whether `name` may be a closure's code: an exported Lean function's C name.
 pub fn is_code_name(name: &str) -> bool {
     name.len() > 2

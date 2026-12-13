@@ -704,7 +704,8 @@ fn reseal(path: &Path, f: impl FnOnce(&mut Vec<u8>)) {
 
 /// spec 003 FR14: an image changed after its save is refused (the import falls back to Lean's):
 /// a changed or missing MAC; and, even resealed with the key, a closure pointed at other code or a
-/// code table that names another function or no Lean function at all.
+/// code table that names another function or no Lean function at all; an image others may write
+/// (mapped copy-on-write, a later write would show in the mapping) or owned by another user.
 #[test]
 fn tampered_images_are_refused() {
     init();
@@ -771,6 +772,25 @@ fn tampered_images_are_refused() {
         std::fs::write(&p, &b).unwrap();
         assert!(!loads(&p), "an object of an unknown kind, the MAC as saved");
 
+        let p = fresh("mode.img");
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o620)).unwrap();
+            assert!(!loads(&p), "an image its group may write");
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o600)).unwrap();
+            assert!(loads(&p), "the same image, only its owner may write");
+        }
+        let meta = std::fs::metadata(&path).unwrap();
+        let me = std::os::unix::fs::MetadataExt::uid(&meta);
+        assert!(verify::writable_only_by_owner(&meta, me).is_ok());
+        assert!(
+            verify::writable_only_by_owner(&meta, me + 1).is_err(),
+            "another user's image"
+        );
         assert!(loads(&path), "the untouched image still loads");
         lean_dec(orig);
         std::fs::remove_dir_all(&dir).unwrap();

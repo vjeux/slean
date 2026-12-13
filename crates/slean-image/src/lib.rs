@@ -824,7 +824,17 @@ pub unsafe fn save_image(
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
         let tmp = path.with_extension(format!("tmp.{}", std::process::id()));
-        let written = std::fs::File::create(&tmp).and_then(|mut f| {
+        // spec 003 FR14: only this user may write it (a load refuses an image others may write)
+        let written = {
+            use std::os::unix::fs::OpenOptionsExt;
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .mode(0o600)
+                .open(&tmp)
+        }
+        .and_then(|mut f| {
             f.write_all(&bytes)?;
             f.sync_data()
         });
@@ -879,6 +889,9 @@ pub unsafe fn load_image_why(
         let meta = file
             .metadata()
             .map_err(|e| format!("{}: {e}", path.display()))?;
+        // The image is mapped copy-on-write: a write to the file after it is authenticated would
+        // show in the mapping. Only this user may write it (its owner, not writable by others).
+        verify::writable_only_by_owner(&meta, libc::geteuid())?;
         let (body_len, names) = verify::open_sealed(&file, meta.len(), &key)?;
         drop(file);
         // the file that was authenticated: the reader must map that one (not a replacement), unchanged
