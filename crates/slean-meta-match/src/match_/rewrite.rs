@@ -25,9 +25,15 @@ crate::name! {
     BOOL_FALSE = "Bool.false",
     BOOL_COND_POS = "Bool.cond_pos",
     BOOL_COND_NEG = "Bool.cond_neg",
-    PSUM_CASES_ON = "PSum.casesOn",
-    PSIGMA_CASES_ON = "PSigma.casesOn",
-    MATCH_DEBUG = "Meta.Match.debug",
+}
+
+// Read by rwMatcher's v4.36 body only (v4.37 forwards it).
+slean_version::if_lt_4_37! {
+    crate::name! {
+        PSUM_CASES_ON = "PSum.casesOn",
+        PSIGMA_CASES_ON = "PSigma.casesOn",
+        MATCH_DEBUG = "Meta.Match.debug",
+    }
 }
 
 fn result(expr: Expr, proof: Option<Expr>) -> SimpResult {
@@ -136,6 +142,7 @@ pub fn rw_if_with(m: &mut MetaM<'_>, hc: &Expr, e: &Expr) -> R<SimpResult> {
     Ok(result(e.clone(), None))
 }
 
+slean_version::if_lt_4_37! {
 /// `x <|> y` in `MetaM` (`Meta.orElse`).
 fn or_else<T>(
     m: &mut MetaM<'_>,
@@ -152,11 +159,15 @@ fn or_else<T>(
         }
     }
 }
+}
 
+slean_version::if_lt_4_37! {
 fn goals_msg(hs: &[MVarId]) -> lean_types::lean::message::MessageData {
     of_list(list(hs.iter().map(of_goal).collect()))
 }
+}
 
+slean_version::if_lt_4_37! {
 /// The body of `rwMatcher`'s `try`.
 fn rw_matcher_core(
     m: &mut MetaM<'_>,
@@ -320,10 +331,23 @@ fn rw_matcher_core(
         "",
     )
 }
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `rwMatcher altIdx e`: v4.37's compiled original (its port is held there).
+        fn rw_matcher_v437(m: &mut MetaM<'_>, alt_idx0: lean_obj::Nat, e1: Expr) -> core::result::Result<SimpResult, lean_types::lean::exception::Exception> = "l_Lean_Meta_rwMatcher"(alt_idx0, e1, m..4);
+    }
+}
 
 /// `rwMatcher altIdx e`: the matcher application `e` rewritten with the congruence equation of
 /// its alternative `altIdx`, or `e` unchanged without a proof.
 pub fn rw_matcher(m: &mut MetaM<'_>, alt_idx: usize, e: &Expr) -> R<SimpResult> {
+    // Held on v4.37 (it also resolves an `Eq` hypothesis where the matcher equation needs `HEq`):
+    // Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        rw_matcher_v437(m, lean_obj::Nat::small(alt_idx), e.clone())
+    } else {{
     if is_app_of(e, PSUM_CASES_ON.get()) || is_app_of(e, PSIGMA_CASES_ON.get()) {
         let mut e = e.clone();
         loop {
@@ -381,6 +405,7 @@ pub fn rw_matcher(m: &mut MetaM<'_>, alt_idx: usize, e: &Expr) -> R<SimpResult> 
             Ok(result(e.clone(), None))
         },
     )
+    }})
 }
 
 /// The compiled entries.
