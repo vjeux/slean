@@ -225,7 +225,31 @@ pub(crate) fn build_project(
     }
     roots.sort();
     roots.dedup();
-    let mut search = vec![toolchain.join("lib/lean")];
+    // spec 038 FR2: a toolchain whose Lean core is `lib/lean/.store.slean` has no `.olean` files
+    // for it; the encoder reads module files, so the core is rebuilt from the store into a scratch
+    // directory under `out` first (byte for byte the files the release replaced), which stands
+    // for the toolchain's library in the search path (its first entry, as before).
+    let core_lib = toolchain.join("lib/lean");
+    let mut scratch_core = None;
+    let core_dir = if !core_lib.join("Init.olean").is_file()
+        && core_lib.join(slean_db::native::STORE_FILE).is_file()
+    {
+        let dir = out.join(".core-files");
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = core_lib.join(slean_db::native::STORE_FILE);
+        let s = store.display();
+        let enc = slean_db::values::of_path(&store)
+            .map_err(|e| format!("{s}: {e}"))?
+            .ok_or_else(|| format!("{s}: no value store"))?;
+        slean_db::values::decode(&enc)
+            .and_then(|d| d.hydrate(&dir))
+            .map_err(|e| format!("{s}: {e}"))?;
+        scratch_core = Some(dir.clone());
+        dir
+    } else {
+        core_lib
+    };
+    let mut search = vec![core_dir];
     search.extend(libs);
     let search = slean_olean::closure::SearchPath::new(search);
     let t = std::time::Instant::now();
@@ -271,6 +295,9 @@ pub(crate) fn build_project(
         }
     };
     let packed = slean_db::values::to_file(enc).map_err(|e| format!("{project}: {e}"))?;
+    if let Some(d) = scratch_core {
+        let _ = std::fs::remove_dir_all(d);
+    }
     std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
     let object = out.join(format!("{project}.slean"));
     std::fs::write(&object, &packed).map_err(|e| format!("{}: {e}", object.display()))?;
