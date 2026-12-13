@@ -21,6 +21,7 @@
 - **FR3 — Every rebuilt tool speaks `.slean` by default.** `leanchecker`, `leanexport`, `kcheck`, `leanir`, and `repl` (including `pickleTo` / `unpickle` state snapshots, spec 034) MUST read and write `.slean` natively by default, accepting `.olean` inputs or `--olean` when explicitly requested.
 - **FR4 — Proof-lazy `.slean` imports.** Reading a `.slean` module or store during `importModules` SHOULD materialize only interface objects (types, exposed definitions, tactics, environment extensions) into RAM and leave theorem proof bodies unloaded until demanded (kernel checking, `#print`, export).
 - **FR5 — Unified `slean-image` on `.slean`.** Import images (spec 011) MUST use `.slean`'s pointer-free container and object representation (local fast profile) rather than a separate raw-pointer `CompactedRegion` format, and MUST key their cache directly on `.slean` content IDs rather than `.olean` file paths and mtimes. Any warm-load latency delta against raw-pointer images MUST be measured and reported on `import Lean` and `import Mathlib` before retiring the raw-pointer image path.
+- **FR6 — Sound kernel-verified proof-term cache.** `.slean` MAY store a content-addressed proof-term cache mapping `(theorem_type_fp, proof_script_fp)` to a compressed pointer-free kernel proof term. On a cache hit during elaboration, `lean` skips tactic execution and proof elaboration and submits the cached proof term directly to `slean-kernel` (NbE) against the current theorem type; if `slean-kernel` rejects it for any reason, `lean` silently falls back to normal tactic elaboration so soundness depends solely on the kernel (vjeux, Dec 13, 2026).
 
 ## Verification plan
 
@@ -31,6 +32,7 @@
 | FR3 | TODO: `leanchecker`, `leanexport`, `kcheck`, `leanir`, and `repl` pickle tests running over `.slean` inputs/outputs with zero `.olean` files present | integration |
 | FR4 | TODO: `import Mathlib` memory measurement confirming proof bodies stay unloaded until demanded | integration |
 | FR5 | TODO: `slean-image` save/hit tests over `.slean`-format images + `import Lean` and `import Mathlib` warm-load A/B vs stock | unit, integration |
+| FR6 | TODO: unit and integration tests confirming cached proof terms bypass tactic elaboration, pass `slean-kernel`, and fall back cleanly to elaboration when stale or tampered | unit, integration |
 
 ## Decision log
 
