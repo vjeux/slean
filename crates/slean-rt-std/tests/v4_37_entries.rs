@@ -497,3 +497,27 @@ pub unsafe extern "C-unwind" fn lean_stream_of_handle(
 ) -> *mut slean_rt::lean::lean_object {
     h
 }
+
+/// spec 036 FR3: v4.37 (uv/buffer.h) refuses a receive buffer of 4 GiB or more, as it does an empty
+/// one, before allocating anything.
+#[test]
+fn receive_buffers_of_4_gib_or_more_are_refused() {
+    use slean_rt::lean::*;
+    use slean_rt::uv::tcp::*;
+    init_runtime_and_tasks();
+    unsafe {
+        let r = lean_uv_tcp_new();
+        let sock = lean_io_result_get_value(r);
+        lean_inc(sock);
+        lean_dec(r);
+        let e = lean_uv_tcp_recv(sock, 0);
+        assert!(!lean_io_result_is_ok(e), "an empty buffer");
+        lean_dec(e);
+        if slean_version::LEAN_MINOR >= 37 {
+            let e = lean_uv_tcp_recv(sock, 1 << 33);
+            assert!(!lean_io_result_is_ok(e), "an 8 GiB buffer");
+            lean_dec(e);
+        }
+        lean_dec(sock);
+    }
+}
