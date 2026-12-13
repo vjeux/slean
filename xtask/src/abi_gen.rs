@@ -5,14 +5,18 @@ use lean_abi_gen::types::TypeDb;
 use slean_term::{ExprId, ExprView, Terms};
 use std::path::PathBuf;
 
-pub const USAGE: &str = "  abi-gen --calls [--prune | --all]
-      lean-calls (crates/lean-calls/src) from crates/lean-abi-gen/calls.txt and calls-aux.txt: only
-      the items crates/lean-abi-gen/calls-used.txt lists (spec 016 FR47). --prune rewrites that list
+pub const USAGE: &str = "  abi-gen --calls [--prune | --all] [--lean-version V]
+      lean-calls (crates/lean-calls/src for 4.36, target/lean-abi/<minor>/lean-calls/src for
+      other versions) from crates/lean-abi-gen/calls.txt and calls-aux.txt: only the items
+      crates/lean-abi-gen/calls-used.txt lists (spec 016 FR47). --prune rewrites that list
       first from what the workspace's Rust reaches, and drops the calls-aux.txt entries nothing
       reaches; --all generates every item.
-  abi-gen --stats TYPE...
-      Prints the layout data read from Lean v4.36.0's .olean files ($LEAN_SYSROOT) and the Rust
-      type of each field of the named types.
+  abi-gen --safe [--lean-version V]
+      Safe views (lean-types), lean-glue, and derived exports for Lean V (default 4.36.0);
+      non-4.36 versions write under target/lean-abi/<minor>/ so git status stays clean.
+  abi-gen --stats TYPE... [--lean-version V]
+      Prints the layout data read from Lean's .olean files ($LEAN_SYSROOT or elan's toolchain
+      for --lean-version) and the Rust type of each field of the named types.
   abi-gen --scan-symbols --mathlib <mathlib4 checkout> [--out porting/symbols]
       The symbol inventory (PORT-DESIGN.md 2): every symbol of Lean's implementation that other
       modules' compiled code references, from the IR of Init, Std, Lean, Lake ($LEAN_SYSROOT)
@@ -28,11 +32,91 @@ pub const USAGE: &str = "  abi-gen --calls [--prune | --all]
       every module of Init, Std, Lean and Lake.
 ";
 
+/// Resolve the Lean toolchain sysroot for `minor`: explicit `--lean-version` prefers elan's
+/// install of that version (unless `LEAN_SYSROOT` is set and no `--lean-version` was given).
+fn resolve_sysroot(
+    minor: slean_version::LeanMinor,
+    explicit_version: bool,
+) -> Result<PathBuf, String> {
+    if !explicit_version && let Some(env) = std::env::var_os("LEAN_SYSROOT") {
+        return Ok(PathBuf::from(env));
+    }
+    let elan = std::env::var_os("ELAN_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".elan")));
+    if let Some(elan) = elan {
+        for dir in minor.elan_toolchain_dirs() {
+            let p = elan.join("toolchains").join(dir);
+            if p.join("lib/lean").is_dir() {
+                return Ok(p);
+            }
+        }
+    }
+    if let Some(env) = std::env::var_os("LEAN_SYSROOT") {
+        return Ok(PathBuf::from(env));
+    }
+    Err(format!(
+        "no Lean {} toolchain found in elan ({:?}); install with `elan toolchain install leanprover/lean4:v{}` or set LEAN_SYSROOT",
+        minor.default_version_str(),
+        minor.elan_toolchain_dirs(),
+        minor.default_version_str()
+    ))
+}
+
+fn abi_out_dir(minor: slean_version::LeanMinor) -> PathBuf {
+    PathBuf::from("target/lean-abi").join(minor.minor_str())
+}
+
+fn write_abi_stamp(
+    minor: slean_version::LeanMinor,
+    sysroot: &std::path::Path,
+) -> Result<(), String> {
+    let dir = abi_out_dir(minor);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let stamp = dir.join("stamp.txt");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    std::fs::write(
+        &stamp,
+        format!(
+            "minor={}\nsysroot={}\nunix={now}\n",
+            minor.minor_str(),
+            sysroot.display()
+        ),
+    )
+    .map_err(|e| format!("{}: {e}", stamp.display()))
+}
+
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args: Vec<String> = args.collect();
-    let sysroot = PathBuf::from(
-        std::env::var_os("LEAN_SYSROOT").ok_or("set LEAN_SYSROOT to Lean v4.36.0's toolchain")?,
-    );
+    let raw: Vec<String> = args.collect();
+    let mut args = Vec::with_capacity(raw.len());
+    let mut lean_version_flag: Option<String> = None;
+    let mut i = 0;
+    while i < raw.len() {
+        if raw[i] == "--lean-version" {
+            let v = raw
+                .get(i + 1)
+                .ok_or("--lean-version requires a version (e.g. 4.35.0)")?;
+            lean_version_flag = Some(v.clone());
+            i += 2;
+            continue;
+        }
+        if let Some(v) = raw[i].strip_prefix("--lean-version=") {
+            lean_version_flag = Some(v.to_string());
+            i += 1;
+            continue;
+        }
+        args.push(raw[i].clone());
+        i += 1;
+    }
+    let explicit_version = lean_version_flag.is_some();
+    let minor = match lean_version_flag.as_deref() {
+        Some(v) => slean_version::LeanMinor::parse(v)?,
+        None => slean_version::LeanMinor::V4_36,
+    };
+    let sysroot = resolve_sysroot(minor, explicit_version)?;
     if args.iter().any(|a| a == "--scan-symbols") {
         return scan_symbols(&args, &sysroot);
     }
@@ -42,8 +126,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if args.iter().any(|a| a == "--check-init-order") {
         return check_init_order(&args, &sysroot);
     }
-    if args.iter().any(|a| a == "--safe") {
-        return safe_views(&sysroot);
+    let do_safe = args.iter().any(|a| a == "--safe");
+    let do_calls = args.iter().any(|a| a == "--calls");
+    if do_safe || do_calls {
+        if do_safe {
+            safe_views(&sysroot, minor)?;
+        }
+        if do_calls {
+            write_calls(&sysroot, &args, minor)?;
+        }
+        return Ok(());
     }
     if args.iter().any(|a| a == "--skeleton") {
         let search = vec![sysroot.join("lib").join("lean")];
@@ -181,9 +273,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if args.iter().any(|a| a == "--exports") {
         return write_exports(&args);
-    }
-    if args.iter().any(|a| a == "--calls") {
-        return write_calls(&sysroot, &args);
     }
     if args.iter().any(|a| a == "--sig") {
         let search = vec![sysroot.join("lib").join("lean")];
@@ -1591,8 +1680,13 @@ fn write_exports(args: &[String]) -> Result<(), String> {
 /// `crates/lean-abi-gen/calls.txt`, `src/<module path>.rs` with its compiled declarations as one
 /// `lean_obj::import!` (`calls::skeleton::module_imports`), at the module paths of lean-types;
 /// parent modules' files hold `pub mod` lines only.
-fn write_calls(sysroot: &std::path::Path, args: &[String]) -> Result<(), String> {
+fn write_calls(
+    sysroot: &std::path::Path,
+    args: &[String],
+    minor: slean_version::LeanMinor,
+) -> Result<(), String> {
     use std::collections::{BTreeMap, BTreeSet};
+    let is_default = minor.is_default();
     let list =
         std::fs::read_to_string("crates/lean-abi-gen/calls.txt").map_err(|e| e.to_string())?;
     let modules: Vec<&str> = list
@@ -1605,7 +1699,7 @@ fn write_calls(sysroot: &std::path::Path, args: &[String]) -> Result<(), String>
     // every item (as does a checkout without the list).
     let used_file = std::path::Path::new("crates/lean-abi-gen/calls-used.txt");
     let all = args.iter().any(|a| a == "--all");
-    let prune = !all && args.iter().any(|a| a == "--prune");
+    let prune = is_default && !all && args.iter().any(|a| a == "--prune");
     let usage = prune.then(|| crate::calls_usage::workspace(std::path::Path::new(".")));
     let listed: Option<BTreeSet<String>> = if all || prune {
         None
@@ -1623,17 +1717,26 @@ fn write_calls(sysroot: &std::path::Path, args: &[String]) -> Result<(), String>
     let search = vec![sysroot.join("lib").join("lean")];
     let mut tdb = TypeDb::load(&search[0])?;
     let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
-    let env = slean_ir::fileenv::FileEnv::open_modules(
-        &["Init", "Std", "Lean", "Lake", "LeanExport"].map(slean_ir::name::Name::from_dotted),
-        &search,
-    )?;
+    let env_roots: Vec<slean_ir::name::Name> = ["Init", "Std", "Lean", "Lake", "LeanExport"]
+        .into_iter()
+        .filter(|r| {
+            search[0].join(format!("{r}.ir")).is_file()
+                || search[0].join(format!("{r}.olean")).is_file()
+        })
+        .map(slean_ir::name::Name::from_dotted)
+        .collect();
+    let env = slean_ir::fileenv::FileEnv::open_modules(&env_roots, &search)?;
     let mut st = slean_term::Local::new(tdb.db.terms());
-    let root = PathBuf::from("crates/lean-calls/src");
+    let root = if is_default {
+        PathBuf::from("crates/lean-calls/src")
+    } else {
+        abi_out_dir(minor).join("lean-calls/src")
+    };
     // Each module's items, and the children of every module path (all generated before the old
     // files are removed, so a failure leaves them in place).
     let mut items: BTreeMap<Vec<String>, String> = BTreeMap::new();
     let mut children: BTreeMap<Vec<String>, BTreeSet<String>> = BTreeMap::new();
-    let (mut functions, mut skipped) = (0, 0);
+    let (mut functions, mut skipped, mut missing_modules) = (0, 0, 0);
     // lean.h's `static inline` functions have no symbol: externs implemented by one are skipped.
     let lean_h = search[0]
         .parent()
@@ -1644,7 +1747,14 @@ fn write_calls(sysroot: &std::path::Path, args: &[String]) -> Result<(), String>
         &std::fs::read_to_string(&lean_h).map_err(|e| format!("{}: {e}", lean_h.display()))?,
     );
     for m in &modules {
-        let ir = lean_abi_gen::calls::module_ir(&search, m)?;
+        let ir = match lean_abi_gen::calls::module_ir(&search, m) {
+            Ok(ir) => ir,
+            Err(_) if !is_default => {
+                missing_modules += 1;
+                continue;
+            }
+            Err(e) => return Err(e),
+        };
         // spec 016 FR26: the imports of the modules being ported (not `Init`'s or `Std`'s) get slots.
         lean_abi_gen::calls::skeleton::set_slot_module(
             !(m.starts_with("Init.") || m.starts_with("Std.")),
@@ -1713,19 +1823,26 @@ fn write_calls(sysroot: &std::path::Path, args: &[String]) -> Result<(), String>
             by_module.entry(l.module.clone()).or_default().push(l);
         }
         for (m, lines) in by_module {
-            let ir = lean_abi_gen::calls::module_ir(&search, &m)?;
+            let ir = match lean_abi_gen::calls::module_ir(&search, &m) {
+                Ok(ir) => ir,
+                Err(_) if !is_default => {
+                    missing_modules += 1;
+                    continue;
+                }
+                Err(e) => return Err(e),
+            };
             let mut block = String::new();
             for l in &lines {
-                let d = ir
-                    .decls
-                    .iter()
-                    .find(|d| d.name().to_string() == l.decl)
-                    .ok_or_else(|| {
-                        format!(
-                            "calls-aux.txt: {}: not a compiled declaration of {m}",
-                            l.decl
-                        )
-                    })?;
+                let Some(d) = ir.decls.iter().find(|d| d.name().to_string() == l.decl) else {
+                    if !is_default {
+                        skipped += 1;
+                        continue;
+                    }
+                    return Err(format!(
+                        "calls-aux.txt: {}: not a compiled declaration of {m}",
+                        l.decl
+                    ));
+                };
                 let symbol = env
                     .export_name(d.name())
                     .unwrap_or_else(|| env.symbol_stem(d.name()));
@@ -1734,13 +1851,19 @@ fn write_calls(sysroot: &std::path::Path, args: &[String]) -> Result<(), String>
                     .iter()
                     .map(|p| (p.ty.clone(), p.borrow))
                     .collect();
-                block.push_str(&lean_abi_gen::calls::aux::aux_item(
-                    l,
-                    &symbol,
-                    &params,
-                    d.result_type(),
-                )?);
-                functions += 1;
+                match lean_abi_gen::calls::aux::aux_item(l, &symbol, &params, d.result_type()) {
+                    Ok(item) => {
+                        block.push_str(&item);
+                        functions += 1;
+                    }
+                    Err(_) if !is_default => {
+                        skipped += 1;
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+            if block.is_empty() {
+                continue;
             }
             let path: Vec<String> = lean_abi_gen::types::module_path(&m)
                 .split("::")
@@ -1787,13 +1910,25 @@ fn write_calls(sysroot: &std::path::Path, args: &[String]) -> Result<(), String>
         std::fs::create_dir_all(file.parent().unwrap()).map_err(|e| e.to_string())?;
         std::fs::write(&file, text).map_err(|e| e.to_string())?;
     }
-    let mut mods = String::from(
-        "//! Calls into compiled Lean (SAFETY.md tier 2): for each module of\n//! `crates/lean-abi-gen/calls.txt`, the compiled declarations the workspace reaches\n//! (`crates/lean-abi-gen/calls-used.txt`, spec 016 FR47) as safe functions, at the module\n//! paths of lean-types (`lean_calls::lean::meta::infer_type::infer_type`). Every file is\n//! generated by `cargo xtask abi-gen --calls` and holds `lean_obj::import!` invocations only.\n\n",
-    );
-    for k in children.get(&Vec::new()).into_iter().flatten() {
-        mods.push_str(&format!("pub mod {k};\n"));
+    if is_default {
+        let mut mods = String::from(
+            "//! Calls into compiled Lean (SAFETY.md tier 2): for each module of\n//! `crates/lean-abi-gen/calls.txt`, the compiled declarations the workspace reaches\n//! (`crates/lean-abi-gen/calls-used.txt`, spec 016 FR47) as safe functions, at the module\n//! paths of lean-types (`lean_calls::lean::meta::infer_type::infer_type`). Every file is\n//! generated by `cargo xtask abi-gen --calls` and holds `lean_obj::import!` invocations only.\n\n",
+        );
+        for k in children.get(&Vec::new()).into_iter().flatten() {
+            mods.push_str(&format!(
+                "#[cfg(not(slean_non_default_abi))]\npub mod {k};\n"
+            ));
+        }
+        mods.push_str("slean_version::lean_calls_non_default_abi_mods!();\n");
+        std::fs::write(root.join("lib.rs"), mods).map_err(|e| e.to_string())?;
+    } else {
+        let mut mods = String::from(header);
+        for k in children.get(&Vec::new()).into_iter().flatten() {
+            mods.push_str(&format!("pub mod {k};\n"));
+        }
+        std::fs::write(root.join("mod.rs"), mods).map_err(|e| e.to_string())?;
+        write_abi_stamp(minor, sysroot)?;
     }
-    std::fs::write(root.join("lib.rs"), mods).map_err(|e| e.to_string())?;
     if prune {
         let mut text = String::from(
             "# The lean-calls items the workspace's Rust reaches, one `<module path>::<item>` per line:\n# `cargo xtask abi-gen --calls` generates only these (spec 016 FR47). Rewritten by\n# `cargo xtask abi-gen --calls --prune`; add a line (or rerun it) for a new call.\n",
@@ -1810,8 +1945,10 @@ fn write_calls(sysroot: &std::path::Path, args: &[String]) -> Result<(), String>
         );
     }
     eprintln!(
-        "abi-gen: lean-calls: {} modules, {functions} imports, {skipped} skipped",
-        modules.len()
+        "abi-gen: lean-calls ({}): {} modules, {functions} imports, {skipped} skipped, {missing_modules} absent in this Lean version -> {}",
+        minor.minor_str(),
+        modules.len(),
+        root.display()
     );
     Ok(())
 }
@@ -2470,8 +2607,9 @@ pub fn registrations_report(
 /// `--safe`: the safe views of every Lean module into crates/lean-types/src/gen (SAFETY.md tier
 /// 3), with each module's kind markers in its `kinds` submodule, and the prelude bringing every
 /// `<T>Api` trait into scope.
-fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
+fn safe_views(sysroot: &std::path::Path, minor: slean_version::LeanMinor) -> Result<(), String> {
     let t0 = std::time::Instant::now();
+    let is_default = minor.is_default();
     let lib = sysroot.join("lib").join("lean");
     let mut tdb = TypeDb::load(&lib)?;
     // The instances Lean's deriving handlers generated, which lean-derive derives (spec 002 FR17).
@@ -2497,15 +2635,22 @@ fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
         .collect();
     if !unknown.is_empty() {
         unknown.sort();
-        return Err(format!(
-            "abi-gen --safe: {} names no object field of a structure with a safe view: {}",
-            updates_file.display(),
-            unknown
-                .iter()
-                .map(|u| u.as_str())
-                .collect::<Vec<_>>()
-                .join(", ")
-        ));
+        let list = unknown
+            .iter()
+            .map(|u| u.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        if is_default {
+            return Err(format!(
+                "abi-gen --safe: {} names no object field of a structure with a safe view: {list}",
+                updates_file.display()
+            ));
+        }
+        eprintln!(
+            "abi-gen --safe ({}): skipping {} updates.txt entries absent in this Lean version: {list}",
+            minor.minor_str(),
+            unknown.len()
+        );
     }
     let mut code = views.files.clone();
     let derived = derived_hash_eq(&tdb, &lib, &markers, &mut code)?;
@@ -2524,7 +2669,20 @@ fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
             "\n#[cfg(feature = \"lake\")]\npub mod lake;\n",
         );
     }
-    let out = PathBuf::from("crates/lean-types/src/gen");
+    let (out, prelude_path, glue_dir) = if is_default {
+        (
+            PathBuf::from("crates/lean-types/src/gen"),
+            PathBuf::from("crates/lean-types/src/prelude.rs"),
+            PathBuf::from("crates/lean-glue/src"),
+        )
+    } else {
+        let base = abi_out_dir(minor);
+        (
+            base.join("lean-types/gen"),
+            base.join("lean-types/prelude.rs"),
+            base.join("lean-glue"),
+        )
+    };
     if out.exists() {
         std::fs::remove_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
     }
@@ -2554,7 +2712,8 @@ fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
             }
         }
     }
-    std::fs::write("crates/lean-types/src/prelude.rs", prelude).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(prelude_path.parent().unwrap()).map_err(|e| e.to_string())?;
+    std::fs::write(&prelude_path, prelude).map_err(|e| e.to_string())?;
     // The glue: computed-field constructors (`_override`) and the globals lean-types reads.
     let header =
         "// Generated by `cargo xtask abi-gen --safe` (crates/lean-abi-gen); do not edit.\n";
@@ -2565,11 +2724,12 @@ fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
         glue_fns.into_iter().map(|(_, l)| l).collect::<String>(),
         glue_globals.into_iter().map(|(_, l)| l).collect::<String>()
     );
-    std::fs::write("crates/lean-glue/src/overrides.rs", overrides).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&glue_dir).map_err(|e| e.to_string())?;
+    std::fs::write(glue_dir.join("overrides.rs"), overrides).map_err(|e| e.to_string())?;
     let globals = format!(
         "{header}//! Globals of compiled Lean that lean-types reads.\n\nlean_obj::global! {{\n    /// `Lean.interruptExceptionId` (an `InternalExceptionId`, represented by its index).\n    pub static INTERRUPT_EXCEPTION_ID: lean_obj::Obj = \"l_Lean_interruptExceptionId\";\n    /// `Lean.LocalContext.empty`.\n    pub static LOCAL_CONTEXT_EMPTY: lean_obj::Obj = \"l_Lean_LocalContext_empty\";\n    /// `Lean.eagerReflBoolTrue` (an `Expr`).\n    pub static EAGER_REFL_BOOL_TRUE: lean_obj::Obj = \"l_Lean_eagerReflBoolTrue\";\n}}\n"
     );
-    std::fs::write("crates/lean-glue/src/globals.rs", globals).map_err(|e| e.to_string())?;
+    std::fs::write(glue_dir.join("globals.rs"), globals).map_err(|e| e.to_string())?;
     // Lean's Hashable/BEq instances of the key types (spec 026 FR8), for lean-types' HashEq impls.
     let instances = format!(
         "{header}//! Lean's `Hashable` and `BEq` instances that lean-types' `HashEq` impls call (spec 026 FR8).\n\nlean_obj::import! {{\n{}}}\n",
@@ -2598,22 +2758,28 @@ fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
         .collect::<String>()
             + &derived
     );
-    std::fs::write("crates/lean-glue/src/instances.rs", instances).map_err(|e| e.to_string())?;
-    let status = std::process::Command::new("cargo")
-        .args(["fmt", "-p", "lean-types", "-p", "lean-glue"])
-        .status()
-        .map_err(|e| format!("cargo fmt: {e}"))?;
-    if !status.success() {
-        return Err("cargo fmt -p lean-types failed".into());
+    std::fs::write(glue_dir.join("instances.rs"), instances).map_err(|e| e.to_string())?;
+    if is_default {
+        let status = std::process::Command::new("cargo")
+            .args(["fmt", "-p", "lean-types", "-p", "lean-glue"])
+            .status()
+            .map_err(|e| format!("cargo fmt: {e}"))?;
+        if !status.success() {
+            return Err("cargo fmt -p lean-types failed".into());
+        }
     }
     eprintln!(
-        "abi-gen --safe: {} types in {} files ({lines} lines before formatting) under {} in {:.1} s",
+        "abi-gen --safe ({}): {} types in {} files ({lines} lines before formatting) under {} in {:.1} s",
+        minor.minor_str(),
         views.types,
         files.len(),
         out.display(),
         t0.elapsed().as_secs_f64()
     );
-    derived_exports(&tdb, &lib)?;
+    derived_exports(&tdb, &lib, minor)?;
+    if !is_default {
+        write_abi_stamp(minor, sysroot)?;
+    }
     Ok(())
 }
 
@@ -2675,7 +2841,12 @@ fn fr17_violations(
         .collect()
 }
 
-fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
+fn derived_exports(
+    tdb: &TypeDb,
+    lib: &std::path::Path,
+    minor: slean_version::LeanMinor,
+) -> Result<(), String> {
+    let is_default = minor.is_default();
     {
         let skipped = tdb.inhabited_skipped.lock().expect("inhabited");
         if !skipped.is_empty() {
@@ -2778,10 +2949,17 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
     let derived_decls = fr17_derived_decls(tdb.derived_fns.keys().map(|s| s.as_str()));
     let violations = fr17_violations(&hand_entries, &derived_decls);
     if !violations.is_empty() {
-        return Err(format!(
-            "spec 002 FR17: derived instances are never hand-ported (lean-derive generates them, or they stay compiled until it covers their type); remove these hand-written ports.txt entries:\n  {}",
-            violations.join("\n  ")
-        ));
+        if is_default {
+            return Err(format!(
+                "spec 002 FR17: derived instances are never hand-ported (lean-derive generates them, or they stay compiled until it covers their type); remove these hand-written ports.txt entries:\n  {}",
+                violations.join("\n  ")
+            ));
+        }
+        eprintln!(
+            "abi-gen --safe ({}): ignoring {} FR17 hand/derived overlaps from v4.36 ports.txt",
+            minor.minor_str(),
+            violations.len()
+        );
     }
     // A module a crate's exports already define is that crate's (another crate defining it too
     // would duplicate its forwards).
@@ -2870,7 +3048,9 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
         .collect();
     for c in &needed {
         if !derived_crates.contains(c) {
-            add_derived_module(c)?;
+            if is_default {
+                add_derived_module(c)?;
+            }
             derived_crates.push(c.clone());
         }
     }
@@ -4300,21 +4480,24 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
             text.push_str(&block);
         }
     }
-    for c in &derived_crates {
-        let path = PathBuf::from(format!("crates/{c}/derived-left-out.txt"));
-        match left_out.get_mut(c) {
-            Some(names) => {
-                names.sort();
-                names.dedup();
-                let text = format!(
-                    "# Generated by `cargo xtask abi-gen --safe`; do not edit. Derived `Inhabited` defaults whose\n# kernel values have no Rust translation (closures, recursors, platform paths), and their\n# instance objects (spec 002 FR17): spec 016 FR46 generates them from their IR, closures over\n# the lambdas lean-derive writes.\n{}\n",
-                    names.join("\n")
-                );
-                std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
-            }
-            None => {
-                if path.exists() {
-                    std::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    if is_default {
+        for c in &derived_crates {
+            let path = PathBuf::from(format!("crates/{c}/derived-left-out.txt"));
+            match left_out.get_mut(c) {
+                Some(names) => {
+                    names.sort();
+                    names.dedup();
+                    let text = format!(
+                        "# Generated by `cargo xtask abi-gen --safe`; do not edit. Derived `Inhabited` defaults whose\n# kernel values have no Rust translation (closures, recursors, platform paths), and their\n# instance objects (spec 002 FR17): spec 016 FR46 generates them from their IR, closures over\n# the lambdas lean-derive writes.\n{}\n",
+                        names.join("\n")
+                    );
+                    std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+                }
+                None => {
+                    if path.exists() {
+                        std::fs::remove_file(&path)
+                            .map_err(|e| format!("{}: {e}", path.display()))?;
+                    }
                 }
             }
         }
@@ -4329,6 +4512,25 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
                 1,
             );
         }
+    }
+    if !is_default {
+        let derived_dir = abi_out_dir(minor).join("derived");
+        std::fs::create_dir_all(&derived_dir)
+            .map_err(|e| format!("{}: {e}", derived_dir.display()))?;
+        for c in derived_crates.iter().map(|s| s.as_str()) {
+            let out = derived_dir.join(format!("{c}.rs"));
+            // Leaf files included via `slean_version::abi_leaf_mod!` cannot carry inner `//!`
+            // doc comments.
+            let body = code[c].replace("\n//! ", "\n// ");
+            std::fs::write(&out, body).map_err(|e| format!("{}: {e}", out.display()))?;
+            eprintln!(
+                "abi-gen --safe ({}): {} derived instance functions -> {}",
+                minor.minor_str(),
+                entries[c].len(),
+                out.display()
+            );
+        }
+        return Ok(());
     }
     // spec 016 FR22: a module whose computed constants all have Rust (a derived entry, a hand
     // port, a generated constant) interprets nothing at init, so its derived globals are not held

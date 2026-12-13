@@ -19,13 +19,16 @@ pub mod derive_hand;
 pub mod derive_rpc;
 pub mod exception;
 pub mod expr_data;
+#[cfg(not(slean_non_default_abi))]
 #[allow(clippy::all, non_camel_case_types, non_snake_case, unused_imports)]
 #[path = "gen/mod.rs"]
 pub mod generated;
 pub mod globals;
 pub mod hash_eq;
 pub mod monad;
+#[cfg(not(slean_non_default_abi))]
 pub mod prelude;
+slean_version::lean_types_non_default_abi_mods!();
 
 pub use containers::{
     Boxed, BoxedApi, BoxedScalar, ByteArray, Float32Array, FloatArray, List, ListApi, Option,

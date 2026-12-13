@@ -529,8 +529,39 @@ impl Decoder {
         Ok(entries)
     }
 
-    /// `Decl`: `fdecl` (0) has fields `[f, xs, type, body, info]` with `DeclInfo` fields
-    /// `[sorryDep?, maxJp, maxVar]`; `extern` (1) has `[f, xs, type, ext]`.
+    /// Decode `DeclInfo`:
+    /// - Lean <= v4.35: unboxed 1-field structure (`sorryDep? : Option Name`), represented directly
+    ///   as `Option.none` (`box(0)`) or `Option.some` (tag 1, 1 obj).
+    /// - Lean >= v4.36: boxed 3-field structure (tag 0, 3 objs `[sorryDep?, maxJp, maxVar]`).
+    fn decl_info_sorry_dep<V: View>(&mut self, info: V) -> Result<Option<Name>> {
+        if info.is_scalar() || (info.tag()? == 1 && info.num_objs()? == 1) {
+            self.option_name(info)
+        } else {
+            self.option_name(info.field(0)?)
+        }
+    }
+
+    fn decl_info<V: View>(&mut self, info: V, params: &[Param], body: &FnBody) -> Result<DeclInfo> {
+        if info.is_scalar() || (info.tag()? == 1 && info.num_objs()? == 1) {
+            let sorry_dep = self.option_name(info)?;
+            let (max_jp, max_var) = body_max_indices(params, body);
+            Ok(DeclInfo {
+                sorry_dep,
+                max_jp,
+                max_var,
+            })
+        } else {
+            Ok(DeclInfo {
+                sorry_dep: self.option_name(info.field(0)?)?,
+                max_jp: self.small(info.field(1)?, "maxJp")?,
+                max_var: self.small(info.field(2)?, "maxVar")?,
+            })
+        }
+    }
+
+    /// `Decl`: `fdecl` (0) has fields `[f, xs, type, body, info]` with `DeclInfo` either unboxed
+    /// `Option Name` (<= v4.35) or `[sorryDep?, maxJp, maxVar]` (>= v4.36); `extern` (1) has
+    /// `[f, xs, type, ext]`.
     /// The signature of a declaration, without decoding its body; `name`, when given, is its
     /// already known name.
     pub fn decl_signature<V: View>(&mut self, o: V, name: Option<Name>) -> Result<DeclSig> {
@@ -551,7 +582,7 @@ impl Decoder {
                     ty,
                     is_extern: false,
                     body_is_unreachable: body.is_scalar() && body.unbox() == 12,
-                    sorry_dep: self.option_name(info.field(0)?)?,
+                    sorry_dep: self.decl_info_sorry_dep(info)?,
                 })
             }
             1 => Ok(DeclSig {
@@ -573,12 +604,7 @@ impl Decoder {
         match o.tag()? {
             0 => {
                 let body = self.body(o.field(3)?)?;
-                let info = o.field(4)?;
-                let info = DeclInfo {
-                    sorry_dep: self.option_name(info.field(0)?)?,
-                    max_jp: self.small(info.field(1)?, "maxJp")?,
-                    max_var: self.small(info.field(2)?, "maxVar")?,
-                };
+                let info = self.decl_info(o.field(4)?, &params, &body)?;
                 Ok(Decl::Fdecl {
                     name,
                     params,
@@ -598,6 +624,35 @@ impl Decoder {
     }
 }
 
+/// Compute `(max_jp, max_var)` from an IR function's parameters and body (for <= v4.35 `DeclInfo`,
+/// which did not cache them in the `.ir` file).
+fn body_max_indices(params: &[Param], body: &FnBody) -> (u32, u32) {
+    fn walk(b: &FnBody, max_jp: &mut u32, max_var: &mut u32) {
+        for i in &b.instrs {
+            match i {
+                Instr::Vdecl(x, _, _) => *max_var = (*max_var).max(*x),
+                Instr::Jdecl(j, ps, v) => {
+                    *max_jp = (*max_jp).max(*j);
+                    for p in ps {
+                        *max_var = (*max_var).max(p.x);
+                    }
+                    walk(v, max_jp, max_var);
+                }
+                _ => {}
+            }
+        }
+        if let Terminal::Case { alts, .. } = &b.term {
+            for a in alts {
+                walk(a.body(), max_jp, max_var);
+            }
+        }
+    }
+    let mut max_jp = 0;
+    let mut max_var = params.iter().map(|p| p.x).max().unwrap_or(0);
+    walk(body, &mut max_jp, &mut max_var);
+    (max_jp, max_var)
+}
+
 /// The names of persistent name objects, by address, for every [`Decoder`] of the process: such
 /// objects are immortal (imported declarations' names live in mapped regions), so an address
 /// names the same object for the rest of the process, and each is decoded once instead of once
@@ -606,4 +661,139 @@ fn persistent_names() -> &'static std::sync::RwLock<crate::code::FxMap<usize, Na
     static C: std::sync::OnceLock<std::sync::RwLock<crate::code::FxMap<usize, Name>>> =
         std::sync::OnceLock::new();
     C.get_or_init(Default::default)
+}
+
+#[cfg(test)]
+mod decl_info_tests {
+    use super::*;
+
+    #[derive(Clone)]
+    enum Fake {
+        Scalar(usize),
+        Str(String),
+        Ctor { tag: u8, fields: Vec<Fake> },
+    }
+
+    #[derive(Clone, Copy)]
+    struct FakeRef<'a>(&'a Fake);
+
+    impl View for FakeRef<'_> {
+        fn is_scalar(self) -> bool {
+            matches!(self.0, Fake::Scalar(_))
+        }
+        fn unbox(self) -> usize {
+            match self.0 {
+                Fake::Scalar(n) => *n,
+                _ => 0,
+            }
+        }
+        fn addr(self) -> usize {
+            self.0 as *const Fake as usize
+        }
+        fn tag(self) -> Result<u8> {
+            match self.0 {
+                Fake::Ctor { tag, .. } => Ok(*tag),
+                _ => err("not a ctor"),
+            }
+        }
+        fn num_objs(self) -> Result<usize> {
+            match self.0 {
+                Fake::Ctor { fields, .. } => Ok(fields.len()),
+                _ => err("not a ctor"),
+            }
+        }
+        fn field(self, i: usize) -> Result<Self> {
+            match self.0 {
+                Fake::Ctor { fields, .. } => fields
+                    .get(i)
+                    .map(FakeRef)
+                    .ok_or_else(|| DecodeError("oob".into())),
+                _ => err("not a ctor"),
+            }
+        }
+        fn ctor_u8(self, _: usize) -> Result<u8> {
+            err("unused")
+        }
+        fn string(self) -> Result<String> {
+            match self.0 {
+                Fake::Str(s) => Ok(s.clone()),
+                _ => err("not a string"),
+            }
+        }
+        fn mpz_limbs(self) -> Result<Vec<u64>> {
+            err("unused")
+        }
+        fn array(self) -> Result<Vec<Self>> {
+            err("unused")
+        }
+    }
+
+    fn fake_name(s: &str) -> Fake {
+        Fake::Ctor {
+            tag: 1,
+            fields: vec![Fake::Scalar(0), Fake::Str(s.to_string())],
+        }
+    }
+
+    /// spec 036 FR3: `DeclInfo` decodes both <= v4.35 unboxed `Option Name` (recomputing
+    /// `max_jp`/`max_var` from params + body) and >= v4.36 boxed 3-field `[sorryDep?, maxJp, maxVar]`.
+    #[test]
+    fn decl_info_decodes_v435_unboxed_and_v436_boxed() {
+        let params = vec![Param {
+            x: 1,
+            borrow: false,
+            ty: IrType::Object,
+        }];
+        let body = FnBody {
+            instrs: vec![
+                Instr::Vdecl(
+                    5,
+                    IrType::Object,
+                    Expr::Lit(LitVal::Num(Nat::Small(0)), LitObj(0)),
+                ),
+                Instr::Jdecl(
+                    3,
+                    vec![Param {
+                        x: 7,
+                        borrow: false,
+                        ty: IrType::Object,
+                    }],
+                    FnBody {
+                        instrs: vec![],
+                        term: Terminal::Ret(Arg::Var(7)),
+                    },
+                ),
+            ],
+            term: Terminal::Jmp(3, vec![Arg::Var(5)]),
+        };
+        let mut d = Decoder::new();
+
+        // <= v4.35 unboxed Option.none -> box(0)
+        let v35_none = Fake::Scalar(0);
+        let info = d.decl_info(FakeRef(&v35_none), &params, &body).unwrap();
+        assert_eq!(info.sorry_dep, None);
+        assert_eq!(info.max_jp, 3);
+        assert_eq!(info.max_var, 7);
+        assert_eq!(d.decl_info_sorry_dep(FakeRef(&v35_none)).unwrap(), None);
+
+        // <= v4.35 unboxed Option.some name -> tag 1, 1 field
+        let v35_some = Fake::Ctor {
+            tag: 1,
+            fields: vec![fake_name("foo")],
+        };
+        let info = d.decl_info(FakeRef(&v35_some), &params, &body).unwrap();
+        assert_eq!(info.sorry_dep, Some(Name::from_dotted("foo")));
+        assert_eq!(info.max_jp, 3);
+        assert_eq!(info.max_var, 7);
+
+        // >= v4.36 boxed 3-field ctor -> tag 0, [Option Name, maxJp, maxVar]
+        let v36 = Fake::Ctor {
+            tag: 0,
+            fields: vec![v35_some, Fake::Scalar(11), Fake::Scalar(42)],
+        };
+        let info = d.decl_info(FakeRef(&v36), &params, &body).unwrap();
+        assert_eq!(info.sorry_dep, Some(Name::from_dotted("foo")));
+        assert_eq!(info.max_jp, 11);
+        assert_eq!(info.max_var, 42);
+    }
 }

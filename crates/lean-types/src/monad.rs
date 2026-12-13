@@ -422,22 +422,28 @@ pub type SimpM<'a> = ReaderLayer<
 /// `CanonM := ReaderT Canon.Context SymM` (`Lean/Meta/Sym/Canon.lean`, kernel-perf track):
 /// the context is a structure of one `Bool` (`insideType`), compiled unboxed (`u8`).
 pub type CanonM<'a> = lean_obj::monad::ScalarReaderLayer<u8, SymM<'a>>;
-/// `PolyM := ReaderT PolyConfig (OptionT SymM)` (`Lean/Meta/Sym/Arith/SafePoly.lean`, kernel-perf
-/// track): the `OptionT` layer adds no argument, its `Option` is the result.
-pub type PolyM<'a> = ReaderLayer<'a, meta::sym::arith::safe_poly::PolyConfig, SymM<'a>>;
+slean_version::if_ge_4_36! {
+    /// `PolyM := ReaderT PolyConfig (OptionT SymM)` (`Lean/Meta/Sym/Arith/SafePoly.lean`, kernel-perf
+    /// track): the `OptionT` layer adds no argument, its `Option` is the result.
+    pub type PolyM<'a> = ReaderLayer<'a, meta::sym::arith::safe_poly::PolyConfig, SymM<'a>>;
+}
 /// `DefEqM := ReaderT DefEqM.Context SymM` (`Lean/Meta/Sym/Pattern.lean`, kernel-perf track):
 /// `isDefEqMainImpl`, the `lean_sym_def_eq` export `isDefEqMain`'s `@[extern]` names.
 pub type DefEqM<'a> = ReaderLayer<'a, meta::sym::pattern::DefEqMContext, SymM<'a>>;
-/// `NormM := ReaderT NormM.Context (StateRefT NormM.State SymM)` (`Lean/Meta/Sym/Arith/Norm.lean`,
-/// kernel-perf track): the state's maps are keyed by pointer, so it is restored, not compared.
-pub type NormM<'a> =
-    Layer<'a, meta::sym::arith::norm::Context, meta::sym::arith::norm::State, SymM<'a>>;
+slean_version::if_ge_4_36! {
+    /// `NormM := ReaderT NormM.Context (StateRefT NormM.State SymM)` (`Lean/Meta/Sym/Arith/Norm.lean`,
+    /// kernel-perf track): the state's maps are keyed by pointer, so it is restored, not compared.
+    pub type NormM<'a> =
+        Layer<'a, meta::sym::arith::norm::Context, meta::sym::arith::norm::State, SymM<'a>>;
+}
 
 pub struct DSimpFamily;
 pub struct SimpFamily;
 pub struct CanonFamily;
-pub struct PolyFamily;
-pub struct NormFamily;
+slean_version::if_ge_4_36! {
+    pub struct PolyFamily;
+    pub struct NormFamily;
+}
 /// `ReifyM := ReaderT Context (StateRefT State Grind.GrindM)` (`Lean/Meta/Tactic/BVDecide/Reflect/Basic.lean`,
 /// kernel-perf track): the state's caches are keyed by pointer, so it is restored.
 pub type ReifyM<'a> = Layer<
@@ -449,14 +455,16 @@ pub type ReifyM<'a> = Layer<
 /// `LemmaM := StateRefT LemmaState ReifyM` (same file): pointer-keyed caches, restored.
 pub type LemmaM<'a> =
     StateLayer<'a, meta::tactic::bv_decide::reflect::basic::LemmaState, ReifyM<'a>>;
-/// `CegarM := ReaderT CegarM.Context (StateRefT CegarM.State LemmaM)`
-/// (`Lean/Meta/Tactic/BVDecide/Prover/Cegar/Basic.lean`): its state holds the solver, restored.
-pub type CegarM<'a> = Layer<
-    'a,
-    meta::tactic::bv_decide::prover::cegar::basic::Context,
-    meta::tactic::bv_decide::prover::cegar::basic::State,
-    LemmaM<'a>,
->;
+slean_version::if_ge_4_36! {
+    /// `CegarM := ReaderT CegarM.Context (StateRefT CegarM.State LemmaM)`
+    /// (`Lean/Meta/Tactic/BVDecide/Prover/Cegar/Basic.lean`): its state holds the solver, restored.
+    pub type CegarM<'a> = Layer<
+        'a,
+        meta::tactic::bv_decide::prover::cegar::basic::Context,
+        meta::tactic::bv_decide::prover::cegar::basic::State,
+        LemmaM<'a>,
+    >;
+}
 /// `SimprocM := StateRefT OpCache Sym.Simp.SimpM`
 /// (`Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean`, kernel-perf track): bv_decide's
 /// rewrite rules over the shared-operator cache.
@@ -483,11 +491,13 @@ impl lean_obj::closure::MonadFamily for SimpFamily {
 impl lean_obj::closure::MonadFamily for CanonFamily {
     type Handle<'a> = CanonM<'a>;
 }
-impl lean_obj::closure::MonadFamily for PolyFamily {
-    type Handle<'a> = PolyM<'a>;
-}
-impl lean_obj::closure::MonadFamily for NormFamily {
-    type Handle<'a> = NormM<'a>;
+slean_version::if_ge_4_36! {
+    impl lean_obj::closure::MonadFamily for PolyFamily {
+        type Handle<'a> = PolyM<'a>;
+    }
+    impl lean_obj::closure::MonadFamily for NormFamily {
+        type Handle<'a> = NormM<'a>;
+    }
 }
 
 impl lean_obj::closure::MonadFamily for SymFamily {
@@ -880,18 +890,20 @@ impl lean_obj::closure::MonadFamily for BelowDeclsFamily {
     type Handle<'a> = BelowDeclsM<'a>;
 }
 
-/// `WithPtrEq.M := ReaderT Context (StateRefT (Std.HashSet Expr) MetaM)`
-/// (`Lean/Compiler/LCNF/WithPtrEq.lean`; meta-match): the checked inductive applications.
-pub type WithPtrEqM<'a> = Layer<
-    'a,
-    crate::lean::compiler::lcnf::with_ptr_eq::Context,
-    crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr>,
-    MetaM<'a>,
->;
-/// [`WithPtrEqM`]'s family.
-pub struct WithPtrEqFamily;
-impl lean_obj::closure::MonadFamily for WithPtrEqFamily {
-    type Handle<'a> = WithPtrEqM<'a>;
+slean_version::if_ge_4_36! {
+    /// `WithPtrEq.M := ReaderT Context (StateRefT (Std.HashSet Expr) MetaM)`
+    /// (`Lean/Compiler/LCNF/WithPtrEq.lean`; meta-match): the checked inductive applications.
+    pub type WithPtrEqM<'a> = Layer<
+        'a,
+        crate::lean::compiler::lcnf::with_ptr_eq::Context,
+        crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr>,
+        MetaM<'a>,
+    >;
+    /// [`WithPtrEqM`]'s family.
+    pub struct WithPtrEqFamily;
+    impl lean_obj::closure::MonadFamily for WithPtrEqFamily {
+        type Handle<'a> = WithPtrEqM<'a>;
+    }
 }
 
 /// `Match.SimpH.M := StateRefT State MetaM` (`Lean/Meta/Match/SimpH.lean`; meta-match).

@@ -606,6 +606,7 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
+ "slean-version",
 ]
 
 [[package]]
@@ -631,6 +632,7 @@ name = "lean-glue"
 version = "0.0.0"
 dependencies = [
  "lean-obj",
+ "slean-version",
 ]
 
 [[package]]
@@ -660,6 +662,7 @@ dependencies = [
  "lean-glue",
  "lean-obj",
  "slean-rt-core",
+ "slean-version",
 ]
 
 [[package]]
@@ -1869,6 +1872,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-version"
+version = "0.0.0"
+
+[[package]]
 name = "smallvec"
 version = "1.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2172,6 +2179,7 @@ dependencies = [
  "slean-oracle",
  "slean-snapshot-client",
  "slean-term",
+ "slean-version",
  "tar",
  "wait4",
 ]

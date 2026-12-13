@@ -346,6 +346,7 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-grind",
     "slean-lake",
     "slean-meta",
+    "slean-version",
 ];
 
 /// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003 FR3).
@@ -556,11 +557,15 @@ fn glue_violations(text: &str) -> Vec<(usize, &'static str)> {
         if depth == 0 {
             let ok = code.is_empty()
                 || code.starts_with("#![")
+                || code == "#[cfg(not(slean_non_default_abi))]"
+                || code == "#[cfg(slean_non_default_abi)]"
                 || (code.starts_with("pub mod ") && code.ends_with(';'))
                 || code.starts_with("lean_obj::import!")
                 || code.starts_with("lean_obj::global!")
                 || code.starts_with("lean_obj::export!")
-                || code.starts_with("lean_obj::trampoline!");
+                || code.starts_with("lean_obj::trampoline!")
+                || code.starts_with("slean_version::lean_glue_non_default_abi_mods!")
+                || code.starts_with("slean_version::lean_calls_non_default_abi_mods!");
             if !ok {
                 out.push((i + 1, "not a macro invocation"));
             }
