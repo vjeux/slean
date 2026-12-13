@@ -123,8 +123,13 @@ fn nat_shiftr(a: &Nat, b: &Nat) -> Nat {
     }
 }
 
+lean_obj::import! {
+    /// `Nat.shiftLeft` (`@[extern "lean_nat_shiftl"]`, both arguments borrowed).
+    fn lean_nat_shiftl_c(a: &Nat, b: &Nat) -> Nat = "lean_nat_shiftl";
+}
+
 fn nat_shiftl(a: &Nat, b: &Nat) -> Nat {
-    lean_calls::init::data::nat::bitwise::basic::shift_left(a, b)
+    lean_nat_shiftl_c(a, b)
 }
 
 fn nat_pow(a: &Nat, b: &Nat) -> Nat {

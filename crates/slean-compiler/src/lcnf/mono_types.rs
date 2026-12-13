@@ -250,7 +250,7 @@ fn mono_type_find_q(
             .field(2)
             .clone(),
     );
-    lean_calls::lean::env_extension::find_q(
+    slean_lean_core::ext_calls::find_q(
         lean_types::init::prelude::Inhabited::from_obj(
             lean_calls::lean::expr::INST_INHABITED_EXPR
                 .get()
