@@ -1315,9 +1315,27 @@ fn su_go_match(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
 
 /// `isProjInst declName`.
 fn is_proj_inst(m: &MetaM<'_>, n: &Name) -> bool {
-    lc::proj_fns::environment_get_projection_fn_info_q(m.env(), n.clone())
-        .get()
-        .is_some_and(|i| i.from_class())
+    // `(← getProjectionFnInfo? declName)` with `fromClass`: `projectionFnInfoExt.find? env
+    // declName` at its default async mode and the exported level, read in place by slean-env
+    // (no lean-calls crossing, nothing cloned)
+    use lean_types::lean::env_extension::MapDeclarationExtension;
+    use lean_types::lean::proj_fns::{ProjectionFunctionInfo, ProjectionFunctionInfoApi as _};
+    let ext = lc::proj_fns::PROJECTION_FN_INFO_EXT.get();
+    let mode = ext
+        .to_persistent_env_extension()
+        .to_env_extension()
+        .async_mode();
+    let ext = MapDeclarationExtension::<lean_obj::Obj>::cast_ref(ext.as_obj());
+    m.with_env_ref(|env| {
+        slean_env::env_extension::map_find_with(
+            ext,
+            env,
+            n,
+            mode,
+            lean_types::lean::environment::OLeanLevel::Exported,
+            |v| v.is_some_and(|i| ProjectionFunctionInfo::cast_ref(i).from_class()),
+        )
+    })
 }
 
 /// `unfoldProjInst? e`.

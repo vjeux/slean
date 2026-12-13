@@ -456,27 +456,38 @@ pub fn map_find(
     level: OLeanLevel,
 ) -> lean_types::Option<Obj> {
     drop(inst);
+    map_find_with(ext, &environment, &decl, mode, level, |v| {
+        lean_types::Option::from_option(v.cloned())
+    })
+}
+
+/// [`map_find`] for Rust callers, the environment and the name borrowed: `f` gets the value found,
+/// lent, and nothing is cloned or allocated on the way (as [`is_tagged_ref`]).
+pub fn map_find_with<R>(
+    ext: &MapDeclarationExtension<Obj>,
+    environment: &LeanEnvironment,
+    decl: &Name,
+    mode: &AsyncMode,
+    level: OLeanLevel,
+    f: impl FnOnce(Option<&Obj>) -> R,
+) -> R {
     let pext = ext.to_persistent_env_extension();
-    match crate::environment::module_idx_for(&environment, &decl) {
+    match crate::environment::module_idx_for(environment, decl) {
         None => {
-            read_key(pext, &decl);
+            read_key(pext, decl);
             let s = get_state_unrecorded(
                 || TreeMap::<Name, Obj>::empty().into_obj(),
                 pext,
-                &environment,
+                environment,
                 mode,
-                &decl,
+                decl,
             );
-            lean_types::Option::from_option(
-                TreeMap::<Name, Obj>::cast_ref(&s)
-                    .get(quick_cmp, &decl)
-                    .cloned(),
-            )
+            f(TreeMap::<Name, Obj>::cast_ref(&s).get(quick_cmp, decl))
         }
         Some(m) => {
             let default = TreeMap::<Name, Obj>::empty().into_obj();
-            let entries = module_entries(default, pext, &environment, &m, level);
-            lean_types::Option::from_option(find_imported(&entries, &decl).map(|e| e.snd().clone()))
+            let entries = module_entries(default, pext, environment, &m, level);
+            f(find_imported(&entries, decl).map(|e| e.snd()))
         }
     }
 }
