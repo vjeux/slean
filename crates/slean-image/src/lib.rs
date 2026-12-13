@@ -493,6 +493,45 @@ fn exported_table() -> Result<&'static std::collections::HashMap<u64, String>, S
 /// any other code is forced when saved: [`slean_olean_abi::live::LiveGraph::keep_lazy`]).
 fn exported_code(f: usize) -> bool {
     exported_table().is_ok_and(|t| t.get(&(f as u64)).is_some_and(|n| verify::is_code_name(n)))
+        || library_code_name(f as u64, &loaded_libs()).is_some()
+}
+
+/// The name of the code at `f` when a loaded library (an ahead-of-time compiled package, a
+/// plugin) exports it as a Lean function, and the process resolves that name to `f`: a load of
+/// the image (whose key holds the same libraries) finds the same code by the name. The library's
+/// `.dynsym` is read once per process ([`library_exports`]), not searched per address as `dladdr`
+/// does (an ahead-of-time compiled Mathlib exports hundreds of thousands of functions).
+fn library_code_name(f: u64, libs: &[slean_olean_abi::libs::LibInfo]) -> Option<String> {
+    // the library loaded highest at or below `f`: the one holding it, if any
+    let lib = libs
+        .iter()
+        .rev()
+        .find(|l| l.base_addr as u64 <= f && !l.id.is_empty())?;
+    let n = library_exports(&lib.id)?
+        .get(&(f - lib.base_addr as u64))?
+        .clone();
+    if !verify::is_code_name(&n) {
+        return None;
+    }
+    let c = std::ffi::CString::new(n.as_str()).ok()?;
+    (lean_obj::dynsym::dlsym_addr(&c) as u64 == f).then_some(n)
+}
+
+/// The functions the library at `path` exports, by offset from its load address, read once.
+fn library_exports(path: &str) -> Option<std::sync::Arc<std::collections::HashMap<u64, String>>> {
+    type Exports = std::sync::Arc<std::collections::HashMap<u64, String>>;
+    static LIBS: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<String, Option<Exports>>>,
+    > = std::sync::OnceLock::new();
+    let libs = LIBS.get_or_init(Default::default);
+    if let Some(e) = libs.lock().unwrap().get(path) {
+        return e.clone();
+    }
+    let e = verify::exported_functions(Path::new(path))
+        .ok()
+        .map(|(syms, _)| std::sync::Arc::new(syms.into_iter().collect()));
+    libs.lock().unwrap().insert(path.to_owned(), e.clone());
+    e
 }
 
 fn code_names(code: &[u64]) -> Result<Vec<String>, String> {
@@ -500,19 +539,16 @@ fn code_names(code: &[u64]) -> Result<Vec<String>, String> {
         return Ok(Vec::new());
     }
     let table = exported_table()?;
+    let libs = loaded_libs();
     code.iter()
         .map(|&f| match table.get(&f) {
             Some(n) => Ok(n.clone()),
-            None => match dl_info(f as *const core::ffi::c_void) {
-                Some(DlInfo {
-                    symbol: Some((n, start)),
-                    ..
-                }) if start as u64 == f && verify::is_code_name(&n) => Ok(n),
-                _ => Err(format!(
+            None => library_code_name(f, &libs).ok_or_else(|| {
+                format!(
                     "closure code {} is not an exported Lean function",
                     code_name(f as *mut core::ffi::c_void)
-                )),
-            },
+                )
+            }),
         })
         .collect()
 }

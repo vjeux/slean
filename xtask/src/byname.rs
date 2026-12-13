@@ -92,7 +92,7 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
         "crates/slean-image/src/lib.rs",
         "dlsym_addr",
-        "an import image's closure code (spec 003 FR14): the same `l_…` names as `dynsym::lookup` there, for a function a loaded library exports",
+        "an import image's closure code (spec 003 FR14): the same names as `dynsym::lookup` there (`l_…`, or `lp_…` for a Lake package's ahead-of-time compiled library), for a function a loaded library exports; a save names such a function only when this lookup gives back its address",
     ),
     (
         "crates/slean-leanobj/src/port.rs",

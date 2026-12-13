@@ -385,10 +385,11 @@ pub fn writable_only_by_owner(meta: &std::fs::Metadata, euid: u32) -> Result<(),
     Ok(())
 }
 
-/// Whether `name` may be a closure's code: an exported Lean function's C name.
+/// Whether `name` may be a closure's code: an exported Lean function's C name, `l_…`, or `lp_…`
+/// for a declaration of a Lake package (a library's, ahead-of-time compiled), never a C library's.
 pub fn is_code_name(name: &str) -> bool {
-    name.len() > 2
-        && name.starts_with("l_")
+    let rest = name.strip_prefix("lp_").or_else(|| name.strip_prefix("l_"));
+    rest.is_some_and(|r| !r.is_empty())
         && name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
 }
 
@@ -496,8 +497,8 @@ pub fn exported_functions(exe: &std::path::Path) -> Result<(Vec<(u64, String)>, 
             continue;
         };
         let n = &rest[..rest.iter().position(|&c| c == 0).unwrap_or(rest.len())];
-        if n.starts_with(b"l_")
-            && let Ok(n) = std::str::from_utf8(n)
+        if let Ok(n) = std::str::from_utf8(n)
+            && is_code_name(n)
         {
             out.push((value, n.to_string()));
         }
@@ -1031,18 +1032,28 @@ mod tests {
         assert!(!CodeSet::new(&[]).contains(0x1234));
     }
 
-    /// spec 003 FR14: only exported Lean functions can name a closure's code.
+    /// spec 003 FR14: only exported Lean functions can name a closure's code, a core one or a Lake
+    /// package's (`lp_…`, an ahead-of-time compiled library's).
     #[test]
     fn code_names_are_lean_functions_only() {
         let names = vec![
             "l_Lean_Parser_andthenFn".to_string(),
             "l_f___boxed".to_string(),
+            "lp_aotpkg_bump___boxed".to_string(),
         ];
         let mut b = b"rest".to_vec();
         append_code_names(&mut b, &names);
         let (rest, got) = split_code_names(&b).unwrap();
         assert_eq!((rest, got), (&b"rest"[..], names));
-        for bad in ["system", "lean_apply_1", "l_", "l_a.b", "l_a b"] {
+        for bad in [
+            "system",
+            "lean_apply_1",
+            "l_",
+            "lp_",
+            "lpx_a",
+            "l_a.b",
+            "l_a b",
+        ] {
             let mut b = b"rest".to_vec();
             append_code_names(&mut b, &[bad.to_string()]);
             assert!(split_code_names(&b).is_err(), "{bad}");
