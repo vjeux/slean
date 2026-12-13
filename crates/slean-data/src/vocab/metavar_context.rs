@@ -78,7 +78,8 @@ fn get_level_decl_or_default(mctx: &MetavarContext, m: &LevelMVarId) -> LevelMet
         ),
     }
 }
-fn insert_decl(mctx: MetavarContext, m: MVarId, d: MetavarDecl) -> MetavarContext {
+/// `{ mctx with decls := mctx.decls.insert m d }`.
+pub fn insert_decl(mctx: MetavarContext, m: MVarId, d: MetavarDecl) -> MetavarContext {
     let (mctx, decls): (_, Decls) = take_field(mctx, DECLS);
     mctx.with_decls(decls.insert(m, d))
 }

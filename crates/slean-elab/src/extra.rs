@@ -202,19 +202,9 @@ pub fn has_heterogeneous_default_instances(
     };
     let class_name = slean_data::data::name::get_prefix(f_name);
     let def_instances = {
-        // `getDefaultInstances className` (the generic declaration on `MetaM`'s dictionaries)
-        let action = slean_meta::generic::get_default_instances(
-            lean_calls::lean::meta::basic::INST_MONAD_META_M
-                .get()
-                .clone(),
-            lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
-                .get()
-                .clone(),
-            class_name.clone(),
-        );
-        lean_types::List::<lean_types::Prod<Name, Nat>>::from_obj(slean_meta::dicts::run_meta(
-            m, action,
-        )?)
+        use slean_core::rt::core_m::CoreOps as _;
+        let env = m.inner().env();
+        crate::synthetic_m_vars::typed::get_default_instances_in(&env, &class_name)
     };
     if def_instances.iter().count() <= 1 {
         return Ok(false);
@@ -1345,20 +1335,12 @@ pub fn to_tree_process_un_op_entry(
     to_tree_process_un_op(m, &r, f, a)
 }
 
-/// `throwUnknownConstantAt ref c` at the `MetaM` under `TermElabM` (the generic declaration on
-/// `MetaM`'s dictionaries; Lean source: src/Lean/Exception.lean).
+/// `throwUnknownConstantAt ref c` at the `MetaM` under `TermElabM` (src/Lean/Exception.lean).
 fn throw_unknown_constant_at<T>(m: &mut MetaM<'_>, r: &Syntax, c: Name) -> Result<T> {
-    let action = slean_env::exception::throw_unknown_constant_at(
-        lean_calls::lean::meta::basic::INST_MONAD_META_M
-            .get()
-            .clone(),
-        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
-            .get()
-            .clone(),
-        slean_meta::dicts::meta_monad_error(),
-        r.clone(),
+    slean_core::rt::monad_env::throw_unknown_constant_at_with(
+        m,
+        r,
         c,
-    );
-    slean_meta::dicts::run_meta(m, action)?;
-    unreachable!("throwUnknownConstantAt returned")
+        &mut slean_core::rt::monad_env::default_add,
+    )
 }

@@ -1079,7 +1079,7 @@ pub mod entries3 {
 // ---------------------------------------------------------------------------------------------
 // Running a parenthesizer (Parenthesizer.lean: parenthesize, parenthesizeCategory)
 
-use crate::core_dicts::throw_error as throw_error_core;
+use slean_core::rt::monad_env::throw_error as throw_error_core;
 
 /// The backtrack exception's index.
 fn backtrack_idx() -> usize {

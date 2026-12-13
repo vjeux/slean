@@ -1077,9 +1077,6 @@ lean_obj::import! {
     /// `PrettyPrinter.delabCore e optionsPerPos delab` (its result type erased).
     fn delab_core(m: &mut lean_types::monad::MetaM<'_>, ty: Obj, e: Expr, options_per_pos: Obj, delab: Obj) -> Result<lean_types::Prod<Syntax, Obj>, Exception> =
         "l_Lean_PrettyPrinter_delabCore"(ty, e, options_per_pos, delab, m..4);
-    /// `getStructureResolutionOrder structName`, the declaration itself, at the dictionaries it is given.
-    fn get_structure_resolution_order_at(m_ty: Obj, inst_monad: Obj, inst_env: Obj, struct_name: Name) -> Obj =
-        "l_Lean_getStructureResolutionOrder"(m_ty, inst_monad, inst_env, struct_name);
 }
 
 /// `ofExcept x` in `TermElabM` at `Except String Syntax`: the value, or `throwError` of the error
@@ -1097,28 +1094,13 @@ fn of_except_syntax(m: &mut lean_types::monad::TermM<'_>, x: Obj) -> Result<Synt
     }
 }
 
-/// `getStructureResolutionOrder structName`, run at `MetaM`'s `Monad` and `MonadEnv` instances
-/// (its only effects are on the environment).
+/// `getStructureResolutionOrder structName` at the `MetaM` under `TermElabM` (its only effects are
+/// on the environment).
 fn get_structure_resolution_order(
     m: &mut lean_types::monad::TermM<'_>,
     struct_name: Name,
 ) -> R<LArray<Name>> {
-    let act = get_structure_resolution_order_at(
-        Obj::boxed(0),
-        lean_calls::lean::meta::basic::INST_MONAD_META_M
-            .get()
-            .clone()
-            .into_obj(),
-        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
-            .get()
-            .clone()
-            .into_obj(),
-        struct_name,
-    );
-    let r = lean_obj::closure::Closure::from_obj(act)
-        .call(m.inner_mut(), vec![])
-        .map_err(Exception::from_obj)?;
-    Ok(LArray::from_obj(r))
+    Ok(slean_env::structure::direct::get_structure_resolution_order(m.inner_mut(), &struct_name))
 }
 
 /// `logInfo msg` in `TermElabM`.

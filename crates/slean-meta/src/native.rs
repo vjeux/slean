@@ -192,7 +192,7 @@ pub fn native_eq_true(
     ));
     slean_env::add_decl::add_decl(m.core_mut(), ax, false)?;
     if let Some(r) = axiom_decl_range {
-        crate::dicts::add_declaration_ranges_from_syntax_meta(
+        crate::declaration_range::add_declaration_ranges_from_syntax_meta(
             m,
             aux_axiom_name.clone(),
             &r,

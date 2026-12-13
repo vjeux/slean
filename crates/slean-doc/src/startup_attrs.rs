@@ -150,7 +150,7 @@ fn persistent_add(
 /// `addDeclarationRangesFromSyntax decl stx` at `CoreM` (slean-meta's port over CoreM's
 /// `MonadEnv` and `MonadFileMap`).
 fn add_declaration_ranges_from_syntax(core: &mut CoreM<'_>, decl: Name, stx: &Syntax) -> R<()> {
-    slean_meta::dicts::add_declaration_ranges_from_syntax(
+    slean_meta::declaration_range::add_declaration_ranges_from_syntax(
         core,
         decl,
         stx,

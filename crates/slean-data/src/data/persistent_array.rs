@@ -1011,3 +1011,54 @@ lean_obj::import! {
 pub fn inst_to_string_stats() -> Obj {
     stats_to_string_pap().into_obj()
 }
+
+/// The elements of a persistent array in order (the trie's leaves, then the tail), by reference,
+/// until `f` returns `Some`: `findSome?`, `any`, `foldlM` and `forIn` with an early exit, at `Id`,
+/// without a lookup per index.
+pub fn find_map_ref<T: Value, R>(
+    t: &lean_types::lean::data::persistent_array::PersistentArray<T>,
+    f: &mut impl FnMut(&T) -> Option<R>,
+) -> Option<R> {
+    use lean_types::lean::data::persistent_array::{
+        PersistentArrayApi as _, PersistentArrayNode, PersistentArrayNodeView,
+    };
+    fn node<T: Value, R>(
+        n: &PersistentArrayNode<T>,
+        f: &mut impl FnMut(&T) -> Option<R>,
+    ) -> Option<R> {
+        match n.view() {
+            PersistentArrayNodeView::Node { cs } => cs.iter().find_map(|c| node(c, f)),
+            PersistentArrayNodeView::Leaf { vs } => vs.iter().find_map(|v| f(v)),
+            _ => unreachable!(),
+        }
+    }
+    node(t.root(), f).or_else(|| t.tail().iter().find_map(|v| f(v)))
+}
+
+/// The elements of a persistent array from the last to the first (the tail backwards, then the
+/// trie's leaves backwards), by reference, until `f` returns `Some`: `findSomeRev?` at `Id`
+/// without a lookup per index.
+pub fn find_map_rev_ref<T: Value, R>(
+    t: &lean_types::lean::data::persistent_array::PersistentArray<T>,
+    f: &mut impl FnMut(&T) -> Option<R>,
+) -> Option<R> {
+    use lean_types::lean::data::persistent_array::{
+        PersistentArrayApi as _, PersistentArrayNode, PersistentArrayNodeView,
+    };
+    fn array_rev<T: Value, R>(a: &LArray<T>, f: &mut impl FnMut(&T) -> Option<R>) -> Option<R> {
+        (0..a.len())
+            .rev()
+            .find_map(|i| f(a.get(i).expect("in bounds")))
+    }
+    fn node<T: Value, R>(
+        n: &PersistentArrayNode<T>,
+        f: &mut impl FnMut(&T) -> Option<R>,
+    ) -> Option<R> {
+        match n.view() {
+            PersistentArrayNodeView::Node { cs } => array_rev(cs, &mut |c| node(c, f)),
+            PersistentArrayNodeView::Leaf { vs } => array_rev(vs, f),
+            _ => unreachable!(),
+        }
+    }
+    array_rev(t.tail(), f).or_else(|| node(t.root(), f))
+}

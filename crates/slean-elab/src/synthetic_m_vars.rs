@@ -166,7 +166,7 @@ pub fn get_some_synthetic_mvars_ref(m: &mut TermM<'_>) -> TermResult<Syntax> {
 
 /// The generic helpers `SyntheticMVars.lean` calls, in `TermElabM` (their compiled call-site
 /// specializations are gone in the all-Rust binary; spec 040 FR33's refscan).
-mod typed {
+pub(crate) mod typed {
     use super::*;
     use lean_obj::Obj;
     use lean_obj::closure::Closure;
@@ -247,12 +247,20 @@ mod typed {
         m: &mut TermM<'_>,
         class_name: &lean_types::init::prelude::Name,
     ) -> List<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::Nat>> {
+        get_default_instances_in(&lean_env(m), class_name)
+    }
+
+    /// `getDefaultInstances className` over the environment it reads.
+    pub(crate) fn get_default_instances_in(
+        env: &lean_types::lean::environment::LeanEnvironment,
+        class_name: &lean_types::init::prelude::Name,
+    ) -> List<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::Nat>> {
         use lean_containers::tree_map::TreeMapExt as _;
         use lean_types::ProdApi as _;
         use lean_types::lean::environment::LeanEnvironmentApi as _;
         use lean_types::lean::meta::instances::DefaultInstancesApi as _;
         type Insts = List<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::Nat>>;
-        let env = lean_env(m);
+        let env = env.clone();
         let map: lean_types::lean_std::data::tree_map::basic::TreeMap<
             lean_types::init::prelude::Name,
             Insts,
@@ -285,25 +293,13 @@ mod typed {
         out.expect("set by the update")
     }
 
-    /// `instantiateMVarDeclMVars mvarId`: slean-data's port, run in `MetaM` (TermElabM's
-    /// `MonadMCtx` is MetaM's).
+    /// `instantiateMVarDeclMVars mvarId` (TermElabM's `MonadMCtx` is MetaM's).
     pub(super) fn instantiate_mvar_decl_mvars(
         m: &mut TermM<'_>,
         mvar_id: MVarId,
     ) -> TermResult<()> {
-        let x = slean_data::vocab::metavar_context::decl_inst::instantiate_mvar_decl_mvars(
-            lean_calls::lean::meta::basic::INST_MONAD_META_M
-                .get()
-                .clone(),
-            lean_calls::lean::meta::basic::INST_MONAD_M_CTX_META_M
-                .get()
-                .clone(),
-            mvar_id,
-        );
-        Closure::cast_ref(&x)
-            .call(m.inner_mut(), vec![])
-            .map(|_| ())
-            .map_err(lean_types::lean::exception::Exception::from_obj)
+        slean_meta::instantiate_mvar_decl::instantiate_mvar_decl_mvars(m.inner_mut(), &mvar_id);
+        Ok(())
     }
 
     /// `(·.insert mvarId tree)` on the info state's `PersistentHashMap MVarId InfoTree`.

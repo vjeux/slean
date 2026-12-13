@@ -361,7 +361,7 @@ pub fn add_projections(
     )?;
     for field_info in field_infos.iter() {
         if struct_field_kind_is_subobject(field_info.kind()) {
-            slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
+            slean_meta::declaration_range::add_declaration_ranges_from_syntax_meta(
                 m.inner_mut(),
                 field_info.decl_name().clone(),
                 view.r#ref(),
@@ -429,18 +429,11 @@ pub fn check_resolution_order(m: &mut TermM<'_>, struct_name: Name) -> R<()> {
         opt.name(),
         opt.def_value().get(),
     );
-    let result = {
-        let (monad, env) = meta_monad_env();
-        let action = slean_env::structure::resolution_order::compute_structure_resolution_order(
-            monad,
-            env,
-            struct_name,
-            !strict,
-        );
-        lean_types::lean::structure::StructureResolutionOrderResult::from_obj(
-            slean_meta::dicts::run_meta(m.inner_mut(), action)?,
-        )
-    };
+    let result = slean_env::structure::direct::compute_structure_resolution_order(
+        m.inner_mut(),
+        &struct_name,
+        !strict,
+    );
     let ro = result.resolution_order().clone();
     trace(m, ELAB_STRUCTURE_RESOLUTION_ORDER.get(), move || {
         let ms: Vec<MessageData> = ro
@@ -513,15 +506,8 @@ pub fn add_parent_instances(
         .collect();
     let mut res_orders: Vec<LArray<Name>> = Vec::new();
     for p in &inst_parents {
-        res_orders.push({
-            let (monad, env) = meta_monad_env();
-            let action = slean_env::structure::generic::get_structure_resolution_order(
-                monad,
-                env,
-                p.struct_name().clone(),
-            );
-            LArray::<Name>::from_obj(slean_meta::dicts::run_meta(m, action)?)
-        });
+        res_orders
+            .push(slean_env::structure::direct::get_structure_resolution_order(m, p.struct_name()));
     }
     for p in inst_parents.iter().filter(|p| {
         !res_orders
@@ -1961,7 +1947,7 @@ pub fn mk_coercion_to_copied_parent(
             )
         });
     }
-    slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
+    slean_meta::declaration_range::add_declaration_ranges_from_syntax_meta(
         m,
         decl_name.clone(),
         iv.r#ref(),
@@ -2521,7 +2507,7 @@ pub fn expand_ctor(
         let decl_name =
             slean_elab::decl_checks::apply_visibility(m.inner_mut(), &modifiers, decl_name)?;
         let rf = lean_calls::init::meta::defs::mk_synthetic(arg(&struct_stx, 1));
-        slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
+        slean_meta::declaration_range::add_declaration_ranges_from_syntax_meta(
             m.inner_mut(),
             decl_name.clone(),
             &rf,
@@ -2594,7 +2580,7 @@ pub fn expand_ctor(
             slean_elab::decl_checks::apply_visibility(m.inner_mut(), &ctor_modifiers, decl_name)?;
         let binders = arg(&ctor, 2);
         let id = arg(&ctor, 1);
-        slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
+        slean_meta::declaration_range::add_declaration_ranges_from_syntax_meta(
             m.inner_mut(),
             decl_name.clone(),
             &id,
@@ -3001,7 +2987,7 @@ pub fn structure_syntax_to_view(
                 lean_calls::lean::compiler::meta_attr::mark_meta(env, dn)
             });
         }
-        slean_meta::dicts::add_declaration_ranges_for_builtin_meta(
+        slean_meta::declaration_range::add_declaration_ranges_for_builtin_meta(
             m.inner_mut(),
             decl_name.clone(),
             lean_types::init::prelude::TSyntax::from_obj(lean_obj::Value::into_obj(
@@ -3074,7 +3060,7 @@ pub fn structure_syntax_to_view(
                 );
                 return throw_error_at(m, field.r#ref(), msg);
             }
-            slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
+            slean_meta::declaration_range::add_declaration_ranges_from_syntax_meta(
                 m.inner_mut(),
                 field.decl_name().clone(),
                 field.r#ref(),
@@ -3292,7 +3278,7 @@ fn with_struct_field_k(
             field_info.proj_fn().clone(),
         )?;
         let rf = m.inner().inner().ctx().r#ref().clone();
-        slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
+        slean_meta::declaration_range::add_declaration_ranges_from_syntax_meta(
             m.inner_mut(),
             decl_name.clone(),
             &rf,
@@ -4676,19 +4662,12 @@ pub fn resolve_field_defaults(
         .iter()
         .map(|p| p.struct_name().clone())
         .collect();
-    let res = {
-        let (monad, env) = meta_monad_env();
-        let action = slean_env::structure::resolution_order::merge_structure_resolution_orders(
-            monad,
-            env,
-            struct_name,
-            LArray::from_vec(parents),
-            true,
-        );
-        lean_types::lean::structure::StructureResolutionOrderResult::from_obj(
-            slean_meta::dicts::run_meta(m.inner_mut(), action)?,
-        )
-    };
+    let res = slean_env::structure::direct::merge_structure_resolution_orders(
+        m.inner_mut(),
+        &struct_name,
+        &LArray::from_vec(parents),
+        true,
+    );
     let mut s = s;
     let order: Vec<Name> = res.resolution_order().iter().cloned().collect();
     // `resOrderMap : NameMap Nat` (`insert` keeps the last index of a name).
@@ -5197,17 +5176,12 @@ fn structure_prefinalize(
         })?;
         LArray::<lean_types::lean::structure::StructureParentInfo>::from_obj(r)
     };
-    {
-        let (monad, env) = meta_monad_env();
-        let action = slean_env::structure::set_parents::set_structure_parents(
-            monad,
-            env,
-            slean_meta::dicts::meta_monad_error(),
-            decl_name.clone(),
-            parent_infos.clone(),
-        );
-        slean_meta::dicts::run_meta(m.inner_mut(), action)?;
-    }
+    slean_env::structure::direct::set_structure_parents(
+        m.inner_mut(),
+        &decl_name,
+        parent_infos.clone(),
+        &mut slean_core::rt::monad_env::default_add,
+    )?;
     check_resolution_order(m, decl_name)?;
     // kept in the step, run later by the mutual-inductive driver: captures (spec 003 FR13)
     let caps = pack_captures(vec![

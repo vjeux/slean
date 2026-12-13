@@ -87,3 +87,28 @@ Then {name}`onlyC` resolves.
 {open Nope}
 -/
 def usesOpen : Nat := 0
+
+-- Structure resolution orders (C3, slean-env structure::direct): #print's, an inconsistent one under
+-- the strict check, and a class whose parents' instances come from the order.
+structure S1 where x : Nat
+structure S2 extends S1 where y : Nat
+structure S3 extends S1 where z : Nat
+structure S4 extends S2, S3 where w : Nat
+#print S4
+
+structure T1 where a : Nat
+structure T2 extends T1 where b : Nat
+set_option structure.strictResolutionOrder true in
+structure T3 extends T1, T2 where c : Nat
+
+class C1 (α : Type) where c1 : α
+class C2 (α : Type) extends C1 α where c2 : α
+class C3 (α : Type) extends C2 α, C1 α where c3 : α
+example (α : Type) [C3 α] : α := C1.c1
+example (s : S4) : s.toS3.x = s.x := rfl
+
+-- The reserved name `foo.induct` is taken: the recursive definition cannot be declared.
+def foo.induct : Nat := 0
+def foo : Nat → Nat
+  | 0 => 0
+  | n + 1 => foo n

@@ -1250,23 +1250,16 @@ fn add_pre_definitions_core(
     Ok(())
 }
 
-/// `ensureReservedNameAvailable declName suffix` at `MetaM` (the generic declaration on `MetaM`'s
-/// dictionaries; Lean source: src/Lean/ResolveName.lean).
+/// `ensureReservedNameAvailable declName suffix` at `MetaM` (src/Lean/ResolveName.lean).
 fn ensure_reserved_name_available(
     m: &mut MetaM<'_>,
     decl_name: Name,
     suffix: &str,
 ) -> MetaResult<()> {
-    let action = slean_env::resolve_name::reserved::ensure_reserved_name_available(
-        lean_calls::lean::meta::basic::INST_MONAD_META_M
-            .get()
-            .clone(),
-        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
-            .get()
-            .clone(),
-        slean_meta::dicts::meta_monad_error(),
-        decl_name,
-        LString::new(suffix),
-    );
-    slean_meta::dicts::run_meta(m, action).map(|_| ())
+    slean_env::resolve_name::direct::ensure_reserved_name_available(
+        m,
+        &decl_name,
+        suffix,
+        &mut slean_core::rt::monad_env::default_add,
+    )
 }

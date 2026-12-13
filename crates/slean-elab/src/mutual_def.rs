@@ -2938,7 +2938,7 @@ fn elab_mutual_def_go_body(
         }
     }
     for (view, decl_id) in views.iter().zip(expanded.iter()) {
-        slean_meta::dicts::add_declaration_ranges_for_builtin_meta(
+        slean_meta::declaration_range::add_declaration_ranges_for_builtin_meta(
             m.inner_mut(),
             decl_id.decl_name().clone(),
             lean_types::init::prelude::TSyntax::from_obj(lean_obj::Value::into_obj(

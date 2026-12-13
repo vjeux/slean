@@ -479,9 +479,18 @@ pub fn panic_throw_default<T>(msg: lean_obj::LString) -> CoreResult<T> {
         .clone())
 }
 
-/// `throwError msg` (src/Lean/Exception.lean) at a monad whose `AddErrorMessageContext` is its
-/// `addMessageContext` (`CoreM`, `MetaM` and the layers between): the error at the current
-/// reference.
+/// `throwError msg`, `AddErrorMessageContext.add` given: the error at the current reference.
+pub fn throw_error_with<'a, H: TraceM<'a>, T>(
+    h: &mut H,
+    msg: MessageData,
+    add: AddErrorContext<'_, H>,
+) -> CoreResult<T> {
+    let r = h.trace_core().ctx().r#ref().clone();
+    let (r, msg) = add(h, r, msg)?;
+    Err(Exception::error(r, msg))
+}
+
+/// `throwError msg` at a monad whose `AddErrorMessageContext` is its `addMessageContext`.
 pub fn throw_error<'a, H: TraceM<'a>, T>(h: &mut H, msg: MessageData) -> CoreResult<T> {
     let r = h.trace_core().ctx().r#ref().clone();
     let msg = h.add_message_context(msg)?;

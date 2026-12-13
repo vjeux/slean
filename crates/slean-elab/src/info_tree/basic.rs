@@ -31,24 +31,7 @@ pub(crate) type Trees = PersistentArray<InfoTree>;
 
 // ----- PersistentArray traversals (Lean/Data/PersistentArray.lean, at `Id`) -----
 
-/// The elements of a persistent array in order (the trie's leaves, then the tail) until `f`
-/// returns `Some`: `findSome?`, `any` and `forIn` with an early exit.
-pub(crate) fn pa_find_map<T: Value, R>(
-    t: &PersistentArray<T>,
-    f: &mut impl FnMut(&T) -> Option<R>,
-) -> Option<R> {
-    fn node<T: Value, R>(
-        n: &PersistentArrayNode<T>,
-        f: &mut impl FnMut(&T) -> Option<R>,
-    ) -> Option<R> {
-        match n.view() {
-            PersistentArrayNodeView::Node { cs } => cs.iter().find_map(|c| node(c, f)),
-            PersistentArrayNodeView::Leaf { vs } => vs.iter().find_map(|v| f(v)),
-            _ => unreachable!(),
-        }
-    }
-    node(t.root(), f).or_else(|| t.tail().iter().find_map(|v| f(v)))
-}
+pub(crate) use slean_data::data::persistent_array::find_map_ref as pa_find_map;
 
 /// The elements of a persistent array in order (`foldl`/`forM` from the start).
 pub(crate) fn pa_for_each<T: Value>(t: &PersistentArray<T>, mut f: impl FnMut(&T)) {

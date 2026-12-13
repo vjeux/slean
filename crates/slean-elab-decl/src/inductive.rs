@@ -461,7 +461,7 @@ pub fn inductive_syntax_to_view(
                 lean_calls::lean::compiler::meta_attr::mark_meta(env, dn)
             });
         }
-        slean_meta::dicts::add_declaration_ranges_for_builtin_meta(
+        slean_meta::declaration_range::add_declaration_ranges_for_builtin_meta(
             m.inner_mut(),
             decl_name.clone(),
             lean_types::init::prelude::TSyntax::from_obj(lean_obj::Value::into_obj(
@@ -651,7 +651,7 @@ fn inductive_ctor_view(
     })?;
     let p = slean_elab::decl_util::expand_opt_decl_sig(&arg(&ctor, 4));
     let (binders, type_q) = (p.fst().clone(), p.snd().clone());
-    slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
+    slean_meta::declaration_range::add_declaration_ranges_from_syntax_meta(
         m.inner_mut(),
         ctor_name.clone(),
         &ctor,

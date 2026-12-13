@@ -846,6 +846,61 @@ pub mod set_parents {
         )
     }
 
+    /// `setStructureParents structName parentInfo` run directly on a `CoreM`-based handle: the
+    /// structure's entry in `structureExt` re-added with the new parents (the declaration change
+    /// logged first when the extension logs writes), or "cannot set structure parents" through
+    /// `add` when the structure is not in the current module.
+    pub fn set_structure_parents_direct<'a, H: slean_core::rt::trace::TraceM<'a>>(
+        h: &mut H,
+        n: &Name,
+        parents: LArray<StructureParentInfo>,
+        add: slean_core::rt::monad_env::AddErrorContext<'_, H>,
+    ) -> slean_core::rt::core_m::CoreResult<()> {
+        use lean_types::lean::core_m::StateApi as _;
+        let ext = STRUCTURE_EXT.get();
+        let pext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext.as_obj());
+        let env_ext = pext.to_env_extension().clone();
+        let add_entry = pext.add_entry_fn().clone();
+        let mode = env_ext.async_mode().clone();
+        let log = env_ext.log_writes();
+        let env = h.trace_core().with_state(|s| s.env().clone());
+        let st = crate::environment::persistent_get_state(
+            Inhabited::<Obj>::from_obj(INH_STATE.get().clone()),
+            pext,
+            env,
+            &mode,
+            Name::anonymous(),
+            false,
+        );
+        let st = Prod::<Obj, Obj>::from_obj(st);
+        let map = PersistentHashMap::<Name, StructureInfo>::cast_ref(st.snd());
+        let Some(info) = map.find(n) else {
+            let m = MessageData::compose(
+                MSG_PRE.get().clone(),
+                slean_data::vocab::message::message_of_name(n.clone()),
+            );
+            let m = MessageData::compose(m, MSG_POST.get().clone());
+            return slean_core::rt::monad_env::throw_error_with(h, m, add);
+        };
+        let info = info.clone().with_parent_info(parents);
+        let f = register_lam_0_closure(add_entry, info.into_obj());
+        let n = n.clone();
+        h.modify_env_m(move |mut env| {
+            if log {
+                env = crate::environment::log_decl_change(env, n);
+            }
+            crate::environment::modify_state_core(
+                EnvExtension::from_obj(env_ext.into_obj()),
+                env,
+                f.into_obj(),
+                &mode,
+                Name::anonymous(),
+                true,
+            )
+        });
+        Ok(())
+    }
+
     /// The exported lambdas.
     /// `registerStructure._lam_0 addEntryFn e s`: `{ s with state := addEntryFn s.state e }` on a
     /// `PersistentEnvExtensionState` (`PersistentEnvExtension.addEntry`'s modifier, which the
@@ -1085,7 +1140,7 @@ pub mod resolution_order {
         bind(&b, x, k.into_obj())
     }
     /// The `while` loop of `mergeStructureResolutionOrders`.
-    fn merge_orders(
+    pub(crate) fn merge_orders(
         n: Name,
         parents: &LArray<Name>,
         parent_orders: Vec<LArray<Name>>,
@@ -1221,5 +1276,106 @@ pub mod resolution_order {
             );
             bind(&bind_, x, k)
         }
+    }
+}
+
+/// Lean/Structure.lean's monad-generic resolution-order declarations run directly on a
+/// `CoreM`-based handle (`CoreM`, `MetaM` and the stacks over `MetaM`; PLAN Phase 1 #5): `getEnv`
+/// reads the `CoreM` state, `modifyEnv` is the monad's (`TraceM::modify_env_m`, which clears
+/// `MetaM`'s caches as its instance does).
+pub mod direct {
+    use super::*;
+    use lean_types::lean::structure::StructureResolutionOrderResult;
+    use slean_core::rt::trace::TraceM;
+
+    pub use super::set_parents::set_structure_parents_direct as set_structure_parents;
+
+    fn env_of<'a, H: TraceM<'a>>(h: &H) -> LeanEnvironment {
+        use lean_types::lean::core_m::StateApi as _;
+        h.trace_core().with_state(|s| s.env().clone())
+    }
+
+    /// `computeStructureResolutionOrder structName relaxed`: the cached order, else the C3 merge
+    /// of the parents' orders (`mergeStructureResolutionOrders`), cached
+    /// (`setStructureResolutionOrder`, an unlogged `structureResolutionExt` update).
+    pub fn compute_structure_resolution_order<'a, H: TraceM<'a>>(
+        h: &mut H,
+        n: &Name,
+        relaxed: bool,
+    ) -> StructureResolutionOrderResult {
+        let env = env_of(h);
+        if let Some(order) = super::get_structure_resolution_order_q(env.clone(), n).get() {
+            return StructureResolutionOrderResult::mk(order.clone(), LArray::new());
+        }
+        let parents: Vec<Name> = super::get_structure_parent_info(env, n.clone())
+            .iter()
+            .map(|p| p.struct_name().clone())
+            .collect();
+        let result = merge_structure_resolution_orders(h, n, &LArray::from_vec(parents), relaxed);
+        set_structure_resolution_order(h, n, result.resolution_order().clone());
+        result
+    }
+
+    /// `mergeStructureResolutionOrders structName parentNames relaxed`: each parent's order
+    /// (`computeStructureResolutionOrder _ true`, in order), then the C3 merge.
+    pub fn merge_structure_resolution_orders<'a, H: TraceM<'a>>(
+        h: &mut H,
+        n: &Name,
+        parents: &LArray<Name>,
+        relaxed: bool,
+    ) -> StructureResolutionOrderResult {
+        let orders: Vec<LArray<Name>> = parents
+            .iter()
+            .map(|p| {
+                compute_structure_resolution_order(h, p, true)
+                    .resolution_order()
+                    .clone()
+            })
+            .collect();
+        super::resolution_order::merge_orders(n.clone(), parents, orders, relaxed)
+    }
+
+    /// `getStructureResolutionOrder structName`: the relaxed C3 resolution order.
+    pub fn get_structure_resolution_order<'a, H: TraceM<'a>>(h: &mut H, n: &Name) -> LArray<Name> {
+        compute_structure_resolution_order(h, n, true)
+            .resolution_order()
+            .clone()
+    }
+
+    /// `getAllParentStructures structName`: the resolution order without the structure itself
+    /// (`Array.erase`: its first occurrence).
+    pub fn get_all_parent_structures<'a, H: TraceM<'a>>(h: &mut H, n: &Name) -> LArray<Name> {
+        let mut order: Vec<Name> = get_structure_resolution_order(h, n)
+            .iter()
+            .cloned()
+            .collect();
+        if let Some(i) = order.iter().position(|x| x == n) {
+            order.remove(i);
+        }
+        LArray::from_vec(order)
+    }
+
+    /// `setStructureResolutionOrder structName order` (private).
+    fn set_structure_resolution_order<'a, H: TraceM<'a>>(h: &mut H, n: &Name, order: LArray<Name>) {
+        use lean_obj::closure::Closure;
+        let f = Closure::from_fn_with(
+            vec![n.clone().into_obj(), order.into_obj()],
+            1,
+            |c, mut a| {
+                super::generic::lambdas::set_order_lam_0(
+                    Obj::boxed(0),
+                    Obj::boxed(0),
+                    c[0].clone(),
+                    c[1].clone(),
+                    a.pop().expect("the state"),
+                )
+            },
+        );
+        h.modify_env_m(|env| {
+            LeanEnvironment::from_obj(super::generic::lambdas::set_order_lam_1(
+                f.into_obj(),
+                env.into_obj(),
+            ))
+        });
     }
 }

@@ -10,14 +10,11 @@
 //! `monad_env::default_add`, `TermElabM`'s adds the macro stack).
 
 use lean_calls::init::prelude::{extract_macro_scopes, has_macro_scopes, name_append, review};
-use lean_obj::{LArray, LString, Value};
+use lean_obj::{LString, Value};
 use lean_types::init::prelude::{
     MacroScopesView, Name, NameView, PreresolvedView, Syntax, SyntaxView,
 };
 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
-use lean_types::lean::data::persistent_array::{
-    PersistentArray, PersistentArrayNode, PersistentArrayNodeView,
-};
 use lean_types::lean::environment::LeanEnvironmentApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
@@ -78,31 +75,6 @@ fn resolve_global_name_at<'a, H: TraceM<'a>>(
     Ok(res)
 }
 
-/// The elements of a persistent array from the last to the first (the tail backwards, then the
-/// trie's leaves backwards), by reference, until `f` returns `Some`: `findSomeRev?` at `Id`
-/// without a lookup per index.
-fn find_map_rev<T: Value, R>(
-    t: &PersistentArray<T>,
-    f: &mut impl FnMut(&T) -> Option<R>,
-) -> Option<R> {
-    fn array_rev<T: Value, R>(a: &LArray<T>, f: &mut impl FnMut(&T) -> Option<R>) -> Option<R> {
-        (0..a.len())
-            .rev()
-            .find_map(|i| f(a.get(i).expect("in bounds")))
-    }
-    fn node<T: Value, R>(
-        n: &PersistentArrayNode<T>,
-        f: &mut impl FnMut(&T) -> Option<R>,
-    ) -> Option<R> {
-        match n.view() {
-            PersistentArrayNodeView::Node { cs } => array_rev(cs, &mut |c| node(c, f)),
-            PersistentArrayNodeView::Leaf { vs } => array_rev(vs, f),
-            _ => unreachable!(),
-        }
-    }
-    array_rev(t.tail(), f).or_else(|| node(t.root(), f))
-}
-
 /// `resolveLocalName n` with `lctx` as the `MonadLCtx`: the local declaration `n` (or a prefix of
 /// it, the rest as field projections) names, searching the local context backwards. Auxiliary
 /// declarations of recursive definitions match by their full names first (`matchAuxRecDecl?`),
@@ -153,7 +125,7 @@ pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
     // slower than Lean).
     let find_local_decl = |given: &MacroScopesView, skip_aux: bool| {
         let given_name = review_view(given.clone());
-        let found = find_map_rev(&decls, &mut |o| {
+        let found = slean_data::data::persistent_array::find_map_rev_ref(&decls, &mut |o| {
             let d: &LocalDecl = o.get()?;
             let hit = if ld::is_aux_decl(d) {
                 if skip_aux {
@@ -174,7 +146,7 @@ pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
             return found;
         }
         // Auxiliary declarations again, matched exactly by the given name.
-        find_map_rev(&decls, &mut |o| {
+        slean_data::data::persistent_array::find_map_rev_ref(&decls, &mut |o| {
             let d: &LocalDecl = o.get()?;
             (ld::is_aux_decl(d) && ld::user_name(d) == given_name).then(|| d.clone())
         })
@@ -557,4 +529,21 @@ pub fn resolve_global_const_no_overload<'a, H: TraceM<'a>>(
 ) -> CoreResult<Name> {
     let cs = resolve_global_const(h, id, &mut *add)?;
     ensure_non_ambiguous(h, id, &cs, add)
+}
+
+/// `ensureReservedNameAvailable declName suffix`: "failed to declare …" (at the current reference)
+/// when `declName ++ suffix` is already declared.
+pub fn ensure_reserved_name_available<'a, H: TraceM<'a>>(
+    h: &mut H,
+    decl_name: &Name,
+    suffix: &str,
+    add: AddErrorContext<'_, H>,
+) -> CoreResult<()> {
+    let reserved = Name::str(decl_name.clone(), LString::new(suffix));
+    let env = h.trace_core().with_state(|s| s.env().clone());
+    if crate::environment::contains(env, reserved.clone(), true) {
+        let msg = super::reserved::reserved_name_not_available_msg(decl_name.clone(), reserved);
+        return slean_core::rt::monad_env::throw_error_with(h, msg, add);
+    }
+    Ok(())
 }

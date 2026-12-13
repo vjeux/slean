@@ -540,8 +540,8 @@ pub mod entries_basic {
         ))
     }
 
-    use crate::core_dicts::{eval_const, throw_error};
     use slean_core::rt::monad_env::get_const_info;
+    use slean_core::rt::monad_env::{eval_const, throw_error};
 
     /// `runForNodeKind attr k interp`: the attribute's first value for the kind, else the kind's
     /// `ParserDescr`/`TrailingParserDescr` constant evaluated and interpreted (`interp`), else
@@ -569,7 +569,7 @@ pub mod entries_basic {
         if slean_data::vocab::expr::is_const_of(&ty, &lean_name("ParserDescr"))
             || slean_data::vocab::expr::is_const_of(&ty, &lean_name("TrailingParserDescr"))
         {
-            let d = eval_const(m, k, true)?;
+            let d = eval_const(m, &k, true)?;
             return <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&interp)
                 .call(m, vec![d])
                 .map_err(Exception::from_obj);

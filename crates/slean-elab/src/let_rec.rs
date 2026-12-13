@@ -265,7 +265,7 @@ pub fn mk_let_rec_decl_view(
             attrs.clone(),
             lean_types::lean::attributes::AttributeApplicationTime::from_repr(2),
         )?;
-        slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
+        slean_meta::declaration_range::add_declaration_ranges_from_syntax_meta(
             m.inner_mut(),
             decl_name.clone(),
             &decl,

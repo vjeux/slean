@@ -1138,7 +1138,7 @@ pub mod entries4 {
 // ---------------------------------------------------------------------------------------------
 // Running a formatter (Formatter.lean: format)
 
-use crate::core_dicts::throw_error as throw_error_core;
+use slean_core::rt::monad_env::throw_error as throw_error_core;
 
 fn backtrack_idx() -> usize {
     lean_calls::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID

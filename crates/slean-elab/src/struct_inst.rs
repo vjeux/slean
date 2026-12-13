@@ -4569,17 +4569,12 @@ fn get_structure_resolution_order(
     m: &mut StructInstM<'_>,
     struct_name: Name,
 ) -> Result<lean_obj::LArray<Name>> {
-    let action = slean_env::structure::generic::get_structure_resolution_order(
-        lean_calls::lean::meta::basic::INST_MONAD_META_M
-            .get()
-            .clone(),
-        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
-            .get()
-            .clone(),
-        struct_name,
-    );
-    let r = slean_meta::dicts::run_meta(m.inner_mut().inner_mut(), action)?;
-    Ok(lean_obj::LArray::from_obj(r))
+    Ok(
+        slean_env::structure::direct::get_structure_resolution_order(
+            m.inner_mut().inner_mut(),
+            &struct_name,
+        ),
+    )
 }
 
 /// `instantiateStructDefaultValueFn? defaultFn (some levels) params (pure ∘ fieldMap.find?)`

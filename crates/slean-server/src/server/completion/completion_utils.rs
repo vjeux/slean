@@ -5,9 +5,8 @@
 //! symbols.
 
 use lean_calls::init::meta::defs as meta_defs_calls;
-use lean_obj::closure::Closure;
 use lean_obj::except::try_catch;
-use lean_obj::{LArray, LString, Nat, Value};
+use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::{Name, NameView, PosRaw};
 use lean_types::lean::data::open_decl::{OpenDecl, OpenDeclView};
 use lean_types::lean::exception::Exception;
@@ -243,19 +242,9 @@ fn get_all_parent_structures(
     m: &mut MetaM<'_>,
     type_name: Name,
 ) -> Result<LArray<Name>, Exception> {
-    let act = slean_env::structure::generic::get_all_parent_structures(
-        lean_calls::lean::meta::basic::INST_MONAD_META_M
-            .get()
-            .clone(),
-        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
-            .get()
-            .clone(),
-        type_name,
-    );
-    Closure::from_obj(act)
-        .call(m, vec![])
-        .map(LArray::from_obj)
-        .map_err(Exception::from_obj)
+    Ok(slean_env::structure::direct::get_all_parent_structures(
+        m, &type_name,
+    ))
 }
 
 /// `Lean.Server.Completion.getDotCompletionTypeNames type`: the head constant of `type`, its

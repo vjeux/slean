@@ -14,7 +14,7 @@ use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinition
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::util::collect_level_params::StateApi as _;
-use lean_types::monad::{CoreFamily, CoreM, MetaFamily, MetaM, TermM};
+use lean_types::monad::{CoreFamily, CoreM, MetaM, TermM};
 use lean_types::prelude::*;
 use lean_types::{List, OptionApi};
 
@@ -183,30 +183,19 @@ pub fn ensure_no_rec_fn(m: &mut MetaM<'_>, rec_fn_names: LArray<Name>, e: Expr) 
     if !contains_rec_fn(rec_fn_names.clone(), &e) {
         return Ok(());
     }
-    let (f, _scope_f) = crate::scoped::scoped_monadic_fn::<MetaFamily>(1, move |m, args| {
-        let e = Expr::cast_ref(&args[0]).clone();
-        if is_rec_fn_const(&slean_data::vocab::expr::get_app_fn(&e), &rec_fn_names) {
+    // `forEachExpr e fun e => …` (`forEachExpr'`, every visit continuing)
+    slean_meta::for_each_expr::for_each_expr_prime(m, &e, &mut |m, e| {
+        if is_rec_fn_const(&slean_data::vocab::expr::get_app_fn(e), &rec_fn_names) {
             let msg = lean_types::lean::message::MessageData::compose(
                 slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                     "unexpected occurrence of recursive application",
                 )),
-                slean_data::vocab::message_format::indent_expr_port(e),
+                slean_data::vocab::message_format::indent_expr_port(e.clone()),
             );
-            return lean_calls::lean::elab::term::term_elab_m::meta_throw_error_at_throw_type_mismatch_error(m, msg).map_err(|e| e.into_obj());
+            return slean_core::rt::monad_env::throw_error(m, msg);
         }
-        Ok(Obj::boxed(0))
-    });
-    // `forEachExpr` (the generic declaration on `MetaM`'s dictionaries)
-    let action = slean_meta::generic::for_each_expr(
-        lean_calls::lean::meta::basic::INST_MONAD_META_M
-            .get()
-            .clone(),
-        slean_meta::dicts::lift_t_refl(),
-        slean_meta::dicts::meta_control_t_refl(),
-        e,
-        f.into_obj(),
-    );
-    slean_meta::dicts::run_meta(m, action).map(|_| ())
+        Ok(true)
+    })
 }
 
 /// `eraseRecAppSyntaxExpr e`: the `RecApp` annotations with syntax removed.

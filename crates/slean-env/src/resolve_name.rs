@@ -608,6 +608,15 @@ pub mod reserved {
         slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
     }
 
+    /// `throwReservedNameNotAvailable`'s message.
+    pub fn reserved_name_not_available_msg(decl_name: Name, reserved_name: Name) -> MessageData {
+        let of_const = slean_data::vocab::message_format::of_const_name_port;
+        let m = MessageData::compose(text("failed to declare `"), of_const(decl_name, false));
+        let m = MessageData::compose(m, text("` because `"));
+        let m = MessageData::compose(m, of_const(reserved_name, true));
+        MessageData::compose(m, text("` has already been declared"))
+    }
+
     /// `throwReservedNameNotAvailable declName reservedName`.
     pub fn throw_reserved_name_not_available(
         inst_monad: Monad<Obj>,
@@ -615,11 +624,7 @@ pub mod reserved {
         decl_name: Name,
         reserved_name: Name,
     ) -> Obj {
-        let of_const = slean_data::vocab::message_format::of_const_name_port;
-        let m = MessageData::compose(text("failed to declare `"), of_const(decl_name, false));
-        let m = MessageData::compose(m, text("` because `"));
-        let m = MessageData::compose(m, of_const(reserved_name, true));
-        let m = MessageData::compose(m, text("` has already been declared"));
+        let m = reserved_name_not_available_msg(decl_name, reserved_name);
         crate::exception::throw_error(inst_monad, inst_error, m)
     }
 

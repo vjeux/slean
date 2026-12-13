@@ -3848,23 +3848,7 @@ pub fn find_method_q(
         return Ok(LOption::some(r));
     }
     let order = if slean_env::structure::is_structure(env, struct_name.clone()) {
-        {
-            // getStructureResolutionOrder at MetaM: the generic declaration (slean-env's port) over
-            // MetaM's Monad and MonadEnv, its action run here.
-            let act = slean_env::structure::generic::get_structure_resolution_order(
-                lean_calls::lean::meta::basic::INST_MONAD_META_M
-                    .get()
-                    .clone(),
-                lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
-                    .get()
-                    .clone(),
-                struct_name,
-            );
-            let r = Closure::cast_ref(&act)
-                .call(m, Vec::new())
-                .map_err(Exception::from_obj)?;
-            LArray::<Name>::from_obj(r)
-        }
+        slean_env::structure::direct::get_structure_resolution_order(m, &struct_name)
     } else {
         LArray::from_vec(vec![struct_name])
     };
