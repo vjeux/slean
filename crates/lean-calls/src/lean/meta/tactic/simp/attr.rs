@@ -15,8 +15,6 @@ lean_obj::import! {
     pub fn get_simp_theorems(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, lean_types::lean::exception::Exception> = "l_Lean_Meta_getSimpTheorems"(m..2);
 }
 lean_obj::global! {
-    /// `Lean.Meta.sevalSimpExtension`
-    pub static SEVAL_SIMP_EXTENSION: lean_obj::Obj = "l_Lean_Meta_sevalSimpExtension";
     /// `Lean.Meta.simpExtension`
     pub static SIMP_EXTENSION: lean_obj::Obj = "l_Lean_Meta_simpExtension";
 }

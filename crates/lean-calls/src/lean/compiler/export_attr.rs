@@ -5,7 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn get_export_name_for_q(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name> = "lean_get_export_name_for";
 }
-lean_obj::global! {
-    /// `Lean.exportAttr`
-    pub static EXPORT_ATTR: lean_types::lean::attributes::ParametricAttribute<lean_types::init::prelude::Name> = "l_Lean_exportAttr";
-}

@@ -11,7 +11,3 @@ lean_obj::import! {
     #[slot]
     pub fn synthesize_synthetic_m_vars_no_postponing(m: &mut lean_types::monad::TermM<'_>, ignore_stuck_tc0: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_synthesizeSyntheticMVarsNoPostponing"(ignore_stuck_tc0, m..6);
 }
-lean_obj::global! {
-    /// `Lean.Elab.Term.backward.proofsInPublic`
-    pub static PROOFS_IN_PUBLIC: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Term_backward_proofsInPublic";
-}

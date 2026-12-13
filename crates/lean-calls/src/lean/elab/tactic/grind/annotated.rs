@@ -5,7 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn is_grind_annotated_module(env0: lean_types::lean::environment::LeanEnvironment, mod_idx1: &lean_obj::Nat) -> bool = "l_Lean_Elab_Tactic_Grind_isGrindAnnotatedModule";
 }
-lean_obj::global! {
-    /// `_private.Lean.Elab.Tactic.Grind.Annotated.0.Lean.Elab.Tactic.Grind.grindAnnotatedExt`
-    pub static GRIND_ANNOTATED_EXT: lean_obj::Obj = "l___private_Lean_Elab_Tactic_Grind_Annotated_0__Lean_Elab_Tactic_Grind_grindAnnotatedExt";
-}

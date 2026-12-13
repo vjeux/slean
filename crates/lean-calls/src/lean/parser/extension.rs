@@ -63,26 +63,8 @@ lean_obj::import! {
     pub fn with_open(a0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_withOpen";
 }
 lean_obj::global! {
-    /// `Lean.Parser.aliasExtension`
-    pub static ALIAS_EXTENSION: lean_types::lean::environment::EnvExtension<lean_obj::Obj> = "l_Lean_Parser_aliasExtension";
-    /// `Lean.Parser.builtinTokenTable`
-    pub static BUILTIN_TOKEN_TABLE: lean_obj::Obj = "l_Lean_Parser_builtinTokenTable";
-    /// `Lean.Parser.ParserExtension.instInhabitedState`
-    pub static INST_INHABITED_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::State> = "l_Lean_Parser_ParserExtension_instInhabitedState";
     /// `Lean.Parser.ParserExtension.instInhabitedState.default`
     pub static INST_INHABITED_STATE_DEFAULT: lean_types::lean::parser::extension::State = "l_Lean_Parser_ParserExtension_instInhabitedState_default";
-    /// `Lean.Parser.builtinParserCategoriesRef`
-    pub static BUILTIN_PARSER_CATEGORIES_REF: lean_obj::Obj = "l_Lean_Parser_builtinParserCategoriesRef";
-    /// `Lean.Parser.builtinSyntaxNodeKindSetRef`
-    pub static BUILTIN_SYNTAX_NODE_KIND_SET_REF: lean_obj::Obj = "l_Lean_Parser_builtinSyntaxNodeKindSetRef";
-    /// `Lean.Parser.parserAlias2kindRef`
-    pub static PARSER_ALIAS2KIND_REF: lean_obj::Obj = "l_Lean_Parser_parserAlias2kindRef";
     /// `Lean.Parser.parserExtension`
     pub static PARSER_EXTENSION: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::parser::extension::OLeanEntry, lean_types::lean::parser::extension::Entry, lean_types::lean::parser::extension::State> = "l_Lean_Parser_parserExtension";
-    /// `Lean.Parser.parserAliases2infoRef`
-    pub static PARSER_ALIASES2INFO_REF: lean_obj::Obj = "l_Lean_Parser_parserAliases2infoRef";
-    /// `Lean.Parser.parserAttributeHooks`
-    pub static PARSER_ATTRIBUTE_HOOKS: lean_obj::Obj = "l_Lean_Parser_parserAttributeHooks";
-    /// `Lean.Parser.parserAliasesRef`
-    pub static PARSER_ALIASES_REF: lean_obj::Obj = "l_Lean_Parser_parserAliasesRef";
 }

@@ -5,9 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn get_structural_rec_arg_pos_q(m: &mut lean_types::monad::CoreM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "lean_get_structural_rec_arg_pos"(decl_name0, m..2 owned(0, 1));
 }
-lean_obj::global! {
-    /// `Lean.Meta.smartUnfolding`
-    pub static SMART_UNFOLDING: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_smartUnfolding";
-    /// `Lean.Meta.backward.whnf.reducibleClassField`
-    pub static REDUCIBLE_CLASS_FIELD: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_whnf_reducibleClassField";
-}

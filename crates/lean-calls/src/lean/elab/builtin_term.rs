@@ -14,12 +14,8 @@ lean_obj::import! {
     pub fn instantiate_mvars_at_get_mvar_from_user_name(m: &mut lean_types::monad::MetaM<'_>, e: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_instantiateMVars___at___00__private_Lean_Elab_BuiltinTerm_0__Lean_Elab_Term_getMVarFromUserName_spec__1"(e, m..4);
     /// `Lean.Elab.Term.withMacroExpansion._at_.Lean.Elab.Term.elabWithDeclName.spec_0._redArg` (calls-aux.txt)
     pub fn with_macro_expansion_at_elab_with_decl_name(m: &mut lean_types::monad::TermM<'_>, before: lean_types::init::prelude::Syntax, after: lean_types::init::prelude::Syntax, k: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_withMacroExpansion___at___00Lean_Elab_Term_elabWithDeclName_spec__0___redArg"(before, after, k, m..6);
-    /// `Lean.Elab.addCompletionInfo._at_.Lean.Elab.Term.elabCompletion.spec_0` (calls-aux.txt)
-    pub fn add_completion_info_at_elab_completion(m: &mut lean_types::monad::TermM<'_>, info: lean_types::lean::elab::info_tree::types::CompletionInfo) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_addCompletionInfo___at___00Lean_Elab_Term_elabCompletion_spec__0"(info, m..6);
     /// `panic._at_.Lean.Elab.Term.elabValueOf.spec_1` (calls-aux.txt)
     pub fn panic_at_elab_value_of(m: &mut lean_types::monad::TermM<'_>, msg: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_panic___at___00Lean_Elab_Term_elabValueOf_spec__1"(msg, m..6);
     /// `Lean.withoutExporting._at_.Lean.Elab.Term.elabDoubleQuotedName.spec_1._redArg` (calls-aux.txt)
     pub fn without_exporting_at_elab_double_quoted_name(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj, when: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_withoutExporting___at___00Lean_Elab_Term_elabDoubleQuotedName_spec__1___redArg"(x, when, m..6);
-    /// `Lean.Elab.withSaveInfoContext._at_.Lean.Elab.Term.elabOpen.spec_3._redArg` (calls-aux.txt)
-    pub fn with_save_info_context_at_elab_open(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_withSaveInfoContext___at___00Lean_Elab_Term_elabOpen_spec__3___redArg"(x, m..6);
 }

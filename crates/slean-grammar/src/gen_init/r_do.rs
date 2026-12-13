@@ -63,7 +63,11 @@ pub fn init_fn_3210983095_2() -> Result<(), lean_types::init::system::io_error::
     slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("doSeq")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("Term"), P::S("doSeq")]),
-        AliasValue::r#const(lean_calls::lean::parser::r#do::DO_SEQ.get().clone()),
+        AliasValue::r#const(
+            crate::lean_globals::lean::parser::r#do::DO_SEQ
+                .get()
+                .clone(),
+        ),
         lean_types::Option::some(name(&[
             P::S("Lean"),
             P::S("Parser"),
@@ -92,7 +96,11 @@ pub fn init_fn_3210983095_2() -> Result<(), lean_types::init::system::io_error::
             P::S("Term"),
             P::S("termBeforeDo"),
         ]),
-        AliasValue::r#const(lean_calls::lean::parser::r#do::TERM_BEFORE_DO.get().clone()),
+        AliasValue::r#const(
+            crate::lean_globals::lean::parser::r#do::TERM_BEFORE_DO
+                .get()
+                .clone(),
+        ),
         lean_types::Option::some(name(&[
             P::S("Lean"),
             P::S("Parser"),

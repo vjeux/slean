@@ -5,7 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn pp_expr_tagged(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, delab1: lean_obj::Obj) -> core::result::Result<lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>, lean_types::lean::exception::Exception> = "l_Lean_Widget_ppExprTagged"(e0, delab1, m..4);
 }
-lean_obj::global! {
-    /// `Lean.Widget.instRpcEncodableSubexprInfo`
-    pub static INST_RPC_ENCODABLE_SUBEXPR_INFO: lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::widget::interactive_code::SubexprInfo> = "l_Lean_Widget_instRpcEncodableSubexprInfo";
-}

@@ -5,7 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn to_json(x0: lean_types::lean::server::logging::LogEntry) -> lean_types::lean::data::json::basic::Json = "l___private_Lean_Server_Logging_0__Lean_Server_Logging_instToJsonLogEntry_toJson";
 }
-lean_obj::global! {
-    /// `Lean.Server.Logging.instInhabitedMessageMethod`
-    pub static INST_INHABITED_MESSAGE_METHOD: lean_types::init::prelude::Inhabited<lean_types::lean::server::logging::MessageMethod> = "l_Lean_Server_Logging_instInhabitedMessageMethod";
-}

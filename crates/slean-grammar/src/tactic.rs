@@ -44,22 +44,28 @@ pub fn tactic_match() -> Parser {
             ),
             slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Tactic", "match"]),
-                lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+                slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+                    .get()
+                    .clone(),
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("match ")),
                     slean_parser::safe::entries::andthen(
                         crate::extra::optional(
-                            lean_calls::lean::parser::term::GENERALIZING_PARAM
+                            crate::lean_globals::lean::parser::term::GENERALIZING_PARAM
                                 .get()
                                 .clone(),
                         ),
                         slean_parser::safe::entries::andthen(
                             crate::extra::optional(
-                                lean_calls::lean::parser::term::MOTIVE.get().clone(),
+                                crate::lean_globals::lean::parser::term::MOTIVE
+                                    .get()
+                                    .clone(),
                             ),
                             slean_parser::safe::entries::andthen(
                                 slean_parser::safe::entries::sep_by1(
-                                    lean_calls::lean::parser::term::MATCH_DISCR.get().clone(),
+                                    crate::lean_globals::lean::parser::term::MATCH_DISCR
+                                        .get()
+                                        .clone(),
                                     LString::new(", "),
                                     slean_parser::safe::entries::symbol(LString::new(", ")),
                                     false,
@@ -67,7 +73,9 @@ pub fn tactic_match() -> Parser {
                                 slean_parser::safe::entries::andthen(
                                     slean_parser::safe::entries::symbol(LString::new(" with ")),
                                     crate::extra::pp_dedent_entry(
-                                        &lean_calls::lean::parser::tactic::MATCH_ALTS.get().clone(),
+                                        &crate::lean_globals::lean::parser::tactic::MATCH_ALTS
+                                            .get()
+                                            .clone(),
                                     ),
                                 ),
                             ),
@@ -82,12 +90,14 @@ pub fn tactic_match() -> Parser {
 /// `Lean.Parser.Tactic.matchRhs`
 pub fn tactic_match_rhs() -> Parser {
     slean_parser::safe::entries::orelse(
-        lean_calls::lean::parser::term::basic::HOLE.get().clone(),
+        crate::lean_globals::lean::parser::term::basic::HOLE
+            .get()
+            .clone(),
         slean_parser::safe::entries::orelse(
-            lean_calls::lean::parser::term::basic::SYNTHETIC_HOLE
+            crate::lean_globals::lean::parser::term::basic::SYNTHETIC_HOLE
                 .get()
                 .clone(),
-            lean_calls::lean::parser::term::basic::TACTIC_SEQ
+            crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ
                 .get()
                 .clone(),
         ),
@@ -96,7 +106,11 @@ pub fn tactic_match_rhs() -> Parser {
 
 /// `Lean.Parser.Tactic.matchAlts`
 pub fn tactic_match_alts() -> Parser {
-    crate::term::term_match_alts(lean_calls::lean::parser::tactic::MATCH_RHS.get().clone())
+    crate::term::term_match_alts(
+        crate::lean_globals::lean::parser::tactic::MATCH_RHS
+            .get()
+            .clone(),
+    )
 }
 
 /// `Lean.Parser.Tactic.nestedTactic`
@@ -109,7 +123,7 @@ pub fn tactic_match_alts() -> Parser {
     selection = "27:29-27:41"
 )]
 pub fn tactic_nested_tactic() -> Parser {
-    lean_calls::lean::parser::term::basic::TACTIC_SEQ_BRACKETED
+    crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ_BRACKETED
         .get()
         .clone()
 }
@@ -136,7 +150,9 @@ pub fn tactic_unknown() -> Parser {
                 name(&["Lean", "Parser", "Tactic", "unknown"]),
                 Nat::small(1024),
                 slean_parser::safe::entries::with_position(slean_parser::safe::entries::andthen(
-                    lean_calls::lean::parser::extra::IDENT.get().clone(),
+                    crate::lean_globals::lean::parser::extra::IDENT
+                        .get()
+                        .clone(),
                     slean_parser::safe::entries::error_at_saved_pos(
                         LString::new("unknown tactic"),
                         true,
@@ -170,7 +186,9 @@ pub fn tactic_intro_match() -> Parser {
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::non_reserved_symbol(LString::new("intro"), false),
-                    lean_calls::lean::parser::tactic::MATCH_ALTS.get().clone(),
+                    crate::lean_globals::lean::parser::tactic::MATCH_ALTS
+                        .get()
+                        .clone(),
                 ),
             ),
         ),

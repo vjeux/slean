@@ -2,6 +2,5 @@
 pub mod annotated;
 pub mod basic;
 pub mod d_simproc_dsl;
-pub mod lint;
 pub mod main;
 pub mod simproc_dsl;

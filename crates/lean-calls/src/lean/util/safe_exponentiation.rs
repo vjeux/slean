@@ -5,7 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn check_exponent(m: &mut lean_types::monad::CoreM<'_>, n0: lean_obj::Nat, warning1: bool) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_checkExponent"(n0, warning1, m..2);
 }
-lean_obj::global! {
-    /// `Lean.exponentiation.threshold`
-    pub static THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_exponentiation_threshold";
-}

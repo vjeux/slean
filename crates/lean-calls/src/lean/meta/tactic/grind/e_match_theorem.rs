@@ -15,10 +15,6 @@ lean_obj::import! {
     pub fn pp_pattern(pattern0: lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData = "l_Lean_Meta_Grind_ppPattern";
 }
 lean_obj::global! {
-    /// `Lean.Meta.Grind.grind.param.codeAction`
-    pub static CODE_ACTION: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Grind_grind_param_codeAction";
-    /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.symbolPrioExt`
-    pub static SYMBOL_PRIO_EXT: lean_obj::Obj = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_symbolPrioExt";
     /// `Lean.Meta.Grind.backward.grind.inferPattern`
     pub static INFER_PATTERN: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Grind_backward_grind_inferPattern";
     /// `Lean.Meta.Grind.backward.grind.checkInferPatternDiscrepancy`

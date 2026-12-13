@@ -8,7 +8,3 @@ lean_obj::import! {
     #[slot]
     pub fn repr(x0: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Elab_Structural_instReprRecArgInfo_repr";
 }
-lean_obj::global! {
-    /// `Lean.Elab.Structural.instInhabitedRecArgInfo`
-    pub static INST_INHABITED_REC_ARG_INFO: lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo> = "l_Lean_Elab_Structural_instInhabitedRecArgInfo";
-}

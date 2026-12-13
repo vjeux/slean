@@ -42,26 +42,14 @@ lean_obj::import! {
     pub fn get<T0: lean_obj::Value>(t1: lean_types::lean::language::basic::SnapshotTask<T0>) -> T0 = "l_Lean_Language_SnapshotTask_get"(_, t1);
 }
 lean_obj::global! {
-    /// `Lean.Language.printMessageEndPos`
-    pub static PRINT_MESSAGE_END_POS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Language_printMessageEndPos";
-    /// `Lean.Language.instInhabitedDynamicSnapshot`
-    pub static INST_INHABITED_DYNAMIC_SNAPSHOT: lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::DynamicSnapshot> = "l_Lean_Language_instInhabitedDynamicSnapshot";
     /// `Lean.Language.instInhabitedSnapshotTreeTransform.default`
     pub static INST_INHABITED_SNAPSHOT_TREE_TRANSFORM_DEFAULT: lean_types::lean::language::basic::SnapshotTreeTransform = "l_Lean_Language_instInhabitedSnapshotTreeTransform_default";
-    /// `Lean.Language.instToSnapshotTreeDynamicSnapshot`
-    pub static INST_TO_SNAPSHOT_TREE_DYNAMIC_SNAPSHOT: lean_types::lean::language::basic::ToSnapshotTree<lean_types::lean::language::basic::DynamicSnapshot> = "l_Lean_Language_instToSnapshotTreeDynamicSnapshot";
-    /// `Lean.Language.instInhabitedSnapshotTree`
-    pub static INST_INHABITED_SNAPSHOT_TREE: lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::SnapshotTree> = "l_Lean_Language_instInhabitedSnapshotTree";
     /// `Lean.Language.instInhabitedSnapshotTree.default`
     pub static INST_INHABITED_SNAPSHOT_TREE_DEFAULT: lean_types::lean::language::basic::SnapshotTree = "l_Lean_Language_instInhabitedSnapshotTree_default";
     /// `Lean.Language.maxErrors`
     pub static MAX_ERRORS: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Language_maxErrors";
-    /// `Lean.Language.Snapshot.Diagnostics.empty`
-    pub static EMPTY: lean_types::lean::language::basic::Diagnostics = "l_Lean_Language_Snapshot_Diagnostics_empty";
     /// `Lean.Language.instInhabitedSnapshotLeaf`
     pub static INST_INHABITED_SNAPSHOT_LEAF: lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::SnapshotLeaf> = "l_Lean_Language_instInhabitedSnapshotLeaf";
     /// `Lean.Language.instToSnapshotTreeSnapshotLeaf`
     pub static INST_TO_SNAPSHOT_TREE_SNAPSHOT_LEAF: lean_types::lean::language::basic::ToSnapshotTree<lean_types::lean::language::basic::SnapshotLeaf> = "l_Lean_Language_instToSnapshotTreeSnapshotLeaf";
-    /// `Lean.Language.instTypeNameSnapshotLeaf`
-    pub static INST_TYPE_NAME_SNAPSHOT_LEAF: lean_types::init::dynamic::TypeName<lean_types::lean::language::basic::SnapshotLeaf> = "l_Lean_Language_instTypeNameSnapshotLeaf";
 }

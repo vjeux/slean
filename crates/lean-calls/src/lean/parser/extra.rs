@@ -359,20 +359,12 @@ lean_obj::import! {
 lean_obj::global! {
     /// `Lean.Parser.identWithPartialTrailingDot`
     pub static IDENT_WITH_PARTIAL_TRAILING_DOT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_identWithPartialTrailingDot";
-    /// `Lean.Parser.ppHardLineUnlessUngrouped`
-    pub static PP_HARD_LINE_UNLESS_UNGROUPED: lean_types::lean::parser::types::Parser = "l_Lean_Parser_ppHardLineUnlessUngrouped";
     /// `Lean.Parser.strLit`
     pub static STR_LIT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_strLit";
     /// `Lean.Parser.hygieneInfo`
     pub static HYGIENE_INFO: lean_types::lean::parser::types::Parser = "l_Lean_Parser_hygieneInfo";
-    /// `Lean.Parser.ppSpace`
-    pub static PP_SPACE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_ppSpace";
     /// `Lean.Parser.nameLit`
     pub static NAME_LIT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_nameLit";
-    /// `Lean.Parser.ppAllowUngrouped`
-    pub static PP_ALLOW_UNGROUPED: lean_types::lean::parser::types::Parser = "l_Lean_Parser_ppAllowUngrouped";
-    /// `Lean.Parser.ppHardSpace`
-    pub static PP_HARD_SPACE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_ppHardSpace";
     /// `Lean.Parser.charLit`
     pub static CHAR_LIT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_charLit";
     /// `Lean.Parser.rawIdent`

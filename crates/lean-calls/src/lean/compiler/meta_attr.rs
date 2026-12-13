@@ -11,9 +11,3 @@ lean_obj::import! {
     #[slot]
     pub fn mark_meta(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_markMeta";
 }
-lean_obj::global! {
-    /// `_private.Lean.Compiler.MetaAttr.0.Lean.metaExt`
-    pub static META_EXT: lean_obj::Obj = "l___private_Lean_Compiler_MetaAttr_0__Lean_metaExt";
-    /// `_private.Lean.Compiler.MetaAttr.0.Lean.declMetaExt`
-    pub static DECL_META_EXT: lean_obj::Obj = "l___private_Lean_Compiler_MetaAttr_0__Lean_declMetaExt";
-}

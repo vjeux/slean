@@ -5,13 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn add_builtin_module(id0: lean_types::init::prelude::Name, m1: lean_types::lean::widget::types::Module) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Widget_addBuiltinModule";
 }
-lean_obj::global! {
-    /// `Lean.Widget.instToJsonGetWidgetSourceParams`
-    pub static INST_TO_JSON_GET_WIDGET_SOURCE_PARAMS: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::widget::user_widget::GetWidgetSourceParams> = "l_Lean_Widget_instToJsonGetWidgetSourceParams";
-    /// `_private.Lean.Widget.UserWidget.0.Lean.Widget.builtinModulesRef`
-    pub static BUILTIN_MODULES_REF: lean_obj::Obj = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_builtinModulesRef";
-    /// `_private.Lean.Widget.UserWidget.0.Lean.Widget.moduleRegistry`
-    pub static MODULE_REGISTRY: lean_obj::Obj = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_moduleRegistry";
-    /// `_private.Lean.Widget.UserWidget.0.Lean.Widget.panelWidgetsExt`
-    pub static PANEL_WIDGETS_EXT: lean_obj::Obj = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_panelWidgetsExt";
-}

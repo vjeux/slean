@@ -18,8 +18,6 @@ lean_obj::import! {
     pub fn find_all_with_ext(sp0: &lean_types::List<lean_types::init::system::file_path::FilePath>, ext1: lean_obj::LString) -> core::result::Result<lean_obj::LArray<lean_types::init::system::file_path::FilePath>, lean_types::init::system::io_error::Error> = "l_Lean_SearchPath_findAllWithExt";
 }
 lean_obj::global! {
-    /// `_private.Lean.Util.Path.0.Lean.oleanRootCacheRef`
-    pub static OLEAN_ROOT_CACHE_REF: lean_obj::Obj = "l___private_Lean_Util_Path_0__Lean_oleanRootCacheRef";
     /// `Lean.searchPathRef`
     pub static SEARCH_PATH_REF: lean_obj::Obj = "l_Lean_searchPathRef";
 }

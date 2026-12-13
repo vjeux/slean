@@ -5,7 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn has_match_pattern_attribute(env0: lean_types::lean::environment::LeanEnvironment, n1: lean_types::init::prelude::Name) -> bool = "l_Lean_hasMatchPatternAttribute";
 }
-lean_obj::global! {
-    /// `Lean.matchPatternAttr`
-    pub static MATCH_PATTERN_ATTR: lean_types::lean::attributes::TagAttribute = "l_Lean_matchPatternAttr";
-}

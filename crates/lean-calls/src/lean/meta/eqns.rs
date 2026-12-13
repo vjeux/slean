@@ -8,29 +8,3 @@ lean_obj::import! {
     #[slot]
     pub fn get_eqns_for_q(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Name>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getEqnsFor_x3f"(decl_name0, m..4);
 }
-lean_obj::global! {
-    /// `Lean.Meta.eqnThmSuffixBasePrefix`
-    pub static EQN_THM_SUFFIX_BASE_PREFIX: lean_obj::LString = "l_Lean_Meta_eqnThmSuffixBasePrefix";
-    /// `Lean.Meta.backward.eqns.deepRecursiveSplit`
-    pub static DEEP_RECURSIVE_SPLIT: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_eqns_deepRecursiveSplit";
-    /// `Lean.Meta.instInhabitedEqnsExtState`
-    pub static INST_INHABITED_EQNS_EXT_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::eqns::EqnsExtState> = "l_Lean_Meta_instInhabitedEqnsExtState";
-    /// `_private.Lean.Meta.Eqns.0.Lean.Meta.getEqnsFnsRef`
-    pub static GET_EQNS_FNS_REF: lean_obj::Obj = "l___private_Lean_Meta_Eqns_0__Lean_Meta_getEqnsFnsRef";
-    /// `Lean.Meta.eqnOptionsExt`
-    pub static EQN_OPTIONS_EXT: lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::data::kv_map::DataValue>>> = "l_Lean_Meta_eqnOptionsExt";
-    /// `Lean.Meta.eqn1ThmSuffix`
-    pub static EQN1_THM_SUFFIX: lean_obj::LString = "l_Lean_Meta_eqn1ThmSuffix";
-    /// `Lean.Meta.eqUnfoldThmSuffix`
-    pub static EQ_UNFOLD_THM_SUFFIX: lean_obj::LString = "l_Lean_Meta_eqUnfoldThmSuffix";
-    /// `Lean.Meta.backward.eqns.nonrecursive`
-    pub static NONRECURSIVE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_eqns_nonrecursive";
-    /// `_private.Lean.Meta.Eqns.0.Lean.Meta.getUnfoldEqnFnsRef`
-    pub static GET_UNFOLD_EQN_FNS_REF: lean_obj::Obj = "l___private_Lean_Meta_Eqns_0__Lean_Meta_getUnfoldEqnFnsRef";
-    /// `Lean.Meta.eqnsExt`
-    pub static EQNS_EXT: lean_types::lean::environment::EnvExtension<lean_types::lean::meta::eqns::EqnsExtState> = "l_Lean_Meta_eqnsExt";
-    /// `Lean.Meta.unfoldThmSuffix`
-    pub static UNFOLD_THM_SUFFIX: lean_obj::LString = "l_Lean_Meta_unfoldThmSuffix";
-    /// `Lean.Meta.eqnAffectingOptions`
-    pub static EQN_AFFECTING_OPTIONS: lean_obj::LArray<lean_types::lean::data::options::Option<lean_types::Boxed<bool>>> = "l_Lean_Meta_eqnAffectingOptions";
-}

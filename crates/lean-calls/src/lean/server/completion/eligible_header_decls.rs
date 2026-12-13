@@ -8,7 +8,3 @@ lean_obj::import! {
     #[slot]
     pub fn get_completion_tags_for_decl(m: &mut lean_types::monad::MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::LArray<lean_types::lean::data::lsp::language_features::CompletionItemTag>, lean_types::lean::exception::Exception> = "l_Lean_Server_Completion_getCompletionTagsForDecl"(decl_name0, m..4);
 }
-lean_obj::global! {
-    /// `Lean.Server.Completion.eligibleHeaderDeclsMutex`
-    pub static ELIGIBLE_HEADER_DECLS_MUTEX: lean_types::lean_std::sync::mutex::Mutex<lean_types::Option<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::init::prelude::Name, lean_types::lean::server::completion::eligible_header_decls::EligibleDecl>>> = "l_Lean_Server_Completion_eligibleHeaderDeclsMutex";
-}

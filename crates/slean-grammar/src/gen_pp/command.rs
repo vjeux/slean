@@ -1593,7 +1593,9 @@ pub fn command_decl_body_formatter(m: &mut FormatterM<'_>) -> Result<(), Excepti
             {
                 crate::gen_pp::extra::term_parser_formatter_entry(
                     m,
-                    &lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+                    &slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+                        .get()
+                        .clone(),
                 )
                 .map(drop)?;
                 slean_pp::entries::lookahead_formatter(m, &PP_C485.get().clone()).map(drop)
@@ -5547,7 +5549,9 @@ fn pp_c142(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     crate::gen_pp::extra::leading_node_formatter_entry(
         m,
         PP_N28.get().clone(),
-        &lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        &slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+            .get()
+            .clone(),
         PP_C141.get().clone(),
     )
     .map(drop)
@@ -9075,7 +9079,9 @@ fn pp_c428(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     slean_pp::paren_entries::leading_node_parenthesizer(
         m,
         PP_N74.get().clone(),
-        lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+            .get()
+            .clone(),
         PP_C427.get().clone(),
     )
     .map(drop)
@@ -9404,7 +9410,9 @@ fn pp_c456(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     slean_pp::paren_entries::leading_node_parenthesizer(
         m,
         PP_N80.get().clone(),
-        lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+            .get()
+            .clone(),
         PP_C455.get().clone(),
     )
     .map(drop)
@@ -9700,7 +9708,9 @@ fn pp_c482(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     crate::gen_pp::extra::leading_node_formatter_entry(
         m,
         PP_N85.get().clone(),
-        &lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        &slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+            .get()
+            .clone(),
         PP_C481.get().clone(),
     )
     .map(drop)
@@ -11077,7 +11087,9 @@ fn pp_c591(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     crate::gen_pp::extra::leading_node_formatter_entry(
         m,
         PP_N74.get().clone(),
-        &lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        &slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+            .get()
+            .clone(),
         PP_C590.get().clone(),
     )
     .map(drop)
@@ -14828,7 +14840,9 @@ fn pp_c897(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     slean_pp::paren_entries::leading_node_parenthesizer(
         m,
         PP_N28.get().clone(),
-        lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+            .get()
+            .clone(),
         PP_C896.get().clone(),
     )
     .map(drop)
@@ -14999,7 +15013,9 @@ fn pp_c910(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     crate::gen_pp::extra::leading_node_formatter_entry(
         m,
         PP_N80.get().clone(),
-        &lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        &slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+            .get()
+            .clone(),
         PP_C909.get().clone(),
     )
     .map(drop)
@@ -15177,7 +15193,9 @@ fn pp_c924(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     slean_pp::paren_entries::leading_node_parenthesizer(
         m,
         PP_N85.get().clone(),
-        lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+            .get()
+            .clone(),
         PP_C923.get().clone(),
     )
     .map(drop)

@@ -5,7 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn summary_with_severity(explan0: &lean_types::lean::error_explanation::ErrorExplanation) -> lean_obj::LString = "l_Lean_ErrorExplanation_summaryWithSeverity";
 }
-lean_obj::global! {
-    /// `Lean.errorExplanationExt`
-    pub static ERROR_EXPLANATION_EXT: lean_obj::Obj = "l_Lean_errorExplanationExt";
-}

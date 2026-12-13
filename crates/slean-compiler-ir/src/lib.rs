@@ -66,6 +66,10 @@ pub mod compiler {
 #[path = "gen/exports.rs"]
 pub mod exports;
 slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-compiler-ir.rs";);
+#[cfg(not(slean_non_default_abi))]
+#[path = "gen/lean_globals.rs"]
+pub mod lean_globals;
+slean_version::abi_non_default_leaf_mod!(pub mod lean_globals = "lean_globals/slean-compiler-ir.rs";);
 
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi};

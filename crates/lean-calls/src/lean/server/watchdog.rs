@@ -5,13 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn watchdog_main(args0: lean_types::List<lean_obj::LString>) -> core::result::Result<u32, lean_types::init::system::io_error::Error> = "l_Lean_Server_Watchdog_watchdogMain";
 }
-lean_obj::global! {
-    /// `Lean.Server.Watchdog.mkLeanServerCapabilities`
-    pub static MK_LEAN_SERVER_CAPABILITIES: lean_types::lean::data::lsp::capabilities::ServerCapabilities = "l_Lean_Server_Watchdog_mkLeanServerCapabilities";
-    /// `Lean.Server.Watchdog.instInhabitedLogMsg`
-    pub static INST_INHABITED_LOG_MSG: lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::LogMsg> = "l_Lean_Server_Watchdog_instInhabitedLogMsg";
-    /// `Lean.Server.Watchdog.instFromJsonCallHierarchyItemData`
-    pub static INST_FROM_JSON_CALL_HIERARCHY_ITEM_DATA: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::watchdog::CallHierarchyItemData> = "l_Lean_Server_Watchdog_instFromJsonCallHierarchyItemData";
-    /// `Lean.Server.Watchdog.instToJsonCallHierarchyItemData`
-    pub static INST_TO_JSON_CALL_HIERARCHY_ITEM_DATA: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::watchdog::CallHierarchyItemData> = "l_Lean_Server_Watchdog_instToJsonCallHierarchyItemData";
-}

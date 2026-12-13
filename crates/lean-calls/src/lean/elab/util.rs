@@ -3,8 +3,6 @@
 lean_obj::global! {
     /// `Lean.Elab.macroAttribute`
     pub static MACRO_ATTRIBUTE: lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj> = "l_Lean_Elab_macroAttribute";
-    /// `Lean.Elab.pp.macroStack`
-    pub static MACRO_STACK: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_pp_macroStack";
 }
 // From calls-aux.txt, checked against the IR:
 lean_obj::import! {
@@ -12,6 +10,4 @@ lean_obj::import! {
     pub fn lift_macro_m_red_arg(inst1: lean_obj::Obj, inst2: lean_obj::Obj, inst3: lean_obj::Obj, inst4: lean_obj::Obj, inst5: lean_obj::Obj, inst6: lean_obj::Obj, inst7: lean_obj::Obj, inst8: lean_obj::Obj, inst9: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_liftMacroM___redArg"(inst1, inst2, inst3, inst4, inst5, inst6, inst7, inst8, inst9, x);
     /// `Lean.Elab.logException._redArg` (calls-aux.txt)
     pub fn log_exception_red_arg(inst1: lean_obj::Obj, inst2: lean_obj::Obj, inst3: lean_obj::Obj, inst4: lean_obj::Obj, inst5: lean_obj::Obj, ex: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_logException___redArg"(inst1, inst2, inst3, inst4, inst5, ex);
-    /// `Lean.Elab.nestedExceptionToMessageData._redArg` (calls-aux.txt)
-    pub fn nested_exception_to_message_data_red_arg(inst1: lean_obj::Obj, inst2: lean_obj::Obj, ex: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_nestedExceptionToMessageData___redArg"(inst1, inst2, ex);
 }

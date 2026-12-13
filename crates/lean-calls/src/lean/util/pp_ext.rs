@@ -20,11 +20,3 @@ lean_obj::import! {
     #[slot]
     pub fn pp_goal(ctx0: lean_types::lean::data::pp_context::PPContext, mvar_id1: lean_types::lean::expr::MVarId) -> lean_types::init::data::format::basic::Format = "l_Lean_ppGoal";
 }
-lean_obj::global! {
-    /// `Lean.ppExt`
-    pub static PP_EXT: lean_types::lean::environment::EnvExtension<lean_types::lean::util::pp_ext::PPFns> = "l_Lean_ppExt";
-    /// `Lean.ppFnsRef`
-    pub static PP_FNS_REF: lean_obj::Obj = "l_Lean_ppFnsRef";
-    /// `Lean.instInhabitedPPFns`
-    pub static INST_INHABITED_PP_FNS: lean_types::init::prelude::Inhabited<lean_types::lean::util::pp_ext::PPFns> = "l_Lean_instInhabitedPPFns";
-}

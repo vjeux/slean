@@ -5,7 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn from_json<T0: lean_obj::Value>(inst1: lean_types::lean::data::json::from_to_json::basic::FromJson<T0>, json2: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::widget::tagged_text::TaggedText<T0>> = "l_Lean_Widget_instFromJsonTaggedText_fromJson"(_, inst1, json2);
 }
-lean_obj::global! {
-    /// `_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState`
-    pub static INST_MONAD_PRETTY_FORMAT_STATE_M_TAGGED_STATE: lean_types::init::data::format::basic::MonadPrettyFormat<lean_obj::Obj> = "l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instMonadPrettyFormatStateMTaggedState";
-}

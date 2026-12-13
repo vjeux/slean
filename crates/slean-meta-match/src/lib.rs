@@ -19,6 +19,10 @@ slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-meta-m
 #[path = "gen/exports.rs"]
 pub mod exports;
 slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-meta-match.rs";);
+#[cfg(not(slean_non_default_abi))]
+#[path = "gen/lean_globals.rs"]
+pub mod lean_globals;
+slean_version::abi_non_default_leaf_mod!(pub mod lean_globals = "lean_globals/slean-meta-match.rs";);
 pub mod meta_startup;
 
 pub mod constructions;

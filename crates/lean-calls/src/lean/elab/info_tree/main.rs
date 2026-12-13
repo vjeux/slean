@@ -14,12 +14,3 @@ lean_obj::import! {
     #[slot]
     pub fn context_info_run_meta_m<T0: lean_obj::Value>(info1: lean_types::lean::elab::info_tree::types::ContextInfo, lctx2: lean_types::lean::local_context::LocalContext, x3: lean_obj::Obj) -> core::result::Result<T0, lean_types::init::system::io_error::Error> = "l_Lean_Elab_ContextInfo_runMetaM"(_, info1, lctx2, x3);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.mkConstWithLevelParams._at_.Lean.Elab.addConstInfo._at_.Lean.Elab.realizeGlobalConstNoOverloadWithInfo.spec_0.spec_0.spec_1.spec_2._redArg` (calls-aux.txt)
-    pub fn throw_unknown_constant_at_add_const_info(m: &mut lean_types::monad::CoreM<'_>, const_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_realizeGlobalConstNoOverloadWithInfo_spec__0_spec__0_spec__1_spec__2___redArg"(const_name, m..2);
-    /// `_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.withSavedPartialInfoContext._redArg` (calls-aux.txt)
-    pub fn with_saved_partial_info_context_red_arg(inst1: lean_obj::Obj, inst2: lean_obj::Obj, inst3: lean_obj::Obj, x: lean_obj::Obj, ctx_q: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_withSavedPartialInfoContext___redArg"(inst1, inst2, inst3, x, ctx_q);
-    /// `Lean.Elab.CommandContextInfo.save._redArg` (calls-aux.txt)
-    pub fn command_context_info_save_red_arg(inst1: lean_obj::Obj, inst2: lean_obj::Obj, inst3: lean_obj::Obj, inst4: lean_obj::Obj, inst5: lean_obj::Obj, inst6: lean_obj::Obj, inst7: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_CommandContextInfo_save___redArg"(inst1, inst2, inst3, inst4, inst5, inst6, inst7);
-}

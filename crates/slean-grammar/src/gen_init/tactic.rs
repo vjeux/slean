@@ -40,7 +40,7 @@ pub fn init_fn_255552617_2() -> Result<(), lean_types::init::system::io_error::E
             P::S("tacticSeq"),
         ]),
         AliasValue::r#const(
-            lean_calls::lean::parser::term::basic::TACTIC_SEQ
+            crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ
                 .get()
                 .clone(),
         ),
@@ -73,7 +73,7 @@ pub fn init_fn_255552617_2() -> Result<(), lean_types::init::system::io_error::E
             P::S("tacticSeqIndentGt"),
         ]),
         AliasValue::r#const(
-            lean_calls::lean::parser::term::basic::TACTIC_SEQ_INDENT_GT
+            crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ_INDENT_GT
                 .get()
                 .clone(),
         ),
@@ -112,7 +112,11 @@ pub fn init_fn_2276592124_2() -> Result<(), lean_types::init::system::io_error::
             P::S("Tactic"),
             P::S("matchRhs"),
         ]),
-        AliasValue::r#const(lean_calls::lean::parser::tactic::MATCH_RHS.get().clone()),
+        AliasValue::r#const(
+            crate::lean_globals::lean::parser::tactic::MATCH_RHS
+                .get()
+                .clone(),
+        ),
         lean_types::Option::some(name(&[
             P::S("Lean"),
             P::S("Parser"),

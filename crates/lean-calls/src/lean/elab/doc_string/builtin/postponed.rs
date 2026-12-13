@@ -5,15 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn add_builtin_handler(key0: lean_types::init::prelude::Name, r_impl1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Doc_DeferredCheck_addBuiltinHandler";
 }
-lean_obj::global! {
-    /// `Lean.Doc.DeferredCheck.builtinHandlers`
-    pub static BUILTIN_HANDLERS: lean_obj::Obj = "l_Lean_Doc_DeferredCheck_builtinHandlers";
-    /// `Lean.linter.doc.deferred`
-    pub static DEFERRED: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_linter_doc_deferred";
-    /// `Lean.Doc.instTypeNamePostponedKind`
-    pub static INST_TYPE_NAME_POSTPONED_KIND: lean_types::init::dynamic::TypeName<lean_types::lean::elab::doc_string::builtin::postponed::PostponedKind> = "l_Lean_Doc_instTypeNamePostponedKind";
-    /// `Lean.Doc.DeferredCheck.handlerExt`
-    pub static HANDLER_EXT: lean_obj::Obj = "l_Lean_Doc_DeferredCheck_handlerExt";
-    /// `Lean.Doc.instTypeNamePostponedName`
-    pub static INST_TYPE_NAME_POSTPONED_NAME: lean_types::init::dynamic::TypeName<lean_types::lean::elab::doc_string::builtin::postponed::PostponedName> = "l_Lean_Doc_instTypeNamePostponedName";
-}

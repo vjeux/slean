@@ -5,7 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn compress(j0: lean_types::lean::data::json::basic::Json) -> lean_obj::LString = "l_Lean_Json_compress";
 }
-lean_obj::global! {
-    /// `Lean.Json.instToString`
-    pub static INST_TO_STRING: lean_types::init::data::to_string::basic::ToString<lean_types::lean::data::json::basic::Json> = "l_Lean_Json_instToString";
-}

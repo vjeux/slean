@@ -88,7 +88,9 @@ pub fn level_num_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Excepti
         crate::gen_pp::extra::num_lit_parenthesizer(m).map(drop)?;
         slean_pp::paren_entries::check_prec_parenthesizer(
             m,
-            lean_calls::lean::parser::types::MAX_PREC.get().clone(),
+            slean_parser::lean_globals::lean::parser::types::MAX_PREC
+                .get()
+                .clone(),
         )
         .map(drop)
     }
@@ -182,7 +184,9 @@ pub fn level_ident_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Excep
         crate::gen_pp::extra::ident_parenthesizer(m).map(drop)?;
         slean_pp::paren_entries::check_prec_parenthesizer(
             m,
-            lean_calls::lean::parser::types::MAX_PREC.get().clone(),
+            slean_parser::lean_globals::lean::parser::types::MAX_PREC
+                .get()
+                .clone(),
         )
         .map(drop)
     }
@@ -296,7 +300,12 @@ static PP_C0: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
 
 fn pp_c1(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
-        level_parser_formatter(m, lean_calls::lean::parser::types::MAX_PREC.get().clone())?;
+        level_parser_formatter(
+            m,
+            slean_parser::lean_globals::lean::parser::types::MAX_PREC
+                .get()
+                .clone(),
+        )?;
         crate::gen_pp::extra::lean_pp_space_formatter(m).map(drop)
     }
 }
@@ -361,7 +370,12 @@ static PP_C6: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj>
 
 fn pp_c7(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        level_parser_parenthesizer(m, lean_calls::lean::parser::types::MAX_PREC.get().clone())?;
+        level_parser_parenthesizer(
+            m,
+            slean_parser::lean_globals::lean::parser::types::MAX_PREC
+                .get()
+                .clone(),
+        )?;
         crate::gen_pp::extra::pp_space_parenthesizer(m).map(drop)
     }
 }

@@ -177,40 +177,6 @@ lean_obj::import! {
     pub fn term_parser(prec0: lean_obj::Nat) -> lean_types::lean::parser::types::Parser = "l_Lean_Parser_termParser";
 }
 lean_obj::global! {
-    /// `Lean.Parser.pushNone`
-    pub static PUSH_NONE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_pushNone";
-    /// `Lean.Parser.nameLitNoAntiquot`
-    pub static NAME_LIT_NO_ANTIQUOT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_nameLitNoAntiquot";
-    /// `Lean.Parser.hexnumNoAntiquot`
-    pub static HEXNUM_NO_ANTIQUOT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_hexnumNoAntiquot";
-    /// `Lean.Parser.fieldIdx`
-    pub static FIELD_IDX: lean_types::lean::parser::types::Parser = "l_Lean_Parser_fieldIdx";
-    /// `Lean.Parser.categoryParserFnExtension`
-    pub static CATEGORY_PARSER_FN_EXTENSION: lean_types::lean::environment::EnvExtension<lean_obj::Obj> = "l_Lean_Parser_categoryParserFnExtension";
-    /// `Lean.Parser.epsilonInfo`
-    pub static EPSILON_INFO: lean_types::lean::parser::types::ParserInfo = "l_Lean_Parser_epsilonInfo";
-    /// `Lean.Parser.hygieneInfoNoAntiquot`
-    pub static HYGIENE_INFO_NO_ANTIQUOT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_hygieneInfoNoAntiquot";
-    /// `Lean.Parser.charLitNoAntiquot`
-    pub static CHAR_LIT_NO_ANTIQUOT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_charLitNoAntiquot";
-    /// `Lean.Parser.rawIdentNoAntiquot`
-    pub static RAW_IDENT_NO_ANTIQUOT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_rawIdentNoAntiquot";
-    /// `Lean.Parser.checkNoImmediateColon`
-    pub static CHECK_NO_IMMEDIATE_COLON: lean_types::lean::parser::types::Parser = "l_Lean_Parser_checkNoImmediateColon";
-    /// `Lean.Parser.numLitNoAntiquot`
-    pub static NUM_LIT_NO_ANTIQUOT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_numLitNoAntiquot";
-    /// `Lean.Parser.antiquotNestedExpr`
-    pub static ANTIQUOT_NESTED_EXPR: lean_types::lean::parser::types::Parser = "l_Lean_Parser_antiquotNestedExpr";
     /// `Lean.Parser.skip`
     pub static SKIP: lean_types::lean::parser::types::Parser = "l_Lean_Parser_skip";
-    /// `Lean.Parser.scientificLitNoAntiquot`
-    pub static SCIENTIFIC_LIT_NO_ANTIQUOT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_scientificLitNoAntiquot";
-    /// `Lean.Parser.strLitNoAntiquot`
-    pub static STR_LIT_NO_ANTIQUOT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_strLitNoAntiquot";
-    /// `Lean.Parser.antiquotExpr`
-    pub static ANTIQUOT_EXPR: lean_types::lean::parser::types::Parser = "l_Lean_Parser_antiquotExpr";
-    /// `Lean.Parser.identNoAntiquot`
-    pub static IDENT_NO_ANTIQUOT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_identNoAntiquot";
-    /// `Lean.Parser.categoryParserFnRef`
-    pub static CATEGORY_PARSER_FN_REF: lean_obj::Obj = "l_Lean_Parser_categoryParserFnRef";
 }

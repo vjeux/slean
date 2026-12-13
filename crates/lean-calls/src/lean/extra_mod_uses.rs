@@ -3,10 +3,6 @@
 lean_obj::global! {
     /// `Lean.instHashableExtraModUse`
     pub static INST_HASHABLE_EXTRA_MOD_USE: lean_types::init::prelude::Hashable<lean_types::lean::extra_mod_uses::ExtraModUse> = "l_Lean_instHashableExtraModUse";
-    /// `Lean.indirectModUseExt`
-    pub static INDIRECT_MOD_USE_EXT: lean_obj::Obj = "l_Lean_indirectModUseExt";
     /// `_private.Lean.ExtraModUses.0.Lean.extraModUses`
     pub static EXTRA_MOD_USES: lean_obj::Obj = "l___private_Lean_ExtraModUses_0__Lean_extraModUses";
-    /// `_private.Lean.ExtraModUses.0.Lean.isExtraRevModUseExt`
-    pub static IS_EXTRA_REV_MOD_USE_EXT: lean_obj::Obj = "l___private_Lean_ExtraModUses_0__Lean_isExtraRevModUseExt";
 }

@@ -11,7 +11,3 @@ lean_obj::import! {
     #[slot]
     pub fn get_simp_params(stx0: &lean_types::init::prelude::TSyntax) -> lean_obj::LArray<lean_types::init::prelude::Syntax> = "l_Lean_Elab_Tactic_getSimpParams";
 }
-lean_obj::global! {
-    /// `Lean.Elab.Tactic.linter.unusedSimpArgs`
-    pub static UNUSED_SIMP_ARGS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Tactic_linter_unusedSimpArgs";
-}

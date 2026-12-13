@@ -34,7 +34,9 @@ pub fn pp_real_fill_entry(p0: &Parser) -> Parser {
     doc
 )]
 pub fn pp_line() -> Parser {
-    lean_calls::lean::parser::basic::SKIP.get().clone()
+    slean_parser::lean_globals::lean::parser::basic::SKIP
+        .get()
+        .clone()
 }
 
 /// No-op parser combinator that advises the pretty printer to group and indent the given syntax.
@@ -67,13 +69,17 @@ pub fn pp_group_entry(p: &Parser) -> Parser {
     doc
 )]
 pub fn pp_allow_ungrouped() -> Parser {
-    lean_calls::lean::parser::basic::SKIP.get().clone()
+    slean_parser::lean_globals::lean::parser::basic::SKIP
+        .get()
+        .clone()
 }
 
 /// `Lean.Parser.identWithPartialTrailingDot`
 pub fn ident_with_partial_trailing_dot() -> Parser {
     slean_parser::safe::entries::andthen(
-        lean_calls::lean::parser::extra::IDENT.get().clone(),
+        crate::lean_globals::lean::parser::extra::IDENT
+            .get()
+            .clone(),
         optional(slean_parser::safe::entries::andthen(
             slean_parser::safe::entries::check_no_ws_before(LString::new("no space before")),
             slean_parser::safe::entries::andthen(
@@ -82,7 +88,9 @@ pub fn ident_with_partial_trailing_dot() -> Parser {
                     slean_parser::safe::entries::check_no_ws_before(LString::new(
                         "no space before",
                     )),
-                    lean_calls::lean::parser::extra::IDENT.get().clone(),
+                    crate::lean_globals::lean::parser::extra::IDENT
+                        .get()
+                        .clone(),
                 ),
             ),
         )),
@@ -125,7 +133,9 @@ pub fn pattern_ignore(p0: Parser) -> Parser {
     doc
 )]
 pub fn pp_hard_line_unless_ungrouped() -> Parser {
-    lean_calls::lean::parser::basic::SKIP.get().clone()
+    slean_parser::lean_globals::lean::parser::basic::SKIP
+        .get()
+        .clone()
 }
 
 /// `Lean.Parser.sepBy1Indent`
@@ -146,7 +156,9 @@ pub fn sep_by1_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep:
                 slean_parser::safe::entries::check_col_eq(LString::new("irrelevant")),
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::check_linebreak_before(LString::new("line break")),
-                    lean_calls::lean::parser::basic::PUSH_NONE.get().clone(),
+                    slean_parser::lean_globals::lean::parser::basic::PUSH_NONE
+                        .get()
+                        .clone(),
                 ),
             ),
         ),
@@ -175,7 +187,7 @@ pub fn char_lit() -> Parser {
             true,
             false,
         ),
-        lean_calls::lean::parser::basic::CHAR_LIT_NO_ANTIQUOT
+        slean_parser::lean_globals::lean::parser::basic::CHAR_LIT_NO_ANTIQUOT
             .get()
             .clone(),
     )
@@ -214,7 +226,7 @@ pub fn scientific_lit() -> Parser {
             true,
             false,
         ),
-        lean_calls::lean::parser::basic::SCIENTIFIC_LIT_NO_ANTIQUOT
+        slean_parser::lean_globals::lean::parser::basic::SCIENTIFIC_LIT_NO_ANTIQUOT
             .get()
             .clone(),
     )
@@ -314,7 +326,7 @@ pub fn hygiene_info() -> Parser {
             false,
             false,
         ),
-        lean_calls::lean::parser::basic::HYGIENE_INFO_NO_ANTIQUOT
+        slean_parser::lean_globals::lean::parser::basic::HYGIENE_INFO_NO_ANTIQUOT
             .get()
             .clone(),
     )
@@ -394,7 +406,7 @@ pub fn name_lit() -> Parser {
             true,
             false,
         ),
-        lean_calls::lean::parser::basic::NAME_LIT_NO_ANTIQUOT
+        slean_parser::lean_globals::lean::parser::basic::NAME_LIT_NO_ANTIQUOT
             .get()
             .clone(),
     )
@@ -420,7 +432,7 @@ pub fn hexnum() -> Parser {
             true,
             false,
         ),
-        lean_calls::lean::parser::basic::HEXNUM_NO_ANTIQUOT
+        slean_parser::lean_globals::lean::parser::basic::HEXNUM_NO_ANTIQUOT
             .get()
             .clone(),
     )
@@ -467,7 +479,7 @@ pub fn num_lit() -> Parser {
             true,
             false,
         ),
-        lean_calls::lean::parser::basic::NUM_LIT_NO_ANTIQUOT
+        slean_parser::lean_globals::lean::parser::basic::NUM_LIT_NO_ANTIQUOT
             .get()
             .clone(),
     )
@@ -493,7 +505,7 @@ pub fn ident() -> Parser {
             true,
             false,
         ),
-        lean_calls::lean::parser::basic::IDENT_NO_ANTIQUOT
+        slean_parser::lean_globals::lean::parser::basic::IDENT_NO_ANTIQUOT
             .get()
             .clone(),
     )
@@ -506,7 +518,9 @@ pub fn ident() -> Parser {
     doc
 )]
 pub fn pp_hard_space() -> Parser {
-    lean_calls::lean::parser::basic::SKIP.get().clone()
+    slean_parser::lean_globals::lean::parser::basic::SKIP
+        .get()
+        .clone()
 }
 
 /// No-op parser that advises the pretty printer to emit a space/soft line break.
@@ -516,7 +530,9 @@ pub fn pp_hard_space() -> Parser {
     doc
 )]
 pub fn pp_space() -> Parser {
-    lean_calls::lean::parser::basic::SKIP.get().clone()
+    slean_parser::lean_globals::lean::parser::basic::SKIP
+        .get()
+        .clone()
 }
 
 /// No-op parser combinator that advises the pretty printer to indent the given syntax without grouping it.
@@ -543,7 +559,7 @@ pub fn raw_ident() -> Parser {
             true,
             false,
         ),
-        lean_calls::lean::parser::basic::RAW_IDENT_NO_ANTIQUOT
+        slean_parser::lean_globals::lean::parser::basic::RAW_IDENT_NO_ANTIQUOT
             .get()
             .clone(),
     )
@@ -567,7 +583,9 @@ pub fn sep_by_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep: 
                 slean_parser::safe::entries::check_col_eq(LString::new("irrelevant")),
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::check_linebreak_before(LString::new("line break")),
-                    lean_calls::lean::parser::basic::PUSH_NONE.get().clone(),
+                    slean_parser::lean_globals::lean::parser::basic::PUSH_NONE
+                        .get()
+                        .clone(),
                 ),
             ),
         ),
@@ -595,7 +613,7 @@ pub fn str_lit() -> Parser {
             true,
             false,
         ),
-        lean_calls::lean::parser::basic::STR_LIT_NO_ANTIQUOT
+        slean_parser::lean_globals::lean::parser::basic::STR_LIT_NO_ANTIQUOT
             .get()
             .clone(),
     )
