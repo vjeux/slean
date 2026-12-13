@@ -61,7 +61,7 @@ fn opt_type(s: &Syntax) -> Result<Option<Syntax>, ()> {
 }
 
 fn c(parts: &[&str], us: Vec<lean_types::lean::level::Level>) -> Expr {
-    lean_calls::lean::expr::mk_const(name_of(parts), List::from_vec(us))
+    slean_data::vocab::expr::mk_const(name_of(parts), List::from_vec(us))
 }
 
 /// `elabDoCatch lifter body catch_` (private): `tryCatch body handler` for one `catch`.
@@ -98,7 +98,7 @@ pub fn elab_do_catch(
         // enables use of dot notation in `catch | .error .. => ..`.
         // `catcher` is `mkApp6 tryCatch… ε m inst β body`, still to be applied to the handler.
         let (head, inst) = if has_type {
-            let ty = lean_calls::lean::expr::mk_app2(
+            let ty = slean_data::vocab::expr::mk_app2(
                 c(&["MonadExceptOf"], us.clone()),
                 eps.clone(),
                 mi.m().clone(),
@@ -107,7 +107,7 @@ pub fn elab_do_catch(
                 slean_elab::term::term_elab_m::mk_inst_mvar(dm::term(m), ty, LOption::none())?;
             (c(&["tryCatchThe"], us), inst)
         } else {
-            let ty = lean_calls::lean::expr::mk_app2(
+            let ty = slean_data::vocab::expr::mk_app2(
                 c(&["MonadExcept"], us.clone()),
                 eps.clone(),
                 mi.m().clone(),
@@ -120,7 +120,7 @@ pub fn elab_do_catch(
         let catch_ =
             effect_forwarder_lift_r(m, lifter.clone(), |m, dec| elab_do_seq(m, cs, dec, true))?;
         let catch_ = mk_lambda_fvars(m, &LArray::new().push(x), catch_)?;
-        Ok(lean_calls::lean::expr::mk_app6(
+        Ok(slean_data::vocab::expr::mk_app6(
             head,
             eps,
             mi.m().clone(),
@@ -223,7 +223,7 @@ pub fn elab_do_try(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
         None => body,
         Some(fin_seq) => {
             let beta = mk_fresh_result_type_n(m, name_of(&["β"]))?;
-            let beta_id = lean_calls::lean::expr::mvar_id_bang(&beta);
+            let beta_id = slean_data::vocab::expr::mvar_id_bang(&beta);
             slean_elab::term::term_elab_m::register_mvar_error_hole_info(
                 dm::term(m),
                 beta_id,
@@ -236,15 +236,15 @@ pub fn elab_do_try(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
             let uv = vec![mi.u().clone(), mi.v().clone()];
             let inst_monad_finally = slean_elab::term::term_elab_m::mk_inst_mvar(
                 dm::term(m),
-                lean_calls::lean::expr::mk_app(c(&["MonadFinally"], uv.clone()), mi.m().clone()),
+                slean_data::vocab::expr::mk_app(c(&["MonadFinally"], uv.clone()), mi.m().clone()),
                 LOption::none(),
             )?;
             let inst_functor = slean_elab::term::term_elab_m::mk_inst_mvar(
                 dm::term(m),
-                lean_calls::lean::expr::mk_app(c(&["Functor"], uv.clone()), mi.m().clone()),
+                slean_data::vocab::expr::mk_app(c(&["Functor"], uv.clone()), mi.m().clone()),
                 LOption::none(),
             )?;
-            lean_calls::lean::expr::mk_app7(
+            slean_data::vocab::expr::mk_app7(
                 c(&["tryFinally"], uv),
                 mi.m().clone(),
                 lifter.lifted_do_block_result_type().clone(),

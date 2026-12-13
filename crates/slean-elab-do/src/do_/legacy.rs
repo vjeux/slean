@@ -180,14 +180,12 @@ pub fn has_nested_action(stx: &Syntax) -> bool {
 
 /// `mkUnknownMonadResult` (private): a fresh monad and result type.
 pub fn mk_unknown_monad_result(m: &mut MetaM<'_>) -> R<ExtractMonadResult> {
-    use lean_calls::lean::expr::mk_sort;
-    use lean_calls::lean::level::mk_level_succ;
     let u = slean_meta::meta_basic::exports::mk_fresh_level_mvar(m)?;
     let v = slean_meta::meta_basic::exports::mk_fresh_level_mvar(m)?;
     let arrow = lean_calls::lean::core_m::mk_arrow(
         m.inner_mut(),
-        mk_sort(mk_level_succ(u.clone())),
-        mk_sort(mk_level_succ(v)),
+        slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(u.clone())),
+        slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(v)),
     )?;
     let mm = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m,
@@ -197,11 +195,13 @@ pub fn mk_unknown_monad_result(m: &mut MetaM<'_>) -> R<ExtractMonadResult> {
     )?;
     let return_type = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m,
-        LOption::some(mk_sort(mk_level_succ(u))),
+        LOption::some(slean_data::vocab::expr::mk_sort(
+            slean_data::vocab::level::mk_level_succ(u),
+        )),
         lean_types::lean::metavar_context::MetavarKind::from_repr(0),
         Name::anonymous(),
     )?;
-    let expected_type = lean_calls::lean::expr::mk_app(mm.clone(), return_type.clone());
+    let expected_type = slean_data::vocab::expr::mk_app(mm.clone(), return_type.clone());
     Ok(ExtractMonadResult::mk(mm, return_type, expected_type))
 }
 
@@ -295,7 +295,7 @@ pub fn extract_bind_extract_q(
             ty = type_new;
             continue;
         }
-        if lean_calls::lean::expr::is_m_var(&lean_calls::lean::expr::get_app_fn(&type_new)) {
+        if slean_data::vocab::expr::is_mvar(&slean_data::vocab::expr::get_app_fn(&type_new)) {
             return Ok(LOption::some(mk_unknown_monad_result(m)?));
         }
         match slean_meta::whnf::exports::unfold_definition_q(m, type_new, false)?.get() {

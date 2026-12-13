@@ -51,7 +51,7 @@ fn is_none(s: &Syntax) -> bool {
 }
 
 fn c(parts: &[&str], us: Vec<Level>) -> Expr {
-    lean_calls::lean::expr::mk_const(name_of(parts), List::from_vec(us))
+    slean_data::vocab::expr::mk_const(name_of(parts), List::from_vec(us))
 }
 
 fn larray<T: Value>(v: Vec<T>) -> LArray<T> {
@@ -192,7 +192,7 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
     let u_alpha = slean_meta::meta_basic::exports::mk_fresh_level_mvar(dm::meta(m))?;
     let u_rho = slean_meta::meta_basic::exports::mk_fresh_level_mvar(dm::meta(m))?;
     let sort = |u: &Level| {
-        lean_calls::lean::expr::mk_sort(lean_calls::lean::level::mk_level_succ(u.clone()))
+        slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(u.clone()))
     };
     // assigned by outParam
     let alpha = mk_fresh_expr_mvar(m, LOption::some(sort(&u_alpha)), 0, name_of(&["α"]))?;
@@ -237,7 +237,7 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
     ];
     let (app, p_q) = match &h_q {
         None => {
-            let ty = lean_calls::lean::expr::mk_app3(
+            let ty = slean_data::vocab::expr::mk_app3(
                 c(&["ForIn"], us.clone()),
                 mi.m().clone(),
                 rho.clone(),
@@ -246,7 +246,7 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
             let inst_for_in =
                 slean_elab::term::term_elab_m::mk_inst_mvar(dm::term(m), ty, LOption::none())?;
             // ForIn.forIn : {m ρ α : _} → [ForIn m ρ α] → {β : _} → ρ → β → (α → β → m (ForInStep β)) → m β
-            let app = lean_calls::lean::expr::mk_app7(
+            let app = slean_data::vocab::expr::mk_app7(
                 c(&["ForIn", "forIn"], us.clone()),
                 mi.m().clone(),
                 rho.clone(),
@@ -259,14 +259,14 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
             (app, None)
         }
         Some(_) => {
-            let mem_ty = lean_calls::lean::expr::mk_app2(
+            let mem_ty = slean_data::vocab::expr::mk_app2(
                 c(&["Membership"], vec![u_alpha.clone(), u_rho.clone()]),
                 alpha.clone(),
                 rho.clone(),
             );
             // outParam
             let d = mk_fresh_expr_mvar(m, LOption::some(mem_ty), 0, name_of(&["d"]))?;
-            let ty = lean_calls::lean::expr::mk_app4(
+            let ty = slean_data::vocab::expr::mk_app4(
                 c(&["ForIn'"], us.clone()),
                 mi.m().clone(),
                 rho.clone(),
@@ -275,7 +275,7 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
             );
             let inst_for_in =
                 slean_elab::term::term_elab_m::mk_inst_mvar(dm::term(m), ty, LOption::none())?;
-            let app = lean_calls::lean::expr::mk_app8(
+            let app = slean_data::vocab::expr::mk_app8(
                 c(&["ForIn'", "forIn'"], us.clone()),
                 mi.m().clone(),
                 rho.clone(),
@@ -302,7 +302,7 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
         );
         let d = p_q.clone();
         move |_: &mut DoElabM<'_>, x: &[Expr]| {
-            Ok(lean_calls::lean::expr::mk_app5(
+            Ok(slean_data::vocab::expr::mk_app5(
                 c(&["Membership", "mem"], vec![ua.clone(), ur.clone()]),
                 a.clone(),
                 r.clone(),
@@ -333,7 +333,7 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
             let orc = old_return_cont.clone();
             let inner: ExprK = std::rc::Rc::new(move |m: &mut DoElabM<'_>| {
                 let mi = l2.mi.clone();
-                let new_do_block_result_type = lean_calls::lean::expr::mk_app(
+                let new_do_block_result_type = slean_data::vocab::expr::mk_app(
                     c(&["ForInStep"], vec![mi.u().clone()]),
                     sig.clone(),
                 );
@@ -349,7 +349,7 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
                     let step = |ctor: &'static str, l: Loop, sig: Expr, nd: Expr| {
                         do_fn(0, move |m, _| {
                             let (tuple, _) = loop_tuple(dm::term(m), &l, None)?;
-                            let v = lean_calls::lean::expr::mk_app2(
+                            let v = slean_data::vocab::expr::mk_app2(
                                 c(&["ForInStep", ctor], vec![l.mi.u().clone()]),
                                 sig.clone(),
                                 tuple,
@@ -364,7 +364,7 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
                         do_fn(1, move |m, args| {
                             let e = Expr::from_obj(args[0].clone());
                             let (tuple, _) = loop_tuple(dm::term(m), &l4, Some(e))?;
-                            let v = lean_calls::lean::expr::mk_app2(
+                            let v = slean_data::vocab::expr::mk_app2(
                                 c(&["ForInStep", "done"], vec![l4.mi.u().clone()]),
                                 sig4.clone(),
                                 tuple,
@@ -399,7 +399,7 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
             mk_lambda_fvars(m, &larray(fvars), b)
         })
     })?;
-    let mut for_in = lean_calls::lean::expr::mk_app(app, body.clone());
+    let mut for_in = slean_data::vocab::expr::mk_app(app, body.clone());
     // A loop over `Lean.Loop` is what `repeat` and `while` expand to, and it is the only one whose
     // termination the program has to state.
     if inv_q.is_some() || dec_q.is_some() {
@@ -424,7 +424,7 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
             use slean_meta::basic::MetaOps;
             dm::meta(m).instantiate_mvars(rho.clone())
         };
-        if lean_calls::lean::expr::is_const_of(&rho_i, &name_of(&["Lean", "Loop"])) {
+        if slean_data::vocab::expr::is_const_of(&rho_i, &name_of(&["Lean", "Loop"])) {
             let (iq, dq) = (
                 LOption::from_option(inv_q.clone().map(t)),
                 LOption::from_option(dec_q.clone().map(t)),
@@ -471,13 +471,18 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
                 };
                 let ret_ty = infer_type(m, ret.clone())?;
                 let m_gamma = mk_monad_app(m, gamma4.clone())?;
-                let motive = lean_calls::lean::expr::mk_lambda(name_of(&["_"]), 0, ret_ty, m_gamma);
-                let app = lean_calls::lean::expr::mk_app3(
+                let motive = slean_data::vocab::expr::mk_lambda(
+                    name_of(&["_"]),
+                    lean_types::lean::expr::BinderInfo::from_repr(0),
+                    ret_ty,
+                    m_gamma,
+                );
+                let app = slean_data::vocab::expr::mk_app3(
                     c(
                         &["Break", "runK", "match_1"],
                         vec![
                             mi4.u().clone(),
-                            lean_calls::lean::level::mk_level_succ(mi4.v().clone()),
+                            slean_data::vocab::level::mk_level_succ(mi4.v().clone()),
                         ],
                     ),
                     orc.result_type().clone(),
@@ -492,7 +497,7 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
                     let b = Expr::from_obj(dm::run(m, orc.k(), vec![r.clone().into_obj()])?);
                     mk_lambda_fvars(m, &LArray::new().push(r), b)
                 })?;
-                Ok(lean_calls::lean::expr::mk_app2(app, some, none))
+                Ok(slean_data::vocab::expr::mk_app2(app, some, none))
             } else {
                 do_elem_cont_continue_with_unit(m, dec4.clone())
             }
@@ -1065,7 +1070,7 @@ pub fn assertion_language_q(m: &mut DoElabM<'_>) -> R<LOption<Expr>> {
         use slean_meta::basic::MetaOps;
         dm::meta(m).instantiate_mvars(pred)
     };
-    Ok(if lean_calls::lean::expr::expr_has_expr_m_var(&pred) {
+    Ok(if slean_data::vocab::expr::has_expr_mvar(&pred) {
         LOption::none()
     } else {
         LOption::some(pred)
@@ -1295,7 +1300,7 @@ pub fn for_in_app_mk_call(
         GK_TERM_OPEN.get(),
         vec![q.atom("open"), scoped, q.atom("in"), app],
     );
-    let ty = lean_calls::lean::expr::mk_app(dm::ctx(m).monad_info().m().clone(), g.u3c3().clone());
+    let ty = slean_data::vocab::expr::mk_app(dm::ctx(m).monad_info().m().clone(), g.u3c3().clone());
     slean_elab::term::term_elab_m::elab_term_ensuring_type(
         dm::term(m),
         call,

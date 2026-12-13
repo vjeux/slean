@@ -140,7 +140,7 @@ pub fn try_elab_forward_app_q(
         LOption::some(slot_type),
         k.into_obj(),
     )?;
-    let mvar_id = lean_calls::lean::expr::mvar_id_bang(&forwarded);
+    let mvar_id = slean_data::vocab::expr::mvar_id_bang(&forwarded);
     if !lean_calls::lean::meta::basic::checked_assign(dm::meta(m), mvar_id, lifted_body)? {
         return crate::do_::basic::throw_error(
             m,
@@ -187,14 +187,14 @@ pub fn validate_forwarder(
         return reject(m, &head_app, msg);
     };
     let alpha_ret = alpha_ret.clone();
-    if !lean_calls::lean::expr::is_m_var(&alpha_ret) {
+    if !slean_data::vocab::expr::is_mvar(&alpha_ret) {
         return reject(
             m,
             &head_app,
             text("its return type pins `α` to a concrete type"),
         );
     }
-    let alpha_id = lean_calls::lean::expr::mvar_id_bang(&alpha_ret);
+    let alpha_id = slean_data::vocab::expr::mvar_id_bang(&alpha_ret);
     // `argMentionsAlpha arg`
     let arg_mentions_alpha = move |m: &mut MetaM<'_>, arg: Expr| -> R<Option<Expr>> {
         let ty = lean_calls::lean::meta::basic::infer_type(m, arg)?;
@@ -240,7 +240,7 @@ pub fn validate_forwarder(
     )?;
     let fn_ty = lean_calls::lean::meta::basic::infer_type(
         m,
-        lean_calls::lean::expr::get_app_fn(&probe_expr),
+        slean_data::vocab::expr::get_app_fn(&probe_expr),
     )?;
     let (pe, fw, ha, ama2) = (
         probe_expr.clone(),
@@ -286,7 +286,7 @@ pub fn validate_forwarder(
 /// `(e.findMVar? (· == id)).isSome`.
 fn find_mvar(e: &Expr, id: &lean_types::lean::expr::MVarId) -> bool {
     use lean_types::lean::expr::{ExprView, MVarIdApi};
-    if !lean_calls::lean::expr::has_m_var(e) {
+    if !slean_data::vocab::expr::has_mvar(e) {
         return false;
     }
     match e.view() {

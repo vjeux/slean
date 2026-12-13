@@ -41,7 +41,7 @@ static ELAB_DO: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "do"]));
 
 /// `mkConst n us` of a dotted name.
 pub(crate) fn mk_const(parts: &[&str], us: Vec<Level>) -> Expr {
-    lean_calls::lean::expr::mk_const(name_of(parts), List::from_vec(us))
+    slean_data::vocab::expr::mk_const(name_of(parts), List::from_vec(us))
 }
 
 /// `ident.getId` (`Syntax.getId`).
@@ -51,17 +51,17 @@ pub(crate) fn get_id<T: Value>(s: &T) -> Name {
 
 /// `decl.type`.
 pub(crate) fn decl_type(d: &LocalDecl) -> Expr {
-    lean_calls::lean::local_context::r_type(d)
+    slean_data::vocab::local_context::ty(d)
 }
 
 /// `decl.toExpr`.
 pub(crate) fn decl_to_expr(d: &LocalDecl) -> Expr {
-    lean_calls::lean::local_context::to_expr(d.clone())
+    slean_data::vocab::local_context::to_expr(d.clone())
 }
 
 /// `e.fvarId!`.
 pub(crate) fn fvar_id_bang(e: &Expr) -> FVarId {
-    lean_calls::lean::expr::fvar_id_bang(e)
+    slean_data::vocab::expr::fvar_id_bang(e)
 }
 
 /// `mkFreshUserName n` (`Core.mkFreshUserName`, lifted).
@@ -468,7 +468,7 @@ pub fn mk_fresh_result_type(
     kind: lean_types::lean::metavar_context::MetavarKind,
 ) -> R<Expr> {
     let u = dm::ctx(m).monad_info().u().clone();
-    let ty = lean_calls::lean::expr::mk_sort(lean_calls::lean::level::mk_level_succ(u));
+    let ty = slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(u));
     mk_fresh_expr_mvar(m, LOption::some(ty), kind as u8, user_name)
 }
 
@@ -498,7 +498,7 @@ pub fn get_reassigned_mut_vars(
     child_ctxs: &LArray<LocalContext>,
 ) -> HashSet<Name> {
     let mut reassigned = HashSet::<Name>::with_capacity(mut_vars.size());
-    let start = lean_calls::lean::local_context::num_indices(root_ctx);
+    let start = slean_data::vocab::local_context::num_indices(root_ctx);
     let inner =
         HashMap::<Name, lean_types::init::prelude::PUnit>::from_obj(mut_vars.as_obj().clone());
     for child in child_ctxs.iter() {
@@ -508,7 +508,7 @@ pub fn get_reassigned_mut_vars(
             &start,
         );
         for d in new_defs.iter() {
-            reassigned = reassigned.insert(lean_calls::lean::local_context::user_name(d));
+            reassigned = reassigned.insert(slean_data::vocab::local_context::user_name(d));
         }
     }
     reassigned
@@ -523,11 +523,13 @@ pub fn add_reaching_defs_as_non_dep(
     child_ctx: LocalContext,
     tunneled_vars: HashMap<Name, Obj>,
 ) -> R<LocalContext> {
-    use lean_calls::lean::local_context::{
-        add_decl, find_from_user_names, index, num_indices, set_nondep,
-    };
-    let root_n = num_indices(root_ctx.clone());
-    let tunnel_decls = find_from_user_names(child_ctx, tunneled_vars, &root_n);
+    use lean_calls::lean::local_context::index;
+    let root_n = slean_data::vocab::local_context::num_indices(root_ctx.clone());
+    let tunnel_decls = slean_data::vocab::local_context::find_from_user_names_entry(
+        child_ctx,
+        tunneled_vars,
+        &root_n,
+    );
     // We must also tunnel any variables that the tunneled vars depend on; hence the closure.
     let mut st = lean_calls::lean::util::collect_f_vars::DEFAULT
         .get()
@@ -546,20 +548,27 @@ pub fn add_reaching_defs_as_non_dep(
     }
     // `insertionSort (·.index > ·.index)` (stable), `takeWhile (·.index >= rootCtx.numIndices)`,
     // `reverse`.
-    fvar_decls.sort_by(|a, b| index(b).cmp(&index(a)));
+    fvar_decls.sort_by(|a, b| slean_data::vocab::local_context::index(b).cmp(&index(a)));
     let mut fvar_decls: Vec<LocalDecl> = fvar_decls
         .into_iter()
-        .take_while(|d| index(d) >= root_n)
+        .take_while(|d| slean_data::vocab::local_context::index(d) >= root_n)
         .collect();
     fvar_decls.reverse();
     let tunnel_decls: Vec<LocalDecl> = tunnel_decls
         .iter()
-        .filter(|tun| !fvar_decls.iter().any(|d| index(d) == index(tun)))
+        .filter(|tun| {
+            !fvar_decls
+                .iter()
+                .any(|d| slean_data::vocab::local_context::index(d) == index(tun))
+        })
         .cloned()
         .collect();
     let mut root_ctx = root_ctx;
     for decl in fvar_decls.into_iter().chain(tunnel_decls) {
-        root_ctx = add_decl(root_ctx, set_nondep(decl, true));
+        root_ctx = slean_data::vocab::local_context::add_decl(
+            root_ctx,
+            slean_data::vocab::local_context::set_nondep(decl, true),
+        );
     }
     Ok(root_ctx)
 }
@@ -715,7 +724,7 @@ pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e:
                 }
             }
             // Now test whether we can contract `pure e >>= k` into `have xFVar := e; k xFVar`.
-            let e_p = lean_calls::lean::expr::consume_m_data(&e);
+            let e_p = slean_data::vocab::expr::consume_mdata(&e);
             if let Some(e_res) = is_pure_app_q(&ops, e_p) {
                 let e_p = mk_pure_app(m, e_result_ty.clone(), e_res.clone())?;
                 let (is_pure, is_duplicable) = dm::with_new_mctx_depth(m, false, |m| {
@@ -850,7 +859,7 @@ pub(crate) fn with_erased_proj_r(
     let matched = match d.view() {
         ExprView::App { r#fn, arg } => {
             let c = slean_data::vocab::expr2::cleanup_annotations(r#fn.clone());
-            if lean_calls::lean::expr::is_const_of(&c, ERASED.get()) {
+            if slean_data::vocab::expr::is_const_of(&c, ERASED.get()) {
                 Some((c, arg.clone()))
             } else {
                 None
@@ -868,10 +877,10 @@ pub(crate) fn with_erased_proj_r(
         ]);
         return throw_error(m, msg);
     };
-    let out_val = lean_calls::lean::expr::mk_app2(
-        lean_calls::lean::expr::mk_const(
+    let out_val = slean_data::vocab::expr::mk_app2(
+        slean_data::vocab::expr::mk_const(
             name_of(&["Erased", "out"]),
-            lean_calls::lean::expr::const_levels_bang(&c),
+            slean_data::vocab::expr::const_levels_bang(&c),
         ),
         t.clone(),
         decl_to_expr(&carried),
@@ -885,7 +894,7 @@ pub(crate) fn with_erased_proj_r(
         // find-references and rename.
         let base_id = match find_mut_var_q(m, &get_id(&x))?.get() {
             Some(mv) => mv.base_id().clone(),
-            None => lean_calls::lean::local_context::fvar_id(&carried),
+            None => slean_data::vocab::local_context::fvar_id(&carried),
         };
         let alias = FVarAliasInfo::mk(get_id(&x), fvar_id_bang(&xv), base_id);
         slean_elab::info_tree::main::push_info_leaf(m, Info::of_f_var_alias_info(alias));
@@ -927,8 +936,8 @@ pub(crate) fn with_erased_projs_r(
 pub fn mk_erased_mk_app(m: &mut lean_types::monad::MetaM<'_>, e: Expr) -> R<Expr> {
     let t = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
     let u = slean_meta::infer_type::exports::get_level(m, t.clone())?;
-    Ok(lean_calls::lean::expr::mk_app2(
-        lean_calls::lean::expr::mk_const(name_of(&["Erased", "mk"]), List::from_vec(vec![u])),
+    Ok(slean_data::vocab::expr::mk_app2(
+        slean_data::vocab::expr::mk_const(name_of(&["Erased", "mk"]), List::from_vec(vec![u])),
         t,
         e,
     ))
@@ -940,8 +949,8 @@ pub fn mut_var_state_type(m: &mut lean_types::monad::MetaM<'_>, mv: &MutVar) -> 
     let t = decl_type(&d);
     if mv.erased() {
         let u = slean_meta::infer_type::exports::get_level(m, t.clone())?;
-        Ok(lean_calls::lean::expr::mk_app(
-            lean_calls::lean::expr::mk_const(ERASED.get().clone(), List::from_vec(vec![u])),
+        Ok(slean_data::vocab::expr::mk_app(
+            slean_data::vocab::expr::mk_const(ERASED.get().clone(), List::from_vec(vec![u])),
             t,
         ))
     } else {
@@ -1036,7 +1045,7 @@ fn bind_mut_vars_from_tuple_go_r(
     let_fvars: Vec<Expr>,
     k: ExprK,
 ) -> R<Expr> {
-    let tuple = lean_calls::lean::expr::mk_f_var(tuple_var.clone());
+    let tuple = slean_data::vocab::expr::mk_fvar(tuple_var.clone());
     match vars {
         [] => {
             let body = k(m)?;
@@ -1323,12 +1332,12 @@ pub(crate) fn with_duplicable_cont_r(
             let mk_jump = do_fn(0, move |m, _| {
                 let jp_p = get_fvar_from_user_name(m, jn.clone())?;
                 let result = get_fvar_from_user_name(m, rn.clone())?;
-                let mut e = lean_calls::lean::expr::mk_app(jp_p, result);
+                let mut e = slean_data::vocab::expr::mk_app(jp_p, result);
                 for x in &mvs {
                     let f = get_fvar_from_user_name(m, mut_var_get_id(x))?;
                     add_term_info_prime(m, Syntax::from_obj(x.ident().clone().into_obj()), f)?;
                     let v = mut_var_state_value(dm::meta(m), x)?;
-                    e = lean_calls::lean::expr::mk_app(e, v);
+                    e = slean_data::vocab::expr::mk_app(e, v);
                 }
                 Ok(e.into_obj())
             });
@@ -1343,7 +1352,7 @@ pub(crate) fn with_duplicable_cont_r(
             let body_q = observing_postpone_r(m, &elab_body)?;
             let mvar_id = lean_types::lean::expr::MVarId::from_obj(match join_rhs_mvar.view() {
                 ExprView::Mvar { mvar_id } => mvar_id.clone().into_obj(),
-                _ => lean_calls::lean::expr::mvar_id_bang(&join_rhs_mvar).into_obj(),
+                _ => slean_data::vocab::expr::mvar_id_bang(&join_rhs_mvar).into_obj(),
             });
             let join_rhs = dm::mvar_with_context(m, &mvar_id, |m| {
                 dm::with_local_decl_d(
@@ -1574,10 +1583,10 @@ pub(crate) fn mk_monad_info(m: Expr, u: Level, v: Level) -> MonadInfo {
     let (pu, puu) = if zero {
         (UNIT.get().clone(), UNIT_UNIT.get().clone())
     } else {
-        let s = lean_calls::lean::level::mk_level_succ(u.clone());
+        let s = slean_data::vocab::level::mk_level_succ(u.clone());
         (
-            lean_calls::lean::expr::mk_const(PUNIT.get().clone(), List::from_vec(vec![s.clone()])),
-            lean_calls::lean::expr::mk_const(PUNIT_UNIT.get().clone(), List::from_vec(vec![s])),
+            slean_data::vocab::expr::mk_const(PUNIT.get().clone(), List::from_vec(vec![s.clone()])),
+            slean_data::vocab::expr::mk_const(PUNIT_UNIT.get().clone(), List::from_vec(vec![s])),
         )
     };
     MonadInfo::mk(m, u, v, pu, puu)
@@ -1630,7 +1639,7 @@ pub fn extract_monad_info_extract_q(
             ty = type_new;
             continue;
         }
-        if lean_calls::lean::expr::is_m_var(&lean_calls::lean::expr::get_app_fn(&type_new)) {
+        if slean_data::vocab::expr::is_mvar(&slean_data::vocab::expr::get_app_fn(&type_new)) {
             return Ok(LOption::some(extract_monad_info_mk_unknown_monad_result(
                 m,
             )?));
@@ -1645,15 +1654,13 @@ pub fn extract_monad_info_extract_q(
 
 /// `extractMonadInfo.mkUnknownMonadResult`: a fresh monad and result type.
 pub fn extract_monad_info_mk_unknown_monad_result(m: &mut TermM<'_>) -> R<Prod<MonadInfo, Expr>> {
-    use lean_calls::lean::expr::mk_sort;
-    use lean_calls::lean::level::mk_level_succ;
     let meta = m.inner_mut();
     let u = slean_meta::meta_basic::exports::mk_fresh_level_mvar(meta)?;
     let v = slean_meta::meta_basic::exports::mk_fresh_level_mvar(meta)?;
     let arrow = lean_calls::lean::core_m::mk_arrow(
         meta.inner_mut(),
-        mk_sort(mk_level_succ(u.clone())),
-        mk_sort(mk_level_succ(v.clone())),
+        slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(u.clone())),
+        slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(v.clone())),
     )?;
     let mm = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         meta,
@@ -1663,7 +1670,9 @@ pub fn extract_monad_info_mk_unknown_monad_result(m: &mut TermM<'_>) -> R<Prod<M
     )?;
     let result_type = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         meta,
-        LOption::some(mk_sort(mk_level_succ(u.clone()))),
+        LOption::some(slean_data::vocab::expr::mk_sort(
+            slean_data::vocab::level::mk_level_succ(u.clone()),
+        )),
         lean_types::lean::metavar_context::MetavarKind::from_repr(0),
         name_of(&["α"]),
     )?;
@@ -2558,7 +2567,7 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
 }
 
 fn monad_consts(info: &MonadInfo, n: &Name) -> Expr {
-    lean_calls::lean::expr::mk_const(
+    slean_data::vocab::expr::mk_const(
         n.clone(),
         List::from_vec(vec![info.u().clone(), info.v().clone()]),
     )
@@ -2574,7 +2583,7 @@ pub fn do_ops_default_mk_pure_app(m: &mut DoElabM<'_>, a: Obj, e: Obj) -> R<Obj>
         return Ok(mk_fresh_expr_mvar(m, LOption::some(t), 0, Name::anonymous())?.into_obj());
     }
     let sort =
-        lean_calls::lean::expr::mk_sort(lean_calls::lean::level::mk_level_succ(info.u().clone()));
+        slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(info.u().clone()));
     let a = ensure_has_type(m, sort, a)?;
     let e = ensure_has_type(m, a.clone(), e)?;
     let inst_ty = Expr::app(monad_consts(&info, N_PURE.get()), info.m().clone());
@@ -2595,7 +2604,7 @@ pub fn do_ops_default_mk_bind_app(m: &mut DoElabM<'_>, a: Obj, b: Obj, e: Obj, k
     );
     let info = dm::ctx(m).monad_info().clone();
     let sort =
-        lean_calls::lean::expr::mk_sort(lean_calls::lean::level::mk_level_succ(info.u().clone()));
+        slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(info.u().clone()));
     let a = ensure_has_type(m, sort, a)?;
     let ma = Expr::app(info.m().clone(), a.clone());
     let e = ensure_has_type(m, ma, e)?;
@@ -2614,7 +2623,7 @@ pub fn do_ops_default_mk_bind_app(m: &mut DoElabM<'_>, a: Obj, b: Obj, e: Obj, k
 /// `DoOps.default.isPureApp? e` (`_lam_2`): the value of a `Pure.pure` application.
 pub fn do_ops_default_is_pure_app_q(e: &Obj) -> Obj {
     let e = Expr::cast_ref(e);
-    let r = if lean_calls::lean::expr::is_app_of_arity(e, N_PURE_PURE.get(), Nat::small(4)) {
+    let r = if slean_data::vocab::expr::is_app_of_arity(e, N_PURE_PURE.get(), Nat::small(4)) {
         let n =
             slean_data::vocab::expr_odb::app_spine_entries::get_app_num_args_aux(e, Nat::small(0));
         LOption::some(slean_data::vocab::expr_odb::more_entries::get_arg_bang(
@@ -2636,7 +2645,7 @@ fn term_meta<'b, 'a>(m: &'b mut TermM<'a>) -> &'b mut lean_types::monad::MetaM<'
 pub fn do_ops_default_split_monad_app_q(m: &mut TermM<'_>, ty: Obj) -> Result<Obj, Exception> {
     use lean_types::lean::expr::ExprView;
     let ty = Expr::from_obj(ty);
-    let c = lean_calls::lean::expr::consume_m_data(&ty);
+    let c = slean_data::vocab::expr::consume_mdata(&ty);
     let (mm, result_type) = match c.view() {
         ExprView::App { r#fn, arg } => (r#fn.clone(), arg.clone()),
         _ => return Ok(LOption::<Obj>::none().into_obj()),

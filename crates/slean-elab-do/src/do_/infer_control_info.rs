@@ -6,7 +6,6 @@
 //! derived `Inhabited` instance and its attribute stay compiled.
 
 use crate::dm::R;
-use lean_calls::lean::data::name_map::basic as name_set;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::TSyntax;
 use lean_types::lean::elab::r#do::infer_control_info::{ControlInfo, ControlInfoApi};
@@ -52,7 +51,10 @@ pub fn control_info_sequence(a: ControlInfo, b: ControlInfo) -> ControlInfo {
         a.returns_early() || b.returns_early(),
         b.num_regular_exits().clone(),
         a.no_fallthrough() || b.no_fallthrough(),
-        name_set::append(a.reassigns().clone(), b.reassigns().clone()),
+        slean_data::data::name_map::basic::name_set_append(
+            a.reassigns().clone(),
+            b.reassigns().clone(),
+        ),
     )
 }
 
@@ -64,7 +66,10 @@ pub fn control_info_alternative(a: ControlInfo, b: ControlInfo) -> ControlInfo {
         a.returns_early() || b.returns_early(),
         Nat::add(a.num_regular_exits(), b.num_regular_exits()),
         a.no_fallthrough() && b.no_fallthrough(),
-        name_set::append(a.reassigns().clone(), b.reassigns().clone()),
+        slean_data::data::name_map::basic::name_set_append(
+            a.reassigns().clone(),
+            b.reassigns().clone(),
+        ),
     )
 }
 
@@ -90,7 +95,7 @@ pub fn of_let_or_reassign(
     };
     let info = control_info_sequence(rhs, control_info_alternative(body, otherwise));
     let reassigns = reassigned.iter().fold(info.reassigns().clone(), |s, x| {
-        name_set::name_set_insert(s, crate::do_::basic::get_id(x))
+        slean_data::data::name_map::basic::name_set_insert(s, crate::do_::basic::get_id(x))
     });
     Ok(info.with_reassigns(reassigns))
 }

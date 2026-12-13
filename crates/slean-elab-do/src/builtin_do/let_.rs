@@ -480,7 +480,7 @@ pub fn elab_do_let_or_reassign(
             let decl = lean_types::lean::local_context::LocalDecl::from_obj(args[0].clone());
             let ty =
                 slean_data::vocab::expr2::cleanup_annotations(crate::do_::basic::decl_type(&decl));
-            lean_calls::lean::local_context::local_decl_set_type(decl, ty).into_obj()
+            slean_data::vocab::local_context::set_type(decl, ty).into_obj()
         });
         let lctx_p = fvars.iter().fold(dm::term_lctx(m), |lctx, fvar| {
             slean_data::vocab::local_context::odb_entries::modify_local_decl(
@@ -588,7 +588,7 @@ pub fn elab_do_let_or_reassign(
                         let f = mk_lambda_fvars(m, &LArray::new().push(x.clone()).push(h_p), body)?;
                         let refl_val =
                             slean_meta::app_builder::exports::mk_eq_refl(dm::meta(m), val.clone())?;
-                        Ok(lean_calls::lean::expr::mk_app2(f, val.clone(), refl_val))
+                        Ok(slean_data::vocab::expr::mk_app2(f, val.clone(), refl_val))
                     } else {
                         mk_let_fvars(
                             m,
@@ -968,7 +968,7 @@ pub fn push_type_into_reassignment(
         )?;
         let id = lean_calls::init::prelude::get_id(&x);
         let ld = slean_meta::basic_misc::exports::get_local_decl_from_user_name(m.inner_mut(), id)?;
-        let ty = lean_calls::lean::local_context::r_type(&ld);
+        let ty = slean_data::vocab::local_context::ty(&ld);
         let x_type =
             Syntax::from_obj(slean_elab::term::term_elab_m::expr_to_syntax(m, ty)?.into_obj());
         let q = Q::of_core(m.inner().inner().ctx());
@@ -1337,7 +1337,7 @@ pub fn elab_do_reassign_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont
                     dm::meta(m),
                     id,
                 )?;
-                let ty = lean_calls::lean::local_context::r_type(&ld);
+                let ty = slean_data::vocab::local_context::ty(&ld);
                 Syntax::from_obj(
                     slean_elab::term::term_elab_m::expr_to_syntax(dm::term(m), ty)?.into_obj(),
                 )

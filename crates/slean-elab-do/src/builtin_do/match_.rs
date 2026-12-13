@@ -85,7 +85,7 @@ pub fn elab_do_seq_with_refined_type(
 ) -> R<Expr> {
     let new_do_block_result_type = dm::with_new_mctx_depth(m, false, |m| {
         let u = dm::ctx(m).monad_info().u().clone();
-        let sort = lean_calls::lean::expr::mk_sort(lean_calls::lean::level::mk_level_succ(u));
+        let sort = slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(u));
         let gamma = mk_fresh_expr_mvar(m, LOption::some(sort), 0, Name::anonymous())?;
         let m_gamma = mk_monad_app(m, gamma.clone())?;
         if !is_def_eq_guarded(m, ty.clone(), m_gamma)? {
@@ -500,13 +500,13 @@ pub fn compile_match(
             )
         },
     )?;
-    let r = lean_calls::lean::expr::mk_app(matcher_result.matcher().clone(), motive);
+    let r = slean_data::vocab::expr::mk_app(matcher_result.matcher().clone(), motive);
     let r = discrs.iter().fold(r, |r, d| {
-        lean_calls::lean::expr::mk_app(r, d.expr().clone())
+        slean_data::vocab::expr::mk_app(r, d.expr().clone())
     });
     let r = rhss
         .iter()
-        .fold(r, |r, rhs| lean_calls::lean::expr::mk_app(r, rhs.clone()));
+        .fold(r, |r, rhs| slean_data::vocab::expr::mk_app(r, rhs.clone()));
     {
         let r2 = r.clone();
         dm::trace(m, ELAB_DO_MATCH.get(), || {
@@ -1226,7 +1226,12 @@ fn mk_dep_match_motive(m: &mut TermM<'_>, discrs: &LArray<Discr>, body: Expr) ->
         };
         let user_name = lean_calls::lean::elab::r#match::mk_user_name_for(m, discr.expr().clone())?;
         // `.default` binder
-        match_type = lean_calls::lean::expr::mk_forall(user_name, 0, discr_type, match_type);
+        match_type = slean_data::vocab::expr::mk_forall(
+            user_name,
+            lean_types::lean::expr::BinderInfo::from_repr(0),
+            discr_type,
+            match_type,
+        );
     }
     Ok(match_type)
 }

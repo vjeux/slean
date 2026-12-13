@@ -29,7 +29,7 @@ use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi};
 
 fn c(parts: &[&str], us: Vec<Level>) -> Expr {
-    lean_calls::lean::expr::mk_const(name_of(parts), List::from_vec(us))
+    slean_data::vocab::expr::mk_const(name_of(parts), List::from_vec(us))
 }
 
 fn uv(mi: &MonadInfo) -> Vec<Level> {
@@ -136,7 +136,7 @@ pub fn control_stack_state_t(
     let m_ = do_fn(0, move |m, _| {
         let sig = control_stack_state_t_get_sigma(m, mi.clone(), ms.clone())?;
         let bm = stack_m(m, &b)?;
-        Ok(lean_calls::lean::expr::mk_app2(c(&["StateT"], uv(&mi)), sig, bm).into_obj())
+        Ok(slean_data::vocab::expr::mk_app2(c(&["StateT"], uv(&mi)), sig, bm).into_obj())
     });
     let (mi, ms, b) = (base_monad_info.clone(), muts.clone(), base.clone());
     let st_m = do_fn(1, move |m, args| {
@@ -173,7 +173,7 @@ pub fn control_stack_state_t(
                 ]),
             );
         }
-        Ok(stack_run_in_base(m, &b, lean_calls::lean::expr::mk_app(e, tuple))?.into_obj())
+        Ok(stack_run_in_base(m, &b, slean_data::vocab::expr::mk_app(e, tuple))?.into_obj())
     });
     let (mi, ms, b) = (base_monad_info, muts, base);
     let restore_cont = do_fn(1, move |m, args| {
@@ -245,7 +245,7 @@ pub fn control_stack_state_t_st_m(
 ) -> R<Expr> {
     let u = base_monad_info.u().clone();
     let sig = control_stack_state_t_get_sigma(m, base_monad_info, muts)?;
-    Ok(lean_calls::lean::expr::mk_app2(
+    Ok(slean_data::vocab::expr::mk_app2(
         c(&["Prod"], vec![u.clone(), u]),
         alpha,
         sig,
@@ -268,8 +268,8 @@ pub fn control_stack_option_t(
     let (mi, w, b) = (base_monad_info.clone(), option_t_wrapper, base.clone());
     let m_ = do_fn(0, move |m, _| {
         let bm = stack_m(m, &b)?;
-        Ok(lean_calls::lean::expr::mk_app(
-            lean_calls::lean::expr::mk_const(w.clone(), List::from_vec(uv(&mi))),
+        Ok(slean_data::vocab::expr::mk_app(
+            slean_data::vocab::expr::mk_const(w.clone(), List::from_vec(uv(&mi))),
             bm,
         )
         .into_obj())
@@ -321,8 +321,8 @@ pub fn control_stack_option_t(
             )?;
             let gamma = dm::ctx(m).do_block_result_type().clone();
             let beta = mk_monad_app(m, gamma)?;
-            Ok(lean_calls::lean::expr::mk_app5(
-                lean_calls::lean::expr::mk_const(cw.clone(), List::from_vec(uv(&mi2))),
+            Ok(slean_data::vocab::expr::mk_app5(
+                slean_data::vocab::expr::mk_const(cw.clone(), List::from_vec(uv(&mi2))),
                 d.result_type().clone(),
                 beta,
                 e,
@@ -350,7 +350,7 @@ pub fn control_stack_option_t(
 
 /// `ControlStack.optionT.stM baseMonadInfo α`: `Option α`.
 pub fn control_stack_option_t_st_m(base_monad_info: &MonadInfo, alpha: Expr) -> Expr {
-    lean_calls::lean::expr::mk_app(c(&["Option"], vec![base_monad_info.u().clone()]), alpha)
+    slean_data::vocab::expr::mk_app(c(&["Option"], vec![base_monad_info.u().clone()]), alpha)
 }
 
 /// `ControlStack.exceptT baseMonadInfo exceptTWrapper casesOnWrapper getCont ε base`: an early
@@ -381,8 +381,8 @@ pub fn control_stack_except_t(
     );
     let m_ = do_fn(0, move |m, _| {
         let bm = stack_m(m, &b)?;
-        Ok(lean_calls::lean::expr::mk_app2(
-            lean_calls::lean::expr::mk_const(w.clone(), List::from_vec(uv(&mi))),
+        Ok(slean_data::vocab::expr::mk_app2(
+            slean_data::vocab::expr::mk_const(w.clone(), List::from_vec(uv(&mi))),
             eps.clone(),
             bm,
         )
@@ -437,8 +437,8 @@ pub fn control_stack_except_t(
                     Ok((ksuccess, beta))
                 },
             )?;
-            Ok(lean_calls::lean::expr::mk_app6(
-                lean_calls::lean::expr::mk_const(cw.clone(), List::from_vec(uv(&mi2))),
+            Ok(slean_data::vocab::expr::mk_app6(
+                slean_data::vocab::expr::mk_const(cw.clone(), List::from_vec(uv(&mi2))),
                 eps.clone(),
                 d.result_type().clone(),
                 beta,
@@ -477,7 +477,7 @@ pub fn control_stack_except_t_st_m(
 ) -> R<Expr> {
     let u = base_monad_info.u().clone();
     let rc = ReturnCont::from_obj(dm::run(m, &get_cont, vec![])?);
-    Ok(lean_calls::lean::expr::mk_app2(
+    Ok(slean_data::vocab::expr::mk_app2(
         c(&["Except"], vec![u.clone(), u]),
         rc.result_type().clone(),
         alpha,
@@ -533,7 +533,7 @@ pub fn control_stack_continue_t(base_monad_info: MonadInfo, m: ControlStack) -> 
 
 /// `mkInstMonad mi` (private): an instance metavariable of `Monad mi.m`.
 pub fn mk_inst_monad(m: &mut TermM<'_>, mi: MonadInfo) -> R<Expr> {
-    let ty = lean_calls::lean::expr::mk_app(c(&["Monad"], uv(&mi)), mi.m().clone());
+    let ty = slean_data::vocab::expr::mk_app(c(&["Monad"], uv(&mi)), mi.m().clone());
     slean_elab::term::term_elab_m::mk_inst_mvar(m, ty, LOption::none())
 }
 
@@ -580,7 +580,7 @@ pub fn control_stack_mk_break(
     // When there's an outer `continue` layer as well, we account for that by applying `stM` of
     // `OptionT` to `α`.
     let alpha = if has_continue {
-        lean_calls::lean::expr::mk_app(c(&["Option"], vec![mi.u().clone()]), alpha)
+        slean_data::vocab::expr::mk_app(c(&["Option"], vec![mi.u().clone()]), alpha)
     } else {
         alpha
     };
@@ -589,7 +589,7 @@ pub fn control_stack_mk_break(
     let res = stack_run_in_base(
         m,
         &base,
-        lean_calls::lean::expr::mk_app3(
+        slean_data::vocab::expr::mk_app3(
             c(&["BreakT", "break"], uv(&mi)),
             alpha,
             mi.m().clone(),
@@ -612,7 +612,7 @@ pub fn control_stack_mk_continue(m: &mut DoElabM<'_>, base: ControlStack) -> R<E
     let res = stack_run_in_base(
         m,
         &base,
-        lean_calls::lean::expr::mk_app3(
+        slean_data::vocab::expr::mk_app3(
             c(&["ContinueT", "continue"], uv(&mi)),
             alpha,
             mi.m().clone(),
@@ -637,9 +637,9 @@ pub fn control_stack_mk_return(m: &mut DoElabM<'_>, base: ControlStack, r: Expr)
     let delta = mk_fresh_result_type_n(m, name_of(&["δ"]))?;
     let gamma = dm::ctx(m).do_block_result_type().clone();
     let m_gamma = mk_monad_app(m, gamma)?;
-    let m_gamma_p = lean_calls::lean::expr::mk_app(
+    let m_gamma_p = slean_data::vocab::expr::mk_app(
         mi.m().clone(),
-        lean_calls::lean::expr::mk_app2(c(&["Except"], uv(&mi)), rho.clone(), delta.clone()),
+        slean_data::vocab::expr::mk_app2(c(&["Except"], uv(&mi)), rho.clone(), delta.clone()),
     );
     synth_using_def_eq(
         m,
@@ -650,7 +650,7 @@ pub fn control_stack_mk_return(m: &mut DoElabM<'_>, base: ControlStack, r: Expr)
     stack_run_in_base(
         m,
         &base,
-        lean_calls::lean::expr::mk_app5(
+        slean_data::vocab::expr::mk_app5(
             c(&["EarlyReturnT", "return"], uv(&mi)),
             rho,
             mi.m().clone(),
@@ -669,10 +669,10 @@ pub fn control_stack_mk_pure(
 ) -> R<Expr> {
     let mi = lifted_monad_info(m, &base)?;
     let inst_monad = mk_inst_monad(dm::term(m), mi.clone())?;
-    let inst_pure = lean_calls::lean::expr::mk_app2(
+    let inst_pure = slean_data::vocab::expr::mk_app2(
         c(&["Applicative", "toPure"], uv(&mi)),
         mi.m().clone(),
-        lean_calls::lean::expr::mk_app2(
+        slean_data::vocab::expr::mk_app2(
             c(&["Monad", "toApplicative"], uv(&mi)),
             mi.m().clone(),
             inst_monad,
@@ -683,7 +683,7 @@ pub fn control_stack_mk_pure(
     stack_run_in_base(
         m,
         &base,
-        lean_calls::lean::expr::mk_app4(
+        slean_data::vocab::expr::mk_app4(
             c(&["Pure", "pure"], uv(&mi)),
             mi.m().clone(),
             inst_pure,

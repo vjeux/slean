@@ -338,7 +338,7 @@ fn with_new_fvar<T>(
     match slean_meta::basic_misc::exports::is_class_q(meta(m), ty)?.get() {
         Some(c) => {
             let decl = slean_meta::meta_basic::exports::get_fvar_local_decl(meta(m), &fvar)?;
-            if lean_calls::lean::local_context::is_implementation_detail(&decl) {
+            if slean_data::vocab::local_context::is_implementation_detail(&decl) {
                 k(m, fvar)
             } else {
                 let insts = meta_ctx(m)
