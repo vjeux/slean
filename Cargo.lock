@@ -1758,6 +1758,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "signal-hook",
+ "slean-db",
  "toml 1.2.3+spec-1.1.0",
  "wait4",
  "xxhash-rust",

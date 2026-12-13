@@ -906,19 +906,46 @@ pub const SLEAN_TREE: &str = "side-sln";
 /// The build outputs under `dir` modified at or after `since` whose file name starts with
 /// `stem` (all of them when `stem` is empty): relative path → hash of the bytes, each
 /// occurrence of `rewrite.0` replaced by `rewrite.1` (the same length) first. Directories named
-/// `.git` are skipped.
+/// `.git` are skipped. A module's native `.slean` file counts as the part files it holds
+/// (spec 040 FR52).
 pub fn collect_artifacts(
     dir: &Path,
     since: std::time::SystemTime,
     stem: &str,
     rewrite: Option<(&[u8], &[u8])>,
 ) -> BTreeMap<String, String> {
+    collect_artifacts_with(dir, since, stem, rewrite, &slean_parts)
+}
+
+/// The part files (suffix and bytes) a module's own `.slean` file holds (spec 038 FR2: byte for
+/// byte its `.olean`, `.olean.server`, `.olean.private`, `.ir.sig` and `.ir`).
+fn slean_parts(path: &Path) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
+    let held = slean_db::native::Held::Own(path.to_path_buf());
+    let name = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_default();
+    slean_db::native::module_files(&held, &name, &Vec::new)
+        .map(|files| files.as_ref().clone())
+        .map_err(|e| e.to_string())
+}
+
+/// [`collect_artifacts`] with the `.slean` expander given.
+fn collect_artifacts_with(
+    dir: &Path,
+    since: std::time::SystemTime,
+    stem: &str,
+    rewrite: Option<(&[u8], &[u8])>,
+    expand: &dyn Fn(&Path) -> Result<Vec<(&'static str, Vec<u8>)>, String>,
+) -> BTreeMap<String, String> {
+    #[allow(clippy::too_many_arguments)]
     fn walk(
         root: &Path,
         d: &Path,
         since: std::time::SystemTime,
         stem: &str,
         rewrite: Option<(&[u8], &[u8])>,
+        expand: &dyn Fn(&Path) -> Result<Vec<(&'static str, Vec<u8>)>, String>,
         out: &mut BTreeMap<String, String>,
     ) {
         let Ok(entries) = std::fs::read_dir(d) else {
@@ -929,12 +956,15 @@ pub fn collect_artifacts(
             let Ok(ft) = e.file_type() else { continue };
             if ft.is_dir() {
                 if e.file_name() != ".git" {
-                    walk(root, &p, since, stem, rewrite, out);
+                    walk(root, &p, since, stem, rewrite, expand, out);
                 }
                 continue;
             }
             let name = e.file_name().to_string_lossy().to_string();
-            if !ARTIFACT_EXTENSIONS.iter().any(|x| name.ends_with(x)) || !name.starts_with(stem) {
+            let native = name.ends_with(".slean");
+            if !(native || ARTIFACT_EXTENSIONS.iter().any(|x| name.ends_with(x)))
+                || !name.starts_with(stem)
+            {
                 continue;
             }
             let fresh = e
@@ -944,22 +974,43 @@ pub fn collect_artifacts(
             if !fresh {
                 continue;
             }
-            let Ok(mut bytes) = std::fs::read(&p) else {
-                continue;
-            };
-            if let Some((from, to)) = rewrite {
-                replace_bytes(&mut bytes, from, to);
-            }
             let rel = p
                 .strip_prefix(root)
                 .unwrap_or(&p)
                 .to_string_lossy()
                 .to_string();
-            out.insert(rel, crate::hash::bytes(&bytes).hex());
+            let hash = |mut bytes: Vec<u8>| {
+                if let Some((from, to)) = rewrite {
+                    replace_bytes(&mut bytes, from, to);
+                }
+                crate::hash::bytes(&bytes).hex()
+            };
+            if native {
+                // spec 040 FR52: the parts the reference writes as files of their own, compared
+                // as if slean had written them; the `.slean` itself is no output of the reference.
+                match expand(&p) {
+                    Ok(parts) => {
+                        let base = rel.trim_end_matches(".slean");
+                        for (suffix, bytes) in parts {
+                            if ARTIFACT_EXTENSIONS.contains(&suffix) {
+                                out.insert(format!("{base}{suffix}"), hash(bytes));
+                            }
+                        }
+                    }
+                    Err(why) => {
+                        out.insert(rel, format!("unreadable .slean: {why}"));
+                    }
+                }
+                continue;
+            }
+            let Ok(bytes) = std::fs::read(&p) else {
+                continue;
+            };
+            out.insert(rel, hash(bytes));
         }
     }
     let mut out = BTreeMap::new();
-    walk(dir, dir, since, stem, rewrite, &mut out);
+    walk(dir, dir, since, stem, rewrite, expand, &mut out);
     out
 }
 
@@ -2510,6 +2561,48 @@ mod tests {
         assert!(!transient(true, &run(Exit::Code(1), Some(""), 3.0)));
         assert!(!transient(true, &run(Exit::Code(0), Some(""), 0.099)));
         assert!(!transient(true, &run(Exit::Timeout, Some(""), 0.099)));
+    }
+
+    /// spec 040 FR52: a module's native `.slean` counts as the build outputs it holds (each part
+    /// compared as the file the reference writes; `.ir.sig`, which the reference's outputs aren't
+    /// compared on, left out), never as a `.slean` of its own; an unreadable one shows (positive
+    /// control: plain files are collected as before).
+    #[test]
+    fn native_slean_files_count_as_their_parts() {
+        let dir = std::env::temp_dir().join(format!("slean-native-art-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("lib/lean/A")).unwrap();
+        std::fs::write(dir.join("lib/lean/A/B.slean"), b"store").unwrap();
+        std::fs::write(dir.join("lib/lean/A/B.ilean"), b"ilean").unwrap();
+        std::fs::write(dir.join("lib/lean/A/C.slean"), b"bad").unwrap();
+        let expand = |p: &Path| -> Result<Vec<(&'static str, Vec<u8>)>, String> {
+            if p.ends_with("A/B.slean") {
+                Ok(vec![
+                    (".olean", b"o".to_vec()),
+                    (".olean.server", b"s".to_vec()),
+                    (".ir.sig", b"g".to_vec()),
+                    (".ir", b"i".to_vec()),
+                ])
+            } else {
+                Err("not a .slean store".into())
+            }
+        };
+        let since = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+        let got = collect_artifacts_with(&dir, since, "", None, &expand);
+        let keys: Vec<&str> = got.keys().map(String::as_str).collect();
+        assert_eq!(
+            keys,
+            [
+                "lib/lean/A/B.ilean",
+                "lib/lean/A/B.ir",
+                "lib/lean/A/B.olean",
+                "lib/lean/A/B.olean.server",
+                "lib/lean/A/C.slean"
+            ]
+        );
+        assert_eq!(got["lib/lean/A/B.olean"], crate::hash::bytes(b"o").hex());
+        assert!(got["lib/lean/A/C.slean"].starts_with("unreadable .slean"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 040 FR51: in `--olean-leanchecker` mode, slean's `leanchecker --fresh` agrees with
