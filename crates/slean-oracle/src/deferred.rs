@@ -43,6 +43,9 @@ pub fn apply(
     results: &mut [ItemResult],
     notes: &mut Vec<String>,
 ) {
+    // A subset corpus of Lean's tests (lean-tests-smoke) shares lean-tests' list (frontend, Dec 12:
+    // try_heartbeats failed in the smoke while the full run declined it).
+    let corpus = corpus.strip_suffix("-smoke").unwrap_or(corpus);
     for r in results.iter_mut() {
         let Some(why) = list.get(&(corpus.to_string(), r.id.clone())) else {
             continue;
@@ -131,5 +134,9 @@ mod tests {
         let mut other = vec![result("tests/elab/a.lean", Status::Fail, "heartbeats")];
         apply(&list, "slean-tests", &mut other, &mut notes);
         assert_eq!(other[0].status, Status::Fail);
+        // A subset of Lean's tests (lean-tests-smoke) shares lean-tests' list.
+        let mut smoke = vec![result("tests/elab/a.lean", Status::Fail, "heartbeats")];
+        apply(&list, "lean-tests-smoke", &mut smoke, &mut notes);
+        assert_eq!(smoke[0].status, Status::Declined);
     }
 }
