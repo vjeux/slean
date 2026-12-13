@@ -8,13 +8,12 @@
 use lean_obj::{LString, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::parser::types::Parser;
+#[allow(unused_imports)] // the `Name` helper no longer needs it; some definitions do
 use lean_types::prelude::*;
 
 /// A `Name` literal.
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 /// `match` performs case analysis on one or more expressions.
