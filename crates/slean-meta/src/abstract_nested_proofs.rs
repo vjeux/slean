@@ -9,7 +9,7 @@ use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
 use crate::transform::ExprStructEq;
 use lean_calls::lean as lc;
-use lean_obj::{LArray, Nat};
+use lean_obj::LArray;
 use lean_types::lean::expr::BinderInfo;
 use slean_core::rt::views::*;
 use slean_leanobj::fx::{FxHashMap, FxHashSet};
@@ -173,8 +173,7 @@ pub(crate) fn lambda_let_telescope<R>(
     let mut fvars: Vec<Expr> = Vec::new();
     let mut cur = e.clone();
     loop {
-        let n = Nat::small(fvars.len());
-        let xs = LArray::from_vec(fvars.clone());
+        let n = fvars.len();
         let next = match cur.view() {
             ExprView::Lam {
                 binder_name,
@@ -182,7 +181,7 @@ pub(crate) fn lambda_let_telescope<R>(
                 body,
                 binder_info,
             } => {
-                let d = lc::expr::instantiate_rev_range(binder_type, &Nat::small(0), &n, &xs);
+                let d = crate::imports::instantiate_rev_range_slice(binder_type, 0, n, &fvars);
                 let id = m.mk_fresh_fvar_id();
                 lctx = crate::imports::local_context_mk_local_decl(
                     lctx,
@@ -202,8 +201,8 @@ pub(crate) fn lambda_let_telescope<R>(
                 body,
                 nondep,
             } => {
-                let t = lc::expr::instantiate_rev_range(r#type, &Nat::small(0), &n, &xs);
-                let v = lc::expr::instantiate_rev_range(value, &Nat::small(0), &n, &xs);
+                let t = crate::imports::instantiate_rev_range_slice(r#type, 0, n, &fvars);
+                let v = crate::imports::instantiate_rev_range_slice(value, 0, n, &fvars);
                 let id = m.mk_fresh_fvar_id();
                 lctx = lc::local_context::mk_let_decl(
                     lctx,
@@ -221,8 +220,7 @@ pub(crate) fn lambda_let_telescope<R>(
         };
         cur = next;
     }
-    let xs = LArray::from_vec(fvars.clone());
-    let body = lc::expr::instantiate_rev_range(&cur, &Nat::small(0), &Nat::small(fvars.len()), &xs);
+    let body = crate::imports::instantiate_rev_range_slice(&cur, 0, fvars.len(), &fvars);
     m.with_lctx(lctx, |m| {
         m.with_new_local_instances(&fvars, 0, |m| k(m, &fvars, body))
     })

@@ -265,13 +265,14 @@ pub fn register_reserved_name_predicate(
     )
 }
 
-/// `.str p s`'s parts, if `n` is a string name.
+/// `.str p s`'s parts, if `n` is a string name, borrowed (the reserved-name predicates test every
+/// resolved name, so the component is compared in place).
 pub fn str_parts(
     n: &lean_types::init::prelude::Name,
-) -> Option<(lean_types::init::prelude::Name, String)> {
+) -> Option<(&lean_types::init::prelude::Name, &str)> {
     use lean_types::init::prelude::NameView;
     match n.view() {
-        NameView::Str { pre, str: s } => Some((pre.clone(), s.as_str().to_string())),
+        NameView::Str { pre, str: s } => Some((pre, s.as_str())),
         _ => None,
     }
 }

@@ -251,11 +251,12 @@ pub fn congr_theorems_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::O
 
 fn congr_theorems_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::Obj) -> bool {
     let env = lean_types::lean::environment::LeanEnvironment::from_obj(env);
-    let Some((p, s)) = str_parts(&lean_types::init::prelude::Name::from_obj(n)) else {
+    let n = lean_types::init::prelude::Name::from_obj(n);
+    let Some((p, s)) = str_parts(&n) else {
         return false;
     };
-    (crate::congr_theorems::is_hcongr_reserved_name_suffix(&s) || s == "congr_simp")
-        && lean_calls::lean::environment::contains(env, p, false)
+    (crate::congr_theorems::is_hcongr_reserved_name_suffix(s) || s == "congr_simp")
+        && lean_calls::lean::environment::contains(env, p.clone(), false)
 }
 
 /// CtorIdxHInj's predicate (`_lam_0`): `.str p "hinj"` with `p` a `ctorIdx` declaration.
@@ -265,10 +266,11 @@ pub fn ctor_idx_hinj_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Ob
 
 fn ctor_idx_hinj_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::Obj) -> bool {
     let env = lean_types::lean::environment::LeanEnvironment::from_obj(env);
-    match str_parts(&lean_types::init::prelude::Name::from_obj(n)) {
+    let n = lean_types::init::prelude::Name::from_obj(n);
+    match str_parts(&n) {
         Some((p, s)) if s == "hinj" => {
             use lean_types::OptionApi as _;
-            lean_calls::lean::meta::constructions::ctor_idx::is_ctor_idx_core_q(env, p)
+            lean_calls::lean::meta::constructions::ctor_idx::is_ctor_idx_core_q(env, p.clone())
                 .get()
                 .is_some()
         }
@@ -302,9 +304,10 @@ pub fn injective_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -
 fn injective_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::Obj) -> bool {
     use lean_types::lean::declaration::ConstantInfoView;
     let env = lean_types::lean::environment::LeanEnvironment::from_obj(env);
-    match str_parts(&lean_types::init::prelude::Name::from_obj(n)) {
+    let n = lean_types::init::prelude::Name::from_obj(n);
+    match str_parts(&n) {
         Some((p, s)) if s == "hinj" => matches!(
-            crate::imports::environment_find_q(&env, &p)
+            crate::imports::environment_find_q(&env, p)
                 .as_ref()
                 .map(|ci| ci.view()),
             Some(ConstantInfoView::CtorInfo { .. })
@@ -399,7 +402,7 @@ pub fn init_fn_injective_reserved_name_action()
             return Ok(false);
         }
         let env = slean_core::rt::core_m::CoreOps::env(c);
-        let Some(ci) = crate::imports::environment_find_q(&env, &p) else {
+        let Some(ci) = crate::imports::environment_find_q(&env, p) else {
             return Ok(false);
         };
         let ConstantInfoView::CtorInfo { val: ctor } = ci.view() else {
@@ -1330,7 +1333,7 @@ pub fn init_fn_congr_theorems_reserved_name_action()
         if !lean_calls::lean::environment::contains(env, p.clone(), false) {
             return Ok(false);
         }
-        let hcongr = crate::congr_theorems::is_hcongr_reserved_name_suffix(&s);
+        let hcongr = crate::congr_theorems::is_hcongr_reserved_name_suffix(s);
         if !hcongr && s != "congr_simp" {
             return Ok(false);
         }

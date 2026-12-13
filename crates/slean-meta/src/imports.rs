@@ -810,7 +810,6 @@ pub fn lambda_telescope_imp<R>(
     let mut consume_let = consume_let;
     loop {
         let lt = max_fvars.is_none_or(|n| fvars.len() < n);
-        let subst = LArray::from_vec(fvars.clone());
         match e.view() {
             ExprView::Lam {
                 binder_name,
@@ -818,7 +817,7 @@ pub fn lambda_telescope_imp<R>(
                 body,
                 binder_info,
             } if lt && consume_lambda => {
-                let d = expr_instantiate_rev_range(binder_type, 0, fvars.len(), &subst);
+                let d = instantiate_rev_range_slice(binder_type, 0, fvars.len(), &fvars);
                 let d = if cleanup {
                     expr_cleanup_annotations(d)
                 } else {
@@ -845,13 +844,13 @@ pub fn lambda_telescope_imp<R>(
                 body,
                 nondep,
             } if lt && consume_let && !(!nondep && nondep_let_only) => {
-                let t = expr_instantiate_rev_range(r#type, 0, fvars.len(), &subst);
+                let t = instantiate_rev_range_slice(r#type, 0, fvars.len(), &fvars);
                 let t = if cleanup {
                     expr_cleanup_annotations(t)
                 } else {
                     t
                 };
-                let v = expr_instantiate_rev_range(value, 0, fvars.len(), &subst);
+                let v = instantiate_rev_range_slice(value, 0, fvars.len(), &fvars);
                 let id = m.mk_fresh_fvar_id();
                 lctx = local_context_mk_let_decl(
                     lctx,
@@ -868,7 +867,7 @@ pub fn lambda_telescope_imp<R>(
                 e = b;
             }
             _ => {
-                let e = expr_instantiate_rev_range(&e, 0, fvars.len(), &subst);
+                let e = instantiate_rev_range_slice(&e, 0, fvars.len(), &fvars);
                 return m.with_lctx(lctx, |m| {
                     m.with_new_local_instances(&fvars, 0, |m| k(m, &fvars, e))
                 });

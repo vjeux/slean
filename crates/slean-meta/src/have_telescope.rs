@@ -261,10 +261,8 @@ pub fn zeta_unused(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
         nondep,
     } = cur.view()
     {
-        let xs = LArray::from_vec(fvars.clone());
-        let n = Nat::small(fvars.len());
-        let t = lc::expr::instantiate_rev_range(r#type, &Nat::small(0), &n, &xs);
-        let v = lc::expr::instantiate_rev_range(value, &Nat::small(0), &n, &xs);
+        let t = crate::imports::instantiate_rev_range_slice(r#type, 0, fvars.len(), &fvars);
+        let v = crate::imports::instantiate_rev_range_slice(value, 0, fvars.len(), &fvars);
         let fvar_id = m.mk_fresh_fvar_id();
         lctx = lc::local_context::mk_let_decl(
             lctx,
@@ -279,8 +277,7 @@ pub fn zeta_unused(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
         let b = body.clone();
         cur = b;
     }
-    let xs = LArray::from_vec(fvars.clone());
-    let body = lc::expr::instantiate_rev_range(&cur, &Nat::small(0), &Nat::small(fvars.len()), &xs);
+    let body = crate::imports::instantiate_rev_range_slice(&cur, 0, fvars.len(), &fvars);
     let e = e.clone();
     m.with_lctx(lctx, |m| {
         m.with_new_local_instances(&fvars, 0, |m| {

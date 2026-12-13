@@ -397,28 +397,9 @@ fn array<T: Value>(v: Vec<T>) -> LArray<T> {
     a
 }
 
-/// `getKeyArgs e isMatch root`: the key of `e` and its arguments, last first.
-fn get_key_args(
-    m: &mut MetaM<'_>,
-    e: Expr,
-    is_match: bool,
-    root: bool,
-) -> MetaResult<(Key, Vec<Expr>)> {
-    let (k, e) = get_key(m, e, is_match, root)?;
-    let args = key_args(&k, &e);
-    Ok((k, args))
-}
-
-/// The arguments `getKeyArgs` returns with the key `k` of the reduced term `e`, last first: the
-/// application's arguments of a constant or free variable key, the structure then the arguments
-/// of a projection key, the domain of an arrow key.
-fn key_args(k: &Key, e: &Expr) -> Vec<Expr> {
-    let mut args = Vec::new();
-    for_each_key_arg(k, e, |a| args.push(a.clone()));
-    args
-}
-
-/// [`key_args`] without the vector: `f` on each argument, in order.
+/// The arguments `getKeyArgs` returns with the key `k` of the reduced term `e`, last first, `f` on
+/// each in order: the application's arguments of a constant or free variable key, the structure
+/// then the arguments of a projection key, the domain of an arrow key.
 fn for_each_key_arg<'e>(k: &Key, e: &'e Expr, mut f: impl FnMut(&'e Expr)) {
     let rev_args = |mut e: &'e Expr, f: &mut dyn FnMut(&'e Expr)| {
         while let ExprView::App { r#fn, arg } = e.view() {
@@ -444,7 +425,7 @@ fn for_each_key_arg<'e>(k: &Key, e: &'e Expr, mut f: impl FnMut(&'e Expr)) {
 }
 
 /// `getKeyArgs e isMatch root` without its arguments: the key, and the reduced term whose
-/// arguments [`key_args`] reads (the same reductions, checks and exceptions).
+/// arguments [`for_each_key_arg`] reads (the same reductions, checks and exceptions).
 fn get_key(m: &mut MetaM<'_>, e: Expr, is_match: bool, root: bool) -> MetaResult<(Key, Expr)> {
     let e = reduce_dt(m, e, root)?;
     if !root && let Some(v) = to_nat_lit(&e) {
@@ -556,15 +537,7 @@ fn find_key<'c, V: Value>(
 struct Todo(Option<std::rc::Rc<(Expr, Todo)>>);
 
 impl Todo {
-    /// `todo ++ args`: the arguments pushed in order, the last on top.
-    fn with(mut self, args: Vec<Expr>) -> Todo {
-        for a in args {
-            self = Todo(Some(std::rc::Rc::new((a, self))));
-        }
-        self
-    }
-
-    /// `todo ++ args` with the key's arguments of `e` ([`key_args`]), pushed without a vector.
+    /// `todo ++ args` with the key's arguments of `e` ([`for_each_key_arg`]), pushed in order.
     fn with_key_args(self, k: &Key, e: &Expr) -> Todo {
         let mut t = self;
         for_each_key_arg(k, e, |a| {
@@ -774,7 +747,7 @@ pub fn get_unify<V: Value>(m: &mut MetaM<'_>, d: &DiscrTree<V>, e: Expr) -> Meta
 /// [`get_unify`]'s candidates as a vector, for Rust callers (type class resolution).
 pub fn get_unify_vec<V: Value>(m: &mut MetaM<'_>, d: &DiscrTree<V>, e: Expr) -> MetaResult<Vec<V>> {
     m.with_reducible(|m| {
-        let (k, args) = get_key_args(m, e, false, true)?;
+        let (k, e) = get_key(m, e, false, true)?;
         let mut result = Vec::new();
         if is_star(&k) {
             let mut err = None;
@@ -792,7 +765,7 @@ pub fn get_unify_vec<V: Value>(m: &mut MetaM<'_>, d: &DiscrTree<V>, e: Expr) -> 
         }
         result = get_star_result(d);
         if let Some(c) = d.root().find(&k) {
-            process(m, 0, Todo::default().with(args), c, &mut result)?;
+            process(m, 0, Todo::default().with_key_args(&k, &e), c, &mut result)?;
         }
         Ok(result)
     })
@@ -835,7 +808,7 @@ fn process<V: Value>(
     // `c.nodeChildren`: a chain's one child, or a node's children.
     match c.view() {
         TrieView::Chain { key, child } => {
-            let (k, args) = get_key_args(m, e, false, false)?;
+            let (k, e) = get_key(m, e, false, false)?;
             if is_star(&k) {
                 process(m, key_arity(key), todo, child, result)
             } else if is_star(key) {
@@ -843,7 +816,7 @@ fn process<V: Value>(
                 // is not (`k` is not a star).
                 process(m, 0, todo, child, result)
             } else if *key == k {
-                process(m, 0, todo.with(args), child, result)
+                process(m, 0, todo.with_key_args(&k, &e), child, result)
             } else {
                 Ok(())
             }
@@ -852,7 +825,7 @@ fn process<V: Value>(
             if cs.len() == 0 {
                 return Ok(());
             }
-            let (k, args) = get_key_args(m, e, false, false)?;
+            let (k, e) = get_key(m, e, false, false)?;
             if is_star(&k) {
                 for kc in cs.iter() {
                     process(m, key_arity(kc.fst()), todo.clone(), kc.snd(), result)?;
@@ -865,7 +838,7 @@ fn process<V: Value>(
                 process(m, 0, todo.clone(), first.snd(), result)?;
             }
             if let Some(c) = find_key(cs, &k) {
-                process(m, 0, todo.with(args), c.snd(), result)?;
+                process(m, 0, todo.with_key_args(&k, &e), c.snd(), result)?;
             }
             Ok(())
         }

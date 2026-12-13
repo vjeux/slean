@@ -783,8 +783,12 @@ impl Telescope {
             } = ty.view()
             {
                 if self.lt_max(fvars.len()) {
-                    let subst = expr_array(&fvars);
-                    let d = instantiate_rev_range(binder_type, j, fvars.len(), &subst);
+                    let d = crate::imports::instantiate_rev_range_slice(
+                        binder_type,
+                        j,
+                        fvars.len(),
+                        &fvars,
+                    );
                     let d = if self.cleanup {
                         cleanup_annotations(d)
                     } else {
@@ -804,14 +808,12 @@ impl Telescope {
                     ty = b;
                     continue;
                 }
-                let subst = expr_array(&fvars);
-                let ty = instantiate_rev_range(&ty, j, fvars.len(), &subst);
+                let ty = crate::imports::instantiate_rev_range_slice(&ty, j, fvars.len(), &fvars);
                 return m.with_lctx(lctx, |m| {
                     m.with_new_local_instances(&fvars, j, |m| k(m, &fvars, ty))
                 });
             }
-            let subst = expr_array(&fvars);
-            let ty = instantiate_rev_range(&ty, j, fvars.len(), &subst);
+            let ty = crate::imports::instantiate_rev_range_slice(&ty, j, fvars.len(), &fvars);
             return m.with_lctx(lctx.clone(), |m| {
                 m.with_new_local_instances(&fvars, j, |m| {
                     if self.reducing && self.lt_max(fvars.len()) {

@@ -711,12 +711,7 @@ fn instantiate_with_param_infos(
             matches!(e.view(), ExprView::ForallE { .. })
         };
         if !ready {
-            let inst = lean_calls::lean::expr::instantiate_rev_range(
-                &e,
-                &lean_obj::Nat::small(j),
-                &lean_obj::Nat::small(i),
-                args,
-            );
+            let inst = crate::imports::instantiate_rev_range_slice(&e, j, i, args.as_slice());
             e = m.whnf(inst)?;
             j = i;
         }
@@ -742,12 +737,7 @@ fn instantiate_with_param_infos(
                 );
             }
         };
-        let ty = lean_calls::lean::expr::instantiate_rev_range(
-            &ty,
-            &lean_obj::Nat::small(j),
-            &lean_obj::Nat::small(i),
-            args,
-        );
+        let ty = crate::imports::instantiate_rev_range_slice(&ty, j, i, args.as_slice());
         let ty = if cleanup_annotations {
             lean_calls::lean::expr::cleanup_annotations(ty)
         } else {
