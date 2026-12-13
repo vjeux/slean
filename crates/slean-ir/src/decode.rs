@@ -197,10 +197,9 @@ impl Decoder {
                 break;
             }
             if cur.persistent()
-                && let Some(n) = persistent_names().read().unwrap().get(&cur.addr())
+                && let Some(n) = persistent_name(cur.addr())
             {
-                base = n.clone();
-                self.names.insert(cur.addr(), base.clone());
+                base = n;
                 break;
             }
             chain.push(cur);
@@ -208,6 +207,10 @@ impl Decoder {
         }
         if cur.is_scalar() && cur.unbox() != 0 {
             return err("invalid Name");
+        }
+        // The whole name was known: no components to copy (most calls).
+        if chain.is_empty() {
+            return Ok(base);
         }
         let mut comps = base.comps().to_vec();
         let mut name = base;
@@ -661,6 +664,21 @@ fn persistent_names() -> &'static std::sync::RwLock<crate::code::FxMap<usize, Na
     static C: std::sync::OnceLock<std::sync::RwLock<crate::code::FxMap<usize, Name>>> =
         std::sync::OnceLock::new();
     C.get_or_init(Default::default)
+}
+
+/// The name decoded from the persistent `Name` object at `addr`, if one was: from this thread's
+/// copy first (no lock), then the process's, which fills it.
+fn persistent_name(addr: usize) -> Option<Name> {
+    thread_local! {
+        static L1: std::cell::RefCell<crate::code::FxMap<usize, Name>> =
+            std::cell::RefCell::new(crate::code::FxMap::default());
+    }
+    if let Some(n) = L1.with(|m| m.borrow().get(&addr).cloned()) {
+        return Some(n);
+    }
+    let n = persistent_names().read().unwrap().get(&addr).cloned()?;
+    L1.with(|m| m.borrow_mut().insert(addr, n.clone()));
+    Some(n)
 }
 
 #[cfg(test)]
