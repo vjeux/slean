@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check [--base REV] | --counts | --crate NAME --tidy-uses | --missing-deps [--crate NAME] | --crate NAME --record-existing
+      --natives: with --crate, consider only @[extern] declarations' calls (their native fn).
       --record-existing: records the calls of ports the crate already makes directly (for its
       generators, as --write --record does for the calls it rewrites).
       --only DECL[,DECL...]: with --crate, consider only these declarations' calls.
@@ -231,15 +232,20 @@ pub fn natives_of(text: &str) -> Vec<(String, String)> {
 /// lean-calls call can become.
 pub fn all_targets(root: &Path) -> BTreeMap<String, (String, String)> {
     let mut all = all_port_paths(root);
-    let natives = native_impls(root);
-    for (decl, sym) in lean_calls_symbols(root) {
-        if !all.contains_key(&decl)
-            && let Some(target) = natives.get(&sym)
-        {
-            all.insert(decl, target.clone());
-        }
+    for (decl, target) in native_targets(root) {
+        all.entry(decl).or_insert(target);
     }
     all
+}
+
+/// The `@[extern]` declarations a `native fn` implements: each lean-calls function's declaration
+/// whose C symbol has one → (its crate, its path).
+pub fn native_targets(root: &Path) -> BTreeMap<String, (String, String)> {
+    let natives = native_impls(root);
+    lean_calls_symbols(root)
+        .into_iter()
+        .filter_map(|(decl, sym)| natives.get(&sym).map(|t| (decl, t.clone())))
+        .collect()
 }
 
 /// A crate's active ports.txt entries: Lean declaration → Rust path (relative to the crate),
@@ -516,6 +522,8 @@ pub fn rewrites_of(
         line_start += line.len() + 1;
         if line.trim_start().starts_with("use ")
             || line.trim_start().starts_with("//")
+            // A crossing kept on purpose (`// lean-calls: <why>`, as --check skips it).
+            || line.contains(MARKER)
             || uses.iter().any(|u| u.start <= start && start < u.end)
         {
             continue;
@@ -1632,6 +1640,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut tidy = false;
     let mut explain = false;
     let mut missing = false;
+    let mut natives_only = false;
     let mut record_existing = false;
     let mut only: Option<BTreeSet<String>> = None;
     let mut base = "origin/main".to_string();
@@ -1647,6 +1656,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--tidy-uses" => tidy = true,
             "--explain" => explain = true,
             "--missing-deps" => missing = true,
+            "--natives" => natives_only = true,
             "--record-existing" => record_existing = true,
             "--only" => {
                 let list = args.next().ok_or("--only needs declarations")?;
@@ -1697,6 +1707,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // `--only`: just these declarations' calls (a fan-out that touches nothing else).
     if let Some(only) = &only {
         ports.retain(|d, _| only.contains(d));
+    }
+    // `--natives`: just the `@[extern]` declarations whose native fn the crate reaches.
+    if natives_only {
+        let natives = native_targets(&root);
+        ports.retain(|d, _| natives.contains_key(d));
     }
     let calls = lean_calls_decls(&root);
     let mut files = vec![];
@@ -2267,8 +2282,9 @@ mod tests {
             ports.get("Lean.A.f").map(String::as_str),
             Some("crate::a::entries::f")
         );
-        let src = "use lean_calls::lean::a::f;\nlet y = lean_calls::lean::a::f(m, x)?;\nlet z = lean_calls::lean::a::g(x);\nlet p = lean_calls::lean::a::f;\nlet q = lean_calls::lean::a::h();\nlet k = lean_calls::lean::b::k(x);\n";
+        let src = "use lean_calls::lean::a::f;\nlet y = lean_calls::lean::a::f(m, x)?;\nlet z = lean_calls::lean::a::g(x);\nlet p = lean_calls::lean::a::f;\nlet q = lean_calls::lean::a::h();\nlet k = lean_calls::lean::b::k(x);\nlet t = lean_calls::lean::a::f(m, x)?; // lean-calls: tested on purpose\n";
         let rs = rewrites_of(Path::new("x.rs"), src, &calls, &ports, &|_| false);
+        // The marked call (`// lean-calls: <why>`) stays.
         assert_eq!(rs.len(), 2, "{rs:?}");
         assert_eq!((rs[0].line, rs[0].to.as_str()), (2, "crate::a::entries::f"));
         assert_eq!((rs[1].line, rs[1].to.as_str()), (6, "dep_crate::b::k"));
