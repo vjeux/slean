@@ -155,6 +155,13 @@ impl Name {
         }
     }
 
+    /// The name as Lean's C++ code prints it (`operator<<` on a `name`): its components joined with
+    /// `.`, none escaped (`_@` stays bare where `Name.toString` writes `«_@»`), `[anonymous]` for the
+    /// anonymous name. The interpreter's messages, ported from `ir_interpreter.cpp`, print names so.
+    pub fn display_cpp(&self) -> String {
+        self.to_string_escaped(false)
+    }
+
     /// `Name.toString (escape := escape)`.
     pub fn to_string_escaped(&self, escape: bool) -> String {
         if self.0.is_empty() {
@@ -386,6 +393,25 @@ pub fn module_init_fn_name(module: &Name, pkg: Option<&str>, phases: IrPhases) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 015 FR19: the interpreter's messages name a declaration as Lean's C++ `operator<<`
+    /// does, unescaped: a hygienic `_@` component stays bare where `Name.toString` writes `«_@»`
+    /// (perf-corpus-lake: verso-slides' "cannot evaluate code because '…' uses 'sorry'").
+    #[test]
+    fn names_display_as_cpp_does() {
+        let n = Name::from_comps(vec![
+            Comp::Str("Verso".into()),
+            Comp::Str("_tmp".into()),
+            Comp::Str("_@".into()),
+            Comp::Str("VersoManual".into()),
+            Comp::Str("_hyg".into()),
+            Comp::Num(2278),
+            Comp::Str("spec".into()),
+        ]);
+        assert_eq!(n.display_cpp(), "Verso._tmp._@.VersoManual._hyg.2278.spec");
+        assert!(n.to_string().contains("«_@»"), "{n}");
+        assert_eq!(Name::from_comps(vec![]).display_cpp(), "[anonymous]");
+    }
 
     /// spec 016 FR22: `init!` names a computed constant by its printed name; a private one has a
     /// numeric component, and an escaped component holds dots.

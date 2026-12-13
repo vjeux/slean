@@ -272,7 +272,7 @@ pub trait Env: Send + Sync {
         self.code(f).unwrap_or_else(|| {
             throw(format!(
                 "(interpreter) unknown declaration '{}'",
-                name_of(f)
+                name_of(f).display_cpp()
             ))
         })
     }
@@ -933,7 +933,7 @@ impl Interp {
             msg.push_str("interpreter stacktrace:\n");
             let frames = &self.st().frames;
             for (i, f) in frames.iter().rev().enumerate() {
-                msg.push_str(&format!("#{} {}\n", i + 1, name_of(*f)));
+                msg.push_str(&format!("#{} {}\n", i + 1, name_of(*f).display_cpp()));
             }
             throw_throwable(msg);
         }
@@ -949,7 +949,7 @@ impl Interp {
         let Some(code) = self.env.code(f) else {
             throw(format!(
                 "(interpreter) unknown declaration '{}'",
-                name_of(f)
+                name_of(f).display_cpp()
             ));
         };
         let native = self
@@ -1045,7 +1045,7 @@ impl Interp {
         let Some(body) = code.body() else {
             throw(format!(
                 "(interpreter) IR of declaration '{}' not available; this may point to a missing `meta` check in a metaprogram",
-                code.name
+                code.name.display_cpp()
             ));
         };
         self.check_system();
@@ -1375,7 +1375,9 @@ impl Interp {
                 let (mangled, boxed) = self.env.native_names(&code.name);
                 throw(format!(
                     "Could not find native implementation of external declaration '{}' (symbols '{}' or '{}').\nFor declarations from `Init`, `Std`, or `Lean`, you need to set `supportInterpreter := true` in the relevant `lean_exe` statement in your `lakefile.lean`.",
-                    code.name, boxed, mangled
+                    code.name.display_cpp(),
+                    boxed,
+                    mangled
                 ));
             }
             // Evaluate the arguments in the caller's frame, then run in a new one.
@@ -1535,19 +1537,19 @@ impl Interp {
             // We don't know whether `[init]` decls can be re-executed, so let's not.
             throw(format!(
                 "cannot evaluate `[init]` declaration '{}' in the same module",
-                code.name
+                code.name.display_cpp()
             ));
         }
         if code.is_extern {
             throw(format!(
                 "(interpreter) IR of declaration '{}' not available; this may point to a missing `meta` check in a metaprogram",
-                code.name
+                code.name.display_cpp()
             ));
         }
         if code.body_is_unreachable {
             throw(format!(
                 "interpreter: cannot evaluate '{}', its IR body is unreachable (likely a dummy extern from incorrect `meta` phase setup)",
-                code.name
+                code.name.display_cpp()
             ));
         }
         let bp = self.st().stack.len();
@@ -1762,7 +1764,8 @@ pub fn run_boxed(interp: &Interp, f: FnId, args: &mut [Obj]) -> Obj {
     let name = name_of(f);
     if let Some(d) = interp.env.sorry_dep(&name) {
         throw(format!(
-            "cannot evaluate code because '{d}' uses 'sorry' and/or contains errors"
+            "cannot evaluate code because '{}' uses 'sorry' and/or contains errors",
+            d.display_cpp()
         ));
     }
     interp.call_boxed(f, args)
