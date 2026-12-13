@@ -293,21 +293,18 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     ("slean-ir", 87),
     // spec 003 DEC-4 (Dec 12, runtime's OK): image mapping and relocation (tier 1: region mapping).
     ("slean-image", 12),
+    // spec 003 DEC-4 (Dec 12, perf-rt and frontend): the runtime core (SAFETY.md tier 1: object
+    // layouts, the allocator, tasks, IO, the lean.h mirrors, the libuv port), every block under a
+    // SAFETY comment or its function's `# Safety` contract. 938 -> 873 on the way: -17 perf-rt
+    // (memcheck folds, task.rs atomics), -48 frontend (42 dead lean.h mirrors deleted, safe UTF-8
+    // helpers, the DNS queue on the locked loop, `io_active` by reference, group lookups).
+    ("slean-rt-core", 873),
 ];
 
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),
 /// and the porting crates migrating onto lean-types: budgets that may only go down (spec 003 FR2,
 /// FR1). A crate leaves this list for TIER1_BUDGETS once audited, or for FORBID once at zero.
 pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
-    // -6 (Dec 12, the Darwin port): timespecs built as literals, the libc structs zeroed by one
-    // `os::zeroed`, `pipe2` behind `os::pipe_cloexec`. -13 (Dec 12, the tier-1 audit, perf-rt's
-    // files): alloc.rs's memcheck branches folded into their free paths, its stress tests'
-    // allocate-fill and check-free pairs behind two helpers; -4 task.rs: the manager pointer
-    // and the shutdown flag atomics (both were read without the lock).
-    // -48 (Dec 12, spec 003 DEC-4, frontend): 42 unused lean.h mirrors deleted; utf8_strlen and
-    // push_unicode_scalar safe; the DNS work queue takes the loop it registers on; `io_active`
-    // takes a reference; one block per group lookup.
-    ("slean-rt-core", 873),
     // +1 (Dec 12, coordinator's OK: AlreadyImported for Rust callers).
     // +1 (Dec 12, coordinator's OK: spec 017 FR22's object starts of a dependency validated in an earlier process, walked on demand).
     ("slean-olean-abi", 60),
