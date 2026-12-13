@@ -154,19 +154,30 @@ impl Obj {
 
     /// The constructor object for in-place update: `self` itself when exclusive, else a copy
     /// (fields retained, scalars copied) that replaces `self`. `None` for a non-constructor.
+    /// Inlined (every `{ s with … }` of the ports goes through it): the exclusive case is the
+    /// header reads alone, the copy out of line.
+    #[inline]
     pub fn make_mut(&mut self) -> Option<CtorMut<'_>> {
         let (num_objs, scalar_size) = {
             let c = self.ctor()?;
             (c.num_objs, c.scalar_size)
         };
         if !self.is_exclusive() {
-            *self = self.copy_ctor()?;
+            self.unshare();
         }
         Some(CtorMut {
             obj: self,
             num_objs,
             scalar_size,
         })
+    }
+
+    /// [`Obj::make_mut`]'s copy of a shared constructor object, out of line.
+    #[inline(never)]
+    fn unshare(&mut self) {
+        if let Some(c) = self.copy_ctor() {
+            *self = c;
+        }
     }
 
     /// An exclusive copy of this constructor object (fields retained, scalars copied), made
@@ -383,11 +394,11 @@ pub struct CtorInit {
 }
 
 impl CtorInit {
+    #[inline]
     fn put(&mut self, off: usize, bytes: &[u8]) {
-        assert!(
-            off + bytes.len() <= self.scalar_size,
-            "scalar bytes out of range"
-        );
+        if off + bytes.len() > self.scalar_size {
+            scalar_out_of_range(off, bytes.len(), self.scalar_size);
+        }
         // SAFETY: checked in range of the new object's scalar area, which only this builder
         // references.
         unsafe {
@@ -437,12 +448,11 @@ pub struct CtorMut<'a> {
 
 impl CtorMut<'_> {
     /// Replaces object field `i` (the old value is released).
+    #[inline]
     pub fn set(&mut self, i: usize, v: Obj) {
-        assert!(
-            i < self.num_objs,
-            "field {i} of a constructor with {} fields",
-            self.num_objs
-        );
+        if i >= self.num_objs {
+            field_out_of_range(i, self.num_objs);
+        }
         // SAFETY: in range; the object is exclusive (make_mut), so no one else reads the slot;
         // the old field's reference is released, the new one taken over.
         unsafe {
@@ -471,12 +481,11 @@ impl CtorMut<'_> {
     }
 
     /// Takes object field `i` out, leaving `box(0)` (for updating it in place in turn).
+    #[inline]
     pub fn take(&mut self, i: usize) -> Obj {
-        assert!(
-            i < self.num_objs,
-            "field {i} of a constructor with {} fields",
-            self.num_objs
-        );
+        if i >= self.num_objs {
+            field_out_of_range(i, self.num_objs);
+        }
         // SAFETY: in range and exclusive, as for `set`; box(0) owns nothing.
         unsafe {
             let slot = lean_ctor_obj_cptr(self.obj.ptr).add(i);
@@ -486,34 +495,41 @@ impl CtorMut<'_> {
         }
     }
 
+    #[inline]
     pub fn set_u8(&mut self, off: usize, v: u8) {
         self.put(off, &[v]);
     }
+    #[inline]
     pub fn set_u16(&mut self, off: usize, v: u16) {
         self.put(off, &v.to_ne_bytes());
     }
+    #[inline]
     pub fn set_u32(&mut self, off: usize, v: u32) {
         self.put(off, &v.to_ne_bytes());
     }
+    #[inline]
     pub fn set_u64(&mut self, off: usize, v: u64) {
         self.put(off, &v.to_ne_bytes());
     }
+    #[inline]
     pub fn set_f64(&mut self, off: usize, v: f64) {
         self.set_u64(off, v.to_bits());
     }
+    #[inline]
     pub fn set_f32(&mut self, off: usize, v: f32) {
         self.set_u32(off, v.to_bits());
     }
     /// `usize` field `i` (they come first in the scalar area).
+    #[inline]
     pub fn set_usize(&mut self, i: usize, v: usize) {
         self.set_u64(8 * i, v as u64);
     }
 
+    #[inline]
     fn put(&mut self, off: usize, bytes: &[u8]) {
-        assert!(
-            off + bytes.len() <= self.scalar_size,
-            "scalar bytes out of range"
-        );
+        if off + bytes.len() > self.scalar_size {
+            scalar_out_of_range(off, bytes.len(), self.scalar_size);
+        }
         // SAFETY: in range of the exclusive object's scalar area.
         unsafe {
             std::ptr::copy_nonoverlapping(
