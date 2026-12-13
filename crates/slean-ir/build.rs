@@ -42,4 +42,6 @@ fn main() {
     // And a shim the tests load (spec 015 FR18).
     println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic-symbol=slean_ir_throw");
     println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic-symbol=slean_aot_resolve");
+    // The interpreter's stub closures' code, exported as in `lean` (spec 003 FR14 test).
+    println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic-symbol=l_slean_ir_stub_*");
 }

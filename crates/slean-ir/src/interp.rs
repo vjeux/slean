@@ -1755,7 +1755,12 @@ unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
     }
 }
 
-unsafe extern "C-unwind" fn stub_n(args: *mut Obj) -> Obj {
+/// spec 003 FR14: the stubs are exported under Lean-style `l_` names, so that an import image (whose
+/// closures may only point at the executable's exported Lean functions, by name) can hold
+/// closures over interpreted functions: Mathlib's environment holds 500k closures, ~all of them
+/// these. A Lean declaration's mangled name never has a lone `_` between `slean` and `ir`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn l_slean_ir_stub_n(args: *mut Obj) -> Obj {
     // SAFETY: called by `lean_apply_m` with the array of a stub closure's arguments.
     unsafe { stub_entry(args, None) }
 }
@@ -1763,7 +1768,8 @@ unsafe extern "C-unwind" fn stub_n(args: *mut Obj) -> Obj {
 macro_rules! stubs {
     ($($name:ident: $($a:ident)*;)*) => {
         $(
-            unsafe extern "C-unwind" fn $name($($a: Obj),*) -> Obj {
+            #[unsafe(no_mangle)]
+            pub unsafe extern "C-unwind" fn $name($($a: Obj),*) -> Obj {
                 let args = [$($a),*];
                 // SAFETY: called by `lean_apply_*` with a stub closure's arguments.
                 unsafe { stub_entry(args.as_ptr(), Some(args.len())) }
@@ -1773,38 +1779,38 @@ macro_rules! stubs {
 }
 
 stubs! {
-    stub_4: a1 a2 a3 a4;
-    stub_5: a1 a2 a3 a4 a5;
-    stub_6: a1 a2 a3 a4 a5 a6;
-    stub_7: a1 a2 a3 a4 a5 a6 a7;
-    stub_8: a1 a2 a3 a4 a5 a6 a7 a8;
-    stub_9: a1 a2 a3 a4 a5 a6 a7 a8 a9;
-    stub_10: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10;
-    stub_11: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11;
-    stub_12: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12;
-    stub_13: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13;
-    stub_14: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14;
-    stub_15: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15;
-    stub_16: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16;
+    l_slean_ir_stub_4: a1 a2 a3 a4;
+    l_slean_ir_stub_5: a1 a2 a3 a4 a5;
+    l_slean_ir_stub_6: a1 a2 a3 a4 a5 a6;
+    l_slean_ir_stub_7: a1 a2 a3 a4 a5 a6 a7;
+    l_slean_ir_stub_8: a1 a2 a3 a4 a5 a6 a7 a8;
+    l_slean_ir_stub_9: a1 a2 a3 a4 a5 a6 a7 a8 a9;
+    l_slean_ir_stub_10: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10;
+    l_slean_ir_stub_11: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11;
+    l_slean_ir_stub_12: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12;
+    l_slean_ir_stub_13: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13;
+    l_slean_ir_stub_14: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14;
+    l_slean_ir_stub_15: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15;
+    l_slean_ir_stub_16: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16;
 }
 
 /// The stub function for a closure of arity `n` (3 extra arguments + the function's), `get_stub`.
 fn stub_closure_fn(n: usize) -> *mut c_void {
     let f: *mut c_void = match n {
-        4 => stub_4 as *mut c_void,
-        5 => stub_5 as *mut c_void,
-        6 => stub_6 as *mut c_void,
-        7 => stub_7 as *mut c_void,
-        8 => stub_8 as *mut c_void,
-        9 => stub_9 as *mut c_void,
-        10 => stub_10 as *mut c_void,
-        11 => stub_11 as *mut c_void,
-        12 => stub_12 as *mut c_void,
-        13 => stub_13 as *mut c_void,
-        14 => stub_14 as *mut c_void,
-        15 => stub_15 as *mut c_void,
-        16 => stub_16 as *mut c_void,
-        n if n > 16 => stub_n as *mut c_void,
+        4 => l_slean_ir_stub_4 as *mut c_void,
+        5 => l_slean_ir_stub_5 as *mut c_void,
+        6 => l_slean_ir_stub_6 as *mut c_void,
+        7 => l_slean_ir_stub_7 as *mut c_void,
+        8 => l_slean_ir_stub_8 as *mut c_void,
+        9 => l_slean_ir_stub_9 as *mut c_void,
+        10 => l_slean_ir_stub_10 as *mut c_void,
+        11 => l_slean_ir_stub_11 as *mut c_void,
+        12 => l_slean_ir_stub_12 as *mut c_void,
+        13 => l_slean_ir_stub_13 as *mut c_void,
+        14 => l_slean_ir_stub_14 as *mut c_void,
+        15 => l_slean_ir_stub_15 as *mut c_void,
+        16 => l_slean_ir_stub_16 as *mut c_void,
+        n if n > 16 => l_slean_ir_stub_n as *mut c_void,
         _ => unreachable!("stub closures have at least one parameter"),
     };
     f
