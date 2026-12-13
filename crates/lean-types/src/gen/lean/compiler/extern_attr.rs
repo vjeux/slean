@@ -147,23 +147,29 @@ impl ExternEntryApi for ExternEntry {
     }
 }
 
-/// `Hash`/`Eq` of [`ExternAttrData`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`ExternAttrData`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::ExternAttrData {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_instHashableExternAttrData_hash(o)
+        crate::derive::Hashable::hash(<ExternAttrData as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_instBEqExternAttrData_beq(a, b)
+        crate::derive::BEq::beq(
+            <ExternAttrData as lean_obj::Value>::cast_ref(a),
+            <ExternAttrData as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 
-/// `Hash`/`Eq` of [`ExternEntry`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`ExternEntry`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::ExternEntry {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_instHashableExternEntry_hash(o)
+        crate::derive::Hashable::hash(<ExternEntry as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_instBEqExternEntry_beq(a, b)
+        crate::derive::BEq::beq(
+            <ExternEntry as lean_obj::Value>::cast_ref(a),
+            <ExternEntry as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 

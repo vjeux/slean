@@ -977,13 +977,16 @@ impl PluginApi for Plugin {
     }
 }
 
-/// `Hash`/`Eq` of [`Import`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`Import`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::Import {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_instHashableImport_hash(o)
+        crate::derive::Hashable::hash(<Import as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_instBEqImport_beq(a, b)
+        crate::derive::BEq::beq(
+            <Import as lean_obj::Value>::cast_ref(a),
+            <Import as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 

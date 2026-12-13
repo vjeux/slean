@@ -1226,13 +1226,16 @@ impl lean_obj::HashEq for kinds::Hyp {
     }
 }
 
-/// `Hash`/`Eq` of [`HypSource`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`HypSource`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::HypSource {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource_hash(o)
+        crate::derive::Hashable::hash(<HypSource as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource_beq(a, b)
+        crate::derive::BEq::beq(
+            <HypSource as lean_obj::Value>::cast_ref(a),
+            <HypSource as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 

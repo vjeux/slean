@@ -1242,43 +1242,55 @@ impl StateApi for State {
     }
 }
 
-/// `Hash`/`Eq` of [`DSimpArgs`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`DSimpArgs`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::DSimpArgs {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Elab_Tactic_Grind_instHashableDSimpArgs_hash(o)
+        crate::derive::Hashable::hash(<DSimpArgs as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Elab_Tactic_Grind_instBEqDSimpArgs_beq(a, b)
+        crate::derive::BEq::beq(
+            <DSimpArgs as lean_obj::Value>::cast_ref(a),
+            <DSimpArgs as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 
-/// `Hash`/`Eq` of [`DSimpCacheKey`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`DSimpCacheKey`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::DSimpCacheKey {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Elab_Tactic_Grind_instHashableDSimpCacheKey_hash(o)
+        crate::derive::Hashable::hash(<DSimpCacheKey as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Elab_Tactic_Grind_instBEqDSimpCacheKey_beq(a, b)
+        crate::derive::BEq::beq(
+            <DSimpCacheKey as lean_obj::Value>::cast_ref(a),
+            <DSimpCacheKey as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 
-/// `Hash`/`Eq` of [`ExtraTheorem`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`ExtraTheorem`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::ExtraTheorem {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Elab_Tactic_Grind_instHashableExtraTheorem_hash(o)
+        crate::derive::Hashable::hash(<ExtraTheorem as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Elab_Tactic_Grind_instBEqExtraTheorem_beq(a, b)
+        crate::derive::BEq::beq(
+            <ExtraTheorem as lean_obj::Value>::cast_ref(a),
+            <ExtraTheorem as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 
-/// `Hash`/`Eq` of [`SimpCacheKey`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`SimpCacheKey`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::SimpCacheKey {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Elab_Tactic_Grind_instHashableSimpCacheKey_hash(o)
+        crate::derive::Hashable::hash(<SimpCacheKey as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Elab_Tactic_Grind_instBEqSimpCacheKey_beq(a, b)
+        crate::derive::BEq::beq(
+            <SimpCacheKey as lean_obj::Value>::cast_ref(a),
+            <SimpCacheKey as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 

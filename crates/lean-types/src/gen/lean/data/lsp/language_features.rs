@@ -7432,23 +7432,29 @@ impl crate::derive::FromJson for RenameOptionsJson {
         .map(Self)
     }
 }
-/// `Hash`/`Eq` of [`CallHierarchyItem`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`CallHierarchyItem`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::CallHierarchyItem {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Lsp_instHashableCallHierarchyItem_hash(o)
+        crate::derive::Hashable::hash(<CallHierarchyItem as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Lsp_instBEqCallHierarchyItem_beq(a, b)
+        crate::derive::BEq::beq(
+            <CallHierarchyItem as lean_obj::Value>::cast_ref(a),
+            <CallHierarchyItem as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 
-/// `Hash`/`Eq` of [`CompletionIdentifier`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`CompletionIdentifier`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::CompletionIdentifier {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Lsp_instHashableCompletionIdentifier_hash(o)
+        crate::derive::Hashable::hash(<CompletionIdentifier as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Lsp_instBEqCompletionIdentifier_beq(a, b)
+        crate::derive::BEq::beq(
+            <CompletionIdentifier as lean_obj::Value>::cast_ref(a),
+            <CompletionIdentifier as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 
@@ -7462,13 +7468,16 @@ impl lean_obj::HashEq for kinds::CompletionItem {
     }
 }
 
-/// `Hash`/`Eq` of [`InsertReplaceEdit`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`InsertReplaceEdit`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::InsertReplaceEdit {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Lsp_instHashableInsertReplaceEdit_hash(o)
+        crate::derive::Hashable::hash(<InsertReplaceEdit as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Lsp_instBEqInsertReplaceEdit_beq(a, b)
+        crate::derive::BEq::beq(
+            <InsertReplaceEdit as lean_obj::Value>::cast_ref(a),
+            <InsertReplaceEdit as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 
@@ -7482,23 +7491,31 @@ impl lean_obj::HashEq for kinds::ResolvableCompletionItem {
     }
 }
 
-/// `Hash`/`Eq` of [`ResolvableCompletionItemData`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`ResolvableCompletionItemData`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::ResolvableCompletionItemData {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Lsp_instHashableResolvableCompletionItemData_hash(o)
+        crate::derive::Hashable::hash(<ResolvableCompletionItemData as lean_obj::Value>::cast_ref(
+            o,
+        ))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Lsp_instBEqResolvableCompletionItemData_beq(a, b)
+        crate::derive::BEq::beq(
+            <ResolvableCompletionItemData as lean_obj::Value>::cast_ref(a),
+            <ResolvableCompletionItemData as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 
-/// `Hash`/`Eq` of [`SymbolTag`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`SymbolTag`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::SymbolTag {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Lsp_instHashableSymbolTag_hash(o.clone())
+        crate::derive::Hashable::hash(<SymbolTag as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Lsp_instBEqSymbolTag_beq(a.clone(), b.clone())
+        crate::derive::BEq::beq(
+            <SymbolTag as lean_obj::Value>::cast_ref(a),
+            <SymbolTag as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 

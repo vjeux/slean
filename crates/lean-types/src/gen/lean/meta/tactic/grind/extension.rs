@@ -1366,13 +1366,16 @@ impl SymbolPrioritiesApi for SymbolPriorities {
     }
 }
 
-/// `Hash`/`Eq` of [`EMatchTheoremKind`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`EMatchTheoremKind`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::EMatchTheoremKind {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Meta_Grind_instHashableEMatchTheoremKind_hash(o)
+        crate::derive::Hashable::hash(<EMatchTheoremKind as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Meta_Grind_instBEqEMatchTheoremKind_beq(a, b)
+        crate::derive::BEq::beq(
+            <EMatchTheoremKind as lean_obj::Value>::cast_ref(a),
+            <EMatchTheoremKind as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 

@@ -499,43 +499,55 @@ impl PowerApi for Power {
     }
 }
 
-/// `Hash`/`Eq` of [`Expr`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`Expr`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::Expr {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Grind_CommRing_instHashableExpr_hash(o)
+        crate::derive::Hashable::hash(<Expr as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Grind_CommRing_instBEqExpr_beq(a, b)
+        crate::derive::BEq::beq(
+            <Expr as lean_obj::Value>::cast_ref(a),
+            <Expr as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 
-/// `Hash`/`Eq` of [`Mon`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`Mon`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::Mon {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Grind_CommRing_instHashableMon_hash(o)
+        crate::derive::Hashable::hash(<Mon as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Grind_CommRing_instBEqMon_beq(a, b)
+        crate::derive::BEq::beq(
+            <Mon as lean_obj::Value>::cast_ref(a),
+            <Mon as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 
-/// `Hash`/`Eq` of [`Poly`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`Poly`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::Poly {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Grind_CommRing_instHashablePoly_hash(o)
+        crate::derive::Hashable::hash(<Poly as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Grind_CommRing_instBEqPoly_beq(a, b)
+        crate::derive::BEq::beq(
+            <Poly as lean_obj::Value>::cast_ref(a),
+            <Poly as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 
-/// `Hash`/`Eq` of [`Power`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`Power`] from Lean's derived instances, lean-derive's (spec 026 FR8).
 impl lean_obj::HashEq for kinds::Power {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Grind_CommRing_instHashablePower_hash(o)
+        crate::derive::Hashable::hash(<Power as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Grind_CommRing_instBEqPower_beq(a, b)
+        crate::derive::BEq::beq(
+            <Power as lean_obj::Value>::cast_ref(a),
+            <Power as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 
