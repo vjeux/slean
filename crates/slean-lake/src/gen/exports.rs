@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 68b56e02546f5668
+//! ports.txt fingerprint: 5c861472d4b7c9dd
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -2579,6 +2579,10 @@ lean_obj::export! {
     }
     global l_Lake_OrdHashSet_empty___at___00__private_Lake_Build_Module_0__Lake_Module_recParseImports_spec__1 = crate::gen_constants::c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_module_recparseimports_spec_1;
     global l_Lake_OrdHashSet_empty___at___00__private_Lake_Build_Module_0__Lake_recComputeModuleLinkInfo_spec__11 = crate::gen_constants::c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_reccomputemodulelinkinfo_spec_11;
+    port "_private.Lake.Build.Module.0.Lake.ModulePreSetup.postponeCompile" = crate::build::module_imports::presetup_postpone_compile {
+        fn l___private_Lake_Build_Module_0__Lake_ModulePreSetup_postponeCompile(x0: lean_obj::Obj) -> bool;
+        boxed l___private_Lake_Build_Module_0__Lake_ModulePreSetup_postponeCompile___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -3582,6 +3586,26 @@ lean_obj::export! {
     }
     port "_private.Lake.CLI.Build.0.Lake.resolveCustomTarget" = crate::cli::build::resolve_custom_target {
         fn l___private_Lake_CLI_Build_0__Lake_resolveCustomTarget(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: lean_obj::Obj) -> lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>;
+    }
+    port "_private.Lake.CLI.Build.0.Lake.resolveModuleTarget" = crate::cli::build::resolve_module_target {
+        fn l___private_Lake_CLI_Build_0__Lake_resolveModuleTarget(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>;
+        boxed l___private_Lake_CLI_Build_0__Lake_resolveModuleTarget___boxed;
+    }
+    port "_private.Lake.CLI.Build.0.Lake.resolveConfigDeclTarget" = crate::cli::build::resolve_config_decl_target {
+        fn l___private_Lake_CLI_Build_0__Lake_resolveConfigDeclTarget(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::init::prelude::Name, x3: lean_obj::Obj, x4: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>>;
+        boxed l___private_Lake_CLI_Build_0__Lake_resolveConfigDeclTarget___boxed;
+    }
+    port "_private.Lake.CLI.Build.0.Lake.resolveTargetInPackage" = crate::cli::build::resolve_target_in_package {
+        fn l___private_Lake_CLI_Build_0__Lake_resolveTargetInPackage(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::init::prelude::Name, x3: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>>;
+        boxed l___private_Lake_CLI_Build_0__Lake_resolveTargetInPackage___boxed;
+    }
+    port "_private.Lake.CLI.Build.0.Lake.resolveDefaultPackageTarget" = crate::cli::build::resolve_default_package_target {
+        fn l___private_Lake_CLI_Build_0__Lake_resolveDefaultPackageTarget(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>>;
+        boxed l___private_Lake_CLI_Build_0__Lake_resolveDefaultPackageTarget___boxed;
+    }
+    port "_private.Lake.CLI.Build.0.Lake.resolvePackageTarget" = crate::cli::build::resolve_package_target {
+        fn l___private_Lake_CLI_Build_0__Lake_resolvePackageTarget(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>>;
+        boxed l___private_Lake_CLI_Build_0__Lake_resolvePackageTarget___boxed;
     }
 }
 
@@ -11216,6 +11240,10 @@ lean_obj::export! {
     port "_private.Lake.Load.Manifest.0.Lake.PackageEntry.ofV6" = crate::load::manifest::package_entry_of_v6 {
         fn l___private_Lake_Load_Manifest_0__Lake_PackageEntry_ofV6(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l___private_Lake_Load_Manifest_0__Lake_PackageEntry_ofV6___boxed;
+    }
+    port "_private.Lake.Load.Manifest.0.Lake.Manifest.getPackages" = crate::load::manifest::manifest_get_packages {
+        fn l___private_Lake_Load_Manifest_0__Lake_Manifest_getPackages(x0: &lean_obj::Obj, x1: &lean_types::lean_std::data::tree_map::raw::basic::Raw<lean_obj::LString, lean_types::lean::data::json::basic::Json>) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::LArray<lean_obj::Obj>>;
+        boxed l___private_Lake_Load_Manifest_0__Lake_Manifest_getPackages___boxed;
     }
 }
 

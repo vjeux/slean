@@ -42,16 +42,6 @@ lean_obj::import! {
     fn resolve_path(p: FilePath) -> Obj = "l_Lake_resolvePath_x3f";
     /// `System.FilePath.isDir`
     fn is_dir(p: &FilePath) -> u8 = "l_System_FilePath_isDir";
-    /// `Lake.resolveModuleTarget` (private)
-    fn resolve_module_target(ws: &Obj, module: Obj, facet: Obj) -> Obj = "l___private_Lake_CLI_Build_0__Lake_resolveModuleTarget";
-    /// `Lake.resolveConfigDeclTarget` (private)
-    fn resolve_config_decl_target(ws: &Obj, pkg: Obj, target: Obj, decl: Obj, facet: Obj) -> Obj = "l___private_Lake_CLI_Build_0__Lake_resolveConfigDeclTarget";
-    /// `Lake.resolvePackageTarget` (private)
-    fn resolve_package_target(ws: &Obj, pkg: Obj, facet: Obj) -> Obj = "l___private_Lake_CLI_Build_0__Lake_resolvePackageTarget";
-    /// `Lake.resolveDefaultPackageTarget` (private)
-    fn resolve_default_package_target(ws: &Obj, pkg: Obj) -> Obj = "l___private_Lake_CLI_Build_0__Lake_resolveDefaultPackageTarget";
-    /// `Lake.resolveTargetInPackage` (private)
-    fn resolve_target_in_package(ws: &Obj, pkg: Obj, target: Obj, facet: Obj) -> Obj = "l___private_Lake_CLI_Build_0__Lake_resolveTargetInPackage";
 }
 
 type Cli<T> = Result<T, Obj>;
@@ -110,6 +100,235 @@ fn singleton(v: Obj) -> Obj {
     LArray::from_vec(vec![v]).into_obj()
 }
 
+// ----- The private resolvers (`resolveModuleTarget`, `resolveConfigDeclTarget`,
+// `resolveTargetInPackage`, `resolveDefaultPackageTarget`, `resolvePackageTarget`), with the
+// objects their compiled code builds: a `BuildSpec` is `{info, format}` and the byte
+// `buildable`; a facet's `BuildInfo` is constructor 1 `(key, kind, target, facet)`; the keys are
+// `BuildKey` 1 `package keyName`, 2 `packageModule keyName name` and 3 `packageTarget keyName
+// name`; a `FacetConfig`'s format is its object 3, `buildable` its first scalar.
+
+type Name = lean_types::init::prelude::Name;
+
+fn is_anonymous(n: &Obj) -> bool {
+    n.unbox() == Some(0)
+}
+
+fn append(kind: &Obj, facet: &Obj) -> Obj {
+    lean_calls::init::prelude::name_append(
+        Name::cast_ref(kind).clone(),
+        Name::cast_ref(facet).clone(),
+    )
+    .into_obj()
+}
+
+/// `CliError.unknownFacet kind facet` (constructor 14).
+fn unknown_facet(kind: LString, facet: Obj) -> Obj {
+    cli_error(14, vec![kind.into_obj(), facet])
+}
+
+fn build_spec(info: Obj, format: Obj, buildable: u8) -> Obj {
+    Obj::new_ctor(0, [info, format], 1)
+        .u8(0, buildable)
+        .finish()
+}
+
+/// `mkConfigBuildSpec (BuildInfo.facet key kind target facet) config`.
+fn facet_spec(key: Obj, kind: Obj, target: Obj, facet: Obj, config: &Obj) -> Obj {
+    let info = Obj::new_ctor(1, [key, kind, target, facet], 0).finish();
+    let c = config.ctor().expect("a FacetConfig");
+    build_spec(info, c.field(3).clone(), c.u8(0))
+}
+
+/// `resolveModuleTarget._lam_0`: the format of a module's default target, `formatQuery` at its
+/// `irArts` data, which is `""` as text and `null` as JSON (`Json.compress Json.null`, built once).
+fn module_default_format() -> Obj {
+    static NULL: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+        slean_data::data::json::compress(lean_types::lean::data::json::basic::Json::from_obj(
+            Obj::boxed(0),
+        ))
+        .into_obj()
+    });
+    static F: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::closure::Closure::from_fn_with(vec![], 2, |_, args| {
+            // `OutFormat.text` is 0, `json` 1
+            if args[0].unbox() == Some(0) {
+                LString::new("").into_obj()
+            } else {
+                NULL.get().clone()
+            }
+        })
+        .into_obj()
+    });
+    F.get().clone()
+}
+
+/// `resolveModuleTarget ws mod facet`: the module's `irArts` without a facet, else the module
+/// facet `module.<facet>`.
+fn module_target(ws: &Obj, module: Obj, facet: Obj) -> Cli<Obj> {
+    let pkg = field(field(&module, 0), 0);
+    let key = Obj::new_ctor(2, [field(pkg, 2).clone(), field(&module, 1).clone()], 0).finish();
+    let kind = crate::config::kinds::module_keyword().into_obj();
+    if is_anonymous(&facet) {
+        let info = Obj::new_ctor(
+            1,
+            [
+                key,
+                kind,
+                module,
+                crate::build::facet_names::module_ir_arts_facet(),
+            ],
+            0,
+        )
+        .finish();
+        return Ok(build_spec(info, module_default_format(), 1));
+    }
+    let name = append(&kind, &facet);
+    match crate::config::config_target::find_module_facet_config_q(Name::cast_ref(&name), ws).get()
+    {
+        Some(config) => Ok(facet_spec(key, kind, module, name, config)),
+        None => Err(unknown_facet(LString::new("module"), facet)),
+    }
+}
+
+/// `resolveConfigDeclTarget ws pkg decl facet` (`decl : NConfigDecl pkg.keyName target`: its
+/// name, kind and configuration are objects 1 to 3): a custom target without a kind, else the
+/// facet `kind.<facet>` (`default` without one) of the configured target.
+fn config_decl_target(ws: &Obj, pkg: Obj, target: Obj, decl: &Obj, facet: Obj) -> Cli<Obj> {
+    let (name, kind, config) = (
+        field(decl, 1).clone(),
+        field(decl, 2).clone(),
+        field(decl, 3).clone(),
+    );
+    if is_anonymous(&kind) {
+        return except(resolve_custom_target(
+            pkg,
+            Name::from_obj(target),
+            Name::from_obj(facet),
+            config,
+        ))
+        .map(singleton);
+    }
+    let facet = if is_anonymous(&facet) {
+        static DEFAULT: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+            use lean_types::init::prelude::NameApi;
+            Name::str(Name::anonymous(), LString::new("default")).into_obj()
+        });
+        DEFAULT.get().clone()
+    } else {
+        facet
+    };
+    let facet_name = append(&kind, &facet);
+    match crate::config::facet_config::facet_config_map_get_q(
+        Name::cast_ref(&facet_name),
+        field(ws, 6),
+    )
+    .get()
+    {
+        Some(facet_config) => {
+            let key = Obj::new_ctor(3, [field(&pkg, 2).clone(), name.clone()], 0).finish();
+            let tgt = Obj::new_ctor(0, [pkg, name, config], 0).finish();
+            Ok(singleton(facet_spec(
+                key,
+                kind,
+                tgt,
+                facet_name,
+                facet_config,
+            )))
+        }
+        None => {
+            let kind =
+                lean_calls::init::data::to_string::name::to_string(Name::from_obj(kind), true);
+            Err(unknown_facet(kind, facet))
+        }
+    }
+}
+
+/// `resolveTargetInPackage ws pkg target facet`: a target declaration, else a module of the
+/// package, else `CliError.missingTarget` (constructor 17).
+fn target_in_package(ws: &Obj, pkg: Obj, target: Obj, facet: Obj) -> Cli<Obj> {
+    if let Some(decl) =
+        crate::config::config_target::find_target_decl_q(Name::cast_ref(&target), &pkg).get()
+    {
+        return config_decl_target(ws, pkg, target, decl, facet);
+    }
+    if let Some(module) = crate::config::config_target::package_find_target_module_q(
+        Name::cast_ref(&target).clone(),
+        pkg.clone(),
+    )
+    .get()
+    {
+        return module_target(ws, module.clone(), facet).map(singleton);
+    }
+    let base = field(&pkg, 1).clone();
+    let target = lean_calls::init::data::to_string::name::to_string(Name::from_obj(target), false);
+    Err(cli_error(17, vec![base, target.into_obj()]))
+}
+
+/// `resolveDefaultPackageTarget ws pkg`: the specs of the package's default targets, in order.
+fn default_package_target(ws: &Obj, pkg: Obj) -> Cli<Obj> {
+    let targets = LArray::<Obj>::cast_ref(field(&pkg, 17)).clone();
+    let mut specs = Vec::new();
+    for t in targets.iter() {
+        let r = target_in_package(ws, pkg.clone(), t.clone(), Obj::boxed(0))?;
+        specs.extend(LArray::<Obj>::cast_ref(&r).iter().cloned());
+    }
+    Ok(LArray::from_vec(specs).into_obj())
+}
+
+/// `resolvePackageTarget ws pkg facet`: the default targets without a facet, else the package
+/// facet `package.<facet>`.
+fn package_target(ws: &Obj, pkg: Obj, facet: Obj) -> Cli<Obj> {
+    if is_anonymous(&facet) {
+        return default_package_target(ws, pkg);
+    }
+    let kind = crate::config::kinds::package_keyword().into_obj();
+    let name = append(&kind, &facet);
+    match crate::config::config_target::find_package_facet_config_q(Name::cast_ref(&name), ws).get()
+    {
+        Some(config) => {
+            let key = Obj::new_ctor(1, [field(&pkg, 2).clone()], 0).finish();
+            Ok(singleton(facet_spec(key, kind, pkg, name, config)))
+        }
+        None => Err(unknown_facet(LString::new("package"), facet)),
+    }
+}
+
+/// `Lake.resolveModuleTarget ws mod facet` (private).
+pub fn resolve_module_target(ws: &Obj, module: Obj, facet: Name) -> Obj {
+    to_except(module_target(ws, module, facet.into_obj()))
+}
+
+/// `Lake.resolveConfigDeclTarget ws pkg target decl facet` (private).
+pub fn resolve_config_decl_target(ws: &Obj, pkg: Obj, target: Name, decl: Obj, facet: Name) -> Obj {
+    to_except(config_decl_target(
+        ws,
+        pkg,
+        target.into_obj(),
+        &decl,
+        facet.into_obj(),
+    ))
+}
+
+/// `Lake.resolveTargetInPackage ws pkg target facet` (private).
+pub fn resolve_target_in_package(ws: &Obj, pkg: Obj, target: Name, facet: Name) -> Obj {
+    to_except(target_in_package(
+        ws,
+        pkg,
+        target.into_obj(),
+        facet.into_obj(),
+    ))
+}
+
+/// `Lake.resolveDefaultPackageTarget ws pkg` (private).
+pub fn resolve_default_package_target(ws: &Obj, pkg: Obj) -> Obj {
+    to_except(default_package_target(ws, pkg))
+}
+
+/// `Lake.resolvePackageTarget ws pkg facet` (private).
+pub fn resolve_package_target(ws: &Obj, pkg: Obj, facet: Name) -> Obj {
+    to_except(package_target(ws, pkg, facet.into_obj()))
+}
+
 /// `Lake.parsePackageSpec ws spec`: the root for an empty spec, else the package of that name.
 pub fn parse_package_spec(ws: &Obj, spec: LString) -> Obj {
     to_except(package_spec(ws, spec.as_str()))
@@ -131,19 +350,13 @@ fn package_spec(ws: &Obj, spec: &str) -> Cli<Obj> {
 fn resolve_target_in_workspace(ws: &Obj, target: Obj, facet: &Obj) -> Cli<Obj> {
     if let Some(pair) = opt(&ws_find_decl(&target, ws)) {
         let (pkg, decl) = (field(pair, 0).clone(), field(pair, 1).clone());
-        return except(resolve_config_decl_target(
-            ws,
-            pkg,
-            target,
-            decl,
-            facet.clone(),
-        ));
+        return config_decl_target(ws, pkg, target, &decl, facet.clone());
     }
     if let Some(pkg) = opt(&ws_find_package(target.clone(), ws.clone())) {
-        return except(resolve_package_target(ws, pkg.clone(), facet.clone()));
+        return package_target(ws, pkg.clone(), facet.clone());
     }
     if let Some(module) = opt(&ws_find_module(target.clone(), ws)) {
-        return except(resolve_module_target(ws, module.clone(), facet.clone())).map(singleton);
+        return module_target(ws, module.clone(), facet.clone()).map(singleton);
     }
     Err(cli_error(15, vec![target]))
 }
@@ -161,10 +374,10 @@ fn resolve_target_like_spec(
     match parts.as_slice() {
         [one] => {
             if one.is_empty() {
-                except(resolve_package_target(ws, ws_root(ws), facet.clone()))
+                package_target(ws, ws_root(ws), facet.clone())
             } else if explicit {
                 let pkg = package_spec(ws, one)?;
-                except(resolve_package_target(ws, pkg, facet.clone()))
+                package_target(ws, pkg, facet.clone())
             } else {
                 resolve_target_in_workspace(ws, string_to_legal_or_simple_name(lstr(one)), facet)
             }
@@ -172,18 +385,16 @@ fn resolve_target_like_spec(
         [pkg_spec, target_spec] => {
             let pkg = package_spec(ws, pkg_spec)?;
             if target_spec.is_empty() {
-                except(resolve_package_target(ws, pkg, facet.clone()))
+                package_target(ws, pkg, facet.clone())
             } else if let Some(rest) = target_spec.strip_prefix('+') {
                 let module = string_to_name(lstr(rest));
                 match opt(&pkg_find_module(module.clone(), pkg)) {
-                    Some(m) => {
-                        except(resolve_module_target(ws, m.clone(), facet.clone())).map(singleton)
-                    }
+                    Some(m) => module_target(ws, m.clone(), facet.clone()).map(singleton),
                     None => Err(cli_error(11, vec![module])),
                 }
             } else {
                 let target = string_to_legal_or_simple_name(lstr(target_spec));
-                except(resolve_target_in_package(ws, pkg, target, facet.clone()))
+                target_in_package(ws, pkg, target, facet.clone())
             }
         }
         _ if is_maybe_path => Err(cli_error(12, vec![lstr(spec).into_obj()])),
@@ -200,7 +411,7 @@ fn resolve_target_base_spec(ws: &Obj, spec: &str, facet: &Obj) -> Cli<Obj> {
     if let Some(rest) = spec.strip_prefix('+') {
         let module = string_to_name(lstr(rest));
         return match opt(&ws_find_module(module.clone(), ws)) {
-            Some(m) => except(resolve_module_target(ws, m.clone(), facet.clone())).map(singleton),
+            Some(m) => module_target(ws, m.clone(), facet.clone()).map(singleton),
             None => Err(cli_error(11, vec![module])),
         };
     }
@@ -211,7 +422,7 @@ fn resolve_target_base_spec(ws: &Obj, spec: &str, facet: &Obj) -> Cli<Obj> {
             if is_dir(&path) != 0 {
                 resolve_target_like_spec(ws, spec, facet, false, false)
             } else if let Some(m) = opt(&ws_find_module_by_src(path, ws)) {
-                except(resolve_module_target(ws, m.clone(), facet.clone())).map(singleton)
+                module_target(ws, m.clone(), facet.clone()).map(singleton)
             } else {
                 resolve_target_like_spec(ws, spec, facet, true, false)
             }
@@ -265,7 +476,7 @@ pub fn parse_target_specs(ws: &Obj, specs: &lean_types::List<LString>) -> Result
         results.extend(LArray::<Obj>::cast_ref(&specs).iter().cloned());
     }
     if results.is_empty() {
-        return except(resolve_default_package_target(ws, ws_root(ws)));
+        return default_package_target(ws, ws_root(ws));
     }
     Ok(LArray::from_vec(results).into_obj())
 }

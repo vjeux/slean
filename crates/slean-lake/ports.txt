@@ -5307,3 +5307,11 @@ Lake.InputDirConfig.decodeToml = gen_decoders::input_dir_config_decode_toml
 Lake.WorkspaceConfig.decodeToml = gen_decoders::workspace_config_decode_toml
 Lake.PackageConfig.decodeToml = gen_decoders::package_config_decode_toml
 # ---- end of generated decoders ----
+# Lake's import!ed private helpers (perf-elab-kernel): the private declarations slean-lake's own Rust called by symbol, ported so the all-Rust link needs none of Lake's originals.
+_private.Lake.CLI.Build.0.Lake.resolveModuleTarget = cli::build::resolve_module_target
+_private.Lake.CLI.Build.0.Lake.resolveConfigDeclTarget = cli::build::resolve_config_decl_target
+_private.Lake.CLI.Build.0.Lake.resolveTargetInPackage = cli::build::resolve_target_in_package
+_private.Lake.CLI.Build.0.Lake.resolveDefaultPackageTarget = cli::build::resolve_default_package_target
+_private.Lake.CLI.Build.0.Lake.resolvePackageTarget = cli::build::resolve_package_target
+_private.Lake.Load.Manifest.0.Lake.Manifest.getPackages = load::manifest::manifest_get_packages
+_private.Lake.Build.Module.0.Lake.ModulePreSetup.postponeCompile = build::module_imports::presetup_postpone_compile

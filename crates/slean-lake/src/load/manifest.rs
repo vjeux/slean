@@ -147,17 +147,68 @@ pub fn manifest_save_entries(file: &FilePath, entries: LArray<Obj>) -> Result<()
     write_json(file, j)
 }
 
-// ----- Reading a manifest (`Manifest.fromJson?`, `Manifest.getVersion`); the package entries'
-// decoding (`getPackages`, including the v6 format) is the original's.
+// ----- Reading a manifest (`Manifest.fromJson?`, `Manifest.getVersion`, `Manifest.getPackages`).
 
 use crate::util::json_object::tree_get;
 use lean_obj::Int;
 use lean_types::init::prelude::{Except, ExceptApi, ExceptView, NameApi};
 use lean_types::lean_std::data::tree_map::raw::basic::Raw;
 
-lean_obj::import! {
-    /// `Lake.Manifest.getPackages` (private)
-    fn get_packages(ver0: &Obj, obj1: &Raw<LString, Json>) -> Except<LString, LArray<Obj>> = "l___private_Lake_Load_Manifest_0__Lake_Manifest_getPackages";
+/// `Manifest.getPackages ver obj` (private): `packages` decoded as manifest 0.6.0 entries
+/// (`PackageEntryV6`, each made current by `PackageEntry.ofV6`) below version 0.7.0, else as
+/// current entries (`PackageEntry.fromJson?`): `obj.getD "packages" #[]`, so a missing or `null`
+/// property is no entry, and an error (an element's, or `expected JSON array, got '…'`) reads
+/// `packages: …`.
+fn get_packages(ver: &Obj, obj: &Obj) -> Decoded<LArray<Obj>> {
+    static V0_7: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+        let core = sem_ver_core(Nat::from_u64(0), Nat::from_u64(7), Nat::from_u64(0));
+        Obj::new_ctor(0, [core, LString::new("").into_obj()], 0).finish()
+    });
+    let v6 = matches!(
+        crate::util::version::std_ver_compare(ver, V0_7.get()),
+        lean_types::init::data::ord::basic::Ordering::Lt
+    );
+    let packages = match tree_get(obj, "packages") {
+        None => return Ok(LArray::new()),
+        Some(j) if is_null(j) => return Ok(LArray::new()),
+        Some(j) => j,
+    };
+    let elems = match packages.ctor() {
+        Some(c) if c.tag() == 4 => LArray::<Obj>::cast_ref(c.field(0)).clone(),
+        _ => {
+            return Err(format!(
+                "packages: expected JSON array, got '{}'",
+                pretty(packages)
+            ));
+        }
+    };
+    let mut entries = Vec::with_capacity(elems.len());
+    for e in elems.iter() {
+        let entry = if v6 {
+            let r = crate::derived::_private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6_from_json(
+                Json::from_obj(e.clone()),
+            );
+            match r.view() {
+                ExceptView::Ok { a0 } => a0.clone(),
+                ExceptView::Error { a0 } => return Err(format!("packages: {}", a0.as_str())),
+            }
+        } else {
+            decode_entry(e).map_err(|m| format!("packages: {m}"))?
+        };
+        entries.push(entry);
+    }
+    if v6 {
+        entries = entries.iter().map(package_entry_of_v6).collect();
+    }
+    Ok(LArray::from_vec(entries))
+}
+
+/// `Lake.Manifest.getPackages ver obj` (private).
+pub fn manifest_get_packages(ver: &Obj, obj: &Raw<LString, Json>) -> Except<LString, LArray<Obj>> {
+    match get_packages(ver, obj.obj()) {
+        Ok(es) => Except::ok(es),
+        Err(e) => Except::error(LString::new(&e)),
+    }
 }
 
 type Decoded<T> = Result<T, String>;
@@ -280,10 +331,7 @@ fn decode_manifest(json: &Obj) -> Decoded<Obj> {
         get_opt(&obj, "lakeDir", path_of)?.unwrap_or_else(|| LString::new(".lake").into_obj());
     let packages_dir = get_opt(&obj, "packagesDir", path_of)?;
     let ver = Obj::new_ctor(0, [core, LString::new("").into_obj()], 0).finish();
-    let packages = match get_packages(&ver, Raw::cast_ref(&obj)).view() {
-        ExceptView::Ok { a0 } => a0.clone(),
-        ExceptView::Error { a0 } => return Err(a0.as_str().to_string()),
-    };
+    let packages = get_packages(&ver, &obj)?;
     let fields = [
         name,
         lake_dir,
@@ -406,10 +454,7 @@ fn entries_of(json: &Obj) -> Decoded<Obj> {
     };
     let core = get_version(&obj)?;
     let ver = Obj::new_ctor(0, [core, LString::new("").into_obj()], 0).finish();
-    match get_packages(&ver, Raw::cast_ref(&obj)).view() {
-        ExceptView::Ok { a0 } => Ok(a0.clone().into_obj()),
-        ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
-    }
+    get_packages(&ver, &obj).map(|es| es.into_obj())
 }
 
 /// `Lake.Manifest.decodeEntries data`: the entries under the manifest version.
