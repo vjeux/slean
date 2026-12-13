@@ -559,3 +559,27 @@ fn uint64_mul_mod_keeps_the_high_half() {
     // (2^63)^2 = 2^126 = 2^(2*63) mod (2^64 - 1) = 2^(126 - 64) = 2^62
     assert_eq!(mul_mod(1 << 63, 1 << 63, u64::MAX), 1 << 62);
 }
+
+slean_version::if_ge_4_37! {
+    unsafe extern "C" {
+        fn lean_nat_hash(a: *mut slean_rt::lean::lean_object) -> u64;
+        fn lean_uint32_mix_hash(h: u32, k: u32) -> u32;
+        fn lean_uint64_mul_mod(a: u64, b: u64, modulus: u64) -> u64;
+    }
+
+    /// spec 036 FR3: under v4.37 the lean.h inlines behind `Literal.natHash`, `mixHash32` and
+    /// `UInt64.mulMod` are also C symbols, for code that calls an extern by name, and they agree
+    /// with the inlines.
+    #[test]
+    fn v4_37_inlines_are_exported_as_symbols() {
+        use slean_rt::lean::*;
+        unsafe {
+            assert_eq!(lean_nat_hash(lean_box(12345)), 12345);
+            let big = slean_rt::nat::lean_cstr_to_nat(c"123456789012345678901234567890".as_ptr());
+            assert_eq!(lean_nat_hash(big), slean_rt::lean::lean_nat_hash(big));
+            lean_dec(big);
+            assert_eq!(lean_uint32_mix_hash(7, 11), slean_rt::lean::lean_uint32_mix_hash(7, 11));
+            assert_eq!(lean_uint64_mul_mod(1 << 63, 1 << 63, u64::MAX), 1 << 62);
+        }
+    }
+}

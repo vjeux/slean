@@ -36,6 +36,11 @@ slean_version::if_else_ge_4_37!({
         native fn lean_nat_extended_gcd(a: &lean_obj::Nat, b: &lean_obj::Nat) -> lean_obj::Obj = crate::nat::extended_gcd;
         native fn lean_string_memcmp_lt(s1: &lean_obj::LString, s2: &lean_obj::LString, lstart: &lean_obj::Nat, rstart: &lean_obj::Nat, len: &lean_obj::Nat) -> bool = crate::string::memcmp_lt;
         native fn lean_string_memcmp_compare(s1: &lean_obj::LString, s2: &lean_obj::LString, lstart: &lean_obj::Nat, rstart: &lean_obj::Nat, len: &lean_obj::Nat) -> u8 = crate::string::memcmp_compare;
+        // lean.h's inlines behind `Literal.natHash`, `mixHash32` and `UInt64.mulMod`, as symbols for the
+        // code that calls an extern by name (lean-calls, the JIT)
+        native fn lean_nat_hash(a: &lean_obj::Nat) -> u64 = crate::nat::big_hash;
+        native fn lean_uint32_mix_hash(h: u32, k: u32) -> u32 = slean_rt::lean::lean_uint32_mix_hash;
+        native fn lean_uint64_mul_mod(a: u64, b: u64, modulus: u64) -> u64 = slean_rt::lean::lean_uint64_mul_mod;
     }
 } else {
     lean_obj::export! {
