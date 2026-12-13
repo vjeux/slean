@@ -215,7 +215,7 @@ fn main(m: &mut MetaM<'_>, s: &mut State) -> R<Option<MVarId>> {
     let mut to_clear = Vec::new();
     let mut modified = false;
     for e in &s.entries {
-        if lc::expr::is_true(e.ty.clone()) {
+        if slean_meta::imports::expr_is_true(&e.ty) {
             to_clear.push(e.fvar_id.clone());
         } else if modified || e.ty != e.orig_type {
             to_clear.push(e.fvar_id.clone());

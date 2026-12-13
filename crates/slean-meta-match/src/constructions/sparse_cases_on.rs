@@ -284,8 +284,10 @@ pub fn get_sparse_cases_on_info_core(
         ext.clone().into_obj(),
     );
     let async_mode = pext.to_env_extension().async_mode().clone();
+    let inhabited = sc::INST_INHABITED_SPARSE_CASES_ON_INFO.get().clone();
     lean_calls::lean::env_extension::find_q(
-        sc::INST_INHABITED_SPARSE_CASES_ON_INFO.get().clone(),
+        // v4.37's compiled `MapDeclarationExtension.find?` borrows the instance.
+        slean_version::if_else_ge_4_37!({ &inhabited } else { inhabited }),
         ext,
         env.clone(),
         name.clone(),

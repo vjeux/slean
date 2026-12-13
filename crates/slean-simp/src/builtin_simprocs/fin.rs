@@ -251,7 +251,9 @@ pub mod exports {
         keys = "c:HPow.hPow:6 c:Fin:1 * * c:Fin:1 * * * *",
         sets = "simp seval"
     )]
-    pub fn reduce_pow(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+    pub fn reduce_pow(m: &mut SimpM<'_>, e: impl std::borrow::Borrow<Expr>) -> R<TransformStep> {
+        // `e` is borrowed by v4.37's compiled signature and owned before.
+        let e: &Expr = e.borrow();
         // `let_expr HPow.hPow _ _ _ _ a k := e`.
         let Some(args) = match_expr(&e, N_HPOW.get(), 6) else {
             return Ok(dcontinue());

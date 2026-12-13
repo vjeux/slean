@@ -325,8 +325,9 @@ pub mod util {
     }
 
     /// `parentIsTarget parent?` (Lean/Meta/Tactic/Simp/Arith.lean).
-    pub fn parent_is_target(parent: lean_types::Option<Expr>) -> bool {
-        match parent.get() {
+    pub fn parent_is_target(parent: impl std::borrow::Borrow<lean_types::Option<Expr>>) -> bool {
+        // Borrowed by v4.37's compiled signature, owned before.
+        match parent.borrow().get() {
             None => false,
             Some(p) => is_linear_term(p) || is_linear_cnstr(p) || is_dvd_cnstr(p),
         }
@@ -1682,20 +1683,21 @@ pub mod exports {
         move |x: &Nat| Expr::from_obj(Closure::from_obj(ctx.clone()).apply1(x.clone().into_obj()))
     }
 
-    pub fn is_linear_term_q(e: Expr) -> lean_types::Option<Expr> {
-        lean_types::Option::from_option(util::is_linear_term_q(&e))
+    // `e` is borrowed by v4.37's compiled signatures and owned before.
+    pub fn is_linear_term_q(e: impl std::borrow::Borrow<Expr>) -> lean_types::Option<Expr> {
+        lean_types::Option::from_option(util::is_linear_term_q(e.borrow()))
     }
-    pub fn is_linear_term(e: Expr) -> bool {
-        util::is_linear_term(&e)
+    pub fn is_linear_term(e: impl std::borrow::Borrow<Expr>) -> bool {
+        util::is_linear_term(e.borrow())
     }
-    pub fn is_linear_cnstr(e: Expr) -> bool {
-        util::is_linear_cnstr(&e)
+    pub fn is_linear_cnstr(e: impl std::borrow::Borrow<Expr>) -> bool {
+        util::is_linear_cnstr(e.borrow())
     }
-    pub fn is_linear_pos_cnstr(e: Expr) -> bool {
-        util::is_linear_pos_cnstr(&e)
+    pub fn is_linear_pos_cnstr(e: impl std::borrow::Borrow<Expr>) -> bool {
+        util::is_linear_pos_cnstr(e.borrow())
     }
-    pub fn is_dvd_cnstr(e: Expr) -> bool {
-        util::is_dvd_cnstr(&e)
+    pub fn is_dvd_cnstr(e: impl std::borrow::Borrow<Expr>) -> bool {
+        util::is_dvd_cnstr(e.borrow())
     }
 
     pub fn nat_simp_cnstr_q(m: &mut MetaM<'_>, e: Expr) -> R<OPair> {
