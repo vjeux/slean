@@ -36,6 +36,9 @@ pub trait ConstMapExt: Sized {
     }
     /// `insert n c`: into the current module's map.
     fn insert(self, n: Name, c: ConstantInfo) -> Self;
+    /// `fold f init`: every constant, the imported ones first (v4.37's `ConstMap.fold`,
+    /// `map₂.foldl f (map₁.foldl f init)`, `map₁` in its tries' order; v4.36's `SMap.fold`).
+    fn fold<S>(&self, init: S, f: impl FnMut(S, &Name, &ConstantInfo) -> S) -> S;
 }
 
 impl ConstMapExt for KernelConstants {
@@ -82,6 +85,22 @@ impl ConstMapExt for KernelConstants {
                 use lean_types::lean::data::s_map::SMapApi as _;
                 PersistentHashMap::cast_ref(self.map2().as_obj())
             }
+        })
+    }
+
+    fn fold<S>(&self, init: S, mut f: impl FnMut(S, &Name, &ConstantInfo) -> S) -> S {
+        slean_version::if_else_ge_4_37!({
+            {
+                use lean_types::lean::const_map::ConstMapApi as _;
+                let s = crate::const_trie::fold(self.map1().as_obj(), init, |s, n, c| {
+                    f(s, n, ConstantInfo::cast_ref(c))
+                });
+                crate::phash_map::raw::foldl(self.map2(), s, |s, n, c| {
+                    f(s, Name::cast_ref(n), ConstantInfo::cast_ref(c))
+                })
+            }
+        } else {
+            crate::smap::SMapExt::fold(self, init, |s, n, c| f(s, n, c))
         })
     }
 
