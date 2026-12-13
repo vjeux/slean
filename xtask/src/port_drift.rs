@@ -492,10 +492,48 @@ fn held_with_rust_callers(
     }
     // Every `ident(` call site, by identifier (not after `fn`), indexed once, with the function it
     // is in (the nearest `fn name` line before it).
-    let mut calls: HashMap<String, Vec<(String, String)>> = HashMap::new();
+    // Code a target build leaves out (a gated module, an `if_lt_4_m!` block) calls nothing there.
+    let minor = target.minor() as u32;
+    // A site reaches a port of crate Y from Y itself, through a `y::` path, or in a file that `use`s
+    // y (each file's crate and the crates its `use`s name): the bare name alone would match every
+    // same-named function (`of_nat`, `to_json` …).
+    let mut files: Vec<(String, BTreeSet<String>)> = Vec::new();
+    let mut calls: HashMap<String, Vec<(String, String, usize, String)>> = HashMap::new();
     for (p, text) in &sources {
+        let krate_dir = p
+            .strip_prefix(root.join("crates"))
+            .ok()
+            .and_then(|r| r.components().next())
+            .map(|c| c.as_os_str().to_string_lossy().into_owned());
+        let src = krate_dir
+            .as_ref()
+            .map(|c| root.join("crates").join(c).join("src"));
+        let used: BTreeSet<String> = text
+            .lines()
+            .filter_map(|l| {
+                l.trim_start()
+                    .strip_prefix("use ")
+                    .or_else(|| l.trim_start().strip_prefix("pub use "))
+            })
+            .filter_map(|l| l.split("::").next())
+            .map(|c| c.trim_start_matches('{').trim().to_owned())
+            .collect();
+        files.push((krate_dir.clone().unwrap_or_default(), used));
+        let file_idx = files.len() - 1;
+        if let Some(src) = &src
+            && !crate::import_drift::compiled_for(&crate::import_drift::module_gates(p, src), minor)
+        {
+            continue;
+        }
+        let gates = crate::import_drift::line_gates(text);
         let mut enclosing = String::new();
         for (i, line) in text.lines().enumerate() {
+            if gates
+                .get(i)
+                .is_some_and(|g| !crate::import_drift::compiled_for(g, minor))
+            {
+                continue;
+            }
             if let Some(rest) = line.trim_start().split("fn ").nth(1)
                 && (line.trim_start().starts_with("fn ")
                     || line.trim_start().starts_with("pub fn ")
@@ -516,10 +554,16 @@ fn held_with_rust_callers(
                         j += 1;
                     }
                     if j < b.len() && b[j] == b'(' && !line[..s].trim_end().ends_with("fn") {
-                        calls
-                            .entry(line[s..j].to_owned())
-                            .or_default()
-                            .push((format!("{}:{}", p.display(), i + 1), enclosing.clone()));
+                        let prefix = line[..s]
+                            .rsplit([' ', '(', ',', '!', '&'])
+                            .next()
+                            .unwrap_or("");
+                        calls.entry(line[s..j].to_owned()).or_default().push((
+                            format!("{}:{}", p.display(), i + 1),
+                            enclosing.clone(),
+                            file_idx,
+                            prefix.to_owned(),
+                        ));
                     }
                 } else {
                     j += 1;
@@ -579,12 +623,18 @@ fn held_with_rust_callers(
         if only.is_some_and(|c| c != krate) {
             continue;
         }
+        let ident = krate.replace('-', "_");
+        let path = format!("{ident}::");
         let sites: Vec<&str> = calls
             .get(f)
             .map(|v| {
                 v.iter()
-                    .filter(|(_, encl)| !held_fns.contains(encl.as_str()))
-                    .map(|(site, _)| site.as_str())
+                    .filter(|(_, encl, _, _)| !held_fns.contains(encl.as_str()))
+                    .filter(|(_, _, fi, prefix)| {
+                        let (own, used) = &files[*fi];
+                        own == krate || prefix.contains(&path) || used.contains(&ident)
+                    })
+                    .map(|(site, _, _, _)| site.as_str())
                     .collect()
             })
             .unwrap_or_default();
