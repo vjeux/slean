@@ -251,6 +251,33 @@ fn precompiled_libraries_and_archives_go_to_lake() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// spec 031 FR15: a library whose options set `compiler.postponeCompile` (its package's or its
+/// own) goes to Lake, which runs `lean` without `-c` and then `leanir` in each module's `irArts`
+/// job; set false, or not a Boolean, it plans natively. (A `lakefile.lean` setting it through
+/// the describe protocol made slean's `lake build` fail with no message.)
+#[test]
+fn postponed_compilation_goes_to_lake() {
+    let root = fresh("postpone");
+    write(&root.join("M.lean"), "module\n\npublic def m := 1\n");
+    let config =
+        |pkg: &str, lib: &str| format!("name = \"pc\"\n{pkg}\n[[lean_lib]]\nname = \"M\"\n{lib}");
+    let on = "leanOptions = {compiler.postponeCompile = true}\n";
+    write(&root.join("lakefile.toml"), &config(on, ""));
+    let err = plan(&root, &["M"]).err().expect("planned");
+    assert!(err.contains("compiler.postponeCompile"), "{err}");
+    write(&root.join("lakefile.toml"), &config("", on));
+    let err = plan(&root, &["M"]).err().expect("planned");
+    assert!(err.contains("compiler.postponeCompile"), "{err}");
+    // The library's own option overrides its package's.
+    let off = "leanOptions = {compiler.postponeCompile = false}\n";
+    write(&root.join("lakefile.toml"), &config(on, off));
+    assert!(plan(&root, &["M"]).is_ok());
+    let text = "leanOptions = {compiler.postponeCompile = \"yes\"}\n";
+    write(&root.join("lakefile.toml"), &config("", text));
+    assert!(plan(&root, &["M"]).is_ok());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// spec 031 FR17: an executable target plans natively: its root module (with the executable as
 /// its library), an object file job for the root and each of its transitive imports, in Lake's
 /// link order (each import's transitive imports first, then the import), and the executable's

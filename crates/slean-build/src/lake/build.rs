@@ -1394,6 +1394,17 @@ impl Plan {
             if p.config.enable_artifact_cache == Some(true) {
                 bad.push("enableArtifactCache".into());
             }
+            // Lake postpones the code generation of a module under `compiler.postponeCompile`
+            // (Lake.Build.Module, `Module.postponeCompile`): `lean` runs without `-c`, then the
+            // module's `irArts` job runs `leanir` on its `.irsetup.json`, which slean-build does
+            // not.
+            if matches!(
+                p.lib_lean_options(l)
+                    .get(&Name::from_dotted("compiler.postponeCompile")),
+                Some(super::config::OptionValue::Bool(true))
+            ) {
+                bad.push("compiler.postponeCompile".into());
+            }
             // Lake's `extraDep` job of a dependency fetches its cloud release first.
             if p.config.prefer_release_build && p.ws_idx != 0 {
                 bad.push("preferReleaseBuild".into());
