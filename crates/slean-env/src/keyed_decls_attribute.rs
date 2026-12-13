@@ -113,9 +113,10 @@ pub fn add_builtin(
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_types::lean::keyed_decls_attribute::OLeanEntry;
     let r = lean_obj::monad::LeanRef::new(attr.table_ref().clone()).expect("tableRef: an IO.Ref");
-    let table = Table::from_obj(r.get());
     let v = Entry::mk(OLeanEntry::mk(key, decl_name), true, value);
-    r.set(table_insert(table, v).into_obj());
+    // `tableRef.modify`: the table is taken out of the reference, so the insert updates it in
+    // place when it is exclusive (a `get` then `set` copied the table on every builtin).
+    r.modify(|table: Obj| table_insert(Table::from_obj(table), v).into_obj());
     Ok(())
 }
 
