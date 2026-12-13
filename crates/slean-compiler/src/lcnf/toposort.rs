@@ -82,13 +82,13 @@ impl<'d> Topo<'d> {
                 self.visit_const(&c);
             }
         }
-        let init = lean_calls::lean::compiler::init_attr::get_builtin_init_fn_name_for_q(
+        let init = slean_compiler_ir::compiler::init_attr::get_builtin_init_fn_name_for_q(
             self.env.clone(),
             n.clone(),
         );
         let init = match init.get() {
             Some(i) => Some(i.clone()),
-            None => lean_calls::lean::compiler::init_attr::get_init_fn_name_for_q(
+            None => slean_compiler_ir::compiler::init_attr::get_init_fn_name_for_q(
                 self.env.clone(),
                 n.clone(),
             )

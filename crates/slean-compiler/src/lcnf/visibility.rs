@@ -186,22 +186,22 @@ pub fn check_meta(m: &mut CompilerM<'_>, pu: Purity, orig_decl: &Decl) -> Res<()
     {
         return Ok(());
     }
-    // `IRPhases`: runtime, comptime, all.
-    let ir_phases = lean_calls::lean::compiler::meta_attr::get_ir_phases(
+    // `IRPhases`: runtime, comptime, all (`Lean.IRPhases`).
+    let ir_phases = slean_compiler_ir::compiler::meta_attr::get_ir_phases(
         env,
         orig_decl.to_signature().name().clone(),
     );
-    if ir_phases == 2 {
+    if ir_phases == lean_types::lean::setup::IRPhases::All {
         return Ok(());
     }
     let is_public =
-        !lean_calls::lean::private_name::is_private_name(orig_decl.to_signature().name());
+        !slean_lean_core::private_name::is_private_name(orig_decl.to_signature().name());
     let mut visited: Vec<Name> = Vec::new();
     check_meta_go(
         m,
         pu,
         orig_decl,
-        ir_phases == 1,
+        ir_phases == lean_types::lean::setup::IRPhases::Comptime,
         is_public,
         orig_decl,
         &mut visited,
@@ -232,7 +232,7 @@ fn check_meta_go(
                 .get()
                 .cloned()
             {
-                if lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), r.clone()) {
+                if slean_compiler_ir::compiler::meta_attr::is_marked_meta(env.clone(), r.clone()) {
                     if module_not_exported(&env, &mod_idx) {
                         let msg = slean_core::m!(
                             "Invalid public `meta` definition `",
@@ -297,7 +297,7 @@ fn check_meta_go(
                 .get()
                 .cloned()
             {
-                if !lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), r.clone()) {
+                if !slean_compiler_ir::compiler::meta_attr::is_marked_meta(env.clone(), r.clone()) {
                     let msg = slean_core::m!(
                         "Invalid definition `",
                         of_const_name(&orig),
@@ -443,7 +443,7 @@ pub fn check_template_visibility_run(
     if lean_calls::lean::environment::header(&m.inner().env().clone()).is_module() {
         for decl in decls.iter() {
             let dn = decl.to_signature().name().clone();
-            if !lean_calls::lean::private_name::is_private_name(&dn)
+            if !slean_lean_core::private_name::is_private_name(&dn)
                 && crate::lcnf::basic_ports::entries::decl_is_template_like(
                     m.inner_mut(),
                     lean_types::lean::compiler::lcnf::basic::Purity::Pure,
@@ -483,7 +483,7 @@ fn check_template_visibility_go(
             lean_types::lean::compiler::lcnf::compiler_m::Phase::Base,
         )?;
         if let Some(local_decl) = local.get().cloned() {
-            if lean_calls::lean::private_name::is_private_name(local_decl.to_signature().name())
+            if slean_lean_core::private_name::is_private_name(local_decl.to_signature().name())
                 && crate::lcnf::basic_ports::entries::decl_is_template_like(
                     m.inner_mut(),
                     lean_types::lean::compiler::lcnf::basic::Purity::Pure,

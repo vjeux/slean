@@ -142,7 +142,7 @@ fn mk_new_params_go(
         {
             let d =
                 lean_calls::lean::expr::instantiate_rev(binder_type, &LArray::from_vec(xs.clone()));
-            let borrowed = lean_calls::lean::compiler::borrowed_annotation::is_marked_borrowed(&d);
+            let borrowed = slean_compiler_ir::compiler::borrowed_annotation::is_marked_borrowed(&d);
             let p = compiler_m::mk_aux_param(m, pu as u8, d, borrowed)?;
             xs.push(Expr::fvar(p.fvar_id().clone()));
             ps.push(p);

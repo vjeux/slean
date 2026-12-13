@@ -63,13 +63,13 @@ pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     if !lean_calls::lean::declaration::has_value(&info, true) {
         return Ok(false);
     }
-    if lean_calls::lean::compiler::inline_attrs::has_macro_inline_attribute(
+    if slean_compiler_ir::compiler::inline_attrs::has_macro_inline_attribute(
         env.clone(),
         decl_name.clone(),
     ) {
         return Ok(false);
     }
-    if lean_calls::lean::compiler::implemented_by_attr::get_implemented_by_q(
+    if slean_compiler_ir::compiler::implemented_by_attr::get_implemented_by_q(
         env.clone(),
         decl_name.clone(),
     )
@@ -90,7 +90,7 @@ pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     ) {
         return Ok(false);
     }
-    if lean_calls::lean::aux_recursor::is_cases_on_like(env, decl_name.clone()) {
+    if slean_lean_core::aux_recursor::is_cases_on_like(env, decl_name.clone()) {
         return Ok(false);
     }
     Ok(true)
@@ -732,7 +732,7 @@ fn run_body(
     // `if (← declNames.anyM isInductive) then compileInductives declNames; return`
     for n in decl_names.iter() {
         if slean_env::monad_env::is_inductive_core(m.inner().env(), n.clone()) {
-            lean_calls::lean::compiler::lcnf::to_impure_type::compile_inductives(
+            slean_compiler_ir::compiler::lcnf::to_impure_type::compile_inductives(
                 m.inner_mut(),
                 decl_names,
             )?;
@@ -740,7 +740,7 @@ fn run_body(
         }
     }
     for decl_name in decl_names.iter() {
-        let Some(fn_name) = lean_calls::lean::compiler::implemented_by_attr::get_implemented_by_q(
+        let Some(fn_name) = slean_compiler_ir::compiler::implemented_by_attr::get_implemented_by_q(
             m.inner().env(),
             decl_name.clone(),
         )
@@ -833,7 +833,7 @@ fn run_body(
         let env = m.inner().env();
         if names
             .iter()
-            .any(|n| lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), n.clone()))
+            .any(|n| slean_compiler_ir::compiler::meta_attr::is_marked_meta(env.clone(), n.clone()))
         {
             // `postponedCompileDeclsExt.modifyState · fun s => decls.foldl (·.erase ·.name) s`
             let f = lean_obj::closure::Closure::from_fn_with(
@@ -878,7 +878,7 @@ fn run_body(
             let mut cs = Vec::new();
             let_const_names(code, &mut cs);
             for c in cs {
-                let c = lean_calls::lean::compiler::implemented_by_attr::get_implemented_by_q(
+                let c = slean_compiler_ir::compiler::implemented_by_attr::get_implemented_by_q(
                     m.inner().env(),
                     c.clone(),
                 )

@@ -132,7 +132,7 @@ pub fn apply_implemented_by_q(s: &mut LcnfSimpM<'_>, e: &LetValue) -> Res<Option
         return Ok(None);
     };
     let env = s.inner_mut().inner_mut().inner().env().clone();
-    let new = lean_calls::lean::compiler::implemented_by_attr::get_implemented_by_q(
+    let new = slean_compiler_ir::compiler::implemented_by_attr::get_implemented_by_q(
         env,
         decl_name.clone(),
     );

@@ -137,7 +137,7 @@ pub fn visit_app_default_const(m: &mut ToLcnfM<'_>, f: Expr, args: LArray<Expr>)
         }
         LArray::from_vec(v)
     };
-    if lean_calls::lean::compiler::never_extract_attr::has_never_extract_attribute(
+    if slean_compiler_ir::compiler::never_extract_attr::has_never_extract_attribute(
         env,
         decl_name.clone(),
     ) {
@@ -290,9 +290,9 @@ pub fn must_eta_expand(env: lean_types::lean::environment::LeanEnvironment, e: &
             | ConstantInfoView::QuotInfo { .. },
         ) => true,
         _ => {
-            lean_calls::lean::aux_recursor::is_cases_on_like(env.clone(), decl_name.clone())
-                || lean_calls::lean::aux_recursor::is_no_confusion(env.clone(), decl_name.clone())
-                || lean_calls::lean::proj_fns::environment_is_projection_fn(env, decl_name.clone())
+            slean_lean_core::aux_recursor::is_cases_on_like(env.clone(), decl_name.clone())
+                || slean_lean_core::aux_recursor::is_no_confusion(env.clone(), decl_name.clone())
+                || slean_lean_core::proj_fns::is_projection_fn(env, decl_name.clone())
                 || decl_name.key_eq(&crate::closed!(
                     Name,
                     Name::str(
@@ -668,7 +668,7 @@ pub fn constant_replacer_macro_inline(
         return Ok(lean_types::Option::none());
     };
     let env = m.inner().inner().env().clone();
-    if !lean_calls::lean::compiler::inline_attrs::has_macro_inline_attribute(
+    if !slean_compiler_ir::compiler::inline_attrs::has_macro_inline_attribute(
         env.clone(),
         decl_name.clone(),
     ) {
@@ -703,7 +703,7 @@ pub fn constant_replacer_csimp(
     args: &LArray<Expr>,
 ) -> Res<lean_types::Option<Expr>> {
     let env = m.inner().inner().env().clone();
-    let r = lean_calls::lean::compiler::c_simp_attr::replace_constant_q(
+    let r = slean_compiler_ir::compiler::c_simp_attr::replace_constant_q(
         m.inner_mut().inner_mut(),
         env,
         f,
@@ -841,8 +841,8 @@ pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
         return Ok(());
     }
     let env = m.inner().inner().env().clone();
-    if lean_calls::lean::compiler::extern_attr::is_extern(env.clone(), r.clone())
-        || lean_calls::lean::compiler::implemented_by_attr::get_implemented_by_q(
+    if slean_compiler_ir::compiler::extern_attr::is_extern(env.clone(), r.clone())
+        || slean_compiler_ir::compiler::implemented_by_attr::get_implemented_by_q(
             env.clone(),
             r.clone(),
         )
@@ -858,7 +858,7 @@ pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
         .expect("noncomputableExt is a PersistentEnvExtension");
     let async_mode = ext.to_env_extension().async_mode().clone();
     let noncomputable = |n: Name| {
-        lean_calls::lean::compiler::noncomputable_attr::is_noncomputable(
+        slean_compiler_ir::compiler::noncomputable_attr::is_noncomputable(
             env.clone(),
             n,
             &async_mode,
@@ -883,7 +883,7 @@ pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
         };
         return throw_depends_on_noncomputable(m, msg);
     }
-    let kind = lean_calls::lean::original_const_kind::get_original_const_kind_q(env, r.clone());
+    let kind = slean_lean_core::original_const_kind::get_original_const_kind_q(env, r.clone());
     if matches!(
         kind.get().map(|k| k.get()),
         Some(ConstantKind::Axiom | ConstantKind::Quot | ConstantKind::Induct | ConstantKind::Thm)
@@ -1069,11 +1069,10 @@ pub fn visit_app_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
             return lt::visit_ctor(m, arity, e);
         }
         let env = m.inner().inner().env();
-        if lean_calls::lean::aux_recursor::is_no_confusion(env.clone(), decl_name.clone()) {
+        if slean_lean_core::aux_recursor::is_no_confusion(env.clone(), decl_name.clone()) {
             return lt::visit_no_confusion(m, e);
         }
-        if let Some(pi) =
-            lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(env, decl_name).get()
+        if let Some(pi) = slean_lean_core::proj_fns::get_projection_fn_info_q(env, decl_name).get()
         {
             return lt::visit_proj_fn(m, pi, e);
         }
@@ -1526,7 +1525,7 @@ pub fn visit_ctor(m: &mut ToLcnfM<'_>, arity: &Nat, e: Expr) -> Res<Arg> {
                 }
                 LArray::from_vec(v)
             };
-            if lean_calls::lean::compiler::never_extract_attr::has_never_extract_attribute(
+            if slean_compiler_ir::compiler::never_extract_attr::has_never_extract_attribute(
                 env,
                 decl_name.clone(),
             ) {
@@ -1779,7 +1778,7 @@ pub fn visit_bounded_lambda_go(
         };
         let (binder_name, body) = (binder_name.clone(), body.clone());
         let ty = lean_calls::lean::expr::instantiate_rev(binder_type, &xs);
-        let borrow = lean_calls::lean::compiler::borrowed_annotation::is_marked_borrowed(&ty);
+        let borrow = slean_compiler_ir::compiler::borrowed_annotation::is_marked_borrowed(&ty);
         let p = mk_param(m, binder_name, ty, borrow)?;
         xs = xs.push(Expr::fvar(p.fvar_id().clone()));
         ps = ps.push(p);
@@ -2513,7 +2512,7 @@ pub fn visit_no_confusion(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     };
     let decl_name = decl_name.clone();
     let env = m.inner().inner().env();
-    let info = lean_calls::lean::aux_recursor::get_no_confusion_info(env, decl_name.clone());
+    let info = slean_lean_core::aux_recursor::get_no_confusion_info(env, decl_name.clone());
     let arity = match info.view() {
         NoConfusionInfoView::Regular { arity, .. } | NoConfusionInfoView::PerCtor { arity, .. } => {
             idx(arity)

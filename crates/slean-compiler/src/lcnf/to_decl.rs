@@ -100,7 +100,7 @@ fn params_from_type_binders(m: &mut CompilerM<'_>, expr: &Expr) -> Res<LArray<Pa
                 ..
             } => {
                 let borrow = !ignore_borrow
-                    && lean_calls::lean::compiler::borrowed_annotation::is_marked_borrowed(
+                    && slean_compiler_ir::compiler::borrowed_annotation::is_marked_borrowed(
                         binder_type,
                     );
                 params.push(crate::lcnf::compiler_m_ports::entries::mk_param(
@@ -158,7 +158,7 @@ pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
     };
     let safe = decl_is_not_unsafe(m.inner(), &decl_name);
     let env = m.inner().env().clone();
-    let inline_attr = lean_calls::lean::compiler::inline_attrs::get_inline_attribute_q(
+    let inline_attr = slean_compiler_ir::compiler::inline_attrs::get_inline_attribute_q(
         env.clone(),
         decl_name.clone(),
     );
@@ -182,7 +182,7 @@ pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
             inline_attr,
         ));
     }
-    if lean_calls::lean::compiler::init_attr::has_init_attr(env.clone(), decl_name.clone()) {
+    if slean_compiler_ir::compiler::init_attr::has_init_attr(env.clone(), decl_name.clone()) {
         let ty = run_meta(m.inner_mut(), |mm| {
             crate::lcnf::types::to_lcnf_type(mm, info_type.clone())
         })?;
@@ -288,7 +288,7 @@ pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
         decl = decl.with_to_signature(sig);
     }
     let env = m.inner().env().clone();
-    if lean_calls::lean::compiler::export_attr::is_export(env, decl.to_signature().name().clone())
+    if slean_compiler_ir::compiler::export_attr::is_export(env, decl.to_signature().name().clone())
         && decl.to_signature().params().iter().any(|p| p.borrow())
     {
         let msg = slean_core::m!(

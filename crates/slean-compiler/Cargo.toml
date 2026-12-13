@@ -25,6 +25,10 @@ slean-meta-match = { path = "../slean-meta-match" }
 slean-env = { path = "../slean-env" }
 # Keyed recording for incremental reuse (PhaseExt's lookups and saves).
 slean-record = { path = "../slean-record", features = ["keyed"] }
+# Ported declarations of the auxiliary recursors and noConfusion (Lean.AuxRecursor) and of the
+# IR compiler (borrow annotations, extern attributes), called directly (PLAN.md Phase 2 #15).
+slean-lean-core = { path = "../slean-lean-core" }
+slean-compiler-ir = { path = "../slean-compiler-ir" }
 # The swap and check machinery the generated export! entries call.
 slean-leanobj = { path = "../slean-leanobj" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.

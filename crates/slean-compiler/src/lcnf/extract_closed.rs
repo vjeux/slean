@@ -348,7 +348,7 @@ impl Extract<'_> {
                 {
                     return Ok(false);
                 }
-                if lean_calls::lean::compiler::never_extract_attr::has_never_extract_attribute(
+                if slean_compiler_ir::compiler::never_extract_attr::has_never_extract_attribute(
                     m.inner().env().clone(),
                     decl_name.clone(),
                 ) {
@@ -601,7 +601,7 @@ impl Extract<'_> {
             attach_code_decls(Purity::Pure, &LArray::from_vec(decls), Code::r#return(last));
         let closed_expr = to_expr::code_to_expr(PURE, closed_code.clone(), &LArray::new());
         let env = m.inner().env().clone();
-        if let Some(n) = lean_calls::lean::compiler::closed_term_cache::get_closed_term_name_q(
+        if let Some(n) = slean_compiler_ir::compiler::closed_term_cache::get_closed_term_name_q(
             env.clone(),
             &closed_expr,
         )
@@ -617,7 +617,7 @@ impl Extract<'_> {
             self.base_name.clone(),
             lean_calls::init::meta::defs::append_index_after(closed, idx),
         );
-        let env = lean_calls::lean::compiler::closed_term_cache::cache_closed_term_name(
+        let env = slean_compiler_ir::compiler::closed_term_cache::cache_closed_term_name(
             env,
             closed_expr,
             name.clone(),

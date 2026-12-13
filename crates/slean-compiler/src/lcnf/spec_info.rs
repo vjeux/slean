@@ -329,7 +329,7 @@ pub mod entries {
     /// `isNoSpecType env type`.
     pub fn is_no_spec_type(env: LeanEnvironment, ty: &Expr) -> bool {
         head_const_satisfies(ty, |n| {
-            lean_calls::lean::compiler::specialize::has_nospecialize_attribute(
+            slean_compiler_ir::compiler::specialize::has_nospecialize_attribute(
                 env.clone(),
                 n.clone(),
             )
@@ -339,7 +339,7 @@ pub mod entries {
     /// `isWeakSpecType env type`.
     pub fn is_weak_spec_type(env: LeanEnvironment, ty: &Expr) -> bool {
         head_const_satisfies(ty, |n| {
-            lean_calls::lean::compiler::specialize::has_weak_specialize_attribute(
+            slean_compiler_ir::compiler::specialize::has_weak_specialize_attribute(
                 env.clone(),
                 n.clone(),
             )

@@ -264,7 +264,7 @@ fn has_never_extract(m: &CompilerM<'_>, v: &LetValue) -> bool {
     match v.view() {
         LetValueView::Const { decl_name, .. } => {
             use slean_core::rt::core_m::CoreOps;
-            lean_calls::lean::compiler::never_extract_attr::has_never_extract_attribute(
+            slean_compiler_ir::compiler::never_extract_attr::has_never_extract_attribute(
                 m.inner().env(),
                 decl_name.clone(),
             )

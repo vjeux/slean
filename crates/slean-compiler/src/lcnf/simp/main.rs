@@ -665,7 +665,7 @@ impl Simp {
                 args,
             } = e.view()
             && let Some(new) =
-                lean_calls::lean::compiler::implemented_by_attr::get_implemented_by_q(
+                slean_compiler_ir::compiler::implemented_by_attr::get_implemented_by_q(
                     m.inner().env(),
                     decl_name.clone(),
                 )

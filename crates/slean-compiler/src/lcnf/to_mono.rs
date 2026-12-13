@@ -674,10 +674,10 @@ impl ToMono {
         else {
             panic!("expected inductive type");
         };
-        let cases_on = lean_calls::lean::aux_recursor::mk_cases_on_name(
+        let cases_on = slean_lean_core::aux_recursor::mk_cases_on_name(
             induct.to_constant_val().name().clone(),
         );
-        if lean_calls::lean::compiler::implemented_by_attr::get_implemented_by_q(
+        if slean_compiler_ir::compiler::implemented_by_attr::get_implemented_by_q(
             env.clone(),
             cases_on,
         )
