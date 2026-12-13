@@ -377,10 +377,6 @@ struct RedArg {
 pub(crate) struct Port {
     lean: LitStr,
     rust: Path,
-    unchecked: bool,
-    /// The check compares only an `EStateM.Result`'s value or error, keeping Lean's state
-    /// (`Shape::EStateValue`).
-    value_only: bool,
     symbol: Ident,
     params: Vec<Param>,
     ret: RetKind,
@@ -413,13 +409,12 @@ impl Parse for Port {
         let lean: LitStr = input.parse()?;
         input.parse::<Token![=]>()?;
         let rust: Path = input.parse()?;
-        let unchecked = peek_kw(input, "unchecked");
-        if unchecked {
-            input.parse::<Ident>()?;
-        }
-        let value_only = peek_kw(input, "value_only");
-        if value_only {
-            input.parse::<Ident>()?;
+        // `unchecked` and `value_only` chose how check mode compared the entry; with check mode
+        // gone (PLAN Phase 1 #4) they are read and ignored, until abi-gen stops writing them.
+        for flag in ["unchecked", "value_only"] {
+            if peek_kw(input, flag) {
+                input.parse::<Ident>()?;
+            }
         }
         let body;
         braced!(body in input);
@@ -471,8 +466,6 @@ impl Parse for Port {
         Ok(Port {
             lean,
             rust,
-            unchecked,
-            value_only,
             symbol,
             params,
             ret,
@@ -530,8 +523,6 @@ fn parse_hook(input: ParseStream) -> syn::Result<Port> {
     Ok(Port {
         lean: LitStr::new(&symbol.to_string(), symbol.span()),
         rust,
-        unchecked: false,
-        value_only: false,
         symbol,
         params,
         ret,
@@ -1188,19 +1179,9 @@ fn original_fn(port: &Port, cps: &[(Ident, CTy)]) -> syn::Result<Tokens> {
 }
 
 /// One C entry: `symbol` with parameters `cps` (name, C type), the original's arguments in order,
-/// the Rust call's body, and the owned and state-cell arguments the check needs.
-fn entry(
-    port: &Port,
-    symbol: &Ident,
-    cps: &[(Ident, CTy)],
-    body: Tokens,
-    owned: &[Ident],
-    cells: &[Ident],
-    restored: &[Ident],
-) -> syn::Result<Tokens> {
-    let lean = &port.lean;
-    let c_ret = port.ret.cty();
-    let c_ret_t = c_ret.tokens();
+/// and the Rust call's body.
+fn entry(port: &Port, symbol: &Ident, cps: &[(Ident, CTy)], body: Tokens) -> syn::Result<Tokens> {
+    let c_ret_t = port.ret.cty().tokens();
     let decl: Vec<Tokens> = cps
         .iter()
         .map(|(n, t)| {
@@ -1208,99 +1189,17 @@ fn entry(
             quote!(#n: #t)
         })
         .collect();
-    let types: Vec<Tokens> = cps.iter().map(|(_, t)| t.tokens()).collect();
-    let names: Vec<&Ident> = cps.iter().map(|(n, _)| n).collect();
-    let sym = symbol.to_string();
-    // The module whose switches the entry honors, and its original.
-    let module = match &port.hook {
-        Some((m, _, _)) => quote!(#m),
-        None => quote!(MODULE),
-    };
-    let original = match &port.hook {
-        Some((_, o, owned)) => {
-            // An `owned` original takes every object argument owned: the entry's borrowed ones
-            // are retained for it, as the lean-patch's own C default does.
-            let retain: Vec<Tokens> = if *owned {
-                port.params
-                    .iter()
-                    .filter(|p| {
-                        matches!(
-                            p.kind,
-                            Kind::Object { borrowed: true, .. } | Kind::Slot { owned: false, .. }
-                        )
-                    })
-                    .map(|p| {
-                        let n = &p.name;
-                        quote!(::slean_rt::lean::lean_inc(#n);)
-                    })
-                    .collect()
-            } else {
-                Vec::new()
-            };
-            quote! {
-                unsafe extern "C" {
-                    fn #o(#(#decl),*) -> #c_ret_t;
-                }
-                // SAFETY: the hook's original (the lean-patch's export of Lean's body) has this C
-                // signature, and takes the arguments with the ownership given above.
-                let lean = move || unsafe {
-                    #(#retain)*
-                    #o(#(#names),*)
-                };
-            }
-        }
-        // The full form: the compiled original through `slean_orig_<symbol>` (`original_fn`),
-        // which goes to the `_redArg` body when there is one.
-        None if symbol == &port.symbol => {
-            let o = format_ident!("slean_orig_{}", port.symbol);
-            quote! {
-                // SAFETY: `slean_orig_<symbol>` has the full form's C signature.
-                let lean = move || unsafe { #o(#(#names),*) };
-            }
-        }
-        None => quote! {
-            static ORIGINAL: ::core::sync::atomic::AtomicUsize = ::core::sync::atomic::AtomicUsize::new(0);
-            type F = unsafe extern "C" fn(#(#types),*) -> #c_ret_t;
-            // SAFETY: the original, linked renamed, has this C signature (the same IR declaration).
-            let lean = move || unsafe { ::slean_leanobj::port::original_cached::<F>(&ORIGINAL, #sym)(#(#names),*) };
-        },
-    };
-    let check = if port.unchecked {
-        quote!(rust())
-    } else if !cells.is_empty() || !restored.is_empty() {
-        if c_ret != CTy::O {
-            return Err(syn::Error::new_spanned(
-                lean,
-                "a scalar result with state cells, which crosscheck_m cannot check",
-            ));
-        }
-        if restored.is_empty() {
-            quote!(unsafe { ::slean_leanobj::crosscheck_m::monadic(#module, #lean, &[#(#cells),*], &[#(#owned),*], rust, lean) })
-        } else {
-            quote!(unsafe { ::slean_leanobj::crosscheck_m::monadic_cells(#module, #lean, &[#(#cells),*], &[#(#restored),*], &[#(#owned),*], rust, lean) })
-        }
-    } else if c_ret == CTy::O {
-        let shape = if port.value_only {
-            quote!(::slean_leanobj::crosscheck::Shape::EStateValue)
-        } else {
-            quote!(::slean_leanobj::crosscheck::Shape::Full)
-        };
-        quote!(::slean_leanobj::port::object(#module, #lean, #shape, &[#(#owned),*], rust, lean))
-    } else {
-        quote!(::slean_leanobj::port::scalar(#module, #lean, &[#(#owned),*], rust, lean))
-    };
+    // PLAN Phase 1 #4: the port switch and the check modes are gone (spec 002 FR28), so the entry
+    // is its Rust call alone: no original to fall back to, no comparison wrapper.
+    // Arguments the Rust call does not take (erased types, `void`) went only to the original.
     Ok(quote! {
         #[unsafe(no_mangle)]
+        #[allow(unused_variables)]
         pub unsafe extern "C" fn #symbol(#(#decl),*) -> #c_ret_t {
-            #original
-            if !::slean_leanobj::__port_enabled!(#module) {
-                return lean();
-            }
             // SAFETY: each argument is what the IR declares (owned or borrowed per its flags); the
             // handle borrows the trailing arguments for the call.
             let rust = move || { #body };
-            // spec 004 FR27: without check mode the entry is its Rust call, no wrapper instantiated.
-            if ::slean_leanobj::port::CHECK_MODE { #check } else { rust() }
+            rust()
         }
     })
 }
@@ -1488,10 +1387,9 @@ fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
             #conv
         }
     };
+    // Every port is on and nothing is compared (PLAN Phase 1 #4): the slot is always registered.
     let reg = quote! {
-        if ::slean_leanobj::port::enabled(MODULE) && !::slean_leanobj::port::checked(MODULE) {
-            ::lean_obj::slot::register::<fn(#(#tys),*) -> #ret>(#sym, #f);
-        }
+        ::lean_obj::slot::register::<fn(#(#tys),*) -> #ret>(#sym, #f);
     };
     Some((def, reg))
 }
@@ -1591,15 +1489,7 @@ fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Option<Tokens>)>
         &args,
         &borrows,
     )?;
-    out.extend(entry(
-        port,
-        &port.symbol,
-        &cps,
-        body,
-        &owned,
-        &cells,
-        &restored,
-    )?);
+    out.extend(entry(port, &port.symbol, &cps, body)?);
     if port.hook.is_none() {
         out.extend(original_fn(port, &cps)?);
     }
@@ -1676,15 +1566,7 @@ fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Option<Tokens>)>
             &args,
             &borrows,
         )?;
-        out.extend(entry(
-            port,
-            &red.symbol,
-            &cps,
-            body,
-            &owned,
-            &cells,
-            &restored,
-        )?);
+        out.extend(entry(port, &red.symbol, &cps, body)?);
         symbols.push(red.symbol.clone());
         if let Some(b) = &red.boxed {
             out.extend(boxed(b, &red.symbol, &bps, port.ret.cty())?);
@@ -2050,23 +1932,6 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                             #ord,
                         ) {
                             Some(e) => {
-                                // Check mode: the original's registration first, which the entry compares
-                                // with its own (the attribute's own registration is not compared). A binary
-                                // without the original (all-Rust) turns check mode off instead (spec 002 FR29).
-                                if ::lean_obj::builtin::checking()
-                                    && e.kind() != ::lean_obj::builtin::BuiltinKind::Declare
-                                {
-                                    if ::slean_leanobj::port::linked(#sym_s) {
-                                        type F = unsafe extern "C" fn() -> O;
-                                        let res = ::slean_leanobj::port::resolve::<F>(#sym_s)();
-                                        if lean_io_result_is_error(res) {
-                                            return Some(res);
-                                        }
-                                        lean_dec_ref(res);
-                                    } else {
-                                        ::lean_obj::builtin::check_unavailable(#sym_s);
-                                    }
-                                }
                                 if let Err(err) = ::slean_core::rt::builtin::run(e) {
                                     return Some(lean_io_result_mk_error(::lean_obj::ffi::into_raw(err)));
                                 }
@@ -2458,8 +2323,7 @@ mod tests {
         t.to_string()
     }
 
-    /// spec 016 FR25: a scalar reader's value (`slot scalar u8`) reaches the handle as a word, and
-    /// the check compares the state cells only.
+    /// spec 016 FR25: a scalar reader's value (`slot scalar u8`) reaches the handle as a word.
     #[test]
     fn scalar_slots_are_words_in_the_handle() {
         let s = expanded(
@@ -2471,20 +2335,6 @@ mod tests {
             s.contains("as usize as * mut :: lean_obj :: ffi :: lean_object"),
             "{s}"
         );
-        // The check compares the state cells only, not the scalar.
-        assert!(s.contains("& [x1 , x4]"), "{s}");
-    }
-
-    /// spec 016 FR5: a `value_only` entry (an `EStateM.Result` whose state holds address-keyed
-    /// containers) is checked on its value or error only (`Shape::EStateValue`).
-    #[test]
-    fn value_only_entries_compare_the_value() {
-        let s = expanded(
-            r#"port "Lean.Meta.Sym.go" = crate::go value_only {
-                fn l_go(x0: lean_types::lean::expr::Expr, x1: lean_obj::Obj) -> lean_obj::Obj;
-            }"#,
-        );
-        assert!(s.contains("Shape :: EStateValue"), "{s}");
     }
 
     /// spec 016 FR1: a `___boxed` form past 16 parameters takes its arguments as one array, as
@@ -2552,94 +2402,6 @@ mod tests {
         ));
     }
 
-    /// spec 002 FR29: in check mode a registry step runs the original's registration only when
-    /// the binary has it (`port::linked`); otherwise check mode is turned off
-    /// (`check_unavailable`), never an abort on the missing symbol.
-    #[test]
-    fn check_mode_needs_the_registrations_original() {
-        let m: Module = syn::parse_str(
-            r#"module m = "M";
-            initializers runtime_initialize_M, meta_initialize_M, initialize_M;
-            imports [];
-            phases runtime [] meta [];
-            forward [];
-            aliases [];
-            globals [];
-            scalar_globals [];
-            init_steps runtime [builtin l_M_d___regBuiltin_M_d_docString_1 "M.d" DocString] meta [];"#,
-        )
-        .expect("a module item");
-        let s = expand_module(&m).expect("expands").to_string();
-        let linked = s
-            .find(":: slean_leanobj :: port :: linked (")
-            .unwrap_or_else(|| panic!("no linked test: {s}"));
-        let resolve = s[linked..]
-            .find(":: slean_leanobj :: port :: resolve ::")
-            .map(|i| i + linked)
-            .unwrap_or_else(|| panic!("no resolve after it: {s}"));
-        let off = s
-            .find(":: lean_obj :: builtin :: check_unavailable (")
-            .unwrap_or_else(|| panic!("no check_unavailable: {s}"));
-        assert!(linked < resolve && resolve < off, "{s}");
-    }
-
-    /// spec 016 FR5: a handle's compared state cells go to `monadic`, its contexts to neither.
-    #[test]
-    fn compared_cells_are_checked_by_monadic() {
-        let s = expanded(
-            r#"port "Lean.Meta.f" = crate::f {
-                fn l_f(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
-            }"#,
-        );
-        assert!(
-            s.contains("crosscheck_m :: monadic (MODULE , \"Lean.Meta.f\" , & [x2 , x4] , & []"),
-            "{s}"
-        );
-        assert!(!s.contains("monadic_cells"), "{s}");
-    }
-
-    /// spec 004 FR27: an entry calls its comparison wrapper (`port::object`, `crosscheck_m::*`)
-    /// only under `port::CHECK_MODE`, its Rust call otherwise, so that a build without check mode
-    /// instantiates no wrapper per port.
-    #[test]
-    fn comparison_wrappers_are_called_only_in_check_mode() {
-        for port in [
-            r#"port "Lean.Meta.f" = crate::f {
-                fn l_f(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
-            }"#,
-            r#"port "Lean.Meta.Sym.go" = crate::go {
-                fn l_go(x0: lean_types::lean::expr::Expr, x1: lean_obj::Obj) -> lean_obj::Obj;
-            }"#,
-        ] {
-            let s = expanded(port);
-            let gate = "if :: slean_leanobj :: port :: CHECK_MODE {";
-            let at = s
-                .find(gate)
-                .unwrap_or_else(|| panic!("no CHECK_MODE gate: {s}"));
-            let wrapper = s
-                .find(":: slean_leanobj :: crosscheck_m ::")
-                .or_else(|| s.find(":: slean_leanobj :: port :: object ("))
-                .unwrap_or_else(|| panic!("no comparison wrapper: {s}"));
-            assert!(wrapper > at, "the wrapper is inside the gate: {s}");
-            assert!(s[wrapper..].contains("} else { rust () }"), "{s}");
-        }
-    }
-
-    /// spec 016 FR5: restored cells (grind's goal, grind and sym states) go to `monadic_cells`,
-    /// apart from the compared ones; an owned slot is in the owned list.
-    #[test]
-    fn restored_cells_are_restored_not_compared() {
-        let s = expanded(
-            r#"port "Lean.Meta.Grind.g" = crate::g {
-                fn l_g(x0: slot restored, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot owned cell) -> eio lean_obj::Obj via lean_types::monad::GoalM<'_>;
-            }"#,
-        );
-        assert!(
-            s.contains("monadic_cells (MODULE , \"Lean.Meta.Grind.g\" , & [x7 , x9] , & [x0 , x3 , x5] , & [x9]"),
-            "{s}"
-        );
-    }
-
     /// spec 016 FR5: a `_redArg` form keeps only the cells of the slots it keeps and poisons the
     /// others with `box(0)`.
     #[test]
@@ -2654,7 +2416,6 @@ mod tests {
             .split("fn l_h___redArg")
             .nth(1)
             .expect("the _redArg entry");
-        assert!(red.contains("& [x4] , & [x0]"), "{red}");
         assert!(red.contains("erased ()"), "{red}");
     }
 
@@ -2684,8 +2445,7 @@ mod tests {
         let after = orig.split("(x1 , x2 , x3)").nth(1).expect("after the call");
         assert!(after.contains("lean_dec (x2)"), "{after}");
         assert!(!after.contains("lean_dec (x3)"), "{after}");
-        // The full form's Lean side calls it, and the typed original imports it.
-        assert!(s.contains("slean_orig_l_k (x0 , x1 , x2 , x3)"), "{s}");
+        // The typed original imports it.
         let p: Port = syn::parse_str(
             r#"port "Lean.Meta.k" = crate::k {
                 fn l_k(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
