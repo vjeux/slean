@@ -219,10 +219,15 @@ pub fn map_ext_contains<T: Value>(
     async_mode: &AsyncMode,
 ) -> bool {
     let _ = async_mode;
-    slean_version::if_else_ge_4_36!({
-        lean_calls::lean::env_extension::contains(inst, ext, env, decl_name, async_mode)
+    slean_version::if_else_ge_4_37!({
+        // v4.37 borrows the instance (`@&`).
+        lean_calls::lean::env_extension::contains(&inst, ext, env, decl_name, async_mode)
     } else {
-        lean_calls::lean::env_extension::contains(inst, ext, env, decl_name)
+        slean_version::if_else_ge_4_36!({
+            lean_calls::lean::env_extension::contains(inst, ext, env, decl_name, async_mode)
+        } else {
+            lean_calls::lean::env_extension::contains(inst, ext, env, decl_name)
+        })
     })
 }
 
