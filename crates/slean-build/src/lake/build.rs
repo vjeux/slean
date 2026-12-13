@@ -590,6 +590,48 @@ enum ExtraDep {
     Delegated(OnceLock<Result<BuildTrace, String>>),
 }
 
+/// Whether `SLEAN_PRECOMPILE_CLANG` (its value, if set) asks for Lake's precompilation with clang
+/// (`.so` files and the traces stock Lake writes, spec 031 DEC-6): `1` does.
+fn precompile_clang_wanted(value: Option<&str>) -> bool {
+    value == Some("1")
+}
+
+/// spec 015 FR21, spec 031 DEC-6: whether a library Lake precompiles (`precompileModules`,
+/// `precompileLibrary`, `precompileImports`) builds natively: its modules planned as any other
+/// library's, run by slean's JIT/AOT, with no `.so` and no `--load-dynlib` for importers (job counts
+/// and importers' traces are then slean's own, not stock Lake's). `Err` says why it goes to Lake
+/// instead: `clang` asked (`SLEAN_PRECOMPILE_CLANG=1`), native code linked in (`moreLinkArgs`),
+/// or an extern symbol slean cannot call in one of its modules (perf-jit's detector: every
+/// module's source, and the IR of the modules built, for externs a macro generates).
+fn precompile_natively(
+    p: &super::workspace::Package,
+    l: &LeanLibConfig,
+    mods: &[&Module],
+    clang: bool,
+) -> Result<(), String> {
+    if clang {
+        return Err("SLEAN_PRECOMPILE_CLANG=1".into());
+    }
+    if !p.config.lean.more_link_args.is_empty() || !l.lean.more_link_args.is_empty() {
+        return Err("moreLinkArgs".into());
+    }
+    let sources: Vec<PathBuf> = mods.iter().map(|m| m.lean_file.clone()).collect();
+    let mut externs = slean_ir::custom_externs_in_sources(&sources)?;
+    let built: Vec<PathBuf> = mods
+        .iter()
+        .filter_map(|m| [&m.ir, &m.olean].into_iter().find(|f| f.is_file()).cloned())
+        .collect();
+    externs.extend(slean_ir::custom_externs(&built)?);
+    externs.sort();
+    externs.dedup();
+    if externs.is_empty() {
+        Ok(())
+    } else {
+        let shown: Vec<&str> = externs.iter().take(3).map(String::as_str).collect();
+        Err(format!("externs needing C: {}", shown.join(", ")))
+    }
+}
+
 /// Lean's `addParenHeuristic`, as `ToString (Option α)` applies it to the value it shows: the
 /// string unchanged when it starts with `(`, `[`, `{` or `#[`, or has no whitespace
 /// (`Char.isWhitespace`: space, tab, carriage return, line feed), else in parentheses.
@@ -1495,14 +1537,34 @@ impl Plan {
             let l = &p.config.lean_libs[m.lib];
             let mut bad: Vec<String> = p.config.lean.unsupported.clone();
             bad.extend(l.lean.unsupported.iter().cloned());
-            if p.config.precompile_modules || l.precompile_modules {
-                bad.push("precompileModules".into());
-            }
-            if l.precompile_library {
-                bad.push("precompileLibrary".into());
-            }
-            if p.config.lean.precompile_imports || l.lean.precompile_imports {
-                bad.push("precompileImports".into());
+            // spec 015 FR21, spec 031 DEC-6: a library Lake precompiles is built as any other when its
+            // code is pure Lean; slean runs it on its JIT/AOT (no `.so`, no `--load-dynlib`).
+            let precompiled: Vec<&str> = [
+                (
+                    p.config.precompile_modules || l.precompile_modules,
+                    "precompileModules",
+                ),
+                (l.precompile_library, "precompileLibrary"),
+                (
+                    p.config.lean.precompile_imports || l.lean.precompile_imports,
+                    "precompileImports",
+                ),
+            ]
+            .into_iter()
+            .filter_map(|(on, what)| on.then_some(what))
+            .collect();
+            if !precompiled.is_empty() {
+                let mods: Vec<&Module> = self
+                    .modules
+                    .iter()
+                    .filter(|x| x.pkg == m.pkg && x.lib == m.lib)
+                    .collect();
+                let clang = precompile_clang_wanted(
+                    std::env::var("SLEAN_PRECOMPILE_CLANG").ok().as_deref(),
+                );
+                if let Err(why) = precompile_natively(p, l, &mods, clang) {
+                    bad.push(format!("{} ({why})", precompiled.join(", ")));
+                }
             }
             if p.config.enable_artifact_cache == Some(true) {
                 bad.push("enableArtifactCache".into());
@@ -2724,6 +2786,45 @@ impl Plan {
         Ok(hash)
     }
 
+    /// spec 015 FR21 (spec 031 DEC-6): the modules whose native code Lake would load as plugins for
+    /// module `i` (the `.so` files of its precompiled imports), which a native build does not
+    /// build: every transitive import in a library with `precompileModules`, every one in a library
+    /// with `precompileLibrary` but `i`'s own, and every one when `i`'s library has
+    /// `precompileImports`; in the plan's order. `lean` runs their `[builtin_init]` initializers, as
+    /// their native code would have (`SLEAN_NATIVE_IMPORTS`, perf-jit's contract).
+    fn native_imports(&self, i: usize) -> Vec<Name> {
+        let lib_of = |j: usize| {
+            let m = &self.modules[j];
+            let p = &self.ws.packages[m.pkg];
+            (p, &p.config.lean_libs[m.lib])
+        };
+        let (p, l) = lib_of(i);
+        let all = p.config.lean.precompile_imports || l.lean.precompile_imports;
+        let own = (self.modules[i].pkg, self.modules[i].lib);
+        let mut seen = vec![false; self.modules.len()];
+        let mut stack = self.deps[i].clone();
+        let mut out = Vec::new();
+        while let Some(j) = stack.pop() {
+            if std::mem::replace(&mut seen[j], true) {
+                continue;
+            }
+            stack.extend(self.deps[j].iter().copied());
+            let (q, k) = lib_of(j);
+            let other = (self.modules[j].pkg, self.modules[j].lib) != own;
+            if all
+                || q.config.precompile_modules
+                || k.precompile_modules
+                || (k.precompile_library && other)
+            {
+                out.push(j);
+            }
+        }
+        out.sort_unstable();
+        out.into_iter()
+            .map(|j| self.modules[j].name.clone())
+            .collect()
+    }
+
     /// `Module.buildLean`: clears the outputs and their `.hash` files, then runs `lean` with
     /// Lake's arguments. Returns the log to store in the trace file.
     fn run_lean(
@@ -2762,6 +2863,17 @@ impl Plan {
         // Lake writes `(toJson setup).pretty` (`compileLeanModule`).
         std::fs::write(&m.setup_file, super::lean_json::pretty(&setup))
             .map_err(|e| format!("{}: {e}", m.setup_file.display()))?;
+        // spec 015 FR21: the modules whose native initializers Lake would have loaded as plugins.
+        let natives = self.native_imports(i);
+        let natives_file = m.setup_file.with_extension("native-imports");
+        if !natives.is_empty() {
+            let text: String = natives
+                .iter()
+                .map(|n| format!("{}\n", super::workspace::display_unescaped(n)))
+                .collect();
+            std::fs::write(&natives_file, text)
+                .map_err(|e| format!("{}: {e}", natives_file.display()))?;
+        }
         let mut args: Vec<String> = p.lib_weak_lean_args(l);
         args.extend(p.lib_lean_args(l));
         args.push(m.lean_file.display().to_string());
@@ -2784,7 +2896,13 @@ impl Plan {
                 args.join(" ")
             ),
         }];
-        let env = vec![("LEAN_PATH".to_string(), lean_path.to_string())];
+        let mut env = vec![("LEAN_PATH".to_string(), lean_path.to_string())];
+        if !natives.is_empty() {
+            env.push((
+                "SLEAN_NATIVE_IMPORTS".to_string(),
+                natives_file.display().to_string(),
+            ));
+        }
         let ran = opts
             .runner
             .as_ref()
@@ -3149,6 +3267,16 @@ mod tests {
         write(Some(&format!("{}.slean", hex_id(&[8u8; 16]))));
         assert!(recorded_part_hashes(&f, &id).is_none());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 015 FR21 (spec 031 DEC-6): `SLEAN_PRECOMPILE_CLANG=1` keeps Lake's precompilation with
+    /// clang; unset or any other value, slean's JIT/AOT runs a pure-Lean precompiled library.
+    #[test]
+    fn precompilation_goes_to_clang_only_when_asked() {
+        assert!(precompile_clang_wanted(Some("1")));
+        assert!(!precompile_clang_wanted(None));
+        assert!(!precompile_clang_wanted(Some("0")));
+        assert!(!precompile_clang_wanted(Some("")));
     }
 
     /// spec 031 FR3: a module trace's `Package.id?` caption is Lake's `toString` of the option: a
