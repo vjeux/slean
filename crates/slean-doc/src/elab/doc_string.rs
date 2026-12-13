@@ -4439,7 +4439,7 @@ pub mod constants {
         );
         use lean_types::ProdApi as _;
         let (a, s) = (p.fst().clone(), p.snd().clone());
-        drop(lean_calls::init::system::st::r_ref_put_(st_ref(r), s));
+        drop(lean_calls::init::system::st::r_ref_swap(st_ref(r), s));
         est_ok(a)
     }
 

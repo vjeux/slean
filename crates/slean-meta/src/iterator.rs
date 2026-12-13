@@ -59,7 +59,7 @@ pub fn of_list(m: &mut MetaM<'_>, l: Vec<Obj>) -> R<Obj> {
                     lean_types::containers::ListView::Nil => Ok(none()),
                     lean_types::containers::ListView::Cons { head, tail } => {
                         let (head, tail) = (head.clone(), tail.clone());
-                        let _ = lean_calls::init::system::st::r_ref_put_(r, tail);
+                        let _ = lean_calls::init::system::st::r_ref_swap(r, tail);
                         let s2 = crate::basic_state::exports::save_state(m)?;
                         Ok(some_pair(head, s2))
                     }

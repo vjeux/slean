@@ -340,7 +340,8 @@ fn find_sorries(
             let arr =
                 lean_obj::LArray::<Obj>::from_obj(lean_calls::init::system::st::r_ref_take(r));
             let pair = lean_types::Prod::new(Obj::boxed(synthetic as usize), md.into_obj());
-            lean_calls::init::system::st::r_ref_put_(r, arr.push(pair.into_obj()).into_obj());
+            let _ =
+                lean_calls::init::system::st::r_ref_swap(r, arr.push(pair.into_obj()).into_obj());
             Ok(Obj::boxed(0))
         },
     );

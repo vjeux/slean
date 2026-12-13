@@ -848,9 +848,23 @@ fn whnf_matcher(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         TransparencyMode::Reducible | TransparencyMode::Instances | TransparencyMode::Implicit
     ) {
         let kc = lean::config_with_key_with_can_unfold_at_matcher_pred(m.context().keyed_config());
-        let ctx = slean_core::rt::core_m::copy_of(m.context())
-            .with_custom_can_unfold_predicate_q(lean_types::Option::none())
-            .with_keyed_config(kc);
+        let ctx = slean_version::if_else_ge_4_35!({
+            slean_core::rt::core_m::copy_of(m.context())
+                .with_custom_can_unfold_predicate_q(lean_types::Option::none())
+                .with_keyed_config(kc)
+        } else {
+            {
+                lean_obj::import! {
+                    pap fn can_unfold_at_matcher_pap() -> lean_obj::closure::Closure =
+                        "l_Lean_Meta_canUnfoldAtMatcher___boxed" / 5;
+                }
+                let _ = kc;
+                slean_core::rt::core_m::copy_of(m.context())
+                    .with_can_unfold_q(lean_types::Option::some(
+                        can_unfold_at_matcher_pap().into_obj(),
+                    ))
+            }
+        });
         m.with_meta_ctx(&ctx, |m| m.whnf(e))
     } else {
         m.whnf(e)
@@ -1816,9 +1830,12 @@ pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
 
 /// `useWHNFCache e`.
 fn use_whnf_cache(m: &MetaM<'_>, e: &Expr) -> bool {
-    !(e.has_fvar()
-        || e.has_expr_mvar()
-        || m.context().custom_can_unfold_predicate_q().get().is_some())
+    let has_custom = slean_version::if_else_ge_4_35!({
+        m.context().custom_can_unfold_predicate_q().get().is_some()
+    } else {
+        m.context().can_unfold_q().get().is_some()
+    });
+    !(e.has_fvar() || e.has_expr_mvar() || has_custom)
 }
 
 fn whnf_cache_key(m: &MetaM<'_>, e: &Expr) -> ExprConfigCacheKey {

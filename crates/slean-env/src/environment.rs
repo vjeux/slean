@@ -3834,14 +3834,14 @@ fn realize_parts_of(r: &lean_types::init::system::st::Ref<Obj, Obj>) -> Option<(
         let taken = lean_calls::init::system::st::r_ref_take(r);
         if class.get(&taken).is_some() {
             // installed by another thread meanwhile
-            lean_calls::init::system::st::r_ref_put_(r, taken.clone());
+            let _ = lean_calls::init::system::st::r_ref_swap(r, taken.clone());
             taken
         } else if taken.unbox() == Some(1) {
             let carrier = class.wrap(RealizeParts::new());
-            lean_calls::init::system::st::r_ref_put_(r, carrier.clone());
+            let _ = lean_calls::init::system::st::r_ref_swap(r, carrier.clone());
             carrier
         } else {
-            lean_calls::init::system::st::r_ref_put_(r, taken);
+            let _ = lean_calls::init::system::st::r_ref_swap(r, taken);
             return None;
         }
     } else {
@@ -4041,13 +4041,13 @@ pub fn realize_value(
         /// `m` put in place of the taken map.
         fn put(mut self, m: Obj) {
             drop(self.m.take());
-            lean_calls::init::system::st::r_ref_put_(self.r, m);
+            let _ = lean_calls::init::system::st::r_ref_swap(self.r, m);
         }
     }
     impl Drop for Taken<'_> {
         fn drop(&mut self) {
             if let Some(m) = self.m.take() {
-                lean_calls::init::system::st::r_ref_put_(self.r, m);
+                let _ = lean_calls::init::system::st::r_ref_swap(self.r, m);
             }
         }
     }

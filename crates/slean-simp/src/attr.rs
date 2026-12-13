@@ -452,7 +452,7 @@ pub mod exports {
         );
         let map: Map = lean_calls::init::system::st::r_ref_take(r);
         let map = map.insert(attr_name, ext.clone());
-        let _ = lean_calls::init::system::st::r_ref_put_(r, map);
+        let _ = lean_calls::init::system::st::r_ref_swap(r, map);
         Ok(ext)
     }
 

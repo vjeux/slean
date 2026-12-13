@@ -719,7 +719,14 @@ pub mod exports {
         let Some(n) = nat_value(m, &args[1])? else {
             return Ok(dcontinue());
         };
-        let r = bva::of_nat_clamp(&w, &n);
+        let r = slean_version::if_else_ge_4_35!({
+            bva::of_nat_clamp(&w, &n)
+        } else {
+            {
+                let _ = (&w, &n);
+                unreachable!("BitVec.ofNatClamp does not exist in <= v4.34")
+            }
+        });
         Ok(TransformStep::done(to_expr_prime(m, &w, &r)?))
     }
     #[lean_obj::builtin_dsimproc(

@@ -206,13 +206,21 @@ pub fn inst_b_eq_cacheable_parser_context_unsafe_2(
             (Some(a), Some(b)) => a.byte_idx() == b.byte_idx(),
             _ => false,
         }
-        && (Value::as_obj(x0.forbidden_tks()).ptr_eq(Value::as_obj(x1.forbidden_tks()))
-            || (x0.forbidden_tks().len() == x1.forbidden_tks().len()
-                && x0
-                    .forbidden_tks()
-                    .iter()
-                    .zip(x1.forbidden_tks().iter())
-                    .all(|(a, b)| a.as_bytes() == b.as_bytes())))
+        && slean_version::if_else_ge_4_35!({
+            Value::as_obj(x0.forbidden_tks()).ptr_eq(Value::as_obj(x1.forbidden_tks()))
+                || (x0.forbidden_tks().len() == x1.forbidden_tks().len()
+                    && x0
+                        .forbidden_tks()
+                        .iter()
+                        .zip(x1.forbidden_tks().iter())
+                        .all(|(a, b)| a.as_bytes() == b.as_bytes()))
+        } else {
+            match (x0.forbidden_tk_q().get(), x1.forbidden_tk_q().get()) {
+                (None, None) => true,
+                (Some(a), Some(b)) => a.as_bytes() == b.as_bytes(),
+                _ => false,
+            }
+        })
 }
 
 /// `instBEqError.beq` (derived).
@@ -266,7 +274,7 @@ pub fn parser_fn_run(
         Nat::small(0),
         false,
         LOption::none(),
-        LArray::new(),
+        slean_version::if_else_ge_4_35!({ LArray::new() } else { LOption::none() }),
     );
     let c = ParserContext::mk(ParserContextCore::mk(x1, x2, cc, x3));
     t::run(&cl(x0), &c, x4)
@@ -1614,6 +1622,23 @@ pub fn with_antiquot_fn(
     x4: ParserState,
 ) -> ParserState {
     b::with_antiquot_fn(&cl(x0), &cl(x1), oeb(x2), &x3, x4)
+}
+
+/// `<= v4.34` trampoline for `Lean.Parser.withAntiquotFn` (`isCatAntiquot : Bool`; spec 036 FR4).
+#[allow(dead_code)]
+pub(crate) fn with_antiquot_fn_v434(
+    x0: Obj,
+    x1: Obj,
+    is_cat_antiquot: bool,
+    x3: ParserContext,
+    x4: ParserState,
+) -> ParserState {
+    let behavior = if is_cat_antiquot {
+        OrElseOnAntiquotBehavior::AcceptLhs
+    } else {
+        OrElseOnAntiquotBehavior::TakeLongest
+    };
+    with_antiquot_fn(x0, x1, behavior, x3, x4)
 }
 
 /// `Lean.Parser.withAntiquotSpliceAndSuffix`.

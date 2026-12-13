@@ -655,7 +655,7 @@ pub mod exports {
         // `ref.modify (f :: ·)` is `Ref.modifyUnsafe`: take, then put (`lean_st_ref_put`). A swap
         // after the take would spin on a multi-threaded ref, whose taken cell holds no value.
         let fs = lean_calls::init::system::st::r_ref_take(&r);
-        let _ = lean_calls::init::system::st::r_ref_put_(&r, lean_types::List::cons(f, fs));
+        let _ = lean_calls::init::system::st::r_ref_swap(&r, lean_types::List::cons(f, fs));
         Ok(())
     }
 

@@ -1600,9 +1600,21 @@ pub fn discharge_eqn_thm_hypothesis_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Ex
     let ctx = slean_core::rt::core_m::copy_of(m.context());
     let keyed =
         slean_meta::imports::config_with_key_with_can_unfold_at_matcher_pred(ctx.keyed_config());
-    let ctx = ctx
-        .with_custom_can_unfold_predicate_q(lean_types::Option::none())
-        .with_keyed_config(keyed);
+    let ctx = slean_version::if_else_ge_4_35!({
+        ctx.with_custom_can_unfold_predicate_q(lean_types::Option::none())
+            .with_keyed_config(keyed)
+    } else {
+        {
+            lean_obj::import! {
+                pap fn can_unfold_at_matcher_pap() -> lean_obj::closure::Closure =
+                    "l_Lean_Meta_canUnfoldAtMatcher___boxed" / 5;
+            }
+            let _ = keyed;
+            ctx.with_can_unfold_q(lean_types::Option::some(
+                can_unfold_at_matcher_pap().into_obj(),
+            ))
+        }
+    });
     m.with_meta_ctx(&ctx, |m| {
         let g = slean_data::vocab::expr::mvar_id_bang(&mvar);
         match discharge_eqn_thm_hypothesis_go_q(m, g)? {

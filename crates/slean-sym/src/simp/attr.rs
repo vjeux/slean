@@ -217,7 +217,7 @@ pub fn register_sym_simp_attr(
         lean_calls::lean::meta::sym::simp::theorems::SYM_SIMP_EXTENSION_MAP_REF.get()
     );
     let map = lean_calls::init::system::st::r_ref_take(cell);
-    let _ = lean_calls::init::system::st::r_ref_put_(cell, map.insert(attr_name, ext.clone()));
+    let _ = lean_calls::init::system::st::r_ref_swap(cell, map.insert(attr_name, ext.clone()));
     Ok(ext)
 }
 

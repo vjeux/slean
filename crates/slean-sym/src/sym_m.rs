@@ -1087,7 +1087,7 @@ pub fn register_sym_extension(
     let ext = SymExtension::<lean_obj::Obj>::mk(Nat::from_u64(id as u64), mk_initial);
     // `symExtensionsRef.modify fun exts => exts.push (unsafe unsafeCast ext)`
     let exts = lean_calls::init::system::st::r_ref_take(r);
-    let _ = lean_calls::init::system::st::r_ref_put_(r, exts.push(ext.clone().into_obj()));
+    let _ = lean_calls::init::system::st::r_ref_swap(r, exts.push(ext.clone().into_obj()));
     Ok(ext)
 }
 

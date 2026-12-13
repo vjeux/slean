@@ -11,3 +11,4 @@
 <=4.35 Lean.Doc.Parser.document = safe::compat_entries::document
 <=4.35 Lean.addInheritedDocString = safe::compat_entries::add_inherited_doc_string
 <=4.35 Lean.addDocStringCore' = safe::compat_entries::add_doc_string_core_prime
+<=4.34 Lean.Parser.withAntiquotFn = safe::entries::with_antiquot_fn_v434

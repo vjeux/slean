@@ -231,7 +231,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
         lean_calls::init::prelude::INST_HASHABLE_NAME.get(),
         &Nat::from_u64(8),
     );
-    let cold = lean_types::lean::core_m::Cold::mk(
+    let cold = lean_types::compat::core_cold_mk(
         cmd_ctx.file_name().clone(),
         cmd_ctx.file_map().clone(),
         empty_opts.clone(),

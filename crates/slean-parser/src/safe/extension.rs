@@ -1079,7 +1079,7 @@ pub fn run_parser_category(
         Nat::small(0),
         false,
         LOption::none(),
-        lean_obj::LArray::new(),
+        slean_version::if_else_ge_4_35!({ lean_obj::LArray::new() } else { LOption::none() }),
     );
     let c = ParserContext::mk(ParserContextCore::mk(
         ictx.clone(),

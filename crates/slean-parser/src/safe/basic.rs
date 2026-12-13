@@ -1716,10 +1716,17 @@ fn is_token(id_start_pos: usize, id_stop_pos: usize, tk: &LOption<LString>) -> b
 }
 
 fn forbidden_contains(c: &ParserContext, tk: &str) -> bool {
-    cacheable_of(c)
-        .forbidden_tks()
-        .iter()
-        .any(|t| t.as_str() == tk)
+    slean_version::if_else_ge_4_35!({
+        cacheable_of(c)
+            .forbidden_tks()
+            .iter()
+            .any(|t| t.as_str() == tk)
+    } else {
+        cacheable_of(c)
+            .forbidden_tk_q()
+            .get()
+            .is_some_and(|t| t.as_str() == tk)
+    })
 }
 
 /// `mkTokenAndFixPos startPos tk c s`.
@@ -2332,7 +2339,12 @@ pub fn name_lit_fn(c: &ParserContext, s: ParserState) -> ParserState {
 pub fn ident_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let ident = lean_calls::init::prelude::IDENT_KIND.get().clone();
     let desc = LString::new("identifier");
-    if cacheable_of(c).forbidden_tks().is_empty() {
+    let no_forbidden = slean_version::if_else_ge_4_35!({
+        cacheable_of(c).forbidden_tks().is_empty()
+    } else {
+        cacheable_of(c).forbidden_tk_q().get().is_none()
+    });
+    if no_forbidden {
         return expect_token_fn(&ident, &desc, c, s);
     }
     // A forbidden token used as an identifier (e.g. a non-reserved clause keyword like

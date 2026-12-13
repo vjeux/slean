@@ -175,7 +175,7 @@ fn realization_core_context(m: &MetaM<'_>) -> lean_types::lean::core_m::Context 
     // `initHeartbeats := (← IO.getNumHeartbeats)`.
     let init_heartbeats = lean_calls::init::system::io::get_num_heartbeats();
     let opts = lc::data::options::INST_INHABITED.get().default().clone();
-    let cold = lean_types::lean::core_m::Cold::mk(
+    let cold = lean_types::compat::core_cold_mk(
         file_name,
         file_map,
         opts.clone(),
