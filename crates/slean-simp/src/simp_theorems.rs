@@ -1391,6 +1391,7 @@ pub fn erase(m: &mut MetaM<'_>, d: SimpTheorems, thm_id: &Origin) -> R<SimpTheor
     Ok(d)
 }
 
+slean_version::if_lt_4_37! {
 /// `SimpTheorems.erase d thmId` at `AttrM` (`CoreM`, as `mkSimpAttr`'s erase runs it): as
 /// [`erase`], the warning logged through CoreM's `logWarning`.
 pub(crate) fn erase_attr_m(
@@ -1430,6 +1431,7 @@ pub(crate) fn erase_attr_m(
         .call(core, vec![])
         .map_err(lean_obj::Value::from_obj)?;
     Ok(d)
+}
 }
 
 /// `SimpTheorems.addSimpEntry d e`.
@@ -1671,15 +1673,18 @@ pub mod exports {
         (SimpTheorem::cast_ref(a).proof() == SimpTheorem::cast_ref(b).proof()) as u8
     }
 
-    lean_obj::import! {
-        // mkSimpExt's descriptor functions: SimpTheorems.addSimpEntry and the two lambdas below
-        // (Rust exports once switched on).
-        pap fn add_simp_entry_pap() -> lean_obj::closure::Closure =
-            "l_Lean_Meta_SimpTheorems_addSimpEntry" / 2;
-        pap fn export_entry_pap() -> lean_obj::closure::Closure =
-            "l_Lean_Meta_mkSimpExt___lam__0___boxed" / 2;
-        pap fn finalize_import_pap() -> lean_obj::closure::Closure =
-            "l_Lean_Meta_mkSimpExt___lam__1___boxed" / 1;
+    // Up to v4.36: v4.37 changed mkSimpExt (held there), whose lambdas these paps name.
+    slean_version::if_lt_4_37! {
+        lean_obj::import! {
+            // mkSimpExt's descriptor functions: SimpTheorems.addSimpEntry and the two lambdas below
+            // (Rust exports once switched on).
+            pap fn add_simp_entry_pap() -> lean_obj::closure::Closure =
+                "l_Lean_Meta_SimpTheorems_addSimpEntry" / 2;
+            pap fn export_entry_pap() -> lean_obj::closure::Closure =
+                "l_Lean_Meta_mkSimpExt___lam__0___boxed" / 2;
+            pap fn finalize_import_pap() -> lean_obj::closure::Closure =
+                "l_Lean_Meta_mkSimpExt___lam__1___boxed" / 1;
+        }
     }
 
     /// `mkSimpExt`'s `exportEntry? := fun _ e => …` (`_lam_0`): an entry about a private
@@ -1723,6 +1728,10 @@ pub mod exports {
     pub fn mk_simp_ext(
         name: Name,
     ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+        // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+        slean_version::if_else_ge_4_37!({
+            lc::meta::tactic::simp::simp_theorems::mk_simp_ext(name)
+        } else {{
         use lean_obj::Value as _;
         use lean_types::lean::scoped_env_extension::{
             SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
@@ -1742,6 +1751,7 @@ pub mod exports {
             lean_types::Option::none(),
         );
         lc::scoped_env_extension::register_simple_scoped_env_extension(descr)
+        }})
     }
 
     /// `ppOrigin o` at a monad `m` (its `Monad` dictionary): `pure` of the message.
