@@ -1,0 +1,22 @@
+diff --git a/src/runtime/interrupt.cpp b/src/runtime/interrupt.cpp
+index 5d56b0b..36dfc9e 100644
+--- a/src/runtime/interrupt.cpp
++++ b/src/runtime/interrupt.cpp
+@@ -27,7 +27,16 @@ extern "C" LEAN_EXPORT obj_res lean_internal_get_default_max_heartbeat() {
+ 
+ void inc_heartbeat() { g_heartbeat++; }
+ 
+-void reset_heartbeat() { g_heartbeat = 0; }
++/* slean (lean-patches/0060): slean's kernel keeps its own heartbeat counter and resets it
++   whenever this one is reset, that is when a task starts running on a thread (`run_task`,
++   inline `(sync := true)` tasks included) and when a worker finishes one. */
++extern "C" void slean_kernel_reset_heartbeat() __attribute__((weak));
++extern "C" LEAN_EXPORT int slean_kernel_reset_heartbeat_hook = 1;
++
++void reset_heartbeat() {
++    g_heartbeat = 0;
++    if (slean_kernel_reset_heartbeat) slean_kernel_reset_heartbeat();
++}
+ 
+ void set_max_heartbeat(size_t max) { g_max_heartbeat = max; }
+ 
