@@ -107,6 +107,17 @@ pub unsafe fn save_part(
     data: b_lean_obj_arg,
     allow_closures: bool,
 ) -> Result<Vec<u8>, String> {
+    // SAFETY: as this function's contract.
+    unsafe { save_part_as(st, data, allow_closures, slean_version::HAS_OLEAN_V4) }
+}
+
+/// [`save_part`] in format 4 (v4.37's, `v4`) or in format 3 or 2 (v4.36's, by `allow_closures`).
+pub unsafe fn save_part_as(
+    st: &mut SaveState,
+    data: b_lean_obj_arg,
+    allow_closures: bool,
+    v4: bool,
+) -> Result<Vec<u8>, String> {
     let c = &mut st.compactor;
     let rem = c.data().len() % ALIGN;
     if rem != 0 {
@@ -114,8 +125,15 @@ pub unsafe fn save_part(
     }
     let file_offset = c.data().len();
     c.alloc(HEADER_SIZE);
+    // v4.37 (spec 036 FR3): format 4 only, always laid out as format 3 (module.cpp's OLEAN_VERSION)
     let header = Header {
-        version: if allow_closures { 3 } else { 2 },
+        version: if v4 {
+            4
+        } else if allow_closures {
+            3
+        } else {
+            2
+        },
         flags: FLAGS,
         lean_version: LEAN_SHORT_VERSION.to_owned(),
         githash: githash(),
@@ -131,13 +149,13 @@ pub unsafe fn save_part(
         lazy_thunks: st.lazy_thunks,
     };
     let mut out = header.to_bytes().to_vec();
-    if !allow_closures {
+    if !allow_closures && !v4 {
         c.compact_root(&graph, root).map_err(|e| e.to_string())?;
         out.extend_from_slice(&c.data()[file_offset + HEADER_SIZE..]);
         return Ok(out);
     }
-    // v3: data size, data, closure offsets, library table; each section also reserved in the
-    // compactor's buffer so that a chained part stays at the right addresses.
+    // v3 and v4: data size, data, closure offsets, library table; each section also reserved in
+    // the compactor's buffer so that a chained part stays at the right addresses.
     c.alloc(8);
     c.compact_root(&graph, root).map_err(|e| e.to_string())?;
     let data_offset = file_offset + HEADER_SIZE + 8;
@@ -150,16 +168,22 @@ pub unsafe fn save_part(
         .map(|&o| u64::from_le_bytes(c.data()[o..o + 8].try_into().unwrap()) as usize)
         .collect();
     let libs = used_libs(&st.libs, funs.into_iter())?;
-    c.alloc(4);
-    out.extend_from_slice(&(offsets.len() as u32).to_le_bytes());
-    if !offsets.is_empty() {
-        c.alloc(8 * offsets.len());
-        for o in &offsets {
-            out.extend_from_slice(&((o - data_offset) as u64).to_le_bytes());
-        }
-    }
     let table: usize = 4 + libs.iter().map(|l| 12 + l.id.len()).sum::<usize>();
-    c.alloc(table);
+    if v4 {
+        // One reservation for the whole trailer (each `alloc` rounds up to 8): without closures the
+        // reserved size is the file's, from which `leantar` places the next part.
+        c.alloc(4 + 8 * offsets.len() + table);
+    } else {
+        c.alloc(4);
+        if !offsets.is_empty() {
+            c.alloc(8 * offsets.len());
+        }
+        c.alloc(table);
+    }
+    out.extend_from_slice(&(offsets.len() as u32).to_le_bytes());
+    for o in &offsets {
+        out.extend_from_slice(&((o - data_offset) as u64).to_le_bytes());
+    }
     out.extend_from_slice(&(libs.len() as u32).to_le_bytes());
     for l in &libs {
         out.extend_from_slice(&(l.base_addr as u64).to_le_bytes());
@@ -211,7 +235,9 @@ fn write_atomically(path: &str, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-/// `Lean.CompactedRegion.save fname key data depRegions prev allowClosures : IO Compactor`.
+/// `Lean.CompactedRegion.save fname key data depRegions prev allowClosures : IO Compactor`. No `IO` world
+/// argument: Lean's compiler passes none to an `IO` extern; v4.36's C definition declared one it never got,
+/// which v4.37 dropped (its PR #16090; spec 036 FR3), as for `read` and `free`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lean_compacted_region_save(
     fname: b_lean_obj_arg,
@@ -220,7 +246,6 @@ pub unsafe extern "C" fn lean_compacted_region_save(
     deps: b_lean_obj_arg,
     prev: lean_obj_arg,
     allow_closures: u8,
-    _world: lean_obj_arg,
 ) -> lean_obj_res {
     unsafe {
         let allow = allow_closures != 0;
@@ -284,7 +309,6 @@ pub fn set_olean_read_hook(hook: fn(&std::path::Path)) {
 pub unsafe extern "C" fn lean_compacted_region_read(
     fname: b_lean_obj_arg,
     deps: b_lean_obj_arg,
-    _world: lean_obj_arg,
 ) -> lean_obj_res {
     unsafe {
         let path = str_of(fname);
@@ -314,10 +338,7 @@ pub unsafe extern "C" fn lean_compacted_region_read(
 
 /// `Lean.CompactedRegion.free region : IO Unit`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn lean_compacted_region_free(
-    region: lean_obj_arg,
-    _world: lean_obj_arg,
-) -> lean_obj_res {
+pub unsafe extern "C" fn lean_compacted_region_free(region: lean_obj_arg) -> lean_obj_res {
     unsafe {
         let buffer = region_buffer(region) as *mut u8;
         let size = region_size(region);

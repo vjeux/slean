@@ -30,6 +30,8 @@ pub(crate) struct TcpObj {
     listening: bool,
     /// Connections the listen callback reported that nobody accepted yet.
     pending_connections: u32,
+    /// Whether `close` (v4.37) closed the handle: every later operation fails with `EBADF`.
+    closed: bool,
 }
 
 static CLASS: OnceLock<usize> = OnceLock::new();
@@ -37,6 +39,11 @@ static CLASS: OnceLock<usize> = OnceLock::new();
 unsafe extern "C-unwind" fn finalize(p: *mut c_void) {
     unsafe {
         let s = p as *mut TcpObj;
+        // `close` held the socket until its close callback, so the handle is already fully closed.
+        if (*s).closed {
+            drop(Box::from_raw(s));
+            return;
+        }
         let g = Guard::new();
         // The Lean object is being freed: the close callback gets the struct instead.
         (*s).uv.handle.data = s as *mut c_void;
@@ -81,16 +88,47 @@ unsafe fn obj_of(o: b_lean_obj_arg) -> *mut TcpObj {
 }
 
 /// `nullptr` if `size` is a valid receive buffer size (libuv would report an empty buffer as
-/// `UV_ENOBUFS`, which reads as a resource shortage).
+/// `UV_ENOBUFS`, which reads as a resource shortage). From v4.37 (uv/buffer.h; spec 036 FR3), a
+/// size of 4 GiB or more is refused too: libuv takes the length as 32 bits on Windows.
 pub(crate) unsafe fn recv_size_error(size: u64) -> Option<lean_obj_res> {
     unsafe {
-        if size != 0 {
+        let msg = if size == 0 {
+            "receive buffer size must be positive"
+        } else if slean_version::LEAN_MINOR >= 37 && size > u32::MAX as u64 {
+            "receive buffer size must be smaller than 4 GiB"
+        } else {
             return None;
-        }
+        };
         Some(lean_io_result_mk_error(
             crate::io::lean_mk_io_error_invalid_argument(
                 libc::EINVAL as u32,
-                crate::string::mk_string("receive buffer size must be positive"),
+                crate::string::mk_string(msg),
+            ),
+        ))
+    }
+}
+
+/// v4.37 (uv/buffer.h's `uv_send_bufs`; spec 036 FR3): libuv takes the lengths of the buffers to
+/// send and their count as `unsigned int`, so larger ones are refused rather than truncated. `None`
+/// until v4.36.
+pub(crate) unsafe fn send_bufs_error(data: b_lean_obj_arg) -> Option<lean_obj_res> {
+    unsafe {
+        if slean_version::LEAN_MINOR < 37 {
+            return None;
+        }
+        let n = lean_array_size(data);
+        let msg = if n > u32::MAX as usize {
+            "too many buffers to send"
+        } else if (0..n).any(|i| lean_sarray_size(lean_array_get_core(data, i)) > u32::MAX as usize)
+        {
+            "buffer to send must be smaller than 4 GiB"
+        } else {
+            return None;
+        };
+        Some(lean_io_result_mk_error(
+            crate::io::lean_mk_io_error_invalid_argument(
+                libc::EINVAL as u32,
+                crate::string::mk_string(msg),
             ),
         ))
     }
@@ -123,6 +161,7 @@ unsafe fn tcp_new() -> lean_obj_res {
             shutdown_requested: false,
             listening: false,
             pending_connections: 0,
+            closed: false,
         }));
         let obj = lean_alloc_external(class(), s as *mut c_void);
         lean_mark_mt(obj);
@@ -173,12 +212,16 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_connect(
         lean_inc(promise);
         let r = {
             let _g = Guard::new();
-            stream::tcp_connect(
-                req,
-                s as *mut Tcp,
-                &ss as *const _ as *const libc::sockaddr,
-                len,
-            )
+            if (*s).closed {
+                stream::UV_EBADF
+            } else {
+                stream::tcp_connect(
+                    req,
+                    s as *mut Tcp,
+                    &ss as *const _ as *const libc::sockaddr,
+                    len,
+                )
+            }
         };
         if r < 0 {
             lean_dec(promise);
@@ -224,6 +267,10 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_send(
             resolve_with_code(0, promise);
             return lean_io_result_mk_ok(promise);
         }
+        if let Some(e) = send_bufs_error(data) {
+            lean_dec(data);
+            return e;
+        }
         let bufs: Vec<(*const u8, usize)> = (0..n)
             .map(|i| {
                 let b = lean_array_get_core(data, i);
@@ -243,7 +290,11 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_send(
         lean_inc(socket);
         let r = {
             let _g = Guard::new();
-            stream::write(req, s as *mut Tcp, bufs)
+            if (*s).closed {
+                stream::UV_EBADF
+            } else {
+                stream::write(req, s as *mut Tcp, bufs)
+            }
         };
         if r < 0 {
             lean_dec(promise);
@@ -310,6 +361,9 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_recv(
         let (arr, promise, r);
         {
             let _g = Guard::new();
+            if (*s).closed {
+                return io_result_mk_uv_error(stream::UV_EBADF);
+            }
             if !(*s).promise_read.is_null() {
                 return io_result_mk_uv_error(UV_EALREADY);
             }
@@ -379,6 +433,9 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_wait_readable(socket: b_lean_obj_arg
         let (promise, r);
         {
             let _g = Guard::new();
+            if (*s).closed {
+                return io_result_mk_uv_error(stream::UV_EBADF);
+            }
             if !(*s).promise_read.is_null() {
                 return io_result_mk_uv_error(UV_EALREADY);
             }
@@ -439,7 +496,12 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_bind(
         let (ss, len) = socket_address_to_sockaddr(addr);
         let r = {
             let _g = Guard::new();
-            stream::tcp_bind(s as *mut Tcp, &ss as *const _ as *const libc::sockaddr, len)
+            // on a closed handle, binding would open a new socket
+            if (*s).closed {
+                stream::UV_EBADF
+            } else {
+                stream::tcp_bind(s as *mut Tcp, &ss as *const _ as *const libc::sockaddr, len)
+            }
         };
         if r < 0 {
             return io_result_mk_uv_error(r);
@@ -498,7 +560,11 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_listen(
         let s = obj_of(socket);
         let r = {
             let _g = Guard::new();
-            let r = stream::listen(s as *mut Tcp, backlog, on_connection);
+            let r = if (*s).closed {
+                stream::UV_EBADF
+            } else {
+                stream::listen(s as *mut Tcp, backlog, on_connection)
+            };
             if r == 0 {
                 (*s).listening = true;
             }
@@ -540,6 +606,9 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_accept(socket: b_lean_obj_arg) -> le
         let (client, promise, r);
         {
             let _g = Guard::new();
+            if (*s).closed {
+                return io_result_mk_uv_error(stream::UV_EBADF);
+            }
             if !(*s).promise_accept.is_null() {
                 return parallel_accept_error();
             }
@@ -579,6 +648,9 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_try_accept(socket: b_lean_obj_arg) -
         let (client, r);
         {
             let _g = Guard::new();
+            if (*s).closed {
+                return io_result_mk_uv_error(stream::UV_EBADF);
+            }
             if !(*s).promise_accept.is_null() {
                 return parallel_accept_error();
             }
@@ -613,6 +685,9 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_wait_acceptable(
         let (promise, ready);
         {
             let _g = Guard::new();
+            if (*s).closed {
+                return io_result_mk_uv_error(stream::UV_EBADF);
+            }
             if !(*s).promise_accept.is_null() {
                 return io_result_mk_uv_error(UV_EALREADY);
             }
@@ -684,6 +759,9 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_shutdown(socket: b_lean_obj_arg) -> 
         let (req, promise, r);
         {
             let _g = Guard::new();
+            if (*s).closed {
+                return io_result_mk_uv_error(stream::UV_EBADF);
+            }
             // a second shutdown would fail with `ENOTCONN`: report a meaningful error instead
             if (*s).shutdown_requested {
                 return lean_io_result_mk_error(crate::io::lean_mk_io_error_other_error(
@@ -737,7 +815,12 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_getpeername(socket: b_lean_obj_arg) 
     unsafe {
         let r = {
             let _g = Guard::new();
-            stream::getpeername(obj_of(socket) as *mut Tcp)
+            let s = obj_of(socket);
+            if (*s).closed {
+                Err(stream::UV_EBADF)
+            } else {
+                stream::getpeername(s as *mut Tcp)
+            }
         };
         addr_result(r)
     }
@@ -749,7 +832,12 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_getsockname(socket: b_lean_obj_arg) 
     unsafe {
         let r = {
             let _g = Guard::new();
-            stream::getsockname(obj_of(socket) as *mut Tcp)
+            let s = obj_of(socket);
+            if (*s).closed {
+                Err(stream::UV_EBADF)
+            } else {
+                stream::getsockname(s as *mut Tcp)
+            }
         };
         addr_result(r)
     }
@@ -761,7 +849,12 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_nodelay(socket: b_lean_obj_arg) -> l
     unsafe {
         let r = {
             let _g = Guard::new();
-            stream::nodelay(obj_of(socket) as *mut Tcp, true)
+            let s = obj_of(socket);
+            if (*s).closed {
+                stream::UV_EBADF
+            } else {
+                stream::nodelay(s as *mut Tcp, true)
+            }
         };
         if r < 0 {
             return io_result_mk_uv_error(r);
@@ -784,11 +877,82 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_keepalive(
     unsafe {
         let r = {
             let _g = Guard::new();
-            stream::keepalive(obj_of(socket) as *mut Tcp, enable != 0, delay)
+            let s = obj_of(socket);
+            if (*s).closed {
+                stream::UV_EBADF
+            } else {
+                stream::keepalive(s as *mut Tcp, enable != 0, delay)
+            }
         };
         if r < 0 {
             return io_result_mk_uv_error(r);
         }
         lean_io_result_mk_ok(lean_box(0))
+    }
+}
+
+unsafe fn release_on_close(h: *mut super::ev::Handle) {
+    // the reference `close` took: until this callback the loop reads `data` as the Lean object
+    unsafe { lean_dec((*h).data as *mut lean_object) }
+}
+
+/// `Std.Internal.UV.TCP.Socket.close` (v4.37's tcp.cpp; spec 036 FR3): closes the handle now
+/// instead of at finalization. A pending read or accept fails with `ECANCELED`, and so do pending
+/// writes, connects and shutdowns, which the loop completes while closing; every later operation
+/// fails with `EBADF`, and closing again does nothing. Exported under v4.37 only.
+pub unsafe fn close(socket: b_lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        let s = obj_of(socket);
+        let pending;
+        {
+            let g = Guard::new();
+            if (*s).closed {
+                return lean_io_result_mk_ok(lean_box(0));
+            }
+            (*s).closed = true;
+            // Each pending read (`recv?`'s buffer, or none for `waitReadable`) and accept (the
+            // client, or none for `waitAcceptable`) holds the loop's reference to the socket, which
+            // no callback releases once the handle is closed.
+            pending = [
+                (
+                    core::mem::replace(&mut (*s).promise_read, null_mut()),
+                    core::mem::replace(&mut (*s).byte_array, null_mut()),
+                ),
+                (
+                    core::mem::replace(&mut (*s).promise_accept, null_mut()),
+                    core::mem::replace(&mut (*s).client, null_mut()),
+                ),
+            ];
+            lean_inc(socket);
+            g.lp()
+                .close(s as *mut super::ev::Handle, Some(release_on_close), |lp| {
+                    stream::close(lp, s as *mut Tcp)
+                });
+        }
+        // Resolved outside the lock, since continuations may re-enter the socket; the socket's
+        // references go last.
+        let mut loop_refs = 0;
+        for (promise, payload) in pending {
+            if !promise.is_null() {
+                resolve_with_code(stream::UV_ECANCELED, promise);
+                lean_dec(promise);
+                loop_refs += 1;
+            }
+            if !payload.is_null() {
+                lean_dec(payload);
+            }
+        }
+        for _ in 0..loop_refs {
+            lean_dec(socket);
+        }
+        lean_io_result_mk_ok(lean_box(0))
+    }
+}
+
+slean_version::if_ge_4_37! {
+    /// `Std.Internal.UV.TCP.Socket.close (socket : @& Socket) : IO Unit`
+    #[abi]
+    pub unsafe extern "C-unwind" fn lean_uv_tcp_close(socket: b_lean_obj_arg) -> lean_obj_res {
+        unsafe { close(socket) }
     }
 }

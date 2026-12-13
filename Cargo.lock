@@ -1471,7 +1471,6 @@ dependencies = [
  "slean-leanobj",
  "slean-panic",
  "slean-rt",
- "slean-version",
 ]
 
 [[package]]
@@ -1557,6 +1556,8 @@ dependencies = [
  "slean-db",
  "slean-record",
  "slean-rt",
+ "slean-term",
+ "slean-version",
 ]
 
 [[package]]
@@ -1634,7 +1635,6 @@ dependencies = [
 name = "slean-olean-abi"
 version = "0.0.0"
 dependencies = [
- "lean-containers",
  "lean-obj",
  "lean-types",
  "libc",
@@ -1750,6 +1750,7 @@ dependencies = [
  "lean-types",
  "slean-rt",
  "slean-rt-core",
+ "slean-term",
  "slean-version",
 ]
 
@@ -1783,7 +1784,6 @@ dependencies = [
  "slean-data",
  "slean-elab",
  "slean-env",
- "slean-lean-core",
  "slean-leanobj",
  "slean-meta",
  "slean-rt",

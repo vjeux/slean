@@ -175,7 +175,15 @@ pub const LEAN_GITHASH: &str = match TARGET {
     LeanMinor::V4_34 => "0000000000000000000000000000000000000000",
     LeanMinor::V4_35 => "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
     LeanMinor::V4_36 => "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
-    LeanMinor::V4_37 => "0000000000000000000000000000000000000000",
+    // v4.37.0-rc2, the v4.37 release slean targets until v4.37.0
+    LeanMinor::V4_37 => "97c12b4b3a30da846df0acb6ea9bedffa21428ea",
+};
+
+/// The exact release string of the Lean slean targets, as its binaries report it and write it in
+/// `.olean` headers (`get_short_version_string`): v4.37.0-rc2 for v4.37 until v4.37.0 is out.
+pub const LEAN_RELEASE_STR: &str = match TARGET {
+    LeanMinor::V4_37 => "4.37.0-rc2",
+    _ => LEAN_VERSION_STR,
 };
 
 /// `Lean.toolchain` gained the `"v"` prefix (`"leanprover/lean4:v4.36.0"`) in v4.36.0.

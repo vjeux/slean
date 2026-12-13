@@ -226,13 +226,26 @@ pub extern "C-unwind" fn lean_internal_is_debug(_: lean_obj_arg) -> u8 {
 pub unsafe extern "C-unwind" fn lean_internal_get_build_type(_: lean_obj_arg) -> lean_obj_res {
     unsafe { crate::string::mk_string("Release") }
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_get_default_max_heartbeat() -> lean_obj_res {
-    lean_box(0)
+slean_version::if_lt_4_37! {
+    #[abi]
+    pub extern "C-unwind" fn lean_internal_get_default_max_heartbeat() -> lean_obj_res {
+        lean_box(0)
+    }
+    #[abi]
+    pub extern "C-unwind" fn lean_internal_get_default_max_memory() -> lean_obj_res {
+        lean_box(0)
+    }
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_get_default_max_memory() -> lean_obj_res {
-    lean_box(0)
+// v4.37 (spec 036 FR3): both take `Unit` (a boxed 0, nothing to release).
+slean_version::if_ge_4_37! {
+    #[abi]
+    pub extern "C-unwind" fn lean_internal_get_default_max_heartbeat(_unit: lean_obj_arg) -> lean_obj_res {
+        lean_box(0)
+    }
+    #[abi]
+    pub extern "C-unwind" fn lean_internal_get_default_max_memory(_unit: lean_obj_arg) -> lean_obj_res {
+        lean_box(0)
+    }
 }
 
 static MAX_HEARTBEAT: AtomicUsize = AtomicUsize::new(0);
@@ -259,29 +272,36 @@ pub extern "C-unwind" fn lean_internal_get_hardware_concurrency(_: lean_obj_arg)
 pub extern "C-unwind" fn lean_internal_enable_debug(_tag: b_lean_obj_arg) -> lean_obj_res {
     lean_box(0)
 }
-/// The libuv version the target Lean bundles (`Lean.libUVVersion`, src/Lean/Runtime.lean): 1.48.0
-/// for v4.36, 1.53.0 for v4.37 (what stock v4.36.0 and v4.37.0-rc2 report).
-const LIBUV_VERSION: u32 = slean_version::if_else_ge_4_37!({ 0x013500 } else { 0x013000 });
-/// The OpenSSL version the target Lean bundles (`OPENSSL_VERSION_NUMBER`): 3.6.0 for v4.36, 4.1.0
-/// for v4.37 (what stock v4.36.0 and v4.37.0-rc2 report).
-const OPENSSL_VERSION: u32 = slean_version::if_else_ge_4_37!({ 0x40100000 } else { 0x30600000 });
-/// `Lean.libUVVersionFn`: [`LIBUV_VERSION`] (a `u32`, so a scalar `Nat`).
+/// The libuv version Lean bundles: 1.48.0 in v4.36.0, 1.53.0 in v4.37.0-rc2 (spec 036 FR3).
+const LIBUV_VERSION: u32 = if slean_version::LEAN_MINOR >= 37 {
+    0x013500
+} else {
+    0x013000
+};
+/// The OpenSSL version Lean bundles: 3.6.0 in v4.36.0, 4.1.0 in v4.37.0-rc2 (spec 036 FR3).
+const OPENSSL_VERSION: u32 = if slean_version::LEAN_MINOR >= 37 {
+    0x40100000
+} else {
+    0x30600000
+};
+
+/// `Lean.libUVVersionFn`: the version of the libuv Lean bundles.
 #[abi]
-pub extern "C-unwind" fn lean_libuv_version(_: lean_obj_arg) -> lean_obj_res {
-    lean_box(LIBUV_VERSION as usize)
+pub unsafe extern "C-unwind" fn lean_libuv_version(_: lean_obj_arg) -> lean_obj_res {
+    unsafe { lean_unsigned_to_nat(LIBUV_VERSION) }
 }
-/// `Lean.openSSLVersionFn`, the OpenSSL headers the runtime was compiled against:
-/// [`OPENSSL_VERSION`].
+/// `Lean.openSSLVersionFn`: the version of the OpenSSL Lean bundles.
 #[abi]
-pub extern "C-unwind" fn lean_openssl_version(_: lean_obj_arg) -> lean_obj_res {
-    lean_box(OPENSSL_VERSION as usize)
+pub unsafe extern "C-unwind" fn lean_openssl_version(_: lean_obj_arg) -> lean_obj_res {
+    unsafe { lean_unsigned_to_nat(OPENSSL_VERSION) }
 }
-/// `Lean.openSSLLinkedVersionFn` (v4.37, src/Lean/Runtime.lean): `OpenSSL_version_num()` of the
-/// library the runtime is linked against, which for a toolchain is the bundled one, so
-/// [`OPENSSL_VERSION`] too (stock v4.37.0-rc2 reports the same number for both).
-#[abi]
-pub extern "C-unwind" fn lean_openssl_linked_version(_: lean_obj_arg) -> lean_obj_res {
-    lean_box(OPENSSL_VERSION as usize)
+slean_version::if_ge_4_37! {
+    /// `Lean.openSSLLinkedVersionFn` (v4.37): the version of the OpenSSL linked at run time, the
+    /// bundled one's in Lean's releases (slean links none).
+    #[abi]
+    pub unsafe extern "C-unwind" fn lean_openssl_linked_version(_: lean_obj_arg) -> lean_obj_res {
+        unsafe { lean_unsigned_to_nat(OPENSSL_VERSION) }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

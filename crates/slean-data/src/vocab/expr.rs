@@ -1192,10 +1192,20 @@ fn u64_of_nat(n: &Nat) -> u64 {
     }
 }
 
-/// `Expr.mkData h looseBVarRange approxDepth hasFVar hasExprMVar hasLevelMVar hasLevelParam`.
+/// `Expr.mkData h looseBVarRange approxDepth hasFVar hasExprMVar hasLevelMVar hasLevelParam`: the hash a
+/// `UInt64` until v4.36 (its low 32 bits kept), a `UInt32` from v4.37 (spec 036 FR3).
 #[allow(clippy::too_many_arguments)]
 fn mk_data(h: u64, range: Nat, depth: u32, fv: bool, em: bool, lm: bool, lp: bool) -> u64 {
-    lean_calls::lean::expr::mk_data(h, range, depth, fv, em, lm, lp)
+    lean_calls::lean::expr::mk_data(h as _, range, depth, fv, em, lm, lp)
+}
+
+/// v4.37's `Expr.data` hashes (Lean/Expr.lean, spec 036 FR3): `mixHash32` over the children's 32-bit
+/// hashes, where v4.36 mixed `UInt64`s.
+const V4_37: bool = slean_version::HAS_EXPR_APP_MIX_HASH;
+
+/// `mixHash32` (`lean_uint32_mix_hash`).
+fn mix32(h: u32, k: u32) -> u32 {
+    slean_leanobj::expr::uint32_mix_hash(h, k)
 }
 
 fn ctor_expr<const N: usize>(tag: u8, fields: [lean_obj::Obj; N], data: u64) -> Expr {
@@ -1283,10 +1293,15 @@ pub fn app_override(f: Expr, a: Expr) -> Expr {
     ctor_expr(5, [f.into_obj(), a.into_obj()], d)
 }
 
-/// The data of a binder over `t` and `b` (`mkDataForBinder`).
-fn binder_data(t: &Expr, b: &Expr) -> u64 {
+/// The data of a binder over `t` and `b` (`mkDataForBinder`); v4.37 seeds its hash with `seed` (29 for
+/// `lam`, 31 for `forallE`).
+fn binder_data(seed: u32, t: &Expr, b: &Expr) -> u64 {
     let d = (t.approx_depth() as u32).max(b.approx_depth() as u32) + 1;
-    let h = mix_hash(d as u64, mix_hash(t.hash(), b.hash()));
+    let h = if V4_37 {
+        mix32(mix32(seed, t.hash() as u32), b.hash() as u32) as u64
+    } else {
+        mix_hash(d as u64, mix_hash(t.hash(), b.hash()))
+    };
     let range = (t.loose_bvar_range() as u64).max((b.loose_bvar_range() as u64).saturating_sub(1));
     mk_data(
         h,
@@ -1301,13 +1316,13 @@ fn binder_data(t: &Expr, b: &Expr) -> u64 {
 
 /// `Expr.lam binderName binderType body binderInfo`.
 pub fn lam_override(n: Name, t: Expr, b: Expr, bi: BinderInfo) -> Expr {
-    let d = binder_data(&t, &b);
+    let d = binder_data(29, &t, &b);
     ctor_expr_byte(6, [n.into_obj(), t.into_obj(), b.into_obj()], d, bi as u8)
 }
 
 /// `Expr.forallE binderName binderType body binderInfo`.
 pub fn forall_e_override(n: Name, t: Expr, b: Expr, bi: BinderInfo) -> Expr {
-    let d = binder_data(&t, &b);
+    let d = binder_data(31, &t, &b);
     ctor_expr_byte(7, [n.into_obj(), t.into_obj(), b.into_obj()], d, bi as u8)
 }
 
@@ -1317,7 +1332,15 @@ pub fn let_e_override(n: Name, t: Expr, v: Expr, b: Expr, nondep: bool) -> Expr 
         .max(v.approx_depth() as u32)
         .max(b.approx_depth() as u32)
         + 1;
-    let h = mix_hash(d as u64, mix_hash(t.hash(), mix_hash(v.hash(), b.hash())));
+    let h = if V4_37 {
+        let seed = if nondep { 41 } else { 37 };
+        mix32(
+            mix32(mix32(seed, t.hash() as u32), v.hash() as u32),
+            b.hash() as u32,
+        ) as u64
+    } else {
+        mix_hash(d as u64, mix_hash(t.hash(), mix_hash(v.hash(), b.hash())))
+    };
     let range = (t.loose_bvar_range() as u64)
         .max(v.loose_bvar_range() as u64)
         .max((b.loose_bvar_range() as u64).saturating_sub(1));
@@ -1348,7 +1371,11 @@ pub fn lit_override(l: Literal) -> Expr {
 /// `Expr.mdata data expr`.
 pub fn mdata_override(m: KVMap, e: Expr) -> Expr {
     let d = e.approx_depth() as u32 + 1;
-    let h = mix_hash(d as u64, e.hash());
+    let h = if V4_37 {
+        mix32(19, e.hash() as u32) as u64
+    } else {
+        mix_hash(d as u64, e.hash())
+    };
     let data = mk_data(
         h,
         Nat::from_u64(e.loose_bvar_range() as u64),
@@ -1364,10 +1391,15 @@ pub fn mdata_override(m: KVMap, e: Expr) -> Expr {
 /// `Expr.proj typeName idx struct`.
 pub fn proj_override(s: Name, i: Nat, e: Expr) -> Expr {
     let d = e.approx_depth() as u32 + 1;
-    let h = mix_hash(
-        d as u64,
-        mix_hash(s.hash(), mix_hash(u64_of_nat(&i), e.hash())),
-    );
+    let h = if V4_37 {
+        let si = mix_hash(23, mix_hash(s.hash(), u64_of_nat(&i)));
+        mix32(si as u32, e.hash() as u32) as u64
+    } else {
+        mix_hash(
+            d as u64,
+            mix_hash(s.hash(), mix_hash(u64_of_nat(&i), e.hash())),
+        )
+    };
     let data = mk_data(
         h,
         Nat::from_u64(e.loose_bvar_range() as u64),

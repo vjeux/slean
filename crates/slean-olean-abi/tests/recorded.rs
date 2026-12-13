@@ -106,16 +106,8 @@ unsafe fn save_chain(module: &str, roots: &[*mut lean_object], dir: &Path) -> Ve
         for (i, &root) in roots.iter().enumerate() {
             let f = dir.join(format!("part{i}.olean"));
             let name = mk_string(f.to_str().unwrap());
-            let handle = io_value(lean_compacted_region_save(
-                name,
-                key,
-                root,
-                deps,
-                prev,
-                0,
-                lean_box(0),
-            ))
-            .unwrap_or_else(|e| panic!("{e}"));
+            let handle = io_value(lean_compacted_region_save(name, key, root, deps, prev, 0))
+                .unwrap_or_else(|e| panic!("{e}"));
             lean_dec(name);
             out.push(std::fs::read(&f).unwrap());
             std::fs::remove_file(&f).unwrap();
@@ -149,8 +141,8 @@ unsafe fn read_planned(plan: &[(String, PartRec)]) -> Vec<(*mut lean_object, *mu
                 *lean_array_cptr(deps).add(i) = r;
             }
             let name = mk_string(path);
-            let pair = io_value(lean_compacted_region_read(name, deps, lean_box(0)))
-                .unwrap_or_else(|e| panic!("{e}"));
+            let pair =
+                io_value(lean_compacted_region_read(name, deps)).unwrap_or_else(|e| panic!("{e}"));
             lean_dec(name);
             lean_dec(deps);
             let (root, region) = (lean_ctor_get(pair, 0), lean_ctor_get(pair, 1));
@@ -270,7 +262,7 @@ fn database_records_read_like_files() {
                 slean_olean::recorded::note_root_hashes(private as usize, hashes);
             }
             for (_, region) in chain.into_iter().rev() {
-                io_value(lean_compacted_region_free(region, lean_box(0))).unwrap();
+                io_value(lean_compacted_region_free(region)).unwrap();
             }
         }
     }

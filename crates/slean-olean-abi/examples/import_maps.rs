@@ -53,7 +53,7 @@ unsafe fn read_module(files: &[PathBuf]) -> *mut lean_object {
                 *lean_array_cptr(deps).add(i) = r;
             }
             let name = mk_string(f.to_str().unwrap());
-            let r = lean_compacted_region_read(name, deps, lean_box(0));
+            let r = lean_compacted_region_read(name, deps);
             assert!(lean_io_result_is_ok(r), "reading {}", f.display());
             let pair = lean_io_result_get_value(r);
             root = lean_ctor_get(pair, 0);
