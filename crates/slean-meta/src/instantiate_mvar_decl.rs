@@ -55,7 +55,7 @@ pub fn instantiate_lctx_mvars(m: &mut MetaM<'_>, lctx: &LocalContext) -> LocalCo
                             lc::mk_aux_decl(acc, fvar_id.clone(), user_name.clone(), ty, full)
                         }
                         None => slean_data::panic::panic_with_pos(
-                            lean_calls::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
+                            slean_data::lean_globals::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
                                 .get()
                                 .clone(),
                             "Lean.MetavarContext",

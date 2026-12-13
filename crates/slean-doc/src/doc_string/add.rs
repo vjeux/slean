@@ -107,7 +107,7 @@ pub fn verso_docstring_view_of(doc_comment: &TSyntax) -> VersoDocstringView {
     let first = ds::arg(&body, 0);
     let markup = if lean_calls::init::prelude::is_of_kind(
         first.clone(),
-        lean_calls::lean::doc_string::syntax::PARSE_FAILURE_KIND.get(),
+        slean_parser::lean_globals::lean::doc_string::syntax::PARSE_FAILURE_KIND.get(),
     ) {
         VersoDocstringMarkup::parse_failure(ds::arg(&first, 0))
     } else {
@@ -219,7 +219,7 @@ fn document_fn(block_context: BlockCtxt) -> Obj {
 /// `logMessage msg` at `CoreM` (its `MonadLog` instance).
 fn core_log_message(core: &mut CoreM<'_>, message: Message) -> R<()> {
     use lean_types::lean::log::MonadLogApi;
-    let inst = lean_calls::lean::core_m::INST_MONAD_LOG_CORE_M.get();
+    let inst = slean_env::lean_globals::lean::core_m::INST_MONAD_LOG_CORE_M.get();
     Closure::from_obj(inst.log_message().clone())
         .call(core, vec![message.into_obj()])
         .map(drop)
@@ -867,7 +867,7 @@ pub fn add_markdown_doc_string_term(
     let doc_string = lean_calls::init::data::string::extra::remove_leading_spaces(doc_string);
     term_modify_env(t, |env| {
         slean_core::rt::compat::map_ext_insert(
-            lean_calls::lean::doc_string::extension::DOC_STRING_EXT
+            slean_parser::lean_globals::lean::doc_string::extension::DOC_STRING_EXT
                 .get()
                 .clone(),
             env,
@@ -886,7 +886,7 @@ fn add_deferred_check(
 ) -> lean_types::lean::environment::LeanEnvironment {
     use lean_types::init::prelude::NameApi as _;
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    let ext = lean_calls::lean::doc_string::deferred_check::DEFERRED_CHECK_EXT
+    let ext = crate::lean_globals::lean::doc_string::deferred_check::DEFERRED_CHECK_EXT
         .get()
         .clone();
     let mode = ext.to_env_extension().async_mode().clone();
@@ -920,7 +920,7 @@ pub fn add_verso_doc_string_core_term(
     check_not_imported(t, &decl_name)?;
     term_modify_env(t, |env| {
         let env = slean_core::rt::compat::map_ext_insert(
-            lean_calls::lean::doc_string::extension::VERSO_DOC_STRING_EXT
+            slean_parser::lean_globals::lean::doc_string::extension::VERSO_DOC_STRING_EXT
                 .get()
                 .clone(),
             env,
@@ -1033,7 +1033,7 @@ pub fn remove_doc_string_core_term(
             .into_obj()
     });
     term_modify_env(t, |env| {
-        let ext = lean_calls::lean::doc_string::extension::DOC_STRING_EXT
+        let ext = slean_parser::lean_globals::lean::doc_string::extension::DOC_STRING_EXT
             .get()
             .clone();
         slean_core::rt::compat::persistent_ext_modify_state::<Obj, Obj, Obj>(
@@ -1062,7 +1062,7 @@ pub fn add_inherited_doc_string_term(
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use slean_core::rt::CoreOps;
     let inherit_ext = || {
-        lean_calls::lean::doc_string::extension::INHERIT_DOC_STRING_EXT
+        slean_parser::lean_globals::lean::doc_string::extension::INHERIT_DOC_STRING_EXT
             .get()
             .clone()
     };
@@ -1135,7 +1135,7 @@ pub fn add_inherited_doc_string_term(
                 let md = md.clone();
                 term_modify_env(t, |env| {
                     slean_core::rt::compat::map_ext_insert(
-                        lean_calls::lean::doc_string::extension::DOC_STRING_EXT
+                        slean_parser::lean_globals::lean::doc_string::extension::DOC_STRING_EXT
                             .get()
                             .clone(),
                         env,
@@ -1149,7 +1149,7 @@ pub fn add_inherited_doc_string_term(
                 let verso = verso.clone();
                 term_modify_env(t, |env| {
                     slean_core::rt::compat::map_ext_insert(
-                        lean_calls::lean::doc_string::extension::VERSO_DOC_STRING_EXT
+                        slean_parser::lean_globals::lean::doc_string::extension::VERSO_DOC_STRING_EXT
                             .get()
                             .clone(),
                         env,

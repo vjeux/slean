@@ -413,7 +413,7 @@ pub fn import_all_unknown_identifiers_code_action(
 /// `toSnapshotTree parsedSnap.elabSnap` (a `CommandElaboratingSnapshot`).
 fn to_snapshot_tree_elab(s: lean_obj::Obj) -> lean_types::lean::language::basic::SnapshotTree {
     slean_elab::language::basic::to_snapshot_tree(
-        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(lean_calls::lean::language::lean::types::INST_TO_SNAPSHOT_TREE_COMMAND_ELABORATING_SNAPSHOT
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(slean_elab::lean_globals::lean::language::lean::types::INST_TO_SNAPSHOT_TREE_COMMAND_ELABORATING_SNAPSHOT
             .get()
             .clone())),
         lean_obj::Value::from_obj(s),
@@ -439,7 +439,7 @@ fn fold_infos_in_range(
 fn to_snapshot_tree_header(s: lean_obj::Obj) -> lean_types::lean::language::basic::SnapshotTree {
     slean_elab::language::basic::to_snapshot_tree(
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-            lean_calls::lean::language::lean::types::INST_TO_SNAPSHOT_TREE_HEADER_PARSED_SNAPSHOT
+            slean_elab::lean_globals::lean::language::lean::types::INST_TO_SNAPSHOT_TREE_HEADER_PARSED_SNAPSHOT
                 .get()
                 .clone(),
         )),
@@ -495,7 +495,7 @@ fn unknown_identifier_range(
     msg: &lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>,
 ) -> Option<Range> {
     use lean_types::lean::message::BaseMessageApi as _;
-    let tag = lean_calls::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
+    let tag = slean_env::lean_globals::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
         .get()
         .clone();
     // The tag is the closure's capture (spec 003 FR13).
@@ -660,7 +660,6 @@ fn send_query_module(
     queries: &[Query],
     rc: &RequestContext,
 ) -> Result<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, RequestError> {
-    use lean_calls::lean::data::lsp::internal as internal_calls;
     let module_queries = LArray::from_vec(
         queries
             .iter()
@@ -670,19 +669,19 @@ fn send_query_module(
     let params = LeanQueryModuleParams::mk(id.clone(), module_queries);
     crate::server::requests::request_m_send_server_request(
         Value::from_obj(
-            internal_calls::INST_TO_JSON_LEAN_QUERY_MODULE_PARAMS
+            slean_data::lean_globals::lean::data::lsp::internal::INST_TO_JSON_LEAN_QUERY_MODULE_PARAMS
                 .get()
                 .clone()
                 .into_obj(),
         ),
         Value::from_obj(
-            internal_calls::INST_FROM_JSON_LEAN_QUERY_MODULE_RESPONSE
+            slean_data::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_LEAN_QUERY_MODULE_RESPONSE
                 .get()
                 .clone()
                 .into_obj(),
         ),
         &Value::from_obj(
-            internal_calls::INST_INHABITED_LEAN_QUERY_MODULE_RESPONSE
+            slean_data::lean_globals::lean::data::lsp::internal::INST_INHABITED_LEAN_QUERY_MODULE_RESPONSE
                 .get()
                 .clone()
                 .into_obj(),

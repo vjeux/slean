@@ -465,10 +465,10 @@ pub mod entries {
     ) -> Res<LArray<Param>> {
         use lean_obj::monad::MonadHandle as _;
         use lean_types::lean::expr::ExprView;
-        let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        let ctx = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
             .get()
             .clone();
-        let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
             .get()
             .clone();
         let core = m.inner_mut();

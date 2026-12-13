@@ -164,7 +164,7 @@ pub fn run_sat_solver(
         {
             crate::cadical::basic::solver_terminate(solver);
             return Err(Exception::internal(
-                lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
+                slean_env::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
                     .get()
                     .clone(),
                 lean_types::lean::data::kv_map::KVMap::from_obj(

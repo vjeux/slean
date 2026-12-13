@@ -39,7 +39,7 @@ pub fn output_message_of_lsp_response(id: RequestID, r: SerializedLspResponse) -
 
 /// `Lean.Server.FileWorker.OutputMessage.ofMsg msg`.
 pub fn output_message_of_msg(msg: Message) -> OutputMessage {
-    let to_json = lean_calls::lean::data::json_rpc::INST_TO_JSON_MESSAGE
+    let to_json = slean_data::lean_globals::lean::data::json_rpc::INST_TO_JSON_MESSAGE
         .get()
         .clone();
     let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(msg.clone().into_obj()));
@@ -73,7 +73,7 @@ pub fn worker_context_modify_get_partial_handler(
                 );
                 lean_calls::init::prelude::panic_core::<PartialHandlerInfo>(
                     &lean_types::init::prelude::Inhabited::from_obj(
-                        lean_calls::lean::server::file_worker::INST_INHABITED_PARTIAL_HANDLER_INFO
+                        crate::lean_globals::lean::server::file_worker::INST_INHABITED_PARTIAL_HANDLER_INFO
                             .get()
                             .clone()
                             .into_obj(),
@@ -336,9 +336,10 @@ pub fn handle_rpc_release(
             _ => None,
         };
         let Some(id) = parsed else {
-            let to_json = lean_calls::lean::server::rpc::basic::INST_TO_JSON_RPC_WIRE_FORMAT
-                .get()
-                .clone();
+            let to_json =
+                crate::lean_globals::lean::server::rpc::basic::INST_TO_JSON_RPC_WIRE_FORMAT
+                    .get()
+                    .clone();
             let wf = Json::from_obj(
                 Closure::from_obj(to_json.into_obj())
                     .apply1(lean_types::Boxed::new(wire_format).into_obj()),
@@ -509,13 +510,12 @@ pub fn handle_notification(
     ctx: &WorkerContext,
     st: &StRef<Obj, WorkerState>,
 ) -> Result<Obj, IoError> {
-    use lean_calls::lean::data::lsp as lsp_calls;
     let parse =
         |inst: Obj| crate::server::watchdog::parse_params(FromJson::from_obj(inst), params.clone());
     match method.as_str() {
         "textDocument/didChange" => {
             let p = parse(
-                lsp_calls::text_sync::INST_FROM_JSON_DID_CHANGE_TEXT_DOCUMENT_PARAMS
+                slean_data::lean_globals::lean::data::lsp::text_sync::INST_FROM_JSON_DID_CHANGE_TEXT_DOCUMENT_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -524,7 +524,7 @@ pub fn handle_notification(
         }
         "$/cancelRequest" => {
             let p = parse(
-                lsp_calls::cancel_params::INST_FROM_JSON_CANCEL_PARAMS
+                slean_data::lean_globals::lean::data::lsp::cancel_params::INST_FROM_JSON_CANCEL_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -533,7 +533,7 @@ pub fn handle_notification(
         }
         "$/lean/staleDependency" => {
             let p = parse(
-                lsp_calls::internal::INST_FROM_JSON_LEAN_STALE_DEPENDENCY_PARAMS
+                slean_data::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_LEAN_STALE_DEPENDENCY_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -542,7 +542,7 @@ pub fn handle_notification(
         }
         "$/lean/rpc/release" => {
             let p = parse(
-                lsp_calls::extra::INST_FROM_JSON_RPC_RELEASE_PARAMS
+                slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_RPC_RELEASE_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -551,7 +551,7 @@ pub fn handle_notification(
         }
         "$/lean/rpc/keepAlive" => {
             let p = parse(
-                lsp_calls::extra::INST_FROM_JSON_RPC_KEEP_ALIVE_PARAMS
+                slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_RPC_KEEP_ALIVE_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -649,7 +649,7 @@ pub fn main_loop(
         let to_json = |p: &lean_types::lean::data::json::basic::Structured| {
             Json::from_obj(
                 Closure::from_obj(
-                    lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
+                    slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
                         .get()
                         .clone()
                         .into_obj(),
@@ -789,9 +789,10 @@ fn notification_msg<T: Value>(n: &Notification<T>, to_json: Obj) -> Message {
 
 /// `(toStructured? j).toOption`.
 fn structured_q(j: Json) -> LOption<lean_types::lean::data::json::basic::Structured> {
-    let inst = lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_STRUCTURED
-        .get()
-        .clone();
+    let inst =
+        slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_STRUCTURED
+            .get()
+            .clone();
     match Except::<LString, Obj>::from_obj(Closure::from_obj(inst.into_obj()).apply1(j.into_obj()))
         .view()
     {
@@ -817,7 +818,7 @@ pub fn publish_diagnostics(
         >::from_obj(args.into_iter().next().unwrap());
         let msg = notification_msg(
             &notif,
-            lean_calls::lean::data::lsp::diagnostics::INST_TO_JSON_PUBLISH_DIAGNOSTICS_PARAMS
+            slean_data::lean_globals::lean::data::lsp::diagnostics::INST_TO_JSON_PUBLISH_DIAGNOSTICS_PARAMS
                 .get()
                 .clone()
                 .into_obj(),
@@ -869,12 +870,14 @@ pub fn send_untyped_server_request(
     method: LString,
     param: Json,
 ) -> ServerTask<ServerRequestResponse<Json>> {
-    let to_json = lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON
-        .get()
-        .clone();
-    let from_json = lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON
-        .get()
-        .clone();
+    let to_json =
+        slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON
+            .get()
+            .clone();
+    let from_json =
+        slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON
+            .get()
+            .clone();
     let inhabited = lean_types::init::prelude::Inhabited::from_obj(Json::null().into_obj());
     let t = send_server_request(
         Value::from_obj(to_json.into_obj()),
@@ -967,7 +970,7 @@ pub fn emit_request_response(
                         if crate::server::request_cancellation::request_cancellation_token_was_cancelled_by_cancel_request(
                             cancel_tk.get(),
                         ) {
-                            let e = lean_calls::lean::server::requests::REQUEST_CANCELLED.get().clone();
+                            let e = crate::lean_globals::lean::server::requests::REQUEST_CANCELLED.get().clone();
                             emit_request_response_emit_response(method.clone(), ctx.clone(), error_msg(&e, id.clone()), false)
                         } else {
                             emit_request_response_emit_response(
@@ -1137,7 +1140,7 @@ fn report_handle_node(
     let diagnostics = element.diagnostics();
     if slean_data::vocab::message::has_unreported(diagnostics.msg_log()) {
         let type_name =
-            lean_calls::lean::server::file_worker::INST_TYPE_NAME_MEMORIZED_INTERACTIVE_DIAGNOSTICS
+            crate::lean_globals::lean::server::file_worker::INST_TYPE_NAME_MEMORIZED_INTERACTIVE_DIAGNOSTICS
                 .get()
                 .clone();
         let memorized = diagnostics.interactive_diags_ref_q().get().and_then(|r| {
@@ -1215,7 +1218,7 @@ fn report_handle_node(
             );
             let msg = notification_msg(
                 &n,
-                lean_calls::lean::data::lsp::internal::INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS
+                slean_data::lean_globals::lean::data::lsp::internal::INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -1281,7 +1284,7 @@ fn report_send_file_progress(
     );
     let msg = notification_msg(
         &n,
-        lean_calls::lean::data::lsp::extra::INST_TO_JSON_LEAN_FILE_PROGRESS_PARAMS
+        slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_LEAN_FILE_PROGRESS_PARAMS
             .get()
             .clone()
             .into_obj(),
@@ -1334,7 +1337,7 @@ pub fn report_snapshots(
                     &lean_types::init::prelude::PosRaw::mk(Nat::small(0)),
                     lean_types::lean::data::lsp::extra::LeanFileProgressKind::FatalError,
                 ),
-                lean_calls::lean::data::lsp::extra::INST_TO_JSON_LEAN_FILE_PROGRESS_PARAMS
+                slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_LEAN_FILE_PROGRESS_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -1342,7 +1345,7 @@ pub fn report_snapshots(
         } else {
             (
                 crate::server::utils::mk_file_progress_done_notification(doc.meta()),
-                lean_calls::lean::data::lsp::extra::INST_TO_JSON_LEAN_FILE_PROGRESS_PARAMS
+                slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_LEAN_FILE_PROGRESS_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -1363,7 +1366,7 @@ pub fn report_snapshots(
         );
         let msg = notification_msg(
             &n,
-            lean_calls::lean::data::lsp::internal::INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS
+            slean_data::lean_globals::lean::data::lsp::internal::INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS
                 .get()
                 .clone()
                 .into_obj(),
@@ -1460,9 +1463,10 @@ fn import_completions(
         header_stx(st),
         available_imports,
     );
-    let to_json = lean_calls::lean::data::lsp::language_features::INST_TO_JSON_COMPLETION_LIST
-        .get()
-        .clone();
+    let to_json =
+        slean_data::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_COMPLETION_LIST
+            .get()
+            .clone();
     let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(completions.into_obj()));
     send_response(ctx, id.clone(), j);
 }
@@ -1545,7 +1549,7 @@ pub fn handle_stateful_pre_request_special_cases(
         "$/lean/rpc/connect" => {
             let ps = crate::server::watchdog::parse_params(
                 FromJson::from_obj(
-                    lean_calls::lean::data::lsp::extra::INST_FROM_JSON_RPC_CONNECT_PARAMS
+                    slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_RPC_CONNECT_PARAMS
                         .get()
                         .clone()
                         .into_obj(),
@@ -1553,9 +1557,10 @@ pub fn handle_stateful_pre_request_special_cases(
                 params.clone(),
             )?;
             let resp = handle_rpc_connect(&Value::from_obj(ps), ctx, st)?;
-            let to_json = lean_calls::lean::data::lsp::extra::INST_TO_JSON_RPC_CONNECTED
-                .get()
-                .clone();
+            let to_json =
+                slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_RPC_CONNECTED
+                    .get()
+                    .clone();
             let j = Json::from_obj(
                 Closure::from_obj(to_json.into_obj())
                     .apply1(lean_types::Boxed::new(resp).into_obj()),
@@ -1566,7 +1571,7 @@ pub fn handle_stateful_pre_request_special_cases(
         "textDocument/completion" => {
             let p = crate::server::watchdog::parse_params(
                 FromJson::from_obj(
-                    lean_calls::lean::data::lsp::language_features::INST_FROM_JSON_COMPLETION_PARAMS.get().clone().into_obj(),
+                    slean_data::lean_globals::lean::data::lsp::language_features::INST_FROM_JSON_COMPLETION_PARAMS.get().clone().into_obj(),
                 ),
                 params.clone(),
             )?;
@@ -1663,7 +1668,7 @@ fn parse_rm(inst: Obj, params: Json, rc: &RequestContext) -> Result<Obj, Request
 }
 
 fn code_action_json(a: &CodeAction) -> Json {
-    let to_json = lean_calls::lean::data::lsp::code_actions::INST_TO_JSON_CODE_ACTION
+    let to_json = slean_data::lean_globals::lean::data::lsp::code_actions::INST_TO_JSON_CODE_ACTION
         .get()
         .clone();
     Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(a.clone().into_obj()))
@@ -1679,7 +1684,6 @@ pub fn handle_pre_request_special_cases_q(
     params: Json,
     rc: &RequestContext,
 ) -> Result<LOption<Obj>, RequestError> {
-    use lean_calls::lean::data::lsp as lsp_calls;
     // slean's proof-state snapshot RPC (spec 032, not a Lean method): `crate::snapshot_rpc`.
     if crate::snapshot_rpc::is_snapshot_method(method.as_str()) {
         return crate::snapshot_rpc::handle_request(method.as_str(), params, rc).map(LOption::some);
@@ -1687,7 +1691,7 @@ pub fn handle_pre_request_special_cases_q(
     match method.as_str() {
         "$/lean/rpc/call" => {
             let p = lean_types::lean::data::lsp::extra::RpcCallParams::from_obj(parse_rm(
-                lsp_calls::extra::INST_FROM_JSON_RPC_CALL_PARAMS
+                slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_RPC_CALL_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -1703,12 +1707,14 @@ pub fn handle_pre_request_special_cases_q(
                 .get(session_cmp, &lean_types::Boxed::new(p.session_id()))
                 .cloned()
             else {
-                return Err(lean_calls::lean::server::requests::RPC_NEEDS_RECONNECT
-                    .get()
-                    .clone());
+                return Err(
+                    crate::lean_globals::lean::server::requests::RPC_NEEDS_RECONNECT
+                        .get()
+                        .clone(),
+                );
             };
             let gp = parse_rm(
-                lean_calls::lean::server::file_worker::widget_requests::INST_FROM_JSON_GET_INTERACTIVE_DIAGNOSTICS_PARAMS
+                crate::lean_globals::lean::server::file_worker::widget_requests::INST_FROM_JSON_GET_INTERACTIVE_DIAGNOSTICS_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -1723,7 +1729,7 @@ pub fn handle_pre_request_special_cases_q(
             let enc = crate::server::rpc::basic::inst_rpc_encodable_array(
                 ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(crate::derive_rpc_generic::inst_diagnostic_with(
                     crate::widget::tagged_text::inst_rpc_encodable(
-                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(lean_calls::lean::widget::interactive_diagnostic::INST_RPC_ENCODABLE_MSG_EMBED.get().clone())),
+                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(crate::lean_globals::lean::widget::interactive_diagnostic::INST_RPC_ENCODABLE_MSG_EMBED.get().clone())),
                     ),
                 ))),
             );
@@ -1750,7 +1756,7 @@ pub fn handle_pre_request_special_cases_q(
         "codeAction/resolve" => {
             let json_params = params.clone();
             let action = CodeAction::from_obj(parse_rm(
-                lsp_calls::code_actions::INST_FROM_JSON_CODE_ACTION
+                slean_data::lean_globals::lean::data::lsp::code_actions::INST_FROM_JSON_CODE_ACTION
                     .get()
                     .clone()
                     .into_obj(),
@@ -1763,17 +1769,16 @@ pub fn handle_pre_request_special_cases_q(
                 ));
             };
             let data = lean_types::lean::server::code_actions::basic::CodeActionResolveData::from_obj(parse_rm(
-                lean_calls::lean::server::code_actions::basic::INST_FROM_JSON_CODE_ACTION_RESOLVE_DATA.get().clone().into_obj(),
+                crate::lean_globals::lean::server::code_actions::basic::INST_FROM_JSON_CODE_ACTION_RESOLVE_DATA.get().clone().into_obj(),
                 data,
                 rc,
             )?);
-            use lean_calls::lean::server::code_actions::unknown_identifier as ui;
-            if data.provider_name() == ui::IMPORT_UNKNOWN_IDENTIFIERS_PROVIDER.get() {
+            if data.provider_name() == crate::lean_globals::lean::server::code_actions::unknown_identifier::IMPORT_UNKNOWN_IDENTIFIERS_PROVIDER.get() {
                 return Ok(LOption::some(crate::server::requests::request_task_pure(
                     serialized(json_params, true).into_obj(),
                 )));
             }
-            if data.provider_name() == ui::IMPORT_ALL_UNKNOWN_IDENTIFIERS_PROVIDER.get() {
+            if data.provider_name() == crate::lean_globals::lean::server::code_actions::unknown_identifier::IMPORT_ALL_UNKNOWN_IDENTIFIERS_PROVIDER.get() {
                 let (doc, id, action) = (
                     Shared::new(st.doc().clone()),
                     Shared::new(id),
@@ -1826,9 +1831,10 @@ pub fn handle_post_request_special_cases(
     if method.as_str() != "textDocument/codeAction" {
         return Ok(task);
     }
-    let inst = lean_calls::lean::data::lsp::code_actions::INST_FROM_JSON_CODE_ACTION_PARAMS
-        .get()
-        .clone();
+    let inst =
+        slean_data::lean_globals::lean::data::lsp::code_actions::INST_FROM_JSON_CODE_ACTION_PARAMS
+            .get()
+            .clone();
     let params = match Except::<LString, Obj>::from_obj(
         Closure::from_obj(inst.into_obj()).apply1(params.into_obj()),
     )
@@ -2126,14 +2132,14 @@ pub fn run_refresh_tasks(
                 }
                 let to_json = slean_data::data::json_from_to::inst_to_json_option(
                     ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-                        lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_NAT
+                        slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_NAT
                             .get()
                             .clone(),
                     )),
                 );
                 let from_json = slean_data::data::json_from_to::inst_from_json_option(
                     ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-                        lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_NAT
+                        slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_NAT
                             .get()
                             .clone(),
                     )),
@@ -2189,7 +2195,7 @@ pub fn init_and_run_worker_write_error_diag(
     );
     let msg = notification_msg(
         &n,
-        lean_calls::lean::data::lsp::diagnostics::INST_TO_JSON_PUBLISH_DIAGNOSTICS_PARAMS
+        slean_data::lean_globals::lean::data::lsp::diagnostics::INST_TO_JSON_PUBLISH_DIAGNOSTICS_PARAMS
             .get()
             .clone()
             .into_obj(),
@@ -2212,7 +2218,7 @@ pub fn init_and_run_worker(
         i.clone(),
         LString::new("initialize"),
         FromJson::from_obj(
-            lsp_calls::init_shutdown::INST_FROM_JSON_INITIALIZE_PARAMS
+            slean_data::lean_globals::lean::data::lsp::init_shutdown::INST_FROM_JSON_INITIALIZE_PARAMS
                 .get()
                 .clone()
                 .into_obj(),
@@ -2224,7 +2230,7 @@ pub fn init_and_run_worker(
         i.clone(),
         LString::new("textDocument/didOpen"),
         FromJson::from_obj(
-            lsp_calls::extra::INST_FROM_JSON_LEAN_DID_OPEN_TEXT_DOCUMENT_PARAMS
+            slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_LEAN_DID_OPEN_TEXT_DOCUMENT_PARAMS
                 .get()
                 .clone()
                 .into_obj(),
@@ -2349,7 +2355,7 @@ fn notification_version(msg: &LOption<Message>) -> Option<lean_obj::Int> {
     let params = params_q.get()?;
     let j = Json::from_obj(
         Closure::from_obj(
-            lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
+            slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
                 .get()
                 .clone()
                 .into_obj(),
@@ -2367,7 +2373,7 @@ fn notification_version(msg: &LOption<Message>) -> Option<lean_obj::Int> {
     match method.as_str() {
         "textDocument/publishDiagnostics" => {
             let p = parse(
-                lean_calls::lean::data::lsp::diagnostics::INST_FROM_JSON_PUBLISH_DIAGNOSTICS_PARAMS
+                slean_data::lean_globals::lean::data::lsp::diagnostics::INST_FROM_JSON_PUBLISH_DIAGNOSTICS_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -2379,7 +2385,7 @@ fn notification_version(msg: &LOption<Message>) -> Option<lean_obj::Int> {
         }
         "$/lean/fileProgress" => {
             let p = parse(
-                lean_calls::lean::data::lsp::extra::INST_FROM_JSON_LEAN_FILE_PROGRESS_PARAMS
+                slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_LEAN_FILE_PROGRESS_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -2392,7 +2398,7 @@ fn notification_version(msg: &LOption<Message>) -> Option<lean_obj::Int> {
         }
         "$/lean/ileanInfoUpdate" | "$/lean/ileanInfoFinal" => {
             let p = parse(
-                lean_calls::lean::data::lsp::internal::INST_FROM_JSON_LEAN_ILEAN_INFO_PARAMS
+                slean_data::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_LEAN_ILEAN_INFO_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -2430,7 +2436,7 @@ pub fn initialize_worker_mk_lsp_output_channel(
         Obj::boxed(0)
     });
     let _ = channel_for_async(
-        lean_calls::lean::server::file_worker::INST_INHABITED_OUTPUT_MESSAGE
+        crate::lean_globals::lean::server::file_worker::INST_INHABITED_OUTPUT_MESSAGE
             .get()
             .clone(),
         f.into_obj(),
@@ -2532,7 +2538,7 @@ pub fn initialize_worker(
             let n = mk_import_closure_notification(lean_obj::LArray::from_vec(uris));
             let msg = notification_msg(
                 &n,
-                lean_calls::lean::data::lsp::internal::INST_TO_JSON_LEAN_IMPORT_CLOSURE_PARAMS
+                slean_data::lean_globals::lean::data::lsp::internal::INST_TO_JSON_LEAN_IMPORT_CLOSURE_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -2636,7 +2642,7 @@ pub mod setup {
             true,
         );
         let meta_snap_inst = slean_elab::derived::lean_language_inst_inhabited_snapshot_task(
-            lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_LEAF
+            slean_elab::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_LEAF
                 .get()
                 .clone(),
         );
@@ -2691,7 +2697,7 @@ pub mod setup {
         use lean_types::init::prelude::ExceptApi;
         // `importsLoadedRef.modifyGet ((·, true))`
         let r: LeanRef<Boxed<bool>> = LeanRef::new(
-            lean_calls::lean::server::file_worker::IMPORTS_LOADED_REF
+            crate::lean_globals::lean::server::file_worker::IMPORTS_LOADED_REF
                 .get()
                 .clone(),
         )
@@ -2708,7 +2714,9 @@ pub mod setup {
                 lean_calls::init::system::io::force_exit::<Obj>(2)?;
             }
             return Ok(Except::error(header_error(
-                lean_calls::lean::language::basic::EMPTY.get().clone(),
+                slean_elab::lean_globals::lean::language::basic::EMPTY
+                    .get()
+                    .clone(),
             )));
         }
         let header = slean_elab::import::header_to_module_header(stx.clone());
@@ -2795,7 +2803,7 @@ pub mod setup {
             lean_options_to_options(setup.options().clone()),
         );
         // Asynchronous elaboration by default (`Elab.async`).
-        let value_bool = lean_calls::lean::data::kv_map::INST_VALUE_BOOL
+        let value_bool = slean_data::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
             .get()
             .clone();
         let opts = lean_calls::lean::data::options::set_if_not_set(

@@ -342,7 +342,7 @@ pub fn hole_code_action_provider(
     }
     let hole = holes.get(0).expect("one hole").clone();
     let (ctx, info) = (hole.fst().clone(), hole.snd().clone());
-    let ext = lean_calls::lean::server::code_actions::attr::HOLE_CODE_ACTION_EXT.get();
+    let ext = crate::lean_globals::lean::server::code_actions::attr::HOLE_CODE_ACTION_EXT.get();
     let st = persistent_ext_state(
         ext,
         &snap,
@@ -409,10 +409,10 @@ pub fn cmd_code_action_provider(
             f.into_obj(),
             tree,
         );
-    let ext = lean_calls::lean::server::code_actions::attr::CMD_CODE_ACTION_EXT.get();
+    let ext = crate::lean_globals::lean::server::code_actions::attr::CMD_CODE_ACTION_EXT.get();
     let default = Prod::new(
         lean_obj::LArray::new(),
-        lean_calls::lean::server::code_actions::attr::INST_INHABITED_COMMAND_CODE_ACTIONS_DEFAULT
+        crate::lean_globals::lean::server::code_actions::attr::INST_INHABITED_COMMAND_CODE_ACTIONS_DEFAULT
             .get()
             .clone(),
     );

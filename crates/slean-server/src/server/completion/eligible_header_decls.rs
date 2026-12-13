@@ -5,7 +5,6 @@
 
 use crate::server::file_worker::utils::atomically;
 use lean_calls::lean::linter::deprecated as deprecated_calls;
-use lean_calls::lean::server::completion::eligible_header_decls as ehd_calls;
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::phash_map::PersistentHashMapExt;
 use lean_obj::closure::Closure;
@@ -134,7 +133,7 @@ pub fn get_eligible_header_decls(
     m: &mut MetaM<'_>,
     env: LeanEnvironment,
 ) -> Result<EligibleHeaderDecls, Exception> {
-    let mutex = ehd_calls::ELIGIBLE_HEADER_DECLS_MUTEX.get();
+    let mutex = crate::lean_globals::lean::server::completion::eligible_header_decls::ELIGIBLE_HEADER_DECLS_MUTEX.get();
     atomically(mutex, |r| {
         if let Some(cached) = r.get().get() {
             return Ok(cached.clone());

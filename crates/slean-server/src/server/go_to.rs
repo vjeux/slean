@@ -8,7 +8,6 @@
 use crate::server::utils::{document_uri_from_module_q, syntax_range_to_lsp_range};
 use crate::support;
 use lean_calls::init::prelude as prelude_calls;
-use lean_calls::lean::declaration_range as range_calls;
 use lean_calls::lean::elab::info_tree::main as info_main;
 use lean_calls::lean::env_extension as ext_calls;
 use lean_containers::tree_map::TreeMapExt;
@@ -237,7 +236,7 @@ fn find_declaration_ranges_q(m: &mut GoToM<'_>, decl_name: &Name) -> Option<Decl
         decl_name.clone()
     };
     // `findDeclarationRangesCore?`: `declRangeExt.find? (level := .server) env declName`.
-    let ext = range_calls::DECL_RANGE_EXT.get();
+    let ext = slean_env::lean_globals::lean::declaration_range::DECL_RANGE_EXT.get();
     let mode = ext
         .to_persistent_env_extension()
         .to_env_extension()
@@ -251,7 +250,11 @@ fn find_declaration_ranges_q(m: &mut GoToM<'_>, decl_name: &Name) -> Option<Decl
         None => {
             let builtin = LeanRef::<
                 lean_types::lean_std::data::tree_map::basic::TreeMap<Name, DeclarationRanges>,
-            >::new(range_calls::BUILTIN_DECL_RANGES.get().clone())
+            >::new(
+                slean_env::lean_globals::lean::declaration_range::BUILTIN_DECL_RANGES
+                    .get()
+                    .clone(),
+            )
             .expect("builtinDeclRanges is an IO.Ref")
             .get();
             builtin

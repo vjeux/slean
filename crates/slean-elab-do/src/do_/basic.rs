@@ -10,7 +10,6 @@
 //! here (spec 002 FR16).
 
 use crate::dm::{self, DoElabM, R, do_fn, msg, name_of, text};
-use lean_calls::lean::elab::r#do::basic as orig;
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::hash_set::HashSetExt;
 use lean_obj::closure::Closure;
@@ -435,7 +434,7 @@ pub fn throw_unless_mut_vars_declared(m: &mut DoElabM<'_>, xs: &LArray<TSyntax>)
 
 /// `toMessageData mutVar` (the compiled `ToMessageData MutVar` instance).
 fn mut_var_to_message_data(mv: &MutVar) -> MessageData {
-    let inst = orig::INST_TO_MESSAGE_DATA_MUT_VAR.get();
+    let inst = crate::lean_globals::lean::elab::r#do::basic::INST_TO_MESSAGE_DATA_MUT_VAR.get();
     MessageData::from_obj(Closure::cast_ref(inst.as_obj()).apply1(mv.clone().into_obj()))
 }
 
@@ -530,7 +529,7 @@ pub fn add_reaching_defs_as_non_dep(
         &root_n,
     );
     // We must also tunnel any variables that the tunneled vars depend on; hence the closure.
-    let mut st = lean_calls::lean::util::collect_f_vars::DEFAULT
+    let mut st = slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
         .get()
         .clone();
     for d in tunnel_decls.iter() {
@@ -599,7 +598,9 @@ pub(crate) fn with_lctx_keeping_mut_var_defs_r<T>(
     // tunneledDefs is used as a set, so the value doesn't matter
     let tunneled_defs = old_mut_var_defs.clone().insert(
         result_name,
-        orig::INST_INHABITED_MUT_VAR_DEFAULT.get().clone(),
+        crate::lean_globals::lean::elab::r#do::basic::INST_INHABITED_MUT_VAR_DEFAULT
+            .get()
+            .clone(),
     );
     let tunneled_defs = HashMap::<Name, Obj>::from_obj(tunneled_defs.into_obj());
     let cur = dm::lctx(m);
@@ -1130,12 +1131,12 @@ pub(crate) fn internal_id_is(
 
 pub(crate) fn postpone_id() -> &'static lean_types::lean::internal_exception_id::InternalExceptionId
 {
-    lean_calls::lean::elab::exception::POSTPONE_EXCEPTION_ID.get()
+    slean_elab::lean_globals::lean::elab::exception::POSTPONE_EXCEPTION_ID.get()
 }
 
 pub(crate) fn unsupported_syntax_id()
 -> &'static lean_types::lean::internal_exception_id::InternalExceptionId {
-    lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get()
+    slean_elab::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get()
 }
 
 /// `throwUnsupportedSyntax`.
@@ -2135,7 +2136,8 @@ fn elab_do_elem_core(
                             );
                         }
                         let entries = slean_env::keyed_decls_attribute::get_entries(
-                            orig::DO_ELEM_ELAB_ATTRIBUTE.get(),
+                            crate::lean_globals::lean::elab::r#do::basic::DO_ELEM_ELAB_ATTRIBUTE
+                                .get(),
                             dm::env(m),
                             k,
                         );
@@ -2298,7 +2300,9 @@ pub fn elab_do(m: &mut TermM<'_>, e: Syntax, expected_type_q: LOption<Expr>) -> 
     let do_seq = TSyntax::from_obj(arg(&e, 1).into_obj());
     elab_do_with(
         m,
-        orig::DO_OPS_DEFAULT.get().clone(),
+        crate::lean_globals::lean::elab::r#do::basic::DO_OPS_DEFAULT
+            .get()
+            .clone(),
         do_seq,
         expected_type_q,
     )
@@ -2771,7 +2775,7 @@ pub fn warn_intrinsic_experimental(
         let o = a[0].clone();
         use lean_types::lean::data::options::OptionApi as _;
         use lean_types::lean::message::MessageData;
-        let opt = lean_calls::lean::elab::r#do::basic::INTRINSIC.get();
+        let opt = crate::lean_globals::lean::elab::r#do::basic::INTRINSIC.get();
         let on = slean_data::data::options::option_get_bool(
             lean_types::lean::data::options::Options::from_obj(o),
             opt.name().clone(),

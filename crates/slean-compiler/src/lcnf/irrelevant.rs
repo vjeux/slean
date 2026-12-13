@@ -99,10 +99,10 @@ fn run_meta<T>(
     f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> Result<T, Exception>,
 ) -> Result<T, Exception> {
     use lean_obj::monad::MonadHandle as _;
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone();
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+    let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {

@@ -125,13 +125,12 @@ pub fn bv_normalize(m: &mut PreProcessM<'_>, hyps: Option<lean_obj::LArray<Hyp>>
 /// `bvNormalize.runPipeline`: every pass on the hypotheses collected from the target; `true` when
 /// a pass closed the goal.
 pub fn run_pipeline(m: &mut PreProcessM<'_>) -> Res<bool> {
-    use lean_calls::lean::meta::tactic::bv_decide::normalize as calls;
     slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
         slean_core::rt::message::of_str("Running preprocessing pipeline")
     })?;
     let cfg = m.ctx().config().clone();
     if (cfg.structures() || cfg.enums())
-        && basic::pass_run(m, calls::type_analysis::TYPE_ANALYSIS_PASS.get())?
+        && basic::pass_run(m, crate::lean_globals::lean::meta::tactic::bv_decide::normalize::type_analysis::TYPE_ANALYSIS_PASS.get())?
     {
         return Ok(true);
     }
@@ -140,13 +139,18 @@ pub fn run_pipeline(m: &mut PreProcessM<'_>) -> Res<bool> {
     }
     // Structures before enums, the enums pass re-running the part of the structures pass that
     // profits from it.
-    if cfg.structures() && basic::pass_run(m, calls::structures::STRUCTURES_PASS.get())? {
+    if cfg.structures() && basic::pass_run(m, crate::lean_globals::lean::meta::tactic::bv_decide::normalize::structures::STRUCTURES_PASS.get())? {
         return Ok(true);
     }
-    if cfg.enums() && basic::pass_run(m, calls::enums::ENUMS_PASS.get())? {
+    if cfg.enums()
+        && basic::pass_run(
+            m,
+            crate::lean_globals::lean::meta::tactic::bv_decide::normalize::enums::ENUMS_PASS.get(),
+        )?
+    {
         return Ok(true);
     }
-    if cfg.fixed_int() && basic::pass_run(m, calls::int_to_bit_vec::INT_TO_BIT_VEC_PASS.get())? {
+    if cfg.fixed_int() && basic::pass_run(m, crate::lean_globals::lean::meta::tactic::bv_decide::normalize::int_to_bit_vec::INT_TO_BIT_VEC_PASS.get())? {
         return Ok(true);
     }
     let pipeline = pass_pipeline(m);

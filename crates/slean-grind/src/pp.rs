@@ -158,7 +158,7 @@ fn goal_pp_enode_decl_value(m: &mut MetaM<'_>, goal: &Goal, e: &Expr) -> Res<Mes
 
 fn grind_debug(m: &mut MetaM<'_>) -> bool {
     let (name, default) = slean_core::rt::imports::bool_option(
-        lean_calls::lean::meta::tactic::grind::types::DEBUG.get(),
+        crate::lean_globals::lean::meta::tactic::grind::types::DEBUG.get(),
     );
     let opts = m.inner().ctx().to_cold().options().clone();
     slean_core::rt::options::get_bool(&opts, &name, default)
@@ -477,7 +477,7 @@ fn cutsat_state(
     goal: &Goal,
 ) -> Option<lean_types::lean::meta::tactic::grind::arith::cutsat::types::State> {
     use lean_types::lean::meta::tactic::grind::types::SolverExtensionApi;
-    let id = lean_calls::lean::meta::tactic::grind::arith::cutsat::types::CUTSAT_EXT
+    let id = crate::lean_globals::lean::meta::tactic::grind::arith::cutsat::types::CUTSAT_EXT
         .get()
         .id()
         .to_small()?;
@@ -588,7 +588,7 @@ fn pp_thresholds(
     {
         use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::StateApi as RingStateApi;
         use lean_types::lean::meta::tactic::grind::types::SolverExtensionApi;
-        let id = lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+        let id = crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
             .get()
             .id()
             .to_small();

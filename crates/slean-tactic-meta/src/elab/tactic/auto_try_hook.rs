@@ -82,7 +82,7 @@ fn cmd_tracing_enabled(m: &mut CommandM<'_>, cls: &Name) -> bool {
         return false;
     }
     let inherited = lean_obj::monad::LeanRef::<Obj>::new(
-        lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS
+        slean_data::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS
             .get()
             .clone(),
     )
@@ -225,7 +225,9 @@ fn run_meta_m_in_scope<T: Value + 'static>(
     use lean_types::lean::message::NamingContextApi as _;
     let cmd_ctx = m.ctx().clone();
     let env = slean_env::environment::set_exporting(env.clone(), false);
-    let empty_opts = lean_calls::lean::data::options::EMPTY.get().clone();
+    let empty_opts = slean_data::lean_globals::lean::data::options::EMPTY
+        .get()
+        .clone();
     let inherited = lean_calls::lean_std::data::hash_set::basic::empty_with_capacity::<Name>(
         lean_calls::init::prelude::INST_B_EQ.get(),
         lean_calls::init::prelude::INST_HASHABLE_NAME.get(),
@@ -281,7 +283,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
                 use lean_types::lean::core_m::RecordedDepsApi as _;
                 lean_types::lean::core_m::RecordedDeps::mk(
                     LArray::new(),
-                    lean_calls::lean::data::options::EMPTY.get().clone(),
+                    slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
                     LArray::new(),
                     Nat::from_u64(0),
                     Nat::from_u64(0),
@@ -292,7 +294,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
         } else {
             Obj::boxed(0)
         }),
-        lean_calls::lean::message::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
         <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
             true,
             lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
@@ -304,14 +306,14 @@ fn run_meta_m_in_scope<T: Value + 'static>(
     // `Prod.fst <$> x.run { lctx } { mctx }`.
     let meta_ctx = {
         use lean_types::lean::meta::basic::ContextApi as _;
-        lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
             .get()
             .clone()
             .with_lctx(lctx.clone())
     };
     let meta_st = {
         use lean_types::lean::meta::basic::StateApi as _;
-        lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
             .get()
             .clone()
             .with_mctx(mctx.clone())
@@ -591,7 +593,7 @@ fn collect_suggestions_for_goal(m: &mut CommandM<'_>, c: &Candidate) -> R<Vec<Sy
                     .map_err(Value::into_obj)
                 });
             let ctx = default_term_context();
-            let s = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+            let s = slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
                 .get()
                 .clone();
             match lean_obj::except::try_catch(
@@ -745,7 +747,7 @@ fn emit_append_suggestions(
                 &LString::new("Try this:"),
                 lean_types::Option::none(),
                 lean_types::lean::meta::hint::DiffGranularity::None,
-                lean_calls::lean::message::NIL.get().clone(),
+                slean_data::lean_globals::lean::message::NIL.get().clone(),
             )
         } else {
             crate::meta::tactic::try_this::add_suggestions(
@@ -756,7 +758,7 @@ fn emit_append_suggestions(
                 &LString::new("Try these:"),
                 lean_types::Option::none(),
                 lean_types::lean::meta::hint::DiffGranularity::None,
-                lean_calls::lean::message::NIL.get().clone(),
+                slean_data::lean_globals::lean::message::NIL.get().clone(),
             )
         };
         res.map(|()| Obj::boxed(0))
@@ -790,7 +792,7 @@ fn run_replace_try_on_goal(m: &mut CommandM<'_>, c: &Candidate) -> R<()> {
                     with_ref_meta(mm, &r, |mm| {
                         let ctx = default_term_context();
                         let s =
-                            lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+                            slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
                                 .get()
                                 .clone();
                         crate::elab::tactic::meta::run_tactic(mm, &goal, &try_stx, ctx, s).map(drop)

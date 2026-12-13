@@ -136,7 +136,7 @@ pub fn check_codomains(
                 Some(t) => t.r#ref().clone(),
                 None => {
                     crate::sym_m::lean_panic("Error: index out of bounds");
-                    lean_calls::lean::elab::pre_definition::termination_measure::INST_INHABITED_TERMINATION_MEASURE.get().default().r#ref().clone()
+                    crate::lean_globals::lean::elab::pre_definition::termination_measure::INST_INHABITED_TERMINATION_MEASURE.get().default().r#ref().clone()
                 }
             };
             return with_ref(m, &r, |m| throw(m, msg));

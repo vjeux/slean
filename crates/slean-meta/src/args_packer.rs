@@ -8,7 +8,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use slean_core::m;
 use slean_core::rt::message::MessageData;
@@ -48,7 +47,10 @@ fn const_levels(e: &Expr) -> List<Level> {
 /// `(default : Expr)`.
 fn default_expr() -> Expr {
     use lean_types::init::prelude::InhabitedApi as _;
-    lc::expr::INST_INHABITED_EXPR.get().default().clone()
+    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
+        .get()
+        .default()
+        .clone()
 }
 
 fn binding_body(e: &Expr) -> Expr {

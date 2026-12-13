@@ -113,7 +113,7 @@ lean_obj::import! {
 pub fn init_fn_set_category_parser_fn() -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
     let r = lean_obj::monad::LeanRef::<lean_obj::Obj>::new(
-        lean_calls::lean::parser::basic::CATEGORY_PARSER_FN_REF
+        crate::lean_globals::lean::parser::basic::CATEGORY_PARSER_FN_REF
             .get()
             .clone(),
     )
@@ -174,7 +174,7 @@ pub fn init_fn_category_parser_fn_extension() -> Result<
 > {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    let r = lean_calls::lean::parser::basic::CATEGORY_PARSER_FN_REF
+    let r = crate::lean_globals::lean::parser::basic::CATEGORY_PARSER_FN_REF
         .get()
         .clone();
     slean_env::environment::register_env_extension(

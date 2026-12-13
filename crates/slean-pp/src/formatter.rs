@@ -364,7 +364,7 @@ fn is_backtrack(e: &Exception) -> bool {
     match e.view() {
         ExceptionView::Internal { id, .. } => {
             id.idx()
-                == lean_calls::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
+                == crate::lean_globals::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
                     .get()
                     .idx()
         }
@@ -888,10 +888,12 @@ use lean_types::lean::message::{MessageData, MessageDataApi};
 /// `throwBacktrack`.
 pub fn throw_backtrack<T>() -> FResult<T> {
     Err(Exception::internal(
-        lean_calls::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
+        crate::lean_globals::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
             .get()
             .clone(),
-        lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::kv_map::EMPTY
+            .get()
+            .clone(),
     ))
 }
 
@@ -1139,7 +1141,7 @@ pub mod entries4 {
 use slean_core::rt::monad_env::throw_error as throw_error_core;
 
 fn backtrack_idx() -> usize {
-    lean_calls::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
+    crate::lean_globals::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
         .get()
         .idx()
         .to_small()
@@ -1286,7 +1288,7 @@ pub fn register_alias(
     v: lean_types::lean::parser::extension::AliasValue<Obj>,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     slean_parser::safe::extension::alias_entries::register_alias_core(
-        lean_calls::lean::pretty_printer::formatter::FORMATTER_ALIASES_REF.get(),
+        crate::lean_globals::lean::pretty_printer::formatter::FORMATTER_ALIASES_REF.get(),
         alias_name,
         v,
     )

@@ -401,7 +401,7 @@ pub fn init_fn_derivable_ref() -> Result<Obj, IoError> {
 
 /// `IO.mkRef ({} : NameSet)`.
 fn name_set_ref() -> Result<Obj, IoError> {
-    let empty = lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+    let empty = slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
         .get()
         .clone()
         .into_obj();
@@ -430,9 +430,7 @@ pub fn deprecated_arg_to_array(es: Obj) -> Obj {
 pub fn init_fn_deprecated_arg_ext() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::containers::OptionApi as _;
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
+
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
     let empty = Obj::boxed(1); // `{}`: `Std.TreeMap`'s leaf.
@@ -549,7 +547,7 @@ pub fn eq_unfold_reserved_name_action(
         return Ok(Obj::boxed(0));
     };
     if str.as_str()
-        != lean_calls::lean::meta::eqns::EQ_UNFOLD_THM_SUFFIX
+        != slean_meta::lean_globals::lean::meta::eqns::EQ_UNFOLD_THM_SUFFIX
             .get()
             .as_str()
     {
@@ -724,9 +722,7 @@ lean_obj::import! {
 /// the exported lambdas (spec 002 FR26).
 pub fn init_fn_assert_exists_ext() -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
+
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
     let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(

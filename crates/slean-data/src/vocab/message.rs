@@ -250,7 +250,7 @@ fn typed(p: PArr) -> PersistentArray<Message> {
 }
 fn log_of(unreported: PArr) -> MessageLog {
     // `{ unreported := … }`: a fresh log, `reported` and `loggedKinds` at their defaults.
-    let empty: &MessageLog = lean_calls::lean::message::EMPTY.get();
+    let empty: &MessageLog = crate::lean_globals::lean::message::EMPTY.get();
     empty.clone().with_unreported(typed(unreported))
 }
 /// `MessageLog.reportedPlusUnreported log`.
@@ -464,7 +464,7 @@ fn has_synthetic_sorry_u(
         } => {
             let mctx = match mctx {
                 Some(c) => c.clone(),
-                None => lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+                None => crate::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
                     .get()
                     .default()
                     .clone(),

@@ -36,7 +36,9 @@ fn add_info(m: &mut MetaM<'_>, n: &Name) -> Result<()> {
     use slean_core::rt::CoreOps;
     let r = m.inner().ref_();
     let expr = crate::info_tree::main::mk_const_with_level_params(m.inner_mut(), n)?;
-    let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+    let lctx = slean_data::lean_globals::lean::local_context::EMPTY
+        .get()
+        .clone();
     let info = TermInfo::mk(
         ElabInfo::mk(Name::anonymous(), r),
         lctx,

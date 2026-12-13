@@ -408,7 +408,7 @@ pub fn elab_register_error_explanation(
             ]);
             return crate::syntax::throw_error_at_cmd::<()>(m, &id, msg);
         }
-        let ext = lean_calls::lean::error_explanation::ERROR_EXPLANATION_EXT
+        let ext = slean_env::lean_globals::lean::error_explanation::ERROR_EXPLANATION_EXT
             .get()
             .clone();
         let to_ext = ext.ctor().expect("an extension").field(0).clone();

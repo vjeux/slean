@@ -117,7 +117,9 @@ pub fn propagate_nat_bin_op(
     crate::internalize::internalize_impl(g, r.clone(), Nat::small(0), LOption::none())?;
     let ha = crate::proof::mk_eq_proof(g, a.clone(), a_root.clone())?;
     let hb = crate::proof::mk_eq_proof(g, b.clone(), b_root.clone())?;
-    let rfl = lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
+    let rfl = slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
+        .get()
+        .clone();
     let h = app(
         Expr::r#const(congr_thm_name.clone(), List::nil()),
         &[a, b, a_root, b_root, r.clone(), ha, hb, rfl],

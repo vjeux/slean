@@ -177,7 +177,7 @@ pub fn replay_from_imports(module: Name) -> Result<(), IoError> {
 
 /// `{}` as an `ImportState`.
 fn empty_import_state() -> ImportState {
-    lean_calls::lean::environment::INST_INHABITED_IMPORT_STATE_DEFAULT
+    slean_env::lean_globals::lean::environment::INST_INHABITED_IMPORT_STATE_DEFAULT
         .get()
         .clone()
 }

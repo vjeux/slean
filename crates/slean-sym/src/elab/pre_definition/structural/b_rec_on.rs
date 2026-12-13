@@ -940,7 +940,7 @@ fn get_info_bang(xs: &[RecArgInfo], i: usize) -> RecArgInfo {
         Some(x) => x.clone(),
         None => {
             crate::sym_m::lean_panic("Error: index out of bounds");
-            lean_calls::lean::elab::pre_definition::structural::rec_arg_info::INST_INHABITED_REC_ARG_INFO.get().default().clone()
+            crate::lean_globals::lean::elab::pre_definition::structural::rec_arg_info::INST_INHABITED_REC_ARG_INFO.get().default().clone()
         }
     }
 }

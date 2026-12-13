@@ -4714,7 +4714,8 @@ pub fn metadata_block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) ->
     });
     // `withPercents metadataContents.fn`
     let s = ok_then(s, |s| {
-        let contents = b::pfn(lean_calls::lean::doc_string::parser::METADATA_CONTENTS.get());
+        let contents =
+            b::pfn(crate::lean_globals::lean::doc_string::parser::METADATA_CONTENTS.get());
         let f = Closure::from_fn(1, |args| {
             use lean_types::lean::parser::types::ParserContextCore;
             let core = ParserContextCore::from_obj(args[0].clone());

@@ -286,7 +286,7 @@ fn add_doc_code_suggestions(core: &mut CoreM<'_>, decl: Name, _stx: Syntax) -> R
     )?;
     scoped_add(
         core,
-        lean_calls::lean::elab::doc_string::CODE_SUGGESTION_EXT
+        crate::lean_globals::lean::elab::doc_string::CODE_SUGGESTION_EXT
             .get()
             .clone(),
         n.into_obj(),
@@ -327,7 +327,7 @@ fn add_doc_role(core: &mut CoreM<'_>, decl: Name, stx: Syntax) -> R<()> {
     )?;
     scoped_add(
         core,
-        lean_calls::lean::elab::doc_string::DOC_ROLE_EXT
+        crate::lean_globals::lean::elab::doc_string::DOC_ROLE_EXT
             .get()
             .clone(),
         pair(role, w),
@@ -362,7 +362,7 @@ fn add_doc_code_block(core: &mut CoreM<'_>, decl: Name, stx: Syntax) -> R<()> {
     )?;
     scoped_add(
         core,
-        lean_calls::lean::elab::doc_string::DOC_CODE_BLOCK_EXT
+        crate::lean_globals::lean::elab::doc_string::DOC_CODE_BLOCK_EXT
             .get()
             .clone(),
         pair(block, w),
@@ -392,7 +392,7 @@ fn add_doc_code_block_suggestions(core: &mut CoreM<'_>, decl: Name, _stx: Syntax
     )?;
     scoped_add(
         core,
-        lean_calls::lean::elab::doc_string::CODE_BLOCK_SUGGESTION_EXT
+        crate::lean_globals::lean::elab::doc_string::CODE_BLOCK_SUGGESTION_EXT
             .get()
             .clone(),
         n.into_obj(),
@@ -431,7 +431,7 @@ fn add_doc_directive(core: &mut CoreM<'_>, decl: Name, stx: Syntax) -> R<()> {
     )?;
     scoped_add(
         core,
-        lean_calls::lean::elab::doc_string::DOC_DIRECTIVE_EXT
+        crate::lean_globals::lean::elab::doc_string::DOC_DIRECTIVE_EXT
             .get()
             .clone(),
         pair(dir, w),
@@ -466,7 +466,7 @@ fn add_doc_command(core: &mut CoreM<'_>, decl: Name, stx: Syntax) -> R<()> {
     )?;
     scoped_add(
         core,
-        lean_calls::lean::elab::doc_string::DOC_COMMAND_EXT
+        crate::lean_globals::lean::elab::doc_string::DOC_COMMAND_EXT
             .get()
             .clone(),
         pair(cmd, w),
@@ -490,7 +490,7 @@ fn add_builtin_doc_command(core: &mut CoreM<'_>, decl: Name, stx: Syntax) -> R<(
 fn add_doc_inline_md(core: &mut CoreM<'_>, decl: Name, _stx: Syntax) -> R<()> {
     check_meta(core, &decl, "inline Markdown renderer")?;
     let (key, w) = md_renderer_wrapper(core, &decl, true)?;
-    let ext = lean_calls::lean::doc_string::markdown::DOC_INLINE_MD_EXT
+    let ext = slean_parser::lean_globals::lean::doc_string::markdown::DOC_INLINE_MD_EXT
         .get()
         .clone();
     persistent_add(
@@ -516,7 +516,7 @@ fn add_builtin_doc_inline_md(core: &mut CoreM<'_>, decl: Name, _stx: Syntax) -> 
 fn add_doc_block_md(core: &mut CoreM<'_>, decl: Name, _stx: Syntax) -> R<()> {
     check_meta(core, &decl, "block Markdown renderer")?;
     let (key, w) = md_renderer_wrapper(core, &decl, false)?;
-    let ext = lean_calls::lean::doc_string::markdown::DOC_BLOCK_MD_EXT
+    let ext = slean_parser::lean_globals::lean::doc_string::markdown::DOC_BLOCK_MD_EXT
         .get()
         .clone();
     persistent_add(

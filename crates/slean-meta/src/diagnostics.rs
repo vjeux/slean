@@ -51,7 +51,8 @@ pub fn trace_msg(
 
 /// `diagnostics.threshold.get opts`.
 pub fn threshold(m: &mut MetaM<'_>) -> Nat {
-    let (name, def) = slean_core::rt::imports::nat_option(lc::core_m::THRESHOLD.get());
+    let (name, def) =
+        slean_core::rt::imports::nat_option(slean_env::lean_globals::lean::core_m::THRESHOLD.get());
     let opts = m.options().clone();
     Nat::small(slean_core::rt::options::get_nat(&opts, &name, def))
 }
@@ -121,7 +122,9 @@ pub fn mk_diag_synth_pending_failure(failures: &lean_obj::Obj) -> DiagSummary {
 }
 
 fn empty_summary() -> DiagSummary {
-    lc::meta::diagnostics::DEFAULT.get().clone()
+    crate::lean_globals::lean::meta::diagnostics::DEFAULT
+        .get()
+        .clone()
 }
 
 /// `mkConstWithLevelParams declName`.
@@ -338,7 +341,7 @@ pub fn report_diag(m: &mut MetaM<'_>) -> R<()> {
             let msg = trace_msg(C_DIAG.get(), false, m!("Diagnostics"), msgs);
             slean_core::rt::log::log_info(m, msg)?;
         }
-        let empty = lc::meta::basic::INST_INHABITED_DIAGNOSTICS_DEFAULT
+        let empty = crate::lean_globals::lean::meta::basic::INST_INHABITED_DIAGNOSTICS_DEFAULT
             .get()
             .clone();
         m.state().update(|s| s.with_diag(empty));

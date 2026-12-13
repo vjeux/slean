@@ -183,8 +183,9 @@ pub fn spec_attr_add(
         let prio_stx = lean_calls::init::prelude::get_arg(&stx, &lean_obj::Nat::small(1));
         let prio =
             lean_calls::lean::attributes::get_attr_param_opt_prio(m.inner_mut(), prio_stx.clone())?;
-        let do_ext = lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_SPEC_ATTR.get();
-        let vcgen_ext = lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_SPEC_ATTR_.get();
+        let do_ext = crate::lean_globals::lean::elab::tactic::r#do::attr::SPEC_ATTR_SPEC_ATTR.get();
+        let vcgen_ext =
+            crate::lean_globals::lean::elab::tactic::r#do::attr::SPEC_ATTR_SPEC_ATTR_.get();
         try_catch(
             m,
             |m| {

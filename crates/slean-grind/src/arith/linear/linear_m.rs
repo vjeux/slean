@@ -10,7 +10,6 @@
 
 use crate::handles::{Res, panic_m, report_issue, throw_error};
 use lean_calls::init::data::rat::basic as rat;
-use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
@@ -36,7 +35,11 @@ use slean_core::rt::message::indent_expr;
 const OUT_OF_BOUNDS: &str = "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds";
 
 fn ext_id() -> usize {
-    LINEAR_EXT.get().id().to_small().unwrap_or(usize::MAX)
+    crate::lean_globals::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT
+        .get()
+        .id()
+        .to_small()
+        .unwrap_or(usize::MAX)
 }
 
 /// `get'`: linarith's state in the goal (`linearExt.getState`).

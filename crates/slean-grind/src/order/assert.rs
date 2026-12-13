@@ -661,7 +661,9 @@ pub fn assert_ineq_false(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr, he: Expr) -
         let mut k2 = c.k().neg();
         let eu = get_expr(m, c.u())?;
         let ev = get_expr(m, c.v())?;
-        let refl = lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
+        let refl = slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
+            .get()
+            .clone();
         let mut h = app_n(
             h2,
             [

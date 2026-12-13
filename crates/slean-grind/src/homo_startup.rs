@@ -34,9 +34,6 @@ pub fn init_fn_homo_ext() -> IoResult<Obj> {
 /// other fields their defaults (`finalizeImport := id`, every `.olean` level exporting the entry,
 /// no `entryDecl?`, `trackGen`/`logWrites` false).
 fn register(ext: &str, add_entry: Closure, initial: Obj, export: Closure) -> IoResult<Obj> {
-    use lean_types::lean::scoped_env_extension::{
-        SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
-    };
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         name(&["Lean", "Meta", "Grind", ext]),
         add_entry.into_obj(),
@@ -55,7 +52,7 @@ fn register(ext: &str, add_entry: Closure, initial: Obj, export: Closure) -> IoR
 /// registerSimpleScopedEnvExtension { initial := {}, addEntry := fun s n => s.insert n }`: its
 /// `initFn`.
 pub fn init_fn_homo_source_types_ext() -> IoResult<Obj> {
-    let initial = lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+    let initial = slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
         .get()
         .clone()
         .into_obj();

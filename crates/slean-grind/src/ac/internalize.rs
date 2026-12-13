@@ -9,7 +9,6 @@ use super::util::{
     add_term_op_id, get_op_id_q, get_struct, is_op_q, mk_var, modify_struct_with, run,
 };
 use crate::handles::{Res, config, trace};
-use lean_calls::lean::meta::tactic::grind::ac::types::AC_EXT;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{Nat, Value};
 use lean_types::init::grind::ac::{Expr as AcExpr, ExprView as AcExprView};
@@ -133,7 +132,11 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
         add_term_op_id(m, e.clone())?;
         crate::solver_ext::entry_mark_term(
             m.inner_mut(),
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(AC_EXT.get().clone())),
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+                crate::lean_globals::lean::meta::tactic::grind::ac::types::AC_EXT
+                    .get()
+                    .clone(),
+            )),
             e.clone(),
         )?;
         Ok(())

@@ -126,7 +126,7 @@ pub fn max_rec_depth_error_message() -> LString {
 
 /// `Lean.maxRecDepth`'s name and default.
 pub fn max_rec_depth_option() -> (Name, usize) {
-    nat_option(lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get())
+    nat_option(slean_data::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get())
 }
 
 /// A `Lean.Option Nat`'s name and default.
@@ -229,13 +229,16 @@ pub fn core_cache_default() -> CoreCache {
 /// `(default : MetavarContext)`.
 pub fn metavar_context_default() -> MetavarContext {
     // `Inhabited` has one field, so the instance is represented by its `default`.
-    let inst = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT.get();
+    let inst =
+        slean_data::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT.get();
     MetavarContext::cast_ref(inst.as_obj()).clone()
 }
 
 /// `Lean.LocalContext.empty`.
 pub fn local_context_empty() -> LocalContext {
-    lean_calls::lean::local_context::EMPTY.get().clone()
+    slean_data::lean_globals::lean::local_context::EMPTY
+        .get()
+        .clone()
 }
 
 /// `Lean.stringToMessageData s`.

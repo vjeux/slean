@@ -14,7 +14,6 @@ use crate::goal_types::{
     get_parents, get_root_enode, has_same_type, is_eq_false, is_eqv, is_inconsistent, set_enode,
 };
 use crate::handles::{Res, meta};
-use lean_calls::lean::meta::tactic::grind::types::SOLVER_EXTENSIONS_REF;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Nat, Obj, Value};
@@ -38,7 +37,11 @@ name! {
 
 /// `solverExtensionsRef.get`.
 fn extensions() -> LArray<SolverExtension<Obj>> {
-    match LeanRef::<LArray<SolverExtension<Obj>>>::new(SOLVER_EXTENSIONS_REF.get().clone()) {
+    match LeanRef::<LArray<SolverExtension<Obj>>>::new(
+        crate::lean_globals::lean::meta::tactic::grind::types::SOLVER_EXTENSIONS_REF
+            .get()
+            .clone(),
+    ) {
         Some(r) => r.get(),
         None => LArray::new(),
     }
@@ -503,8 +506,12 @@ fn solver_user_error(msg: &str) -> lean_types::init::system::io_error::Error {
 }
 
 fn solver_extensions_ref() -> LeanRef<LArray<SolverExtension<Obj>>> {
-    LeanRef::<LArray<SolverExtension<Obj>>>::new(SOLVER_EXTENSIONS_REF.get().clone())
-        .expect("solverExtensionsRef: an IO.Ref")
+    LeanRef::<LArray<SolverExtension<Obj>>>::new(
+        crate::lean_globals::lean::meta::tactic::grind::types::SOLVER_EXTENSIONS_REF
+            .get()
+            .clone(),
+    )
+    .expect("solverExtensionsRef: an IO.Ref")
 }
 
 /// `registerSolverExtension mkInitial`: a new solver with Lean's default handlers, appended to the

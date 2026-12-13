@@ -1,7 +1,6 @@
 //! Port of `Lean.Compiler.IR.UnboxResult` (`src/Lean/Compiler/IR/UnboxResult.lean`). The
 //! `[unbox]` attribute's registration (its `initFn`) is Rust too.
 
-use lean_calls::lean::compiler::ir::unbox_result::UNBOX_ATTR;
 use lean_obj::{LString, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
@@ -12,7 +11,11 @@ use lean_types::monad::CoreM;
 
 /// `Lean.IR.UnboxResult.hasUnboxAttr`: `unboxAttr.hasTag env n`.
 pub fn has_unbox_attr(env: LeanEnvironment, n: Name) -> bool {
-    slean_env::attributes::has_tag(UNBOX_ATTR.get(), env, n)
+    slean_env::attributes::has_tag(
+        crate::lean_globals::lean::compiler::ir::unbox_result::UNBOX_ATTR.get(),
+        env,
+        n,
+    )
 }
 
 slean_core::static_name! {

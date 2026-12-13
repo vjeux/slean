@@ -35,9 +35,7 @@ pub fn try_tactic_elab_attribute_unsafe_1() -> Result<Obj, IoError> {
 pub fn init_fn_try_suggestion_extension() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::OptionApi as _;
-    use lean_types::lean::scoped_env_extension::{
-        SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
-    };
+
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         slean_core::rt::names::name(&["Lean", "Elab", "Tactic", "Try", "trySuggestionExtension"]),
         try_suggestion_add_entry().into_obj(),
@@ -180,7 +178,7 @@ pub fn try_suggestion_attr_add(
         TrySuggestionEntry,
         Obj,
     > = lean_obj::Value::from_obj(
-        lean_calls::lean::elab::tactic::r#try::TRY_SUGGESTION_EXTENSION
+        crate::lean_globals::lean::elab::tactic::r#try::TRY_SUGGESTION_EXTENSION
             .get()
             .clone(),
     );

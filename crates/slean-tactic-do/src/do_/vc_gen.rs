@@ -1483,7 +1483,7 @@ pub fn elab_mvcgen_hint(
             lean_obj::LString::new("Try this:"),
             lean_types::Option::none(),
             4,
-            lean_calls::lean::message::NIL.get().clone(),
+            slean_data::lean_globals::lean::message::NIL.get().clone(),
         )?;
         Ok(())
     })
@@ -1906,7 +1906,7 @@ pub fn elab_invariants(
                     lean_obj::LString::new("Try this:"),
                     lean_types::Option::none(),
                     4,
-                    lean_calls::lean::message::NIL.get().clone(),
+                    slean_data::lean_globals::lean::message::NIL.get().clone(),
                 )?;
                 Ok(())
             } else {

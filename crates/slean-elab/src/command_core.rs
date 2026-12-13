@@ -22,7 +22,7 @@ type R<T> = Result<T, Exception>;
 /// `Option.get opts maxRecDepth`.
 fn max_rec_depth_of(opts: &lean_types::lean::data::options::Options) -> Nat {
     use lean_types::lean::data::options::OptionApi as _;
-    let o = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
+    let o = slean_data::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
     let default = o.def_value().to_small().unwrap_or(usize::MAX);
     Nat::from_u64(slean_core::rt::options::get_nat(opts, o.name(), default) as u64)
 }
@@ -60,7 +60,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
     let env = slean_env::environment::kernel_reset_diag_env(s.env().clone());
     let scope: Scope = s.scopes().iter().next().cloned().unwrap_or_else(|| {
         Scope::from_obj(
-            lean_calls::lean::elab::command::scope::INST_INHABITED_SCOPE
+            crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE
                 .get()
                 .clone()
                 .into_obj(),
@@ -73,7 +73,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
     };
     let opts = scope.opts().clone();
     let inherited = LeanRef::<Obj>::new(
-        lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS
+        slean_data::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS
             .get()
             .clone(),
     )
@@ -113,7 +113,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
     let recorded_deps: Obj = slean_version::if_else_ge_4_36!({
         lean_types::lean::core_m::RecordedDeps::mk(
             LArray::new(),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
             LArray::new(),
             Nat::small(0),
             Nat::small(0),
@@ -131,7 +131,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         s.trace_state().clone(),
         lean_types::lean::core_m::Cache::mk(phm_empty(), phm_empty()),
         recorded_deps,
-        lean_calls::lean::message::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
         core_info,
         s.snapshot_tasks().clone(),
     );
@@ -230,10 +230,10 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
     );
     let cmd_state = lean_types::lean::elab::command::State::mk(
         s.env().clone(),
-        lean_calls::lean::message::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
         lean_types::List::from_vec(vec![scope]),
         Value::from_obj(
-            lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+            slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
                 .get()
                 .clone()
                 .into_obj(),

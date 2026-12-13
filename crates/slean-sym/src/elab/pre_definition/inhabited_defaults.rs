@@ -12,7 +12,7 @@ use lean_types::prelude::*;
 
 /// `default : Expr` (`.const `_inhabitedExprDummy []`).
 fn expr_default() -> Expr {
-    lean_calls::lean::expr::INST_INHABITED_EXPR
+    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
         .get()
         .default()
         .clone()
@@ -112,7 +112,7 @@ pub fn guess_lex_basic_measure_default()
         BasicMeasure, BasicMeasureApi as _,
     };
     BasicMeasure::mk(
-        lean_calls::lean::elab::pre_definition::termination_measure::INST_INHABITED_TERMINATION_MEASURE
+        crate::lean_globals::lean::elab::pre_definition::termination_measure::INST_INHABITED_TERMINATION_MEASURE
             .get()
             .default()
             .clone(),

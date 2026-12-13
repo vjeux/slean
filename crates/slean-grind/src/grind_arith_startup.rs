@@ -133,7 +133,7 @@ fn set_methods(
 /// CommRing.check') (checkInv := CommRing.checkInvariants)`: its `initFn` (`mbtc` the default).
 pub fn init_fn_ring_set_methods() -> IoResult {
     set_methods(
-        lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+        crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
             .get()
             .as_obj(),
         ring_internalize(),
@@ -168,7 +168,7 @@ pub fn ring_set_methods_lam_0(
 /// Cutsat.mbtc)`: its `initFn`.
 pub fn init_fn_cutsat_set_methods() -> IoResult {
     set_methods(
-        lean_calls::lean::meta::tactic::grind::arith::cutsat::types::CUTSAT_EXT
+        crate::lean_globals::lean::meta::tactic::grind::arith::cutsat::types::CUTSAT_EXT
             .get()
             .as_obj(),
         lia_internalize(),
@@ -185,7 +185,7 @@ pub fn init_fn_cutsat_set_methods() -> IoResult {
 /// Linear.mbtc)`: its `initFn`.
 pub fn init_fn_linear_set_methods() -> IoResult {
     set_methods(
-        lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT
+        crate::lean_globals::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT
             .get()
             .as_obj(),
         linarith_internalize(),

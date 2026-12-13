@@ -46,7 +46,7 @@ pub fn init_fn_attribute_impl_builder_table_ref() -> Result<Obj, IoError> {
 pub fn init_fn_attribute_extension() -> Result<Obj, IoError> {
     use lean_types::lean::environment::{
         AsyncMode, PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
-        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrCoreApi as _,
     };
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         lean_obj::Shared::new(slean_core::rt::names::name(&["Lean", "attributeExtension"]))
@@ -71,7 +71,7 @@ pub fn init_fn_attribute_extension() -> Result<Obj, IoError> {
 
 /// `AttributeExtension.mkInitial` (Attributes.lean:445): `{ map := ← attributeMapRef.get }`.
 pub fn attribute_extension_mk_initial() -> Result<Obj, IoError> {
-    let r = lean_calls::lean::attributes::ATTRIBUTE_MAP_REF
+    let r = crate::lean_globals::lean::attributes::ATTRIBUTE_MAP_REF
         .get()
         .clone();
     let map = lean_obj::monad::LeanRef::<Obj>::new(r)

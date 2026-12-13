@@ -488,8 +488,12 @@ fn mk_unknown_identifier_message_core(
         lean_types::lean::message::MessageDataContext::mk(
             private_env,
             slean_core::rt::imports::metavar_context_default(),
-            lean_calls::lean::local_context::EMPTY.get().clone(),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::local_context::EMPTY
+                .get()
+                .clone(),
+            slean_data::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone(),
         ),
         slean_data::vocab::message_format::of_const_name_port(decl_hint.clone(), false),
     );
@@ -535,7 +539,7 @@ fn throw_unknown_constant<T>(m: &mut CoreM<'_>, c: &Name) -> Result<T, Exception
     );
     let msg = mk_unknown_identifier_message_core(m, msg, c);
     let msg = lean_types::lean::message::MessageData::tagged(
-        lean_calls::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
+        slean_env::lean_globals::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
             .get()
             .clone(),
         msg,

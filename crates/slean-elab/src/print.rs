@@ -174,10 +174,14 @@ pub fn mk_header(
             attrs.push(s("expose"));
         }
     }
-    if has_tag(lean_calls::lean::def_eq_attrib::DEFEQ_ATTR.get(), &e, id) {
+    if has_tag(
+        slean_meta::lean_globals::lean::def_eq_attrib::DEFEQ_ATTR.get(),
+        &e,
+        id,
+    ) {
         attrs.push(s("defeq"));
     } else if has_tag(
-        lean_calls::lean::def_eq_attrib::BACKWARD_DEFEQ_ATTR.get(),
+        slean_meta::lean_globals::lean::def_eq_attrib::BACKWARD_DEFEQ_ATTR.get(),
         &e,
         id,
     ) {
@@ -481,7 +485,9 @@ fn print_id_with(m: &mut CommandM<'_>, id: &Syntax, sig_only: bool) -> R<()> {
         id.clone(),
         lean_calls::init::prelude::get_id(id),
         false,
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
         lean_types::Option::none(),
     );
     add_completion_info(m, info)?;
@@ -1521,11 +1527,11 @@ fn add_completion_info(
 fn collect_axioms(m: &mut CommandM<'_>, const_name: Name) -> R<LArray<Name>> {
     let act = collect_axioms_at(
         Obj::boxed(0),
-        lean_calls::lean::elab::command::INST_MONAD_COMMAND_ELAB_M
+        crate::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M
             .get()
             .clone()
             .into_obj(),
-        lean_calls::lean::elab::command::INST_MONAD_ENV_COMMAND_ELAB_M
+        crate::lean_globals::lean::elab::command::INST_MONAD_ENV_COMMAND_ELAB_M
             .get()
             .clone()
             .into_obj(),

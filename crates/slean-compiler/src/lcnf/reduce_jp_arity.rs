@@ -167,7 +167,7 @@ pub mod entries {
     pub fn reduce_jp_arity(phase: lean_types::lean::compiler::lcnf::compiler_m::Phase) -> Pass {
         let k = paps::reduce_lam(lean_obj::Obj::boxed(phase as usize));
         lean_calls::lean::compiler::lcnf::pass_manager::with_purity_check(
-            lean_calls::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
+            crate::lean_globals::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
             phase as u8,
             lean_types::lean::compiler::lcnf::basic::Purity::Pure as u8,
             k.into_obj(),

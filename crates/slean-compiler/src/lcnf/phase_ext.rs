@@ -5,7 +5,6 @@
 //! EnvExtension port keys `getState`) and does the extension access itself with recording off, so
 //! the whole-extension access underneath is not recorded.
 
-use lean_calls::lean::compiler::lcnf::phase_ext::{BASE_EXT, IMPURE_EXT, IMPURE_SIG_EXT, MONO_EXT};
 use lean_containers::phash_map::PersistentHashMapExt as _;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Name;
@@ -43,7 +42,7 @@ fn persistent_fp(ext: &Obj) -> Fp {
 
 /// `impureExt`'s recording key: the name of the `EnvExtension` it is.
 fn impure_fp() -> Fp {
-    let ext = IMPURE_EXT
+    let ext = crate::lean_globals::lean::compiler::lcnf::phase_ext::IMPURE_EXT
         .get()
         .as_obj()
         .downcast::<environment::kinds::EnvExtension<Obj>>()
@@ -240,7 +239,9 @@ pub fn get_base_decl(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LOption<D
     Ok(get_decl_core(
         Purity::Pure,
         m.env(),
-        BASE_EXT.get().as_obj(),
+        crate::lean_globals::lean::compiler::lcnf::phase_ext::BASE_EXT
+            .get()
+            .as_obj(),
         decl_name,
     ))
 }
@@ -251,7 +252,9 @@ pub fn get_mono_decl(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LOption<D
     Ok(get_decl_core(
         Purity::Pure,
         m.env(),
-        MONO_EXT.get().as_obj(),
+        crate::lean_globals::lean::compiler::lcnf::phase_ext::MONO_EXT
+            .get()
+            .as_obj(),
         decl_name,
     ))
 }
@@ -262,7 +265,9 @@ pub fn get_impure_signature(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LO
     Ok(get_sig_core(
         Purity::Impure,
         m.env(),
-        IMPURE_SIG_EXT.get().as_obj(),
+        crate::lean_globals::lean::compiler::lcnf::phase_ext::IMPURE_SIG_EXT
+            .get()
+            .as_obj(),
         decl_name,
     ))
 }
@@ -288,7 +293,12 @@ fn local_state(env: &LeanEnvironment, ext: Option<&Obj>) -> DeclExtState {
             )
         }
         None => {
-            let e = environment::EnvExtension::<Obj>::from_obj(IMPURE_EXT.get().as_obj().clone());
+            let e = environment::EnvExtension::<Obj>::from_obj(
+                crate::lean_globals::lean::compiler::lcnf::phase_ext::IMPURE_EXT
+                    .get()
+                    .as_obj()
+                    .clone(),
+            );
             slean_env::environment::get_state_unsafe(
                 &inst,
                 &e,
@@ -337,16 +347,38 @@ pub fn get_local_decl_at(
     use slean_core::rt::core_m::CoreOps as _;
     keyed::read_lazy(
         || match phase {
-            Phase::Base => persistent_fp(BASE_EXT.get().as_obj()),
-            Phase::Mono => persistent_fp(MONO_EXT.get().as_obj()),
+            Phase::Base => persistent_fp(
+                crate::lean_globals::lean::compiler::lcnf::phase_ext::BASE_EXT
+                    .get()
+                    .as_obj(),
+            ),
+            Phase::Mono => persistent_fp(
+                crate::lean_globals::lean::compiler::lcnf::phase_ext::MONO_EXT
+                    .get()
+                    .as_obj(),
+            ),
             Phase::Impure => impure_fp(),
         },
         decl_name,
     );
     let env = m.inner().env();
     let state = match phase {
-        Phase::Base => local_state(&env, Some(BASE_EXT.get().as_obj())),
-        Phase::Mono => local_state(&env, Some(MONO_EXT.get().as_obj())),
+        Phase::Base => local_state(
+            &env,
+            Some(
+                crate::lean_globals::lean::compiler::lcnf::phase_ext::BASE_EXT
+                    .get()
+                    .as_obj(),
+            ),
+        ),
+        Phase::Mono => local_state(
+            &env,
+            Some(
+                crate::lean_globals::lean::compiler::lcnf::phase_ext::MONO_EXT
+                    .get()
+                    .as_obj(),
+            ),
+        ),
         Phase::Impure => local_state(&env, None),
     };
     Ok(find_local(&state, decl_name))
@@ -392,19 +424,37 @@ fn record_save(phase: Phase, decl: &Decl) {
     let name = decl_name(decl);
     match phase {
         Phase::Base => keyed::write_lazy(
-            || persistent_fp(BASE_EXT.get().as_obj()),
+            || {
+                persistent_fp(
+                    crate::lean_globals::lean::compiler::lcnf::phase_ext::BASE_EXT
+                        .get()
+                        .as_obj(),
+                )
+            },
             name,
             decl.as_obj(),
         ),
         Phase::Mono => keyed::write_lazy(
-            || persistent_fp(MONO_EXT.get().as_obj()),
+            || {
+                persistent_fp(
+                    crate::lean_globals::lean::compiler::lcnf::phase_ext::MONO_EXT
+                        .get()
+                        .as_obj(),
+                )
+            },
             name,
             decl.as_obj(),
         ),
         Phase::Impure => {
             keyed::write_lazy(impure_fp, name, decl.as_obj());
             keyed::write_lazy(
-                || persistent_fp(IMPURE_SIG_EXT.get().as_obj()),
+                || {
+                    persistent_fp(
+                        crate::lean_globals::lean::compiler::lcnf::phase_ext::IMPURE_SIG_EXT
+                            .get()
+                            .as_obj(),
+                    )
+                },
                 name,
                 decl.to_signature().as_obj(),
             );
@@ -433,15 +483,32 @@ fn add_entry(ext: &Obj, env: LeanEnvironment, entry: Obj) -> LeanEnvironment {
 /// callers record the key they write, [`record_save`]).
 fn save_core(phase: Phase, env: LeanEnvironment, decl: Decl) -> LeanEnvironment {
     unrecorded(|| match phase {
-        Phase::Base => add_entry(BASE_EXT.get().as_obj(), env, decl.into_obj()),
-        Phase::Mono => add_entry(MONO_EXT.get().as_obj(), env, decl.into_obj()),
+        Phase::Base => add_entry(
+            crate::lean_globals::lean::compiler::lcnf::phase_ext::BASE_EXT
+                .get()
+                .as_obj(),
+            env,
+            decl.into_obj(),
+        ),
+        Phase::Mono => add_entry(
+            crate::lean_globals::lean::compiler::lcnf::phase_ext::MONO_EXT
+                .get()
+                .as_obj(),
+            env,
+            decl.into_obj(),
+        ),
         Phase::Impure => {
             use lean_types::lean::environment::EnvExtensionApi as _;
             // `impureExt.modifyState env (fun s => s.insert decl.name decl)` (its defaults: the
             // extension's asyncMode, no asyncDecl, bumpGen, `log := .missing`), then
             // `impureSigExt.addEntry env decl.toSignature`.
             let sig = decl.to_signature().clone();
-            let e = environment::EnvExtension::<Obj>::from_obj(IMPURE_EXT.get().as_obj().clone());
+            let e = environment::EnvExtension::<Obj>::from_obj(
+                crate::lean_globals::lean::compiler::lcnf::phase_ext::IMPURE_EXT
+                    .get()
+                    .as_obj()
+                    .clone(),
+            );
             let async_mode = e.async_mode().clone();
             let insert = lean_obj::closure::Closure::from_fn_with(
                 vec![decl.into_obj()],
@@ -463,7 +530,13 @@ fn save_core(phase: Phase, env: LeanEnvironment, decl: Decl) -> LeanEnvironment 
                 true,
                 lean_types::compat::write_log_missing(),
             );
-            add_entry(IMPURE_SIG_EXT.get().as_obj(), env, sig.into_obj())
+            add_entry(
+                crate::lean_globals::lean::compiler::lcnf::phase_ext::IMPURE_SIG_EXT
+                    .get()
+                    .as_obj(),
+                env,
+                sig.into_obj(),
+            )
         }
     })
 }
@@ -763,7 +836,12 @@ pub fn get_local_impure_decls(m: &mut CoreM<'_>) -> CoreResult<lean_obj::LArray<
     use lean_containers::phash_map::PersistentHashMapExt as _;
     use lean_types::lean::environment::EnvExtensionApi as _;
     use slean_core::rt::core_m::CoreOps as _;
-    let e = environment::EnvExtension::<Obj>::from_obj(IMPURE_EXT.get().as_obj().clone());
+    let e = environment::EnvExtension::<Obj>::from_obj(
+        crate::lean_globals::lean::compiler::lcnf::phase_ext::IMPURE_EXT
+            .get()
+            .as_obj()
+            .clone(),
+    );
     let inst = empty_state_inst();
     let st = slean_env::environment::get_state_unsafe(
         &inst,

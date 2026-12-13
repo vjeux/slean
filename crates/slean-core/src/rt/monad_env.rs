@@ -66,7 +66,9 @@ pub fn mk_unknown_identifier_message_core(
             private_env,
             super::imports::metavar_context_default(),
             super::imports::local_context_empty(),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone(),
         ),
         slean_data::vocab::message_format::of_const_name_port(hint.clone(), false),
     );
@@ -413,7 +415,9 @@ pub fn throw_abort_command<T>() -> CoreResult<T> {
         lean_calls::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
             .get()
             .clone(),
-        lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::kv_map::EMPTY
+            .get()
+            .clone(),
     ))
 }
 

@@ -213,7 +213,7 @@ pub fn rewrite_rules_run(m: &mut PreProcessM<'_>) -> Res<bool> {
     use lean_containers::HashMapExt;
     let bv_thms = crate::simp::theorems::sym_simp_extension_get_theorems(
         slean_core::rt::trace::MetaStack::meta_m_mut(m).inner_mut(),
-        lean_calls::lean::meta::tactic::bv_decide::attr::BV_NORMALIZE_EXT.get(),
+        crate::lean_globals::lean::meta::tactic::bv_decide::attr::BV_NORMALIZE_EXT.get(),
     )?;
     let cfg = m.ctx().config().clone();
     let simp_config = Config::mk(cfg.max_steps().clone(), Nat::small(2));
@@ -324,7 +324,7 @@ pub fn rewrite_rules_pass() -> lean_types::lean::meta::tactic::bv_decide::normal
     use lean_types::init::prelude::NameApi;
     use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{Pass, PassApi};
     let run = rewrite_rules_run_pap(
-        lean_calls::lean::meta::tactic::bv_decide::attr::BV_NORMALIZE_EXT
+        crate::lean_globals::lean::meta::tactic::bv_decide::attr::BV_NORMALIZE_EXT
             .get()
             .clone(),
         rewrite_rules_lam_1().into_obj(),

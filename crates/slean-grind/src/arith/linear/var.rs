@@ -10,7 +10,6 @@
 
 use super::linear_m::{get_one, get_struct, modify_struct_with, set_term_struct_id};
 use crate::handles::{Res, panic_m, throw_error};
-use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
 use lean_containers::TreeSetExt;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{Int, Nat, Value};
@@ -83,7 +82,11 @@ pub fn mk_var(m: &mut LinearM<'_>, e: Expr, mark: bool) -> Res<Nat> {
     if mark {
         crate::solver_ext::entry_mark_term(
             m.inner_mut(),
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(LINEAR_EXT.get().clone())),
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+                crate::lean_globals::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT
+                    .get()
+                    .clone(),
+            )),
             e,
         )?;
     }

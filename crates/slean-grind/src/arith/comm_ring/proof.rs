@@ -131,7 +131,9 @@ fn cnst0(n: &Name) -> Expr {
 }
 
 fn refl_true() -> Expr {
-    lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone()
+    slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
+        .get()
+        .clone()
 }
 
 fn i2e(k: &Int) -> Expr {

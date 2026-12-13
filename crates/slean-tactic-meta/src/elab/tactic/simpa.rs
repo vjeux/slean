@@ -30,7 +30,6 @@ use slean_tactic::runtime::{TacticOps, TacticResult};
 use slean_tactic::syntax;
 
 use crate::quote::{atom, info, node, null_node, tsyntax};
-use lean_calls::lean::elab::tactic::simpa as orig;
 
 slean_sym::name! {
     SIMPA = "Lean.Parser.Tactic.simpa",
@@ -65,7 +64,10 @@ lean_obj::import! {
 
 /// `getLinterUnnecessarySimpa o`.
 pub fn get_linter_unnecessary_simpa(o: &lean_types::lean::linter::init::LinterOptions) -> bool {
-    slean_linter::entries::get_linter_value(orig::UNNECESSARY_SIMPA.get(), o)
+    slean_linter::entries::get_linter_value(
+        crate::lean_globals::lean::elab::tactic::simpa::UNNECESSARY_SIMPA.get(),
+        o,
+    )
 }
 
 /// `{ suggestion := tac }` (the `TSyntax` coercion).
@@ -108,7 +110,14 @@ fn log_unnecessary_simpa(
     }
     {
         use lean_types::lean::data::options::OptionApi as _;
-        slean_tactic::lint::log_lint(meta(t), orig::UNNECESSARY_SIMPA.get().name(), r#ref, msg)
+        slean_tactic::lint::log_lint(
+            meta(t),
+            crate::lean_globals::lean::elab::tactic::simpa::UNNECESSARY_SIMPA
+                .get()
+                .name(),
+            r#ref,
+            msg,
+        )
     }
 }
 
@@ -348,7 +357,7 @@ fn with_simp_diagnostics(
 
 /// `{} : Simp.Stats`.
 fn empty_stats() -> Stats {
-    lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+    slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
         .get()
         .clone()
 }
@@ -473,7 +482,7 @@ fn eval_simpa_body(
             &lean_obj::LString::new("Try this:"),
             lean_types::Option::none(),
             DiffGranularity::None,
-            lean_calls::lean::message::NIL.get().clone(),
+            slean_data::lean_globals::lean::message::NIL.get().clone(),
         )?;
     }
     Ok(stats.diag().clone())

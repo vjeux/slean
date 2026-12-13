@@ -335,7 +335,7 @@ fn has_type_simple_msg(
 ) -> slean_core::rt::message::MessageData {
     let trailing = match trailing {
         Some(t) => compose(s2m("\n"), t.clone()),
-        None => lc::message::NIL.get().clone(),
+        None => slean_data::lean_globals::lean::message::NIL.get().clone(),
     };
     let msg = compose(
         s2m("has type"),
@@ -478,7 +478,7 @@ pub fn mk_unfold_axioms_note(
     use lean_types::lean::meta::basic::{DiagnosticsApi as _, StateApi as _};
     let env = m.env();
     if !slean_env::environment::header(&env).is_module() {
-        return Ok(lc::message::NIL.get().clone());
+        return Ok(slean_data::lean_globals::lean::message::NIL.get().clone());
     }
     let orig_diag = m.with_state(|s: &lean_types::lean::meta::basic::State| s.diag().clone());
     let r = (|| -> MetaResult<Option<slean_core::rt::message::MessageData>> {
@@ -549,7 +549,7 @@ pub fn mk_unfold_axioms_note(
     })();
     m.state()
         .update(|s: lean_types::lean::meta::basic::State| s.with_diag(orig_diag));
-    Ok(r?.unwrap_or_else(|| lc::message::NIL.get().clone()))
+    Ok(r?.unwrap_or_else(|| slean_data::lean_globals::lean::message::NIL.get().clone()))
 }
 
 /// `DeclarationLocation`'s derived `DecidableEq` (module, then the range's positions).
@@ -958,10 +958,12 @@ pub mod exports {
                 "PANIC at Lean.Meta.throwLetTypeMismatchMessage Lean.Meta.Check:199:9: unreachable code has been reached",
             ),
         );
-        Err(lc::exception::INST_INHABITED_EXCEPTION
-            .get()
-            .default()
-            .clone())
+        Err(
+            slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+                .get()
+                .default()
+                .clone(),
+        )
     }
 
     /// `checkWithKernel e`.

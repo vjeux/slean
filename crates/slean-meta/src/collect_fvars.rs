@@ -8,7 +8,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_containers::TreeSetExt as _;
 use lean_containers::name::quick_cmp;
 use lean_obj::LArray;
@@ -97,7 +96,9 @@ pub mod exports {
         let mut taken = None;
         m.state().update(|s| {
             taken = Some(s);
-            lc::util::collect_f_vars::DEFAULT.get().clone()
+            slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
+                .get()
+                .clone()
         });
         taken.unwrap_or_else(|| unreachable!())
     }

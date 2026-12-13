@@ -227,7 +227,7 @@ pub fn decls_of_names(
 ) -> Res<lean_types::lean::meta::sym::d_simp::rewrite::Decls> {
     use lean_containers::TreeSetExt;
     use lean_types::lean::meta::sym::d_simp::rewrite::{Decls, DeclsApi};
-    let thms = lean_calls::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
+    let thms = crate::lean_globals::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
         .get()
         .clone();
     let mut decls = Decls::mk(

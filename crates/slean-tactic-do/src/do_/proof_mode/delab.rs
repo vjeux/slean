@@ -25,10 +25,12 @@ type R<T> = Result<T, Exception>;
 /// `failure`: the delaborator's `throw (Exception.internal delabFailureId)`.
 fn failure<T>() -> R<T> {
     Err(Exception::internal(
-        lean_calls::lean::pretty_printer::delaborator::basic::DELAB_FAILURE_ID
+        slean_pp::lean_globals::lean::pretty_printer::delaborator::basic::DELAB_FAILURE_ID
             .get()
             .clone(),
-        lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::kv_map::EMPTY
+            .get()
+            .clone(),
     ))
 }
 

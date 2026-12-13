@@ -42,21 +42,29 @@ fn run_action<H: lean_obj::monad::MonadHandle, T: Value>(m: &mut H, act: Obj) ->
 
 /// `getLinterOptions` at `CommandElabM`.
 fn get_linter_options(m: &mut CommandM<'_>) -> R<LinterOptions> {
-    use lean_calls::lean::elab::command as cmd;
     let act = crate::init::generic_entries::get_linter_options(
-        cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
-        cmd::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
-        cmd::INST_MONAD_ENV_COMMAND_ELAB_M.get().clone(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_OPTIONS_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_ENV_COMMAND_ELAB_M
+            .get()
+            .clone(),
     );
     run_action(m, act)
 }
 
 /// `getInfoTrees` at `CommandElabM`.
 fn get_info_trees(m: &mut CommandM<'_>) -> R<PersistentArray<InfoTree>> {
-    use lean_calls::lean::elab::command as cmd;
     let act = slean_elab::info_tree::main::get_info_trees_entry(
-        cmd::INST_MONAD_INFO_TREE_COMMAND_ELAB_M.get().clone(),
-        cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_INFO_TREE_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M
+            .get()
+            .clone(),
     );
     run_action(m, act)
 }
@@ -258,11 +266,10 @@ pub fn unused_instances_msg(decl_name: Name, params: &[Obj]) -> MessageData {
         }),
     );
     let m0 = MessageData::compose(m0, s(":"));
-    let list = items
-        .into_iter()
-        .fold(lean_calls::lean::message::NIL.get().clone(), |acc, x| {
-            MessageData::compose(acc, MessageData::compose(s("\n  • "), x))
-        });
+    let list = items.into_iter().fold(
+        slean_data::lean_globals::lean::message::NIL.get().clone(),
+        |acc, x| MessageData::compose(acc, MessageData::compose(s("\n  • "), x)),
+    );
     MessageData::compose(m0, list)
 }
 

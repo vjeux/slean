@@ -71,9 +71,6 @@ fn register_simple(
     to_array: Closure,
     inhabited: Obj,
 ) -> Result<Obj, IoError> {
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         ext_name,
@@ -260,7 +257,7 @@ pub fn attr_validate(m: &mut CoreM<'_>, decl_name: Obj) -> CoreResult<Obj> {
         );
         return slean_core::rt::monad_env::throw_error(m, msg);
     }
-    let ext = lean_calls::lean::library_suggestions::basic::LIBRARY_SUGGESTIONS_EXT
+    let ext = crate::lean_globals::lean::library_suggestions::basic::LIBRARY_SUGGESTIONS_EXT
         .get()
         .clone();
     m.modify_env(|env| add_entry(ext, env, &decl_name));

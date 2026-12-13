@@ -330,8 +330,20 @@ pub fn elab_check_assertions(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResul
         return Ok(());
     }
     let all_mods = slean_env::environment::all_imported_module_names(&env);
-    let check = || text(lean_calls::lean::util::trace::CHECK_EMOJI.get().as_str());
-    let cross = || text(lean_calls::lean::util::trace::CROSS_EMOJI.get().as_str());
+    let check = || {
+        text(
+            slean_data::lean_globals::lean::util::trace::CHECK_EMOJI
+                .get()
+                .as_str(),
+        )
+    };
+    let cross = || {
+        text(
+            slean_data::lean_globals::lean::util::trace::CROSS_EMOJI
+                .get()
+                .as_str(),
+        )
+    };
     let mut msgs: Vec<MessageData> = vec![text("")];
     let mut all_exist = true;
     for d in &entries {

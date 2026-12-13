@@ -400,7 +400,9 @@ fn get_bang(a: &[Expr], i: usize) -> Expr {
     match a.get(i) {
         Some(e) => e.clone(),
         None => {
-            let inst = lean_calls::lean::expr::INST_INHABITED_EXPR.get().clone();
+            let inst = slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
+                .get()
+                .clone();
             let msg =
                 lean_obj::LString::new("PANIC at Array.get! Init.GetElem: index out of bounds");
             lean_calls::init::prelude::panic_core(&inst, msg)
@@ -690,7 +692,11 @@ fn annotate_bool_at(m: &mut MetaM<'_>, st: &mut AState, n: Name, pos: &Nat) -> R
         .annotations
         .get(nat_cmp, pos)
         .cloned()
-        .unwrap_or_else(|| lean_calls::lean::data::options::EMPTY.get().clone());
+        .unwrap_or_else(|| {
+            slean_data::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone()
+        });
     let opts = slean_data::data::options::insert(opts, n.clone(), DataValue::of_bool(true));
     let cls = name(&["pp", "analyze", "annotate"]);
     let text = format!(
@@ -1576,7 +1582,9 @@ pub mod analyze_m_entries {
         if !m.ctx().knows_type() {
             return Err(lean_types::lean::exception::Exception::internal(
                 ANALYZE_FAILURE_ID.get().clone(),
-                lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+                slean_data::lean_globals::lean::data::kv_map::EMPTY
+                    .get()
+                    .clone(),
             ));
         }
         Ok(())

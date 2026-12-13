@@ -14,7 +14,6 @@ use super::types::{
 use crate::handles::{Res, config, report_issue, sym, throw_error};
 use lean_calls::lean::meta::sym::canon::sym_canon;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT;
 use lean_containers::{PersistentHashMapExt, TreeSetExt};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::Poly;
@@ -37,7 +36,11 @@ name! {
 }
 
 fn ext_id() -> usize {
-    RING_EXT.get().id().to_small().unwrap_or(usize::MAX)
+    crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+        .get()
+        .id()
+        .to_small()
+        .unwrap_or(usize::MAX)
 }
 
 /// `get'`: the ring solver's state in the goal.

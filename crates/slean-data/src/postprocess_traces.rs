@@ -684,7 +684,10 @@ fn internal_exception(
     id: lean_types::lean::internal_exception_id::InternalExceptionId,
 ) -> Exception {
     use lean_types::lean::exception::ExceptionApi as _;
-    Exception::internal(id, lean_calls::lean::data::kv_map::EMPTY.get().clone())
+    Exception::internal(
+        id,
+        crate::lean_globals::lean::data::kv_map::EMPTY.get().clone(),
+    )
 }
 
 /// `Exception.internal abortTermExceptionId`: what `throwAbortTerm` throws.
@@ -805,7 +808,7 @@ pub fn run_and_collect_messages(m: &mut CommandM<'_>, cmd: Syntax) -> CoreResult
     use lean_types::lean::language::basic::{
         DiagnosticsApi as _, SnapshotApi as _, SnapshotTaskApi as _,
     };
-    let empty = || lean_calls::lean::message::EMPTY.get().clone();
+    let empty = || crate::lean_globals::lean::message::EMPTY.get().clone();
     let saved = m.with_state(|s| s.messages().clone());
     let saved_trees = m.with_state(|s| s.info_state().trees().clone());
     m.state().update(|s| s.with_messages(empty()));

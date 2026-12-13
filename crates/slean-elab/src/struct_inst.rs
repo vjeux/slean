@@ -1438,9 +1438,10 @@ pub fn elab_struct_inst_view(
                 },
             ));
             use lean_types::lean::message::MessageDataApi as _;
-            let inst = lean_calls::lean::elab::struct_inst::INST_TO_MESSAGE_DATA_EXPANDED_FIELD
-                .get()
-                .clone();
+            let inst =
+                crate::lean_globals::lean::elab::struct_inst::INST_TO_MESSAGE_DATA_EXPANDED_FIELD
+                    .get()
+                    .clone();
             use lean_types::lean::message::ToMessageDataApi as _;
             let to_msg = Closure::cast_ref(inst.to_message_data()).clone();
             let items: Vec<MessageData> = list
@@ -1715,7 +1716,7 @@ pub fn pending_field_val_bang(f: &lean_types::lean::elab::struct_inst::PendingFi
                 &lean_obj::LString::new("PendingField has no value"),
             );
             lean_calls::init::prelude::panic_core(
-                lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                 msg,
             )
         }
@@ -1884,7 +1885,7 @@ fn name_map_get_bang(map: &Obj, k: &Name) -> Expr {
                 &lean_obj::LString::new("Key is not present in map"),
             );
             lean_calls::init::prelude::panic_core(
-                lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                 msg,
             )
         }
@@ -1965,7 +1966,7 @@ pub fn get_parent_struct_type_q(
                         );
                         proj = {
                             use lean_types::init::prelude::InhabitedApi as _;
-                            lean_calls::lean::expr::INST_INHABITED_EXPR
+                            slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                                 .get()
                                 .default()
                                 .clone()

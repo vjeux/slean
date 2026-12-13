@@ -531,7 +531,7 @@ pub fn get_norm_theorems(
     m: &mut MetaM<'_>,
 ) -> Res<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> {
     use lean_calls::lean::meta::tactic::simp::simp_theorems as st;
-    let ext = lean_calls::lean::meta::tactic::grind::attr::NORM_EXT
+    let ext = crate::lean_globals::lean::meta::tactic::grind::attr::NORM_EXT
         .get()
         .clone();
     let mut thms = st::get_theorems(m.inner_mut(), &ext)?;
@@ -667,7 +667,9 @@ pub fn get_simp_context(
         cfg,
         lean_obj::LArray::from_vec(vec![thms]),
         congr,
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
     )
 }
 
@@ -680,7 +682,7 @@ pub fn register_norm_theorems(
 ) -> Res<()> {
     use lean_obj::Value as _;
     use lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheoremsApi as _;
-    let norm_ext = lean_calls::lean::meta::tactic::grind::attr::NORM_EXT.get();
+    let norm_ext = crate::lean_globals::lean::meta::tactic::grind::attr::NORM_EXT.get();
     let thms =
         lean_calls::lean::meta::tactic::simp::simp_theorems::get_theorems(m.inner_mut(), norm_ext)?;
     // `thms.lemmaNames.isEmpty`: the set's map's root node has no entries.

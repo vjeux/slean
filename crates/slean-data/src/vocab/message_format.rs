@@ -70,7 +70,7 @@ pub fn mk_pp_context(n_ctx: &NamingContext, ctx: &MessageDataContext) -> PPConte
 /// `MessageData`'s.
 fn dynamic_message(dyn_: &Obj) -> Option<MessageData> {
     let p = Prod::<Name, Obj>::cast_ref(dyn_);
-    let tn = lean_calls::lean::message::INST_TYPE_NAME_MESSAGE_DATA.get();
+    let tn = crate::lean_globals::lean::message::INST_TYPE_NAME_MESSAGE_DATA.get();
     (p.fst() == Name::cast_ref(tn.as_obj())).then(|| MessageData::from_obj(p.snd().clone()))
 }
 
@@ -227,7 +227,7 @@ fn mk_ctx(
     msg: MessageData,
 ) -> MessageData {
     let env = lean_calls::lean::environment::of_kernel_env(env.clone());
-    let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+    let mctx = crate::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
         .get()
         .default()
         .clone();
@@ -402,7 +402,7 @@ pub fn kernel_exception_to_message_data(
 
 /// The `TypeName MessageData` instance's name, the `Dynamic` tag of a lazy message's rendering.
 fn type_name() -> Obj {
-    let tn = lean_calls::lean::message::INST_TYPE_NAME_MESSAGE_DATA.get();
+    let tn = crate::lean_globals::lean::message::INST_TYPE_NAME_MESSAGE_DATA.get();
     Name::cast_ref(tn.as_obj()).clone().into_obj()
 }
 /// `Dynamic.mk msg` for a `MessageData`: the type name paired with the object.

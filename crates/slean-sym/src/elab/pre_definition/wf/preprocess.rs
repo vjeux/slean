@@ -163,7 +163,7 @@ pub fn get_simp_context(
     m: &mut MetaM<'_>,
 ) -> Res<lean_types::lean::meta::tactic::simp::types::Context> {
     use lean_types::init::meta_types::SimpConfigApi;
-    let ext = lean_calls::lean::elab::pre_definition::wf::preprocess::WF_PREPROCESS_SIMP_EXTENSION
+    let ext = crate::lean_globals::lean::elab::pre_definition::wf::preprocess::WF_PREPROCESS_SIMP_EXTENSION
         .get()
         .clone();
     let simp_theorems =
@@ -182,7 +182,9 @@ pub fn get_simp_context(
         config,
         LArray::from_vec(vec![simp_theorems]),
         congr_theorems,
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
     )
 }
 

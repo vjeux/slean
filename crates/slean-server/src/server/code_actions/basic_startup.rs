@@ -51,9 +51,7 @@ lean_obj::import! {
 /// `exportEntriesFnEx?` or `replay?`, `asyncMode := .mainOnly`, `logWrites := false`).
 pub fn init_fn_code_action_provider_ext() -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
+
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         name(&["Lean", "Server", "codeActionProviderExt"]),
@@ -216,7 +214,7 @@ pub fn provider_attr_add_l(
             EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
         };
         let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(
-            lean_calls::lean::server::code_actions::basic::CODE_ACTION_PROVIDER_EXT
+            crate::lean_globals::lean::server::code_actions::basic::CODE_ACTION_PROVIDER_EXT
                 .get()
                 .clone()
                 .into_obj(),
@@ -241,11 +239,10 @@ pub fn provider_attr_add_l(
 /// `builtin_initialize registerLspRequestHandler "textDocument/codeAction" CodeActionParams (Array
 /// CodeAction) handleCodeAction`: its `initFn`.
 pub fn init_fn_code_action_handler() -> Result<(), IoError> {
-    use lean_calls::lean::data::lsp::code_actions as lsp;
     crate::server::requests::register_lsp_request_handler(
         LString::new("textDocument/codeAction"),
         Value::from_obj(
-            lsp::INST_FROM_JSON_CODE_ACTION_PARAMS
+            slean_data::lean_globals::lean::data::lsp::code_actions::INST_FROM_JSON_CODE_ACTION_PARAMS
                 .get()
                 .clone()
                 .into_obj(),
@@ -255,7 +252,7 @@ pub fn init_fn_code_action_handler() -> Result<(), IoError> {
         ),
         Value::from_obj(
             slean_data::data::json_from_to::inst_to_json_array(Value::from_obj(
-                lsp::INST_TO_JSON_CODE_ACTION.get().clone().into_obj(),
+                slean_data::lean_globals::lean::data::lsp::code_actions::INST_TO_JSON_CODE_ACTION.get().clone().into_obj(),
             ))
             .into_obj(),
         ),
@@ -268,12 +265,21 @@ pub fn init_fn_code_action_handler() -> Result<(), IoError> {
 /// `builtin_initialize registerLspRequestHandler "codeAction/resolve" CodeAction CodeAction
 /// handleCodeActionResolve`: its `initFn`.
 pub fn init_fn_code_action_resolve_handler() -> Result<(), IoError> {
-    use lean_calls::lean::data::lsp::code_actions as lsp;
     crate::server::requests::register_lsp_request_handler(
         LString::new("codeAction/resolve"),
-        Value::from_obj(lsp::INST_FROM_JSON_CODE_ACTION.get().clone().into_obj()),
+        Value::from_obj(
+            slean_data::lean_globals::lean::data::lsp::code_actions::INST_FROM_JSON_CODE_ACTION
+                .get()
+                .clone()
+                .into_obj(),
+        ),
         Value::from_obj(super::basic::inst_file_source_code_action().into_obj()),
-        Value::from_obj(lsp::INST_TO_JSON_CODE_ACTION.get().clone().into_obj()),
+        Value::from_obj(
+            slean_data::lean_globals::lean::data::lsp::code_actions::INST_TO_JSON_CODE_ACTION
+                .get()
+                .clone()
+                .into_obj(),
+        ),
         handle_code_action_resolve_pap().into_obj(),
         lean_types::Option::from_option(None),
     )

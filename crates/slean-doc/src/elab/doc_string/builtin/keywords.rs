@@ -6,7 +6,6 @@
 //! `parserDescrNameHasAtomsUnsafe` (`evalConst`) stay compiled.
 
 use crate::elab::doc_string as ds;
-use lean_calls::lean::elab::doc_string::builtin::keywords as c;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::ParserDescr;
 use lean_types::init::prelude::{
@@ -936,7 +935,8 @@ pub fn kw_impl_r(
         }
     }
     use lean_types::lean::elab::doc_string::builtin::keywords::{Atom, AtomApi};
-    let inst = c::INST_TYPE_NAME_ATOM.get();
+    let inst =
+        crate::lean_globals::lean::elab::doc_string::builtin::keywords::INST_TYPE_NAME_ATOM.get();
     let val = ds::dynamic_mk(inst.data(), Atom::mk(k, cat_name).into_obj());
     Ok(ds::Inl::other(
         lean_types::lean::doc_string::extension::ElabInline::custom(val),
@@ -1097,7 +1097,7 @@ pub fn check_kind_exists_r(core: &mut lean_types::monad::CoreM<'_>, d: Obj) -> R
         POSTPONED_KIND = "Lean.Doc.PostponedKind";
     }
     let inst =
-        lean_calls::lean::elab::doc_string::builtin::postponed::INST_TYPE_NAME_POSTPONED_KIND.get();
+        crate::lean_globals::lean::elab::doc_string::builtin::postponed::INST_TYPE_NAME_POSTPONED_KIND.get();
     let Some(v) = ds::dynamic_get(&d, inst.data()) else {
         let msg = m!(
             "internal error: expected a `",
@@ -1229,7 +1229,7 @@ pub fn kw_bang_r(
         }
         DocScopeView::Import { mods } => {
             let mods = mods.clone();
-            let inst = lean_calls::lean::elab::doc_string::builtin::postponed::INST_TYPE_NAME_POSTPONED_KIND.get();
+            let inst = crate::lean_globals::lean::elab::doc_string::builtin::postponed::INST_TYPE_NAME_POSTPONED_KIND.get();
             let id = lean_calls::init::prelude::get_id(of_q.raw());
             let check = ds::dynamic_mk(inst.data(), PostponedKind::mk(id).into_obj());
             let r = ds::get_ref(m);

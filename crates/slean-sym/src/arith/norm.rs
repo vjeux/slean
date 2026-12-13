@@ -86,7 +86,7 @@ pub(crate) fn get_comm_ring(d: &mut NormM<'_>) -> Res<CommRing> {
     let id = id.clone();
     let st = get_arith_state(nsym(d))?;
     Ok(get_bang(st.rings(), &id, || {
-        lean_calls::lean::meta::sym::arith::types::INST_INHABITED_COMM_RING_DEFAULT
+        crate::lean_globals::lean::meta::sym::arith::types::INST_INHABITED_COMM_RING_DEFAULT
             .get()
             .clone()
     }))
@@ -115,7 +115,7 @@ pub(crate) fn get_comm_semiring(d: &mut NormM<'_>) -> Res<CommSemiring> {
     let id = id.clone();
     let st = get_arith_state(nsym(d))?;
     Ok(get_bang(st.semirings(), &id, || {
-        lean_calls::lean::meta::sym::arith::types::INST_INHABITED_COMM_SEMIRING_DEFAULT
+        crate::lean_globals::lean::meta::sym::arith::types::INST_INHABITED_COMM_SEMIRING_DEFAULT
             .get()
             .clone()
     }))
@@ -144,14 +144,14 @@ pub(crate) fn get_ring(d: &mut NormM<'_>) -> Res<Ring> {
     let st = get_arith_state(nsym(d))?;
     match k.view() {
         KindView::CommRing { id } => Ok(get_bang(st.rings(), id, || {
-            lean_calls::lean::meta::sym::arith::types::INST_INHABITED_COMM_RING_DEFAULT
+            crate::lean_globals::lean::meta::sym::arith::types::INST_INHABITED_COMM_RING_DEFAULT
                 .get()
                 .clone()
         })
         .to_ring()
         .clone()),
         KindView::Ring { id } => Ok(get_bang(st.nc_rings(), id, || {
-            lean_calls::lean::meta::sym::arith::types::INST_INHABITED_RING_DEFAULT
+            crate::lean_globals::lean::meta::sym::arith::types::INST_INHABITED_RING_DEFAULT
                 .get()
                 .clone()
         })),
@@ -192,14 +192,14 @@ pub(crate) fn get_semiring(d: &mut NormM<'_>) -> Res<Semiring> {
     let st = get_arith_state(nsym(d))?;
     match k.view() {
         KindView::CommSemiring { id } => Ok(get_bang(st.semirings(), id, || {
-            lean_calls::lean::meta::sym::arith::types::INST_INHABITED_COMM_SEMIRING_DEFAULT
+            crate::lean_globals::lean::meta::sym::arith::types::INST_INHABITED_COMM_SEMIRING_DEFAULT
                 .get()
                 .clone()
         })
         .to_semiring()
         .clone()),
         KindView::Semiring { id } => Ok(get_bang(st.nc_semirings(), id, || {
-            lean_calls::lean::meta::sym::arith::types::INST_INHABITED_SEMIRING_DEFAULT
+            crate::lean_globals::lean::meta::sym::arith::types::INST_INHABITED_SEMIRING_DEFAULT
                 .get()
                 .clone()
         })),
@@ -404,7 +404,7 @@ pub fn is_field_kind(s: &mut SymM<'_>, kind: &Kind) -> Res<bool> {
     };
     let st = get_arith_state(s)?;
     let ring = get_bang(st.rings(), id, || {
-        lean_calls::lean::meta::sym::arith::types::INST_INHABITED_COMM_RING_DEFAULT
+        crate::lean_globals::lean::meta::sym::arith::types::INST_INHABITED_COMM_RING_DEFAULT
             .get()
             .clone()
     });
@@ -533,7 +533,7 @@ pub fn mk_cast_lit_step_q(d: &mut NormM<'_>, kind: &Kind, e: &Expr) -> Res<Optio
                 ring.r#type(),
                 ring.ring_inst(),
                 &a,
-                lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get(),
+                slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE.get(),
             ],
         );
         return Ok(Some((
@@ -1049,7 +1049,7 @@ pub fn normalize_dvd_core(
     let zero = Expr::app(nc, slean_data::vocab::expr::mk_nat_lit(Nat::small(0)));
     let ctx = mk_context(nsym(d).inner_mut(), ring.r#type(), &zero, vars)?;
     let gi = Int::of_nat(&g);
-    let eager = lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
+    let eager = slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
     if c.emod(&gi) != Int::from_i64(0) {
         let h = app(
             cl(DVD_NORM_UNSAT.get(), &[]),
@@ -1726,7 +1726,7 @@ pub fn mk_certificate(
         mk_inv_atoms_ok(&ring, &ctx, &vars, ainvs)
     };
     let ainvs_e = nat_pairs_to_expr(&ainvs_l);
-    let eager = lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
+    let eager = slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
     let (re_e, re2_e) = (of_ring_expr(re.clone()), of_ring_expr(re2));
     let h = if !invs.is_empty() {
         let (field_inst, char_inst) = fc.clone().unwrap_or_else(|| {
@@ -1839,14 +1839,14 @@ pub fn normalize_rel_core(
     let (eq, le) = (0u8, 1u8);
     let kind = get_kind(d);
     let budget = d.ctx().poly_cfg().clone();
-    let eager = lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
+    let eager = slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
     let prop_eq = |a: &Expr, b: &Expr| slean_data::vocab::expr3::mk_prop_eq(a.clone(), b.clone());
     let order = || -> lean_types::lean::meta::sym::arith::types::Order {
         match order_q {
             Some(o) => o.clone(),
             None => {
                 lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-                lean_calls::lean::meta::sym::arith::types::INST_INHABITED_ORDER_DEFAULT
+                crate::lean_globals::lean::meta::sym::arith::types::INST_INHABITED_ORDER_DEFAULT
                     .get()
                     .clone()
             }
@@ -2297,7 +2297,7 @@ fn normalize_rel_core_semiring(
             Some(o) => o.clone(),
             None => {
                 lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-                lean_calls::lean::meta::sym::arith::types::INST_INHABITED_ORDER_DEFAULT
+                crate::lean_globals::lean::meta::sym::arith::types::INST_INHABITED_ORDER_DEFAULT
                     .get()
                     .clone()
             }
@@ -2439,7 +2439,7 @@ fn normalize_rel_core_semiring(
         slean_data::vocab::expr::mk_nat_lit(Nat::small(0)),
     );
     let ctx = mk_context(nsym(d).inner_mut(), &ty, &z, vars)?;
-    let eager = lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
+    let eager = slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
     let mk_term_step = |x: &RingExpr, xc: &RingExpr, ex: &Expr, exc: &Expr| -> Expr {
         mk_expected_prop_hint(
             app(

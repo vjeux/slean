@@ -762,7 +762,9 @@ fn sep_by_splice(p: Parser) -> Parser {
 fn linebreak_sep() -> Parser {
     slean_parser::safe::entries::andthen(
         slean_parser::safe::entries::check_linebreak_before(LString::new("line break")),
-        lean_calls::lean::parser::basic::PUSH_NONE.get().clone(),
+        slean_parser::lean_globals::lean::parser::basic::PUSH_NONE
+            .get()
+            .clone(),
     )
 }
 

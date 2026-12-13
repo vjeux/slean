@@ -4,7 +4,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::Nat;
 use lean_types::expr_data::ExprDataApi as _;
 use slean_core::rt::views::*;
@@ -86,7 +85,7 @@ impl Ac {
                         ctx.clone()
                     }
                     None => {
-                        let cfg = lc::meta::ac_lt::CONFIG.get().clone();
+                        let cfg = crate::lean_globals::lean::meta::ac_lt::CONFIG.get().clone();
                         let ctx = slean_core::rt::core_m::copy_of(m.ctx()).with_keyed_config(cfg);
                         self.simple_ctx.get_or_init(|| ctx).clone()
                     }

@@ -94,7 +94,7 @@ pub fn get_fun_ind_info_for_induct_q(
         .clone();
     let env = slean_core::rt::core_m::CoreOps::env(c);
     let inhabited = lean_types::init::prelude::Inhabited::mk(
-        lean_calls::lean::meta::tactic::fun_ind_info::INST_INHABITED_FUN_IND_INFO_DEFAULT
+        crate::lean_globals::lean::meta::tactic::fun_ind_info::INST_INHABITED_FUN_IND_INFO_DEFAULT
             .get()
             .clone()
             .into_obj(),
@@ -146,7 +146,7 @@ pub fn set_fun_ind_info(c: &mut CoreM<'_>, info: FunIndInfo) -> MetaResult<()> {
         .async_mode()
         .clone();
     let inhabited = lean_types::init::prelude::Inhabited::mk(
-        lean_calls::lean::meta::tactic::fun_ind_info::INST_INHABITED_FUN_IND_INFO_DEFAULT
+        crate::lean_globals::lean::meta::tactic::fun_ind_info::INST_INHABITED_FUN_IND_INFO_DEFAULT
             .get()
             .clone()
             .into_obj(),
@@ -158,10 +158,12 @@ pub fn set_fun_ind_info(c: &mut CoreM<'_>, info: FunIndInfo) -> MetaResult<()> {
             lean_obj::LString::new(text),
         );
         use lean_types::init::prelude::InhabitedApi as _;
-        return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
-            .get()
-            .default()
-            .clone());
+        return Err(
+            slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+                .get()
+                .default()
+                .clone(),
+        );
     }
     c.modify_env(|env| {
         slean_env::env_extension::map_insert(

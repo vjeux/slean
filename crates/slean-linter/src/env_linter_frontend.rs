@@ -129,14 +129,16 @@ fn io_exception(m: &CoreM<'_>, err: lean_types::init::system::io_error::Error) -
 pub(crate) fn add_message_context_partial(m: &CoreM<'_>, msg: MessageData) -> MessageData {
     use lean_types::init::prelude::InhabitedApi as _;
     use lean_types::lean::message::{MessageDataContext, MessageDataContextApi as _};
-    let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+    let mctx = slean_data::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
         .get()
         .default()
         .clone();
     let ctx = MessageDataContext::mk(
         core_env(m),
         mctx,
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
         slean_core::rt::core_m::CoreOps::options(m).clone(),
     );
     MessageData::with_context(ctx, msg)
@@ -182,7 +184,7 @@ fn find_declaration_ranges_q(m: &CoreM<'_>, decl: &Name) -> Option<DeclarationRa
     } else {
         decl.clone()
     };
-    let ext = lean_calls::lean::declaration_range::DECL_RANGE_EXT.get();
+    let ext = slean_env::lean_globals::lean::declaration_range::DECL_RANGE_EXT.get();
     let mode = ext
         .to_persistent_env_extension()
         .to_env_extension()
@@ -564,7 +566,7 @@ pub fn get_env_linters(
 ) -> R<Vec<NamedEnvLinter>> {
     use lean_containers::tree_map::TreeMapExt as _;
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    let ext = lean_calls::lean::linter::env_linter::basic::ENV_LINTER_EXT.get();
+    let ext = crate::lean_globals::lean::linter::env_linter::basic::ENV_LINTER_EXT.get();
     let mode = lean_types::lean::environment::PersistentEnvExtension::<
         lean_obj::Obj,
         lean_obj::Obj,
@@ -639,10 +641,10 @@ pub fn lint_core(
             // `fun _ => act |>.run' Elab.Command.mkMetaContext`.
             let thunk =
                 Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(1, move |c, _| {
-                    let ctx = lean_calls::lean::elab::command::MK_META_CONTEXT
+                    let ctx = slean_elab::lean_globals::lean::elab::command::MK_META_CONTEXT
                         .get()
                         .clone();
-                    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE
+                    let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE
                         .get()
                         .default()
                         .clone();
@@ -906,10 +908,10 @@ pub mod builtin_env_linter_attr {
     /// `MetaM.run' x` (the default context and state).
     pub(crate) fn run_meta<T>(c: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> R<T> {
         use lean_obj::monad::MonadHandle as _;
-        let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        let ctx = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
             .get()
             .clone();
-        let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
             .get()
             .clone();
         let (r, _) = lean_obj::monad::Layer::run(&ctx, st, c.reborrow(), |m2| {
@@ -965,7 +967,9 @@ pub mod builtin_env_linter_attr {
         }
         let info = TermInfo::mk(
             ElabInfo::mk(Name::anonymous(), stx.clone()),
-            lean_calls::lean::local_context::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::local_context::EMPTY
+                .get()
+                .clone(),
             lean_types::Option::none(),
             e,
             false,
@@ -1029,7 +1033,7 @@ pub mod builtin_env_linter_attr {
                 ]),
             );
         }
-        let ext_obj = lean_calls::lean::linter::env_linter::basic::ENV_LINTER_EXT
+        let ext_obj = crate::lean_globals::lean::linter::env_linter::basic::ENV_LINTER_EXT
             .get()
             .clone();
         let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext_obj);

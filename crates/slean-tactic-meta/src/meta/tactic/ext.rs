@@ -15,8 +15,6 @@ use lean_types::lean::meta::tactic::ext::{
 };
 use lean_types::monad::{CoreM, MetaM};
 
-use lean_calls::lean::meta::tactic::ext as orig;
-
 type Res<T> = Result<T, Exception>;
 
 /// `extExtension.getState env`.
@@ -27,10 +25,14 @@ fn ext_state(env: lean_types::lean::environment::LeanEnvironment) -> ExtTheorems
         ExtTheorem,
         ExtTheorem,
         ExtTheorems,
-    >::from_obj(orig::EXT_EXTENSION.get().clone());
+    >::from_obj(
+        crate::lean_globals::lean::meta::tactic::ext::EXT_EXTENSION
+            .get()
+            .clone(),
+    );
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
     slean_core::rt::compat::scoped_ext_get_state(
-        orig::INST_INHABITED_EXT_THEOREMS.get(),
+        crate::lean_globals::lean::meta::tactic::ext::INST_INHABITED_EXT_THEOREMS.get(),
         &ext,
         env,
         &async_mode,

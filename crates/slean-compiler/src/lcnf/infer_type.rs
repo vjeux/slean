@@ -116,7 +116,9 @@ pub fn mk_forall_fvars(
 }
 
 pub(crate) fn empty_lctx() -> LocalContext {
-    lean_calls::lean::local_context::EMPTY.get().clone()
+    slean_data::lean_globals::lean::local_context::EMPTY
+        .get()
+        .clone()
 }
 
 /// `withLocalDecl binderName type binderInfo k` (InferTypeM): a fresh free variable in the local

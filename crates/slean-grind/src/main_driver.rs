@@ -32,7 +32,8 @@ pub(crate) fn ext_state(
     >::from_obj(ext.clone());
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
     slean_core::rt::compat::scoped_ext_get_state(
-        lean_calls::lean::meta::tactic::grind::extension::INST_INHABITED_EXTENSION_STATE.get(),
+        crate::lean_globals::lean::meta::tactic::grind::extension::INST_INHABITED_EXTENSION_STATE
+            .get(),
         &ext,
         env,
         &async_mode,
@@ -43,7 +44,7 @@ pub(crate) fn ext_state(
 /// `getDefaultExtensionState`: the default `[grind]` attribute's state.
 pub fn get_default_extension_state(m: &mut MetaM<'_>) -> Res<ExtensionState> {
     Ok(ext_state(
-        lean_calls::lean::meta::tactic::grind::attr::GRIND_EXT.get(),
+        crate::lean_globals::lean::meta::tactic::grind::attr::GRIND_EXT.get(),
         m.inner().env(),
     ))
 }
@@ -69,7 +70,7 @@ pub fn get_only_extension_state(m: &mut MetaM<'_>) -> Res<ExtensionState> {
 pub fn get_lia_extensions(m: &mut MetaM<'_>) -> Res<LArray<ExtensionState>> {
     let only = get_only_extension_state(m)?;
     let lia = ext_state(
-        lean_calls::lean::meta::tactic::grind::attr::LIA_EXT.get(),
+        crate::lean_globals::lean::meta::tactic::grind::attr::LIA_EXT.get(),
         m.inner().env(),
     );
     Ok(LArray::from_vec(vec![only, lia]))
@@ -225,7 +226,7 @@ pub fn mk_methods(
     use lean_types::lean::meta::tactic::grind::types::Methods;
     use lean_types::prelude::*;
     let builtin: BuiltinPropagators = lean_obj::monad::LeanRef::<BuiltinPropagators>::new(
-        lean_calls::lean::meta::tactic::grind::propagator_attr::BUILTIN_PROPAGATORS_REF
+        crate::lean_globals::lean::meta::tactic::grind::propagator_attr::BUILTIN_PROPAGATORS_REF
             .get()
             .clone(),
     )

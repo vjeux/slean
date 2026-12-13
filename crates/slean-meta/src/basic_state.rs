@@ -45,7 +45,7 @@ pub fn modify_cache(m: &mut MetaM<'_>, f: impl FnOnce(Cache) -> Cache) {
 
 /// `resetCache`: `modifyCache fun _ => {}`.
 pub fn reset_cache(m: &mut MetaM<'_>) {
-    let empty = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+    let empty = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
         .get()
         .clone();
     modify_cache(m, |_| empty);
@@ -380,10 +380,12 @@ pub fn with_restore_or_save_full(
                         "PANIC at Lean.Core.withRestoreOrSaveFull Lean.CoreM:559:4: assertion violation: !( __do_lift._@.Lean.CoreM.805701171._hygCtx._hyg.57.0 ).isRecordingDeps\n    ",
                     ),
                 );
-                return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
-                    .get()
-                    .default()
-                    .clone());
+                return Err(
+                    slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+                        .get()
+                        .default()
+                        .clone(),
+                );
             }
             let core = state.core().clone();
             let to_state = core.to_state().clone();

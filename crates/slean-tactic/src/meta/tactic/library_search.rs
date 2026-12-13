@@ -262,7 +262,7 @@ pub fn mk_heartbeat_check(
 /// `abortSpeculation`.
 pub fn abort_speculation<T>() -> MetaResult<T> {
     Err(Exception::internal(
-        lean_calls::lean::meta::tactic::library_search::ABORT_SPECULATION_ID
+        crate::lean_globals::lean::meta::tactic::library_search::ABORT_SPECULATION_ID
             .get()
             .clone(),
         <lean_types::lean::data::kv_map::KVMap as lean_types::lean::data::kv_map::KVMapApi>::mk(
@@ -279,7 +279,8 @@ pub fn is_abort_speculation(e: &Exception) -> bool {
                 lean_types::lean::internal_exception_id::InternalExceptionIdApi::idx(id),
             ) == calls::nat_to_usize(
                 lean_types::lean::internal_exception_id::InternalExceptionIdApi::idx(
-                    lean_calls::lean::meta::tactic::library_search::ABORT_SPECULATION_ID.get(),
+                    crate::lean_globals::lean::meta::tactic::library_search::ABORT_SPECULATION_ID
+                        .get(),
                 ),
             )
         }
@@ -753,7 +754,7 @@ pub fn try_discharger(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Option<
                     .map_err(Value::into_obj)
                 },
             );
-            let st = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+            let st = slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
                 .get()
                 .clone();
             let r: Prod<List<MVarId>, lean_types::lean::elab::term::term_elab_m::TermState> =

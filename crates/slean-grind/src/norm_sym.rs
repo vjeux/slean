@@ -134,7 +134,7 @@ pub fn mk_norm_sym_theorems(
         pre = slean_sym::simp::theorems::theorems_insert(pre, t);
     }
     let mut dsimp = Decls::mk(
-        lean_calls::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
+        slean_sym::lean_globals::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
             .get()
             .clone(),
         lean_containers::TreeSetExt::empty(),

@@ -38,7 +38,7 @@ pub fn message_method_q(msg: Message) -> LOption<MessageMethod> {
                         .clone(),
                     params_q.clone(),
                 );
-                let inst = lean_calls::lean::data::lsp::extra::INST_FROM_JSON_RPC_CALL_PARAMS
+                let inst = slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_RPC_CALL_PARAMS
                     .get()
                     .clone();
                 if let ExceptView::Ok { a0 } = Except::<LString, Obj>::from_obj(
@@ -136,11 +136,11 @@ pub fn is_msg_allowed_method_q(
     let Some(id) = message_id_q(&msg).get().cloned() else {
         return LOption::none();
     };
-    let beq = lean_calls::lean::data::json_rpc::INST_B_EQ_REQUEST_ID
+    let beq = slean_data::lean_globals::lean::data::json_rpc::INST_B_EQ_REQUEST_ID
         .get()
         .clone()
         .into_obj();
-    let hash = lean_calls::lean::data::json_rpc::INST_HASHABLE_REQUEST_ID
+    let hash = slean_data::lean_globals::lean::data::json_rpc::INST_HASHABLE_REQUEST_ID
         .get()
         .clone()
         .into_obj();

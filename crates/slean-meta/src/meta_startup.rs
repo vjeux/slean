@@ -898,7 +898,7 @@ pub fn instance_attr_erase(
     use lean_types::lean::meta::instances::InstancesApi as _;
     use slean_core::rt::trace::TraceM as _;
     let name = lean_types::init::prelude::Name::from_obj(decl);
-    let ext = lean_calls::lean::meta::instances::INSTANCE_EXTENSION
+    let ext = crate::lean_globals::lean::meta::instances::INSTANCE_EXTENSION
         .get()
         .clone();
     let env = slean_core::rt::core_m::CoreOps::env(c);
@@ -1354,7 +1354,7 @@ fn realize_congr_theorem(
             let kinds = thm.arg_kinds().clone();
             crate::imports::meta_modify_env(m, |env| {
                 slean_core::rt::compat::map_ext_insert(
-                    lean_calls::lean::meta::congr_theorems::CONGR_KINDS_EXT
+                    crate::lean_globals::lean::meta::congr_theorems::CONGR_KINDS_EXT
                         .get()
                         .clone(),
                     env,

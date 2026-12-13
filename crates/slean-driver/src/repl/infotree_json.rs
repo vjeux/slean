@@ -217,7 +217,9 @@ fn goal_state(
     let gs = LArray::<Obj>::from_vec(goals.iter().map(|g| g.clone().into_obj()).collect());
     let r = run_meta_m_in(
         ctx,
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
         vec![mctx.clone().into_obj(), gs.into_obj()],
         |m, caps| {
             use lean_types::lean::meta::basic::StateApi as _;
@@ -295,7 +297,9 @@ pub fn to_json(t: &InfoTree, ctx: Option<ContextInfo>) -> Result<Json, Uncaught>
                             syntax_json(
                                 e.stx(),
                                 &ctx,
-                                &lean_calls::lean::local_context::EMPTY.get().clone(),
+                                &slean_data::lean_globals::lean::local_context::EMPTY
+                                    .get()
+                                    .clone(),
                             ),
                         ),
                     ])
@@ -339,7 +343,9 @@ pub fn to_json(t: &InfoTree, ctx: Option<ContextInfo>) -> Result<Json, Uncaught>
             };
             let r = run_meta_m_in(
                 &ctx,
-                lean_calls::lean::local_context::EMPTY.get().clone(),
+                slean_data::lean_globals::lean::local_context::EMPTY
+                    .get()
+                    .clone(),
                 vec![mvar_id.clone().into_obj()],
                 |m, caps| {
                     slean_meta::pp_goal::exports::pp_goal(m, &MVarId::from_obj(caps[0].clone()))

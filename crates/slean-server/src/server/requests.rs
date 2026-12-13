@@ -19,7 +19,6 @@ use lean_calls::init::prelude as prelude_calls;
 use lean_calls::init::system::io as io_calls;
 
 use lean_calls::lean::data::persistent_hash_map as phm;
-use lean_calls::lean::server::requests as req_calls;
 use lean_obj::closure::{Closure, decode_est_out, est_out};
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Shared, Value};
@@ -267,7 +266,11 @@ pub fn request_m_parse_request_params(
 /// `$/cancelRequest`.
 pub fn request_m_check_cancelled(rc: &RequestContext) -> Result<Obj, RequestError> {
     if request_cancellation_token_was_cancelled_by_cancel_request(rc.cancel_tk()) {
-        return Err(req_calls::REQUEST_CANCELLED.get().clone());
+        return Err(
+            crate::lean_globals::lean::server::requests::REQUEST_CANCELLED
+                .get()
+                .clone(),
+        );
     }
     Ok(Obj::boxed(0))
 }
@@ -493,12 +496,21 @@ pub(crate) fn string_map_insert<V: Value>(
 }
 
 fn request_handlers_ref() -> LeanRef<PersistentHashMap<LString, RequestHandler>> {
-    LeanRef::new(req_calls::REQUEST_HANDLERS.get().clone()).expect("requestHandlers is an IO.Ref")
+    LeanRef::new(
+        crate::lean_globals::lean::server::requests::REQUEST_HANDLERS
+            .get()
+            .clone(),
+    )
+    .expect("requestHandlers is an IO.Ref")
 }
 
 fn stateful_request_handlers_ref() -> LeanRef<PersistentHashMap<LString, StatefulRequestHandler>> {
-    LeanRef::new(req_calls::STATEFUL_REQUEST_HANDLERS.get().clone())
-        .expect("statefulRequestHandlers is an IO.Ref")
+    LeanRef::new(
+        crate::lean_globals::lean::server::requests::STATEFUL_REQUEST_HANDLERS
+            .get()
+            .clone(),
+    )
+    .expect("statefulRequestHandlers is an IO.Ref")
 }
 
 /// `Lean.Server.lookupLspRequestHandler method` (IO).

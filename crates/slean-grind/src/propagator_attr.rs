@@ -49,7 +49,7 @@ pub fn register_builtin_propagator_core(
         )));
     }
     let r = lean_obj::monad::LeanRef::<BuiltinPropagators>::new(
-        lean_calls::lean::meta::tactic::grind::propagator_attr::BUILTIN_PROPAGATORS_REF
+        crate::lean_globals::lean::meta::tactic::grind::propagator_attr::BUILTIN_PROPAGATORS_REF
             .get()
             .clone(),
     )
@@ -200,10 +200,10 @@ pub fn add_builtin(c: &mut CoreM<'_>, propagator_name: Name, stx: &Syntax) -> Re
     }
     .clone();
     let id = arg(2);
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone();
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+    let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, c.reborrow(), |m2| {

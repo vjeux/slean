@@ -252,7 +252,7 @@ pub fn eval_ext(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let g = crate::elab::tactic::basic::get_main_goal(t)?;
     let (used, gs) = ext_core(t.inner_mut(), &g, &pats, depth, true)?;
     let opts = slean_env::core_m_ops::checked_options(t.inner().inner().inner().context());
-    let linter = lean_calls::lean::elab::tactic::r_cases::UNUSED_R_CASES_PATTERN.get();
+    let linter = crate::lean_globals::lean::elab::tactic::r_cases::UNUSED_R_CASES_PATTERN.get();
     if {
         use lean_types::lean::data::options::OptionApi as _;
         slean_core::rt::options::get_bool(&opts, linter.name(), linter.def_value().get())
@@ -451,7 +451,7 @@ pub fn mk_ext_type(
 ) -> MRes<lean_types::lean::expr::Expr> {
     use lean_types::lean::expr::{BinderInfo, Expr};
     let empty = lean_types::lean::local_context::LocalContext::from_obj(
-        lean_calls::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
+        slean_data::lean_globals::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
             .get()
             .clone()
             .into_obj(),
@@ -486,7 +486,7 @@ pub fn mk_ext_iff_type(
 ) -> MRes<lean_types::lean::expr::Expr> {
     use lean_types::lean::expr::Expr;
     let empty = lean_types::lean::local_context::LocalContext::from_obj(
-        lean_calls::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
+        slean_data::lean_globals::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
             .get()
             .clone()
             .into_obj(),
@@ -941,7 +941,7 @@ fn with_empty_lctx<R>(t: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R) ->
     use lean_types::lean::meta::basic::ContextApi as _;
     use slean_meta::term::TermOps as _;
     let empty = lean_types::lean::local_context::LocalContext::from_obj(
-        lean_calls::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
+        slean_data::lean_globals::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
             .get()
             .clone()
             .into_obj(),
@@ -1389,7 +1389,7 @@ pub fn ext_attr_add(
             m,
             k.into_obj(),
             slean_meta::mk_iff::default_term_context(),
-            lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+            slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
                 .get()
                 .clone(),
         )

@@ -68,7 +68,9 @@ fn get_bang(o: &LOption<Expr>) -> Res<Expr> {
 }
 
 fn eager_refl_bool_true() -> Expr {
-    lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone()
+    slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
+        .get()
+        .clone()
 }
 
 /// `mkConst declName [s.u]`.

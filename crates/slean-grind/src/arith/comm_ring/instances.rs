@@ -349,7 +349,7 @@ mod get_var_paps {
 }
 
 fn inst_inhabited_expr() -> Obj {
-    lean_calls::lean::expr::INST_INHABITED_EXPR
+    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
         .get()
         .clone()
         .into_obj()
@@ -449,7 +449,7 @@ pub fn ring_mk_var_core(
     crate::solver_ext::entry_mark_term(
         m.inner_mut(),
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-            lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+            crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
                 .get()
                 .clone(),
         )),
@@ -591,7 +591,7 @@ pub fn entry_mk_var_semiring_lam(
     crate::solver_ext::entry_mark_term(
         m.inner_mut(),
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-            lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+            crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
                 .get()
                 .clone(),
         )),
@@ -629,7 +629,7 @@ pub fn entry_mk_var_nc_ring_lam(
     crate::solver_ext::entry_mark_term(
         m.inner_mut(),
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-            lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+            crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
                 .get()
                 .clone(),
         )),
@@ -667,7 +667,7 @@ pub fn entry_mk_var_nc_semiring_lam(
     crate::solver_ext::entry_mark_term(
         m.inner_mut(),
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-            lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+            crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
                 .get()
                 .clone(),
         )),

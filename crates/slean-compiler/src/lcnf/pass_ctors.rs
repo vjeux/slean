@@ -38,7 +38,7 @@ mod paps {
 /// otherwise, with its panic).
 fn pure_pass(phase: Phase, k: lean_obj::closure::Closure) -> Pass {
     lean_calls::lean::compiler::lcnf::pass_manager::with_purity_check(
-        lean_calls::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
+        crate::lean_globals::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
         phase as u8,
         Purity::Pure as u8,
         k.into_obj(),

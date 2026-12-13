@@ -212,7 +212,9 @@ pub fn add_completion_info(m: &mut TermM<'_>, item: &ConfigItem, struct_name: &N
     if info_enabled(m) && env_contains(m, struct_name) {
         let r = root(item);
         let id = lean_calls::init::prelude::get_id(&r);
-        let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+        let lctx = slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone();
         let info =
             CompletionInfo::field_id(r, lean_types::Option::some(id), lctx, struct_name.clone());
         crate::info_tree::main::add_completion_info(m, info);
@@ -269,7 +271,9 @@ pub fn throw_unsupported_expr<T>() -> R<T> {
     let id = UNSUPPORTED_EXPR_EXCEPTION_ID.get().clone();
     Err(Exception::internal(
         id,
-        lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::kv_map::EMPTY
+            .get()
+            .clone(),
     ))
 }
 
@@ -315,7 +319,12 @@ pub fn throw_unsupported_expr_inst(
 ) -> lean_obj::Obj {
     use lean_types::init::prelude::MonadExceptOfApi as _;
     let id = UNSUPPORTED_EXPR_EXCEPTION_ID.get().clone();
-    let ex = Exception::internal(id, lean_calls::lean::data::kv_map::EMPTY.get().clone());
+    let ex = Exception::internal(
+        id,
+        slean_data::lean_globals::lean::data::kv_map::EMPTY
+            .get()
+            .clone(),
+    );
     lean_obj::closure::Closure::from_obj(inst.throw().clone())
         .apply2(lean_obj::Obj::boxed(0), ex.into_obj())
 }
@@ -764,7 +773,9 @@ pub fn default_on_err(
                 let expr = Expr::app(Expr::app(id, ty.clone()), dummy);
                 let info = TermInfo::mk(
                     ElabInfo::mk(name(&["ConfigEval"]), a0),
-                    lean_calls::lean::local_context::EMPTY.get().clone(),
+                    slean_data::lean_globals::lean::local_context::EMPTY
+                        .get()
+                        .clone(),
                     lean_types::Option::none(),
                     expr,
                     false,
@@ -1101,7 +1112,7 @@ pub mod eval_entries {
 }
 
 fn unsupported_syntax_id() -> usize {
-    let id = lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
+    let id = crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
         .get()
         .clone();
     lean_obj::Nat::from_obj(id.into_obj())
@@ -1126,10 +1137,10 @@ pub fn run_config_elab(
     mx: lean_obj::Obj,
 ) -> R<lean_obj::Obj> {
     use lean_obj::monad::MonadHandle as _;
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone();
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+    let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |m2| {
@@ -1140,7 +1151,7 @@ pub fn run_config_elab(
             0,
             |tm, caps, _| with_save_info_context_at(tm, caps[0].clone()).map_err(|e| e.into_obj()),
         );
-        let tst = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+        let tst = crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
             .get()
             .clone();
         crate::term::term_elab_m::term_elab_m_run_prime(

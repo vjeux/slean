@@ -87,7 +87,7 @@ pub fn repr_elab_block(v: Obj, _prec: &Obj) -> Format {
 /// `instance : Repr VersoModuleDocs`: the snippets, twice under the same field name as Lean
 /// writes them.
 pub fn inst_repr_verso_module_docs() -> Obj {
-    let snippet = lean_calls::lean::doc_string::extension::INST_REPR_SNIPPET
+    let snippet = crate::lean_globals::lean::doc_string::extension::INST_REPR_SNIPPET
         .get()
         .clone()
         .into_obj();

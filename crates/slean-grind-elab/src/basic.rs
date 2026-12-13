@@ -14,7 +14,6 @@ use crate::runtime::{
     throw_error_at, with_core_ctx, with_ctx, with_info_context, with_macro_expansion_info,
     with_mvar_context, with_term_ctx,
 };
-use lean_calls::lean::elab::exception::ABORT_TACTIC_EXCEPTION_ID;
 use lean_obj::closure::Closure;
 use lean_obj::except::{try_catch, try_catch_runtime};
 use lean_obj::monad::{Layer, MonadHandle, ReaderLayer, StateLayer};
@@ -271,13 +270,13 @@ fn eval_grind_tactic_body(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
                 |t| {
                     let env = meta(t).env();
                     let eval_fns: KeyedEntries = slean_env::keyed_decls_attribute::get_entries(
-                        lean_calls::lean::elab::tactic::grind::basic::GRIND_TAC_ELAB_ATTRIBUTE
+                        crate::lean_globals::lean::elab::tactic::grind::basic::GRIND_TAC_ELAB_ATTRIBUTE
                             .get(),
                         env.clone(),
                         &kind,
                     );
                     let macros: KeyedEntries = slean_env::keyed_decls_attribute::get_entries(
-                        lean_calls::lean::elab::util::MACRO_ATTRIBUTE.get(),
+                        slean_elab::lean_globals::lean::elab::util::MACRO_ATTRIBUTE.get(),
                         env,
                         &kind,
                     );
@@ -369,11 +368,16 @@ fn handle_ex(
         ExceptionView::Internal { id, .. } => {
             use lean_types::lean::internal_exception_id::InternalExceptionIdApi;
             let unsupported =
-                lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get();
+                slean_elab::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
+                    .get();
             if id.idx() == unsupported.idx() {
                 saved_state_restore(t, s, true)?;
                 k(t, failures)
-            } else if id.idx() == ABORT_TACTIC_EXCEPTION_ID.get().idx() {
+            } else if id.idx()
+                == slean_elab::lean_globals::lean::elab::exception::ABORT_TACTIC_EXCEPTION_ID
+                    .get()
+                    .idx()
+            {
                 let log = crate::runtime::get_message_log(t);
                 for msg in slean_data::vocab::message::to_list(&log).iter() {
                     use lean_types::lean::message::BaseMessageApi;
@@ -822,7 +826,9 @@ pub fn done(t: &mut GrindTacticM<'_>) -> Res<()> {
         slean_tactic::elab::tactic::basic::admit_goal(meta(t), goal.mvar_id(), true)?;
     }
     Err(Exception::internal(
-        ABORT_TACTIC_EXCEPTION_ID.get().clone(),
+        slean_elab::lean_globals::lean::elab::exception::ABORT_TACTIC_EXCEPTION_ID
+            .get()
+            .clone(),
         KVMap::mk(List::nil()),
     ))
 }
@@ -1410,9 +1416,10 @@ lean_obj::import! {
 /// `ReaderT` ones over the same inner monad (as the instance elaborates).
 static INST_MONAD: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
     use lean_types::init::prelude::{Applicative, ApplicativeApi, Bind, Monad, MonadApi, Pure};
-    let term_monad = lean_calls::lean::elab::term::term_elab_m::INST_MONAD_TERM_ELAB_M
-        .get()
-        .clone();
+    let term_monad =
+        slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_MONAD_TERM_ELAB_M
+            .get()
+            .clone();
     let st = lean_calls::init::control::state_ref::inst_monad(term_monad);
     let functor = lean_calls::init::prelude::inst_functor_of_monad(st.clone());
     let app = lean_calls::init::prelude::inst_applicative_of_monad(st);

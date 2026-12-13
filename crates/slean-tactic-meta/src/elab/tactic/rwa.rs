@@ -21,7 +21,6 @@ use slean_tactic::runtime::{TacticOps as _, TacticResult};
 use slean_tactic::syntax;
 
 use crate::quote::{atom, info, node, null_node};
-use lean_calls::lean::elab::tactic::rwa as orig;
 
 slean_sym::name! {
     RWA = "Lean.Parser.Tactic.rwa",
@@ -84,7 +83,10 @@ fn log_unnecessary_rwa(
     replacement: &TSyntax,
 ) -> TacticResult<()> {
     let lopts = slean_tactic::lint::get_linter_options(meta(t));
-    if !slean_linter::entries::get_linter_value(orig::UNNECESSARY_RWA.get(), &lopts) {
+    if !slean_linter::entries::get_linter_value(
+        crate::lean_globals::lean::elab::tactic::rwa::UNNECESSARY_RWA.get(),
+        &lopts,
+    ) {
         return Ok(());
     }
     let mut msg = slean_core::rt::message::of_str("`rw` already closes the goal");
@@ -114,7 +116,14 @@ fn log_unnecessary_rwa(
     }
     {
         use lean_types::lean::data::options::OptionApi as _;
-        slean_tactic::lint::log_lint(meta(t), orig::UNNECESSARY_RWA.get().name(), r#ref, msg)
+        slean_tactic::lint::log_lint(
+            meta(t),
+            crate::lean_globals::lean::elab::tactic::rwa::UNNECESSARY_RWA
+                .get()
+                .name(),
+            r#ref,
+            msg,
+        )
     }
 }
 

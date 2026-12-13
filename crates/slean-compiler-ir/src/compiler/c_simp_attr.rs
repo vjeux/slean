@@ -2,7 +2,6 @@
 //! the attribute (its `@[builtin_init]` `initFn` and lambdas, `add`, `isConstantReplacement?`) and
 //! the replacement lookup (`replaceConstant?`).
 
-use lean_calls::lean::compiler::c_simp_attr::{EXT, INST_INHABITED_STATE_DEFAULT};
 use lean_containers::SMapExt;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
@@ -20,10 +19,17 @@ pub fn state_switch(s: State) -> State {
 
 /// `CSimp.ext.getState env`.
 fn state(env: LeanEnvironment) -> State {
-    let ext = ScopedEnvExtension::<Obj, Obj, Obj>::cast_ref(EXT.get());
+    let ext = ScopedEnvExtension::<Obj, Obj, Obj>::cast_ref(
+        crate::lean_globals::lean::compiler::c_simp_attr::EXT.get(),
+    );
     let mode = ext.ext().to_env_extension().async_mode().clone();
     let s = slean_env::scoped_env_extension::get_state(
-        &Inhabited::mk(INST_INHABITED_STATE_DEFAULT.get().clone().into_obj()),
+        &Inhabited::mk(
+            crate::lean_globals::lean::compiler::c_simp_attr::INST_INHABITED_STATE_DEFAULT
+                .get()
+                .clone()
+                .into_obj(),
+        ),
         ext,
         env,
         &mode,
@@ -115,7 +121,10 @@ pub fn add(
         );
     };
     let ns = m.context().to_cold().curr_namespace().clone();
-    let ext = ScopedEnvExtension::<Obj, Obj, Obj>::cast_ref(EXT.get()).clone();
+    let ext = ScopedEnvExtension::<Obj, Obj, Obj>::cast_ref(
+        crate::lean_globals::lean::compiler::c_simp_attr::EXT.get(),
+    )
+    .clone();
     m.modify_env(|env| {
         slean_env::scoped_env_extension::add_core(env, ext, entry.into_obj(), kind, ns)
     });
@@ -230,10 +239,11 @@ pub fn ext_init_fn_lam_1(s: Obj, e: Obj) -> Obj {
 /// FR26) and every value multi-threaded (FR25).
 pub fn ext_init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::containers::OptionApi as _;
-    use lean_types::lean::scoped_env_extension::{
-        SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
-    };
-    let initial = INST_INHABITED_STATE_DEFAULT.get().clone().into_obj();
+
+    let initial = crate::lean_globals::lean::compiler::c_simp_attr::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone()
+        .into_obj();
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         slean_core::rt::names::name(&["Lean", "Compiler", "CSimp", "ext"]),
         ext_add_entry().into_obj(),

@@ -1230,7 +1230,7 @@ pub mod getters {
     pub fn verso_inline_view(stx: TSyntax) -> InlineView {
         super::inline_view_of(stx.raw()).unwrap_or_else(|| {
             slean_version::if_else_ge_4_36!({
-                lean_calls::lean::doc_string::view::INST_INHABITED_INLINE_VIEW_DEFAULT
+                crate::lean_globals::lean::doc_string::view::INST_INHABITED_INLINE_VIEW_DEFAULT
                     .get()
                     .clone()
             } else {
@@ -1247,7 +1247,7 @@ pub mod getters {
     pub fn verso_block_view(stx: TSyntax) -> BlockView {
         super::block_view_of(stx.raw()).unwrap_or_else(|| {
             slean_version::if_else_ge_4_36!({
-                lean_calls::lean::doc_string::view::INST_INHABITED_BLOCK_VIEW_DEFAULT
+                crate::lean_globals::lean::doc_string::view::INST_INHABITED_BLOCK_VIEW_DEFAULT
                     .get()
                     .clone()
             } else {

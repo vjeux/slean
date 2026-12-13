@@ -50,7 +50,7 @@ pub(crate) fn exprs_msg(xs: &[Expr]) -> MessageData {
 
 /// `default : Expr`.
 pub(crate) fn expr_default() -> Expr {
-    lean_calls::lean::expr::INST_INHABITED_EXPR
+    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
         .get()
         .default()
         .clone()

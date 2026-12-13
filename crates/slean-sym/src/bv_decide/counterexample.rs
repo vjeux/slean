@@ -368,7 +368,7 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
                 crate::sym_m::lean_panic(
                     "PANIC at _private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.DiagnosisM.diagnose.transformEquation Lean.Meta.Tactic.BVDecide.Counterexample:243:61: unreachable code has been reached",
                 );
-                return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+                return Err(slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
                     .get()
                     .default()
                     .clone());

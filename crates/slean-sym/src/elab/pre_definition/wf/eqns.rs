@@ -39,7 +39,7 @@ pub fn register_eqns_info(
         return Ok(());
     }
     let decl_names = LArray::from_vec(pre_defs.iter().map(|p| p.decl_name().clone()).collect());
-    let ext = lean_calls::lean::elab::pre_definition::wf::eqns::EQN_INFO_EXT
+    let ext = crate::lean_globals::lean::elab::pre_definition::wf::eqns::EQN_INFO_EXT
         .get()
         .clone();
     let infos: Vec<(Name, EqnInfo)> = pre_defs

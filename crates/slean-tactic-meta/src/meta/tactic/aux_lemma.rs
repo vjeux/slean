@@ -29,9 +29,9 @@ slean_sym::name! {
 
 /// `auxLemmasExt.getState env`.
 fn state(env: &lean_types::lean::environment::LeanEnvironment) -> AuxLemmas {
-    let ext = lean_calls::lean::meta::tactic::aux_lemma::AUX_LEMMAS_EXT.get();
+    let ext = crate::lean_globals::lean::meta::tactic::aux_lemma::AUX_LEMMAS_EXT.get();
     let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
-        lean_calls::lean::meta::tactic::aux_lemma::INST_INHABITED_AUX_LEMMAS
+        crate::lean_globals::lean::meta::tactic::aux_lemma::INST_INHABITED_AUX_LEMMAS
             .get()
             .clone()
             .into_obj(),
@@ -120,7 +120,9 @@ pub fn mk_aux_lemma(
     slean_env::add_decl::add_decl(m.inner_mut(), decl, force_expose)?;
     if defeq {
         // `defeqAttr.setTag auxName` (MetaM's `modifyEnv`: the Meta cache reset).
-        let attr = lean_calls::lean::def_eq_attrib::DEFEQ_ATTR.get().clone();
+        let attr = slean_meta::lean_globals::lean::def_eq_attrib::DEFEQ_ATTR
+            .get()
+            .clone();
         slean_env::attributes::tag_attribute_set_tag_check(m.inner_mut(), &attr, &aux_name)?;
         slean_meta::imports::meta_modify_env(m, |env| {
             slean_env::attributes::tag_attribute_set_tag_entry(&attr, env, &aux_name)
@@ -150,7 +152,7 @@ pub fn mk_aux_lemma(
         .insert(p.fst().clone(), p.snd().clone());
         AuxLemmas::mk(lemmas.into_obj()).into_obj()
     });
-    let ext = lean_calls::lean::meta::tactic::aux_lemma::AUX_LEMMAS_EXT
+    let ext = crate::lean_globals::lean::meta::tactic::aux_lemma::AUX_LEMMAS_EXT
         .get()
         .clone();
     let async_mode = ext.async_mode().clone();
@@ -168,7 +170,7 @@ pub fn mk_aux_lemma(
     });
     m.state().update(|ms| {
         ms.with_cache(
-            lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+            slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
                 .get()
                 .clone(),
         )

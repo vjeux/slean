@@ -283,10 +283,11 @@ pub fn registry_src_from_json_q(val: Json) -> Except<LString, Obj> {
 
 /// `fromJson? j` at `Array Json` (`Array.fromJson?`, whose error renders `j`).
 fn json_array(j: &Obj) -> Result<Obj, String> {
-    use lean_calls::lean::data::json::from_to_json::basic as fj;
     match slean_data::data::json_from_to::array_from_json_q(
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-            fj::INST_FROM_JSON_JSON.get().clone(),
+            slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON
+                .get()
+                .clone(),
         )),
         Json::from_obj(j.clone()),
     )

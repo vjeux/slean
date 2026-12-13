@@ -96,7 +96,7 @@ pub fn log_at_cmd(
     };
     let severity = if severity == MessageSeverity::Warning && {
         use lean_types::lean::data::options::OptionApi;
-        let o = lean_calls::lean::log::WARNING_AS_ERROR.get();
+        let o = slean_env::lean_globals::lean::log::WARNING_AS_ERROR.get();
         slean_data::data::options::option_get_bool(opts, o.name().clone(), o.def_value().get())
     } {
         MessageSeverity::Error
@@ -165,7 +165,7 @@ pub fn log_exception_cmd(
             if crate::exception::is_abort_exception_id(&id)
                 || lean_obj::Nat::cast_ref(id.as_obj())
                     == lean_obj::Nat::cast_ref(
-                        lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
+                        slean_env::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
                             .get()
                             .as_obj(),
                     )

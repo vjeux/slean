@@ -98,7 +98,7 @@ fn match_discr(m: &mut MetaM<'_>, e: &Expr) -> Expr {
 }
 
 fn expr_default() -> Expr {
-    lean_calls::lean::expr::INST_INHABITED_EXPR
+    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
         .get()
         .default()
         .clone()
@@ -534,7 +534,7 @@ pub fn is_supported_match(
             crate::sym_m::lean_panic(
                 "PANIC at Lean.Meta.Tactic.BVDecide.Normalize.isSupportedMatch Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis:42:65: unreachable code has been reached",
             );
-            return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION.get().default().clone());
+            return Err(slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION.get().default().clone());
         };
         let inductive_info = inductive_info.clone();
         let motive = xs[0].clone();

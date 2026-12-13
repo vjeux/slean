@@ -395,7 +395,7 @@ fn add_try_this(
         lean_obj::LString::new("Try this:"),
         lean_types::Option::none(),
         4,
-        lean_calls::lean::message::NIL.get().clone(),
+        slean_data::lean_globals::lean::message::NIL.get().clone(),
     )
     .map(drop)
 }

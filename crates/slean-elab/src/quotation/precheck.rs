@@ -169,7 +169,7 @@ pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
     let kind = lean_calls::init::prelude::get_kind(stx.clone());
     // Deprecated syntax kinds in quotations.
     {
-        let ext = lean_calls::lean::elab::deprecated_syntax::DEPRECATED_SYNTAX_EXT.get();
+        let ext = crate::lean_globals::lean::elab::deprecated_syntax::DEPRECATED_SYNTAX_EXT.get();
         let mode = {
             use lean_types::lean::environment::{
                 EnvExtensionApi as _, PersistentEnvExtensionApi as _,

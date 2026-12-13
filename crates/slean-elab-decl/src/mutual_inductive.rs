@@ -39,7 +39,7 @@ static_names! {
 /// `rs[0]!`: the first header (Lean's out-of-bounds panic and default on an empty array).
 fn first_header(rs: &LArray<PreElabHeaderResult>) -> PreElabHeaderResult {
     get_bang(rs, 0, || {
-        lean_calls::lean::elab::mutual_inductive::INST_INHABITED_PRE_ELAB_HEADER_RESULT_DEFAULT
+        crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_PRE_ELAB_HEADER_RESULT_DEFAULT
             .get()
             .clone()
     })
@@ -576,7 +576,7 @@ pub fn fixed_indices_to_params(
 ) -> R<Nat> {
     use lean_types::BoxedApi;
     use lean_types::lean::data::options::OptionApi;
-    let opt = lean_calls::lean::elab::mutual_inductive::AUTO_PROMOTE_INDICES.get();
+    let opt = crate::lean_globals::lean::elab::mutual_inductive::AUTO_PROMOTE_INDICES.get();
     if !slean_core::rt::options::get_bool(m.inner().options(), opt.name(), opt.def_value().get()) {
         return Ok(num_params);
     }
@@ -656,7 +656,7 @@ fn get_list_head(xs: &[InductiveType]) -> InductiveType {
         Some(x) => x.clone(),
         None => panic_with(
             LString::new("List.head!: empty list"),
-            lean_calls::lean::declaration::INST_INHABITED_INDUCTIVE_TYPE_DEFAULT
+            slean_data::lean_globals::lean::declaration::INST_INHABITED_INDUCTIVE_TYPE_DEFAULT
                 .get()
                 .clone(),
         ),
@@ -912,7 +912,7 @@ fn with_view_type_ref<T>(
         }
     }
     let v0 = get_bang(views, 0, || {
-        lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
+        crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
             .get()
             .clone()
     });
@@ -1415,14 +1415,15 @@ pub fn check_resulting_universe_polymorphism(
             }
         }
         let opt =
-            lean_calls::lean::elab::mutual_inductive::INDUCTIVE_CHECK_RESULTING_UNIVERSE.get();
+            crate::lean_globals::lean::elab::mutual_inductive::INDUCTIVE_CHECK_RESULTING_UNIVERSE
+                .get();
         if slean_core::rt::options::get_bool(
             m.inner().inner().options(),
             opt.name(),
             opt.def_value().get(),
         ) {
             let v0 = get_bang(views, 0, || {
-                lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
+                crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
                     .get()
                     .clone()
             });
@@ -1471,7 +1472,7 @@ pub fn check_resulting_universes(
     let np = nat_usize(&num_params);
     for (i, ind_type) in ind_types.iter().enumerate() {
         let elab2 = get_bang(elabs2, i, || {
-            lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_ELAB_STEP2_DEFAULT
+            crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_ELAB_STEP2_DEFAULT
                 .get()
                 .clone()
         });
@@ -1581,7 +1582,7 @@ fn mk_forall_fvars(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> R<Expr> {
 pub fn collect_level_params_in_inductive(ind_types: &LList<InductiveType>) -> LArray<Name> {
     use lean_types::init::prelude::InhabitedApi;
     use lean_types::lean::util::collect_level_params::StateApi;
-    let mut used = lean_calls::lean::util::collect_level_params::INST_INHABITED_STATE
+    let mut used = slean_data::lean_globals::lean::util::collect_level_params::INST_INHABITED_STATE
         .get()
         .default()
         .clone();
@@ -1624,7 +1625,7 @@ fn mk_ind_f_var2_const_map(
     for (i, view) in views.iter().enumerate() {
         let ind_f_var = get_bang(ind_f_vars, i, || {
             use lean_types::init::prelude::InhabitedApi;
-            lean_calls::lean::expr::INST_INHABITED_EXPR
+            slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                 .get()
                 .default()
                 .clone()
@@ -1956,7 +1957,7 @@ pub fn mk_inductive_decl_core(
     let views: LArray<InductiveView> =
         LArray::from_vec(elabs.iter().map(|e| e.view_().clone()).collect());
     let view0 = get_bang(&views, 0, || {
-        lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
+        crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
             .get()
             .clone()
     });
@@ -1971,7 +1972,7 @@ pub fn mk_inductive_decl_core(
             )?;
             if !is_prop(&body) {
                 let v = get_bang(&views, i, || {
-                    lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
+                    crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
                         .get()
                         .clone()
                 });
@@ -2049,7 +2050,7 @@ fn mk_inductive_decl_core_body(
     );
     let default_expr = || {
         use lean_types::init::prelude::InhabitedApi;
-        lean_calls::lean::expr::INST_INHABITED_EXPR
+        slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
             .get()
             .default()
             .clone()
@@ -2063,12 +2064,12 @@ fn mk_inductive_decl_core_body(
             get_bang(&ind_f_vars, i, default_expr),
         )?;
         let r = get_bang(&rs2, i, || {
-            lean_calls::lean::elab::mutual_inductive::INST_INHABITED_ELAB_HEADER_RESULT_DEFAULT
+            crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_ELAB_HEADER_RESULT_DEFAULT
                 .get()
                 .clone()
         });
         let e = get_bang(elabs, i, || {
-            lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_ELAB_STEP1_DEFAULT
+            crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_ELAB_STEP1_DEFAULT
                 .get()
                 .clone()
         });
@@ -2186,7 +2187,7 @@ fn with_used_body(
     let ind_types: LList<InductiveType> = term::without_exporting_when(m, true, move |m| {
         use lean_types::init::prelude::InhabitedApi;
         let mut lmvars: LMVarsState =
-            lean_calls::lean::util::collect_level_m_vars::INST_INHABITED_STATE
+            slean_data::lean_globals::lean::util::collect_level_m_vars::INST_INHABITED_STATE
                 .get()
                 .default()
                 .clone();
@@ -2296,7 +2297,7 @@ pub fn with_elaborated_headers(
         let views: LArray<InductiveView> =
             LArray::from_vec(elabs.iter().map(|e| e.view_().clone()).collect());
         let view0 = get_bang(&views, 0, || {
-            lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
+            crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
                 .get()
                 .clone()
         });
@@ -2427,7 +2428,7 @@ pub fn elab_inductive_views(
 ) -> R<FinalizeContext> {
     use lean_types::lean::elab::mutual_inductive::{CtorViewApi, InductiveElabStep1Api};
     let e0 = get_bang(&elabs, 0, || {
-        lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_ELAB_STEP1_DEFAULT
+        crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_ELAB_STEP1_DEFAULT
             .get()
             .clone()
     });
@@ -2538,10 +2539,11 @@ pub fn ensure_no_unassigned_level_m_vars_at_inductives(
     use lean_types::init::prelude::InhabitedApi;
     use lean_types::lean::elab::mutual_inductive::CtorViewApi;
     use lean_types::lean::util::collect_level_m_vars::StateApi as _;
-    let mut lmvars = lean_calls::lean::util::collect_level_m_vars::INST_INHABITED_STATE
-        .get()
-        .default()
-        .clone();
+    let mut lmvars =
+        slean_data::lean_globals::lean::util::collect_level_m_vars::INST_INHABITED_STATE
+            .get()
+            .default()
+            .clone();
     for ind_type in ind_types.iter() {
         lmvars = slean_data::util::collect_level_mvars::collect_level_mvars(
             lmvars,
@@ -2637,7 +2639,7 @@ pub fn elab_flat_inductive_views(
 ) -> R<()> {
     use lean_types::lean::elab::mutual_inductive::{CtorViewApi, InductiveElabStep1Api};
     let e0 = get_bang(&elabs, 0, || {
-        lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_ELAB_STEP1_DEFAULT
+        crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_ELAB_STEP1_DEFAULT
             .get()
             .clone()
     });
@@ -2854,7 +2856,7 @@ pub fn elab_inductive_views_postprocessing(
 ) -> R<()> {
     use lean_types::lean::elab::mutual_inductive::CtorViewApi;
     let view0 = get_bang(&views, 0, || {
-        lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
+        crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
             .get()
             .clone()
     });
@@ -3292,7 +3294,7 @@ pub fn compute_fixed_index_bit_mask(
             let type_args = slean_data::vocab::expr::get_app_args(ty);
             let default_expr = || {
                 use lean_types::init::prelude::InhabitedApi;
-                lean_calls::lean::expr::INST_INHABITED_EXPR
+                slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                     .get()
                     .default()
                     .clone()
@@ -3803,7 +3805,12 @@ fn acc_level(
                 } else if ids.iter().any(|id| level_mvar_id_eq(id, a0)) {
                     push(acc, u.clone());
                 } else if r_offset < 0 {
-                    push(acc, lean_calls::lean::level::LEVEL_ZERO.get().clone());
+                    push(
+                        acc,
+                        slean_data::lean_globals::lean::level::LEVEL_ZERO
+                            .get()
+                            .clone(),
+                    );
                 }
                 Ok(())
             }
@@ -3905,7 +3912,7 @@ pub fn ensure_no_unassigned_m_vars_at_inductives(
 ) -> R<()> {
     use lean_types::init::prelude::InhabitedApi;
     use lean_types::lean::util::collect_m_vars::StateApi as CollectMVarsStateApi;
-    let mut mvars = lean_calls::lean::util::collect_m_vars::INST_INHABITED_STATE
+    let mut mvars = slean_data::lean_globals::lean::util::collect_m_vars::INST_INHABITED_STATE
         .get()
         .default()
         .clone();
@@ -4015,7 +4022,7 @@ pub fn mk_flat_inductive(
     }
     let total = Nat::from_u64(np as u64 + views.len() as u64);
     let default_view = || {
-        lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
+        crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
             .get()
             .clone()
     };
@@ -4086,7 +4093,7 @@ fn mk_flat_inductive_body(
     let nv = num_vars.to_u64().map_or(usize::MAX, |n| n as usize);
     let default_expr = || {
         use lean_types::init::prelude::InhabitedApi;
-        lean_calls::lean::expr::INST_INHABITED_EXPR
+        slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
             .get()
             .default()
             .clone()
@@ -4183,7 +4190,7 @@ fn command_trace(
     let inherited = lean_obj::monad::LeanRef::<
         lean_types::lean_std::data::hash_set::basic::HashSet<Name>,
     >::new(
-        lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS
+        slean_data::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS
             .get()
             .clone(),
     )
@@ -4534,8 +4541,8 @@ pub fn simplify_resulting_universe(u: Level, param_const: bool) -> Level {
                 Obj::boxed(keep as usize)
             });
             lean_calls::lean_std::data::hash_map::basic::filter(
-                lean_calls::lean::level::INST_B_EQ.get(),
-                lean_calls::lean::level::INST_HASHABLE.get(),
+                slean_data::lean_globals::lean::level::INST_B_EQ.get(),
+                slean_data::lean_globals::lean::level::INST_HASHABLE.get(),
                 f.into_obj(),
                 acc,
             )
@@ -4545,7 +4552,9 @@ pub fn simplify_resulting_universe(u: Level, param_const: bool) -> Level {
     };
     let germ_max = move |acc: LevelNatMap| -> Level {
         simp_acc(acc).fold(
-            lean_calls::lean::level::LEVEL_ZERO.get().clone(),
+            slean_data::lean_globals::lean::level::LEVEL_ZERO
+                .get()
+                .clone(),
             |u, l, offset| {
                 slean_data::vocab::level::mk_level_max_prime(
                     u,
@@ -4585,7 +4594,9 @@ pub fn simplify_resulting_universe(u: Level, param_const: bool) -> Level {
                 if slean_data::vocab::level::is_always_zero(&b) {
                     acc_insert(
                         acc,
-                        lean_calls::lean::level::LEVEL_ZERO.get().clone(),
+                        slean_data::lean_globals::lean::level::LEVEL_ZERO
+                            .get()
+                            .clone(),
                         offset,
                     )
                 } else if slean_data::vocab::level::is_always_zero(&a)
@@ -4678,7 +4689,7 @@ pub fn remove_unused(
 > {
     use lean_types::lean::elab::mutual_inductive::InductiveElabStep2Api;
     let r = lean_obj::monad::LeanRef::<lean_types::lean::util::collect_f_vars::State>::alloc(
-        lean_calls::lean::util::collect_f_vars::DEFAULT
+        slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
             .get()
             .clone(),
     );
@@ -5015,7 +5026,7 @@ pub fn apply_computed_fields(
     slean_elab::command::with_scope(m, set_opts.into_obj(), elab.into_obj())?;
     let first = get_bang(&ind_views, 0, || {
         use lean_types::init::prelude::InhabitedApi;
-        lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW
+        crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW
             .get()
             .default()
             .clone()
@@ -5156,7 +5167,7 @@ pub fn is_inductive_command(
         let kind = lean_calls::init::prelude::get_kind(Syntax::cast_ref(&c[1]).clone());
         let entries = slean_env::keyed_decls_attribute::get_entries(
             ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(
-                lean_calls::lean::elab::mutual_inductive::INDUCTIVE_ELAB_ATTR.get(),
+                crate::lean_globals::lean::elab::mutual_inductive::INDUCTIVE_ELAB_ATTR.get(),
             )),
             lean_types::lean::environment::LeanEnvironment::from_obj(env),
             &kind,
@@ -5267,7 +5278,7 @@ pub fn with_view_type_ref_generic(
     let first = match views.get(0) {
         Some(v) => v.r#ref().clone(),
         None => {
-            let d = lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
+            let d = crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
                 .get()
                 .clone();
             let none = lean_types::init::prelude::Inhabited::mk(d);

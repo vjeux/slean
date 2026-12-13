@@ -2925,7 +2925,7 @@ pub fn register_folder_entry(
     use slean_core::rt::core_m::CoreOps;
     let folder = get_folder_entry(m, folder_decl_name.clone())?;
     let entry = FolderEntry::mk(FolderOleanEntry::mk(decl_name, folder_decl_name), folder);
-    let ext = lean_calls::lean::compiler::lcnf::simp::constant_fold::FOLDER_EXT
+    let ext = crate::lean_globals::lean::compiler::lcnf::simp::constant_fold::FOLDER_EXT
         .get()
         .clone();
     let async_mode = ext.to_env_extension().async_mode().clone();

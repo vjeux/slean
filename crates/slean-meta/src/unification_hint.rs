@@ -194,7 +194,9 @@ pub fn try_unification_hints(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResul
     let hints = get_recorded_hints(m.inner_mut())?;
     use lean_types::lean::meta::unification_hint::UnificationHintsApi as _;
     let tree = hints.discr_tree().clone();
-    let cfg = lc::meta::unification_hint::CONFIG.get().clone();
+    let cfg = crate::lean_globals::lean::meta::unification_hint::CONFIG
+        .get()
+        .clone();
     let candidates: LArray<Name> = {
         use lean_types::lean::meta::basic::ContextApi as _;
         let ctx = slean_core::rt::core_m::copy_of(m.ctx()).with_keyed_config(cfg);
@@ -260,8 +262,11 @@ pub fn add_unification_hint(m: &mut MetaM<'_>, decl_name: &Name, kind: u8) -> Me
             UnificationHintApi as _, UnificationHintEntryApi as _,
         };
         let lhs = hint.pattern().lhs().clone();
-        let ctx = slean_core::rt::core_m::copy_of(m.context())
-            .with_keyed_config(lc::meta::unification_hint::CONFIG.get().clone());
+        let ctx = slean_core::rt::core_m::copy_of(m.context()).with_keyed_config(
+            crate::lean_globals::lean::meta::unification_hint::CONFIG
+                .get()
+                .clone(),
+        );
         let keys = m.with_meta_ctx(&ctx, |m| crate::discr_tree::main::mk_path(m, lhs, false))?;
         validate_hint(m, &hint)?;
         let entry = lean_types::lean::meta::unification_hint::UnificationHintEntry::mk(
@@ -274,7 +279,7 @@ pub fn add_unification_hint(m: &mut MetaM<'_>, decl_name: &Name, kind: u8) -> Me
             lean_types::lean::meta::unification_hint::UnificationHintEntry,
             lean_obj::Obj,
         > = lean_obj::Value::from_obj(
-            lc::meta::unification_hint::UNIFICATION_HINT_EXTENSION
+            crate::lean_globals::lean::meta::unification_hint::UNIFICATION_HINT_EXTENSION
                 .get()
                 .clone(),
         );
@@ -346,7 +351,7 @@ fn get_recorded_hints(
         lean_types::lean::meta::unification_hint::UnificationHintEntry,
         lean_types::lean::meta::unification_hint::UnificationHints,
     > = lean_obj::Value::from_obj(
-        lc::meta::unification_hint::UNIFICATION_HINT_EXTENSION
+        crate::lean_globals::lean::meta::unification_hint::UNIFICATION_HINT_EXTENSION
             .get()
             .clone(),
     );

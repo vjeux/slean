@@ -376,7 +376,7 @@ pub fn interactive_diagnostic_normalize(d: InteractiveDiagnostic) -> Interactive
 pub fn normalize_interactive_diagnostics(
     diags: LArray<InteractiveDiagnostic>,
 ) -> LArray<InteractiveDiagnostic> {
-    let ord = lean_calls::lean::data::lsp::basic_aux::INST_ORD_RANGE
+    let ord = slean_data::lean_globals::lean::data::lsp::basic_aux::INST_ORD_RANGE
         .get()
         .clone()
         .into_obj();
@@ -438,7 +438,7 @@ pub fn get_widgets_response_debug_json(
                 (
                     "id",
                     to_json_with(
-                        lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_NAME
+                        slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_NAME
                             .get()
                             .clone()
                             .into_obj(),
@@ -448,7 +448,7 @@ pub fn get_widgets_response_debug_json(
                 (
                     "javascriptHash",
                     to_json_with(
-                        lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_U_INT64
+                        slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_U_INT64
                             .get()
                             .clone()
                             .into_obj(),
@@ -539,7 +539,7 @@ fn rebuild_scalar(j: &Json) -> Json {
 /// `Client.printOutputLn j`: `IO.eprintln (← patchUris j)`.
 pub fn print_output_ln(j: Json) -> Result<Obj, IoError> {
     let j = patch_uris(j)?;
-    let inst = lean_calls::lean::data::json::printer::INST_TO_STRING
+    let inst = slean_data::lean_globals::lean::data::json::printer::INST_TO_STRING
         .get()
         .clone();
     lean_calls::init::system::io::eprintln(inst, j)
@@ -554,7 +554,7 @@ fn to_json_with(inst: Obj, a: Obj) -> Json {
 fn to_json_option_range(r: &LOption<lean_types::lean::data::lsp::basic_aux::Range>) -> Json {
     let inst = slean_data::data::json_from_to::inst_to_json_option(::lean_obj::Value::from_obj(
         ::lean_obj::Value::into_obj(
-            lean_calls::lean::data::lsp::basic_aux::INST_TO_JSON_RANGE
+            slean_data::lean_globals::lean::data::lsp::basic_aux::INST_TO_JSON_RANGE
                 .get()
                 .clone(),
         ),
@@ -728,7 +728,6 @@ fn rpc_request_(
     p: &Obj,
     from_json: &FromJson<Obj>,
 ) -> R<Obj> {
-    use lean_calls::lean::data::lsp::extra as ex;
     use lean_types::lean::data::lsp::basic::{
         TextDocumentIdentifier, TextDocumentIdentifierApi, TextDocumentPositionParams,
         TextDocumentPositionParamsApi,
@@ -742,9 +741,19 @@ fn rpc_request_(
             s,
             child,
             &LString::new("$/lean/rpc/connect"),
-            &Value::from_obj(ex::INST_TO_JSON_RPC_CONNECT_PARAMS.get().clone().into_obj()),
+            &Value::from_obj(
+                slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_RPC_CONNECT_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
             &connect.into_obj(),
-            &Value::from_obj(ex::INST_FROM_JSON_RPC_CONNECTED.get().clone().into_obj()),
+            &Value::from_obj(
+                slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_RPC_CONNECTED
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
         )?;
         // `RpcConnected` is its `sessionId : UInt64`.
         let id = Boxed::<u64>::from_obj(r).get();
@@ -767,7 +776,12 @@ fn rpc_request_(
         s,
         child,
         &LString::new("$/lean/rpc/call"),
-        &Value::from_obj(ex::INST_TO_JSON_RPC_CALL_PARAMS.get().clone().into_obj()),
+        &Value::from_obj(
+            slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_RPC_CALL_PARAMS
+                .get()
+                .clone()
+                .into_obj(),
+        ),
         &call.into_obj(),
         from_json,
     )
@@ -842,7 +856,6 @@ fn skip_line_without_directive_(s: &mut St) {
 
 /// `expandTraces msg`: the lazy children of every trace node fetched and expanded.
 fn expand_traces_(s: &mut St, child: &Child, msg: &MsgEmbed) -> R<MsgEmbed> {
-    use lean_calls::lean::server::test::runner as rc;
     let MsgEmbedView::Trace {
         indent,
         cls,
@@ -855,10 +868,17 @@ fn expand_traces_(s: &mut St, child: &Child, msg: &MsgEmbed) -> R<MsgEmbed> {
     };
     let children: LArray<TaggedText<MsgEmbed>> = match children.view() {
         StrictOrLazyView::Lazy { a0 } => {
-            let to_json: ToJson<Obj> =
-                Value::from_obj(rc::INST_TO_JSON_RPC_REF.get().clone().into_obj());
+            let to_json: ToJson<Obj> = Value::from_obj(
+                crate::lean_globals::lean::server::test::runner::INST_TO_JSON_RPC_REF
+                    .get()
+                    .clone()
+                    .into_obj(),
+            );
             let from_json = from_json_array(from_json_tagged_text(
-                rc::INST_FROM_JSON_MSG_EMBED.get().clone().into_obj(),
+                crate::lean_globals::lean::server::test::runner::INST_FROM_JSON_MSG_EMBED
+                    .get()
+                    .clone()
+                    .into_obj(),
             ));
             let r = rpc_request_(
                 s,
@@ -1020,7 +1040,7 @@ fn process_edit_(s: &mut St, child: &Child) -> R<()> {
         LArray::from_vec(vec![change]),
     );
     let params = to_json_inst(
-        &lean_calls::lean::data::lsp::text_sync::INST_TO_JSON_DID_CHANGE_TEXT_DOCUMENT_PARAMS
+        &slean_data::lean_globals::lean::data::lsp::text_sync::INST_TO_JSON_DID_CHANGE_TEXT_DOCUMENT_PARAMS
             .get()
             .clone(),
         &params,
@@ -1033,7 +1053,7 @@ fn process_edit_(s: &mut St, child: &Child) -> R<()> {
 
 /// `Ipc.writeNotification ⟨method, params⟩` with a `Json` parameter.
 fn write_notification(child: &Child, method: &str, params: Json) -> R<()> {
-    let inst = lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON
+    let inst = slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON
         .get()
         .clone();
     slean_data::data::lsp_ipc::write_notification(
@@ -1058,7 +1078,7 @@ fn process_collect_diagnostics_(s: &mut St, child: &Child) -> R<()> {
     )?;
     if let Some(diags) = r.get() {
         let j = to_json_inst(
-            &lean_calls::lean::data::lsp::diagnostics::INST_TO_JSON_PUBLISH_DIAGNOSTICS_PARAMS
+            &slean_data::lean_globals::lean::data::lsp::diagnostics::INST_TO_JSON_PUBLISH_DIAGNOSTICS_PARAMS
                 .get()
                 .clone(),
             diags.param(),
@@ -1110,13 +1130,13 @@ pub fn wait_for_message(msg: LString, child: &Child) -> R<()> {
         match (method.as_str(), params_q.get()) {
             ("textDocument/publishDiagnostics", Some(param)) => {
                 let j = to_json_inst(
-                    &lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
+                    &slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
                         .get()
                         .clone(),
                     param,
                 );
                 let r: lean_types::init::prelude::Except<LString, PublishDiagnosticsParams> = Value::from_obj(
-                    Closure::from_obj(lean_calls::lean::data::lsp::diagnostics::INST_FROM_JSON_PUBLISH_DIAGNOSTICS_PARAMS.get().clone().into_obj())
+                    Closure::from_obj(slean_data::lean_globals::lean::data::lsp::diagnostics::INST_FROM_JSON_PUBLISH_DIAGNOSTICS_PARAMS.get().clone().into_obj())
                         .apply1(j.into_obj()),
                 );
                 match r.view() {
@@ -1140,13 +1160,13 @@ pub fn wait_for_message(msg: LString, child: &Child) -> R<()> {
             }
             ("$/lean/fileProgress", Some(param)) => {
                 let j = to_json_inst(
-                    &lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
+                    &slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
                         .get()
                         .clone(),
                     param,
                 );
                 let r: lean_types::init::prelude::Except<LString, LeanFileProgressParams> = Value::from_obj(
-                    Closure::from_obj(lean_calls::lean::data::lsp::extra::INST_FROM_JSON_LEAN_FILE_PROGRESS_PARAMS.get().clone().into_obj())
+                    Closure::from_obj(slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_LEAN_FILE_PROGRESS_PARAMS.get().clone().into_obj())
                         .apply1(j.into_obj()),
                 );
                 if let lean_types::init::prelude::ExceptView::Ok { a0: p } = r.view() {
@@ -1179,7 +1199,6 @@ fn process_wait_for_(s: &mut St, child: &Child) -> R<()> {
 
 /// `processCodeAction`: the code actions at the position, and the resolution of each.
 fn process_code_action_(s: &mut St, child: &Child) -> R<()> {
-    use lean_calls::lean::data::lsp::code_actions as ca;
     use lean_types::lean::data::lsp::basic::{
         PartialResultParams, PartialResultParamsApi, WorkDoneProgressParams,
         WorkDoneProgressParamsApi,
@@ -1200,10 +1219,10 @@ fn process_code_action_(s: &mut St, child: &Child) -> R<()> {
         s,
         child,
         &LString::new("textDocument/codeAction"),
-        &erased(ca::INST_TO_JSON_CODE_ACTION_PARAMS.get()),
+        &erased(slean_data::lean_globals::lean::data::lsp::code_actions::INST_TO_JSON_CODE_ACTION_PARAMS.get()),
         &params.into_obj(),
-        &from_json_array(ca::INST_FROM_JSON_CODE_ACTION.get().clone().into_obj()),
-        &to_json_array(ca::INST_TO_JSON_CODE_ACTION.get().clone().into_obj()),
+        &from_json_array(slean_data::lean_globals::lean::data::lsp::code_actions::INST_FROM_JSON_CODE_ACTION.get().clone().into_obj()),
+        &to_json_array(slean_data::lean_globals::lean::data::lsp::code_actions::INST_TO_JSON_CODE_ACTION.get().clone().into_obj()),
         true,
     )?;
     let r: LArray<CodeAction> = Value::from_obj(r);
@@ -1216,10 +1235,10 @@ fn process_code_action_(s: &mut St, child: &Child) -> R<()> {
             s,
             child,
             "codeAction/resolve",
-            &erased(ca::INST_TO_JSON_CODE_ACTION.get()),
+            &erased(slean_data::lean_globals::lean::data::lsp::code_actions::INST_TO_JSON_CODE_ACTION.get()),
             &x.clone().into_obj(),
-            &erased(lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get()),
-            &erased(lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON.get()),
+            &erased(slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get()),
+            &erased(slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON.get()),
             false,
         )?;
     }
@@ -1237,7 +1256,6 @@ fn eprintln_str(s: &str) -> R<()> {
 /// `processInteractiveDiagnostics`: the interactive diagnostics up to the position, with
 /// their traces expanded or their query matches highlighted when asked.
 fn process_interactive_diagnostics_(s: &mut St, child: &Child) -> R<()> {
-    use lean_calls::lean::server::test::runner as rc;
     use lean_types::lean::data::lsp::extra::{LineRange, LineRangeApi};
     use lean_types::lean::server::file_worker::widget_requests::{
         GetInteractiveDiagnosticsParams, GetInteractiveDiagnosticsParamsApi,
@@ -1255,7 +1273,7 @@ fn process_interactive_diagnostics_(s: &mut St, child: &Child) -> R<()> {
         Nat::small(0),
         s.pos().line().add(&Nat::small(1)),
     )));
-    let to_json_params = lean_calls::lean::server::file_worker::widget_requests::INST_TO_JSON_GET_INTERACTIVE_DIAGNOSTICS_PARAMS.get().clone();
+    let to_json_params = crate::lean_globals::lean::server::file_worker::widget_requests::INST_TO_JSON_GET_INTERACTIVE_DIAGNOSTICS_PARAMS.get().clone();
     print_output_ln(to_json_inst(&to_json_params, &params))?;
     let diag_from = diagnostic_from_json();
     let r = rpc_request_(
@@ -1282,15 +1300,18 @@ fn process_interactive_diagnostics_(s: &mut St, child: &Child) -> R<()> {
             LArray::from_vec(out).into_obj(),
         ))?;
     } else if let Some(q) = highlight_q {
-        let hl_to = rc::INST_TO_JSON_HIGHLIGHT_MATCHES_PARAMS.get().clone();
+        let hl_to =
+            crate::lean_globals::lean::server::test::runner::INST_TO_JSON_HIGHLIGHT_MATCHES_PARAMS
+                .get()
+                .clone();
         let hme_from = from_json_tagged_text(
-            rc::INST_FROM_JSON_HIGHLIGHTED_MSG_EMBED
+            crate::lean_globals::lean::server::test::runner::INST_FROM_JSON_HIGHLIGHTED_MSG_EMBED
                 .get()
                 .clone()
                 .into_obj(),
         );
         let hme_to = to_json_tagged_text(
-            rc::INST_TO_JSON_HIGHLIGHTED_MSG_EMBED
+            crate::lean_globals::lean::server::test::runner::INST_TO_JSON_HIGHLIGHTED_MSG_EMBED
                 .get()
                 .clone()
                 .into_obj(),
@@ -1334,7 +1355,7 @@ fn process_interactive_diagnostics_(s: &mut St, child: &Child) -> R<()> {
 /// `FromJson Client.InteractiveDiagnostic` (`DiagnosticWith (TaggedText MsgEmbed)`).
 fn diagnostic_from_json() -> FromJson<Obj> {
     let tt = from_json_tagged_text(
-        lean_calls::lean::server::test::runner::INST_FROM_JSON_MSG_EMBED
+        crate::lean_globals::lean::server::test::runner::INST_FROM_JSON_MSG_EMBED
             .get()
             .clone()
             .into_obj(),
@@ -1348,7 +1369,7 @@ fn diagnostic_from_json() -> FromJson<Obj> {
 /// `ToJson Client.InteractiveDiagnostic`.
 fn diagnostic_to_json() -> ToJson<Obj> {
     let tt = to_json_tagged_text(
-        lean_calls::lean::server::test::runner::INST_TO_JSON_MSG_EMBED
+        crate::lean_globals::lean::server::test::runner::INST_TO_JSON_MSG_EMBED
             .get()
             .clone()
             .into_obj(),
@@ -1408,7 +1429,6 @@ fn tagged_text_for_m<A: Value + Clone>(
 /// `processGoals`: the interactive goals, then (when asked) the popups or go-to locations of
 /// every subexpression of every hypothesis and goal type.
 fn process_goals_(s: &mut St, child: &Child) -> R<()> {
-    use lean_calls::lean::server::test::runner as rc;
     use lean_types::lean::data::lsp::extra::{PlainGoalParams, PlainGoalParamsApi};
     use lean_types::lean::server::test::runner::{GetGoToLocationParams, GetGoToLocationParamsApi};
     let with_popups = s.params().as_str() == "withPopups";
@@ -1425,10 +1445,16 @@ fn process_goals_(s: &mut St, child: &Child) -> R<()> {
         s,
         child,
         GET_INTERACTIVE_GOALS.get(),
-        &erased(lean_calls::lean::data::lsp::extra::INST_TO_JSON_PLAIN_GOAL_PARAMS.get()),
+        &erased(
+            slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_PLAIN_GOAL_PARAMS.get(),
+        ),
         &params.into_obj(),
-        &erased(rc::INST_FROM_JSON_INTERACTIVE_GOALS.get()),
-        &erased(rc::INST_TO_JSON_INTERACTIVE_GOALS.get()),
+        &erased(
+            crate::lean_globals::lean::server::test::runner::INST_FROM_JSON_INTERACTIVE_GOALS.get(),
+        ),
+        &erased(
+            crate::lean_globals::lean::server::test::runner::INST_TO_JSON_INTERACTIVE_GOALS.get(),
+        ),
         true,
         &normalize,
     )?;
@@ -1457,10 +1483,18 @@ fn process_goals_(s: &mut St, child: &Child) -> R<()> {
                     s,
                     child,
                     INFO_TO_INTERACTIVE.get(),
-                    &erased(rc::INST_TO_JSON_RPC_REF.get()),
+                    &erased(
+                        crate::lean_globals::lean::server::test::runner::INST_TO_JSON_RPC_REF.get(),
+                    ),
                     &Boxed::new(i.info()).into_obj(),
-                    &erased(rc::INST_FROM_JSON_INFO_POPUP.get()),
-                    &erased(rc::INST_TO_JSON_INFO_POPUP.get()),
+                    &erased(
+                        crate::lean_globals::lean::server::test::runner::INST_FROM_JSON_INFO_POPUP
+                            .get(),
+                    ),
+                    &erased(
+                        crate::lean_globals::lean::server::test::runner::INST_TO_JSON_INFO_POPUP
+                            .get(),
+                    ),
                     true,
                     &normalize,
                 )
@@ -1483,14 +1517,14 @@ fn process_goals_(s: &mut St, child: &Child) -> R<()> {
                     s,
                     child,
                     GET_GO_TO_LOCATION.get(),
-                    &erased(rc::INST_TO_JSON_GET_GO_TO_LOCATION_PARAMS.get()),
+                    &erased(crate::lean_globals::lean::server::test::runner::INST_TO_JSON_GET_GO_TO_LOCATION_PARAMS.get()),
                     &params.into_obj(),
                     &erased(
-                        lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON
+                        slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON
                             .get(),
                     ),
                     &erased(
-                        lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON.get(),
+                        slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON.get(),
                     ),
                     true,
                     &|x| x,
@@ -1503,18 +1537,19 @@ fn process_goals_(s: &mut St, child: &Child) -> R<()> {
 
 /// `processTermGoal`.
 fn process_term_goal_(s: &mut St, child: &Child) -> R<()> {
-    use lean_calls::lean::server::test::runner as rc;
     use lean_types::lean::data::lsp::extra::{PlainTermGoalParams, PlainTermGoalParamsApi};
     let params = PlainTermGoalParams::mk(text_document_position(s));
     let from: FromJson<Obj> = Value::from_obj(
         slean_data::data::json_from_to::inst_from_json_option(erased(
-            rc::INST_FROM_JSON_INTERACTIVE_TERM_GOAL.get(),
+            crate::lean_globals::lean::server::test::runner::INST_FROM_JSON_INTERACTIVE_TERM_GOAL
+                .get(),
         ))
         .into_obj(),
     );
     let to: ToJson<Obj> = Value::from_obj(
         slean_data::data::json_from_to::inst_to_json_option(erased(
-            rc::INST_TO_JSON_INTERACTIVE_TERM_GOAL.get(),
+            crate::lean_globals::lean::server::test::runner::INST_TO_JSON_INTERACTIVE_TERM_GOAL
+                .get(),
         ))
         .into_obj(),
     );
@@ -1535,7 +1570,10 @@ fn process_term_goal_(s: &mut St, child: &Child) -> R<()> {
         s,
         child,
         GET_INTERACTIVE_TERM_GOAL.get(),
-        &erased(lean_calls::lean::data::lsp::extra::INST_TO_JSON_PLAIN_TERM_GOAL_PARAMS.get()),
+        &erased(
+            slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_PLAIN_TERM_GOAL_PARAMS
+                .get(),
+        ),
         &params.into_obj(),
         &from,
         &to,
@@ -1546,7 +1584,6 @@ fn process_term_goal_(s: &mut St, child: &Child) -> R<()> {
 
 /// `processWidgets`: the panel widgets at the position, and each one's source.
 fn process_widgets_(s: &mut St, child: &Child) -> R<()> {
-    use lean_calls::lean::server::test::runner as rc;
     use lean_types::lean::widget::user_widget::{
         GetWidgetSourceParams, GetWidgetSourceParamsApi, GetWidgetsResponse, GetWidgetsResponseApi,
     };
@@ -1555,9 +1592,12 @@ fn process_widgets_(s: &mut St, child: &Child) -> R<()> {
         s,
         child,
         GET_WIDGETS.get(),
-        &erased(lean_calls::lean::data::lsp::basic_aux::INST_TO_JSON_POSITION.get()),
+        &erased(slean_data::lean_globals::lean::data::lsp::basic_aux::INST_TO_JSON_POSITION.get()),
         &pos.into_obj(),
-        &erased(rc::INST_FROM_JSON_GET_WIDGETS_RESPONSE.get()),
+        &erased(
+            crate::lean_globals::lean::server::test::runner::INST_FROM_JSON_GET_WIDGETS_RESPONSE
+                .get(),
+        ),
     )?;
     let r = GetWidgetsResponse::from_obj(r);
     print_output_ln(get_widgets_response_debug_json(r.clone()))?;
@@ -1571,11 +1611,11 @@ fn process_widgets_(s: &mut St, child: &Child) -> R<()> {
             child,
             GET_WIDGET_SOURCE.get(),
             &erased(
-                lean_calls::lean::widget::user_widget::INST_TO_JSON_GET_WIDGET_SOURCE_PARAMS.get(),
+                crate::lean_globals::lean::widget::user_widget::INST_TO_JSON_GET_WIDGET_SOURCE_PARAMS.get(),
             ),
             &params.into_obj(),
-            &erased(lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get()),
-            &erased(lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON.get()),
+            &erased(slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get()),
+            &erased(slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON.get()),
             true,
             &|x| x,
         )?;
@@ -1585,7 +1625,6 @@ fn process_widgets_(s: &mut St, child: &Child) -> R<()> {
 
 /// `processCompletion`: the completions at the position, and the resolution of each.
 fn process_completion_(s: &mut St, child: &Child) -> R<()> {
-    use lean_calls::lean::data::lsp::language_features as lf;
     use lean_types::lean::data::lsp::language_features::{
         CompletionItem, CompletionItemApi, CompletionList, CompletionListApi, CompletionParams,
         CompletionParamsApi,
@@ -1595,10 +1634,10 @@ fn process_completion_(s: &mut St, child: &Child) -> R<()> {
         s,
         child,
         &LString::new("textDocument/completion"),
-        &erased(lf::INST_TO_JSON_COMPLETION_PARAMS.get()),
+        &erased(slean_data::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_COMPLETION_PARAMS.get()),
         &p.into_obj(),
-        &erased(lf::INST_FROM_JSON_COMPLETION_LIST.get()),
-        &erased(lf::INST_TO_JSON_COMPLETION_LIST.get()),
+        &erased(slean_data::lean_globals::lean::data::lsp::language_features::INST_FROM_JSON_COMPLETION_LIST.get()),
+        &erased(slean_data::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_COMPLETION_LIST.get()),
         true,
     )?;
     let r = CompletionList::from_obj(r);
@@ -1612,10 +1651,10 @@ fn process_completion_(s: &mut St, child: &Child) -> R<()> {
             s,
             child,
             "completionItem/resolve",
-            &erased(lf::INST_TO_JSON_COMPLETION_ITEM.get()),
+            &erased(slean_data::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_COMPLETION_ITEM.get()),
             &i.into_obj(),
-            &erased(lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get()),
-            &erased(lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON.get()),
+            &erased(slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get()),
+            &erased(slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON.get()),
             false,
         )?;
     }
@@ -1631,7 +1670,7 @@ fn process_incoming_call_hierarchy_(s: &mut St, child: &Child) -> R<()> {
         child,
     )?;
     let to = to_json_array(
-        lean_calls::lean::data::lsp::ipc::INST_TO_JSON_CALL_HIERARCHY
+        slean_data::lean_globals::lean::data::lsp::ipc::INST_TO_JSON_CALL_HIERARCHY
             .get()
             .clone()
             .into_obj(),
@@ -1651,7 +1690,7 @@ fn process_outgoing_call_hierarchy_(s: &mut St, child: &Child) -> R<()> {
         child,
     )?;
     let to = to_json_array(
-        lean_calls::lean::data::lsp::ipc::INST_TO_JSON_CALL_HIERARCHY
+        slean_data::lean_globals::lean::data::lsp::ipc::INST_TO_JSON_CALL_HIERARCHY
             .get()
             .clone()
             .into_obj(),
@@ -1671,11 +1710,11 @@ fn process_references_(s: &mut St, child: &Child) -> R<()> {
         child,
         "textDocument/references",
         &erased(
-            lean_calls::lean::data::lsp::language_features::INST_TO_JSON_REFERENCE_PARAMS.get(),
+            slean_data::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_REFERENCE_PARAMS.get(),
         ),
         &p.into_obj(),
-        &erased(lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get()),
-        &erased(lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON.get()),
+        &erased(slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get()),
+        &erased(slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON.get()),
         true,
     )
 }
@@ -1691,12 +1730,12 @@ fn process_symbols_(s: &mut St, child: &Child) -> R<()> {
         child,
         "workspace/symbol",
         &erased(
-            lean_calls::lean::data::lsp::language_features::INST_TO_JSON_WORKSPACE_SYMBOL_PARAMS
+            slean_data::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_WORKSPACE_SYMBOL_PARAMS
                 .get(),
         ),
         &p.into_obj(),
-        &erased(lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get()),
-        &erased(lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON.get()),
+        &erased(slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get()),
+        &erased(slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON.get()),
         true,
     )
 }
@@ -1730,7 +1769,7 @@ fn process_module_hierarchy_imported_by_(s: &mut St, child: &Child) -> R<()> {
 /// `printOutputLn (toJson moduleHierarchy?)`.
 fn print_module_hierarchy(h: &LOption<lean_types::lean::data::lsp::ipc::ModuleHierarchy>) -> R<()> {
     let inst = slean_data::data::json_from_to::inst_to_json_option(erased(
-        lean_calls::lean::data::lsp::ipc::INST_TO_JSON_MODULE_HIERARCHY.get(),
+        slean_data::lean_globals::lean::data::lsp::ipc::INST_TO_JSON_MODULE_HIERARCHY.get(),
     ));
     print_output_ln(to_json_with(inst.into_obj(), h.clone().into_obj()))?;
     Ok(())
@@ -1751,11 +1790,11 @@ fn process_inlay_hints_(s: &mut St, child: &Child) -> R<()> {
         child,
         "textDocument/inlayHint",
         &erased(
-            lean_calls::lean::data::lsp::language_features::INST_TO_JSON_INLAY_HINT_PARAMS.get(),
+            slean_data::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_INLAY_HINT_PARAMS.get(),
         ),
         &p.into_obj(),
-        &erased(lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get()),
-        &erased(lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON.get()),
+        &erased(slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get()),
+        &erased(slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON.get()),
         true,
     )
 }
@@ -1772,7 +1811,7 @@ fn process_generic_request_(s: &mut St, child: &Child) -> R<()> {
         )));
     };
     let td = to_json_inst(
-        &lean_calls::lean::data::lsp::basic::INST_TO_JSON_TEXT_DOCUMENT_IDENTIFIER
+        &slean_data::lean_globals::lean::data::lsp::basic::INST_TO_JSON_TEXT_DOCUMENT_IDENTIFIER
             .get()
             .clone(),
         &text_document(s),
@@ -1780,7 +1819,7 @@ fn process_generic_request_(s: &mut St, child: &Child) -> R<()> {
     let params =
         slean_data::data::json::set_obj_val_bang(params.clone(), LString::new("textDocument"), td);
     let pos = to_json_inst(
-        &lean_calls::lean::data::lsp::basic_aux::INST_TO_JSON_POSITION
+        &slean_data::lean_globals::lean::data::lsp::basic_aux::INST_TO_JSON_POSITION
             .get()
             .clone(),
         s.pos(),
@@ -1791,10 +1830,19 @@ fn process_generic_request_(s: &mut St, child: &Child) -> R<()> {
         s,
         child,
         &method,
-        &erased(lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON.get()),
+        &erased(
+            slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON
+                .get(),
+        ),
         &params.into_obj(),
-        &erased(lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get()),
-        &erased(lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON.get()),
+        &erased(
+            slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON
+                .get(),
+        ),
+        &erased(
+            slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON
+                .get(),
+        ),
         true,
     )
 }
@@ -1938,7 +1986,6 @@ fn array_get_bang(args: &[LString], i: usize) -> LString {
 
 /// The `Ipc.runWith` body of `main`.
 fn run_main(child: &Child, path: &LString, uri: &LString) -> R<()> {
-    use lean_calls::lean::data::lsp::{init_shutdown as is_, text_sync as ts};
     use lean_types::lean::data::lsp::basic::{
         TextDocumentIdentifier, TextDocumentIdentifierApi, TextDocumentItem, TextDocumentItemApi,
     };
@@ -1954,18 +2001,18 @@ fn run_main(child: &Child, path: &LString, uri: &LString) -> R<()> {
         init_params.into_obj(),
     );
     slean_data::data::lsp_ipc::write_request(
-        erased(is_::INST_TO_JSON_INITIALIZE_PARAMS.get()),
+        erased(slean_data::lean_globals::lean::data::lsp::init_shutdown::INST_TO_JSON_INITIALIZE_PARAMS.get()),
         req,
         child,
     )?;
     let _: Response<Obj> = slean_data::data::lsp_ipc::read_response_as(
         request_id(&Nat::small(0)),
-        erased(is_::INST_FROM_JSON_INITIALIZE_RESULT.get()),
+        erased(slean_data::lean_globals::lean::data::lsp::init_shutdown::INST_FROM_JSON_INITIALIZE_RESULT.get()),
         child,
     )?;
     // `InitializedParams.mk` (a structure without fields).
     slean_data::data::lsp_ipc::write_notification(
-        erased::<_, ToJson<Obj>>(is_::INST_TO_JSON_INITIALIZED_PARAMS.get()),
+        erased::<_, ToJson<Obj>>(slean_data::lean_globals::lean::data::lsp::init_shutdown::INST_TO_JSON_INITIALIZED_PARAMS.get()),
         Notification::mk(LString::new("initialized"), Obj::boxed(0)),
         child,
     )?;
@@ -1991,7 +2038,7 @@ fn run_main(child: &Child, path: &LString, uri: &LString) -> R<()> {
             LString::new(part),
         ));
         slean_data::data::lsp_ipc::write_notification(
-            erased::<_, ToJson<Obj>>(ts::INST_TO_JSON_DID_OPEN_TEXT_DOCUMENT_PARAMS.get()),
+            erased::<_, ToJson<Obj>>(slean_data::lean_globals::lean::data::lsp::text_sync::INST_TO_JSON_DID_OPEN_TEXT_DOCUMENT_PARAMS.get()),
             Notification::mk(LString::new("textDocument/didOpen"), open.into_obj()),
             child,
         )?;
@@ -2008,7 +2055,7 @@ fn run_main(child: &Child, path: &LString, uri: &LString) -> R<()> {
         advance_request_no_(s);
         let close = DidCloseTextDocumentParams::mk(TextDocumentIdentifier::mk(uri.clone()));
         slean_data::data::lsp_ipc::write_notification(
-            erased::<_, ToJson<Obj>>(ts::INST_TO_JSON_DID_CLOSE_TEXT_DOCUMENT_PARAMS.get()),
+            erased::<_, ToJson<Obj>>(slean_data::lean_globals::lean::data::lsp::text_sync::INST_TO_JSON_DID_CLOSE_TEXT_DOCUMENT_PARAMS.get()),
             Notification::mk(LString::new("textDocument/didClose"), close.into_obj()),
             child,
         )?;
@@ -2355,7 +2402,7 @@ pub mod consts {
         Closure::from_fn(1, |a| {
             // `RpcRef` is a structure of one `USize`: the argument is that `USize`, boxed.
             let p = a.into_iter().next().expect("the reference");
-            let inst = lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_U_SIZE
+            let inst = slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_U_SIZE
                 .get()
                 .clone()
                 .into_obj();
@@ -2373,7 +2420,7 @@ pub mod consts {
     pub fn inst_from_json_rpc_ref() -> Obj {
         Closure::from_fn(1, |a| {
             let j = Json::from_obj(a.into_iter().next().expect("the JSON"));
-            let inst = lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_U_SIZE
+            let inst = slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_U_SIZE
                 .get()
                 .clone()
                 .into_obj();
@@ -2411,11 +2458,10 @@ pub mod consts {
         Closure::from_fn(1, |a| {
             let j = Json::from_obj(a.into_iter().next().expect("the JSON"));
             except((|| {
-                use lean_calls::lean::data::json::from_to_json::basic as fj;
                 let id =
-                    get_obj_val_as(fj::INST_FROM_JSON_NAME.get().clone().into_obj(), &j, "id")?;
+                    get_obj_val_as(slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_NAME.get().clone().into_obj(), &j, "id")?;
                 let hash = get_obj_val_as(
-                    fj::INST_FROM_JSON_U_INT64.get().clone().into_obj(),
+                    slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_U_INT64.get().clone().into_obj(),
                     &j,
                     "javascriptHash",
                 )?;
@@ -2428,7 +2474,7 @@ pub mod consts {
                     };
                 let range_inst = slean_data::data::json_from_to::inst_from_json_option(
                     ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-                        lean_calls::lean::data::lsp::basic_aux::INST_FROM_JSON_RANGE
+                        slean_data::lean_globals::lean::data::lsp::basic_aux::INST_FROM_JSON_RANGE
                             .get()
                             .clone(),
                     )),

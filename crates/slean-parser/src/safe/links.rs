@@ -3,7 +3,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::lean::doc_string::links as orig;
 use lean_obj::LString;
 
 /// `domainMap`, in its `toList` order (`Std.HashMap.ofList` of these two keys yields `section`
@@ -18,7 +17,10 @@ fn domain(kind: &str) -> Option<&'static str> {
 }
 
 fn manual_root() -> String {
-    orig::MANUAL_ROOT.get().as_str().to_owned()
+    crate::lean_globals::lean::doc_string::links::MANUAL_ROOT
+        .get()
+        .as_str()
+        .to_owned()
 }
 
 fn unknown_kind(kind: &str) -> String {

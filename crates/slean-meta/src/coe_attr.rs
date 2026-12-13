@@ -6,7 +6,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_containers::TreeMapExt as _;
 use lean_obj::{Nat, Obj};
 use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
@@ -20,8 +19,11 @@ type CoeMap = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, CoeFnIn
 
 /// `coeExt.getState env`.
 fn coe_state(env: Environment) -> CoeMap {
-    let ext: ScopedEnvExtension<Obj, Obj, CoeMap> =
-        ScopedEnvExtension::from_obj(lc::meta::coe_attr::COE_EXT.get().clone());
+    let ext: ScopedEnvExtension<Obj, Obj, CoeMap> = ScopedEnvExtension::from_obj(
+        crate::lean_globals::lean::meta::coe_attr::COE_EXT
+            .get()
+            .clone(),
+    );
     let inh = lean_types::init::prelude::Inhabited::mk(CoeMap::empty());
     let mode = ext.ext().to_env_extension().async_mode().clone();
     slean_core::rt::compat::scoped_ext_get_state(&inh, &ext, env, &mode, false)
@@ -64,7 +66,9 @@ pub fn register_coercion(
     crate::imports::meta_modify_env(m, |env| {
         slean_env::scoped_env_extension::add_entry(
             ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(
-                lc::meta::coe_attr::COE_EXT.get().clone(),
+                crate::lean_globals::lean::meta::coe_attr::COE_EXT
+                    .get()
+                    .clone(),
             ),
             env,
             entry.into_obj(),

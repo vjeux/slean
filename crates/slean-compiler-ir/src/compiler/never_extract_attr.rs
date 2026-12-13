@@ -1,7 +1,6 @@
 //! Port of `Lean.Compiler.NeverExtractAttr` (`src/Lean/Compiler/NeverExtractAttr.lean`). The
 //! attribute's registration (its `initFn`) is Rust too.
 
-use lean_calls::lean::compiler::never_extract_attr::NEVER_EXTRACT_ATTR;
 use lean_obj::LString;
 use lean_obj::Value as _;
 use lean_types::init::prelude::{Name, NameView};
@@ -15,7 +14,11 @@ use lean_types::monad::CoreM;
 fn has_never_extract_attribute_visit(env: &LeanEnvironment, n: &Name) -> bool {
     let mut n = n;
     loop {
-        if slean_env::attributes::has_tag(NEVER_EXTRACT_ATTR.get(), env.clone(), n.clone()) {
+        if slean_env::attributes::has_tag(
+            crate::lean_globals::lean::compiler::never_extract_attr::NEVER_EXTRACT_ATTR.get(),
+            env.clone(),
+            n.clone(),
+        ) {
             return true;
         }
         if !slean_data::data::name::is_internal(n) {

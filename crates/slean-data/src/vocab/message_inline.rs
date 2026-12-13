@@ -279,7 +279,7 @@ pub mod hover {
                     with_context(
                         Value::from_obj(c[1].clone()),
                         mctx_empty(),
-                        lean_calls::lean::local_context::EMPTY.get().clone(),
+                        crate::lean_globals::lean::local_context::EMPTY.get().clone(),
                         Value::from_obj(opts),
                         MessageData::cast_ref(&c[2]).clone(),
                     )
@@ -344,7 +344,7 @@ pub mod hover {
     /// `{}` : `MetavarContext` (its `Inhabited` instance's value).
     fn mctx_empty() -> lean_types::lean::metavar_context::MetavarContext {
         lean_types::lean::metavar_context::MetavarContext::cast_ref(
-            lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+            crate::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
                 .get()
                 .as_obj(),
         )

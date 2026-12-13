@@ -762,7 +762,7 @@ fn bv_check_warn(
         LString::new("Try this:"),
         lean_types::Option::none(),
         4,
-        lean_calls::lean::message::NIL.get().clone(),
+        slean_data::lean_globals::lean::message::NIL.get().clone(),
     )?;
     Ok(())
 }
@@ -1389,7 +1389,7 @@ fn bv_trace_run(
         LString::new("Try this:"),
         lean_types::Option::none(),
         4,
-        lean_calls::lean::message::NIL.get().clone(),
+        slean_data::lean_globals::lean::message::NIL.get().clone(),
     )?;
     Ok(())
 }

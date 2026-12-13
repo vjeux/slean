@@ -130,7 +130,7 @@ pub(crate) fn remove_m_data_go(e: &Expr, s: State) -> (Expr, State) {
                 "PANIC at _private.LeanExport.Basic.0.LeanExport.removeMData LeanExport.Basic:152:26: unreachable code has been reached",
             );
             (
-                lean_calls::lean::expr::INST_INHABITED_EXPR
+                slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                     .get()
                     .default()
                     .clone(),

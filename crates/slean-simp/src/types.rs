@@ -1285,8 +1285,9 @@ pub fn mk_context(
     use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
     use slean_core::rt::core_m::CoreOps as _;
     let config = update_arith(m.inner_mut(), config);
-    let (name, default) =
-        slean_core::rt::imports::bool_option(lc::meta::tactic::simp::types::INSTANCES.get());
+    let (name, default) = slean_core::rt::imports::bool_option(
+        crate::lean_globals::lean::meta::tactic::simp::types::INSTANCES.get(),
+    );
     let config = if slean_data::data::options::get_bool(m.inner().options(), &name, default) {
         config.with_instances(true)
     } else {
@@ -1364,7 +1365,9 @@ fn with_tracking_zeta_delta_set<T>(
         return m.with_ctx(&ctx, |m| with_reset_zeta_delta_fvar_ids(m, k));
     }
     let cache_saved = m.with_state(|s: &lean_types::lean::meta::basic::State| s.cache().clone());
-    let empty = lc::meta::basic::INST_INHABITED_CACHE_DEFAULT.get().clone();
+    let empty = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+        .get()
+        .clone();
     m.state().update(|s| s.with_cache(empty));
     let ctx = slean_core::rt::core_m::copy_of(m.ctx())
         .with_zeta_delta_set(set)
@@ -1486,7 +1489,7 @@ pub mod exports {
         use lean_types::lean::exception::ExceptionApi as _;
         let ex = lean_types::lean::exception::Exception::error(
             lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
-            lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+            slean_data::lean_globals::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
                 .get()
                 .clone(),
         );

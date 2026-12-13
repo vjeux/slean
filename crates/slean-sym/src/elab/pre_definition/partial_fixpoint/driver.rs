@@ -198,10 +198,12 @@ fn panic_term<T>(line: u64, col: u64, msg: &str) -> R<T> {
     let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
     let _ = lean_calls::init::prelude::panic::<Obj>(&none, msg);
     use lean_types::init::prelude::InhabitedApi;
-    Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
-        .get()
-        .default()
-        .clone())
+    Err(
+        slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .default()
+            .clone(),
+    )
 }
 
 /// `withRef ref x` in `MetaM`.
@@ -416,10 +418,12 @@ fn fail_k_body(m: &mut MetaM<'_>, mono_thms: &LArray<Name>, t: Expr) -> R<Obj> {
                 );
                 let _ = lean_calls::init::prelude::panic::<Obj>(&none, msg);
                 use lean_types::init::prelude::InhabitedApi;
-                return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
-                    .get()
-                    .default()
-                    .clone());
+                return Err(
+                    slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+                        .get()
+                        .default()
+                        .clone(),
+                );
             };
             let msg = msg_cat(vec![
                 text("Cannot eliminate recursive call `"),

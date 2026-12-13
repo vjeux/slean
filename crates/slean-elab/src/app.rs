@@ -32,7 +32,7 @@ static PROJ_NON_PROP_FROM_PROP: LeanLazy<Name> =
 /// `hasElabWithoutExpectedType env declName`: the declaration has `elab_without_expected_type`.
 pub fn has_elab_without_expected_type(env: LeanEnvironment, decl_name: Name) -> bool {
     slean_env::attributes::has_tag(
-        lean_calls::lean::elab::app::ELAB_WITHOUT_EXPECTED_TYPE_ATTR.get(),
+        crate::lean_globals::lean::elab::app::ELAB_WITHOUT_EXPECTED_TYPE_ATTR.get(),
         env,
         decl_name,
     )
@@ -1744,7 +1744,7 @@ pub fn should_elab_as_elim(m: &mut lean_types::monad::CoreM<'_>, decl_name: Name
         return Ok(true);
     }
     Ok(slean_env::attributes::has_tag(
-        lean_calls::lean::elab::app::ELAB_AS_ELIM.get(),
+        crate::lean_globals::lean::elab::app::ELAB_AS_ELIM.get(),
         env,
         decl_name,
     ))
@@ -3467,7 +3467,7 @@ fn elab_elim_expr_info_body(
         return throw(m, "unexpected eliminator type", elim_type.clone());
     };
     // The transitive closure of the free variables in the motive's arguments.
-    let mut s = lean_calls::lean::util::collect_f_vars::DEFAULT
+    let mut s = slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
         .get()
         .clone();
     for a in motive_args.iter() {
@@ -3633,7 +3633,7 @@ pub fn add_lval_arg_throw_unusable_parameter(
         ))
     } else if allow_named {
         let param = if hygienic {
-            lean_calls::lean::message::NIL.get().clone()
+            slean_data::lean_globals::lean::message::NIL.get().clone()
         } else {
             MessageData::compose(
                 MessageData::compose(
@@ -3650,12 +3650,12 @@ pub fn add_lval_arg_throw_unusable_parameter(
             ),
         ))
     } else {
-        lean_calls::lean::message::NIL.get().clone()
+        slean_data::lean_globals::lean::message::NIL.get().clone()
     };
     let extra = if allow_named {
         text(" or changing the parameter names of the function to avoid this conflict")
     } else {
-        lean_calls::lean::message::NIL.get().clone()
+        slean_data::lean_globals::lean::message::NIL.get().clone()
     };
     let hint = slean_data::vocab::message::message_hint_prime(MessageData::compose(
         text(
@@ -4422,7 +4422,7 @@ pub fn resolve_lval_aux(
             let opts = reverse_field_lookup(env, field_name.clone());
             let opts: Vec<Name> = opts.iter().cloned().collect();
             let hint = match opts.as_slice() {
-                [] => lean_calls::lean::message::NIL.get().clone(),
+                [] => slean_data::lean_globals::lean::message::NIL.get().clone(),
                 [opt] => slean_data::vocab::message::message_hint_prime(cat(vec![
                     text("Consider replacing the field projection `."),
                     slean_data::vocab::message_format::string_to_message_data_port(
@@ -4453,7 +4453,7 @@ pub fn resolve_lval_aux(
                         ),
                         slean_data::vocab::message::message_join_sep(
                             items,
-                            lean_calls::lean::message::NIL.get().clone(),
+                            slean_data::lean_globals::lean::message::NIL.get().clone(),
                         ),
                     ))
                 }
@@ -4578,7 +4578,7 @@ pub fn synthesize_pending_and_normalize_fun_type(m: &mut ElabAppArgsM<'_>) -> Re
                 ),
             ))
         }
-        _ => lean_calls::lean::message::NIL.get().clone(),
+        _ => slean_data::lean_globals::lean::message::NIL.get().clone(),
     };
     let f_ty =
         slean_meta::infer_type::exports::infer_type_imp(m.inner_mut().inner_mut(), f.clone())?;
@@ -4981,7 +4981,7 @@ pub fn throw_invalid_named_arg(
     let n = valid_names.len();
     let r#ref = named_arg.r#ref().clone();
     let hint = if n == 0 {
-        lean_calls::lean::message::NIL.get().clone()
+        slean_data::lean_globals::lean::message::NIL.get().clone()
     } else {
         let span = crate::quot::arg(&r#ref, 1);
         let head = lean_calls::init::prelude::get_head_info(&span);
@@ -5029,7 +5029,7 @@ pub fn throw_invalid_named_arg(
             ),
             text("`"),
         ),
-        None => lean_calls::lean::message::NIL.get().clone(),
+        None => slean_data::lean_globals::lean::message::NIL.get().clone(),
     };
     let msg = [
         text("Invalid argument name `"),
@@ -5056,7 +5056,7 @@ pub fn resolve_dotted_ident_fn_throw_no_expected_type(m: &mut TermM<'_>, id: Nam
     let suggestions = reverse_field_lookup(env, field);
     let n = suggestions.len();
     let hint = if n == 0 {
-        lean_calls::lean::message::NIL.get().clone()
+        slean_data::lean_globals::lean::message::NIL.get().clone()
     } else {
         let one_of_these = if n == 1 {
             let s0 = suggestions.iter().next().expect("one suggestion").clone();
@@ -5109,7 +5109,7 @@ pub fn elab_app_fn_id_throw_unknown_id_with_suggestions(
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     let ca = lean_calls::lean::identifier_suggestion::throw_unknown_name_with_suggestions_at_resolve_lval_aux;
-    let nil = || lean_calls::lean::message::NIL.get().clone();
+    let nil = || slean_data::lean_globals::lean::message::NIL.get().clone();
     crate::term::term_elab_m::with_ref(m, f_ident, |m| {
         let env = m.inner().inner().with_state(|s| s.env().clone());
         if env.is_exporting() {
@@ -5256,7 +5256,7 @@ fn mk_tuple_hint_core(
         .to_u64()
         .unwrap_or(u64::MAX);
     if arity <= 1 {
-        return Ok(lean_calls::lean::message::NIL.get().clone());
+        return Ok(slean_data::lean_globals::lean::message::NIL.get().clone());
     }
     let num_comps = arity.saturating_add(1);
     let idx_n = idx.to_u64().unwrap_or(u64::MAX);
@@ -5368,7 +5368,7 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
     });
     let n = suggestions.len();
     let hint = if n == 0 {
-        lean_calls::lean::message::NIL.get().clone()
+        slean_data::lean_globals::lean::message::NIL.get().clone()
     } else if n == 1 {
         let header = [
             text("Perhaps you meant `"),
@@ -5502,7 +5502,7 @@ pub fn merge_failures(m: &mut TermM<'_>, failures: LArray<Obj>) -> Result<Obj> {
         .map(|f| match f.ctor().filter(|c| c.tag() == 1) {
             Some(c) => Exception::from_obj(c.field(0).clone()),
             None => lean_calls::init::prelude::panic_core::<Exception>(
-                lean_calls::lean::exception::INST_INHABITED_EXCEPTION.get(),
+                slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION.get(),
                 lean_calls::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.Elab.App"),
                     &LString::new("_private.Lean.Elab.App.0.Lean.Elab.Term.mergeFailures"),
@@ -6535,7 +6535,7 @@ pub fn elab_app_fn(
             acc,
         ),
         AppFnCase::Unsupported => Err(crate::exception::internal(
-            lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get(),
+            crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get(),
         )),
         AppFnCase::Hole => crate::term::term_elab_m::throw_error(
             m,
@@ -6887,7 +6887,7 @@ fn named_args_not_applicable(
                             false,
                         )?
                     } else {
-                        lean_calls::lean::message::NIL.get().clone()
+                        slean_data::lean_globals::lean::message::NIL.get().clone()
                     };
                     let msg = MessageData::compose(msg, hint);
                     return crate::term::term_elab_m::with_ref(tm, &r, |tm| {
@@ -6973,7 +6973,7 @@ fn deprecated_binder_name_loop(
                 false,
             )?
         } else {
-            lean_calls::lean::message::NIL.get().clone()
+            slean_data::lean_globals::lean::message::NIL.get().clone()
         };
         let msg = MessageData::compose(
             MessageData::tagged(name_of(&["Lean", "Elab", "deprecatedArgExt"]), msg),

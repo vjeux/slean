@@ -27,7 +27,7 @@ type Ext = PersistentEnvExtension<Obj, Obj, Obj>;
 /// `persistentEnvExtensionsRef.get`.
 pub(crate) fn persistent_env_extensions() -> LArray<Ext> {
     LeanRef::<LArray<Ext>>::new(
-        lean_calls::lean::environment::PERSISTENT_ENV_EXTENSIONS_REF
+        crate::lean_globals::lean::environment::PERSISTENT_ENV_EXTENSIONS_REF
             .get()
             .clone(),
     )
@@ -65,7 +65,7 @@ pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>
         };
         let state = crate::environment::persistent_export_state(
             || {
-                lean_calls::lean::environment::INST_INHABITED_ENV_EXTENSION_STATE
+                crate::lean_globals::lean::environment::INST_INHABITED_ENV_EXTENSION_STATE
                     .get()
                     .default()
                     .clone()
@@ -276,9 +276,10 @@ fn write_module_parts(
         save_module_data_parts(&main, &parts)?;
         if write_ir {
             let ir_data = mk_ir_data(env.clone());
-            let default = lean_calls::lean::environment::INST_INHABITED_MODULE_DATA_DEFAULT
-                .get()
-                .clone();
+            let default =
+                crate::lean_globals::lean::environment::INST_INHABITED_MODULE_DATA_DEFAULT
+                    .get()
+                    .clone();
             let ir_parts = LArray::from_vec(vec![
                 Prod::new(
                     slean_data::util::path::file_path_with_extension(&fname, "ir.sig"),
@@ -1476,13 +1477,13 @@ fn import_modules_body(
     // `withImporting x`: `try importingRef.set true; x finally importingRef.set false;
     // runInitializersRef.set false`
     let importing = LeanRef::<Obj>::new(
-        lean_calls::lean::importing_flag::IMPORTING_REF
+        slean_data::lean_globals::lean::importing_flag::IMPORTING_REF
             .get()
             .clone(),
     )
     .expect("importingRef: an IO.Ref");
     let run_init = LeanRef::<Obj>::new(
-        lean_calls::lean::importing_flag::RUN_INITIALIZERS_REF
+        slean_data::lean_globals::lean::importing_flag::RUN_INITIALIZERS_REF
             .get()
             .clone(),
     )

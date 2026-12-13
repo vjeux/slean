@@ -12,7 +12,6 @@
 
 use crate::runtime::*;
 use crate::types::R;
-use lean_calls::lean as lc;
 use lean_containers::key::KeyOps;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -346,7 +345,10 @@ fn dsimp_reduce(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
 fn do_not_visit_proofs(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
     if slean_meta::infer_type::is_proof(m.meta_m(), e)? {
         let opts = m.meta_m().options().clone();
-        if !crate::main::option_bool(&opts, lc::meta::tactic::simp::main::PROOFS.get()) {
+        if !crate::main::option_bool(
+            &opts,
+            crate::lean_globals::lean::meta::tactic::simp::main::PROOFS.get(),
+        ) {
             return Ok(Step::Done(e.clone()));
         }
     }

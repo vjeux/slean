@@ -824,9 +824,9 @@ pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<Ma
         splitter_name.clone(),
         realize.into_obj(),
     )?;
-    let ext = lean_calls::lean::meta::r#match::match_eqs_ext::MATCH_EQNS_EXT.get();
+    let ext = crate::lean_globals::lean::meta::r#match::match_eqs_ext::MATCH_EQNS_EXT.get();
     let inst =
-        lean_calls::lean::meta::r#match::match_eqs_ext::INST_INHABITED_MATCH_EQNS_EXT_STATE.get();
+        crate::lean_globals::lean::meta::r#match::match_eqs_ext::INST_INHABITED_MATCH_EQNS_EXT_STATE.get();
     let mode = AsyncMode::r#async(AsyncBranch::AsyncEnv);
     let s: MatchEqnsExtState = slean_core::rt::compat::env_ext_get_state_unsafe(
         inst,

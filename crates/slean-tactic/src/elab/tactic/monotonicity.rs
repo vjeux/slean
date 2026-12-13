@@ -98,7 +98,7 @@ pub fn find_mono_thms(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Vec<Name>> {
     use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi};
     type Tree = lean_types::lean::meta::discr_tree::types::DiscrTree<Name>;
     let ext: ScopedEnvExtension<Obj, Obj, Tree> = ScopedEnvExtension::from_obj(
-        lean_calls::lean::elab::tactic::monotonicity::MONOTONE_EXT
+        crate::lean_globals::lean::elab::tactic::monotonicity::MONOTONE_EXT
             .get()
             .clone(),
     );

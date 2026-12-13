@@ -102,7 +102,9 @@ fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
 }
 
 fn refl_true() -> Expr {
-    lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone()
+    slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
+        .get()
+        .clone()
 }
 
 fn goal<'b, 'a>(m: &'b mut PM<'a>) -> &'b mut GoalM<'a> {
@@ -312,7 +314,7 @@ fn poly_ops_instances() -> (lean_obj::Obj, lean_obj::Obj) {
             .get()
             .as_obj()
             .clone(),
-        lean_calls::lean::meta::tactic::grind::arith::cutsat::types::INST_HASHABLE_POLY_LEAN
+        crate::lean_globals::lean::meta::tactic::grind::arith::cutsat::types::INST_HASHABLE_POLY_LEAN
             .get()
             .as_obj()
             .clone(),
@@ -325,7 +327,7 @@ fn expr_ops_instances() -> (lean_obj::Obj, lean_obj::Obj) {
             .get()
             .as_obj()
             .clone(),
-        lean_calls::lean::meta::tactic::grind::arith::cutsat::proof::INST_HASHABLE_EXPR_LEAN
+        crate::lean_globals::lean::meta::tactic::grind::arith::cutsat::proof::INST_HASHABLE_EXPR_LEAN
             .get()
             .as_obj()
             .clone(),
@@ -2056,7 +2058,7 @@ fn mk_context(
     let var_rename = mk_var_rename(&vars2);
     let vars = vars_at(vars, &vars2)?;
     let vd = HashMap::<Nat, Expr>::cast_ref(&var_decls);
-    let default = lean_calls::lean::expr::INST_INHABITED_EXPR
+    let default = slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
         .get()
         .default()
         .clone();
@@ -2247,7 +2249,7 @@ pub fn with_proof_context(
                     .get(ctxs.len().wrapping_sub(1))
                     .cloned()
                     .unwrap_or_else(|| {
-                        lean_calls::lean::expr::INST_INHABITED_EXPR
+                        slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                             .get()
                             .default()
                             .clone()

@@ -298,7 +298,7 @@ pub fn mk_ematch_theorem_and_suggest(
     let opts = m.inner().ctx().to_cold().options().clone();
     let code_action = {
         use lean_types::lean::data::options::OptionApi;
-        let o = lean_calls::lean::meta::tactic::grind::e_match_theorem::CODE_ACTION.get();
+        let o = crate::lean_globals::lean::meta::tactic::grind::e_match_theorem::CODE_ACTION.get();
         slean_data::data::options::option_get_bool(opts, o.name().clone(), o.def_value().get())
     };
     if !is_param || code_action {
@@ -375,7 +375,8 @@ pub fn extension_add_ematch_attr_and_suggest(
     let opts = m.inner().ctx().to_cold().options().clone();
     let infer = {
         use lean_types::lean::data::options::OptionApi;
-        let o = lean_calls::lean::meta::tactic::grind::e_match_theorem::INFER_PATTERN.get();
+        let o =
+            crate::lean_globals::lean::meta::tactic::grind::e_match_theorem::INFER_PATTERN.get();
         slean_data::data::options::option_get_bool(opts, o.name().clone(), o.def_value().get())
     };
     if infer {

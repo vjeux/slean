@@ -214,7 +214,7 @@ pub fn mk_missing_fields_hint(
     use lean_types::init::data::format::basic::Format;
     use lean_types::lean::elab::struct_inst_hint::FieldsHintViewApi as _;
     let Some(view) = mk_fields_hint_view_q(&stx) else {
-        return Ok(lean_calls::lean::message::NIL.get().clone());
+        return Ok(slean_data::lean_globals::lean::message::NIL.get().clone());
     };
     let size = lean_obj::LArray::<lean_obj::Obj>::cast_ref(&fields).len();
     let new_fields = map_fields(m, size, 0, fields)?;
@@ -444,7 +444,6 @@ fn map_fields(
     _start: usize,
     fields: lean_obj::Obj,
 ) -> Result<lean_obj::LArray<lean_obj::LString>, lean_types::lean::exception::Exception> {
-    use lean_types::lean::core_m::ContextApi as _;
     let fields = lean_obj::LArray::<Obj>::from_obj(fields);
     let mut out = Vec::new();
     for p in fields.iter() {

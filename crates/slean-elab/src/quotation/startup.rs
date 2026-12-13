@@ -43,7 +43,7 @@ lean_obj::import! {
 /// elabQuot (elabQuot)`.
 fn reg_elab_quot(kind: &[&str], ctx: u64, value: Closure) -> IoResult<Obj> {
     slean_env::keyed_decls_attribute::add_builtin(
-        lean_calls::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE.get(),
+        crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE.get(),
         name(kind),
         elab_quot_name(ctx),
         value.into_obj(),

@@ -411,7 +411,7 @@ pub fn to_json_text_document_content_change_event(e: lean_obj::Obj) -> lean_obj:
     let kv = |k: &str, v: Json| lean_types::Prod::<LString, Json>::new(LString::new(k), v);
     let fields = match TextDocumentContentChangeEvent::from_obj(e).view() {
         TextDocumentContentChangeEventView::RangeChange { range, text } => {
-            let inst = lean_calls::lean::data::lsp::basic_aux::INST_TO_JSON_RANGE
+            let inst = crate::lean_globals::lean::data::lsp::basic_aux::INST_TO_JSON_RANGE
                 .get()
                 .clone();
             let r = Json::from_obj(
@@ -626,7 +626,7 @@ pub fn from_json_decl_info(_inhabited: &lean_obj::Obj, j: lean_obj::Obj) -> lean
 
 /// `Lean.Lsp.RefIdent.toJson id`: `toJson (toJsonRepr id)`.
 pub fn ref_ident_to_json(id: RefIdent) -> lean_types::lean::data::json::basic::Json {
-    let inst = lean_calls::lean::data::lsp::internal::INST_TO_JSON_REF_IDENT_JSON_REPR
+    let inst = crate::lean_globals::lean::data::lsp::internal::INST_TO_JSON_REF_IDENT_JSON_REPR
         .get()
         .clone();
     Value::from_obj(
@@ -640,7 +640,7 @@ pub fn ref_ident_from_json_q(
     s: lean_types::lean::data::json::basic::Json,
 ) -> lean_types::init::prelude::Except<LString, RefIdent> {
     use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
-    let inst = lean_calls::lean::data::lsp::internal::INST_FROM_JSON_REF_IDENT_JSON_REPR
+    let inst = crate::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_REF_IDENT_JSON_REPR
         .get()
         .clone();
     let r = Except::<LString, lean_obj::Obj>::from_obj(
@@ -763,31 +763,42 @@ pub fn to_json_document_change(c: lean_obj::Obj) -> lean_obj::Obj {
         crate::data::json::set_obj_val_bang(j, LString::new("kind"), Json::str(LString::new(k)))
             .into_obj()
     };
-    use lean_calls::lean::data::lsp::basic as b;
     match DocumentChange::from_obj(c).view() {
         DocumentChangeView::Create { a0 } => with_kind(
             enc(
-                b::INST_TO_JSON_CREATE_FILE.get().clone().into_obj(),
+                crate::lean_globals::lean::data::lsp::basic::INST_TO_JSON_CREATE_FILE
+                    .get()
+                    .clone()
+                    .into_obj(),
                 a0.clone().into_obj(),
             ),
             "create",
         ),
         DocumentChangeView::Rename { a0 } => with_kind(
             enc(
-                b::INST_TO_JSON_RENAME_FILE.get().clone().into_obj(),
+                crate::lean_globals::lean::data::lsp::basic::INST_TO_JSON_RENAME_FILE
+                    .get()
+                    .clone()
+                    .into_obj(),
                 a0.clone().into_obj(),
             ),
             "rename",
         ),
         DocumentChangeView::Delete { a0 } => with_kind(
             enc(
-                b::INST_TO_JSON_DELETE_FILE.get().clone().into_obj(),
+                crate::lean_globals::lean::data::lsp::basic::INST_TO_JSON_DELETE_FILE
+                    .get()
+                    .clone()
+                    .into_obj(),
                 a0.clone().into_obj(),
             ),
             "delete",
         ),
         DocumentChangeView::Edit { a0 } => enc(
-            b::INST_TO_JSON_TEXT_DOCUMENT_EDIT.get().clone().into_obj(),
+            crate::lean_globals::lean::data::lsp::basic::INST_TO_JSON_TEXT_DOCUMENT_EDIT
+                .get()
+                .clone()
+                .into_obj(),
             a0.clone().into_obj(),
         )
         .into_obj(),
@@ -1188,7 +1199,6 @@ pub fn workspace_edit_inst_append() -> lean_obj::Obj {
 pub fn document_change_from_json(
     j: &lean_types::lean::data::json::basic::Json,
 ) -> Result<DocumentChange, LString> {
-    use lean_calls::lean::data::lsp::basic as b;
     use lean_types::init::prelude::{Except, ExceptView};
     use lean_types::lean::data::json::basic::JsonView;
     let dec = |inst: lean_obj::Obj| -> Result<lean_obj::Obj, LString> {
@@ -1206,22 +1216,37 @@ pub fn document_change_from_json(
             _ => unreachable!(),
         };
         match kind.view() {
-            JsonView::Str { s } if s.as_str() == "create" => Ok(DocumentChange::create(
-                Value::from_obj(dec(b::INST_FROM_JSON_CREATE_FILE.get().clone().into_obj())?),
-            )),
-            JsonView::Str { s } if s.as_str() == "rename" => Ok(DocumentChange::rename(
-                Value::from_obj(dec(b::INST_FROM_JSON_RENAME_FILE.get().clone().into_obj())?),
-            )),
-            JsonView::Str { s } if s.as_str() == "delete" => Ok(DocumentChange::delete(
-                Value::from_obj(dec(b::INST_FROM_JSON_DELETE_FILE.get().clone().into_obj())?),
-            )),
+            JsonView::Str { s } if s.as_str() == "create" => {
+                Ok(DocumentChange::create(Value::from_obj(dec(
+                    crate::lean_globals::lean::data::lsp::basic::INST_FROM_JSON_CREATE_FILE
+                        .get()
+                        .clone()
+                        .into_obj(),
+                )?)))
+            }
+            JsonView::Str { s } if s.as_str() == "rename" => {
+                Ok(DocumentChange::rename(Value::from_obj(dec(
+                    crate::lean_globals::lean::data::lsp::basic::INST_FROM_JSON_RENAME_FILE
+                        .get()
+                        .clone()
+                        .into_obj(),
+                )?)))
+            }
+            JsonView::Str { s } if s.as_str() == "delete" => {
+                Ok(DocumentChange::delete(Value::from_obj(dec(
+                    crate::lean_globals::lean::data::lsp::basic::INST_FROM_JSON_DELETE_FILE
+                        .get()
+                        .clone()
+                        .into_obj(),
+                )?)))
+            }
             _ => Err(LString::new(&format!("Unrecognized kind: {}", show(&kind)))),
         }
     };
     // `a <|> b`: `b` when `a` fails.
     by_kind().or_else(|_| {
         Ok(DocumentChange::edit(Value::from_obj(dec(
-            b::INST_FROM_JSON_TEXT_DOCUMENT_EDIT
+            crate::lean_globals::lean::data::lsp::basic::INST_FROM_JSON_TEXT_DOCUMENT_EDIT
                 .get()
                 .clone()
                 .into_obj(),
@@ -1669,7 +1694,7 @@ fn closure1(f: impl Fn(lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static) 
 
 /// `Lean.Lsp.instToJsonTextEditBatch`: `⟨@toJson (Array TextEdit) _⟩`.
 pub fn inst_to_json_text_edit_batch() -> lean_obj::Obj {
-    let inst = lean_calls::lean::data::lsp::basic::INST_TO_JSON_TEXT_EDIT
+    let inst = crate::lean_globals::lean::data::lsp::basic::INST_TO_JSON_TEXT_EDIT
         .get()
         .clone()
         .into_obj();
@@ -1678,7 +1703,7 @@ pub fn inst_to_json_text_edit_batch() -> lean_obj::Obj {
 }
 /// `Lean.Lsp.instFromJsonTextEditBatch`: `⟨@fromJson? (Array TextEdit) _⟩`.
 pub fn inst_from_json_text_edit_batch() -> lean_obj::Obj {
-    let inst = lean_calls::lean::data::lsp::basic::INST_FROM_JSON_TEXT_EDIT
+    let inst = crate::lean_globals::lean::data::lsp::basic::INST_FROM_JSON_TEXT_EDIT
         .get()
         .clone()
         .into_obj();
@@ -1730,7 +1755,7 @@ lean_obj::import! {
 /// and `Range` decoders.
 pub fn inst_from_json_text_document_content_change_event() -> lean_obj::Obj {
     let s = json_get_str_pap().into_obj();
-    let r = lean_calls::lean::data::lsp::basic_aux::INST_FROM_JSON_RANGE
+    let r = crate::lean_globals::lean::data::lsp::basic_aux::INST_FROM_JSON_RANGE
         .get()
         .clone()
         .into_obj();
@@ -1794,22 +1819,24 @@ lean_obj::import! {
 /// `ClientInfo`, `String`, `InitializationOptions`, `ClientCapabilities`, `Array WorkspaceFolder`,
 /// `Trace`).
 pub fn inst_from_json_initialize_params() -> lean_obj::Obj {
-    use lean_calls::lean::data::lsp as l;
     let int = json_get_int_pap().into_obj();
-    let client_info = l::init_shutdown::INST_FROM_JSON_CLIENT_INFO
-        .get()
-        .clone()
-        .into_obj();
+    let client_info =
+        crate::lean_globals::lean::data::lsp::init_shutdown::INST_FROM_JSON_CLIENT_INFO
+            .get()
+            .clone()
+            .into_obj();
     let string = json_get_str_pap().into_obj();
-    let init_options = l::init_shutdown::INST_FROM_JSON_INITIALIZATION_OPTIONS
-        .get()
-        .clone()
-        .into_obj();
-    let capabilities = l::capabilities::INST_FROM_JSON_CLIENT_CAPABILITIES
-        .get()
-        .clone()
-        .into_obj();
-    let folder = l::workspace::INST_FROM_JSON_WORKSPACE_FOLDER
+    let init_options =
+        crate::lean_globals::lean::data::lsp::init_shutdown::INST_FROM_JSON_INITIALIZATION_OPTIONS
+            .get()
+            .clone()
+            .into_obj();
+    let capabilities =
+        crate::lean_globals::lean::data::lsp::capabilities::INST_FROM_JSON_CLIENT_CAPABILITIES
+            .get()
+            .clone()
+            .into_obj();
+    let folder = crate::lean_globals::lean::data::lsp::workspace::INST_FROM_JSON_WORKSPACE_FOLDER
         .get()
         .clone()
         .into_obj();

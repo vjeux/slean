@@ -70,9 +70,18 @@ fn get_major_pos_if_aux_recursor_q(
         return Ok(None);
     };
     let s = s.as_str();
-    let rec_on = lc::aux_recursor::REC_ON_SUFFIX.get().as_str().to_string();
-    let cases_on = lc::aux_recursor::CASES_ON_SUFFIX.get().as_str().to_string();
-    let brec_on = lc::aux_recursor::BREC_ON_SUFFIX.get().as_str().to_string();
+    let rec_on = slean_core::lean_globals::lean::aux_recursor::REC_ON_SUFFIX
+        .get()
+        .as_str()
+        .to_string();
+    let cases_on = slean_core::lean_globals::lean::aux_recursor::CASES_ON_SUFFIX
+        .get()
+        .as_str()
+        .to_string();
+    let brec_on = slean_core::lean_globals::lean::aux_recursor::BREC_ON_SUFFIX
+        .get()
+        .as_str()
+        .to_string();
     if s != rec_on && s != cases_on && s != brec_on {
         return Ok(None);
     }
@@ -527,7 +536,7 @@ pub fn num_minors(info: &RecursorInfo) -> Nat {
 pub fn get_major_pos_q(env: Environment, decl_name: Name) -> Option<Nat> {
     lc::attributes::get_param_q(
         lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
-        lc::meta::recursor_info::RECURSOR_ATTRIBUTE.get(),
+        crate::lean_globals::lean::meta::recursor_info::RECURSOR_ATTRIBUTE.get(),
         env,
         decl_name,
     )

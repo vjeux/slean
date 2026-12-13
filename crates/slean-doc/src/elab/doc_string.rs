@@ -424,21 +424,21 @@ fn map_entries<V: Value>(
 /// `delayLink name`: `.custom (.mk (ElabLink.mk name))`.
 pub fn delay_link(name: TSyntax) -> ElabInline {
     use lean_types::lean::elab::doc_string::{ElabLink, ElabLinkApi};
-    let inst = c::INST_TYPE_NAME_ELAB_LINK.get();
+    let inst = crate::lean_globals::lean::elab::doc_string::INST_TYPE_NAME_ELAB_LINK.get();
     ElabInline::custom(dynamic_mk(inst.data(), ElabLink::mk(name).into_obj()))
 }
 
 /// `delayImage alt name`.
 pub fn delay_image(alt: LString, name: TSyntax) -> ElabInline {
     use lean_types::lean::elab::doc_string::{ElabImage, ElabImageApi};
-    let inst = c::INST_TYPE_NAME_ELAB_IMAGE.get();
+    let inst = crate::lean_globals::lean::elab::doc_string::INST_TYPE_NAME_ELAB_IMAGE.get();
     ElabInline::custom(dynamic_mk(inst.data(), ElabImage::mk(alt, name).into_obj()))
 }
 
 /// `delayFootnote name`.
 pub fn delay_footnote(name: TSyntax) -> ElabInline {
     use lean_types::lean::elab::doc_string::{ElabFootnote, ElabFootnoteApi};
-    let inst = c::INST_TYPE_NAME_ELAB_FOOTNOTE.get();
+    let inst = crate::lean_globals::lean::elab::doc_string::INST_TYPE_NAME_ELAB_FOOTNOTE.get();
     ElabInline::custom(dynamic_mk(inst.data(), ElabFootnote::mk(name).into_obj()))
 }
 
@@ -624,7 +624,9 @@ static TOP_SCOPES: LeanLazy<List<lean_types::lean::elab::command::scope::Scope>>
         List::cons(
             Scope::mk(
                 ls(""),
-                lean_calls::lean::data::options::EMPTY.get().clone(),
+                slean_data::lean_globals::lean::data::options::EMPTY
+                    .get()
+                    .clone(),
                 Name::anonymous(),
                 List::nil(),
                 List::nil(),
@@ -1376,8 +1378,10 @@ pub fn mk_app_stx(m: &mut DocM<'_>, name: TSyntax, args: Obj) -> R<TSyntax> {
 /// `suggestionName name`: how to name an expander in a suggestion: builtins by their last
 /// component unless it is shadowed, other names unresolved against the scope.
 pub fn suggestion_name(t: &mut TermM<'_>, name: Name) -> R<Name> {
-    let roles = builtin_ref_get(c::BUILTIN_DOC_ROLES.get());
-    let code_blocks = builtin_ref_get(c::BUILTIN_DOC_CODE_BLOCKS.get());
+    let roles =
+        builtin_ref_get(crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_ROLES.get());
+    let code_blocks =
+        builtin_ref_get(crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_CODE_BLOCKS.get());
     let builtin =
         name_map_get(&roles, &name).is_some() || name_map_get(&code_blocks, &name).is_some();
     if builtin {
@@ -1622,7 +1626,7 @@ fn block_empty() -> Blk {
 /// `doc.verso.suggestions.get opts`.
 fn suggestions_enabled(opts: &lean_types::lean::data::options::Options) -> bool {
     use lean_types::lean::data::options::OptionApi as _;
-    let o = c::SUGGESTIONS.get();
+    let o = crate::lean_globals::lean::elab::doc_string::SUGGESTIONS.get();
     slean_data::data::options::option_get_bool(opts.clone(), o.name().clone(), o.def_value().get())
 }
 
@@ -1635,7 +1639,8 @@ fn run_expanders(
     name: &TSyntax,
     kind: DocElabKind,
 ) -> R<Option<Obj>> {
-    let unsupported = lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get();
+    let unsupported =
+        slean_elab::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get();
     let unsupported_idx = {
         use lean_types::lean::internal_exception_id::InternalExceptionIdApi;
         unsupported.idx().clone()
@@ -1776,8 +1781,13 @@ fn elab_inline_core(m: &mut DocM<'_>, stx: &TSyntax) -> R<Inl> {
             if let Some(res) = run_expanders(m, &expanders, args, &name, DocElabKind::Role)? {
                 return Ok(Inl::from_obj(res));
             }
-            let env_entries = scoped_state(c::DOC_ROLE_EXT.get(), get_env(m));
-            let builtins = builtin_ref_get(c::BUILTIN_DOC_ROLES.get());
+            let env_entries = scoped_state(
+                crate::lean_globals::lean::elab::doc_string::DOC_ROLE_EXT.get(),
+                get_env(m),
+            );
+            let builtins = builtin_ref_get(
+                crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_ROLES.get(),
+            );
             throw_unknown_doc_elem(m, env_entries, builtins, name, ls("role"))
         }
         InlineViewView::_Phantom(..) => unreachable!(),
@@ -1855,10 +1865,9 @@ pub fn elab_block_with_space(s: LString) -> LString {
 /// `MarkdownM.run' (ToMarkdown.toMarkdown (Inline.concat title))` at `DocM`: the title rendered
 /// as Markdown.
 fn markdown_title(m: &mut DocM<'_>, title: &LArray<Inl>) -> R<LString> {
-    use lean_calls::lean::doc_string::markdown as md;
     let inst =
         slean_parser::safe::markdown::render::inst_to_markdown_inline(::lean_obj::Value::from_obj(
-            ::lean_obj::Value::into_obj(md::INST_MARKDOWN_INLINE_ELAB_INLINE.get().clone()),
+            ::lean_obj::Value::into_obj(slean_parser::lean_globals::lean::doc_string::markdown::INST_MARKDOWN_INLINE_ELAB_INLINE.get().clone()),
         ));
     let act = Closure::from_obj(inst.into_obj()).apply1(Inl::concat(title.clone()).into_obj());
     lift(m, |t| {
@@ -1981,8 +1990,13 @@ fn elab_block_core(m: &mut DocM<'_>, stx: &TSyntax) -> R<Blk> {
             if let Some(res) = run_expanders(m, &expanders, args, &name, DocElabKind::Directive)? {
                 return Ok(Blk::from_obj(res));
             }
-            let env_entries = scoped_state(c::DOC_DIRECTIVE_EXT.get(), get_env(m));
-            let builtins = builtin_ref_get(c::BUILTIN_DOC_DIRECTIVES.get());
+            let env_entries = scoped_state(
+                crate::lean_globals::lean::elab::doc_string::DOC_DIRECTIVE_EXT.get(),
+                get_env(m),
+            );
+            let builtins = builtin_ref_get(
+                crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_DIRECTIVES.get(),
+            );
             throw_unknown_doc_elem(m, env_entries, builtins, name, ls("directive"))
         }
         BlockViewView::Codeblock { view_ } => match view_.name_q().get() {
@@ -2031,8 +2045,13 @@ fn elab_block_core(m: &mut DocM<'_>, stx: &TSyntax) -> R<Blk> {
                 {
                     return Ok(Blk::from_obj(res));
                 }
-                let env_entries = scoped_state(c::DOC_CODE_BLOCK_EXT.get(), get_env(m));
-                let builtins = builtin_ref_get(c::BUILTIN_DOC_CODE_BLOCKS.get());
+                let env_entries = scoped_state(
+                    crate::lean_globals::lean::elab::doc_string::DOC_CODE_BLOCK_EXT.get(),
+                    get_env(m),
+                );
+                let builtins = builtin_ref_get(
+                    crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_CODE_BLOCKS.get(),
+                );
                 throw_unknown_doc_elem(m, env_entries, builtins, name, ls("code block"))
             }
         },
@@ -2046,8 +2065,13 @@ fn elab_block_core(m: &mut DocM<'_>, stx: &TSyntax) -> R<Blk> {
             if let Some(res) = run_expanders(m, &expanders, args, &name, DocElabKind::Command)? {
                 return Ok(Blk::from_obj(res));
             }
-            let env_entries = scoped_state(c::DOC_COMMAND_EXT.get(), get_env(m));
-            let builtins = builtin_ref_get(c::BUILTIN_DOC_COMMANDS.get());
+            let env_entries = scoped_state(
+                crate::lean_globals::lean::elab::doc_string::DOC_COMMAND_EXT.get(),
+                get_env(m),
+            );
+            let builtins = builtin_ref_get(
+                crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_COMMANDS.get(),
+            );
             throw_unknown_doc_elem(m, env_entries, builtins, name, ls("document command"))
         }
         BlockViewView::Metadata { .. } => {
@@ -2280,9 +2304,18 @@ pub fn fixup_inline(m: &mut DocM<'_>, inl: Inl) -> R<Inl> {
             let Some(val) = fixup_inline_get_custom(&i) else {
                 return Ok(Inl::other(i, fixup_inlines(m, &xs)?));
             };
-            let link_t = c::INST_TYPE_NAME_ELAB_LINK.get().data().clone();
-            let image_t = c::INST_TYPE_NAME_ELAB_IMAGE.get().data().clone();
-            let foot_t = c::INST_TYPE_NAME_ELAB_FOOTNOTE.get().data().clone();
+            let link_t = crate::lean_globals::lean::elab::doc_string::INST_TYPE_NAME_ELAB_LINK
+                .get()
+                .data()
+                .clone();
+            let image_t = crate::lean_globals::lean::elab::doc_string::INST_TYPE_NAME_ELAB_IMAGE
+                .get()
+                .data()
+                .clone();
+            let foot_t = crate::lean_globals::lean::elab::doc_string::INST_TYPE_NAME_ELAB_FOOTNOTE
+                .get()
+                .data()
+                .clone();
             if let Some(v) = dynamic_get(&val, &link_t) {
                 let name = ElabLink::cast_ref(v).name().clone();
                 let name_str = ref_name(m, &name)?;
@@ -2522,9 +2555,9 @@ pub fn elab_mod_snippet(
 pub fn doc_element_message_is_builtin(extension: &Name) -> bool {
     let refs = [
         c::BUILTIN_DOC_ROLES.get(),
-        c::BUILTIN_DOC_CODE_BLOCKS.get(),
-        c::BUILTIN_DOC_DIRECTIVES.get(),
-        c::BUILTIN_DOC_COMMANDS.get(),
+        crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_CODE_BLOCKS.get(),
+        crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_DIRECTIVES.get(),
+        crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_COMMANDS.get(),
     ];
     let maps: Vec<Obj> = refs.iter().map(|r| builtin_ref_get(r)).collect();
     maps.iter().any(|mp| name_map_get(mp, extension).is_some())
@@ -3795,7 +3828,11 @@ pub fn add_builtin_code_suggester(
     decl: Name,
     val: Obj,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
-    builtin_push(c::BUILTIN_CODE_SUGGESTIONS.get(), decl, val);
+    builtin_push(
+        crate::lean_globals::lean::elab::doc_string::BUILTIN_CODE_SUGGESTIONS.get(),
+        decl,
+        val,
+    );
     Ok(())
 }
 
@@ -3804,7 +3841,11 @@ pub fn add_builtin_code_block_suggester(
     decl: Name,
     val: Obj,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
-    builtin_push(c::BUILTIN_CODE_BLOCK_SUGGESTIONS.get(), decl, val);
+    builtin_push(
+        crate::lean_globals::lean::elab::doc_string::BUILTIN_CODE_BLOCK_SUGGESTIONS.get(),
+        decl,
+        val,
+    );
     Ok(())
 }
 
@@ -3814,7 +3855,12 @@ pub fn add_builtin_role_expander(
     wrapper_name: Name,
     imp: Obj,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
-    builtin_alter_push(c::BUILTIN_DOC_ROLES.get(), role_name, wrapper_name, imp);
+    builtin_alter_push(
+        crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_ROLES.get(),
+        role_name,
+        wrapper_name,
+        imp,
+    );
     Ok(())
 }
 
@@ -3824,7 +3870,12 @@ pub fn add_builtin_code_block_expander(
     wrapper: Name,
     imp: Obj,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
-    builtin_alter_push(c::BUILTIN_DOC_CODE_BLOCKS.get(), block_name, wrapper, imp);
+    builtin_alter_push(
+        crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_CODE_BLOCKS.get(),
+        block_name,
+        wrapper,
+        imp,
+    );
     Ok(())
 }
 
@@ -3835,7 +3886,7 @@ pub fn add_builtin_directive_expander(
     imp: Obj,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     builtin_alter_push(
-        c::BUILTIN_DOC_DIRECTIVES.get(),
+        crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_DIRECTIVES.get(),
         directive_name,
         wrapper,
         imp,
@@ -3849,7 +3900,12 @@ pub fn add_builtin_command_expander(
     wrapper: Name,
     imp: Obj,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
-    builtin_alter_push(c::BUILTIN_DOC_COMMANDS.get(), command_name, wrapper, imp);
+    builtin_alter_push(
+        crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_COMMANDS.get(),
+        command_name,
+        wrapper,
+        imp,
+    );
     Ok(())
 }
 
@@ -3879,10 +3935,14 @@ fn builtin_values(r: &Obj) -> LArray<Obj> {
 /// `codeSuggestionsUnsafe`: the suggesters registered in the environment, evaluated, then the
 /// builtin ones.
 pub fn code_suggestions_unsafe(t: &mut TermM<'_>) -> R<LArray<Obj>> {
-    let names = name_set_to_array(&scoped_state(c::CODE_SUGGESTION_EXT.get(), term_env(t)));
+    let names = name_set_to_array(&scoped_state(
+        crate::lean_globals::lean::elab::doc_string::CODE_SUGGESTION_EXT.get(),
+        term_env(t),
+    ));
 
     let evaluated = term_eval_consts(t, &names)?;
-    let builtins = builtin_values(c::BUILTIN_CODE_SUGGESTIONS.get());
+    let builtins =
+        builtin_values(crate::lean_globals::lean::elab::doc_string::BUILTIN_CODE_SUGGESTIONS.get());
     Ok(lean_calls::init::data::array::basic::append(
         evaluated, &builtins,
     ))
@@ -3892,12 +3952,14 @@ pub fn code_suggestions_unsafe(t: &mut TermM<'_>) -> R<LArray<Obj>> {
 /// evaluated, then the builtin ones.
 pub fn code_block_suggestions_unsafe(t: &mut TermM<'_>) -> R<LArray<Obj>> {
     let names = name_set_to_array(&scoped_state(
-        c::CODE_BLOCK_SUGGESTION_EXT.get(),
+        crate::lean_globals::lean::elab::doc_string::CODE_BLOCK_SUGGESTION_EXT.get(),
         term_env(t),
     ));
 
     let evaluated = term_eval_consts(t, &names)?;
-    let builtins = builtin_values(c::BUILTIN_CODE_BLOCK_SUGGESTIONS.get());
+    let builtins = builtin_values(
+        crate::lean_globals::lean::elab::doc_string::BUILTIN_CODE_BLOCK_SUGGESTIONS.get(),
+    );
     Ok(lean_calls::init::data::array::basic::append(
         evaluated, &builtins,
     ))
@@ -3965,8 +4027,8 @@ pub fn role_expanders_for_unsafe(
     expanders_for(
         t,
         &role_name,
-        c::DOC_ROLE_EXT.get(),
-        c::BUILTIN_DOC_ROLES.get(),
+        crate::lean_globals::lean::elab::doc_string::DOC_ROLE_EXT.get(),
+        crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_ROLES.get(),
         |t, _sz, names| term_eval_const_pairs(t, &names),
     )
 }
@@ -3979,8 +4041,8 @@ pub fn code_block_expanders_for_unsafe(
     expanders_for(
         t,
         &code_block_name,
-        c::DOC_CODE_BLOCK_EXT.get(),
-        c::BUILTIN_DOC_CODE_BLOCKS.get(),
+        crate::lean_globals::lean::elab::doc_string::DOC_CODE_BLOCK_EXT.get(),
+        crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_CODE_BLOCKS.get(),
         |t, _sz, names| term_eval_const_pairs(t, &names),
     )
 }
@@ -3993,8 +4055,8 @@ pub fn directive_expanders_for_unsafe(
     expanders_for(
         t,
         &directive_name,
-        c::DOC_DIRECTIVE_EXT.get(),
-        c::BUILTIN_DOC_DIRECTIVES.get(),
+        crate::lean_globals::lean::elab::doc_string::DOC_DIRECTIVE_EXT.get(),
+        crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_DIRECTIVES.get(),
         |t, _sz, names| term_eval_const_pairs(t, &names),
     )
 }
@@ -4006,10 +4068,19 @@ pub fn command_expanders_for_unsafe(
     command_name: TSyntax,
 ) -> R<LArray<Prod<Name, Obj>>> {
     if let Some(x) = try_realize(t, &command_name)? {
-        let names: LArray<Name> =
-            name_map_get_or_empty(&scoped_state(c::DOC_COMMAND_EXT.get(), term_env(t)), &x);
-        let builtins: LArray<Prod<Name, Obj>> =
-            name_map_get_or_empty(&builtin_ref_get(c::BUILTIN_DOC_COMMANDS.get()), &x);
+        let names: LArray<Name> = name_map_get_or_empty(
+            &scoped_state(
+                crate::lean_globals::lean::elab::doc_string::DOC_COMMAND_EXT.get(),
+                term_env(t),
+            ),
+            &x,
+        );
+        let builtins: LArray<Prod<Name, Obj>> = name_map_get_or_empty(
+            &builtin_ref_get(
+                crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_COMMANDS.get(),
+            ),
+            &x,
+        );
 
         let evaluated = term_eval_const_pairs(t, &names)?;
         Ok(lean_calls::init::data::array::basic::append(
@@ -4019,11 +4090,15 @@ pub fn command_expanders_for_unsafe(
         let x = lean_calls::init::prelude::erase_macro_scopes(
             &lean_calls::init::meta::defs::get_id(&command_name),
         );
-        let b1 = builtin_ref_get(c::BUILTIN_DOC_COMMANDS.get());
+        let b1 = builtin_ref_get(
+            crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_COMMANDS.get(),
+        );
         let found = match name_map_get(&b1, &x) {
             Some(v) => Some(v.clone()),
             None => {
-                let b2 = builtin_ref_get(c::BUILTIN_DOC_COMMANDS.get());
+                let b2 = builtin_ref_get(
+                    crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_COMMANDS.get(),
+                );
                 name_map_get(&b2, &name_append(LEAN_DOC.get(), &x)).cloned()
             }
         };
@@ -4737,7 +4812,9 @@ pub(crate) fn add_const_info<'a, H: crate::log::ErrorContext<'a>>(
     let e = lean_types::lean::expr::Expr::r#const(n, lean_types::List::from_vec(levels));
     let ti = TermInfo::mk(
         ElabInfo::mk(Name::anonymous(), stx),
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
         expected_type,
         e,
         false,
@@ -4776,7 +4853,7 @@ fn term_eval_const(t: &mut TermM<'_>, n: &Name) -> R<Obj> {
     if lean_calls::lean::monad_env::has_compile_error(env.clone(), n.clone()) {
         // `Elab.throwAbortCommand`.
         return Err(Exception::internal(
-            lean_calls::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
+            slean_elab::lean_globals::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
                 .get()
                 .clone(),
             lean_types::lean::data::kv_map::KVMap::from_obj(Obj::boxed(0)),

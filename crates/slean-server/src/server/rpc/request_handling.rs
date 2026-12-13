@@ -12,7 +12,6 @@ use crate::support;
 use lean_calls::init::system::io as io_calls;
 use lean_calls::lean::data::persistent_hash_map as phm;
 use lean_calls::lean::env_extension as ext_calls;
-use lean_calls::lean::server::rpc::request_handling as rh_calls;
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::closure::{Closure, est_out};
 use lean_obj::monad::LeanRef;
@@ -33,8 +32,12 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption, Prod};
 
 fn builtin_rpc_procedures_ref() -> LeanRef<PersistentHashMap<Name, RpcProcedure>> {
-    LeanRef::new(rh_calls::BUILTIN_RPC_PROCEDURES.get().clone())
-        .expect("builtinRpcProcedures is an IO.Ref")
+    LeanRef::new(
+        crate::lean_globals::lean::server::rpc::request_handling::BUILTIN_RPC_PROCEDURES
+            .get()
+            .clone(),
+    )
+    .expect("builtinRpcProcedures is an IO.Ref")
 }
 
 /// `(← builtinRpcProcedures.get).find? method` (`PHashMap Name`, `Name.hash` and `==`).
@@ -57,7 +60,7 @@ pub fn exists_builtin_rpc_procedure(method: &Name) -> Result<bool, IoError> {
 
 /// `userRpcProcedures.find? env method` (the extension's async mode, exported level).
 fn find_user(env: lean_types::lean::environment::LeanEnvironment, method: &Name) -> Option<Name> {
-    let ext = rh_calls::USER_RPC_PROCEDURES.get();
+    let ext = crate::lean_globals::lean::server::rpc::request_handling::USER_RPC_PROCEDURES.get();
     let mode = ext
         .to_persistent_env_extension()
         .to_env_extension()
@@ -156,7 +159,9 @@ pub fn handle_rpc_call(p: RpcCallParams, rc: &RequestContext) -> Result<Obj, Req
                             &lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
                             msg,
                         );
-                        lean_calls::lean::data::options::EMPTY.get().clone()
+                        slean_data::lean_globals::lean::data::options::EMPTY
+                            .get()
+                            .clone()
                     }
                 };
                 match eval_rpc_procedure_unsafe(snapshot_env(&snap), &options, proc_name.clone())
@@ -402,7 +407,7 @@ pub fn register_rpc_procedure(
             MessageData::compose(err_msg, text(": already registered (builtin)")),
         );
     }
-    let ext = rh_calls::USER_RPC_PROCEDURES.get();
+    let ext = crate::lean_globals::lean::server::rpc::request_handling::USER_RPC_PROCEDURES.get();
     let mode = ext
         .to_persistent_env_extension()
         .to_env_extension()
@@ -525,7 +530,9 @@ pub fn register_rpc_procedure(
         m.modify_env(|env| slean_compiler_ir::compiler::meta_attr::mark_meta(env, n));
     }
     slean_env::core_m_ops::compile_decl(m, decl, true)?;
-    let ext = rh_calls::USER_RPC_PROCEDURES.get().clone();
+    let ext = crate::lean_globals::lean::server::rpc::request_handling::USER_RPC_PROCEDURES
+        .get()
+        .clone();
     m.modify_env(|env| {
         slean_core::rt::compat::map_ext_insert(ext, env, method, wrapped_name, false)
     });

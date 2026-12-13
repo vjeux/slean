@@ -748,11 +748,14 @@ pub mod entries {
 
     /// `CtorInfo.type` (line 159): `ImpureType.object` or `ImpureType.tagged`, Lean's constants.
     pub fn ctor_info_type(info: &CtorInfo) -> Expr {
-        use lean_calls::lean::compiler::lcnf::types::{OBJECT, TAGGED};
         if ctor_info_is_ref(info) {
-            OBJECT.get().clone()
+            crate::lean_globals::lean::compiler::lcnf::types::OBJECT
+                .get()
+                .clone()
         } else {
-            TAGGED.get().clone()
+            crate::lean_globals::lean::compiler::lcnf::types::TAGGED
+                .get()
+                .clone()
         }
     }
 
@@ -1228,11 +1231,12 @@ pub mod entries {
     /// `LetValue.toExpr` (lines 334–352). The heads (`oproj`, `Bool.true`, …) are the module's
     /// closed terms; `ToExpr Nat` is `mkNatLit`.
     pub fn let_value_to_expr(_pu: Purity, e: LetValue) -> Expr {
-        use lean_calls::lean::compiler::lcnf::types::ERASED_EXPR;
         let app2 = |f: Expr, a: Expr, b: Expr| Expr::app(Expr::app(f, a), b);
         match e.view() {
             LetValueView::Lit { value } => lit_value_to_expr(value.clone()),
-            LetValueView::Erased => ERASED_EXPR.get().clone(),
+            LetValueView::Erased => crate::lean_globals::lean::compiler::lcnf::types::ERASED_EXPR
+                .get()
+                .clone(),
             LetValueView::Proj {
                 type_name,
                 idx,
@@ -1337,10 +1341,11 @@ pub mod entries {
         _pu: Purity,
         c: &Cases,
     ) -> lean_types::lean_std::data::tree_set::basic::TreeSet<Name> {
-        use lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY;
-        c.alts()
-            .iter()
-            .fold(NAME_SET_EMPTY.get().clone(), |s, alt| match alt.view() {
+        c.alts().iter().fold(
+            slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
+                .get()
+                .clone(),
+            |s, alt| match alt.view() {
                 AltView::Default { .. } => s,
                 AltView::Alt { ctor_name, .. } => {
                     slean_data::data::name_map::basic::name_set_insert(s, ctor_name.clone())
@@ -1348,7 +1353,8 @@ pub mod entries {
                 AltView::CtorAlt { info, .. } => {
                     slean_data::data::name_map::basic::name_set_insert(s, info.name().clone())
                 }
-            })
+            },
+        )
     }
 
     /// `Decl.castPurity!` (lines 1057–1061): the declaration itself when the purities agree, else
@@ -2123,7 +2129,6 @@ pub mod entries {
         m: &mut lean_types::monad::CoreM<'_>,
         info: lean_types::lean::compiler::lcnf::basic::CtorInfo,
     ) -> Result<(), lean_types::lean::exception::Exception> {
-        use lean_calls::lean::runtime as rt;
         // A value past u64 compares past every limit, as the Nat it is.
         let big = |n: &Nat| n.to_u64().map_or(u128::MAX, u128::from);
         let is_ref = !info.size().is_zero() || !info.usize().is_zero() || !info.ssize().is_zero();
@@ -2133,11 +2138,14 @@ pub mod entries {
                 .to_string()
         };
         let max_objs = slean_version::if_else_ge_4_36!({
-            big(rt::MAX_CTOR_NUM_OBJS.get())
+            big(slean_core::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS.get())
         } else {
             255u128
         });
-        let problem = if big(info.cidx()) > big(rt::MAX_CTOR_TAG.get()) && is_ref {
+        let problem = if big(info.cidx())
+            > big(slean_core::lean_globals::lean::runtime::MAX_CTOR_TAG.get())
+            && is_ref
+        {
             Some(format!(
                 "tag for constructor '{}' is too big, this is a limitation of the current runtime",
                 name()
@@ -2151,9 +2159,9 @@ pub mod entries {
                 }),
                 name()
             ))
-        } else if big(info.ssize())
-            .saturating_add(big(info.usize()).saturating_mul(big(rt::USIZE_SIZE.get())))
-            > big(rt::MAX_CTOR_SCALARS_SIZE.get())
+        } else if big(info.ssize()).saturating_add(big(info.usize()).saturating_mul(big(
+            slean_core::lean_globals::lean::runtime::USIZE_SIZE.get(),
+        ))) > big(slean_core::lean_globals::lean::runtime::MAX_CTOR_SCALARS_SIZE.get())
         {
             Some(format!(
                 "constructor '{}' has too many scalar fields",

@@ -2,7 +2,6 @@
 //! compiled in `CoreM` with its traces turned into messages, and the C code of the module.
 
 use crate::import::core_run;
-use lean_calls::lean as lc;
 use lean_containers::tree_map::TreeMapExt as _;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -50,7 +49,7 @@ pub(crate) fn compile_postponed(
     mod_idx: &Nat,
 ) -> IoResult<(Environment, bool)> {
     use lean_types::lean::core_m::StateApi as _;
-    let ext = lc::compiler::lcnf::main::POSTPONED_COMPILE_DECLS_EXT
+    let ext = slean_compiler::lean_globals::lean::compiler::lcnf::main::POSTPONED_COMPILE_DECLS_EXT
         .get()
         .clone();
     let decls = slean_env::environment::get_module_entries(
@@ -125,7 +124,9 @@ fn decl_names(e: &Obj) -> LArray<Name> {
 
 /// `Compiler.LCNF.emitC modName |>.toIO' { fileName := irFile, fileMap := default } { env }`.
 pub(crate) fn emit_c(env: Environment, mod_name: Name, ir_file: &str) -> IoResult<LString> {
-    let opts = lc::data::options::EMPTY.get().clone();
+    let opts = slean_data::lean_globals::lean::data::options::EMPTY
+        .get()
+        .clone();
     let init = lean_calls::init::system::io::get_num_heartbeats();
     let (r, _) = core_run(env, ir_file, &opts, init, |m| {
         slean_compiler::lcnf::impure::emit_c::emit_c(m, mod_name)

@@ -18,7 +18,6 @@ use super::types::{
     has_error, input_at_end, input_get, input_next, input_of, mk_eoi_error, mk_error_at,
     mk_unexpected_error, set_pos, stack_back, state_pos,
 };
-use lean_calls::lean::doc_string::syntax as syn;
 use lean_calls::lean::parser::extra;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Nat, Obj, Value};
@@ -416,8 +415,8 @@ static LIST_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
         &s("listMarker"),
         &dn("listMarker"),
         &orelse(
-            &atomic(syn::BULLET_ATOM.get().clone()),
-            syn::NUMBER_ATOM.get(),
+            &atomic(crate::lean_globals::lean::doc_string::syntax::BULLET_ATOM.get().clone()),
+            crate::lean_globals::lean::doc_string::syntax::NUMBER_ATOM.get(),
         ),
         false,
     )
@@ -431,7 +430,7 @@ static UNORDERED_LIST_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("listMarker"),
         &dn("listMarker"),
-        syn::BULLET_ATOM.get(),
+        crate::lean_globals::lean::doc_string::syntax::BULLET_ATOM.get(),
         false,
     )
 });
@@ -444,7 +443,7 @@ static ORDERED_LIST_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("listMarker"),
         &dn("listMarker"),
-        syn::NUMBER_ATOM.get(),
+        crate::lean_globals::lean::doc_string::syntax::NUMBER_ATOM.get(),
         false,
     )
 });
@@ -602,9 +601,9 @@ static INLINE_CODE: LeanLazy<Parser> = LeanLazy::new(|| {
         &s("code"),
         &qn("Lean.Doc.Parser.Inline.code"),
         &matching(
-            syn::CODE_DELIMITER.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::CODE_DELIMITER.get().clone(),
             '`',
-            syn::VERSO_CODE.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::VERSO_CODE.get().clone(),
         ),
         false,
     )
@@ -637,7 +636,7 @@ static INLINE_ALTS: LeanLazy<Parser> = LeanLazy::new(|| {
         quot_parser(text_quot_pap()),
         quot_parser(emph_quot_pap()),
         quot_parser(bold_quot_pap()),
-        syn::INLINE_CODE.get().clone(),
+        crate::lean_globals::lean::doc_string::syntax::INLINE_CODE.get().clone(),
         quot_parser(math_quot_pap()),
         quot_parser(footnote_quot_pap()),
         quot_parser(link_quot_pap()),
@@ -662,7 +661,7 @@ pub fn inline_quot(c: &ParserContext, st: ParserState) -> ParserState {
 }
 
 static TEXT_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
-    node_with_antiquot(&s("text"), &dn("Inline.text"), syn::VERSO_TEXT.get(), false)
+    node_with_antiquot(&s("text"), &dn("Inline.text"), crate::lean_globals::lean::doc_string::syntax::VERSO_TEXT.get(), false)
 });
 /// `textQuot`.
 pub fn text_quot(c: &ParserContext, st: ParserState) -> ParserState {
@@ -674,7 +673,7 @@ static EMPH_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
         &s("emph"),
         &dn("Inline.emph"),
         &matching(
-            syn::EMPH_DELIMITER.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::EMPH_DELIMITER.get().clone(),
             '_',
             many(atomic_inline()),
         ),
@@ -691,7 +690,7 @@ static BOLD_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
         &s("bold"),
         &dn("Inline.bold"),
         &matching(
-            syn::BOLD_DELIMITER.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::BOLD_DELIMITER.get().clone(),
             '*',
             many(atomic_inline()),
         ),
@@ -708,8 +707,8 @@ static DISPLAY_MATH_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
         &s("display_math"),
         &dn("Inline.display_math"),
         &seq(&[
-            syn::DISPLAY_MATH_MARKER.get().clone(),
-            syn::INLINE_CODE.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::DISPLAY_MATH_MARKER.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::INLINE_CODE.get().clone(),
         ]),
         false,
     )
@@ -724,8 +723,8 @@ static INLINE_MATH_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
         &s("inline_math"),
         &dn("Inline.inline_math"),
         &seq(&[
-            syn::INLINE_MATH_MARKER.get().clone(),
-            syn::INLINE_CODE.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::INLINE_MATH_MARKER.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::INLINE_CODE.get().clone(),
         ]),
         false,
     )
@@ -754,7 +753,7 @@ static LINK_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
             atom_of(s("[")),
             many(atomic_inline()),
             atom_of(s("]")),
-            syn::LINK_TARGET.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::LINK_TARGET.get().clone(),
         ]),
         false,
     )
@@ -770,9 +769,9 @@ static IMAGE_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
         &dn("Inline.image"),
         &seq(&[
             atom_of(s("![")),
-            syn::VERSO_IMAGE_ALT.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::VERSO_IMAGE_ALT.get().clone(),
             atom_of(s("]")),
-            syn::LINK_TARGET.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::LINK_TARGET.get().clone(),
         ]),
         false,
     )
@@ -788,7 +787,7 @@ static FOOTNOTE_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
         &dn("Inline.footnote"),
         &seq(&[
             atom_of(s("[^")),
-            syn::VERSO_REF.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::VERSO_REF.get().clone(),
             atom_of(s("]")),
         ]),
         false,
@@ -820,9 +819,9 @@ static ROLE_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
         node(&null, &atom_of(s("]"))),
     ]);
     let bare = seq(&[
-        node(&null, lean_calls::lean::parser::basic::SKIP.get()),
+        node(&null, crate::lean_globals::lean::parser::basic::SKIP.get()),
         many1(atomic_inline()),
-        node(&null, lean_calls::lean::parser::basic::SKIP.get()),
+        node(&null, crate::lean_globals::lean::parser::basic::SKIP.get()),
     ]);
     node_with_antiquot(
         &s("role"),
@@ -830,7 +829,7 @@ static ROLE_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
         &seq(&[
             atom_of(s("{")),
             extra::IDENT.get().clone(),
-            many(syn::ARG.get().clone()),
+            many(crate::lean_globals::lean::doc_string::syntax::ARG.get().clone()),
             atom_of(s("}")),
             orelse(&bracketed, &bare),
         ]),
@@ -905,7 +904,7 @@ static DESC_ITEM_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
         &s("DescItem.item"),
         &dn("DescItem.item"),
         &seq(&[
-            syn::DESC_ITEM_MARKER.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::DESC_ITEM_MARKER.get().clone(),
             many(atomic_inline()),
             many(atomic_block()),
         ]),
@@ -919,7 +918,7 @@ pub fn desc_item_quot(c: &ParserContext, st: ParserState) -> ParserState {
 
 static UL_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     let item = atomic(quot_parser(list_item_quot_pap(
-        syn::UNORDERED_LIST_MARKER.get().clone(),
+        crate::lean_globals::lean::doc_string::syntax::UNORDERED_LIST_MARKER.get().clone(),
     )));
     node_with_antiquot(&s("ul"), &dn("Block.ul"), &many1(item), false)
 });
@@ -930,7 +929,7 @@ pub fn ul_quot(c: &ParserContext, st: ParserState) -> ParserState {
 
 static OL_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     let item = atomic(quot_parser(list_item_quot_pap(
-        syn::ORDERED_LIST_MARKER.get().clone(),
+        crate::lean_globals::lean::doc_string::syntax::ORDERED_LIST_MARKER.get().clone(),
     )));
     node_with_antiquot(&s("ol"), &dn("Block.ol"), &many1(item), false)
 });
@@ -970,10 +969,10 @@ static CODEBLOCK_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
         &s("codeblock"),
         &dn("Block.codeblock"),
         &seq(&[
-            syn::CODE_BLOCK_FENCE.get().clone(),
-            extra::optional(andthen(extra::IDENT.get(), &many(syn::ARG.get().clone()))),
-            syn::VERSO_CODE_BLOCK.get().clone(),
-            syn::CODE_BLOCK_FENCE.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::CODE_BLOCK_FENCE.get().clone(),
+            extra::optional(andthen(extra::IDENT.get(), &many(crate::lean_globals::lean::doc_string::syntax::ARG.get().clone()))),
+            crate::lean_globals::lean::doc_string::syntax::VERSO_CODE_BLOCK.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::CODE_BLOCK_FENCE.get().clone(),
         ]),
         false,
     )
@@ -988,11 +987,11 @@ static DIRECTIVE_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
         &s("directive"),
         &dn("Block.directive"),
         &seq(&[
-            syn::DIRECTIVE_DELIMITER.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::DIRECTIVE_DELIMITER.get().clone(),
             extra::IDENT.get().clone(),
-            many(syn::ARG.get().clone()),
+            many(crate::lean_globals::lean::doc_string::syntax::ARG.get().clone()),
             many(atomic_block()),
-            syn::DIRECTIVE_DELIMITER.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::DIRECTIVE_DELIMITER.get().clone(),
         ]),
         false,
     )
@@ -1006,7 +1005,7 @@ static HEADER_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("header"),
         &dn("Block.header"),
-        &andthen(syn::HEADER_MARKER.get(), &many1(atomic_inline())),
+        &andthen(crate::lean_globals::lean::doc_string::syntax::HEADER_MARKER.get(), &many1(atomic_inline())),
         false,
     )
 });
@@ -1021,9 +1020,9 @@ static LINK_REF_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
         &dn("Block.link_ref"),
         &seq(&[
             atom_of(s("[")),
-            syn::VERSO_REF.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::VERSO_REF.get().clone(),
             atom_of(s("]:")),
-            syn::VERSO_LINK_REF_URL.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::VERSO_LINK_REF_URL.get().clone(),
         ]),
         false,
     )
@@ -1039,7 +1038,7 @@ static FOOTNOTE_REF_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
         &dn("Block.footnote_ref"),
         &seq(&[
             atom_of(s("[^")),
-            syn::VERSO_REF.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::VERSO_REF.get().clone(),
             atom_of(s("]:")),
             many(atomic_inline()),
         ]),
@@ -1057,7 +1056,7 @@ static METADATA_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
         &dn("Block.metadata_block"),
         &seq(&[
             atom_of(s("%%%")),
-            syn::METADATA_CONTENTS_LIT.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::METADATA_CONTENTS_LIT.get().clone(),
             atom_of(s("%%%")),
         ]),
         false,
@@ -1075,7 +1074,7 @@ static COMMAND_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
         &seq(&[
             atom_of(s("{")),
             extra::IDENT.get().clone(),
-            many(syn::ARG.get().clone()),
+            many(crate::lean_globals::lean::doc_string::syntax::ARG.get().clone()),
             atom_of(s("}")),
         ]),
         false,
@@ -1132,7 +1131,7 @@ pub fn inline_bold() -> Parser {
     doc
 )]
 pub fn inline_code_parser() -> Parser {
-    syn::INLINE_CODE.get().clone()
+    crate::lean_globals::lean::doc_string::syntax::INLINE_CODE.get().clone()
 }
 /// Inline mathematical notation (equivalent to LaTeX's `$` notation)
 #[lean_obj::builtin_doc(
@@ -1223,7 +1222,7 @@ pub fn inline() -> Parser {
     doc
 )]
 pub fn list_item_item() -> Parser {
-    quot_parser(list_item_quot_pap(syn::LIST_MARKER.get().clone()))
+    quot_parser(list_item_quot_pap(crate::lean_globals::lean::doc_string::syntax::LIST_MARKER.get().clone()))
 }
 /// A description of an item
 #[lean_obj::builtin_doc(
@@ -1412,7 +1411,7 @@ static DOCUMENT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("document"),
         &dn("document"),
-        &many(atomic(syn::BLOCK.get().clone())),
+        &many(atomic(crate::lean_globals::lean::doc_string::syntax::BLOCK.get().clone())),
         false,
     )
 });

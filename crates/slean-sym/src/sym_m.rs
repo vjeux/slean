@@ -334,10 +334,12 @@ fn panic_unreachable<T>() -> Res<T> {
             "PANIC at Lean.Meta.Sym.shareCommonWithoutChecks Lean.Meta.Sym.SymM:399:16: unreachable code has been reached",
         ),
     );
-    Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
-        .get()
-        .default()
-        .clone())
+    Err(
+        slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .default()
+            .clone(),
+    )
 }
 
 /// `repairAndShare e cache` (private): after a check violation, repairs `e` and hash-conses it
@@ -715,7 +717,7 @@ pub fn sym_extensions_mk_initial_states()
             lean_obj::Obj,
             lean_obj::Obj,
         >(lean_types::init::system::st::Ref::cast_ref(
-            lean_calls::lean::meta::sym::sym_m::SYM_EXTENSIONS_REF.get(),
+            crate::lean_globals::lean::meta::sym::sym_m::SYM_EXTENSIONS_REF.get(),
         )));
     let mut states = Vec::with_capacity(exts.len());
     for ext in exts.iter() {
@@ -1081,7 +1083,7 @@ pub fn register_sym_extension(
         )));
     }
     let r = lean_types::init::system::st::Ref::<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>>::cast_ref(
-        lean_calls::lean::meta::sym::sym_m::SYM_EXTENSIONS_REF.get(),
+        crate::lean_globals::lean::meta::sym::sym_m::SYM_EXTENSIONS_REF.get(),
     );
     let id = lean_calls::init::system::st::r_ref_get_(r).len();
     let ext = SymExtension::<lean_obj::Obj>::mk(Nat::from_u64(id as u64), mk_initial);

@@ -948,8 +948,9 @@ fkinds! {
 
 /// `warnIntrinsicExperimental kw what` in `DoElabM`.
 fn warn_intrinsic_experimental(m: &mut DoElabM<'_>, kw: &Syntax, what: MessageData) -> R<()> {
-    let (name, default) =
-        slean_core::rt::imports::bool_option(lean_calls::lean::elab::r#do::basic::INTRINSIC.get());
+    let (name, default) = slean_core::rt::imports::bool_option(
+        crate::lean_globals::lean::elab::r#do::basic::INTRINSIC.get(),
+    );
     if slean_core::rt::options::get_bool(&dm::options(m), &name, default) {
         return Ok(());
     }

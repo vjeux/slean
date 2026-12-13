@@ -126,10 +126,12 @@ pub fn with_inc_rec_depth<R>(
 pub fn panic_m<T>(msg: &str) -> Res<T> {
     let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
     let _ = lean_calls::init::prelude::panic::<lean_obj::Obj>(&none, lean_obj::LString::new(msg));
-    Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
-        .get()
-        .default()
-        .clone())
+    Err(
+        slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .default()
+            .clone(),
+    )
 }
 
 /// `get` of `GoalM`: the goal.
@@ -251,8 +253,9 @@ pub fn profileit_goal<T: lean_obj::Value>(
     use lean_obj::closure::Closure;
     use lean_types::monad::GoalFamily;
     let opts = meta(g).inner().ctx().to_cold().options().clone();
-    let (name, default) =
-        slean_core::rt::imports::bool_option(lean_calls::lean::util::profile::PROFILER.get());
+    let (name, default) = slean_core::rt::imports::bool_option(
+        slean_data::lean_globals::lean::util::profile::PROFILER.get(),
+    );
     if !slean_core::rt::options::get_bool(&opts, &name, default) {
         return x(g);
     }
@@ -320,8 +323,9 @@ pub fn profileit_grind<T: lean_obj::Value>(
         .to_cold()
         .options()
         .clone();
-    let (name, default) =
-        slean_core::rt::imports::bool_option(lean_calls::lean::util::profile::PROFILER.get());
+    let (name, default) = slean_core::rt::imports::bool_option(
+        slean_data::lean_globals::lean::util::profile::PROFILER.get(),
+    );
     if !slean_core::rt::options::get_bool(&opts, &name, default) {
         return x(m);
     }

@@ -2,7 +2,6 @@
 //! closed terms extracted to auxiliary definitions, and the extension's registration (its `initFn`,
 //! its `replay?` included).
 
-use lean_calls::lean::compiler::closed_term_cache::{CLOSED_TERM_CACHE_EXT, DEFAULT};
 use lean_containers::name::quick_cmp;
 use lean_containers::{PersistentHashMapExt, TreeSetExt};
 use lean_obj::closure::Closure;
@@ -15,14 +14,23 @@ use lean_types::lean::expr::Expr;
 use lean_types::{List, ListApi, Option as LOption, OptionApi};
 
 fn ext() -> &'static EnvExtension<Obj> {
-    EnvExtension::<Obj>::cast_ref(CLOSED_TERM_CACHE_EXT.get().as_obj())
+    EnvExtension::<Obj>::cast_ref(
+        crate::lean_globals::lean::compiler::closed_term_cache::CLOSED_TERM_CACHE_EXT
+            .get()
+            .as_obj(),
+    )
 }
 
 /// `closedTermCacheExt.getState env`.
 fn state(env: LeanEnvironment) -> ClosedTermCache {
     let e = ext();
     let s = slean_env::environment::get_state_unsafe(
-        &Inhabited::mk(DEFAULT.get().clone().into_obj()),
+        &Inhabited::mk(
+            crate::lean_globals::lean::compiler::closed_term_cache::DEFAULT
+                .get()
+                .clone()
+                .into_obj(),
+        ),
         e,
         env,
         &e.async_mode().clone(),

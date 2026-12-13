@@ -124,7 +124,7 @@ fn throw_unknown_constant_at<M: OpenDeclM, T>(m: &mut M, r: &Syntax, const_name:
         const_name,
     );
     let msg = MessageData::tagged(
-        lean_calls::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
+        slean_env::lean_globals::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
             .get()
             .clone(),
         msg,
@@ -143,7 +143,7 @@ fn check_private_in_public<M: OpenDeclM>(m: &mut M, r: &Syntax, id: &Name) -> Re
         return Ok(());
     }
     let opts = m.get_options();
-    let warn = lean_calls::lean::resolve_name::WARN.get();
+    let warn = slean_env::lean_globals::lean::resolve_name::WARN.get();
     if !slean_data::data::options::get_bool(&opts, warn.name(), warn.def_value().get()) {
         return Ok(());
     }
@@ -510,7 +510,7 @@ fn check_ambiguous_open<M: OpenDeclM>(
 /// activated.
 fn activate_scoped<M: OpenDeclM>(m: &mut M, ns: &Name) -> Res<()> {
     let exts = lean_obj::monad::LeanRef::<LArray<lean_obj::Obj>>::new(
-        lean_calls::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
+        slean_env::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
             .get()
             .clone(),
     )
@@ -547,7 +547,9 @@ fn add_const_info<M: OpenDeclM>(m: &mut M, stx: &Syntax, n: &Name) -> Res<()> {
     let expr = Expr::r#const(n.clone(), List::from_vec(levels));
     let info = TermInfo::mk(
         ElabInfo::mk(Name::anonymous(), stx.clone()),
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
         LOption::none(),
         expr,
         false,
@@ -777,7 +779,11 @@ impl OpenDeclM for CommandM<'_> {
         use lean_types::lean::elab::command::scope::ScopeApi as _;
         crate::command::get_scope(self)
             .map(|s| s.opts().clone())
-            .unwrap_or_else(|_| lean_calls::lean::data::options::EMPTY.get().clone())
+            .unwrap_or_else(|_| {
+                slean_data::lean_globals::lean::data::options::EMPTY
+                    .get()
+                    .clone()
+            })
     }
     fn get_ref(&mut self) -> Syntax {
         use lean_types::lean::elab::command::ContextApi as _;

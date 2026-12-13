@@ -186,10 +186,10 @@ pub fn antiquot_nested_expr() -> Parser {
 /// `antiquotExpr`: `identNoAntiquot <|> symbolNoAntiquot "_" <|> antiquotNestedExpr` (the
 /// globals, as the original reads them).
 pub fn antiquot_expr() -> Parser {
-    let ident = lean_calls::lean::parser::basic::IDENT_NO_ANTIQUOT
+    let ident = crate::lean_globals::lean::parser::basic::IDENT_NO_ANTIQUOT
         .get()
         .clone();
-    let nested = lean_calls::lean::parser::basic::ANTIQUOT_NESTED_EXPR
+    let nested = crate::lean_globals::lean::parser::basic::ANTIQUOT_NESTED_EXPR
         .get()
         .clone();
     orelse(

@@ -245,7 +245,7 @@ pub fn add_simp_congr_theorem(
     let lemma = mk_simp_congr_theorem(m, decl_name, prio)?;
     crate::attr::ext_add_entry(
         m,
-        lean_calls::lean::meta::tactic::simp::simp_congr_theorems::CONGR_EXTENSION.get(),
+        crate::lean_globals::lean::meta::tactic::simp::simp_congr_theorems::CONGR_EXTENSION.get(),
         lemma,
         attr_kind,
     );
@@ -281,11 +281,12 @@ pub mod exports {
             lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem,
             lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems,
         >::cast_ref(
-            lean_calls::lean::meta::tactic::simp::simp_congr_theorems::CONGR_EXTENSION.get(),
+            crate::lean_globals::lean::meta::tactic::simp::simp_congr_theorems::CONGR_EXTENSION
+                .get(),
         );
         let async_mode = ext.ext().to_env_extension().async_mode().clone();
         Ok(slean_core::rt::compat::scoped_ext_get_state(
-            lean_calls::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS.get(),
+            crate::lean_globals::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS.get(),
             ext,
             m.env(),
             &async_mode,

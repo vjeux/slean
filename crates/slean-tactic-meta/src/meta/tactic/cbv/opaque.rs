@@ -17,7 +17,7 @@ static INST_INHABITED: LeanLazy<Inhabited<HashSet<Name>>> =
 /// `cbvOpaqueExt.getState env`.
 fn state(c: &mut CoreM<'_>) -> HashSet<Name> {
     let ext = crate::ext::scoped_ext::<Name, Name, HashSet<Name>>(
-        lean_calls::lean::meta::tactic::cbv::opaque::CBV_OPAQUE_EXT.get(),
+        crate::lean_globals::lean::meta::tactic::cbv::opaque::CBV_OPAQUE_EXT.get(),
     );
     crate::ext::scoped_get_state(INST_INHABITED.get(), &ext, c.env())
 }

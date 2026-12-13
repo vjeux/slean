@@ -59,7 +59,7 @@ pub fn get_deprecated_module_by_idx_q(
     use lean_types::OptionApi;
     use lean_types::lean::environment::{OLeanLevel, PersistentEnvExtension};
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
-        lean_calls::lean::deprecated_module::DEPRECATED_MODULE_EXT.get(),
+        crate::lean_globals::lean::deprecated_module::DEPRECATED_MODULE_EXT.get(),
     );
     let inst = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
     let es = crate::environment::get_module_entries(inst, ext, env, idx, OLeanLevel::Exported);
@@ -87,7 +87,7 @@ pub fn set_deprecated_module(
 ) -> lean_types::lean::environment::LeanEnvironment {
     use lean_obj::Value;
     use lean_types::lean::environment::{EnvExtension, EnvExtensionApi};
-    let ext = lean_calls::lean::deprecated_module::DEPRECATED_MODULE_EXT.get();
+    let ext = crate::lean_globals::lean::deprecated_module::DEPRECATED_MODULE_EXT.get();
     // a `ModuleEnvExtension` is its `EnvExtension` first
     let e = EnvExtension::<lean_obj::Obj>::cast_ref(
         ext.ctor()

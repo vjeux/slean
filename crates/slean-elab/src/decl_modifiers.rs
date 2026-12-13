@@ -223,7 +223,7 @@ pub fn inst_to_string_visibility() -> lean_obj::Obj {
 /// `instToStringModifiers := ⟨toString ∘ format⟩`.
 pub fn inst_to_string_modifiers() -> lean_obj::Obj {
     let z = || lean_obj::Obj::boxed(0);
-    let fmt = lean_calls::lean::elab::decl_modifiers::INST_TO_FORMAT_MODIFIERS
+    let fmt = crate::lean_globals::lean::elab::decl_modifiers::INST_TO_FORMAT_MODIFIERS
         .get()
         .clone()
         .into_obj();

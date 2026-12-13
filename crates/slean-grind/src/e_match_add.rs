@@ -198,7 +198,7 @@ pub fn add_new_instance(
     let proof = meta_m(m).instantiate_mvars(proof);
     let opts = core(goal(m)).ctx().to_cold().options().clone();
     let (pname, pdef) = slean_core::rt::imports::bool_option(
-        lean_calls::lean::meta::tactic::grind::types::PROOFS.get(),
+        crate::lean_globals::lean::meta::tactic::grind::types::PROOFS.get(),
     );
     if slean_core::rt::options::get_bool(&opts, &pname, pdef) {
         slean_meta::check::exports::check(

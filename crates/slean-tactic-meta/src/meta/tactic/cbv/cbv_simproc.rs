@@ -63,7 +63,10 @@ pub fn cbv_simprocs_add_core(
     let s = s
         .with_simproc_names(names.insert(decl_name.clone()).into_obj())
         .with_erased(erased.erase(&decl_name).into_obj());
-    let inst = orig::INST_B_EQ_CBV_SIMPROC_ENTRY.get().clone();
+    let inst =
+        crate::lean_globals::lean::meta::tactic::cbv::cbv_simproc::INST_B_EQ_CBV_SIMPROC_ENTRY
+            .get()
+            .clone();
     let insert = |d: &DiscrTree<CbvSimprocEntry>| {
         lean_calls::lean::meta::discr_tree::basic::insert_key_value(
             inst.clone(),
@@ -97,7 +100,12 @@ pub fn cbv_simprocs_erase(s: CbvSimprocs, decl_name: &Name) -> CbvSimprocs {
 }
 
 fn builtin_decls_ref() -> LeanRef<BuiltinCbvSimprocs> {
-    LeanRef::new(orig::BUILTIN_CBV_SIMPROC_DECLS_REF.get().clone()).expect("an IO.Ref")
+    LeanRef::new(
+        crate::lean_globals::lean::meta::tactic::cbv::cbv_simproc::BUILTIN_CBV_SIMPROC_DECLS_REF
+            .get()
+            .clone(),
+    )
+    .expect("an IO.Ref")
 }
 
 /// `registerBuiltinCbvSimproc declName keys proc`: only during initialization, once per name.
@@ -163,14 +171,16 @@ fn decl_ext() -> lean_types::lean::environment::PersistentEnvExtension<
     CbvSimprocDecl,
     CbvSimprocDeclExtState,
 > {
-    orig::CBV_SIMPROC_DECL_EXT.get().clone()
+    crate::lean_globals::lean::meta::tactic::cbv::cbv_simproc::CBV_SIMPROC_DECL_EXT
+        .get()
+        .clone()
 }
 
 fn decl_ext_state(env: lean_types::lean::environment::LeanEnvironment) -> CbvSimprocDeclExtState {
     let ext = decl_ext();
     let mode = ext.to_env_extension().async_mode().clone();
     slean_core::rt::compat::persistent_ext_get_state(
-        orig::INST_INHABITED_CBV_SIMPROC_DECL_EXT_STATE
+        crate::lean_globals::lean::meta::tactic::cbv::cbv_simproc::INST_INHABITED_CBV_SIMPROC_DECL_EXT_STATE
             .get()
             .clone(),
         &ext,
@@ -288,13 +298,16 @@ fn simproc_ext() -> lean_types::lean::scoped_env_extension::ScopedEnvExtension<
     CbvSimprocEntry,
     CbvSimprocs,
 > {
-    orig::CBV_SIMPROC_EXTENSION.get().clone()
+    crate::lean_globals::lean::meta::tactic::cbv::cbv_simproc::CBV_SIMPROC_EXTENSION
+        .get()
+        .clone()
 }
 
 /// `eraseCbvSimprocAttr declName`.
 pub fn erase_cbv_simproc_attr(c: &mut CoreM<'_>, decl_name: &Name) -> CoreResult<()> {
     let s = crate::ext::scoped_get_state(
-        orig::INST_INHABITED_CBV_SIMPROCS.get(),
+        crate::lean_globals::lean::meta::tactic::cbv::cbv_simproc::INST_INHABITED_CBV_SIMPROCS
+            .get(),
         &simproc_ext(),
         c.env(),
     );
@@ -335,7 +348,12 @@ pub fn parse_cbv_simproc_phase(stx: &Syntax) -> CbvSimprocPhase {
 }
 
 fn builtin_simprocs_ref() -> LeanRef<CbvSimprocs> {
-    LeanRef::new(orig::BUILTIN_CBV_SIMPROCS_REF.get().clone()).expect("an IO.Ref")
+    LeanRef::new(
+        crate::lean_globals::lean::meta::tactic::cbv::cbv_simproc::BUILTIN_CBV_SIMPROCS_REF
+            .get()
+            .clone(),
+    )
+    .expect("an IO.Ref")
 }
 
 /// `addCbvSimprocBuiltinAttrCore ref declName phase proc`.
@@ -370,7 +388,8 @@ pub fn add_cbv_simproc_builtin_attr(
 /// `getCbvSimprocs`.
 pub fn get_cbv_simprocs(c: &mut CoreM<'_>) -> CoreResult<CbvSimprocs> {
     Ok(crate::ext::scoped_get_state(
-        orig::INST_INHABITED_CBV_SIMPROCS.get(),
+        crate::lean_globals::lean::meta::tactic::cbv::cbv_simproc::INST_INHABITED_CBV_SIMPROCS
+            .get(),
         &simproc_ext(),
         c.env(),
     ))
@@ -543,7 +562,7 @@ fn add_cbv_simproc_attr_core(
     let entry = CbvSimprocEntry::mk(CbvSimprocOLeanEntry::mk(decl_name, phase, keys), proc);
     crate::helpers::scoped_env_extension_add_core(
         c,
-        lean_calls::lean::meta::tactic::cbv::cbv_simproc::CBV_SIMPROC_EXTENSION
+        crate::lean_globals::lean::meta::tactic::cbv::cbv_simproc::CBV_SIMPROC_EXTENSION
             .get()
             .clone()
             .into_obj(),
@@ -767,7 +786,7 @@ pub fn inst_to_format_cbv_simproc_entry() -> Obj {
         let e = CbvSimprocEntry::from_obj(args.pop().expect("one argument"));
         let name = e.to_cbv_simproc_o_lean_entry().decl_name().clone();
         // `ToFormat Name`'s `format n := n.toString`.
-        let fmt = lean_calls::lean::data::format::INST_TO_FORMAT_NAME_LEAN.get();
+        let fmt = slean_data::lean_globals::lean::data::format::INST_TO_FORMAT_NAME_LEAN.get();
         lean_obj::closure::Closure::cast_ref(fmt.as_obj()).apply1(name.into_obj())
     })
     .into_obj()

@@ -597,7 +597,7 @@ pub mod render {
         use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
         let cold = Cold::mk(
             LString::new("<docstring>"),
-            lean_calls::lean::data::position::INST_INHABITED_FILE_MAP
+            slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP
                 .get()
                 .default()
                 .clone(),
@@ -628,7 +628,7 @@ pub mod render {
                 use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
                 RecordedDeps::mk(
                     LArray::new(),
-                    lean_calls::lean::data::options::EMPTY.get().clone(),
+                    slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
                     LArray::new(),
                     Nat::small(0),
                     Nat::small(0),
@@ -655,7 +655,7 @@ pub mod render {
             ),
             Cache::mk(PersistentHashMap::empty(), PersistentHashMap::empty()),
             recorded_deps,
-            lean_calls::lean::message::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::message::EMPTY.get().clone(),
             lean_types::lean::elab::info_tree::types::InfoState::mk(
                 true,
                 PersistentHashMap::empty(),
@@ -1025,7 +1025,7 @@ pub mod render {
         let env = m.with_state(|s| s.env().clone());
         let am = ext.to_env_extension().async_mode().clone();
         let s = slean_core::rt::compat::persistent_ext_get_state(
-            lean_calls::lean::doc_string::markdown::INST_INHABITED_MD_RENDERER_STATE
+            crate::lean_globals::lean::doc_string::markdown::INST_INHABITED_MD_RENDERER_STATE
                 .get()
                 .clone(),
             ext,
@@ -1064,8 +1064,8 @@ pub mod render {
     pub fn inline_renderer_for_unsafe(m: &mut CoreM<'_>, ty: &Name) -> Res<LOption<Obj>> {
         renderer_for(
             m,
-            lean_calls::lean::doc_string::markdown::DOC_INLINE_MD_EXT.get(),
-            lean_calls::lean::doc_string::markdown::BUILTIN_INLINE_MD_RENDERERS.get(),
+            crate::lean_globals::lean::doc_string::markdown::DOC_INLINE_MD_EXT.get(),
+            crate::lean_globals::lean::doc_string::markdown::BUILTIN_INLINE_MD_RENDERERS.get(),
             ty,
         )
     }
@@ -1074,8 +1074,8 @@ pub mod render {
     pub fn block_renderer_for_unsafe(m: &mut CoreM<'_>, ty: &Name) -> Res<LOption<Obj>> {
         renderer_for(
             m,
-            lean_calls::lean::doc_string::markdown::DOC_BLOCK_MD_EXT.get(),
-            lean_calls::lean::doc_string::markdown::BUILTIN_BLOCK_MD_RENDERERS.get(),
+            crate::lean_globals::lean::doc_string::markdown::DOC_BLOCK_MD_EXT.get(),
+            crate::lean_globals::lean::doc_string::markdown::BUILTIN_BLOCK_MD_RENDERERS.get(),
             ty,
         )
     }
@@ -1096,7 +1096,7 @@ pub mod render {
     /// `addBuiltinInlineMdRenderer type r`.
     pub fn add_builtin_inline_md_renderer(ty: Name, r: Obj) -> Result<Obj, IoError> {
         add_builtin(
-            lean_calls::lean::doc_string::markdown::BUILTIN_INLINE_MD_RENDERERS.get(),
+            crate::lean_globals::lean::doc_string::markdown::BUILTIN_INLINE_MD_RENDERERS.get(),
             ty,
             r,
         );
@@ -1106,7 +1106,7 @@ pub mod render {
     /// `addBuiltinBlockMdRenderer type r`.
     pub fn add_builtin_block_md_renderer(ty: Name, r: Obj) -> Result<Obj, IoError> {
         add_builtin(
-            lean_calls::lean::doc_string::markdown::BUILTIN_BLOCK_MD_RENDERERS.get(),
+            crate::lean_globals::lean::doc_string::markdown::BUILTIN_BLOCK_MD_RENDERERS.get(),
             ty,
             r,
         );
@@ -1139,7 +1139,7 @@ pub mod render {
             SumView::Inr { val } => {
                 // `Doc.ToMarkdown.toMarkdown verso`, then `MarkdownM.run'` of it in `CoreM`.
                 let act = Closure::cast_ref(
-                    lean_calls::lean::doc_string::markdown::INST_TO_MARKDOWN_VERSO_DOC_STRING
+                    crate::lean_globals::lean::doc_string::markdown::INST_TO_MARKDOWN_VERSO_DOC_STRING
                         .get()
                         .as_obj(),
                 )
@@ -1584,8 +1584,7 @@ pub mod startup {
     fn register(name: &[&str]) -> Result<Obj, IoError> {
         use lean_types::lean::environment::{
             AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
-            PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
-            PersistentEnvExtensionDescrCoreApi as _,
+            PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCoreApi as _,
         };
         use lean_types::{Option as LOption, OptionApi as _};
         let empty = lean_containers::tree_map::raw::empty();

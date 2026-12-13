@@ -12,8 +12,8 @@ use lean_calls::init::system::io::{base_io_as_task, base_io_bind_task, get_task_
 use lean_calls::init::system::io_error::to_string as io_error_to_string;
 use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
 use lean_calls::lean::data::persistent_array::{empty as pa_empty, to_array as pa_to_array};
-use lean_calls::lean::language::basic::{MAX_ERRORS, PRINT_MESSAGE_END_POS};
-use lean_calls::lean::message::{EMPTY as MESSAGE_LOG_EMPTY, message_data_kind};
+use lean_calls::lean::language::basic::MAX_ERRORS;
+use lean_calls::lean::message::message_data_kind;
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, LString, LTask, LeanLazy, Nat, Obj, Value};
 use lean_types::containers::ListView;
@@ -51,7 +51,10 @@ fn default_priority() -> Nat {
 
 /// `Snapshot.Diagnostics.empty := { msgLog := .empty, interactiveDiagsRef? := none }`
 pub fn diagnostics_empty() -> Diagnostics {
-    Diagnostics::mk(MESSAGE_LOG_EMPTY.get().clone(), LOption::none())
+    Diagnostics::mk(
+        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
+        LOption::none(),
+    )
 }
 
 /// `SnapshotTask.ReportingRange.ofOptionInheriting`: `some range` as `.some range`, `none` as
@@ -267,7 +270,7 @@ pub fn report_messages(
     severity_overrides: &Obj,
     num_errors: Nat,
 ) -> Result<Nat, IoError> {
-    let end_pos_opt = PRINT_MESSAGE_END_POS.get();
+    let end_pos_opt = crate::lean_globals::lean::language::basic::PRINT_MESSAGE_END_POS.get();
     let include_end_pos = slean_data::data::options::get_bool(
         opts,
         end_pos_opt.name(),
@@ -369,7 +372,7 @@ pub fn diagnostics_of_header_error(msg: LString, ctx: &ProcessingContext) -> Dia
     );
     of_message_log(slean_data::vocab::message::add(
         msg,
-        MESSAGE_LOG_EMPTY.get().clone(),
+        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
     ))
 }
 

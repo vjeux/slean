@@ -3,8 +3,8 @@
 //! stays Lean's.
 
 use lean_calls::lean::compiler::ffi::{
-    GET_C_FLAGS_PRIME, get_builtin_internal_linker_flags, get_builtin_linker_flags,
-    get_leanc_extra_flags, get_leanc_internal_flags,
+    get_builtin_internal_linker_flags, get_builtin_linker_flags, get_leanc_extra_flags,
+    get_leanc_internal_flags,
 };
 use lean_obj::{LArray, LString, Obj};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
@@ -34,7 +34,7 @@ pub fn get_c_flags(lean_sysroot: FilePath) -> LArray<LString> {
         join(lean_sysroot.to_string().as_str(), "include"),
     ];
     v.extend(
-        GET_C_FLAGS_PRIME
+        crate::lean_globals::lean::compiler::ffi::GET_C_FLAGS_PRIME
             .get()
             .iter()
             .map(|s| s.as_str().to_string()),

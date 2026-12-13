@@ -212,7 +212,7 @@ pub fn document_kinds() -> List<Name> {
 fn collect_document_kinds(s: PersistentHashMap<Name, Obj>) -> PersistentHashMap<Name, Obj> {
     slean_version::if_else_ge_4_36!({
         {
-            let kinds = lean_calls::lean::doc_string::parser::DOCUMENT_KINDS
+            let kinds = crate::lean_globals::lean::doc_string::parser::DOCUMENT_KINDS
                 .get()
                 .clone();
             kinds.iter().fold(s, |s, k| {

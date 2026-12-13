@@ -74,8 +74,11 @@ fn refl_lemmas(m: &mut MetaM<'_>, rel: &Expr) -> MetaResult<Vec<Name>> {
     use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi};
     type Tree = lean_types::lean::meta::discr_tree::types::DiscrTree<Name>;
-    let ext: ScopedEnvExtension<lean_obj::Obj, lean_obj::Obj, Tree> =
-        ScopedEnvExtension::from_obj(lean_calls::lean::meta::tactic::rfl::REFL_EXT.get().clone());
+    let ext: ScopedEnvExtension<lean_obj::Obj, lean_obj::Obj, Tree> = ScopedEnvExtension::from_obj(
+        crate::lean_globals::lean::meta::tactic::rfl::REFL_EXT
+            .get()
+            .clone(),
+    );
     let inh = lean_calls::lean::meta::discr_tree::basic::inst_inhabited::<Name>();
     let async_mode = ext.ext().to_env_extension().async_mode();
     let tree: Tree =
@@ -313,9 +316,7 @@ pub mod startup {
     pub fn init_fn_refl_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
         use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
         use lean_types::lean::meta::discr_tree::types::Key;
-        use lean_types::lean::scoped_env_extension::{
-            SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
-        };
+        use lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescrApi as _;
         let add_entry = Closure::from_fn(2, |mut args| {
             let e =
                 lean_types::Prod::<Obj, LArray<Key>>::from_obj(args.pop().expect("two arguments"));
@@ -383,10 +384,10 @@ pub mod refl_attr {
         f: impl FnOnce(&mut MetaM<'_>) -> Result<T, Exception>,
     ) -> Result<T, Exception> {
         use lean_obj::monad::MonadHandle as _;
-        let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        let ctx = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
             .get()
             .clone();
-        let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
             .get()
             .clone();
         let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
@@ -470,7 +471,7 @@ pub mod refl_attr {
                 m.inner().ctx().to_cold().curr_namespace().clone()
             };
             let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(
-                lean_calls::lean::meta::tactic::rfl::REFL_EXT.get().clone(),
+                crate::lean_globals::lean::meta::tactic::rfl::REFL_EXT.get().clone(),
             );
             let entry = lean_types::Prod::<
                 Name,

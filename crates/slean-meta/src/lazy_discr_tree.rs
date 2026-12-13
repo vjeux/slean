@@ -994,7 +994,9 @@ pub fn cache_empty(ngen: NameGenerator) -> Cache {
     Cache::mk(
         ngen,
         CoreCache::mk(empty(), empty()),
-        lc::meta::basic::INST_INHABITED_CACHE_DEFAULT.get().clone(),
+        crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+            .get()
+            .clone(),
     )
 }
 
@@ -1042,7 +1044,7 @@ fn core_state(env: Environment, cache: CoreCache, ngen: NameGenerator) -> CoreSt
             static RECORDED_DEPS: lean_obj::LeanLazy<RecordedDeps> = lean_obj::LeanLazy::new(|| {
                 RecordedDeps::mk(
                     LArray::new(),
-                    lean_calls::lean::data::options::EMPTY.get().clone(),
+                    slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
                     LArray::new(),
                     Nat::small(0),
                     Nat::small(0),
@@ -1070,7 +1072,7 @@ fn core_state(env: Environment, cache: CoreCache, ngen: NameGenerator) -> CoreSt
         TRACE_STATE.get().clone(),
         cache,
         recorded_deps,
-        lean_calls::lean::message::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
         INFO_STATE.get().clone(),
         LArray::new(),
     )
@@ -1132,7 +1134,7 @@ fn const_import_entries(
         cache.core().clone(),
         cache.meta().clone(),
     );
-    let mstate = lc::meta::basic::INST_INHABITED_STATE_DEFAULT
+    let mstate = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone()
         .with_cache(meta_cache);
@@ -1140,11 +1142,11 @@ fn const_import_entries(
     // `{ keyedConfig := Config.toConfigWithKey { transparency := .reducible } }`, a closed term.
     static MCTX: lean_obj::LeanLazy<lean_types::lean::meta::basic::Context> =
         lean_obj::LeanLazy::new(|| {
-            let cfg = lc::meta::basic::INST_INHABITED_CONFIG_DEFAULT
+            let cfg = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONFIG_DEFAULT
                 .get()
                 .clone()
                 .with_transparency(lean_types::init::meta_types::TransparencyMode::Reducible);
-            lc::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+            crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
                 .get()
                 .clone()
                 .with_keyed_config(crate::basic_state::exports::config_to_config_with_key(cfg))

@@ -394,7 +394,9 @@ fn get_simp_context_prime(
         config,
         LArray::new(),
         congr,
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
     )
 }
 
@@ -414,7 +416,7 @@ fn use_new_semantics(m: &MetaM<'_>, use_new: bool) -> bool {
 }
 
 pub(crate) fn default_stats() -> lean_types::lean::meta::tactic::simp::types::Stats {
-    lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+    slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
         .get()
         .clone()
 }
@@ -613,7 +615,7 @@ pub fn get_simp_context(
 ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
     use lean_types::init::meta_types::SimpConfigApi as _;
     let mut s =
-        lean_calls::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
+        slean_simp::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
             .get()
             .clone();
     for n in [
@@ -643,7 +645,9 @@ pub fn get_simp_context(
         config,
         LArray::from_vec(vec![s]),
         congr,
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
     )
 }
 

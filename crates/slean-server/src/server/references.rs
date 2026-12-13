@@ -18,7 +18,7 @@ use std::cmp::Ordering;
 
 /// `compare` of two reference identifiers (the derived `Ord RefIdent`).
 pub fn cmp_ref_ident(a: &RefIdent, b: &RefIdent) -> Ordering {
-    let ord = lean_calls::lean::data::lsp::internal::INST_ORD_REF_IDENT
+    let ord = slean_data::lean_globals::lean::data::lsp::internal::INST_ORD_REF_IDENT
         .get()
         .clone();
     let r = Closure::from_obj(ord.into_obj()).apply2(a.clone().into_obj(), b.clone().into_obj());
@@ -73,7 +73,7 @@ pub fn ref_info_to_lsp_ref_info(i: RefInfo, decls: Decls) -> Prod<LspRefInfo, De
             let cmd_env = ci.to_command_context_info().cmd_env_q().get()?.clone();
             let parent = parent_decl_name.get()?.clone();
             let inhabited =
-                lean_calls::lean::data::declaration_range::INST_INHABITED_DECLARATION_RANGES
+                slean_data::lean_globals::lean::data::declaration_range::INST_INHABITED_DECLARATION_RANGES
                     .get()
                     .clone();
             let ranges = lean_calls::lean::env_extension::find_q(
@@ -121,7 +121,7 @@ pub fn module_refs_add_ref(this: ModuleRefs, r: Reference) -> ModuleRefs {
     let info = match this.get(cmp_ref_ident, &key) {
         Some(info) => ref_info_add_ref(info.clone(), r),
         None => ref_info_add_ref(
-            lean_calls::lean::server::references::REF_INFO_EMPTY_
+            crate::lean_globals::lean::server::references::REF_INFO_EMPTY_
                 .get()
                 .clone(),
             r,
@@ -270,7 +270,7 @@ pub fn ilean_load(path: &lean_types::init::system::file_path::FilePath) -> Resul
     let content = lean_calls::init::system::io::read_file(path)?;
     let parsed: Result<Ilean, LString> = match slean_data::data::json_parse::parse(content).view() {
         ExceptView::Ok { a0: j } => {
-            let inst = lean_calls::lean::server::references::INST_FROM_JSON_ILEAN
+            let inst = crate::lean_globals::lean::server::references::INST_FROM_JSON_ILEAN
                 .get()
                 .clone();
             match Except::<LString, Obj>::from_obj(
@@ -684,7 +684,7 @@ pub fn references_update_worker_refs(
         Ordering::Equal => {
             let merged_refs = refs.foldl(worker_refs.refs().clone(), |m, ident, info| {
                 let old = m.get(cmp_ref_ident, ident).cloned().unwrap_or_else(|| {
-                    lean_calls::lean::server::references::REF_INFO_EMPTY
+                    crate::lean_globals::lean::server::references::REF_INFO_EMPTY
                         .get()
                         .clone()
                 });
@@ -1053,7 +1053,8 @@ pub fn references_imported_by(this: References, requested_mod: &Name) -> LArray<
                     &LString::new("value is none"),
                 );
                 lean_calls::init::prelude::panic_core::<ModuleImport>(
-                    lean_calls::lean::server::references::INST_INHABITED_MODULE_IMPORT.get(),
+                    crate::lean_globals::lean::server::references::INST_INHABITED_MODULE_IMPORT
+                        .get(),
                     msg,
                 )
             }
@@ -1179,19 +1180,29 @@ pub mod combine {
 
     /// The `BEq`/`Hashable` instances of `RefIdent`.
     pub(crate) fn ref_ident_ops() -> (Obj, Obj) {
-        use lean_calls::lean::data::lsp::internal as li;
         (
-            li::INST_B_EQ_REF_IDENT.get().clone().into_obj(),
-            li::INST_HASHABLE_REF_IDENT.get().clone().into_obj(),
+            slean_data::lean_globals::lean::data::lsp::internal::INST_B_EQ_REF_IDENT
+                .get()
+                .clone()
+                .into_obj(),
+            slean_data::lean_globals::lean::data::lsp::internal::INST_HASHABLE_REF_IDENT
+                .get()
+                .clone()
+                .into_obj(),
         )
     }
 
     /// The `BEq`/`Hashable` instances of `Lsp.Range`.
     pub(crate) fn lsp_range_ops() -> (Obj, Obj) {
-        use lean_calls::lean::data::lsp::basic_aux as ba;
         (
-            ba::INST_B_EQ_RANGE.get().clone().into_obj(),
-            ba::INST_HASHABLE_RANGE.get().clone().into_obj(),
+            slean_data::lean_globals::lean::data::lsp::basic_aux::INST_B_EQ_RANGE
+                .get()
+                .clone()
+                .into_obj(),
+            slean_data::lean_globals::lean::data::lsp::basic_aux::INST_HASHABLE_RANGE
+                .get()
+                .clone()
+                .into_obj(),
         )
     }
 
@@ -1507,7 +1518,7 @@ pub mod combine {
             .into_iter()
             .map(|(_, v)| Reference::from_obj(v))
             .collect();
-        let ord = lean_calls::lean::data::lsp::basic_aux::INST_ORD_RANGE
+        let ord = slean_data::lean_globals::lean::data::lsp::basic_aux::INST_ORD_RANGE
             .get()
             .clone()
             .into_obj();

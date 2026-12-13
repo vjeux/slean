@@ -105,7 +105,7 @@ fn register(name: &str, add_entry: Closure, initial: Obj, export: Closure) -> Re
 /// registerSimpleScopedEnvExtension { addEntry := fun xs suggester => xs.insert suggester, initial
 /// := {} }`.
 pub fn init_fn_code_suggestion_ext() -> Result<Obj, IoError> {
-    let initial = lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+    let initial = slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
         .get()
         .clone()
         .into_obj();
@@ -119,7 +119,7 @@ pub fn init_fn_code_suggestion_ext() -> Result<Obj, IoError> {
 
 /// `builtin_initialize codeBlockSuggestionExt`: as `codeSuggestionExt`.
 pub fn init_fn_code_block_suggestion_ext() -> Result<Obj, IoError> {
-    let initial = lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+    let initial = slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
         .get()
         .clone()
         .into_obj();

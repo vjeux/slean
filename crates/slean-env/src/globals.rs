@@ -125,7 +125,7 @@ pub fn inst_inhabited_exception() -> Obj {
 static G_INHABITED_EXCEPTION: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
     Exception::error(
         Syntax::missing(),
-        lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+        slean_data::lean_globals::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
             .get()
             .clone(),
     )
@@ -740,7 +740,7 @@ pub(crate) fn with_options_unrestricted_raw(f: &Obj, x: &Obj, ctx: &Obj, st: &Ob
                 .with_cache(slean_core::rt::imports::core_cache_default())
         });
     }
-    let rec_decl = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
+    let rec_decl = slean_data::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
     let max_rec = slean_data::data::options::get_nat(
         &options,
         rec_decl.name(),

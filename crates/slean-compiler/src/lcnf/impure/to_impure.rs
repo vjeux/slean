@@ -9,7 +9,6 @@ use crate::lcnf::impure::to_impure_type::{
     ctor_field_info_spill_depth, get_ctor_layout, name_to_impure_type, num_spill_objs,
     spill_ctor_info, spill_link_idx, to_impure_type,
 };
-use lean_calls::lean::compiler::lcnf::to_impure::TAGGED_RETURN_ATTR;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::compiler::lcnf::basic::{
@@ -936,8 +935,11 @@ pub fn decl_to_impure(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     }
     let mut result_type = lower_result_type(m.inner_mut(), sig.r#type(), sig.params().len())?;
     let name = sig.name().clone();
-    let tagged_return =
-        slean_env::attributes::has_tag(TAGGED_RETURN_ATTR.get(), m.inner().env(), name.clone());
+    let tagged_return = slean_env::attributes::has_tag(
+        crate::lean_globals::lean::compiler::lcnf::to_impure::TAGGED_RETURN_ATTR.get(),
+        m.inner().env(),
+        name.clone(),
+    );
     let value = match decl.value().view() {
         DeclValueView::Code { code } => {
             if tagged_return {

@@ -2,11 +2,6 @@
 //! 2.0): the elaborator's internal exceptions. The exception ids are registered by the module's
 //! initializer (Lean's); the `[MonadExcept…]` throwers apply their instance's `throw`.
 
-use lean_calls::lean::data::kv_map::EMPTY;
-use lean_calls::lean::elab::exception::{
-    ABORT_COMMAND_EXCEPTION_ID, ABORT_TACTIC_EXCEPTION_ID, ABORT_TERM_EXCEPTION_ID,
-    AUTO_BOUND_IMPLICIT_EXCEPTION_ID, POSTPONE_EXCEPTION_ID, UNSUPPORTED_SYNTAX_EXCEPTION_ID,
-};
 use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Obj, Value};
 use lean_types::Option as LOption;
@@ -30,29 +25,37 @@ fn throw_with(throw: &Obj, ex: Exception) -> Obj {
 
 /// `Exception.internal id` (no extra data).
 pub fn internal(id: &InternalExceptionId) -> Exception {
-    Exception::internal(id.clone(), EMPTY.get().clone())
+    Exception::internal(
+        id.clone(),
+        slean_data::lean_globals::lean::data::kv_map::EMPTY
+            .get()
+            .clone(),
+    )
 }
 
 /// `Exception.internal abortTermExceptionId`: what `throwAbortTerm` throws.
 pub fn abort_term_exception() -> Exception {
-    internal(ABORT_TERM_EXCEPTION_ID.get())
+    internal(crate::lean_globals::lean::elab::exception::ABORT_TERM_EXCEPTION_ID.get())
 }
 
 /// `Exception.internal postponeExceptionId`: what `throwPostpone` throws.
 pub fn postpone_exception() -> Exception {
-    internal(POSTPONE_EXCEPTION_ID.get())
+    internal(crate::lean_globals::lean::elab::exception::POSTPONE_EXCEPTION_ID.get())
 }
 
 /// `throwPostpone := throw $ Exception.internal postponeExceptionId`
 pub fn throw_postpone(inst: MonadExceptOf<Obj>) -> Obj {
-    throw_with(inst.throw(), internal(POSTPONE_EXCEPTION_ID.get()))
+    throw_with(
+        inst.throw(),
+        internal(crate::lean_globals::lean::elab::exception::POSTPONE_EXCEPTION_ID.get()),
+    )
 }
 
 /// `throwUnsupportedSyntax := throw $ Exception.internal unsupportedSyntaxExceptionId`
 pub fn throw_unsupported_syntax(inst: MonadExceptOf<Obj>) -> Obj {
     throw_with(
         inst.throw(),
-        internal(UNSUPPORTED_SYNTAX_EXCEPTION_ID.get()),
+        internal(crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get()),
     )
 }
 
@@ -75,11 +78,18 @@ static X: LeanLazy<Name> = LeanLazy::new(|| Name::str(Name::anonymous(), LString
 /// KVMap.empty.insert `localId n`
 pub fn throw_auto_bound_implicit_local(inst: MonadExceptOf<Obj>, n: Name) -> Obj {
     let extra = slean_data::data::kv_map::insert(
-        EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::kv_map::EMPTY
+            .get()
+            .clone(),
         LOCAL_ID.get().clone(),
         DataValue::of_name(n),
     );
-    let ex = Exception::internal(AUTO_BOUND_IMPLICIT_EXCEPTION_ID.get().clone(), extra);
+    let ex = Exception::internal(
+        crate::lean_globals::lean::elab::exception::AUTO_BOUND_IMPLICIT_EXCEPTION_ID
+            .get()
+            .clone(),
+        extra,
+    );
     throw_with(inst.throw(), ex)
 }
 
@@ -87,7 +97,10 @@ pub fn throw_auto_bound_implicit_local(inst: MonadExceptOf<Obj>, n: Name) -> Obj
 pub fn is_auto_bound_implicit_local_exception_q(ex: &Exception) -> LOption<Name> {
     match ex.view() {
         ExceptionView::Internal { id, extra }
-            if same_id(id, AUTO_BOUND_IMPLICIT_EXCEPTION_ID.get()) =>
+            if same_id(
+                id,
+                crate::lean_globals::lean::elab::exception::AUTO_BOUND_IMPLICIT_EXCEPTION_ID.get(),
+            ) =>
         {
             LOption::some(slean_data::data::kv_map::get_name(
                 extra,
@@ -140,32 +153,51 @@ pub fn throw_already_declared_universe_level(
 
 /// `throwAbortCommand := throw <| Exception.internal abortCommandExceptionId`
 pub fn throw_abort_command(inst: MonadExcept<Obj>) -> Obj {
-    throw_with(inst.throw(), internal(ABORT_COMMAND_EXCEPTION_ID.get()))
+    throw_with(
+        inst.throw(),
+        internal(crate::lean_globals::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID.get()),
+    )
 }
 
 /// `throwAbortTerm := throw <| Exception.internal abortTermExceptionId`
 pub fn throw_abort_term(inst: MonadExcept<Obj>) -> Obj {
-    throw_with(inst.throw(), internal(ABORT_TERM_EXCEPTION_ID.get()))
+    throw_with(
+        inst.throw(),
+        internal(crate::lean_globals::lean::elab::exception::ABORT_TERM_EXCEPTION_ID.get()),
+    )
 }
 
 /// `throwAbortTactic := throw <| Exception.internal abortTacticExceptionId`
 pub fn throw_abort_tactic(inst: MonadExcept<Obj>) -> Obj {
-    throw_with(inst.throw(), internal(ABORT_TACTIC_EXCEPTION_ID.get()))
+    throw_with(
+        inst.throw(),
+        internal(crate::lean_globals::lean::elab::exception::ABORT_TACTIC_EXCEPTION_ID.get()),
+    )
 }
 
 /// `isAbortTacticException ex`
 pub fn is_abort_tactic_exception(ex: &Exception) -> bool {
     match ex.view() {
-        ExceptionView::Internal { id, .. } => same_id(id, ABORT_TACTIC_EXCEPTION_ID.get()),
+        ExceptionView::Internal { id, .. } => same_id(
+            id,
+            crate::lean_globals::lean::elab::exception::ABORT_TACTIC_EXCEPTION_ID.get(),
+        ),
         _ => false,
     }
 }
 
 /// `isAbortExceptionId id`: one of the abort exceptions (command, term, tactic).
 pub fn is_abort_exception_id(id: &InternalExceptionId) -> bool {
-    same_id(id, ABORT_COMMAND_EXCEPTION_ID.get())
-        || same_id(id, ABORT_TERM_EXCEPTION_ID.get())
-        || same_id(id, ABORT_TACTIC_EXCEPTION_ID.get())
+    same_id(
+        id,
+        crate::lean_globals::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID.get(),
+    ) || same_id(
+        id,
+        crate::lean_globals::lean::elab::exception::ABORT_TERM_EXCEPTION_ID.get(),
+    ) || same_id(
+        id,
+        crate::lean_globals::lean::elab::exception::ABORT_TACTIC_EXCEPTION_ID.get(),
+    )
 }
 
 /// `isAbortException ex`
@@ -201,37 +233,44 @@ pub fn mk_message_core(
 
 /// Whether `ex` is `Exception.internal postponeExceptionId`.
 pub fn is_postpone_exception(ex: &Exception) -> bool {
-    matches!(ex.view(), ExceptionView::Internal { id, .. } if same_id(id, POSTPONE_EXCEPTION_ID.get()))
+    matches!(ex.view(), ExceptionView::Internal { id, .. } if same_id(id, crate::lean_globals::lean::elab::exception::POSTPONE_EXCEPTION_ID.get()))
 }
 
 /// `Exception.internal abortCommandExceptionId`: what `throwAbortCommand` throws.
 pub fn abort_command_exception() -> Exception {
-    internal(ABORT_COMMAND_EXCEPTION_ID.get())
+    internal(crate::lean_globals::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID.get())
 }
 
 /// Whether `ex` is `Exception.internal unsupportedSyntaxExceptionId`.
 pub fn is_unsupported_syntax_exception(ex: &Exception) -> bool {
-    matches!(ex.view(), ExceptionView::Internal { id, .. } if same_id(id, UNSUPPORTED_SYNTAX_EXCEPTION_ID.get()))
+    matches!(ex.view(), ExceptionView::Internal { id, .. } if same_id(id, crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get()))
 }
 
 /// Whether `ex` is `Exception.internal abortTermExceptionId`.
 pub fn is_abort_term_exception(ex: &Exception) -> bool {
-    matches!(ex.view(), ExceptionView::Internal { id, .. } if same_id(id, ABORT_TERM_EXCEPTION_ID.get()))
+    matches!(ex.view(), ExceptionView::Internal { id, .. } if same_id(id, crate::lean_globals::lean::elab::exception::ABORT_TERM_EXCEPTION_ID.get()))
 }
 
 /// `Exception.internal unsupportedSyntaxExceptionId`: what `throwUnsupportedSyntax` throws.
 pub fn unsupported_syntax_exception() -> Exception {
-    internal(UNSUPPORTED_SYNTAX_EXCEPTION_ID.get())
+    internal(crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get())
 }
 
 /// The exception `throwAutoBoundImplicitLocal n` throws.
 pub fn auto_bound_implicit_local_exception(n: Name) -> Exception {
     let extra = slean_data::data::kv_map::insert(
-        EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::kv_map::EMPTY
+            .get()
+            .clone(),
         LOCAL_ID.get().clone(),
         DataValue::of_name(n),
     );
-    Exception::internal(AUTO_BOUND_IMPLICIT_EXCEPTION_ID.get().clone(), extra)
+    Exception::internal(
+        crate::lean_globals::lean::elab::exception::AUTO_BOUND_IMPLICIT_EXCEPTION_ID
+            .get()
+            .clone(),
+        extra,
+    )
 }
 
 // ---------------------------------------------------------------------------------------------

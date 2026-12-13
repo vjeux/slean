@@ -547,7 +547,7 @@ pub fn get_fixed_param_perms(
             use lean_types::init::prelude::InhabitedApi;
             lean_calls::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(
-                    lean_calls::lean::elab::pre_definition::basic::DEFAULT
+                    crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
                         .get()
                         .clone(),
                 ),
@@ -995,7 +995,7 @@ pub fn get_fixed_params_info(
                                 None => lean_calls::init::prelude::panic_core(
                                     &<lean_types::init::prelude::Inhabited<Expr> as lean_types::init::prelude::InhabitedApi<Expr>>::mk(
                                         <lean_types::init::prelude::Inhabited<Expr> as lean_types::init::prelude::InhabitedApi<Expr>>::default(
-                                            lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                                            slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                                         )
                                         .clone(),
                                     ),

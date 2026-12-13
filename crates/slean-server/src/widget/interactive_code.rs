@@ -7,7 +7,6 @@ use crate::server::rpc::basic::with_rpc_ref_mk;
 use crate::support;
 use crate::widget::tagged_text::{pretty_tagged, strip_tags};
 use lean_calls::lean::data::persistent_array as pa_calls;
-use lean_calls::lean::data::position as position_calls;
 use lean_calls::lean::pretty_printer as pp_calls;
 use lean_calls::lean::pretty_printer::delaborator::options as pp_options;
 use lean_containers::tree_map::raw as tree_raw;
@@ -127,7 +126,7 @@ pub fn pp_expr_tagged(
     let cci = CommandContextInfo::mk(
         m.env(),
         LOption::none(),
-        position_calls::INST_INHABITED_FILE_MAP_DEFAULT
+        slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone(),
         m.mctx(),

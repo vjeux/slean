@@ -7,7 +7,6 @@ use crate::lcnf::impure::lcnf_m::{
     code_update_jmp, code_update_jp, code_update_let, code_update_return, code_update_unreach,
     expr_is_scalar, expr_is_void, find_fun_decl, get_type, let_decl_update, let_value_update_args,
 };
-use lean_calls::lean::runtime::{CLOSURE_MAX_ARGS, MAX_SMALL_NAT};
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::{Name, NameApi, NameView};
 use lean_types::lean::compiler::lcnf::basic::{
@@ -52,7 +51,7 @@ fn mk_boxed_name(n: &Name) -> Name {
 pub fn requires_boxed_version(m: &mut CompilerM<'_>, sig: &Signature) -> bool {
     let ps = sig.params();
     let env = m.inner().env();
-    let max = CLOSURE_MAX_ARGS
+    let max = slean_core::lean_globals::lean::runtime::CLOSURE_MAX_ARGS
         .get()
         .to_u64()
         .map_or(usize::MAX, |n| n as usize);
@@ -450,7 +449,7 @@ impl Box {
             LetValueView::Erased => ty(TAGGED_N.get()),
             LetValueView::Lit { value: l } => match l.view() {
                 LitValueView::Nat { val } => {
-                    if val <= MAX_SMALL_NAT.get() {
+                    if val <= slean_core::lean_globals::lean::runtime::MAX_SMALL_NAT.get() {
                         ty(TAGGED_N.get())
                     } else {
                         current.clone()
@@ -836,7 +835,7 @@ fn unreachable_code(decl: &str, line: u32, col: u32) -> Code {
 /// (`instInhabitedExpr`'s value).
 fn unreachable_expr(line: u32, col: u32) -> Expr {
     slean_compiler_ir::panic_at(
-        lean_calls::lean::expr::INST_INHABITED_EXPR
+        slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
             .get()
             .default()
             .clone(),

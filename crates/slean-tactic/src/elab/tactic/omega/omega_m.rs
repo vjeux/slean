@@ -146,13 +146,13 @@ fn int_q(e: &Expr) -> Option<Int> {
 
 /// `toExpr (i : Int)`.
 fn int_to_expr(i: &Int) -> Expr {
-    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_INT.get();
+    let inst = slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_INT.get();
     Expr::from_obj(Closure::from_obj(inst.to_expr().clone()).apply1(i.clone().into_obj()))
 }
 
 /// `toExpr (n : Nat)`.
 fn nat_to_expr(n: &Nat) -> Expr {
-    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_NAT.get();
+    let inst = slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_NAT.get();
     Expr::from_obj(Closure::from_obj(inst.to_expr().clone()).apply1(n.clone().into_obj()))
 }
 
@@ -653,7 +653,7 @@ pub fn run<R>(
 ) -> MetaResult<R> {
     use lean_obj::monad::{MonadHandle, ReaderLayer, ScalarReaderLayer, StateLayer};
     use lean_types::lean::elab::tactic::omega::omega_m::{Context, ContextApi, State, StateApi};
-    let canon_init = lean_calls::lean::meta::canonicalizer::INST_INHABITED_STATE
+    let canon_init = slean_meta::lean_globals::lean::meta::canonicalizer::INST_INHABITED_STATE
         .get()
         .default()
         .clone();

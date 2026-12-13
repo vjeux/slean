@@ -2,7 +2,6 @@
 //! the IR phases a declaration is accessible in. `metaExt`'s registration (its `initFn`) is Rust
 //! too; `declMetaExt`'s stays Lean's.
 
-use lean_calls::lean::compiler::meta_attr::{DECL_META_EXT, META_EXT};
 use lean_containers::TreeSetExt;
 use lean_containers::name::quick_cmp;
 use lean_obj::closure::Closure;
@@ -30,12 +29,18 @@ fn async_mode_of(o: &Obj) -> lean_types::lean::environment::AsyncMode {
 
 /// `Lean.markMeta`: `metaExt.tag env declName`.
 pub fn mark_meta(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
-    slean_env::env_extension::tag(META_EXT.get().clone(), env, decl_name)
+    slean_env::env_extension::tag(
+        crate::lean_globals::lean::compiler::meta_attr::META_EXT
+            .get()
+            .clone(),
+        env,
+        decl_name,
+    )
 }
 
 /// `Lean.isMarkedMeta`: `metaExt.isTagged env declName`.
 pub fn is_marked_meta(env: LeanEnvironment, decl_name: Name) -> bool {
-    let ext = META_EXT.get();
+    let ext = crate::lean_globals::lean::compiler::meta_attr::META_EXT.get();
     slean_env::env_extension::is_tagged(ext, env, decl_name, &async_mode_of(ext))
 }
 
@@ -54,7 +59,7 @@ pub fn is_decl_meta(env: LeanEnvironment, decl_name: &Name) -> bool {
         NameView::Str { pre, str } if str.as_str() == "_boxed" => pre,
         _ => decl_name,
     };
-    let ext_obj = DECL_META_EXT.get();
+    let ext_obj = crate::lean_globals::lean::compiler::meta_attr::DECL_META_EXT.get();
     let ext = ext_of(ext_obj);
     let imported = match slean_env::environment::get_module_idx_for_q(&env, decl_name).get() {
         Some(idx) => {
@@ -89,7 +94,7 @@ pub fn set_decl_meta(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
     if is_decl_meta(env.clone(), &decl_name) {
         return env;
     }
-    let ext_obj = DECL_META_EXT.get();
+    let ext_obj = crate::lean_globals::lean::compiler::meta_attr::DECL_META_EXT.get();
     slean_env::environment::add_entry(
         ext_of(ext_obj).clone(),
         env,
@@ -185,9 +190,6 @@ static PRIVATE_DECL_META_EXT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new
 /// registerSimplePersistentEnvExtension {…}`: its `initFn`, the defaults spelled out (`name :=
 /// decl_name%`, `toArrayFn := fun es => es.toArray`, `logWrites := false`).
 pub fn init_fn_decl_meta_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let replay = replay_of_filter(
         Obj::boxed(0),

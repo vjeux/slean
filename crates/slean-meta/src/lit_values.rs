@@ -6,7 +6,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{Int, Nat};
 use lean_types::lean::expr::LiteralView;
 use slean_core::rt::views::*;
@@ -323,9 +322,15 @@ pub fn lit_to_ctor(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         .into_iter()
         .fold(lt, Expr::app);
         let dec = Expr::app(Expr::app(cnst(N_NAT_DEC_LT.get()), i.clone()), n.clone());
-        let h = [p, dec, lc::expr::EAGER_REFL_BOOL_TRUE.get().clone()]
-            .into_iter()
-            .fold(cnst(N_OF_DECIDE_EQ_TRUE.get()), Expr::app);
+        let h = [
+            p,
+            dec,
+            slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
+                .get()
+                .clone(),
+        ]
+        .into_iter()
+        .fold(cnst(N_OF_DECIDE_EQ_TRUE.get()), Expr::app);
         return Ok([n, i, h].into_iter().fold(cnst(N_FIN_MK.get()), Expr::app));
     }
     Ok(e)
@@ -539,13 +544,18 @@ fn to_expr_via<T: lean_obj::Value>(inst: &lean_types::lean::to_expr::ToExpr<T>, 
 /// `normLitValue e`: a recognized literal (after instantiating `e`) rebuilt in its standard
 /// encoding by its `ToExpr` instance; anything else, `Float`/`Float32` literals included, as is.
 pub fn norm_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
-    use lean_calls::lean::to_expr as te;
     let e = m.instantiate_mvars(e.clone());
     if let Some(n) = get_nat_value_q(m, &e)? {
-        return Ok(to_expr_via(te::INST_TO_EXPR_NAT.get(), n));
+        return Ok(to_expr_via(
+            slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_NAT.get(),
+            n,
+        ));
     }
     if let Some(i) = get_int_value_q(m, &e)? {
-        return Ok(to_expr_via(te::INST_TO_EXPR_INT.get(), i));
+        return Ok(to_expr_via(
+            slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_INT.get(),
+            i,
+        ));
     }
     if let Some((n, v)) = get_fin_value_q(m, &e)? {
         let inst = slean_data::vocab::to_expr::instances::inst_to_expr_fin(n);
@@ -562,35 +572,38 @@ pub fn norm_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
         ));
     }
     if let Some(s) = get_string_value_q(&e) {
-        return Ok(to_expr_via(te::INST_TO_EXPR_STRING.get(), s));
+        return Ok(to_expr_via(
+            slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_STRING.get(),
+            s,
+        ));
     }
     if let Some(c) = get_char_value_q(m, &e)? {
         return Ok(to_expr_via(
-            te::INST_TO_EXPR_CHAR.get(),
+            slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_CHAR.get(),
             lean_types::Boxed::new(c),
         ));
     }
     if let Some(n) = get_uint8_value_q(m, &e)? {
         return Ok(to_expr_via(
-            te::INST_TO_EXPR_U_INT8.get(),
+            slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_U_INT8.get(),
             lean_types::Boxed::new(n),
         ));
     }
     if let Some(n) = get_uint16_value_q(m, &e)? {
         return Ok(to_expr_via(
-            te::INST_TO_EXPR_U_INT16.get(),
+            slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_U_INT16.get(),
             lean_types::Boxed::new(n),
         ));
     }
     if let Some(n) = get_uint32_value_q(m, &e)? {
         return Ok(to_expr_via(
-            te::INST_TO_EXPR_U_INT32.get(),
+            slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_U_INT32.get(),
             lean_types::Boxed::new(n),
         ));
     }
     if let Some(n) = get_uint64_value_q(m, &e)? {
         return Ok(to_expr_via(
-            te::INST_TO_EXPR_U_INT64.get(),
+            slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_U_INT64.get(),
             lean_types::Boxed::new(n),
         ));
     }

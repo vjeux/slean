@@ -127,7 +127,7 @@ fn without_exporting<T>(
 fn find_inherited(env: LeanEnvironment, n: &Name) -> Option<Name> {
     use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    let ext = lean_calls::lean::doc_string::extension::INHERIT_DOC_STRING_EXT
+    let ext = slean_parser::lean_globals::lean::doc_string::extension::INHERIT_DOC_STRING_EXT
         .get()
         .clone();
     let mode = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(
@@ -184,7 +184,7 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
     let inherit = |m: &mut CoreM<'_>| {
         modify_env(m, |e| {
             slean_core::rt::compat::map_ext_insert(
-                lean_calls::lean::doc_string::extension::INHERIT_DOC_STRING_EXT
+                slean_parser::lean_globals::lean::doc_string::extension::INHERIT_DOC_STRING_EXT
                     .get()
                     .clone(),
                 e,
@@ -206,7 +206,7 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
                 let md = md.clone();
                 modify_env(m, |e| {
                     slean_core::rt::compat::map_ext_insert(
-                        lean_calls::lean::doc_string::extension::DOC_STRING_EXT
+                        slean_parser::lean_globals::lean::doc_string::extension::DOC_STRING_EXT
                             .get()
                             .clone(),
                         e,
@@ -220,7 +220,7 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
                 let verso = verso.clone();
                 modify_env(m, |e| {
                     slean_core::rt::compat::map_ext_insert(
-                        lean_calls::lean::doc_string::extension::VERSO_DOC_STRING_EXT
+                        slean_parser::lean_globals::lean::doc_string::extension::VERSO_DOC_STRING_EXT
                             .get()
                             .clone(),
                         e,
@@ -302,7 +302,9 @@ pub fn init_fn_add(
             env(m),
             decl.clone(),
             false,
-            lean_calls::lean::data::options::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone(),
             Name::anonymous(),
             <lean_types::List<_> as lean_types::ListApi<_>>::nil(),
             lean_types::Option::none(),
@@ -318,7 +320,7 @@ pub fn init_fn_add(
         // Outside the server, we do not have access to all docstrings
         let in_server = {
             use lean_types::lean::data::options::OptionApi as _;
-            let opt = lean_calls::lean::core_m::IN_SERVER.get();
+            let opt = slean_env::lean_globals::lean::core_m::IN_SERVER.get();
             let opts = slean_env::core_m_ops::checked_options(m.ctx());
             slean_data::data::options::get_bool(&opts, opt.name(), opt.def_value().view())
         };

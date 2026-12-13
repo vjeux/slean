@@ -991,7 +991,7 @@ impl Engine for LeanEngine {
         };
         // `runFrontend`'s defaults, with the full snapshots that reuse needs.
         let bool_value = || {
-            lean_calls::lean::data::kv_map::INST_VALUE_BOOL
+            slean_data::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
                 .get()
                 .clone()
         };

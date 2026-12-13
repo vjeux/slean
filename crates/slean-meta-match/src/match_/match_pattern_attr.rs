@@ -6,7 +6,8 @@ use lean_types::lean::environment::LeanEnvironment;
 
 /// `hasMatchPatternAttribute env n`.
 pub fn has_match_pattern_attribute(env: &LeanEnvironment, n: &Name) -> bool {
-    let attr = lean_calls::lean::meta::r#match::match_pattern_attr::MATCH_PATTERN_ATTR.get();
+    let attr =
+        crate::lean_globals::lean::meta::r#match::match_pattern_attr::MATCH_PATTERN_ATTR.get();
     slean_env::attributes::has_tag(attr, env.clone(), n.clone())
 }
 

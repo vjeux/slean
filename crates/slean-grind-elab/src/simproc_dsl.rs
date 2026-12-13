@@ -58,26 +58,29 @@ fn elab_with_attribute(
 /// `elabSymSimproc stx`.
 pub fn elab_sym_simproc(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     let stx = &stx;
-    let attr = lean_calls::lean::elab::tactic::grind::simproc_dsl::SYM_SIMPROC_ELAB_ATTRIBUTE
-        .get()
-        .clone();
+    let attr =
+        crate::lean_globals::lean::elab::tactic::grind::simproc_dsl::SYM_SIMPROC_ELAB_ATTRIBUTE
+            .get()
+            .clone();
     elab_with_attribute(t, &attr, stx, "unsupported sym_simproc syntax `")
 }
 
 /// `elabSymDischarger stx`.
 pub fn elab_sym_discharger(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     let stx = &stx;
-    let attr = lean_calls::lean::elab::tactic::grind::simproc_dsl::SYM_DISCHARGER_ELAB_ATTRIBUTE
-        .get()
-        .clone();
+    let attr =
+        crate::lean_globals::lean::elab::tactic::grind::simproc_dsl::SYM_DISCHARGER_ELAB_ATTRIBUTE
+            .get()
+            .clone();
     elab_with_attribute(t, &attr, stx, "unsupported sym_discharger syntax `")
 }
 
 /// `elabSymDSimproc stx`.
 pub fn elab_sym_d_simproc(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     let stx = &stx;
-    let attr = lean_calls::lean::elab::tactic::grind::d_simproc_dsl::SYM_D_SIMPROC_ELAB_ATTRIBUTE
-        .get()
-        .clone();
+    let attr =
+        crate::lean_globals::lean::elab::tactic::grind::d_simproc_dsl::SYM_D_SIMPROC_ELAB_ATTRIBUTE
+            .get()
+            .clone();
     elab_with_attribute(t, &attr, stx, "unsupported sym_dsimproc syntax `")
 }

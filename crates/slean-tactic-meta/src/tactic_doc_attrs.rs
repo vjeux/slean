@@ -382,7 +382,7 @@ fn tactic_tag_add(c: &mut CoreM<'_>, decl: Name, stx: Syntax, kind: AttributeKin
         if doc::tag_info_in(env(c), &tag_name).is_some() {
             add_entry(
                 c,
-                lean_calls::lean::parser::tactic::doc::TACTIC_TAG_EXT
+                crate::lean_globals::lean::parser::tactic::doc::TACTIC_TAG_EXT
                     .get()
                     .as_obj(),
                 lean_types::Prod::<Name, Name>::new(decl.clone(), tag_name).into_obj(),
@@ -531,7 +531,7 @@ pub fn init_fn_tactic_alt_attr() -> IoResult {
         imports::tactic_alt_add(
             Obj::boxed(0),
             Obj::boxed(0),
-            lean_calls::lean::parser::extension::INST_INHABITED_STATE_DEFAULT
+            slean_parser::lean_globals::lean::parser::extension::INST_INHABITED_STATE_DEFAULT
                 .get()
                 .clone()
                 .into_obj(),
@@ -598,7 +598,7 @@ fn tactic_docs_on_tactics(c: &mut CoreM<'_>, cat_name: &Name, decl_name: &Name) 
         return throw_core(c, not_a_tactic());
     }
     if let Some(tags) = doc::name_map_state_find(
-        lean_calls::lean::parser::tactic::doc::TACTIC_TAG_EXT
+        crate::lean_globals::lean::parser::tactic::doc::TACTIC_TAG_EXT
             .get()
             .as_obj(),
         env(c),

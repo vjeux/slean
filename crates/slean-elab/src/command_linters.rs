@@ -98,7 +98,7 @@ pub(crate) fn is_tracing_enabled_for(opts: &Options, cls: &Name) -> bool {
         return false;
     }
     let inherited = LeanRef::<Obj>::new(
-        lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS
+        slean_data::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS
             .get()
             .clone(),
     )
@@ -387,7 +387,7 @@ pub fn run_linters(
             |_, _| Ok(text("running linters")),
             |m| {
                 let linters: LArray<Linter> =
-                    linters(lean_calls::lean::elab::command::LINTERS_REF.get());
+                    linters(crate::lean_globals::lean::elab::command::LINTERS_REF.get());
                 let mut produced = Produced::new();
                 let proof_cache_mark = crate::proof_cache::linters_mark(m);
                 for linter in linters.iter() {
@@ -467,7 +467,7 @@ pub fn run_module_linters(
             |_, _| Ok(text("running module linters")),
             |m| {
                 let linters: LArray<ModuleLinter> =
-                    linters(lean_calls::lean::elab::command::MODULE_LINTERS_REF.get());
+                    linters(crate::lean_globals::lean::elab::command::MODULE_LINTERS_REF.get());
                 let mut produced = Produced::new();
                 for linter in linters.iter() {
                     let n = linter.name().clone();
@@ -554,7 +554,7 @@ pub fn run_stateful_linters(
             |_, _| Ok(text("running stateful linters")),
             |m| {
                 let linters: LArray<StatefulLinterEntry> =
-                    linters(lean_calls::lean::elab::command::STATEFUL_LINTERS_REF.get());
+                    linters(crate::lean_globals::lean::elab::command::STATEFUL_LINTERS_REF.get());
                 let mut produced = Produced::new();
                 // `run phase idx onError act`.
                 let mut run = |m: &mut CommandM<'_>,
@@ -638,7 +638,7 @@ fn prev_at(prev: &LArray<Obj>, i: usize) -> Obj {
     match prev.get(i) {
         Some(s) => s.clone(),
         None => lean_calls::init::prelude::panic_core(
-            lean_calls::lean::elab::command::INST_INHABITED_LINTER_STATE.get(),
+            crate::lean_globals::lean::elab::command::INST_INHABITED_LINTER_STATE.get(),
             LString::new("Error: index out of bounds"),
         ),
     }
@@ -647,7 +647,7 @@ fn prev_at(prev: &LArray<Obj>, i: usize) -> Obj {
 /// `initialLinterStates`: every stateful linter's initial state.
 pub fn initial_linter_states() -> LArray<Obj> {
     let linters: LArray<StatefulLinterEntry> =
-        linters(lean_calls::lean::elab::command::STATEFUL_LINTERS_REF.get());
+        linters(crate::lean_globals::lean::elab::command::STATEFUL_LINTERS_REF.get());
     LArray::from_vec(linters.iter().map(|l| l.init().clone()).collect())
 }
 
@@ -738,7 +738,7 @@ fn linted_tree(m: &mut CommandM<'_>, desc: &str) -> SnapshotTree {
         let f = Closure::from_fn_with(vec![], 1, |_, args| {
             crate::language::basic::to_snapshot_tree(
                 Value::from_obj(
-                    lean_calls::lean::language::basic::INST_TO_SNAPSHOT_TREE_DYNAMIC_SNAPSHOT
+                    crate::lean_globals::lean::language::basic::INST_TO_SNAPSHOT_TREE_DYNAMIC_SNAPSHOT
                         .get()
                         .clone()
                         .into_obj(),
@@ -780,7 +780,7 @@ mod imports_task {
 /// to the state, and the info state the elaboration left installed.
 fn install_tree_messages(m: &mut CommandM<'_>, tree: &SnapshotTree, info_st: InfoState) {
     use lean_types::lean::language::basic::DiagnosticsApi as _;
-    let mut messages = lean_calls::lean::message::EMPTY.get().clone();
+    let mut messages = slean_data::lean_globals::lean::message::EMPTY.get().clone();
     for s in crate::language::basic::get_all(tree.clone()).iter() {
         messages = slean_data::vocab::message::message_log_append(
             messages,
@@ -813,7 +813,7 @@ fn add_info_hole(m: &mut CommandM<'_>, info_promise: &Promise<InfoTree>) -> R<()
     let hole = fresh_mvar_id(m)?;
     let lazy = promise_result_d(
         info_promise,
-        lean_calls::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
+        slean_data::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
             .get()
             .clone(),
     );
@@ -930,7 +930,7 @@ pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
 pub fn run_module_linters_async(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R<()> {
     const DESC: &str = "Lean.Elab.Command.runModuleLintersAsync";
     let ls: LArray<ModuleLinter> =
-        linters(lean_calls::lean::elab::command::MODULE_LINTERS_REF.get());
+        linters(crate::lean_globals::lean::elab::command::MODULE_LINTERS_REF.get());
     if ls.is_empty() {
         return Ok(());
     }
@@ -980,7 +980,7 @@ pub fn run_module_linters_async(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R
 pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     const DESC: &str = "Lean.Elab.Command.runStatefulLintersAsync";
     let ls: LArray<StatefulLinterEntry> =
-        linters(lean_calls::lean::elab::command::STATEFUL_LINTERS_REF.get());
+        linters(crate::lean_globals::lean::elab::command::STATEFUL_LINTERS_REF.get());
     if ls.is_empty() {
         return Ok(());
     }
@@ -1123,7 +1123,7 @@ pub fn register_stateful_linter_impl(
         ));
     }
     let r = LeanRef::<LArray<Obj>>::new(
-        lean_calls::lean::elab::command::STATEFUL_LINTERS_REF
+        crate::lean_globals::lean::elab::command::STATEFUL_LINTERS_REF
             .get()
             .clone(),
     )

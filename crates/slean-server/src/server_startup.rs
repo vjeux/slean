@@ -44,9 +44,7 @@ fn cmp_hash(a: &Hash, b: &Hash) -> std::cmp::Ordering {
 pub fn init_fn_module_registry() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::OptionApi as _;
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
+
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
     let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
@@ -115,9 +113,7 @@ pub fn module_registry_lam_2(start: &Obj, xss: &Obj) -> Obj {
 pub fn init_fn_panel_widgets_ext() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::OptionApi as _;
-    use lean_types::lean::scoped_env_extension::{
-        SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
-    };
+
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         slean_data::data::options::private_name(
             "Lean.Widget.UserWidget",
@@ -1235,7 +1231,7 @@ pub fn widget_module_add_body(
         use lean_types::init::prelude::NameApi as _;
         use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
         let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(
-            lean_calls::lean::widget::user_widget::MODULE_REGISTRY
+            crate::lean_globals::lean::widget::user_widget::MODULE_REGISTRY
                 .get()
                 .clone(),
         );

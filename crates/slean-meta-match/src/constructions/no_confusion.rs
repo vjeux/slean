@@ -146,7 +146,8 @@ pub fn mk_no_confusion_type_name(ind_name: &Name) -> Name {
 
 fn linear_option(m: &MetaM<'_>) -> bool {
     let (name, default) = slean_core::rt::imports::bool_option(
-        lean_calls::lean::meta::constructions::no_confusion::LINEAR_NO_CONFUSION_TYPE.get(),
+        crate::lean_globals::lean::meta::constructions::no_confusion::LINEAR_NO_CONFUSION_TYPE
+            .get(),
     );
     get_bool(m.options(), &name, default)
 }

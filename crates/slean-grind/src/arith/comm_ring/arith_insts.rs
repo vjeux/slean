@@ -51,7 +51,7 @@ pub(crate) fn vars_get_bang(vars: &PersistentArray<Expr>, x: &Nat) -> Expr {
     match x.to_small().and_then(|i| vars.get(i)) {
         Some(v) => v.clone(),
         None => lean_calls::init::prelude::panic(
-            lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+            slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
             lean_obj::LString::new("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds"),
         ),
     }
@@ -312,7 +312,7 @@ fn mark_ring_term(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     crate::solver_ext::entry_mark_term(
         g,
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-            lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+            crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
                 .get()
                 .clone(),
         )),

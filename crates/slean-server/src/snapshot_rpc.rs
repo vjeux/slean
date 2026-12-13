@@ -149,7 +149,9 @@ fn ping_json(table: Option<&SnapshotStore<Arc<ProofState>>>) -> JsonValue {
 pub fn initialize_result_json(
     result: lean_types::lean::data::lsp::init_shutdown::InitializeResult,
 ) -> Json {
-    let inst = lean_calls::lean::data::lsp::init_shutdown::INST_TO_JSON_INITIALIZE_RESULT.get();
+    let inst =
+        slean_data::lean_globals::lean::data::lsp::init_shutdown::INST_TO_JSON_INITIALIZE_RESULT
+            .get();
     let j = Json::from_obj(
         lean_obj::closure::Closure::cast_ref(inst.as_obj()).apply1(result.into_obj()),
     );
@@ -252,9 +254,11 @@ fn capture(rc: &RequestContext, p: &protocol::CaptureParams) -> Result<JsonValue
                     p.character,
                     p.timeout_ms.unwrap_or(0)
                 )),
-                CaptureError::Cancelled => lean_calls::lean::server::requests::REQUEST_CANCELLED
-                    .get()
-                    .clone(),
+                CaptureError::Cancelled => {
+                    crate::lean_globals::lean::server::requests::REQUEST_CANCELLED
+                        .get()
+                        .clone()
+                }
                 CaptureError::Internal(m) => internal_error(m),
             }
         })?;

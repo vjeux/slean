@@ -103,7 +103,7 @@ fn add_suggestions(m: &mut MetaM<'_>, stx: &Syntax, token_new: &str, kind_new: &
         &LString::new("Try these:"),
         lean_types::Option::none(),
         lean_types::lean::meta::hint::DiffGranularity::None,
-        lean_calls::lean::message::NIL.get().clone(),
+        slean_data::lean_globals::lean::message::NIL.get().clone(),
     )
 }
 

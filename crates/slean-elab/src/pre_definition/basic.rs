@@ -5,7 +5,6 @@
 //! `fixLevelParams`, `checkCodomainsLevel` and `shareCommonPreDefs` stay compiled for now.
 
 use crate::options::{get_bool_option, name_of};
-use lean_calls::lean::elab::pre_definition::basic as aux;
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{InhabitedApi, Name};
 use lean_types::lean::elab::decl_modifiers::ModifiersApi;
@@ -74,8 +73,10 @@ pub fn get_level_params_pre_decls(
     scope_level_names: &List<Name>,
     all_user_level_names: List<Name>,
 ) -> Result<List<Name>> {
-    use lean_calls::lean::util::collect_level_params::INST_INHABITED_STATE;
-    let mut s = INST_INHABITED_STATE.get().default().clone();
+    let mut s = slean_data::lean_globals::lean::util::collect_level_params::INST_INHABITED_STATE
+        .get()
+        .default()
+        .clone();
     for pre_def in pre_defs.iter() {
         s = slean_data::util::collect_level_params::collect_level_params(
             s,
@@ -400,7 +401,9 @@ pub fn report_theorem_diag(m: &mut TermM<'_>, d: TheoremVal) -> Result<()> {
             _ => o.def_value().clone(),
         }
     };
-    if proof_size <= threshold(aux::PROOF_SIZE.get()) {
+    if proof_size
+        <= threshold(crate::lean_globals::lean::elab::pre_definition::basic::PROOF_SIZE.get())
+    {
         return Ok(());
     }
     let trace = |cls: &str, msg: MessageData, children: Vec<MessageData>| {
@@ -420,7 +423,7 @@ pub fn report_theorem_diag(m: &mut TermM<'_>, d: TheoremVal) -> Result<()> {
     let size_msg = trace("size", text(&proof_size.to_string()), vec![]);
     let occs = num_apps(
         d.value().clone(),
-        threshold(lean_calls::lean::core_m::THRESHOLD.get()),
+        threshold(slean_env::lean_globals::lean::core_m::THRESHOLD.get()),
     )
     .map_err(|e| io_err(m, e))?;
     let mut children = vec![size_msg];
@@ -694,7 +697,11 @@ fn get_pre_def(pre_defs: &LArray<PreDefinition>, i: usize) -> PreDefinition {
     match pre_defs.get(i) {
         Some(p) => p.clone(),
         None => lean_calls::init::prelude::panic_core(
-            &lean_types::init::prelude::Inhabited::mk(aux::DEFAULT.get().clone()),
+            &lean_types::init::prelude::Inhabited::mk(
+                crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
+                    .get()
+                    .clone(),
+            ),
             LString::new("Error: index out of bounds"),
         ),
     }
@@ -729,9 +736,10 @@ pub fn add_and_compile_partial_rec(
         };
         r.into_obj()
     });
-    let default_mods = lean_calls::lean::elab::decl_modifiers::INST_INHABITED_MODIFIERS_DEFAULT
-        .get()
-        .clone();
+    let default_mods =
+        crate::lean_globals::lean::elab::decl_modifiers::INST_INHABITED_MODIFIERS_DEFAULT
+            .get()
+            .clone();
     let defs: Vec<PreDefinition> = pre_defs
         .iter()
         .map(|p| {
@@ -1050,7 +1058,7 @@ pub fn share_common_pre_defs(
                     }
                     let es = share_common_prime(&LArray::from_vec(es));
                     let default_expr = || {
-                        lean_calls::lean::expr::INST_INHABITED_EXPR
+                        slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                             .get()
                             .default()
                             .clone()
