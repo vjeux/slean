@@ -11,18 +11,22 @@
 pub mod derived;
 slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-lake.rs";);
 
-pub mod build;
-pub mod check;
-pub mod cli;
-pub mod compat_entries;
-pub mod config;
-pub mod dsl;
-pub mod lake_main;
-pub mod load;
-pub mod reservoir;
-pub mod toml;
-pub mod util;
-pub mod version;
+// spec 036 FR4: every port is held on v4.37 (ports-compat.txt), whose reworked Lake runs compiled;
+// the hand-written modules and the TOML codecs are left out of v4.37 builds.
+slean_version::if_lt_4_37! {
+    pub mod build;
+    pub mod check;
+    pub mod cli;
+    pub mod compat_entries;
+    pub mod config;
+    pub mod dsl;
+    pub mod lake_main;
+    pub mod load;
+    pub mod reservoir;
+    pub mod toml;
+    pub mod util;
+    pub mod version;
+}
 
 /// The ported modules' generated C entries (`cargo xtask abi-gen --exports` from `ports.txt`):
 /// `lean_obj::export!` invocations only (spec 016 FR12).
@@ -45,9 +49,13 @@ slean_version::abi_non_default_leaf_mod!(pub mod gen_constants = "constants/slea
 #[cfg(not(slean_non_default_abi))]
 #[path = "gen/encoders.rs"]
 pub mod gen_encoders;
-slean_version::abi_non_default_leaf_mod!(pub mod gen_encoders = "lake/encoders.rs";);
+slean_version::if_lt_4_37! {
+    slean_version::abi_non_default_leaf_mod!(pub mod gen_encoders = "lake/encoders.rs";);
+}
 
 #[cfg(not(slean_non_default_abi))]
 #[path = "gen/decoders.rs"]
 pub mod gen_decoders;
-slean_version::abi_non_default_leaf_mod!(pub mod gen_decoders = "lake/decoders.rs";);
+slean_version::if_lt_4_37! {
+    slean_version::abi_non_default_leaf_mod!(pub mod gen_decoders = "lake/decoders.rs";);
+}

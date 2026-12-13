@@ -402,7 +402,7 @@ slean_version::if_lt_4_37! {
 slean_version::if_ge_4_37! {
     lean_obj::global! {
         /// v4.37's compiled `Lake.Module.importInfoFacetConfig`.
-        static IMPORT_INFO_FACET_CONFIG: Obj = "l_Lake_Module_importInfoFacetConfig";
+        pub static IMPORT_INFO_FACET_CONFIG: Obj = "l_Lake_Module_importInfoFacetConfig";
     }
     static CONFIG_IMPORT_INFO: LeanLazy<Obj> = LeanLazy::new(|| IMPORT_INFO_FACET_CONFIG.get().clone());
     /// `Lake.Module.importInfoFacetConfig`: Lean's compiled one (v4.37).
