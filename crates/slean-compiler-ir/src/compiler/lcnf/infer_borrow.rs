@@ -21,7 +21,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 type Res<T> = Result<T, Exception>;
 
@@ -127,8 +127,8 @@ fn mk_init_param_map(m: &mut CompilerM<'_>, decls: &LArray<Decl>) -> PMap {
         lean_containers::hash_set::HashSetExt::empty();
     let mut pm = PMap {
         lean: ParamMap::mk(empty, empty_set),
-        index: HashMap::new(),
-        annotated_borrows: HashSet::new(),
+        index: HashMap::default(),
+        annotated_borrows: HashSet::default(),
     };
     for decl in decls.iter() {
         let DeclValueView::Code { code } = decl.value().view() else {
@@ -590,8 +590,8 @@ pub fn infer(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<ParamMap> {
     let mut s = Infer {
         decls,
         curr_decl: Name::anonymous(),
-        param_set: HashSet::new(),
-        owned: HashSet::new(),
+        param_set: HashSet::default(),
+        owned: HashSet::default(),
         modified: false,
         pm,
     };
@@ -628,7 +628,7 @@ pub fn infer(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<ParamMap> {
 pub fn apply(m: &mut CompilerM<'_>, decls: LArray<Decl>, map: ParamMap) -> Res<LArray<Decl>> {
     let index: HashMap<RKey, LArray<Param>> = lean_containers::hash_map::raw::fold(
         map.map().as_obj(),
-        HashMap::new(),
+        HashMap::default(),
         |mut acc, k, v| {
             acc.insert(
                 RKey::of_lean(Key::cast_ref(k)),
