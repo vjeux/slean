@@ -7,7 +7,7 @@ use crate::util;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check [--base REV]
+pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check [--base REV] | --counts
       The crate's fully qualified calls `lean_calls::<module>::<fn>` whose Lean declaration (the
       lean-calls function's doc line) a ports.txt ports (an active line, not a generated
       constant's) are listed with the Rust function they would call: the crate's own ports as
@@ -20,7 +20,9 @@ pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--re
       --record also merges the kept calls (declaration = Rust path) into crates/NAME/direct-calls.txt,
       which the crate's generators read (grammar-gen for slean-grammar), so regenerating keeps them.
       --check (pre-push, spec 016 FR55): no crate holds more lean-calls references into Lean and
-      Lake than at --base (default origin/main); a line marked `// lean-calls: <why>` is not counted.";
+      Lake than at --base (default origin/main); a line marked `// lean-calls: <why>` is not counted.
+      A call through a name a `use` binds (`lc::f` after `use lean_calls::lean::meta as lc;`) counts
+      as the path written out, and --write rewrites it too. --counts prints each crate's count.";
 
 /// The lean-calls functions: (`<module path>::<fn>` under `lean_calls::`) → Lean declaration.
 pub fn lean_calls_decls(root: &Path) -> BTreeMap<String, String> {
@@ -193,8 +195,15 @@ pub fn rewrites_of(
     ports: &BTreeMap<String, String>,
 ) -> Vec<Rewrite> {
     let mut out = vec![];
+    let uses = lc_uses(text);
+    let mut line_start = 0;
     for (i, line) in text.lines().enumerate() {
-        if line.trim_start().starts_with("use ") || line.trim_start().starts_with("//") {
+        let start = line_start;
+        line_start += line.len() + 1;
+        if line.trim_start().starts_with("use ")
+            || line.trim_start().starts_with("//")
+            || uses.iter().any(|u| u.start <= start && start < u.end)
+        {
             continue;
         }
         let mut at = 0;
@@ -225,8 +234,74 @@ pub fn rewrites_of(
                 decl: decl.clone(),
             });
         }
+        // Calls through a name a `use` binds (`lc::f(..)`, `f(..)` after `use ..::f;`): the
+        // path it stands for, rewritten as written. `apply` replaces the first occurrence on the
+        // line, so only a use that is that first occurrence is taken.
+        for (name, full) in uses.iter().flat_map(|u| &u.names) {
+            for at in name_uses(line, name) {
+                let rest: String = line[at + name.len()..]
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == ':')
+                    .collect();
+                let rest = rest.trim_end_matches(':');
+                let after = &line[at + name.len() + rest.len()..];
+                if !(after.starts_with('(') || after.starts_with("::<")) {
+                    continue;
+                }
+                let from = format!("{name}{rest}");
+                if line.find(&from) != Some(at) {
+                    continue;
+                }
+                let Some(path) = format!("{full}{rest}")
+                    .strip_prefix("lean_calls::")
+                    .map(str::to_string)
+                else {
+                    continue;
+                };
+                let Some(decl) = calls.get(&path) else {
+                    continue;
+                };
+                let Some(target) = ports.get(decl) else {
+                    continue;
+                };
+                out.push(Rewrite {
+                    file: file.to_path_buf(),
+                    line: i + 1,
+                    from,
+                    to: target.clone(),
+                    decl: decl.clone(),
+                });
+            }
+        }
     }
     out
+}
+
+/// `text` without the lean-calls `use` statements none of whose names is used any more (after
+/// their calls were rewritten), and how many it dropped.
+pub fn without_unused_uses(text: &str) -> (String, usize) {
+    let uses = lc_uses(text);
+    let mut out = text.to_string();
+    let mut dropped = 0;
+    for u in uses.iter().rev() {
+        let rest = format!("{}{}", &text[..u.start], &text[u.end..]);
+        let used = u.names.iter().any(|(n, _)| {
+            rest.lines()
+                .filter(|l| !l.trim_start().starts_with("//"))
+                .any(|l| !name_uses(l, n).is_empty())
+        });
+        if used {
+            continue;
+        }
+        let end = if text[u.end..].starts_with('\n') {
+            u.end + 1
+        } else {
+            u.end
+        };
+        out.replace_range(u.start..end, "");
+        dropped += 1;
+    }
+    (out, dropped)
 }
 
 fn apply(r: &Rewrite, undo: bool) -> Result<(), String> {
@@ -638,22 +713,177 @@ fn write_record(
 /// ratchet does not count it (`// lean-calls: the Rust entry takes an untyped array`).
 pub const MARKER: &str = "// lean-calls:";
 
-/// The lean-calls references into Lean and Lake (not Init/Std) in one source text, comment lines
-/// and lines carrying [`MARKER`] left out.
+/// The counted lean-calls prefixes: Lean's and Lake's declarations (Init and Std stay).
+const PREFIXES: [&str; 3] = [
+    "lean_calls::lean::",
+    "lean_calls::lake::",
+    "lean_calls::lean_export::",
+];
+
+/// Whether `path` (no trailing `::`) is a counted lean-calls path or one of its modules.
+fn is_counted_path(path: &str) -> bool {
+    PREFIXES
+        .iter()
+        .any(|p| path.starts_with(p) || path == p.trim_end_matches(':'))
+}
+
+/// A `use` of counted lean-calls paths: the byte range of the statement (from its line's start
+/// through its `;`) and the names it binds, each with the path it stands for (`lc` for
+/// `use lean_calls::lean::meta as lc;`, `basic` for `use lean_calls::lean::meta::basic;`).
+#[derive(Debug, PartialEq)]
+pub struct LcUse {
+    pub start: usize,
+    pub end: usize,
+    pub names: Vec<(String, String)>,
+}
+
+/// The `use` statements of `text` that bind counted lean-calls paths (groups, `self` and `as`
+/// included, over several lines too).
+pub fn lc_uses(text: &str) -> Vec<LcUse> {
+    let mut out = vec![];
+    let mut from = 0;
+    while let Some(i) = text[from..].find("use lean_calls::") {
+        let at = from + i;
+        let Some(semi) = text[at..].find(';') else {
+            break;
+        };
+        from = at + semi + 1;
+        let start = text[..at].rfind('\n').map_or(0, |n| n + 1);
+        let lead = text[start..at].trim();
+        if !(lead.is_empty() || lead == "pub" || lead.starts_with("pub(")) {
+            continue;
+        }
+        let tree: String = text[at + "use ".len()..at + semi]
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let mut names = vec![];
+        if !use_tree(&tree, "", &mut names) {
+            continue;
+        }
+        names.retain(|(n, p)| n != "_" && is_counted_path(p));
+        if !names.is_empty() {
+            out.push(LcUse {
+                start,
+                end: at + semi + 1,
+                names,
+            });
+        }
+    }
+    out
+}
+
+/// The names a use tree `t` binds under `prefix`, with their paths; false if `t` is not one.
+fn use_tree(t: &str, prefix: &str, out: &mut Vec<(String, String)>) -> bool {
+    let join = |a: &str, b: &str| {
+        if a.is_empty() {
+            b.to_string()
+        } else {
+            format!("{a}::{b}")
+        }
+    };
+    let last = |p: &str| p.rsplit("::").next().unwrap_or(p).to_string();
+    let t = t.trim();
+    if let Some(open) = t.find('{') {
+        let Some(inner) = t[open + 1..].strip_suffix('}') else {
+            return false;
+        };
+        let path = t[..open].trim().trim_end_matches("::").trim();
+        let full = join(prefix, path);
+        let mut depth = 0usize;
+        let mut item = String::new();
+        for c in inner.chars().chain([',']) {
+            match c {
+                '{' => depth += 1,
+                '}' => depth = depth.saturating_sub(1),
+                ',' if depth == 0 => {
+                    if !item.trim().is_empty() && !use_tree(&item, &full, out) {
+                        return false;
+                    }
+                    item.clear();
+                    continue;
+                }
+                _ => {}
+            }
+            item.push(c);
+        }
+        return true;
+    }
+    let (path, alias) = match t.split_once(" as ") {
+        Some((p, a)) => (p.trim(), Some(a.trim().to_string())),
+        None => (t, None),
+    };
+    if path.is_empty()
+        || !path
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ':')
+    {
+        return false;
+    }
+    let full = if path == "self" {
+        prefix.to_string()
+    } else {
+        join(prefix, path)
+    };
+    let name = alias.unwrap_or_else(|| last(&full));
+    out.push((name, full));
+    true
+}
+
+/// The byte offsets in `line` where `name` (bound by a lean-calls `use`) is used: as a path's
+/// first segment (`lc::f`), called (`f(..)`, `f::<..>(..)`), or, for a constant's
+/// SCREAMING_CASE name, anywhere; never inside another identifier or after `.` or `::`. A local
+/// variable that happens to share a bound module's name (`expr`, `name`) is not a use.
+fn name_uses(line: &str, name: &str) -> Vec<usize> {
+    let ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let constant = name.chars().any(|c| c.is_ascii_uppercase())
+        && !name.chars().any(|c| c.is_ascii_lowercase());
+    let mut out = vec![];
+    let mut from = 0;
+    while let Some(i) = line[from..].find(name) {
+        let at = from + i;
+        from = at + name.len();
+        let before = &line[..at];
+        let after = &line[at + name.len()..];
+        if before.ends_with(ident) || before.ends_with('.') || before.ends_with("::") {
+            continue;
+        }
+        if after.starts_with(ident) {
+            continue;
+        }
+        if constant || after.starts_with("::") || after.starts_with('(') {
+            out.push(at);
+        }
+    }
+    out
+}
+
+/// The lean-calls references into Lean and Lake (not Init/Std) in one source text: each
+/// counted path written out, and each use of a name a `use` binds to one (`lc::f(..)` after
+/// `use lean_calls::lean::meta as lc;`), so that writing a path out or aliasing it moves no
+/// count. `use` statements themselves, comment lines and lines carrying [`MARKER`] are left
+/// out.
 pub fn crossings_in(text: &str) -> usize {
-    text.lines()
-        .filter(|l| !l.trim_start().starts_with("//") && !l.contains(MARKER))
-        .map(|l| {
-            [
-                "lean_calls::lean::",
-                "lean_calls::lake::",
-                "lean_calls::lean_export::",
-            ]
-            .iter()
-            .map(|p| l.matches(p).count())
-            .sum::<usize>()
-        })
-        .sum()
+    let uses = lc_uses(text);
+    let names: Vec<&str> = uses
+        .iter()
+        .flat_map(|u| u.names.iter().map(|(n, _)| n.as_str()))
+        .collect();
+    let mut n = 0;
+    let mut at = 0;
+    for l in text.split_inclusive('\n') {
+        let start = at;
+        at += l.len();
+        if uses.iter().any(|u| u.start <= start && start < u.end)
+            || l.trim_start().starts_with("//")
+            || l.contains(MARKER)
+        {
+            continue;
+        }
+        n += PREFIXES.iter().map(|p| l.matches(p).count()).sum::<usize>();
+        n += names.iter().map(|m| name_uses(l, m).len()).sum::<usize>();
+    }
+    n
 }
 
 /// Whether a path (relative to the repository) is a counted source: a `.rs` file under a
@@ -863,6 +1093,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut own_only = false;
     let mut record = false;
     let mut check = false;
+    let mut counts = false;
     let mut base = "origin/main".to_string();
     let mut args = args;
     while let Some(a) = args.next() {
@@ -872,12 +1103,22 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--own-only" => own_only = true,
             "--record" => record = true,
             "--check" => check = true,
+            "--counts" => counts = true,
             "--base" => base = args.next().ok_or("--base needs a revision")?,
             _ => return Err(format!("unknown argument {a}\n{USAGE}")),
         }
     }
     if check {
         return check_crossings(&util::repo_root(), &base);
+    }
+    if counts {
+        let mut by: Vec<(String, usize)> = crossings(&util::repo_root()).into_iter().collect();
+        by.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        for (k, n) in &by {
+            println!("{n:>7} {k}");
+        }
+        println!("{:>7} total", by.iter().map(|(_, n)| n).sum::<usize>());
+        return Ok(());
     }
     let krate = krate.ok_or(USAGE)?;
     let root = util::repo_root();
@@ -1029,6 +1270,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             apply(r, true)?;
         }
     }
+    // The `use` statements whose every name went with the calls it served.
+    let mut dropped = 0;
+    let touched: BTreeSet<PathBuf> = kept.iter().map(|r| r.file.clone()).collect();
+    for f in &touched {
+        let text = std::fs::read_to_string(f).map_err(|e| e.to_string())?;
+        let (out, n) = without_unused_uses(&text);
+        if n > 0 {
+            std::fs::write(f, out).map_err(|e| e.to_string())?;
+            dropped += n;
+        }
+    }
+    if dropped > 0 {
+        println!("direct-calls: {dropped} lean-calls `use` statement(s) no longer used, removed");
+    }
     // The rewritten paths have other lengths: rustfmt lays the calls out again.
     let fmt = std::process::Command::new("cargo")
         .args(["fmt", "-p", &krate])
@@ -1057,6 +1312,73 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 016 FR55: a name a `use` binds to a counted lean-calls path counts at each use, as
+    /// the path written out does, and the `use` itself does not count, so that aliasing a path or
+    /// writing an alias out moves no crate's count (slean-meta had about 600 calls behind `lc::`,
+    /// `lcl::`, `cm::` that the ratchet did not see).
+    #[test]
+    fn aliased_crossings_count_as_written_out() {
+        let aliased = "use lean_calls::lean::meta::basic as cm;\nuse lean_calls::lean::meta::{\n    self as lcm,\n    whnf::{whnf, whnf_r as wr},\n};\nuse lean_calls::init::prelude as ip;\nuse lean_calls::lean::expr;\n\nfn f() {\n    let a = cm::get_lctx(m)?;\n    let b = lcm::infer_type::infer(m, e)?;\n    let c = whnf(m, e)? + wr(m, e)?;\n    let d = ip::hash(s);\n    let e = expr::app(f, x) + x.cm + calc::f() + other::cm::g();\n    let expr = e.clone();\n    g(expr, &expr);\n}\n";
+        let written = "fn f() {\n    let a = lean_calls::lean::meta::basic::get_lctx(m)?;\n    let b = lean_calls::lean::meta::infer_type::infer(m, e)?;\n    let c = lean_calls::lean::meta::whnf::whnf(m, e)? + lean_calls::lean::meta::whnf::whnf_r(m, e)?;\n    let d = lean_calls::init::prelude::hash(s);\n    let e = lean_calls::lean::expr::app(f, x) + x.cm + calc::f() + other::cm::g();\n}\n";
+        assert_eq!(crossings_in(written), 5);
+        assert_eq!(crossings_in(aliased), 5, "the aliased form counts the same");
+        let uses = lc_uses(aliased);
+        let names: Vec<(&str, &str)> = uses
+            .iter()
+            .flat_map(|u| u.names.iter().map(|(n, p)| (n.as_str(), p.as_str())))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ("cm", "lean_calls::lean::meta::basic"),
+                ("lcm", "lean_calls::lean::meta"),
+                ("whnf", "lean_calls::lean::meta::whnf::whnf"),
+                ("wr", "lean_calls::lean::meta::whnf::whnf_r"),
+                ("expr", "lean_calls::lean::expr"),
+            ]
+        );
+    }
+
+    /// spec 016 FR54: a call through a `use`d name is rewritten to the port, as the written-out
+    /// path is, and a `use` whose names are no longer used afterwards goes.
+    #[test]
+    fn calls_through_used_names_are_rewritten() {
+        let calls: BTreeMap<String, String> = [
+            ("lean::meta::basic::get_lctx", "Lean.Meta.getLCtx"),
+            ("lean::meta::whnf::whnf", "Lean.Meta.whnf"),
+        ]
+        .into_iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect();
+        let ports: BTreeMap<String, String> = [
+            ("Lean.Meta.getLCtx", "slean_meta::basic::get_lctx"),
+            ("Lean.Meta.whnf", "slean_meta::whnf::whnf"),
+        ]
+        .into_iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect();
+        let src = "use lean_calls::lean::meta::basic as cm;\nuse lean_calls::lean::meta::whnf::whnf;\nfn f() {\n    let a = cm::get_lctx(m)?;\n    let c = whnf(m, e)?;\n    let k = calc::get_lctx(m);\n}\n";
+        let rs = rewrites_of(Path::new("a.rs"), src, &calls, &ports);
+        let got: Vec<(usize, &str, &str)> = rs
+            .iter()
+            .map(|r| (r.line, r.from.as_str(), r.to.as_str()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (4, "cm::get_lctx", "slean_meta::basic::get_lctx"),
+                (5, "whnf", "slean_meta::whnf::whnf"),
+            ]
+        );
+        let after = "use lean_calls::lean::meta::basic as cm;\nuse lean_calls::lean::meta::whnf::whnf;\nfn f() {\n    let a = slean_meta::basic::get_lctx(m)?;\n    let c = slean_meta::whnf::whnf(m, e)?;\n    let k = cm::other(m);\n}\n";
+        let (out, n) = without_unused_uses(after);
+        assert_eq!(n, 1, "{out}");
+        assert!(
+            out.starts_with("use lean_calls::lean::meta::basic as cm;\nfn f()"),
+            "{out}"
+        );
+    }
 
     /// spec 016 FR54 (PLAN.md Phase 2): a lean-calls call of a declaration the crate ports is
     /// rewritten to the Rust function its ports.txt names; one of an unported declaration, a
