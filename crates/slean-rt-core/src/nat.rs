@@ -728,9 +728,29 @@ pub unsafe fn lean_nat_to_size_t(n: lean_obj_arg) -> usize {
 // ---------------------------------------------------------------------------------------------
 // Nat
 
+/// The value of a decimal literal of at most 20 digits that fits a `u64`, else `None`.
+fn parse_u64_decimal(s: &[u8]) -> Option<u64> {
+    if s.is_empty() || s.len() > 20 {
+        return None;
+    }
+    s.iter().try_fold(0u64, |v, &d| {
+        d.is_ascii_digit()
+            .then_some(())
+            .and_then(|()| v.checked_mul(10)?.checked_add((d - b'0') as u64))
+    })
+}
+
+/// A `Nat` literal from its decimal digits (compiled code's big literals): one below 2^64 directly
+/// (Lean #16015's fast path), longer ones through the big-number parser.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_cstr_to_nat(n: *const c_char) -> lean_obj_res {
-    unsafe { big_to_nat(&parse_decimal(core::ffi::CStr::from_ptr(n).to_bytes())) }
+    unsafe {
+        let s = core::ffi::CStr::from_ptr(n).to_bytes();
+        match parse_u64_decimal(s) {
+            Some(v) => lean_uint64_to_nat(v),
+            None => big_to_nat(&parse_decimal(s)),
+        }
+    }
 }
 
 pub fn pow_mag(base: &[u64], mut e: usize) -> Vec<u64> {
@@ -871,6 +891,36 @@ mod tests {
             "340282366920938463463374607431768211455",
         ] {
             assert_eq!(big(s).to_decimal(), s);
+        }
+    }
+
+    /// spec 010 FR2 (Lean #16015): a literal below 2^64 parses directly, with the value of the
+    /// big-number parser; others are left to it.
+    #[test]
+    fn u64_literals_parse_directly() {
+        for s in [
+            "0",
+            "7",
+            "9223372036854775807",
+            "9223372036854775808",
+            "18446744073709551615",
+            "00000000000000000001",
+        ] {
+            assert_eq!(
+                parse_u64_decimal(s.as_bytes()).map(|v| Big::from_u64(v).mag),
+                Some(parse_decimal(s.as_bytes()).mag),
+                "{s}"
+            );
+        }
+        for s in [
+            "18446744073709551616",
+            "100000000000000000000",
+            "",
+            "12a",
+            "-1",
+            "000000000000000000001",
+        ] {
+            assert_eq!(parse_u64_decimal(s.as_bytes()), None, "{s}");
         }
     }
 

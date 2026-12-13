@@ -197,3 +197,43 @@ fn negative_int_cast_to_nat_truncates_signed() {
     let k = Nat::from_limbs(&[7, 1]);
     assert_eq!(n::uint64_of_big_nat(&k), 7);
 }
+
+/// spec 010 FR2 (Lean #16014): `Nat.pow`'s machine-word path gives the big-number path's result
+/// on every boxed base and exponent around the 64- and 128-bit boundaries, boxed or not.
+#[test]
+fn small_pow_matches_big() {
+    use slean_rt::nat::pow_mag;
+    let bases: Vec<usize> = vec![
+        0,
+        1,
+        2,
+        3,
+        7,
+        10,
+        255,
+        256,
+        1 << 31,
+        (1 << 32) - 1,
+        1 << 32,
+        3_037_000_499,
+        3_037_000_500,
+        1 << 62,
+        (1 << 63) - 1,
+    ];
+    for &a in &bases {
+        for e in [
+            0usize, 1, 2, 3, 4, 5, 31, 32, 33, 62, 63, 64, 65, 126, 127, 128, 129, 200,
+        ] {
+            let got = nat_big(&n::pow(&Nat::small(a), &Nat::small(e)));
+            let mut want = if a == 0 {
+                if e == 0 { vec![1] } else { vec![] }
+            } else {
+                pow_mag(&[a as u64], e)
+            };
+            while want.last() == Some(&0) {
+                want.pop();
+            }
+            assert!(got.mag == want && !got.neg, "{a} ^ {e}");
+        }
+    }
+}

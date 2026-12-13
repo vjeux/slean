@@ -222,6 +222,18 @@ pub fn pow(a: &Nat, b: &Nat) -> Nat {
             _ => slean_rt::object::internal_panic(b"Nat.pow exponent is too big"),
         },
     };
+    // a boxed base whose power fits 128 bits: by machine arithmetic, no big-number buffers (Lean
+    // #16014's fast path); the same number, built the same way, as through `pow_mag`
+    if let Some(x) = a.to_small()
+        && let Some(p) = u32::try_from(e)
+            .ok()
+            .and_then(|e| (x as u128).checked_pow(e))
+    {
+        return match u64::try_from(p) {
+            Ok(v) => Nat::from_u64(v),
+            Err(_) => of(&[p as u64, (p >> 64) as u64]),
+        };
+    }
     let m = mag(a);
     if m.is_empty() {
         return Nat::small(if e == 0 { 1 } else { 0 });
