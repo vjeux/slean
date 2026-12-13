@@ -122,6 +122,35 @@ fn a_database_hydrates_its_module_files() {
     let bytes = built.main.clone();
     let db = Db::from_vec(built.main).unwrap();
     let enc = slean_db::values::of_db(&db).unwrap().unwrap();
+    // spec 018 FR11: packed, the value store's sections come back the same, the references
+    // stored raw (range-coded already) and the other columns compressed.
+    {
+        use slean_db::format::{codec, sec};
+        let c = slean_db::compact::pack(&db).unwrap();
+        let h = slean_db::format::parse_header(&c).unwrap();
+        let codec_of = |id: u32| {
+            h.codecs[h
+                .sections
+                .iter()
+                .position(|s| s.0 == id)
+                .expect("a section")]
+        };
+        assert_eq!(codec_of(sec::VALUES_REFS), codec::RAW);
+        assert_eq!(codec_of(sec::VALUES_BODIES), codec::ZSTD);
+        let unpacked = Db::from_vec(c).unwrap();
+        for id in [
+            sec::VALUES_MODULES,
+            sec::VALUES_LENS,
+            sec::VALUES_BODIES,
+            sec::VALUES_REFS,
+        ] {
+            assert_eq!(
+                db.section_bytes(id),
+                unpacked.section_bytes(id),
+                "section {id}"
+            );
+        }
+    }
     // Stored with its content id, which names its hydrated copy.
     assert_eq!(
         slean_db::values::stored_id(&db),

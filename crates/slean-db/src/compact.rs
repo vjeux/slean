@@ -28,12 +28,14 @@ const RECOMPUTED: [u32; 1] = [sec::FP_NAMES];
 
 /// The sections stored raw in a compact database too (read through their own structures, or
 /// already compressed).
-const KEPT_RAW: [u32; 5] = [
+const KEPT_RAW: [u32; 6] = [
     sec::PROOF_OFFSETS,
     sec::PROOFS,
     sec::PROOF_META,
     sec::PROOF_BLOCKS,
     sec::PROOFS_Z,
+    // Range-coded already (refcode): zstd would only add its frame.
+    sec::VALUES_REFS,
 ];
 
 /// The compact form of the database `db` (opened from a raw file, with its proofs when they are

@@ -45,7 +45,7 @@ slean-db replaces Lean's per-process import (mapping every `.olean` part and reb
 | FR8 | `interface_and_proof_tiers_resolve_like_one_database`; `compressed_proofs_stay_within_the_cache_budget` | integration |
 | FR9 | `database_records_read_like_files`; `without_a_database_nothing_is_recorded` | integration |
 | FR10 | `coded_sections_open_to_the_same_database`; `coded_sections_decode_aligned` | unit, integration |
-| FR11 | `compact_database_unpacks_to_the_same_database`; slean-term `compact_form_unpacks_to_the_same_store_file`, `malformed_compact_stores_are_refused` | unit, integration |
+| FR11 | `compact_database_unpacks_to_the_same_database`, `a_database_hydrates_its_module_files` (a value store packed: its references raw, its sections the same unpacked); slean-term `compact_form_unpacks_to_the_same_store_file`, `malformed_compact_stores_are_refused` | unit, integration |
 | FR12 | `value_store_unpacks_to_the_module_files`; `malformed_value_stores_are_refused` | integration |
 | FR13 | `a_database_hydrates_its_module_files`, `a_hydrated_directory_holds_the_module_files`, `a_module_hydrates_from_a_prefix_of_the_store`, `entries_name_their_packages` | integration |
 
