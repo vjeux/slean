@@ -868,10 +868,17 @@ impl<'d> TypeChecker<'d> {
                 None => e.clone(),
             },
             ExprKind::App => {
-                let mut args: Args = Args::new();
-                let f0 = get_app_rev_args(e, &mut args).clone();
+                // C++ collects the arguments before reducing the head; they are read only for a
+                // beta step or a head that reduced, so they are collected then (most applications
+                // here have a constant head that whnf_core returns as is, and go to
+                // `reduce_recursor`, which reads `e` itself). The arguments are subterms of `e`,
+                // which the caller holds, and the head's reduction cannot reach them: the same
+                // results, allocations and heartbeats.
+                let f0 = get_app_fn(e).clone();
                 let mut f = self.whnf_core(&f0, cheap_rec, cheap_proj)?;
                 if is_lambda(&f) {
+                    let mut args: Args = Args::new();
+                    get_app_rev_args(e, &mut args);
                     let mut m = 1;
                     let num_args = args.len();
                     while is_lambda(binding_body(&f)) && m < num_args {
@@ -895,6 +902,8 @@ impl<'d> TypeChecker<'d> {
                         return Ok(e.clone());
                     }
                 } else {
+                    let mut args: Args = Args::new();
+                    get_app_rev_args(e, &mut args);
                     let app = mk_rev_app(&f, &args);
                     self.whnf_core(&app, cheap_rec, cheap_proj)?
                 }
