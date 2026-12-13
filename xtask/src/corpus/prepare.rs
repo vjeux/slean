@@ -477,11 +477,12 @@ pub fn build_side(
     remove(&work)?;
     cow_copy(&prepared.base, &work)?;
     let ws = work.join(&prepared.workspace_rel);
-    // DEC-1: each side's toolchain is copied to the same path (per runner, so that concurrent
-    // runs do not share it), so what a build embeds of the toolchain's path is the same on both
+    // DEC-1: each side's toolchain is copied to the same path, named after the package like the
+    // work directory (so that it is the same in every run, and a cached reference build matches
+    // a later slean build), so what a build embeds of the toolchain's path is the same on both
     // sides: lean.h's assertion strings in C objects, response files, traces.
     let run = std::process::id().to_string();
-    let tc = b.cache.join("toolchain").join(&run);
+    let tc = b.cache.join("toolchain").join(&key);
     remove(&tc)?;
     std::fs::create_dir_all(b.cache.join("toolchain")).map_err(|e| e.to_string())?;
     cow_copy(b.toolchain, &tc)?;
