@@ -177,8 +177,10 @@ pub const ENV_SLOTS: usize = 24;
 /// spec 040 FR54: the variables every slean run of the oracle gets unless `--slean-env` (or the
 /// shell) sets them: the proof-term cache off (`SLEAN_PROOF_CACHE=0`; spec 038 DEC-3 turns it on
 /// by default in batch builds), so that every parity run elaborates from scratch and a cached
-/// proof never stands in for one the run would build (the coordinator, Dec 13).
-pub const PARITY_DEFAULTS: &[(&str, &str)] = &[("SLEAN_PROOF_CACHE", "0")];
+/// proof never stands in for one the run would build; and the CDN off (`SLEAN_CDN=0`; spec 006
+/// FR9, spec 037 DEC-6 turn it on by default), so that no run fetches objects over the network
+/// and every run builds what it checks (the coordinator, Dec 13).
+pub const PARITY_DEFAULTS: &[(&str, &str)] = &[("SLEAN_CDN", "0"), ("SLEAN_PROOF_CACHE", "0")];
 
 /// The padding variables a side with `own` variables of its own gets (at least 0).
 pub fn padding_slots(own: usize) -> usize {
@@ -259,8 +261,8 @@ mod truncate_tests {
 mod tests {
     use super::*;
 
-    /// spec 040 FR54: every slean run keeps the proof-term cache off unless asked otherwise
-    /// (positive control: an explicit `--slean-env SLEAN_PROOF_CACHE=1` stays).
+    /// spec 040 FR54: every slean run keeps the proof-term cache and the CDN off unless asked
+    /// otherwise (positive control: an explicit `--slean-env SLEAN_PROOF_CACHE=1` stays).
     #[test]
     fn parity_runs_keep_the_proof_cache_off() {
         let dir = std::env::temp_dir().join(format!("slean-oracle-pc-{}", std::process::id()));
