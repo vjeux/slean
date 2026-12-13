@@ -21,6 +21,7 @@ mod direct_calls;
 mod direct_calls_classify;
 mod downstream;
 mod downstream_summary;
+mod edit_replay;
 mod elab_prof;
 mod export_diff;
 mod externs;
@@ -147,6 +148,7 @@ fn usage() -> String {
         ci_watch::USAGE,
         daemon_check::USAGE,
         daemon_check_lake::USAGE,
+        edit_replay::USAGE,
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
         lake_precompile_check::USAGE,
@@ -245,6 +247,7 @@ fn main() {
         Some("batch-check") => batch_check::run(args),
         Some("ci-watch") => ci_watch::run(args),
         Some("daemon-check") => daemon_check::run_cmd(args),
+        Some("edit-replay") => edit_replay::run_cmd(args),
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),

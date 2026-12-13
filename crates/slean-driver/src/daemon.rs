@@ -727,6 +727,8 @@ impl Engine for LeanEngine {
         };
         let header_key = HeaderKey::of(&contents, &options_key);
         let mut prev = None;
+        // Why the fast path declined this check, for the check's log line (spec 030 FR21).
+        let mut declined: Option<String> = None;
         let (old_q, origin) = match self.cache.start(&file_key, header_key.as_ref()) {
             Start::Same(e) => {
                 let old = e.value;
@@ -744,6 +746,7 @@ impl Engine for LeanEngine {
                                 return result;
                             }
                             Err(why) => {
+                                declined = Some(why.clone());
                                 *self.fast_stats.declined.entry(why).or_default() += 1;
                             }
                         }
@@ -852,6 +855,7 @@ impl Engine for LeanEngine {
                 "kept": kept,
                 "new_module_files": module_files,
                 "regions_ms": started.elapsed().as_secs_f64() * 1000.0 - elab_ms,
+                "fast_declined": declined,
             }),
             read,
         }

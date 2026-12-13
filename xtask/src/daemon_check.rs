@@ -28,10 +28,10 @@ pub const USAGE: &str =
 ";
 
 /// A deterministic generator (splitmix64), so a seed reproduces a run.
-struct Rng(u64);
+pub(crate) struct Rng(pub(crate) u64);
 
 impl Rng {
-    fn next(&mut self) -> u64 {
+    pub(crate) fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
@@ -39,7 +39,7 @@ impl Rng {
         z ^ (z >> 31)
     }
 
-    fn below(&mut self, n: usize) -> usize {
+    pub(crate) fn below(&mut self, n: usize) -> usize {
         if n == 0 {
             0
         } else {
@@ -59,7 +59,7 @@ fn scenario_versions(text: &str) -> Option<Vec<String>> {
         .then(|| text.split(NEXT_VERSION).map(str::to_string).collect())
 }
 
-fn fnv1a(b: &[u8]) -> u64 {
+pub(crate) fn fnv1a(b: &[u8]) -> u64 {
     b.iter().fold(0xcbf2_9ce4_8422_2325, |h, &x| {
         (h ^ u64::from(x)).wrapping_mul(0x0000_0100_0000_01b3)
     })
@@ -125,13 +125,13 @@ fn edit(text: &str, original: &str, k: usize, keep_lines: bool, rng: &mut Rng) -
 
 /// What one run printed and how it exited.
 #[derive(PartialEq)]
-struct Outcome {
-    stdout: Vec<u8>,
-    stderr: Vec<u8>,
-    code: Option<i32>,
+pub(crate) struct Outcome {
+    pub(crate) stdout: Vec<u8>,
+    pub(crate) stderr: Vec<u8>,
+    pub(crate) code: Option<i32>,
 }
 
-fn run(
+pub(crate) fn run(
     bin: &Path,
     dir: &Path,
     lean_args: &[String],
@@ -199,7 +199,7 @@ fn without_addresses(out: &[u8]) -> Vec<u8> {
 }
 
 /// The first line where two outputs differ, for the report.
-fn first_difference(a: &[u8], b: &[u8]) -> String {
+pub(crate) fn first_difference(a: &[u8], b: &[u8]) -> String {
     let (a, b) = (String::from_utf8_lossy(a), String::from_utf8_lossy(b));
     for (i, (x, y)) in a.lines().zip(b.lines()).enumerate() {
         if x != y {
