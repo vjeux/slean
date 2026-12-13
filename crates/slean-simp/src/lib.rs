@@ -7,7 +7,7 @@
 #![allow(special_module_name)]
 
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
-#[path = "gen/derived.rs"]
+#[path = "gen/derived/mod.rs"]
 pub mod derived;
 
 pub mod arith;

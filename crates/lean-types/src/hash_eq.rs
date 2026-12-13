@@ -58,6 +58,43 @@ impl HashEq for prelude_kinds::Name {
     }
 }
 
+/// `Lean.FVarId`, `Lean.MVarId` and `Lean.LevelMVarId`: one-field structures over a `Name`, which
+/// Lean represents as the name itself, with derived `BEq` (`lean_name_eq` on the names) and
+/// `Hashable` (`mixHash 0 (hash name)`), as their compiled instances compute them; native here
+/// instead of calling those instances through lean-glue (1.35% of compiling Lean.Elab.App went to
+/// the calls).
+macro_rules! name_id_hash_eq {
+    ($($k:ty),*) => {$(
+        impl HashEq for $k {
+            // The name's cached hash read in place (the anonymous name, `box(0)`, hashes to 1723).
+            #[inline]
+            fn lean_hash(o: &Obj) -> u64 {
+                mix_hash(0, o.ctor().map_or(1723, |c| c.u64(0)))
+            }
+            // `lean_name_eq`'s shortcuts inline (the same object; differing cached hashes; one side
+            // anonymous), the structural comparison only past them.
+            #[inline]
+            fn lean_beq(a: &Obj, b: &Obj) -> bool {
+                if a.ptr_eq(b) {
+                    return true;
+                }
+                match (a.ctor(), b.ctor()) {
+                    (Some(ca), Some(cb)) if ca.u64(0) == cb.u64(0) => {
+                        name_beq(Name::cast_ref(a), Name::cast_ref(b))
+                    }
+                    _ => false,
+                }
+            }
+        }
+    )*};
+}
+
+name_id_hash_eq!(
+    expr_kinds::FVarId,
+    expr_kinds::MVarId,
+    level_kinds::LevelMVarId
+);
+
 impl HashEq for level_kinds::Level {
     fn lean_hash(o: &Obj) -> u64 {
         // `Level.hash u = u.data.hash`, the low 32 bits of the cached data.

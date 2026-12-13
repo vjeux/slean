@@ -60,7 +60,7 @@ pub mod structure_startup;
 pub mod exports;
 
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
-#[path = "gen/derived.rs"]
+#[path = "gen/derived/mod.rs"]
 pub mod derived;
 pub mod options_startup;
 pub mod resolve_name_startup;

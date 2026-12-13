@@ -58,7 +58,7 @@ pub fn generators(root: &Path) -> Vec<Generator> {
                 "crates/lean-types/src/",
                 "crates/lean-glue/src/",
                 // Every crate's: a derived instance goes to its module's crate.
-                "/src/gen/derived.rs",
+                "/src/gen/derived/",
                 "/ports.txt",
             ]),
         },
@@ -74,7 +74,7 @@ pub fn generators(root: &Path) -> Vec<Generator> {
                 "target/lean4/build/release/stage1",
             ]),
             inputs: with(&["/ports.txt", "lean-patches/"]),
-            // Its module line in src/lib.rs is written once, as derived.rs's is, not an output.
+            // Its module line in src/lib.rs is written once, as derived/mod.rs's is, not an output.
             outputs: strs(&["/src/gen/constants.rs", "/ports.txt"]),
         },
         Generator {
@@ -342,6 +342,10 @@ fn overlap(g: &Generator, ours: &[&str], theirs: &[&str]) -> bool {
     let crate_of = |p: &str| -> Option<String> {
         pats().filter(|q| q.starts_with('/')).find_map(|q| {
             let suffix = &q[1..];
+            // A directory pattern (`/src/gen/derived/`): the crate of any file under it.
+            if suffix.ends_with('/') {
+                return p.find(&format!("/{suffix}")).map(|i| p[..i].to_string());
+            }
             p.strip_suffix(suffix)
                 .map(|dir| dir.trim_end_matches('/').to_string())
         })
