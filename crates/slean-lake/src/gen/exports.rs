@@ -4653,9 +4653,8 @@ lean_obj::export! {
         Lake_Util_IO: runtime_initialize_Lake_Util_IO, initialize_Lake_Util_IO;
         Lake_CLI_Translate_Toml: runtime_initialize_Lake_CLI_Translate_Toml, initialize_Lake_CLI_Translate_Toml;
         Lake_Toml_Data_Value: runtime_initialize_Lake_Toml_Data_Value, initialize_Lake_Toml_Data_Value;
-        Init_Data_String_Legacy: runtime_initialize_Init_Data_String_Legacy, initialize_Init_Data_String_Legacy;
     ];
-    phases runtime [runtime_initialize_Lake_Load_Config, runtime_initialize_Lake_Build_Context, runtime_initialize_Lake_Util_Exit, runtime_initialize_Lake_Config_Workspace, runtime_initialize_Lake_Build_Run, runtime_initialize_Lake_Build_Module, runtime_initialize_Lake_Load_Package, runtime_initialize_Lake_Load_Lean_Elab, runtime_initialize_Lake_Load_Workspace, runtime_initialize_Lake_Util_IO, runtime_initialize_Lake_CLI_Translate_Toml, runtime_initialize_Lake_Toml_Data_Value, runtime_initialize_Init_Data_String_Legacy] meta [];
+    phases runtime [runtime_initialize_Lake_Load_Config, runtime_initialize_Lake_Build_Context, runtime_initialize_Lake_Util_Exit, runtime_initialize_Lake_Config_Workspace, runtime_initialize_Lake_Build_Run, runtime_initialize_Lake_Build_Module, runtime_initialize_Lake_Load_Package, runtime_initialize_Lake_Load_Lean_Elab, runtime_initialize_Lake_Load_Workspace, runtime_initialize_Lake_Util_IO, runtime_initialize_Lake_CLI_Translate_Toml, runtime_initialize_Lake_Toml_Data_Value] meta [];
     forward [
     ];
     aliases [];
