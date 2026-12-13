@@ -47,7 +47,7 @@ pub fn simp_goal_result_ignore_no_progress(r: &SimpGoalResult, mvar_id: MVarId) 
 
 /// `e.isTrue` (after `cleanupAnnotations`).
 fn is_true(e: &Expr) -> bool {
-    let e = lean_calls::lean::expr::cleanup_annotations(e.clone());
+    let e = slean_meta::imports::expr_cleanup_annotations(e.clone());
     matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == TRUE.get())
 }
 

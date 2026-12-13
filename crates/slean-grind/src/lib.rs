@@ -13,6 +13,9 @@
 #[path = "gen/derived.rs"]
 pub mod derived;
 slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-grind.rs";);
+// spec 036 FR4: every port is held on v4.37 (ports-compat.txt), whose reworked grind runs compiled; the
+// modules below are left out of v4.37 builds.
+slean_version::if_lt_4_37! {
 pub mod ematch_theorem_startup;
 pub mod grind_ac_order_startup;
 pub mod grind_arith_startup;
@@ -93,9 +96,13 @@ pub mod match_cond;
 pub mod match_discr_only;
 pub mod mbtc;
 pub mod methods;
-slean_version::if_ge_4_36! {
-    pub mod norm_sym;
 }
+slean_version::if_ge_4_36! {
+    slean_version::if_lt_4_37! {
+        pub mod norm_sym;
+    }
+}
+slean_version::if_lt_4_37! {
 pub mod norm_sym_procs;
 pub mod normalize_pattern;
 pub mod normalizer;
@@ -128,13 +135,14 @@ pub mod types_startup;
 pub mod util;
 pub mod var_rename;
 pub mod var_rename_insts;
+pub mod grind_trace_startup;
+pub mod options_startup;
+}
 
 #[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
 slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-grind.rs";);
-pub mod grind_trace_startup;
-pub mod options_startup;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {

@@ -2218,7 +2218,7 @@ use lean_types::lean::message::MessageData;
 /// was one.
 fn unwrap_bool_atom(m: &mut ReifyM<'_>, e: &Expr) -> (Expr, bool) {
     let e2 = slean_meta::offset::instantiate_mvars_if_mvar_app(super::basic::reify_meta(m), e);
-    let e2 = lean_calls::lean::expr::cleanup_annotations(e2);
+    let e2 = slean_meta::imports::expr_cleanup_annotations(e2);
     if let ExprView::App { arg, .. } = e2.view() {
         // `e.appFnCleanup`: the function of the (cleaned-up) application itself.
         let f = lean_calls::lean::expr::app_fn_cleanup(e2.clone());

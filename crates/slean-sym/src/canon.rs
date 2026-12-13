@@ -15,9 +15,7 @@ use crate::expr_ptr::is_same_expr;
 use crate::name;
 use crate::sym_m::{is_def_eq_i, report_issue_if_verbose};
 use crate::synth_instance::synth_instance_q;
-use lean_calls::lean::expr::{
-    head_beta, is_bool_false, is_bool_true, mk_nat_add, mk_nat_lit, mk_raw_nat_lit,
-};
+use lean_calls::lean::expr::{head_beta, mk_nat_add, mk_nat_lit, mk_raw_nat_lit};
 use lean_containers::HashMapExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::Option as LOption;
@@ -64,6 +62,17 @@ name! {
 }
 
 /// The `MetaM` layer of a `SymM` handle.
+
+/// `e.isBoolTrue` (`Lean.Expr.isBoolTrue` borrows its argument from v4.37, spec 036 FR4).
+fn is_bool_true(e: Expr) -> bool {
+    slean_version::if_else_ge_4_37!({ lean_calls::lean::expr::is_bool_true(&e) } else { lean_calls::lean::expr::is_bool_true(e) })
+}
+
+/// `e.isBoolFalse` (borrowed from v4.37).
+fn is_bool_false(e: Expr) -> bool {
+    slean_version::if_else_ge_4_37!({ lean_calls::lean::expr::is_bool_false(&e) } else { lean_calls::lean::expr::is_bool_false(e) })
+}
+
 fn meta<'b, 'a>(s: &'b mut SymM<'a>) -> &'b mut MetaM<'a> {
     s.inner_mut()
 }

@@ -278,7 +278,12 @@ pub fn d_simp_m_run_prime<R>(
     f: impl for<'b> FnOnce(&mut DSimpM<'b>) -> Res<R>,
 ) -> Res<R> {
     use lean_types::lean::meta::sym::d_simp::d_simp_m::{State, StateApi};
-    let st = State::mk(lean_obj::Nat::small(0), empty_cache());
+    // v4.37's `State` gains `transientCache` (spec 036 FR4).
+    let st = slean_version::if_else_ge_4_37!({
+        State::mk(lean_obj::Nat::small(0), empty_cache(), empty_cache())
+    } else {
+        State::mk(lean_obj::Nat::small(0), empty_cache())
+    });
     d_simp_m_run(s, methods, config, st, f).map(|(r, _)| r)
 }
 

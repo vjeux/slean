@@ -1422,7 +1422,11 @@ pub fn delab_range(m: &mut DelabM<'_>) -> RS {
         return failure(m);
     }
     let is = |m: &DelabM<'_>, v: usize| {
-        lean_calls::lean::expr::nat_q(get_expr(m)).get() == Some(&Nat::small(v))
+        let e = get_expr(m);
+        // spec 036 FR4: `Expr.nat?` borrows its argument from v4.37.
+        slean_version::if_else_ge_4_37!({ lean_calls::lean::expr::nat_q(&e) } else { lean_calls::lean::expr::nat_q(e) })
+            .get()
+            == Some(&Nat::small(v))
     };
     let start = with_nary_arg(m, 0, |m| {
         if is(m, 0) {
@@ -3123,7 +3127,13 @@ pub fn delab_const(m: &mut DelabM<'_>) -> RS {
                     }
                 } else {
                     let erased = lean_calls::init::prelude::erase_macro_scopes(&c0);
-                    let c = match lean_calls::lean::private_name::private_prefix_q(&erased).get() {
+                    // spec 036 FR4: `privatePrefix?` takes its name owned from v4.37.
+                    let prefix = slean_version::if_else_ge_4_37!({
+                        lean_calls::lean::private_name::private_prefix_q(erased.clone())
+                    } else {
+                        lean_calls::lean::private_name::private_prefix_q(&erased)
+                    });
+                    let c = match prefix.get() {
                         Some(p) => match p.view() {
                             lean_types::init::prelude::NameView::Num { pre, i }
                                 if *i == Nat::small(0) =>
@@ -3982,13 +3992,14 @@ fn instantiate_struct_default_value_fn_q(
             }
             _ => {
                 // `let_expr id _ a := e | return some (usedFields, e)`
-                let c = lean_calls::lean::expr::cleanup_annotations(val.clone());
+                // spec 036 FR4: `cleanupAnnotations` and `appFn!'` borrow their argument from v4.37.
+                let c = slean_version::if_else_ge_4_37!({ lean_calls::lean::expr::cleanup_annotations(&val) } else { lean_calls::lean::expr::cleanup_annotations(val.clone()) });
                 let mut result = val.clone();
                 if let ExprView::App { arg, .. } = c.view() {
-                    let f = lean_calls::lean::expr::app_fn_cleanup(c.clone());
+                    let f = slean_version::if_else_ge_4_37!({ lean_calls::lean::expr::app_fn_cleanup(&c) } else { lean_calls::lean::expr::app_fn_cleanup(c.clone()) });
                     if matches!(f.view(), ExprView::App { .. })
                         && lean_calls::lean::expr::is_const_of(
-                            &lean_calls::lean::expr::app_fn_cleanup(f.clone()),
+                            &slean_version::if_else_ge_4_37!({ lean_calls::lean::expr::app_fn_cleanup(&f) } else { lean_calls::lean::expr::app_fn_cleanup(f.clone()) }),
                             N_ID_FN.get(),
                         )
                     {

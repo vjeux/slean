@@ -41,7 +41,7 @@ crate::name! {
 /// each application, as `let_expr` does).
 fn match_eq(e: &lean_types::lean::expr::Expr) -> Option<(Expr, Expr, Expr)> {
     use lean_types::lean::expr::ExprView;
-    let clean = |e: Expr| lean_calls::lean::expr::cleanup_annotations(e);
+    let clean = |e: Expr| slean_meta::imports::expr_cleanup_annotations(e);
     let e = clean(e.clone());
     let ExprView::App { r#fn: f1, arg: rhs } = e.view() else {
         return None;

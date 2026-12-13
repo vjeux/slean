@@ -89,7 +89,7 @@ pub fn preprocess_type(
 /// `e.cleanupAnnotations` (`match_expr`'s discriminant): `mdata` and `optParam`-like
 /// annotations removed from the head.
 fn cleanup_annotations(e: &Expr) -> Expr {
-    lean_calls::lean::expr::cleanup_annotations(e.clone())
+    slean_meta::imports::expr_cleanup_annotations(e.clone())
 }
 
 /// `mkProofInstArgInfo? xs`: for each argument, whether it is a proof or an instance; `none`

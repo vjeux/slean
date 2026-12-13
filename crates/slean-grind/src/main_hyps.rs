@@ -147,7 +147,7 @@ name! {
 /// assumptions: `e` simplified, then closed by `rfl` (through `Eq.mpr`) or by `True`.
 pub fn discharge_q(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<LOption<Expr>> {
     use lean_calls::lean::meta::tactic::simp as s;
-    let e = lean_calls::lean::expr::cleanup_annotations(e);
+    let e = slean_meta::imports::expr_cleanup_annotations(e);
     let r = s::types::simp(m, e.clone())?;
     if let Some(p) = s::rewrite::discharge_rfl(m, r.expr().clone())?.get() {
         let p = p.clone();

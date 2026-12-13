@@ -154,7 +154,7 @@ fn is_const_of(e: &Expr, n: &Name) -> bool {
 fn analyze_class(g: &mut GoalM<'_>, c: &Collect<'_>, root: &Expr) -> Res<Option<Expr>> {
     use crate::lit_values::{get_bitvec_value, get_int_value, get_nat_value};
     let ty = crate::infer_type::infer_type(sym(g), root.clone())?;
-    let t = lean_calls::lean::expr::cleanup_annotations(ty.clone());
+    let t = slean_meta::imports::expr_cleanup_annotations(ty.clone());
     let nat_const = |e: &Expr| get_nat_value(e).is_some();
     let int_const = |e: &Expr| get_int_value(e).is_some();
     if is_const_of(&t, BOOL.get()) {
@@ -168,7 +168,7 @@ fn analyze_class(g: &mut GoalM<'_>, c: &Collect<'_>, root: &Expr) -> Res<Option<
     }
     if let ExprView::App { r#fn: f, arg: w } = t.view() {
         if is_const_of(
-            &lean_calls::lean::expr::cleanup_annotations(f.clone()),
+            &slean_meta::imports::expr_cleanup_annotations(f.clone()),
             BIT_VEC.get(),
         ) {
             if get_nat_value(w).is_none() {
