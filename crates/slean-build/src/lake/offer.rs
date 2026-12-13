@@ -107,7 +107,20 @@ pub fn child_command(exe: &Path, dir: &Path, args: &[String]) -> Command {
 /// finished.
 pub fn offer(args: &[String]) -> Result<Offer, String> {
     let exe = std::env::current_exe().map_err(|e| format!("current executable: {e}"))?;
-    offer_with(&exe, args)
+    offer_with(&as_lake(&exe), args)
+}
+
+/// This executable as `lake`: the `lake` beside it when there is one. The toolchain's `bin/lake` is
+/// a link to the multi-call binary (spec 004 FR26), whose own path (`current_exe`) is `bin/lean`, and
+/// the multi-call binary runs the tool its program name names: a child started through `bin/lean`
+/// would be `lean`, not `lake`.
+pub fn as_lake(exe: &Path) -> PathBuf {
+    let lake = exe.with_file_name("lake");
+    if lake.exists() {
+        lake
+    } else {
+        exe.to_path_buf()
+    }
 }
 
 /// [`offer`] with `exe` as the child (a test stands in for Lake with its own).
@@ -196,6 +209,22 @@ pub fn parse_description(text: &str) -> Result<Description, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 031 FR14, spec 004 FR26: the child is `lake` itself: the `lake` beside the multi-call
+    /// binary, whose own path is its `lean` (started through that path it would run as `lean`).
+    #[test]
+    fn the_child_is_started_as_lake() {
+        let d = std::env::temp_dir().join(format!("slean-offer-lake-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("lean"), "").unwrap();
+        // A standalone executable is its own child.
+        assert_eq!(as_lake(&d.join("lean")), d.join("lean"));
+        std::os::unix::fs::symlink("lean", d.join("lake")).unwrap();
+        assert_eq!(as_lake(&d.join("lean")), d.join("lake"));
+        assert_eq!(as_lake(&d.join("lake")), d.join("lake"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     /// spec 031 FR14: the child gets the offer as its first argument and nothing in its
     /// environment, so the processes Lake starts (`lean`, a nested `lake`) never see it; a

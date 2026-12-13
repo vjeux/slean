@@ -164,10 +164,7 @@ pub fn route_lake(args: &[String]) -> Option<i32> {
     }
     crate::lake::native::daemon_routable(args).ok()?;
     let mut ctx = ClientContext::from_process().ok()?;
-    let lake = ctx.exe.with_file_name("lake");
-    if lake.exists() {
-        ctx.exe = lake;
-    }
+    ctx.exe = crate::lake::offer::as_lake(&ctx.exe);
     ctx.daemon_args = vec!["--slean-daemon".into()];
     route_lake_with(
         args,
