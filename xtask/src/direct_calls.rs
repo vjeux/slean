@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check [--base REV] | --counts | --crate NAME --tidy-uses | --missing-deps [--crate NAME] | --crate NAME --record-existing
       --record-existing: records the calls of ports the crate already makes directly (for its
       generators, as --write --record does for the calls it rewrites).
+      --only DECL[,DECL...]: with --crate, consider only these declarations' calls.
       --missing-deps: per crate, the calls whose declaration a crate it does not depend on ports,
       by that crate (`(cycle)`: it depends on this one), so the dependencies to add for --write.
       The crate's fully qualified calls `lean_calls::<module>::<fn>` whose Lean declaration (the
@@ -89,6 +90,156 @@ pub fn decls_of(module: &str, text: &str) -> Vec<(String, String)> {
         doc = None;
     }
     out
+}
+
+/// Each lean-calls function's Lean declaration → the C symbol it calls (the `= "<symbol>"` its
+/// item ends with).
+pub fn lean_calls_symbols(root: &Path) -> BTreeMap<String, String> {
+    let mut files = vec![];
+    util::walk(&root.join("crates/lean-calls/src"), &mut files);
+    let mut out = BTreeMap::new();
+    for f in files
+        .iter()
+        .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+    {
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        out.extend(symbols_of(&text));
+    }
+    out
+}
+
+/// One lean-calls file's declarations and their C symbols.
+pub fn symbols_of(text: &str) -> Vec<(String, String)> {
+    let mut out = vec![];
+    let mut doc: Option<String> = None;
+    let mut item: Option<(String, String)> = None;
+    for line in text.lines() {
+        let t = line.trim();
+        if let Some((d, mut acc)) = item.take() {
+            acc.push_str(t);
+            if let Some(sym) = item_symbol(&acc) {
+                out.push((d, sym));
+            } else {
+                item = Some((d, acc));
+            }
+            continue;
+        }
+        if let Some(d) = t.strip_prefix("/// `").and_then(|r| r.strip_suffix('`')) {
+            doc = Some(d.to_string());
+            continue;
+        }
+        if t.starts_with("#[") {
+            continue;
+        }
+        if t.starts_with("pub fn ")
+            && let Some(d) = doc.take()
+        {
+            match item_symbol(t) {
+                Some(sym) => out.push((d, sym)),
+                None => item = Some((d, t.to_string())),
+            }
+            continue;
+        }
+        doc = None;
+    }
+    out
+}
+
+/// The symbol a lean-calls item `... = "<symbol>";` names, once its text is complete.
+fn item_symbol(text: &str) -> Option<String> {
+    let body = text.strip_suffix(';')?.trim_end();
+    let s = body.strip_suffix('"')?;
+    let start = s.rfind('"')?;
+    s[..start]
+        .trim_end()
+        .ends_with('=')
+        .then(|| s[start + 1..].to_string())
+}
+
+/// Every crate's `native fn <symbol>(..) = <path>;` (the Rust function a C symbol is): symbol →
+/// (the crate directory the function is in, its path there).
+pub fn native_impls(root: &Path) -> BTreeMap<String, (String, String)> {
+    let mut out = BTreeMap::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    let crates: BTreeSet<String> = dirs
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .collect();
+    for krate in &crates {
+        let mut files = vec![];
+        util::walk(&root.join("crates").join(krate).join("src"), &mut files);
+        for f in files
+            .iter()
+            .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+        {
+            let Ok(text) = std::fs::read_to_string(f) else {
+                continue;
+            };
+            for (sym, path) in natives_of(&text) {
+                let (owner, rest) = match path.split_once("::") {
+                    Some(("crate", rest)) => (krate.clone(), rest.to_string()),
+                    Some((first, rest)) if crates.contains(&first.replace('_', "-")) => {
+                        (first.replace('_', "-"), rest.to_string())
+                    }
+                    _ => continue,
+                };
+                out.insert(sym, (owner, rest));
+            }
+        }
+    }
+    out
+}
+
+/// One source text's `native fn <symbol>(..) [-> T] = <path>;` items (possibly over several lines).
+pub fn natives_of(text: &str) -> Vec<(String, String)> {
+    let mut out = vec![];
+    let mut at = 0;
+    while let Some(p) = text[at..].find("native fn ") {
+        let start = at + p + "native fn ".len();
+        let name: String = text[start..]
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        let Some(end) = text[start..].find(';').map(|e| start + e) else {
+            break;
+        };
+        let item = &text[start..end];
+        at = end;
+        // The path after the last `=` (not part of `->`).
+        let Some(eq) = item.rfind('=').filter(|i| !item[*i..].starts_with("=>")) else {
+            continue;
+        };
+        let path = item[eq + 1..].trim();
+        if !name.is_empty()
+            && !path.is_empty()
+            && path
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ':')
+        {
+            out.push((name, path.to_string()));
+        }
+    }
+    out
+}
+
+/// [`all_port_paths`] plus the declarations whose lean-calls function calls a C symbol a `native fn`
+/// implements (an `@[extern]` declaration has no ports.txt line): every Rust function a
+/// lean-calls call can become.
+pub fn all_targets(root: &Path) -> BTreeMap<String, (String, String)> {
+    let mut all = all_port_paths(root);
+    let natives = native_impls(root);
+    for (decl, sym) in lean_calls_symbols(root) {
+        if !all.contains_key(&decl)
+            && let Some(target) = natives.get(&sym)
+        {
+            all.insert(decl, target.clone());
+        }
+    }
+    all
 }
 
 /// A crate's active ports.txt entries: Lean declaration → Rust path (relative to the crate),
@@ -185,7 +336,7 @@ pub fn callable_ports(
 /// declaration a crate it does not depend on ports, counted by that crate: the dependencies to add
 /// for `--write` to consider them. A crate that already depends on it (a cycle) is marked `true`.
 pub fn missing_deps(root: &Path, only: Option<&str>) -> Vec<(String, Vec<(String, usize, bool)>)> {
-    let all = all_port_paths(root);
+    let all = all_targets(root);
     let calls = lean_calls_decls(root);
     let mut deps: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
     for e in std::fs::read_dir(root.join("crates"))
@@ -1482,6 +1633,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut explain = false;
     let mut missing = false;
     let mut record_existing = false;
+    let mut only: Option<BTreeSet<String>> = None;
     let mut base = "origin/main".to_string();
     let mut args = args;
     while let Some(a) = args.next() {
@@ -1496,6 +1648,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--explain" => explain = true,
             "--missing-deps" => missing = true,
             "--record-existing" => record_existing = true,
+            "--only" => {
+                let list = args.next().ok_or("--only needs declarations")?;
+                only = Some(list.split(',').map(|d| d.trim().to_string()).collect());
+            }
             "--base" => base = args.next().ok_or("--base needs a revision")?,
             _ => return Err(format!("unknown argument {a}\n{USAGE}")),
         }
@@ -1537,7 +1693,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         workspace_deps(&cargo)
     };
-    let ports = callable_ports(&krate, &all_port_paths(&root), &deps);
+    let mut ports = callable_ports(&krate, &all_targets(&root), &deps);
+    // `--only`: just these declarations' calls (a fan-out that touches nothing else).
+    if let Some(only) = &only {
+        ports.retain(|d, _| only.contains(d));
+    }
     let calls = lean_calls_decls(&root);
     let mut files = vec![];
     util::walk(&dir.join("src"), &mut files);
@@ -2035,6 +2195,31 @@ mod tests {
         assert_eq!(
             missing_deps_of("me", &sources, &calls, &all, &deps, &reaches),
             vec![("other".to_string(), 2, false), ("up".to_string(), 1, true)]
+        );
+    }
+
+    /// spec 016 FR54: a lean-calls item's C symbol and a `native fn`'s Rust function are read, over
+    /// several lines too, so an `@[extern]` declaration's calls can call its Rust function.
+    #[test]
+    fn extern_symbols_and_their_natives_are_read() {
+        let lc = "lean_obj::import! {\n    /// `Lean.Expr.eqv`\n    #[slot]\n    pub fn eqv(a0: &Expr, b1: &Expr) -> bool = \"lean_expr_eqv\";\n    /// `Lean.Expr.long`\n    pub fn long(\n        a0: &Expr,\n    ) -> Expr = \"lean_expr_long\";\n}\n";
+        assert_eq!(
+            symbols_of(lc),
+            vec![
+                ("Lean.Expr.eqv".to_string(), "lean_expr_eqv".to_string()),
+                ("Lean.Expr.long".to_string(), "lean_expr_long".to_string())
+            ]
+        );
+        let natives = "slean_leanobj::native! {\n    native fn lean_expr_eqv(a: &Expr, b: &Expr) -> bool = slean_leanobj::expr_eq::expr_eqv;\n    native fn lean_expr_long(\n        a: &Expr,\n    ) -> Expr = crate::cpp::long;\n}\n";
+        assert_eq!(
+            natives_of(natives),
+            vec![
+                (
+                    "lean_expr_eqv".to_string(),
+                    "slean_leanobj::expr_eq::expr_eqv".to_string()
+                ),
+                ("lean_expr_long".to_string(), "crate::cpp::long".to_string())
+            ]
         );
     }
 
