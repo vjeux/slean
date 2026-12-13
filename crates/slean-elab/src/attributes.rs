@@ -98,7 +98,6 @@ pub fn elab_attr<H: crate::util::MacroLiftM>(
     use lean_obj::Value as _;
     use lean_types::init::prelude::{ExceptView, InhabitedApi as _, Name, NameApi as _, NameView};
     use lean_types::lean::attributes::{AttributeImplApi as _, AttributeImplCoreApi as _};
-    use lean_types::lean::elab::attributes::AttributeApi as _;
     use lean_types::lean::environment::{EffectiveImportApi as _, EnvironmentHeaderApi as _};
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     let text =
@@ -207,7 +206,7 @@ pub fn elab_attr<H: crate::util::MacroLiftM>(
         }
         m.macro_record_extra_mod_use(impl_ref)?;
     }
-    Ok(Attribute::mk(attr_kind, attr_name, attr))
+    Ok(lean_types::compat::attribute_mk(attr_kind, attr_name, attr))
 }
 
 /// `elabAttrs attrInstances` (Lean/Elab/Attributes.lean) at `CommandElabM`: each instance

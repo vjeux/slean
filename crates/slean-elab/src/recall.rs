@@ -366,11 +366,7 @@ fn check_recalled_value(
     let mvs = fresh_level_mvars(tm.inner_mut(), &ps);
     let info_ty = lean_calls::lean::declaration::r_type(info);
     let new_ty = lean_calls::lean::declaration::r_type(new_info);
-    let new_type = lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
-        &new_ty,
-        ps.clone(),
-        mvs.clone(),
-    );
+    let new_type = slean_meta::imports::instantiate_level_params_call(&new_ty, &ps, &mvs);
     if !lean_calls::lean::meta::basic::is_def_eq(tm.inner_mut(), info_ty.clone(), new_type)? {
         suggest_and_throw_mismatch(
             tm.inner_mut(),
@@ -398,9 +394,7 @@ fn check_recalled_value(
             ),
         ),
     };
-    let new_val = lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
-        &new_val, ps, mvs,
-    );
+    let new_val = slean_meta::imports::instantiate_level_params_call(&new_val, &ps, &mvs);
     if !lean_calls::lean::meta::basic::is_def_eq(tm.inner_mut(), info_val.clone(), new_val.clone())?
     {
         let msg = MessageData::compose(
@@ -467,9 +461,7 @@ fn check_recalled_type(
     let ps = lean_calls::lean::declaration::level_params(info);
     let mvs = fresh_level_mvars(tm.inner_mut(), &ps);
     let info_ty = lean_calls::lean::declaration::r_type(info);
-    let info_type = lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
-        &info_ty, ps, mvs,
-    );
+    let info_type = slean_meta::imports::instantiate_level_params_call(&info_ty, &ps, &mvs);
     if !lean_calls::lean::meta::basic::is_def_eq(tm.inner_mut(), info_type, ty.clone())? {
         suggest_and_throw_mismatch(
             tm.inner_mut(),

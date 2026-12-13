@@ -25,7 +25,7 @@ fn text(s: &str) -> MessageData {
 }
 
 fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> Result<T> {
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+    crate::term::term_elab_m::term_throw_error(m, msg)
         .map(|_| unreachable!("throwError returns no value"))
 }
 
@@ -1337,11 +1337,18 @@ pub fn elab_value_of(
                 unreachable!("throwErrorAt returns no value");
             }
             Ok(
-                lean_calls::lean::environment::instantiate_value_level_params_bang(
-                    &cinfo,
-                    us.clone(),
-                    false,
-                ),
+                // v4.37's compiled code borrows the levels.
+                slean_version::if_else_ge_4_37!({
+                    lean_calls::lean::environment::instantiate_value_level_params_bang(
+                        &cinfo, &us, false,
+                    )
+                } else {
+                    lean_calls::lean::environment::instantiate_value_level_params_bang(
+                        &cinfo,
+                        us.clone(),
+                        false,
+                    )
+                }),
             )
         }
         ExprView::Fvar { fvar_id } => {
@@ -1551,7 +1558,7 @@ pub fn elab_decl_name(
                     let msg = string_to_message_data(LString::new(
                         "invalid `decl_name%` macro, the declaration name is not available",
                     ));
-                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+                    crate::term::term_elab_m::term_throw_error(m, msg)?;
                     unreachable!("throwError returns no value")
                 };
                 use lean_types::init::meta::defs::QuoteApi as _;
@@ -1754,7 +1761,7 @@ pub fn elab_infer_instance_as(
             ),
             note,
         );
-        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+        crate::term::term_elab_m::term_throw_error(m, msg)?;
         unreachable!("throwError returns no value")
     };
     let k1 = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(

@@ -403,7 +403,7 @@ fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
                 ),
                 has_type,
             );
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)
+            return crate::term::term_elab_m::term_throw_error(m.inner_mut(), msg)
                 .map(|_| unreachable!("throwError returns no value"));
         }
         add_struct_field_aux(m, field_name, field_value)?;
@@ -519,7 +519,7 @@ pub fn get_struct_name(
             text("invalid {...} notation, structure type expected"),
             lean_calls::lean::message::indent_expr(expected_type),
         );
-        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+        return crate::term::term_elab_m::term_throw_error(m, msg)
             .map(|_| unreachable!("throwError returns no value"));
     }
     Ok(lean_types::Prod::new(
@@ -759,7 +759,7 @@ pub fn mk_ctor_header(
             ..
         } = ty.view()
         else {
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+            return crate::term::term_elab_m::term_throw_error(
                 m,
                 text("unexpected constructor type"),
             )
@@ -890,6 +890,8 @@ pub fn add_source_fields(
     Ok(fields)
 }
 
+// Up to v4.36 (`elabStructInstView`, its caller, is held on v4.37, as is `expandFields`).
+slean_version::if_lt_4_37! {
 /// `expandFields structName fieldViews recover`: the normalized field views grouped by field
 /// (nested fields merged, parent fields spread to their own fields), whether errors were logged.
 pub fn expand_fields(
@@ -1042,6 +1044,7 @@ pub fn expand_fields(
         lean_types::Boxed::new(errors),
         fields,
     ))
+}
 }
 
 /// `normalizeField structName fieldView`: the head of the field's left-hand side as a field name
@@ -1349,6 +1352,14 @@ pub fn get_field_default_value_q(
     Ok(LOption::some(lean_types::Prod::new(used, val)))
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `StructInst.elabStructInstView s structName structType?` (private): v4.37's compiled
+        /// original (its port is held there, as is `expandFields`).
+        fn elab_struct_inst_view_v437(m: &mut lean_types::monad::TermM<'_>, s0: lean_types::lean::elab::struct_inst::StructInstView, struct_name1: Name, struct_type_q2: LOption<Expr>) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructInstView"(s0, struct_name1, struct_type_q2, m..6);
+    }
+}
+
 /// `elabStructInstView s structName structType?`: the structure instance elaborated by `main` in
 /// `StructInstM`, over the constructor header and the expanded fields.
 pub fn elab_struct_inst_view(
@@ -1357,6 +1368,10 @@ pub fn elab_struct_inst_view(
     struct_name: Name,
     struct_type_q: LOption<Expr>,
 ) -> Result<Expr> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        elab_struct_inst_view_v437(m, s, struct_name, struct_type_q)
+    } else {{
     use lean_obj::monad::MonadHandle as _;
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::declaration::{ConstantValApi as _, ConstructorValApi as _};
@@ -1381,7 +1396,7 @@ pub fn elab_struct_inst_view(
                 ),
                 text("` is marked as private"),
             );
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+            return crate::term::term_elab_m::term_throw_error(m, msg)
                 .map(|_| unreachable!("throwError returns no value"));
         }
         let hdr = mk_ctor_header(m, ctor_val, struct_type_q)?;
@@ -1466,6 +1481,7 @@ pub fn elab_struct_inst_view(
         });
         r
     })
+    }})
 }
 
 /// `PendingField.isReady pendingField hasDep` (private in Lean): the field has a default value
@@ -2233,7 +2249,7 @@ fn process_proj_aux(
 
 /// `throwError msg` in `StructInstM`, as the exception it throws.
 fn throw_struct_inst_error(m: &mut StructInstM<'_>, msg: MessageData) -> Exception {
-    match lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg) {
+    match crate::term::term_elab_m::term_throw_error(m.inner_mut(), msg) {
         Err(e) => e,
         Ok(_) => unreachable!("throwError returned"),
     }
@@ -3394,7 +3410,7 @@ pub fn get_struct_name_throw_unknown_expected_type(
     m: &mut lean_types::monad::TermM<'_>,
 ) -> Result<lean_types::Prod<Name, LOption<Expr>>> {
     let msg = text("invalid {...} notation, expected type is not known");
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+    crate::term::term_elab_m::term_throw_error(m, msg)
         .map(|_| unreachable!("throwError returns no value"))
 }
 
@@ -3415,7 +3431,7 @@ pub fn get_struct_name_throw_unexpected_expected_type(
         " type is not of the form (C ...)",
         lean_calls::lean::message::indent_expr(ty)
     );
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+    crate::term::term_elab_m::term_throw_error(m, msg)
         .map(|_| unreachable!("throwError returns no value"))
 }
 

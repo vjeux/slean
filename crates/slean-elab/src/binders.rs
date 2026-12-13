@@ -42,7 +42,7 @@ fn kind_is(stx: &Syntax, k: &Name) -> bool {
 /// `throwErrorAt ref msg` in `TermElabM`.
 fn throw_at<T>(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> TermResult<T> {
     crate::term::term_elab_m::with_ref(m, r, |m| {
-        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+        crate::term::term_elab_m::term_throw_error(m, msg)
             .map(|_| unreachable!("throwError returns no value"))
     })
 }
@@ -417,7 +417,7 @@ pub fn check_local_instance_parameters(m: &mut TermM<'_>, r#type: Expr) -> TermR
                 "\ndoes not have forward dependencies, type class resolution cannot use this kind of local instance because it will not be able to infer a value for this parameter.",
             ),
         );
-        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+        return crate::term::term_elab_m::term_throw_error(m, msg)
             .map(|_| unreachable!("throwError returns no value"));
     }
     let b = body.clone();
@@ -632,7 +632,7 @@ pub fn fun_binders_propagate_expected_type(
         ExprView::ForallE {
             binder_type, body, ..
         } => {
-            let d = lean_calls::lean::expr::cleanup_annotations(binder_type.clone());
+            let d = slean_meta::imports::expr_cleanup_annotations(binder_type.clone());
             lean_calls::lean::meta::basic::is_expr_def_eq(m.inner_mut(), fvar_type, d)?;
             let b = lean_calls::lean::expr::instantiate1(body, fvar);
             Ok(s.with_expected_type_q(LOption::some(b)))
@@ -804,7 +804,7 @@ pub fn elab_let_decl_aux(
     use lean_types::ProdApi;
     if config.generalize() {
         if config.postpone_value() {
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+            return crate::term::term_elab_m::term_throw_error(
                 m,
                 text("`+postponeValue` and `+generalize` are incompatible"),
             )
@@ -866,7 +866,7 @@ pub fn elab_let_decl_aux(
                     let f = Closure::from_fn(1, |args| {
                         let decl =
                             lean_types::lean::local_context::LocalDecl::cast_ref(&args[0]).clone();
-                        let t = lean_calls::lean::expr::cleanup_annotations(
+                        let t = slean_meta::imports::expr_cleanup_annotations(
                             lean_calls::lean::local_context::r_type(&decl),
                         );
                         lean_calls::lean::local_context::local_decl_set_type(decl, t).into_obj()
@@ -985,7 +985,7 @@ pub fn elab_let_decl_aux(
                     1,
                 )?;
                 if !lean_calls::lean::meta::basic::is_expr_def_eq(m.inner_mut(), val3.clone(), v)? {
-                    return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                    return crate::term::term_elab_m::term_throw_error(
                         m,
                         text("unexpected error when elaborating 'let'"),
                     )
@@ -1015,7 +1015,7 @@ fn let_elab_body(
         let no_type =
             || text("failed to elaborate with `+generalize`, expected type is not available");
         let Some(expected_type) = expected_type_q.get().cloned() else {
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, no_type())
+            return crate::term::term_elab_m::term_throw_error(m, no_type())
                 .map(|_| unreachable!("throwError returns no value"));
         };
         let expected_type =
@@ -1024,7 +1024,7 @@ fn let_elab_body(
             lean_calls::lean::expr::get_app_fn(&expected_type).view(),
             lean_types::lean::expr::ExprView::Mvar { .. }
         ) {
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, no_type())
+            return crate::term::term_elab_m::term_throw_error(m, no_type())
                 .map(|_| unreachable!("throwError returns no value"));
         }
         let v = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, val.clone())?;
@@ -1045,7 +1045,7 @@ fn let_elab_body(
                 ),
                 lean_calls::lean::message::indent_d(lean_calls::lean::message::of_expr(motive)),
             );
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+            return crate::term::term_elab_m::term_throw_error(m, msg)
                 .map(|_| unreachable!("throwError returns no value"));
         }
         expected_type_q = LOption::some(motive);
@@ -2436,10 +2436,7 @@ pub fn elab_let_decl_core(
             return elab_let_decl_aux(m, id, LArray::new(), ty, val, body, expected_type_q, config);
         }
         let throw = |m: &mut TermM<'_>, s: &str| -> TermResult<Expr> {
-            lean_calls::lean::elab::term::term_elab_m::term_throw_error(
-                m,
-                string_to_message_data(LString::new(s)),
-            )?;
+            crate::term::term_elab_m::term_throw_error(m, string_to_message_data(LString::new(s)))?;
             unreachable!("throwError returns no value")
         };
         if config.postpone_value() {

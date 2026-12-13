@@ -142,7 +142,11 @@ pub fn process(
         lean_calls::lean::parser::extension::mk_input_context(input, file_name, true, end_pos);
     let s = io_process_commands(
         input_ctx,
-        ModuleParserState::mk(PosRaw::mk(Nat::small(0)), false, true),
+        lean_types::compat::module_parser_state_mk(
+            PosRaw::mk(Nat::small(0)),
+            false,
+            Some(PosRaw::mk(Nat::small(0))),
+        ),
         lean_calls::lean::elab::command::mk_state(
             env,
             lean_calls::lean::message::EMPTY.get().clone(),
@@ -949,7 +953,7 @@ fn run_command_elab<R>(
     use lean_types::lean::parser::types::InputContextApi as _;
     let ictx = m.ctx().input_ctx().clone();
     let s = m.get_state();
-    let cmd_ctx = lean_types::lean::elab::command::Context::mk(
+    let cmd_ctx = lean_types::compat::command_context_mk(
         ictx.file_name().clone(),
         ictx.file_map().clone(),
         Nat::small(0),

@@ -1290,3 +1290,110 @@ fn discr_trie_force_slow<T0: lean_obj::Value>(
     }
 }
 }
+
+/// `{ … : Lean.Elab.Term.State }` from the fields every version has; v4.37's `stuckTCMVars` at its
+/// default `{}` (the empty `MVarIdMap`, a `leaf`, as `syntheticMVars`'s is) (spec 036 FR4).
+#[allow(clippy::too_many_arguments)]
+#[inline]
+pub fn term_state_mk(
+    level_names: crate::List<Name>,
+    synthetic_m_vars: Obj,
+    pending_m_vars: crate::List<crate::lean::expr::MVarId>,
+    mvar_error_infos: crate::List<crate::lean::elab::term::term_elab_m::MVarErrorInfo>,
+    level_m_var_error_infos: crate::List<crate::lean::elab::term::term_elab_m::LevelMVarErrorInfo>,
+    mvar_arg_names: Obj,
+    let_recs_to_lift: crate::List<crate::lean::elab::term::term_elab_m::LetRecToLift>,
+) -> crate::lean::elab::term::term_elab_m::TermState {
+    use crate::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
+    slean_version::if_else_ge_4_37!({
+        TermState::mk(
+            level_names,
+            synthetic_m_vars,
+            pending_m_vars,
+            mvar_error_infos,
+            level_m_var_error_infos,
+            mvar_arg_names,
+            let_recs_to_lift,
+            Obj::boxed(1),
+        )
+    } else {
+        TermState::mk(
+            level_names,
+            synthetic_m_vars,
+            pending_m_vars,
+            mvar_error_infos,
+            level_m_var_error_infos,
+            mvar_arg_names,
+            let_recs_to_lift,
+        )
+    })
+}
+
+/// `{ … : Lean.Elab.Command.Context }` from the fields every version has; v4.37's
+/// `checkDeprecated` at its default `.all` (spec 036 FR4).
+#[allow(clippy::too_many_arguments)]
+#[inline]
+pub fn command_context_mk(
+    file_name: lean_obj::LString,
+    file_map: crate::lean::data::position::FileMap,
+    curr_rec_depth: lean_obj::Nat,
+    cmd_pos: crate::init::prelude::PosRaw,
+    macro_stack: crate::List<crate::lean::elab::util::MacroStackElem>,
+    quot_context_q: crate::Option<Name>,
+    curr_macro_scope: lean_obj::Nat,
+    r#ref: crate::init::prelude::Syntax,
+    snap_q: crate::Option<
+        crate::lean::language::basic::SnapshotBundle<crate::lean::language::basic::DynamicSnapshot>,
+    >,
+    cancel_tk_q: crate::Option<crate::init::system::cancel_token::CancelToken>,
+    suppress_elab_errors: bool,
+) -> crate::lean::elab::command::Context {
+    use crate::lean::elab::command::{Context, ContextApi as _};
+    slean_version::if_else_ge_4_37!({
+        Context::mk(
+            file_name,
+            file_map,
+            curr_rec_depth,
+            cmd_pos,
+            macro_stack,
+            quot_context_q,
+            curr_macro_scope,
+            r#ref,
+            snap_q,
+            cancel_tk_q,
+            suppress_elab_errors,
+            crate::lean::core_m::DeprecationCheck::All,
+        )
+    } else {
+        Context::mk(
+            file_name,
+            file_map,
+            curr_rec_depth,
+            cmd_pos,
+            macro_stack,
+            quot_context_q,
+            curr_macro_scope,
+            r#ref,
+            snap_q,
+            cancel_tk_q,
+            suppress_elab_errors,
+        )
+    })
+}
+
+/// `{ kind, name, stx : Lean.Elab.Attribute }`; v4.37's `declAttrsStx?` at its default `none`
+/// (spec 036 FR4).
+#[inline]
+pub fn attribute_mk(
+    kind: crate::lean::attributes::AttributeKind,
+    name: Name,
+    stx: crate::init::prelude::Syntax,
+) -> crate::lean::elab::attributes::Attribute {
+    use crate::lean::elab::attributes::{Attribute, AttributeApi as _};
+    slean_version::if_else_ge_4_37!({{
+        use crate::OptionApi as _;
+        Attribute::mk(kind, name, stx, crate::Option::none())
+    }} else {
+        Attribute::mk(kind, name, stx)
+    })
+}
