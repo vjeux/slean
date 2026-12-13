@@ -82,13 +82,18 @@ struct Interner {
     by_addr: FxMap<usize, FnId>,
 }
 
+/// The interner's initial capacity. `import Mathlib` interns between 2^15 and 2^16 names, and
+/// growing to that from empty rehashed every key (each name's components hashed again): about 1%
+/// of its cycles.
+const INTERNER_CAPACITY: usize = 1 << 16;
+
 fn interner() -> &'static RwLock<Interner> {
     static I: OnceLock<RwLock<Interner>> = OnceLock::new();
     I.get_or_init(|| {
         RwLock::new(Interner {
-            ids: FxMap::default(),
-            names: Vec::new(),
-            by_addr: FxMap::default(),
+            ids: FxMap::with_capacity_and_hasher(INTERNER_CAPACITY, Default::default()),
+            names: Vec::with_capacity(INTERNER_CAPACITY),
+            by_addr: FxMap::with_capacity_and_hasher(INTERNER_CAPACITY, Default::default()),
         })
     })
 }
