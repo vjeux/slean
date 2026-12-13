@@ -2575,29 +2575,19 @@ pub trait NameApi: Sized {
 
 impl NameApi for Name {
     fn anonymous() -> Self {
-        lean_obj::Lean::from_obj(
-            lean_glue::overrides::l_Lean_Name_anonymous___override
-                .get()
-                .clone(),
-        )
+        crate::computed::name_anonymous()
     }
     fn str(pre: crate::init::prelude::Name, str: lean_obj::LString) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Name_str___override(
-            lean_obj::Value::into_obj(pre),
-            lean_obj::Value::into_obj(str),
-        ))
+        crate::computed::name_str(pre, str)
     }
     fn num(pre: crate::init::prelude::Name, i: lean_obj::Nat) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Name_num___override(
-            lean_obj::Value::into_obj(pre),
-            lean_obj::Value::into_obj(i),
-        ))
+        crate::computed::name_num(pre, i)
     }
     #[inline]
     fn hash(&self) -> u64 {
         match self.obj().ctor() {
             Some(c) => c.u64(0),
-            None => lean_glue::overrides::l_Lean_Name_hash___override(self.obj()),
+            None => crate::computed::name_hash_of_scalar(self.obj()),
         }
     }
 }

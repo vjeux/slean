@@ -3,12 +3,6 @@
 //! a nullary constructor's is a data global of the compiled code.
 
 lean_obj::import! {
-    /// `Lean.Name.str._override`
-    pub fn l_Lean_Name_str___override(pre: lean_obj::Obj, str: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_str___override";
-    /// `l_Lean_Name_hash___override`: a computed field's accessor
-    pub fn l_Lean_Name_hash___override(x: &lean_obj::Obj) -> u64 = "l_Lean_Name_hash___override";
-    /// `Lean.Name.num._override`
-    pub fn l_Lean_Name_num___override(pre: lean_obj::Obj, i: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_num___override";
     /// `Std.Tactic.BVDecide.BVExpr.var._override`
     pub fn l_Std_Tactic_BVDecide_BVExpr_var___override(w: lean_obj::Obj, idx: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Tactic_BVDecide_BVExpr_var___override";
     /// `Std.Tactic.BVDecide.BVExpr.const._override`
@@ -31,7 +25,4 @@ lean_obj::import! {
     pub fn l_Std_Tactic_BVDecide_BVExpr_arithShiftRight___override(m: lean_obj::Obj, n: lean_obj::Obj, lhs: lean_obj::Obj, rhs: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Tactic_BVDecide_BVExpr_arithShiftRight___override";
 }
 
-lean_obj::global! {
-    /// `Lean.Name.anonymous._override`
-    pub static l_Lean_Name_anonymous___override: lean_obj::Obj = "l_Lean_Name_anonymous___override";
-}
+lean_obj::global! {}
