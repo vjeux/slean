@@ -179,7 +179,7 @@ pub fn with_antiquot_suffix_splice_lam_0(fun: Obj, kind: Obj, suffix: Obj, c: Ob
 pub fn with_forbidden_lam_0(tk: Obj, c: Obj) -> Obj {
     let c = ctx(c);
     let tk = LString::from_obj(tk);
-    slean_version::if_else_ge_4_35!({
+    slean_version::if_else_ge_4_34!({
         {
             if c.forbidden_tks().iter().any(|t| t.as_str() == tk.as_str()) {
                 return c.into_obj();
@@ -213,7 +213,7 @@ fn merge_forbidden_tks(init: LArray<LString>, tks: &LArray<LString>) -> LArray<L
 pub fn with_forbiddens_lam_0(tks: Obj, c: Obj) -> Obj {
     let c = ctx(c);
     let tks = LArray::<LString>::from_obj(tks);
-    slean_version::if_else_ge_4_35!({
+    slean_version::if_else_ge_4_34!({
         {
             let merged = if c.forbidden_tks().is_empty() {
                 tks
@@ -285,7 +285,7 @@ pub fn with_position_lam_1(p: Obj, c: Obj, s: Obj) -> Obj {
 }
 /// `withoutForbidden`'s `fun c => { c with forbiddenTks := #[] }`.
 pub fn without_forbidden_lam_0(c: Obj) -> Obj {
-    slean_version::if_else_ge_4_35!({
+    slean_version::if_else_ge_4_34!({
         ctx(c).with_forbidden_tks(LArray::new()).into_obj()
     } else {
         ctx(c).with_forbidden_tk_q(lean_types::Option::none()).into_obj()

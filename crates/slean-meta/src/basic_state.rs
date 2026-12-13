@@ -341,7 +341,7 @@ pub fn config_to_key(c: &Config) -> u64 {
         | ((c.proj() as u64) << 19)
         | (b(c.zeta_have()) << 21)
         | (b(c.zeta_unused()) << 22)
-        | slean_version::if_else_ge_4_35!({ b(c.can_unfold_predicate_config()) << 23 } else { 0 })
+        | slean_version::if_else_ge_4_34!({ b(c.can_unfold_predicate_config()) << 23 } else { 0 })
 }
 
 /// `c.setTransparency transparency` on a keyed configuration: the low three bits of the key.

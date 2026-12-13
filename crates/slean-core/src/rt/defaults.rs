@@ -30,7 +30,8 @@ pub fn meta_context() -> lean_types::lean::meta::basic::Context {
         Config, ConfigApi as _, ConfigWithKey, ConfigWithKeyApi as _, Context, ContextApi as _,
         ProjReductionKind,
     };
-    let config = slean_version::if_else_ge_4_35!({
+    // `Meta.Config.canUnfoldPredicateConfig` arrived in v4.34 (Lean/Meta/Basic.lean)
+    let config = slean_version::if_else_ge_4_34!({
         Config::mk(
             false,
             false,

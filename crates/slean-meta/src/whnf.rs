@@ -848,7 +848,7 @@ fn whnf_matcher(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         TransparencyMode::Reducible | TransparencyMode::Instances | TransparencyMode::Implicit
     ) {
         let kc = lean::config_with_key_with_can_unfold_at_matcher_pred(m.context().keyed_config());
-        let ctx = slean_version::if_else_ge_4_35!({
+        let ctx = slean_version::if_else_ge_4_34!({
             slean_core::rt::core_m::copy_of(m.context())
                 .with_custom_can_unfold_predicate_q(lean_types::Option::none())
                 .with_keyed_config(kc)
@@ -1830,7 +1830,7 @@ pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
 
 /// `useWHNFCache e`.
 fn use_whnf_cache(m: &MetaM<'_>, e: &Expr) -> bool {
-    let has_custom = slean_version::if_else_ge_4_35!({
+    let has_custom = slean_version::if_else_ge_4_34!({
         m.context().custom_can_unfold_predicate_q().get().is_some()
     } else {
         m.context().can_unfold_q().get().is_some()

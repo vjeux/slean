@@ -158,7 +158,7 @@ fn run_context(
         Nat::small(0),
         false,
         LOption::none(),
-        slean_version::if_else_ge_4_35!({ lean_obj::LArray::new() } else { LOption::none() }),
+        slean_version::if_else_ge_4_34!({ lean_obj::LArray::new() } else { LOption::none() }),
     );
     ParserContext::mk(ParserContextCore::mk(c.clone(), pmctx.clone(), cc, tokens))
 }

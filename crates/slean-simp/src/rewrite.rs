@@ -1600,7 +1600,7 @@ pub fn discharge_eqn_thm_hypothesis_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Ex
     let ctx = slean_core::rt::core_m::copy_of(m.context());
     let keyed =
         slean_meta::imports::config_with_key_with_can_unfold_at_matcher_pred(ctx.keyed_config());
-    let ctx = slean_version::if_else_ge_4_35!({
+    let ctx = slean_version::if_else_ge_4_34!({
         ctx.with_custom_can_unfold_predicate_q(lean_types::Option::none())
             .with_keyed_config(keyed)
     } else {

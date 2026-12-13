@@ -3429,7 +3429,7 @@ fn is_expr_def_eq_aux_body(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<
                 use lean_containers::PersistentArrayExt;
                 PersistentArrayExt::size(st.postponed())
             });
-            let has_custom_unfold = slean_version::if_else_ge_4_35!({
+            let has_custom_unfold = slean_version::if_else_ge_4_34!({
                 m.context().custom_can_unfold_predicate_q().get().is_some()
             } else {
                 m.context().can_unfold_q().get().is_some()

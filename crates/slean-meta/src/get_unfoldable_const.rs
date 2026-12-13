@@ -139,7 +139,7 @@ pub fn can_unfold(m: &mut MetaM<'_>, info: &ConstantInfo) -> MetaResult<bool> {
 /// when the context has one, else the at-matcher or default predicate.
 pub fn can_unfold_ported(m: &mut MetaM<'_>, info: &ConstantInfo) -> MetaResult<bool> {
     use lean_obj::Value as _;
-    let custom = slean_version::if_else_ge_4_35!({
+    let custom = slean_version::if_else_ge_4_34!({
         m.context().custom_can_unfold_predicate_q().get().cloned()
     } else {
         m.context().can_unfold_q().get().cloned()
@@ -153,7 +153,7 @@ pub fn can_unfold_ported(m: &mut MetaM<'_>, info: &ConstantInfo) -> MetaResult<b
         return Ok(r.unbox() == Some(1));
     }
     let cfg = m.config_ref();
-    let at_matcher = slean_version::if_else_ge_4_35!({
+    let at_matcher = slean_version::if_else_ge_4_34!({
         cfg.can_unfold_predicate_config()
     } else {
         false

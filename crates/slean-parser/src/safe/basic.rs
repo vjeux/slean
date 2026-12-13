@@ -1716,7 +1716,7 @@ fn is_token(id_start_pos: usize, id_stop_pos: usize, tk: &LOption<LString>) -> b
 }
 
 fn forbidden_contains(c: &ParserContext, tk: &str) -> bool {
-    slean_version::if_else_ge_4_35!({
+    slean_version::if_else_ge_4_34!({
         cacheable_of(c)
             .forbidden_tks()
             .iter()
@@ -2339,7 +2339,7 @@ pub fn name_lit_fn(c: &ParserContext, s: ParserState) -> ParserState {
 pub fn ident_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let ident = lean_calls::init::prelude::IDENT_KIND.get().clone();
     let desc = LString::new("identifier");
-    let no_forbidden = slean_version::if_else_ge_4_35!({
+    let no_forbidden = slean_version::if_else_ge_4_34!({
         cacheable_of(c).forbidden_tks().is_empty()
     } else {
         cacheable_of(c).forbidden_tk_q().get().is_none()

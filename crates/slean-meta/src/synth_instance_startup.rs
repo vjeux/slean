@@ -114,7 +114,7 @@ pub fn synth_instance_config() -> lean_types::lean::meta::basic::Config {
     use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
     use lean_types::lean::meta::basic::{Config, ConfigApi as _, ProjReductionKind};
     static C: lean_obj::LeanLazy<Config> = lean_obj::LeanLazy::new(|| {
-        slean_version::if_else_ge_4_35!({
+        slean_version::if_else_ge_4_34!({
             Config::mk(
                 true,  // foApprox
                 true,  // ctxApprox

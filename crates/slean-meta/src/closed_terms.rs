@@ -18,7 +18,7 @@ use slean_core::rt::views::*;
 /// `{ : Meta.Config }` with `transparency`, `iota` and `proj` given and every other field at its
 /// declared default (Lean/Meta/Basic.lean's `structure Config`).
 fn meta_config(transparency: TransparencyMode, iota: bool, proj: ProjReductionKind) -> Config {
-    slean_version::if_else_ge_4_35!({
+    slean_version::if_else_ge_4_34!({
         Config::mk(
             false, // foApprox
             false, // ctxApprox
