@@ -227,7 +227,7 @@ pub fn un_replace_rec_apps(
                     lean_obj::closure::Closure::from_fn_with(captures, 1, |caps, args| {
                         let (fv, pf) = (Expr::cast_ref(&caps[0]), Expr::cast_ref(&caps[1]));
                         let e = Expr::cast_ref(&args[0]);
-                        if lean_calls::lean::expr::eqv(e, fv) {
+                        if slean_leanobj::expr_eq::expr_eqv(e, fv) {
                             lean_types::Option::some(pf.clone()).into_obj()
                         } else {
                             lean_types::Option::<Expr>::none().into_obj()

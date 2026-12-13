@@ -100,7 +100,7 @@ fn record_hyp(c: &mut Collect<'_>, hyp: Hyp) {
 fn collect_true(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()> {
     let true_expr = crate::sym_m::get_true_expr(sym(g))?;
     for prop in get_eqc(g, &true_expr) {
-        if lean_calls::lean::expr::eqv(&prop, &true_expr) {
+        if slean_leanobj::expr_eq::expr_eqv(&prop, &true_expr) {
             continue;
         }
         let p = lean_calls::lean::meta::tactic::grind::types::mk_eq_true_proof(g, prop.clone())?;
@@ -114,7 +114,7 @@ fn collect_true(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()> {
 fn collect_false(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()> {
     let false_expr = crate::sym_m::get_false_expr(sym(g))?;
     for prop in get_eqc(g, &false_expr) {
-        if lean_calls::lean::expr::eqv(&prop, &false_expr) {
+        if slean_leanobj::expr_eq::expr_eqv(&prop, &false_expr) {
             continue;
         }
         let ty =
@@ -252,7 +252,7 @@ fn collect_relevant_equalities(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()
         };
         let homogeneous = !node.heq_proofs();
         for e in get_eqc(g, &root) {
-            if lean_calls::lean::expr::eqv(&e, &representative) {
+            if slean_leanobj::expr_eq::expr_eqv(&e, &representative) {
                 continue;
             }
             if !homogeneous

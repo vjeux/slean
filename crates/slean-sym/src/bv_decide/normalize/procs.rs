@@ -483,11 +483,11 @@ fn unit_arm(ty: &Expr) -> Option<(Expr, Name)> {
 fn is_motive_app(e: &Expr, motive: &Expr, x: &Expr) -> bool {
     let f = slean_data::vocab::expr::get_app_fn(e);
     let args = slean_data::vocab::expr::get_app_args(e.clone());
-    lean_calls::lean::expr::eqv(&f, motive)
+    slean_leanobj::expr_eq::expr_eqv(&f, motive)
         && args.len() == 1
         && args
             .get(0)
-            .is_some_and(|a| lean_calls::lean::expr::eqv(a, x))
+            .is_some_and(|a| slean_leanobj::expr_eq::expr_eqv(a, x))
 }
 
 /// `isSupportedMatch declName`: the enum matcher kinds the enums pass can rewrite.
@@ -563,7 +563,7 @@ pub fn is_supported_match(
                     ok = false;
                     break;
                 };
-                if !lean_calls::lean::expr::eqv(&mm, &motive) {
+                if !slean_leanobj::expr_eq::expr_eqv(&mm, &motive) {
                     ok = false;
                     break;
                 }
@@ -584,7 +584,7 @@ pub fn is_supported_match(
             for i in 0..num_concrete {
                 let arg_ty = m.infer_type(xs[i + 2].clone())?;
                 let Some((mm, cname)) = unit_arm(&arg_ty) else { return Ok(None) };
-                if !lean_calls::lean::expr::eqv(&mm, &motive) {
+                if !slean_leanobj::expr_eq::expr_eqv(&mm, &motive) {
                     return Ok(None);
                 }
                 let cinfo = slean_core::rt::monad_env::get_const_info(m, cname)?;

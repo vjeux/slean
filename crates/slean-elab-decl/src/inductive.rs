@@ -91,7 +91,7 @@ pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
         let mut bs_prefix: Vec<Expr> = Vec::new();
         for b in bs.iter() {
             if !(matches!(b.view(), ExprView::Fvar { .. })
-                && as_.iter().any(|a| lean_calls::lean::expr::eqv(a, b)))
+                && as_.iter().any(|a| slean_leanobj::expr_eq::expr_eqv(a, b)))
             {
                 break;
             }
@@ -117,7 +117,10 @@ pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
             }
             bs_prefix.push(b.clone());
             // `as.erase b`: the first occurrence removed.
-            if let Some(pos) = as_.iter().position(|a| lean_calls::lean::expr::eqv(a, b)) {
+            if let Some(pos) = as_
+                .iter()
+                .position(|a| slean_leanobj::expr_eq::expr_eqv(a, b))
+            {
                 as_.remove(pos);
             }
         }
@@ -282,7 +285,7 @@ fn elab_ctor_body(
                 let (ctx, _, resulting_type) =
                     term::forall_telescope_reducing_ctx(m.inner_mut(), ty.clone(), false, false)?;
                 term::with_meta_ctx(m, &ctx, |m| -> R<()> {
-                    if !lean_calls::lean::expr::eqv(
+                    if !slean_leanobj::expr_eq::expr_eqv(
                         &slean_data::vocab::expr::get_app_fn(&resulting_type),
                         ind_f_var,
                     ) {
@@ -760,7 +763,7 @@ pub fn check_param_occs(
         let f = slean_data::vocab::expr::get_app_fn(e);
         if !ind_f_vars
             .iter()
-            .any(|x| lean_calls::lean::expr::eqv(x, &f))
+            .any(|x| slean_leanobj::expr_eq::expr_eqv(x, &f))
         {
             stack.borrow_mut().push(e.clone());
             return Ok(Step::Continue(None));

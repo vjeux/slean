@@ -16,7 +16,7 @@ use super::metavar_context::add_expr_mvar_decl;
 use crate::data::persistent_array as pa;
 use lean_calls::init::prelude::lean_add_macro_scope;
 use lean_calls::lean::expr::{
-    abstract_range, equal, eqv, has_loose_b_var, lift_loose_b_vars, lower_loose_b_vars,
+    abstract_range, equal, has_loose_b_var, lift_loose_b_vars, lower_loose_b_vars,
 };
 use lean_containers::name::quick_cmp;
 use lean_containers::{PersistentHashMapExt, TreeSetExt};
@@ -192,7 +192,7 @@ impl ExprSet {
                 true
             }
             Entry::Occupied(mut slot) => match slot.get_mut() {
-                SetBucket::One(k) if eqv(k, e) => false,
+                SetBucket::One(k) if slean_leanobj::expr_eq::expr_eqv(k, e) => false,
                 SetBucket::One(k) => {
                     let k = k.clone();
                     *slot.get_mut() = SetBucket::Many(vec![k, e.clone()]);
@@ -200,7 +200,7 @@ impl ExprSet {
                     true
                 }
                 SetBucket::Many(b) => {
-                    if b.iter().any(|k| eqv(k, e)) {
+                    if b.iter().any(|k| slean_leanobj::expr_eq::expr_eqv(k, e)) {
                         false
                     } else {
                         b.push(e.clone());
@@ -288,7 +288,7 @@ impl Dep<'_> {
                 let f = get_app_fn(e);
                 if let Some(fm) = is_mvar(&f) {
                     let e2 = self.instantiate(e);
-                    if !eqv(&get_app_fn(&e2), &f) {
+                    if !slean_leanobj::expr_eq::expr_eqv(&get_app_fn(&e2), &f) {
                         self.visit_main(&e2)
                     } else if (self.pm)(fm) {
                         true
@@ -714,7 +714,11 @@ impl Mk<'_> {
         let new_local_insts: Vec<_> = mdecl
             .local_instances()
             .iter()
-            .filter(|inst| to_revert.iter().all(|x| !eqv(inst.fvar(), x)))
+            .filter(|inst| {
+                to_revert
+                    .iter()
+                    .all(|x| !slean_leanobj::expr_eq::expr_eqv(inst.fvar(), x))
+            })
             .cloned()
             .collect();
         let new_type = self.with_fresh_cache(|s| {

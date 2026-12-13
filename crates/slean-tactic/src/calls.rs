@@ -31,7 +31,7 @@ pub fn string_to_message_data(s: &str) -> MessageData {
 
 /// `a == b` (`Expr.eqv`).
 pub fn expr_eqv(a: &Expr, b: &Expr) -> bool {
-    expr_calls::eqv(a, b)
+    slean_leanobj::expr_eq::expr_eqv(a, b)
 }
 
 /// `Expr.equal a b` (binder names and annotations count).

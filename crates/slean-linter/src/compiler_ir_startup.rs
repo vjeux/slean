@@ -317,7 +317,7 @@ pub fn missing_docs_handler_attr_add(
     let handler = md("Handler");
     let simple = md("SimpleHandler");
     let is_const = |n: &Name| {
-        lean_calls::lean::expr::eqv(&ty, &Expr::r#const(n.clone(), lean_types::List::nil()))
+        slean_leanobj::expr_eq::expr_eqv(&ty, &Expr::r#const(n.clone(), lean_types::List::nil()))
     };
     let no_levels = {
         use lean_types::containers::ListApi as _;

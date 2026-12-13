@@ -473,7 +473,7 @@ fn add_auto_implicit_usage(
     if !ctx
         .auto_implicits()
         .iter()
-        .any(|e| lean_calls::lean::expr::eqv(e, ti.expr()))
+        .any(|e| slean_leanobj::expr_eq::expr_eqv(e, ti.expr()))
     {
         return acc;
     }

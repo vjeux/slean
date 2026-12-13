@@ -354,7 +354,7 @@ fn mk_new_target(m: &mut MetaM<'_>, cx: &NewTarget<'_>, e: &Expr) -> MetaResult<
             return Ok(Step::Continue(None));
         };
         for (md, d) in app.discrs().iter().zip(cx.discrs.iter()) {
-            if !lean_calls::lean::expr::eqv(md, d) {
+            if !slean_leanobj::expr_eq::expr_eqv(md, d) {
                 let (md, d) = (md.clone(), d.clone());
                 trace(m, TRACE_SPLIT_DEBUG.get(), || {
                     m!("discr mismatch ", md, " != ", d)

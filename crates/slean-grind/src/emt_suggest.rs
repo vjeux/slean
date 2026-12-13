@@ -44,7 +44,7 @@ fn patterns_eq(a: &List<Expr>, b: &List<Expr>) -> bool {
     a.len() == b.len()
         && a.iter()
             .zip(b.iter())
-            .all(|(x, y)| lean_calls::lean::expr::eqv(x, y))
+            .all(|(x, y)| slean_leanobj::expr_eq::expr_eqv(x, y))
 }
 
 fn ref_info(m: &mut MetaM<'_>) -> SourceInfo {

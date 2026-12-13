@@ -23,7 +23,10 @@ pub fn structural_arg(m: &mut MetaM<'_>, measure: &TerminationMeasure) -> Res<Na
         ));
     }
     lambda_telescope(m, measure.r#fn().clone(), |_, ys, e| {
-        match ys.iter().position(|y| lean_calls::lean::expr::eqv(y, &e)) {
+        match ys
+            .iter()
+            .position(|y| slean_leanobj::expr_eq::expr_eqv(y, &e))
+        {
             Some(i) => Ok(Nat::from_u64(i as u64)),
             None => {
                 crate::sym_m::lean_panic(&format!(
@@ -345,7 +348,11 @@ fn binders_body(
     );
     let mut all: Vec<Expr> = ys.iter().cloned().collect();
     all.extend(xs.iter().cloned());
-    if hint.structural() && !all.iter().any(|e| lean_calls::lean::expr::eqv(e, &body)) {
+    if hint.structural()
+        && !all
+            .iter()
+            .any(|e| slean_leanobj::expr_eq::expr_eqv(e, &body))
+    {
         let params = slean_data::vocab::message::message_and_list(lean_types::List::from_vec(
             all.iter()
                 .map(|e| cat(cat(of_str("'"), of_expr(e)), of_str("'")))

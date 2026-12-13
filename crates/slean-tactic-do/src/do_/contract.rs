@@ -247,7 +247,7 @@ pub fn elab_contract_e_posts(
         false,
         false,
     )?;
-    if lean_calls::lean::expr::eqv(&e2, &e) {
+    if slean_leanobj::expr_eq::expr_eqv(&e2, &e) {
         return Ok(e);
     }
     simp_only_with(

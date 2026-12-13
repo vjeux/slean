@@ -14,7 +14,7 @@ use lean_types::prelude::*;
 type Res<T> = Result<T, Exception>;
 
 fn beq(a: &Expr, b: &Expr) -> bool {
-    lean_calls::lean::expr::eqv(a, b)
+    slean_leanobj::expr_eq::expr_eqv(a, b)
 }
 
 fn head_beta(e: &Expr) -> Expr {

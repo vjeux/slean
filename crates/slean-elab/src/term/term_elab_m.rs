@@ -1122,9 +1122,9 @@ pub fn collect_unassigned_mvars_go(
     visited: LArray<Expr>,
 ) -> TermResult<LArray<Expr>> {
     use lean_calls::lean::elab::term::term_elab_m::term_mvar_id_is_assigned;
-    use lean_calls::lean::expr::eqv;
     use lean_types::lean::metavar_context::MetavarDeclApi;
-    let contains = |a: &LArray<Expr>, e: &Expr| a.iter().any(|x| eqv(x, e));
+    let contains =
+        |a: &LArray<Expr>, e: &Expr| a.iter().any(|x| slean_leanobj::expr_eq::expr_eqv(x, e));
     let mut work: std::collections::VecDeque<MVarId> = mvar_ids.iter().cloned().collect();
     let mut result = result;
     let mut visited = visited;
@@ -3527,7 +3527,7 @@ fn contains_pending_mvar_visit(
         }
         ExprView::Mvar { mvar_id } => {
             let e2 = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, e.clone())?;
-            if !lean_calls::lean::expr::eqv(&e2, e) {
+            if !slean_leanobj::expr_eq::expr_eqv(&e2, e) {
                 contains_pending_mvar_visit(m, &e2, cache)?
             } else {
                 let mctx = m.with_state(|s| s.mctx().clone());

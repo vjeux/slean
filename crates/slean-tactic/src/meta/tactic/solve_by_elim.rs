@@ -762,7 +762,11 @@ pub fn mk_assumption_set(
                 // `List.removeAll` (`BEq Expr`: `Expr.eqv`).
                 let kept: Vec<Expr> = hyps
                     .into_iter()
-                    .filter(|h| !removed.iter().any(|r| lean_calls::lean::expr::eqv(h, r)))
+                    .filter(|h| {
+                        !removed
+                            .iter()
+                            .any(|r| slean_leanobj::expr_eq::expr_eqv(h, r))
+                    })
                     .collect();
                 saturate_symm(
                     m.inner_mut(),

@@ -68,10 +68,10 @@ fn satisfy_diseqs(goal: &Goal, a: &Model, e: &Expr, v: &Int) -> bool {
         else {
             continue;
         };
-        if lean_calls::lean::expr::eqv(&lhs_root, e) && !check(&rhs_root) {
+        if slean_leanobj::expr_eq::expr_eqv(&lhs_root, e) && !check(&rhs_root) {
             return false;
         }
-        if lean_calls::lean::expr::eqv(&rhs_root, e) && !check(&lhs_root) {
+        if slean_leanobj::expr_eq::expr_eqv(&rhs_root, e) && !check(&lhs_root) {
             return false;
         }
     }

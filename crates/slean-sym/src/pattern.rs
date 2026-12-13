@@ -21,7 +21,6 @@ use crate::offset::{is_nat_value, is_offset_opt, is_offset_opt2, to_offset};
 use crate::sym_m::{
     is_def_eq_i, lean_panic, share, share_common, share_common_without_checks_fresh, throw_error,
 };
-use lean_calls::lean::expr::eqv;
 use lean_calls::lean::level::level_beq;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{LArray, Nat, Value};
@@ -489,9 +488,9 @@ fn process(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res<bool>
             );
             throw_error(s, msg)
         }
-        ExprView::Mvar { .. } | ExprView::Lit { .. } => {
-            Ok(eqv(p, e) || check_let_var(s, u, p, e)? || check_mvar(s, u, p, e)?)
-        }
+        ExprView::Mvar { .. } | ExprView::Lit { .. } => Ok(slean_leanobj::expr_eq::expr_eqv(p, e)
+            || check_let_var(s, u, p, e)?
+            || check_mvar(s, u, p, e)?),
         ExprView::LetE { .. } => crate::sym_m::panic_default(
             s,
             "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.process Lean.Meta.Sym.Pattern:558:16: unreachable code has been reached",

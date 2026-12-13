@@ -3225,7 +3225,7 @@ fn constant_val_beq(a: &ConstantVal, b: &ConstantVal) -> bool {
             .iter()
             .zip(b.level_params().iter())
             .all(|(x, y)| x == y)
-        && lean_calls::lean::expr::eqv(a.r#type(), b.r#type())
+        && slean_leanobj::expr_eq::expr_eqv(a.r#type(), b.r#type())
 }
 
 /// `AddConstAsyncResult.commitSignature res sig`: resolves the signature promise, after checking
@@ -3314,7 +3314,7 @@ pub fn commit_const(
             names_str(sig.level_params())
         )));
     }
-    if !lean_calls::lean::expr::eqv(sig.r#type(), val.r#type()) {
+    if !slean_leanobj::expr_eq::expr_eqv(sig.r#type(), val.r#type()) {
         return Err(commit_error(format!(
             "AddConstAsyncResult.commitConst: constant has type {} but expected {}",
             lean_calls::lean::expr::dbg_to_string(val.r#type()).as_str(),

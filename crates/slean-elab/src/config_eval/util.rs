@@ -128,7 +128,7 @@ fn set_list(s: &HashSet<Expr>) -> Vec<Expr> {
 }
 
 fn contains(plan: &[Expr], e: &Expr) -> bool {
-    plan.iter().any(|x| lean_calls::lean::expr::eqv(x, e))
+    plan.iter().any(|x| slean_leanobj::expr_eq::expr_eqv(x, e))
 }
 
 /// `failure` in `TermElabM`.

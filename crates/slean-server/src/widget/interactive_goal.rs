@@ -9,7 +9,6 @@ use crate::support;
 use crate::widget::interactive_code::pp_expr_tagged;
 use crate::widget::tagged_text::strip_tags;
 use lean_calls::init::prelude as prelude_calls;
-use lean_calls::lean::expr as expr_calls;
 use lean_calls::lean::local_context as lctx_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, LString, LeanLazy, Obj, Value};
@@ -357,7 +356,7 @@ pub fn goal_to_interactive(
                     let ty = m.instantiate_mvars(r#type.clone());
                     let same = match &prev_type {
                         None => true,
-                        Some(p) => expr_calls::eqv(p, &ty),
+                        Some(p) => slean_leanobj::expr_eq::expr_eqv(p, &ty),
                     };
                     if same {
                         var_names.push(Prod::new(var_name, fvar_id.clone()));

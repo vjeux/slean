@@ -459,7 +459,7 @@ pub fn filter_subsumed(
         x.len() == y.len()
             && x.iter()
                 .zip(y.iter())
-                .all(|(p, q)| lean_calls::lean::expr::eqv(p, q))
+                .all(|(p, q)| slean_leanobj::expr_eq::expr_eqv(p, q))
     };
     let mut removed = vec![false; n];
     let empty = LArray::from_vec(Vec::new());

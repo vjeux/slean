@@ -623,7 +623,8 @@ pub fn hint_auto_implicit_failure(
     let vars = lean_types::lean::data::persistent_array::PersistentArray::<
         lean_types::lean::expr::Expr,
     >::cast_ref(ab.bound_variables());
-    if !(0..vars.size()).any(|i| lean_calls::lean::expr::eqv(vars.get(i).expect("in bounds"), exp))
+    if !(0..vars.size())
+        .any(|i| slean_leanobj::expr_eq::expr_eqv(vars.get(i).expect("in bounds"), exp))
     {
         return Ok(nil);
     }

@@ -889,7 +889,7 @@ pub fn add_homo_pred_attr(
                             && args[args.len() - n..]
                                 .iter()
                                 .zip(xs.iter())
-                                .all(|(a, x)| lean_calls::lean::expr::eqv(a, x))
+                                .all(|(a, x)| slean_leanobj::expr_eq::expr_eqv(a, x))
                     }
                 }
                 _ => false,

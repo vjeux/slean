@@ -924,10 +924,10 @@ pub fn delab_div_rat_core(m: &mut DelabM<'_>, show_type: bool) -> RS {
     let n = slean_data::vocab::expr::get_app_num_args(&e);
     let arg =
         |i: usize| slean_data::vocab::expr_odb::more_entries::get_arg_bang(&e, &Nat::small(i), &n);
-    if !lean_calls::lean::expr::eqv(&arg(0), &arg(1)) {
+    if !slean_leanobj::expr_eq::expr_eqv(&arg(0), &arg(1)) {
         return failure(m);
     }
-    if !lean_calls::lean::expr::eqv(&arg(0), &arg(2)) {
+    if !slean_leanobj::expr_eq::expr_eqv(&arg(0), &arg(2)) {
         return failure(m);
     }
     let p = crate::delab_basic::with_app_fn(m, |m| {
@@ -2137,7 +2137,7 @@ pub fn should_group_with_next(m: &mut DelabM<'_>) -> Result<bool, Exception> {
         Ok(pp_binder_types(&e2, &opts))
     })?;
     Ok(binder_info_of(&e) == binder_info_of(&next)
-        && lean_calls::lean::expr::eqv(
+        && slean_leanobj::expr_eq::expr_eqv(
             &slean_data::vocab::expr::binding_domain_bang(&e),
             &slean_data::vocab::expr::binding_domain_bang(&next),
         )
@@ -3575,7 +3575,7 @@ fn mk_arg(m: &mut DelabM<'_>, is_field_idx: bool, param: &ParamKind) -> Result<A
         return mk_named_arg(m, param.name());
     }
     if let Some(d) = param.def_val().get() {
-        if lean_calls::lean::expr::eqv(d, &arg) {
+        if slean_leanobj::expr_eq::expr_eqv(d, &arg) {
             return Ok(AppArg::Optional(delab(m)?.raw().clone()));
         }
     }
@@ -4551,7 +4551,7 @@ fn sig_should_group_with_next(binding_names: &NameSet, e: &Expr, e2: &Expr) -> b
                 n2,
             )))
         && i1 == i2
-        && lean_calls::lean::expr::eqv(d1, d2)
+        && slean_leanobj::expr_eq::expr_eqv(d1, d2)
         && i2 != BinderInfo::InstImplicit
 }
 

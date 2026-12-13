@@ -855,7 +855,7 @@ pub fn subsumes_info(
 ) -> bool {
     let (v1, v2) = (to_constant_val(&cinfo1), to_constant_val(cinfo2));
     if !(v1.name() == v2.name()
-        && lean_calls::lean::expr::eqv(v1.r#type(), v2.r#type())
+        && slean_leanobj::expr_eq::expr_eqv(v1.r#type(), v2.r#type())
         && names_eq(v1.level_params(), v2.level_params()))
     {
         return false;

@@ -176,7 +176,7 @@ impl Replay<'_> {
                     if let ConstantInfoView::ThmInfo { val: v2 } = c2.view() {
                         let (a, b) = (val.to_constant_val(), v2.to_constant_val());
                         if a.name() == b.name()
-                            && lean_calls::lean::expr::eqv(a.r#type(), b.r#type())
+                            && slean_leanobj::expr_eq::expr_eqv(a.r#type(), b.r#type())
                             && names_eq(a.level_params(), b.level_params())
                             && names_eq(val.all(), v2.all())
                         {

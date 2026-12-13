@@ -21,7 +21,7 @@ pub fn occurs(e: Expr, t: &Expr) -> bool {
     // consumed by the traversal: never stored or shared across threads
     let p = Closure::from_fn_local(1, move |a| {
         let s = Expr::from_obj(a[0].clone());
-        Obj::boxed(lean_calls::lean::expr::eqv(&s, &e) as usize)
+        Obj::boxed(slean_leanobj::expr_eq::expr_eqv(&s, &e) as usize)
     });
     lean_calls::lean::util::find_expr::find_impl_q(p.as_obj(), t)
         .get()

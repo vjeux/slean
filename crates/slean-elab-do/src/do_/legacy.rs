@@ -290,7 +290,7 @@ pub fn extract_bind_extract_q(
             return Ok(r);
         }
         let type_new = slean_meta::whnf::exports::whnf_core(m, ty.clone())?;
-        if !lean_calls::lean::expr::eqv(&type_new, &ty) {
+        if !slean_leanobj::expr_eq::expr_eqv(&type_new, &ty) {
             ty = type_new;
             continue;
         }

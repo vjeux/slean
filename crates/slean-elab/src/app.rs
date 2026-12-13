@@ -818,7 +818,7 @@ pub fn is_out_param_of(
 }
 
 fn expr_eq_app(a: &Expr, b: &Expr) -> bool {
-    lean_calls::lean::expr::eqv(a, b)
+    slean_leanobj::expr_eq::expr_eqv(a, b)
 }
 
 /// `isNextOutParamOfLocalInstanceAndResult.isOutParamOfLocalInstance x type`.
@@ -3438,7 +3438,7 @@ fn elab_elim_expr_info_body(
     )?;
     let Some(motive_pos) = xs
         .iter()
-        .position(|x| lean_calls::lean::expr::eqv(x, &motive))
+        .position(|x| slean_leanobj::expr_eq::expr_eqv(x, &motive))
     else {
         return throw(m, "unexpected eliminator type", elim_type.clone());
     };
@@ -4818,7 +4818,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
             let motive_q = est(m, |s| s.motive_q().get().cloned());
             if !motive_q
                 .as_ref()
-                .is_some_and(|mv| lean_calls::lean::expr::eqv(&head, mv))
+                .is_some_and(|mv| slean_leanobj::expr_eq::expr_eqv(&head, mv))
             {
                 lean_calls::lean::elab::term::term_elab_m::term_throw_error(
                     m.inner_mut(),

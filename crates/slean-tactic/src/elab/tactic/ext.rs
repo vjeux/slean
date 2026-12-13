@@ -511,10 +511,10 @@ pub fn mk_ext_iff_type(
                 return fail_not_eq(m, &ty);
             };
             let (x, y) = (eq.snd().fst().clone(), eq.snd().snd().clone());
-            let Some(x_idx) = args.iter().position(|a| lean_calls::lean::expr::eqv(a, &x)) else {
+            let Some(x_idx) = args.iter().position(|a| slean_leanobj::expr_eq::expr_eqv(a, &x)) else {
                 return fail_not_eq(m, &ty);
             };
-            let Some(y_idx) = args.iter().position(|a| lean_calls::lean::expr::eqv(a, &y)) else {
+            let Some(y_idx) = args.iter().position(|a| slean_leanobj::expr_eq::expr_eqv(a, &y)) else {
                 return fail_not_eq(m, &ty);
             };
             if x_idx + 1 != y_idx {

@@ -288,7 +288,7 @@ fn with_new_eqs<T>(
     let y_type = slean_data::vocab::expr2::cleanup_annotations(m.infer_type(y.clone())?);
     let name =
         lean_calls::init::meta::defs::append_index_after(N_E.get().clone(), Nat::small(i + 1));
-    let (ty, kind) = if lc::expr::eqv(&x_type, &y_type) {
+    let (ty, kind) = if slean_leanobj::expr_eq::expr_eqv(&x_type, &y_type) {
         (crate::app_builder::mk_eq(m, x, y)?, CongrArgKind::Eq)
     } else {
         (crate::app_builder::mk_heq(m, x, y)?, CongrArgKind::Heq)

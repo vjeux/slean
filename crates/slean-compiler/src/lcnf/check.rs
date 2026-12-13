@@ -389,7 +389,7 @@ impl Check {
             ]);
             return throw(m, msg);
         }
-        if !lean_calls::lean::expr::eqv(decl.r#type(), fd.r#type()) {
+        if !slean_leanobj::expr_eq::expr_eqv(decl.r#type(), fd.r#type()) {
             let msg = cat([
                 s("LCNF local function declaration mismatch at `"),
                 of_name(fd.binder_name()),

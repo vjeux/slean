@@ -1815,7 +1815,7 @@ fn reduce_self_projs_replace_parent_proj_in(
     let Some((parent_name, x)) = reduce_self_projs_without_parent_proj_in(m, st, e) else {
         return Ok(Step::Continue(None));
     };
-    if !lean_calls::lean::expr::eqv(&x, self_) {
+    if !slean_leanobj::expr_eq::expr_eqv(&x, self_) {
         return Ok(Step::Continue(None));
     }
     let env = m.inner().env();

@@ -6,7 +6,6 @@
 
 use crate::support;
 use lean_calls::init::prelude as prelude_calls;
-use lean_calls::lean::expr as expr_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::{PosRaw, Syntax};
@@ -33,7 +32,7 @@ pub fn filter_duplicate_completion_infos_eq(a: CompletionInfo, b: CompletionInfo
             CompletionInfoView::Dot { term_info: t2, .. },
         ) => {
             eq_with_info(t1.to_elab_info().stx(), t2.to_elab_info().stx())
-                && expr_calls::eqv(t1.expr(), t2.expr())
+                && slean_leanobj::expr_eq::expr_eqv(t1.expr(), t2.expr())
         }
         (
             CompletionInfoView::Id {

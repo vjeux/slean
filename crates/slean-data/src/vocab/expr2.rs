@@ -500,7 +500,7 @@ pub fn cleanup_annotations_ref(mut e: &Expr) -> &Expr {
     loop {
         let e2 = consume_type_annotations_ref(skip_mdata(e));
         // `e' == e`: the same object first (no annotation at the head), then `Expr.eqv`
-        if e2.as_obj().ptr_eq(e.as_obj()) || calls::eqv(e2, e) {
+        if e2.as_obj().ptr_eq(e.as_obj()) || slean_leanobj::expr_eq::expr_eqv(e2, e) {
             return e;
         }
         e = e2;
@@ -545,7 +545,7 @@ pub fn get_forall_arity(e: Expr) -> Nat {
                     e = head_beta_u(&e);
                 } else {
                     let e2 = cleanup_annotations_u(&e);
-                    if calls::eqv(&e, &e2) {
+                    if slean_leanobj::expr_eq::expr_eqv(&e, &e2) {
                         return nat(n);
                     }
                     e = e2;

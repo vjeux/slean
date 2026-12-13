@@ -1228,7 +1228,7 @@ pub fn visit_cases(
                         let p = at(&params, num_params + i);
                         let field = match index_args
                             .iter()
-                            .position(|x| lean_calls::lean::expr::eqv(x, &p))
+                            .position(|x| slean_leanobj::expr_eq::expr_eqv(x, &p))
                         {
                             Some(j) => at(outer, num_params + 1 + j),
                             None => {

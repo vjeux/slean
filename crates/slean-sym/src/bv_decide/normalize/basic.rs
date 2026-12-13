@@ -355,7 +355,7 @@ pub(crate) fn map_hyps(
             close_target(m, new_hyp.value().clone())?;
             return Ok(true);
         }
-        if !lean_calls::lean::expr::eqv(hyp.r#type(), new_hyp.r#type()) {
+        if !slean_leanobj::expr_eq::expr_eqv(hyp.r#type(), new_hyp.r#type()) {
             let (a, b) = (hyp.r#type().clone(), new_hyp.r#type().clone());
             slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
                 MessageData::compose(
@@ -670,7 +670,7 @@ pub fn flat_map_hyps(
             })
         };
         if res.len() == 1 {
-            if !lean_calls::lean::expr::eqv(res[0].r#type(), hyp.r#type()) {
+            if !slean_leanobj::expr_eq::expr_eqv(res[0].r#type(), hyp.r#type()) {
                 trace_change(m, &res[0])?;
                 m.state().update(|s| s.with_did_change(true));
             }
@@ -942,7 +942,7 @@ pub fn inst_to_message_data_hyp_source() -> Obj {
 /// `instBEqHyp._lam_0`: hypotheses are equal when their types are.
 pub fn beq_hyp(lhs: &Obj, rhs: &Obj) -> u8 {
     let (lhs, rhs) = (Hyp::cast_ref(lhs), Hyp::cast_ref(rhs));
-    lean_calls::lean::expr::eqv(lhs.r#type(), rhs.r#type()) as u8
+    slean_leanobj::expr_eq::expr_eqv(lhs.r#type(), rhs.r#type()) as u8
 }
 
 /// `instance : BEq Hyp`.

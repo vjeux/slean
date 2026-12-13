@@ -291,7 +291,7 @@ pub fn get_parent_proj_arg(m: &mut MetaM<'_>, e: &Expr) -> Result<LOption<Expr>>
 struct ExprKey(Expr);
 impl PartialEq for ExprKey {
     fn eq(&self, o: &Self) -> bool {
-        lean_calls::lean::expr::eqv(&self.0, &o.0)
+        slean_leanobj::expr_eq::expr_eqv(&self.0, &o.0)
     }
 }
 impl Eq for ExprKey {}

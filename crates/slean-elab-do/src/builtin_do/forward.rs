@@ -265,7 +265,7 @@ pub fn validate_forwarder(
                 }
                 let app_arg_inst =
                     slean_meta::basic::MetaOps::instantiate_mvars(m, app_arg.clone());
-                if lean_calls::lean::expr::eqv(&app_arg_inst, &fw) {
+                if slean_leanobj::expr_eq::expr_eqv(&app_arg_inst, &fw) {
                     continue;
                 }
                 if let Some(ty) = ama2(m, app_arg_inst)? {

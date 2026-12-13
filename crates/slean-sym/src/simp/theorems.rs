@@ -173,7 +173,7 @@ fn is_perm_aux(a: &Expr, b: &Expr, offset: u64, fwd: &mut Vec<Option<u64>>) -> R
             is_perm_aux(b1, b2, offset + 1, fwd)
         }
         _ => {
-            if lean_calls::lean::expr::eqv(a, b) {
+            if slean_leanobj::expr_eq::expr_eqv(a, b) {
                 Ok(())
             } else {
                 Err(())
@@ -384,7 +384,7 @@ pub fn entry_mk_theorem_from_expr(m: &mut MetaM<'_>, e: Expr) -> Res<Theorem> {
 /// `instBEqTheorem._lam_0 thm₁ thm₂`.
 pub fn entry_inst_beq_theorem_lam_0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> u8 {
     use lean_obj::Value;
-    u8::from(lean_calls::lean::expr::eqv(
+    u8::from(slean_leanobj::expr_eq::expr_eqv(
         Theorem::cast_ref(a).expr(),
         Theorem::cast_ref(b).expr(),
     ))
@@ -441,7 +441,7 @@ fn is_unfold_eqn(m: &mut MetaM<'_>, decl_name: &Name, eqn: &Name) -> Res<bool> {
             && lhs_args
                 .iter()
                 .zip(xs)
-                .all(|(a, x)| lean_calls::lean::expr::eqv(a, x));
+                .all(|(a, x)| slean_leanobj::expr_eq::expr_eqv(a, x));
         Ok(slean_data::vocab::expr::is_const_of(&f, decl_name) && same_args)
     })
 }

@@ -1496,7 +1496,10 @@ pub fn eval_instantiate_collect_thms(
         let ty2 = ty.clone();
         let anchor = lift_grind_m(t, move |g| slean_grind::anchor::get_anchor(g, ty2))?;
         if slean_grind::anchor::anchor_ref_matches(anchor_ref, anchor) {
-            if !found.iter().any(|f| lean_calls::lean::expr::eqv(f, &ty)) {
+            if !found
+                .iter()
+                .any(|f| slean_leanobj::expr_eq::expr_eqv(f, &ty))
+            {
                 log_theorem_anchor(term(t), thm.proof().clone())?;
                 found.push(ty);
             }

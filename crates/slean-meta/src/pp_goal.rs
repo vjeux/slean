@@ -192,7 +192,10 @@ pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {
             match value {
                 None => {
                     let ty = m.instantiate_mvars(ty);
-                    if prev_type.as_ref().is_none_or(|p| lc::expr::eqv(p, &ty)) {
+                    if prev_type
+                        .as_ref()
+                        .is_none_or(|p| slean_leanobj::expr_eq::expr_eqv(p, &ty))
+                    {
                         var_names.insert(0, var_name);
                         prev_type = Some(ty);
                     } else {

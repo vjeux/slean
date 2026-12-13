@@ -546,7 +546,7 @@ fn simp_target(m: &mut GrindMH<'_>, goal: GoalT) -> Res<GoalT> {
         let target =
             lean_calls::lean::meta::tactic::util::get_type(grind_meta(m), goal.mvar_id().clone())?;
         let r = crate::simp::simp_core(m, target.clone())?;
-        if lean_calls::lean::expr::eqv(r.expr(), &target) {
+        if slean_leanobj::expr_eq::expr_eqv(r.expr(), &target) {
             return Ok(goal);
         }
         let mm = grind_meta(m);

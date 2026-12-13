@@ -640,7 +640,7 @@ fn eval_expr_cmds(
         for x in &xs {
             let x_ty = lean_calls::lean::meta::basic::infer_type(t.inner_mut(), x.clone())?;
             let x_ty = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(t, x_ty)?;
-            rec_args.push(lean_calls::lean::expr::eqv(&x_ty, ty2));
+            rec_args.push(slean_leanobj::expr_eq::expr_eqv(&x_ty, ty2));
         }
         // the `foldrM`: the last argument innermost
         for idx in (0..xs.len()).rev() {
@@ -839,7 +839,7 @@ fn eval_expr_cmds(
             ),
         ],
     );
-    let canonical = lean_calls::lean::expr::eqv(ty, ty2);
+    let canonical = slean_leanobj::expr_eq::expr_eqv(ty, ty2);
     let inst_id = Syntax::from_obj(
         lean_calls::init::meta::defs::mk_ident_from(cmd_ref, inst_name, canonical).into_obj(),
     );

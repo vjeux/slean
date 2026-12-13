@@ -8,7 +8,6 @@
 
 use crate::basic::MetaOps;
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_containers::hash_map::raw;
 use lean_containers::key::KeyOps;
 use lean_obj::{Obj, Value};
@@ -123,7 +122,7 @@ pub fn mk_key(m: &mut MetaCanonM<'_>, e: &Expr) -> R<u64> {
         }
         ExprView::Mvar { .. } => {
             let e_new = meta(m).instantiate_mvars(e.clone());
-            if lc::expr::eqv(&e_new, e) {
+            if slean_leanobj::expr_eq::expr_eqv(&e_new, e) {
                 return Ok(e.hash());
             }
             mk_key(m, &e_new)?
@@ -136,7 +135,7 @@ pub fn mk_key(m: &mut MetaCanonM<'_>, e: &Expr) -> R<u64> {
             let f = e.get_app_fn().clone();
             if f.is_mvar() {
                 let e_new = meta(m).instantiate_mvars(e.clone());
-                if !lc::expr::eqv(&e_new, e) {
+                if !slean_leanobj::expr_eq::expr_eqv(&e_new, e) {
                     return mk_key(m, &e_new);
                 }
             }

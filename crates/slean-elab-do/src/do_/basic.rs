@@ -714,7 +714,7 @@ pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e:
             let ops = ops(m);
             // First try to contract `e >>= pure` into `e`.
             if let Some(pure_arg) = is_pure_app_q(&ops, body_p.clone()) {
-                if lean_calls::lean::expr::eqv(&pure_arg, &x_fvar) {
+                if slean_leanobj::expr_eq::expr_eqv(&pure_arg, &x_fvar) {
                     let body_pp = mk_pure_app(m, e_result_ty.clone(), x_fvar.clone())?;
                     if dm::with_new_mctx_depth(m, false, |m| is_def_eq(m, body_p.clone(), body_pp))?
                     {
@@ -1631,7 +1631,7 @@ pub fn extract_monad_info_extract_q(
             return Ok(r);
         }
         let type_new = slean_meta::whnf::exports::whnf_core(m.inner_mut(), ty.clone())?;
-        if !lean_calls::lean::expr::eqv(&type_new, &ty) {
+        if !slean_leanobj::expr_eq::expr_eqv(&type_new, &ty) {
             ty = type_new;
             continue;
         }

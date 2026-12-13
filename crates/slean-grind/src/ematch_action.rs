@@ -161,7 +161,7 @@ fn mk_instantiate_tactic(
                 let ty = grind_meta(m).infer_type(thm.proof().clone())?;
                 let anchor = crate::anchor::get_anchor(m, ty.clone())?;
                 if entries.iter().any(|entry| {
-                    entry.anchor() == anchor && !lean_calls::lean::expr::eqv(entry.e(), &ty)
+                    entry.anchor() == anchor && !slean_leanobj::expr_eq::expr_eqv(entry.e(), &ty)
                 }) {
                     let msg = slean_core::m!(
                         "anchor `#",

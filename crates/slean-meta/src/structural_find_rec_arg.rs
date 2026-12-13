@@ -106,7 +106,7 @@ fn of_nat(n: usize) -> MessageData {
 }
 
 fn eqv(a: &Expr, b: &Expr) -> bool {
-    lean_calls::lean::expr::eqv(a, b)
+    slean_leanobj::expr_eq::expr_eqv(a, b)
 }
 
 fn group_msg(g: &IndGroupInst) -> MessageData {

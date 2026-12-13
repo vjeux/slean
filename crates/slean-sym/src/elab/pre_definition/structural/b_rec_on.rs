@@ -106,7 +106,7 @@ pub(crate) fn get_app(e: &Expr) -> (Expr, Vec<Expr>) {
 }
 
 fn eqv(a: &Expr, b: &Expr) -> bool {
-    lean_calls::lean::expr::eqv(a, b)
+    slean_leanobj::expr_eq::expr_eqv(a, b)
 }
 
 fn name_eq(a: &Name, b: &Name) -> bool {

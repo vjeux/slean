@@ -717,7 +717,7 @@ pub fn is_erased_compatible(m: &mut CompilerM<'_>, ty: &Expr, pred_vars: Vec<boo
 /// `eqvTypes a b`: LCNF type equivalence up to head beta, metadata and level equivalence.
 pub fn eqv_types(a: &Expr, b: &Expr) -> bool {
     use lean_types::lean::expr::ExprView as V;
-    let beq = |x: &Expr, y: &Expr| lean_calls::lean::expr::eqv(x, y);
+    let beq = |x: &Expr, y: &Expr| slean_leanobj::expr_eq::expr_eqv(x, y);
     if beq(a, b) {
         return true;
     }

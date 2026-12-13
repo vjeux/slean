@@ -172,7 +172,7 @@ fn const_unfold_act(
             && args
                 .iter()
                 .zip(xs.iter())
-                .all(|(a, x)| lean_calls::lean::expr::eqv(a, x));
+                .all(|(a, x)| slean_leanobj::expr_eq::expr_eqv(a, x));
         if !same {
             return unexpected_unfold_type(m, &info_ty);
         }

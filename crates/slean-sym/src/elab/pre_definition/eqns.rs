@@ -1137,7 +1137,7 @@ pub fn split_match_q(
             );
             let env = m.env().clone();
             let found = find_match_to_split_q(deep, &env, &target, &names, &|x| {
-                bad.iter().any(|b| lean_calls::lean::expr::eqv(b, x))
+                bad.iter().any(|b| slean_leanobj::expr_eq::expr_eqv(b, x))
             });
             let Some(e) = found else {
                 let g = mvar_id.clone();

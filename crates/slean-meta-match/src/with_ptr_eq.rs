@@ -49,7 +49,7 @@ fn const_name(n: &Name) -> MessageData {
 
 /// `throwUnsupported type reason`.
 fn throw_unsupported<T>(m: &mut MetaM<'_>, cx: &Cx, ty: &Expr, reason: MessageData) -> R<T> {
-    let subject = if cx.field_q.is_none() && lean_calls::lean::expr::eqv(ty, &cx.root_type) {
+    let subject = if cx.field_q.is_none() && slean_leanobj::expr_eq::expr_eqv(ty, &cx.root_type) {
         m!("values of this type")
     } else {
         m!("it contains values of type", indent_expr(ty), "\nwhich")

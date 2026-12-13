@@ -459,7 +459,7 @@ impl Dep<'_> {
                 if let ExprView::Mvar { mvar_id } = f.view() {
                     let e2 = self.instantiate_mvars(st, e.clone());
                     let f2 = crate::vocab::expr::get_app_fn(&e2);
-                    if !lean_calls::lean::expr::eqv(&f2, &f) {
+                    if !slean_leanobj::expr_eq::expr_eqv(&f2, &f) {
                         self.visit_main(st, &e2)
                     } else if self.pm(mvar_id) {
                         true
@@ -918,7 +918,7 @@ pub mod local_instance_insts {
     /// `instBEqLocalInstance._lam_0 i₁ i₂` (the export: untyped, a `Bool` scalar).
     pub fn beq_lam_0(a: &Obj, b: &Obj) -> u8 {
         let (a, b) = (LocalInstance::cast_ref(a), LocalInstance::cast_ref(b));
-        lean_calls::lean::expr::eqv(a.fvar(), b.fvar()) as u8
+        slean_leanobj::expr_eq::expr_eqv(a.fvar(), b.fvar()) as u8
     }
     /// `instHashableLocalInstance._lam_0 i` (the export: untyped).
     pub fn hash_lam_0(i: &Obj) -> u64 {

@@ -12,7 +12,6 @@ use lean_calls::lean::aux_recursor as aux_calls;
 use lean_calls::lean::declaration_range as range_calls;
 use lean_calls::lean::elab::info_tree::main as info_main;
 use lean_calls::lean::env_extension as ext_calls;
-use lean_calls::lean::expr as expr_calls;
 use lean_calls::lean::proj_fns as proj_calls;
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::closure::Closure;
@@ -91,7 +90,10 @@ fn for_each_visit(
 ) {
     let h = slean_data::vocab::expr::hash(e);
     let bucket = cache.entry(h).or_default();
-    if bucket.iter().any(|x| expr_calls::eqv(x, e)) {
+    if bucket
+        .iter()
+        .any(|x| slean_leanobj::expr_eq::expr_eqv(x, e))
+    {
         return;
     }
     bucket.push(e.clone());
@@ -203,7 +205,7 @@ pub fn is_instance_projection_info_for(
     if !is_instance_projection(m, e1.clone())? || is_instance_projection(m, e2.clone())? {
         return Ok(false);
     }
-    Ok(expr_calls::eqv(
+    Ok(slean_leanobj::expr_eq::expr_eqv(
         &slean_data::vocab::expr::get_app_fn_prime(&e1),
         &slean_data::vocab::expr::get_app_fn_prime(&e2),
     ))

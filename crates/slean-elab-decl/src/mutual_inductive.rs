@@ -866,7 +866,9 @@ pub fn is_prop_candidate(
                                 args.into_iter().next().expect("a free variable"),
                             );
                             let x = slean_data::vocab::expr::mk_fvar(id);
-                            let found = fvars.iter().any(|f| lean_calls::lean::expr::eqv(f, &x));
+                            let found = fvars
+                                .iter()
+                                .any(|f| slean_leanobj::expr_eq::expr_eqv(f, &x));
                             Obj::boxed(found as usize)
                         });
                         !slean_data::vocab::expr2::has_any_fvar(field_ty, p.into_obj())
@@ -3207,7 +3209,10 @@ fn for_each_where(
                 .checked
                 .entry(slean_data::vocab::expr::hash(e))
                 .or_default();
-            if !bucket.iter().any(|x| lean_calls::lean::expr::eqv(x, e)) {
+            if !bucket
+                .iter()
+                .any(|x| slean_leanobj::expr_eq::expr_eqv(x, e))
+            {
                 bucket.push(e.clone());
                 f(m, e)?;
                 if stop {
@@ -3292,7 +3297,7 @@ pub fn compute_fixed_index_bit_mask(
             };
             for i in np..ar {
                 let fixed = i < xs.len()
-                    && lean_calls::lean::expr::eqv(
+                    && slean_leanobj::expr_eq::expr_eqv(
                         &get_bang(&xs, i, default_expr),
                         &get_bang(&type_args, i, default_expr),
                     );
@@ -3308,7 +3313,8 @@ pub fn compute_fixed_index_bit_mask(
                 let ifv = ind_fvars.clone();
                 let cond = move |e: &Expr| {
                     let head = slean_data::vocab::expr::get_app_fn(e);
-                    ifv.iter().any(|f| lean_calls::lean::expr::eqv(&head, f))
+                    ifv.iter()
+                        .any(|f| slean_leanobj::expr_eq::expr_eqv(&head, f))
                 };
                 let (mask, type_args) = (mask.clone(), type_args.clone());
                 let mut visit = move |_m: &mut MetaM<'_>, e: &Expr| -> R<()> {
@@ -3322,7 +3328,7 @@ pub fn compute_fixed_index_bit_mask(
                     for i in np..e_args.len() {
                         if i >= type_args.len() {
                             reset(i);
-                        } else if !lean_calls::lean::expr::eqv(
+                        } else if !slean_leanobj::expr_eq::expr_eqv(
                             &get_bang(&e_args, i, default_expr),
                             &get_bang(&type_args, i, default_expr),
                         ) {
@@ -3467,7 +3473,10 @@ pub(crate) fn elab_param_info_updates(
                 false,
                 false,
             )?;
-            if !params.iter().any(|p| lean_calls::lean::expr::eqv(p, &e)) {
+            if !params
+                .iter()
+                .any(|p| slean_leanobj::expr_eq::expr_eqv(p, &e))
+            {
                 use lean_types::init::data::format::basic::{Format, FormatApi};
                 let msg = cat(
                     text(
@@ -3664,7 +3673,10 @@ fn epiu_inner(
             let id = Syntax::from_obj(caps[7].clone());
             let e = Expr::from_obj(caps[8].clone());
             let params = LArray::<Expr>::from_obj(ctx.get(4).cloned().expect("context"));
-            if !params.iter().any(|p| lean_calls::lean::expr::eqv(p, &e)) {
+            if !params
+                .iter()
+                .any(|p| slean_leanobj::expr_eq::expr_eqv(p, &e))
+            {
                 use lean_types::init::data::format::basic::{Format, FormatApi};
                 let msg = cat(
                     text(

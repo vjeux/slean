@@ -36,7 +36,7 @@ fn fvar_id(e: &Expr) -> FVarId {
 }
 
 fn expr_eq(a: &Expr, b: &Expr) -> bool {
-    lean_calls::lean::expr::eqv(a, b)
+    slean_leanobj::expr_eq::expr_eqv(a, b)
 }
 
 /// `prettyParam xs i`: the `i`th parameter, or `#i+1` when its name is inaccessible.

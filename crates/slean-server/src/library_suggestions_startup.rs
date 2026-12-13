@@ -251,7 +251,8 @@ pub fn attr_validate(m: &mut CoreM<'_>, decl_name: Obj) -> CoreResult<Obj> {
         name(&["Lean", "LibrarySuggestions", "Selector"]),
         lean_types::List::from_vec(Vec::new()),
     );
-    if !lean_calls::lean::expr::eqv(&slean_data::vocab::declaration::ci_type(&info), &selector) {
+    if !slean_leanobj::expr_eq::expr_eqv(&slean_data::vocab::declaration::ci_type(&info), &selector)
+    {
         let msg = slean_core::m!(
             "declaration '",
             slean_data::vocab::message::message_of_name(decl_name.clone()),

@@ -459,7 +459,7 @@ fn ctor_case(
     for x in &xs {
         let t = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), x.clone())?;
         let t = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, t)?;
-        rec_args.push(lean_calls::lean::expr::eqv(&t, ty_prime));
+        rec_args.push(slean_leanobj::expr_eq::expr_eqv(&t, ty_prime));
     }
     // `foldrM` over `((range xs.size).zip recArgs).zip (vs.zip es)`.
     for idx in (0..xs.len()).rev() {
@@ -685,7 +685,7 @@ fn ensure_eval_term_cmd(
         let inst_id = lean_calls::init::meta::defs::mk_ident_from(
             &cmd_ref,
             inst_name,
-            lean_calls::lean::expr::eqv(&ty, &ty_prime),
+            slean_leanobj::expr_eq::expr_eqv(&ty, &ty_prime),
         )
         .raw()
         .clone();

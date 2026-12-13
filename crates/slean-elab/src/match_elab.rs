@@ -803,7 +803,7 @@ fn msg_of_exprs(xs: &LArray<Expr>) -> MessageData {
 }
 
 fn expr_eqv(a: &Expr, b: &Expr) -> bool {
-    lean_calls::lean::expr::eqv(a, b)
+    slean_leanobj::expr_eq::expr_eqv(a, b)
 }
 
 fn is_fvar(e: &Expr) -> bool {
@@ -4210,7 +4210,10 @@ pub fn mk_pattern_ref_map(e: Expr) -> Obj {
                 .checked
                 .entry(slean_data::vocab::expr::hash(e))
                 .or_default();
-            if !bucket.iter().any(|x| lean_calls::lean::expr::eqv(x, e)) {
+            if !bucket
+                .iter()
+                .any(|x| slean_leanobj::expr_eq::expr_eqv(x, e))
+            {
                 bucket.push(e.clone());
                 if let Some(p) = slean_data::vocab::expr3::pattern_with_ref_q(e).get() {
                     let map = std::mem::replace(&mut st.map, ExprMap::empty());

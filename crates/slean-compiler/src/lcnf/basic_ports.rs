@@ -1911,7 +1911,6 @@ pub mod entries {
     /// `eqImp c₁ c₂` (`Code.beq`): pointer equality first, then structurally, with Lean's `==` on
     /// each field (`Expr.eqv` for expressions, the derived instances for declarations).
     pub fn eq_imp(pu: Purity, c1: &Code, c2: &Code) -> bool {
-        use lean_calls::lean::expr::eqv;
         if same(c1, c2) {
             return true;
         }
@@ -1942,7 +1941,9 @@ pub mod entries {
                 },
             ) => j1.key_eq(j2) && args_eq(as1, as2),
             (CodeView::Return { fvar_id: r1 }, CodeView::Return { fvar_id: r2 }) => r1.key_eq(r2),
-            (CodeView::Unreach { r#type: t1 }, CodeView::Unreach { r#type: t2 }) => eqv(t1, t2),
+            (CodeView::Unreach { r#type: t1 }, CodeView::Unreach { r#type: t2 }) => {
+                slean_leanobj::expr_eq::expr_eqv(t1, t2)
+            }
             (
                 CodeView::Oset {
                     fvar_id: v1,
@@ -1998,7 +1999,7 @@ pub mod entries {
                     && i1 == i2
                     && o1 == o2
                     && y1.key_eq(y2)
-                    && eqv(t1, t2)
+                    && slean_leanobj::expr_eq::expr_eqv(t1, t2)
                     && eq_imp(pu, k1, k2)
             }
             (
@@ -2072,13 +2073,13 @@ pub mod entries {
             && arrays_eq(d1.params(), d2.params(), |x, y| {
                 crate::derived::lean_compiler_lcnf_inst_beq_param_beq(p, x, y)
             })
-            && lean_calls::lean::expr::eqv(d1.r#type(), d2.r#type())
+            && slean_leanobj::expr_eq::expr_eqv(d1.r#type(), d2.r#type())
             && eq_imp(pu, d1.value(), d2.value())
     }
 
     /// `eqCases c₁ c₂`.
     pub fn eq_cases(pu: Purity, c1: &Cases, c2: &Cases) -> bool {
-        lean_calls::lean::expr::eqv(c1.result_type(), c2.result_type())
+        slean_leanobj::expr_eq::expr_eqv(c1.result_type(), c2.result_type())
             && c1.discr().key_eq(c2.discr())
             && c1.type_name().key_eq(c2.type_name())
             && arrays_eq(c1.alts(), c2.alts(), |a, b| eq_alt(pu, a, b))

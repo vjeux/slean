@@ -128,7 +128,7 @@ impl Op {
 
     /// The derived `BEq Op`: the widths, by `Expr` equality.
     fn beq(&self, o: &Op) -> bool {
-        lean_calls::lean::expr::eqv(&self.w, &o.w)
+        slean_leanobj::expr_eq::expr_eqv(&self.w, &o.w)
     }
 
     /// `toMessageData op` (`m!"{toExpr op}"`).
@@ -148,7 +148,7 @@ impl VarState {
         if let Some(i) = self
             .exprs
             .iter()
-            .position(|x| lean_calls::lean::expr::eqv(x, e))
+            .position(|x| slean_leanobj::expr_eq::expr_eqv(x, e))
         {
             return i;
         }
@@ -341,7 +341,7 @@ fn canonicalize_body(d: &mut SimpM<'_>, p: &Expr, lhs: &Expr, rhs: &Expr) -> Res
     let r_new = merge(&op, common_expr, r_new).unwrap_or_else(|| op.neutral_element());
     let old_expr = app(p.clone(), &[lhs, rhs]);
     let new_expr = app(p.clone(), &[&l_new, &r_new]);
-    if lean_calls::lean::expr::eqv(&old_expr, &new_expr) {
+    if slean_leanobj::expr_eq::expr_eqv(&old_expr, &new_expr) {
         return Ok(rfl());
     }
     let proof = prove_equality_by_ac(d.meta_m_mut(), &old_expr, &new_expr)?;

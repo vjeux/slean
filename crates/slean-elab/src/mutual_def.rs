@@ -400,7 +400,9 @@ pub fn type_has_rec_fun(
         let e = Expr::cast_ref(&args[0]);
         let hit = match e.view() {
             ExprView::Fvar { fvar_id } => {
-                fun_fvars.iter().any(|f| lean_calls::lean::expr::eqv(f, e))
+                fun_fvars
+                    .iter()
+                    .any(|f| slean_leanobj::expr_eq::expr_eqv(f, e))
                     || let_recs_to_lift
                         .iter()
                         .any(|t| fvar_id_beq(t.fvar_id(), fvar_id))

@@ -6,7 +6,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use slean_core::rt::views::*;
 use slean_leanobj::fx::FxHashMap;
@@ -23,7 +22,8 @@ struct EqvKey(Expr);
 
 impl PartialEq for EqvKey {
     fn eq(&self, o: &Self) -> bool {
-        self.0.as_obj().addr() == o.0.as_obj().addr() || lc::expr::eqv(&self.0, &o.0)
+        self.0.as_obj().addr() == o.0.as_obj().addr()
+            || slean_leanobj::expr_eq::expr_eqv(&self.0, &o.0)
     }
 }
 impl Eq for EqvKey {}

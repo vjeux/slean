@@ -29,7 +29,7 @@ impl Cache {
     fn contains(&self, e: &Expr) -> bool {
         self.map
             .get(&e.hash())
-            .is_some_and(|v| v.iter().any(|x| lc::expr::eqv(x, e)))
+            .is_some_and(|v| v.iter().any(|x| slean_leanobj::expr_eq::expr_eqv(x, e)))
     }
     fn insert(&mut self, e: Expr) {
         self.map.entry(e.hash()).or_default().push(e);
@@ -167,7 +167,10 @@ pub fn set_mvar_user_names_at(m: &mut MetaM<'_>, e: &Expr, is_target: &[Expr]) -
                 let ExprView::Mvar { mvar_id } = arg.view() else {
                     continue;
                 };
-                if !is_target.iter().any(|t| lc::expr::eqv(t, arg)) {
+                if !is_target
+                    .iter()
+                    .any(|t| slean_leanobj::expr_eq::expr_eqv(t, arg))
+                {
                     continue;
                 }
                 let mvar_id = mvar_id.clone();

@@ -325,7 +325,11 @@ pub fn add_projections(
         }
         let overrides = Overrides::from_obj(info.param_info_overrides().clone());
         let bad: Option<(Syntax, Expr)> = overrides.fold(None, |acc, p, v| {
-            if acc.is_none() && !params.iter().any(|q| lean_calls::lean::expr::eqv(q, p)) {
+            if acc.is_none()
+                && !params
+                    .iter()
+                    .any(|q| slean_leanobj::expr_eq::expr_eqv(q, p))
+            {
                 Some((v.fst().clone(), p.clone()))
             } else {
                 acc
@@ -990,7 +994,7 @@ fn reduce_field_projs_post(
     let Some(major) = args.get(np).cloned() else {
         return Ok(cont());
     };
-    let major = if zeta_delta && lean_calls::lean::expr::eqv(&major, info.fvar()) {
+    let major = if zeta_delta && slean_leanobj::expr_eq::expr_eqv(&major, info.fvar()) {
         let id = slean_data::vocab::expr::fvar_id_bang(&major);
         match slean_meta::meta_basic::exports::fvar_id_get_value_q(m, id, false)?
             .get()
@@ -4006,7 +4010,7 @@ fn with_parents_go(
         slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
         let parent_type = lean_calls::lean::meta::basic::whnf(m.inner_mut(), parent_type)?;
         let head = slean_data::vocab::expr::get_app_fn(&parent_type);
-        if lean_calls::lean::expr::eqv(&head, ind_fvar) {
+        if slean_leanobj::expr_eq::expr_eqv(&head, ind_fvar) {
             let msg = {
                 use lean_types::init::data::format::basic::{Format, FormatApi};
                 slean_data::vocab::message::message_of_format(Format::text(LString::new(
@@ -4018,7 +4022,7 @@ fn with_parents_go(
         }
         if rs
             .iter()
-            .any(|r| lean_calls::lean::expr::eqv(r.ind_f_var(), &head))
+            .any(|r| slean_leanobj::expr_eq::expr_eqv(r.ind_f_var(), &head))
         {
             return throw_error(
                 m,

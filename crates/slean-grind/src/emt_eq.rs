@@ -109,7 +109,7 @@ fn preprocess_match_congr_eq_type(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
                 for i in start..stop {
                     if args
                         .get(i)
-                        .is_some_and(|x| lean_calls::lean::expr::eqv(&l, x))
+                        .is_some_and(|x| slean_leanobj::expr_eq::expr_eqv(&l, x))
                     {
                         let us = const_levels(&f);
                         args[i] =
@@ -122,7 +122,7 @@ fn preprocess_match_congr_eq_type(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
                 for i in start..stop {
                     if args
                         .get(i)
-                        .is_some_and(|x| lean_calls::lean::expr::eqv(&l, x))
+                        .is_some_and(|x| slean_leanobj::expr_eq::expr_eqv(&l, x))
                     {
                         let us = const_levels(&f);
                         args[i] = crate::e_match_theorem::mk_gen_heq_pattern(
@@ -590,7 +590,7 @@ pub fn detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
             let lean_types::lean::expr::ExprView::Fvar { fvar_id } = lhs.view() else {
                 return None;
             };
-            if !hs.iter().any(|h| lean_calls::lean::expr::eqv(h, lhs)) {
+            if !hs.iter().any(|h| slean_leanobj::expr_eq::expr_eqv(h, lhs)) {
                 return None;
             }
             if slean_data::vocab::expr2::contains_fvar(rhs, fvar_id) {
@@ -640,7 +640,7 @@ pub fn detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
             return Ok(ty0);
         }
         let result_type2 = fvs::apply(s, &result_type);
-        if lean_calls::lean::expr::eqv(&result_type2, &result_type) {
+        if slean_leanobj::expr_eq::expr_eqv(&result_type2, &result_type) {
             return Ok(ty0);
         }
         slean_meta::binding::mk_forall_fvars(

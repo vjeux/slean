@@ -54,7 +54,7 @@ pub fn is_prop_former_type_quick(e: &Expr) -> bool {
 }
 
 fn beq(a: &Expr, b: &Expr) -> bool {
-    lean_calls::lean::expr::eqv(a, b)
+    slean_leanobj::expr_eq::expr_eqv(a, b)
 }
 
 fn head_beta(e: &Expr) -> Expr {

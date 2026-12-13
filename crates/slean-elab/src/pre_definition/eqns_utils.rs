@@ -188,7 +188,7 @@ pub fn whnf_reducible_lhs_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LO
             return Ok(LOption::none());
         };
         let lhs2 = whnf_aux(m, lhs.clone())?;
-        if lean_calls::lean::expr::eqv(&lhs2, &lhs) {
+        if slean_leanobj::expr_eq::expr_eqv(&lhs2, &lhs) {
             return Ok(LOption::none());
         }
         let eq = slean_meta::app_builder::exports::mk_eq(m, lhs2, rhs)?;

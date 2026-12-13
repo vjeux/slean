@@ -532,7 +532,7 @@ fn check_uf_body(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
         }
         match find_conflict_with(&fun_model, fun_pattern, &args, &value) {
             Some(conflict) => {
-                if lean_calls::lean::expr::eqv(&fun_expr, &conflict) {
+                if slean_leanobj::expr_eq::expr_eqv(&fun_expr, &conflict) {
                     let msg = lean_calls::init::util::mk_panic_message_with_decl(
                         &LString::new("Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function"),
                         &LString::new("Lean.Meta.Tactic.BVDecide.Cegar.checkUf"),

@@ -244,7 +244,10 @@ pub fn compact_relation(
         return (Vec::new(), as_ps, Vec::new());
     };
     let b = b.clone();
-    match as_ps.iter().position(|(_, p)| lc::expr::eqv(p, &b)) {
+    match as_ps
+        .iter()
+        .position(|(_, p)| slean_leanobj::expr_eq::expr_eqv(p, &b))
+    {
         None => {
             let (mut bs2, as_ps2, subst) = compact_relation(rest.to_vec(), as_ps);
             bs2.insert(0, Some(b));

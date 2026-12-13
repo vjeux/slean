@@ -127,7 +127,7 @@ pub fn expr_diff_is_empty(d: &ExprDiff) -> bool {
 }
 
 fn eqv(a: &Expr, b: &Expr) -> bool {
-    expr_calls::eqv(a, b)
+    slean_leanobj::expr_eq::expr_eqv(a, b)
 }
 
 /// `e.withApp Prod.mk`: the head and the arguments.

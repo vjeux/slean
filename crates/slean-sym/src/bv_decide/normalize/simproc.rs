@@ -252,7 +252,7 @@ fn app(f: Expr, args: &[&Expr]) -> Expr {
 
 /// `a == b` on expressions (`Expr.eqv`).
 fn eqv(a: &Expr, b: &Expr) -> bool {
-    lean_calls::lean::expr::eqv(a, b)
+    slean_leanobj::expr_eq::expr_eqv(a, b)
 }
 
 fn step(e: Expr, proof: Expr) -> R {
