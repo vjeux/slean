@@ -5165,3 +5165,68 @@ pub fn display_stats(
     }
     Ok(())
 }
+
+/// `Environment.dbgFormatAsyncState env` (src/Lean/Environment.lean): the asynchronous context's
+/// declaration prefix, the async constants' names (oldest first) and the names of the private
+/// kernel environment's `map₂`, each rendered as `repr` gives it (`Std.Format.pretty` at the default
+/// width), as the compiled code builds them.
+pub fn dbg_format_async_state(env: LeanEnvironment) -> lean_obj::LString {
+    use lean_calls::init::data::format::basic::{DEF_WIDTH, pretty};
+    use lean_types::init::data::format::basic::Format;
+    use lean_types::lean::environment::{
+        AsyncContextApi as _, KernelEnvironmentApi as _, VisibilityMapApi as _,
+    };
+    let render = |f: Format| -> String {
+        pretty(f, DEF_WIDTH.get(), Nat::from_u64(0), Nat::from_u64(0))
+            .as_str()
+            .to_owned()
+    };
+    let names_repr = |names: Vec<Name>| -> String {
+        let list = List::from_vec(names);
+        render(Format::from_obj(list_repr_names(
+            lean_calls::init::meta::defs::NAME_INST_REPR
+                .get()
+                .clone()
+                .into_obj(),
+            list.into_obj(),
+        )))
+    };
+    // `repr (env.asyncCtx?.map (·.declPrefix))`: `Option.repr` at precedence 0.
+    let prefix = match env.async_ctx_q().get() {
+        None => "none".to_owned(),
+        Some(ctx) => render(lean_calls::init::data::repr::add_app_paren(
+            Format::append(
+                Format::text(lean_obj::LString::new("some ")),
+                lean_calls::init::meta::defs::repr_prec(
+                    ctx.decl_prefix().clone(),
+                    &Nat::from_u64(1024),
+                ),
+            ),
+            &Nat::from_u64(0),
+        )),
+    };
+    let mut consts: Vec<Name> = async_consts(&env)
+        .rev_list()
+        .iter()
+        .map(|c| c.const_info().name().clone())
+        .collect();
+    consts.reverse();
+    // `map₂.toList`: the fold's entries, each consed on the front.
+    let map2 =
+        PersistentHashMap::<Name, ConstantInfo>::cast_ref(env.base().private().constants().map2());
+    let mut keys: Vec<Name> = map2.foldl(Vec::new(), |mut v, k, _| {
+        v.push(k.clone());
+        v
+    });
+    keys.reverse();
+    lean_obj::LString::new(&format!(
+        "asyncCtx.declPrefix: {prefix}\nasyncConsts: {}\n  \nbase.private.constants.map₂: {}",
+        names_repr(consts),
+        names_repr(keys)
+    ))
+}
+
+lean_obj::import! {
+    /// `List.repr` (Init's compiled code) with an element `Repr` instance.
+    fn list_repr_names(inst: Obj, l: Obj) -> Obj = "l_List_repr___redArg";
+}

@@ -1022,7 +1022,7 @@ _private.Lean.BuiltinDocAttr.0.Lean.initFn._regBuiltin._private.Lean.BuiltinDocA
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.ctorElim._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.private.elim._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.public.elim._redArg
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.dbgFormatAsyncState
+Lean.Environment.dbgFormatAsyncState = environment::dbg_format_async_state
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.dbgFormatCheckedSyncState
 Lean.Environment.displayStats = environment::display_stats
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.findTask

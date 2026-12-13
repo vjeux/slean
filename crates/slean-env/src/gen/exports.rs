@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a7189eb3688aa627
+//! ports.txt fingerprint: 0a8e2cc7e51e4a09
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1767,7 +1767,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Array_BinSearch, runtime_initialize_Init_Data_Stream, runtime_initialize_Init_System_Promise, runtime_initialize_Init_System_CancelToken, runtime_initialize_Lean_Data_NameTrie, runtime_initialize_Lean_Setup, runtime_initialize_Lean_LocalContext, runtime_initialize_Lean_Util_Path, runtime_initialize_Lean_Util_FindExpr, runtime_initialize_Lean_Util_Profile, runtime_initialize_Lean_Util_InstantiateLevelParams, runtime_initialize_Lean_Util_FoldConsts, runtime_initialize_Lean_PrivateName, runtime_initialize_Lean_LoadDynlib, runtime_initialize_Lean_CompactedRegion, runtime_initialize_Init_Dynamic, runtime_initialize_Init_Data_Slice, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Init_While] meta [];
     forward [
-        l_Lean_Environment_dbgFormatAsyncState(O) -> O; // Lean.Environment.dbgFormatAsyncState def (Object, Void) : Object
     ];
     extern_boxed [
         l_Lean_Kernel_Environment_addDeclCore___boxed = lean_add_decl(O, usize, usize, O borrowed, O borrowed) -> O; // Lean.Kernel.Environment.addDeclCore (boxed, over its extern symbol)
@@ -2924,6 +2923,10 @@ lean_obj::export! {
     port "Lean.Environment.freeRegions" = crate::free_regions::free_regions {
         fn lean_environment_free_regions(x0: lean_types::lean::environment::LeanEnvironment, x1: void) -> eio ();
         boxed l_Lean_Environment_freeRegions___boxed;
+    }
+    port "Lean.Environment.dbgFormatAsyncState" = crate::environment::dbg_format_async_state {
+        fn l_Lean_Environment_dbgFormatAsyncState(x0: lean_types::lean::environment::LeanEnvironment, x1: void) -> lean_obj::LString;
+        boxed l_Lean_Environment_dbgFormatAsyncState___boxed;
     }
     port "Lean.Environment.displayStats" = crate::environment::display_stats {
         fn l_Lean_Environment_displayStats(x0: lean_types::lean::environment::LeanEnvironment, x1: void) -> eio ();
