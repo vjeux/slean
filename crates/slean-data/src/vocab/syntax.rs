@@ -955,28 +955,32 @@ pub fn reprint(stx: Syntax) -> LOption<LString> {
 }
 type Stack = List<Prod<Syntax, Nat>>;
 /// `Syntax.findStack?.go`.
+/// `findStack?.go stack stx`, the stack one vector (outermost first) that a visited child is
+/// pushed onto and popped off again when nothing under it is accepted: whether `stx` or a node
+/// under it is accepted, the path then left in `stack`. Lean prepends to an immutable list; a copy
+/// of the vector per visited child made the search quadratic in the depth (2% of a command of
+/// 600 nested `let`s, whose unused variables linter asks this for each binding).
 fn find_stack_go(
     visit: &Closure,
     accept: &Closure,
-    stack: Vec<(Syntax, usize)>,
+    stack: &mut Vec<(Syntax, usize)>,
     stx: &Syntax,
-) -> Option<Vec<(Syntax, usize)>> {
+) -> bool {
     if accept.apply1(stx.clone().into_obj()).unbox() == Some(1) {
-        let mut st = stack;
-        st.push((stx.clone(), 0));
-        return Some(st);
+        stack.push((stx.clone(), 0));
+        return true;
     }
     for i in 0..num_args(stx) {
         let a = arg(stx, i);
         if visit.apply1(a.clone().into_obj()).unbox() == Some(1) {
-            let mut st = stack.clone();
-            st.push((stx.clone(), i));
-            if let Some(found) = find_stack_go(visit, accept, st, &a) {
-                return Some(found);
+            stack.push((stx.clone(), i));
+            if find_stack_go(visit, accept, stack, &a) {
+                return true;
             }
+            stack.pop();
         }
     }
-    None
+    false
 }
 /// `Syntax.findStack? root visit accept`: the path to an accepted node, innermost first.
 pub fn find_stack_q(root: Syntax, visit: Obj, accept: Obj) -> LOption<Stack> {
@@ -985,14 +989,16 @@ pub fn find_stack_q(root: Syntax, visit: Obj, accept: Obj) -> LOption<Stack> {
     if visit.apply1(root.clone().into_obj()).unbox() != Some(1) {
         return LOption::none();
     }
-    LOption::from_option(find_stack_go(&visit, &accept, Vec::new(), root).map(|st| {
-        List::from_vec(
-            st.into_iter()
-                .rev()
-                .map(|(s, i)| Prod::new(s, Nat::small(i)))
-                .collect(),
-        )
-    }))
+    let mut st = Vec::new();
+    if !find_stack_go(&visit, &accept, &mut st, root) {
+        return LOption::none();
+    }
+    LOption::some(List::from_vec(
+        st.into_iter()
+            .rev()
+            .map(|(s, i)| Prod::new(s, Nat::small(i)))
+            .collect(),
+    ))
 }
 /// `chooseNiceTrailStop trail` (private): the position of the trailing text's first newline, else
 /// its end (`(trail.posOf '\n').offsetBy trail.startPos`).
