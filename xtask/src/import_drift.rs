@@ -369,6 +369,79 @@ fn unboxed<'a>(sigs: &'a HashMap<String, Sig>, symbol: &str) -> Option<&'a Sig> 
 }
 
 /// Whether code under `gates` is compiled for Lean 4.`minor`.
+/// The `slean_version` gates around the `mod` declarations that bring `file` into its crate, from
+/// its own up to the crate root (`src/a/b.rs` is `mod b;` in `src/a.rs` or `src/a/mod.rs`,
+/// `src/a.rs` is `mod a;` in `src/lib.rs` or `src/main.rs`): a module left out of a version's
+/// build (`if_lt_4_37! { pub mod grind; }`) imports nothing there. A module declared through a
+/// `#[path]` is not followed.
+fn module_gates(file: &Path, src: &Path) -> Vec<(bool, u32)> {
+    let mut gates = Vec::new();
+    let mut cur = file.to_path_buf();
+    loop {
+        let Ok(rel) = cur.strip_prefix(src) else {
+            break;
+        };
+        let stem = cur.file_stem().map(|s| s.to_string_lossy().into_owned());
+        let Some(stem) = stem else { break };
+        let dir = cur.parent().map(Path::to_path_buf).unwrap_or_default();
+        if rel.components().count() == 1 && (stem == "lib" || stem == "main") {
+            break;
+        }
+        // The module's name and the files that may declare it.
+        let (name, parents) = if stem == "mod" {
+            let Some(name) = dir.file_name().map(|s| s.to_string_lossy().into_owned()) else {
+                break;
+            };
+            let up = dir.parent().map(Path::to_path_buf).unwrap_or_default();
+            (name, parent_files(&up, src))
+        } else {
+            (stem, parent_files(&dir, src))
+        };
+        let Some((parent, text)) = parents
+            .into_iter()
+            .find_map(|p| std::fs::read_to_string(&p).ok().map(|t| (p, t)))
+        else {
+            break;
+        };
+        if let Some(pos) = mod_decl(&text, &name) {
+            gates.extend(gates_at(&text, pos));
+        }
+        cur = parent;
+    }
+    gates
+}
+
+/// The files that may declare the modules of directory `dir`: `src/lib.rs` and `src/main.rs` for
+/// `src` itself, else `dir.rs` and `dir/mod.rs`.
+fn parent_files(dir: &Path, src: &Path) -> Vec<PathBuf> {
+    if dir == src {
+        vec![src.join("lib.rs"), src.join("main.rs")]
+    } else {
+        vec![dir.with_extension("rs"), dir.join("mod.rs")]
+    }
+}
+
+/// The byte position of `mod name;` in `text` (`pub mod`, `pub(crate) mod` …), if any.
+fn mod_decl(text: &str, name: &str) -> Option<usize> {
+    let mut from = 0;
+    while let Some(off) = text[from..].find("mod ") {
+        let at = from + off;
+        from = at + 4;
+        let word_start = at == 0
+            || !text.as_bytes()[at - 1].is_ascii_alphanumeric() && text.as_bytes()[at - 1] != b'_';
+        if !word_start {
+            continue;
+        }
+        let rest = text[at + 4..].trim_start();
+        if let Some(after) = rest.strip_prefix(name)
+            && after.trim_start().starts_with(';')
+        {
+            return Some(at);
+        }
+    }
+    None
+}
+
 fn compiled_for(gates: &[(bool, u32)], minor: u32) -> bool {
     gates
         .iter()
@@ -418,7 +491,22 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         .par_iter()
         .flat_map_iter(|f| {
             let text = std::fs::read_to_string(f).unwrap_or_default();
-            imports_of(f, &text)
+            let mut imports = imports_of(f, &text);
+            // the gates of the `mod` declarations bringing the file in
+            let krate = f
+                .strip_prefix(root.join("crates"))
+                .ok()
+                .and_then(|r| r.components().next())
+                .map(|c| root.join("crates").join(c.as_os_str()).join("src"));
+            if let Some(src) = krate
+                && !imports.is_empty()
+            {
+                let outer = module_gates(f, &src);
+                for imp in &mut imports {
+                    imp.gates.extend(outer.iter().copied());
+                }
+            }
+            imports
         })
         .collect();
     let mut findings: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -648,5 +736,43 @@ mod parent_tests {
             Some("l_Lean_f___redArg")
         );
         assert_eq!(lambda_parent("l_Lean_f"), None);
+    }
+}
+
+#[cfg(test)]
+mod module_gate_tests {
+    use super::*;
+
+    /// spec 036 FR2: a module left out of a version's build (`if_lt_4_37! { pub mod held; }`)
+    /// gates every file under it, nested modules and `mod.rs` layouts included.
+    #[test]
+    fn module_gates_are_found() {
+        let dir = std::env::temp_dir().join(format!("import-drift-mods-{}", std::process::id()));
+        let src = dir.join("src");
+        let write = |p: &str, t: &str| {
+            let p = src.join(p);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, t).unwrap();
+        };
+        write(
+            "lib.rs",
+            "slean_version::if_lt_4_37! {\n    pub mod held;\n}\npub mod kept;\nslean_version::if_ge_4_37! { mod newer; }\n",
+        );
+        write("held/mod.rs", "pub mod inner;\n");
+        write("held/inner.rs", "");
+        write("kept.rs", "pub(crate) mod deep;\n");
+        write("kept/deep.rs", "");
+        write("newer.rs", "");
+        assert_eq!(
+            module_gates(&src.join("held/inner.rs"), &src),
+            vec![(false, 37)]
+        );
+        assert_eq!(
+            module_gates(&src.join("held/mod.rs"), &src),
+            vec![(false, 37)]
+        );
+        assert_eq!(module_gates(&src.join("kept/deep.rs"), &src), vec![]);
+        assert_eq!(module_gates(&src.join("newer.rs"), &src), vec![(true, 37)]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
