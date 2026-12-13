@@ -349,6 +349,7 @@ pub fn lookup_native(name: &str) -> *mut c_void {
     if p.is_null()
         || LIBM_NATIVES.contains(&name)
         || registered_symbols().read().unwrap().contains_key(name)
+        || in_executable(p as usize)
     {
         return p;
     }
@@ -368,6 +369,64 @@ pub fn lookup_native(name: &str) -> *mut c_void {
         crate::probe::line(&format!("native-refused\t{name}\t{}", file.display()));
     }
     std::ptr::null_mut()
+}
+
+/// Whether `addr` is in the running executable's own mappings (its file's, and the
+/// zero-initialized data that follows them), read once from `/proc/self/maps`. A fast test before
+/// `dladdr`, which scans the executable's whole symbol table (hundreds of thousands of exported
+/// symbols in slean's binary: 6% of `core/interpreter`'s cycles when every native lookup asked
+/// it). Without `/proc` (macOS), always false, and `dladdr` decides.
+fn in_executable(addr: usize) -> bool {
+    static RANGES: std::sync::OnceLock<Vec<(usize, usize)>> = std::sync::OnceLock::new();
+    RANGES
+        .get_or_init(|| {
+            let (Ok(exe), Ok(maps)) = (
+                std::fs::read_link("/proc/self/exe"),
+                std::fs::read_to_string("/proc/self/maps"),
+            ) else {
+                return Vec::new();
+            };
+            executable_ranges(&maps, &exe.to_string_lossy())
+        })
+        .iter()
+        .any(|&(start, end)| start <= addr && addr < end)
+}
+
+/// The address ranges `maps` (`/proc/self/maps`' text) gives the file `exe`, each extended by an
+/// anonymous mapping that starts where it ends (its `.bss`). A file replaced since it was mapped
+/// is named with ` (deleted)` in both.
+fn executable_ranges(maps: &str, exe: &str) -> Vec<(usize, usize)> {
+    let exe = exe.trim_end_matches(" (deleted)");
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    for line in maps.lines() {
+        // `start-end perms offset dev inode` then the path, which may hold spaces.
+        let mut rest = line;
+        let mut fields = Vec::with_capacity(5);
+        for _ in 0..5 {
+            rest = rest.trim_start();
+            let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+            fields.push(&rest[..end]);
+            rest = &rest[end..];
+        }
+        let path = rest.trim().trim_end_matches(" (deleted)");
+        let Some((start, end)) = fields[0].split_once('-').and_then(|(s, e)| {
+            Some((
+                usize::from_str_radix(s, 16).ok()?,
+                usize::from_str_radix(e, 16).ok()?,
+            ))
+        }) else {
+            continue;
+        };
+        if path == exe {
+            out.push((start, end));
+        } else if path.is_empty()
+            && let Some(last) = out.last_mut()
+            && last.1 == start
+        {
+            last.1 = end;
+        }
+    }
+    out
 }
 
 /// `dlopen(name, flags)`: the handle, or `dlerror`'s message.
@@ -504,8 +563,9 @@ fn object_of(addr: *const c_void) -> Option<(PathBuf, usize)> {
 
 /// Whether `addr` is code of an ahead-of-time library slean built (`*.slean.so`).
 pub fn in_aot_library(addr: usize) -> bool {
-    object_of(addr as *const c_void)
-        .is_some_and(|(file, _)| file.as_os_str().as_encoded_bytes().ends_with(b".slean.so"))
+    !in_executable(addr)
+        && object_of(addr as *const c_void)
+            .is_some_and(|(file, _)| file.as_os_str().as_encoded_bytes().ends_with(b".slean.so"))
 }
 
 /// Binds the runtime functions from the running process (the runtime is linked in or was loaded
@@ -979,5 +1039,43 @@ mod native_tests {
             super::lookup_native("slean_fr14_registered_probe") as usize,
             0x1000
         );
+    }
+}
+
+#[cfg(test)]
+mod executable_tests {
+    /// spec 003 FR14 (gap 6): the executable's mappings, its `.bss` included, come from
+    /// `/proc/self/maps` (a path with spaces, a replaced file); other files' and the heap's do not.
+    #[test]
+    fn executable_ranges_cover_its_file_and_bss() {
+        let maps = "\
+55d000000000-55d000001000 r--p 00000000 00:2a 123 /opt/my tc/bin/lean (deleted)
+55d000001000-55d000005000 r-xp 00001000 00:2a 123 /opt/my tc/bin/lean (deleted)
+55d000005000-55d000006000 rw-p 00005000 00:2a 123 /opt/my tc/bin/lean (deleted)
+55d000006000-55d000008000 rw-p 00000000 00:00 0
+55d000100000-55d000200000 rw-p 00000000 00:00 0                          [heap]
+7f0000000000-7f0000100000 r-xp 00000000 00:2a 456 /usr/lib64/libc.so.6
+7f0000100000-7f0000101000 rw-p 00000000 00:00 0
+";
+        assert_eq!(
+            super::executable_ranges(maps, "/opt/my tc/bin/lean (deleted)"),
+            vec![
+                (0x55d000000000, 0x55d000001000),
+                (0x55d000001000, 0x55d000005000),
+                (0x55d000005000, 0x55d000008000),
+            ]
+        );
+    }
+
+    /// spec 003 FR14 (gap 6): this process's own code is in its executable, the C library's is
+    /// not.
+    #[test]
+    fn this_code_is_in_the_executable() {
+        assert!(super::in_executable(
+            super::lookup_native as *const () as usize
+        ));
+        assert!(!super::in_executable(
+            super::lookup_symbol("memcpy") as usize
+        ));
     }
 }
