@@ -242,12 +242,15 @@ mod tests {
     fn glibc_pton(af: c_int, s: &str) -> Option<Vec<u8>> {
         let c = std::ffi::CString::new(s).unwrap();
         let mut buf = [0u8; 16];
+        // SAFETY: `c` is NUL-terminated and `buf` has room for an IPv6 address.
         let r = unsafe { inet_pton(af, c.as_ptr(), buf.as_mut_ptr() as *mut libc::c_void) };
         (r == 1).then(|| buf[..if af == libc::AF_INET { 4 } else { 16 }].to_vec())
     }
 
     fn glibc_ntop(af: c_int, b: &[u8]) -> String {
         let mut out = [0 as libc::c_char; 64];
+        // SAFETY: `b` holds an address of family `af` and `out` 64 bytes (more than
+        // `INET6_ADDRSTRLEN`), which `inet_ntop` NUL-terminates.
         unsafe {
             inet_ntop(af, b.as_ptr() as *const libc::c_void, out.as_mut_ptr(), 64);
             core::ffi::CStr::from_ptr(out.as_ptr())

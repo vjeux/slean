@@ -32,6 +32,8 @@ struct TimerObj {
 
 static CLASS: OnceLock<usize> = OnceLock::new();
 
+/// # Safety
+/// Called by the runtime once, as the external object holding the `TimerObj` `p` dies.
 unsafe extern "C-unwind" fn finalize(p: *mut c_void) {
     unsafe {
         let t = p as *mut TimerObj;
@@ -53,10 +55,15 @@ unsafe extern "C-unwind" fn finalize(p: *mut c_void) {
     }
 }
 
+/// # Safety
+/// `h` is a closed timer handle whose `data` is its boxed `TimerObj` (set by `finalize`), freed
+/// here once.
 unsafe fn free_on_close(h: *mut Handle) {
     unsafe { drop(Box::from_raw((*h).data as *mut TimerObj)) }
 }
 
+/// # Safety
+/// `p` is a live `TimerObj` and `f` a live closure (borrowed).
 unsafe extern "C-unwind" fn foreach(p: *mut c_void, f: b_lean_obj_arg) {
     unsafe {
         let promise = (*(p as *mut TimerObj)).promise;
@@ -73,11 +80,15 @@ fn class() -> *mut lean_external_class {
         as *mut lean_external_class
 }
 
+/// # Safety
+/// `o` is a live timer object (an external object of this module's class).
 #[inline]
 unsafe fn obj_of(o: b_lean_obj_arg) -> *mut TimerObj {
     unsafe { lean_get_external_data(o) as *mut TimerObj }
 }
 
+/// # Safety
+/// `p` is a live promise object (borrowed).
 pub(crate) unsafe fn promise_is_resolved(p: b_lean_obj_arg) -> bool {
     unsafe {
         crate::task::lean_io_get_task_state_core((*lean_to_promise(p)).m_result as *mut lean_object)
@@ -85,6 +96,9 @@ pub(crate) unsafe fn promise_is_resolved(p: b_lean_obj_arg) -> bool {
     }
 }
 
+/// # Safety
+/// Called by the loop, with its lock held, for a running timer whose `data` is its live Lean object
+/// (holding the loop's reference).
 unsafe fn handle_timer_event(t: *mut Timer) {
     unsafe {
         let obj = (*t).handle.data as *mut lean_object;
@@ -123,6 +137,9 @@ unsafe fn handle_timer_event(t: *mut Timer) {
 }
 
 /// `Std.Internal.UV.Timer.mk (timeout : UInt64) (repeating : Bool) : IO Timer`
+///
+/// # Safety
+/// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_timer_mk(timeout: u64, repeating: u8) -> lean_obj_res {
     unsafe {
@@ -147,6 +164,9 @@ pub unsafe extern "C-unwind" fn lean_uv_timer_mk(timeout: u64, repeating: u8) ->
 }
 
 /// `Std.Internal.UV.Timer.next (timer : @& Timer) : IO (IO.Promise Unit)`
+///
+/// # Safety
+/// `obj` is a live timer object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_timer_next(obj: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -211,6 +231,9 @@ pub unsafe extern "C-unwind" fn lean_uv_timer_next(obj: b_lean_obj_arg) -> lean_
 }
 
 /// `Std.Internal.UV.Timer.reset (timer : @& Timer) : IO Unit`
+///
+/// # Safety
+/// `obj` is a live timer object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_timer_reset(obj: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -234,6 +257,9 @@ pub unsafe extern "C-unwind" fn lean_uv_timer_reset(obj: b_lean_obj_arg) -> lean
 }
 
 /// `Std.Internal.UV.Timer.stop (timer : @& Timer) : IO Unit`
+///
+/// # Safety
+/// `obj` is a live timer object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_timer_stop(obj: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -260,6 +286,9 @@ pub unsafe extern "C-unwind" fn lean_uv_timer_stop(obj: b_lean_obj_arg) -> lean_
 }
 
 /// `Std.Internal.UV.Timer.cancel (timer : @& Timer) : IO Unit`
+///
+/// # Safety
+/// `obj` is a live timer object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_timer_cancel(obj: b_lean_obj_arg) -> lean_obj_res {
     unsafe {

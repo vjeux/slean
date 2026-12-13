@@ -22,25 +22,32 @@ static COMPLETED: Mutex<Vec<Done>> = Mutex::new(Vec::new());
 /// Runs `work` on a worker thread, then `done` with its result on the loop thread. The request
 /// keeps the loop alive meanwhile (`uv__work_submit`).
 pub(crate) fn work_submit<T: Send + 'static>(
+    lp: &mut super::ev::Loop,
     work: impl FnOnce() -> T + Send + 'static,
     done: impl FnOnce(T) + Send + 'static,
 ) {
-    unsafe { (*loop_ptr()).req_register() };
-    let fd = unsafe { (*loop_ptr()).async_fd() };
+    lp.req_register();
+    let fd = lp.async_fd();
     std::thread::Builder::new()
         .name("lean-uv-work".into())
         .spawn(move || {
             let r = work();
             COMPLETED.lock().unwrap().push(Box::new(move || done(r)));
+            // SAFETY: `fd` is the loop's async eventfd, open for the whole process.
             unsafe { super::ev::Loop::async_send_fd(fd) };
         })
         .expect("failed to start a worker thread");
 }
 
 /// Completions of finished work (on the loop thread, from the async wakeup).
-pub(crate) fn run_completed() {
+///
+/// # Safety
+/// Called on the loop thread with the loop's lock held (the async wakeup), with no reference to the
+/// loop live.
+pub(crate) unsafe fn run_completed() {
     let batch: Vec<Done> = core::mem::take(&mut *COMPLETED.lock().unwrap());
     for f in batch {
+        // SAFETY: the function's contract (the loop is not borrowed across `f`).
         unsafe { (*loop_ptr()).req_unregister() };
         f();
     }
@@ -75,9 +82,14 @@ fn is_safe_ascii(s: &[u8]) -> bool {
 
 /// Pointers sent to a worker thread (the request owns them).
 struct SendPtr<T>(T);
+// SAFETY: it carries a promise whose reference count is atomic (`mk_mt_promise`), a socket address
+// (plain data) and `getaddrinfo`'s list, which only the receiving side uses and frees.
 unsafe impl<T> Send for SendPtr<T> {}
 
 /// `Std.Internal.IO.Async.DNS.getAddrInfo (host service : @& String) (family : UInt8) : IO (IO.Promise (Except IO.Error (Array IPAddr)))`
+///
+/// # Safety
+/// `name` and `service` are live string objects (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_dns_get_info(
     name: b_lean_obj_arg,
@@ -115,8 +127,9 @@ pub unsafe extern "C-unwind" fn lean_uv_dns_get_info(
         let promise = mk_mt_promise();
         lean_inc(promise);
         let p = SendPtr(promise);
-        let _g = Guard::new();
+        let g = Guard::new();
         work_submit(
+            g.lp(),
             move || {
                 let host = std::ffi::CString::new(host).unwrap();
                 let serv = std::ffi::CString::new(serv).unwrap();
@@ -169,6 +182,9 @@ pub unsafe extern "C-unwind" fn lean_uv_dns_get_info(
 }
 
 /// `Std.Internal.IO.Async.DNS.getNameInfo (host : @& SocketAddress) : IO (IO.Promise (Except IO.Error (String × String)))`
+///
+/// # Safety
+/// `addr` is a live `SocketAddress` (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_dns_get_name(addr: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -177,8 +193,9 @@ pub unsafe extern "C-unwind" fn lean_uv_dns_get_name(addr: b_lean_obj_arg) -> le
         lean_inc(promise);
         let p = SendPtr(promise);
         let ss = SendPtr(ss);
-        let _g = Guard::new();
+        let g = Guard::new();
         work_submit(
+            g.lp(),
             move || {
                 let ss = ss;
                 let mut host = [0 as c_char; 1025];

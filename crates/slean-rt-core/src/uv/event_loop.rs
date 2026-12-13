@@ -24,12 +24,18 @@ struct EventLoop {
     async_fd: i32,
 }
 
+// SAFETY: the cells are used only with the mutex held (the loop and its waker) or through pthreads'
+// own synchronization (the mutex and the condition variable); `waiters` is atomic.
 unsafe impl Sync for EventLoop {}
+// SAFETY: as for `Sync`; the loop owns no thread-bound state.
 unsafe impl Send for EventLoop {}
 
 static GLOBAL: OnceLock<Box<EventLoop>> = OnceLock::new();
 
 fn global() -> &'static EventLoop {
+    // SAFETY: run once: the mutex (recursive) and the condition variable are initialized before any
+    // use, the async waker with its loop, and the loop thread borrows the boxed loop, which `GLOBAL`
+    // keeps for the whole process.
     GLOBAL.get_or_init(|| unsafe {
         let ev = Box::new(EventLoop {
             lp: UnsafeCell::new(Loop::new()),
@@ -64,6 +70,7 @@ pub(crate) fn loop_ptr() -> *mut Loop {
 }
 
 fn lock(ev: &EventLoop) {
+    // SAFETY: `global` initialized the mutex, which lives for the process.
     unsafe {
         if libc::pthread_mutex_trylock(ev.mutex.get()) != 0 {
             ev.waiters.fetch_add(1, Ordering::SeqCst);
@@ -75,6 +82,7 @@ fn lock(ev: &EventLoop) {
 }
 
 fn unlock(ev: &EventLoop) {
+    // SAFETY: as in `lock`; the caller holds the mutex.
     unsafe {
         if ev.waiters.load(Ordering::SeqCst) == 0 {
             libc::pthread_cond_signal(ev.cond.get());
@@ -94,6 +102,8 @@ impl Guard {
     /// The loop (valid while the guard lives).
     #[allow(clippy::mut_from_ref)]
     pub(crate) fn lp(&self) -> &mut Loop {
+        // SAFETY: the guard holds the loop's lock, so no other thread touches the loop meanwhile;
+        // callers take one borrow at a time.
         unsafe { &mut *loop_ptr() }
     }
 }
@@ -108,6 +118,8 @@ impl Drop for Guard {
 fn run(ev: &EventLoop) {
     let _guard = crate::stack_overflow::StackGuard::new();
     loop {
+        // SAFETY: the mutex, the condition variable and the loop live for the process; the loop is
+        // used only with the mutex held.
         unsafe {
             libc::pthread_mutex_lock(ev.mutex.get());
             while ev.waiters.load(Ordering::SeqCst) != 0 {
@@ -127,6 +139,9 @@ fn run(ev: &EventLoop) {
 }
 
 /// `Std.Internal.UV.Loop.configure (options : @& Loop.Options) : IO Unit`
+///
+/// # Safety
+/// `options` is a live `Std.Internal.UV.Loop.Options` (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_event_loop_configure(
     options: b_lean_obj_arg,
@@ -146,10 +161,14 @@ pub unsafe extern "C-unwind" fn lean_uv_event_loop_configure(
 }
 
 /// `Std.Internal.UV.Loop.alive : BaseIO Bool`: whether the loop has work other than the waker.
+///
+/// # Safety
+/// None beyond the runtime's (Lean's `BaseIO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_event_loop_alive() -> u8 {
     let g = Guard::new();
     let ev = global();
+    // SAFETY: the guard holds the loop's lock; the waker is the loop's own handle.
     unsafe {
         let lp = g.lp();
         lp.handle_unref(ev.waker.get() as *mut super::ev::Handle);
