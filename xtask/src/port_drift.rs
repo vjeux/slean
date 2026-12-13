@@ -750,7 +750,13 @@ fn changed_helpers(
             continue;
         };
         let tt = t.decls.get(d).and_then(|_| t.text(d, tfiles));
-        let changed = tt.as_deref() != Some(bt.as_str());
+        // Only functions: a structure field's projection (its text the field's line) or an inductive
+        // type changes with its type, which the version's generated types already carry.
+        let is_def = bt
+            .split_whitespace()
+            .take(12)
+            .any(|w| matches!(w, "def" | "abbrev" | "theorem" | "opaque"));
+        let changed = is_def && tt.as_deref() != Some(bt.as_str());
         by_module
             .entry(m.clone())
             .or_default()
