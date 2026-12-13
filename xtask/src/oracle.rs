@@ -155,10 +155,6 @@ struct OracleArgs {
     /// per-agent porting rate (default: 24 hours ago).
     #[arg(long)]
     rate_since: Option<i64>,
-    /// Cross-check every Rust replacement against the original on every call
-    /// (`SLEAN_CROSSCHECK=1`; a difference aborts slean, failing the item).
-    #[arg(long)]
-    crosscheck: bool,
     /// Run the Lean original and the Rust port of these modules (`all`, or comma-separated
     /// names) at every call and report every mismatch by module and function
     /// (`SLEAN_RUST_CHECK`); any mismatch fails the run.
@@ -526,7 +522,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .ok_or_else(|| format!("--slean-env {kv:?}: expected KEY=VALUE"))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    // Checks (`--rust-check`, `--crosscheck`, or the same switches set in the shell) log to a
+    // Checks (`--rust-check`, or the same switch set in the shell) log to a
     // fresh file per run: being part of slean's environment, it also makes the run's slean
     // results fresh, so that every item is checked (and logged) again. Every checked slean
     // process logs a first line, so that a run whose processes ignored the switch is caught.
@@ -535,8 +531,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .ok()
             .filter(|s| !s.is_empty())
     });
-    let crosscheck = a.crosscheck
-        || std::env::var_os(slean_oracle::slean::CROSSCHECK_ENV).is_some_and(|v| !v.is_empty());
     // spec 004 FR27: check mode needs a toolchain built with it (`cargo xtask slean --crosscheck`):
     // a default one would ignore the switch and pass every item unchecked.
     if rust_check.is_some() || a.gate_check.is_some() {
@@ -548,7 +542,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             crate::util::require_crosscheck(tc, "--rust-check / --gate-check")?;
         }
     }
-    let check_log = if rust_check.is_some() || crosscheck {
+    let check_log = if rust_check.is_some() {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -560,11 +554,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let path = log.to_string_lossy().to_string();
         if let Some(spec) = &rust_check {
             env.push((slean_oracle::slean::RUST_CHECK_ENV.into(), spec.clone()));
-            env.push((slean_oracle::slean::RUST_CHECK_LOG_ENV.into(), path.clone()));
-        }
-        if crosscheck {
-            env.push((slean_oracle::slean::CROSSCHECK_ENV.into(), "1".into()));
-            env.push((slean_oracle::slean::CROSSCHECK_LOG_ENV.into(), path));
+            env.push((slean_oracle::slean::RUST_CHECK_LOG_ENV.into(), path));
         }
         Some(log)
     } else {

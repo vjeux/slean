@@ -1942,13 +1942,10 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         }
     }
     let linker = Linker::host();
-    // Keep every replaced C++ original (`slean_cpp_<sym>`) for SLEAN_CROSSCHECK, even when
-    // nothing else pulls its archive member into the link.
-    let mut tail: Vec<String> = all_renamed
-        .iter()
-        .map(|s| linker.undefined(&format!("slean_cpp_{s}")))
-        .collect();
-    tail.extend(linker.group(cpp_libs));
+    // The renamed C++ originals (`slean_cpp_<sym>`) are linked only when something still pulls
+    // their archive members in: nothing cross-checks against them anymore (Phase 1B; the
+    // coordinator, Dec 12).
+    let mut tail: Vec<String> = linker.group(cpp_libs);
     if !all_renamed.is_empty() {
         eprintln!(
             "stdlib: {} C++ definitions replaced by Rust: {}",
@@ -2015,14 +2012,6 @@ impl Linker {
                 .into_iter()
                 .map(|a| format!("-Wl,-force_load,{a}"))
                 .collect(),
-        }
-    }
-
-    /// Keeps the C symbol `sym` undefined, so the archive member that defines it is linked.
-    fn undefined(self, sym: &str) -> String {
-        match self {
-            Linker::Gnu => format!("-Wl,--undefined={sym}"),
-            Linker::Ld64 => format!("-Wl,-u,_{sym}"),
         }
     }
 
@@ -2505,10 +2494,6 @@ mod tests {
             ]
         );
         assert_eq!(
-            Linker::Gnu.undefined("slean_cpp_f"),
-            "-Wl,--undefined=slean_cpp_f"
-        );
-        assert_eq!(
             Linker::Gnu.group(libs()),
             [
                 "-Wl,--start-group",
@@ -2523,7 +2508,6 @@ mod tests {
             Linker::Ld64.whole_archives(archives()),
             ["-Wl,-force_load,a/libInit.a", "-Wl,-force_load,a/libLean.a"]
         );
-        assert_eq!(Linker::Ld64.undefined("slean_cpp_f"), "-Wl,-u,_slean_cpp_f");
         assert_eq!(Linker::Ld64.group(libs()), libs());
         assert_eq!(Linker::Ld64.export_dynamic(), "-Wl,-export_dynamic");
         assert_eq!(

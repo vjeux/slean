@@ -312,8 +312,8 @@ pub fn table(p: &Progress) -> String {
     s
 }
 
-/// What a cross-check log (`SLEAN_RUST_CHECK_LOG`, `SLEAN_CROSSCHECK_LOG`) holds: how many slean
-/// processes ran with the check (each first appends `{"check": …}` or `{"crosscheck": …}`),
+/// What a cross-check log (`SLEAN_RUST_CHECK_LOG`) holds: how many slean processes ran with
+/// the check (each first appends `{"check": …}`),
 /// and the mismatches by module and function: (module, function, count, the first one's
 /// expected and actual values).
 #[derive(Debug, Default)]

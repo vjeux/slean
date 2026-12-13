@@ -59,19 +59,12 @@ pub fn inherited_slean_vars() -> Vec<(String, String)> {
 /// its ports with `slean --slean-ported` (see `crate::porting`).
 pub const RUST_ENV: &str = "SLEAN_RUST";
 
-/// Cross-checks every Rust replacement against the original on every call; a difference
-/// aborts (`slean_leanobj::crosscheck`).
-pub const CROSSCHECK_ENV: &str = "SLEAN_CROSSCHECK";
-
 /// Runs both the Lean original and the Rust port of the listed modules (`all`, or
 /// comma-separated module names) at every call, appending one JSON line per mismatch
 /// (`{"module","function","call","expected","actual"}`) to the file named by
 /// [`RUST_CHECK_LOG_ENV`], without changing the output (PORTING.md).
 pub const RUST_CHECK_ENV: &str = "SLEAN_RUST_CHECK";
 pub const RUST_CHECK_LOG_ENV: &str = "SLEAN_RUST_CHECK_LOG";
-/// With [`CROSSCHECK_ENV`], every slean process first appends `{"crosscheck": …}` to this file
-/// (a C++ cross-check mismatch aborts the process instead of logging).
-pub const CROSSCHECK_LOG_ENV: &str = "SLEAN_CROSSCHECK_LOG";
 
 impl Slean {
     pub fn new(bin: &Path) -> Result<Slean, String> {

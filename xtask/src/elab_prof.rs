@@ -35,7 +35,7 @@ pub const USAGE: &str =
       (its `import` lines); --module-prefix P keeps the modules starting with P. --sample N
       picks N of them uniformly (deterministic per --seed).
       --lean-path sets LEAN_PATH (e.g. `lake env printenv LEAN_PATH` in a Mathlib checkout);
-      --env sets other variables (SLEAN_CROSSCHECK=1, SLEAN_META=off, ...).
+      --env sets other variables (SLEAN_META=off, SLEAN_RUST_CHECK=…, ...).
   elab-prof compare A B [--metric instructions|cycles|user|wall] [--top N]
       For the files of run directories A and B: the ratio B/A of the metric (total, geometric
       mean, extremes), and whether Lean's messages (the output without profiler lines) are
