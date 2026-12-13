@@ -375,7 +375,10 @@ pub fn compare(r: &Side, s: &Side, max: usize) -> (Verdict, Vec<String>) {
             bs.len()
         ));
     }
-    let (differ, only_r, only_s) = output_differences(r.outputs, s.outputs);
+    let (differ, only_r, mut only_s) = output_differences(r.outputs, s.outputs);
+    // spec 031 FR18 (spec 003 FR14): slean marks a downloaded build archive it unpacked (after
+    // removing the archive's native code); the marker is slean's policy, not an output.
+    only_s.retain(|f| !is_archive_marker(f));
     let list = |v: &[String]| {
         let mut s = v.iter().take(max).cloned().collect::<Vec<_>>().join(", ");
         if v.len() > max {
@@ -614,4 +617,22 @@ pub fn heartbeat_only_blocks(r: &NormalizedLog, s: &NormalizedLog) -> usize {
         .filter(|b| !ms.contains(&mask_heartbeats(b)))
         .count();
     raw - masked
+}
+
+/// spec 031 FR18: the marker slean writes into a package's build directory once it unpacked a
+/// downloaded build archive there (not an output Lake writes).
+pub fn is_archive_marker(rel: &str) -> bool {
+    rel == ".slean-archive" || rel.ends_with("/.slean-archive")
+}
+
+#[cfg(test)]
+mod archive_marker_tests {
+    /// spec 041 FR3 (spec 031 FR18): the marker of an unpacked build archive is not compared.
+    #[test]
+    fn archive_markers_are_not_outputs() {
+        assert!(super::is_archive_marker(
+            ".lake/packages/aesop/.lake/build/.slean-archive"
+        ));
+        assert!(!super::is_archive_marker(".lake/build/lib/lean/A.olean"));
+    }
 }
