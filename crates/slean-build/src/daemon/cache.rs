@@ -282,6 +282,11 @@ impl<T> Cache<T> {
             .map(|e| &mut e.value)
     }
 
+    /// The kept values, in no particular order.
+    pub fn values(&self) -> impl Iterator<Item = &T> {
+        self.entries.iter().map(|e| &e.value)
+    }
+
     pub fn summary(&self) -> Vec<(String, String)> {
         let mut v: Vec<&Entry<T>> = self.entries.iter().collect();
         v.sort_by_key(|e| std::cmp::Reverse(e.last_used));
