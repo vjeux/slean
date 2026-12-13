@@ -52,16 +52,10 @@ It verifies the release archive against `SHA256SUMS` and installs the toolchain 
 - **Compact `.slean` CDN (`SLEAN_CDN=1 lake build`):** downloads compact, pointer-free `.slean` Mathlib delta stores from [vjeux/slean-cdn](https://github.com/vjeux/slean-cdn) instead of `lake exe cache get`.
 - **Safe disk loading (no arbitrary code execution):** structural validation of `.olean` regions (pointer bounds, alignment, tags, bignums), pointer-free `.slean` module stores, and Cranelift JIT/AOT execution for pure-Lean `precompileModules` libraries without downloading or `dlopen`-ing untrusted `.so` plugins.
 
-## Performance
+## Benchmarks
 
-All numbers below compare out-of-the-box `slean` defaults (no extra flags or environment variables) against stock Lean `v4.36.0` on the same machine and identical inputs.
-
-- **[vjeux/lean-bench](https://github.com/vjeux/lean-bench) v3 (everyday compilation, 25 benchmarks, PGO):** **1.71× faster** geomean, **−13.2% peak RAM** (full 29-benchmark breakdown including interpreter and proof-search harnesses in [lean-bench](https://github.com/vjeux/lean-bench)).
-- **Real-world `v4.36.0` corpora (PGO clean builds vs. stock `v4.36.0`):**
-  - Mega repos: **1.86× faster** geomean (`TauCeti` **2.46×**, `google-deepmind/formal-papers` **1.66×**, `atlas-lean` **1.57×**).
-  - Programming-language verification (`cedar-spec`, `iris-lean`, `Aeneas`, `veil`, `physproof`): **1.62× faster clean builds** (geomean) and **2.67× faster no-op rebuilds**.
-  - AI proof search (PutnamBench, 672 problems × 8 tactics = 5,376 attempts): **22.5× faster** pipelined (`1,569 s → 69.7 s`).
-  - Independent kernel ([Lean Kernel Arena](https://arena.lean-lang.org/), identical NDJSON export): **#4 overall (`98/150/30`)**, **70.7 s** virtual CPU, **4.6 GB** RAM.
+- **Full toolchain benchmark suite:** raw per-benchmark timings, memory measurements, commits, and reproduction commands live in [vjeux/lean-bench](https://github.com/vjeux/lean-bench).
+- **Independent kernel verification:** live results for `slean` on the [Lean Kernel Arena](https://arena.lean-lang.org/).
 
 ## Architecture & Development
 
