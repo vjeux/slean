@@ -62,8 +62,13 @@ pub fn read_frame(r: &mut impl Read) -> io::Result<Option<(u8, Vec<u8>)>> {
 /// What a client asks.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Request {
-    /// `slean <args>` in the client's working directory `cwd`.
-    Check { cwd: String, args: Vec<String> },
+    /// `slean <args>` in the client's working directory `cwd`; `merged` when the client's stdout and
+    /// stderr are one file, whose output then all comes as [`STDOUT`] frames, in the order written.
+    Check {
+        cwd: String,
+        args: Vec<String>,
+        merged: bool,
+    },
     /// The daemon's state ([`STATUS`] reply).
     Status,
     /// Stop after replying ([`STATUS`] reply).
@@ -73,8 +78,8 @@ pub enum Request {
 impl Request {
     pub fn to_json(&self) -> Value {
         match self {
-            Request::Check { cwd, args } => {
-                json!({"version": 1, "kind": "check", "cwd": cwd, "args": args})
+            Request::Check { cwd, args, merged } => {
+                json!({"version": 1, "kind": "check", "cwd": cwd, "args": args, "merged": merged})
             }
             Request::Status => json!({"version": 1, "kind": "status"}),
             Request::Stop => json!({"version": 1, "kind": "stop"}),
@@ -100,7 +105,8 @@ impl Request {
                     .map(|a| a.as_str().map(str::to_string))
                     .collect::<Option<Vec<_>>>()
                     .ok_or("non-string argument")?;
-                Ok(Request::Check { cwd, args })
+                let merged = v.get("merged").and_then(Value::as_bool).unwrap_or(false);
+                Ok(Request::Check { cwd, args, merged })
             }
             Some("status") => Ok(Request::Status),
             Some("stop") => Ok(Request::Stop),
@@ -142,6 +148,7 @@ mod tests {
         let req = Request::Check {
             cwd: "/w".into(),
             args: vec!["-Dx=1".into(), "Foo.lean".into()],
+            merged: true,
         };
         write_frame(&mut buf, REQUEST, req.to_json().to_string().as_bytes()).unwrap();
         write_frame(&mut buf, STDOUT, b"").unwrap();

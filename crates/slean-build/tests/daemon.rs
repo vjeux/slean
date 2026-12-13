@@ -32,6 +32,7 @@ fn ctx(dir: &Path, extra: &[(&str, &str)]) -> ClientContext {
         dir: dir.join("sockets"),
         enabled_by_env: true,
         daemon_args: vec!["daemon".into()],
+        merged: false,
     }
 }
 
@@ -89,6 +90,42 @@ fn routed_checks_relay_output_and_exit_codes() {
     assert_eq!(r, Route::Done(0));
     assert_eq!(out.lines().count(), 20000);
     assert!(out.ends_with("line 19999\n"));
+    stop(&c);
+}
+
+/// spec 030 FR11: when the client's stdout and stderr are one file (`2>&1`), what the check wrote
+/// to either arrives in the order it was written (Lake's `noRelease` test reads `error: build
+/// failed` after the jobs' failures).
+#[test]
+fn merged_streams_keep_the_order_written() {
+    let d = tmp("merged");
+    std::fs::create_dir_all(d.join("sockets")).unwrap();
+    let mut script = String::new();
+    let mut expected = String::new();
+    for i in 0..300 {
+        let side = if i % 3 == 0 { "err" } else { "out" };
+        script.push_str(&format!("{side} {side} {i}\n"));
+        expected.push_str(&format!("{side} {i}\n"));
+    }
+    std::fs::write(d.join("A.lean"), script).unwrap();
+    let mut c = ctx(&d, &[]);
+    c.merged = true;
+    // One file behind both streams, as `2>&1` makes it.
+    let file = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    struct Shared(std::rc::Rc<std::cell::RefCell<Vec<u8>>>);
+    impl std::io::Write for Shared {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            self.0.borrow_mut().extend_from_slice(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let (mut out, mut err) = (Shared(file.clone()), Shared(file.clone()));
+    let r = route_with(&os(&["A.lean"]), &c, &mut out, &mut err);
+    assert_eq!(r, Route::Done(0));
+    assert_eq!(String::from_utf8(file.borrow().clone()).unwrap(), expected);
     stop(&c);
 }
 

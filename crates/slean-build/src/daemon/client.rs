@@ -38,6 +38,21 @@ pub struct ClientContext {
     /// The arguments that make `exe` a daemon, before `--socket` (`daemon` for `slean`;
     /// `--slean-daemon` for `lake`, spec 030 FR19).
     pub daemon_args: Vec<OsString>,
+    /// Whether the client's stdout and stderr are one file (`2>&1`): the daemon then writes both
+    /// through one channel, in the order the check wrote them (spec 030 FR11).
+    pub merged: bool,
+}
+
+/// Whether file descriptors 1 and 2 are one file (the same device and inode: one pipe, one
+/// terminal, one regular file).
+fn stdout_is_stderr() -> bool {
+    match (
+        nix::sys::stat::fstat(std::io::stdout()),
+        nix::sys::stat::fstat(std::io::stderr()),
+    ) {
+        (Ok(a), Ok(b)) => a.st_dev == b.st_dev && a.st_ino == b.st_ino,
+        _ => false,
+    }
 }
 
 impl ClientContext {
@@ -51,6 +66,7 @@ impl ClientContext {
             dir: key::daemon_dir()?,
             enabled_by_env,
             daemon_args: vec!["daemon".into()],
+            merged: stdout_is_stderr(),
         })
     }
 
@@ -139,6 +155,7 @@ pub fn route_with(
     let req = Request::Check {
         cwd: ctx.cwd.to_string_lossy().into_owned(),
         args: strings,
+        merged: ctx.merged,
     };
     match send(ctx, &socket, &req, start, out, err) {
         Some(code) => Route::Done(code),
@@ -186,6 +203,7 @@ pub fn route_lake_with(
     let req = Request::Check {
         cwd: ctx.cwd.to_string_lossy().into_owned(),
         args: args.to_vec(),
+        merged: ctx.merged,
     };
     send(ctx, &socket, &req, start, out, err)
 }

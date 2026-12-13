@@ -285,7 +285,7 @@ fn handle(stream: UnixStream, state: &mut State) -> Option<String> {
             let _ = protocol::write_frame(&mut stream, protocol::STATUS, s.as_bytes());
             Some("stopped".into())
         }
-        Ok(Request::Check { cwd, args }) => {
+        Ok(Request::Check { cwd, args, merged }) => {
             // spec 030 FR15: nothing this process read may have changed.
             let t = Instant::now();
             let changed = state.read.changed();
@@ -297,7 +297,7 @@ fn handle(stream: UnixStream, state: &mut State) -> Option<String> {
                 return Some(why);
             }
             state.served += 1;
-            let stop = check(stream, state, &cwd, &args, stamp_check);
+            let stop = check(stream, state, &cwd, &args, merged, stamp_check);
             state.engine.after_reply();
             if let Some(why) = state.engine.should_exit() {
                 state.unlink_socket();
@@ -341,7 +341,9 @@ fn relay(
     }
 }
 
-/// The client's stdout and stderr as pipes on file descriptors 1 and 2 while a check runs.
+/// The client's stdout and stderr as pipes on file descriptors 1 and 2 while a check runs: one
+/// pipe on both when the client's are one file (`merged`, spec 030 FR11), so that what the check
+/// writes to either keeps its order.
 struct Redirect {
     saved_out: std::os::fd::OwnedFd,
     saved_err: std::os::fd::OwnedFd,
@@ -350,19 +352,32 @@ struct Redirect {
 }
 
 impl Redirect {
-    fn start(out: Arc<Mutex<UnixStream>>, relayed: Arc<AtomicU64>) -> std::io::Result<Redirect> {
+    fn start(
+        out: Arc<Mutex<UnixStream>>,
+        relayed: Arc<AtomicU64>,
+        merged: bool,
+    ) -> std::io::Result<Redirect> {
         let _ = std::io::stdout().flush();
-        let (r_out, w_out) = std::io::pipe()?;
-        let (r_err, w_err) = std::io::pipe()?;
         let saved_out = nix::unistd::dup(std::io::stdout())?;
         let saved_err = nix::unistd::dup(std::io::stderr())?;
-        nix::unistd::dup2_stdout(&w_out)?;
-        nix::unistd::dup2_stderr(&w_err)?;
-        // Descriptors 1 and 2 now hold the only write ends.
-        drop((w_out, w_err));
+        let mut pipes = Vec::new();
+        if merged {
+            let (r, w) = std::io::pipe()?;
+            nix::unistd::dup2_stdout(&w)?;
+            nix::unistd::dup2_stderr(&w)?;
+            pipes.push((r, protocol::STDOUT));
+        } else {
+            let (r_out, w_out) = std::io::pipe()?;
+            let (r_err, w_err) = std::io::pipe()?;
+            nix::unistd::dup2_stdout(&w_out)?;
+            nix::unistd::dup2_stderr(&w_err)?;
+            pipes.push((r_out, protocol::STDOUT));
+            pipes.push((r_err, protocol::STDERR));
+        }
+        // Descriptors 1 and 2 now hold the only write ends (the ones made here are dropped).
         let (tx, done) = std::sync::mpsc::channel();
         let mut relays = Vec::new();
-        for (pipe, tag) in [(r_out, protocol::STDOUT), (r_err, protocol::STDERR)] {
+        for (pipe, tag) in pipes {
             let (out, relayed, tx) = (out.clone(), relayed.clone(), tx.clone());
             relays.push(std::thread::spawn(move || {
                 relay(pipe, tag, out, relayed);
@@ -406,6 +421,7 @@ fn check(
     state: &mut State,
     cwd: &str,
     args: &[String],
+    merged: bool,
     stamp_check: Duration,
 ) -> Option<String> {
     let mut stream = stream;
@@ -433,7 +449,7 @@ fn check(
     };
     let out = Arc::new(Mutex::new(writer));
     let relayed = Arc::new(AtomicU64::new(0));
-    let redirect = match Redirect::start(out.clone(), relayed.clone()) {
+    let redirect = match Redirect::start(out.clone(), relayed.clone(), merged) {
         Ok(r) => r,
         Err(e) => {
             unsupported(&mut stream, &format!("redirecting output: {e}"));
