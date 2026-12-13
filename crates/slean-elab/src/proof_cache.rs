@@ -1196,58 +1196,24 @@ impl Probe {
     }
 }
 
-/// The constants `e` names that `env` does not hold (for the log).
+/// The constants `e` names that `env` does not hold (realized reserved names count as held).
 fn missing_constants(
     e: &Expr,
     env: &lean_types::lean::environment::LeanEnvironment,
 ) -> Vec<String> {
-    let mut out = Vec::new();
+    let mut names = Vec::new();
     let mut seen = std::collections::HashSet::new();
-    let mut stack = vec![e.clone()];
-    while let Some(e) = stack.pop() {
-        match e.view() {
-            ExprView::Const { decl_name, .. } => {
-                let s = name_string(decl_name);
-                if seen.insert(s.clone())
-                    && !slean_env::environment::contains(env.clone(), decl_name.clone(), true)
-                    && !(slean_env::resolve_name::is_reserved_name(env.clone(), decl_name.clone())
-                        && slean_env::environment::contains(env.clone(), decl_name.clone(), false))
-                {
-                    out.push(s);
-                }
-            }
-            ExprView::App { r#fn, arg } => {
-                stack.push(r#fn.clone());
-                stack.push(arg.clone());
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            }
-            | ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                stack.push(binder_type.clone());
-                stack.push(body.clone());
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                stack.push(r#type.clone());
-                stack.push(value.clone());
-                stack.push(body.clone());
-            }
-            ExprView::Mdata { expr, .. } => stack.push(expr.clone()),
-            ExprView::Proj { r#struct, .. } => stack.push(r#struct.clone()),
-            _ => {}
-        }
-        if out.len() >= 5 {
-            break;
-        }
-    }
-    out
+    constants_of(e, &mut names, &mut seen);
+    names
+        .into_iter()
+        .filter(|n| {
+            !slean_env::environment::contains(env.clone(), n.clone(), true)
+                && !(slean_env::resolve_name::is_reserved_name(env.clone(), n.clone())
+                    && slean_env::environment::contains(env.clone(), n.clone(), false))
+        })
+        .take(5)
+        .map(|n| name_string(&n))
+        .collect()
 }
 
 /// A kernel exception's kind, and the constant of an unknown-constant error (for the log).
@@ -1646,9 +1612,10 @@ fn scope_bytes(
 ) -> Option<Vec<u8>> {
     use lean_types::lean::data::open_decl::OpenDeclView;
     let mut enc = Enc::new();
-    let kv = KVMap::from_obj(opts.clone().into_obj());
-    enc.expr(&Expr::mdata(kv, Expr::bvar(Nat::from_u64(0))))
-        .ok()?;
+    // The options by content (a tree map: equal maps built in another order may differ, which
+    // only costs a miss).
+    let fp = lean_obj::graph::Walk::new(1 << 20).fingerprint(lean_obj::Value::as_obj(opts))?;
+    enc.out.extend_from_slice(&fp.to_le_bytes());
     enc.name(ns);
     for d in open.iter() {
         match d.view() {
