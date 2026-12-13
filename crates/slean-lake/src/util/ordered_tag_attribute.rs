@@ -134,7 +134,7 @@ pub fn register_ordered_tag_attribute(
     };
     use lean_types::prelude::*;
     let empty = || LArray::<Obj>::new().into_obj();
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         r#ref.clone(),
         rota_lam_6_pap(empty()).into_obj(),
         rota_lam_5_pap(empty()).into_obj(),
@@ -265,12 +265,16 @@ pub fn rota_lam_8(
     let ee = EnvExtension::<Obj>::from_obj(field(&ext, 0));
     let f = rota_lam_7_pap(ext, decl).into_obj();
     m.modify_env(|env| {
-        let env = if ee.log_writes() {
-            lean_calls::lean::environment::panic_unlogged_write(ee.clone(), &env)
+        let env = slean_version::if_else_ge_4_36!({
+            if ee.log_writes() {
+                lean_calls::lean::environment::panic_unlogged_write(ee.clone(), &env)
+            } else {
+                env
+            }
         } else {
             env
-        };
-        lean_calls::lean::environment::modify_state_core(
+        });
+        slean_env::environment::modify_state_core(
             ee.clone(),
             env,
             f,

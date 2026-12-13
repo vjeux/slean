@@ -24,6 +24,7 @@ slean-rt = { path = "../slean-rt" }
 slean-ir = { path = "../slean-ir" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-panic = { path = "../slean-panic" }
+slean-version = { path = "../slean-version" }
 slean-coverage = { path = "../slean-coverage", optional = true }
 
 [features]

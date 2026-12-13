@@ -417,8 +417,8 @@ pub struct State {
 impl State {
     /// `{ env }`: the state's defaults over an environment.
     pub fn new(env: LeanEnvironment, indirect_mod_uses: Obj) -> State {
-        let mod_names = lean_calls::lean::environment::header(&env)
-            .module_names()
+        let header = lean_calls::lean::environment::header(&env);
+        let mod_names = lean_types::compat::env_header_module_names(&header)
             .iter()
             .cloned()
             .collect();
@@ -1853,14 +1853,24 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
         lean_calls::lean::environment::inst_inhabited_persistent_env_extension_state::<Obj, Obj>(
             lean_types::init::prelude::Inhabited::from_obj(default_state),
         );
-    let is: Obj = lean_calls::lean::environment::get_state_unsafe(
-        &lean_types::init::prelude::Inhabited::from_obj(inst.into_obj()),
-        &env_ext,
-        env.clone(),
-        &async_mode,
-        Name::anonymous(),
-        false,
-    );
+    let is: Obj = slean_version::if_else_ge_4_36!({
+        lean_calls::lean::environment::get_state_unsafe(
+            &lean_types::init::prelude::Inhabited::from_obj(inst.into_obj()),
+            &env_ext,
+            env.clone(),
+            &async_mode,
+            Name::anonymous(),
+            false,
+        )
+    } else {
+        lean_calls::lean::environment::get_state_unsafe(
+            &lean_types::init::prelude::Inhabited::from_obj(inst.into_obj()),
+            &env_ext,
+            env.clone(),
+            &async_mode,
+            Name::anonymous(),
+        )
+    });
     let imported = field(&is, 0).clone();
     // `addImportedFn is.importedEntries { env, opts := {} }` (ImportM)
     let ctx = Obj::new_ctor(
@@ -1887,14 +1897,21 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
     let new_state = rc.field(0).clone();
     let full = lean_obj::Shared::new(Obj::new_ctor(0, [imported, new_state.clone()], 0).finish());
     let f = lean_obj::closure::Closure::from_fn(1, move |_| full.get().clone());
-    let env = if unlogged {
-        lean_calls::lean::environment::panic_unlogged_write(env_ext.clone(), &env)
+    let env = slean_version::if_else_ge_4_36!({
+        if unlogged {
+            lean_calls::lean::environment::panic_unlogged_write(env_ext.clone(), &env)
+        } else {
+            env
+        }
     } else {
-        env
-    };
+        {
+            let _ = unlogged;
+            env
+        }
+    });
     // `AsyncMode.sync`
     let sync = lean_types::lean::environment::AsyncMode::from_obj(Obj::boxed(0));
-    let env = lean_calls::lean::environment::modify_state_core(
+    let env = slean_env::environment::modify_state_core(
         env_ext,
         env,
         f.into_obj(),

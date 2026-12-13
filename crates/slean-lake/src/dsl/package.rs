@@ -65,14 +65,24 @@ pub(crate) fn name_ext_state_of(
         0,
     )
     .finish();
-    let st: Obj = lean_calls::lean::environment::get_state_unsafe(
-        lean_types::init::prelude::Inhabited::cast_ref(&default),
-        lean_types::lean::environment::EnvExtension::cast_ref(&ext),
-        env,
-        lean_types::lean::environment::AsyncMode::cast_ref(&mode),
-        Name::anonymous(),
-        false,
-    );
+    let st: Obj = slean_version::if_else_ge_4_36!({
+        lean_calls::lean::environment::get_state_unsafe(
+            lean_types::init::prelude::Inhabited::cast_ref(&default),
+            lean_types::lean::environment::EnvExtension::cast_ref(&ext),
+            env,
+            lean_types::lean::environment::AsyncMode::cast_ref(&mode),
+            Name::anonymous(),
+            false,
+        )
+    } else {
+        lean_calls::lean::environment::get_state_unsafe(
+            lean_types::init::prelude::Inhabited::cast_ref(&default),
+            lean_types::lean::environment::EnvExtension::cast_ref(&ext),
+            env,
+            lean_types::lean::environment::AsyncMode::cast_ref(&mode),
+            Name::anonymous(),
+        )
+    });
     let c = st.ctor().expect("a pair");
     (c.field(0).clone(), Name::cast_ref(c.field(1)).clone())
 }

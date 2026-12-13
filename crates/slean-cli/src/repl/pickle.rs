@@ -253,42 +253,62 @@ fn core_state_with(
     ngen: lean_types::init::meta_types::NameGenerator,
 ) -> lean_types::lean::core_m::State {
     use lean_containers::persistent_array::PersistentArrayExt as _;
-    use lean_types::lean::core_m::{
-        CacheApi as _, DeclNameGeneratorApi as _, RecordedDepsApi as _,
-    };
+    use lean_types::lean::core_m::{CacheApi as _, DeclNameGeneratorApi as _};
     let empty_cache_map =
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
-    <lean_types::lean::core_m::State as lean_types::lean::core_m::StateApi>::mk(
-        env,
-        next_macro_scope,
-        ngen,
-        lean_types::lean::core_m::DeclNameGenerator::mk(
-            Name::anonymous(),
-            Nat::small(1),
-            lean_types::List::nil(),
-        ),
-        <lean_types::lean::util::trace::TraceState as lean_types::lean::util::trace::TraceStateApi>::mk(
-            0,
-            lean_types::lean::data::persistent_array::PersistentArray::empty(),
-        ),
-        lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
-        lean_types::lean::core_m::RecordedDeps::mk(
+    let dng = lean_types::lean::core_m::DeclNameGenerator::mk(
+        Name::anonymous(),
+        Nat::small(1),
+        lean_types::List::nil(),
+    );
+    let trace = <lean_types::lean::util::trace::TraceState as lean_types::lean::util::trace::TraceStateApi>::mk(
+        0,
+        lean_types::lean::data::persistent_array::PersistentArray::empty(),
+    );
+    let cache = lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map());
+    let messages = lean_calls::lean::message::EMPTY.get().clone();
+    let info = <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
+        true,
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+        lean_types::lean::data::persistent_array::PersistentArray::empty(),
+    );
+    slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::core_m::RecordedDepsApi as _;
+            <lean_types::lean::core_m::State as lean_types::lean::core_m::StateApi>::mk(
+                env,
+                next_macro_scope,
+                ngen,
+                dng,
+                trace,
+                cache,
+                lean_types::lean::core_m::RecordedDeps::mk(
+                    LArray::new(),
+                    lean_calls::lean::data::options::EMPTY.get().clone(),
+                    LArray::new(),
+                    Nat::small(0),
+                    Nat::small(0),
+                    Nat::small(0),
+                ),
+                messages,
+                info,
+                LArray::new(),
+            )
+        }
+    } else {
+        <lean_types::lean::core_m::State as lean_types::lean::core_m::StateApi>::mk(
+            env,
+            next_macro_scope,
+            ngen,
+            dng,
+            trace,
+            cache,
+            messages,
+            info,
             LArray::new(),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
-            LArray::new(),
-            Nat::small(0),
-            Nat::small(0),
-            Nat::small(0),
-        ),
-        lean_calls::lean::message::EMPTY.get().clone(),
-        <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
-            true,
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-            lean_types::lean::data::persistent_array::PersistentArray::empty(),
-        ),
-        LArray::new(),
-    )
+        )
+    })
 }
 
 /// `ProofSnapshot.pickle p path`: the imports and constants, `CompactableCoreState`, the core

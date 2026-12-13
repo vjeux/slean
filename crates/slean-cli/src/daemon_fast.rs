@@ -127,12 +127,21 @@ fn same(a: &Obj, b: &Obj) -> bool {
 /// The constants a command added: those registered after the state before it (`constAddedGens`
 /// past its `constGen`).
 fn added_after(env: &LeanEnvironment, base_gen: &Nat) -> Vec<Name> {
-    let gens = PersistentHashMap::<Name, Nat>::cast_ref(env.const_added_gens());
-    gens.foldl(Vec::new(), |mut acc, n, g| {
-        if g > base_gen {
-            acc.push(n.clone());
+    slean_version::if_else_ge_4_36!({
+        {
+            let gens = PersistentHashMap::<Name, Nat>::cast_ref(env.const_added_gens());
+            gens.foldl(Vec::new(), |mut acc, n, g| {
+                if g > base_gen {
+                    acc.push(n.clone());
+                }
+                acc
+            })
         }
-        acc
+    } else {
+        {
+            let _ = (env, base_gen);
+            Vec::new()
+        }
     })
 }
 
@@ -204,9 +213,13 @@ pub fn changes(
     let mut dedup_changed = false;
     let (oenv, nenv) = (old.env(), new.env());
     // Constants.
-    let base_gen = before.env().const_gen();
-    let old_names = added_after(oenv, base_gen);
-    let new_names = added_after(nenv, base_gen);
+    let base_gen = slean_version::if_else_ge_4_36!({
+        before.env().const_gen().clone()
+    } else {
+        Nat::small(0)
+    });
+    let old_names = added_after(oenv, &base_gen);
+    let new_names = added_after(nenv, &base_gen);
     let old_set: HashSet<Fp> = old_names.iter().map(keyed::name_fp).collect();
     let new_set: HashSet<Fp> = new_names.iter().map(keyed::name_fp).collect();
     for n in old_names.iter().chain(&new_names) {
@@ -266,8 +279,9 @@ pub fn changes(
         if !(differs(oprivate, nprivate) || differs(&ochecked, &nchecked)) {
             continue;
         }
-        let ext_fp = keyed::ext_fp(ext.name());
-        let ext_name = name_str(ext.name());
+        let ext_n = lean_types::compat::env_ext_name(ext);
+        let ext_fp = keyed::ext_fp(&ext_n);
+        let ext_name = name_str(&ext_n);
         // Every later command is parsed with the parser the edit leaves, outside its recording.
         if PARSER.contains(&ext_name.as_str()) {
             return Err("the edit changed the parser".into());
@@ -291,14 +305,14 @@ pub fn changes(
             };
             eprintln!(
                 "slean daemon: changed extension {}: keys {:?}; old {:?}; new {:?}",
-                name_str(ext.name()),
+                name_str(&ext_n),
                 keys.as_ref().map(|k| k.len()),
                 status(old_rec),
                 status(new_rec)
             );
         }
         changed.extension(ext_fp, keys);
-        if name_str(ext.name()) == "Lean.declRangeExt" {
+        if name_str(&ext_n) == "Lean.declRangeExt" {
             changed.positional.insert(ext_fp);
         }
     }

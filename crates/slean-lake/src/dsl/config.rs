@@ -133,14 +133,24 @@ pub fn elab_dir_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<
 fn ext_state_or_none(ext: &Obj, env: lean_types::lean::environment::LeanEnvironment) -> Obj {
     let mode = ext.ctor().expect("an EnvExtension").field(2).clone();
     let none = Obj::boxed(0);
-    lean_calls::lean::environment::get_state_unsafe(
-        lean_types::init::prelude::Inhabited::cast_ref(&none),
-        lean_types::lean::environment::EnvExtension::cast_ref(ext),
-        env,
-        lean_types::lean::environment::AsyncMode::cast_ref(&mode),
-        Name::anonymous(),
-        false,
-    )
+    slean_version::if_else_ge_4_36!({
+        lean_calls::lean::environment::get_state_unsafe(
+            lean_types::init::prelude::Inhabited::cast_ref(&none),
+            lean_types::lean::environment::EnvExtension::cast_ref(ext),
+            env,
+            lean_types::lean::environment::AsyncMode::cast_ref(&mode),
+            Name::anonymous(),
+            false,
+        )
+    } else {
+        lean_calls::lean::environment::get_state_unsafe(
+            lean_types::init::prelude::Inhabited::cast_ref(&none),
+            lean_types::lean::environment::EnvExtension::cast_ref(ext),
+            env,
+            lean_types::lean::environment::AsyncMode::cast_ref(&mode),
+            Name::anonymous(),
+        )
+    })
 }
 
 /// The namespaces the hygienic parenthesis of `(none : Option String)` records.

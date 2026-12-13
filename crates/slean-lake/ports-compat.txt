@@ -1,0 +1,8 @@
+# Multi-version C-ABI trampolines for slean-lake (spec 036 FR2, FR4).
+<=4.35 Lake.compileLeanModule = compat_entries::compile_lean_module
+<=4.35 Lake.Module.checkArtifactsExist = compat_entries::check_artifacts_exist
+<=4.35 Lake.Module.checkExists = compat_entries::check_exists
+<=4.35 Lake.Module.getMTime = compat_entries::get_m_time
+<=4.35 _private.Lake.Build.Module.0.Lake.Module.cacheOutputArtifacts = compat_entries::module_cache_output_artifacts
+<=4.35 _private.Lake.Build.Module.0.Lake.Module.computeArtifacts = compat_entries::module_compute_artifacts
+<=4.35 Lake.setupFile = compat_entries::setup_file

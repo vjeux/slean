@@ -14,6 +14,7 @@ slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-lake.r
 pub mod build;
 pub mod check;
 pub mod cli;
+pub mod compat_entries;
 pub mod config;
 pub mod dsl;
 pub mod lake_main;

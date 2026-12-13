@@ -25,15 +25,27 @@ fn lake_name(s: &str) -> Name {
 /// `registerEnvExtension mkInitial` with the defaults spelled out: no `replay?`,
 /// `asyncMode := .mainOnly`, `name := decl_name%`, `trackGen := false`, `logWrites := false`.
 fn register(mk_initial: Closure, name: &str) -> Result<Obj, IoError> {
-    lean_calls::lean::environment::register_env_extension::<Obj>(
-        Shared::new(mk_initial.into_obj()).into_inner(),
-        lean_types::Option::none(),
-        AsyncMode::main_only(),
-        Shared::new(lake_name(name)).into_inner(),
-        false,
-        false,
-    )
-    .map(Value::into_obj)
+    slean_version::if_else_ge_4_36!({
+        lean_calls::lean::environment::register_env_extension::<Obj>(
+            Shared::new(mk_initial.into_obj()).into_inner(),
+            lean_types::Option::none(),
+            AsyncMode::main_only(),
+            Shared::new(lake_name(name)).into_inner(),
+            false,
+            false,
+        )
+        .map(Value::into_obj)
+    } else {
+        {
+            let _ = name;
+            lean_calls::lean::environment::register_env_extension::<Obj>(
+                Shared::new(mk_initial.into_obj()).into_inner(),
+                lean_types::Option::none(),
+                AsyncMode::main_only(),
+            )
+            .map(Value::into_obj)
+        }
+    })
 }
 
 /// `builtin_initialize nameExt : EnvExtension (Nat × Name) ← registerEnvExtension (pure ⟨0,

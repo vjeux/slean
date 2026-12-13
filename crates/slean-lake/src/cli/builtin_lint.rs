@@ -795,10 +795,8 @@ pub fn run_deferred_checks(
     let mut checked =
         lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::from_obj(doc_checked);
     let env = lean_types::lean::environment::LeanEnvironment::from_obj(env);
-    for n in lean_calls::lean::environment::header(&env)
-        .module_names()
-        .iter()
-    {
+    let header = lean_calls::lean::environment::header(&env);
+    for n in lean_types::compat::env_header_module_names(&header).iter() {
         if lean_calls::lean::data::name::is_prefix_of(&pkg_root, n) {
             checked = lean_calls::lean::data::name_map::basic::name_set_insert(checked, n.clone());
         }

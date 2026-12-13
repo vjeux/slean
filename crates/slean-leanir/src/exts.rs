@@ -29,21 +29,31 @@ fn get_state(inst: &Obj, ext: &Obj, env: &Environment) -> Obj {
     use lean_types::lean::environment::EnvExtensionApi as _;
     let e = to_env_ext(ext);
     let mode = e.async_mode().clone();
-    lc::environment::get_state_unsafe(
-        &lean_types::init::prelude::Inhabited::from_obj(inst.clone()),
-        &e,
-        env.clone(),
-        &mode,
-        Name::anonymous(),
-        false,
-    )
+    slean_version::if_else_ge_4_36!({
+        lc::environment::get_state_unsafe(
+            &lean_types::init::prelude::Inhabited::from_obj(inst.clone()),
+            &e,
+            env.clone(),
+            &mode,
+            Name::anonymous(),
+            false,
+        )
+    } else {
+        lc::environment::get_state_unsafe(
+            &lean_types::init::prelude::Inhabited::from_obj(inst.clone()),
+            &e,
+            env.clone(),
+            &mode,
+            Name::anonymous(),
+        )
+    })
 }
 
 /// `ext.toEnvExtension.setState (asyncMode := .sync) (log := .unlogged) env s`.
 fn set_state_sync(ext: &Obj, env: Environment, s: Obj) -> Environment {
     let s = lean_obj::Shared::new(s);
     let f = Closure::from_fn(1, move |_| s.get().clone()).into_obj();
-    lc::environment::modify_state_core(
+    slean_env::environment::modify_state_core(
         to_env_ext(ext),
         env,
         f,
@@ -56,13 +66,19 @@ fn set_state_sync(ext: &Obj, env: Environment, s: Obj) -> Environment {
 /// `ext.toEnvExtension.setState (asyncMode := .sync) env s`, its write not logged (`log := .missing`):
 /// an extension that logs its writes panics, as `modifyState` does.
 fn set_state_sync_missing_log(ext: &Obj, env: Environment, s: Obj) -> Environment {
-    use lean_types::lean::environment::EnvExtensionApi as _;
-    let e = to_env_ext(ext);
-    let env = if e.log_writes() {
-        lc::environment::panic_unlogged_write(e, &env)
+    let env = slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::environment::EnvExtensionApi as _;
+            let e = to_env_ext(ext);
+            if e.log_writes() {
+                lc::environment::panic_unlogged_write(e, &env)
+            } else {
+                env
+            }
+        }
     } else {
         env
-    };
+    });
     set_state_sync(ext, env, s)
 }
 
@@ -155,14 +171,24 @@ pub(crate) fn add_extern_sigs(env: Environment, mod_idx: &Nat) -> Environment {
     };
     let mut env = env;
     for d in &decls {
-        env = lc::environment::add_entry(
-            ext.clone(),
-            env,
-            d.clone().into_obj(),
-            &mode,
-            Name::anonymous(),
-            lean_types::lean::environment::WriteLog::missing(),
-        );
+        env = slean_version::if_else_ge_4_36!({
+            lc::environment::add_entry(
+                ext.clone(),
+                env,
+                d.clone().into_obj(),
+                &mode,
+                Name::anonymous(),
+                lean_types::lean::environment::WriteLog::missing(),
+            )
+        } else {
+            lc::environment::add_entry(
+                ext.clone(),
+                env,
+                d.clone().into_obj(),
+                &mode,
+                Name::anonymous(),
+            )
+        });
     }
     for d in &decls {
         env = lc::compiler::lcnf::public_decls_ext::set_decl_public(env, d.name().clone());
@@ -299,18 +325,35 @@ pub(crate) fn core_state_of_env(env: Environment) -> lean_types::lean::core_m::S
         .get()
         .clone()
         .add(&Nat::from_u64(1));
-    State::mk(
-        env,
-        next,
-        ngen,
-        aux,
-        trace,
-        cache,
-        lean_types::lean::core_m::RecordedDeps::from_obj(deps),
-        lean_types::lean::message::MessageLog::from_obj(messages),
-        lean_types::lean::elab::info_tree::types::InfoState::from_obj(info),
-        LArray::from_vec(Vec::new()),
-    )
+    slean_version::if_else_ge_4_36!({
+        State::mk(
+            env,
+            next,
+            ngen,
+            aux,
+            trace,
+            cache,
+            lean_types::lean::core_m::RecordedDeps::from_obj(deps),
+            lean_types::lean::message::MessageLog::from_obj(messages),
+            lean_types::lean::elab::info_tree::types::InfoState::from_obj(info),
+            LArray::from_vec(Vec::new()),
+        )
+    } else {
+        {
+            let _ = deps;
+            State::mk(
+                env,
+                next,
+                ngen,
+                aux,
+                trace,
+                cache,
+                lean_types::lean::message::MessageLog::from_obj(messages),
+                lean_types::lean::elab::info_tree::types::InfoState::from_obj(info),
+                LArray::from_vec(Vec::new()),
+            )
+        }
+    })
 }
 
 /// `{ s with moduleNameMap := s.moduleNameMap.modify modName fun m => { m with irPhases :=
