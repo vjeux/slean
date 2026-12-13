@@ -256,6 +256,26 @@ struct Tail {
     edits: u64,
 }
 
+/// Why a fast check declined (spec 030 FR18), and, when it got as far as elaborating the new text
+/// up to the later commands, that snapshot with the new commands' recordings, for the full check
+/// to start from.
+struct Declined {
+    why: String,
+    resume: Option<(HeaderParsedSnapshot, Vec<(u64, Recording)>)>,
+}
+
+impl From<String> for Declined {
+    fn from(why: String) -> Declined {
+        Declined { why, resume: None }
+    }
+}
+
+impl From<&str> for Declined {
+    fn from(why: &str) -> Declined {
+        why.to_string().into()
+    }
+}
+
 /// The commands a fast check compares an edit against (spec 030 FR18), with their byte ranges in
 /// the file's current text: a full run's, or a deferred file's new commands followed by its
 /// tail's (FR22).
@@ -515,7 +535,7 @@ impl LeanEngine {
         run: &Run,
         file_key: &FileKey,
         header_key: &Option<HeaderKey>,
-    ) -> Result<CheckResult, String> {
+    ) -> Result<CheckResult, Declined> {
         let started = Instant::now();
         if old.tail.is_some() && !self.deferring() {
             return Err("deferring is off".into());
@@ -622,98 +642,114 @@ impl LeanEngine {
         }
         let old_rec = merged(replaced.iter().copied());
         let new_rec = merged(new_recs.iter().map(|(_, r)| r));
-        let effects = daemon_fast::changes(
-            &oc.state_before(i),
-            &oc.state_before(j),
-            &tc.state_before(i + m),
-            Some(&old_rec),
-            Some(&new_rec),
-        )?;
-        let changed = &effects.changed;
-        if !effects.quot_diff.is_empty() {
-            let (taken, hints): (HashSet<_>, Vec<u64>) = match &old.tail {
-                None => (
-                    daemon_fast::quot_contexts(&oc.state_after(last))?,
-                    oc.cmds[j..last]
-                        .iter()
-                        .filter_map(|c| daemon_fast::text_hint(&old.text, c))
-                        .collect(),
-                ),
-                // A deferred file (FR22): the contexts its new commands took, and those its tail's
-                // commands took in their run (the edits since did not move them); the tail's
-                // commands are in that run's text.
-                Some(t) => {
-                    let run_cmds =
-                        daemon_fast::commands(&t.snap).ok_or("no commands in the tail's run")?;
-                    let before = daemon_fast::quot_contexts(&run_cmds.state_before(t.first))?;
-                    let after =
-                        daemon_fast::quot_contexts(&run_cmds.state_after(run_cmds.cmds.len() - 1))?;
-                    let mut taken = daemon_fast::quot_contexts(&oc.state_before(view.tail_first))?;
-                    taken.extend(after.difference(&before).cloned());
-                    let hints = oc.cmds[j..last]
-                        .iter()
-                        .filter_map(|c| daemon_fast::text_hint(&t.old_text, c))
-                        .collect();
-                    (taken, hints)
+        // What the edit changed against what the later commands read: a decline from here on hands
+        // the full check the new text's snapshot up to the later commands, and the new commands'
+        // recordings, so that it does not elaborate the new commands again.
+        let checked = (|| -> Result<(), String> {
+            let effects = daemon_fast::changes(
+                &oc.state_before(i),
+                &oc.state_before(j),
+                &tc.state_before(i + m),
+                Some(&old_rec),
+                Some(&new_rec),
+            )?;
+            let changed = &effects.changed;
+            if !effects.quot_diff.is_empty() {
+                let (taken, hints): (HashSet<_>, Vec<u64>) = match &old.tail {
+                    None => (
+                        daemon_fast::quot_contexts(&oc.state_after(last))?,
+                        oc.cmds[j..last]
+                            .iter()
+                            .filter_map(|c| daemon_fast::text_hint(&old.text, c))
+                            .collect(),
+                    ),
+                    // A deferred file (FR22): the contexts its new commands took, and those its tail's
+                    // commands took in their run (the edits since did not move them); the tail's
+                    // commands are in that run's text.
+                    Some(t) => {
+                        let run_cmds = daemon_fast::commands(&t.snap)
+                            .ok_or("no commands in the tail's run")?;
+                        let before = daemon_fast::quot_contexts(&run_cmds.state_before(t.first))?;
+                        let after = daemon_fast::quot_contexts(
+                            &run_cmds.state_after(run_cmds.cmds.len() - 1),
+                        )?;
+                        let mut taken =
+                            daemon_fast::quot_contexts(&oc.state_before(view.tail_first))?;
+                        taken.extend(after.difference(&before).cloned());
+                        let hints = oc.cmds[j..last]
+                            .iter()
+                            .filter_map(|c| daemon_fast::text_hint(&t.old_text, c))
+                            .collect();
+                        (taken, hints)
+                    }
+                };
+                if !fast::quot_contexts_kept(&effects.quot_diff, &taken, &hints) {
+                    return Err("a later command's quotation context may move".into());
                 }
-            };
-            if !fast::quot_contexts_kept(&effects.quot_diff, &taken, &hints) {
-                return Err("a later command's quotation context may move".into());
             }
-        }
-        for (k, rec) in later.iter().enumerate() {
-            if let Some(r) = fast::conflict(&rec.reads, changed) {
-                if std::env::var_os("SLEAN_DAEMON_FAST_DEBUG").is_some() {
-                    eprintln!(
-                        "slean daemon: the command at byte {} read {r:?}",
-                        spans[j + k].0
-                    );
+            for (k, rec) in later.iter().enumerate() {
+                if let Some(r) = fast::conflict(&rec.reads, changed) {
+                    if std::env::var_os("SLEAN_DAEMON_FAST_DEBUG").is_some() {
+                        eprintln!(
+                            "slean daemon: the command at byte {} read {r:?}",
+                            spans[j + k].0
+                        );
+                    }
+                    return Err(format!("a later command read {}", read_name(&r, changed)));
                 }
-                return Err(format!("a later command read {}", read_name(&r, changed)));
             }
-        }
-        // A later command that names a declaration whose statement changed (or that came or went)
-        // may read it where recordings do not see: a message formatting its signature when printed.
-        for (fp, part) in &changed.consts {
-            if *part > ConstPart::Interface {
-                continue;
+            // A later command that names a declaration whose statement changed (or that came or went)
+            // may read it where recordings do not see: a message formatting its signature when printed.
+            for (fp, part) in &changed.consts {
+                if *part > ConstPart::Interface {
+                    continue;
+                }
+                let Some(name) = changed.names.get(fp) else {
+                    continue;
+                };
+                if spans[j..last]
+                    .iter()
+                    .any(|&(s, end)| fast::mentions(&old.text[s..end], name))
+                {
+                    return Err(format!(
+                        "a later command names {name}, whose statement changed"
+                    ));
+                }
             }
-            let Some(name) = changed.names.get(fp) else {
-                continue;
-            };
-            if spans[j..last]
-                .iter()
-                .any(|&(s, end)| fast::mentions(&old.text[s..end], name))
+            // A later message is printed after its command, with whatever the pretty printer reads then.
+            if !report.out[report.splice_at..].is_empty()
+                && let Some(name) = changed
+                    .exts
+                    .keys()
+                    .filter_map(|fp| changed.names.get(fp))
+                    .find(|n| !daemon_fast::format_neutral(n))
             {
                 return Err(format!(
-                    "a later command names {name}, whose statement changed"
+                    "a later message may print differently ({name} changed)"
                 ));
             }
-        }
-        // A later message is printed after its command, with whatever the pretty printer reads then.
-        if !report.out[report.splice_at..].is_empty()
-            && let Some(name) = changed
-                .exts
-                .keys()
-                .filter_map(|fp| changed.names.get(fp))
-                .find(|n| !daemon_fast::format_neutral(n))
-        {
-            return Err(format!(
-                "a later message may print differently ({name} changed)"
-            ));
-        }
-        if effects.dedup_changed
-            && spans[j..last]
-                .iter()
-                .any(|&(s, end)| old.text[s..end].contains("extraModUses"))
-        {
-            return Err("a later command may trace extraModUses".into());
-        }
-        if effects.names_moved && daemon_fast::shows_fresh_names(&report.out[report.splice_at..]) {
-            return Err("fresh names moved and a later message shows one".into());
-        }
-        if shift != 0 && daemon_fast::shows_positions(&report.out[report.splice_at..]) {
-            return Err("lines moved and a later message shows a name with a position".into());
+            if effects.dedup_changed
+                && spans[j..last]
+                    .iter()
+                    .any(|&(s, end)| old.text[s..end].contains("extraModUses"))
+            {
+                return Err("a later command may trace extraModUses".into());
+            }
+            if effects.names_moved
+                && daemon_fast::shows_fresh_names(&report.out[report.splice_at..])
+            {
+                return Err("fresh names moved and a later message shows one".into());
+            }
+            if shift != 0 && daemon_fast::shows_positions(&report.out[report.splice_at..]) {
+                return Err("lines moved and a later message shows a name with a position".into());
+            }
+            Ok(())
+        })();
+        if let Err(why) = checked {
+            return Err(Declined {
+                why,
+                resume: Some((tsnap, new_recs)),
+            });
         }
         {
             use std::io::Write;
@@ -1042,6 +1078,9 @@ impl Engine for LeanEngine {
         let mut prev = None;
         // Why the fast path declined this check, for the check's log line (spec 030 FR21).
         let mut declined: Option<String> = None;
+        // What a declined fast check elaborated, for the full check to start from.
+        let mut resume: Option<(HeaderParsedSnapshot, Vec<(u64, Recording)>)> = None;
+        let mut resumed = false;
         let (old_q, origin) = match self.cache.start(&file_key, header_key.as_ref()) {
             Start::Same(e) => {
                 let old = e.value;
@@ -1058,13 +1097,18 @@ impl Engine for LeanEngine {
                                 self.to_free.push(old);
                                 return result;
                             }
-                            Err(why) => {
-                                declined = Some(why.clone());
-                                *self.fast_stats.declined.entry(why).or_default() += 1;
+                            Err(d) => {
+                                declined = Some(d.why.clone());
+                                *self.fast_stats.declined.entry(d.why).or_default() += 1;
+                                resume = d.resume;
                             }
                         }
                     }
-                    let snap = old.snap.clone();
+                    let snap = match &resume {
+                        Some((tsnap, _)) => tsnap.clone(),
+                        None => old.snap.clone(),
+                    };
+                    resumed = resume.is_some();
                     prev = Some(old);
                     (LOption::some(snap), "file")
                 }
@@ -1149,7 +1193,10 @@ impl Engine for LeanEngine {
             }
             let recs = if self.fast {
                 self.collect_after_reply = Some(file_key.clone());
-                self.reused_recordings(&contents, prev.as_ref())
+                let mut recs = self.reused_recordings(&contents, prev.as_ref());
+                // The new commands a declined fast check elaborated, which the full run reused.
+                recs.extend(resume.take().into_iter().flat_map(|(_, r)| r));
+                recs
             } else {
                 HashMap::new()
             };
@@ -1179,6 +1226,7 @@ impl Engine for LeanEngine {
                 "new_module_files": module_files,
                 "regions_ms": started.elapsed().as_secs_f64() * 1000.0 - elab_ms,
                 "fast_declined": declined,
+                "resumed": resumed,
                 "delayed_checked": delayed,
             }),
             read,
