@@ -176,8 +176,8 @@ struct Record {
     keyed: Option<Keyed>,
     /// Entries read from the log, their seals not yet checked.
     sealed: FxHashMap<Words, [u8; 32]>,
-    /// The index as read (its magic, then its sorted entries), its seals not yet checked.
-    index: Vec<u8>,
+    /// The index, mapped (its magic, then its sorted entries), its seals not yet checked.
+    index: Index,
     /// Identities checked or noted in this process.
     known: rustc_hash::FxHashSet<Words>,
 }
@@ -188,7 +188,7 @@ fn record() -> &'static Mutex<Record> {
         let path = record_path();
         let key = key_path().and_then(|p| key_at(&p));
         let mut sealed = FxHashMap::default();
-        let mut index = Vec::new();
+        let mut index = Index::Empty;
         if key.is_some()
             && let Some(p) = path.as_ref()
         {
@@ -304,12 +304,33 @@ fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
 
 /// The index at `path` as read (its magic, then its entries), or nothing for a missing or malformed
 /// index.
-fn read_index(path: &Path) -> Vec<u8> {
-    match std::fs::read(path) {
-        Ok(b) if b.starts_with(INDEX_MAGIC) && (b.len() - INDEX_MAGIC.len()) % INDEX_ENTRY == 0 => {
-            b
+/// The index file, mapped: every process reads it, and a lookup touches a few of its pages (it holds
+/// up to INDEX_MAX entries, 54.5 MB, which reading whole cost each `lean` about 40 ms of CPU and its
+/// RSS). It is replaced only by renaming a new one into place.
+enum Index {
+    Mapped(slean_olean::archive::ReadOnlyMap),
+    Empty,
+}
+
+impl std::ops::Deref for Index {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        match self {
+            Index::Mapped(m) => m,
+            Index::Empty => &[],
         }
-        _ => Vec::new(),
+    }
+}
+
+fn read_index(path: &Path) -> Index {
+    match slean_olean::archive::map_readonly(path) {
+        Some(m)
+            if m.starts_with(INDEX_MAGIC)
+                && (m.len() - INDEX_MAGIC.len()).is_multiple_of(INDEX_ENTRY) =>
+        {
+            Index::Mapped(m)
+        }
+        _ => Index::Empty,
     }
 }
 

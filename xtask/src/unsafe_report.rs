@@ -288,8 +288,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     ("slean-record", 24),
     // spec 003 DEC-4 (Dec 12, olean/db's OK): region archives' system calls (the tables' private
     // read-only mapping, a region mapped at its base address, `copy_file_range`, two `FICLONE`
-    // ioctls) and image.rs's file mapping; stat/pread/pwrite went to std.
-    ("slean-olean", 6),
+    // ioctls) and image.rs's file mapping; stat/pread/pwrite went to std. Dec 13 (the coordinator's
+    // OK): `archive::map_readonly`, spec 017 FR22's validated-record index mapped rather than read
+    // by every process.
+    ("slean-olean", 7),
     // spec 003 DEC-4 (Dec 12, olean/db's OK): the database file's mapping and its DONTNEED advice,
     // and the record sections read and written in place (`#[repr(C)]` integer records); the owned
     // buffer became an anonymous mapping.

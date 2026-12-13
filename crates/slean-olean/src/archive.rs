@@ -348,6 +348,31 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     Ok(())
 }
 
+/// A whole file mapped read-only ([`map_readonly`]): its bytes.
+pub struct ReadOnlyMap(memmap2::Mmap);
+
+impl std::ops::Deref for ReadOnlyMap {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+/// The file at `path` mapped read-only, whole (`None` when it cannot be opened or mapped, or is
+/// empty), for a file its writers replace only by renaming a new one into place: spec 017 FR22's
+/// validated-record index, read by every process, binary-searched over a few of its pages.
+pub fn map_readonly(path: &Path) -> Option<ReadOnlyMap> {
+    let file = std::fs::File::open(path).ok()?;
+    if file.metadata().ok()?.len() == 0 {
+        return None;
+    }
+    // SAFETY: a read-only private mapping (MAP_PRIVATE, PROT_READ) of the whole file; the files
+    // mapped so are written to a temporary file and renamed into place, never modified or
+    // truncated under readers (a mapping keeps the replaced file's pages).
+    let map = unsafe { memmap2::MmapOptions::new().map_copy_read_only(&file) }.ok()?;
+    Some(ReadOnlyMap(map))
+}
+
 /// Writes `<dir>/.slean-regions` with every region file under `dir` (a temporary file renamed
 /// into place). Files that are not regions (wrong magic) are skipped.
 pub fn build(dir: &Path) -> Result<BuildStats, String> {
@@ -700,5 +725,34 @@ mod copy_tests {
         }
         assert_eq!(outputs[0], outputs[1]);
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[cfg(test)]
+mod map_tests {
+    use super::*;
+
+    /// spec 017 FR22: the validated-record index is mapped, not read: `map_readonly` gives the
+    /// file's bytes, and keeps them when a new file is renamed into its place (how the index is
+    /// replaced); a missing or empty file gives none.
+    #[test]
+    fn a_mapped_file_keeps_its_bytes_when_replaced() {
+        let dir = std::env::temp_dir().join(format!("slean-map-ro-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("index");
+        std::fs::write(&path, b"first version").unwrap();
+        let map = map_readonly(&path).unwrap();
+        assert_eq!(&map[..], b"first version");
+        let next = dir.join("index.tmp");
+        std::fs::write(&next, b"second, longer version").unwrap();
+        std::fs::rename(&next, &path).unwrap();
+        assert_eq!(&map[..], b"first version");
+        assert_eq!(&map_readonly(&path).unwrap()[..], b"second, longer version");
+        assert!(map_readonly(&dir.join("missing")).is_none());
+        std::fs::write(dir.join("empty"), b"").unwrap();
+        assert!(map_readonly(&dir.join("empty")).is_none());
+        drop(map);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
