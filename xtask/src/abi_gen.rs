@@ -1516,6 +1516,7 @@ fn write_exports(
             }
             let compat = read_ports_compat(&dir, minor)?;
             if !compat.is_empty() {
+                ports.retain(|p| compat.get(&p.lean).map(String::as_str) != Some("hold"));
                 for p in &mut ports {
                     if let Some(rust) = compat.get(&p.lean) {
                         p.rust = rust.clone();
@@ -1685,6 +1686,23 @@ fn write_exports(
                 .cloned()
                 .collect();
             for m in vcgen_do {
+                by_module.remove(&m);
+                v36_lam_by_module.remove(&m);
+                module_only.remove(&m);
+            }
+        }
+        if !is_default && minor.minor() <= 34 {
+            // `Lean.Meta.Tactic.BVDecide.*` was rewritten onto `SymM` in v4.35 (`PreProcessContext`,
+            // `Hyp`, `Target`, `OpCache`); keep v4.33/v4.34's compiled `BVDecide` (spec 036 FR4).
+            let bv_decide: Vec<String> = by_module
+                .keys()
+                .filter(|m| {
+                    m.starts_with("Lean.Meta.Tactic.BVDecide")
+                        || m.as_str() == "Lean.Compiler.LCNF.ToLCNF"
+                })
+                .cloned()
+                .collect();
+            for m in bv_decide {
                 by_module.remove(&m);
                 v36_lam_by_module.remove(&m);
                 module_only.remove(&m);
@@ -2616,13 +2634,53 @@ fn write_calls(
             && p[1] == "parser"
             && p[2] == "command"
         {
-            for sym in ["ENSURES_CLAUSE", "THROWS_CLAUSE"] {
+            for sym in [
+                "GIVEN_CLAUSE",
+                "REQUIRES_CLAUSE",
+                "ENSURES_CLAUSE",
+                "THROWS_CLAUSE",
+                "MONOTONICITY_BY",
+            ] {
                 if !text.contains(sym) {
                     text.push_str(&format!(
                         "pub static {sym}: lean_obj::LeanLazy<lean_types::lean::parser::types::Parser> = lean_obj::LeanLazy::new(|| unreachable!(\"v4.36+ parser global\"));\n"
                     ));
                 }
             }
+        }
+        // spec 036 FR4: `term_throw_error` in `calls-aux.txt` binds a `spec_N` symbol whose
+        // mangled suffix differs on <= v4.34; provide a version-independent implementation when
+        // absent from that version's IR.
+        if !is_default
+            && minor.minor() <= 34
+            && p.len() == 4
+            && p[0] == "lean"
+            && p[1] == "elab"
+            && p[2] == "term"
+            && p[3] == "term_elab_m"
+            && !text.contains("pub fn term_throw_error(")
+        {
+            text.push_str(concat!(
+                "\n/// spec 036 FR4: version-independent `Lean.throwError` at `TermM` for <= v4.34.\n",
+                "pub fn term_throw_error(\n",
+                "    m: &mut lean_types::monad::TermM<'_>,\n",
+                "    msg: lean_types::lean::message::MessageData,\n",
+                ") -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {\n",
+                "    use lean_types::lean::core_m::{ContextApi as _, StateApi as _};\n",
+                "    use lean_types::lean::exception::{Exception, ExceptionApi as _};\n",
+                "    use lean_types::lean::message::{MessageData, MessageDataApi as _, MessageDataContext, MessageDataContextApi as _};\n",
+                "    use lean_types::lean::meta::basic::{ContextApi as _, StateApi as _};\n",
+                "    let meta = m.inner();\n",
+                "    let core = meta.inner();\n",
+                "    let r = core.ctx().r#ref().clone();\n",
+                "    let opts = core.ctx().options().clone();\n",
+                "    let env = core.with_state(|s| s.env().clone());\n",
+                "    let mctx = meta.with_state(|s| s.mctx().clone());\n",
+                "    let lctx = meta.ctx().lctx().clone();\n",
+                "    let msg = MessageData::with_context(MessageDataContext::mk(env, mctx, lctx, opts), msg);\n",
+                "    Err(Exception::error(r, msg))\n",
+                "}\n",
+            ));
         }
         let mut file = root.clone();
         for c in p {

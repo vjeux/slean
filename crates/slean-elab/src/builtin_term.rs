@@ -1838,7 +1838,7 @@ pub fn elab_infer_instance_as(
     let exposed = meta_with_exporting(m.inner_mut(), move |mm| {
         slean_meta::basic_misc::exports::is_def_eq_guarded(mm, ty, et)
     })?;
-    let inst = lean_calls::lean::meta::wrap_instance::wrap_instance(
+    let inst = slean_meta::wrap_instance::exports::wrap_instance(
         m.inner_mut(),
         inst,
         expected_type,

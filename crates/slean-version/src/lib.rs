@@ -391,6 +391,37 @@ macro_rules! if_else_ge_4_35 {
     ({ $($then:tt)* } else { $($els:tt)* }) => { $($els)* };
 }
 
+/// spec 036 FR1: the `v4.34` boundary (`>= v4.34` is every minor except `v4.33`).
+#[cfg(not(feature = "lean_4_33"))]
+#[macro_export]
+macro_rules! if_ge_4_34 { ($($tt:tt)*) => { $($tt)* }; }
+#[cfg(feature = "lean_4_33")]
+#[macro_export]
+macro_rules! if_ge_4_34 {
+    ($($tt:tt)*) => {};
+}
+
+#[cfg(feature = "lean_4_33")]
+#[macro_export]
+macro_rules! if_lt_4_34 { ($($tt:tt)*) => { $($tt)* }; }
+#[cfg(not(feature = "lean_4_33"))]
+#[macro_export]
+macro_rules! if_lt_4_34 {
+    ($($tt:tt)*) => {};
+}
+
+/// Two-branch compile-time selection (`>= v4.34` vs `< v4.34`).
+#[cfg(not(feature = "lean_4_33"))]
+#[macro_export]
+macro_rules! if_else_ge_4_34 {
+    ({ $($then:tt)* } else { $($els:tt)* }) => { $($then)* };
+}
+#[cfg(feature = "lean_4_33")]
+#[macro_export]
+macro_rules! if_else_ge_4_34 {
+    ({ $($then:tt)* } else { $($els:tt)* }) => { $($els)* };
+}
+
 /// Declare `lean-types`'s non-default generated `generated` and `prelude` modules under
 /// `target/lean-abi/<minor>/lean-types/`. Default `v4.36.0` keeps its literal `#[path = "gen/mod.rs"]`
 /// in `crates/lean-types/src/lib.rs` so `rustfmt` and IDEs continue to see the checked-in tree.
@@ -708,5 +739,11 @@ mod tests {
         assert_eq!(ge_37, LEAN_MINOR >= 37);
         let ge_35 = if_else_ge_4_35!({ true } else { false });
         assert_eq!(ge_35, LEAN_MINOR >= 35);
+        let ge_34 = if_else_ge_4_34!({ true } else { false });
+        assert_eq!(ge_34, LEAN_MINOR >= 34);
+        let mut seen = (false, false);
+        if_ge_4_34! { seen.0 = true; }
+        if_lt_4_34! { seen.1 = true; }
+        assert_eq!(seen, (LEAN_MINOR >= 34, LEAN_MINOR < 34));
     }
 }

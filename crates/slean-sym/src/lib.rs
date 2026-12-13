@@ -31,7 +31,9 @@ pub mod alpha_share_builder;
 pub mod alpha_share_common_safe;
 pub mod apply;
 pub mod arith;
-pub mod bv_decide;
+slean_version::if_ge_4_35! {
+    pub mod bv_decide;
+}
 slean_version::if_ge_4_36! {
     pub mod cadical;
 }

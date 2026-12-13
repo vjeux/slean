@@ -3,3 +3,6 @@
 <=4.35 Lean.Parser.Command.docComment.parenthesizer = manual::command_doc_comment_parenthesizer_v435
 <=4.35 Lean.Parser.Command.docComment.formatter = manual::command_doc_comment_formatter_v435
 <=4.35 Lean.Parser.Command.contractDeclVal = manual::command_contract_decl_val_v435
+<=4.34 Lean.Parser.Command.contractDeclVal = hold
+<=4.34 Lean.Parser.Command.inductive = hold
+<=4.34 Lean.Parser.Command.coinductive = hold
