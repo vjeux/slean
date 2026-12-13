@@ -220,7 +220,7 @@ pub fn find_lean(sp: List<FilePath>, m: Name) -> Result<FilePath, IoError> {
         entries.join("\n")
     ))))
 }
-/// What gives the directory [`add_search_path_from_env`] puts after `LEAN_PATH`'s entries (spec 018
+/// What gives the directory [`add_search_path_from_env`] puts after every other entry (spec 018
 /// FR13: the module files hydrated from the value store of the database `SLEAN_DB` names), set by
 /// the driver (slean-env's `db_import::install_search_path_hook`) before Lean's initializers run.
 static EXTRA_DIR_HOOK: std::sync::OnceLock<fn() -> Option<String>> = std::sync::OnceLock::new();
@@ -237,9 +237,9 @@ fn extra_search_dir() -> Option<&'static String> {
         .as_ref()
 }
 
-/// `addSearchPathFromEnv sp`: `LEAN_PATH`'s entries first. Then (spec 018 FR13) the directory of
-/// the module files hydrated from the value store of the database `SLEAN_DB` names, when it has
-/// one: modules the files on `LEAN_PATH` do not hold are found there.
+/// `addSearchPathFromEnv sp`: `LEAN_PATH`'s entries first, then `sp`. Then (spec 018 FR13) the
+/// directory of the module files hydrated from the value store of the database `SLEAN_DB` names,
+/// when it has one: modules found nowhere else are found there.
 pub fn add_search_path_from_env(sp: List<FilePath>) -> Result<List<FilePath>, IoError> {
     let hydrated = extra_search_dir();
     let lean_path = get_env(&LString::new("LEAN_PATH"));
@@ -250,10 +250,11 @@ pub fn add_search_path_from_env(sp: List<FilePath>) -> Result<List<FilePath>, Io
         Some(v) => parse_search_path(v.as_str()),
         None => Vec::new(),
     };
+    all.extend(sp.iter().cloned());
+    // Last: it serves only the modules found nowhere else (the toolchain's own come first).
     if let Some(d) = hydrated {
         all.push(fp(d));
     }
-    all.extend(sp.iter().cloned());
     Ok(List::from_vec(all))
 }
 /// `getSrcSearchPath`: `LEAN_SRC_PATH`, then `<appDir>/../src/lean/lake` and `<appDir>/../src/lean`.

@@ -167,3 +167,63 @@ fn a_database_hydrates_its_module_files() {
     );
     std::fs::remove_dir_all(&cache).unwrap();
 }
+
+/// spec 018 FR13: a module's files are hydrated from a prefix of the store (the segments holding the
+/// objects up to its bound, here of 4,096 objects, decoded in parallel): an early module of
+/// Init.Core's closure decodes fewer objects than the store holds, and a later one continues from
+/// there; each module's files are its files, and the whole store decodes the same in segments.
+#[test]
+fn a_module_hydrates_from_a_prefix_of_the_store() {
+    let closure =
+        open_closure(&SearchPath::new(vec![lib_lean()]), &[mod_name("Init.Core")]).unwrap();
+    let enc = slean_db::values::encode_segmented(&closure, 4096).unwrap();
+    let whole = decode(&enc).unwrap();
+    assert_eq!(whole.len(), enc.count as usize);
+    let mut dec = slean_db::values::Decoder::new(&enc).unwrap();
+    let dir = std::env::temp_dir().join(format!("slean-lazy-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let first = dec.module("Init.Prelude").expect("in the store");
+    let last = dec.module("Init.Core").expect("in the store");
+    assert!(first < last);
+    dec.hydrate_module(first, &dir).unwrap();
+    let after_first = dec.decoded().len();
+    assert!(
+        after_first < enc.count as usize,
+        "a prefix: {after_first} of {}",
+        enc.count
+    );
+    dec.hydrate_module(last, &dir).unwrap();
+    assert!(dec.decoded().len() >= after_first);
+    for f in [
+        "Init/Prelude.olean",
+        "Init/Prelude.olean.server",
+        "Init/Core.olean",
+        "Init/Core.ir",
+    ] {
+        assert_eq!(
+            std::fs::read(dir.join(f)).unwrap(),
+            std::fs::read(lib_lean().join(f)).unwrap(),
+            "{f}"
+        );
+    }
+    // Nothing left under a temporary name.
+    let tmp = walk(&dir)
+        .into_iter()
+        .filter(|p| p.to_string_lossy().contains(".tmp."))
+        .count();
+    assert_eq!(tmp, 0);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+fn walk(d: &std::path::Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(d).unwrap().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            out.extend(walk(&p));
+        } else {
+            out.push(p);
+        }
+    }
+    out
+}

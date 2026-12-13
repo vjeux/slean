@@ -119,11 +119,27 @@ pub fn import_done() {
     }
 }
 
-/// spec 018 FR13: puts the module files hydrated from the value store of the database `SLEAN_DB`
-/// names on the module search path (after `LEAN_PATH`'s entries; slean-data's
-/// `addSearchPathFromEnv`). Called by the driver before Lean's initializers run.
+/// spec 018 FR13: puts the directory of the module files hydrated from the value store of the
+/// database `SLEAN_DB` names on the module search path (last: after `LEAN_PATH`'s entries and the
+/// toolchain's, so it serves only modules found nowhere else; slean-data's `addSearchPathFromEnv`),
+/// a module's files being written there when it is imported ([`hydrate_if_missing`]). Called by
+/// the driver before Lean's initializers run.
 pub fn install_search_path_hook() {
     slean_data::util::path::set_extra_search_dir_hook(|| {
         slean_db::values::hydrated_from_env().map(|d| d.to_string_lossy().into_owned())
     });
+}
+
+/// spec 018 FR13: writes the files of the module whose `.olean` Lean resolved to `m_file` when it
+/// lies in the directory of `SLEAN_DB`'s lazily hydrated value store and is missing
+/// (`slean_db::values::hydrate_missing`). Nothing to do (no `stat`) in a process without such a
+/// store.
+pub fn hydrate_if_missing(m_file: &FilePath) {
+    if !slean_db::values::lazy_active() {
+        return;
+    }
+    let path = std::path::PathBuf::from(m_file.to_string().as_str());
+    if !path.exists() {
+        slean_db::values::hydrate_missing(&path);
+    }
 }

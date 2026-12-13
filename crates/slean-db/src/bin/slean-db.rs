@@ -1292,7 +1292,11 @@ fn cmd_store(args: &[String]) -> slean_db::Result<()> {
     let t = Instant::now();
     let check = args.iter().any(|a| a == "--check");
     let mut trace = Vec::new();
-    let enc = slean_db::values::encode_traced(&closure, check.then_some(&mut trace))?;
+    let enc = slean_db::values::encode_traced(
+        &closure,
+        check.then_some(&mut trace),
+        slean_db::values::SEGMENT,
+    )?;
     let t_enc = t.elapsed();
     let z = |b: &[u8]| {
         ruzstd::encoding::compress_to_vec(b, ruzstd::encoding::CompressionLevel::Fastest).len()

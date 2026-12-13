@@ -391,6 +391,7 @@ pub fn read_module_data_parts_of_mod(
     m: Name,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
     let m_file = slean_data::util::path::find_olean(m.clone())?;
+    crate::db_import::hydrate_if_missing(&m_file);
     // spec 018 FR9: a `SLEAN_DB` database serving this `.olean` maps its parts.
     if let Some(parts) = crate::db_import::read_parts(&m, &m_file, false) {
         return parts;
@@ -418,6 +419,7 @@ pub fn read_module_data_parts_of_mod(
 /// `readIRPartsOfMod mod`: the `.ir.sig` and `.ir` when the signature file exists.
 pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
     let m_file = slean_data::util::path::find_olean(m.clone())?;
+    crate::db_import::hydrate_if_missing(&m_file);
     if let Some(parts) = crate::db_import::read_parts(&m, &m_file, true) {
         return parts;
     }

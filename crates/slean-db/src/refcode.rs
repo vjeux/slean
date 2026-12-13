@@ -402,6 +402,40 @@ pub fn encode(ctx: &[RefCtx], refs: &[Ref]) -> Vec<u8> {
     encode_blocks(ctx, refs, BLOCK)
 }
 
+/// [`encode`] with no block crossing one of `cuts` (reference indexes, ascending): each range
+/// between them coded in blocks of its own, so that a decoder of the range needs no other block.
+pub fn encode_split(ctx: &[RefCtx], refs: &[Ref], cuts: &[usize]) -> Vec<u8> {
+    use rayon::prelude::*;
+    assert_eq!(ctx.len(), refs.len(), "one context per reference");
+    let mut ranges = Vec::new();
+    let mut bounds: Vec<usize> = cuts
+        .iter()
+        .copied()
+        .filter(|&c| c > 0 && c < refs.len())
+        .collect();
+    bounds.push(refs.len());
+    let mut at = 0;
+    for b in bounds {
+        while at < b {
+            let end = (at + BLOCK).min(b);
+            ranges.push((at, end));
+            at = end;
+        }
+    }
+    let blocks: Vec<Vec<u8>> = ranges
+        .par_iter()
+        .map(|&(s, e)| encode_block(&ctx[s..e], &refs[s..e]))
+        .collect();
+    let mut out = Vec::new();
+    put_var(&mut out, blocks.len() as u64);
+    for (&(s, e), b) in ranges.iter().zip(&blocks) {
+        put_var(&mut out, (e - s) as u64);
+        put_var(&mut out, b.len() as u64);
+        out.extend_from_slice(b);
+    }
+    out
+}
+
 /// [`encode`] with blocks of `block` references (at most [`BLOCK`]).
 fn encode_blocks(ctx: &[RefCtx], refs: &[Ref], block: usize) -> Vec<u8> {
     use rayon::prelude::*;
@@ -421,6 +455,56 @@ fn encode_blocks(ctx: &[RefCtx], refs: &[Ref], block: usize) -> Vec<u8> {
         out.extend_from_slice(b);
     }
     out
+}
+
+/// A block of a column: where its bytes are and how many references it holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Block {
+    pub start: usize,
+    pub end: usize,
+    pub refs: usize,
+}
+
+/// The blocks of a column (from [`encode`]), from its headers alone, each checked to lie inside it
+/// and the last to end it. A malformed column is refused.
+pub fn blocks(bytes: &[u8]) -> Result<Vec<Block>> {
+    let mut pos = 0;
+    let nblocks = get_var(bytes, &mut pos)?;
+    if nblocks > bytes.len() as u64 {
+        return Err(corrupt("too many blocks"));
+    }
+    let mut out = Vec::with_capacity(nblocks as usize);
+    for _ in 0..nblocks {
+        let n = get_var(bytes, &mut pos)?;
+        let len = get_var(bytes, &mut pos)?;
+        if n == 0 || n > BLOCK as u64 {
+            return Err(corrupt("a block's reference count"));
+        }
+        let end = usize::try_from(len)
+            .ok()
+            .and_then(|l| pos.checked_add(l))
+            .filter(|&e| e <= bytes.len())
+            .ok_or_else(|| corrupt("a block cut short"))?;
+        out.push(Block {
+            start: pos,
+            end,
+            refs: n as usize,
+        });
+        pos = end;
+    }
+    if pos != bytes.len() {
+        return Err(corrupt("bytes after the last block"));
+    }
+    Ok(out)
+}
+
+/// The references of the block `b` of the column `bytes`, whose contexts are `ctx` (as many as the
+/// block holds).
+pub fn decode_one(bytes: &[u8], b: &Block, ctx: &[RefCtx]) -> Result<Vec<Ref>> {
+    if ctx.len() != b.refs {
+        return Err(corrupt("a block's contexts"));
+    }
+    decode_block(&bytes[b.start..b.end], ctx)
 }
 
 /// How many references a column (from [`encode`]) holds, from its block headers alone (so that a

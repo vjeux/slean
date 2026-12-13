@@ -29,6 +29,7 @@ use slean_olean::image::{
 };
 use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
 use slean_olean::{Image, Ptr};
+use std::sync::{Mutex, OnceLock};
 
 fn corrupt(m: impl Into<String>) -> Error {
     Error::Corrupt(format!("value store: {}", m.into()))
@@ -48,7 +49,7 @@ struct Cursor<'a> {
     pos: usize,
 }
 
-impl Cursor<'_> {
+impl<'a> Cursor<'a> {
     fn var(&mut self) -> Result<u64> {
         let mut v = 0u64;
         let mut shift = 0;
@@ -68,7 +69,7 @@ impl Cursor<'_> {
             shift += 7;
         }
     }
-    fn take(&mut self, n: usize) -> Result<&[u8]> {
+    fn take(&mut self, n: usize) -> Result<&'a [u8]> {
         let end = self
             .pos
             .checked_add(n)
@@ -475,10 +476,12 @@ pub struct Chain {
     pub roots: Vec<Child<u32>>,
 }
 
-/// A module in the store: its name and its chains (its data, then its IR if it has one).
+/// A module in the store: its name, how many objects its chains need (a prefix: the objects are
+/// numbered in closure order), and its chains (its data, then its IR if it has one).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModuleParts {
     pub name: String,
+    pub end: u32,
     pub chains: Vec<Chain>,
 }
 
@@ -486,6 +489,9 @@ pub struct ModuleParts {
 #[derive(Clone, Debug, Default)]
 pub struct Encoded {
     pub count: u32,
+    /// Objects per segment: the move-to-front list starts over (ids in order) at each segment, so
+    /// that segments decode in parallel.
+    pub segment: u32,
     pub lens: Vec<u8>,
     pub bodies: Vec<u8>,
     pub refs: Vec<u8>,
@@ -503,7 +509,34 @@ struct Fenwick {
 /// Words per block of the slot bitmap.
 const BLOCK_WORDS: usize = 8;
 
+/// Objects per segment of a store ([`Encoded::segment`]).
+pub const SEGMENT: usize = 1 << 20;
+
 impl Fenwick {
+    /// Room for `n` slots, the first `k` of them active.
+    fn with_prefix(n: usize, k: usize) -> Fenwick {
+        let mut f = Fenwick::new(n.max(k));
+        let (full, rest) = (k / 64, k % 64);
+        f.bits[..full].fill(u64::MAX);
+        if rest > 0 {
+            f.bits[full] = (1u64 << rest) - 1;
+        }
+        // Each block's count, then the tree built over them in one pass.
+        let nb = f.blocks.len() - 1;
+        for b in 0..nb {
+            let words = &f.bits
+                [(b * BLOCK_WORDS).min(f.bits.len())..((b + 1) * BLOCK_WORDS).min(f.bits.len())];
+            f.blocks[b + 1] = words.iter().map(|w| w.count_ones() as i32).sum();
+        }
+        for i in 1..=nb {
+            let j = i + i.isolate_lowest_one();
+            if j <= nb {
+                f.blocks[j] += f.blocks[i];
+            }
+        }
+        f
+    }
+
     /// Room for `n` slots.
     fn new(n: usize) -> Fenwick {
         let words = n.div_ceil(64) + 1;
@@ -584,7 +617,12 @@ fn put_str(out: &mut Vec<u8>, s: &str) {
 
 /// Encodes every part of `closure`'s modules (in its order: imports first).
 pub fn encode(closure: &[ClosureModule]) -> Result<Encoded> {
-    encode_traced(closure, None)
+    encode_traced(closure, None, SEGMENT)
+}
+
+/// [`encode`] with segments of `segment` objects (the move-to-front list starting over at each).
+pub fn encode_segmented(closure: &[ClosureModule], segment: usize) -> Result<Encoded> {
+    encode_traced(closure, None, segment.max(1))
 }
 
 /// A structural key: two 64-bit lanes mixed over an object's body, formula and children's keys.
@@ -755,7 +793,9 @@ fn chain_objs(module: u32, ir: bool, img: &Image, path: &std::path::Path) -> Res
 pub fn encode_traced(
     closure: &[ClosureModule],
     trace: Option<&mut Vec<(u32, u8, u64)>>,
+    segment: usize,
 ) -> Result<Encoded> {
+    let segment = segment.max(1);
     use rayon::prelude::*;
     // Pass 1: the chains (each module's data chain, then its IR chain), in parallel.
     let per_module: Vec<Vec<ChainObjs>> = closure
@@ -775,6 +815,8 @@ pub fn encode_traced(
     let mut reps: Vec<(u32, u32)> = Vec::new();
     let mut globals: Vec<Vec<u32>> = Vec::with_capacity(chains.len());
     let mut fresh: Vec<Vec<bool>> = Vec::with_capacity(chains.len());
+    // Per module, how many objects its chains need: the ids given out once they are numbered.
+    let mut ends: Vec<u32> = vec![0; closure.len()];
     for (ci, ch) in chains.iter().enumerate() {
         let n = ch.addrs.len();
         let mut g = Vec::with_capacity(n);
@@ -819,6 +861,7 @@ pub fn encode_traced(
         }
         globals.push(g);
         fresh.push(new);
+        ends[ch.module as usize] = reps.len() as u32;
     }
     drop(table);
     if let Some(t) = trace {
@@ -827,66 +870,80 @@ pub fn encode_traced(
             (ch.module, u8::from(ch.ir), ch.addrs[li as usize])
         }));
     }
-    // Pass 3: the columns in id order, the references as move-to-front ranks.
+    // Pass 3: the columns in id order, the references as move-to-front ranks. The list starts over
+    // at each segment of SEGMENT objects (every object so far, in id order), so that a decoder can
+    // take up a segment knowing only where it starts: segments decode in parallel.
+    let count = reps.len();
     let mut enc = Encoded {
-        count: reps.len() as u32,
+        count: count as u32,
+        segment: segment as u32,
         ..Encoded::default()
     };
-    let objects: usize = chains
-        .iter()
-        .zip(&fresh)
-        .map(|(ch, f)| {
-            (0..ch.addrs.len())
-                .filter(|&i| f[i])
-                .map(|i| ch.kids(i).iter().filter(|&&w| w & 1 == 0).count())
-                .sum::<usize>()
-        })
-        .sum();
-    let mut fen = Fenwick::new(reps.len() + objects + 2);
-    let mut last = vec![0usize; reps.len()];
-    let mut now = 0usize;
     let mut ctxs: Vec<RefCtx> = Vec::new();
     let mut out: Vec<Ref> = Vec::new();
-    let mut id = 0u32;
-    for (ci, ch) in chains.iter().enumerate() {
-        for li in 0..ch.addrs.len() {
-            if !fresh[ci][li] {
-                continue;
-            }
-            let body = ch.body(li);
-            put_var(
-                &mut enc.lens,
-                (body.len() as u64) << 5 | u64::from(ch.codes[li]),
-            );
-            enc.bodies.extend_from_slice(body);
-            for (fi, &w) in ch.kids(li).iter().enumerate() {
-                ctxs.push(RefCtx {
-                    tag: body[0],
-                    field: fi.min(255) as u8,
-                });
-                if w & 1 == 1 {
-                    out.push(Ref::Scalar(w));
-                } else {
-                    let t = globals[ci][(w >> 1) as usize] as usize;
-                    let lt = last[t];
-                    out.push(Ref::Rank((fen.sum(now) - fen.sum(lt + 1)) as u64));
-                    fen.add(lt, -1);
-                    fen.add(now, 1);
-                    last[t] = now;
-                    now += 1;
-                }
-            }
-            fen.add(now, 1);
-            last[id as usize] = now;
-            now += 1;
-            id += 1;
+    let mut cuts: Vec<usize> = Vec::new();
+    let mut last = vec![0usize; count];
+    let mut last_seg = vec![u32::MAX; count];
+    let mut fen = Fenwick::new(0);
+    let mut now = 0usize;
+    let mut seg = 0u32;
+    for id in 0..count {
+        if id % segment == 0 {
+            seg = (id / segment) as u32;
+            cuts.push(out.len());
+            let end = (id + segment).min(count);
+            let refs_in: usize = reps[id..end]
+                .iter()
+                .map(|&(ci, li)| {
+                    chains[ci as usize]
+                        .kids(li as usize)
+                        .iter()
+                        .filter(|&&w| w & 1 == 0)
+                        .count()
+                })
+                .sum();
+            fen = Fenwick::with_prefix(end + refs_in + 2, id);
+            now = id;
         }
+        let (ci, li) = (reps[id].0 as usize, reps[id].1 as usize);
+        let ch = &chains[ci];
+        let body = ch.body(li);
+        put_var(
+            &mut enc.lens,
+            (body.len() as u64) << 5 | u64::from(ch.codes[li]),
+        );
+        enc.bodies.extend_from_slice(body);
+        for (fi, &w) in ch.kids(li).iter().enumerate() {
+            ctxs.push(RefCtx {
+                tag: body[0],
+                field: fi.min(255) as u8,
+            });
+            if w & 1 == 1 {
+                out.push(Ref::Scalar(w));
+            } else {
+                let t = globals[ci][(w >> 1) as usize] as usize;
+                // An object last placed before this segment is at its id.
+                let lt = if last_seg[t] == seg { last[t] } else { t };
+                out.push(Ref::Rank((fen.sum(now) - fen.sum(lt + 1)) as u64));
+                fen.add(lt, -1);
+                fen.add(now, 1);
+                last[t] = now;
+                last_seg[t] = seg;
+                now += 1;
+            }
+        }
+        fen.add(now, 1);
+        last[id] = now;
+        last_seg[id] = seg;
+        now += 1;
     }
-    enc.refs = refcode::encode(&ctxs, &out);
+    drop(fresh);
+    enc.refs = refcode::encode_split(&ctxs, &out, &cuts);
     // The module table: each module's chains, their headers and roots.
     let mut ci = 0;
     for (mi, m) in closure.iter().enumerate() {
         put_str(&mut enc.modules, &m.name.join("."));
+        put_var(&mut enc.modules, u64::from(ends[mi]));
         let start = ci;
         while ci < chains.len() && chains[ci].module == mi as u32 {
             ci += 1;
@@ -1010,141 +1067,10 @@ impl Decoded {
     }
 }
 
-/// Decodes a value store: every object rebuilt (its derived field and its children replayed),
-/// then the module table. A malformed store is refused.
-pub fn decode(enc: &Encoded) -> Result<Decoded> {
+/// The module table of a store: each module's name, the number of objects its chains need (the
+/// objects are numbered in closure order, so a module needs a prefix of them), and its chains.
+fn module_table(enc: &Encoded) -> Result<Vec<ModuleParts>> {
     let n = enc.count as usize;
-    let mut lens = Cursor {
-        b: &enc.lens,
-        pos: 0,
-    };
-    let mut bodies = Cursor {
-        b: &enc.bodies,
-        pos: 0,
-    };
-    // The references, decoded with their contexts (which the other columns give).
-    let total = refcode::count(&enc.refs)?;
-    let ctxs = contexts(enc, total)?;
-    let decoded = refcode::decode(&enc.refs, &ctxs)?;
-    drop(ctxs);
-    let ranks = decoded.iter().filter(|r| matches!(r, Ref::Rank(_))).count();
-    let mut refs = decoded.into_iter();
-    // One time slot per object and per object reference.
-    let mut fen = Fenwick::new(n + ranks + 2);
-    let mut slot_obj: Vec<u32> = vec![0; n + ranks + 1];
-    let mut now = 0usize;
-    let cap = n.min(enc.lens.len());
-    let mut d = Decoded {
-        tags: Vec::with_capacity(cap),
-        kid_at: Vec::with_capacity(cap + 1),
-        kids: Vec::with_capacity(total),
-        data_at: Vec::with_capacity(cap + 1),
-        data: Vec::with_capacity(enc.bodies.len() + cap),
-        modules: Vec::new(),
-    };
-    d.kid_at.push(0);
-    d.data_at.push(0);
-    for id in 0..n as u32 {
-        let lc = lens.var()?;
-        let (len, code) = ((lc >> 5) as usize, (lc & 31) as u8);
-        let b = bodies.take(len)?;
-        let tag = *b.first().ok_or_else(|| corrupt("an empty body"))?;
-        // The next reference as a child: a boxed scalar, or the object at its rank (moved to now).
-        let mut child = |refs: &mut std::vec::IntoIter<Ref>,
-                         fen: &mut Fenwick,
-                         now: &mut usize|
-         -> Result<u64> {
-            let rank = match refs.next().ok_or_else(|| corrupt("too few references"))? {
-                Ref::Scalar(v) => {
-                    if v & 1 == 0 {
-                        return Err(corrupt("a boxed scalar that is not odd"));
-                    }
-                    return Ok(v);
-                }
-                Ref::Rank(r) => {
-                    i64::try_from(r).map_err(|_| corrupt("a reference out of range"))?
-                }
-            };
-            // One active slot per object made so far.
-            let active = i64::from(id);
-            let slot = fen
-                .find(active - rank)
-                .filter(|_| rank < active)
-                .ok_or_else(|| corrupt("a reference out of range"))?;
-            let t = slot_obj[slot];
-            fen.add(slot, -1);
-            fen.add(*now, 1);
-            slot_obj[*now] = t;
-            *now += 1;
-            Ok(u64::from(t) << 1)
-        };
-        let kids_from = d.kids.len();
-        match tag {
-            0..=TAG_MAX_CTOR => {
-                let nf = *b
-                    .get(1)
-                    .ok_or_else(|| corrupt("a constructor without its field count"))?
-                    as usize;
-                for _ in 0..nf {
-                    let w = child(&mut refs, &mut fen, &mut now)?;
-                    d.kids.push(w);
-                }
-                if code != 0 {
-                    let fields: Vec<Child<u32>> =
-                        d.kids[kids_from..].iter().map(|&w| unpack(w)).collect();
-                    let w = derive(&d.flat(), code, &fields)
-                        .ok_or_else(|| corrupt("a derived field that does not derive"))?;
-                    d.data.extend_from_slice(&w.to_le_bytes());
-                }
-                d.data.extend_from_slice(&b[2..]);
-            }
-            TAG_ARRAY => {
-                let mut c = Cursor { b: &b[1..], pos: 0 };
-                let len = c.var()? as usize;
-                if len > total {
-                    return Err(corrupt("an array longer than the references"));
-                }
-                for _ in 0..len {
-                    let w = child(&mut refs, &mut fen, &mut now)?;
-                    d.kids.push(w);
-                }
-            }
-            TAG_SCALAR_ARRAY => {
-                let elem = *b.get(1).ok_or_else(|| corrupt("a scalar array"))?;
-                let mut c = Cursor { b: &b[2..], pos: 0 };
-                let len = c.var()? as usize;
-                let bytes = c.take(len)?;
-                if elem == 0 || len % usize::from(elem) != 0 {
-                    return Err(corrupt("a scalar array's element size"));
-                }
-                d.data.push(elem);
-                d.data.extend_from_slice(bytes);
-            }
-            TAG_STRING => {
-                std::str::from_utf8(&b[1..]).map_err(|_| corrupt("a string that is not UTF-8"))?;
-                d.data.extend_from_slice(&b[1..]);
-            }
-            TAG_MPZ => {
-                let neg = *b.get(1).ok_or_else(|| corrupt("a bignum"))?;
-                if neg > 1 || (b.len() - 2) % 8 != 0 {
-                    return Err(corrupt("a bignum's sign or limbs"));
-                }
-                d.data.push(neg);
-                d.data.extend_from_slice(&b[2..]);
-            }
-            TAG_THUNK => {
-                let w = child(&mut refs, &mut fen, &mut now)?;
-                d.kids.push(w);
-            }
-            t => return Err(corrupt(format!("an object of tag {t}"))),
-        }
-        d.tags.push(tag);
-        d.kid_at.push(d.kids.len() as u64);
-        d.data_at.push(d.data.len() as u64);
-        fen.add(now, 1);
-        slot_obj[now] = id;
-        now += 1;
-    }
     let mut m = Cursor {
         b: &enc.modules,
         pos: 0,
@@ -1154,8 +1080,14 @@ pub fn decode(enc: &Encoded) -> Result<Decoded> {
         let len = m.var()? as usize;
         String::from_utf8(m.take(len)?.to_vec()).map_err(|_| corrupt("a module table string"))
     };
+    let mut prev_end = 0u32;
     while m.pos < m.b.len() {
         let name = string(&mut m)?;
+        let end = u32::try_from(m.var()?)
+            .ok()
+            .filter(|&e| e as usize <= n && e >= prev_end)
+            .ok_or_else(|| corrupt("a module's object bound"))?;
+        prev_end = end;
         let nchains = m.var()? as usize;
         if nchains > 2 {
             return Err(corrupt("a module with more than two chains"));
@@ -1182,7 +1114,7 @@ pub fn decode(enc: &Encoded) -> Result<Decoded> {
                 roots.push(if v & 1 == 1 {
                     Child::Scalar(v)
                 } else {
-                    let i = u32::try_from(v >> 1).ok().filter(|&i| (i as usize) < n);
+                    let i = u32::try_from(v >> 1).ok().filter(|&i| i < end);
                     Child::Obj(i.ok_or_else(|| corrupt("a root out of range"))?)
                 });
             }
@@ -1195,53 +1127,372 @@ pub fn decode(enc: &Encoded) -> Result<Decoded> {
                 roots,
             });
         }
-        modules.push(ModuleParts { name, chains });
+        modules.push(ModuleParts { name, end, chains });
     }
-    d.modules = modules;
-    Ok(d)
+    Ok(modules)
 }
 
-/// Every reference's context (the referencing object's tag and the field's index), read from the
-/// `lens` and `bodies` columns alone: an object's children are its fields (a constructor), its
-/// elements (an array) or its value (a thunk). More contexts than the references column's `total`
-/// references is refused before they are built.
-fn contexts(enc: &Encoded, total: usize) -> Result<Vec<RefCtx>> {
-    let mut ctxs = Vec::with_capacity(total);
-    let mut lens = Cursor {
-        b: &enc.lens,
-        pos: 0,
-    };
-    let mut bodies = Cursor {
-        b: &enc.bodies,
-        pos: 0,
-    };
-    for _ in 0..enc.count {
-        let len = (lens.var()? >> 5) as usize;
-        let b = bodies.take(len)?;
-        let tag = *b.first().ok_or_else(|| corrupt("an empty body"))?;
-        let kids = match tag {
-            0..=TAG_MAX_CTOR => u64::from(
-                *b.get(1)
-                    .ok_or_else(|| corrupt("a constructor without its field count"))?,
-            ),
-            TAG_ARRAY => Cursor { b: &b[1..], pos: 0 }.var()?,
-            TAG_THUNK => 1,
-            _ => 0,
+/// Where a segment of a store starts: its first object, its place in `lens` and `bodies`, its first
+/// reference and the references column's block it starts at.
+#[derive(Clone, Copy, Debug)]
+struct SegStart {
+    id: usize,
+    lens: usize,
+    bodies: usize,
+    refs: usize,
+    block: usize,
+}
+
+/// One segment decoded: its objects as [`Decoded`] keeps them (offsets from the segment's
+/// start), and the objects whose first scalar word is derived (left zero) with their formula.
+struct SegOut {
+    tags: Vec<u8>,
+    kid_at: Vec<u64>,
+    kids: Vec<u64>,
+    data_at: Vec<u64>,
+    data: Vec<u8>,
+    derived: Vec<(u32, u8)>,
+}
+
+/// Decodes a value store as far as asked (spec 018 FR13: a module needs the objects up to its
+/// bound, so hydrating it decodes a prefix of the store), whole segments at a time and the
+/// segments in parallel (the move-to-front list starts over at each: [`Encoded::segment`]); the
+/// derived fields are then computed in id order (an object's children come before it). A
+/// malformed store is refused.
+pub struct Decoder<'a> {
+    enc: &'a Encoded,
+    blocks: Vec<refcode::Block>,
+    segs: Vec<SegStart>,
+    /// Segments decoded so far.
+    done: usize,
+    d: Decoded,
+    by_name: FxHashMap<String, usize>,
+}
+
+/// The number of children an object of this body has (its fields, its elements, its value).
+fn kids_of(b: &[u8]) -> Result<u64> {
+    let tag = *b.first().ok_or_else(|| corrupt("an empty body"))?;
+    Ok(match tag {
+        0..=TAG_MAX_CTOR => u64::from(
+            *b.get(1)
+                .ok_or_else(|| corrupt("a constructor without its field count"))?,
+        ),
+        TAG_ARRAY => Cursor { b: &b[1..], pos: 0 }.var()?,
+        TAG_THUNK => 1,
+        _ => 0,
+    })
+}
+
+impl<'a> Decoder<'a> {
+    /// A decoder at the store's first object (its module table read, where each segment starts
+    /// found from `lens` and `bodies`).
+    pub fn new(enc: &'a Encoded) -> Result<Decoder<'a>> {
+        let n = enc.count as usize;
+        let seg = (enc.segment as usize).max(1);
+        let blocks = refcode::blocks(&enc.refs)?;
+        let total: usize = blocks.iter().map(|b| b.refs).sum();
+        let modules = module_table(enc)?;
+        let by_name = modules
+            .iter()
+            .enumerate()
+            .map(|(i, m)| (m.name.clone(), i))
+            .collect();
+        // Where each segment starts.
+        let mut segs = Vec::with_capacity(n.div_ceil(seg));
+        let (mut lens, mut bodies) = (
+            Cursor {
+                b: &enc.lens,
+                pos: 0,
+            },
+            Cursor {
+                b: &enc.bodies,
+                pos: 0,
+            },
+        );
+        let (mut refs, mut block, mut block_end) = (0usize, 0usize, 0usize);
+        for id in 0..n {
+            if id % seg == 0 {
+                // A segment starts at a block (the encoder splits blocks there).
+                while block_end < refs {
+                    block_end += blocks
+                        .get(block)
+                        .ok_or_else(|| corrupt("too few references"))?
+                        .refs;
+                    block += 1;
+                }
+                if block_end != refs {
+                    return Err(corrupt("a block across segments"));
+                }
+                segs.push(SegStart {
+                    id,
+                    lens: lens.pos,
+                    bodies: bodies.pos,
+                    refs,
+                    block,
+                });
+            }
+            let len = (lens.var()? >> 5) as usize;
+            let k = kids_of(bodies.take(len)?)?;
+            if k > (total - refs) as u64 {
+                return Err(corrupt("more children than references"));
+            }
+            refs += k as usize;
+        }
+        if refs != total {
+            return Err(corrupt("fewer children than references"));
+        }
+        if lens.pos != enc.lens.len() || bodies.pos != enc.bodies.len() {
+            return Err(corrupt("bytes after the last object"));
+        }
+        let mut d = Decoded {
+            tags: Vec::with_capacity(n),
+            kid_at: Vec::with_capacity(n + 1),
+            kids: Vec::with_capacity(total),
+            data_at: Vec::with_capacity(n + 1),
+            data: Vec::new(),
+            modules,
         };
-        if kids > (total - ctxs.len()) as u64 {
-            return Err(corrupt("more children than references"));
-        }
-        for i in 0..kids {
-            ctxs.push(RefCtx {
-                tag,
-                field: i.min(255) as u8,
-            });
-        }
+        d.kid_at.push(0);
+        d.data_at.push(0);
+        Ok(Decoder {
+            enc,
+            blocks,
+            segs,
+            done: 0,
+            d,
+            by_name,
+        })
     }
-    if ctxs.len() != total {
-        return Err(corrupt("fewer children than references"));
+
+    /// The objects decoded so far (and the module table).
+    pub fn decoded(&self) -> &Decoded {
+        &self.d
     }
-    Ok(ctxs)
+
+    /// The index of module `name` in the module table.
+    pub fn module(&self, name: &str) -> Option<usize> {
+        self.by_name.get(name).copied()
+    }
+
+    /// Decodes at least the objects up to `end`: the segments holding them not decoded yet, in
+    /// parallel, then their derived fields in id order.
+    pub fn advance_to(&mut self, end: usize) -> Result<()> {
+        use rayon::prelude::*;
+        let end = end.min(self.enc.count as usize);
+        let seg = (self.enc.segment as usize).max(1);
+        let need = end.div_ceil(seg).min(self.segs.len());
+        if need <= self.done {
+            return Ok(());
+        }
+        let outs: Vec<SegOut> = (self.done..need)
+            .into_par_iter()
+            .map(|k| self.segment(k))
+            .collect::<Result<_>>()?;
+        for out in outs {
+            let first = self.d.tags.len();
+            let (kid_base, data_base) = (self.d.kids.len() as u64, self.d.data.len() as u64);
+            self.d.tags.extend_from_slice(&out.tags);
+            self.d
+                .kid_at
+                .extend(out.kid_at[1..].iter().map(|&k| k + kid_base));
+            self.d.kids.extend_from_slice(&out.kids);
+            self.d
+                .data_at
+                .extend(out.data_at[1..].iter().map(|&k| k + data_base));
+            self.d.data.extend_from_slice(&out.data);
+            // The derived fields, in id order.
+            for &(rel, code) in &out.derived {
+                let i = first + rel as usize;
+                let fields: Vec<Child<u32>> =
+                    self.d.flat().kids(i).iter().map(|&w| unpack(w)).collect();
+                let w = derive(&self.d.flat(), code, &fields)
+                    .ok_or_else(|| corrupt("a derived field that does not derive"))?;
+                let at = self.d.data_at[i] as usize;
+                self.d.data[at..at + 8].copy_from_slice(&w.to_le_bytes());
+            }
+            self.done += 1;
+        }
+        Ok(())
+    }
+
+    /// Decodes the rest.
+    pub fn finish(mut self) -> Result<Decoded> {
+        self.advance_to(self.enc.count as usize)?;
+        Ok(self.d)
+    }
+
+    /// Decodes segment `k` on its own: its references' blocks with their contexts, then its
+    /// objects, replaying the move-to-front list from its start (every earlier object at its id).
+    fn segment(&self, k: usize) -> Result<SegOut> {
+        let s = self.segs[k];
+        let n = self.enc.count as usize;
+        let end_id = self.segs.get(k + 1).map_or(n, |t| t.id);
+        let end_refs = self
+            .segs
+            .get(k + 1)
+            .map_or_else(|| self.blocks.iter().map(|b| b.refs).sum(), |t| t.refs);
+        // The contexts of the segment's references.
+        let mut ctxs: Vec<RefCtx> = Vec::with_capacity(end_refs - s.refs);
+        let (mut lens, mut bodies) = (
+            Cursor {
+                b: &self.enc.lens,
+                pos: s.lens,
+            },
+            Cursor {
+                b: &self.enc.bodies,
+                pos: s.bodies,
+            },
+        );
+        for _ in s.id..end_id {
+            let len = (lens.var()? >> 5) as usize;
+            let b = bodies.take(len)?;
+            let k = kids_of(b)?;
+            for i in 0..k {
+                ctxs.push(RefCtx {
+                    tag: b[0],
+                    field: i.min(255) as u8,
+                });
+            }
+        }
+        if ctxs.len() != end_refs - s.refs {
+            return Err(corrupt("a segment's references"));
+        }
+        // Its blocks.
+        let mut refs: Vec<Ref> = Vec::with_capacity(ctxs.len());
+        let mut b = s.block;
+        while refs.len() < ctxs.len() {
+            let blk = self
+                .blocks
+                .get(b)
+                .ok_or_else(|| corrupt("too few references"))?;
+            let at = refs.len();
+            let part = ctxs
+                .get(at..at + blk.refs)
+                .ok_or_else(|| corrupt("a block across segments"))?;
+            refs.extend(refcode::decode_one(&self.enc.refs, blk, part)?);
+            b += 1;
+        }
+        // Its objects.
+        let ranks = refs.iter().filter(|r| matches!(r, Ref::Rank(_))).count();
+        let count = end_id - s.id;
+        let mut fen = Fenwick::with_prefix(end_id + ranks + 2, s.id);
+        let mut slot_obj: Vec<u32> = Vec::with_capacity(count + ranks);
+        let mut now = s.id;
+        let mut out = SegOut {
+            tags: Vec::with_capacity(count),
+            kid_at: Vec::with_capacity(count + 1),
+            kids: Vec::with_capacity(refs.len()),
+            data_at: Vec::with_capacity(count + 1),
+            data: Vec::new(),
+            derived: Vec::new(),
+        };
+        out.kid_at.push(0);
+        out.data_at.push(0);
+        let mut next = refs.into_iter();
+        let (mut lens, mut bodies) = (
+            Cursor {
+                b: &self.enc.lens,
+                pos: s.lens,
+            },
+            Cursor {
+                b: &self.enc.bodies,
+                pos: s.bodies,
+            },
+        );
+        let place = |fen: &mut Fenwick, slot_obj: &mut Vec<u32>, now: &mut usize, t: u32| {
+            fen.add(*now, 1);
+            slot_obj.push(t);
+            *now += 1;
+        };
+        for id in s.id..end_id {
+            let lc = lens.var()?;
+            let (len, code) = ((lc >> 5) as usize, (lc & 31) as u8);
+            let b = bodies.take(len)?;
+            let tag = b[0];
+            let nk = kids_of(b)?;
+            for _ in 0..nk {
+                let w = match next.next().ok_or_else(|| corrupt("too few references"))? {
+                    Ref::Scalar(v) => {
+                        if v & 1 == 0 {
+                            return Err(corrupt("a boxed scalar that is not odd"));
+                        }
+                        v
+                    }
+                    Ref::Rank(r) => {
+                        let rank =
+                            i64::try_from(r).map_err(|_| corrupt("a reference out of range"))?;
+                        // One active slot per object made so far.
+                        let active = id as i64;
+                        let slot = fen
+                            .find(active - rank)
+                            .filter(|_| rank < active)
+                            .ok_or_else(|| corrupt("a reference out of range"))?;
+                        let t = if slot < s.id {
+                            slot as u32
+                        } else {
+                            slot_obj[slot - s.id]
+                        };
+                        fen.add(slot, -1);
+                        place(&mut fen, &mut slot_obj, &mut now, t);
+                        u64::from(t) << 1
+                    }
+                };
+                out.kids.push(w);
+            }
+            match tag {
+                0..=TAG_MAX_CTOR => {
+                    if code != 0 {
+                        out.derived.push(((id - s.id) as u32, code));
+                        out.data.extend_from_slice(&[0; 8]);
+                    }
+                    out.data.extend_from_slice(&b[2..]);
+                }
+                TAG_ARRAY => {}
+                TAG_SCALAR_ARRAY => {
+                    let elem = *b.get(1).ok_or_else(|| corrupt("a scalar array"))?;
+                    let mut c = Cursor { b: &b[2..], pos: 0 };
+                    let len = c.var()? as usize;
+                    let bytes = c.take(len)?;
+                    if elem == 0 || len % usize::from(elem) != 0 {
+                        return Err(corrupt("a scalar array's element size"));
+                    }
+                    out.data.push(elem);
+                    out.data.extend_from_slice(bytes);
+                }
+                TAG_STRING => {
+                    std::str::from_utf8(&b[1..])
+                        .map_err(|_| corrupt("a string that is not UTF-8"))?;
+                    out.data.extend_from_slice(&b[1..]);
+                }
+                TAG_MPZ => {
+                    let neg = *b.get(1).ok_or_else(|| corrupt("a bignum"))?;
+                    if neg > 1 || (b.len() - 2) % 8 != 0 {
+                        return Err(corrupt("a bignum's sign or limbs"));
+                    }
+                    out.data.push(neg);
+                    out.data.extend_from_slice(&b[2..]);
+                }
+                TAG_THUNK => {}
+                t => return Err(corrupt(format!("an object of tag {t}"))),
+            }
+            if code != 0 && tag > TAG_MAX_CTOR {
+                return Err(corrupt("a formula on an object that is not a constructor"));
+            }
+            out.tags.push(tag);
+            out.kid_at.push(out.kids.len() as u64);
+            out.data_at.push(out.data.len() as u64);
+            place(&mut fen, &mut slot_obj, &mut now, id as u32);
+        }
+        if next.next().is_some() {
+            return Err(corrupt("more references than children"));
+        }
+        Ok(out)
+    }
+}
+
+/// Decodes a whole value store ([`Decoder`]), then checks that every column is used up.
+pub fn decode(enc: &Encoded) -> Result<Decoded> {
+    Decoder::new(enc)?.finish()
 }
 
 impl ObjGraph for Decoded {
@@ -1311,30 +1562,57 @@ impl Decoded {
         // each written as soon as it is compacted.
         let counts: Vec<usize> = (0..self.modules.len())
             .into_par_iter()
-            .map(|i| -> Result<usize> {
-                let mp = &self.modules[i];
-                if mp
-                    .name
-                    .split('.')
-                    .any(|c| c.is_empty() || c == ".." || c.contains('/'))
-                {
-                    return Err(corrupt(format!("a module name: {}", mp.name)));
-                }
-                let stem = dir.join(mp.name.replace('.', "/"));
-                if let Some(p) = stem.parent() {
-                    std::fs::create_dir_all(p).map_err(|e| Error::Io(p.to_path_buf(), e))?;
-                }
-                let files = self.module_files(i)?;
-                for (suffix, bytes) in &files {
-                    let mut path = stem.clone().into_os_string();
-                    path.push(suffix);
-                    let path = std::path::PathBuf::from(path);
-                    std::fs::write(&path, bytes).map_err(|e| Error::Io(path.clone(), e))?;
-                }
-                Ok(files.len())
-            })
+            .map(|i| self.write_module(i, dir))
             .collect::<Result<_>>()?;
         Ok(counts.iter().sum())
+    }
+
+    /// Writes module `i`'s files under `dir` (`A/B/C.olean` for module `A.B.C`, and so on), each
+    /// under a temporary name first and renamed into place, so that a reader never sees a partial
+    /// file. The objects its chains need must be decoded. Returns how many files it wrote.
+    pub fn write_module(&self, i: usize, dir: &std::path::Path) -> Result<usize> {
+        let mp = self
+            .modules
+            .get(i)
+            .ok_or_else(|| corrupt("no such module"))?;
+        if mp
+            .name
+            .split('.')
+            .any(|c| c.is_empty() || c == ".." || c.contains('/'))
+        {
+            return Err(corrupt(format!("a module name: {}", mp.name)));
+        }
+        let stem = dir.join(mp.name.replace('.', "/"));
+        if let Some(p) = stem.parent() {
+            std::fs::create_dir_all(p).map_err(|e| Error::Io(p.to_path_buf(), e))?;
+        }
+        let files = self.module_files(i)?;
+        for (suffix, bytes) in &files {
+            let mut path = stem.clone().into_os_string();
+            path.push(suffix);
+            let path = std::path::PathBuf::from(path);
+            let mut tmp = path.clone().into_os_string();
+            tmp.push(format!(".tmp.{}", std::process::id()));
+            let tmp = std::path::PathBuf::from(tmp);
+            std::fs::write(&tmp, bytes).map_err(|e| Error::Io(tmp.clone(), e))?;
+            std::fs::rename(&tmp, &path).map_err(|e| Error::Io(path.clone(), e))?;
+        }
+        Ok(files.len())
+    }
+}
+
+impl Decoder<'_> {
+    /// Writes module `i`'s files under `dir` ([`Decoded::write_module`]), decoding first as far as
+    /// the module needs (a prefix of the store).
+    pub fn hydrate_module(&mut self, i: usize, dir: &std::path::Path) -> Result<usize> {
+        let end = self
+            .d
+            .modules
+            .get(i)
+            .ok_or_else(|| corrupt("no such module"))?
+            .end as usize;
+        self.advance_to(end)?;
+        self.d.write_module(i, dir)
     }
 }
 
@@ -1349,13 +1627,20 @@ pub fn of_db(db: &crate::Db) -> Result<Option<Encoded>> {
             .map(<[u8]>::to_vec)
             .ok_or_else(|| corrupt("a column missing"))
     };
-    if m.len() < 20 {
-        return Err(corrupt("a module table without its count and content id"));
+    if m.len() < 24 {
+        return Err(corrupt(
+            "a module table without its count, content id and segment",
+        ));
     }
     let count = u32::from_le_bytes(m[..4].try_into().unwrap());
+    let segment = u32::from_le_bytes(m[20..24].try_into().unwrap());
+    if segment == 0 {
+        return Err(corrupt("a segment of no objects"));
+    }
     Ok(Some(Encoded {
         count,
-        modules: m[20..].to_vec(),
+        segment,
+        modules: m[24..].to_vec(),
         lens: col(sec::VALUES_LENS)?,
         bodies: col(sec::VALUES_BODIES)?,
         refs: col(sec::VALUES_REFS)?,
@@ -1368,6 +1653,7 @@ impl Encoded {
         use crate::format::sec;
         let mut m = self.count.to_le_bytes().to_vec();
         m.extend_from_slice(&self.content_id_bytes());
+        m.extend_from_slice(&self.segment.to_le_bytes());
         m.extend_from_slice(&self.modules);
         vec![
             (sec::VALUES_MODULES, m),
@@ -1387,6 +1673,7 @@ impl Encoded {
     pub fn content_id_bytes(&self) -> [u8; 16] {
         let mut h = blake3::Hasher::new();
         h.update(&self.count.to_le_bytes());
+        h.update(&self.segment.to_le_bytes());
         for c in [&self.modules, &self.lens, &self.bodies, &self.refs] {
             h.update(&(c.len() as u64).to_le_bytes());
             h.update(c);
@@ -1473,16 +1760,32 @@ pub fn hydrated_dir(db: &crate::Db) -> Option<std::path::PathBuf> {
     Some(hydrated_root()?.join(hex(&stored_id(db)?)))
 }
 
-/// The hydrated directory of the database `SLEAN_DB` names, for the module search path (spec 018
-/// FR13), hydrated first if no complete copy is kept: `None` when `SLEAN_DB` is unset,
-/// `SLEAN_DB_HYDRATE=0`, or the database carries no value store. A database that cannot be read or
-/// hydrated is reported on stderr and skipped.
+/// The store `SLEAN_DB` names, as [`hydrated_from_env`] found it: the database's path and the
+/// directory its module files are hydrated into.
+static LAZY_DIR: OnceLock<Option<(std::path::PathBuf, std::path::PathBuf)>> = OnceLock::new();
+
+/// The decoder of that store, made when the first of its module files is asked for, and kept for
+/// the next ones (each needs a longer prefix of the store, decoded once).
+static LAZY: Mutex<Option<Decoder<'static>>> = Mutex::new(None);
+
+/// spec 018 FR13: the directory the module files of the value store of the database `SLEAN_DB`
+/// names are hydrated into, for the module search path. Unless a complete copy is kept there,
+/// nothing is decoded now: the store's package directories are made (so that the search path
+/// resolves the store's modules to it), and each module's files are written when it is first
+/// imported ([`hydrate_missing`]). `None` when `SLEAN_DB` is unset, `SLEAN_DB_HYDRATE=0`, or the database
+/// carries no value store; a database that cannot be read is reported on stderr and skipped.
 pub fn hydrated_from_env() -> Option<std::path::PathBuf> {
-    let path = std::env::var_os("SLEAN_DB").filter(|p| !p.is_empty())?;
+    LAZY_DIR
+        .get_or_init(lazy_init)
+        .as_ref()
+        .map(|(_, d)| d.clone())
+}
+
+fn lazy_init() -> Option<(std::path::PathBuf, std::path::PathBuf)> {
+    let path = std::path::PathBuf::from(std::env::var_os("SLEAN_DB").filter(|p| !p.is_empty())?);
     if std::env::var_os("SLEAN_DB_HYDRATE").is_some_and(|v| v == "0") {
         return None;
     }
-    let path = std::path::PathBuf::from(path);
     let report = |e: Error| {
         eprintln!(
             "slean: SLEAN_DB={}: {e}; its module files are not hydrated",
@@ -1497,12 +1800,100 @@ pub fn hydrated_from_env() -> Option<std::path::PathBuf> {
         }
     };
     let dir = hydrated_dir(&db)?;
-    match hydrate_into(&db, &dir) {
-        Ok(true) => Some(dir),
-        Ok(false) => None,
+    if !dir.join(COMPLETE).is_file() {
+        // The package directories, from the module table alone.
+        let m = db.section_bytes(crate::format::sec::VALUES_MODULES)?;
+        let table = Encoded {
+            count: u32::from_le_bytes(m.get(..4)?.try_into().unwrap()),
+            segment: u32::from_le_bytes(m.get(20..24)?.try_into().unwrap()).max(1),
+            modules: m.get(24..)?.to_vec(),
+            ..Encoded::default()
+        };
+        let modules = match module_table(&table) {
+            Ok(t) => t,
+            Err(e) => {
+                report(e);
+                return None;
+            }
+        };
+        let mut roots: Vec<&str> = modules
+            .iter()
+            .filter_map(|m| m.name.split('.').next())
+            .collect();
+        roots.sort_unstable();
+        roots.dedup();
+        for r in roots {
+            if r.is_empty() || r == ".." || r.contains('/') {
+                continue;
+            }
+            if let Err(e) = std::fs::create_dir_all(dir.join(r)) {
+                report(Error::Io(dir.join(r), e));
+                return None;
+            }
+        }
+    }
+    Some((path, dir))
+}
+
+/// Whether this process has a lazily hydrated store ([`hydrated_from_env`] found one).
+pub fn lazy_active() -> bool {
+    matches!(LAZY_DIR.get(), Some(Some(_)))
+}
+
+/// The module a file under the hydrated directory belongs to (`A/B/C.olean.server` is module
+/// `A.B.C`'s).
+fn module_of(rel: &std::path::Path) -> Option<String> {
+    let s = rel.to_str()?;
+    let stem = DATA_SUFFIXES
+        .iter()
+        .chain(IR_SUFFIXES.iter())
+        .filter_map(|suf| s.strip_suffix(suf))
+        .min_by_key(|t| t.len())?;
+    Some(stem.replace('/', "."))
+}
+
+/// spec 018 FR13: writes the files of the module whose file `path` is, when `path` lies under the
+/// directory [`hydrated_from_env`] gave and the store has that module: the store decoded as far as
+/// the module needs (once per process, each module continuing where the last stopped; the store's
+/// columns are checked against its content id first). Whether it wrote them.
+pub fn hydrate_missing(path: &std::path::Path) -> bool {
+    let Some(Some((db_path, dir))) = LAZY_DIR.get() else {
+        return false;
+    };
+    let Some(name) = path.strip_prefix(dir).ok().and_then(module_of) else {
+        return false;
+    };
+    let mut lazy = LAZY.lock().unwrap_or_else(|e| e.into_inner());
+    if lazy.is_none() {
+        let opened = crate::Db::open(db_path).and_then(|db| {
+            let enc = of_db(&db)?.ok_or_else(|| corrupt("no value store"))?;
+            if stored_id(&db) != Some(enc.content_id_bytes()) {
+                return Err(corrupt("its content does not match its content id"));
+            }
+            // Kept for the life of the process: the decoder reads it as it goes.
+            let enc: &'static Encoded = Box::leak(Box::new(enc));
+            Decoder::new(enc)
+        });
+        match opened {
+            Ok(d) => *lazy = Some(d),
+            Err(e) => {
+                eprintln!(
+                    "slean: SLEAN_DB={}: {e}; its module files are not hydrated",
+                    db_path.display()
+                );
+                return false;
+            }
+        }
+    }
+    let dec = lazy.as_mut().unwrap();
+    let Some(i) = dec.module(&name) else {
+        return false;
+    };
+    match dec.hydrate_module(i, dir) {
+        Ok(_) => true,
         Err(e) => {
-            report(e);
-            None
+            eprintln!("slean: SLEAN_DB={}: module {name}: {e}", db_path.display());
+            false
         }
     }
 }
