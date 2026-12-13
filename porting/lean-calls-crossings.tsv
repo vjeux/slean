@@ -6,13 +6,13 @@
 slean-cli	144
 slean-compiler	326
 slean-compiler-ir	174
-slean-core	121
+slean-core	119
 slean-data	255
 slean-doc	520
 slean-elab	4404
 slean-elab-decl	1115
 slean-elab-do	471
-slean-env	404
+slean-env	403
 slean-grammar	1234
 slean-grind	1770
 slean-grind-elab	507
