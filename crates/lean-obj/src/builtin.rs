@@ -333,6 +333,7 @@ pub fn find_key(
             .filter(|(_, e)| !e.module.is_empty())
             .map(|(i, e)| (key(e.module, e.decl, e.kind(), e.ordinal), i as u32))
             .collect();
+        // Equal keys sort by entry index: a step registered twice finds its first entry, as before.
         v.sort_unstable();
         v
     });
@@ -343,10 +344,17 @@ pub fn find_key(
             .take_while(|&&(x, _)| x == k)
             .map(|&(_, i)| &entries()[i as usize])
             .find(|e| {
-                e.module == module
-                    && e.kind() == kind
-                    && e.ordinal == ordinal
-                    && erased(e.decl) == erased(decl)
+                // The 64-bit key covers the module and the erased declaration too: comparing
+                // their strings at each of the start-up lookups cost ~1.25% of an empty file's
+                // start-up cycles (runtime's profile, Dec 12). Debug builds still compare them.
+                let same = e.kind() == kind && e.ordinal == ordinal;
+                debug_assert!(
+                    !same || (e.module == module && erased(e.decl) == erased(decl)),
+                    "builtin registry: key {k:#x} of {module} {decl} names {} {}",
+                    e.module,
+                    e.decl
+                );
+                same
             })
     };
     if let Some(e) = hit(k, ordinal) {
