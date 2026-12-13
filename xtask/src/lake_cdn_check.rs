@@ -20,7 +20,10 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       the other dependency's and the workspace's own, and Lean's `lake build -v` must then replay
       the published one; a second build must fetch nothing (FR4: no network once built). Without SLEAN_CDN, and with SLEAN_CDN naming a missing mirror, slean's
       build must be Lean's, exit code, stdout and stderr (the workspace's directory as `<ws>`,
-      durations and job numbers aside, lines in any order) (FR5). BIN is a slean toolchain's lake (default
+      durations and job numbers aside, lines in any order) (FR5). With SLEAN_NATIVE_SLEAN=1 as well
+      (spec 038 FR2), the object must be installed as the dependency's `.store.slean`, nothing
+      hydrated, only the other dependency and the workspace built, and a second build must fetch
+      and build nothing. BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake), LAKE Lean's (default $LEAN_SYSROOT/bin/lake).
 ";
 
@@ -38,6 +41,8 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         .env_remove("SLEAN_CDN_LOG")
         .env_remove("SLEAN_DAEMON")
         .env_remove("SLEAN_LAKE_NATIVE")
+        .env_remove("SLEAN_NATIVE_SLEAN")
+        .env_remove("SLEAN_OLEAN")
         .envs(env.iter().copied())
         .output()
         .map_err(|e| format!("{}: {e}", exe.display()))?;
@@ -345,6 +350,65 @@ pub fn run(args: &Args) -> Result<(), String> {
         failures.push(format!(
             "with a missing mirror:\n{}{}\nSLEAN_CDN_LOG:\n{noted}",
             missing.out, missing.err
+        ));
+    }
+    // spec 038 FR2: a native build gets the object as the dependency's store, nothing hydrated.
+    let native_ws = copy("native")?;
+    let native_log = scratch.join("native.log");
+    let native_log_s = native_log.display().to_string();
+    let sysroot_s = toolchain.display().to_string();
+    let native_env = [
+        ("SLEAN_CDN", channel.as_str()),
+        ("SLEAN_CDN_LOG", native_log_s.as_str()),
+        ("XDG_CACHE_HOME", cache_s.as_str()),
+        ("SLEAN_NATIVE_SLEAN", "1"),
+        ("LEAN_SYSROOT", sysroot_s.as_str()),
+    ];
+    let n1 = run_in(&native_ws, &lake, &["build"], &native_env)?;
+    let dep_lib = native_ws.join(".lake/packages/dep/.lake/build/lib/lean");
+    let store = dep_lib.join(".store.slean");
+    let hydrated = dep_lib.join("Dep/Basic.olean").exists() || dep_lib.join("Dep.olean").exists();
+    let nlog = std::fs::read_to_string(&native_log).unwrap_or_default();
+    let stored = n1.code == 0
+        && n1.out.contains("Built Consumer")
+        && n1.out.contains("Built Extra")
+        && !n1.out.contains("Built Dep")
+        && store.is_file()
+        && !hydrated
+        && nlog.contains("installed");
+    println!(
+        " 6. native, SLEAN_CDN           exit {}  {}",
+        n1.code,
+        if stored {
+            "the dependency's store installed, nothing hydrated, only Extra and Consumer built"
+        } else {
+            "WRONG"
+        }
+    );
+    if !stored {
+        failures.push(format!(
+            "native build with SLEAN_CDN (store {}, hydrated {hydrated}):\n{}{}\nSLEAN_CDN_LOG:\n{nlog}",
+            store.is_file(),
+            n1.out,
+            n1.err
+        ));
+    }
+    let before = lines(&native_log);
+    let n2 = run_in(&native_ws, &lake, &["build"], &native_env)?;
+    let quiet = n2.code == 0 && !n2.out.contains("Built") && lines(&native_log) == before;
+    println!(
+        " 7. native, no-op               exit {}  {}",
+        n2.code,
+        if quiet {
+            "nothing fetched or built"
+        } else {
+            "WRONG"
+        }
+    );
+    if !quiet {
+        failures.push(format!(
+            "a native no-op with SLEAN_CDN:\n{}{}",
+            n2.out, n2.err
         ));
     }
     if failures.is_empty() {
