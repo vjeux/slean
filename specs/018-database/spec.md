@@ -68,3 +68,7 @@ The build track reuses results across processes and across closures, so a finger
 ### DEC-3 — Interface and proof tiers may split into separate files
 
 vjeux, Dec 11: "Yes, add the interface-proofs split to perf-db scope" (after asking whether `slean-db` can split lightweight interfaces from cold proof blobs). Downstream elaboration never inspects theorem proof bodies (about 74% of Mathlib's expressions and over 99% of certificate-heavy proofs); splitting `PROOF_OFFSETS` and `PROOFS` into an optional companion `.proofs` file (or omitting them in interface-only builds) lets downstream consumers download and map only the interface tier while keeping full kernel verification available when the proof file is attached. `perf-db` adds FR8 and its verification test with the implementation. Dec 11, 2026.
+
+### DEC-4 — `.slean` is slean's native default format, not just a hydration layer
+
+vjeux, Dec 13, 2026: "The whole point of building a new file format is to use it everywhere. Not just as a compatibility layer. As for the different tools reading it, we rebuilt all these tools. Let's make them use .slean by default and have an extra flag to output/read from .olean." Direct `.slean` reading and writing across `lean`, `lake`, `leanchecker`, `leanexport`, `kcheck`, `leanir`, `repl` pickles, and `slean-image` — with `.olean` kept behind `--olean` / `SLEAN_OLEAN=1` for stock interop and oracle byte-parity — is specified in spec 038. Dec 13, 2026.
