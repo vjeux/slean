@@ -2910,25 +2910,25 @@ fn match_eq(
 ) -> R<Option<(lean_types::lean::expr::Expr, lean_types::lean::expr::Expr)>> {
     use lean_types::lean::expr::ExprView;
     let e = lean_calls::lean::meta::basic::instantiate_m_vars_if_m_var_app(m, e)?;
-    let e = lean_calls::lean::expr::cleanup_annotations(e);
+    let e = slean_meta::imports::expr_cleanup_annotations(e);
     let ExprView::App { r#fn: f1, arg: rhs } = e.view() else {
         return Ok(None);
     };
     let (f1, rhs) = (
-        lean_calls::lean::expr::cleanup_annotations(f1.clone()),
+        slean_meta::imports::expr_cleanup_annotations(f1.clone()),
         rhs.clone(),
     );
     let ExprView::App { r#fn: f2, arg: lhs } = f1.view() else {
         return Ok(None);
     };
     let (f2, lhs) = (
-        lean_calls::lean::expr::cleanup_annotations(f2.clone()),
+        slean_meta::imports::expr_cleanup_annotations(f2.clone()),
         lhs.clone(),
     );
     let ExprView::App { r#fn: f3, .. } = f2.view() else {
         return Ok(None);
     };
-    let f3 = lean_calls::lean::expr::cleanup_annotations(f3.clone());
+    let f3 = slean_meta::imports::expr_cleanup_annotations(f3.clone());
     match f3.view() {
         ExprView::Const { decl_name, .. } if decl_name == EQ_NAME.get() => Ok(Some((lhs, rhs))),
         _ => Ok(None),
@@ -3333,12 +3333,11 @@ pub fn lean(
 ) -> R<Blk> {
     use lean_types::init::prelude::{PosRaw, PosRawApi, SourceInfo, SourceInfoApi, SyntaxApi};
     use lean_types::lean::data::position::FileMapApi;
+    use lean_types::lean::elab::command::StateApi;
     use lean_types::lean::elab::command::scope::ScopeApi;
-    use lean_types::lean::elab::command::{ContextApi, StateApi};
     use lean_types::lean::elab::doc_string::StateApi as _;
     use lean_types::lean::elab::doc_string::builtin::{LeanBlock, LeanBlockApi};
     use lean_types::lean::message::{BaseMessageApi, MessageSeverity};
-    use lean_types::lean::parser::module::{ModuleParserState, ModuleParserStateApi};
     use lean_types::lean::parser::types::{
         InputContextApi, ParserModuleContext, ParserModuleContextApi,
     };
@@ -3381,7 +3380,7 @@ pub fn lean(
             (ictx.file_map().clone(), ictx, PosRaw::mk(Nat::small(0)))
         }
     };
-    let cctx = CmdContext::mk(
+    let cctx = lean_types::compat::command_context_mk(
         file_name,
         text.clone(),
         Nat::small(0),
@@ -3410,7 +3409,7 @@ pub fn lean(
         )
         .with_scopes(scopes)
         .with_max_rec_depth(max_rec_depth);
-        let mut pstate = ModuleParserState::mk(pos.clone(), false, false);
+        let mut pstate = lean_types::compat::module_parser_state_mk(pos.clone(), false, None);
         let mut cmds: Vec<Syntax> = Vec::new();
         loop {
             let scope = lean_calls::init::data::list::basic_aux::head_bang(
