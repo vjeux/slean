@@ -74,6 +74,7 @@
 >=4.37 _private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.EvalTerm.resolveDottedAtomicNameForConstNamespace = pending
 >=4.37 _private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.toTree = pending
 >=4.37 _private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.toTree.go = pending
+>=4.37 _private.Lean.Elab.InheritDoc.0.Lean.initFn._@.Lean.Elab.InheritDoc.3339340806._hygCtx._hyg.2 = pending
 >=4.37 _private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchAux = pending
 >=4.37 _private.Lean.Elab.Match.0.Lean.Elab.Term.withToClear = pending
 >=4.37 _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.go = pending

@@ -9,5 +9,7 @@
 >=4.37 _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestSimpTrace = pending
 >=4.37 _private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Tactic.Cbv.tryMatchEquations = pending
 >=4.37 _private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isNatValue = pending
+>=4.37 _private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.initFn._@.Lean.Meta.Tactic.FunInd.4256658486._hygCtx._hyg.2 = pending
 >=4.37 _private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.mkLambdaFVarsMasked = pending
+>=4.37 _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2 = pending
 # ---- end of port-drift 4.37 ----

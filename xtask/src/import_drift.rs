@@ -495,7 +495,12 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     // The other direction: a port slean exports on the target under a name Lean's build also
     // compiles, with another argument count. Lean's compiled callers of that name (an initFn that
     // still runs, a parent that is held) would call the Rust function with the target's layout.
-    for (krate, sym, n, file) in export_arities(&root.join(format!("target/lean-abi/4.{minor}"))) {
+    for (krate_of, sym, n, file) in export_arities(&root.join(format!("target/lean-abi/4.{minor}")))
+    {
+        if krate.as_ref().is_some_and(|k| *k != krate_of) {
+            continue;
+        }
+        let krate = krate_of;
         let Some(Some(params)) = target.get(&sym) else {
             continue;
         };

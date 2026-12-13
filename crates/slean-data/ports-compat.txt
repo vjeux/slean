@@ -34,4 +34,5 @@
 >=4.37 Lean.Name.hasNum = pending
 >=4.37 Lean.findOLean = pending
 >=4.37 _private.Lean.Data.Json.Printer.0.Lean.Json.escapeTable = pending
+>=4.37 _private.Lean.Util.Path.0.Lean.initFn._@.Lean.Util.Path.182869876._hygCtx._hyg.2 = pending
 # ---- end of port-drift 4.37 ----

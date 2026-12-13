@@ -28,6 +28,14 @@ type Range = (lean_abi_gen::calls::Position, lean_abi_gen::calls::Position);
 struct Toolchain {
     sysroot: PathBuf,
     decls: HashMap<String, (String, Range)>,
+    /// `[init initFn] global` entries: initFn → global, and global → initFn. A release that
+    /// changes an initializer's hygiene hash renames its initFn (and its lambdas); abi-gen maps
+    /// the ports of the old name onto the new one by the global they initialize.
+    init_global: HashMap<String, String>,
+    init_fn: HashMap<String, String>,
+    /// Each module's initFns that are `IO Unit` actions (no global), in init order: abi-gen maps
+    /// a renamed one by its module and position.
+    unnamed_inits: HashMap<String, Vec<String>>,
 }
 
 impl Toolchain {
@@ -53,7 +61,41 @@ impl Toolchain {
                 decls.insert(d, (m.clone(), r));
             }
         }
-        Ok(Toolchain { sysroot, decls })
+        let inits: Vec<(String, Vec<lean_abi_gen::calls::InitEntry>)> = modules
+            .par_iter()
+            .map(|m| {
+                (
+                    m.clone(),
+                    lean_abi_gen::calls::init_order(&search, m).unwrap_or_default(),
+                )
+            })
+            .collect();
+        let (mut init_global, mut init_fn) = (HashMap::new(), HashMap::new());
+        let mut unnamed_inits: HashMap<String, Vec<String>> = HashMap::new();
+        for (m, entries) in inits {
+            for e in entries {
+                match e.init_fn {
+                    Some(f) => {
+                        init_global.insert(f.to_string(), e.decl.to_string());
+                        init_fn.insert(e.decl.to_string(), f.to_string());
+                    }
+                    None if e.decl.to_string().contains(".initFn.") => {
+                        unnamed_inits
+                            .entry(m.clone())
+                            .or_default()
+                            .push(e.decl.to_string());
+                    }
+                    None => {}
+                }
+            }
+        }
+        Ok(Toolchain {
+            sysroot,
+            decls,
+            init_global,
+            init_fn,
+            unnamed_inits,
+        })
     }
 
     /// The declaration `name` stands for: itself when it has a range, else the nearest prefix
@@ -235,6 +277,44 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 continue;
             };
             let Some(ttext) = t.decls.get(*r).and_then(|_| t.text(r, &mut tfiles)) else {
+                // A renamed initFn (a new hygiene hash): abi-gen maps its ports onto the target's
+                // initFn of the same global, so compare with that one's source.
+                let renamed = b
+                    .init_global
+                    .get(*r)
+                    .and_then(|g| t.init_fn.get(g))
+                    .or_else(|| {
+                        // An `IO Unit` initFn: by its module and position.
+                        let k = b.unnamed_inits.get(module)?.iter().position(|d| d == r)?;
+                        t.unnamed_inits.get(module)?.get(k)
+                    })
+                    .filter(|r2| t.decls.contains_key(r2.as_str()));
+                if let Some(r2) = renamed {
+                    let ttext = t.text(r2, &mut tfiles);
+                    if ttext.as_deref() != Some(btext.as_str()) {
+                        c.changed += 1;
+                        held.entry(krate.clone()).or_default().extend(
+                            entries
+                                .iter()
+                                .filter(|e| !unexported.contains(**e))
+                                .map(|e| e.to_string()),
+                        );
+                        let (tmodule, ((tl0, _), (tl1, _))) = &t.decls[r2.as_str()];
+                        details.push_str(&format!(
+                            "- {krate}: `{r}` ({module}:{bl0}-{bl1} → {tmodule}:{tl0}-{tl1}, renamed `{r2}`), {} entries\n",
+                            entries.len()
+                        ));
+                        if show_diff {
+                            details.push_str(&format!(
+                                "```lean\n-- {}\n{btext}-- {}\n{}```\n",
+                                base.minor_str(),
+                                target.minor_str(),
+                                ttext.unwrap_or_default()
+                            ));
+                        }
+                    }
+                    continue;
+                }
                 c.removed += 1;
                 details.push_str(&format!(
                     "- {krate}: `{r}` ({module}:{bl0}-{bl1}): removed in {} ({} entries)\n",

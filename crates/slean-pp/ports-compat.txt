@@ -4,4 +4,6 @@
 >=4.37 Lean.PrettyPrinter.Formatter.parseToken = pending
 >=4.37 Lean.PrettyPrinter.Formatter.pushToken = pending
 >=4.37 Lean.PrettyPrinter.Formatter.trailingNode.formatter = pending
+>=4.37 _private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.688057830._hygCtx._hyg.2 = pending
 # ---- end of port-drift 4.37 ----

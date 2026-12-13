@@ -8,6 +8,7 @@
 >=4.37 Lean.registerInitAttrUnsafe._lam_2 = pending
 >=4.37 Lean.registerInitAttrUnsafe._lam_3 = pending
 >=4.37 Lean.runInitAttrsForModules = pending
+>=4.37 _private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2 = pending
 >=4.37 _private.Lean.Compiler.InitAttr.0.Lean.runInitAttrForMod = pending
 >=4.37 _private.Lean.Compiler.InitAttr.0.Lean.runInitAttrs = pending
 >=4.37 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.ctorElim = pending
