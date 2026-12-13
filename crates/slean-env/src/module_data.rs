@@ -103,8 +103,8 @@ fn fold_stage2<A>(
     f: impl FnMut(A, &Obj, &Obj) -> A,
 ) -> A {
     let constants = kenv.constants();
-    use lean_types::lean::data::s_map::SMapApi;
-    let m2 = constants.map2();
+    use lean_containers::const_map::ConstMapExt as _;
+    let m2 = constants.local().as_obj();
     lean_containers::phash_map::raw::foldl(m2, init, f)
 }
 

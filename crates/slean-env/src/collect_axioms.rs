@@ -387,9 +387,10 @@ pub fn eae_export_entries_ex_l(_capacity: Obj, env: Obj, s: Obj) -> Obj {
     let exported_env = crate::environment::set_exporting(env.clone(), true);
     let private_env = crate::environment::set_exporting(env.clone(), false);
     let kenv = env.checked().get().clone();
-    let map2 = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, ConstantInfo>::cast_ref(
-        kenv.constants().map2(),
-    );
+    let map2 = {
+        use lean_containers::const_map::ConstMapExt as _;
+        kenv.constants().local()
+    };
     let all_names: Vec<Name> = map2.foldl(Vec::new(), |mut names, name, _| {
         if crate::environment::find_q(exported_env.clone(), name.clone(), false)
             .get()

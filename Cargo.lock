@@ -616,6 +616,7 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]

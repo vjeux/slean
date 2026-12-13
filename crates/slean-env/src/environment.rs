@@ -4,8 +4,9 @@
 //! compiled original to fall back on).
 
 use lean_calls::lean::declaration as decl;
+use lean_containers::const_map::ConstMapExt;
 use lean_containers::name::quick_cmp;
-use lean_containers::{HashMapExt, PersistentHashMapExt, SMapExt, TreeMapExt};
+use lean_containers::{HashMapExt, PersistentHashMapExt, TreeMapExt};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::compat::{CompatWriteLog, env_ext_name};
@@ -29,7 +30,7 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::{List, Task};
 
-type ConstMap = lean_types::lean::data::s_map::SMap<Name, ConstantInfo>;
+type ConstMap = lean_types::compat::KernelConstants;
 use lean_types::prelude::*;
 use slean_record::{ConstPart, Fp, keyed};
 use std::cell::Cell;
@@ -54,7 +55,7 @@ fn base_get(env: &LeanEnvironment) -> &KernelEnvironment {
 /// Whether `n` is an imported constant of the current scope (`map₁` of its constant map): an
 /// imported constant cannot change while a file elaborates, so its reads are not recorded.
 fn imported(env: &LeanEnvironment, n: &Name) -> bool {
-    base_get(env).constants().map1().contains(n)
+    base_get(env).constants().imported_get(n).is_some()
 }
 
 /// Records a read of the constant `n`'s `part` when the file may have added it.
@@ -837,9 +838,9 @@ fn map1_find_read<R>(
         env.as_obj(),
         n.obj(),
         || {
-            let map1 = base_get(env).constants().map1();
-            id_memoized(&MAP1_FIND_MEMO, map1.obj(), n.obj(), || {
-                map1.get(n).cloned()
+            let consts = base_get(env).constants();
+            id_memoized(&MAP1_FIND_MEMO, consts.imported_obj(), n.obj(), || {
+                consts.imported_get(n).cloned()
             })
         },
         |c| c.as_ref().map(&read),
@@ -946,10 +947,16 @@ pub fn find_const_val_with<R>(
 
 type NameNatMap = PersistentHashMap<Name, Nat>;
 
-/// `Kernel.Environment.find? env n` (`lean_environment_find`): `constants.find?'`, the imported
-/// map last (imported declarations are never overwritten).
+/// `Kernel.Environment.find? env n` (`lean_environment_find`): up to v4.36 `constants.find?'`,
+/// the imported map first (imported declarations are never overwritten); v4.37's
+/// `constants.find?`, the current module's map first (a local name would walk a trie path).
 pub fn kernel_find_q(env: KernelEnvironment, n: Name) -> LOption<ConstantInfo> {
-    LOption::from_option(env.constants().find_prime(&n).cloned())
+    let c = slean_version::if_else_ge_4_37!({
+        env.constants().find(&n)
+    } else {
+        env.constants().find_prime(&n)
+    });
+    LOption::from_option(c.cloned())
 }
 /// `Kernel.Environment.markQuotInit env` (`lean_environment_mark_quot_init`).
 pub fn kernel_mark_quot_init(env: KernelEnvironment) -> KernelEnvironment {
@@ -1124,9 +1131,9 @@ fn env_async_find_read<R>(
 /// file. Neither lookup allocates.
 fn map1_find_memo(env: &LeanEnvironment, n: &Name) -> Option<ConstantInfo> {
     id_memoized(&ENV_MAP1_FIND_MEMO, env.as_obj(), n.obj(), || {
-        let map1 = base_get(env).constants().map1();
-        id_memoized(&MAP1_FIND_MEMO, map1.obj(), n.obj(), || {
-            map1.get(n).cloned()
+        let consts = base_get(env).constants();
+        id_memoized(&MAP1_FIND_MEMO, consts.imported_obj(), n.obj(), || {
+            consts.imported_get(n).cloned()
         })
     })
 }
@@ -1239,7 +1246,7 @@ fn find_found_rest<'a>(
     find_kernel_map2(env, n)
 }
 fn find_kernel_map2<'a>(env: &'a LeanEnvironment, n: &Name) -> Option<Found<'a>> {
-    let map2 = PersistentHashMap::<Name, ConstantInfo>::cast_ref(base_get(env).constants().map2());
+    let map2 = base_get(env).constants().local();
     map2.find(n).map(Found::Kernel)
 }
 fn find_async_core(
@@ -1443,9 +1450,12 @@ pub fn unlock_async(env: LeanEnvironment) -> LeanEnvironment {
 pub fn constants(env: LeanEnvironment) -> ConstMap {
     env.checked().get().constants().clone()
 }
-/// `Environment.const2ModIdx env`: the kernel's (blocks on `checked`).
-pub fn const2_mod_idx(env: LeanEnvironment) -> HashMap<Name, Nat> {
-    env.checked().get().const2_mod_idx().clone()
+slean_version::if_lt_4_37! {
+    /// `Environment.const2ModIdx env`: the kernel's (blocks on `checked`; v4.37 has
+    /// `importedExtraConsts` instead).
+    pub fn const2_mod_idx(env: LeanEnvironment) -> HashMap<Name, Nat> {
+        env.checked().get().const2_mod_idx().clone()
+    }
 }
 /// `Environment.hasExposedBody env n`: a body visible in the public scope.
 pub fn has_exposed_body(env: LeanEnvironment, n: Name) -> bool {
@@ -1454,8 +1464,32 @@ pub fn has_exposed_body(env: LeanEnvironment, n: Name) -> bool {
         .get()
         .is_some_and(|c| decl::has_value(c, false))
 }
+/// `Kernel.Environment.getModuleIdxFor? env n`: up to v4.36 `const2ModIdx[n]?`; in v4.37 the
+/// module index of `constants.map₁` and `importedExtraConsts` (`findConstModIdxCached?`,
+/// `findExtraModIdxCached?`), the latter first for a name that looks like the code generator's.
 fn module_idx_for(env: &LeanEnvironment, n: &Name) -> Option<Nat> {
-    base_get(env).const2_mod_idx().get(n).cloned()
+    slean_version::if_else_ge_4_37!({
+        {
+            use lean_containers::const_trie::find_mod_idx;
+            use lean_types::lean::environment::KernelEnvironmentApi as _;
+            let k = base_get(env);
+            let (consts, extra) = (k.constants().imported_obj(), k.imported_extra_consts().as_obj());
+            let (first, second) = if lean_containers::const_map::looks_like_codegen_name(n) {
+                (extra, consts)
+            } else {
+                (consts, extra)
+            };
+            match find_mod_idx(first, n) {
+                0 => match find_mod_idx(second, n) {
+                    0 => None,
+                    i => Some(Nat::from_u64(i as u64 - 1)),
+                },
+                i => Some(Nat::from_u64(i as u64 - 1)),
+            }
+        }
+    } else {
+        base_get(env).const2_mod_idx().get(n).cloned()
+    })
 }
 /// `Environment.getModuleIdxFor? env declName`.
 pub fn get_module_idx_for_q(env: &LeanEnvironment, n: &Name) -> LOption<Nat> {
@@ -3451,7 +3485,7 @@ pub fn of_kernel_env(env: KernelEnvironment) -> LeanEnvironment {
 /// constant map switched to stage 2 (as `finalizeImport` leaves it), fails while initializing.
 pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoError> {
     use lean_containers::HashMapExt;
-    use lean_types::lean::data::s_map::{SMap, SMapApi};
+
     use lean_types::lean::environment::{Diagnostics, DiagnosticsApi};
     if lean_calls::init::system::io::initializing() {
         return Err(ext_io_user_error(
@@ -3471,18 +3505,14 @@ pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoEr
         LArray::new(),
         LArray::new(),
     );
-    // `SMap.empty.switch`
-    let constants = SMap::<Name, ConstantInfo>::mk(
-        false,
-        HashMap::<Name, ConstantInfo>::empty(),
-        PersistentHashMap::<Name, ConstantInfo>::empty().into_obj(),
-    );
+    // `SMap.empty.switch` up to v4.36, v4.37's `{}` (`ConstMap`).
+    let constants = lean_containers::const_map::empty();
     let ext_gens = crate::environment::ensure_gens_array_size_port(LArray::new());
     let kenv = lean_types::compat::kernel_env_mk(
         constants,
         false,
         Diagnostics::mk(PersistentHashMap::<Name, Nat>::empty().into_obj(), false),
-        HashMap::<Name, Nat>::empty(),
+        lean_containers::const_map::empty_const_mod_idx(),
         exts.clone(),
         exts,
         ext_gens,
