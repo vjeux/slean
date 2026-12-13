@@ -2556,6 +2556,12 @@ fn write_calls(
             !(m.starts_with("Init.") || m.starts_with("Std.")),
         );
         let mpath = lean_abi_gen::types::module_path(m);
+        // spec 036 FR4: in <= v4.34 `InfoTree.deepestNodes`, `foldInfo` and the other
+        // `Lean.Elab.InfoTree.Util` declarations (v4.35) live in `Lean.Server.InfoUtils`; an item
+        // the workspace names at the v4.35 path is generated there and re-exported below.
+        let moved_from: Option<&str> =
+            (!is_default && minor.minor() <= 34 && mpath == "lean::server::info_utils")
+                .then_some("lean::elab::info_tree::util");
         let keep = |name: &str, lean: &str| {
             let item = format!("{mpath}::{name}");
             // spec 016 FR54: a declaration a crate's generated code calls directly (its
@@ -2564,7 +2570,10 @@ fn write_calls(
             let k = recorded.contains(lean)
                 || match (&usage, &listed) {
                     (Some(u), _) => u.reaches(&mpath, name),
-                    (None, Some(l)) => l.contains(&item),
+                    (None, Some(l)) => {
+                        l.contains(&item)
+                            || moved_from.is_some_and(|p| l.contains(&format!("{p}::{name}")))
+                    }
                     (None, None) => true,
                 };
             if k && prune {
