@@ -209,25 +209,87 @@ pub fn match_congr_eqs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::
     .is_some() as u8
 }
 
+/// [`match_eqs_reserved_name_predicate`] over borrowed arguments (its registered fast form):
+/// `isMatchEqName?`'s first test (`.str p s` with an equation suffix or `splitter`) read in place,
+/// the whole function only for a name that passes it.
+fn match_eqs_reserved_name_predicate_ref(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    n: &lean_types::init::prelude::Name,
+) -> bool {
+    use lean_types::OptionApi as _;
+    match str_parts(n) {
+        Some((_, s)) if slean_meta::eqns::is_eqn_reserved_name_suffix(s) || s == "splitter" => {
+            crate::match_::match_eqs::private_entries::is_match_eq_name_q(env.clone(), n.clone())
+                .get()
+                .is_some()
+        }
+        _ => false,
+    }
+}
+
+/// [`match_congr_eqs_reserved_name_predicate`] over borrowed arguments (its registered fast
+/// form): `isMatchCongrEqName?`'s first test (`.str p s` with a `congr_eq_<n>` suffix) read in
+/// place, the whole function only for a name that passes it.
+fn match_congr_eqs_reserved_name_predicate_ref(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    n: &lean_types::init::prelude::Name,
+) -> bool {
+    use lean_types::OptionApi as _;
+    match str_parts(n) {
+        Some((_, s)) if crate::match_::basic::is_congr_eqn_reserved_name_suffix(s) => {
+            crate::match_::match_eqs::private_entries::is_match_congr_eq_name_q(
+                env.clone(),
+                n.clone(),
+            )
+            .get()
+            .is_some()
+        }
+        _ => false,
+    }
+}
+
+/// SparseCasesOnEq's `isName` over borrowed arguments (its registered fast form):
+/// `.str p "else_eq"` with sparse `casesOn` information for `p`.
+fn sparse_cases_on_eq_reserved_name_predicate_ref(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    n: &lean_types::init::prelude::Name,
+) -> bool {
+    match str_parts(n) {
+        Some((p, "else_eq")) => {
+            crate::constructions::sparse_cases_on::get_sparse_cases_on_info_core(env, p).is_some()
+        }
+        _ => false,
+    }
+}
+
 /// MatchEqs' `builtin_initialize registerReservedNamePredicate (isMatchEqName? · · |>.isSome)`:
 /// its `initFn`.
 pub fn init_fn_match_eqs_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_reserved_name_predicate(match_eqs_predicate_pap())
+    register_reserved_name_predicate_fast(
+        match_eqs_predicate_pap(),
+        match_eqs_reserved_name_predicate_ref,
+    )
 }
 
 /// MatchEqs' `builtin_initialize registerReservedNamePredicate (isMatchCongrEqName? · ·
 /// |>.isSome)`: its `initFn`.
 pub fn init_fn_match_congr_eqs_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_reserved_name_predicate(match_congr_eqs_predicate_pap())
+    register_reserved_name_predicate_fast(
+        match_congr_eqs_predicate_pap(),
+        match_congr_eqs_reserved_name_predicate_ref,
+    )
 }
 
 /// SparseCasesOnEq's `builtin_initialize registerReservedNamePredicate isName` (its private
 /// `isName`, an entry): its `initFn`.
 pub fn init_fn_sparse_cases_on_eq_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_reserved_name_predicate(sparse_cases_on_eq_is_name_pap())
+    register_reserved_name_predicate_fast(
+        sparse_cases_on_eq_is_name_pap(),
+        sparse_cases_on_eq_reserved_name_predicate_ref,
+    )
 }
 
 lean_obj::import! {

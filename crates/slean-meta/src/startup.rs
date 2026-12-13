@@ -265,6 +265,20 @@ pub fn register_reserved_name_predicate(
     )
 }
 
+/// [`register_reserved_name_predicate`], with `fast` the predicate's form over borrowed arguments
+/// (`slean_env::resolve_name::register_fast_reserved_name_predicate`), which `isReservedName`
+/// calls instead of applying the closure.
+pub fn register_reserved_name_predicate_fast(
+    p: lean_obj::closure::Closure,
+    fast: slean_env::resolve_name::FastReservedNamePredicate,
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    slean_env::resolve_name::register_fast_reserved_name_predicate(
+        lean_obj::Value::as_obj(&p),
+        fast,
+    );
+    register_reserved_name_predicate(p)
+}
+
 /// `.str p s`'s parts, if `n` is a string name, borrowed (the reserved-name predicates test every
 /// resolved name, so the component is compared in place).
 pub fn str_parts(

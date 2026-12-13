@@ -250,13 +250,22 @@ pub fn congr_theorems_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::O
 }
 
 fn congr_theorems_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::Obj) -> bool {
-    let env = lean_types::lean::environment::LeanEnvironment::from_obj(env);
-    let n = lean_types::init::prelude::Name::from_obj(n);
-    let Some((p, s)) = str_parts(&n) else {
+    congr_theorems_reserved_name_predicate_ref(
+        &lean_types::lean::environment::LeanEnvironment::from_obj(env),
+        &lean_types::init::prelude::Name::from_obj(n),
+    )
+}
+
+/// [`congr_theorems_reserved_name_predicate`] over borrowed arguments (its registered fast form).
+fn congr_theorems_reserved_name_predicate_ref(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    n: &lean_types::init::prelude::Name,
+) -> bool {
+    let Some((p, s)) = str_parts(n) else {
         return false;
     };
     (crate::congr_theorems::is_hcongr_reserved_name_suffix(s) || s == "congr_simp")
-        && lean_calls::lean::environment::contains(env, p.clone(), false)
+        && lean_calls::lean::environment::contains(env.clone(), p.clone(), false)
 }
 
 /// CtorIdxHInj's predicate (`_lam_0`): `.str p "hinj"` with `p` a `ctorIdx` declaration.
@@ -265,14 +274,26 @@ pub fn ctor_idx_hinj_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Ob
 }
 
 fn ctor_idx_hinj_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::Obj) -> bool {
-    let env = lean_types::lean::environment::LeanEnvironment::from_obj(env);
-    let n = lean_types::init::prelude::Name::from_obj(n);
-    match str_parts(&n) {
+    ctor_idx_hinj_reserved_name_predicate_ref(
+        &lean_types::lean::environment::LeanEnvironment::from_obj(env),
+        &lean_types::init::prelude::Name::from_obj(n),
+    )
+}
+
+/// [`ctor_idx_hinj_reserved_name_predicate`] over borrowed arguments (its registered fast form).
+fn ctor_idx_hinj_reserved_name_predicate_ref(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    n: &lean_types::init::prelude::Name,
+) -> bool {
+    match str_parts(n) {
         Some((p, s)) if s == "hinj" => {
             use lean_types::OptionApi as _;
-            lean_calls::lean::meta::constructions::ctor_idx::is_ctor_idx_core_q(env, p.clone())
-                .get()
-                .is_some()
+            lean_calls::lean::meta::constructions::ctor_idx::is_ctor_idx_core_q(
+                env.clone(),
+                p.clone(),
+            )
+            .get()
+            .is_some()
         }
         _ => false,
     }
@@ -285,12 +306,21 @@ pub fn eqns_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 
 }
 
 fn eqns_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::Obj) -> bool {
-    let env = lean_types::lean::environment::LeanEnvironment::from_obj(env);
-    let n = lean_types::init::prelude::Name::from_obj(n);
-    match crate::eqns::decl_from_eq_like_name(&env, &n) {
+    eqns_reserved_name_predicate_ref(
+        &lean_types::lean::environment::LeanEnvironment::from_obj(env),
+        &lean_types::init::prelude::Name::from_obj(n),
+    )
+}
+
+/// [`eqns_reserved_name_predicate`] over borrowed arguments (its registered fast form).
+fn eqns_reserved_name_predicate_ref(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    n: &lean_types::init::prelude::Name,
+) -> bool {
+    match crate::eqns::decl_from_eq_like_name(env, n) {
         Some((decl, suffix)) => lean_calls::init::prelude::name_beq(
-            &n,
-            &crate::eqns::mk_eq_like_name_for(&env, &decl, &suffix),
+            n,
+            &crate::eqns::mk_eq_like_name_for(env, &decl, &suffix),
         ),
         None => false,
     }
@@ -302,12 +332,21 @@ pub fn injective_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -
 }
 
 fn injective_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::Obj) -> bool {
+    injective_reserved_name_predicate_ref(
+        &lean_types::lean::environment::LeanEnvironment::from_obj(env),
+        &lean_types::init::prelude::Name::from_obj(n),
+    )
+}
+
+/// [`injective_reserved_name_predicate`] over borrowed arguments (its registered fast form).
+fn injective_reserved_name_predicate_ref(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    n: &lean_types::init::prelude::Name,
+) -> bool {
     use lean_types::lean::declaration::ConstantInfoView;
-    let env = lean_types::lean::environment::LeanEnvironment::from_obj(env);
-    let n = lean_types::init::prelude::Name::from_obj(n);
-    match str_parts(&n) {
+    match str_parts(n) {
         Some((p, s)) if s == "hinj" => matches!(
-            crate::imports::environment_find_q(&env, p)
+            crate::imports::environment_find_q(env, p)
                 .as_ref()
                 .map(|ci| ci.view()),
             Some(ConstantInfoView::CtorInfo { .. })
@@ -322,33 +361,51 @@ pub fn method_specs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj
 }
 
 fn method_specs_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::Obj) -> bool {
-    let env = lean_types::lean::environment::LeanEnvironment::from_obj(env);
-    crate::method_specs::is_spec_thm_name_for(&env, &lean_types::init::prelude::Name::from_obj(n))
-        .is_some()
+    method_specs_reserved_name_predicate_ref(
+        &lean_types::lean::environment::LeanEnvironment::from_obj(env),
+        &lean_types::init::prelude::Name::from_obj(n),
+    )
+}
+
+/// [`method_specs_reserved_name_predicate`] over borrowed arguments (its registered fast form).
+fn method_specs_reserved_name_predicate_ref(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    n: &lean_types::init::prelude::Name,
+) -> bool {
+    crate::method_specs::is_spec_thm_name_for(env, n).is_some()
 }
 
 /// CongrTheorems' `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
 pub fn init_fn_congr_theorems_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_reserved_name_predicate(congr_theorems_predicate_pap())
+    register_reserved_name_predicate_fast(
+        congr_theorems_predicate_pap(),
+        congr_theorems_reserved_name_predicate_ref,
+    )
 }
 
 /// CtorIdxHInj's `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
 pub fn init_fn_ctor_idx_hinj_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_reserved_name_predicate(ctor_idx_hinj_predicate_pap())
+    register_reserved_name_predicate_fast(
+        ctor_idx_hinj_predicate_pap(),
+        ctor_idx_hinj_reserved_name_predicate_ref,
+    )
 }
 
 /// Eqns' `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
 pub fn init_fn_eqns_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_reserved_name_predicate(eqns_predicate_pap())
+    register_reserved_name_predicate_fast(eqns_predicate_pap(), eqns_reserved_name_predicate_ref)
 }
 
 /// Injective's `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
 pub fn init_fn_injective_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_reserved_name_predicate(injective_predicate_pap())
+    register_reserved_name_predicate_fast(
+        injective_predicate_pap(),
+        injective_reserved_name_predicate_ref,
+    )
 }
 
 lean_obj::import! {
@@ -468,7 +525,10 @@ pub fn init_fn_ctor_idx_hinj_reserved_name_action()
 /// MethodSpecs' `builtin_initialize` of its reserved-name predicate and action: its `initFn`.
 pub fn init_fn_method_specs_reserved_names()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_reserved_name_predicate(method_specs_predicate_pap())?;
+    register_reserved_name_predicate_fast(
+        method_specs_predicate_pap(),
+        method_specs_reserved_name_predicate_ref,
+    )?;
     register_reserved_name_action(|c, name| {
         let env = slean_core::rt::core_m::CoreOps::env(c);
         match crate::method_specs::is_spec_thm_name_for(&env, &name) {

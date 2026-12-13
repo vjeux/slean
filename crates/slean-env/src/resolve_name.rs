@@ -55,11 +55,78 @@ pub(crate) fn reserved(env: &LeanEnvironment, n: &Name) -> bool {
         &Name::anonymous(),
         false,
     );
-    LArray::<Obj>::cast_ref(&ps).iter().any(|p| {
-        Closure::cast_ref(p)
-            .apply2(env.clone().into_obj(), n.clone().into_obj())
-            .unbox()
-            == Some(1)
+    let ps = LArray::<Obj>::cast_ref(&ps);
+    let plan = predicate_plan(ps);
+    ps.iter().zip(plan.iter()).any(|(p, fast)| match fast {
+        Some(f) => f(env, n),
+        None => {
+            Closure::cast_ref(p)
+                .apply2(env.clone().into_obj(), n.clone().into_obj())
+                .unbox()
+                == Some(1)
+        }
+    })
+}
+
+/// A reserved-name predicate's borrowed-argument form: what its registered closure answers for
+/// `p env n`, without the closure call's owned arguments (an increment and decrement of the
+/// environment, atomic once it is shared with tasks, and of the name) and boxed result.
+/// `isReservedName` runs every predicate on every candidate name resolution tries, and most
+/// predicates only compare the last component with a fixed suffix (5.8% of lean-bench
+/// core/ParserMacro went to these calls).
+pub type FastReservedNamePredicate = fn(&LeanEnvironment, &Name) -> bool;
+
+/// The registered borrowed forms, by the function of the closure they stand for.
+static FAST_PREDICATES: std::sync::Mutex<Vec<(usize, FastReservedNamePredicate)>> =
+    std::sync::Mutex::new(Vec::new());
+
+/// Registers `f` as the borrowed form of `p`, a closure capturing nothing that is (or will be)
+/// passed to `registerReservedNamePredicate`: `isReservedName` then calls `f` for every closure
+/// over `p`'s function instead of applying it. Same predicates, same order, same answers.
+pub fn register_fast_reserved_name_predicate(p: &Obj, f: FastReservedNamePredicate) {
+    if let lean_obj::graph::Node::Closure {
+        fun,
+        arity: 2,
+        fixed: [],
+    } = lean_obj::graph::node(p)
+    {
+        FAST_PREDICATES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push((fun, f));
+    }
+}
+
+thread_local! {
+    /// The plan of the predicate array last seen (kept alive here, so its address stays its own):
+    /// each predicate's borrowed form, if registered.
+    static PREDICATE_PLAN: std::cell::RefCell<Option<(Obj, std::rc::Rc<[Option<FastReservedNamePredicate>]>)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Each predicate of `ps`'s borrowed form, if one is registered for its function. The array is
+/// the one `reservedNamePredicatesRef` held at initialization, the same object for a whole run.
+fn predicate_plan(ps: &LArray<Obj>) -> std::rc::Rc<[Option<FastReservedNamePredicate>]> {
+    PREDICATE_PLAN.with(|c| {
+        if let Some((arr, plan)) = &*c.borrow() {
+            if arr.ptr_eq(ps.as_obj()) {
+                return plan.clone();
+            }
+        }
+        let fast = FAST_PREDICATES.lock().unwrap_or_else(|e| e.into_inner());
+        let plan: std::rc::Rc<[Option<FastReservedNamePredicate>]> = ps
+            .iter()
+            .map(|p| match lean_obj::graph::node(p) {
+                lean_obj::graph::Node::Closure {
+                    fun,
+                    arity: 2,
+                    fixed: [],
+                } => fast.iter().find(|(e, _)| *e == fun).map(|(_, f)| *f),
+                _ => None,
+            })
+            .collect();
+        *c.borrow_mut() = Some((ps.as_obj().clone(), plan.clone()));
+        plan
     })
 }
 
