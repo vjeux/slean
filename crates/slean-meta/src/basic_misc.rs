@@ -485,7 +485,7 @@ pub fn pp_context_run_core_m(
         >(lean_types::init::system::st::Ref::cast_ref(
             lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get(),
         )));
-    let cold = lean_types::lean::core_m::Cold::mk(
+    let cold = lean_types::compat::core_cold_mk(
         lean_obj::LString::new("<PrettyPrinter>"),
         lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()

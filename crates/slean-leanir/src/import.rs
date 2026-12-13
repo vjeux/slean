@@ -250,7 +250,7 @@ pub(crate) fn core_run<R>(
     f: impl for<'b> FnOnce(&mut CoreM<'b>) -> R,
 ) -> (R, lean_types::lean::core_m::State) {
     use lean_types::lean::core_m::{Cold, ColdApi as _, Context, ContextApi as _, State};
-    let cold = Cold::mk(
+    let cold = lean_types::compat::core_cold_mk(
         LString::new(file_name),
         lc::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()

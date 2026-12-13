@@ -961,7 +961,7 @@ pub mod instantiate {
         );
         let (m2, e2) = (r.fst().clone(), r.snd().clone());
         let _ = st::r_ref_take::<Obj, Obj>(&mref);
-        st::r_ref_put_::<Obj, Obj>(&mref, m2.into_obj());
+        let _ = st::r_ref_swap::<Obj, Obj>(&mref, m2.into_obj());
         let _ = st::r_ref_get_::<Obj, Obj>(&cache);
         let m3 = st::r_ref_get_::<Obj, Obj>(&mref);
         lean_types::Prod::<Expr, Obj>::new(e2, m3).into_obj()
@@ -1177,19 +1177,33 @@ pub mod generic {
         /// `pure (mctx.instanceTypedMVars.contains mvarId)`.
         pub fn is_instance_typed_lam_0(_b: Obj, _h: Obj, m: Obj, pure: Obj, mctx: Obj) -> Obj {
             let mctx = MetavarContext::from_obj(mctx);
-            pure_box(
-                &pure,
-                mctx.instance_typed_m_vars().contains(MVarId::cast_ref(&m)),
-            )
+            let hit = slean_version::if_else_ge_4_35!({
+                mctx.instance_typed_m_vars().contains(MVarId::cast_ref(&m))
+            } else {
+                {
+                    let _ = (&mctx, &m);
+                    false
+                }
+            });
+            pure_box(&pure, hit)
         }
         /// `{ mctx with instanceTypedMVars := mctx.instanceTypedMVars.insert mvarId () }`.
         pub fn mark_instance_typed_lam_0(_b: Obj, _h: Obj, m: Obj, mctx: Obj) -> Obj {
-            let (mctx, s): (_, PersistentHashMap<MVarId, Obj>) =
-                take_field(MetavarContext::from_obj(mctx), INSTANCE_TYPED_MVARS);
-            mctx.with_instance_typed_m_vars(Value::from_obj(
-                s.insert(MVarId::from_obj(m), Obj::boxed(0)).into_obj(),
-            ))
-            .into_obj()
+            slean_version::if_else_ge_4_35!({
+                {
+                    let (mctx, s): (_, PersistentHashMap<MVarId, Obj>) =
+                        take_field(MetavarContext::from_obj(mctx), INSTANCE_TYPED_MVARS);
+                    mctx.with_instance_typed_m_vars(Value::from_obj(
+                        s.insert(MVarId::from_obj(m), Obj::boxed(0)).into_obj(),
+                    ))
+                    .into_obj()
+                }
+            } else {
+                {
+                    let _ = m;
+                    mctx
+                }
+            })
         }
         /// `{ mctx with lAssignment := mctx.lAssignment.insert mvarId val }`.
         pub fn assign_level_lam_0(_b: Obj, _h: Obj, m: Obj, val: Obj, mctx: Obj) -> Obj {

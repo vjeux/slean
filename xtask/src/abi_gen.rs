@@ -3423,6 +3423,38 @@ fn safe_views(sysroot: &std::path::Path, minor: slean_version::LeanMinor) -> Res
         );
     }
     let mut code = views.files.clone();
+    // spec 036 FR4: in <= v4.34, `Lean.Core.Context` holds its cold fields flat (`Lean.Core.Cold`
+    // was split out in v4.35). Expose a zero-cost `Cold = Context` alias, `ColdApi` marker trait,
+    // and `to_cold`/`with_to_cold` methods on `ContextApi` so all ~200 `ctx.to_cold().*` call sites
+    // compile unchanged with zero overhead.
+    if !is_default && minor.minor() <= 34 {
+        if let Some(core_m) = code.get_mut("Lean.CoreM") {
+            let needle = "pub trait ContextApi: Sized {\n";
+            if let Some(pos) = core_m.find(needle) {
+                let insert_at = pos + needle.len();
+                let methods = concat!(
+                    "    /// spec 036 FR4: <= v4.34 zero-cost `to_cold` view (flat `Core.Context`).\n",
+                    "    fn to_cold(&self) -> &Self { self }\n",
+                    "    /// spec 036 FR4: <= v4.34 `with_to_cold` (preserves `self`'s hot fields).\n",
+                    "    fn with_to_cold(self, v: Self) -> Self {\n",
+                    "        let d = self.curr_rec_depth().clone();\n",
+                    "        let r = self.r#ref().clone();\n",
+                    "        let diag = self.diag();\n",
+                    "        let sup = self.suppress_elab_errors();\n",
+                    "        v.with_curr_rec_depth(d).with_ref(r).with_diag(diag).with_suppress_elab_errors(sup)\n",
+                    "    }\n",
+                );
+                core_m.insert_str(insert_at, methods);
+            }
+            core_m.push_str(concat!(
+                "\n/// spec 036 FR4: <= v4.34 compatibility alias (`Core.Cold` was split out in v4.35).\n",
+                "pub type Cold = Context;\n",
+                "/// spec 036 FR4: <= v4.34 marker trait re-exporting `ContextApi` as `ColdApi`.\n",
+                "pub trait ColdApi: ContextApi {}\n",
+                "impl ColdApi for Context {}\n",
+            ));
+        }
+    }
     let derived = derived_hash_eq(&tdb, &lib, &markers, &mut code)?;
     for (m, k) in &markers {
         code.entry(m.clone()).or_default().push_str(&format!(

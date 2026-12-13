@@ -39,6 +39,7 @@ const JSON_ENUMS: &[&str] = &[
 const REF_TYPES: &[&str] = &[
     "lean::message::MessageData",
     "lean::elab::info_tree::util::InfoWithCtx",
+    "lean::server::info_utils::InfoWithCtx",
     "lean::elab::info_tree::types::ContextInfo",
     "lean::elab::info_tree::types::TermInfo",
     "lean::widget::interactive_diagnostic::LazyTraceChildren",

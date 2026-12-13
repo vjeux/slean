@@ -81,7 +81,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
     .get();
     let flags = slean_env::core_m::option_flags_of_options(&opts);
     // `CoreM.run`'s `withOptions id`: the options and flags as they are, `maxRecDepth` from them.
-    let cold = Cold::mk(
+    let cold = lean_types::compat::core_cold_mk(
         ctx.file_name().clone(),
         ctx.file_map().clone(),
         opts.clone(),

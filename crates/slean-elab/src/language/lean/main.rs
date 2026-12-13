@@ -1255,7 +1255,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
 /// `opts`, and the other fields' defaults.
 fn core_context_of(ictx: &InputContext, opts: &Options) -> lean_types::lean::core_m::Context {
     use lean_containers::HashSetExt;
-    let cold = lean_types::lean::core_m::Cold::mk(
+    let cold = lean_types::compat::core_cold_mk(
         ictx.file_name().clone(),
         ictx.file_map().clone(),
         opts.clone(),

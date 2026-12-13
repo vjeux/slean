@@ -1619,7 +1619,7 @@ pub fn context_info_run_core_m(
         lean_calls::init::prelude::INST_HASHABLE_NAME.get(),
         &Nat::from_u64(8),
     );
-    let cold = lean_types::lean::core_m::Cold::mk(
+    let cold = lean_types::compat::core_cold_mk(
         lean_obj::LString::new("<InfoTree>"),
         lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()

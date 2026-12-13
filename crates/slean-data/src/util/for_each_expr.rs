@@ -100,7 +100,7 @@ fn visit_m(lift: &Obj, monad: &Monad<Obj>, g: &Obj, e: Expr, cache: &Obj) -> Obj
                             let r = CacheRef::cast_ref(&c[0]);
                             let m: Cache = lean_calls::init::system::st::r_ref_take(r);
                             let m = m.insert(Expr::cast_ref(&c[1]).clone(), Obj::boxed(0));
-                            let _ = lean_calls::init::system::st::r_ref_put_(r, m);
+                            let _ = lean_calls::init::system::st::r_ref_swap(r, m);
                             Obj::boxed(0)
                         }),
                     );

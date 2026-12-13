@@ -850,14 +850,24 @@ pub fn register_builtin_bool_option_deprecated(
     text: Option<&str>,
 ) -> Result<LeanOption<Obj>, IoError> {
     use lean_types::lean::data::options::{OptionDeprecation, OptionDeprecationApi as _};
-    let deprecation = OptionDeprecation::mk(
-        LString::new(since),
-        match text {
-            Some(t) => LOption::some(LString::new(t)),
-            None => LOption::none(),
-        },
-        LOption::none(),
-    );
+    let deprecation = slean_version::if_else_ge_4_35!({
+        OptionDeprecation::mk(
+            LString::new(since),
+            match text {
+                Some(t) => LOption::some(LString::new(t)),
+                None => LOption::none(),
+            },
+            LOption::none(),
+        )
+    } else {
+        OptionDeprecation::mk(
+            LString::new(since),
+            match text {
+                Some(t) => LOption::some(LString::new(t)),
+                None => LOption::none(),
+            },
+        )
+    });
     let decl = OptionDecl::mk(
         name.clone(),
         r#ref,

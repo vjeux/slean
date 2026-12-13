@@ -171,7 +171,7 @@ pub const LEAN_MANUAL_ROOT: &str = match TARGET {
 
 /// The Lean git commit hash corresponding to [`TARGET`] (used by `lean_get_githash`).
 pub const LEAN_GITHASH: &str = match TARGET {
-    LeanMinor::V4_33 => "0000000000000000000000000000000000000000",
+    LeanMinor::V4_33 => "819816b2e0a3bf405af45ae5c7af2491d8f5bee6",
     LeanMinor::V4_34 => "0000000000000000000000000000000000000000",
     LeanMinor::V4_35 => "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
     LeanMinor::V4_36 => "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",

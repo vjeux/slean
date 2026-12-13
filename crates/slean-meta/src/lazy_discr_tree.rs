@@ -1480,7 +1480,7 @@ pub fn create_imported_discr_tree(
 pub fn create_tree_ctx(ctx: &CoreContext) -> CoreContext {
     let cold = ctx.to_cold();
     let options = cold.options().clone();
-    let cold = Cold::mk(
+    let cold = lean_types::compat::core_cold_mk(
         cold.file_name().clone(),
         cold.file_map().clone(),
         options.clone(),

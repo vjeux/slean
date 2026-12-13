@@ -38,18 +38,29 @@ fn int(i: &LInt) -> Int {
 
 /// The formula's clauses into `p` (before any proof step).
 fn encode_formula(cnf: &CNF<LNat>, p: &mut Problem) -> Result<(), Unsupported> {
-    for c in cnf.clauses().iter() {
-        let view = c.view();
-        let pols = <LByteArray as Value>::cast_ref(view.polarities.as_obj()).as_slice();
-        // `CNF.Clause` keeps one polarity per atom (`size_polarities`).
-        if pols.len() != view.atoms.len() {
-            return Err(Unsupported(
-                "a clause whose polarities do not match its atoms",
-            ));
+    slean_version::if_else_ge_4_35!({
+        {
+            for c in cnf.clauses().iter() {
+                let view = c.view();
+                let pols = <LByteArray as Value>::cast_ref(view.polarities.as_obj()).as_slice();
+                // `CNF.Clause` keeps one polarity per atom (`size_polarities`).
+                if pols.len() != view.atoms.len() {
+                    return Err(Unsupported(
+                        "a clause whose polarities do not match its atoms",
+                    ));
+                }
+                p.push_formula_clause(
+                    view.atoms.iter().zip(pols).map(|(a, &b)| (nat(a), b == 1)),
+                )?;
+            }
+            Ok(())
         }
-        p.push_formula_clause(view.atoms.iter().zip(pols).map(|(a, &b)| (nat(a), b == 1)))?;
-    }
-    Ok(())
+    } else {
+        {
+            let _ = (cnf, p);
+            Err(Unsupported("CNF.Clause layout differs in <= v4.34"))
+        }
+    })
 }
 
 /// The proof's steps into `p`.
@@ -104,12 +115,21 @@ pub(crate) fn check_charged(p: &Problem) -> bool {
 
 /// `Internal.check proof cnf`.
 pub fn check(proof: &LArray<IntAction>, cnf: CNF<LNat>) -> bool {
-    match encode(proof, &cnf) {
-        Ok(p) => check_charged(&p),
-        Err(_) => {
-            crate::exports::std_tactic_bvdecide_lrat_internal_checker::originals::check(proof, cnf)
+    slean_version::if_else_ge_4_35!({
+        match encode(proof, &cnf) {
+            Ok(p) => check_charged(&p),
+            Err(_) => {
+                crate::exports::std_tactic_bvdecide_lrat_internal_checker::originals::check(
+                    proof, cnf,
+                )
+            }
         }
-    }
+    } else {
+        {
+            let _ = (proof, cnf);
+            unreachable!("Std.Tactic.BVDecide.LRAT.Internal.check is compiled Lean in <= v4.34")
+        }
+    })
 }
 
 /// `Reflect.verifyCert cnf cert`: `match LRAT.parseLRATProof cert.toUTF8 with | .ok p =>

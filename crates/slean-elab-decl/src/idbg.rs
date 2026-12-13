@@ -1283,7 +1283,7 @@ fn idbg_run_core(
         rec_decl.name(),
         rec_decl.def_value().to_u64().unwrap_or(512),
     );
-    let cold = Cold::mk(
+    let cold = lean_types::compat::core_cold_mk(
         LString::new("<idbg>"),
         lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
