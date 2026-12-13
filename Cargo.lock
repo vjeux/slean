@@ -1641,6 +1641,7 @@ dependencies = [
  "slean-env",
  "slean-leanobj",
  "slean-rt",
+ "smallvec",
 ]
 
 [[package]]

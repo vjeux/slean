@@ -27,6 +27,18 @@ impl ReduceMode {
     }
 }
 
+/// `e.getAppFn` and `e.getAppArgs`, borrowed from the spine (no array, no reference counts).
+fn app_fn_args(e: &Expr) -> (&Expr, smallvec::SmallVec<[&Expr; 8]>) {
+    let mut args = smallvec::SmallVec::new();
+    let mut f = e;
+    while let ExprView::App { r#fn, arg } = f.view() {
+        args.push(arg);
+        f = r#fn;
+    }
+    args.reverse();
+    (f, args)
+}
+
 /// `Expr.ctorWeight`.
 pub fn ctor_weight(e: &Expr) -> u8 {
     match e.view() {
@@ -47,6 +59,14 @@ pub fn ctor_weight(e: &Expr) -> u8 {
 
 struct Ac {
     mode: ReduceMode,
+    /// `withConfigWithKey config`'s context for `ReduceSimpleOnly`, built at the first `reduce`:
+    /// the reader context is the same for the whole `acLt` call, so every `reduce` would build an
+    /// equal one.
+    simple_ctx: std::cell::OnceCell<lean_types::lean::meta::basic::Context>,
+    /// `getParamsInfo f n` by `f` (`==`) and `n` for this call: the transparency, the context and
+    /// the metavariable context stay the same throughout, so `getFunInfoNArgs` would answer the
+    /// same from the Meta cache.
+    params: std::cell::RefCell<Vec<(Expr, usize, std::rc::Rc<Vec<bool>>)>>,
 }
 
 impl Ac {
@@ -59,8 +79,18 @@ impl Ac {
             ReduceMode::Reduce => crate::discr_tree::main::reduce(m, e),
             ReduceMode::ReduceSimpleOnly => {
                 use lean_types::lean::meta::basic::ContextApi as _;
-                let cfg = lc::meta::ac_lt::CONFIG.get().clone();
-                let ctx = slean_core::rt::core_m::copy_of(m.ctx()).with_keyed_config(cfg);
+                let ctx = match self.simple_ctx.get() {
+                    Some(ctx) => {
+                        // spec 001 FR5: Lean allocates this `Meta.Context` on every call
+                        slean_leanobj::abi::add_heartbeats(1);
+                        ctx.clone()
+                    }
+                    None => {
+                        let cfg = lc::meta::ac_lt::CONFIG.get().clone();
+                        let ctx = slean_core::rt::core_m::copy_of(m.ctx()).with_keyed_config(cfg);
+                        self.simple_ctx.get_or_init(|| ctx).clone()
+                    }
+                };
                 m.with_ctx(&ctx, |m| crate::discr_tree::main::reduce(m, e))
             }
             ReduceMode::None => Ok(e),
@@ -107,28 +137,45 @@ impl Ac {
         m: &mut MetaM<'_>,
         f: &Expr,
         num_args: usize,
-    ) -> MetaResult<Vec<bool>> {
+    ) -> MetaResult<std::rc::Rc<Vec<bool>>> {
         use lean_types::lean::meta::basic::{FunInfoApi as _, ParamInfoApi as _};
         if f.loose_bvar_range() > 0 {
-            return Ok(Vec::new());
+            return Ok(std::rc::Rc::new(Vec::new()));
+        }
+        let hit = self.params.borrow().iter().find_map(|(g, n, r)| {
+            (*n == num_args
+                && (g.obj().ptr_eq(f.obj()) || <Expr as lean_types::derive::BEq>::beq(g, f)))
+            .then(|| r.clone())
+        });
+        if let Some(r) = hit {
+            // spec 001 FR5: Lean's `getFunInfoNArgs` allocates its cache key on every call
+            slean_leanobj::abi::add_heartbeats(1);
+            return Ok(r);
         }
         let info =
             crate::fun_info::exports::get_fun_info_n_args(m, f.clone(), Nat::small(num_args))?;
-        Ok(info.param_info().iter().map(|p| p.is_instance()).collect())
+        let r = std::rc::Rc::new(
+            info.param_info()
+                .iter()
+                .map(|p| p.is_instance())
+                .collect::<Vec<bool>>(),
+        );
+        self.params
+            .borrow_mut()
+            .push((f.clone(), num_args, r.clone()));
+        Ok(r)
     }
 
     /// `ltApp a b`.
     fn lt_app(&self, m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<bool> {
-        let a_fn = a.get_app_fn();
-        let b_fn = b.get_app_fn();
+        let (a_fn, a_args) = app_fn_args(a);
+        let (b_fn, b_args) = app_fn_args(b);
         if self.lt(m, &a_fn, &b_fn)? {
             return Ok(true);
         }
         if self.lt(m, &b_fn, &a_fn)? {
             return Ok(false);
         }
-        let a_args = a.get_app_args();
-        let b_args = b.get_app_args();
         if a_args.len() < b_args.len() {
             return Ok(true);
         }
@@ -263,8 +310,7 @@ impl Ac {
                 self.lt(m, &e, b)
             }
             ExprView::App { .. } => {
-                let f = a.get_app_fn();
-                let args = a.get_app_args();
+                let (f, args) = app_fn_args(a);
                 let infos = self.get_params_info(m, &f, args.len())?;
                 for (i, is_inst) in infos.iter().enumerate() {
                     if !is_inst && !self.lt(m, &args[i], b)? {
@@ -327,7 +373,12 @@ impl Ac {
 
 /// `ACLt.main a b mode` (`acLt`).
 pub fn ac_lt(m: &mut MetaM<'_>, a: &Expr, b: &Expr, mode: ReduceMode) -> MetaResult<bool> {
-    Ac { mode }.lt(m, a, b)
+    Ac {
+        mode,
+        simple_ctx: std::cell::OnceCell::new(),
+        params: std::cell::RefCell::new(Vec::new()),
+    }
+    .lt(m, a, b)
 }
 
 /// The compiled entries (signatures as the IR has them).
