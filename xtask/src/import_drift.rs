@@ -251,6 +251,106 @@ fn matching_open(b: &[u8], close: usize) -> Option<usize> {
     }
 }
 
+/// The symbols slean's generated glue for a version defines (`target/lean-abi/4.<minor>/`'s
+/// `exports`, `derived` and `constants`: `fn sym(`, `boxed sym;`, `global sym`).
+fn slean_exports(dir: &Path) -> std::collections::HashSet<String> {
+    let mut files = Vec::new();
+    for sub in ["exports", "derived", "constants"] {
+        collect(&dir.join(sub), "rs", &mut files);
+    }
+    let mut out = std::collections::HashSet::new();
+    for f in files {
+        let text = std::fs::read_to_string(&f).unwrap_or_default();
+        for line in text.lines() {
+            let t = line.trim_start();
+            let rest = ["fn ", "boxed ", "global "]
+                .iter()
+                .find_map(|p| t.strip_prefix(p));
+            if let Some(rest) = rest {
+                let sym: String = rest
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                if sym.starts_with("l_") {
+                    out.insert(sym);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The exported ports' `fn sym(x0: T0, …)` lines of a version's generated glue
+/// (`target/lean-abi/4.<minor>/exports/<crate>.rs`), with their argument counts (a `void` world
+/// token, which the C function does not take, left out).
+fn export_arities(dir: &Path) -> Vec<(String, String, usize, PathBuf)> {
+    let mut files = Vec::new();
+    collect(&dir.join("exports"), "rs", &mut files);
+    let mut out = Vec::new();
+    for f in files {
+        let krate = f
+            .file_stem()
+            .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+        let text = std::fs::read_to_string(&f).unwrap_or_default();
+        for line in text.lines() {
+            let Some(rest) = line.trim_start().strip_prefix("fn ") else {
+                continue;
+            };
+            let Some(open) = rest.find('(') else {
+                continue;
+            };
+            let sym = &rest[..open];
+            if !sym.starts_with("l_") {
+                continue;
+            }
+            // The parameter list, up to its matching `)` (types nest `<…>` and `(…)`).
+            let (mut depth, mut end) = (0i32, None);
+            for (i, c) in rest[open..].char_indices() {
+                match c {
+                    '(' | '<' | '[' => depth += 1,
+                    ')' | '>' | ']' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            end = Some(open + i);
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            let Some(end) = end else {
+                continue;
+            };
+            let params = &rest[open + 1..end];
+            let mut n = 0;
+            let mut depth = 0i32;
+            let mut cur = String::new();
+            let mut count = |p: &str| {
+                let ty = p.split_once(':').map_or(p, |(_, t)| t).trim();
+                if !p.trim().is_empty() && ty != "void" {
+                    n += 1;
+                }
+            };
+            for c in params.chars() {
+                match c {
+                    '(' | '<' | '[' => depth += 1,
+                    ')' | '>' | ']' => depth -= 1,
+                    ',' if depth == 0 => {
+                        count(&cur);
+                        cur.clear();
+                        continue;
+                    }
+                    _ => {}
+                }
+                cur.push(c);
+            }
+            count(&cur);
+            out.push((krate.clone(), sym.to_owned(), n, f.clone()));
+        }
+    }
+    out
+}
+
 /// The signature of the function a `…___boxed` wrapper wraps, when the build has it.
 fn unboxed<'a>(sigs: &'a HashMap<String, Sig>, symbol: &str) -> Option<&'a Sig> {
     sigs.get(symbol.strip_suffix("___boxed")?)
@@ -288,6 +388,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let target_c =
         target_c.unwrap_or_else(|| root.join(format!("target/lean4-4.{minor}")).join(temp));
     let (base, target) = (c_signatures(&base_c)?, c_signatures(&target_c)?);
+    let exported = slean_exports(&root.join(format!("target/lean-abi/4.{minor}")));
     let mut sources = Vec::new();
     let crates = std::fs::read_dir(root.join("crates")).map_err(|e| e.to_string())?;
     for d in crates.flatten() {
@@ -312,7 +413,9 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut checked = 0usize;
     let base_minor = 36;
     for imp in &imports {
-        if !compiled_for(&imp.gates, minor) {
+        // A symbol slean's own glue defines on the target (an exported port, a generated
+        // constant) is the Rust function, whatever Lean's build compiled under that name.
+        if !compiled_for(&imp.gates, minor) || exported.contains(&imp.symbol) {
             continue;
         }
         // An import the base build does not compile (behind `if_ge_4_37!`) is held to the
@@ -387,6 +490,21 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
                 .and_then(|p| p.iter().next())
                 .map_or_else(String::new, |c| c.to_string_lossy().into_owned());
             findings.entry(krate).or_default().push(f);
+        }
+    }
+    // The other direction: a port slean exports on the target under a name Lean's build also
+    // compiles, with another argument count. Lean's compiled callers of that name (an initFn that
+    // still runs, a parent that is held) would call the Rust function with the target's layout.
+    for (krate, sym, n, file) in export_arities(&root.join(format!("target/lean-abi/4.{minor}"))) {
+        let Some(Some(params)) = target.get(&sym) else {
+            continue;
+        };
+        if params.len() != n && !(params.len() == 1 && params[0] == "lean_object**") {
+            findings.entry(krate).or_default().push(format!(
+                "{}: export `{sym}` takes {n} arguments, v4.{minor}'s compiled function {}",
+                file.strip_prefix(&root).unwrap_or(&file).display(),
+                params.len()
+            ));
         }
     }
     let total: usize = findings.values().map(Vec::len).sum();
