@@ -2414,6 +2414,26 @@ fn write_calls(
     let pruned = usage.is_some() || listed.is_some();
     // The declarations crates' generated code calls directly (their direct-calls.txt records).
     let recorded: BTreeSet<String> = crate::direct_calls::recorded_decls(std::path::Path::new("."));
+    // spec 016 FR59: the globals each crate's glue defines storage for, and the readers the
+    // workspace reaches through the crates' own `lean_globals` modules (`--prune` rescans them).
+    let abi_dir = (!is_default).then(|| abi_out_dir(minor));
+    let storage = crate::globals_gen::storage(std::path::Path::new("."), abi_dir.as_deref());
+    let globals_used_file = std::path::Path::new("crates/lean-abi-gen/globals-used.txt");
+    let globals_used: BTreeSet<String> = if prune {
+        crate::calls_usage::globals_workspace(std::path::Path::new("."))
+    } else {
+        std::fs::read_to_string(globals_used_file)
+            .map(|t| {
+                t.lines()
+                    .map(str::trim)
+                    .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                    .map(String::from)
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    // Each crate's readers: module path → rendered `own_global!` items.
+    let mut owned: BTreeMap<String, BTreeMap<Vec<String>, Vec<String>>> = BTreeMap::new();
     let kept: std::cell::RefCell<BTreeSet<String>> = Default::default();
     let search = vec![sysroot.join("lib").join("lean")];
     let mut tdb = TypeDb::load(&search[0])?;
@@ -2461,32 +2481,79 @@ fn write_calls(
             !(m.starts_with("Init.") || m.starts_with("Std.")),
         );
         let mpath = lean_abi_gen::types::module_path(m);
+        let path: Vec<String> = mpath.split("::").map(String::from).collect();
+        // Whether lean-calls keeps an item: the workspace reaches it through lean-calls.
+        let lean_calls_keeps = |name: &str, lean: &str| -> bool {
+            let item = format!("{mpath}::{name}");
+            recorded.contains(lean)
+                || match (&usage, &listed) {
+                    (Some(u), _) => u.reaches(&mpath, name),
+                    (None, Some(l)) => l.contains(&item),
+                    (None, None) => true,
+                }
+        };
+        // A constant's item is its name upper-cased.
+        let is_static = |name: &str| {
+            name.chars().any(|c| c.is_ascii_uppercase())
+                && !name.chars().any(|c| c.is_ascii_lowercase())
+        };
         let keep = |name: &str, lean: &str| {
             let item = format!("{mpath}::{name}");
             // spec 016 FR54: a declaration a crate's generated code calls directly (its
             // direct-calls.txt record) keeps its item: its generator reads the callee's signature
             // here (grammar-gen's `lean_calls_paths`), even though no Rust names it any more.
-            let k = recorded.contains(lean)
-                || match (&usage, &listed) {
-                    (Some(u), _) => u.reaches(&mpath, name),
-                    (None, Some(l)) => l.contains(&item),
-                    (None, None) => true,
-                };
+            let k = lean_calls_keeps(name, lean);
             if k && prune {
-                kept.borrow_mut().insert(item);
+                kept.borrow_mut().insert(item.clone());
             }
-            k
+            // spec 016 FR59: a constant read through its crate's own `globals` is rendered too.
+            k || (is_static(name) && globals_used.contains(&item))
         };
-        let sk = lean_abi_gen::calls::skeleton::module_imports_kept(
+        let mut sk = lean_abi_gen::calls::skeleton::module_imports_kept(
             &tdb, &env, &mut st, &ir.decls, &inline, &keep,
         );
+        // spec 016 FR59: each constant whose storage a crate's glue defines also gets that
+        // crate's own reader, if the workspace reads it through either path; lean-calls keeps the
+        // ones it reads through lean-calls.
+        if !sk.globals.is_empty() {
+            let block = format!("lean_obj::global! {{\n{}}}\n", sk.globals);
+            if let Some(code) = sk.code.strip_suffix(block.as_str()) {
+                sk.code = code.to_string();
+            }
+            let mut lean_calls_items = String::new();
+            for it in crate::globals_gen::parse_items(&sk.globals) {
+                let item = format!("{mpath}::{}", it.name);
+                let lean = it.doc.trim_start_matches("/// `").trim_end_matches('`');
+                let in_lean_calls = lean_calls_keeps(&it.name, lean);
+                if in_lean_calls {
+                    lean_calls_items.push_str(&it.lean_calls());
+                }
+                if let Some((krate, module)) = storage.get(&it.symbol)
+                    && (in_lean_calls || globals_used.contains(&item))
+                {
+                    // calls.txt may list a module twice (`Lean.Meta.Coe`): one reader each.
+                    let v = owned
+                        .entry(krate.clone())
+                        .or_default()
+                        .entry(path.clone())
+                        .or_default();
+                    let own = it.own(module);
+                    if !v.contains(&own) {
+                        v.push(own);
+                    }
+                }
+            }
+            if !lean_calls_items.is_empty() {
+                sk.code
+                    .push_str(&format!("lean_obj::global! {{\n{lean_calls_items}}}\n"));
+            }
+        }
         functions += sk.functions;
         skipped += sk.skipped.len();
         // A pruned module nothing reaches has no file.
         if pruned && sk.code.is_empty() {
             continue;
         }
-        let path: Vec<String> = mpath.split("::").map(String::from).collect();
         for k in 1..path.len() {
             children
                 .entry(path[..k].to_vec())
@@ -2651,6 +2718,58 @@ fn write_calls(
         }
         std::fs::write(root.join("mod.rs"), mods).map_err(|e| e.to_string())?;
         write_abi_stamp(minor, sysroot)?;
+    }
+    // spec 016 FR59: each crate's readers of the globals its glue defines (`lean_globals` module, its
+    // lib.rs lines written once); a crate whose module exists keeps a file, empty or not.
+    let crates_with_storage: BTreeSet<String> = storage.values().map(|(k, _)| k.clone()).collect();
+    let mut readers = 0usize;
+    for krate in &crates_with_storage {
+        let tree = owned.remove(krate).unwrap_or_default();
+        let lib = PathBuf::from("crates").join(krate).join("src/lib.rs");
+        let Ok(lib_text) = std::fs::read_to_string(&lib) else {
+            continue;
+        };
+        let mut wired = lib_text.contains("pub mod lean_globals;");
+        if tree.is_empty() && !wired {
+            continue;
+        }
+        if is_default
+            && !wired
+            && let Some(t) = crate::globals_gen::wire_lib(&lib_text, krate)
+        {
+            std::fs::write(&lib, t).map_err(|e| format!("{}: {e}", lib.display()))?;
+            wired = true;
+        }
+        if !wired {
+            continue;
+        }
+        readers += tree.values().map(Vec::len).sum::<usize>();
+        let file = match &abi_dir {
+            None => PathBuf::from("crates")
+                .join(krate)
+                .join("src/gen/lean_globals.rs"),
+            Some(d) => d.join("lean_globals").join(format!("{krate}.rs")),
+        };
+        if let Some(p) = file.parent() {
+            std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(&file, crate::globals_gen::render_file(&tree))
+            .map_err(|e| format!("{}: {e}", file.display()))?;
+    }
+    eprintln!(
+        "abi-gen: globals ({}): {readers} readers in their crates' globals modules",
+        minor.minor_str()
+    );
+    if prune {
+        let mut text = String::from(
+            "# The globals readers the workspace reaches through the crates' own `lean_globals` modules, one\n# `<module path>::<NAME>` per line (spec 016 FR59): `cargo xtask abi-gen --calls` generates\n# these into the crate whose glue defines each. Rewritten by `cargo xtask abi-gen --calls --prune`.\n",
+        );
+        for item in &globals_used {
+            text.push_str(item);
+            text.push('\n');
+        }
+        std::fs::write(globals_used_file, text)
+            .map_err(|e| format!("{}: {e}", globals_used_file.display()))?;
     }
     if prune {
         let mut text = String::from(

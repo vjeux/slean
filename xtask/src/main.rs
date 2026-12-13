@@ -27,6 +27,7 @@ mod export_diff;
 mod externs;
 mod fast_gate;
 mod gen_check;
+mod globals_gen;
 mod grammar_gen;
 mod grammar_gen_init;
 mod grammar_gen_pp;

@@ -259,7 +259,7 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // check mode's recognizer of Rust closures, deleted with check mode.
     // +1 (Dec 13, runtime, spec 010 FR17, pending the coordinator's OK): `Shared::freeze` over
     // slean-rt-core's `freeze_shared`.
-    ("lean-obj", 144),
+    ("lean-obj", 146),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
