@@ -182,10 +182,15 @@ fn serve_main(_args: Obj) -> Result<Obj, Obj> {
     // Commands elaborate without incremental snapshots, as on the command line, so that their
     // messages come out in its order (spec 030 FR12).
     slean_elab::language::lean::main::set_elab_snapshots(false);
-    // `=1`: the fast path with its full runs (FR18); `=defer`: their full runs deferred (FR22).
+    // The fast path with deferred full runs by default (FR22, spec 006 FR9); `SLEAN_DAEMON_FAST=full`
+    // (or `1`) keeps FR18's full runs, `=0` turns the fast path off.
     let fast_mode = std::env::var("SLEAN_DAEMON_FAST").unwrap_or_default();
-    let defer = fast_mode == "defer";
-    let fast = (fast_mode == "1" || defer) && crate::carry_frames_to_tasks();
+    let (fast_on, defer) = match fast_mode.as_str() {
+        "0" => (false, false),
+        "full" | "1" => (true, false),
+        _ => (true, true),
+    };
+    let fast = fast_on && crate::carry_frames_to_tasks();
     if fast {
         slean_build::record::collect_commands(true);
     }
@@ -394,11 +399,12 @@ struct LeanEngine {
     /// pointer comparison identifies them).
     reported: Vec<LArray<lean_types::lean::compacted_region::CompactedRegion>>,
     checks: u64,
-    /// `SLEAN_DAEMON_FAST=1`: edits inside one command take the fast path (spec 030 FR18).
+    /// Edits inside one command take the fast path (spec 030 FR18; off with `SLEAN_DAEMON_FAST=0`).
     fast: bool,
     /// Why the fast path was turned off (a fast answer its full run contradicted).
     fast_off: Option<String>,
-    /// `SLEAN_DAEMON_FAST=defer`: fast answers leave their full runs for later (spec 030 FR22).
+    /// Fast answers leave their full runs for later (spec 030 FR22; not with
+    /// `SLEAN_DAEMON_FAST=full`).
     defer: bool,
     /// Why deferring was turned off (a deferred answer its full run contradicted).
     defer_off: Option<String>,
@@ -499,7 +505,7 @@ impl LeanEngine {
     /// and leave everything those commands read as the previous run left it, elaborates the text
     /// up to the end of the new commands alone and reports the later commands' messages from the
     /// previous run, moved by the lines the edit added or removed; the full run continues in the
-    /// background. With `SLEAN_DAEMON_FAST=defer` (FR22) the full run waits instead: the file
+    /// background. Unless `SLEAN_DAEMON_FAST=full`, the full run waits instead (FR22): the file
     /// keeps the new commands' snapshot with the later commands as its tail, which the next edit
     /// of the same commands reuses again. `Err` says why not.
     fn fast_check(

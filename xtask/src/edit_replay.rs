@@ -1,7 +1,8 @@
 //! `cargo xtask edit-replay`: B2's edit-replay oracle (spec 030 FR21, INCREMENTAL.md section 10).
 //! Editing sessions on real files: each version is checked cold, by a resident daemon with
-//! declaration-level reuse (`SLEAN_DAEMON_FAST=1`, FR18) and by one with Lean's own reuse; the
-//! answers must be byte-identical, and the report gives each kind of edit's reuse and latency.
+//! declaration-level reuse (FR18, its full runs deferred as by default, FR22) and by one with
+//! Lean's own reuse; the answers must be byte-identical, and the report gives each kind of edit's
+//! reuse and latency.
 
 use crate::daemon_check::{Rng, first_difference, fnv1a, run};
 use crate::util::{Args, par_map, repo_root, walk};
@@ -14,7 +15,7 @@ use std::time::{Duration, Instant};
 pub const USAGE: &str =
     "  edit-replay [--slean BIN] [--root DIR] [--lean-path PATH] [--edits N] [--seed S]
                [--limit N] [--jobs N] [--timeout SECS] [--arg ARG]... [--kinds K,K...]
-               [--same-proof K] [--no-plain] [--back-to-back] [--defer] [--keep] [--out FILE]
+               [--same-proof K] [--no-plain] [--back-to-back] [--full] [--keep] [--out FILE]
                <file or directory>...
       B2's edit-replay oracle (spec 030 FR21, INCREMENTAL.md section 10). Each .lean file (or
       --limit files spread evenly under each directory) is copied into a scratch tree at its
@@ -26,16 +27,16 @@ pub const USAGE: &str =
       text back (--kinds keeps the named ones). With --same-proof K the edits type in proofs
       instead: every K edits pick a theorem proved by tactics, and each adds a `skip` or a
       failing tactic to its proof. Each version is checked cold, by a daemon with
-      declaration-level reuse (SLEAN_DAEMON_FAST=1, FR18) and, unless --no-plain, by a daemon
-      with Lean's reuse alone: stdout, stderr and exit codes must be byte-identical. With
-      --back-to-back each daemon checks a file's versions one after the other before the cold
-      runs, as quick edits would reach it (a fast answer's full run then delays the next check). With
-      --defer the fast daemon defers its full runs (SLEAN_DAEMON_FAST=defer, FR22): a deferred
-      answer its delayed check contradicts fails the run as a contradicted fast answer does. Prints,
+      declaration-level reuse (FR18, its full runs deferred as by default, FR22; with --full,
+      SLEAN_DAEMON_FAST=full, each fast answer's full run finishes before the next check) and,
+      unless --no-plain, by a daemon with Lean's reuse alone (SLEAN_DAEMON_FAST=0): stdout,
+      stderr and exit codes must be byte-identical, and a contradicted answer (by its full run
+      or by a delayed check) fails the run. With --back-to-back each daemon checks a file's
+      versions one after the other before the cold runs, as quick edits would reach it. Prints,
       per kind of edit, the versions, the fast answers and the commands they reused, and the
       median times; --out writes one JSON line per version, and --keep every version's text
-      (a mismatch's text is always kept). --lean-path sets LEAN_PATH; each
-      --arg goes before the file in every run. BIN defaults to target/slean-toolchain/bin/lean.
+      (a mismatch's text is always kept). --lean-path sets LEAN_PATH; each --arg goes before
+      the file in every run. BIN defaults to target/slean-toolchain/bin/lean.
 ";
 
 /// A kind of edit, its name and its weight in the draw.
@@ -604,7 +605,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "same-proof",
         "no-plain",
         "back-to-back",
-        "defer",
+        "full",
         "keep",
         "out",
     ])?;
@@ -629,7 +630,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let plain = !args.has("no-plain");
     let keep_all = args.has("keep");
     let back_to_back = args.has("back-to-back");
-    let defer = args.has("defer");
+    let full = args.has("full");
     let same_proof = num("same-proof", 0)? as usize;
     let kinds: Vec<(EditKind, &'static str, u64)> = match args.value("kinds") {
         None => KINDS.to_vec(),
@@ -701,9 +702,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 scratch.join(format!("{name}.jsonl")).display().to_string(),
             ),
         ];
-        if fast {
-            let mode = if defer { "defer" } else { "1" };
-            env.push(("SLEAN_DAEMON_FAST".into(), mode.into()));
+        // The default fast path (deferred full runs), FR18's with `--full`, or none.
+        match (fast, full) {
+            (true, true) => env.push(("SLEAN_DAEMON_FAST".into(), "full".into())),
+            (true, false) => {}
+            (false, _) => env.push(("SLEAN_DAEMON_FAST".into(), "0".into())),
         }
         if let Some(lp) = args.value("lean-path") {
             env.push(("LEAN_PATH".into(), lp.to_string()));
