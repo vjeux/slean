@@ -394,9 +394,16 @@ pub fn append_description_widget_if_named(msg: MessageData) -> MessageData {
     else {
         return msg;
     };
-    let javascript_hash =
-        Module::cast_ref(&crate::gen_constants::c_l_lean_errordescriptionwidget())
-            .javascript_hash();
+    let javascript_hash = slean_version::if_else_ge_4_36!({
+        Module::cast_ref(&crate::gen_constants::c_l_lean_errordescriptionwidget()).javascript_hash()
+    } else {
+        {
+            lean_obj::global! {
+                pub static ERROR_DESCRIPTION_WIDGET: Obj = "l_Lean_errorDescriptionWidget";
+            }
+            Module::cast_ref(ERROR_DESCRIPTION_WIDGET.get()).javascript_hash()
+        }
+    });
     let code = lean_calls::init::data::to_string::name::to_string(error_name, true);
     let mut url = String::from(
         lean_calls::lean::doc_string::links::MANUAL_ROOT

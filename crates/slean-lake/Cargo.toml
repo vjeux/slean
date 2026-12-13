@@ -10,6 +10,7 @@ repository.workspace = true
 path = "src/lib.rs"
 
 [dependencies]
+slean-version = { path = "../slean-version" }
 slean-data = { path = "../slean-data" }
 slean-panic = { path = "../slean-panic" }
 slean-build = { path = "../slean-build" }

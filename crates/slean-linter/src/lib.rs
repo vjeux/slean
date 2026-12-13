@@ -4,8 +4,10 @@
 #![forbid(unsafe_code)]
 
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/derived.rs"]
 pub mod derived;
+slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-linter.rs";);
 pub mod init_globals;
 pub mod linter_startup;
 
@@ -26,8 +28,10 @@ pub mod docs_on_alt;
 pub mod dup_namespace;
 pub mod entries;
 pub mod env_linter_frontend;
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
+slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-linter.rs";);
 pub mod extra_startup;
 pub mod global_attribute_in;
 pub mod info_util;
@@ -51,5 +55,7 @@ pub mod unused_variables;
 pub mod unused_variables_startup;
 pub mod util;
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/constants.rs"]
 pub mod gen_constants;
+slean_version::abi_non_default_leaf_mod!(pub mod gen_constants = "constants/slean-linter.rs";);

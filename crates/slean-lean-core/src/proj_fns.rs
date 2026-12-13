@@ -38,13 +38,17 @@ pub fn add_projection_fn_info(
     from_class: bool,
 ) -> LeanEnvironment {
     let info = ProjectionFunctionInfo::mk(ctor_name, num_params, i, from_class);
-    insert(
-        PROJECTION_FN_INFO_EXT.get().clone(),
-        env,
-        proj_name,
-        info,
-        false,
-    )
+    slean_version::if_else_ge_4_36!({
+        insert(
+            PROJECTION_FN_INFO_EXT.get().clone(),
+            env,
+            proj_name,
+            info,
+            false,
+        )
+    } else {
+        insert(PROJECTION_FN_INFO_EXT.get().clone(), env, proj_name, info)
+    })
 }
 
 /// `Environment.getProjectionFnInfo? env projName := projectionFnInfoExt.find? env projName`
@@ -72,13 +76,17 @@ pub fn is_projection_fn(env: LeanEnvironment, decl_name: Name) -> bool {
     let default = INST_INHABITED_PROJECTION_FUNCTION_INFO_DEFAULT
         .get()
         .clone();
-    contains(
-        Inhabited::mk(default),
-        ext,
-        env,
-        decl_name,
-        default_async_mode(ext),
-    )
+    slean_version::if_else_ge_4_36!({
+        contains(
+            Inhabited::mk(default),
+            ext,
+            env,
+            decl_name,
+            default_async_mode(ext),
+        )
+    } else {
+        contains(Inhabited::mk(default), ext, env, decl_name)
+    })
 }
 
 /// `Environment.getProjectionStructureName? env projName`: the structure of a projection
@@ -103,13 +111,17 @@ pub fn add_aux_parent_projection_info(
     from_class: bool,
 ) -> LeanEnvironment {
     let info = AuxParentProjectionInfo::mk(num_params, from_class);
-    insert(
-        AUX_PARENT_PROJ_INFO_EXT.get().clone(),
-        env,
-        proj_name,
-        info,
-        false,
-    )
+    slean_version::if_else_ge_4_36!({
+        insert(
+            AUX_PARENT_PROJ_INFO_EXT.get().clone(),
+            env,
+            proj_name,
+            info,
+            false,
+        )
+    } else {
+        insert(AUX_PARENT_PROJ_INFO_EXT.get().clone(), env, proj_name, info)
+    })
 }
 
 /// `Environment.getAuxParentProjectionInfo? env projName := auxParentProjInfoExt.find? env

@@ -968,6 +968,73 @@ fn read_v36_lam_port_blocks(
     out
 }
 
+/// Parse optional `crates/<crate>/ports-compat.txt` overrides for non-default Lean minors
+/// (spec 036 FR2, FR4). Each non-comment line has the form:
+///   `<pred> <Lean.Decl.Name> = <rust::path>`
+/// where `<pred>` is one of `<=4.3X`, `<4.3X`, `>=4.3X`, `>4.3X`, `==4.3X`.
+/// Matching overrides replace the Rust target path for `<Lean.Decl.Name>` on that minor while
+/// leaving `ports.txt` and default `v4.36.0` `src/gen/exports.rs` byte-for-byte untouched.
+fn read_ports_compat(
+    dir: &std::path::Path,
+    minor: slean_version::LeanMinor,
+) -> Result<std::collections::HashMap<String, String>, String> {
+    let path = dir.join("ports-compat.txt");
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return Ok(Default::default());
+    };
+    let mut out = std::collections::HashMap::new();
+    let cur = minor.minor();
+    for (lineno, raw) in text.lines().enumerate() {
+        let line = raw.split('#').next().unwrap_or("").trim();
+        if line.is_empty() {
+            continue;
+        }
+        let Some((pred, rest)) = line.split_once(char::is_whitespace) else {
+            return Err(format!(
+                "{}:{}: expected `<pred> <lean> = <rust>`",
+                path.display(),
+                lineno + 1
+            ));
+        };
+        let rest = rest.trim();
+        let Some((lean, rust)) = rest.split_once('=') else {
+            return Err(format!("{}:{}: missing `=`", path.display(), lineno + 1));
+        };
+        let (op, ver) = if let Some(v) = pred.strip_prefix("<=") {
+            ("<=", v)
+        } else if let Some(v) = pred.strip_prefix(">=") {
+            (">=", v)
+        } else if let Some(v) = pred.strip_prefix("==") {
+            ("==", v)
+        } else if let Some(v) = pred.strip_prefix('<') {
+            ("<", v)
+        } else if let Some(v) = pred.strip_prefix('>') {
+            (">", v)
+        } else {
+            return Err(format!(
+                "{}:{}: unknown predicate `{pred}`",
+                path.display(),
+                lineno + 1
+            ));
+        };
+        let target = slean_version::LeanMinor::parse(ver)
+            .map_err(|e| format!("{}:{}: {e}", path.display(), lineno + 1))?
+            .minor();
+        let matches = match op {
+            "<=" => cur <= target,
+            ">=" => cur >= target,
+            "==" => cur == target,
+            "<" => cur < target,
+            ">" => cur > target,
+            _ => false,
+        };
+        if matches {
+            out.insert(lean.trim().to_string(), rust.trim().to_string());
+        }
+    }
+    Ok(out)
+}
+
 /// Convert `//!` inner doc comments to `//` so leaf files under `target/lean-abi/<minor>/` can be
 /// loaded via `include!` inside `slean_version::abi_non_default_leaf_mod!`.
 fn strip_inner_doc_comments(text: &str) -> String {
@@ -1263,7 +1330,17 @@ fn write_exports(
             }
             base
         };
-        let ports = lean_abi_gen::calls::exports::read_ports(&ports_text)?;
+        let mut ports = lean_abi_gen::calls::exports::read_ports(&ports_text)?;
+        if !is_default {
+            let compat = read_ports_compat(&dir, minor)?;
+            if !compat.is_empty() {
+                for p in &mut ports {
+                    if let Some(rust) = compat.get(&p.lean) {
+                        p.rust = rust.clone();
+                    }
+                }
+            }
+        }
         let mut generated = lean_abi_gen::calls::constants::Generated::default();
         // spec 016 FR46: the generated initializer-computed constants of modules whose constant
         // set is not wholly covered, kept pending (a module with some of them ported would run

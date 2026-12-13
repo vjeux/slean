@@ -48,7 +48,7 @@ pub fn init_fn_attribute_extension() -> Result<Obj, IoError> {
         AsyncMode, PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
         PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi as _,
     };
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         lean_obj::Shared::new(slean_core::rt::names::name(&["Lean", "attributeExtension"]))
             .into_inner(),
         mk_initial_pap().into_obj(),

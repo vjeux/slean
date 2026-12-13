@@ -10,8 +10,10 @@
 #![forbid(unsafe_code)]
 
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/derived.rs"]
 pub mod derived;
+slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-compiler-ir.rs";);
 
 pub mod compiler {
     pub mod borrowed_annotation;
@@ -69,8 +71,10 @@ pub mod compiler {
 
 pub(crate) mod lcnf_m;
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
+slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-compiler-ir.rs";);
 
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi};
@@ -255,5 +259,7 @@ pub(crate) fn decl_name_auto_param() -> lean_types::init::prelude::Syntax {
     slean_core::rt::names::decl_name_auto_param()
 }
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/constants.rs"]
 pub mod gen_constants;
+slean_version::abi_non_default_leaf_mod!(pub mod gen_constants = "constants/slean-compiler-ir.rs";);

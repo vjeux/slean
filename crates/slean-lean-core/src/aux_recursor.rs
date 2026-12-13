@@ -153,19 +153,27 @@ fn no_confusion_async_mode(ext: &MapDeclarationExtension<NoConfusionInfo>) -> &A
 
 /// `markNoConfusion env n info := noConfusionExt.insert env n info`
 pub fn mark_no_confusion(env: LeanEnvironment, n: Name, info: NoConfusionInfo) -> LeanEnvironment {
-    insert(NO_CONFUSION_EXT.get().clone(), env, n, info, false)
+    slean_version::if_else_ge_4_36!({
+        insert(NO_CONFUSION_EXT.get().clone(), env, n, info, false)
+    } else {
+        insert(NO_CONFUSION_EXT.get().clone(), env, n, info)
+    })
 }
 
 /// `isNoConfusion env n := noConfusionExt.contains env n`
 pub fn is_no_confusion(env: LeanEnvironment, n: Name) -> bool {
     let ext = NO_CONFUSION_EXT.get();
-    contains(
-        Inhabited::mk(DEFAULT.get().clone()),
-        ext,
-        env,
-        n,
-        no_confusion_async_mode(ext),
-    )
+    slean_version::if_else_ge_4_36!({
+        contains(
+            Inhabited::mk(DEFAULT.get().clone()),
+            ext,
+            env,
+            n,
+            no_confusion_async_mode(ext),
+        )
+    } else {
+        contains(Inhabited::mk(DEFAULT.get().clone()), ext, env, n)
+    })
 }
 
 /// `getNoConfusionInfo env n := (noConfusionExt.find? env n).get!`

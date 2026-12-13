@@ -14,7 +14,7 @@ use lean_types::init::prelude::{Inhabited, InhabitedApi, Monad, Name};
 use lean_types::lean::data::s_map::SMap;
 use lean_types::lean::environment::{
     EnvExtensionApi, LeanEnvironment, MonadEnv, MonadEnvApi, OLeanLevel, PersistentEnvExtension,
-    PersistentEnvExtensionApi, WriteLog, WriteLogApi,
+    PersistentEnvExtensionApi,
 };
 use lean_types::lean::reducibility_attrs::ReducibilityStatus;
 use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi};
@@ -188,7 +188,7 @@ fn set_status_global(env: LeanEnvironment, n: Name, s: ReducibilityStatus) -> Le
             entry,
             &mode,
             n.clone(),
-            WriteLog::decl(n),
+            lean_types::compat::write_log_decl(n),
         )
     }
 }
@@ -367,10 +367,8 @@ pub mod handler {
                         ),
                     ]),
                     Some(idx) => {
-                        let mods = le::header(&env).module_names().clone();
                         let i = idx.to_small().unwrap_or(usize::MAX);
-                        // `moduleNames[idx]!`: `getModuleIdxFor?` only returns indices of `moduleNames`.
-                        let md = mods.get(i).cloned().unwrap_or_else(Name::anonymous);
+                        let md = lean_types::compat::env_header_module_name(&le::header(&env), i);
                         let md = slean_data::vocab::message::message_of_name(md);
                         if lean_calls::lean::private_name::is_private_name(&n) {
                             cat(vec![

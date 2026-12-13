@@ -11,15 +11,19 @@
 #![allow(non_upper_case_globals)]
 
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/derived.rs"]
 pub mod derived;
+slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-sym.rs";);
 
 pub mod init_globals;
 pub mod sym_m_startup;
 pub mod sym_simp_register_command;
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
+slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-sym.rs";);
 pub mod meta_startup;
 
 pub mod abstract_s;
@@ -68,5 +72,7 @@ pub fn entry_points() -> Vec<*const ()> {
     v
 }
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/constants.rs"]
 pub mod gen_constants;
+slean_version::abi_non_default_leaf_mod!(pub mod gen_constants = "constants/slean-sym.rs";);

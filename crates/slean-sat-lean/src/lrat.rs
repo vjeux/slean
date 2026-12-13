@@ -113,9 +113,14 @@ pub fn check(proof: &LArray<IntAction>, cnf: CNF<LNat>) -> bool {
 }
 
 /// `Reflect.verifyCert cnf cert`: `match LRAT.parseLRATProof cert.toUTF8 with | .ok p =>
+/// `verifyCert` certificate parameter: owned `LString` in >= v4.36, borrowed `&LString` in
+/// <= v4.35 (spec 036 FR4).
+type CertArg<'a> = slean_version::if_else_ge_4_36!({ LString } else { &'a LString });
+
 /// LRAT.check p cnf | .error _ => false`.
-pub fn verify_cert(cnf: CNF<LNat>, cert: LString) -> bool {
-    let bytes = cert.as_str().as_bytes();
+pub fn verify_cert(cnf: CNF<LNat>, cert: CertArg<'_>) -> bool {
+    let cert_ref: &LString = slean_version::if_else_ge_4_36!({ &cert } else { cert });
+    let bytes = cert_ref.as_str().as_bytes();
     // The text certificate takes about 3 bytes per word.
     let mut p = Problem::with_capacity(4 * cnf.clauses().len() + bytes.len() / 3);
     if encode_formula(&cnf, &mut p).is_ok() && slean_sat::lrat::parse(bytes, &mut p).is_ok() {

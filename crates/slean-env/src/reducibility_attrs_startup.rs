@@ -88,7 +88,7 @@ pub fn init_fn_reducibility_core_ext() -> Result<Obj, IoError> {
         PersistentEnvExtensionDescrCoreApi as _,
     };
     let init = CORE_EMPTY.get().clone();
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         name(&["reducibilityCore"]),
         shared(rce_mk_initial_pap(init.clone())).into_obj(),
         shared(rce_add_imported_pap(init.clone())).into_obj(),
@@ -202,7 +202,7 @@ pub fn init_fn_reducibility_extra_ext() -> Result<Obj, IoError> {
     use lean_types::lean::scoped_env_extension::{
         SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
     };
-    let descr = SimpleScopedEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         name(&["reducibilityExtra"]),
         shared(rxe_add_entry_pap()).into_obj(),
         shared(SMap::<Name, Obj>::empty().into_obj()),

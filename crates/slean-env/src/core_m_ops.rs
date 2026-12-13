@@ -98,7 +98,7 @@ pub fn context_set_options(
 ) -> Context {
     let flags = crate::core_m::option_flags_of_options(&options);
     let cold: Cold = ctx.to_cold().clone().with_options(options);
-    ctx.with_to_cold(cold).with_option_flags(flags)
+    lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags)
 }
 
 // ----- CoreM -----
@@ -265,12 +265,14 @@ pub fn log_message_kind(m: &mut CoreM<'_>, kind: Name) -> CoreResult<bool> {
 
 // ----- Heartbeats, recorded dependencies, compilation and `ImportM` -----
 
-/// `Core.modifyRecordedDeps f`, in place (spec 016 FR49).
-fn modify_recorded_deps(
-    m: &mut CoreM<'_>,
-    f: impl FnOnce(lean_types::lean::core_m::RecordedDeps) -> lean_types::lean::core_m::RecordedDeps,
-) {
-    m.state().update(|s| s.update_recorded_deps(f));
+slean_version::if_ge_4_36! {
+    /// `Core.modifyRecordedDeps f`, in place (spec 016 FR49).
+    fn modify_recorded_deps(
+        m: &mut CoreM<'_>,
+        f: impl FnOnce(lean_types::lean::core_m::RecordedDeps) -> lean_types::lean::core_m::RecordedDeps,
+    ) {
+        m.state().update(|s| s.update_recorded_deps(f));
+    }
 }
 
 /// `Core.checkMaxHeartbeatsCore moduleName optionName max`.
@@ -313,31 +315,38 @@ pub fn record_option_access(
     name: Name,
     value: &lean_types::Option<lean_types::lean::data::kv_map::DataValue>,
 ) -> CoreResult<Obj> {
-    use lean_types::lean::core_m::RecordedDepsApi;
-    if !m.ctx().is_recording_deps() {
-        return Ok(unit());
-    }
-    let (seen, same) = m.with_state(|s| {
-        let d = s.recorded_deps();
-        let seen = d
-            .options()
-            .iter()
-            .any(|n| lean_calls::init::prelude::name_beq(n, &name));
-        let base = slean_data::data::options::find_q(d.base(), &name);
-        let same = match (base.get(), value.get()) {
-            (None, None) => true,
-            (Some(a), Some(b)) => lean_calls::lean::data::kv_map::beq(a, b),
-            _ => false,
-        };
-        (seen, same)
-    });
-    if !seen && same {
-        modify_recorded_deps(m, |d| {
-            let opts = d.options().clone().push(name);
-            d.with_options(opts)
-        });
-    }
-    Ok(unit())
+    let _ = (&m, &name, value);
+    slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::core_m::RecordedDepsApi;
+            if !m.ctx().is_recording_deps() {
+                return Ok(unit());
+            }
+            let (seen, same) = m.with_state(|s| {
+                let d = s.recorded_deps();
+                let seen = d
+                    .options()
+                    .iter()
+                    .any(|n| lean_calls::init::prelude::name_beq(n, &name));
+                let base = slean_data::data::options::find_q(d.base(), &name);
+                let same = match (base.get(), value.get()) {
+                    (None, None) => true,
+                    (Some(a), Some(b)) => lean_calls::lean::data::kv_map::beq(a, b),
+                    _ => false,
+                };
+                (seen, same)
+            });
+            if !seen && same {
+                modify_recorded_deps(m, |d| {
+                    let opts = d.options().clone().push(name);
+                    d.with_options(opts)
+                });
+            }
+            Ok(unit())
+        }
+    } else {
+        Ok(unit())
+    })
 }
 
 /// `recordExtGenAccess ext`: inside a recording computation, the generation of the
@@ -347,31 +356,39 @@ pub fn record_ext_gen_access(
     m: &mut CoreM<'_>,
     ext: lean_types::lean::environment::EnvExtension<Obj>,
 ) -> CoreResult<Obj> {
-    use lean_types::lean::core_m::RecordedDepsApi;
-    use lean_types::lean::environment::EnvExtensionApi;
-    if !m.ctx().is_recording_deps() {
-        return Ok(unit());
-    }
-    let Some(i) = ext.gen_idx_q().get().cloned() else {
-        // `return panic! s!"environment extension `{ext.name}` (index {ext.idx}) is not
-        // generation-tracked"`
-        let msg = format!(
-            "environment extension `{}` (index {}) is not generation-tracked",
-            crate::environment::ext_name_string(&ext),
-            ext.idx()
-        );
-        return Ok(core_panic(unit(), "Lean.recordExtGenAccess", 969, 13, &msg));
-    };
-    let known = m.with_state(|s| s.recorded_deps().ext_gens().iter().any(|p| *p.fst() == i));
-    if !known {
-        let env = m.with_state(|s| s.env().clone());
-        let generation = crate::environment::env_ext_get_gen_at(&env, &i);
-        modify_recorded_deps(m, |d| {
-            let gens = d.ext_gens().clone().push(Prod::new(i, generation));
-            d.with_ext_gens(gens)
-        });
-    }
-    Ok(unit())
+    let _ = (&m, &ext);
+    slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::core_m::RecordedDepsApi;
+            use lean_types::lean::environment::EnvExtensionApi;
+            if !m.ctx().is_recording_deps() {
+                return Ok(unit());
+            }
+            let Some(i) = ext.gen_idx_q().get().cloned() else {
+                // `return panic! s!"environment extension `{ext.name}` (index {ext.idx}) is not
+                // generation-tracked"`
+                let msg = format!(
+                    "environment extension `{}` (index {}) is not generation-tracked",
+                    crate::environment::ext_name_string(&ext),
+                    ext.idx()
+                );
+                return Ok(core_panic(unit(), "Lean.recordExtGenAccess", 969, 13, &msg));
+            };
+            let known =
+                m.with_state(|s| s.recorded_deps().ext_gens().iter().any(|p| *p.fst() == i));
+            if !known {
+                let env = m.with_state(|s| s.env().clone());
+                let generation = crate::environment::env_ext_get_gen_at(&env, &i);
+                modify_recorded_deps(m, |d| {
+                    let gens = d.ext_gens().clone().push(Prod::new(i, generation));
+                    d.with_ext_gens(gens)
+                });
+            }
+            Ok(unit())
+        }
+    } else {
+        Ok(unit())
+    })
 }
 
 /// `Compiler.getDeclNamesForCodeGen decl` (Lean/Compiler/Old.lean): the names a definition,
@@ -424,7 +441,7 @@ pub fn check_system(m: &mut CoreM<'_>, module_name: lean_obj::LString) -> CoreRe
 
 /// `isDiagnosticsEnabled`: the `diag` bit of the context's option flags.
 pub fn is_diagnostics_enabled(m: &mut CoreM<'_>) -> CoreResult<bool> {
-    Ok(m.ctx().option_flags() & 0x200 != 0)
+    Ok(lean_types::compat::core_ctx_is_diag(m.ctx()))
 }
 
 /// `Core.withFreshMacroScope x`: `x` under the next macro scope.
@@ -449,7 +466,7 @@ pub fn with_fresh_macro_scope(m: &mut CoreM<'_>, x: Obj) -> CoreResult<Obj> {
 /// `instMonadOptionsCoreM.checkedOptions ctx`: the options, after Lean's panic inside a recording
 /// computation.
 pub fn checked_options(ctx: &Context) -> lean_types::lean::data::options::Options {
-    if ctx.is_recording_deps() {
+    if lean_types::compat::core_ctx_is_recording_deps(ctx) {
         return core_panic(
             ctx.to_cold().options().clone(),
             "Lean.Core.instMonadOptionsCoreM.checkedOptions",
@@ -583,10 +600,10 @@ pub fn with_restore_or_save_full(
     reusable: lean_types::Option<lean_types::Prod<Obj, lean_types::lean::core_m::SavedState>>,
     act: Obj,
 ) -> Result<lean_types::Prod<Obj, lean_types::lean::core_m::SavedState>, Exception> {
-    use lean_types::lean::core_m::{ContextApi, SavedState, SavedStateApi};
+    use lean_types::lean::core_m::{SavedState, SavedStateApi};
     use lean_types::{Prod, ProdApi};
     if let Some(p) = reusable.get() {
-        if m.ctx().is_recording_deps() {
+        if lean_types::compat::core_ctx_is_recording_deps(m.ctx()) {
             return core_assert_failed(
                 "Lean.Core.withRestoreOrSaveFull",
                 559,
@@ -801,7 +818,7 @@ pub fn wa_lam_1(
         decl.def_value().to_u64().unwrap_or(512),
     );
     let inherited = st_ref_get_c(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
-    let flags = lean_calls::lean::core_m::of_options(&opts);
+    let flags = crate::core_m::option_flags_of_options(&opts);
     let cold = Cold::mk(
         lean_obj::LString::from_obj(file_name),
         lean_types::lean::data::position::FileMap::from_obj(file_map),
@@ -816,7 +833,7 @@ pub fn wa_lam_1(
         lean_types::Option::from_obj(cancel_tk),
         lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
     );
-    let ctx = Context::mk(
+    let ctx = lean_types::compat::core_ctx_mk(
         cold,
         Nat::from_obj(rec_depth),
         lean_types::init::prelude::Syntax::from_obj(r#ref),
@@ -870,7 +887,7 @@ pub fn wrap_async(
     let (child_dngen, parent_dngen) = (p.fst().clone(), p.snd().clone());
     m.state()
         .update(|s| s.with_aux_decl_n_gen(parent_dngen.clone()));
-    if m.ctx().is_recording_deps() {
+    if lean_types::compat::core_ctx_is_recording_deps(m.ctx()) {
         // the forked action's final state, and with it its recorded dependencies, is discarded
         return core_assert_failed(
             "Lean.Core.wrapAsync",
@@ -1414,7 +1431,15 @@ pub fn import_m_run_core_m(
     use lean_types::lean::data::options::{OptionApi, Options};
     use lean_types::lean::environment::ContextApi as _;
     use lean_types::lean::exception::ExceptionView;
-    let state = State::mk(
+    let recorded_deps = slean_version::if_else_ge_4_36!({
+        lean_calls::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
+            .get()
+            .clone()
+            .into_obj()
+    } else {
+        Obj::boxed(0)
+    });
+    let state = lean_types::compat::core_state_mk(
         ictx.env().clone(),
         lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -1427,9 +1452,7 @@ pub fn import_m_run_core_m(
         lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
             .get()
             .clone(),
-        lean_calls::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
-            .get()
-            .clone(),
+        recorded_deps,
         lean_calls::lean::message::EMPTY.get().clone(),
         lean_calls::lean::elab::info_tree::types::INST_INHABITED_INFO_STATE_DEFAULT
             .get()
@@ -1450,7 +1473,7 @@ pub fn import_m_run_core_m(
     };
     let empty = lean_calls::lean::data::options::EMPTY.get().clone();
     // `{ fileName := "<ImportM>", fileMap := default }` with every other field its default
-    let flags = lean_calls::lean::core_m::of_options(&empty);
+    let flags = crate::core_m::option_flags_of_options(&empty);
     core_sync_diag(&st, flags);
     // `withOptions (fun _ => ctx.opts)`
     let opts = ictx.opts().clone();
@@ -1472,8 +1495,8 @@ pub fn import_m_run_core_m(
         lean_types::Option::none(),
         lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
     );
-    let flags = lean_calls::lean::core_m::of_options(&opts);
-    let ctx = Context::mk(
+    let flags = crate::core_m::option_flags_of_options(&opts);
+    let ctx = lean_types::compat::core_ctx_mk(
         cold,
         Nat::small(0),
         lean_types::init::prelude::Syntax::missing(),
@@ -1773,9 +1796,12 @@ pub fn modify_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
 
 /// `modifyRecordedDeps f`: `{ s with recordedDeps := f s.recordedDeps }`, in place.
 pub fn core_modify_recorded_deps(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
-    modify_recorded_deps(m, |d| {
-        lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(d.into_obj()))
-    });
+    let _ = (&m, &f);
+    slean_version::if_ge_4_36! {
+        modify_recorded_deps(m, |d| {
+            lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(d.into_obj()))
+        });
+    }
     Ok(())
 }
 

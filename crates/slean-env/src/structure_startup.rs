@@ -67,7 +67,7 @@ pub fn init_fn_structure_ext() -> Result<Obj, IoError> {
         ))
     };
     let zero = Obj::boxed(0);
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         name,
         shared(se_mk_initial_pap(init.clone())).into_obj(),
         shared(se_add_imported_pap(init.clone())).into_obj(),

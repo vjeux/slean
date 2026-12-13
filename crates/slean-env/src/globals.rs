@@ -365,8 +365,7 @@ pub fn core_inst_monad_env_core_m() -> Obj {
 /// `instance : MonadOptions CoreM where getOptions := return checkedOptions (← read);
 /// getOptionsUnrestricted := return (← read).options`.
 pub fn core_inst_monad_options_core_m() -> Obj {
-    use lean_types::lean::data::options::{MonadOptions, MonadOptionsApi};
-    MonadOptions::<Obj>::mk(
+    lean_types::compat::monad_options_mk(
         core_options_get_options_pap().into_obj(),
         core_options_get_options_unrestricted_pap().into_obj(),
     )
@@ -752,15 +751,14 @@ pub(crate) fn with_options_unrestricted_raw(f: &Obj, x: &Obj, ctx: &Obj, st: &Ob
         .clone()
         .with_options(options)
         .with_max_rec_depth(max_rec);
-    let ctx = ctx.clone().with_to_cold(cold).with_option_flags(flags);
+    let ctx = lean_types::compat::core_ctx_with_option_flags(ctx.clone().with_to_cold(cold), flags);
     core_run_with(x, ctx.into_obj(), st)
 }
 
 /// `withOptions f x` (`_lam_0`): inside a computation recording its dependencies `f` is
 /// `reportViolation`; then `withOptionsUnrestricted f x`.
 pub fn core_with_options_l(f: Obj, x: Obj, ctx: &Obj, st: &Obj) -> Obj {
-    use lean_types::lean::core_m::ContextApi;
-    let f = if core_ctx(ctx).is_recording_deps() {
+    let f = if lean_types::compat::core_ctx_is_recording_deps(core_ctx(ctx)) {
         REPORT_VIOLATION.get().clone()
     } else {
         f

@@ -13,6 +13,7 @@ pub mod builtin_doc_attr;
 pub mod class;
 pub mod collect_axioms;
 pub mod compacted_region;
+pub mod compat_entries;
 pub mod core_m;
 pub mod core_m_ops;
 pub mod core_m_startup;
@@ -55,14 +56,20 @@ pub mod setup_hygiene_instances;
 pub mod structure;
 pub mod structure_startup;
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
+slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-env.rs";);
 
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/derived.rs"]
 pub mod derived;
+slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-env.rs";);
 pub mod options_startup;
 pub mod resolve_name_startup;
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/constants.rs"]
 pub mod gen_constants;
+slean_version::abi_non_default_leaf_mod!(pub mod gen_constants = "constants/slean-env.rs";);
