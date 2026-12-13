@@ -18,6 +18,8 @@ slean-core = { path = "../slean-core" }
 slean-data = { path = "../slean-data" }
 slean-env = { path = "../slean-env" }
 slean-compiler-ir = { path = "../slean-compiler-ir" }
+# The C emitter (`Lean.Compiler.LCNF.EmitC`, compiler-ir's port in slean-compiler).
+slean-compiler = { path = "../slean-compiler" }
 slean-frontend = { path = "../slean-frontend" }
 slean-rt = { path = "../slean-rt" }
 slean-ir = { path = "../slean-ir" }

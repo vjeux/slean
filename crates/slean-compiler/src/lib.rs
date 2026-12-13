@@ -76,7 +76,29 @@ pub mod lcnf {
     pub mod types;
     pub mod util;
     pub mod visibility;
+    /// The impure phase and the C emitter (`Lean.Compiler.LCNF.ToImpure`, `ExplicitBoxing`,
+    /// `ExplicitRC`, `EmitC`, …): compiler-ir's ports, moved from slean-compiler-ir to sit above
+    /// the LCNF core they call, as Lean's module graph has them.
+    pub mod impure {
+        pub mod coalesce_rc;
+        pub mod emit_c;
+        pub mod emit_util;
+        pub mod expand_reset_reuse;
+        pub mod explicit_boxing;
+        pub mod explicit_rc;
+        pub mod infer_borrow;
+        pub(crate) mod lcnf_m;
+        pub mod propagate_borrow;
+        pub mod reset_reuse;
+        pub mod simple_ground_expr;
+        pub mod to_impure;
+        pub mod to_impure_type;
+    }
 }
+
+/// `Lean.Compiler.IR.ToIR` and `ToIRType`: the LCNF-to-IR bridge (compiler-ir's ports).
+pub mod to_ir;
+pub mod to_ir_type;
 
 pub mod aux_decl_cache_startup;
 pub mod config_options_startup;

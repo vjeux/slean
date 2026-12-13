@@ -360,7 +360,7 @@ pub fn get_decls(env: LeanEnvironment) -> List<Decl> {
 }
 
 /// `declMapExt.addEntry env decl`.
-pub(crate) fn add_decl_to_env(env: LeanEnvironment, decl: Decl) -> LeanEnvironment {
+pub fn add_decl_to_env(env: LeanEnvironment, decl: Decl) -> LeanEnvironment {
     let dext = decl_map_ext();
     slean_env::environment::add_entry(
         dext.clone(),

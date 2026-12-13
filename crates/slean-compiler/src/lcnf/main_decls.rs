@@ -732,10 +732,7 @@ fn run_body(
     // `if (← declNames.anyM isInductive) then compileInductives declNames; return`
     for n in decl_names.iter() {
         if slean_env::monad_env::is_inductive_core(m.inner().env(), n.clone()) {
-            slean_compiler_ir::compiler::lcnf::to_impure_type::compile_inductives(
-                m.inner_mut(),
-                decl_names,
-            )?;
+            crate::lcnf::impure::to_impure_type::compile_inductives(m.inner_mut(), decl_names)?;
             return Ok(());
         }
     }

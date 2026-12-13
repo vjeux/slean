@@ -2,9 +2,7 @@
 //! phase to the IR. The builder's state (variable and join point bindings, counters) is Rust data
 //! (spec 019 FR3); the IR it builds is Lean's.
 
-use crate::compiler::ir::basic::{ir_type_is_scalar, mk_dummy_extern_decl};
-use crate::compiler::ir::compiler_m::add_decl_to_env;
-use crate::compiler::ir::to_ir_type::{name_to_ir_type, to_ir_type};
+use crate::to_ir_type::{name_to_ir_type, to_ir_type};
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::compiler::ir::basic as ir;
 use lean_types::lean::compiler::ir::basic::{
@@ -20,6 +18,8 @@ use lean_types::lean::expr::FVarId;
 use lean_types::monad::CoreM;
 use lean_types::{Option as LOption, OptionApi, Prod, ProdApi};
 use rustc_hash::FxHashMap as HashMap;
+use slean_compiler_ir::compiler::ir::basic::{ir_type_is_scalar, mk_dummy_extern_decl};
+use slean_compiler_ir::compiler::ir::compiler_m::add_decl_to_env;
 use slean_core::rt::core_m::CoreOps;
 
 type Res<T> = Result<T, Exception>;
@@ -46,7 +46,9 @@ impl Builder {
     fn get_fvar_value(&self, fvar_id: &FVarId) -> ir::Arg {
         match self.vars.get(fvar_id) {
             Some(a) => a.clone(),
-            None => crate::hash_map_get_bang_missing(ir::Arg::var(ir::VarId::mk(Nat::small(0)))),
+            None => slean_compiler_ir::hash_map_get_bang_missing(ir::Arg::var(ir::VarId::mk(
+                Nat::small(0),
+            ))),
         }
     }
 
@@ -54,7 +56,9 @@ impl Builder {
     fn get_join_point_value(&self, fvar_id: &FVarId) -> ir::JoinPointId {
         match self.join_points.get(fvar_id) {
             Some(j) => j.clone(),
-            None => crate::hash_map_get_bang_missing(ir::JoinPointId::mk(Nat::small(0))),
+            None => {
+                slean_compiler_ir::hash_map_get_bang_missing(ir::JoinPointId::mk(Nat::small(0)))
+            }
         }
     }
 
@@ -113,7 +117,7 @@ impl Builder {
 
 /// `unreachable!` in `M FnBody`: the panic, then CoreM's `Inhabited` error.
 fn unreachable_code(line: u32, col: u32) -> Res<ir::FnBody> {
-    crate::panic_at(
+    slean_compiler_ir::panic_at(
         Obj::boxed(0),
         "Lean.IR.ToIR.lowerCode",
         "Lean.Compiler.IR.ToIR",
@@ -319,7 +323,7 @@ fn lower_code(m: &mut CoreM<'_>, b: &mut Builder, c: &Code) -> Res<ir::FnBody> {
                 c = k;
             }
             CodeView::Fun { .. } => {
-                break crate::panic_at(
+                break slean_compiler_ir::panic_at(
                     ir::FnBody::unreachable(),
                     "Lean.IR.ToIR.lowerCode",
                     "Lean.Compiler.IR.ToIR",

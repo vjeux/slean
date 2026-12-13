@@ -3,7 +3,7 @@
 //! CompilerM.lean`) and the impure types' predicates (`src/Lean/Compiler/LCNF/Types.lean`), on
 //! the safe API.
 
-use crate::compiler::ir::to_ir_type::{ImpureType, impure_type};
+use crate::to_ir_type::{ImpureType, impure_type};
 use lean_containers::hash_map::HashMapExt;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::lcnf::basic::{FunDecl, LetDecl, Param, Purity};
@@ -493,7 +493,7 @@ pub(crate) fn map_alts_code(
     let mut out = Vec::with_capacity(alts.len());
     let mut changed = false;
     for alt in alts.iter() {
-        let c0 = crate::compiler::lcnf::emit_util::alt_code(alt);
+        let c0 = crate::lcnf::impure::emit_util::alt_code(alt);
         let c1 = f(m, c0)?;
         if same(&c1, c0) {
             out.push(alt.clone());

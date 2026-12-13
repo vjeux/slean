@@ -3,8 +3,7 @@
 //! versions of declarations. `BoxM`'s context and state are Rust data (spec 019 FR3); the pass
 //! structure stays Lean's.
 
-use crate::compiler::extern_attr::is_extern;
-use crate::lcnf_m::{
+use crate::lcnf::impure::lcnf_m::{
     code_update_jmp, code_update_jp, code_update_let, code_update_return, code_update_unreach,
     expr_is_scalar, expr_is_void, find_fun_decl, get_type, let_decl_update, let_value_update_args,
 };
@@ -23,6 +22,7 @@ use lean_types::lean::expr::{Expr, ExprApi, FVarId};
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi};
+use slean_compiler_ir::compiler::extern_attr::is_extern;
 use slean_core::rt::core_m::CoreOps;
 
 type Res<T> = Result<T, Exception>;
@@ -175,11 +175,8 @@ impl Box {
         x_type: &Expr,
     ) -> Res<Option<LetValue>> {
         if matches!(
-            crate::compiler::ir::to_ir_type::impure_type(x_type),
-            Some(
-                crate::compiler::ir::to_ir_type::ImpureType::Uint8
-                    | crate::compiler::ir::to_ir_type::ImpureType::Uint16
-            )
+            crate::to_ir_type::impure_type(x_type),
+            Some(crate::to_ir_type::ImpureType::Uint8 | crate::to_ir_type::ImpureType::Uint16)
         ) {
             return Ok(None);
         }
@@ -319,8 +316,13 @@ impl Box {
             CodeView::Jp { decl, k } => {
                 let value = self.code(m, decl.value())?;
                 let rt = self.result_type.clone();
-                let decl =
-                    crate::lcnf_m::fun_decl_update(m, decl, rt, decl.params().clone(), value);
+                let decl = crate::lcnf::impure::lcnf_m::fun_decl_update(
+                    m,
+                    decl,
+                    rt,
+                    decl.params().clone(),
+                    value,
+                );
                 let k = self.code(m, k)?;
                 Ok(code_update_jp(code, decl, k))
             }
@@ -348,7 +350,7 @@ impl Box {
                 let mut alts = Vec::with_capacity(cv.alts.len());
                 let mut same_alts = true;
                 for alt in cv.alts.iter() {
-                    let c0 = crate::compiler::lcnf::emit_util::alt_code(alt);
+                    let c0 = crate::lcnf::impure::emit_util::alt_code(alt);
                     let c1 = self.code(m, c0)?;
                     if c1.as_obj().ptr_eq(c0.as_obj()) {
                         alts.push(alt.clone());
@@ -746,7 +748,7 @@ slean_core::static_name! {
 /// `builtin_initialize registerTraceClass `Compiler.explicitBoxing (inherited := true)`: its
 /// `initFn` (`ref := decl_name%`, the `initFn`'s own name).
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    let r = crate::hygienic_private_name(
+    let r = slean_core::rt::names::hygienic_private_name(
         &["Lean", "Compiler", "LCNF", "ExplicitBoxing"],
         &["Lean", "Compiler", "LCNF", "initFn"],
         654907530,
@@ -788,7 +790,7 @@ const VISIT_LET: &str =
 /// (`instInhabitedOfMonad`, the code's `Inhabited` default), so the pass goes on as the original
 /// does (spec 001 FR11).
 fn unreachable_code(decl: &str, line: u32, col: u32) -> Code {
-    crate::panic_at(
+    slean_compiler_ir::panic_at(
         <Code as lean_types::derive::Inhabited>::default_value(),
         decl,
         MODULE,
@@ -801,7 +803,7 @@ fn unreachable_code(decl: &str, line: u32, col: u32) -> Code {
 /// `unreachable!` in `tryCorrectLetDeclType`'s `BoxM Expr`: the panic, then `pure default`
 /// (`instInhabitedExpr`'s value).
 fn unreachable_expr(line: u32, col: u32) -> Expr {
-    crate::panic_at(
+    slean_compiler_ir::panic_at(
         lean_calls::lean::expr::INST_INHABITED_EXPR
             .get()
             .default()

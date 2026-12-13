@@ -1579,6 +1579,227 @@ _private.Lean.Compiler.LCNF.AuxDeclCache.0.Lean.Compiler.LCNF.initFn._@.Lean.Com
 Lean.Compiler.LCNF.checkTemplateVisibility._lam_0 = lcnf::visibility::check_template_visibility_lam_entry (via Lean.Compiler.LCNF.CompilerM)
 _private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.collectUsedDecls = lcnf::visibility::collect_used_decls_export
 
+# compiler-ir's ports of the impure phase, the C emitter and the LCNF-to-IR bridge (Lean.Compiler.LCNF.ToImpure, ExplicitBoxing, ExplicitRC, EmitC, …; Lean.Compiler.IR.ToIR, ToIRType), moved here from slean-compiler-ir to sit above the LCNF core they call (PLAN Phase 1 #4). Owner: compiler-ir.
+Lean.IR.nameToIRType = to_ir_type::name_to_ir_type
+Lean.IR.toIRType = to_ir_type::to_ir_type
+Lean.IR.ToIR.lowerLitValue = to_ir::lower_lit_value
+Lean.IR.ToIR.lowerCtorInfo = to_ir::lower_ctor_info_entry
+Lean.IR.toIR = to_ir::to_ir
+# Lean.Compiler.LCNF.SimpleGroundExpr:
+Lean.Compiler.LCNF.addSimpleGroundDecl = lcnf::impure::simple_ground_expr::add_simple_ground_decl
+Lean.Compiler.LCNF.addSimpleGroundDecl._lam_0 = lcnf::impure::simple_ground_expr::add_simple_ground_decl_lam_0
+Lean.Compiler.LCNF.getSimpleGroundExpr = lcnf::impure::simple_ground_expr::get_simple_ground_expr
+Lean.Compiler.LCNF.getSimpleGroundExprWithResolvedRefs = lcnf::impure::simple_ground_expr::get_simple_ground_expr_with_resolved_refs_entry
+Lean.Compiler.LCNF.isSimpleGroundDecl = lcnf::impure::simple_ground_expr::is_simple_ground_decl
+Lean.Compiler.LCNF.uint64ToByteArrayLE = lcnf::impure::simple_ground_expr::uint64_to_byte_array_le
+_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.Decl.detectSimpleGround = lcnf::impure::simple_ground_expr::decl_detect_simple_ground_entry
+_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.SimpleGroundExpr.1728217338._hygCtx._hyg.2 = lcnf::impure::simple_ground_expr::init_fn_trace
+_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.SimpleGroundExpr.4094625352._hygCtx._hyg.2 = lcnf::impure::simple_ground_expr::init_fn_ext
+_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.SimpleGroundExpr.4094625352._hygCtx._hyg.2 = lcnf::impure::simple_ground_expr::init_fn_ext_lam_0
+_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.SimpleGroundExpr.4094625352._hygCtx._hyg.2 = lcnf::impure::simple_ground_expr::init_fn_ext_lam_1
+# Lean.Compiler.LCNF.EmitUtil:
+Lean.Compiler.LCNF.collectUsedDecls = lcnf::impure::emit_util::collect_used_decls
+Lean.Compiler.LCNF.usesModuleFrom = lcnf::impure::emit_util::uses_module_from
+# Lean.Compiler.LCNF.EmitC:
+_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.quoteString = lcnf::impure::emit_c::quote_string_entry
+Lean.Compiler.LCNF.emitCForDecls = lcnf::impure::emit_c::emit_c_for_decls
+Lean.Compiler.LCNF.emitC = lcnf::impure::emit_c::emit_c
+# Lean.Compiler.LCNF.ToImpureType:
+Lean.Compiler.LCNF.spillLinkIdx = lcnf::impure::to_impure_type::spill_link_idx
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureTypeForEnum = lcnf::impure::to_impure_type::impure_type_for_enum
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.builtinImpureType? = lcnf::impure::to_impure_type::builtin_impure_type_q_entry
+Lean.Compiler.LCNF.setImpureType = lcnf::impure::to_impure_type::set_impure_type
+Lean.Compiler.LCNF.hasTrivialImpureStructure? = lcnf::impure::to_impure_type::has_trivial_impure_structure_q
+Lean.Compiler.LCNF.nameToImpureType = lcnf::impure::to_impure_type::name_to_impure_type_entry
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.isAnyProducingType = lcnf::impure::to_impure_type::is_any_producing_type
+Lean.Compiler.LCNF.toImpureType = lcnf::impure::to_impure_type::to_impure_type_entry
+Lean.Compiler.LCNF.CtorFieldInfo.spillDepth = lcnf::impure::to_impure_type::ctor_field_info_spill_depth
+Lean.Compiler.LCNF.numSpillObjs = lcnf::impure::to_impure_type::num_spill_objs
+Lean.Compiler.LCNF.spillCtorInfo = lcnf::impure::to_impure_type::spill_ctor_info_entry
+Lean.Compiler.LCNF.getCtorLayout = lcnf::impure::to_impure_type::get_ctor_layout_entry
+Lean.Compiler.LCNF.compileInductives = lcnf::impure::to_impure_type::compile_inductives
+Lean.Compiler.LCNF.setCtorLayout = lcnf::impure::to_impure_type::set_ctor_layout
+Lean.Compiler.LCNF.setHasTrivialImpureStructure? = lcnf::impure::to_impure_type::set_has_trivial_impure_structure_q
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureIrrelevantType = lcnf::impure::to_impure_type::impure_irrelevant_type
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.computeImpureType = lcnf::impure::to_impure_type::compute_impure_type_entry
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpureType.809789689._hygCtx._hyg.2 = lcnf::impure::to_impure_type::init_fn_impure_type_ext
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpureType.809789689._hygCtx._hyg.2 = lcnf::impure::to_impure_type::impure_type_ext_export
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpureType.1487298532._hygCtx._hyg.2 = lcnf::impure::to_impure_type::init_fn_impure_trivial_structure_info_ext
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpureType.1487298532._hygCtx._hyg.2 = lcnf::impure::to_impure_type::impure_trivial_structure_info_ext_export
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpureType.1917064764._hygCtx._hyg.2 = lcnf::impure::to_impure_type::init_fn_ctor_layout_ext
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpureType.1917064764._hygCtx._hyg.2 = lcnf::impure::to_impure_type::ctor_layout_ext_export
+# Lean.Compiler.LCNF.ToImpure:
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = lcnf::impure::to_impure::lit_value_impure_type
+Lean.Compiler.LCNF.lowerResultType = lcnf::impure::to_impure::lower_result_type_entry
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure = lcnf::impure::to_impure::decl_to_impure
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpure.6355896._hygCtx._hyg.2 = lcnf::impure::to_impure::init_fn_trace
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2 = lcnf::impure::to_impure::init_fn_tagged_return_attr
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2 = lcnf::impure::to_impure::init_fn_tagged_return_attr_lam_0 (via Lean.Core.CoreM)
+# Lean.Compiler.LCNF.ExplicitBoxing:
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ExplicitBoxing.654907530._hygCtx._hyg.2 = lcnf::impure::explicit_boxing::init_fn
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.requiresBoxedVersion = lcnf::impure::explicit_boxing::requires_boxed_version_entry
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.mkBoxedVersion = lcnf::impure::explicit_boxing::mk_boxed_version_entry
+Lean.Compiler.LCNF.addBoxedVersions = lcnf::impure::explicit_boxing::add_boxed_versions
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.typesEqvForBoxing = lcnf::impure::explicit_boxing::types_eqv_for_boxing
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.run = lcnf::impure::explicit_boxing::run_entry
+Lean.Compiler.LCNF.explicitBoxing = lcnf::impure::explicit_boxing::explicit_boxing_pass
+# Lean.Compiler.LCNF.CoalesceRC:
+_private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Code.coalesceRC = lcnf::impure::coalesce_rc::code_coalesce_rc_entry
+_private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Decl.coalesceRC = lcnf::impure::coalesce_rc::decl_coalesce_rc
+Lean.Compiler.LCNF.coalesceRC = lcnf::impure::coalesce_rc::coalesce_rc_pass
+_private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.CoalesceRC.3124848603._hygCtx._hyg.2 = lcnf::impure::coalesce_rc::init_fn
+# Lean.Compiler.LCNF.PropagateBorrow:
+Lean.Compiler.LCNF.Decl.analyzePropagatedBorrows = lcnf::impure::propagate_borrow::decl_analyze_propagated_borrows_entry
+Lean.Compiler.LCNF.Decl.applyOwnedness = lcnf::impure::propagate_borrow::decl_apply_ownedness
+# Lean.Compiler.LCNF.ResetReuse:
+_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.Decl.insertResetReuse = lcnf::impure::reset_reuse::decl_insert_reset_reuse
+Lean.Compiler.LCNF.insertResetReuse = lcnf::impure::reset_reuse::insert_reset_reuse_pass
+_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ResetReuse.2506150707._hygCtx._hyg.2 = lcnf::impure::reset_reuse::init_fn
+# Lean.Compiler.LCNF.ExpandResetReuse:
+_private.Lean.Compiler.LCNF.ExpandResetReuse.0.Lean.Compiler.LCNF.Decl.expandResetReuse = lcnf::impure::expand_reset_reuse::decl_expand_reset_reuse
+Lean.Compiler.LCNF.expandResetReuse = lcnf::impure::expand_reset_reuse::expand_reset_reuse_pass
+_private.Lean.Compiler.LCNF.ExpandResetReuse.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ExpandResetReuse.2743268278._hygCtx._hyg.2 = lcnf::impure::expand_reset_reuse::init_fn
+# Lean.Compiler.LCNF.InferBorrow:
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.insert = lcnf::impure::infer_borrow::param_map_insert
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.erase = lcnf::impure::infer_borrow::param_map_erase
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer = lcnf::impure::infer_borrow::infer
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.apply = lcnf::impure::infer_borrow::apply
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.InferBorrow.419080822._hygCtx._hyg.2 = lcnf::impure::infer_borrow::init_fn
+# Lean.Compiler.LCNF.ExplicitRC (kernel):
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ExplicitRC.3791338971._hygCtx._hyg.2 = lcnf::impure::explicit_rc::init_fn
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.Decl.explicitRc = lcnf::impure::explicit_rc::decl_explicit_rc
+Lean.Compiler.LCNF.runExplicitRc = lcnf::impure::explicit_rc::run_explicit_rc
+Lean.Compiler.LCNF.explicitRc = lcnf::impure::explicit_rc::explicit_rc_pass
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isFirstOcc = lcnf::impure::explicit_rc::is_first_occ
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isBorrowParam = lcnf::impure::explicit_rc::is_borrow_param
+Lean.Compiler.LCNF.inferBorrow._lam_0 = lcnf::impure::infer_borrow::infer_borrow_lam_0 (via Lean.Compiler.LCNF.CompilerM)
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.instMonadScopeInferM = lcnf::impure::infer_borrow::inst_monad_scope_infer_m
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.instMonadScopeInferM._lam_0 = lcnf::impure::infer_borrow::inst_monad_scope_infer_m_lam_0
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.instMonadScopeInferM._lam_1 = lcnf::impure::infer_borrow::inst_monad_scope_infer_m_lam_1
+Lean.Compiler.LCNF.detectSimpleGround._lam_0 = lcnf::impure::simple_ground_expr::detect_simple_ground_lam_0 (via Lean.Compiler.LCNF.CompilerM)
+Lean.Compiler.LCNF.toImpure._lam_0 = lcnf::impure::to_impure::to_impure_lam_0 (via Lean.Compiler.LCNF.CompilerM)
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue = lcnf::impure::to_impure::inst_monad_fvar_subst_to_impure_m_pure_true
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._lam_0 = lcnf::impure::to_impure::inst_monad_fvar_subst_to_impure_m_pure_true_lam_0
+# compiler-ir: compiled declarations of those modules nothing references (spec 040 FR33)
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.LiveVars.erase
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.LiveVars.insertBorrow
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.LiveVars.insertLive
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.getJpLiveVars
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.modifyLive
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.withCollectLiveVars
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.M.run
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.M.run._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.addDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.addDecl._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.bindErased
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.bindErased._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.bindJoinPoint
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.bindJoinPoint._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.bindVar
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.bindVar._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.getFVarValue
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.getFVarValue._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.getJoinPointValue
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.getJoinPointValue._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerAlt
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerArg._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerLet
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerParam
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerParam._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.ctorElim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.erased.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.object.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.scalar.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.spilled.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.usize.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.void.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.CtorFieldInfo.format
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.CtorFieldInfo.instToFormat
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.leanMainFn
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.ImpureType.Lean.Expr.toCType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.ImpureType.Lean.Expr.unboxOpName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.ImpureType.Lean.Expr.boxOpName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.ImpureType.Lean.Expr.sprojOpName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.ImpureType.Lean.Expr.ssetOpName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.ImpureType.Lean.Expr.closedTermReadOpName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.getModName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.getModInitFn
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.getCurrFn
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.getCurrParams
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.getLocalDecls
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.getOtherModuleDecls
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.instEmitToStringOfToString
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.instEmitToStringName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.instEmitToStringFVarId
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.Arg.toCString
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.instEmitToStringArgImpure
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emit
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitLn
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitCApp1
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitCApp2
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitCApp3
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.toStringArgs
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitArgs
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitLns
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.withEmitBlock
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.toDigit
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.throwInvalidExportName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.toCName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitCName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.toCInitName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitCInitName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitFileHeader
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.ctorScalarSizeExpression
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitGroundDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.toOnceTokenName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.paramsWithoutVoid
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.paramsWithoutErased
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitFnDecls
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.offsetExpression
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.isTailCall
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.declareVars
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitLetDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitTailCall
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitBasicBlock
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitJoinPoints
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitCode
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitFns
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.withErrRet
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitMarkPersistent
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitDeclInit
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitInitFn
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitLegacyInitFn
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitMainFnIfNeeded
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitFileFooter
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.main
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.getResultType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.isExpensiveConstantValueBoxing
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.mkCast
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.castVarIfNeeded
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.castArgIfNeeded
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.castArgsIfNeededAux
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.castArgsIfNeeded
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.boxArgsIfNeeded
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.unboxResultIfNeeded
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.castResultIfNeeded
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.Code.explicitBoxing
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstStateToImpureMPure
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Param.toImpure
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.lowerSpillObjs
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.mkSpillObjs
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.attachLetDecls
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.lowerProj
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Arg.toImpure
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.lowerLet
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Code.toImpure
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Alt.toImpure
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.mkInitParamMap
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.toString
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.isForced
+# unreferenced (oracle refscan 033df8c6: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerCode
 # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----
 Lean.Compiler.LCNF.instInhabitedAlt.default_1 = derived::lean_compiler_lcnf_inst_inhabited_alt_default_1
 Lean.Compiler.LCNF.instInhabitedArg.default = derived::lean_compiler_lcnf_inst_inhabited_arg_default
@@ -1591,6 +1812,8 @@ Lean.Compiler.LCNF.CompilerM.instInhabitedState = derived::lean_compiler_lcnf_co
 Lean.Compiler.LCNF.CompilerM.instInhabitedState.default = derived::lean_compiler_lcnf_compiler_m_inst_inhabited_state_default
 Lean.Compiler.LCNF.instInhabitedConfigOptions = derived::lean_compiler_lcnf_inst_inhabited_config_options
 Lean.Compiler.LCNF.instInhabitedConfigOptions.default = derived::lean_compiler_lcnf_inst_inhabited_config_options_default
+# pending (init! would interpret): Lean.Compiler.LCNF.instInhabitedCtorFieldInfo = derived::lean_compiler_lcnf_inst_inhabited_ctor_field_info
+# pending (init! would interpret): Lean.Compiler.LCNF.instInhabitedCtorFieldInfo.default = derived::lean_compiler_lcnf_inst_inhabited_ctor_field_info_default
 Lean.Compiler.LCNF.instBEqCtorInfo.beq = derived::lean_compiler_lcnf_inst_beq_ctor_info_beq
 Lean.Compiler.LCNF.instBEqCtorInfo = derived::lean_compiler_lcnf_inst_beq_ctor_info
 Lean.Compiler.LCNF.instHashableCtorInfo.hash = derived::lean_compiler_lcnf_inst_hashable_ctor_info_hash
@@ -1599,6 +1822,8 @@ Lean.Compiler.LCNF.instInhabitedCtorInfo = derived::lean_compiler_lcnf_inst_inha
 Lean.Compiler.LCNF.instInhabitedCtorInfo.default = derived::lean_compiler_lcnf_inst_inhabited_ctor_info_default
 Lean.Compiler.LCNF.instReprCtorInfo.repr = derived::lean_compiler_lcnf_inst_repr_ctor_info_repr
 Lean.Compiler.LCNF.instReprCtorInfo = derived::lean_compiler_lcnf_inst_repr_ctor_info
+# pending (init! would interpret): Lean.Compiler.LCNF.instInhabitedCtorLayout = derived::lean_compiler_lcnf_inst_inhabited_ctor_layout
+# pending (init! would interpret): Lean.Compiler.LCNF.instInhabitedCtorLayout.default = derived::lean_compiler_lcnf_inst_inhabited_ctor_layout_default
 Lean.Compiler.LCNF.instInhabitedDecl.default = derived::lean_compiler_lcnf_inst_inhabited_decl_default
 Lean.Compiler.LCNF.instInhabitedDeclValue.default = derived::lean_compiler_lcnf_inst_inhabited_decl_value_default
 Lean.Compiler.LCNF.FixedParams.instBEqAbsValue.beq = derived::lean_compiler_lcnf_fixed_params_inst_beq_abs_value_beq
@@ -1630,6 +1855,10 @@ Lean.Compiler.LCNF.instInhabitedLitValue = derived::lean_compiler_lcnf_inst_inha
 Lean.Compiler.LCNF.instInhabitedLitValue.default = derived::lean_compiler_lcnf_inst_inhabited_lit_value_default
 Lean.Compiler.LCNF.instInhabitedNormFVarResult = derived::lean_compiler_lcnf_inst_inhabited_norm_fvar_result
 Lean.Compiler.LCNF.instInhabitedNormFVarResult.default = derived::lean_compiler_lcnf_inst_inhabited_norm_fvar_result_default
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.instBEqOwnedness.beq = derived::lean_compiler_lcnf_inst_beq_ownedness_beq
+# pending (init! would interpret): Lean.Compiler.LCNF.instBEqOwnedness = derived::lean_compiler_lcnf_inst_beq_ownedness
+# pending (init! would interpret): Lean.Compiler.LCNF.instInhabitedOwnedness = derived::lean_compiler_lcnf_inst_inhabited_ownedness
+# pending (init! would interpret): Lean.Compiler.LCNF.instInhabitedOwnedness.default = derived::lean_compiler_lcnf_inst_inhabited_ownedness_default
 Lean.Compiler.LCNF.instBEqParam.beq = derived::lean_compiler_lcnf_inst_beq_param_beq
 Lean.Compiler.LCNF.instInhabitedParam.default = derived::lean_compiler_lcnf_inst_inhabited_param_default
 Lean.Compiler.LCNF.instInhabitedPassManager = derived::lean_compiler_lcnf_inst_inhabited_pass_manager
@@ -1654,6 +1883,12 @@ Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfoMap = derived::lean_compiler_lcn
 Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfoMap.default = derived::lean_compiler_lcnf_simp_inst_inhabited_fun_decl_info_map_default
 Lean.Compiler.LCNF.Simp.instInhabitedJpCasesInfo = derived::lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info
 Lean.Compiler.LCNF.Simp.instInhabitedJpCasesInfo.default = derived::lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info_default
+# pending (init! would interpret): Lean.Compiler.LCNF.instInhabitedSimpleGroundArg = derived::lean_compiler_lcnf_inst_inhabited_simple_ground_arg
+# pending (init! would interpret): Lean.Compiler.LCNF.instInhabitedSimpleGroundArg.default = derived::lean_compiler_lcnf_inst_inhabited_simple_ground_arg_default
+# pending (init! would interpret): Lean.Compiler.LCNF.instInhabitedSimpleGroundExpr = derived::lean_compiler_lcnf_inst_inhabited_simple_ground_expr
+# pending (init! would interpret): Lean.Compiler.LCNF.instInhabitedSimpleGroundExpr.default = derived::lean_compiler_lcnf_inst_inhabited_simple_ground_expr_default
+# pending (init! would interpret): Lean.Compiler.LCNF.instInhabitedSimpleGroundExtState = derived::lean_compiler_lcnf_inst_inhabited_simple_ground_ext_state
+# pending (init! would interpret): Lean.Compiler.LCNF.instInhabitedSimpleGroundExtState.default = derived::lean_compiler_lcnf_inst_inhabited_simple_ground_ext_state_default
 Lean.Compiler.LCNF.instInhabitedSpecEntry = derived::lean_compiler_lcnf_inst_inhabited_spec_entry
 Lean.Compiler.LCNF.instInhabitedSpecEntry.default = derived::lean_compiler_lcnf_inst_inhabited_spec_entry_default
 Lean.Compiler.LCNF.instInhabitedSpecParamInfo = derived::lean_compiler_lcnf_inst_inhabited_spec_param_info
@@ -1670,6 +1905,20 @@ Lean.Compiler.LCNF.instReprTrivialStructureInfo.repr = derived::lean_compiler_lc
 Lean.Compiler.LCNF.instReprTrivialStructureInfo = derived::lean_compiler_lcnf_inst_repr_trivial_structure_info
 Lean.Compiler.LCNF.UnreachableBranches.instInhabitedValue = derived::lean_compiler_lcnf_unreachable_branches_inst_inhabited_value
 Lean.Compiler.LCNF.UnreachableBranches.instInhabitedValue.default = derived::lean_compiler_lcnf_unreachable_branches_inst_inhabited_value_default
+# pending (init! would interpret): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.instInhabitedDerivedValInfo = derived::_private_lean_compiler_lcnf_explicit_rc_0_lean_compiler_lcnf_inst_inhabited_derived_val_info
+# pending (init! would interpret): Lean.Compiler.LCNF.instInhabitedDerivedValInfo.default = derived::lean_compiler_lcnf_inst_inhabited_derived_val_info_default
+# pending (init! would interpret): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.instInhabitedLiveVars = derived::_private_lean_compiler_lcnf_explicit_rc_0_lean_compiler_lcnf_inst_inhabited_live_vars
+# pending (init! would interpret): Lean.Compiler.LCNF.instInhabitedLiveVars.default = derived::lean_compiler_lcnf_inst_inhabited_live_vars_default
+# pending (init! would interpret): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.instInhabitedVarInfo = derived::_private_lean_compiler_lcnf_explicit_rc_0_lean_compiler_lcnf_inst_inhabited_var_info
+# pending (init! would interpret): Lean.Compiler.LCNF.instInhabitedVarInfo.default = derived::lean_compiler_lcnf_inst_inhabited_var_info_default
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instBEqKey.beq = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_beq_key_beq
+# pending (init! would interpret): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instBEqKey = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_beq_key
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instHashableKey.hash = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key_hash
+# pending (init! would interpret): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instHashableKey = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key
+# pending (init! would interpret): _private.Lean.Compiler.LCNF.PropagateBorrow.0.Lean.Compiler.LCNF.instInhabitedState = derived::_private_lean_compiler_lcnf_propagate_borrow_0_lean_compiler_lcnf_inst_inhabited_state
+# pending (init! would interpret): Lean.Compiler.LCNF.instInhabitedState.default = derived::lean_compiler_lcnf_inst_inhabited_state_default
+# pending (init! would interpret): _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.instInhabitedSimpleGroundValue = derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_inst_inhabited_simple_ground_value
+# pending (init! would interpret): Lean.Compiler.LCNF.instInhabitedSimpleGroundValue.default = derived::lean_compiler_lcnf_inst_inhabited_simple_ground_value_default
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instBEqCacheKey.beq = derived::_private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_beq_cache_key_beq
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instBEqCacheKey = derived::_private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_beq_cache_key
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instHashableCacheKey.hash = derived::_private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key_hash
@@ -1780,6 +2029,32 @@ Lean.Compiler.LCNF.FloatLetIn.Decision.arm.elim = derived::lean_compiler_lcnf_fl
 Lean.Compiler.LCNF.FloatLetIn.Decision.unknown.elim = derived::lean_compiler_lcnf_float_let_in_decision_unknown_elim
 Lean.Compiler.LCNF.FloatLetIn.Decision.dont.elim = derived::lean_compiler_lcnf_float_let_in_decision_dont_elim
 Lean.Compiler.LCNF.FloatLetIn.Decision.ctorElim = derived::lean_compiler_lcnf_float_let_in_decision_ctor_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.tailCallPreservation.elim = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_tail_call_preservation_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.jpTailCallPreservation.elim = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_jp_tail_call_preservation_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.fvarCall.elim = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_fvar_call_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.backwardProjectionProp.elim = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_backward_projection_prop_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.Key.ctorElim = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_key_ctor_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.ctorElim = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_ctor_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.forwardProjectionProp.elim = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_forward_projection_prop_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.resetReuse.elim = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_reset_reuse_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.functionCallResult.elim = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_function_call_result_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.ownedAnnotation.elim = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_owned_annotation_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.constructorResult.elim = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_constructor_result_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.Key.decl.elim = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_key_decl_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.jpArgPropagation.elim = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_jp_arg_propagation_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.constructorArg.elim = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_constructor_arg_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.partialApplication.elim = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_partial_application_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.Key.jp.elim = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_key_jp_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.functionCallArg.elim = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_function_call_arg_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.Ownedness.own.elim = derived::lean_compiler_lcnf_ownedness_own_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.Ownedness.bot.elim = derived::lean_compiler_lcnf_ownedness_bot_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.Ownedness.ctorElim = derived::lean_compiler_lcnf_ownedness_ctor_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.Ownedness.top.elim = derived::lean_compiler_lcnf_ownedness_top_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.Ownedness.borrow.elim = derived::lean_compiler_lcnf_ownedness_borrow_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.UseClassification.none.elim = derived::_private_lean_compiler_lcnf_reset_reuse_0_lean_compiler_lcnf_use_classification_none_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.UseClassification.other.elim = derived::_private_lean_compiler_lcnf_reset_reuse_0_lean_compiler_lcnf_use_classification_other_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.UseClassification.ctorElim = derived::_private_lean_compiler_lcnf_reset_reuse_0_lean_compiler_lcnf_use_classification_ctor_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.UseClassification.ownedArg.elim = derived::_private_lean_compiler_lcnf_reset_reuse_0_lean_compiler_lcnf_use_classification_owned_arg_elim
 Lean.Compiler.LCNF.Simp.CtorInfo.ctorElim = derived::lean_compiler_lcnf_simp_ctor_info_ctor_elim
 Lean.Compiler.LCNF.Simp.CtorInfo.natVal.elim = derived::lean_compiler_lcnf_simp_ctor_info_nat_val_elim
 Lean.Compiler.LCNF.Simp.CtorInfo.ctor.elim = derived::lean_compiler_lcnf_simp_ctor_info_ctor_elim_1
@@ -1787,12 +2062,39 @@ Lean.Compiler.LCNF.Simp.FunDeclInfo.ctorElim = derived::lean_compiler_lcnf_simp_
 Lean.Compiler.LCNF.Simp.FunDeclInfo.mustInline.elim = derived::lean_compiler_lcnf_simp_fun_decl_info_must_inline_elim
 Lean.Compiler.LCNF.Simp.FunDeclInfo.many.elim = derived::lean_compiler_lcnf_simp_fun_decl_info_many_elim
 Lean.Compiler.LCNF.Simp.FunDeclInfo.once.elim = derived::lean_compiler_lcnf_simp_fun_decl_info_once_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.SimpleGroundArg.tagged.elim = derived::lean_compiler_lcnf_simple_ground_arg_tagged_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.uint64.elim = derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_simple_ground_value_uint64_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.uint8.elim = derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_simple_ground_value_uint8_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.SimpleGroundExpr.reference.elim = derived::lean_compiler_lcnf_simple_ground_expr_reference_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.uint32.elim = derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_simple_ground_value_uint32_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.SimpleGroundExpr.ctor.elim = derived::lean_compiler_lcnf_simple_ground_expr_ctor_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.arg.elim = derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_simple_ground_value_arg_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.SimpleGroundArg.ctorElim = derived::lean_compiler_lcnf_simple_ground_arg_ctor_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.SimpleGroundExpr.nameMkStr.elim = derived::lean_compiler_lcnf_simple_ground_expr_name_mk_str_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.SimpleGroundExpr.pap.elim = derived::lean_compiler_lcnf_simple_ground_expr_pap_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.SimpleGroundArg.reference.elim = derived::lean_compiler_lcnf_simple_ground_arg_reference_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.ctorElim = derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_simple_ground_value_ctor_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.SimpleGroundExpr.string.elim = derived::lean_compiler_lcnf_simple_ground_expr_string_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.SimpleGroundExpr.array.elim = derived::lean_compiler_lcnf_simple_ground_expr_array_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.arrayBuilder.elim = derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_simple_ground_value_array_builder_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.SimpleGroundExpr.byteArray.elim = derived::lean_compiler_lcnf_simple_ground_expr_byte_array_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.SimpleGroundExpr.ctorElim = derived::lean_compiler_lcnf_simple_ground_expr_ctor_elim_1
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.uint16.elim = derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_simple_ground_value_uint16_elim
+# pending (derived instances, off until their landing gate): _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.usize.elim = derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_simple_ground_value_usize_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.SimpleGroundArg.rawReference.elim = derived::lean_compiler_lcnf_simple_ground_arg_raw_reference_elim
 Lean.Compiler.LCNF.SpecParamInfo.fixedNeutral.elim = derived::lean_compiler_lcnf_spec_param_info_fixed_neutral_elim
 Lean.Compiler.LCNF.SpecParamInfo.other.elim = derived::lean_compiler_lcnf_spec_param_info_other_elim
 Lean.Compiler.LCNF.SpecParamInfo.fixedHO.elim = derived::lean_compiler_lcnf_spec_param_info_fixed_ho_elim
 Lean.Compiler.LCNF.SpecParamInfo.ctorElim = derived::lean_compiler_lcnf_spec_param_info_ctor_elim
 Lean.Compiler.LCNF.SpecParamInfo.user.elim = derived::lean_compiler_lcnf_spec_param_info_user_elim
 Lean.Compiler.LCNF.SpecParamInfo.fixedInst.elim = derived::lean_compiler_lcnf_spec_param_info_fixed_inst_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.CtorFieldInfo.erased.elim = derived::lean_compiler_lcnf_ctor_field_info_erased_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.CtorFieldInfo.scalar.elim = derived::lean_compiler_lcnf_ctor_field_info_scalar_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.CtorFieldInfo.usize.elim = derived::lean_compiler_lcnf_ctor_field_info_usize_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.CtorFieldInfo.object.elim = derived::lean_compiler_lcnf_ctor_field_info_object_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.CtorFieldInfo.void.elim = derived::lean_compiler_lcnf_ctor_field_info_void_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.CtorFieldInfo.ctorElim = derived::lean_compiler_lcnf_ctor_field_info_ctor_elim
+# pending (derived instances, off until their landing gate): Lean.Compiler.LCNF.CtorFieldInfo.spilled.elim = derived::lean_compiler_lcnf_ctor_field_info_spilled_elim
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Element.fun.elim = derived::_private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_element_fun_elim
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Element.unreach.elim = derived::_private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_element_unreach_elim
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Element.cases.elim = derived::_private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_element_cases_elim
@@ -1883,6 +2185,7 @@ Std.DTreeMap.Internal.Impl.Const.get?._at_.Std.DTreeMap.Internal.Impl.Const.beq.
 Lean.Compiler.LCNF.instToStringPurity = gen_constants::c_l_lean_compiler_lcnf_insttostringpurity
 Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure = gen_constants::c_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure
 Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse = gen_constants::c_l_lean_compiler_lcnf_cse_instmonadfvarsubstmpurefalse
+# pending (generated constants, off until their landing gate): Lean.Compiler.LCNF.inferBorrow = gen_constants::c_l_lean_compiler_lcnf_inferborrow
 Lean.Compiler.LCNF.instInhabitedPassInstaller = gen_constants::c_l_lean_compiler_lcnf_instinhabitedpassinstaller
 Lean.Compiler.LCNF.instInhabitedPassInstaller.default = gen_constants::c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default
 Lean.Compiler.LCNF.Pass.phaseInv._autoParam = gen_constants::c_l_lean_compiler_lcnf_pass_phaseinv_autoparam
@@ -1891,7 +2194,9 @@ Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_
 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1 = gen_constants::c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_157_boxed_const_1
 Lean.Compiler.LCNF.Simp.instMonadSimpM = gen_constants::c_l_lean_compiler_lcnf_simp_instmonadsimpm
 Lean.Compiler.LCNF.simpCase = gen_constants::c_l_lean_compiler_lcnf_simpcase
+# pending (generated constants, off until their landing gate): Lean.Compiler.LCNF.detectSimpleGround = gen_constants::c_l_lean_compiler_lcnf_detectsimpleground
 _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.instMonadScopeSpecializeM = gen_constants::c_l_private_lean_compiler_lcnf_specialize_0_lean_compiler_lcnf_specialize_instmonadscopespecializem
+# pending (generated constants, off until their landing gate): Lean.Compiler.LCNF.toImpure = gen_constants::c_l_lean_compiler_lcnf_toimpure
 Lean.Compiler.LCNF.toposortPass = gen_constants::c_l_lean_compiler_lcnf_toposortpass
 Lean.Compiler.term◾ = gen_constants::c_l_lean_compiler_term_u25fe
 Lean.Compiler.LCNF.checkTemplateVisibility = gen_constants::c_l_lean_compiler_lcnf_checktemplatevisibility

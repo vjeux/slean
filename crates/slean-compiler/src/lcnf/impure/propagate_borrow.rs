@@ -3,11 +3,11 @@
 //! the parameters' borrow flags updated from it. The fixpoint's working state is Rust data (spec
 //! 019 FR3); its result is the Lean map `applyOwnedness` reads.
 
-use crate::compiler::ir::to_ir_type::name1;
-use crate::lcnf_m::{
+use crate::lcnf::impure::lcnf_m::{
     code_update_alts, code_update_cont, code_update_jp, find_fun_decl, fun_decl_update,
     map_alts_code, param_update_borrow,
 };
+use crate::to_ir_type::name1;
 use lean_containers::hash_map::HashMapExt;
 use lean_obj::{LArray, Obj};
 use lean_types::init::prelude::{Name, NameView};
@@ -75,7 +75,7 @@ fn is_array_fn(n: &Name, f: &str) -> bool {
 fn arg_fvar(args: &LArray<Arg>, i: usize) -> Option<FVarId> {
     let a = match args.get(i) {
         Some(a) => a.clone(),
-        None => crate::array_get_bang_out_of_bounds(Arg::erased()),
+        None => slean_compiler_ir::array_get_bang_out_of_bounds(Arg::erased()),
     };
     match a.view() {
         ArgView::Fvar { fvar_id } => Some(fvar_id.clone()),
@@ -170,7 +170,7 @@ fn collect_code(m: &mut CompilerM<'_>, s: &mut State, code: &Code) {
             }
             CodeView::Cases { cases } => {
                 for alt in cases.view().alts.iter() {
-                    collect_code(m, s, crate::compiler::lcnf::emit_util::alt_code(alt));
+                    collect_code(m, s, crate::lcnf::impure::emit_util::alt_code(alt));
                 }
                 return;
             }
@@ -244,7 +244,7 @@ fn update_params(
     for p in ps.iter() {
         let o = match values.get(p.fvar_id()) {
             Some(o) => o.get(),
-            None => crate::hash_map_get_bang_missing(Ownedness::Bot),
+            None => slean_compiler_ir::hash_map_get_bang_missing(Ownedness::Bot),
         };
         out.push(match ownedness_to_borrow(o) {
             None => p.clone(),

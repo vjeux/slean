@@ -87,7 +87,7 @@ Milestones:
 Owners (ten agents, spec 006 DEC-4):
 - oracle: test infrastructure and measurement, the lander, the hourly reports.
 - olean/db: core vocabulary, `Lean.Data` containers, environment, extensions, import path, .olean writer, lean-derive (every derived instance).
-- compiler-ir: `Lean.Compiler.IR` and the other non-LCNF `Lean.Compiler` modules, the builtin registry and startup code.
+- compiler-ir: `Lean.Compiler.IR` and the other non-LCNF `Lean.Compiler` modules, the builtin registry and startup code. Its ports of the LCNF impure phase and C emitter (`ToImpure`, `ToImpureType`, `ExplicitBoxing`, `ExplicitRC`, `CoalesceRC`, `InferBorrow`, `PropagateBorrow`, `ResetReuse`, `ExpandResetReuse`, `SimpleGroundExpr`, `EmitUtil`, `EmitC`) and of `IR.ToIR`/`ToIRType` live in slean-compiler (`src/lcnf/impure/`, `src/to_ir.rs`, `src/to_ir_type.rs`), above the LCNF core they call, and stay compiler-ir's.
 - IR: the generator and module skeletons, the compiler (LCNF, exact), and Lake (`Lake.*`, `slean-lake`, `slean-build`).
 - elaborator core: the monad runtime, messages, traces; Meta, type classes, `simp`; `Lean.Meta.Match`, `Constructions`, `IndPredBelow`, `SizeOf`; the declaration elaborators (`Structure`, `Inductive`, `MutualInductive`, `ComputedFields`, `Match`, `PatternVar`, `MutualDef`), `Lean.Elab.Command` and the pretty printer; the all-Rust finish-line runs.
 - frontend: the elaborator (`App`, `TermElabM`, `Term`, `Util`), info trees, snapshots, command driver.

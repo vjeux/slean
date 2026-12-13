@@ -2,32 +2,15 @@
 //! module's impure declarations. `EmitM`'s context and state (the output buffer, the mangling
 //! caches) are Rust data (spec 019 FR3); the output is byte-identical (spec 019 FR1).
 
-use crate::compiler::closed_term_cache::is_closed_term_name;
-use crate::compiler::export_attr::get_export_name_for_q;
-use crate::compiler::extern_attr::{
-    expand_extern_pattern, get_extern_attr_data_q, get_extern_entry_for, get_extern_name_for,
-    is_extern_c,
-};
-use crate::compiler::init_attr::{
-    get_builtin_init_fn_name_for_q, get_init_fn_name_for_q, has_init_attr,
-    is_io_unit_builtin_init_fn, is_io_unit_init_fn,
-};
-use crate::compiler::ir::to_ir_type::{ImpureType, impure_type};
-use crate::compiler::lcnf::emit_util::{alt_code, collect_used_decls_rs, uses_module_from};
-use crate::compiler::lcnf::simple_ground_expr::{
-    get_simple_ground_expr_ref, is_simple_ground_decl_ref, uint64_to_byte_array_le_rs,
-};
-use crate::compiler::meta_attr::is_marked_meta;
-use crate::compiler::mod_pkg_ext::{
-    environment_get_module_package_by_idx_q, environment_get_module_package_q, symbol_stem,
-};
-use crate::compiler::name_mangling::{
-    mk_module_initialization_function_name, mk_module_initialization_prefix, name_mangle_str,
-};
-use crate::lcnf_m::{
+use crate::lcnf::impure::emit_util::{alt_code, collect_used_decls_rs, uses_module_from};
+use crate::lcnf::impure::lcnf_m::{
     CompilerTrace, expr_is_erased, expr_is_obj, expr_is_scalar, expr_is_void, find_fun_decl,
     get_binder_name, get_type,
 };
+use crate::lcnf::impure::simple_ground_expr::{
+    get_simple_ground_expr_ref, is_simple_ground_decl_ref, uint64_to_byte_array_le_rs,
+};
+use crate::to_ir_type::{ImpureType, impure_type};
 use lean_calls::lean::compiler::lcnf::phase_ext::get_impure_signature_q;
 use lean_calls::lean::runtime::CLOSURE_MAX_ARGS;
 use lean_obj::{LArray, LString, Nat, Obj};
@@ -48,6 +31,23 @@ use lean_types::monad::{CompilerM, CoreM};
 use lean_types::prelude::*;
 use lean_types::{OptionApi, ProdApi};
 use rustc_hash::FxHashMap as HashMap;
+use slean_compiler_ir::compiler::closed_term_cache::is_closed_term_name;
+use slean_compiler_ir::compiler::export_attr::get_export_name_for_q;
+use slean_compiler_ir::compiler::extern_attr::{
+    expand_extern_pattern, get_extern_attr_data_q, get_extern_entry_for, get_extern_name_for,
+    is_extern_c,
+};
+use slean_compiler_ir::compiler::init_attr::{
+    get_builtin_init_fn_name_for_q, get_init_fn_name_for_q, has_init_attr,
+    is_io_unit_builtin_init_fn, is_io_unit_init_fn,
+};
+use slean_compiler_ir::compiler::meta_attr::is_marked_meta;
+use slean_compiler_ir::compiler::mod_pkg_ext::{
+    environment_get_module_package_by_idx_q, environment_get_module_package_q, symbol_stem,
+};
+use slean_compiler_ir::compiler::name_mangling::{
+    mk_module_initialization_function_name, mk_module_initialization_prefix, name_mangle_str,
+};
 use slean_core::rt::core_m::CoreOps;
 
 type Res<T> = Result<T, Exception>;
@@ -63,7 +63,7 @@ slean_core::static_name! {
 
 /// `unreachable!` in `ImpureType`'s op names (`""`, `String`'s default).
 fn unreachable_str(decl: &str, line: u32) -> &'static str {
-    crate::panic_at(
+    slean_compiler_ir::panic_at(
         Obj::boxed(0),
         &format!("Lean.Compiler.LCNF.ImpureType.Lean.Expr.{decl}"),
         "Lean.Compiler.LCNF.EmitC",
@@ -228,7 +228,7 @@ fn is_boxed_name(n: &Name) -> bool {
 }
 
 fn name_str(n: &Name) -> String {
-    crate::compiler::old::name_to_string(n)
+    slean_compiler_ir::compiler::old::name_to_string(n)
 }
 
 fn params_without_void(ps: &LArray<Param>) -> Vec<Param> {
@@ -284,7 +284,7 @@ use slean_core::rt::monad_env::throw_error;
 
 /// The exception `unreachable!` produces in `EmitM` (after its panic).
 fn unreachable_err<T>(decl: &str, line: u32, col: u32) -> Res<T> {
-    crate::panic_at(
+    slean_compiler_ir::panic_at(
         Obj::boxed(0),
         decl,
         "Lean.Compiler.LCNF.EmitC",
@@ -548,7 +548,7 @@ impl Emit {
                 let fun_ptr = format!("(void*){}", self.to_c_name(m, func)?);
                 let arity = match get_impure_signature_q(core(m), func.clone())?.get() {
                     Some(sig) => sig.view().params.len(),
-                    None => crate::panic_at(
+                    None => slean_compiler_ir::panic_at(
                         Obj::boxed(0),
                         "Option.get!",
                         "Init.Data.Option.BasicAux",
@@ -621,7 +621,7 @@ impl Emit {
         args: &[(Name, u64)],
     ) -> Res<String> {
         if args.is_empty() {
-            crate::panic_at(
+            slean_compiler_ir::panic_at(
                 Obj::boxed(0),
                 "Lean.Compiler.LCNF.emitGroundDecl.groundNameMkStrToCLit",
                 "Lean.Compiler.LCNF.EmitC",
@@ -705,7 +705,7 @@ impl Emit {
             parts.push(format!("(lean_object*)(size_t)({v}ULL)"));
         }
         if scalar_args.len() % 8 != 0 {
-            crate::panic_at(
+            slean_compiler_ir::panic_at(
                 Obj::boxed(0),
                 "Lean.Compiler.LCNF.emitGroundDecl.compileCtor",
                 "Lean.Compiler.LCNF.EmitC",
@@ -1097,7 +1097,7 @@ impl Emit {
             }
             LetValueView::Fvar { fvar_id, args } => {
                 if args.is_empty() {
-                    crate::panic_at(
+                    slean_compiler_ir::panic_at(
                         Obj::boxed(0),
                         "Lean.Compiler.LCNF.emitLetDecl.emitAp",
                         "Lean.Compiler.LCNF.EmitC",
@@ -1289,7 +1289,7 @@ impl Emit {
         };
         let ps = self.curr_params.clone();
         if ps.len() != args.len() {
-            crate::panic_at(
+            slean_compiler_ir::panic_at(
                 Obj::boxed(0),
                 "Lean.Compiler.LCNF.emitTailCall",
                 "Lean.Compiler.LCNF.EmitC",
@@ -1307,10 +1307,9 @@ impl Emit {
         if overwrite_param(&ps, &args) {
             self.emit_ln("{");
             for (i, p) in ps.iter().enumerate() {
-                let a = args
-                    .get(i)
-                    .cloned()
-                    .unwrap_or_else(|| crate::array_get_bang_out_of_bounds(Arg::erased()));
+                let a = args.get(i).cloned().unwrap_or_else(|| {
+                    slean_compiler_ir::array_get_bang_out_of_bounds(Arg::erased())
+                });
                 if !param_eq_arg(p, &a) {
                     self.emit(to_c_type(p.r#type()));
                     let s = format!(" _tmp_{i} = ");
@@ -1321,10 +1320,9 @@ impl Emit {
                 }
             }
             for (i, p) in ps.iter().enumerate() {
-                let a = args
-                    .get(i)
-                    .cloned()
-                    .unwrap_or_else(|| crate::array_get_bang_out_of_bounds(Arg::erased()));
+                let a = args.get(i).cloned().unwrap_or_else(|| {
+                    slean_compiler_ir::array_get_bang_out_of_bounds(Arg::erased())
+                });
                 if !param_eq_arg(p, &a) {
                     let v = self.var_name(p.binder_name());
                     self.emit(&v);
@@ -1399,7 +1397,7 @@ impl Emit {
                 } => {
                     if !persistent {
                         if *n != Nat::small(1) {
-                            crate::panic_at(
+                            slean_compiler_ir::panic_at(
                                 Obj::boxed(0),
                                 "Lean.Compiler.LCNF.emitBasicBlock.emitDec",
                                 "Lean.Compiler.LCNF.EmitC",
@@ -2055,7 +2053,7 @@ fn main_returns_uint32(env: &LeanEnvironment) -> bool {
         .get()
         .cloned()
     else {
-        crate::panic_at(
+        slean_compiler_ir::panic_at(
             Obj::boxed(0),
             "Option.get!",
             "Init.Data.Option.BasicAux",
@@ -2098,10 +2096,10 @@ pub fn emit_c_for_decls(m: &mut CoreM<'_>, mod_name: Name, decls: &LArray<Name>)
     let index = |i: &Option<Nat>| -> Nat {
         match i {
             Some(i) => i.clone(),
-            None => crate::hash_map_get_bang_missing(Nat::small(0)),
+            None => slean_compiler_ir::hash_map_get_bang_missing(Nat::small(0)),
         }
     };
-    crate::qsort(
+    slean_compiler_ir::qsort(
         &mut keyed,
         &|l: &(Option<Nat>, Decl), r: &(Option<Nat>, Decl)| match (&l.0, &r.0) {
             (Some(a), Some(b)) => a < b,

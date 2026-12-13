@@ -34,28 +34,12 @@ pub mod compiler {
         pub mod meta;
         pub mod norm_ids;
         pub mod sorry;
-        pub mod to_ir;
-        pub mod to_ir_type;
         pub mod unbox_result;
     }
+    pub mod attrs_startup;
     /// `Lean.Compiler.IR` (the root module of `Lean/Compiler/IR/`).
     #[path = "ir_root.rs"]
     pub mod ir_root;
-    pub mod lcnf {
-        pub mod coalesce_rc;
-        pub mod emit_c;
-        pub mod emit_util;
-        pub mod expand_reset_reuse;
-        pub mod explicit_boxing;
-        pub mod explicit_rc;
-        pub mod infer_borrow;
-        pub mod propagate_borrow;
-        pub mod reset_reuse;
-        pub mod simple_ground_expr;
-        pub mod to_impure;
-        pub mod to_impure_type;
-    }
-    pub mod attrs_startup;
     pub mod meta_attr;
     pub mod mod_pkg_ext;
     pub mod name_demangling;
@@ -66,8 +50,6 @@ pub mod compiler {
     pub mod options;
     pub mod specialize;
 }
-
-pub(crate) mod lcnf_m;
 
 #[path = "gen/exports.rs"]
 pub mod exports;
@@ -93,7 +75,7 @@ pub(crate) use closed;
 /// Lean's `panic!`/`unreachable!` in a pure function (`mkPanicMessageWithDecl`): prints
 /// `PANIC at {decl} {module}:{line}:{col}: {msg}` as Lean's runtime does, and returns `default`,
 /// the value of the result type's `Inhabited` instance.
-pub(crate) fn panic_at<T: Value>(
+pub fn panic_at<T: Value>(
     default: T,
     decl: &str,
     module: &str,
@@ -114,7 +96,7 @@ pub(crate) fn unused_inhabited() -> Inhabited<Obj> {
 }
 
 /// `throwError msg` / `throwErrorAt ref msg`: slean-core's, for any `TraceM` (spec 021 FR13; in
-/// `CompilerM` through `lcnf_m::CompilerTrace`).
+/// `CompilerM` through slean-compiler's `lcnf::impure::lcnf_m::CompilerTrace`).
 pub(crate) use slean_core::rt::monad_env::{throw_error, throw_error_at};
 
 /// `Array.binSearch` over a Lean array of objects, comparing through `key`.
@@ -152,7 +134,7 @@ pub(crate) fn bin_search_by<'a, T: Value, K>(
 /// `Array.qsort as lt` (Init/Data/Array/QSort/Basic.lean): Lean's in-place quicksort, with its
 /// median-of-three pivot and partition, so that elements `lt` does not order end up where Lean's
 /// put them.
-pub(crate) fn qsort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool) {
+pub fn qsort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool) {
     if v.is_empty() {
         return;
     }
@@ -197,7 +179,7 @@ fn qsort_sort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize
 }
 
 /// The panic of `HashMap.get!` on a missing key (`AssocList.get!`), returning `default`.
-pub(crate) fn hash_map_get_bang_missing<T>(default: T) -> T {
+pub fn hash_map_get_bang_missing<T>(default: T) -> T {
     panic_at(
         Obj::boxed(0),
         "Std.DHashMap.Internal.AssocList.get!",
@@ -211,7 +193,7 @@ pub(crate) fn hash_map_get_bang_missing<T>(default: T) -> T {
 
 /// The panic of `TreeMap.get!` on a missing key (`DTreeMap.Internal.Impl.Const.get!`: `FVarIdMap`,
 /// `NameMap`), returning `default` (spec 001 FR11).
-pub(crate) fn tree_map_get_bang_missing<T>(default: T) -> T {
+pub fn tree_map_get_bang_missing<T>(default: T) -> T {
     panic_at(
         Obj::boxed(0),
         "Std.DTreeMap.Internal.Impl.Const.get!",
@@ -224,7 +206,7 @@ pub(crate) fn tree_map_get_bang_missing<T>(default: T) -> T {
 }
 
 /// The runtime's out-of-bounds panic of `a[i]!` (`lean_array_get_panic`), returning `default`.
-pub(crate) fn array_get_bang_out_of_bounds<T>(default: T) -> T {
+pub fn array_get_bang_out_of_bounds<T>(default: T) -> T {
     lean_calls::init::prelude::panic_core(
         &Inhabited::mk(Obj::boxed(0)),
         lean_obj::LString::new("Error: index out of bounds"),
@@ -234,7 +216,7 @@ pub(crate) fn array_get_bang_out_of_bounds<T>(default: T) -> T {
 
 /// The runtime's out-of-bounds panic of `a.set! i v` (`lean_array_set_panic`; the array is
 /// unchanged).
-pub(crate) fn array_set_bang_out_of_bounds() {
+pub fn array_set_bang_out_of_bounds() {
     array_get_bang_out_of_bounds(());
 }
 
@@ -245,7 +227,7 @@ pub(crate) use slean_core::rt::names::hygienic_private_name;
 /// values to registrations that keep them in global registries every thread reads, as the
 /// originals' closed terms (persistent objects) are; a fresh object's non-atomic counts would
 /// race there.
-pub(crate) fn shared<T: lean_obj::Value>(v: T) -> T {
+pub fn shared<T: lean_obj::Value>(v: T) -> T {
     lean_obj::Shared::new(v).into_inner()
 }
 

@@ -1536,6 +1536,7 @@ dependencies = [
  "lean-containers",
  "lean-obj",
  "lean-types",
+ "slean-compiler",
  "slean-compiler-ir",
  "slean-core",
  "slean-coverage",

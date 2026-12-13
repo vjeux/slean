@@ -124,7 +124,7 @@ pub(crate) fn emit_c(env: Environment, mod_name: Name, ir_file: &str) -> IoResul
     let opts = lc::data::options::EMPTY.get().clone();
     let init = lean_calls::init::system::io::get_num_heartbeats();
     let (r, _) = core_run(env, ir_file, &opts, init, |m| {
-        slean_compiler_ir::compiler::lcnf::emit_c::emit_c(m, mod_name)
+        slean_compiler::lcnf::impure::emit_c::emit_c(m, mod_name)
     });
     r.map_err(|e| {
         let msg = slean_data::vocab::message_format::message_to_string(

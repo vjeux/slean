@@ -3,7 +3,7 @@
 //! place, only the changed fields set) and a slow path (a fresh allocation). The pass structure
 //! stays Lean's.
 
-use crate::lcnf_m::{
+use crate::lcnf::impure::lcnf_m::{
     code_update_alts, code_update_cont, code_update_jp, fun_decl_update, map_alts_code,
 };
 use lean_calls::lean::compiler::lcnf::{basic as lb, compiler_m as lc};
@@ -82,9 +82,11 @@ fn erase_proj_inc_for(
                 let i = i.to_u64().unwrap_or(u64::MAX) as usize;
                 let seen = match mask.get(i) {
                     Some(v) => v.is_some(),
-                    None => crate::array_get_bang_out_of_bounds(LOption::<FVarId>::none())
-                        .get()
-                        .is_some(),
+                    None => {
+                        slean_compiler_ir::array_get_bang_out_of_bounds(LOption::<FVarId>::none())
+                            .get()
+                            .is_some()
+                    }
                 };
                 if seen {
                     keep.push(d.clone());
@@ -97,7 +99,7 @@ fn erase_proj_inc_for(
                 ds.pop();
                 match mask.get_mut(i) {
                     Some(slot) => *slot = Some(z.clone()),
-                    None => crate::array_set_bang_out_of_bounds(),
+                    None => slean_compiler_ir::array_set_bang_out_of_bounds(),
                 }
                 keep.push(d2.clone());
                 if *n != Nat::small(1) {
@@ -532,7 +534,7 @@ lean_obj::import! {
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     slean_core::rt::trace::register_trace_classes(
         &[("Compiler.expandResetReuse", true)],
-        crate::hygienic_private_name(
+        slean_core::rt::names::hygienic_private_name(
             &["Lean", "Compiler", "LCNF", "ExpandResetReuse"],
             &["Lean", "Compiler", "LCNF", "initFn"],
             2743268278,

@@ -3,12 +3,12 @@
 //! objects). The builder's substitution and join point masks are Rust data (spec 019 FR3); the
 //! attribute and the pass structure stay Lean's.
 
-use crate::compiler::lcnf::to_impure_type::has_trivial_impure_structure_q;
-use crate::compiler::lcnf::to_impure_type::{
+use crate::lcnf::impure::lcnf_m::{expr_is_erased, expr_is_scalar, expr_is_void};
+use crate::lcnf::impure::to_impure_type::has_trivial_impure_structure_q;
+use crate::lcnf::impure::to_impure_type::{
     ctor_field_info_spill_depth, get_ctor_layout, name_to_impure_type, num_spill_objs,
     spill_ctor_info, spill_link_idx, to_impure_type,
 };
-use crate::lcnf_m::{expr_is_erased, expr_is_scalar, expr_is_void};
 use lean_calls::lean::compiler::lcnf::to_impure::TAGGED_RETURN_ATTR;
 use lean_calls::lean::compiler::lcnf::{basic as lb, compiler_m as lc, l_ctx, phase_ext};
 use lean_obj::{LArray, Nat, Obj};
@@ -133,7 +133,7 @@ impl Builder {
 }
 
 fn add_let_decl(m: &mut CompilerM<'_>, d: &LetDecl) {
-    crate::lcnf_m::modify_lctx(m, |l| l_ctx::add_let_decl(IMPURE, l, d.clone()));
+    crate::lcnf::impure::lcnf_m::modify_lctx(m, |l| l_ctx::add_let_decl(IMPURE, l, d.clone()));
 }
 
 /// `Lean.Compiler.LCNF.Param.toImpure`.
@@ -143,7 +143,7 @@ fn param_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, p: &Param) -> Res<Par
         b.add_subst(p.fvar_id(), Arg::erased());
     }
     let p = p.clone().with_type(t);
-    crate::lcnf_m::modify_lctx(m, |l| l_ctx::add_param(IMPURE, l, p.clone()));
+    crate::lcnf::impure::lcnf_m::modify_lctx(m, |l| l_ctx::add_param(IMPURE, l, p.clone()));
     Ok(p)
 }
 
@@ -222,7 +222,7 @@ fn lower_proj(
             let at = depth.to_u64().unwrap_or(0).saturating_sub(1) as usize;
             let f = match spills.get(at) {
                 Some(d) => d.fvar_id().clone(),
-                None => crate::array_get_bang_out_of_bounds(LetDecl::mk(
+                None => slean_compiler_ir::array_get_bang_out_of_bounds(LetDecl::mk(
                     FVarId::mk(Name::anonymous()),
                     Name::anonymous(),
                     ty(ERASED_N.get()),
@@ -282,13 +282,13 @@ pub fn lower_result_type(
         let next = match t.view() {
             ExprView::ForallE { body, .. } => body.clone(),
             ExprView::Const { decl_name, .. }
-                if crate::compiler::ir::to_ir_type::name1(decl_name) == Some("lcErased") =>
+                if crate::to_ir_type::name1(decl_name) == Some("lcErased") =>
             {
                 t = ty(ERASED_N.get());
                 break;
             }
             _ => {
-                t = crate::panic_at(
+                t = slean_compiler_ir::panic_at(
                     Expr::bvar(Nat::small(0)),
                     "Lean.Compiler.LCNF.lowerResultType.resultTypeForArity",
                     "Lean.Compiler.LCNF.ToImpure",
@@ -326,7 +326,9 @@ enum Step {
 fn field_at(fields: &LArray<CtorFieldInfo>, i: usize) -> CtorFieldInfo {
     match fields.get(i) {
         Some(f) => f.clone(),
-        None => crate::array_get_bang_out_of_bounds(CtorFieldInfo::from_obj(Obj::boxed(0))),
+        None => {
+            slean_compiler_ir::array_get_bang_out_of_bounds(CtorFieldInfo::from_obj(Obj::boxed(0)))
+        }
     }
 }
 
@@ -390,7 +392,7 @@ fn lower_let(
                             _ => None,
                         };
                     let Some(ctor_name) = ctor_name else {
-                        crate::panic_at(
+                        slean_compiler_ir::panic_at(
                             Obj::boxed(0),
                             "Lean.Compiler.LCNF.lowerLet",
                             "Lean.Compiler.LCNF.ToImpure",
@@ -462,7 +464,9 @@ fn lower_let(
                                 .unwrap_or(u64::MAX) as usize;
                             let arg = match args.get(at) {
                                 Some(a) => a.clone(),
-                                None => crate::array_get_bang_out_of_bounds(Arg::erased()),
+                                None => {
+                                    slean_compiler_ir::array_get_bang_out_of_bounds(Arg::erased())
+                                }
                             };
                             b.add_subst(&fvar, arg);
                             return Ok(Step::Continue);
@@ -492,7 +496,7 @@ fn lower_let(
                                     | CtorFieldInfoView::Spilled { .. }
                             ) {
                                 obj_args.push(ir_args.get(i).cloned().unwrap_or_else(|| {
-                                    crate::array_get_bang_out_of_bounds(Arg::erased())
+                                    slean_compiler_ir::array_get_bang_out_of_bounds(Arg::erased())
                                 }));
                             }
                         }
@@ -539,26 +543,32 @@ fn lower_let(
                             lean_types::init::data::format::basic::Format::text(
                                 lean_obj::LString::new(&format!(
                                     "code generator does not support recursor `{}` yet, consider using 'match ... with' and/or structural recursion",
-                                    crate::compiler::old::name_to_string(name)
+                                    slean_compiler_ir::compiler::old::name_to_string(name)
                                 )),
                             ),
                         );
-                        crate::throw_error(&mut crate::lcnf_m::CompilerTrace(m), msg)
+                        slean_core::rt::monad_env::throw_error(
+                            &mut crate::lcnf::impure::lcnf_m::CompilerTrace(m),
+                            msg,
+                        )
                     }
                     _ => {
                         let msg = slean_core::rt::message::of_format(
                             lean_types::init::data::format::basic::Format::text(
                                 lean_obj::LString::new(&format!(
                                     "ToImpure: unexpected use of noncomputable declaration `{}`; please report this issue",
-                                    crate::compiler::old::name_to_string(name)
+                                    slean_compiler_ir::compiler::old::name_to_string(name)
                                 )),
                             ),
                         );
-                        crate::throw_error(&mut crate::lcnf_m::CompilerTrace(m), msg)
+                        slean_core::rt::monad_env::throw_error(
+                            &mut crate::lcnf::impure::lcnf_m::CompilerTrace(m),
+                            msg,
+                        )
                     }
                 },
                 None => {
-                    crate::panic_at(
+                    slean_compiler_ir::panic_at(
                         Obj::boxed(0),
                         "Lean.Compiler.LCNF.lowerLet",
                         "Lean.Compiler.LCNF.ToImpure",
@@ -715,7 +725,7 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
             CodeView::Jmp { fvar_id, args } => {
                 let keep = match b.jp_param_mask.get(fvar_id) {
                     Some(k) => k.clone(),
-                    None => crate::hash_map_get_bang_missing(Vec::new()),
+                    None => slean_compiler_ir::hash_map_get_bang_missing(Vec::new()),
                 };
                 let filtered: Vec<Arg> = args
                     .iter()
@@ -761,7 +771,7 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
                     let t = name_to_impure_type(m.inner_mut(), cv.type_name)?;
                     let type_name = match slean_data::vocab::expr::get_app_fn(&t).view() {
                         ExprView::Const { decl_name, .. } => decl_name.clone(),
-                        _ => crate::panic_at(
+                        _ => slean_compiler_ir::panic_at(
                             Name::anonymous(),
                             "Lean.Expr.constName!",
                             "Lean.Expr",
@@ -787,7 +797,7 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
                 break Code::unreach(to_impure_type(m.inner_mut(), r#type)?);
             }
             _ => {
-                crate::panic_at(
+                slean_compiler_ir::panic_at(
                     Obj::boxed(0),
                     "Lean.Compiler.LCNF.Code.toImpure",
                     "Lean.Compiler.LCNF.ToImpure",
@@ -809,7 +819,9 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
                 let sv = src.view();
                 let t = lower_result_type(m.inner_mut(), sv.r#type, n)?;
                 let d = FunDecl::mk(sv.fvar_id.clone(), sv.binder_name.clone(), params, t, value);
-                crate::lcnf_m::modify_lctx(m, |l| l_ctx::add_fun_decl(IMPURE, l, d.clone()));
+                crate::lcnf::impure::lcnf_m::modify_lctx(m, |l| {
+                    l_ctx::add_fun_decl(IMPURE, l, d.clone())
+                });
                 Code::jp(d, code)
             }
         };
@@ -850,7 +862,7 @@ fn alt_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, discr: &FVarId, alt: &A
                 code_to_impure(m, b, code)?
             } else {
                 ok = false;
-                crate::panic_at(
+                slean_compiler_ir::panic_at(
                     Obj::boxed(0),
                     "Lean.Compiler.LCNF.Alt.toImpure",
                     "Lean.Compiler.LCNF.ToImpure",
@@ -897,7 +909,10 @@ pub fn decl_to_impure(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
                     name.clone(),
                     "': @[tagged_return] is only valid for extern declarations"
                 );
-                return crate::throw_error(&mut crate::lcnf_m::CompilerTrace(m), msg);
+                return slean_core::rt::monad_env::throw_error(
+                    &mut crate::lcnf::impure::lcnf_m::CompilerTrace(m),
+                    msg,
+                );
             }
             DeclValue::code(code_to_impure(m, &mut b, code)?)
         }
@@ -910,7 +925,10 @@ pub fn decl_to_impure(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
                         "' with scalar return type ",
                         result_type.clone()
                     );
-                    return crate::throw_error(&mut crate::lcnf_m::CompilerTrace(m), msg);
+                    return slean_core::rt::monad_env::throw_error(
+                        &mut crate::lcnf::impure::lcnf_m::CompilerTrace(m),
+                        msg,
+                    );
                 }
                 result_type = ty(TAGGED_N.get());
             }
@@ -939,7 +957,7 @@ pub fn lower_result_type_entry(
 pub fn init_fn_trace() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     slean_core::rt::trace::register_trace_classes(
         &[("Compiler.toImpure", true)],
-        crate::hygienic_private_name(
+        slean_core::rt::names::hygienic_private_name(
             &["Lean", "Compiler", "LCNF", "ToImpure"],
             &["Lean", "Compiler", "LCNF", "initFn"],
             6355896,
@@ -978,11 +996,11 @@ pub fn init_fn_tagged_return_attr()
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     slean_env::attributes::register_tag_attribute(
         TAGGED_RETURN.get().clone(),
-        crate::shared(lean_obj::LString::new(
+        slean_compiler_ir::shared(lean_obj::LString::new(
             "mark extern definition to always return tagged values",
         )),
-        crate::shared(tagged_return_attr_validate().into_obj()),
-        crate::shared(tagged_return_attr_name()),
+        slean_compiler_ir::shared(tagged_return_attr_validate().into_obj()),
+        slean_compiler_ir::shared(tagged_return_attr_name()),
         AttributeApplicationTime::AfterTypeChecking,
         AsyncMode::main_only(),
         false,
@@ -1033,7 +1051,7 @@ pub fn inst_monad_fvar_subst_to_impure_m_pure_true() -> Obj {
     reader_t_bind(
         e(),
         e(),
-        crate::compiler::lcnf::infer_borrow::INST_MONAD_COMPILER_M
+        crate::lcnf::impure::infer_borrow::INST_MONAD_COMPILER_M
             .get()
             .clone(),
         e(),

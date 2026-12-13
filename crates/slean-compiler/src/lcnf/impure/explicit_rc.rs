@@ -7,7 +7,7 @@
 //! operations in the same order, so their iteration order, which breaks ties when the
 //! alternatives' prologs are sorted, is Lean's. The pass structure stays Lean's.
 
-use crate::lcnf_m::{
+use crate::lcnf::impure::lcnf_m::{
     code_update_alts, code_update_cont, code_update_jp, code_update_let, expr_is_definite_ref,
     expr_is_possible_ref, find_fun_decl, fun_decl_update, let_decl_update,
 };
@@ -69,7 +69,7 @@ fn collect_reset_targets(code: &Code, s: &mut HashSet<FVarId>) {
 }
 
 fn alt_code(alt: &Alt) -> &Code {
-    crate::compiler::lcnf::emit_util::alt_code(alt)
+    crate::lcnf::impure::emit_util::alt_code(alt)
 }
 
 /// `alt.updateCode k`.
@@ -295,7 +295,7 @@ impl Ctx {
 fn arg_bang(args: &LArray<Arg>, i: usize) -> Arg {
     match args.get(i) {
         Some(a) => a.clone(),
-        None => crate::array_get_bang_out_of_bounds(Arg::erased()),
+        None => slean_compiler_ir::array_get_bang_out_of_bounds(Arg::erased()),
     }
 }
 
@@ -303,7 +303,7 @@ fn arg_bang(args: &LArray<Arg>, i: usize) -> Arg {
 fn param_borrow_bang(ps: &LArray<Param>, i: usize) -> bool {
     match ps.get(i) {
         Some(p) => p.borrow(),
-        None => crate::array_get_bang_out_of_bounds(false),
+        None => slean_compiler_ir::array_get_bang_out_of_bounds(false),
     }
 }
 
@@ -386,7 +386,7 @@ impl Rc<'_, '_> {
         match self.ctx.var_map.get(f) {
             Some(i) => i.clone(),
             // `varMap : FVarIdMap VarInfo`, a tree map.
-            None => crate::tree_map_get_bang_missing(VarInfo::default()),
+            None => slean_compiler_ir::tree_map_get_bang_missing(VarInfo::default()),
         }
     }
 
@@ -565,12 +565,12 @@ impl Rc<'_, '_> {
                 incs.push((f.clone(), info.idx));
             }
         });
-        crate::qsort(&mut decs, &|a, b| a.1 < b.1);
+        slean_compiler_ir::qsort(&mut decs, &|a, b| a.1 < b.1);
         let mut k = k;
         for (v, _) in &decs {
             k = self.add_dec(v, k);
         }
-        crate::qsort(&mut incs, &|a, b| a.1 < b.1);
+        slean_compiler_ir::qsort(&mut incs, &|a, b| a.1 < b.1);
         for (v, _) in &incs {
             k = self.add_inc(v, k, 1);
         }
@@ -856,10 +856,10 @@ impl Rc<'_, '_> {
                 let jp_live = match self.ctx.jp_live.get(fvar_id) {
                     Some(l) => l.clone(),
                     // `jpLiveVarMap : FVarIdMap LiveVars`, a tree map.
-                    None => crate::tree_map_get_bang_missing(LiveVars::default()),
+                    None => slean_compiler_ir::tree_map_get_bang_missing(LiveVars::default()),
                 };
                 self.live = self.add_borrows(jp_live);
-                let pu = crate::lcnf_m::get_purity(self.m);
+                let pu = crate::lcnf::impure::lcnf_m::get_purity(self.m);
                 let ps = match find_fun_decl(self.m, pu, fvar_id) {
                     Some(d) => d.params().clone(),
                     None => option_get_bang_none(LArray::from_vec(Vec::new())),
@@ -953,7 +953,7 @@ fn _purity(_: Purity) {}
 
 /// `Option.get!` on `none`: Lean's panic, then `default`.
 fn option_get_bang_none<T>(default: T) -> T {
-    crate::panic_at(
+    slean_compiler_ir::panic_at(
         lean_obj::Obj::boxed(0),
         "Option.get!",
         "Init.Data.Option.BasicAux",
@@ -969,7 +969,7 @@ fn option_get_bang_none<T>(default: T) -> T {
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     slean_core::rt::trace::register_trace_classes(
         &[("Compiler.explicitRc", true)],
-        crate::hygienic_private_name(
+        slean_core::rt::names::hygienic_private_name(
             &["Lean", "Compiler", "LCNF", "ExplicitRC"],
             &["Lean", "Compiler", "LCNF", "initFn"],
             3791338971,

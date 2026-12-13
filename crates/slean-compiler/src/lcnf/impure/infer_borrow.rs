@@ -3,12 +3,11 @@
 //! crossing from `infer` to `apply` is Lean's (built with its compiled `insert`/`erase`, so its
 //! iteration order is Lean's); the analysis' sets are Rust data (spec 019 FR3).
 
-use crate::compiler::export_attr::is_export;
-use crate::compiler::ir::to_ir_type::name1;
-use crate::lcnf_m::{
+use crate::lcnf::impure::lcnf_m::{
     CompilerTrace, code_update_alts, code_update_cont, code_update_jp, expr_is_possible_ref,
     expr_is_scalar, fun_decl_update, get_binder_name, map_alts_code, param_update_borrow,
 };
+use crate::to_ir_type::name1;
 use lean_calls::lean::compiler::lcnf::phase_ext;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, NameView};
@@ -22,6 +21,7 @@ use lean_types::lean::expr::FVarId;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
+use slean_compiler_ir::compiler::export_attr::is_export;
 
 type Res<T> = Result<T, Exception>;
 
@@ -180,11 +180,7 @@ fn init_go_code(pm: &mut PMap, decl_name: &Name, code: &Code) {
             }
             CodeView::Cases { cases } => {
                 for alt in cases.view().alts.iter() {
-                    init_go_code(
-                        pm,
-                        decl_name,
-                        crate::compiler::lcnf::emit_util::alt_code(alt),
-                    );
+                    init_go_code(pm, decl_name, crate::lcnf::impure::emit_util::alt_code(alt));
                 }
                 return;
             }
@@ -220,7 +216,7 @@ fn pp_fvar(m: &mut CompilerM<'_>, f: &FVarId) -> String {
         Ok(n) => n,
         Err(_) => f.name().clone(),
     };
-    crate::compiler::old::name_to_string(&n)
+    slean_compiler_ir::compiler::old::name_to_string(&n)
 }
 
 impl Reason {
@@ -239,7 +235,7 @@ impl Reason {
             PartialApplication(f) => format!("argument to pap {}", pp_fvar(m, f)),
             TailCallPreservation(n) => format!(
                 "tail call preservation of {}",
-                crate::compiler::old::name_to_string(n)
+                slean_compiler_ir::compiler::old::name_to_string(n)
             ),
             JpArgPropagation(f) => format!("backward propagation from JP {}", pp_fvar(m, f)),
             JpTailCallPreservation(f) => format!("JP tail call preservation {}", pp_fvar(m, f)),
@@ -281,7 +277,7 @@ fn arg_at(args: &LArray<Arg>, i: usize) -> Option<FVarId> {
     let a = args
         .get(i)
         .cloned()
-        .unwrap_or_else(|| crate::array_get_bang_out_of_bounds(Arg::erased()));
+        .unwrap_or_else(|| slean_compiler_ir::array_get_bang_out_of_bounds(Arg::erased()));
     match a.view() {
         ArgView::Fvar { fvar_id } => Some(fvar_id.clone()),
         _ => None,
@@ -362,7 +358,10 @@ impl Infer {
             Some(sig) => Ok(sig.params().clone()),
             None => {
                 let msg = slean_core::m!("Failed to find LCNF signature for ", f.clone());
-                crate::throw_error(&mut crate::lcnf_m::CompilerTrace(m), msg)
+                slean_core::rt::monad_env::throw_error(
+                    &mut crate::lcnf::impure::lcnf_m::CompilerTrace(m),
+                    msg,
+                )
             }
         }
     }
@@ -377,7 +376,7 @@ impl Infer {
     ) -> Res<()> {
         for (i, a) in args.iter().enumerate() {
             let p = ps.get(i).cloned().unwrap_or_else(|| {
-                crate::array_get_bang_out_of_bounds(Param::from_obj(Obj::boxed(0)))
+                slean_compiler_ir::array_get_bang_out_of_bounds(Param::from_obj(Obj::boxed(0)))
             });
             if !(p.borrow() || expr_is_scalar(p.r#type())) {
                 self.own_arg(m, &reason, a)?;
@@ -396,7 +395,7 @@ impl Infer {
     ) -> Res<()> {
         for (i, a) in args.iter().enumerate() {
             let p = ps.get(i).cloned().unwrap_or_else(|| {
-                crate::array_get_bang_out_of_bounds(Param::from_obj(Obj::boxed(0)))
+                slean_compiler_ir::array_get_bang_out_of_bounds(Param::from_obj(Obj::boxed(0)))
             });
             if let ArgView::Fvar { fvar_id } = a.view() {
                 if self.owned.contains(fvar_id) {
@@ -543,7 +542,7 @@ impl Infer {
             }
             CodeView::Cases { cases } => {
                 for alt in cases.view().alts.iter() {
-                    self.collect_code(m, crate::compiler::lcnf::emit_util::alt_code(alt))?;
+                    self.collect_code(m, crate::lcnf::impure::emit_util::alt_code(alt))?;
                 }
                 Ok(())
             }
@@ -641,7 +640,7 @@ pub fn apply(m: &mut CompilerM<'_>, decls: LArray<Decl>, map: ParamMap) -> Res<L
         index
             .get(k)
             .cloned()
-            .unwrap_or_else(|| crate::hash_map_get_bang_missing(LArray::new()))
+            .unwrap_or_else(|| slean_compiler_ir::hash_map_get_bang_missing(LArray::new()))
     };
     let mut out = Vec::with_capacity(decls.len());
     for decl in decls.iter() {
@@ -710,7 +709,7 @@ fn apply_go(
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     slean_core::rt::trace::register_trace_classes(
         &[("Compiler.inferBorrow", true)],
-        crate::hygienic_private_name(
+        slean_core::rt::names::hygienic_private_name(
             &["Lean", "Compiler", "LCNF", "InferBorrow"],
             &["Lean", "Compiler", "LCNF", "initFn"],
             419080822,

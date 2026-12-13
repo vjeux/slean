@@ -1,7 +1,6 @@
 //! Port of `Lean.Compiler.LCNF.EmitUtil` (`src/Lean/Compiler/LCNF/EmitUtil.lean`): the
 //! declarations a module's C code needs, local and external.
 
-use crate::compiler::init_attr::{get_builtin_init_fn_name_for_q, get_init_fn_name_for_q};
 use lean_calls::lean::compiler::lcnf::phase_ext::{
     get_impure_signature_q, get_local_impure_decl_q,
 };
@@ -19,6 +18,9 @@ use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 use lean_types::{OptionApi, Prod, ProdApi};
+use slean_compiler_ir::compiler::init_attr::{
+    get_builtin_init_fn_name_for_q, get_init_fn_name_for_q,
+};
 use slean_core::rt::core_m::CoreOps;
 
 /// `Lean.Compiler.LCNF.CollectUsedDeclsState` (Rust side).
@@ -54,7 +56,7 @@ fn go(m: &mut CoreM<'_>, s: &mut State, names: &[Name]) -> Result<(), Exception>
         } else if let Some(sig) = get_impure_signature_q(m, name.clone())?.get().cloned() {
             s.ext_sigs.push(sig);
         } else {
-            crate::panic_at(
+            slean_compiler_ir::panic_at(
                 Obj::boxed(0),
                 "Lean.Compiler.LCNF.collectUsedDecls.go",
                 "Lean.Compiler.LCNF.EmitUtil",
@@ -62,7 +64,7 @@ fn go(m: &mut CoreM<'_>, s: &mut State, names: &[Name]) -> Result<(), Exception>
                 8,
                 &format!(
                     "collectUsedDecls: could not find declaration or signature for '{}'",
-                    crate::compiler::old::name_to_string(name)
+                    slean_compiler_ir::compiler::old::name_to_string(name)
                 ),
             );
         }

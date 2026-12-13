@@ -2,7 +2,7 @@
 //! `inc`s of a variable in a basic block merged into its first one, its `dec`s into its last one.
 //! The pass structure stays Lean's; the counts are Rust data (spec 019 FR3).
 
-use crate::lcnf_m::{
+use crate::lcnf::impure::lcnf_m::{
     code_update_alts, code_update_cont, code_update_jp, fun_decl_update, map_alts_code,
 };
 use lean_obj::{Nat, Obj};
@@ -34,7 +34,7 @@ fn add(map: &mut HashMap<FVarId, Nat>, f: &FVarId, n: &Nat) {
 fn get(map: &HashMap<FVarId, Nat>, f: &FVarId) -> Nat {
     match map.get(f) {
         Some(v) => v.clone(),
-        None => crate::hash_map_get_bang_missing(Nat::small(0)),
+        None => slean_compiler_ir::hash_map_get_bang_missing(Nat::small(0)),
     }
 }
 
@@ -150,7 +150,7 @@ lean_obj::import! {
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     slean_core::rt::trace::register_trace_classes(
         &[("Compiler.coalesceRc", true)],
-        crate::hygienic_private_name(
+        slean_core::rt::names::hygienic_private_name(
             &["Lean", "Compiler", "LCNF", "CoalesceRC"],
             &["Lean", "Compiler", "LCNF", "initFn"],
             3124848603,

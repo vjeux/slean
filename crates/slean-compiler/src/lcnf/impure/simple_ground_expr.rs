@@ -3,8 +3,8 @@
 //! name and array literals), recorded for `EmitC`. The extension's registration and the pass
 //! structure stay Lean's; the detection's state is Rust data (spec 019 FR3).
 
-use crate::compiler::ir::to_ir_type::{ImpureType, impure_type, name1};
-use crate::lcnf_m::{CompilerTrace, expr_is_possible_ref};
+use crate::lcnf::impure::lcnf_m::{CompilerTrace, expr_is_possible_ref};
+use crate::to_ir_type::{ImpureType, impure_type, name1};
 use lean_calls::lean::compiler::lcnf::simple_ground_expr::{
     INST_INHABITED_SIMPLE_GROUND_EXT_STATE, SIMPLE_GROUND_DECL_EXT,
 };
@@ -223,7 +223,9 @@ impl Detect<'_> {
     fn get(&self, fvar_id: &FVarId) -> GValue {
         match self.ground_map.get(fvar_id) {
             Some(v) => v.clone(),
-            None => crate::hash_map_get_bang_missing(GValue::Arg(GArg::Tagged(Nat::small(0)))),
+            None => slean_compiler_ir::hash_map_get_bang_missing(GValue::Arg(GArg::Tagged(
+                Nat::small(0),
+            ))),
         }
     }
 
@@ -412,7 +414,7 @@ impl Detect<'_> {
                         if let Some(slot) = scalar_args.get_mut(at) {
                             *slot = b;
                         } else {
-                            crate::array_set_bang_out_of_bounds();
+                            slean_compiler_ir::array_set_bang_out_of_bounds();
                         }
                     };
                     let bytes: Vec<u8> = match self.get(y) {
@@ -440,7 +442,7 @@ impl Detect<'_> {
                     };
                     match i.to_u64().and_then(|i| usize_args.get_mut(i as usize)) {
                         Some(slot) => *slot = v,
-                        None => crate::array_set_bang_out_of_bounds(),
+                        None => slean_compiler_ir::array_set_bang_out_of_bounds(),
                     }
                     code = k;
                 }
@@ -736,7 +738,7 @@ fn nat_to_u8(v: &Nat) -> u8 {
 fn array_get_bang(args: &LArray<Arg>, i: usize) -> Arg {
     match args.get(i) {
         Some(a) => a.clone(),
-        None => crate::array_get_bang_out_of_bounds(Arg::erased()),
+        None => slean_compiler_ir::array_get_bang_out_of_bounds(Arg::erased()),
     }
 }
 
@@ -843,7 +845,7 @@ lean_obj::import! {
 pub fn init_fn_trace() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     slean_core::rt::trace::register_trace_classes(
         &[("Compiler.simpleGround", true)],
-        crate::hygienic_private_name(
+        slean_core::rt::names::hygienic_private_name(
             &["Lean", "Compiler", "LCNF", "SimpleGroundExpr"],
             &["Lean", "Compiler", "LCNF", "initFn"],
             1728217338,
@@ -862,10 +864,10 @@ pub fn init_fn_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
         List::nil(),
     );
     slean_env::environment::register_env_extension(
-        crate::shared(simple_ground_decl_ext_mk_initial(empty.into_obj()).into_obj()),
-        crate::shared(LOption::some(simple_ground_decl_ext_replay().into_obj())),
+        slean_compiler_ir::shared(simple_ground_decl_ext_mk_initial(empty.into_obj()).into_obj()),
+        slean_compiler_ir::shared(LOption::some(simple_ground_decl_ext_replay().into_obj())),
         AsyncMode::sync(),
-        crate::shared(private_name()),
+        slean_compiler_ir::shared(private_name()),
         false,
         false,
     )
@@ -905,7 +907,7 @@ pub fn init_fn_ext_lam_0(old_state: &Obj, new_state: Obj, _new_entries: &Obj, s:
     for n in new_names.iter() {
         let g = match new_map.find(n) {
             Some(g) => g.clone(),
-            None => crate::panic_at(
+            None => slean_compiler_ir::panic_at(
                 lean_calls::lean::compiler::lcnf::simple_ground_expr::INST_INHABITED_SIMPLE_GROUND_EXPR_DEFAULT
                     .get()
                     .clone(),

@@ -3,12 +3,12 @@
 //! `S` functions of "Counting Immutable Beans"). The context's sets are Rust data (spec 019 FR3);
 //! the pass structure stays Lean's.
 
-use crate::compiler::lcnf::propagate_borrow::{
-    decl_analyze_propagated_borrows, decl_apply_ownedness,
-};
-use crate::lcnf_m::{
+use crate::lcnf::impure::lcnf_m::{
     code_update_alts, code_update_cont, code_update_jp, fun_decl_update, let_decl_update,
     map_alts_code,
+};
+use crate::lcnf::impure::propagate_borrow::{
+    decl_analyze_propagated_borrows, decl_apply_ownedness,
 };
 use lean_calls::lean::compiler::lcnf::{
     basic as lb, compiler_m as lc, depends_on, live_vars, phase_ext,
@@ -75,7 +75,7 @@ fn may_reuse(ctx: &Ctx<'_>, c1: &CtorInfo, c2: &CtorInfo) -> bool {
 
 /// `Lean.Compiler.LCNF.S`: `reset`/`reuse` of `x`'s cell in `c` (where `x` is dead).
 fn s(m: &mut CompilerM<'_>, ctx: &Ctx<'_>, x: &FVarId, info: &CtorInfo, c: &Code) -> Res<Code> {
-    let w = crate::lcnf_m::mk_fresh_fvar_id(m);
+    let w = crate::lcnf::impure::lcnf_m::mk_fresh_fvar_id(m);
     let (c, changed) = s_go(m, ctx, &w, info, c)?;
     if changed {
         let binder = lc::mk_fresh_binder_name(
@@ -88,7 +88,7 @@ fn s(m: &mut CompilerM<'_>, ctx: &Ctx<'_>, x: &FVarId, info: &CtorInfo, c: &Code
             Expr::r#const(TOBJ_N.get().clone(), List::nil()),
             LetValue::reset(info.view().size.clone(), x.clone()),
         );
-        crate::lcnf_m::modify_lctx(m, |l| {
+        crate::lcnf::impure::lcnf_m::modify_lctx(m, |l| {
             lean_calls::lean::compiler::lcnf::l_ctx::add_let_decl(IMPURE, l, decl.clone())
         });
         Ok(Code::r#let(decl, c))
@@ -371,7 +371,7 @@ fn collect_resets(c: &Code, s: &mut HashSet<FVarId>) {
             }
             CodeView::Cases { cases } => {
                 for alt in cases.view().alts.iter() {
-                    collect_resets(crate::compiler::lcnf::emit_util::alt_code(alt), s);
+                    collect_resets(crate::lcnf::impure::emit_util::alt_code(alt), s);
                 }
                 return;
             }
@@ -442,7 +442,7 @@ lean_obj::import! {
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     slean_core::rt::trace::register_trace_classes(
         &[("Compiler.resetReuse", true)],
-        crate::hygienic_private_name(
+        slean_core::rt::names::hygienic_private_name(
             &["Lean", "Compiler", "LCNF", "ResetReuse"],
             &["Lean", "Compiler", "LCNF", "initFn"],
             2506150707,

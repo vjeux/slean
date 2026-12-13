@@ -3,7 +3,7 @@
 //! constructor layouts (`setCtorLayout`) and `compileDecls`' caches for inductive types
 //! (`compileInductives`).
 
-use crate::compiler::ir::to_ir_type::name1;
+use crate::to_ir_type::name1;
 use lean_calls::lean::compiler::lcnf::to_impure_type::{CTOR_LAYOUT_EXT, IMPURE_TYPE_EXT};
 use lean_calls::lean::runtime::MAX_CTOR_NUM_OBJS;
 use lean_obj::{LArray, Nat, Obj, Value};
@@ -143,7 +143,7 @@ pub fn compute_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
         else {
             // `unreachable!` at ToImpureType.lean 93:61: the panic, then `CoreM`'s `default`
             // (throwing the default exception).
-            let e = crate::panic_at(
+            let e = slean_compiler_ir::panic_at(
                 lean_calls::lean::exception::INST_INHABITED_EXCEPTION
                     .get()
                     .default()
@@ -276,7 +276,7 @@ pub fn name_to_impure_type(m: &mut CoreM<'_>, name: &Name) -> Res<Expr> {
                 name.clone(),
                 "` was not compiled; `compileDecls` must run on inductive types first"
             );
-            crate::throw_error(m, msg)
+            slean_core::rt::monad_env::throw_error(m, msg)
         }
     }
 }
@@ -321,7 +321,7 @@ pub fn to_impure_type(m: &mut CoreM<'_>, t: &Expr) -> Res<Expr> {
 
 /// `unreachable!` at `Expr` in `toImpureType` (Expr's default, `.bvar 0`, after the panic).
 fn unreachable_expr(line: u32, col: u32) -> Expr {
-    crate::panic_at(
+    slean_compiler_ir::panic_at(
         Expr::bvar(Nat::small(0)),
         "Lean.Compiler.LCNF.toImpureType",
         "Lean.Compiler.LCNF.ToImpureType",
@@ -356,8 +356,9 @@ fn to_impure_type_visit_app(m: &mut CoreM<'_>, decl_name: &Name, args: &LArray<E
                 .to_u64()
                 .and_then(|i| param_types.get(i as usize))
                 .cloned();
-            let field = field
-                .unwrap_or_else(|| crate::array_get_bang_out_of_bounds(Expr::bvar(Nat::small(0))));
+            let field = field.unwrap_or_else(|| {
+                slean_compiler_ir::array_get_bang_out_of_bounds(Expr::bvar(Nat::small(0)))
+            });
             let mono = lean_calls::lean::compiler::lcnf::mono_types::to_mono_type(m, field)?;
             to_impure_type(m, &mono)
         }
@@ -413,7 +414,7 @@ pub fn get_ctor_layout(m: &mut CoreM<'_>, ctor_name: &Name) -> Res<CtorLayout> {
                 ctor_name.clone(),
                 "` was not compiled; `compileDecls` must run on inductive types first"
             );
-            crate::throw_error(m, msg)
+            slean_core::rt::monad_env::throw_error(m, msg)
         }
     }
 }
@@ -484,10 +485,10 @@ fn private_ext_name(n: &str) -> Name {
 fn mk_map_ext(n: &str, export: Obj) -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     slean_env::env_extension::mk_map_declaration_extension(
-        crate::shared(private_ext_name(n)),
+        slean_compiler_ir::shared(private_ext_name(n)),
         AsyncMode::sync(),
         false,
-        crate::shared(export),
+        slean_compiler_ir::shared(export),
     )
     .map(lean_obj::Value::into_obj)
 }

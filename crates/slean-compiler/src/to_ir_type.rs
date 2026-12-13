@@ -81,7 +81,7 @@ pub fn ir_type_of(t: ImpureType) -> IRType {
 
 /// `unreachable!` at `IRType` (its default, `float`).
 fn unreachable_ir_type(decl: &str, line: u32) -> IRType {
-    crate::panic_at(
+    slean_compiler_ir::panic_at(
         IRType::float(),
         decl,
         "Lean.Compiler.IR.ToIRType",
