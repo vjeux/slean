@@ -1509,7 +1509,7 @@ pub fn recurrence(marker: Option<&[u8]>, build: &str) -> Sighting {
 /// The Lake build this process belongs to, when its parent is Lake: the parent's pid, its start
 /// time (since boot, in clock ticks) and the boot's id, so that no later process, build or boot
 /// shares it. `None` when the parent is not Lake (`lean` run by hand, the language server): a key
-/// then recurs on its next sighting, as before.
+/// then recurs on its next sighting, as before. Linux only (`/proc`): elsewhere `None`, the second-sighting rule.
 pub fn build_epoch() -> Option<String> {
     // `/proc/<pid>/stat`: the fields after the command name's closing parenthesis, from the
     // third (`state`): `ppid` is the fourth field, `starttime` the twenty-second.
@@ -1624,6 +1624,7 @@ mod epoch_tests {
     /// whose parent is not Lake has none. The test runs itself as `lake` (a symbolic link of that
     /// name to its binary), which runs it once more as the child.
     #[test]
+    #[cfg(target_os = "linux")]
     fn build_epoch_names_a_lake_parent_only() {
         let me = std::env::current_exe().unwrap();
         let this = "epoch_tests::build_epoch_names_a_lake_parent_only";
