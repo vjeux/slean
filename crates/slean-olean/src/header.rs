@@ -1,18 +1,20 @@
 //! The fixed header at the start of every compacted-region file (.olean, .olean.server,
 //! .olean.private, .ir.sig, .ir).
 //!
-//! Ported from `olean_header` in lean4 `src/library/module.cpp` (v4.36.0):
+//! Ported from `olean_header` in lean4 `src/library/module.cpp` (v4.36.0; v4.37.0's
+//! `OLEAN_VERSION` 4):
 //!
 //! ```text
 //! offset  size  field
 //!      0     5  "olean"
-//!      5     1  version: 2 (plain data) or 3 (`allowClosures`, with trailing sections)
+//!      5     1  version: 2 (plain data) or 3 (`allowClosures`, with trailing sections), up to
+//!               v4.36; 4 from v4.37 (always with the trailing sections, and its `Expr` hashes)
 //!      6     1  flags: bit 0 = bignums use GMP's encoding
 //!      7    33  Lean version string, NUL-padded (e.g. "4.36.0")
 //!     40    40  build githash, NUL-padded
 //!     80     8  base address the file was laid out for
 //!     88        v2: compacted data (a root pointer slot, then the objects)
-//!               v3: u64 data_size, then data_size bytes of compacted data, then
+//!               v3, v4: u64 data_size, then data_size bytes of compacted data, then
 //!                   u32 num_closure_offsets, that many u64 offsets, then the library table
 //! ```
 
@@ -48,7 +50,8 @@ impl Header {
             return Err(Error::NotOlean(path.to_path_buf()));
         }
         let version = bytes[5];
-        if version != 2 && version != 3 {
+        // Any release's file: the tools read the oleans of whichever toolchain they inspect.
+        if !(2..=4).contains(&version) {
             return Err(Error::Unsupported(
                 path.to_path_buf(),
                 format!("olean format version {version}"),

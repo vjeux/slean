@@ -147,7 +147,14 @@ pub unsafe fn read_file(path: &str, deps: Vec<RegionView>) -> Result<Loaded, Str
         return Err(format!("failed to read file '{path}', invalid header"));
     }
     let version = header[5];
-    if (version != 2 && version != 3) || header[6] != crate::FLAGS {
+    // Lean's `OLEAN_VERSION` check: v4.37 writes and reads only version 4 (length-prefixed, its
+    // `Expr` hashes); earlier releases version 2 (plain data) and version 3 (`allowClosures`).
+    let known = if slean_version::HAS_OLEAN_V4 {
+        version == 4
+    } else {
+        version == 2 || version == 3
+    };
+    if !known || header[6] != crate::FLAGS {
         return Err(format!("failed to read file '{path}', incompatible header"));
     }
     let base_addr = u64::from_le_bytes(header[80..88].try_into().unwrap()) as usize;
@@ -306,7 +313,8 @@ unsafe fn finish(
     let mut data_sz = size - HEADER_SIZE;
     let mut closure_offsets: Vec<usize> = Vec::new();
     let mut lib_relocs: Vec<(usize, isize)> = Vec::new();
-    if version == 3 {
+    // Versions 3 and 4 hold the data length-prefixed, then the closure and library tables.
+    if version >= 3 {
         let u32_at = |o: usize| {
             bytes
                 .get(o..o + 4)
