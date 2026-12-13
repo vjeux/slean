@@ -159,7 +159,7 @@ pub fn mk_module_data(
         const_names = const_names.push(to_constant_val(c).name().clone());
     }
     let header = crate::environment::header_ref(&env);
-    Ok(ModuleData::mk(
+    Ok(lean_types::compat::module_data_mk(
         header.is_module(),
         header.imports().clone(),
         const_names,
@@ -173,7 +173,7 @@ pub fn mk_module_data(
 pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
     let env = &env;
     let header = crate::environment::header_ref(env);
-    ModuleData::mk(
+    lean_types::compat::module_data_mk(
         header.is_module(),
         header.imports().clone(),
         LArray::new(),
@@ -889,13 +889,17 @@ pub fn olean_entries_uniform(a: Obj) -> OLeanEntries<Obj> {
 // ----- `finalizeImport` (Lean source: src/Lean/Environment.lean) -----
 
 lean_obj::import! {
+    /// `ST.Prim.mkRef`.
+    fn fi_mk_ref(v: Obj) -> Obj = "lean_st_mk_ref";
+}
+
+slean_version::if_lt_4_37! {
+lean_obj::import! {
     /// `importConstMaps moduleData extraConstNames publicData leakEnv` as an
     /// `Except (Nat × Name) maps` (slean-olean-abi's native maps): the error is the constant two
     /// modules define differently and the index of the module importing it second.
     fn fi_import_const_maps_checked(md: &Obj, extra: &Obj, public: &Obj, leak_env: u8) -> Obj =
         "slean_import_const_maps_checked";
-    /// `ST.Prim.mkRef`.
-    fn fi_mk_ref(v: Obj) -> Obj = "lean_st_mk_ref";
 }
 
 /// `const2ModIdx` as `finalizeImport`'s loop has built it when module `mod_idx` fails on
@@ -922,20 +926,68 @@ fn first_module_of(
         None => map,
     }
 }
+}
 
 /// `ST.Prim.mkRef v` (a fresh `IO.Ref`).
 pub(crate) fn mk_ref(v: Obj) -> Obj {
     fi_mk_ref(v)
 }
 
-/// `finalizeImport s imports opts trustLevel leakEnv loadExts level isModule loadIRSig`: the
-/// imported environment: its constant maps (slean's native `importConstMaps`; a constant two
-/// modules define differently fails the import with `throwAlreadyImported`'s error), the imported
-/// extension entries, then the extensions' finalization, the realization context last. Nothing
-/// here calls the compiled original (lean-patches' `SLEAN_IMPORT_CHECK=1` check of the native maps
-/// against Lean's runs in Lean's own `finalizeImport`, with this port switched off).
+/// `finalizeImport s imports opts trustLevel leakEnv loadExts level isModule loadIRSig`. v4.37
+/// rewrote it (the modules' prefix trees merged lazily, `checkImportConflicts`), so its port is
+/// held there (ports-compat) and the compiled original serves Rust callers too.
 #[allow(clippy::too_many_arguments)]
 pub fn finalize_import(
+    s: &ImportState,
+    imports: LArray<Import>,
+    opts: lean_types::lean::data::options::Options,
+    trust_level: u32,
+    leak_env: bool,
+    load_exts: bool,
+    level: OLeanLevel,
+    is_module: bool,
+    load_ir_sig: bool,
+) -> Result<LeanEnvironment, IoError> {
+    slean_version::if_else_ge_4_37!({
+        {
+            // spec 018 FR9: the module reads of the import (`SLEAN_DB_STATS`).
+            crate::db_import::import_done();
+            lean_calls::lean::environment::finalize_import(
+                s.clone(),
+                imports,
+                opts,
+                trust_level,
+                leak_env,
+                load_exts,
+                level as u8,
+                is_module,
+                load_ir_sig,
+            )
+        }
+    } else {
+        finalize_import_v436(
+            s,
+            imports,
+            opts,
+            trust_level,
+            leak_env,
+            load_exts,
+            level,
+            is_module,
+            load_ir_sig,
+        )
+    })
+}
+
+slean_version::if_lt_4_37! {
+/// `finalizeImport` up to v4.36: the imported environment: its constant maps (slean's native
+/// `importConstMaps`; a constant two modules define differently fails the import with
+/// `throwAlreadyImported`'s error), the imported extension entries, then the extensions'
+/// finalization, the realization context last. Nothing here calls the compiled original
+/// (lean-patches' `SLEAN_IMPORT_CHECK=1` check of the native maps against Lean's runs in Lean's
+/// own `finalizeImport`, with this port switched off).
+#[allow(clippy::too_many_arguments)]
+fn finalize_import_v436(
     s: &ImportState,
     imports: LArray<Import>,
     opts: lean_types::lean::data::options::Options,
@@ -1139,6 +1191,7 @@ pub fn finalize_import(
         r,
     );
     Ok(env.with_import_realization_ctx_q(LOption::some(ctx)))
+}
 }
 
 // ----- `importModules` (Lean source: src/Lean/Environment.lean) -----

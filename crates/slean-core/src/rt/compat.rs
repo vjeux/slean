@@ -304,11 +304,14 @@ pub fn local_context_erase(
 /// (spec 036 FR4).
 #[inline]
 pub fn core_ctx_option_flags(ctx: &lean_types::lean::core_m::Context) -> u16 {
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::core_m::ContextApi as _;
     slean_version::if_else_ge_4_36!({
         ctx.option_flags()
     } else {
-        super::imports::option_flags_of_options(ctx.to_cold().options())
+        {
+            use lean_types::lean::core_m::ColdApi as _;
+            super::imports::option_flags_of_options(ctx.to_cold().options())
+        }
     })
 }
 
@@ -318,11 +321,13 @@ pub fn core_ctx_option_flags(ctx: &lean_types::lean::core_m::Context) -> u16 {
 pub fn core_ctx_checked_options(
     ctx: &lean_types::lean::core_m::Context,
 ) -> lean_types::lean::data::options::Options {
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     slean_version::if_else_ge_4_36!({
         lean_calls::lean::core_m::checked_options(ctx)
     } else {
-        ctx.to_cold().options().clone()
+        {
+            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+            ctx.to_cold().options().clone()
+        }
     })
 }
 

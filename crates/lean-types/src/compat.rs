@@ -556,6 +556,42 @@ slean_version::if_else_ge_4_37!({
         crate::lean_std::data::hash_map::basic::HashMap<Name, lean_obj::Nat>;
 });
 
+/// Construct `Lean.ModuleData` from the fields every version has; v4.37's prefix trees
+/// (`constTrie?`, `extraConstTrie?`) are left at their default `none`, which
+/// `saveModuleDataParts`/`ModuleData.setupTries` fill in (spec 036 FR4).
+#[inline]
+pub fn module_data_mk(
+    is_module: bool,
+    imports: LArray<crate::lean::setup::Import>,
+    const_names: LArray<Name>,
+    constants: LArray<crate::lean::declaration::ConstantInfo>,
+    extra_const_names: LArray<Name>,
+    entries: LArray<crate::Prod<Name, LArray<Obj>>>,
+) -> crate::lean::environment::ModuleData {
+    use crate::lean::environment::{ModuleData, ModuleDataApi as _};
+    slean_version::if_else_ge_4_37!({
+        ModuleData::mk(
+            is_module,
+            imports,
+            const_names,
+            constants,
+            extra_const_names,
+            entries,
+            <crate::Option<_> as crate::containers::OptionApi<_>>::none(),
+            <crate::Option<_> as crate::containers::OptionApi<_>>::none(),
+        )
+    } else {
+        ModuleData::mk(
+            is_module,
+            imports,
+            const_names,
+            constants,
+            extra_const_names,
+            entries,
+        )
+    })
+}
+
 /// Construct `Lean.Kernel.Environment` (no `ext_gens`/`tracked_gen` in <= v4.35; v4.37's
 /// `ConstMap` constants and `importedExtraConsts` for `const2ModIdx`; spec 036 FR4).
 #[allow(clippy::too_many_arguments)]

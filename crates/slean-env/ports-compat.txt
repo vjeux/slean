@@ -1,3 +1,7 @@
+# v4.37-only declarations whose derived ports do not build yet (`Obj` is not an iterator in their glue): held, their compiled originals serve them (perf-elab-kernel)
+>=4.37 Lean.ScopedEnvExtension.addImportedGlobals = pending
+>=4.37 _private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.ScopedEnvExtension.addImportedGlobals.spec_0._redArg = pending
+>=4.37 _private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.ScopedEnvExtension.addImportedGlobals.spec_1._redArg = pending
 # Entry-point C-ABI trampolines for non-default Lean versions (spec 036 FR2, FR4).
 # Default v4.36.0 ignores this file; non-4.36 builds route arity-changed exports here so
 # all internal Rust callers keep one uniform version-neutral API.

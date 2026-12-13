@@ -1555,30 +1555,42 @@ pub fn is_safe_definition(env: LeanEnvironment, n: Name) -> bool {
 pub fn get_module_idx_q(env: &LeanEnvironment, m: &Name) -> LOption<Nat> {
     LOption::from_option(header_ref(env).module_name2_idx().get(m).cloned())
 }
-/// `ConstantVal.instantiateTypeLevelParams c ls`.
-pub fn constant_val_instantiate_type_level_params(c: ConstantVal, ls: List<Level>) -> Expr {
-    instantiate_val_type(&c, ls)
+/// `ConstantVal.instantiateTypeLevelParams c ls` (v4.37's compiled form borrows both).
+pub fn constant_val_instantiate_type_level_params(
+    c: impl std::borrow::Borrow<ConstantVal>,
+    ls: impl std::borrow::Borrow<List<Level>>,
+) -> Expr {
+    instantiate_val_type(c.borrow(), ls.borrow())
 }
-fn instantiate_val_type(c: &ConstantVal, ls: List<Level>) -> Expr {
-    lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
-        c.r#type(),
-        c.level_params().clone(),
-        ls,
-    )
+fn instantiate_val_type(c: &ConstantVal, ls: &List<Level>) -> Expr {
+    instantiate_level_params_call(c.r#type(), c.level_params(), ls)
+}
+/// `Expr.instantiateLevelParams e ps us` through Lean's compiled function, which borrows the
+/// lists from v4.37 (where it calls the native `lean_expr_instantiate_level_params`).
+pub fn instantiate_level_params_call(e: &Expr, ps: &List<Name>, us: &List<Level>) -> Expr {
+    use lean_calls::lean::util::instantiate_level_params::instantiate_level_params;
+    slean_version::if_else_ge_4_37!({
+        instantiate_level_params(e, ps, us)
+    } else {
+        instantiate_level_params(e, ps.clone(), us.clone())
+    })
 }
 /// `ConstantInfo.instantiateTypeLevelParams c ls`.
-pub fn instantiate_type_level_params(c: &ConstantInfo, ls: List<Level>) -> Expr {
-    instantiate_val_type(&decl::to_constant_val(c), ls)
+pub fn instantiate_type_level_params(
+    c: &ConstantInfo,
+    ls: impl std::borrow::Borrow<List<Level>>,
+) -> Expr {
+    instantiate_val_type(&decl::to_constant_val(c), ls.borrow())
 }
 /// `ConstantInfo.instantiateValueLevelParams! c ls allowOpaque`: no value panics in `value!`.
 pub fn instantiate_value_level_params_bang(
     c: &ConstantInfo,
-    ls: List<Level>,
+    ls: impl std::borrow::Borrow<List<Level>>,
     allow_opaque: bool,
 ) -> Expr {
     let v = decl::value_bang(c, allow_opaque);
-    let ps = decl::to_constant_val(c).level_params().clone();
-    lean_calls::lean::util::instantiate_level_params::instantiate_level_params(&v, ps, ls)
+    let cv = decl::to_constant_val(c);
+    instantiate_level_params_call(&v, cv.level_params(), ls.borrow())
 }
 
 // ----- Definition heights -----
@@ -3721,17 +3733,23 @@ lean_obj::global! {
 }
 
 /// `realizeConst`'s `_lam_0`: `replayConsts.replayKernel skipExisting oldKEnv newKEnv exts
-/// newPrivateConsts kenv`.
+/// newPrivateConsts kenv`. (v4.37 rewrote `realizeConst`, whose ports are held there by
+/// ports-compat; v4.37's `replayKernel` also takes `doCheck`, given its default here so the held
+/// port still compiles.)
 pub fn rc_lam_0(skip: u8, old: &Obj, exts: &Obj, new_priv: Obj, kenv: Obj, new: &Obj) -> Obj {
-    lean_calls::lean::environment::replay_kernel(
-        skip != 0,
+    let (old, new) = (
         KernelEnvironment::cast_ref(old),
         KernelEnvironment::cast_ref(new),
-        LArray::cast_ref(exts),
-        List::from_obj(new_priv),
-        KernelEnvironment::from_obj(kenv),
-    )
-    .into_obj()
+    );
+    let (exts, new_priv) = (LArray::cast_ref(exts), List::from_obj(new_priv));
+    let kenv = KernelEnvironment::from_obj(kenv);
+    slean_version::if_else_ge_4_37!({
+        lean_calls::lean::environment::replay_kernel(skip != 0, old, new, exts, new_priv, kenv, true)
+            .into_obj()
+    } else {
+        lean_calls::lean::environment::replay_kernel(skip != 0, old, new, exts, new_priv, kenv)
+            .into_obj()
+    })
 }
 /// `_lam_1`: `newChecked.map fun newKEnv => replayKernel ..` (given the old kernel environment).
 pub fn rc_lam_1(

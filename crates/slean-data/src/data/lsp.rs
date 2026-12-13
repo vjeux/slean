@@ -633,7 +633,10 @@ pub fn from_json_decl_info(_inhabited: &lean_obj::Obj, j: lean_obj::Obj) -> lean
 
 /// `Lean.Lsp.RefIdent.toJson id`: up to v4.36 `toJson (toJsonRepr id)`; v4.37's compact
 /// `[kind, moduleName, name]` (`.arr #[(0 : Nat), m, n]` for a constant, `1` for a free variable).
-pub fn ref_ident_to_json(id: RefIdent) -> lean_types::lean::data::json::basic::Json {
+pub fn ref_ident_to_json(
+    id: impl std::borrow::Borrow<RefIdent>,
+) -> lean_types::lean::data::json::basic::Json {
+    let id = id.borrow();
     slean_version::if_else_ge_4_37!({
         {
             use lean_types::lean::data::json::basic::{Json, JsonApi as _};
@@ -658,7 +661,7 @@ pub fn ref_ident_to_json(id: RefIdent) -> lean_types::lean::data::json::basic::J
                 .clone();
             Value::from_obj(
                 lean_obj::closure::Closure::from_obj(inst.into_obj())
-                    .apply1(ref_ident_to_json_repr(id).into_obj()),
+                    .apply1(ref_ident_to_json_repr(id.clone()).into_obj()),
             )
         }
     })
@@ -1927,7 +1930,7 @@ pub fn ref_ident_inst_from_json() -> lean_obj::Obj {
 }
 /// `Lean.Lsp.RefIdent.instToJson`: `⟨toJson⟩`.
 pub fn ref_ident_inst_to_json() -> lean_obj::Obj {
-    closure1(|i| ref_ident_to_json(Value::from_obj(i)).into_obj())
+    closure1(|i| ref_ident_to_json(RefIdent::from_obj(i)).into_obj())
 }
 
 /// `Lean.Lsp.instLTPosition`: `ltOfOrd` (a proposition: erased).

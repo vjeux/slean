@@ -3,6 +3,7 @@
 //! `DeclNameGenerator.mkUniqueName`. The checks run on every step (`checkSystem`,
 //! `checkInterrupted`, the option flags) stay compiled: their bodies are a few instructions.
 
+use crate::environment::instantiate_level_params_call;
 use crate::environment::{contains_on_branch, set_exporting};
 use lean_calls::init::meta::defs::append_index_after;
 use lean_calls::init::prelude::{
@@ -10,7 +11,6 @@ use lean_calls::init::prelude::{
 };
 use lean_calls::lean::modifiers::mk_private_name;
 use lean_calls::lean::private_name::{is_private_name, private_to_user_name};
-use lean_calls::lean::util::instantiate_level_params::instantiate_level_params;
 use lean_containers::name::quick_cmp;
 use lean_containers::{PersistentHashMapExt, TreeSetExt};
 use lean_obj::{LArray, Nat, Obj};
@@ -207,7 +207,7 @@ pub fn instantiate_type_level_params(
     if let Some(r) = m.with_state(|s| cached(s.cache().inst_level_type(), c.name(), &us)) {
         return Ok(r);
     }
-    let r = instantiate_level_params(c.r#type(), c.level_params().clone(), us.clone());
+    let r = instantiate_level_params_call(c.r#type(), c.level_params(), &us);
     let entry = Prod::new(us, r.clone());
     // spec 016 FR49: the cache and its map updated in place
     m.state().update(|s| {
@@ -242,7 +242,7 @@ pub fn instantiate_value_level_params(
         return slean_core::rt::monad_env::throw_error(m, msg);
     };
     let lps = slean_data::vocab::declaration::level_params(c);
-    let r = instantiate_level_params(&v, lps, us.clone());
+    let r = instantiate_level_params_call(&v, &lps, &us);
     let entry = Prod::new(us, r.clone());
     m.state().update(|s| {
         s.update_cache(|cache| cache.update_inst_level_value(|t| t.insert(name.clone(), entry)))
@@ -1193,7 +1193,7 @@ pub fn do_compile(
     decls: LArray<Name>,
     log_errors: bool,
 ) -> Result<Obj, Exception> {
-    use lean_containers::SMapExt;
+    use lean_containers::const_map::ConstMapExt as _;
     use lean_types::lean::core_m::StateApi;
     let env = m.with_state(|s| s.env().clone());
     if !decls.is_empty() {
