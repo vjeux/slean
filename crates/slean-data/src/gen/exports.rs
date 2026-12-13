@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: be0e5350f7a240f2
+//! ports.txt fingerprint: 9e75598e8d0d3a12
 
 lean_obj::export! {
     module lean = "Lean";
@@ -16641,7 +16641,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_System_IO, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Control_Do, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_List_Monadic, runtime_initialize_Init_Data_Option_BasicAux, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_Data_String_Length] meta [];
     forward [
-        l_Lean_forEachModuleInDir___redArg(O, O, O, O) -> O; // Lean.forEachModuleInDir._redArg def (Object, TObject, Object, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_searchPathRef, l___private_Lean_Util_Path_0__Lean_oleanRootCacheRef];
@@ -16726,6 +16725,32 @@ lean_obj::export! {
     port "_private.Lean.Util.Path.0.Lean.initFn._@.Lean.Util.Path.182869876._hygCtx._hyg.2" = crate::util::path::init_fn_olean_root_cache_ref {
         fn l___private_Lean_Util_Path_0__Lean_initFn_00___x40_Lean_Util_Path_182869876____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
         boxed l___private_Lean_Util_Path_0__Lean_initFn_00___x40_Lean_Util_Path_182869876____hygCtx___hyg_2____boxed;
+    }
+    port "Lean.forEachModuleInDir._redArg" = crate::gen_constants::d_l_lean_foreachmoduleindir_redarg {
+        fn l_Lean_forEachModuleInDir___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.forEachModuleInDir._redArg._lam_6" = crate::gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_6 {
+        fn l_Lean_forEachModuleInDir___redArg___lam__6(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.forEachModuleInDir._redArg._lam_5" = crate::gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_5 {
+        fn l_Lean_forEachModuleInDir___redArg___lam__5(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: _ O, x11: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.forEachModuleInDir._redArg._lam_4" = crate::gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_4 {
+        fn l_Lean_forEachModuleInDir___redArg___lam__4(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: lean_obj::Obj, x11: u8) -> lean_obj::Obj;
+        boxed l_Lean_forEachModuleInDir___redArg___lam__4___boxed;
+    }
+    port "Lean.forEachModuleInDir._redArg._lam_2" = crate::gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_2 {
+        fn l_Lean_forEachModuleInDir___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.forEachModuleInDir._redArg._lam_3" = crate::gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_3 {
+        fn l_Lean_forEachModuleInDir___redArg___lam__3(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_forEachModuleInDir___redArg___lam__3___boxed;
+    }
+    port "Lean.forEachModuleInDir._redArg._lam_1" = crate::gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_1 {
+        fn l_Lean_forEachModuleInDir___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.forEachModuleInDir._redArg._lam_0" = crate::gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_0 {
+        fn l_Lean_forEachModuleInDir___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 

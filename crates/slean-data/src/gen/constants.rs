@@ -3,6 +3,8 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
+    fn f_l_instbeqoption_beq_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> u8 = "l_instBEqOption_beq___redArg";
+    fn f_l_io_fs_direntry_path(a0: lean_obj::Obj) -> lean_obj::Obj = "l_IO_FS_DirEntry_path";
     fn f_l_lean_addmessagecontextpartial_at_00lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00lean_mkconstwithlevelparams_at_00lean_elab_addconstinfo_at_00lean_elab_postprocesstraces_elabstoretraceas_spec_3_spec_5_spec_6_spec_9_spec_12_spec_14_spec_16_spec_18_spec_19_redarg(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_addMessageContextPartial___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18_spec__19___redArg";
     fn f_l_lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00lean_mkconstwithlevelparams_at_00lean_elab_addconstinfo_at_00lean_elab_postprocesstraces_elabstoretraceas_spec_3_spec_5_spec_6_spec_9_spec_12_spec_14_spec_16_spec_18_spec_20_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18_spec__20___redArg";
     fn f_l_lean_elab_command_getref_redarg(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_Command_getRef___redArg";
@@ -10,6 +12,7 @@ lean_obj::import! {
     fn f_l_lean_environment_setrecordingdeps(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Environment_setRecordingDeps";
     fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
     fn f_l_lean_expr_hassyntheticsorry(a0: &lean_obj::Obj) -> u8 = "l_Lean_Expr_hasSyntheticSorry";
+    fn f_l_lean_foreachmoduleindir_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_forEachModuleInDir___redArg";
     fn f_l_lean_html_syntax_contentwith(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Html_Syntax_contentWith";
     fn f_l_lean_html_syntax_elementwith(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Html_Syntax_elementWith";
     fn f_l_lean_html_syntax_interp(a0: u8) -> lean_obj::Obj = "l_Lean_Html_Syntax_interp";
@@ -23,10 +26,12 @@ lean_obj::import! {
     fn f_l_lean_messagedata_ofsyntax(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_MessageData_ofSyntax";
     fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
     fn f_l_lean_mkconst(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkConst";
+    fn f_l_lean_name_append(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_append";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
     fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    fn f_l_lean_name_str_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_str___override";
     fn f_l_lean_option_get_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00lean_mkconstwithlevelparams_at_00lean_elab_addconstinfo_at_00lean_elab_postprocesstraces_elabstoretraceas_spec_3_spec_5_spec_6_spec_9_spec_12_spec_14_spec_16_spec_18_spec_20_spec_21(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l_Lean_Option_get___at___00Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18_spec__20_spec__21";
     fn f_l_lean_parser_andthen(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_andthen";
     fn f_l_lean_parser_leadingnode(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_leadingNode";
@@ -50,19 +55,32 @@ lean_obj::import! {
     fn f_l_lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00lean_mkconstwithlevelparams_at_00lean_elab_addconstinfo_at_00lean_elab_postprocesstraces_elabstoretraceas_spec_3_spec_5_spec_6_spec_9_spec_12_spec_14_spec_16_spec_18_redarg(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18___redArg";
     fn f_l_list_foldl_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00lean_mkconstwithlevelparams_at_00lean_elab_addconstinfo_at_00lean_elab_postprocesstraces_elabstoretraceas_spec_3_spec_5_spec_6_spec_9_spec_12_spec_14_spec_16_spec_18_spec_20_spec_22(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18_spec__20_spec__22";
     fn f_l_list_head_x21_redarg(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_List_head_x21___redArg";
+    fn f_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: usize, a7: usize, a8: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop";
     fn f_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_syntax_replacem_at_00lean_syntax_updateleading_spec_0_spec_0(a0: usize, a1: usize, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Syntax_replaceM___at___00Lean_Syntax_updateLeading_spec__0_spec__0";
     fn f_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany";
     fn f_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertaux_traverse_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_assignexp_spec_0_spec_0_spec_2_redarg(a0: usize, a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0_spec__0_spec__2___redArg";
     fn f_l_private_lean_syntax_0_lean_syntax_choosenicetrailstop(a0: &lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Syntax_0__Lean_Syntax_chooseNiceTrailStop";
     fn f_l_private_lean_syntax_0_lean_syntax_updateinfo(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Syntax_0__Lean_Syntax_updateInfo";
     fn f_l_std_dtreemap_internal_impl_const_get_x3f_at_00lean_namemap_find_x3f_spec_0_redarg(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Lean_NameMap_find_x3f_spec__0___redArg";
+    fn f_l_system_filepath_extension(a0: lean_obj::Obj) -> lean_obj::Obj = "l_System_FilePath_extension";
+    fn f_l_system_filepath_isdir(a0: &lean_obj::Obj) -> u8 = "l_System_FilePath_isDir";
+    fn f_l_system_filepath_withextension(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_System_FilePath_withExtension";
     fn f_lean_st_ref_get(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_get";
     pap fn p_l_function_comp_5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Function_comp" / 6;
+    pap fn p_l_instbeqofdecidableeq_redarg_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_instBEqOfDecidableEq___redArg___lam__0___boxed" / 3;
+    pap fn p_l_instdecidableeqstring_boxed_0() -> lean_obj::closure::Closure = "l_instDecidableEqString___boxed" / 2;
     pap fn p_l_instordnat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instOrdNat___lam__0___boxed" / 2;
     pap fn p_l_insttostringprod_redarg_lam_0_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_instToStringProd___redArg___lam__0" / 3;
     pap fn p_l_lean_binderinfo_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_BinderInfo_hash___boxed" / 1;
     pap fn p_l_lean_datavalue_str_0() -> lean_obj::closure::Closure = "l_Lean_DataValue_str" / 1;
     pap fn p_l_lean_expr_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Expr_hash___boxed" / 1;
+    pap fn p_l_lean_foreachmoduleindir_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_forEachModuleInDir___redArg___lam__0" / 2;
+    pap fn p_l_lean_foreachmoduleindir_redarg_lam_1_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_forEachModuleInDir___redArg___lam__1" / 3;
+    pap fn p_l_lean_foreachmoduleindir_redarg_lam_2_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_forEachModuleInDir___redArg___lam__2" / 3;
+    pap fn p_l_lean_foreachmoduleindir_redarg_lam_3_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_forEachModuleInDir___redArg___lam__3___boxed" / 2;
+    pap fn p_l_lean_foreachmoduleindir_redarg_lam_4_boxed_11(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: lean_obj::Obj, a8: lean_obj::Obj, a9: lean_obj::Obj, a10: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_forEachModuleInDir___redArg___lam__4___boxed" / 12;
+    pap fn p_l_lean_foreachmoduleindir_redarg_lam_5_9(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: lean_obj::Obj, a8: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_forEachModuleInDir___redArg___lam__5" / 12;
+    pap fn p_l_lean_foreachmoduleindir_redarg_lam_6_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_forEachModuleInDir___redArg___lam__6" / 8;
     pap fn p_l_lean_formatkvmap_0() -> lean_obj::closure::Closure = "l_Lean_formatKVMap" / 1;
     pap fn p_l_lean_html_syntax_tagname_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_tagName___lam__0___boxed" / 1;
     pap fn p_l_lean_html_syntax_text_lam_2_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_text___lam__2" / 3;
@@ -129,6 +147,7 @@ lean_obj::import! {
     pap fn p_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_lam_1_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__1___boxed" / 1;
     pap fn p_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_lam_2_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__2___boxed" / 1;
     pap fn p_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_tagName_isTagNameChar___boxed" / 1;
+    pap fn p_l_system_filepath_readdir_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_System_FilePath_readDir___boxed" / 2;
     pap fn p_l_uint64_deceq_boxed_0() -> lean_obj::closure::Closure = "l_UInt64_decEq___boxed" / 2;
 }
 
@@ -858,6 +877,38 @@ pub fn c_l_lean_firefox_categories_closed_8() -> lean_obj::Obj {
 pub fn c_l_lean_firefox_categories_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("block")));
+    V.get().clone()
+}
+
+/// `Lean.forEachModuleInDir._redArg._closed_0`
+pub fn c_l_lean_foreachmoduleindir_redarg_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Value::into_obj(p_l_instdecidableeqstring_boxed_0());
+        lean_obj::Value::into_obj(p_l_instbeqofdecidableeq_redarg_lam_0_boxed_1(x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `Lean.forEachModuleInDir._redArg._lam_4._closed_0`
+pub fn c_l_lean_foreachmoduleindir_redarg_lam_4_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("lean")));
+    V.get().clone()
+}
+
+/// `Lean.forEachModuleInDir._redArg._lam_4._closed_1`
+pub fn c_l_lean_foreachmoduleindir_redarg_lam_4_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_foreachmoduleindir_redarg_lam_4_closed_0();
+        lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.forEachModuleInDir._redArg._lam_4._closed_2`
+pub fn c_l_lean_foreachmoduleindir_redarg_lam_4_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("")));
     V.get().clone()
 }
 
@@ -6014,6 +6065,299 @@ pub fn d_l_lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_throwerrorat_a
         }
         _ => unreachable!("a case with no alternative for its value"),
     }
+}
+
+/// `Lean.forEachModuleInDir._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_foreachmoduleindir_redarg(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let x_5 = x_1.ctor().expect("a constructor object").field(0).clone();
+    let x_6 = x_1.ctor().expect("a constructor object").field(1).clone();
+    let x_7 = x_5.ctor().expect("a constructor object").field(1).clone();
+    let x_8 = c_l_lean_foreachmoduleindir_redarg_closed_0();
+    let x_9 = lean_obj::Value::into_obj(p_l_system_filepath_readdir_boxed_1(x_3.clone()));
+    let x_10 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2)
+        .apply2(lean_obj::Obj::boxed(0), x_9.clone());
+    let x_11 = lean_obj::Value::into_obj(p_l_lean_foreachmoduleindir_redarg_lam_0_1(x_7.clone()));
+    let x_12 = lean_obj::Value::into_obj(p_l_lean_foreachmoduleindir_redarg_lam_6_7(
+        x_7.clone(),
+        x_8.clone(),
+        x_4.clone(),
+        x_6.clone(),
+        x_1.clone(),
+        x_2.clone(),
+        x_11.clone(),
+    ));
+    let x_13 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply4(
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_10.clone(),
+        x_12.clone(),
+    );
+    return x_13;
+}
+
+/// `Lean.forEachModuleInDir._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_foreachmoduleindir_redarg_lam_0(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut _x_2 = p_2;
+    let mut x_3 = lean_obj::Obj::boxed(0);
+    let x_4 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1)
+        .apply2(lean_obj::Obj::boxed(0), x_3.clone());
+    return x_4;
+}
+
+/// `Lean.forEachModuleInDir._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_foreachmoduleindir_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut _x_3 = p_3;
+    let mut x_4 = lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish();
+    let x_5 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2)
+        .apply2(lean_obj::Obj::boxed(0), x_4.clone());
+    return x_5;
+}
+
+/// `Lean.forEachModuleInDir._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_foreachmoduleindir_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let x_4 = f_l_lean_name_append(x_1.clone(), x_3.clone());
+    let x_5 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2).apply1(x_4.clone());
+    return x_5;
+}
+
+/// `Lean.forEachModuleInDir._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_foreachmoduleindir_redarg_lam_3(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let mut _x_2 = lean_obj::Obj::boxed(0);
+    let x_3 = f_l_system_filepath_isdir(&x_1);
+    let x_4 = lean_obj::Obj::boxed(x_3 as usize);
+    let mut x_5 = lean_obj::Obj::new_ctor(0, [x_4.clone()], 0).finish();
+    return x_5;
+}
+
+/// `Lean.forEachModuleInDir._redArg._lam_4` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_foreachmoduleindir_redarg_lam_4(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+    p_7: lean_obj::Obj,
+    p_8: lean_obj::Obj,
+    p_9: lean_obj::Obj,
+    p_10: lean_obj::Obj,
+    p_11: lean_obj::Obj,
+    p_12: u8,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    let mut x_9 = p_9;
+    let mut x_10 = p_10;
+    let mut x_11 = p_11;
+    let mut x_12 = p_12;
+    match x_12 {
+        0 => {
+            let x_13 = f_l_system_filepath_extension(x_1.clone());
+            let x_14 = c_l_lean_foreachmoduleindir_redarg_lam_4_closed_1();
+            let x_15 = f_l_instbeqoption_beq_redarg(x_2.clone(), x_13.clone(), x_14.clone());
+            match x_15 {
+                0 => {
+                    let mut x_16 = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
+                    let x_17 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4)
+                        .apply2(lean_obj::Obj::boxed(0), x_16.clone());
+                    return x_17;
+                }
+                1 => {
+                    let x_18 = x_5.ctor().expect("a constructor object").field(1).clone();
+                    let x_19 = c_l_lean_foreachmoduleindir_redarg_lam_4_closed_2();
+                    let x_20 = f_l_system_filepath_withextension(x_18.clone(), &x_19);
+                    let mut x_21 = lean_obj::Obj::boxed(0);
+                    let x_22 = f_l_lean_name_str_override(x_21.clone(), x_20.clone());
+                    let x_23 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6)
+                        .apply1(x_22.clone());
+                    let x_24 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_7)
+                        .apply4(
+                            lean_obj::Obj::boxed(0),
+                            lean_obj::Obj::boxed(0),
+                            x_23.clone(),
+                            x_8.clone(),
+                        );
+                    return x_24;
+                }
+                _ => unreachable!("a case with no alternative for its value"),
+            }
+        }
+        1 => {
+            let x_25 = x_5.ctor().expect("a constructor object").field(1).clone();
+            let mut x_26 = lean_obj::Obj::boxed(0);
+            let x_27 = f_l_lean_name_str_override(x_26.clone(), x_25.clone());
+            let x_28 = lean_obj::Value::into_obj(p_l_lean_foreachmoduleindir_redarg_lam_2_2(
+                x_27.clone(),
+                x_6.clone(),
+            ));
+            let x_29 = f_l_lean_foreachmoduleindir_redarg(
+                x_9.clone(),
+                x_10.clone(),
+                x_1.clone(),
+                x_28.clone(),
+            );
+            let x_30 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_7).apply4(
+                lean_obj::Obj::boxed(0),
+                lean_obj::Obj::boxed(0),
+                x_29.clone(),
+                x_11.clone(),
+            );
+            return x_30;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.forEachModuleInDir._redArg._lam_5` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_foreachmoduleindir_redarg_lam_5(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+    p_7: lean_obj::Obj,
+    p_8: lean_obj::Obj,
+    p_9: lean_obj::Obj,
+    p_10: lean_obj::Obj,
+    p_12: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    let mut x_9 = p_9;
+    let mut x_10 = p_10;
+    let mut _x_11 = lean_obj::Obj::boxed(0);
+    let mut _x_12 = p_12;
+    let x_13 = f_l_io_fs_direntry_path(x_10.clone());
+    let x_14 = lean_obj::Value::into_obj(p_l_lean_foreachmoduleindir_redarg_lam_3_boxed_1(
+        x_13.clone(),
+    ));
+    let x_15 = lean_obj::Value::into_obj(p_l_lean_foreachmoduleindir_redarg_lam_4_boxed_11(
+        x_13.clone(),
+        x_1.clone(),
+        x_2.clone(),
+        x_3.clone(),
+        x_10.clone(),
+        x_4.clone(),
+        x_5.clone(),
+        x_6.clone(),
+        x_7.clone(),
+        x_8.clone(),
+        x_9.clone(),
+    ));
+    let x_16 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_8)
+        .apply2(lean_obj::Obj::boxed(0), x_14.clone());
+    let x_17 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_5).apply4(
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_16.clone(),
+        x_15.clone(),
+    );
+    return x_17;
+}
+
+/// `Lean.forEachModuleInDir._redArg._lam_6` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_foreachmoduleindir_redarg_lam_6(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+    p_7: lean_obj::Obj,
+    p_8: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    let mut x_9 = lean_obj::Obj::boxed(0);
+    let x_10 = lean_obj::Value::into_obj(p_l_lean_foreachmoduleindir_redarg_lam_1_2(
+        x_9.clone(),
+        x_1.clone(),
+    ));
+    let x_11 = lean_obj::Value::into_obj(p_l_lean_foreachmoduleindir_redarg_lam_5_9(
+        x_2.clone(),
+        x_9.clone(),
+        x_1.clone(),
+        x_3.clone(),
+        x_4.clone(),
+        x_10.clone(),
+        x_5.clone(),
+        x_6.clone(),
+        x_10.clone(),
+    ));
+    let x_12 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_8).len();
+    let x_13 = 0usize;
+    let x_14 = f_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop(
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_5.clone(),
+        x_8.clone(),
+        x_11.clone(),
+        x_12,
+        x_13,
+        x_9.clone(),
+    );
+    let x_15 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4).apply4(
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_14.clone(),
+        x_7.clone(),
+    );
+    return x_15;
 }
 
 /// `Lean.instExceptToTraceResult._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)

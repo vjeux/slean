@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 541804e21cae6087
+//! ports.txt fingerprint: a66952ccf20bebd3
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -1178,7 +1178,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Lean_Compiler_IR_CompilerM] meta [];
     forward [
-        l_Lean_IR_mkVarJPMaps(O) -> O; // Lean.IR.mkVarJPMaps def (Object) : Object
     ];
     aliases [];
     globals [];
@@ -1195,6 +1194,9 @@ lean_obj::export! {
     port "Lean.IR.collectUsedDecls" = crate::compiler::ir::emit_util::collect_used_decls {
         fn l_Lean_IR_collectUsedDecls(x0: &lean_types::lean::environment::LeanEnvironment, x1: lean_types::List<lean_types::lean::compiler::ir::basic::Decl>) -> lean_obj::LArray<lean_types::init::prelude::Name>;
         boxed l_Lean_IR_collectUsedDecls___boxed;
+    }
+    port "Lean.IR.mkVarJPMaps" = crate::compiler::ir::emit_util::mk_var_jp_maps {
+        fn l_Lean_IR_mkVarJPMaps(x0: lean_types::lean::compiler::ir::basic::Decl) -> lean_types::Prod<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::compiler::ir::basic::VarId, lean_types::lean::compiler::ir::basic::IRType>, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::compiler::ir::basic::JoinPointId, lean_obj::LArray<lean_types::lean::compiler::ir::basic::Param>>>;
     }
 }
 
@@ -2843,7 +2845,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Environment, runtime_initialize_Lean_Compiler_NameMangling] meta [];
     forward [
-        l_Lean_ModuleEnvExtension_getStateByIdx_x3f___redArg(O, O, O, O) -> O; // Lean.ModuleEnvExtension.getStateByIdx?._redArg def (TObject, @& Object, @& Object, @& TObject) : TObject
     ];
     aliases [];
     globals [l___private_Lean_Compiler_ModPkgExt_0__Lean_modPkgExt];
@@ -2865,6 +2866,11 @@ lean_obj::export! {
     port "Lean.Environment.getModulePackageByIdx?" = crate::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q {
         fn l_Lean_Environment_getModulePackageByIdx_x3f(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_obj::Nat) -> lean_types::Option<lean_obj::LString>;
         boxed l_Lean_Environment_getModulePackageByIdx_x3f___boxed;
+    }
+    port "Lean.ModuleEnvExtension.getStateByIdx?" = crate::compiler::mod_pkg_ext::module_env_extension_get_state_by_idx_q {
+        fn l_Lean_ModuleEnvExtension_getStateByIdx_x3f(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_obj::Obj, x3: &lean_types::lean::environment::LeanEnvironment, x4: &lean_obj::Nat) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Lean_ModuleEnvExtension_getStateByIdx_x3f___boxed;
+        red_arg l_Lean_ModuleEnvExtension_getStateByIdx_x3f___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed) boxed l_Lean_ModuleEnvExtension_getStateByIdx_x3f___redArg___boxed;
     }
     port "Lean.Environment.getModulePackage?" = crate::compiler::mod_pkg_ext::environment_get_module_package_q {
         fn l_Lean_Environment_getModulePackage_x3f(x0: lean_types::lean::environment::LeanEnvironment) -> lean_types::Option<lean_obj::LString>;

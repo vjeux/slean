@@ -3071,7 +3071,6 @@ _private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.3464325698._hygCtx
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprSSet
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprSSet._redArg
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.forEachModuleInDir
-# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.forEachModuleInDir._redArg
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Elab.PostprocessTraces.elabPostprocessStoredTraces
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Elab.PostprocessTraces.elabStoreTraceAs
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.StoredTrace.postprocess
@@ -3356,6 +3355,14 @@ Lean.instToJsonLeanOptionValue = gen_constants::c_l_lean_insttojsonleanoptionval
 Lean.instToJsonLeanOptions = gen_constants::c_l_lean_insttojsonleanoptions
 Lean.instValueLeanOptionValue = gen_constants::c_l_lean_instvalueleanoptionvalue
 Lean.instEmptyCollectionLeanOptions = gen_constants::c_l_lean_instemptycollectionleanoptions
+Lean.forEachModuleInDir._redArg = gen_constants::d_l_lean_foreachmoduleindir_redarg
+Lean.forEachModuleInDir._redArg._lam_6 = gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_6
+Lean.forEachModuleInDir._redArg._lam_5 = gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_5
+Lean.forEachModuleInDir._redArg._lam_4 = gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_4
+Lean.forEachModuleInDir._redArg._lam_2 = gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_2
+Lean.forEachModuleInDir._redArg._lam_3 = gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_3
+Lean.forEachModuleInDir._redArg._lam_1 = gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_1
+Lean.forEachModuleInDir._redArg._lam_0 = gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_0
 Lean.Firefox.categories = gen_constants::c_l_lean_firefox_categories
 Lean.MonadTrace.getInheritedTraceOptions._autoParam = gen_constants::c_l_lean_monadtrace_getinheritedtraceoptions_autoparam
 Lean.registerTraceClass._auto_1 = gen_constants::c_l_lean_registertraceclass_auto_1
