@@ -102,7 +102,8 @@ pub fn skip_if_unchanged(e: &Expr, result: SResult) -> SResult {
 /// `mkBitVecLit a`: `BitVec.ofNat n a`, or `OfNat.ofNat (BitVec n) a` when
 /// `bitVecOfNat` is off.
 fn mk_bitvec_lit(d: &mut SimpM<'_>, cfg: &Cfg, n: &Nat, a: &Nat) -> Res<Expr> {
-    if cfg.bit_vec_of_nat() {
+    let bv_of_nat = slean_version::if_else_ge_4_36!({ cfg.bit_vec_of_nat() } else { { let _ = cfg; false } });
+    if bv_of_nat {
         return share(sym(d), to_expr(&Val::BitVec(n.clone(), a.clone())));
     }
     let n_e = mk_nat_lit(n.clone());
@@ -1649,14 +1650,15 @@ fn eval_bv_of_nat(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -> Res<SResu
     let Some(av) = get_nat_value(a) else {
         return Ok(rfl());
     };
-    if get_nat_value(n).is_some() && cfg.bit_vec_of_nat() {
+    let bv_of_nat = slean_version::if_else_ge_4_36!({ cfg.bit_vec_of_nat() } else { false });
+    if get_nat_value(n).is_some() && bv_of_nat {
         return Ok(rfl());
     }
     if let Some(nv) = eval_nat(d, n)? {
         let v = bvn(lean_calls::init::prelude::bit_vec_of_nat(&nv, &av));
         return step_bv(d, cfg, &nv, &v);
     }
-    if cfg.bit_vec_of_nat() {
+    if bv_of_nat {
         return Ok(rfl());
     }
     let v = mk_raw_nat_lit(av);
@@ -1689,8 +1691,19 @@ pub fn entry_eval_ground_core_red(
 ) -> Res<lean_obj::Obj> {
     use lean_types::lean::meta::sym::simp::simp_m::{Config, Methods};
     let config = <EvalStepConfig as lean_obj::Value>::cast_ref(config);
-    let methods =
-        Methods::from_obj(crate::gen_constants::c_l_lean_meta_sym_simp_instinhabitedmethods());
+    let methods = slean_version::if_else_ge_4_36!({
+        Methods::from_obj(crate::gen_constants::c_l_lean_meta_sym_simp_instinhabitedmethods())
+    } else {
+        {
+            use lean_obj::Value as _;
+            use lean_types::lean::meta::sym::simp::simp_m::MethodsApi as _;
+            let noop = lean_obj::closure::Closure::from_monadic_fn::<
+                lean_types::monad::SimpFamily,
+            >(1, |_, _| Ok(rfl().into_obj()))
+            .into_obj();
+            Methods::mk(noop.clone(), noop)
+        }
+    });
     let simp_config = Config::mk(Nat::from_u64(100_000), Nat::from_u64(2));
     crate::simp::simp_m::simp_m_run_prime(s, &methods, simp_config, |d| {
         eval_ground_core(d, config, Expr::from_obj(e))

@@ -62,7 +62,7 @@ pub fn register_eqns_info(
         .collect();
     slean_meta::imports::meta_modify_env(m, move |env| {
         infos.into_iter().fold(env, |env, (n, info)| {
-            lean_calls::lean::env_extension::insert(ext.clone(), env, n, info, false)
+            slean_core::rt::compat::map_ext_insert(ext.clone(), env, n, info, false)
         })
     });
     Ok(())

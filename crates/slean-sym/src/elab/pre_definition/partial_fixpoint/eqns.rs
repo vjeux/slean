@@ -335,23 +335,39 @@ pub fn register_eqns_info(
         .map(|p| {
             (
                 p.decl_name().clone(),
-                <PfEqnInfo as lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfoApi>::mk(
-                    p.decl_name().clone(),
-                    p.level_params().clone(),
-                    p.r#type().clone(),
-                    p.value().clone(),
-                    decl_names.clone(),
-                    decl_name_non_rec.clone(),
-                    fpp.clone(),
-                    fixpoint_type.clone(),
-                    fix_eq.clone(),
-                ),
+                slean_version::if_else_ge_4_36!({
+                    <PfEqnInfo as lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfoApi>::mk(
+                        p.decl_name().clone(),
+                        p.level_params().clone(),
+                        p.r#type().clone(),
+                        p.value().clone(),
+                        decl_names.clone(),
+                        decl_name_non_rec.clone(),
+                        fpp.clone(),
+                        fixpoint_type.clone(),
+                        fix_eq.clone(),
+                    )
+                } else {
+                    {
+                        let _ = &fix_eq;
+                        <PfEqnInfo as lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfoApi>::mk(
+                            p.decl_name().clone(),
+                            p.level_params().clone(),
+                            p.r#type().clone(),
+                            p.value().clone(),
+                            decl_names.clone(),
+                            decl_name_non_rec.clone(),
+                            fpp.clone(),
+                            fixpoint_type.clone(),
+                        )
+                    }
+                }),
             )
         })
         .collect();
     slean_meta::imports::meta_modify_env(m, move |env| {
         infos.into_iter().fold(env, |env, (n, info)| {
-            lean_calls::lean::env_extension::insert(ext.clone(), env, n, info, false)
+            slean_core::rt::compat::map_ext_insert(ext.clone(), env, n, info, false)
         })
     });
     Ok(())
@@ -585,7 +601,8 @@ fn mk_unfold_eq_do_realize(
                         let mvar_id = lean_calls::lean::expr::mvar_id_bang(&goal);
                         let g = mvar_id.clone();
                         trace_pf(m, || c(of_str("mkUnfoldEq start:"), MessageData::of_goal(g)))?;
-                        let mvar_id = match info.fix_eq_q().get().cloned() {
+                        let fix_eq_q = slean_version::if_else_ge_4_36!({ info.fix_eq_q().get().cloned() } else { None });
+                        let mvar_id = match fix_eq_q {
                             Some(fix_eq) => {
                                 let mvar_id =
                                     delta_lhs_until_fix(m, decl_name, &Name::anonymous(), &mvar_id)?;

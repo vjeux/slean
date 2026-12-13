@@ -61,7 +61,7 @@ fn mk_decreasing_proof(m: &mut MetaM<'_>, decreasing_prop: Expr) -> Res<Expr> {
 /// `getLCtxId`: the last declaration of the local context.
 pub fn get_lctx_id(m: &mut MetaM<'_>) -> Res<FVarId> {
     let lctx = m.lctx().clone();
-    if lean_calls::lean::local_context::is_empty(&lctx) {
+    if slean_core::rt::compat::local_context_is_empty(&lctx) {
         return throw(m, of_str("unexpected empty local context"));
     }
     let size = lean_calls::lean::local_context::size(&lctx);

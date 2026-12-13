@@ -40,7 +40,7 @@ fn sat_solver_option(
 /// `TacticContext.new.determineSolver`: the `sat.solver` option, or the `cadical` next to the
 /// running binary when it exists, else `cadical` from the `PATH`.
 fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
-    let opts = lean_calls::lean::core_m::checked_options(c.ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(c.ctx());
     let option = sat_solver_option(
         &opts,
         lean_calls::lean::meta::tactic::bv_decide::attr::SOLVER.get(),

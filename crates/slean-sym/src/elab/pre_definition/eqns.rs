@@ -923,36 +923,50 @@ pub(crate) fn mk_thm_or_unsafe_def(
     }
 }
 
-/// `realizeEqnTypes key`: the equation types of `key.declName`'s clique `key.declNames`, under its
-/// equation options and without hygiene.
-pub fn realize_eqn_types(
+fn compute_eqn_types(
     m: &mut MetaM<'_>,
-    key: lean_types::lean::elab::pre_definition::eqns::EqnTypesKey,
-) -> Res<lean_types::lean::elab::pre_definition::eqns::EqnTypes> {
-    use lean_types::lean::elab::pre_definition::eqns::{
-        EqnTypes, EqnTypesApi, EqnTypesKey, EqnTypesKeyApi,
-    };
-    let decl_name = key.decl_name().clone();
-    with_eqn_options(m, &decl_name, vec![key.into_obj()], |m, caps| {
-        let key = EqnTypesKey::cast_ref(&caps[0]);
-        let (d, decl_names) = (key.decl_name().clone(), key.decl_names().clone());
-        crate::elab::pre_definition::wf::unfold::without_hygiene(m, &|m| {
-            let target = unfold_thm_type(m, &d)?;
-            let types = m.with_new_mctx_depth(false, |m| {
-                m.forall_telescope(target, true, |m, _, target| {
-                    let goal =
-                        lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
-                            m,
-                            target,
-                            Name::anonymous(),
-                        )?;
-                    let g = lean_calls::lean::expr::mvar_id_bang(&goal);
-                    m.with_reducible(|m| mk_eqn_types(m, &decl_names, g))
+    decl_name: &Name,
+    decl_names: &LArray<Name>,
+) -> Res<LArray<Expr>> {
+    with_eqn_options(
+        m,
+        decl_name,
+        vec![decl_name.clone().into_obj(), decl_names.clone().into_obj()],
+        |m, caps| {
+            let d = Name::cast_ref(&caps[0]).clone();
+            let decl_names = LArray::<Name>::cast_ref(&caps[1]).clone();
+            crate::elab::pre_definition::wf::unfold::without_hygiene(m, &|m| {
+                let target = unfold_thm_type(m, &d)?;
+                m.with_new_mctx_depth(false, |m| {
+                    m.forall_telescope(target, true, |m, _, target| {
+                        let goal =
+                            lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
+                                m,
+                                target,
+                                Name::anonymous(),
+                            )?;
+                        let g = lean_calls::lean::expr::mvar_id_bang(&goal);
+                        m.with_reducible(|m| mk_eqn_types(m, &decl_names, g))
+                    })
                 })
-            })?;
-            Ok(EqnTypes::mk(types))
-        })
-    })
+            })
+        },
+    )
+}
+
+slean_version::if_ge_4_36! {
+    /// `realizeEqnTypes key`: the equation types of `key.declName`'s clique `key.declNames`, under its
+    /// equation options and without hygiene.
+    pub fn realize_eqn_types(
+        m: &mut MetaM<'_>,
+        key: lean_types::lean::elab::pre_definition::eqns::EqnTypesKey,
+    ) -> Res<lean_types::lean::elab::pre_definition::eqns::EqnTypes> {
+        use lean_types::lean::elab::pre_definition::eqns::{
+            EqnTypes, EqnTypesApi, EqnTypesKeyApi,
+        };
+        let types = compute_eqn_types(m, key.decl_name(), key.decl_names())?;
+        Ok(EqnTypes::mk(types))
+    }
 }
 
 /// `realizeEqn declName name type`: the equation theorem `name : type` of `declName`, proved by
@@ -994,8 +1008,6 @@ pub fn realize_eqn(m: &mut MetaM<'_>, decl_name: Name, name: Name, ty: Expr) -> 
 /// `mkEqns declName declNames`: the equation theorems of `declName`, their types realized once
 /// per clique and options (`realizeValue`), each theorem realized on demand (`realizeConst`).
 pub fn mk_eqns(m: &mut MetaM<'_>, decl_name: Name, decl_names: LArray<Name>) -> Res<LArray<Name>> {
-    use lean_calls::lean::elab::pre_definition::eqns as compiled;
-    use lean_types::lean::elab::pre_definition::eqns::{EqnTypesApi, EqnTypesKey};
     let d = decl_name.clone();
     slean_core::rt::trace::trace(m, ELAB_DEFINITION_EQNS.get(), || {
         c(
@@ -1003,20 +1015,28 @@ pub fn mk_eqns(m: &mut MetaM<'_>, decl_name: Name, decl_names: LArray<Name>) -> 
             lean_calls::lean::message::of_const_name(d, false),
         )
     })?;
-    let key = EqnTypesKey::mk(decl_name.clone(), decl_names);
-    let realize = realize_eqn_types_pap(key.clone().into_obj());
-    let types: lean_types::lean::elab::pre_definition::eqns::EqnTypes =
-        lean_calls::lean::meta::basic::realize_value(
-            m,
-            compiled::INST_B_EQ_EQN_TYPES_KEY.get().clone(),
-            compiled::INST_HASHABLE_EQN_TYPES_KEY.get().clone(),
-            compiled::INST_TYPE_NAME_EQN_TYPES_KEY.get().clone(),
-            compiled::INST_TYPE_NAME_EQN_TYPES.get().clone(),
-            decl_name.clone(),
-            key,
-            realize.into_obj(),
-        )?;
-    let eqn_types = types.types().clone();
+    let eqn_types = slean_version::if_else_ge_4_36!({
+        {
+            use lean_calls::lean::elab::pre_definition::eqns as compiled;
+            use lean_types::lean::elab::pre_definition::eqns::{EqnTypesApi, EqnTypesKey};
+            let key = EqnTypesKey::mk(decl_name.clone(), decl_names);
+            let realize = realize_eqn_types_pap(key.clone().into_obj());
+            let types: lean_types::lean::elab::pre_definition::eqns::EqnTypes =
+                lean_calls::lean::meta::basic::realize_value(
+                    m,
+                    compiled::INST_B_EQ_EQN_TYPES_KEY.get().clone(),
+                    compiled::INST_HASHABLE_EQN_TYPES_KEY.get().clone(),
+                    compiled::INST_TYPE_NAME_EQN_TYPES_KEY.get().clone(),
+                    compiled::INST_TYPE_NAME_EQN_TYPES.get().clone(),
+                    decl_name.clone(),
+                    key,
+                    realize.into_obj(),
+                )?;
+            types.types().clone()
+        }
+    } else {
+        compute_eqn_types(m, &decl_name, &decl_names)?
+    });
     let mut thm_names = Vec::with_capacity(eqn_types.len());
     for (i, ty) in eqn_types.iter().enumerate() {
         let t = ty.clone();
@@ -1089,7 +1109,7 @@ pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Opt
     if !lean_calls::lean::environment::contains(m.env(), decl_name.clone(), true) {
         return Ok(lean_types::Option::none());
     }
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().ctx());
     if slean_core::rt::options::get_bool(&opts, BACKWARD_EQNS_NONRECURSIVE.get(), true) {
         return Ok(lean_types::Option::some(mk_eqns(
             m,
@@ -1128,7 +1148,7 @@ pub fn split_match_q(
         let names: Vec<Name> = decl_names.iter().cloned().collect();
         let mut bad: Vec<Expr> = Vec::new();
         loop {
-            let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+            let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().ctx());
             let deep = slean_core::rt::options::get_bool(
                 &opts,
                 BACKWARD_EQNS_DEEP_RECURSIVE_SPLIT.get(),
@@ -1356,6 +1376,7 @@ pub fn entry_mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId
     mk_eqn_proof_go(m, &decl_name, &mvar_id)
 }
 
+slean_version::if_ge_4_36! {
 /// `EqnTypesKey`'s derived `BEq` and `Hashable` (src/Lean/Elab/PreDefinition/Eqns.lean), which
 /// `mkEqns` hands `realizeValue`; the `TypeName` instances are lean-derive's.
 pub mod derived_entries {
@@ -1407,4 +1428,5 @@ pub mod derived_entries {
     pub fn inst_hashable_eqn_types_key() -> lean_obj::Obj {
         hash_pap().into_obj()
     }
+}
 }

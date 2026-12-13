@@ -746,7 +746,7 @@ pub fn sym_m_run<R>(m: &mut MetaM<'_>, f: impl for<'b> FnOnce(&mut SymM<'b>) -> 
             unreachable!("mkSharedExprs runs with the checks disabled")
         }
     };
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().ctx());
     let debug = slean_core::rt::options::get_bool(&opts, OPT_SYM_DEBUG.get(), false);
     let extensions = match sym_extensions_mk_initial_states() {
         Ok(exts) => exts,
@@ -760,21 +760,38 @@ pub fn sym_m_run<R>(m: &mut MetaM<'_>, f: impl for<'b> FnOnce(&mut SymM<'b>) -> 
     let ctx = SymCtx::mk(shared, Config::mk(true, true, true));
     let empty = || PersistentHashMap::<ExprPtr, Expr>::empty().into_obj();
     let canon = CanonState::mk(HashMap::empty(), HashMap::empty());
-    let st = SymState::mk(
-        share,
-        empty(),
-        empty(),
-        empty(),
-        empty(),
-        empty(),
-        empty(),
-        empty(),
-        extensions,
-        lean_types::List::nil(),
-        canon,
-        empty(),
-        debug,
-    );
+    let st = slean_version::if_else_ge_4_36!({
+        SymState::mk(
+            share,
+            empty(),
+            empty(),
+            empty(),
+            empty(),
+            empty(),
+            empty(),
+            empty(),
+            extensions,
+            lean_types::List::nil(),
+            canon,
+            empty(),
+            debug,
+        )
+    } else {
+        SymState::mk(
+            share,
+            empty(),
+            empty(),
+            empty(),
+            empty(),
+            empty(),
+            empty(),
+            extensions,
+            lean_types::List::nil(),
+            canon,
+            empty(),
+            debug,
+        )
+    });
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |s| f(&mut s.reborrow()));
     r
 }

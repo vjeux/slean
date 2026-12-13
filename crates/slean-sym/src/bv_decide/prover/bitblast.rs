@@ -58,11 +58,11 @@ fn mk_aux_decl_core(
     };
     use slean_core::rt::core_m::CoreOps;
     // `withOptions`: inside a recording computation, `reportViolation` keeps the options.
-    let recording = c.ctx().is_recording_deps();
+    let recording = lean_types::compat::core_ctx_is_recording_deps(c.ctx());
     c.with_options_unrestricted(
         |opts| {
             if recording {
-                lean_calls::lean::core_m::report_violation(opts)
+                slean_core::rt::compat::report_violation(opts)
             } else {
                 lean_calls::lean::data::options::set_bool(
                     opts,
@@ -119,7 +119,11 @@ pub fn to_reflection_proof(
             mk_aux_decl(
                 m,
                 ctx.expr_def(),
-                rr.sat_expr().expr().clone(),
+                slean_version::if_else_ge_4_36!({
+                    rr.sat_expr().expr().clone()
+                } else {
+                    rr.expr().clone()
+                }),
                 c0(BV_LOGICAL_EXPR.get()),
             )
         },
@@ -214,14 +218,32 @@ pub fn lrat_checker(
                 trim,
             )?;
             let proof = to_reflection_proof(m.meta_m_mut(), &cert, ctx, rr)?;
-            let prove_false =
-                lean_calls::lean::meta::tactic::bv_decide::reflect::sat_at_bv_logical::prove_false(
-                    m.inner_mut(),
-                    rr.sat_expr().clone(),
-                    proof,
-                )?;
-            slean_meta::imports::mvar_id_assign(m.meta_m_mut(), goal.clone(), prove_false)?;
-            Ok(Except::ok(lean_obj::Obj::boxed(0)))
+            slean_version::if_else_ge_4_36!({
+                {
+                    let prove_false =
+                        lean_calls::lean::meta::tactic::bv_decide::reflect::sat_at_bv_logical::prove_false(
+                            m.inner_mut(),
+                            rr.sat_expr().clone(),
+                            proof,
+                        )?;
+                    slean_meta::imports::mvar_id_assign(m.meta_m_mut(), goal.clone(), prove_false)?;
+                    Ok(Except::ok(lean_obj::Obj::boxed(0)))
+                }
+            } else {
+                {
+                    let prove_false = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(
+                        rr.prove_false().clone(),
+                    )
+                    .call(m.inner_mut(), vec![proof.into_obj()])
+                    .map_err(Exception::from_obj)?;
+                    slean_meta::imports::mvar_id_assign(
+                        m.meta_m_mut(),
+                        goal.clone(),
+                        lean_types::lean::expr::Expr::from_obj(prove_false),
+                    )?;
+                    Ok(Except::ok(lean_obj::Obj::boxed(0)))
+                }
+            })
         },
         true,
         "",
@@ -307,16 +329,24 @@ enum Cnf {
 
 /// `AIG.toCNF entry` by Std's compiled code.
 fn lean_to_cnf(entry: &LeanEntry) -> lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat> {
-    use lean_obj::Value;
-    let hashable =
-        lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_HASHABLE_BV_BIT
-            .get()
-            .clone();
-    lean_calls::lean_std::sat::aig::cnf::to_cnf(
-        &hashable,
-        &dec_eq_bv_bit_pap().into_obj(),
-        entry.clone(),
-    )
+    slean_version::if_else_ge_4_36!({
+        {
+            use lean_obj::Value;
+            let hashable =
+                lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_HASHABLE_BV_BIT
+                    .get()
+                    .clone();
+            lean_calls::lean_std::sat::aig::cnf::to_cnf(
+                &hashable,
+                &dec_eq_bv_bit_pap().into_obj(),
+                entry.clone(),
+            )
+        }
+    } else {
+        lean_calls::lean_std::sat::aig::cnf::to_cnf(lean_obj::Value::from_obj(
+            entry.clone().into_obj(),
+        ))
+    })
 }
 
 /// The flat AIG's CNF as `Std.Sat.CNF.dimacs` writes it, charging a heartbeat per node and per
@@ -432,7 +462,11 @@ pub fn lrat_bitblaster(
         default_trace_result,
         |_, _| Ok(of_text("Preparing LRAT reflection term")),
         |m| {
-            let bv_expr = rr.sat_expr().bv_expr().clone();
+            let bv_expr = slean_version::if_else_ge_4_36!({
+                rr.sat_expr().bv_expr().clone()
+            } else {
+                rr.bv_expr().clone()
+            });
             let config = ctx.config().view();
             let blasted = with_trace_node(
                 m,
@@ -503,14 +537,36 @@ pub fn lrat_bitblaster(
                         of_str("SAT solver found a proof.")
                     })?;
                     let proof = to_reflection_proof(m.meta_m_mut(), cert, ctx, rr)?;
-                    let prove_false =
-                        lean_calls::lean::meta::tactic::bv_decide::reflect::sat_at_bv_logical::prove_false(
-                            m.inner_mut(),
-                            rr.sat_expr().clone(),
-                            proof,
-                        )?;
-                    slean_meta::imports::mvar_id_assign(m.meta_m_mut(), goal.clone(), prove_false)?;
-                    Ok(Except::ok(cert.clone().into_obj()))
+                    slean_version::if_else_ge_4_36!({
+                        {
+                            let prove_false =
+                                lean_calls::lean::meta::tactic::bv_decide::reflect::sat_at_bv_logical::prove_false(
+                                    m.inner_mut(),
+                                    rr.sat_expr().clone(),
+                                    proof,
+                                )?;
+                            slean_meta::imports::mvar_id_assign(
+                                m.meta_m_mut(),
+                                goal.clone(),
+                                prove_false,
+                            )?;
+                            Ok(Except::ok(cert.clone().into_obj()))
+                        }
+                    } else {
+                        {
+                            let prove_false = <lean_obj::closure::Closure as Value>::from_obj(
+                                rr.prove_false().clone(),
+                            )
+                            .call(m.inner_mut(), vec![proof.into_obj()])
+                            .map_err(Exception::from_obj)?;
+                            slean_meta::imports::mvar_id_assign(
+                                m.meta_m_mut(),
+                                goal.clone(),
+                                lean_types::lean::expr::Expr::from_obj(prove_false),
+                            )?;
+                            Ok(Except::ok(cert.clone().into_obj()))
+                        }
+                    })
                 }
                 ExceptView::Error { a0: assignment } => {
                     slean_core::rt::trace::trace(m, META_TACTIC_SAT.get(), || {
@@ -552,12 +608,20 @@ pub fn lrat_bitblaster(
                         .filter(|p| !p.snd().fst().get())
                         .map(|p| lean_types::Prod::new(p.fst().clone(), p.snd().snd().clone()))
                         .collect();
-                    Ok(Except::error(CounterExample::mk(
-                        goal.clone(),
-                        rr.unused_hypotheses().clone(),
-                        lean_obj::LArray::from_vec(equations),
-                        lean_obj::LArray::from_vec(Vec::new()),
-                    )))
+                    Ok(Except::error(slean_version::if_else_ge_4_36!({
+                        CounterExample::mk(
+                            goal.clone(),
+                            rr.unused_hypotheses().clone(),
+                            lean_obj::LArray::from_vec(equations),
+                            lean_obj::LArray::from_vec(Vec::new()),
+                        )
+                    } else {
+                        CounterExample::mk(
+                            goal.clone(),
+                            rr.unused_hypotheses().clone(),
+                            lean_obj::LArray::from_vec(equations),
+                        )
+                    })))
                 }
                 ExceptView::_Phantom(..) => unreachable!(),
             }
@@ -577,6 +641,115 @@ fn lift_io_lemma<T>(
         let s = lean_calls::init::system::io_error::to_string(e);
         Exception::error(m.meta_m_mut().inner_mut().ref_(), of_text(s.as_str()))
     })
+}
+
+/// `toReflectionProof` (`pub(crate)` for `compat_entries`).
+pub(crate) fn to_reflection_proof_compat(
+    m: &mut lean_types::monad::MetaM<'_>,
+    cert: &LString,
+    ctx: &TacticContext,
+    rr: &ReflectionResult,
+) -> Res<Expr> {
+    to_reflection_proof(m, cert, ctx, rr)
+}
+
+/// `lratBitblaster` for <= v4.35 (`MetaM`, returning `Prover.Basic.Result LratCert`).
+slean_version::if_lt_4_36! {
+pub(crate) fn lrat_bitblaster_v35(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ctx: &TacticContext,
+    goal: &lean_types::lean::expr::MVarId,
+    rr: &ReflectionResult,
+    atoms: &lean_types::lean_std::data::hash_map::basic::HashMap<
+        lean_obj::Nat,
+        lean_types::Prod<
+            lean_obj::Nat,
+            lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Boxed<bool>>,
+        >,
+    >,
+) -> Res<
+    lean_types::init::prelude::Except<
+        lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample,
+        lean_types::lean::meta::tactic::bv_decide::prover::basic::Result<LString>,
+    >,
+> {
+    use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
+    use lean_types::lean::meta::tactic::bv_decide::counterexample::{
+        CounterExample, CounterExampleApi,
+    };
+    use lean_types::lean::meta::tactic::bv_decide::prover::basic::{
+        ReflectionResultApi, Result as ProverResult, ResultApi as ProverResultApi,
+    };
+    use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContextApi;
+    use lean_types::lean_std::sat::aig::basic::EntrypointApi;
+    let bv_expr = rr.bv_expr().clone();
+    let config = ctx.config().view();
+    let blasted = blast(&bv_expr, config.graphviz);
+    let cnf = blasted.cnf();
+    let lean_cnf;
+    let input = match cnf {
+        Cnf::Lean(c) => {
+            lean_cnf = c;
+            crate::bv_decide::lrat::cert::CnfInput::Lean(lean_cnf.obj())
+        }
+        Cnf::Dimacs(bytes) => crate::bv_decide::lrat::cert::CnfInput::Dimacs(bytes),
+    };
+    let res = crate::bv_decide::lrat::cert::run_external(
+        m.inner_mut(),
+        input,
+        ctx.solver(),
+        ctx.lrat_path(),
+        config.trim_proofs,
+        config.timeout,
+        config.binary_proofs,
+        config.solver_mode,
+    )?;
+    match res.view() {
+        ExceptView::Ok { a0: cert } => {
+            let proof = to_reflection_proof(m, cert, ctx, rr)?;
+            Ok(Except::ok(ProverResult::mk(proof, cert.clone())))
+        }
+        ExceptView::Error { a0: assignment } => {
+            let equations = match &blasted {
+                Blasted::Flat(aig, _) => {
+                    crate::bv_decide::counterexample::reconstruct_counter_example_of_bits(
+                        aig.decls.iter().enumerate().filter_map(|(idx, d)| match *d {
+                            slean_sat::aig::Decl::Atom(a) => {
+                                let b = aig.atoms[a as usize];
+                                Some((
+                                    idx,
+                                    lean_obj::Nat::from_u64(b.var),
+                                    lean_obj::Nat::from_u64(b.idx),
+                                ))
+                            }
+                            _ => None,
+                        }),
+                        assignment,
+                        atoms,
+                    )
+                }
+                Blasted::Lean(entry) => {
+                    crate::bv_decide::counterexample::reconstruct_counter_example(
+                        entry.aig(),
+                        assignment,
+                        atoms,
+                    )
+                }
+            };
+            let equations: Vec<_> = equations
+                .iter()
+                .filter(|p| !p.snd().fst().get())
+                .map(|p| lean_types::Prod::new(p.fst().clone(), p.snd().snd().clone()))
+                .collect();
+            Ok(Except::error(CounterExample::mk(
+                goal.clone(),
+                rr.unused_hypotheses().clone(),
+                lean_obj::LArray::from_vec(equations),
+            )))
+        }
+        ExceptView::_Phantom(..) => unreachable!(),
+    }
+}
 }
 
 /// `lratBitblaster ctx goal reflectionResult`.

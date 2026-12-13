@@ -247,9 +247,9 @@ fn push_args_todo(todo: &mut Vec<Expr>, mut e: &Expr) {
 
 /// `Trie.nodeValues`.
 fn node_values(c: &Trie<Obj>) -> Vec<Obj> {
-    match c.view() {
-        TrieView::Chain { .. } => Vec::new(),
-        TrieView::Node { vs, .. } => vs.iter().cloned().collect(),
+    match lean_types::compat::discr_trie_view(c) {
+        lean_types::compat::CompatTrieView::Chain { .. } => Vec::new(),
+        lean_types::compat::CompatTrieView::Node { vs, .. } => vs.iter().cloned().collect(),
     }
 }
 
@@ -260,8 +260,8 @@ fn get_match_loop(
     c: &Trie<Obj>,
     mut result: Vec<Obj>,
 ) -> Vec<Obj> {
-    match c.view() {
-        TrieView::Chain { key, child } => {
+    match lean_types::compat::discr_trie_view(c) {
+        lean_types::compat::CompatTrieView::Chain { key, child } => {
             let Some(e) = todo.pop() else {
                 return result;
             };
@@ -275,7 +275,7 @@ fn get_match_loop(
                 result
             }
         }
-        TrieView::Node { vs, children } => {
+        lean_types::compat::CompatTrieView::Node { vs, children } => {
             if todo.is_empty() {
                 result.extend(vs.iter().cloned());
                 return result;

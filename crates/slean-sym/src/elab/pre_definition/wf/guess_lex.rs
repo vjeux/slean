@@ -1294,11 +1294,11 @@ fn saved_local_context_run_with<T>(
         slc.saved_local_context().clone(),
         slc.saved_local_instances().clone(),
         |m| -> Res<T> {
-            lean_calls::lean::meta::basic::restore(m, slc.saved_state().clone())?;
+            slean_core::rt::compat::meta_saved_state_restore(m, slc.saved_state().clone())?;
             k(m)
         },
     );
-    lean_calls::lean::meta::basic::restore(m, s)?;
+    slean_core::rt::compat::meta_saved_state_restore(m, s)?;
     r
 }
 
@@ -1344,7 +1344,7 @@ pub fn report_termination_measures(
                 tm.clone(),
             )
         };
-        let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+        let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().ctx());
         if lean_calls::lean::data::options::options_get_bool(
             &opts,
             SHOW_INFERRED_TERMINATION_BY.get(),
@@ -1920,7 +1920,7 @@ pub fn collect_rec_calls(
             },
         )
     })();
-    lean_calls::lean::meta::basic::restore(m, s)?;
+    slean_core::rt::compat::meta_saved_state_restore(m, s)?;
     r
 }
 

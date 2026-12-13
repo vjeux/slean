@@ -11,9 +11,7 @@ use crate::instantiate_s::instantiate_rev_s;
 use crate::is_class::is_class;
 use crate::sym_m::fvar_id_bang;
 use lean_calls::lean::core_m::mk_fresh_user_name;
-use lean_calls::lean::local_context::{
-    get_unused_name, mk_let_decl, mk_local_decl, of_binder_name,
-};
+use lean_calls::lean::local_context::{get_unused_name, mk_let_decl, mk_local_decl};
 use lean_calls::lean::meta::basic::{m_var_id_get_decl, mk_fresh_expr_m_var_at};
 use lean_calls::lean::metavar_context::assign_exp;
 use lean_containers::PersistentHashMapExt;
@@ -211,7 +209,7 @@ pub fn intro_core(
                 let t = instantiate_rev_s(s, &binder_type, &LArray::from_vec(fvars.clone()))?;
                 let fvar_id = s.inner_mut().mk_fresh_fvar_id();
                 let user_name = mk_name(s, names, &lctx, &binder_name, i, hygienic)?;
-                let kind = of_binder_name(&user_name);
+                let kind = slean_core::rt::compat::local_decl_kind_of_binder_name(&user_name);
                 lctx = mk_local_decl(
                     lctx,
                     fvar_id.clone(),
@@ -244,7 +242,7 @@ pub fn intro_core(
                 let v = instantiate_rev_s(s, &value, &subst)?;
                 let fvar_id = s.inner_mut().mk_fresh_fvar_id();
                 let user_name = mk_name(s, names, &lctx, &decl_name, i, hygienic)?;
-                let kind = of_binder_name(&user_name);
+                let kind = slean_core::rt::compat::local_decl_kind_of_binder_name(&user_name);
                 lctx = mk_let_decl(lctx, fvar_id.clone(), user_name, t.clone(), v, false, kind);
                 let fvar = mk_fvar_s(s, fvar_id)?;
                 fvars.push(fvar.clone());

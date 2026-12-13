@@ -7,11 +7,15 @@ pub mod functions;
 pub mod insts;
 pub mod monad;
 pub mod monad_insts;
-pub mod norm;
-pub mod norm_startup;
+slean_version::if_ge_4_36! {
+    pub mod norm;
+    pub mod norm_startup;
+}
 pub mod poly;
 pub mod reify;
-pub mod safe_poly;
+slean_version::if_ge_4_36! {
+    pub mod safe_poly;
+}
 pub mod to_expr;
 pub mod types;
 pub mod var_rename;

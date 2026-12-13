@@ -44,16 +44,27 @@ fn empty_arith_state() -> Obj {
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::empty()
             .into_obj()
     };
-    State::mk(
-        lean_obj::Nat::from_u64(1 << 20),
-        lean_obj::LArray::new(),
-        lean_obj::LArray::new(),
-        lean_obj::LArray::new(),
-        lean_obj::LArray::new(),
-        phm(),
-        lean_obj::LArray::new(),
-        phm(),
-    )
+    slean_version::if_else_ge_4_36!({
+        State::mk(
+            lean_obj::Nat::from_u64(1 << 20),
+            lean_obj::LArray::new(),
+            lean_obj::LArray::new(),
+            lean_obj::LArray::new(),
+            lean_obj::LArray::new(),
+            phm(),
+            lean_obj::LArray::new(),
+            phm(),
+        )
+    } else {
+        State::mk(
+            lean_obj::Nat::from_u64(1 << 20),
+            lean_obj::LArray::new(),
+            lean_obj::LArray::new(),
+            lean_obj::LArray::new(),
+            lean_obj::LArray::new(),
+            phm(),
+        )
+    })
     .into_obj()
 }
 
@@ -121,7 +132,7 @@ fn variant_extension_descr(name: Name, add_entry: Obj, finalize: Obj, export: Ob
     use lean_types::lean::scoped_env_extension::{
         SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
     };
-    SimpleScopedEnvExtensionDescr::<Obj, Obj>::mk(
+    lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         name,
         add_entry,
         lean_containers::hash_map::raw::empty(8),

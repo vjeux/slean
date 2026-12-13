@@ -8,10 +8,13 @@
 //! (`ports.txt`, `gen/exports.rs`).
 
 use lean_obj::{LArray, LString, Nat};
-use lean_types::lean::cadical::basic::Solver;
+slean_version::if_ge_4_36! {
+    use lean_types::lean::cadical::basic::Solver;
+    use lean_types::lean::meta::tactic::bv_decide::external::{SatOptions, SatOptionsApi};
+}
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::tactic::bv_decide::external::{
-    SatOptions, SatOptionsApi, SolverResult, SolverResultApi, TimedOutView,
+    SolverResult, SolverResultApi, TimedOutView,
 };
 use lean_types::lean_std::tactic::bv_decide::syntax::SolverMode;
 use lean_types::monad::CoreM;
@@ -44,6 +47,7 @@ fn int32(v: i32) -> Boxed<u32> {
     Boxed::new(v as u32)
 }
 
+slean_version::if_ge_4_36! {
 /// `SatOptions.ofMode mode`.
 pub fn sat_options_of_mode(mode: SolverMode) -> SatOptions {
     let configuration = match mode {
@@ -79,6 +83,7 @@ pub fn sat_options_add_incremental(opts: SatOptions) -> SatOptions {
         .push(Prod::new(LString::new("ilb"), int32(2)));
     opts.with_options(options)
 }
+}
 
 /// `SatOptions.toArgs.flag opt` (private).
 pub fn flag(opt: &str) -> String {
@@ -90,6 +95,7 @@ pub fn flag_value(opt: &str, val: u32) -> String {
     format!("--{opt}={}", val as i32)
 }
 
+slean_version::if_ge_4_36! {
 /// `SatOptions.toArgs opts`: the solver's command-line flags.
 pub fn sat_options_to_args(opts: &SatOptions) -> Vec<String> {
     let mut args = vec![flag(opts.configuration().as_str())];
@@ -112,6 +118,29 @@ pub fn sat_options_configure_solver(opts: &SatOptions, solver: &Solver) {
     for p in opts.options().iter() {
         let _ = crate::cadical::basic::solver_set_option(solver, p.fst(), p.snd().get());
     }
+}
+}
+
+/// Version-neutral solver CLI flags for `(mode, binary_proofs)`.
+fn solver_cli_args(mode: SolverMode, binary_proofs: bool) -> Vec<String> {
+    slean_version::if_else_ge_4_36!({
+        sat_options_to_args(&sat_options_add_lrat(sat_options_of_mode(mode), binary_proofs))
+    } else {
+        {
+            let cfg = match mode {
+                SolverMode::Proof => "unsat",
+                SolverMode::Counterexample => "sat",
+                SolverMode::Default => "default",
+            };
+            vec![
+                flag(cfg),
+                flag("lrat"),
+                flag("quiet"),
+                flag_value("shrink", 0),
+                flag_value("binary", u32::from(binary_proofs)),
+            ]
+        }
+    })
 }
 
 /// `ModelParser.parse.run bytes` (`Std.Internal.Parsec.ByteArray.Parser.run`): the assignment,
@@ -161,7 +190,7 @@ pub fn sat_query_dimacs(
     mode: SolverMode,
     dimacs: Option<&[u8]>,
 ) -> Res<SolverResult> {
-    let options = sat_options_add_lrat(sat_options_of_mode(mode), binary_proofs);
+    let cli_args = solver_cli_args(mode, binary_proofs);
     // The problem file the binary reads, when `runExternal` kept the problem in memory.
     let write_problem = |m: &mut CoreM<'_>| -> Res<()> {
         match dimacs {
@@ -183,7 +212,7 @@ pub fn sat_query_dimacs(
         let mut external = |m: &mut CoreM<'_>, proof: &str| {
             write_problem(m)?;
             let proof = lean_types::init::system::file_path::FilePath::mk(LString::new(proof));
-            sat_query_external(m, solver_path, problem_path, &proof, timeout, &options)
+            sat_query_external(m, solver_path, problem_path, &proof, timeout, &cli_args)
         };
         if let Some(r) = super::external_in_process::sat_query(
             m,
@@ -191,7 +220,7 @@ pub fn sat_query_dimacs(
             dimacs,
             proof_output.to_string().as_str(),
             timeout,
-            &options,
+            &cli_args,
             &mut external,
         )? {
             return Ok(r);
@@ -204,7 +233,7 @@ pub fn sat_query_dimacs(
         problem_path,
         proof_output,
         timeout,
-        &options,
+        &cli_args,
     )
 }
 
@@ -215,7 +244,7 @@ fn sat_query_external(
     problem_path: &lean_types::init::system::file_path::FilePath,
     proof_output: &lean_types::init::system::file_path::FilePath,
     timeout: &Nat,
-    options: &SatOptions,
+    cli_args: &[String],
 ) -> Res<SolverResult> {
     use lean_types::init::system::io::{
         SpawnArgs, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi,
@@ -225,11 +254,7 @@ fn sat_query_external(
         problem_path.to_string().clone(),
         proof_output.to_string().clone(),
     ];
-    args.extend(
-        sat_options_to_args(&options)
-            .iter()
-            .map(|s| LString::new(s)),
-    );
+    args.extend(cli_args.iter().map(|s| LString::new(s)));
     let spawn = SpawnArgs::mk(
         StdioConfig::mk(Stdio::Piped, Stdio::Piped, Stdio::Null),
         cmd,
@@ -275,6 +300,7 @@ pub fn entry_throw_sat_timeout(m: &mut CoreM<'_>) -> Res<lean_obj::Obj> {
     throw_sat_timeout(m)
 }
 
+slean_version::if_ge_4_36! {
 /// `SatOptions.ofMode mode`.
 pub fn entry_of_mode(mode: SolverMode) -> SatOptions {
     sat_options_of_mode(mode)
@@ -289,6 +315,7 @@ pub fn entry_add_lrat(opts: SatOptions, binary: bool) -> SatOptions {
 pub fn entry_add_incremental(opts: SatOptions) -> SatOptions {
     sat_options_add_incremental(opts)
 }
+}
 
 /// `SatOptions.toArgs.flag opt`.
 pub fn entry_flag(opt: &LString) -> LString {
@@ -300,6 +327,7 @@ pub fn entry_flag_value(opt: &LString, val: u32) -> LString {
     LString::new(&flag_value(opt.as_str(), val))
 }
 
+slean_version::if_ge_4_36! {
 /// `SatOptions.toArgs opts`.
 pub fn entry_to_args(opts: &SatOptions) -> LArray<LString> {
     LArray::from_vec(
@@ -314,6 +342,7 @@ pub fn entry_to_args(opts: &SatOptions) -> LArray<LString> {
 pub fn entry_configure_solver(opts: &SatOptions, solver: &Solver) -> lean_obj::Obj {
     sat_options_configure_solver(opts, solver);
     lean_obj::Obj::boxed(0)
+}
 }
 
 /// `satQuery solverPath problemPath proofOutput timeout binaryProofs mode`.

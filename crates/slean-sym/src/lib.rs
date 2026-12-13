@@ -32,8 +32,11 @@ pub mod alpha_share_common_safe;
 pub mod apply;
 pub mod arith;
 pub mod bv_decide;
-pub mod cadical;
+slean_version::if_ge_4_36! {
+    pub mod cadical;
+}
 pub mod canon;
+pub mod compat_entries;
 pub mod d_simp;
 pub mod elab;
 pub mod eta;

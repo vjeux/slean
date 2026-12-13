@@ -281,7 +281,7 @@ pub fn preprocess(
     e: Expr,
 ) -> Res<lean_types::lean::meta::tactic::simp::types::Result> {
     use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi};
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().ctx());
     if !slean_core::rt::options::get_bool(&opts, WF_PREPROCESS.get(), true) {
         return Ok(SimpResult::mk(e, lean_types::Option::none(), true));
     }

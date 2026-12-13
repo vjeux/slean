@@ -10,5 +10,7 @@ pub mod r#let;
 pub mod main;
 pub mod reduce;
 pub mod result;
-pub mod rewrite;
+slean_version::if_ge_4_36! {
+    pub mod rewrite;
+}
 pub mod variant;
