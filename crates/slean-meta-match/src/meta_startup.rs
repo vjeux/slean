@@ -395,7 +395,7 @@ pub fn match_pattern_attr_validate(
     }
     let r = (|| -> CoreR<lean_obj::Obj> {
         let info = slean_core::rt::monad_env::get_const_info(c, name.clone())?;
-        if !lean_calls::lean::declaration::is_definition(&info) {
+        if !slean_data::vocab::declaration::is_definition(&info) {
             let msg = slean_core::m!(
                 "invalid `@[match_pattern]` attribute, `",
                 slean_data::vocab::message_format::of_const_name_port(name.clone(), false),

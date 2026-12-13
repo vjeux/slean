@@ -648,7 +648,7 @@ pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
         m,
         slean_data::vocab::declaration::mk_rec_name(decl_name.clone()),
     )?;
-    let rec_cval = lean_calls::lean::declaration::to_constant_val(&rec_info);
+    let rec_cval = slean_data::vocab::declaration::to_constant_val(&rec_info);
     let no_confusion_name = Name::str(decl_name.clone(), LString::new("noConfusion"));
     let lv = levels(rec_cval.level_params());
     let Some((v, us)) = lv.split_first() else {
@@ -794,7 +794,7 @@ pub fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
         return Ok(false);
     };
     let ty = info.to_constant_val().r#type().clone();
-    if !lean_calls::lean::expr::is_prop(&ty)
+    if !slean_data::vocab::expr::is_prop(&ty)
         && info.all().len() + small(info.num_nested()) == 1
         && small(info.num_indices()) == 0
         && small(info.num_params()) == 0

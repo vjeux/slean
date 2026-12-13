@@ -199,7 +199,7 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     }
     let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone());
     let cases_on_info = slean_core::rt::monad_env::get_const_info(m, (&cases_on_name).clone())?;
-    let cases_on_lps = lean_calls::lean::declaration::to_constant_val(&cases_on_info)
+    let cases_on_lps = slean_data::vocab::declaration::to_constant_val(&cases_on_info)
         .level_params()
         .len();
     if cases_on_lps <= ind_cval.level_params().len() {

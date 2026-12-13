@@ -822,7 +822,7 @@ pub fn infer_match_type(m: &mut MetaM<'_>, ma: &MatcherApp) -> R<MatcherApp> {
         let prop_motive = mk_lambda_fvars(
             m,
             motive_args,
-            lean_calls::lean::expr::mk_sort(Level::from_obj(lean_obj::Obj::boxed(0))),
+            slean_data::vocab::expr::mk_sort(Level::from_obj(lean_obj::Obj::boxed(0))),
         )?;
         let mut prop_alts = Vec::new();
         for term_alt in ma.alts().iter() {
@@ -856,7 +856,7 @@ pub fn infer_match_type(m: &mut MetaM<'_>, ma: &MatcherApp) -> R<MatcherApp> {
             Some(pos) => set_level(
                 ma.matcher_levels(),
                 pos,
-                lean_calls::lean::level::mk_level_succ(Level::from_obj(lean_obj::Obj::boxed(0))),
+                slean_data::vocab::level::mk_level_succ(Level::from_obj(lean_obj::Obj::boxed(0))),
             ),
         };
         let type_matcher_app = ma

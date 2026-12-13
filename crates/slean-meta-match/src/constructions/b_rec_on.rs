@@ -2,7 +2,6 @@
 //! `brecOn`, course-of-values recursion built from the recursor.
 
 use super::*;
-use lean_calls::lean::meta::p_prod_n as pprod;
 use lean_obj::{LArray, LString};
 use lean_types::lean::declaration::{
     ConstantValApi, InductiveValApi, RecursorValApi, TheoremVal, TheoremValApi,
@@ -47,7 +46,7 @@ fn build_below_minor_premise_go(
     args: &[Expr],
 ) -> R<Expr> {
     let Some((arg, rest)) = args.split_first() else {
-        return pprod::pack(m, rlvl.clone(), LArray::from_vec(prods));
+        return slean_meta::prod_n::exports::pack(m, rlvl.clone(), LArray::from_vec(prods));
     };
     let arg_type = infer_type(m, arg)?;
     m.forall_telescope(arg_type.clone(), false, |m, arg_args, arg_type2| {
@@ -57,7 +56,11 @@ fn build_below_minor_premise_go(
                 mk_forall_fvars(m, args, Expr::sort(rlvl.clone()))
             })?;
             with_local_decl_d(m, name, type2, |m, arg2| {
-                let p = pprod::mk_p_prod(m, arg_type2.clone(), mk_app_n(arg2.clone(), arg_args))?;
+                let p = slean_meta::prod_n::exports::mk_pprod(
+                    m,
+                    arg_type2.clone(),
+                    mk_app_n(arg2.clone(), arg_args),
+                )?;
                 let e2 = mk_forall_fvars(m, arg_args, p)?;
                 let mut prods = prods;
                 prods.push(e2);
@@ -263,7 +266,7 @@ fn build_b_rec_on_minor_premise_go(
     let Some((arg, rest)) = args.split_first() else {
         let fn_ = get_app_fn(minor_type);
         let mut targs = get_app_args(minor_type);
-        let b = pprod::mk(m, rlvl.clone(), LArray::from_vec(prods))?;
+        let b = slean_meta::prod_n::exports::mk(m, rlvl.clone(), LArray::from_vec(prods))?;
         let Some(idx) = index_of(motives, fn_) else {
             return throw_error(
                 m,
@@ -272,7 +275,7 @@ fn build_b_rec_on_minor_premise_go(
         };
         targs.push(b.clone());
         let f = mk_app_n(fs.get(idx).cloned().unwrap_or_else(default_expr), &targs);
-        return pprod::mk_p_prod_mk(m, f, b);
+        return slean_meta::prod_n::exports::mk_pprod_mk(m, f, b);
     };
     let arg_type = infer_type(m, arg)?;
     m.forall_telescope(arg_type, false, |m, arg_args, arg_type2| {
@@ -280,7 +283,7 @@ fn build_b_rec_on_minor_premise_go(
         let targs = get_app_args(&arg_type2);
         if let Some(idx) = index_of(motives, &fn_) {
             let name = fvar_user_name(m, arg)?;
-            let p = pprod::mk_p_prod(
+            let p = slean_meta::prod_n::exports::mk_pprod(
                 m,
                 arg_type2.clone(),
                 mk_app_n(
@@ -438,7 +441,7 @@ pub fn mk_b_rec_on_from_rec(
                 let arg = m.forall_telescope(mt, false, |m, targs, _| {
                     let c_type = mk_app_n(motive.clone(), targs);
                     let below_type = mk_app_n(below.clone(), targs);
-                    let arg = pprod::mk_p_prod(m, c_type, below_type)?;
+                    let arg = slean_meta::prod_n::exports::mk_pprod(m, c_type, below_type)?;
                     mk_lambda_fvars(m, targs, arg)
                 })?;
                 go_val = Expr::app(go_val, arg);
@@ -459,7 +462,7 @@ pub fn mk_b_rec_on_from_rec(
             im.push(p.major.clone());
             let motive_app = mk_app_n(p.motives[idx].clone(), &im);
             let below_app = mk_app_n(belows[idx].clone(), &im);
-            let pp = pprod::mk_p_prod(m, motive_app.clone(), below_app)?;
+            let pp = slean_meta::prod_n::exports::mk_pprod(m, motive_app.clone(), below_app)?;
             let ty = mk_forall_fvars(m, &below_params, pp)?;
             let go_val = mk_lambda_fvars(m, &below_params, go_val)?;
             let go_decl = mk_definition_val_inferring_unsafe(
@@ -478,7 +481,7 @@ pub fn mk_b_rec_on_from_rec(
                 Expr::r#const(brec_on_go_name.clone(), blvls.clone()),
                 &below_params,
             );
-            let val = pprod::mk_p_prod_fst_m(m, brec_on_go_app.clone())?;
+            let val = slean_meta::prod_n::exports::mk_pprod_fst_m(m, brec_on_go_app.clone())?;
             let val = mk_lambda_fvars(m, &below_params, val)?;
             let ty = mk_forall_fvars(m, &below_params, motive_app.clone())?;
             let decl = mk_definition_val_inferring_unsafe(
@@ -499,7 +502,10 @@ pub fn mk_b_rec_on_from_rec(
                 &below_params,
             );
             let rhs = mk_app_n(fs.get(idx).cloned().unwrap_or_else(default_expr), &im);
-            let rhs = Expr::app(rhs, pprod::mk_p_prod_snd_m(m, brec_on_go_app)?);
+            let rhs = Expr::app(
+                rhs,
+                slean_meta::prod_n::exports::mk_pprod_snd_m(m, brec_on_go_app)?,
+            );
             let thm_type = mk_eq(m, lhs, rhs)?;
             let thm_val = mk_fresh_expr_synthetic_opaque_mvar(
                 m,

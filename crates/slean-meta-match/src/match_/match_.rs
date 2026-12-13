@@ -1928,10 +1928,13 @@ fn collect_pattern(m: &mut MetaM<'_>, s: CollectState, p: &Pattern) -> CollectSt
             xs.iter().fold(s, |s, x| collect_pattern(m, s, x))
         }
         PatternView::As { var_id, p, h_id } => {
-            let s = add(add(s, var_id.clone()), h_id.clone());
+            let s =
+                slean_data::util::collect_fvars::state_add(add(s, var_id.clone()), h_id.clone());
             collect_pattern(m, s, p)
         }
-        PatternView::Var { fvar_id } => add(s, fvar_id.clone()),
+        PatternView::Var { fvar_id } => {
+            slean_data::util::collect_fvars::state_add(s, fvar_id.clone())
+        }
         _ => unreachable!(),
     }
 }
@@ -2427,7 +2430,7 @@ pub fn get_mk_matcher_input_in_context(
             ),
         );
     };
-    let matcher_const = lean_calls::lean::declaration::to_constant_val(
+    let matcher_const = slean_data::vocab::declaration::to_constant_val(
         &slean_core::rt::monad_env::get_const_info(m, (&matcher_name).clone())?,
     );
     let us = list(vec_of_array(ma.matcher_levels()));
@@ -2493,7 +2496,7 @@ pub fn get_mk_matcher_input_in_context(
                     let local_decls: Vec<LocalDecl> = ys
                         .iter()
                         .map(|x| {
-                            lean_calls::lean::local_context::get_bang(lctx.clone(), fvar_id_of(x))
+                            slean_data::vocab::local_context::get_bang(lctx.clone(), fvar_id_of(x))
                         })
                         .collect();
                     let mut patterns = Vec::new();
@@ -2542,7 +2545,7 @@ pub fn with_mk_matcher_input<T>(
         );
     };
     let cinfo = slean_core::rt::monad_env::get_const_info(m, (matcher_name).clone())?;
-    let cval = lean_calls::lean::declaration::to_constant_val(&cinfo);
+    let cval = slean_data::vocab::declaration::to_constant_val(&cinfo);
     let arity = crate::match_::matcher_info::arity(&info);
     m.forall_telescope_reducing_aux(
         cval.r#type().clone(),

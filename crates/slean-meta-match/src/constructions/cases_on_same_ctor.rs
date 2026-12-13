@@ -281,7 +281,7 @@ fn occurs_or_in_type(
             let s = Expr::from_obj(args.pop().expect("one argument"));
             let r = match s.view() {
                 ExprView::Fvar { fvar_id } => {
-                    match lean_calls::lean::local_context::find_q(lctx.clone(), fvar_id.clone())
+                    match slean_data::vocab::local_context::find_q(lctx.clone(), fvar_id.clone())
                         .get()
                     {
                         Some(decl) => {
@@ -370,7 +370,7 @@ fn with_shared_ctor_indices<T>(
                     let t0 = infer_type(m, &mk_app_n(ctor.clone(), &zs2))?;
                     let t = slean_meta::meta_basic::exports::whnf_forall(m, t0)?;
                     let n = lean_calls::init::meta::defs::append_after(
-                        lean_calls::lean::expr::binding_name_bang(&t),
+                        slean_data::vocab::expr::binding_name_bang(&t),
                         LString::new("'"),
                     );
                     let d = match t.view() {

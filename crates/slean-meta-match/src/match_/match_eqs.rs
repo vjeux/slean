@@ -307,7 +307,7 @@ pub fn prove_cond_eq_thm(
     heq_pos: &Nat,
     heq_num: usize,
 ) -> R<Expr> {
-    let lctx = lean_calls::lean::local_context::mk_empty(Obj::boxed(0));
+    let lctx = slean_data::vocab::local_context::mk_empty(Obj::boxed(0));
     m.with_local_context(lctx, LArray::new(), |m| {
         let ty = instantiate_mvars(m, ty.clone());
         let mvar0 = mk_fresh_expr_synthetic_opaque_mvar(m, ty, crate::names::anonymous())?;
@@ -488,7 +488,7 @@ pub fn get_equations_for_impl_go(
     let cfg = eta_none_config(m);
     slean_meta::imports::with_config(m, cfg, |m| {
         let const_info = slean_core::rt::monad_env::get_const_info(m, (match_decl_name).clone())?;
-        let cval = lean_calls::lean::declaration::to_constant_val(&const_info);
+        let cval = slean_data::vocab::declaration::to_constant_val(&const_info);
         let us: List<lean_types::lean::level::Level> = list(
             vec_of(cval.level_params())
                 .into_iter()
@@ -659,7 +659,7 @@ pub fn gen_match_congr_eqns_impl_go(m: &mut MetaM<'_>, match_decl_name: &Name) -
         slean_meta::imports::with_config(m, cfg, |m| {
             let const_info =
                 slean_core::rt::monad_env::get_const_info(m, (match_decl_name).clone())?;
-            let cval = lean_calls::lean::declaration::to_constant_val(&const_info);
+            let cval = slean_data::vocab::declaration::to_constant_val(&const_info);
             let us: List<lean_types::lean::level::Level> = list(
                 vec_of(cval.level_params())
                     .into_iter()

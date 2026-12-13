@@ -3,10 +3,7 @@
 //! `Name` and the containers.
 
 use lean_calls::lean::core_m as core_calls;
-use lean_calls::lean::expr as expr_calls;
-use lean_calls::lean::meta::app_builder;
 use lean_calls::lean::meta::basic as meta_basic;
-use lean_calls::lean::metavar_context as mctx_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -505,7 +502,7 @@ pub fn is_def_eq(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> R<bool> {
 
 /// `isDefEqGuarded a b`.
 pub fn is_def_eq_guarded(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> R<bool> {
-    meta_basic::is_def_eq_guarded(m, a.clone(), b.clone())
+    slean_meta::basic_misc::exports::is_def_eq_guarded(m, a.clone(), b.clone())
 }
 
 /// `getLevel type`.
@@ -534,10 +531,10 @@ pub fn mk_fresh_expr_mvar(
     kind: MetavarKind,
     user_name: Name,
 ) -> R<Expr> {
-    meta_basic::mk_fresh_expr_m_var(
+    slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m,
         lean_types::Option::from_option(ty),
-        kind as u8,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
         user_name,
     )
 }
@@ -549,7 +546,11 @@ pub fn mk_fresh_expr_synthetic_opaque_mvar(m: &mut MetaM<'_>, ty: Expr, tag: Nam
 
 /// `mkFreshTypeMVar`.
 pub fn mk_fresh_type_mvar(m: &mut MetaM<'_>) -> R<Expr> {
-    meta_basic::mk_fresh_type_m_var(m, MetavarKind::Natural as u8, crate::names::anonymous())
+    slean_meta::meta_basic::exports::mk_fresh_type_mvar(
+        m,
+        MetavarKind::Natural,
+        crate::names::anonymous(),
+    )
 }
 
 /// `mkForallFVars xs e` (the defaults: `usedOnly := false`, `usedLetOnly := true`,
@@ -558,14 +559,14 @@ pub fn mk_forall_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> R<Expr> {
     if xs.is_empty() {
         return Ok(e);
     }
-    meta_basic::mk_forall_f_vars(
+    slean_meta::binding::exports::mk_forall_fvars(
         m,
         &larray(xs),
         e,
         false,
         true,
         true,
-        BinderInfo::Implicit as u8,
+        BinderInfo::Implicit,
     )
 }
 
@@ -575,7 +576,7 @@ pub fn mk_lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> R<Expr> {
     if xs.is_empty() {
         return Ok(e);
     }
-    meta_basic::mk_lambda_f_vars(
+    slean_meta::binding::exports::mk_lambda_fvars(
         m,
         &larray(xs),
         e,
@@ -583,7 +584,7 @@ pub fn mk_lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> R<Expr> {
         true,
         false,
         true,
-        BinderInfo::Implicit as u8,
+        BinderInfo::Implicit,
     )
 }
 
@@ -599,37 +600,37 @@ pub fn mk_arrow_n(m: &mut MetaM<'_>, ds: &[Expr], e: Expr) -> R<Expr> {
 
 /// `mkEqHEq a b`.
 pub fn mk_eq_heq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> R<Expr> {
-    app_builder::mk_eq_h_eq(m, a, b)
+    slean_meta::app_builder::exports::mk_eq_heq(m, a, b)
 }
 
 /// `mkEq a b`.
 pub fn mk_eq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> R<Expr> {
-    app_builder::mk_eq(m, a, b)
+    slean_meta::app_builder::exports::mk_eq(m, a, b)
 }
 
 /// `mkEqRefl a`.
 pub fn mk_eq_refl(m: &mut MetaM<'_>, a: Expr) -> R<Expr> {
-    app_builder::mk_eq_refl(m, a)
+    slean_meta::app_builder::exports::mk_eq_refl(m, a)
 }
 
 /// `mkHEqRefl a`.
 pub fn mk_heq_refl(m: &mut MetaM<'_>, a: Expr) -> R<Expr> {
-    app_builder::mk_h_eq_refl(m, a)
+    slean_meta::app_builder::exports::mk_heq_refl(m, a)
 }
 
 /// `mkEqSymm h`.
 pub fn mk_eq_symm(m: &mut MetaM<'_>, h: Expr) -> R<Expr> {
-    app_builder::mk_eq_symm(m, h)
+    slean_meta::app_builder::exports::mk_eq_symm(m, h)
 }
 
 /// `mkAppM c args`.
 pub fn mk_app_m(m: &mut MetaM<'_>, c: &Name, args: &[Expr]) -> R<Expr> {
-    app_builder::mk_app_m(m, c.clone(), larray(args))
+    slean_meta::app_builder::exports::mk_app_m(m, c.clone(), larray(args))
 }
 
 /// `mvarId.assign val`.
 pub fn assign(m: &mut MetaM<'_>, id: &MVarId, val: Expr) {
-    m.modify_mctx(|mctx| mctx_calls::assign_exp(mctx, id.clone(), val));
+    m.modify_mctx(|mctx| slean_data::vocab::metavar_context::assign_exp(mctx, id.clone(), val));
 }
 
 /// `mvarId.getType`.
@@ -645,7 +646,7 @@ pub fn get_tag(m: &mut MetaM<'_>, id: &MVarId) -> R<Name> {
 /// `mvarId.isAssigned`.
 pub fn is_assigned(m: &mut MetaM<'_>, id: &MVarId) -> R<bool> {
     let (monad, mctx) = meta_instances();
-    let act: Obj = mctx_calls::is_assigned(monad, mctx, id.clone());
+    let act: Obj = slean_data::vocab::metavar_context::mvar_id_is_assigned(monad, mctx, id.clone());
     Ok(run_meta::<Obj>(m, act)?.unbox() == Some(1))
 }
 
@@ -720,7 +721,7 @@ pub fn expr_apply_fvar_subst(s: &FVarSubst, e: &Expr) -> Expr {
 
 /// `e.replaceFVarId fvarId v`.
 pub fn replace_fvar_id(e: &Expr, id: &FVarId, v: &Expr) -> Expr {
-    expr_calls::replace_f_var_id(e, id.clone(), v)
+    slean_data::vocab::expr2::replace_fvar_id(e, id.clone(), v)
 }
 
 /// `localDecl.replaceFVarId fvarId e`.

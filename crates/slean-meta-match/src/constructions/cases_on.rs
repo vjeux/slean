@@ -23,7 +23,7 @@ pub fn is_large_eliminating(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
         m,
         slean_data::vocab::declaration::mk_rec_name(decl_name.clone()),
     )?;
-    let rec_lps = lean_calls::lean::declaration::to_constant_val(&rec_info)
+    let rec_lps = slean_data::vocab::declaration::to_constant_val(&rec_info)
         .level_params()
         .len();
     Ok(rec_lps > ind_val.to_constant_val().level_params().len())

@@ -2,7 +2,6 @@
 //! `cond` with a hypothesis, and a matcher application with its congruence equation.
 
 use crate::util::*;
-use lean_calls::lean::util::recognizers;
 use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi};
 use lean_types::prelude::*;
@@ -195,16 +194,17 @@ fn rw_matcher_core(
             })?;
             let proof = mk_app_n(eq_proof, &hyps);
             let hyps: Vec<MVarId> = hyps.iter().map(mvar_id_of).collect();
-            let (is_heq, lhs, rhs) = if let Some(p) = recognizers::heq_q(&eq_type).get() {
-                (true, p.snd().fst().clone(), p.snd().snd().snd().clone())
-            } else if let Some(p) = recognizers::eq_q(&eq_type).get() {
-                (false, p.snd().fst().clone(), p.snd().snd().clone())
-            } else {
-                return throw_error(
-                    m,
-                    m!("Type of `", of_const_name(eqn_thm), "` is not an equality"),
-                );
-            };
+            let (is_heq, lhs, rhs) =
+                if let Some(p) = slean_data::util::recognizers::heq_q(&eq_type).get() {
+                    (true, p.snd().fst().clone(), p.snd().snd().snd().clone())
+                } else if let Some(p) = slean_data::util::recognizers::eq_q(&eq_type).get() {
+                    (false, p.snd().fst().clone(), p.snd().snd().clone())
+                } else {
+                    return throw_error(
+                        m,
+                        m!("Type of `", of_const_name(eqn_thm), "` is not an equality"),
+                    );
+                };
             if !is_def_eq(m, e, &lhs)? {
                 return throw_error(
                     m,
@@ -235,7 +235,7 @@ fn rw_matcher_core(
                         },
                         |m| throw_error(m, m!("Failed to discharge `", of_goal(h), "`")),
                     )?;
-                } else if recognizers::is_eq(&h_type) {
+                } else if slean_data::util::recognizers::is_eq(&h_type) {
                     or_else(
                         m,
                         |m| {
@@ -253,7 +253,7 @@ fn rw_matcher_core(
                             )
                         },
                     )?;
-                } else if recognizers::is_h_eq(&h_type) {
+                } else if slean_data::util::recognizers::is_heq(&h_type) {
                     or_else(
                         m,
                         |m| {

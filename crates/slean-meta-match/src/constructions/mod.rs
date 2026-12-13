@@ -76,7 +76,7 @@ impl ConstantInfoOwnedExt for lean_types::lean::declaration::ConstantInfo {
 /// `getConstVal constName` at `MetaM`.
 pub fn get_const_val(m: &mut MetaM<'_>, n: &Name) -> R<ConstantVal> {
     let c = slean_core::rt::monad_env::get_const_info(m, (n).clone())?;
-    Ok(lean_calls::lean::declaration::to_constant_val(&c))
+    Ok(slean_data::vocab::declaration::to_constant_val(&c))
 }
 
 /// `hasConst constName` at `MetaM`.
@@ -195,7 +195,7 @@ pub fn of_except_kernel_exception<T: lean_obj::Value + Clone>(
 
 /// `withLCtx {} {} x`: `x` in the empty local context.
 pub fn with_empty_lctx<T>(m: &mut MetaM<'_>, x: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> R<T> {
-    let lctx = lean_calls::lean::local_context::mk_empty(lean_obj::Obj::boxed(0));
+    let lctx = slean_data::vocab::local_context::mk_empty(lean_obj::Obj::boxed(0));
     m.with_local_context(lctx, lean_obj::LArray::new(), x)
 }
 

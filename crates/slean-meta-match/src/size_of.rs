@@ -3,7 +3,6 @@
 
 use crate::constructions::{add_decl, get_const_info_induct, get_const_info_rec, has_const};
 use crate::util::*;
-use lean_calls::lean::meta::app_builder as ab;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -176,7 +175,7 @@ fn ignore_field_type(m: &mut MetaM<'_>, ty: &Expr) -> R<bool> {
         else {
             return Ok(false);
         };
-        if lean_calls::lean::expr::is_arrow(&ty) && is_const_of(binder_type, UNIT.get()) {
+        if slean_data::vocab::expr::is_arrow(&ty) && is_const_of(binder_type, UNIT.get()) {
             let b = body.clone();
             ty = whnf(m, &b)?;
         } else {
@@ -243,7 +242,11 @@ fn mk_size_of_minors_loop<'k, T>(
         let xs = xs.to_vec();
         let t2 = infer(m, &minor_fvars2[i])?;
         m.forall_telescope_reducing_aux(t2, Some(xs.len()), false, false, |m, xs2, _| {
-            let mut minor = ab::mk_numeral(m, mk_const0(NAT.get()), Nat::small(1))?;
+            let mut minor = slean_meta::app_builder::exports::mk_numeral(
+                m,
+                mk_const0(NAT.get()),
+                Nat::small(1),
+            )?;
             for (x, x2) in xs.iter().zip(xs2.iter()) {
                 if is_inductive_hypothesis(m, motive_fvars, x)? {
                     continue;
@@ -257,11 +260,11 @@ fn mk_size_of_minors_loop<'k, T>(
                             m,
                             xs2.get(idx).cloned().unwrap_or_else(default_expr),
                         )?;
-                        minor = ab::mk_add(m, minor, f)?;
+                        minor = slean_meta::app_builder::exports::mk_add(m, minor, f)?;
                     }
                     None => {
                         let s = mk_app_m(m, SIZE_OF_SIZE_OF.get(), &[x2.clone()])?;
-                        minor = ab::mk_add(m, minor, s)?;
+                        minor = slean_meta::app_builder::exports::mk_add(m, minor, s)?;
                     }
                 }
             }
@@ -496,7 +499,7 @@ pub fn mk_size_of_spec_lemma_instance(m: &mut MetaM<'_>, ctor_app: &Expr) -> R<E
     let ctor_fields = slice(&ctor_args, np, ctor_args.len());
     let lemma_name = mk_size_of_spec_lemma_name(ctor_info.to_constant_val().name());
     let lemma_info = slean_core::rt::monad_env::get_const_info(m, (&lemma_name).clone())?;
-    let lt = lean_calls::lean::declaration::to_constant_val(&lemma_info)
+    let lt = slean_data::vocab::declaration::to_constant_val(&lemma_info)
         .r#type()
         .clone();
     let lemma_arity = m.forall_telescope_reducing(lt, false, false, |_, xs, _| Ok(xs.len()))?;
@@ -513,7 +516,7 @@ pub fn mk_size_of_spec_lemma_instance(m: &mut MetaM<'_>, ctor_app: &Expr) -> R<E
             .iter()
             .map(|e| lean_types::Option::some(e.clone())),
     );
-    ab::mk_app_opt_m(m, lemma_name, LArray::from_vec(mask))
+    slean_meta::app_builder::exports::mk_app_opt_m(m, lemma_name, LArray::from_vec(mask))
 }
 
 /// `SizeOfSpecNested.Context`.
@@ -614,8 +617,8 @@ fn nat_add_q(e: &Expr) -> Option<(Expr, Expr)> {
 }
 
 fn congr_add(m: &mut MetaM<'_>, p1: Expr, p2: Expr) -> R<Expr> {
-    let c = ab::mk_congr_arg(m, mk_const0(NAT_ADD.get()), p1)?;
-    ab::mk_congr(m, c, p2)
+    let c = slean_meta::app_builder::exports::mk_congr_arg(m, mk_const0(NAT_ADD.get()), p1)?;
+    slean_meta::app_builder::exports::mk_congr(m, c, p2)
 }
 
 /// `SizeOfSpecNested.mkMinorProof ys lhs rhs`.
@@ -779,7 +782,9 @@ fn mk_size_of_aux_lemma_proof(
                                 let rhs_expanded = q.snd().snd().clone();
                                 let lhs_eq = mk_minor_proof(m, cx, ys, &lhs, &rhs_expanded)?;
                                 let rhs_eq = mk_eq_symm(m, spec_lemma)?;
-                                let t = ab::mk_eq_trans(m, lhs_eq, rhs_eq)?;
+                                let t = slean_meta::app_builder::exports::mk_eq_trans(
+                                    m, lhs_eq, rhs_eq,
+                                )?;
                                 mk_lambda_fvars(m, ys, t)
                             })?;
                         r = Expr::app(r, minor);
@@ -1004,11 +1009,15 @@ fn mk_size_of_spec_theorem(
                     mk_const(SIZE_OF_SIZE_OF.get().clone(), list(vec![u])),
                     &[ctor_app_type.clone(), inst, ctor_app.clone()],
                 );
-                let mut rhs = ab::mk_numeral(m, mk_const0(NAT.get()), Nat::small(1))?;
+                let mut rhs = slean_meta::app_builder::exports::mk_numeral(
+                    m,
+                    mk_const0(NAT.get()),
+                    Nat::small(1),
+                )?;
                 for field in &fields {
                     if !ignore_field(m, field)? {
                         let s = mk_app_m(m, SIZE_OF_SIZE_OF.get(), std::slice::from_ref(field))?;
-                        rhs = ab::mk_add(m, rhs, s)?;
+                        rhs = slean_meta::app_builder::exports::mk_add(m, rhs, s)?;
                     }
                 }
                 let target = mk_eq(m, lhs.clone(), rhs.clone())?;
