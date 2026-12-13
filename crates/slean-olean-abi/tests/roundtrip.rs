@@ -52,8 +52,17 @@ pub unsafe extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *m
 
 fn init() {
     static INIT: Once = Once::new();
-    // SAFETY: initializes slean-rt once for the test process.
-    INIT.call_once(|| unsafe { lean_initialize_runtime_module() });
+    // Initializes slean-rt once for the test process.
+    INIT.call_once(|| {
+        // A validation record and key of this test process's own (spec 017 FR22).
+        let d = std::env::temp_dir().join(format!("slean-roundtrip-{}", std::process::id()));
+        // SAFETY: before any thread of this process reads the environment.
+        unsafe {
+            std::env::set_var("SLEAN_OLEAN_VALIDATED", d.join("record"));
+            std::env::set_var("XDG_CONFIG_HOME", d.join("config"));
+            lean_initialize_runtime_module();
+        }
+    });
 }
 
 fn lib_lean() -> PathBuf {
@@ -365,8 +374,31 @@ fn fresh_objects_round_trip() {
         .unwrap();
         lean_dec(handle);
         assert_eq!(std::fs::read(&f3).unwrap()[5], 3, "format v3");
-        let pair = io_value(lean_compacted_region_read(fname3, deps, lean_box(0))).unwrap();
-        let root = lean_ctor_get(pair, 0);
+        // spec 017 FR22: Lean's reader reads the v3 region back as this user's own snapshot
+        // (sealed when saved); a copy of it (another identity, no seal) is refused, and
+        // slean-image's policy reads it, code pointer and captured values kept.
+        let own = io_value(lean_compacted_region_read(fname3, deps, lean_box(0)))
+            .expect("this user's own snapshot reads");
+        let region = lean_ctor_get(own, 1);
+        lean_inc(region);
+        lean_dec(own);
+        lean_dec(io_value(lean_compacted_region_free(region, lean_box(0))).unwrap());
+        let copy = f3.with_extension("copy");
+        std::fs::copy(&f3, &copy).unwrap();
+        let fcopy = mk_str(copy.to_str().unwrap());
+        let refused = io_value(lean_compacted_region_read(fcopy, deps, lean_box(0))).unwrap_err();
+        lean_dec(fcopy);
+        assert!(
+            refused.contains(slean_olean_abi::reader::REFUSED),
+            "{refused}"
+        );
+        let l = slean_olean_abi::reader::read_file_with(
+            f3.to_str().unwrap(),
+            vec![],
+            slean_olean_abi::validate::Policy::IMAGE,
+        )
+        .unwrap();
+        let root = l.root;
         assert_eq!(lean_ptr_tag(root), LeanClosure);
         assert_eq!(lean_closure_fun(root), dummy_fn as *mut c_void);
         assert_eq!(lean_closure_arity(root), 2);
@@ -377,10 +409,7 @@ fn fresh_objects_round_trip() {
                 .unwrap(),
             "captured"
         );
-        let region = lean_ctor_get(pair, 1);
-        lean_inc(region);
-        lean_dec(pair);
-        io_value(lean_compacted_region_free(region, lean_box(0))).unwrap();
+        slean_olean_abi::reader::release(l.buffer, l.size, l.is_mmap);
         lean_dec(clo);
         lean_dec(ctor);
         lean_dec(fname);

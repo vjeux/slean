@@ -1,4 +1,4 @@
-//! Region archives on the import path: [`crate::reader::read_file`] maps an archived region from
+//! Region archives on the import path: [`crate::reader::read_file_with`] maps an archived region from
 //! its directory's archive instead of opening its file (the format and the builder are
 //! [`slean_olean::archive`]). `SLEAN_REGION_ARCHIVES=0` turns them off.
 

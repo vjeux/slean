@@ -22,6 +22,8 @@ pub mod lean;
 pub mod libs;
 pub mod live;
 pub mod reader;
+pub mod valid_cache;
+pub mod validate;
 
 /// The address range of a loaded region, for cross-region pointers (`region_view`): its bytes
 /// are at `begin`, but its pointers were written relative to `base_addr`.

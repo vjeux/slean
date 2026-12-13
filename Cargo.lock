@@ -1390,6 +1390,7 @@ dependencies = [
  "slean-ir",
  "slean-leanexport",
  "slean-leanobj",
+ "slean-olean-abi",
  "slean-panic",
  "slean-parser",
  "slean-pp",
@@ -1609,6 +1610,7 @@ version = "0.0.0"
 dependencies = [
  "libc",
  "rustc-hash",
+ "sha2",
  "slean-core",
  "slean-data",
  "slean-db",

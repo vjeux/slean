@@ -18,6 +18,8 @@ slean-olean = { path = "../slean-olean" }
 slean-rt = { path = "../slean-rt" }
 libc = "0.2"
 rustc-hash = "2"
+# spec 017 FR22: the validation record's seals (HMAC-SHA256).
+sha2 = "0.10"
 
 [dev-dependencies]
 # Tests link slean-rt's own runtime.

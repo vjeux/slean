@@ -18,6 +18,8 @@ slean-frontend = { path = "../slean-frontend" }
 # (no compiled specializations of those monad-generic helpers).
 slean-elab = { path = "../slean-elab" }
 slean-env = { path = "../slean-env" }
+# spec 017 FR22: a module whose region files do not validate is rebuilt from its source.
+slean-olean-abi = { path = "../slean-olean-abi" }
 # `CoreM`'s runtime operations (`withRef`), for the TOML elaborator.
 slean-core = { path = "../slean-core" }
 # Lean's parser state and combinators (`Lean.Parser.Types`, `Lean.Parser.Basic`), for the TOML

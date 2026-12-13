@@ -36,7 +36,8 @@ use slean_olean::writer::{Compactor, base_address};
 use slean_olean_abi::RegionView;
 use slean_olean_abi::externs::{SaveState, dep_regions, save_part};
 use slean_olean_abi::libs::loaded_libs;
-use slean_olean_abi::reader::read_file;
+use slean_olean_abi::reader::read_file_with;
+use slean_olean_abi::validate::Policy;
 use slean_rt::lean::*;
 use std::ffi::CStr;
 use std::hash::Hasher;
@@ -860,7 +861,7 @@ pub unsafe fn load_image_why(
     fingerprint: &str,
     deps: Vec<RegionView>,
 ) -> Result<*mut lean_object, String> {
-    // SAFETY: `read_file` maps or reads the image into a buffer that every failure path below
+    // SAFETY: `read_file_with` maps or reads the image into a buffer that every failure path below
     // releases; references into moved dependency regions are rewritten only through a validated
     // relocation table (`fix_dep_refs`), before any object is read; the root's shape (constructor
     // 0 with two fields, a `String` key) is checked before its fields are read; the image then
@@ -907,7 +908,7 @@ pub unsafe fn load_image_why(
         // fix just the image's pointers into those (its relocation table), instead of walking
         // every object.
         let l = if moved.is_empty() {
-            read_file(p, deps)?
+            read_file_with(p, deps, Policy::IMAGE)?
         } else {
             let at_base: Vec<RegionView> = deps
                 .iter()
@@ -916,10 +917,10 @@ pub unsafe fn load_image_why(
                     ..*d
                 })
                 .collect();
-            let l = read_file(p, at_base)?;
+            let l = read_file_with(p, at_base, Policy::IMAGE)?;
             if !fix_dep_refs(l.buffer, body_len.min(l.size), &moved) {
                 slean_olean_abi::reader::release(l.buffer, l.size, l.is_mmap);
-                read_file(p, deps)?
+                read_file_with(p, deps, Policy::IMAGE)?
             } else {
                 l
             }

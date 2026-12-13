@@ -7,7 +7,7 @@
 
 use crate::libs::{LibInfo, loaded_libs, used_libs};
 use crate::live::LiveGraph;
-use crate::reader::{HEADER_SIZE, read_file, release};
+use crate::reader::{HEADER_SIZE, read_file_with, release};
 use crate::{ALIGN, FLAGS, LEAN_SHORT_VERSION, RegionView};
 use slean_olean::header::Header;
 use slean_olean::writer::{Child, Compactor, base_address};
@@ -237,7 +237,14 @@ pub unsafe extern "C" fn lean_compacted_region_save(
         let path = str_of(fname);
         let result = save_part(st, data, allow)
             .map_err(|e| format!("failed to write '{path}': {e}"))
-            .and_then(|bytes| write_atomically(&path, &bytes));
+            .and_then(|bytes| {
+                write_atomically(&path, &bytes)?;
+                // spec 017 FR22: a region with closures is read back only as this user's own.
+                if bytes.get(5) == Some(&3) {
+                    crate::valid_cache::seal_snapshot(&path);
+                }
+                Ok(())
+            });
         match result {
             Ok(()) => lean_io_result_mk_ok(handle),
             Err(m) => {
@@ -296,7 +303,7 @@ pub unsafe extern "C" fn lean_compacted_region_read(
         {
             hook(std::path::Path::new(&path));
         }
-        match read_file(&path, deps) {
+        match read_file_with(&path, deps, crate::validate::Policy::DATA) {
             Ok(l) => {
                 let pair = lean_alloc_ctor(0, 2, 0);
                 lean_ctor_set(pair, 0, l.root);

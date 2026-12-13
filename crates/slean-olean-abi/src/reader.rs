@@ -8,6 +8,7 @@
 use crate::RegionView;
 use crate::archive::FileId;
 use crate::libs::loaded_libs;
+use crate::validate::{Dep, Policy, Starts, object_starts, validate};
 use slean_rt::lean::*;
 use std::ffi::{CStr, CString};
 use std::sync::OnceLock;
@@ -86,9 +87,10 @@ impl Drop for Fd {
 /// Free the bytes of a loaded region (`lean_compacted_region_free`'s second half).
 ///
 /// # Safety
-/// `buffer`/`size`/`is_mmap` must come from one [`read_file`], and nothing may use the region's
+/// `buffer`/`size`/`is_mmap` must come from one [`read_file_with`], and nothing may use the region's
 /// objects afterwards.
 pub unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
+    validated().lock().unwrap().remove(&(buffer as usize));
     // SAFETY: see the caller's contract.
     unsafe {
         if is_mmap {
@@ -100,12 +102,19 @@ pub unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
     }
 }
 
-/// Load the region file `path`, whose pointers may refer to the regions `deps`. Errors carry
-/// the exact messages of Lean's C++ implementation.
+/// Load the region file `path`, whose pointers may refer to the regions `deps`, under `policy`
+/// (spec 017 FR22: [`Policy::DATA`] for every `.olean`, `.ir`, pickle and exact-index region,
+/// [`Policy::IMAGE`] only for slean-image's own heap images). Errors carry the exact messages of
+/// Lean's C++ implementation; a region that fails validation is refused with [`REFUSED`] in its
+/// message.
 ///
 /// # Safety
 /// `deps` must describe regions that stay loaded as long as the result is used.
-pub unsafe fn read_file(path: &str, deps: Vec<RegionView>) -> Result<Loaded, String> {
+pub unsafe fn read_file_with(
+    path: &str,
+    deps: Vec<RegionView>,
+    policy: Policy,
+) -> Result<Loaded, String> {
     // A region a `SLEAN_DB` database vouches for (spec 018 FR9): no `stat`, no byte read.
     if let Some(rec) = slean_olean::recorded::get(path)
         && let Some(l) = read_recorded(path, &rec, &deps)
@@ -116,7 +125,7 @@ pub unsafe fn read_file(path: &str, deps: Vec<RegionView>) -> Result<Loaded, Str
     if let Some((archive, e)) = crate::archive::lookup(path)
         && let Some(buffer) = archive.map(&e)
         // SAFETY: the mapping holds the region's bytes.
-        && let Some(r) = unsafe { from_archive(path, buffer, &e, deps.clone()) }
+        && let Some(r) = unsafe { from_archive(path, buffer, &e, deps.clone(), policy) }
     {
         return r;
     }
@@ -133,10 +142,11 @@ pub unsafe fn read_file(path: &str, deps: Vec<RegionView>) -> Result<Loaded, Str
     if unsafe { libc::fstat(fd.0, &mut st) } == -1 {
         return Err(format!("failed to stat file '{path}': {}", strerror()));
     }
+    let file_id = Some(FileId::of_stat(&st));
     identities()
         .lock()
         .unwrap()
-        .insert(path.as_bytes().into(), FileId::of_stat(&st));
+        .insert(path.as_bytes().into(), file_id.unwrap());
     let size = st.st_size as usize;
     let mut header = [0u8; HEADER_SIZE];
     let n = readn(fd.0, &mut header);
@@ -189,7 +199,11 @@ pub unsafe fn read_file(path: &str, deps: Vec<RegionView>) -> Result<Loaded, Str
         }
     }
     // SAFETY: the buffer holds the file's `size` bytes.
-    unsafe { finish(path, buffer, size, is_mmap, version, base_addr, deps) }
+    unsafe {
+        finish(
+            path, buffer, size, is_mmap, version, base_addr, deps, policy, file_id,
+        )
+    }
 }
 
 /// A region file as a `SLEAN_DB` database recorded it (spec 018 FR9), mapped from its directory's
@@ -210,6 +224,18 @@ fn read_recorded(
     }
     let buffer = archive.map(&e)?;
     crate::archive::note_hit();
+    // spec 017 FR22: the database vouches for these bytes (`slean db build` read them through
+    // validation, and the archive holds that version): its later parts may point into it.
+    validated().lock().unwrap().insert(
+        buffer as usize,
+        Validated {
+            data_base: (rec.base_addr + HEADER_SIZE) as u64,
+            data_size: rec.size.saturating_sub(HEADER_SIZE) as u64,
+            data_at: buffer as usize + HEADER_SIZE,
+            policy: Policy::DATA,
+            starts: StartsOf::Vouched,
+        },
+    );
     identities()
         .lock()
         .unwrap()
@@ -252,6 +278,7 @@ unsafe fn from_archive(
     buffer: *mut u8,
     e: &crate::archive::Entry,
     deps: Vec<RegionView>,
+    policy: Policy,
 ) -> Option<Result<Loaded, String>> {
     unsafe {
         let size = e.size as usize;
@@ -279,12 +306,125 @@ unsafe fn from_archive(
             version,
             e.base_addr as usize,
             deps,
+            policy,
+            Some(e.source),
         ))
     }
 }
 
-/// The processing common to a region read from its file and from an archive: the v3 closure
-/// and library tables, then the pointer fixup (`region_reader`).
+/// spec 017 FR22: whether the region files `parts` validate as Lean's reader would read them (a
+/// module's `.olean` then its `.olean.server` and `.olean.private`, or its `.ir.sig` then `.ir`:
+/// each with the earlier ones as dependency regions), reading them from disk without mapping
+/// them. A part recorded before ([`crate::valid_cache`]) is not walked unless a later one needs
+/// its object starts; the parts that validate are recorded. Lake counts a module whose files do
+/// not validate as unbuilt, and rebuilds it from its source.
+pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
+    let ids: Vec<Option<FileId>> = parts
+        .iter()
+        .map(|p| FileId::of_path(p.as_bytes()))
+        .collect();
+    if ids.iter().all(|i| {
+        i.as_ref()
+            .is_some_and(|i| crate::valid_cache::known(i, Policy::DATA))
+    }) {
+        return Ok(());
+    }
+    // (data section base, size, object starts) of the parts read so far.
+    let mut deps: Vec<(u64, u64, Starts)> = Vec::new();
+    for (path, id) in parts.iter().zip(&ids) {
+        let bytes = std::fs::read(path).map_err(|e| format!("failed to read '{path}': {e}"))?;
+        if bytes.len() < HEADER_SIZE || &bytes[..5] != b"olean" || bytes[6] != crate::FLAGS {
+            return Err(format!("failed to read file '{path}', invalid header"));
+        }
+        if bytes[5] != 2 {
+            return Err(format!(
+                "failed to read '{path}': {REFUSED}: a version {} region outside slean's own heap images",
+                bytes[5]
+            ));
+        }
+        let base = u64::from_le_bytes(bytes[80..88].try_into().unwrap()) + HEADER_SIZE as u64;
+        let views: Vec<Dep> = deps
+            .iter()
+            .map(|(b, s, st)| Dep {
+                base: *b,
+                size: *s,
+                starts: Some(st),
+            })
+            .collect();
+        let starts = validate(&bytes[HEADER_SIZE..], base, &views, Policy::DATA)
+            .map_err(|r| format!("failed to read '{path}': {REFUSED}: {r}"))?;
+        if let Some(i) = id {
+            crate::valid_cache::note(i, Policy::DATA);
+        }
+        deps.push((base, (bytes.len() - HEADER_SIZE) as u64, starts));
+    }
+    Ok(())
+}
+
+/// spec 017 FR22: the marker in the message of a region refused by validation (Lake rebuilds the
+/// module from its source when its `.olean` carries it).
+pub const REFUSED: &str = "refused (spec 017 FR22)";
+
+/// A validated region still loaded, for the regions read later with it as a dependency: where
+/// its data section was written, its size, and its object starts (`None`: vouched for by its
+/// reader without a walk, a `SLEAN_DB` database's recorded region).
+#[derive(Clone)]
+struct Validated {
+    data_base: u64,
+    data_size: u64,
+    /// Where the data section's bytes are in memory.
+    data_at: usize,
+    /// The policy it was read under.
+    policy: Policy,
+    starts: StartsOf,
+}
+
+/// What a validated region tells the regions read later with it as a dependency.
+#[derive(Clone)]
+enum StartsOf {
+    /// Its object starts, from its walk.
+    Walked(std::sync::Arc<Starts>),
+    /// Validated in an earlier process (by file identity, [`crate::valid_cache`]): its starts are
+    /// computed when a dependent region first needs them.
+    Cached,
+    /// Vouched for without a walk (a `SLEAN_DB` database's recorded region): a pointer into it is
+    /// only checked to be aligned and inside it.
+    Vouched,
+}
+
+/// The object starts of the validated region `r`, computed (and kept) on first need for a region
+/// validated in an earlier process.
+fn starts_of(key: usize, r: &Validated) -> Result<Option<std::sync::Arc<Starts>>, String> {
+    match &r.starts {
+        StartsOf::Walked(s) => Ok(Some(s.clone())),
+        StartsOf::Vouched => Ok(None),
+        StartsOf::Cached => {
+            // SAFETY: a dependency region stays loaded while the regions read with it are
+            // (`read_file_with`'s contract), and its entry goes before its bytes do (`release`); the
+            // walk reads its headers and sizes, which relocation never writes.
+            let data =
+                unsafe { std::slice::from_raw_parts(r.data_at as *const u8, r.data_size as usize) };
+            let s = std::sync::Arc::new(
+                object_starts(data, r.data_base, r.policy).map_err(|e| e.to_string())?,
+            );
+            if let Some(v) = validated().lock().unwrap().get_mut(&key) {
+                v.starts = StartsOf::Walked(s.clone());
+            }
+            Ok(Some(s))
+        }
+    }
+}
+
+/// The validated regions, by where their bytes are (`RegionView::begin`); an entry goes with its
+/// region ([`release`]).
+fn validated() -> &'static std::sync::Mutex<rustc_hash::FxHashMap<usize, Validated>> {
+    static V: OnceLock<std::sync::Mutex<rustc_hash::FxHashMap<usize, Validated>>> = OnceLock::new();
+    V.get_or_init(Default::default)
+}
+
+/// The processing common to a region read from its file and from an archive: validation (spec
+/// 017 FR22), the v3 closure and library tables, then the pointer fixup (`region_reader`).
+#[allow(clippy::too_many_arguments)]
 unsafe fn finish(
     path: &str,
     buffer: *mut u8,
@@ -293,12 +433,31 @@ unsafe fn finish(
     version: u8,
     base_addr: usize,
     deps: Vec<RegionView>,
+    policy: Policy,
+    id: Option<FileId>,
 ) -> Result<Loaded, String> {
     let fail = |m: String| -> Result<Loaded, String> {
         // SAFETY: the buffer was set up above and nothing refers to it yet.
         unsafe { release(buffer, size, is_mmap) };
         Err(format!("failed to read '{path}': {m}"))
     };
+    // A version-3 region holds closures: only a snapshot this user's slean saved (Lean's
+    // `--incr-save`, sealed when written) and unchanged since is read with them, as its own.
+    let policy = if version == 3
+        && !policy.allow_code
+        && id
+            .as_ref()
+            .is_some_and(|i| crate::valid_cache::snapshot_sealed(path, i))
+    {
+        Policy::IMAGE
+    } else {
+        policy
+    };
+    if version == 3 && !policy.allow_code {
+        return fail(format!(
+            "{REFUSED}: a version 3 region (closures) that this user's slean did not save"
+        ));
+    }
 
     // SAFETY: `buffer` holds `size` bytes.
     let bytes = unsafe { std::slice::from_raw_parts(buffer, size) };
@@ -363,6 +522,64 @@ unsafe fn finish(
     if data_off.checked_add(data_sz).is_none_or(|e| e > size) {
         return fail("data section out of bounds".into());
     }
+    // spec 017 FR22: every object and pointer checked before any is read through, whether or not
+    // the region is at its base address.
+    let data_base = (base_addr + data_off) as u64;
+    let records: Vec<Option<Validated>> = {
+        let v = validated().lock().unwrap();
+        deps.iter().map(|d| v.get(&d.begin).cloned()).collect()
+    };
+    // A file validated in an earlier process (unchanged since: its identity is the same) is not
+    // walked again.
+    let cached = !policy.allow_code
+        && id
+            .as_ref()
+            .is_some_and(|i| crate::valid_cache::known(i, Policy::DATA));
+    let starts = if policy.allow_code {
+        // A heap image: slean-image authenticates it before reading it (spec 003 FR14's image
+        // gap, runtime's), and no region is read with an image as a dependency.
+        StartsOf::Vouched
+    } else if cached {
+        StartsOf::Cached
+    } else {
+        let mut dep_starts = Vec::with_capacity(deps.len());
+        for (d, rec) in deps.iter().zip(&records) {
+            match rec {
+                Some(r) => match starts_of(d.begin, r) {
+                    Ok(s) => dep_starts.push((r.data_base, r.data_size, s)),
+                    Err(e) => return fail(format!("{REFUSED}: a dependency region: {e}")),
+                },
+                // A dependency read by another reader: its bounds only, and only for a heap
+                // image.
+                None if policy.allow_code => {
+                    dep_starts.push((d.base_addr as u64, d.size as u64, None))
+                }
+                None => {
+                    return fail(format!(
+                        "{REFUSED}: a dependency region at {:#x} that was not validated",
+                        d.base_addr
+                    ));
+                }
+            }
+        }
+        let views: Vec<Dep> = dep_starts
+            .iter()
+            .map(|(base, size, s)| Dep {
+                base: *base,
+                size: *size,
+                starts: s.as_deref(),
+            })
+            .collect();
+        match validate(
+            &bytes[data_off..data_off + data_sz],
+            data_base,
+            &views,
+            policy,
+        ) {
+            Ok(s) => StartsOf::Walked(std::sync::Arc::new(s)),
+            Err(r) => return fail(format!("{REFUSED}: {r}")),
+        }
+    };
     let mut r = Reader {
         size: data_sz,
         // SAFETY: in bounds (checked above).
@@ -372,13 +589,31 @@ unsafe fn finish(
     };
     // SAFETY: the reader stays inside the data section.
     match unsafe { r.read(&lib_relocs, &closure_offsets) } {
-        Ok(root) => Ok(Loaded {
-            root,
-            buffer,
-            size,
-            base_addr,
-            is_mmap,
-        }),
+        Ok(root) => {
+            validated().lock().unwrap().insert(
+                buffer as usize,
+                Validated {
+                    data_base,
+                    data_size: data_sz as u64,
+                    data_at: buffer as usize + data_off,
+                    policy,
+                    starts,
+                },
+            );
+            if !cached
+                && policy == Policy::DATA
+                && let Some(i) = &id
+            {
+                crate::valid_cache::note(i, policy);
+            }
+            Ok(Loaded {
+                root,
+                buffer,
+                size,
+                base_addr,
+                is_mmap,
+            })
+        }
         Err(m) => fail(m),
     }
 }

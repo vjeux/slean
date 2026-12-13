@@ -51,9 +51,33 @@ pub fn check_artifacts_exist(m: Obj, is_module: bool, skip_ir: bool) -> bool {
         if !exists(&md::c_file(m.clone())) {
             return false;
         }
-        if is_module && (!exists(&md::ir_sig_file(m.clone())) || !exists(&md::ir_file(m))) {
+        if is_module && (!exists(&md::ir_sig_file(m.clone())) || !exists(&md::ir_file(m.clone()))) {
             return false;
         }
+    }
+    regions_validate(&m, is_module, skip_ir)
+}
+
+/// spec 017 FR22: whether the module's region files validate as `lean` will read them when it
+/// imports the module (its `.olean` parts, and its `.ir` parts when they are built). A module
+/// whose files do not (corrupted, or from an untrusted source) counts as unbuilt: Lake rebuilds
+/// it from its source instead of handing its files to an import that would refuse them.
+fn regions_validate(m: &Obj, is_module: bool, skip_ir: bool) -> bool {
+    use lean_types::init::system::file_path::FilePathApi;
+    let s = |p: FilePath| p.to_string().as_str().to_string();
+    let mut olean = vec![s(md::olean_file(m.clone()))];
+    if is_module {
+        olean.push(s(md::olean_server_file(m.clone())));
+        olean.push(s(md::olean_private_file(m.clone())));
+    }
+    let refs: Vec<&str> = olean.iter().map(String::as_str).collect();
+    if slean_olean_abi::reader::parts_validate(&refs).is_err() {
+        return false;
+    }
+    if !skip_ir && is_module {
+        let ir = [s(md::ir_sig_file(m.clone())), s(md::ir_file(m.clone()))];
+        let refs: Vec<&str> = ir.iter().map(String::as_str).collect();
+        return slean_olean_abi::reader::parts_validate(&refs).is_ok();
     }
     true
 }

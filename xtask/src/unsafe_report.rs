@@ -303,7 +303,8 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     // `os::zeroed`, `pipe2` behind `os::pipe_cloexec`.
     ("slean-rt-core", 938),
     // +1 (Dec 12, coordinator's OK: AlreadyImported for Rust callers).
-    ("slean-olean-abi", 59),
+    // +1 (Dec 12, coordinator's OK: spec 017 FR22's object starts of a dependency validated in an earlier process, walked on demand).
+    ("slean-olean-abi", 60),
     ("slean-hooks", 46),
     ("lean-abi-gen", 26),
 ];
