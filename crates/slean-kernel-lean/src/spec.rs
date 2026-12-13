@@ -289,6 +289,8 @@ struct Slot {
     done: Condvar,
     /// Speculations of this declaration that found a constant missing and waited for it.
     retries: std::sync::atomic::AtomicU32,
+    /// Whether its real check has started (`consume` took the slot).
+    taken: std::sync::atomic::AtomicBool,
 }
 
 /// How many times the speculation of a declaration that finds a constant missing (an earlier
@@ -356,6 +358,7 @@ pub fn submit(
         state: Mutex::new(State::Submitted),
         done: Condvar::new(),
         retries: std::sync::atomic::AtomicU32::new(0),
+        taken: std::sync::atomic::AtomicBool::new(false),
     });
     {
         let mut s = slots().lock().expect("speculation slots");
@@ -428,16 +431,37 @@ fn engine() -> &'static Queue<Msg> {
     })
 }
 
+/// Which pending declarations a rebase keeps ([`SpecEnv::rebase`]), given for each, oldest
+/// first, whether the checked environment has it and whether its real check has started: those
+/// the checked environment lacks, but not one whose check has started if it has a declaration
+/// submitted after it.
+fn kept_at_rebase(pending: &[(bool, bool)]) -> Vec<bool> {
+    let last = pending.iter().rposition(|&(checked, _)| checked);
+    pending
+        .iter()
+        .enumerate()
+        .map(|(i, &(checked, taken))| !checked && (last.is_none_or(|l| i > l) || !taken))
+        .collect()
+}
+
 /// The speculative environment: a checked kernel environment with the declarations submitted
 /// since added unchecked.
 #[derive(Default)]
 struct SpecEnv {
     /// The checked kernel environment `env` is built on.
     base: Option<SharedObj>,
-    /// `base` with the declarations of `pending` added in order (multi-threaded).
+    /// `base` with the declarations of `pending` added in order (multi-threaded). A declaration
+    /// that left `pending` for its age (see [`MAX_PENDING`]) stays in it until the next rebuild.
     env: Option<SharedObj>,
-    pending: Vec<Arc<Slot>>,
+    pending: VecDeque<Arc<Slot>>,
 }
+
+/// The most pending declarations the engine keeps, oldest first: a rebuild of the speculative
+/// environment (`rebase`, `without`, `prune_cancelled`) adds each of them again, so the engine's
+/// work per submission stays bounded however far the checks lag behind. An older one is a
+/// declaration whose check has not reached the checked environment after this many newer
+/// submissions; speculations that need it wait for a checked environment that has it.
+const MAX_PENDING: usize = 256;
 
 impl Slot {
     /// Whether the check's cancellation token is set (its elaboration was cancelled).
@@ -453,24 +477,30 @@ impl Slot {
             .get_name()
             .clone()
     }
+
+    /// Whether `env` holds this declaration (a checked declaration is its own constant info).
+    fn in_env(&self, env: &Environment) -> bool {
+        env.find(&self.name())
+            .is_some_and(|i| i.0.ptr_eq(&self.decl.get()))
+    }
 }
 
 impl SpecEnv {
     /// `base` with the pending declarations `keep` accepts added again, unchecked; those added.
     fn build(
         base: &SharedObj,
-        pending: Vec<Arc<Slot>>,
+        pending: impl IntoIterator<Item = Arc<Slot>>,
         mut keep: impl FnMut(&Environment, &Slot) -> bool,
-    ) -> (Environment, Vec<Arc<Slot>>) {
+    ) -> (Environment, VecDeque<Arc<Slot>>) {
         let mut env = Environment::from_obj(base.get().clone());
-        let mut kept = Vec::new();
+        let mut kept = VecDeque::new();
         for s in pending {
             if !keep(&env, &s) {
                 continue;
             }
             if let Ok(e) = env.add(&s.decl.get(), false) {
                 env = e;
-                kept.push(s);
+                kept.push_back(s);
             }
         }
         (env, kept)
@@ -478,6 +508,15 @@ impl SpecEnv {
 
     /// Builds on `checked`, a checked environment newer than `base`: the pending declarations it
     /// lacks are added again (but those of cancelled elaborations). Whether it moved.
+    ///
+    /// A pending declaration whose real check has started, and that `checked` lacks although it
+    /// has a declaration submitted after it, never reaches it: its elaboration branch was
+    /// abandoned (as when structural recursion tries an argument, or a deriving handler an
+    /// instance: their checks run on their own branches) or its check failed. It leaves, with
+    /// those `checked` has. Kept, such declarations piled up (a quarter of a deriving-heavy
+    /// file's submissions), and every rebuild added all of them again. One whose check has not
+    /// started stays: a theorem elaborated in parallel is submitted when its proof is done,
+    /// possibly after declarations the chain checks later.
     fn rebase(&mut self, checked: &SharedObj) -> bool {
         if self
             .base
@@ -486,12 +525,22 @@ impl SpecEnv {
         {
             return false;
         }
-        let (env, kept) = SpecEnv::build(checked, std::mem::take(&mut self.pending), |env, s| {
-            !s.cancelled()
-                && !env
-                    .find(&s.name())
-                    .is_some_and(|i| i.0.ptr_eq(&s.decl.get()))
-        });
+        let checked_env = Environment::from_obj(checked.get().clone());
+        let pending = std::mem::take(&mut self.pending);
+        let flags: Vec<(bool, bool)> = pending
+            .iter()
+            .map(|s| {
+                (
+                    s.in_env(&checked_env),
+                    s.taken.load(std::sync::atomic::Ordering::Acquire),
+                )
+            })
+            .collect();
+        let rest = pending
+            .into_iter()
+            .zip(kept_at_rebase(&flags))
+            .filter_map(|(s, keep)| keep.then_some(s));
+        let (env, kept) = SpecEnv::build(checked, rest, |env, s| !s.cancelled() && !s.in_env(env));
         self.base = Some(checked.clone());
         self.env = Some(share_mt(env.obj()));
         self.pending = kept;
@@ -519,7 +568,10 @@ impl SpecEnv {
         let Some(env) = &self.env else { return };
         if let Ok(e) = Environment::from_obj(env.get().clone()).add(&slot.decl.get(), false) {
             self.env = Some(share_mt(e.obj()));
-            self.pending.push(slot);
+            self.pending.push_back(slot);
+            if self.pending.len() > MAX_PENDING {
+                self.pending.pop_front();
+            }
         }
     }
 
@@ -533,7 +585,7 @@ impl SpecEnv {
         {
             return None;
         }
-        let (env, _) = SpecEnv::build(base, self.pending.clone(), |_, s| {
+        let (env, _) = SpecEnv::build(base, self.pending.iter().cloned(), |_, s| {
             !crate::name::name_eq(&s.name(), name)
         });
         Some(share_mt(env.obj()))
@@ -931,6 +983,7 @@ pub(crate) fn consume(
         log(d, "miss: not submitted");
         return None;
     };
+    slot.taken.store(true, std::sync::atomic::Ordering::Release);
     if !slot.decl.get().ptr_eq(d) {
         return None;
     }
@@ -1093,6 +1146,7 @@ mod tests {
             state: Mutex::new(state),
             done: Condvar::new(),
             retries: std::sync::atomic::AtomicU32::new(0),
+            taken: std::sync::atomic::AtomicBool::new(false),
         }
     }
 
@@ -1113,6 +1167,32 @@ mod tests {
         assert!(!reads_match(&reads, |r: &Read| env(r).or(Some(addr(9)))));
         // A constant it had.
         assert!(!reads_match(&reads, |_: &Read| None));
+    }
+
+    /// spec 013 FR9: a rebase drops the pending declarations the checked environment has, and
+    /// those of abandoned branches (their check started, the environment lacks them, and it has
+    /// a later one), so the engine's rebuilds stay small; a declaration whose check has not
+    /// started (a theorem elaborated in parallel) stays, however late.
+    #[test]
+    fn rebase_drops_abandoned_declarations() {
+        // (in the checked environment, real check started)
+        assert_eq!(
+            kept_at_rebase(&[
+                (true, true),   // checked
+                (false, true),  // abandoned: a later one is checked, its own check ran elsewhere
+                (false, false), // lagging: its check has not started
+                (true, true),   // checked (the last one the environment has)
+                (false, true),  // after the last checked: may still come
+                (false, false),
+            ]),
+            [false, false, true, false, true, true]
+        );
+        // Nothing checked yet: everything stays.
+        assert_eq!(
+            kept_at_rebase(&[(false, true), (false, false)]),
+            [true, true]
+        );
+        assert_eq!(kept_at_rebase(&[]), Vec::<bool>::new());
     }
 
     /// spec 013 FR9: the real check takes a declaration no worker started (and checks it
