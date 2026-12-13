@@ -12,6 +12,7 @@ use lean_types::lean::core_m::StateApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::monad::CoreM;
+use slean_core::rt::names::name;
 use slean_data::vocab::expr::{mk_app_n, mk_const, mk_str_lit};
 
 type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
@@ -22,8 +23,6 @@ lean_obj::import! {
     /// The attribute's default `erase` (`initFn._lam_1`, over the attribute's name).
     pap fn erase_pap(attr: Obj) -> Closure = "l___private_Lean_BuiltinDocAttr_0__Lean_initFn___lam__1_00___x40_Lean_BuiltinDocAttr_939411776____hygCtx___hyg_2____boxed" / 5;
 }
-
-use slean_core::rt::names::name;
 
 /// `_private.Lean.BuiltinDocAttr.0.Lean.initFn._@.Lean.BuiltinDocAttr.939411776._hygCtx._hyg.2`:
 /// the `builtin_initialize`'s declaration, the attribute's `ref` (`decl_name%`).

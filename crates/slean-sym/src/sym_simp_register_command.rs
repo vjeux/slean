@@ -6,17 +6,13 @@
 
 use lean_obj::{LArray, LString, Nat, Value as _};
 use lean_types::init::prelude::{
-    Context, ContextApi as _, Exception, ExceptionApi as _, Name, NameApi as _, Preresolved,
-    PreresolvedApi as _, Result as MacroResult, ResultApi as _, SourceInfo, SourceInfoApi as _,
-    State, Syntax, SyntaxApi as _, SyntaxView, TSyntax,
+    Context, ContextApi as _, Exception, ExceptionApi as _, Name, Preresolved, PreresolvedApi as _,
+    Result as MacroResult, ResultApi as _, SourceInfo, SourceInfoApi as _, State, Syntax,
+    SyntaxApi as _, SyntaxView, TSyntax,
 };
 use lean_types::prelude::*;
 
-fn names(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
-}
+use slean_core::rt::names::{name as names, name_fresh};
 
 /// A quotation's context in `MacroM`.
 struct Quot {
@@ -48,7 +44,7 @@ impl Quot {
             lean_calls::init::prelude::to_raw_substring_prime(LString::new(raw)),
             lean_calls::init::prelude::lean_add_macro_scope(
                 self.main_module.clone(),
-                names(&[raw]),
+                name_fresh(&[raw]),
                 self.scp.clone(),
             ),
             lean_types::List::from_vec(pre),
@@ -146,8 +142,8 @@ pub fn register_sym_simp_attr_macro(
         .into_obj(),
     );
     let q = Quot::of(ctx);
-    let cmd = |k: &str| names(&["Lean", "Parser", "Command", k]);
-    let term = |k: &str| names(&["Lean", "Parser", "Term", k]);
+    let cmd = |k: &str| name_fresh(&["Lean", "Parser", "Command", k]);
+    let term = |k: &str| name_fresh(&["Lean", "Parser", "Term", k]);
     let docs = q.null(doc.into_iter().collect());
     let empty = || q.null(Vec::new());
     let mods = q.node(

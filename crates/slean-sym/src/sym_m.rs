@@ -30,6 +30,7 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::{CoreM, MetaM, SymM};
 use lean_types::prelude::*;
 use slean_core::rt::core_m::CoreOps;
+use slean_core::rt::names::{name as names, name_fresh};
 use slean_core::rt::trace::TraceM;
 use slean_core::rt::views::ExprExt;
 
@@ -1230,20 +1231,14 @@ impl MacroQuot {
     }
 }
 
-fn names(parts: &[&str]) -> Name {
-    parts.iter().fold(Name::anonymous(), |p, s| {
-        Name::str(p, lean_obj::LString::new(s))
-    })
-}
-
 fn pre_decl(parts: &[&str]) -> lean_types::init::prelude::Preresolved {
     use lean_types::init::prelude::PreresolvedApi as _;
-    lean_types::init::prelude::Preresolved::decl(names(parts), lean_types::List::nil())
+    lean_types::init::prelude::Preresolved::decl(name_fresh(parts), lean_types::List::nil())
 }
 
 fn pre_namespace(parts: &[&str]) -> lean_types::init::prelude::Preresolved {
     use lean_types::init::prelude::PreresolvedApi as _;
-    lean_types::init::prelude::Preresolved::namespace(names(parts))
+    lean_types::init::prelude::Preresolved::namespace(name_fresh(parts))
 }
 
 /// The message: `` `(m! $s) `` for an interpolated string, else `` `(($s : MessageData)) ``.
@@ -1251,7 +1246,7 @@ fn report_message(
     q: &MacroQuot,
     s: lean_types::init::prelude::Syntax,
 ) -> lean_types::init::prelude::Syntax {
-    let term = |k: &str| names(&["Lean", "Parser", "Term", k]);
+    let term = |k: &str| name_fresh(&["Lean", "Parser", "Term", k]);
     if lean_calls::init::prelude::get_kind(s.clone()) == names(&["interpolatedStrKind"]) {
         return q.node(names(&["Lean", "termM!_"]), vec![q.atom("m!"), s]);
     }
@@ -1289,10 +1284,10 @@ fn report_do_elem(
     f: &str,
     msg: lean_types::init::prelude::Syntax,
 ) -> lean_types::init::prelude::Syntax {
-    let term = |k: &str| names(&["Lean", "Parser", "Term", k]);
+    let term = |k: &str| name_fresh(&["Lean", "Parser", "Term", k]);
     let fun = q.ident(
         &format!("Sym.{f}"),
-        names(&["Sym", f]),
+        name_fresh(&["Sym", f]),
         vec![pre_decl(&["Lean", "Meta", "Sym", f])],
     );
     q.node(

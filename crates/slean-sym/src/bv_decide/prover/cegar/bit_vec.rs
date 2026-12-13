@@ -26,12 +26,11 @@ use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
 use lean_types::monad::{CegarM, LemmaM};
 use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};
+use slean_core::rt::names::name_dotted;
 
 type Res<T> = Result<T, Exception>;
 
 type CexArray = LArray<Prod<Expr, Prod<Boxed<bool>, PackedBitVec>>>;
-
-use slean_core::rt::names::name_dotted;
 
 lean_obj::import! {
     /// `AIG.empty` (its instances unused).

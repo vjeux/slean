@@ -7,6 +7,7 @@
 //! the compiler-made formatters and parenthesizers (the grammar generator's) and the
 //! monad-generic views stay compiled.
 
+use crate::names::{name, name_fresh};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::core::{Sum, SumView};
@@ -79,7 +80,6 @@ fn str_list(xs: &[&str]) -> lean_types::List<LString> {
 fn apply_pred(p: &Closure, c: char) -> bool {
     p.apply1(Obj::boxed(c as usize)).unbox() != Some(0)
 }
-use crate::names::{name, name_fresh};
 fn html_kind(k: &str) -> Name {
     name_fresh(&["Lean", "Html", "Syntax", k])
 }

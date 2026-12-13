@@ -15,10 +15,9 @@ use lean_types::lean::expr::ExprView;
 use lean_types::lean::level::{Level, LevelView};
 use lean_types::monad::DelabM;
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 
 type Exception = lean_types::lean::exception::Exception;
-
-use slean_core::rt::names::name;
 
 fn term_kind(k: &str) -> Name {
     name(&["Lean", "Parser", "Term", k])

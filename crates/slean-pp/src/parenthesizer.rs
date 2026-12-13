@@ -17,6 +17,8 @@ use lean_types::lean::pretty_printer::parenthesizer::{ContextApi as _, StateApi 
 use lean_types::lean::syntax::{Traverser, TraverserApi};
 use lean_types::monad::ParenthesizerM;
 use lean_types::prelude::*;
+use slean_core::rt::names::name as name_of;
+use slean_core::rt::names::name;
 
 /// A parenthesizer's result: Lean's `()`, or the exception it throws.
 pub type PResult<T> = Result<T, Exception>;
@@ -37,8 +39,6 @@ pub fn run(m: &mut ParenthesizerM<'_>, p: &Closure) -> PResult<Obj> {
 fn closure(o: &Obj) -> Closure {
     Closure::from_obj(o.clone())
 }
-
-use slean_core::rt::names::name;
 
 /// A name built once per call site (compiled code hoists such names as closed terms; the
 /// coordinator's perf item, Dec 11).
@@ -1086,14 +1086,6 @@ fn backtrack_idx() -> usize {
         .idx()
         .to_small()
         .unwrap_or(usize::MAX)
-}
-
-fn name_of(parts: &[&str]) -> Name {
-    let mut n = Name::anonymous();
-    for p in parts {
-        n = Name::str(n, LString::new(p));
-    }
-    n
 }
 
 /// `parenthesize parenthesizer stx`: runs the parenthesizer (a compiled `Parenthesizer` closure)

@@ -17,10 +17,9 @@ use lean_types::lean::local_context::LocalContext;
 use lean_types::monad::{CompilerM, MetaM};
 use lean_types::prelude::*;
 use slean_core::rt::core_m::CoreOps;
+use slean_core::rt::names::name;
 
 type Res<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 fn text(s: &str) -> Format {
     Format::text(LString::new(s))

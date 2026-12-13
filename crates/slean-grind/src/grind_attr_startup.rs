@@ -5,10 +5,9 @@
 
 use lean_obj::Obj;
 use lean_types::init::prelude::Name;
+use slean_core::rt::names::name;
 
 type IoResult = Result<Obj, lean_types::init::system::io_error::Error>;
-
-use slean_core::rt::names::name;
 
 /// `builtin_initialize normExt : SimpExtension ← mkSimpExt`: its `initFn` (the extension named by
 /// `decl_name%`).

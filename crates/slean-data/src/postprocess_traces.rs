@@ -3,6 +3,7 @@
 //! transform), their decomposition and reassembly, the tree operations, and the container of a
 //! reported trace message with its postprocessing.
 
+use crate::names::name as name_of;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi as _};
@@ -614,13 +615,6 @@ lean_obj::import! {
     fn add_macro_scope(main_module: Name, n: Name, scp: lean_obj::Nat) -> Name = "l_Lean_addMacroScope";
     /// `Expr.hasSyntheticSorry e`.
     fn expr_has_synthetic_sorry(e: &Expr) -> bool = "l_Lean_Expr_hasSyntheticSorry";
-}
-
-/// The name of the given components.
-fn name_of(parts: &[&str]) -> Name {
-    parts.iter().fold(Name::anonymous(), |n, p| {
-        Name::str(n, lean_obj::LString::new(p))
-    })
 }
 
 /// `` `(open Lean.PostprocessTraces in ($post : TracePostprocessor)) `` as `evalPostprocessor`'s

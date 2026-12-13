@@ -15,10 +15,9 @@ use lean_types::lean::message::MessageData;
 use lean_types::lean::message::MessageDataApi as _;
 use lean_types::monad::CoreM;
 use slean_core::rt::CoreOps as _;
+use slean_core::rt::names::name;
 
 type CoreResult<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 fn text(s: &str) -> MessageData {
     slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))

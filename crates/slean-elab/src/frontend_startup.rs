@@ -12,10 +12,9 @@ use lean_types::lean::attributes::AttributeApplicationTime;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::ExprApi as _;
 use lean_types::monad::CoreM;
+use slean_core::rt::names::name;
 
 type CoreResult<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 // ---------------------------------------------------------------------------------------------
 // src/Lean/Elab/Term.lean: `@[inherit_doc incrementalAttr, builtin_doc] builtin_initialize

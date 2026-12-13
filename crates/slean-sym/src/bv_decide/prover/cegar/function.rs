@@ -33,10 +33,9 @@ use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
 use lean_types::monad::{CegarM, LemmaM, MetaM, SymM};
 use lean_types::prelude::*;
 use lean_types::{Prod, ProdApi};
+use slean_core::rt::names::name_dotted;
 
 type Res<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name_dotted;
 
 /// The `SymM` under a `CegarM`.
 fn sym<'b, 'a>(d: &'b mut CegarM<'a>) -> &'b mut SymM<'a> {

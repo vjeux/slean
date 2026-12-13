@@ -14,11 +14,10 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 
 type R<T> = Result<T, Exception>;
 type IoError = lean_types::init::system::io_error::Error;
-
-use slean_core::rt::names::name;
 
 lean_obj::import! {
     /// `ti.runMetaM ci x`.

@@ -12,10 +12,9 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 
 type R<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 fn s(text: &str) -> MessageData {
     slean_data::vocab::message_format::string_to_message_data_port(LString::new(text))

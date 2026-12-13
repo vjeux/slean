@@ -26,12 +26,11 @@ use lean_types::lean::syntax::Range;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 
 type IoError = lean_types::init::system::io_error::Error;
 type IoResult<T> = Result<T, IoError>;
 type Assignment = PersistentHashMap<MVarId, Expr>;
-
-use slean_core::rt::names::name;
 
 // ---------------------------------------------------------------------------------------------
 // Options (getLinterUnusedVariables, getLinterUnusedVariablesFunArgs,

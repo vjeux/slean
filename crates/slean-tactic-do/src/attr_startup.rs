@@ -4,19 +4,14 @@
 //! `Shared` (the originals register persistent closed terms).
 
 use lean_obj::{LString, Obj, Shared, Value as _};
-use lean_types::init::prelude::{Name, NameApi as _};
+use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
+use slean_core::rt::names::{name as name_of, name_fresh};
 
 const MODULE: &[&str] = &["Lean", "Elab", "Tactic", "Do", "Attr"];
 
-fn name_of(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
-}
-
 fn shared_name(parts: &[&str]) -> Name {
-    Shared::new(name_of(parts)).into_inner()
+    Shared::new(name_fresh(parts)).into_inner()
 }
 
 fn shared_string(s: &str) -> LString {

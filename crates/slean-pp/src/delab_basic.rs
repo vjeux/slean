@@ -17,10 +17,9 @@ use lean_types::lean::pretty_printer::delaborator::basic::{
 use lean_types::lean::sub_expr::SubExprApi;
 use lean_types::monad::DelabM;
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 
 type Exception = lean_types::lean::exception::Exception;
-
-use slean_core::rt::names::name;
 
 /// `n₁ ++ n₂` on names.
 fn append(a: Name, b: &Name) -> Name {

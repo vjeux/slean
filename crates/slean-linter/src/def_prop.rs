@@ -13,10 +13,9 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 
 type R<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 lean_obj::global! {
     /// `linter.defProp : Lean.Option Bool`.

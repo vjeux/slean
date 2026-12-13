@@ -17,10 +17,9 @@ use lean_types::lean::expr::MVarId;
 use lean_types::lean::message::{MessageData, MessageDataApi as _};
 use lean_types::monad::{CommandM, MetaM};
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 
 type R<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 /// `_private.Lean.Linter.TacticTypeCheck.0.<parts>` (the module's declarations are private).
 fn private_name(parts: &[&str]) -> Name {

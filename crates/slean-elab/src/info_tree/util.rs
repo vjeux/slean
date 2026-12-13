@@ -39,12 +39,7 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use std::cmp::Ordering;
 
-/// A name from its components.
-fn mk_name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
-}
+use slean_core::rt::names::name as mk_name;
 
 static EVAL_WITH_ANNOTATE_STATE: LeanLazy<Name> =
     LeanLazy::new(|| mk_name(&["Lean", "Elab", "Tactic", "evalWithAnnotateState"]));

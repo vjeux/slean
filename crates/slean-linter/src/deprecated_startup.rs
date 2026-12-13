@@ -5,10 +5,9 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Obj, Value as _};
+use slean_core::rt::names::name;
 
 type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
-
-use slean_core::rt::names::name;
 
 lean_obj::import! {
     /// `initFn._lam_0`, a closure `getParam` takes.

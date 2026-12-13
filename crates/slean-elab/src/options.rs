@@ -5,6 +5,7 @@ use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::kv_map::{DataValue, DataValueView};
 use lean_types::lean::data::options::{Options, OptionsApi};
+pub(crate) use slean_core::rt::names::name as name_of;
 
 /// The value stored under `name` (a `Std.TreeMap` lookup in `Name.quickCmp` order).
 pub(crate) fn option_value(opts: &Options, name: &Name) -> Option<DataValue> {
@@ -33,10 +34,4 @@ pub(crate) fn get_bool_option(opts: &Options, name: &Name, default: bool) -> boo
         Some(DataValueView::OfBool { v }) => v,
         _ => default,
     }
-}
-
-/// A name from its components, built once per thread (`slean_core::rt::names::name`): the
-/// elaborator's constant names (syntax kinds, trace classes, declarations) are Lean's closed terms.
-pub(crate) fn name_of(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
 }

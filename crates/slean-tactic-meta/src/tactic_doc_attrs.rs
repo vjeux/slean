@@ -14,6 +14,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi as _};
 use lean_types::monad::{CoreFamily, CoreM};
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 use slean_parser::safe::tactic_doc as doc;
 
 type R<T> = Result<T, Exception>;
@@ -29,8 +30,6 @@ fn cat(parts: Vec<MessageData>) -> MessageData {
         .reduce(MessageData::compose)
         .expect("a message")
 }
-
-use slean_core::rt::names::name;
 
 fn of_name(n: &Name) -> MessageData {
     slean_data::vocab::message::message_of_name(n.clone())

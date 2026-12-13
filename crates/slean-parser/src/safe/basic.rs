@@ -15,6 +15,7 @@ use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
+pub use slean_core::rt::names::name;
 
 // ---------------------------------------------------------------------------------------------
 // Character classes (Init/Data/Char/Basic.lean, Init/Meta/Defs.lean)
@@ -104,8 +105,6 @@ impl CharPred<'_> {
 pub fn list_of(items: &[&str]) -> List<LString> {
     List::from_vec(items.iter().map(|s| LString::new(s)).collect())
 }
-
-pub use slean_core::rt::names::name;
 
 /// `nullKind`.
 pub fn null_kind() -> Name {

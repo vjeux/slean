@@ -12,6 +12,7 @@ use lean_types::lean::environment::{
 };
 use lean_types::lean::linter::persistent_lint_log::{CodeQualityLogEntry, LintEntry};
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 
 lean_obj::global! {
     /// `lintLogExt`.
@@ -261,8 +262,6 @@ pub fn init_fn_code_quality_log_ext() -> Result<
         log_ext_descr(name(&["Lean", "Linter", "codeQualityLogExt"])),
     )
 }
-
-use slean_core::rt::names::name;
 
 /// `instance : MonadFileMap (ReaderT FileMap BaseIO) := ⟨read⟩` (the class is represented by its
 /// only field, `getFileMap`): `fun r => pure r`, the `BaseIO` action taking the world token.

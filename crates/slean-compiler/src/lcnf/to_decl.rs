@@ -16,10 +16,9 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{CompilerM, CoreM, MetaM};
 use lean_types::prelude::*;
 use slean_core::rt::core_m::CoreOps;
+use slean_core::rt::names::name;
 
 type Res<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 lean_obj::import! {
     fn is_unsafe_rec_name_q(n: &Name) -> lean_types::Option<Name> = "l_Lean_Compiler_isUnsafeRecName_x3f";

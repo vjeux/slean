@@ -10,14 +10,9 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi as _};
 use lean_types::lean::parser::types::{Parser, ParserApi as _};
 use lean_types::monad::TermM;
+use slean_core::rt::names::name as name_of;
 
 type R<T> = core::result::Result<T, Exception>;
-
-fn name_of(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
-}
 
 /// The kind of `imports`, a private declaration's name.
 static IMPORTS_KIND: LeanLazy<Name> = LeanLazy::new(|| {

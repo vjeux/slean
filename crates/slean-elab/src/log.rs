@@ -21,6 +21,7 @@ pub use slean_core::rt::log::{
     log_at, log_error, log_error_at, log_exception, log_info, log_info_at, log_warning,
     log_warning_at,
 };
+use slean_core::rt::names::name as name_of;
 use slean_core::rt::trace::TraceM;
 
 type CommandResult<T> = Result<T, Exception>;
@@ -147,14 +148,6 @@ pub fn throw_error_at<T>(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> 
 
 // `logAt` and its forms, `logException` (`src/Lean/Log.lean`, `src/Lean/Exception.lean`) at every
 // monad are slean-core's (`slean_core::rt::log`), re-exported at the top of this file.
-
-/// The hierarchical name of `parts`.
-fn name_of(parts: &[&str]) -> Name {
-    use lean_types::init::prelude::NameApi;
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
-}
 
 // ---------------------------------------------------------------------------------------------
 // `withEnv` (`src/Lean/MonadEnv.lean`) and `withExporting` (`src/Lean/Environment.lean`) at

@@ -16,10 +16,9 @@ use lean_types::lean::level::Level;
 use lean_types::lean::local_context::LocalContext;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 
 type Res<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 fn konst(parts: &[&str]) -> Expr {
     Expr::r#const(name(parts), lean_types::List::nil())

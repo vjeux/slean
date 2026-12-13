@@ -7,10 +7,9 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value as _};
 use lean_types::init::prelude::{Name, NameApi as _};
+use slean_core::rt::names::name;
 
 type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
-
-use slean_core::rt::names::name;
 
 /// `Lean.Elab.Term.Quotation.elabQuot._@.Lean.Elab.Quotation.<ctx>._hygCtx._hyg.3`: the
 /// hygienic name of one `elab_stx_quot` expansion's `elabQuot`.

@@ -10,10 +10,9 @@ use lean_types::init::prelude::Syntax;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::linter::init::LinterOptions;
 use lean_types::monad::CommandM;
+use slean_core::rt::names::name;
 
 type R<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 lean_obj::global! {
     /// `linter.suspiciousUnexpanderPatterns : Lean.Option Bool`.

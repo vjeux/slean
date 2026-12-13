@@ -13,10 +13,9 @@ use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use slean_core::rt::log::log_warning;
+use slean_core::rt::names::name;
 
 type R<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 /// `deprecatedAttr.getParam? env declName`, the environment borrowed (slean-env's
 /// [`slean_env::attributes::get_param_ref`]: no reference count of the shared environment

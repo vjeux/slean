@@ -18,10 +18,9 @@ use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean::level::Level;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 
 type Res<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 lean_obj::import! {
     fn nat_big_div(a: &Nat, b: &Nat) -> Nat = "lean_nat_big_div";

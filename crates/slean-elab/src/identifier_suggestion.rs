@@ -21,6 +21,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 use lean_types::{ListApi as _, OptionApi as _, Prod, ProdApi as _};
 use slean_core::rt::core_m::CoreOps as _;
+use slean_core::rt::names::name;
 use std::cmp::Ordering;
 
 type IoError = lean_types::init::system::io_error::Error;
@@ -34,8 +35,6 @@ type Ext = PersistentEnvExtension<Entry, Entry, Obj>;
 fn cmp(a: &Name, b: &Name) -> Ordering {
     lean_containers::name::quick_cmp(a, b)
 }
-
-use slean_core::rt::names::name;
 
 lean_obj::import! {
     /// `mkExistingToIncorrect`'s `addEntryFn` (`_lam_0`).

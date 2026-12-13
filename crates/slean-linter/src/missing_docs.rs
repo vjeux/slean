@@ -14,10 +14,9 @@ use lean_types::lean::linter::init::LinterOptions;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 
 type R<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 fn cmd_kind(k: &str) -> Name {
     name(&["Lean", "Parser", "Command", k])

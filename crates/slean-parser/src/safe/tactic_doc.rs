@@ -8,13 +8,12 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::parser::basic::ParserCategoryApi as _;
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 
 lean_obj::import! {
     /// `getTacticExtensions env tactic`.
     fn get_tactic_extensions(env: LeanEnvironment, tactic: Name) -> LArray<LString> = "l_Lean_Parser_Tactic_Doc_getTacticExtensions";
 }
-
-use slean_core::rt::names::name;
 
 /// `isTactic env kind`: `kind` is a node kind of the `tactic` category.
 pub fn is_tactic(env: &LeanEnvironment, kind: &Name) -> bool {

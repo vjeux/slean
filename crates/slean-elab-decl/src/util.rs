@@ -8,16 +8,10 @@ use lean_types::lean::exception::{Exception, ExceptionApi};
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 use slean_core::rt::CoreOps;
+pub(crate) use slean_core::rt::names::name_dotted as name_of;
 use slean_core::rt::trace::TraceM;
 
 pub(crate) type R<T> = core::result::Result<T, Exception>;
-
-/// The name with these string components, built from a dotted literal.
-pub(crate) fn name_of(dotted: &str) -> Name {
-    dotted
-        .split('.')
-        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
-}
 
 /// `static_names! { X = "a.b"; }`: names built once on first use (`LeanLazy`), as Lean's closed
 /// terms are.

@@ -12,12 +12,9 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
+use slean_core::rt::names::name as name_of;
 
 type MetaResult<T> = Result<T, Exception>;
-
-fn name_of(parts: &[&str]) -> Name {
-    crate::options::name_of(parts)
-}
 
 static NAMED_ARGUMENT: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "namedArgument"]));

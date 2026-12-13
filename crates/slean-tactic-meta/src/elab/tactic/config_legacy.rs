@@ -6,21 +6,16 @@
 //! declarations and namespaces Lean's quotation pre-resolved them to); `{ : $type }` is built at
 //! the type's reference (`withRef type`) and shared by its three occurrences.
 
-use lean_obj::{LArray, LString};
+use lean_obj::LArray;
 use lean_types::init::prelude::{
-    Exception as MacroException, ExceptionApi as _, Name, NameApi as _, Preresolved,
-    PreresolvedApi as _, SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _, TSyntax,
+    Exception as MacroException, ExceptionApi as _, Name, Preresolved, PreresolvedApi as _,
+    SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _, TSyntax,
 };
 use lean_types::monad::MacroM;
 use lean_types::prelude::*;
 use slean_tactic::quote::{Q, decl, mk_c_ident};
 
-/// A `Name` literal.
-fn n(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
-}
+use slean_core::rt::names::name as n;
 
 slean_sym::name! {
     K_CONFIG_ELAB = "Lean.Elab.Tactic.configElab",

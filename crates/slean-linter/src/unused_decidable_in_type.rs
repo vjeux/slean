@@ -20,10 +20,9 @@ use lean_types::lean::linter::init::LinterOptions;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::{CommandM, TermM};
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 
 type R<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 lean_obj::import! {
     /// `liftTermElabM x` at `CommandElabM`.

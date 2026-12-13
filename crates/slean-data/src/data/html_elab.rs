@@ -2,6 +2,7 @@
 //! the `html%{…}` term elaborator and the element checks. The views of
 //! Lean/Data/Html/Syntax.lean are monad-generic; they are plain Rust here.
 
+pub(crate) use crate::names::{name, name_fresh};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::core::Sum;
@@ -18,7 +19,6 @@ use lean_types::prelude::*;
 
 type CoreResult<T> = Result<T, Exception>;
 
-pub(crate) use crate::names::{name, name_fresh};
 pub(crate) fn html_kind(k: &str) -> Name {
     name_fresh(&["Lean", "Html", "Syntax", k])
 }

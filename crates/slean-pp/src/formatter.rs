@@ -22,6 +22,8 @@ use lean_types::lean::pretty_printer::formatter::{
 use lean_types::lean::syntax::{Traverser, TraverserApi};
 use lean_types::monad::FormatterM;
 use lean_types::prelude::*;
+use slean_core::rt::names::name as name_of;
+use slean_core::rt::names::name;
 
 /// A formatter's result: Lean's `()`, or the exception it throws.
 pub type FResult<T> = Result<T, Exception>;
@@ -105,8 +107,6 @@ pub fn args_len(stx: &Syntax) -> usize {
 fn kind(stx: &Syntax) -> Name {
     lean_calls::init::prelude::get_kind(stx.clone())
 }
-
-use slean_core::rt::names::name;
 
 // The names the formatters compare with on every call, built once (compiled code hoists them as
 // closed terms; the coordinator's perf item, Dec 11).
@@ -1144,14 +1144,6 @@ fn backtrack_idx() -> usize {
         .idx()
         .to_small()
         .unwrap_or(usize::MAX)
-}
-
-fn name_of(parts: &[&str]) -> Name {
-    let mut n = Name::anonymous();
-    for p in parts {
-        n = Name::str(n, LString::new(p));
-    }
-    n
 }
 
 /// `format formatter stx`: runs the formatter (a compiled `Formatter` closure, under `concat`) over

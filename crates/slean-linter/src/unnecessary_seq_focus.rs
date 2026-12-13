@@ -17,11 +17,10 @@ use lean_types::lean::syntax::{Range, RangeApi as _};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 use std::collections::BTreeMap;
 
 type R<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 /// A generic `CommandElabM` action (built over CommandElabM's instances) run on the handle.
 fn run_command_action<T: lean_obj::Value>(m: &mut CommandM<'_>, act: Obj) -> R<T> {

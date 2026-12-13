@@ -8,12 +8,11 @@ use lean_obj::{LArray, LString};
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::prelude::*;
+use slean_core::rt::names::name_dotted;
 
 fn strings(xs: &[&str]) -> List<LString> {
     List::from_vec(xs.iter().map(|s| LString::new(s)).collect())
 }
-
-use slean_core::rt::names::name_dotted;
 
 fn name(dotted: &str) -> Name {
     dotted

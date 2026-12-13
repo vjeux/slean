@@ -11,6 +11,7 @@ use lean_types::lean::elab::pre_definition::termination_measure::{
 };
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
+use slean_core::rt::names::name as name_of;
 
 const DECL: &str = "PANIC at Lean.Elab.TerminationMeasure.structuralArg Lean.Elab.PreDefinition.TerminationMeasure";
 
@@ -405,13 +406,6 @@ fn ident_kind() -> Name {
 }
 
 type DelabM<'a> = lean_types::monad::DelabM<'a>;
-
-fn name_of(parts: &[&str]) -> Name {
-    use lean_types::init::prelude::NameApi as _;
-    parts.iter().fold(Name::anonymous(), |p, s| {
-        Name::str(p, lean_obj::LString::new(s))
-    })
-}
 
 fn atom(info: &lean_types::init::prelude::SourceInfo, s: &str) -> Syntax {
     use lean_types::init::prelude::SyntaxApi as _;

@@ -13,11 +13,10 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::parser_compiler::{Context as PCtx, ContextApi as _};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 use slean_meta::basic::MetaOps;
 
 type R<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 lean_obj::import! {
     /// `SimplePersistentEnvExtension.getState` (its type arguments erased).

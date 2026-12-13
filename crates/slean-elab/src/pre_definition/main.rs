@@ -14,6 +14,7 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::{Level, LevelApi, LevelView};
 use lean_types::monad::MetaM;
 use lean_types::{Option as LOption, OptionApi};
+use slean_core::rt::names::name as name_of;
 
 type MetaResult<T> = Result<T, Exception>;
 
@@ -169,10 +170,6 @@ fn msg_cat(parts: &[MessageData]) -> MessageData {
     let mut it = parts.iter().cloned();
     let first = it.next().unwrap_or_else(|| text(""));
     it.fold(first, MessageData::compose)
-}
-
-fn name_of(parts: &[&str]) -> Name {
-    crate::options::name_of(parts)
 }
 
 /// `preDefs[i]!`.

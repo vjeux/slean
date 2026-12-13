@@ -2,6 +2,7 @@
 //! on lean-obj's safe API: the level pretty printer's `PP.toResult`, `Result.succ`/`max`/`imax`
 //! and `Result.quote`, and `Level.quote`.
 
+use crate::names::name;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, SourceInfo, SourceInfoApi as _, Syntax};
@@ -9,8 +10,6 @@ use lean_types::lean::level::{Level, LevelView, Result as PResult, ResultApi as 
 use lean_types::prelude::*;
 
 type LOption<T> = lean_types::Option<T>;
-
-use crate::names::name;
 
 /// `Result.succ`.
 pub fn result_succ(r: PResult) -> PResult {

@@ -12,10 +12,9 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::{Level, LevelView};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 
 type R<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 /// `isNonConstFun motive`.
 pub fn is_non_const_fun(motive: &Expr) -> bool {

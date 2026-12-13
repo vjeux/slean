@@ -18,12 +18,11 @@ use lean_types::init::prelude::{
 use lean_types::lean::doc_string::types::MathMode;
 use lean_types::lean::doc_string::view::*;
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 
 fn ls(s: &str) -> LString {
     LString::new(s)
 }
-
-use slean_core::rt::names::name;
 
 /// A kind of `Lean.Doc.Parser`.
 fn pk(parts: &[&str]) -> Name {

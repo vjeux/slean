@@ -20,10 +20,9 @@ use lean_types::lean::setup::ImportApi as _;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use slean_core::rt::core_m::CoreOps;
+use slean_core::rt::names::name;
 
 type Res<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 use slean_compiler_ir::compiler::lcnf::public_decls_ext::{is_decl_public, set_decl_public};
 

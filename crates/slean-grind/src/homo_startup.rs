@@ -8,10 +8,9 @@ use lean_obj::{Obj, Value as _};
 use lean_types::containers::OptionApi as _;
 use lean_types::init::prelude::Name;
 use lean_types::{List, Prod, ProdApi as _};
+use slean_core::rt::names::name;
 
 type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
-
-use slean_core::rt::names::name;
 
 lean_obj::import! {
     pap fn name_set_insert_pap() -> Closure = "l_Lean_NameSet_insert" / 2;

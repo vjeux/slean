@@ -10,6 +10,7 @@ use lean_types::lean::server::protocol_overview::{
     ProtocolExtensionKind, ProtocolExtensionKindApi, RequestOverview, RequestOverviewApi,
     RpcRequestOverview, RpcRequestOverviewApi,
 };
+use slean_core::rt::names::name;
 
 /// A `ProtocolExtensionKind`, its names as their components (every constructor, used or not).
 #[allow(dead_code)]
@@ -419,8 +420,6 @@ static ENTRIES: &[E] = &[
         description: "Emitted in VS Code in some widgets to convert non-interactive messages to interactive ones.",
     },
 ];
-
-use slean_core::rt::names::name;
 
 fn names(ns: &[&[&str]]) -> LArray<Name> {
     LArray::from_vec(ns.iter().map(|n| name(n)).collect())

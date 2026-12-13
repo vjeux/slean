@@ -8,10 +8,9 @@ use lean_obj::{LString, Nat, Obj, Value as _};
 use lean_types::init::prelude::{Name, NameApi as _, Syntax};
 use lean_types::lean::linter::init::LinterOptions;
 use lean_types::{List, Prod, ProdApi as _};
+use slean_core::rt::names::name;
 
 type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
-
-use slean_core::rt::names::name;
 
 /// `stx.isOfKind k`.
 fn kind_is(stx: &Syntax, k: &[&str]) -> bool {

@@ -18,11 +18,10 @@ use lean_types::lean::metavar_context::{
 };
 use lean_types::monad::{DelabM, MetaM};
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 
 type Exception = lean_types::lean::exception::Exception;
 type R<T> = Result<T, Exception>;
-
-use slean_core::rt::names::name;
 
 fn mctx(m: &MetaM<'_>) -> MetavarContext {
     m.with_state(|s| s.mctx().clone())

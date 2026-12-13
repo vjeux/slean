@@ -10,6 +10,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
+use slean_core::rt::names::name as nm;
 
 type R<T> = Result<T, Exception>;
 
@@ -185,10 +186,6 @@ const OPENS: &[&[&str]] = &[
     &["Lean", "Elab", "Term"],
     &["Lean", "Meta"],
 ];
-
-fn nm(parts: &[&str]) -> Name {
-    crate::quot::name(parts)
-}
 
 fn tk(k: &str) -> Name {
     nm(&["Lean", "Parser", "Term", k])
