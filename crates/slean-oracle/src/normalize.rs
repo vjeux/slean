@@ -249,6 +249,102 @@ pub fn line_diff(a: &str, b: &str, max_lines: usize) -> String {
     out.join("\n")
 }
 
+/// A Lean diagnostic's header line, `<file>:<line>:<column>: <severity>: <body>`: its prefix up to
+/// and including the severity (`<file>:<line>:<column>: error: `) and its body.
+fn diagnostic_header(line: &str) -> Option<(&str, &str)> {
+    let line = line.strip_suffix('\r').unwrap_or(line);
+    if line.is_empty() || line.starts_with(char::is_whitespace) {
+        return None;
+    }
+    for sev in [": error: ", ": warning: ", ": info: "] {
+        let Some(i) = line.find(sev) else {
+            continue;
+        };
+        // `<file>:<line>:<column>` before the severity.
+        let mut parts = line[..i].rsplitn(3, ':');
+        let (col, row) = (parts.next()?, parts.next()?);
+        let file = parts.next()?;
+        if !file.is_empty()
+            && !row.is_empty()
+            && row.bytes().all(|b| b.is_ascii_digit())
+            && !col.is_empty()
+            && col.bytes().all(|b| b.is_ascii_digit())
+        {
+            let end = i + sev.len();
+            return Some((&line[..end], &line[end..]));
+        }
+    }
+    None
+}
+
+/// Whether a diagnostic body is the kernel's deterministic timeout (its heartbeat budget spent:
+/// `(kernel) deterministic timeout`, or a timeout `at 'kernel'`/`` at `kernel` ``).
+fn kernel_timeout(body: &str) -> bool {
+    (body.starts_with("(kernel)") && body.contains("deterministic timeout"))
+        || (body.contains("deterministic) timeout") && body.contains("kernel"))
+}
+
+/// Lean's output with each kernel rejection's message (a diagnostic whose body starts with
+/// `(kernel) `) reduced to its position and verdict, `<file>:<line>:<column>: error: (kernel)`,
+/// its continuation lines dropped; with `drop_timeouts`, the kernel's deterministic timeouts are
+/// dropped whole. Every other line stays as it is.
+fn kernel_normalized(text: &str, drop_timeouts: bool) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut skipping = false;
+    for line in text.split('\n') {
+        if let Some((prefix, body)) = diagnostic_header(line) {
+            skipping = false;
+            if drop_timeouts && kernel_timeout(body) {
+                skipping = true;
+                continue;
+            }
+            if body.starts_with("(kernel) ") || body == "(kernel)" {
+                out.push_str(prefix);
+                out.push_str("(kernel)\n");
+                skipping = true;
+                continue;
+            }
+        } else if skipping {
+            continue;
+        }
+        out.push_str(line.strip_suffix('\r').unwrap_or(line));
+        out.push('\n');
+    }
+    out
+}
+
+/// How two outputs of a test of Lean's suite compare once kernel-specific text is set aside
+/// (spec 001 FR4 / DEC-6, spec 040 FR45).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KernelComparison {
+    /// The same output.
+    Same,
+    /// The same output but for the wording of kernel rejections, both sides rejecting at the
+    /// same positions.
+    KernelWording,
+    /// The same output but for the kernel's deterministic timeouts (its heartbeat budget: one
+    /// kernel reduces faster than the other).
+    KernelTimeout,
+    /// A real difference: anything else, including a kernel rejection on one side only (an
+    /// accept/reject difference always fails).
+    Differs,
+}
+
+/// spec 040 FR45: the comparison of two outputs of a test of Lean's suite, insensitive to the
+/// kernel's error wording at the same rejection positions and to its deterministic timeouts.
+pub fn kernel_comparison(reference: &str, slean: &str) -> KernelComparison {
+    if same_output(reference, slean) {
+        return KernelComparison::Same;
+    }
+    if kernel_normalized(reference, false) == kernel_normalized(slean, false) {
+        return KernelComparison::KernelWording;
+    }
+    if kernel_normalized(reference, true) == kernel_normalized(slean, true) {
+        return KernelComparison::KernelTimeout;
+    }
+    KernelComparison::Differs
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -303,5 +399,85 @@ mod tests {
         let input = "?m.123 ?_uniq.45 ?x_1.2 ?a.1.2\n?m. ?m.x ?\nf ?u.7 : ?α.3\n?_.5 ?__a.6 ??m.1 ?m.12a\nx?m.3.4.5\nhttps://lean-lang.org/doc/reference/4.36.0/x https://lean-lang.org/doc/reference/latest/y\nhttps://lean-lang.org/doc/reference/v4.37.0-rc2/a https://lean-lang.org/doc/reference/other\nhttps://lean-lang.org/doc/reference/4.36.0-rc https://lean-lang.org/doc/reference/v.x\nmeasurement: size 1337 B\nmeasurement: it 42\nmeasurement: x\nmeasurement: a b c d\nmeasurement:  a b\n";
         let perl = "?m ?_uniq ?x_1.2 ?a.2\n?m. ?m.x ?\nf ?u : ?α.3\n?_ ?__a ??m ?ma\nx?m.4.5\nREFERENCE/x REFERENCE/y\nREFERENCE/a https://lean-lang.org/doc/reference/other\nREFERENCE-rc REFERENCEx\nmeasurement: size ...\nmeasurement: it ...\nmeasurement: x\nmeasurement: a b c d\nmeasurement:  a b\n";
         assert_eq!(Normalize::ELAB.apply(input), perl);
+    }
+}
+
+#[cfg(test)]
+mod kernel_tests {
+    use super::*;
+
+    /// spec 040 FR45 (a): two kernels rejecting the same declaration at the same position with
+    /// different wording (and different continuation lines) compare as kernel wording only.
+    #[test]
+    fn kernel_wording_at_the_same_position_passes() {
+        let reference = "t.lean:3:0: error: (kernel) declaration type mismatch, 'f' has type\n  Nat\nbut it is expected to have type\n  Bool\nt.lean:9:2: info: 3\n";
+        let slean =
+            "t.lean:3:0: error: (kernel) type mismatch at declaration 'f'\nt.lean:9:2: info: 3\n";
+        assert_eq!(
+            kernel_comparison(reference, slean),
+            KernelComparison::KernelWording
+        );
+        // Positive control: the same output is Same, and a difference outside kernel messages
+        // (the info line) still differs.
+        assert_eq!(
+            kernel_comparison(reference, reference),
+            KernelComparison::Same
+        );
+        let other =
+            "t.lean:3:0: error: (kernel) type mismatch at declaration 'f'\nt.lean:9:2: info: 4\n";
+        assert_eq!(
+            kernel_comparison(reference, other),
+            KernelComparison::Differs
+        );
+    }
+
+    /// spec 040 FR45 (b): a kernel rejection on one side only, at another position, or a
+    /// non-kernel error in its place, is an accept/reject difference and always differs.
+    #[test]
+    fn a_missing_or_extra_kernel_rejection_still_fails() {
+        let rejected = "t.lean:3:0: error: (kernel) declaration has metavariables 'f'\n";
+        assert_eq!(kernel_comparison(rejected, ""), KernelComparison::Differs);
+        assert_eq!(kernel_comparison("", rejected), KernelComparison::Differs);
+        let elsewhere = "t.lean:4:0: error: (kernel) declaration has metavariables 'f'\n";
+        assert_eq!(
+            kernel_comparison(rejected, elsewhere),
+            KernelComparison::Differs
+        );
+        let elab = "t.lean:3:0: error: type mismatch\n";
+        assert_eq!(kernel_comparison(rejected, elab), KernelComparison::Differs);
+        // An accepted declaration's output after the rejection still counts.
+        let extra = "t.lean:3:0: error: (kernel) declaration has metavariables 'f'\nt.lean:5:0: error: (kernel) unknown constant 'g'\n";
+        assert_eq!(
+            kernel_comparison(rejected, extra),
+            KernelComparison::Differs
+        );
+    }
+
+    /// spec 040 FR45 (c): a difference only in the kernel's deterministic timeouts (one kernel
+    /// reduces in fewer heartbeats) compares as a kernel timeout, on either side; with any other
+    /// difference beside it, it differs (positive control).
+    #[test]
+    fn a_kernel_timeout_difference_passes() {
+        let timeout = "t.lean:7:0: error: (kernel) deterministic timeout\nt.lean:9:2: info: ok\n";
+        let accepted = "t.lean:9:2: info: ok\n";
+        assert_eq!(
+            kernel_comparison(timeout, accepted),
+            KernelComparison::KernelTimeout
+        );
+        assert_eq!(
+            kernel_comparison(accepted, timeout),
+            KernelComparison::KernelTimeout
+        );
+        let at_kernel = "t.lean:7:0: error: (deterministic) timeout at `kernel`, maximum number of heartbeats (200000) has been reached\nt.lean:9:2: info: ok\n";
+        assert_eq!(
+            kernel_comparison(at_kernel, accepted),
+            KernelComparison::KernelTimeout
+        );
+        let whnf = "t.lean:7:0: error: (deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached\nt.lean:9:2: info: ok\n";
+        assert_eq!(kernel_comparison(whnf, accepted), KernelComparison::Differs);
+        assert_eq!(
+            kernel_comparison(timeout, "t.lean:9:2: info: no\n"),
+            KernelComparison::Differs
+        );
     }
 }

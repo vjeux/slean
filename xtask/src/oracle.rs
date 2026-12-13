@@ -992,6 +992,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     .results
                     .iter()
                     .filter(|x| x.status == Status::Declined)
+                    // spec 040 FR45: the kernel's deterministic timeouts are deferred by rule,
+                    // as listed heartbeat differences are (spec 004 FR11).
+                    .filter(|x| {
+                        !x.decline_reason
+                            .as_deref()
+                            .is_some_and(|r| r.starts_with("deferred: kernel heartbeat"))
+                    })
                     .map(|x| x.id.as_str()),
             );
             if !extra.is_empty() {

@@ -1441,18 +1441,46 @@ fn check_script(
             Status::Fail
         }
     } else {
-        res.detail = match (&r.produced, &s.produced) {
-            (Some(a), Some(b)) if a != b => format!(
-                "output differs from the reference's (- reference, + slean):\n{}",
-                crate::normalize::line_diff(a, b, 60)
-            ),
-            _ => format!(
-                "the test fails ({}): {}",
-                s.exit,
-                slean::truncate(s.log.trim(), 1500)
-            ),
+        // spec 040 FR45 (spec 001 FR4, DEC-6): the kernel's error wording at the same rejection
+        // positions, and its deterministic timeouts, don't fail a test of Lean's suite; a kernel
+        // rejection on one side only (accept against reject) always does.
+        let kernel = match (&r.produced, &s.produced) {
+            (Some(a), Some(b)) => crate::normalize::kernel_comparison(a, b),
+            _ => crate::normalize::KernelComparison::Differs,
         };
-        Status::Fail
+        let diff = match (&r.produced, &s.produced) {
+            (Some(a), Some(b)) => crate::normalize::line_diff(a, b, 60),
+            _ => String::new(),
+        };
+        match kernel {
+            crate::normalize::KernelComparison::KernelWording => {
+                res.detail = format!(
+                    "the kernel's error wording differs, rejecting at the same positions (spec 040 FR45; - reference, + slean):\n{diff}"
+                );
+                Status::Pass
+            }
+            crate::normalize::KernelComparison::KernelTimeout => {
+                res.decline_reason = Some(
+                    "deferred: kernel heartbeat (only the kernel's deterministic timeouts differ; spec 040 FR45)"
+                        .into(),
+                );
+                res.detail = format!("(- reference, + slean):\n{diff}");
+                Status::Declined
+            }
+            _ => {
+                res.detail = match (&r.produced, &s.produced) {
+                    (Some(a), Some(b)) if a != b => format!(
+                        "output differs from the reference's (- reference, + slean):\n{diff}"
+                    ),
+                    _ => format!(
+                        "the test fails ({}): {}",
+                        s.exit,
+                        slean::truncate(s.log.trim(), 1500)
+                    ),
+                };
+                Status::Fail
+            }
+        }
     };
     Ok(res)
 }
