@@ -306,13 +306,10 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
                     let env2 = self.push(env, x);
                     let r = self.infer(b, env2, sub, false);
                     self.close(x);
-                    let bt = r?;
-                    if !self.open(bt) {
-                        return Ok(bt);
-                    }
-                    // A type that may mention the variable: the body's type with the value.
-                    let env2 = self.push(env, v);
-                    return self.infer(b, env2, sub, true);
+                    // The body's type, which may name the variable: bound to its value in the
+                    // local context (closed locals stay there for the session, and one is
+                    // reused only for the same type and value), it unfolds where it is read.
+                    return r;
                 }
                 let v = self.eval(val, env, sub)?;
                 let env2 = self.push(env, v);
