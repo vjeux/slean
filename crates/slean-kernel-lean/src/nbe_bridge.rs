@@ -416,19 +416,25 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         id
     }
 
+    /// Children first, with an explicit stack; a node's children's ids are the last ones on the
+    /// `done` stack when it is built. A node with one reference (Lean's `is_likely_unshared`) has
+    /// one parent, so a walk reaches it once: it is neither looked up nor entered in the memo.
     fn expr(&mut self, root: &Obj) -> ExprId {
         if let Some(&id) = self.m.exprs.get(&root.addr()) {
             return id;
         }
         let mut stack: Vec<(&Obj, bool)> = vec![(root, false)];
-        while let Some(&(e, expanded)) = stack.last() {
-            self.max_depth = self.max_depth.max(stack.len());
-            if self.m.exprs.contains_key(&e.addr()) {
-                stack.pop();
-                continue;
-            }
+        let mut done: Vec<ExprId> = Vec::new();
+        while let Some((e, expanded)) = stack.pop() {
             if !expanded {
-                stack.last_mut().expect("nonempty").1 = true;
+                self.max_depth = self.max_depth.max(stack.len() + 1);
+                if !e.is_likely_unshared()
+                    && let Some(&id) = self.m.exprs.get(&e.addr())
+                {
+                    done.push(id);
+                    continue;
+                }
+                stack.push((e, true));
                 let kids: [Option<&Obj>; 3] = match expr_kind(e) {
                     ExprKind::App => [Some(app_fn(e)), Some(app_arg(e)), None],
                     ExprKind::Lambda | ExprKind::Pi => {
@@ -440,15 +446,22 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     _ => [None, None, None],
                 };
                 for k in kids.into_iter().flatten().rev() {
-                    if !self.m.exprs.contains_key(&k.addr()) {
-                        stack.push((k, false));
-                    }
+                    stack.push((k, false));
                 }
                 continue;
             }
-            stack.pop();
-            let get = |s: &Self, x: &Obj| s.m.exprs[&x.addr()];
-            let v = match expr_kind(e) {
+            let kind = expr_kind(e);
+            let n = match kind {
+                ExprKind::App | ExprKind::Lambda | ExprKind::Pi => 2,
+                ExprKind::Let => 3,
+                ExprKind::MData | ExprKind::Proj => 1,
+                _ => 0,
+            };
+            let base = done.len() - n;
+            let mut k = [ExprId::NONE; 3];
+            k[..n].copy_from_slice(&done[base..]);
+            done.truncate(base);
+            let v = match kind {
                 ExprKind::BVar => ExprView::BVar(nat_u32(bvar_idx(e))),
                 ExprKind::FVar => {
                     let n = self.name(fvar_name(e));
@@ -466,7 +479,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                         list_iter(const_levels(e)).map(|l| self.level(l)).collect();
                     ExprView::Const(n, self.b.intern_levels(&ls))
                 }
-                ExprKind::App => ExprView::App(get(self, app_fn(e)), get(self, app_arg(e))),
+                ExprKind::App => ExprView::App(k[0], k[1]),
                 ExprKind::Lambda | ExprKind::Pi => {
                     let n = self.name(binding_name(e));
                     let bi = match binding_info(e) {
@@ -475,22 +488,15 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                         BinderInfo::StrictImplicit => TBinderInfo::StrictImplicit,
                         BinderInfo::InstImplicit => TBinderInfo::InstImplicit,
                     };
-                    let (t, b) = (get(self, binding_domain(e)), get(self, binding_body(e)));
-                    if expr_kind(e) == ExprKind::Lambda {
-                        ExprView::Lam(n, t, b, bi)
+                    if kind == ExprKind::Lambda {
+                        ExprView::Lam(n, k[0], k[1], bi)
                     } else {
-                        ExprView::Pi(n, t, b, bi)
+                        ExprView::Pi(n, k[0], k[1], bi)
                     }
                 }
                 ExprKind::Let => {
                     let n = self.name(let_name(e));
-                    ExprView::Let(
-                        n,
-                        get(self, let_type(e)),
-                        get(self, let_value(e)),
-                        get(self, let_body(e)),
-                        let_nondep(e),
-                    )
+                    ExprView::Let(n, k[0], k[1], k[2], let_nondep(e))
                 }
                 ExprKind::Lit => {
                     let l = lit_value(e);
@@ -517,23 +523,26 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                             m
                         }
                     };
-                    ExprView::MData(m, get(self, mdata_expr(e)))
+                    ExprView::MData(m, k[0])
                 }
                 ExprKind::Proj => {
                     let s = self.name(proj_sname(e));
                     if self.queued.insert(s) {
                         self.pending.push(proj_sname(e).clone());
                     }
-                    ExprView::Proj(s, nat_u32(proj_idx(e)), get(self, proj_expr(e)))
+                    ExprView::Proj(s, nat_u32(proj_idx(e)), k[0])
                 }
             };
             let id = self.b.intern_expr(v);
-            self.m.exprs.insert(e.addr(), id);
-            if !self.scratch {
-                self.m.retain(e);
+            if !e.is_likely_unshared() {
+                self.m.exprs.insert(e.addr(), id);
+                if !self.scratch {
+                    self.m.retain(e);
+                }
             }
+            done.push(id);
         }
-        self.m.exprs[&root.addr()]
+        done.pop().expect("the root's id")
     }
 
     fn queue_name(&mut self, n: &Obj) {
