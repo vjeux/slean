@@ -617,17 +617,32 @@ pub unsafe fn lean_thunk_get_own(t: b_lean_obj_arg) -> lean_obj_res {
 // ---------------------------------------------------------------------------------------------
 // Tasks
 
+/// A task priority from its `Nat` (owned): `lean_task_prio_of_nat` from Lean v4.37 (a big one, or one
+/// of at least `UINT_MAX`, which is reserved for synchronous tasks, is `UINT_MAX - 1`: every
+/// priority above `Task.Priority.max` means the same); until v4.36, `lean_unbox` (spec 036 FR3).
+#[inline(always)]
+pub unsafe fn lean_task_prio_of_nat(prio: lean_obj_arg) -> u32 {
+    if slean_version::LEAN_MINOR < 37 {
+        return lean_unbox(prio) as u32;
+    }
+    if lean_is_scalar(prio) && lean_unbox(prio) < u32::MAX as usize {
+        return lean_unbox(prio) as u32;
+    }
+    // SAFETY: `prio` is an owned `Nat` (the caller's contract).
+    unsafe { lean_dec(prio) };
+    u32::MAX - 1
+}
 #[inline(always)]
 pub unsafe fn lean_task_spawn(c: lean_obj_arg, prio: lean_obj_arg) -> lean_obj_res {
-    unsafe { lean_task_spawn_core(c, lean_unbox(prio) as u32, false) }
+    unsafe { lean_task_spawn_core(c, lean_task_prio_of_nat(prio), false) }
 }
 #[inline(always)]
 pub unsafe fn lean_task_bind(x: lean_obj_arg, f: lean_obj_arg, prio: lean_obj_arg, sync: u8) -> lean_obj_res {
-    unsafe { lean_task_bind_core(x, f, lean_unbox(prio) as u32, sync != 0, false) }
+    unsafe { lean_task_bind_core(x, f, lean_task_prio_of_nat(prio), sync != 0, false) }
 }
 #[inline(always)]
 pub unsafe fn lean_task_map(f: lean_obj_arg, t: lean_obj_arg, prio: lean_obj_arg, sync: u8) -> lean_obj_res {
-    unsafe { lean_task_map_core(f, t, lean_unbox(prio) as u32, sync != 0, false) }
+    unsafe { lean_task_map_core(f, t, lean_task_prio_of_nat(prio), sync != 0, false) }
 }
 #[inline(always)]
 pub unsafe fn lean_task_get_own(t: lean_obj_arg) -> lean_obj_res {

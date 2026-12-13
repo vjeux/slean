@@ -358,3 +358,26 @@ fn spawn_reports_a_command_that_cannot_start() {
         }
     }
 }
+
+/// spec 036 FR3: v4.37's `lean_task_prio_of_nat`: a priority past `UINT_MAX - 1` (`UINT_MAX` is
+/// reserved for synchronous tasks), boxed or big, is `UINT_MAX - 1`; v4.36 unboxed it.
+#[test]
+fn task_priorities_above_the_maximum_are_the_maximum() {
+    use slean_rt::lean::*;
+    unsafe {
+        assert_eq!(lean_task_prio_of_nat(lean_box(8)), 8);
+        if slean_version::LEAN_MINOR >= 37 {
+            assert_eq!(
+                lean_task_prio_of_nat(lean_box(u32::MAX as usize)),
+                u32::MAX - 1
+            );
+            assert_eq!(lean_task_prio_of_nat(lean_box(1 << 40)), u32::MAX - 1);
+            let big = slean_rt::nat::lean_cstr_to_nat(c"123456789012345678901234567890".as_ptr());
+            assert_eq!(
+                lean_task_prio_of_nat(big),
+                u32::MAX - 1,
+                "a big priority, released"
+            );
+        }
+    }
+}

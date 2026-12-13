@@ -430,6 +430,20 @@ pub fn flush_std_streams() {
 
 pub(crate) unsafe fn initialize_io() {
     unsafe {
+        // v4.37 (io.cpp, spec 036 FR3): each closed standard stream connected to the null device,
+        // so that no descriptor opened later (the event loop's, a file) takes its number and is read,
+        // written and passed to children as that stream
+        if slean_version::LEAN_MINOR >= 37 {
+            for fd in 0..=2 {
+                if libc::fcntl(fd, libc::F_GETFD) == -1 && errno() == libc::EBADF {
+                    // the lowest free descriptor is `fd`, unless another thread opens one meanwhile
+                    let null_fd = libc::open(c"/dev/null".as_ptr(), libc::O_RDWR);
+                    if null_fd > 2 {
+                        libc::close(null_fd);
+                    }
+                }
+            }
+        }
         IO_HANDLE_CLASS =
             lean_register_external_class(Some(io_handle_finalizer), Some(io_handle_foreach));
         STREAM_STDOUT = lean_stream_of_handle(io_wrap_handle(stdout));
@@ -496,7 +510,12 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_mk(
         };
         let fp = libc::fdopen(fd, fp_mode.as_ptr());
         if fp.is_null() {
-            io_error_errno(filename)
+            let r = io_error_errno(filename);
+            // v4.37 (spec 036 FR3): the descriptor `fdopen` could not wrap is closed
+            if slean_version::LEAN_MINOR >= 37 {
+                libc::close(fd);
+            }
+            r
         } else {
             lean_io_result_mk_ok(io_wrap_handle(fp))
         }
