@@ -188,3 +188,31 @@ pub fn read_setup(slean: &Path, m: &Name, ir: bool) -> Result<Parts, IoError> {
     };
     read_held(&held, m, &olean, ir)
 }
+
+thread_local! {
+    /// The regions saved on this thread while [`capture_saves`] runs: their paths and bytes.
+    static CAPTURED: std::cell::RefCell<Option<Vec<(String, Vec<u8>)>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// spec 038: runs `f` with the regions this thread saves (`CompactedRegion.save`, so
+/// `saveModuleData` and `saveModuleDataParts`) kept in memory instead of written: their paths and
+/// bytes, in the order they were saved. A `.slean` writer encodes them with no scratch file.
+pub fn capture_saves<R>(f: impl FnOnce() -> R) -> (R, Vec<(String, Vec<u8>)>) {
+    let prev = CAPTURED.with(|c| c.replace(Some(Vec::new())));
+    let r = f();
+    let got = CAPTURED.with(|c| c.replace(prev)).unwrap_or_default();
+    (r, got)
+}
+
+/// A region about to be written at `path`: kept by [`capture_saves`] when it runs on this thread
+/// (`None`), else given back to be written (slean-olean-abi's `CompactedRegion.save` asks).
+pub fn capture_save(path: &str, bytes: Vec<u8>) -> Option<Vec<u8>> {
+    CAPTURED.with(|c| match c.borrow_mut().as_mut() {
+        Some(v) => {
+            v.push((path.to_owned(), bytes));
+            None
+        }
+        None => Some(bytes),
+    })
+}

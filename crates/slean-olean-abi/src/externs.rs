@@ -268,6 +268,10 @@ pub unsafe extern "C" fn lean_compacted_region_save(
         let result = save_part(st, data, allow)
             .map_err(|e| format!("failed to write '{path}': {e}"))
             .and_then(|bytes| {
+                // spec 038: kept in memory by a `.slean` writer (slean-env's `capture_saves`).
+                let Some(bytes) = slean_env::native_slean::capture_save(&path, bytes) else {
+                    return Ok(());
+                };
                 write_atomically(&path, &bytes)?;
                 // spec 017 FR22: a region with closures is read back only as this user's own.
                 if bytes.get(5) == Some(&3) {
