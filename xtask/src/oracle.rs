@@ -537,6 +537,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     });
     let crosscheck = a.crosscheck
         || std::env::var_os(slean_oracle::slean::CROSSCHECK_ENV).is_some_and(|v| !v.is_empty());
+    // spec 004 FR27: check mode needs a toolchain built with it (`cargo xtask slean --crosscheck`):
+    // a default one would ignore the switch and pass every item unchecked.
+    if rust_check.is_some() || a.gate_check.is_some() {
+        if let Some(tc) = bin
+            .as_ref()
+            .and_then(|b| b.parent())
+            .and_then(|b| b.parent())
+        {
+            crate::util::require_crosscheck(tc, "--rust-check / --gate-check")?;
+        }
+    }
     let check_log = if rust_check.is_some() || crosscheck {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

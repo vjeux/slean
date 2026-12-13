@@ -483,6 +483,16 @@ fn check_line(
     culprit: &str,
     culprits: &[String],
 ) -> Result<String, String> {
+    // spec 004 FR27: a toolchain built without check mode ignores SLEAN_RUST_CHECK, which would
+    // read as "no entry point differs".
+    if let Some(tc) = b.slean_lean.parent().and_then(|p| p.parent())
+        && let Err(e) = crate::util::require_crosscheck(tc, "the check line")
+    {
+        return Ok(format!(
+            "  {culprit}: SLEAN_RUST_CHECK on {}: not run ({e})",
+            c.module
+        ));
+    }
     let log = b.scratch.join(format!("{}-check.log", c.module));
     let _ = std::fs::remove_file(&log);
     let mut own = vec![

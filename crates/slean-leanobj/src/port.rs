@@ -294,7 +294,7 @@ pub fn every_port_on() -> bool {
 
 /// Whether calls of `module`'s entry points are cross-checked (`SLEAN_RUST_CHECK`). `#[inline]`,
 /// as [`enabled`]: asked by every port entry point.
-#[cfg(not(slean_release))]
+#[cfg(not(any(slean_release, slean_no_crosscheck)))]
 #[inline]
 pub fn checked(module: &str) -> bool {
     static SET: OnceLock<Option<Set>> = OnceLock::new();
@@ -305,8 +305,11 @@ pub fn checked(module: &str) -> bool {
     listed && in_checked_phase()
 }
 
-/// No call is cross-checked in the release toolchain (see the release [`enabled`]).
-#[cfg(slean_release)]
+/// No call is cross-checked in the release toolchain (see the release [`enabled`]), nor in the
+/// builds without check mode (`--cfg slean_no_crosscheck`: `cargo xtask slean`'s default, spec 004
+/// FR27): the comparison machinery (crosscheck, crosscheck_m) is never instantiated, so each port
+/// entry point is its Rust function behind the `SLEAN_RUST` switch.
+#[cfg(any(slean_release, slean_no_crosscheck))]
 #[inline(always)]
 pub fn checked(_module: &str) -> bool {
     false

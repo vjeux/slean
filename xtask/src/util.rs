@@ -113,8 +113,23 @@ pub fn check_build_stamp(dir: &Path, current: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Writes the build stamp of a toolchain just built from the tree at `root`.
-pub fn write_build_stamp(dir: &Path, root: &Path) -> Result<(), String> {
+/// Refuses a toolchain whose ports have no check mode (spec 004 FR27: `cargo xtask slean`'s
+/// default), for a run that sets `SLEAN_RUST_CHECK` (`what`), which such a toolchain ignores.
+pub fn require_crosscheck(dir: &Path, what: &str) -> Result<(), String> {
+    let text = std::fs::read_to_string(dir.join(BUILD_STAMP)).unwrap_or_default();
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+    if v["crosscheck"].as_bool() == Some(false) {
+        return Err(format!(
+            "{what} needs check mode (SLEAN_RUST_CHECK), which {} was built without (spec 004 FR27): rebuild it with `cargo xtask slean --crosscheck`",
+            dir.display()
+        ));
+    }
+    Ok(())
+}
+
+/// Writes the build stamp of a toolchain just built from the tree at `root`, recording whether its
+/// ports have check mode (`crosscheck`, spec 004 FR27: `cargo xtask slean --crosscheck`).
+pub fn write_build_stamp(dir: &Path, root: &Path, crosscheck: bool) -> Result<(), String> {
     let commit = std::process::Command::new("git")
         .args(["rev-parse", "--short=12", "HEAD"])
         .current_dir(root)
@@ -129,6 +144,7 @@ pub fn write_build_stamp(dir: &Path, root: &Path) -> Result<(), String> {
         "source": source_key(root)?,
         "commit": commit,
         "built_unix": unix,
+        "crosscheck": crosscheck,
     });
     std::fs::write(dir.join(BUILD_STAMP), stamp.to_string())
         .map_err(|e| format!("{}: {e}", dir.join(BUILD_STAMP).display()))
@@ -299,7 +315,7 @@ mod build_stamp_tests {
                 .unwrap_err()
                 .contains("other sources")
         );
-        write_build_stamp(&tc, &dir).unwrap();
+        write_build_stamp(&tc, &dir, false).unwrap();
         assert!(check_build_stamp(&tc, &k2).is_ok());
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -23,6 +23,14 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
             "slean: SLEAN_RUST and SLEAN_RUST_CHECK are ignored: this release toolchain has no port switches (spec 004 FR23); use a gate or `cargo xtask slean --lto` toolchain"
         );
     }
+    // spec 004 FR27: a toolchain built without check mode (`cargo xtask slean`'s default) says so
+    // rather than ignore `SLEAN_RUST_CHECK` silently.
+    #[cfg(all(slean_no_crosscheck, not(slean_release)))]
+    if std::env::var_os("SLEAN_RUST_CHECK").is_some() {
+        eprintln!(
+            "slean: SLEAN_RUST_CHECK is ignored: this toolchain was built without check mode (spec 004 FR27); `cargo xtask slean --crosscheck` builds one with it"
+        );
+    }
     // SAFETY: once, at runtime initialization, before any Lean code runs.
     unsafe { crate::io::initialize_io() };
     crate::stack_overflow::initialize_stack_overflow();
