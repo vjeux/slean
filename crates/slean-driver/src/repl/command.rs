@@ -324,7 +324,7 @@ fn command_data(
         sorries,
         tactics,
         snapshot: CommandSnapshot {
-            cmd_state: processed.after,
+            cmd_state: recorded(processed.after),
             cmd_context: snapshot
                 .map(|s| s.cmd_context.clone())
                 .unwrap_or_else(super::pickle::default_command_context),
@@ -671,4 +671,34 @@ fn fresh_realizations(
     );
     let ctx = RealizationContext::mk(ctx.env().clone(), ctx.opts().clone(), map.into_obj());
     env.with_import_realization_ctx_q(lean_types::Option::some(ctx))
+}
+
+/// spec 034 FR6: the state a request's environment records, without what no later request reads.
+/// `doElab` (Lean/Language/Lean.lean) resets a command's messages, trace state, snapshot tasks and
+/// code-quality tasks, and its info trees, before elaborating it; the info state's assignments
+/// (holes in info trees, and those async elaboration fills) name the command's own metavariables,
+/// which no later command creates again; and `pickleTo` writes none of them. Kept, each recorded
+/// environment held its command's elaboration (its info trees, the metavariable contexts its
+/// messages show) for as long as the session lives.
+fn recorded(st: CommandState) -> CommandState {
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_containers::{PersistentHashMapExt as _, TreeSetExt as _};
+    use lean_types::lean::data::persistent_array::PersistentArray;
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::message::{MessageLog, MessageLogApi as _};
+    let info = st
+        .info_state()
+        .clone()
+        .with_trees(PersistentArray::empty())
+        .with_assignment(PersistentHashMap::empty())
+        .with_lazy_assignment(PersistentHashMap::empty());
+    let messages = MessageLog::mk(
+        PersistentArray::empty(),
+        PersistentArray::empty(),
+        lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+    );
+    st.with_messages(messages)
+        .with_info_state(info)
+        .with_snapshot_tasks(LArray::new())
+        .with_code_quality_entry_tasks(LArray::new())
 }

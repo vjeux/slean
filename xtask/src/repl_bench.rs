@@ -1008,6 +1008,9 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
         for round in 0..rounds {
             let order: [usize; 2] = if round % 2 == 0 { [0, 1] } else { [1, 0] };
             for s in order {
+                if candidate_only && s == 0 {
+                    continue;
+                }
                 // `--server SOCKET`: a server started beforehand (under a debugger, say), kept.
                 let sock = match a.value("server") {
                     Some(s) => PathBuf::from(s),
@@ -1067,29 +1070,52 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
                 }
             }
         }
+        let gb = |kb: u64| kb as f64 / 1024.0 / 1024.0;
         for (s, b) in [(0, &rb), (1, &cb)] {
+            if candidate_only && s == 0 {
+                continue;
+            }
             let walls: Vec<String> = runs[s].iter().map(|r| format!("{:.2}", r.wall_s)).collect();
+            let server = if s == 1 {
+                format!(
+                    " (the server: peak {:.2} GB, {:.2} GB once its sessions ended = {:.2} heap + {:.2} mapped files; every 10 s: {})",
+                    gb(b.server_peak_pss_kb),
+                    gb(b.server_end_pss_kb),
+                    gb(b.server_end_parts.0),
+                    gb(b.server_end_parts.1),
+                    b.server_timeline
+                        .iter()
+                        .map(|k| format!("{:.1}", gb(*k)))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                )
+            } else {
+                String::new()
+            };
             println!(
-                "{:<20} {:>10} {k} workers: {:.2} s wall, {:.1} s cpu, peak {:.2} GB PSS  rounds: {}",
+                "{:<20} {:>10} {k} workers: {:.2} s wall, {:.1} s cpu, peak {:.2} GB PSS{server}  rounds: {}",
                 "problems-clients",
                 if s == 0 { "reference" } else { "slean served" },
                 b.wall_s,
                 b.cpu_s,
-                b.peak_pss_kb as f64 / 1024.0 / 1024.0,
+                gb(b.peak_pss_kb),
                 walls.join(" ")
             );
             entry.insert(
                 sides[s].name.into(),
                 serde_json::json!({"wall_s": b.wall_s, "cpu_s": b.cpu_s, "peak_pss_kb": b.peak_pss_kb,
+                    "server_peak_pss_kb": b.server_peak_pss_kb, "server_end_pss_kb": b.server_end_pss_kb,
                     "rounds_wall_s": runs[s].iter().map(|r| r.wall_s).collect::<Vec<_>>()}),
             );
         }
-        println!(
-            "{:<20} {:.1}x faster with {:.1}x less memory; responses identical: {identical}/{total}",
-            "",
-            rb.wall_s / cb.wall_s.max(1e-9),
-            rb.peak_pss_kb as f64 / (cb.peak_pss_kb.max(1)) as f64
-        );
+        if !candidate_only {
+            println!(
+                "{:<20} {:.1}x faster with {:.1}x less memory; responses identical: {identical}/{total}",
+                "",
+                rb.wall_s / cb.wall_s.max(1e-9),
+                rb.peak_pss_kb as f64 / (cb.peak_pss_kb.max(1)) as f64
+            );
+        }
         entry.insert("workers".into(), serde_json::json!(k));
         entry.insert("identical".into(), serde_json::json!(identical));
         entry.insert("requests".into(), serde_json::json!(total));
@@ -1453,6 +1479,13 @@ struct ClientsRun {
     wall_s: f64,
     cpu_s: f64,
     peak_pss_kb: u64,
+    /// The server's own PSS: its peak, and once every session has ended (before it stops).
+    server_peak_pss_kb: u64,
+    server_end_pss_kb: u64,
+    /// That end PSS's anonymous (heap) and file-backed (mapped .olean files) parts.
+    server_end_parts: (u64, u64),
+    /// The server's PSS every 10 s, in KiB.
+    server_timeline: Vec<u64>,
     responses: Vec<Vec<String>>,
     /// The workers whose session ended early, and how.
     ended: Vec<String>,
@@ -1506,6 +1539,25 @@ fn server_pid(exe: &Path, sock: &Path) -> Option<u32> {
         let cmd = String::from_utf8_lossy(&cmd).replace('\0', " ");
         (cmd.contains("--serve") && cmd.contains(&want)).then_some(pid)
     })
+}
+
+/// A process's PSS, in KiB (0 once it is gone).
+fn pss_of_pid(pid: u32) -> u64 {
+    pss_parts(pid).0
+}
+
+/// A process's PSS and its anonymous (heap) and file-backed (mapped .olean files) parts, in KiB.
+fn pss_parts(pid: u32) -> (u64, u64, u64) {
+    let Ok(s) = std::fs::read_to_string(format!("/proc/{pid}/smaps_rollup")) else {
+        return (0, 0, 0);
+    };
+    let field = |name: &str| {
+        s.lines()
+            .find_map(|l| l.strip_prefix(name))
+            .and_then(|v| v.trim().trim_end_matches("kB").trim().parse::<u64>().ok())
+            .unwrap_or(0)
+    };
+    (field("Pss:"), field("Pss_Anon:"), field("Pss_File:"))
 }
 
 /// A process's CPU time so far, in seconds (`/proc/PID/stat` utime + stime, in USER_HZ = 100).
@@ -1582,13 +1634,23 @@ fn clients_run(
     let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let sampler = {
         let (stop, exe) = (stop.clone(), exe.clone());
+        let sock = server.map(Path::to_path_buf);
         std::thread::spawn(move || {
-            let mut peak = 0;
+            let (mut peak, mut server_peak) = (0, 0);
+            let mut timeline = vec![];
+            let started = Instant::now();
             while !stop.load(std::sync::atomic::Ordering::SeqCst) {
                 peak = peak.max(pss_of_exe(&exe));
+                if let Some(pid) = sock.as_deref().and_then(|s| server_pid(&exe, s)) {
+                    let p = pss_of_pid(pid);
+                    server_peak = server_peak.max(p);
+                    if started.elapsed().as_secs() >= 10 * timeline.len() as u64 {
+                        timeline.push(p);
+                    }
+                }
                 std::thread::sleep(Duration::from_millis(500));
             }
-            peak
+            (peak, server_peak, timeline)
         })
     };
     let started = Instant::now();
@@ -1603,9 +1665,17 @@ fn clients_run(
             .collect()
     });
     let wall_s = started.elapsed().as_secs_f64();
+    // The server once its sessions have ended: what it still holds (a second, for their threads to
+    // exit and its idle workers to give back their heaps' unused memory).
+    let mut server_end_pss_kb = 0;
+    let mut server_end_parts = (0, 0);
     let server_cpu = server
         .and_then(|sock| server_pid(&exe, sock))
         .map(|pid| {
+            std::thread::sleep(Duration::from_secs(1));
+            let (pss, anon, file) = pss_parts(pid);
+            server_end_pss_kb = pss;
+            server_end_parts = (anon, file);
             let cpu = proc_cpu_s(pid);
             if stop_server {
                 let _ = Command::new("kill").arg(pid.to_string()).status();
@@ -1614,11 +1684,16 @@ fn clients_run(
         })
         .unwrap_or(0.0);
     stop.store(true, std::sync::atomic::Ordering::SeqCst);
-    let peak_pss_kb = sampler.join().unwrap_or(0);
+    let (peak_pss_kb, server_peak_pss_kb, server_timeline) =
+        sampler.join().unwrap_or((0, 0, vec![]));
     let mut out = ClientsRun {
         wall_s,
         cpu_s: server_cpu,
         peak_pss_kb,
+        server_peak_pss_kb,
+        server_end_pss_kb,
+        server_end_parts,
+        server_timeline,
         responses: vec![],
         ended: vec![],
     };
