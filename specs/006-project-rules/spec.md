@@ -18,6 +18,8 @@ The rules every contributor follows, recorded as a spec so they have one authori
 - **FR6 — Fast loops.** *(review)* The default development loop MUST stay fast. Slow validations (all of Mathlib, timing runs) run at the cadence spec 004 sets, never in every commit's loop.
 - **FR7 — Nothing internal in the repository.** *(review)* The repository MUST NOT contain secrets, hostnames or internal links.
 - **FR8 — Upstream contact needs approval.** *(review)* No issue, pull request, comment or other post to upstream projects (Lean, Mathlib or others) without vjeux's explicit approval of that specific item.
+- **FR9 — User-facing features ship on by default.** *(review)* Every user-facing feature and optimization MUST be enabled by default out of the box once verified, keeping explicit opt-out controls (`=0`, `--no-...`, `--olean`, `SLEAN_KERNEL=ref`) for offline use, debugging, or strict oracle parity (DEC-5). A feature gated behind an opt-in environment variable is incomplete until its default-on flip lands.
+- **FR10 — Credible, out-of-the-box, apples-to-apples performance reporting.** *(review)* Public-facing documentation (`README.md`, release notes, website, user summaries) MUST describe only features and Lean versions that users can install and run today, and every performance number MUST come from one published release binary run with out-of-the-box defaults (zero extra flags or environment-variable modifiers) comparing identical end-to-end inputs on the same machine, linked directly to its exact raw reproducible results table without redundant or ambiguous summary rows (DEC-6).
 
 ## Verification plan
 
@@ -31,6 +33,8 @@ The rules every contributor follows, recorded as a spec so they have one authori
 | FR6 | `review: CI runs only fmt, build, tests and the spec and unsafe checks` | review |
 | FR7 | `review: repository scans before pushing published results` | review |
 | FR8 | `review: no upstream activity without a recorded approval` | review |
+| FR9 | `review: every verified user-facing feature is on by default with an explicit opt-out` | review |
+| FR10 | `review: public docs describe published features only and cite out-of-the-box, same-release, same-input linked results` | review |
 
 ## Decision log
 
@@ -49,3 +53,11 @@ Posts to upstream projects speak for the project and its owner, and upstream pro
 ### DEC-4 — Twenty agents across porting and optimization
 
 Up to 20 agents build, check and optimize slean, sub-agents included in the count: the 10 porting and checking tracks (oracle, olean/db, compiler-ir, tactics, runtime, elab-do, frontend, elaborator core, kernel performance and IR; vjeux, Dec 11: "Yes, cut to 10") plus 10 port-independent optimization tracks (vjeux, Dec 11: "Can you spawn 6 more agents to work on them?", then "Yeah all of these look good, can you distribute it to either the agents working in the space or spinning up new agents"): `perf-db` (`slean-db` live import, tiered eviction, interface/proofs split, and plain-`.olean` lazy import/`exact?`), `perf-daemon` (`slean-build` resident daemon, CLI routing, `B2` reuse and proof cache), `perf-jit` (`slean-ir` Cranelift JIT default and AOT passes), `perf-meta` (algorithmic fixes in already-ported Meta/Grind/PP crates), `perf-rt` (`slean-rt` runtime and PGO tuning), `perf-kernel` (`slean-kernel` K2 fast kernel and reclaimable `mmap` disk arena), `perf-sat` (`bv_decide` in-process CaDiCaL FFI, flat-buffer `LRAT.check`, and optional Kissat portfolio), `perf-snapshot` (`slean-server` `FileWorker` proof-state snapshotting RPC), `perf-elab-kernel` (parallel per-declaration kernel checking inside `lean` `#16343` and `slean-kernel-lean` cache wins), and `perf-corpus-lake` (Lake build throughput and `cargo xtask corpus` verifier for the 355-repo `v4.36.0` corpus). Every agent runs at maximum reasoning effort (vjeux, Dec 9: "quality is so important, max effort is required"). Until the all-Rust finish line, every agent, the optimization tracks included, works on completing the port first and does optimization work only while it has no port item (vjeux, Dec 12: "Yes you can allow all the agents to get the port complete"; spec 002 DEC-9). Benchmark-sensitive tracks run on dedicated quiet machines; lighter tracks share 30-core RC machines in isolated checkouts when DevEnv pool reserves are tight. Dec 12, 2026.
+
+### DEC-5 — User-facing optimizations ship on by default with opt-out
+
+vjeux, Dec 13, 2026: "Why would we build things off by default" and "can you put a spec there as well". Leaving major optimizations (NbE kernel, per-theorem proof-term cache, native `.slean` Lake builds, `slean-cdn`, deferred incremental checks) behind opt-in environment variables means normal users never experience them and forces caveats onto every benchmark. Once a feature clears verification, its default MUST flip to on out of the box, with explicit opt-out switches for offline mode, debugging, and strict oracle parity. Dec 13, 2026.
+
+### DEC-6 — Credible performance reporting and published-only public docs
+
+vjeux, Dec 13, 2026: "Numbers are so important to get right. This is the whole credibility of the project", "I don't want any modifiers. We should be publishing numbers that people can just run out of the box", "please be apple to apple and not your weird I'm comparing ndjson vs the full pipeline", and "please only talk about things that people can use". Public documentation MUST NOT cite unpublished versions or in-progress work, MUST NOT mix measurements from different development commits under a release tag, MUST NOT cite flag-gated numbers, and MUST NOT compare mismatched input formats or partial pipelines against end-to-end stock runs. Every published number MUST come from one published release binary under default settings, linked directly to raw reproducible results. Dec 13, 2026.
