@@ -1086,6 +1086,23 @@ fn call_body(
     })
 }
 
+/// The object constants a module's init `steps` store that it registers for the startup check
+/// (spec 016 FR23): none unless it keeps its original (`keep`, [`keeps_originals`]).
+fn registered_constants<'a>(
+    steps: impl Iterator<Item = &'a InitStep>,
+    keep: bool,
+) -> Vec<&'a Ident> {
+    steps
+        .filter(|_| keep)
+        .filter_map(|s| match s {
+            InitStep::Constant {
+                sym, scalar: None, ..
+            } => Some(sym),
+            _ => None,
+        })
+        .collect()
+}
+
 /// Whether module `module`'s compiled original can be in a build, so that its ports keep
 /// `slean_orig_<symbol>` and typed originals and its initializers share globals with it: only
 /// Init's and Std's, linked by design (spec 002 FR28: since `--hybrid` went, no build links the
@@ -2072,16 +2089,9 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             let srest_paths: Vec<&Path> = srest.iter().map(|(_, _, p)| p).collect();
             // The object constants the steps store, registered first for the startup check (spec
             // 016 FR23): a step that never runs leaves its constant null, which the check reports.
-            let registered: Vec<&Ident> = rs
-                .iter()
-                .chain(ms)
-                .filter_map(|s| match s {
-                    InitStep::Constant {
-                        sym, scalar: None, ..
-                    } => Some(sym),
-                    _ => None,
-                })
-                .collect();
+            // Only a module keeping its original registers them: the check compares a constant with
+            // its linked original, and no other module's is linked (`keeps_originals`).
+            let registered = registered_constants(rs.iter().chain(ms), keep);
             let registered_names: Vec<String> = registered.iter().map(|g| g.to_string()).collect();
             let rt_steps = steps_body(rs)?;
             let rest_forcers: Vec<Ident> = rest.iter().map(|(g, _)| forcer(g)).collect();
@@ -2428,6 +2438,28 @@ mod tests {
             }"#,
         );
         assert!(s.contains("into_boxed (e as u8)"), "{s}");
+    }
+
+    /// spec 016 FR23: a module registers its object constants for the startup check only when it
+    /// keeps its original (Init's and Std's): scalar constants and init entries never.
+    #[test]
+    fn only_modules_with_originals_register_constants() {
+        use syn::parse::Parser as _;
+        let steps = init_step_list
+            .parse2(quote::quote!([
+                init l_f -> l_g,
+                constant l_s "M.s" u8,
+                constant l_o "M.o"
+            ]))
+            .expect("init_steps parse");
+        let names = |keep| -> Vec<String> {
+            registered_constants(steps.iter(), keep)
+                .into_iter()
+                .map(|i| i.to_string())
+                .collect()
+        };
+        assert_eq!(names(true), vec!["l_o".to_string()]);
+        assert!(names(false).is_empty());
     }
 
     /// spec 016 FR22: `init_steps` parse, a `_boxed_const_` constant's `box T n` included (`box`
