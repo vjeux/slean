@@ -21,12 +21,15 @@ lean_obj::import! {
     pap fn p_l_lean_compiler_lcnf_checktemplatevisibility_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_checkTemplateVisibility___lam__0___boxed" / 6;
     pap fn p_l_lean_compiler_lcnf_cse_instmonadfvarsubstmpurefalse_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstMPureFalse___lam__0___boxed" / 7;
     pap fn p_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstStateMPure___lam__0___boxed" / 7;
+    pap fn p_l_lean_compiler_lcnf_detectsimpleground_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_detectSimpleGround___lam__0___boxed" / 7;
+    pap fn p_l_lean_compiler_lcnf_inferborrow_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_inferBorrow___lam__0___boxed" / 7;
     pap fn p_l_lean_compiler_lcnf_instinhabitedpassinstaller_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedPassInstaller_default___lam__0___boxed" / 4;
     pap fn p_l_lean_compiler_lcnf_instmonadcompilerm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instMonadCompilerM___lam__0___boxed" / 7;
     pap fn p_l_lean_compiler_lcnf_instmonadcompilerm_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instMonadCompilerM___lam__1___boxed" / 9;
     pap fn p_l_lean_compiler_lcnf_insttostringpurity_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instToStringPurity___lam__0___boxed" / 1;
     pap fn p_l_lean_compiler_lcnf_simp_instmonadsimpm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_Simp_instMonadSimpM___lam__0___boxed" / 10;
     pap fn p_l_lean_compiler_lcnf_simp_instmonadsimpm_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_Simp_instMonadSimpM___lam__1___boxed" / 12;
+    pap fn p_l_lean_compiler_lcnf_toimpure_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_toImpure___lam__0___boxed" / 6;
     pap fn p_l_lean_compiler_lcnf_toposortpass_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_toposortPass___lam__0___boxed" / 7;
     pap fn p_l_lean_core_instmonadcorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__0___boxed" / 5;
     pap fn p_l_lean_core_instmonadcorem_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__1___boxed" / 7;
@@ -389,6 +392,104 @@ pub fn c_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure_closed_0() -> lea
         lean_obj::Value::into_obj(
             p_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure_lam_0_boxed_0(),
         )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Compiler.LCNF.detectSimpleGround`
+pub fn c_l_lean_compiler_lcnf_detectsimpleground() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_compiler_lcnf_detectsimpleground_closed_3());
+    V.get().clone()
+}
+
+/// `Lean.Compiler.LCNF.detectSimpleGround._closed_0`
+pub fn c_l_lean_compiler_lcnf_detectsimpleground_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Value::into_obj(p_l_lean_compiler_lcnf_detectsimpleground_lam_0_boxed_1(
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Compiler.LCNF.detectSimpleGround._closed_1`
+pub fn c_l_lean_compiler_lcnf_detectsimpleground_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("detectSimpleGround"))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Compiler.LCNF.detectSimpleGround._closed_2`
+pub fn c_l_lean_compiler_lcnf_detectsimpleground_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_compiler_lcnf_detectsimpleground_closed_1();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Compiler.LCNF.detectSimpleGround._closed_3`
+pub fn c_l_lean_compiler_lcnf_detectsimpleground_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_compiler_lcnf_detectsimpleground_closed_0();
+        let x_2 = c_l_lean_compiler_lcnf_detectsimpleground_closed_2();
+        let x_3 = 0u8;
+        let x_4 = 2u8;
+        let x_5 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Obj::new_ctor(0, [x_5.clone(), x_2.clone(), x_1.clone()], 3)
+            .u8(0, x_4)
+            .u8(1, x_4)
+            .u8(2, x_3)
+            .finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Compiler.LCNF.inferBorrow`
+pub fn c_l_lean_compiler_lcnf_inferborrow() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_compiler_lcnf_inferborrow_closed_2());
+    V.get().clone()
+}
+
+/// `Lean.Compiler.LCNF.inferBorrow._closed_0`
+pub fn c_l_lean_compiler_lcnf_inferborrow_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Value::into_obj(p_l_lean_compiler_lcnf_inferborrow_lam_0_boxed_1(
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Compiler.LCNF.inferBorrow._closed_1`
+pub fn c_l_lean_compiler_lcnf_inferborrow_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 =
+            c_l_private_lean_compiler_lcnf_inferborrow_0_lean_compiler_lcnf_infer_ownfvar_closed_1(
+            );
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Compiler.LCNF.inferBorrow._closed_2`
+pub fn c_l_lean_compiler_lcnf_inferborrow_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_compiler_lcnf_inferborrow_closed_0();
+        let x_2 = c_l_lean_compiler_lcnf_inferborrow_closed_1();
+        let x_3 = 0u8;
+        let x_4 = 2u8;
+        let x_5 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Obj::new_ctor(0, [x_5.clone(), x_2.clone(), x_1.clone()], 3)
+            .u8(0, x_4)
+            .u8(1, x_4)
+            .u8(2, x_3)
+            .finish()
     });
     V.get().clone()
 }
@@ -1319,6 +1420,55 @@ pub fn c_l_lean_compiler_lcnf_simpcase_closed_3() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lean.Compiler.LCNF.toImpure`
+pub fn c_l_lean_compiler_lcnf_toimpure() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_compiler_lcnf_toimpure_closed_3());
+    V.get().clone()
+}
+
+/// `Lean.Compiler.LCNF.toImpure._closed_0`
+pub fn c_l_lean_compiler_lcnf_toimpure_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_compiler_lcnf_toimpure_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Compiler.LCNF.toImpure._closed_1`
+pub fn c_l_lean_compiler_lcnf_toimpure_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("toImpure")));
+    V.get().clone()
+}
+
+/// `Lean.Compiler.LCNF.toImpure._closed_2`
+pub fn c_l_lean_compiler_lcnf_toimpure_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_compiler_lcnf_toimpure_closed_1();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Compiler.LCNF.toImpure._closed_3`
+pub fn c_l_lean_compiler_lcnf_toimpure_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_compiler_lcnf_toimpure_closed_0();
+        let x_2 = c_l_lean_compiler_lcnf_toimpure_closed_2();
+        let x_3 = 1u8;
+        let x_4 = 2u8;
+        let x_5 = 1u8;
+        let x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Obj::new_ctor(0, [x_6.clone(), x_2.clone(), x_1.clone()], 3)
+            .u8(0, x_5)
+            .u8(1, x_4)
+            .u8(2, x_3)
+            .finish()
+    });
+    V.get().clone()
+}
+
 /// `Lean.Compiler.LCNF.toposortPass`
 pub fn c_l_lean_compiler_lcnf_toposortpass() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
@@ -1439,6 +1589,15 @@ pub fn c_l_lean_compiler_term_u25fe_closed_6() -> lean_obj::Obj {
         let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
         let x_3 = c_l_lean_compiler_term_u25fe_closed_3();
         lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer.ownFVar._closed_1`
+pub fn c_l_private_lean_compiler_lcnf_inferborrow_0_lean_compiler_lcnf_infer_ownfvar_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("inferBorrow"))
     });
     V.get().clone()
 }
