@@ -945,8 +945,8 @@ pub fn test_toolchain(
     src: Option<&Path>,
 ) -> Result<PathBuf, String> {
     let mut k = KeyBuilder::new("test-toolchain");
-    // 4: one directory per binary (not per environment).
-    k.u64(4).str(&ctx.reference.dir.to_string_lossy());
+    // 5: slean's linked lake is a relative link, as shipped. 4: one directory per binary.
+    k.u64(5).str(&ctx.reference.dir.to_string_lossy());
     match slean {
         Some(sl) => k.str("slean").hash(sl.bin_id),
         None => k.str("reference"),
@@ -997,10 +997,23 @@ fn link_test_bin(
         let e = e.map_err(|e| e.to_string())?;
         let name = e.file_name();
         let to = bin.join(&name);
+        // slean's own lake, a link to slean's multi-call binary (spec 004 FR26): `bin/lake` is
+        // the same relative link to `lean` as in the toolchain slean ships, so a run of `lake`
+        // here resolves its own executable as it does there (perf-daemon, Dec 12: a hard link
+        // hid that `current_exe()` names `bin/lean` for a linked `lake`, and Lake re-ran itself
+        // as `lean` on lakefile.lean workspaces).
+        if name.to_str() == Some("lake")
+            && let (Some(b), Some(lake)) = (slean_bin, slean_lake)
+            && std::fs::symlink_metadata(lake).is_ok_and(|m| m.file_type().is_symlink())
+            && std::fs::canonicalize(lake).ok() == std::fs::canonicalize(b).ok()
+        {
+            std::os::unix::fs::symlink("lean", &to)
+                .map_err(|e| format!("{}: {e}", to.display()))?;
+            continue;
+        }
         let from = match (name.to_str(), slean_bin, slean_lake) {
             (Some("lean"), Some(b), _) => b.to_path_buf(),
-            // slean's own lake: a link to slean's multi-call binary (spec 004 FR26) is linked as
-            // the file it names, so that the tool keeps its own name here.
+            // slean's own lake as a program of its own.
             (Some("lake"), Some(_), Some(lake)) => {
                 std::fs::canonicalize(lake).unwrap_or_else(|_| lake.to_path_buf())
             }
@@ -1022,15 +1035,17 @@ pub fn slean_toolchain(ctx: &Ctx, sl: &Slean) -> Result<PathBuf, String> {
 }
 
 /// The version of how script items run and what a run records: bump it whenever that changes,
-/// so cached results of the old way are never reused (spec 004 FR4). 10: both sides padded to
+/// so cached results of the old way are never reused (spec 004 FR4). 11: slean's linked lake runs as a
+/// link (perf-daemon, Dec 12). 10: both sides padded to
 /// slean::ENV_SLOTS variables. 9: the trees moved to
 /// side-ref/side-sln (build outputs embed their path).
-pub const SCRIPT_KEY_VERSION: u64 = 10;
+pub const SCRIPT_KEY_VERSION: u64 = 11;
 
-/// The same for command items. 5: padded to slean::ENV_SLOTS variables. 4: build outputs of
+/// The same for command items. 6: slean's linked lake runs as a link. 5: padded to
+/// slean::ENV_SLOTS variables. 4: build outputs of
 /// commands run in a copy are recorded, and
 /// the key starts with the harness key.
-pub const CMD_KEY_VERSION: u64 = 5;
+pub const CMD_KEY_VERSION: u64 = 6;
 
 /// The start of a result's key: its kind, the harness version, and the side's identity (the
 /// toolchain, and for slean every variable of its environment: `Slean::with_env`).
@@ -2195,9 +2210,9 @@ mod tests {
     use super::*;
 
     /// spec 004 FR26: when slean's `lake` is a link to its multi-call binary, the test
-    /// toolchain's `bin/lake` is that binary under the name `lake` (a hard link to the file the
-    /// link names, not a link back), so the process started as `lake` runs Lake; `lean` is slean's
-    /// binary and the other executables are the reference's.
+    /// toolchain's `bin/lake` is the same relative link to `lean` as in the shipped toolchain (a
+    /// hard link hid a `current_exe()` bug); `lean` is slean's binary, the other executables are
+    /// the reference's, and a lake of its own stays a file.
     #[test]
     fn a_linked_lake_keeps_its_name() {
         use std::os::unix::fs::MetadataExt;
@@ -2223,11 +2238,39 @@ mod tests {
         .unwrap();
         let lake = std::fs::symlink_metadata(bin.join("lake")).unwrap();
         assert!(
-            lake.is_file(),
-            "bin/lake is a file of its own name, not a link"
+            lake.file_type().is_symlink(),
+            "bin/lake is a link, as in the shipped toolchain"
+        );
+        assert_eq!(
+            std::fs::read_link(bin.join("lake")).unwrap(),
+            std::path::PathBuf::from("lean"),
+            "a relative link to this bin's lean"
         );
         let binary = std::fs::metadata(slean.join("lean")).unwrap();
-        assert_eq!(lake.ino(), binary.ino(), "bin/lake is slean's binary");
+        let resolved = std::fs::metadata(bin.join("lake")).unwrap();
+        assert_eq!(resolved.ino(), binary.ino(), "bin/lake runs slean's binary");
+        // Positive control: a lake of its own (not a link to the binary) stays a file.
+        let own = tmp.join("own/bin");
+        std::fs::create_dir_all(&own).unwrap();
+        std::fs::write(own.join("lake"), "slean lake").unwrap();
+        let bin2 = tmp.join("test-toolchain2/bin");
+        std::fs::create_dir_all(&bin2).unwrap();
+        link_test_bin(
+            &reference,
+            Some(&slean.join("lean")),
+            Some(&own.join("lake")),
+            &bin2,
+        )
+        .unwrap();
+        assert!(
+            std::fs::symlink_metadata(bin2.join("lake"))
+                .unwrap()
+                .is_file()
+        );
+        assert_eq!(
+            std::fs::read_to_string(bin2.join("lake")).unwrap(),
+            "slean lake"
+        );
         assert_eq!(
             std::fs::read_to_string(bin.join("lean")).unwrap(),
             "slean multi-call binary"
