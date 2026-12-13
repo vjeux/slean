@@ -198,11 +198,11 @@ pub fn checkpoint(
                     crate::lcnf::pretty_printer::pp_decl(m, pu, decl)?
                 } else {
                     let phase = crate::lcnf::compiler_m_ports::get_phase(m);
-                    lean_calls::lean::compiler::lcnf::pretty_printer::pp_decl_prime(
+                    crate::lcnf::pretty_printer::pp_decl_prime(
                         m.inner_mut(),
-                        pu as u8,
+                        pu,
                         decl.clone(),
-                        phase as u8,
+                        phase,
                     )?
                 };
                 let msg = slean_core::m!(
@@ -956,11 +956,11 @@ fn run_body(
                         decl.clone(),
                     )?;
                     let phase = crate::lcnf::compiler_m_ports::get_phase(m);
-                    let body = lean_calls::lean::compiler::lcnf::pretty_printer::pp_decl_prime(
+                    let body = crate::lcnf::pretty_printer::pp_decl_prime(
                         m.inner_mut(),
-                        Purity::Impure as u8,
+                        Purity::Impure,
                         decl.clone(),
-                        phase as u8,
+                        phase,
                     )?;
                     let msg = slean_core::m!(
                         "size: ",

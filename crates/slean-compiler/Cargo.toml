@@ -32,3 +32,4 @@ slean-compiler-ir = { path = "../slean-compiler-ir" }
 slean-leanobj = { path = "../slean-leanobj" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
+slean-rt-std = { path = "../slean-rt-std" }

@@ -676,11 +676,11 @@ pub fn run_compiler_without_modifying_state(
     x: lean_obj::Obj,
 ) -> Res<lean_obj::Obj> {
     let s = m.get_state();
-    let r = lean_calls::lean::compiler::lcnf::compiler_m::run::<lean_obj::Obj>(
+    let r = crate::lcnf::compiler_m_ports::m_entries::compiler_m_run(
         m,
         x,
         compiler_state_default(),
-        phase as u8,
+        phase,
     );
     m.state().update(|_| s);
     r

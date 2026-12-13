@@ -1696,13 +1696,13 @@ pub fn mk_param(m: &mut ToLcnfM<'_>, binder_name: Name, ty: Expr, borrow: bool) 
         // The state's reference released first, so the local context is extended in place.
         let lctx = s.lctx().clone();
         let s = s.with_lctx(hole());
-        s.with_lctx(lean_calls::lean::local_context::mk_local_decl(
+        s.with_lctx(slean_data::vocab::local_context::mk_local_decl(
             lctx,
             fvar_id,
             binder_name,
             ty,
-            0,
-            0,
+            lean_types::lean::expr::BinderInfo::Default,
+            lean_types::lean::local_context::LocalDeclKind::Default,
         ))
     });
     Ok(p)
@@ -1744,7 +1744,7 @@ pub fn mk_let_decl(
             ty,
             value,
             false,
-            lean_types::lean::local_context::LocalDeclKind::from_repr(0),
+            lean_types::lean::local_context::LocalDeclKind::Default,
         );
         s.with_lctx(lctx).with_seq(seq.push(elem))
     });

@@ -333,7 +333,11 @@ fn cast_purity(
     pu: Purity,
 ) -> Decl {
     let d = <Decl as lean_obj::Value>::cast_ref(sigma.snd()).clone();
-    lean_calls::lean::compiler::lcnf::basic::cast_purity_bang(sigma.fst().get() as u8, &d, pu as u8)
+    crate::lcnf::basic_ports::entries::decl_cast_purity_x21(
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(sigma.fst().get() as u8),
+        &d,
+        pu,
+    )
 }
 
 /// `inferVisibility phase`'s `run decls`.

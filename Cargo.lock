@@ -1070,6 +1070,7 @@ dependencies = [
  "slean-meta-match",
  "slean-record",
  "slean-rt",
+ "slean-rt-std",
 ]
 
 [[package]]

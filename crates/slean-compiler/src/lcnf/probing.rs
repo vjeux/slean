@@ -505,7 +505,7 @@ pub fn to_pass_run(
         LString::new("probe"),
     );
     if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), &cls) {
-        let list = lean_calls::init::prelude::to_list(LArray::<Obj>::from_obj(res));
+        let list = slean_rt_std::array::array_to_list(LArray::<Obj>::from_obj(res));
         let s = LString::from_obj(list_to_string(inst, list.into_obj()));
         let text = LString::new(&format!("#{}", s.as_str()));
         let msg = slean_core::rt::message::of_format(

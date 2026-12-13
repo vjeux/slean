@@ -121,15 +121,15 @@ fn nat_shiftr(a: &Nat, b: &Nat) -> Nat {
 }
 
 fn nat_shiftl(a: &Nat, b: &Nat) -> Nat {
-    lean_calls::init::data::nat::bitwise::basic::shift_left(a, b)
+    slean_rt_std::nat::shiftl(a, b)
 }
 
 fn nat_pow(a: &Nat, b: &Nat) -> Nat {
-    lean_calls::init::prelude::pow(a, b)
+    slean_rt_std::nat::pow(a, b)
 }
 
 fn nat_log2(a: &Nat) -> Nat {
-    lean_calls::init::data::nat::log2::log2(a)
+    slean_rt_std::nat::log2(a)
 }
 
 /// `Nat.nextPowerOfTwo n`: the least power of two `≥ n` (1 for 0).
@@ -1560,7 +1560,7 @@ fn builtin_folder(name_str: &str) -> Option<F> {
             Lit::Str(st)
         }),
         "String.hash" => Unary(S, |a| {
-            Lit::U64(lean_calls::init::prelude::hash(&LString::new(&s(a))))
+            Lit::U64(slean_rt_std::string::hash(&LString::new(&s(a))))
         }),
         "String.utf8ByteSize" => Unary(S, |a| Lit::Nat(Nat::from_u64(s(a).len() as u64))),
         "mixHash" => Binary(U64, U64, |a, b| {

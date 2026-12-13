@@ -130,13 +130,13 @@ pub(crate) fn with_local_decl<T>(
     k: impl FnOnce(&mut CompilerM<'_>, &LocalContext, Expr) -> Res<T>,
 ) -> Res<T> {
     let fvar_id = crate::lcnf::compiler_m::mk_fresh_fvar_id(m);
-    let lctx2 = lean_calls::lean::local_context::mk_local_decl(
+    let lctx2 = slean_data::vocab::local_context::mk_local_decl(
         lctx.clone(),
         fvar_id.clone(),
         n,
         ty,
-        bi as u8,
-        0,
+        bi,
+        lean_types::lean::local_context::LocalDeclKind::Default,
     );
     k(m, &lctx2, Expr::fvar(fvar_id))
 }
@@ -1023,13 +1023,13 @@ pub mod infer_m_entries {
         k: Obj,
     ) -> Res<Obj> {
         let fvar_id = crate::lcnf::compiler_m::mk_fresh_fvar_id(r.inner_mut());
-        let l2 = lean_calls::lean::local_context::mk_local_decl(
+        let l2 = slean_data::vocab::local_context::mk_local_decl(
             lctx(r),
             fvar_id.clone(),
             n,
             ty,
-            bi as u8,
-            0,
+            bi,
+            lean_types::lean::local_context::LocalDeclKind::Default,
         );
         r.with_ctx(&l2, |r| {
             Closure::cast_ref(&k)
