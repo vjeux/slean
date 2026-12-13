@@ -208,6 +208,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
+    let image = image_check(&root, &work);
+    match &image {
+        Ok(line) => println!("{line}"),
+        Err(e) => println!("post-merge: {head}: {e}"),
+    }
     if now.saturating_sub(state.last_mathlib_unix) >= hours * 3600 {
         let t = std::time::Instant::now();
         let mm = xtask(
@@ -227,12 +232,84 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     state.failing = failing;
     save(&state);
-    if fresh.is_empty() {
-        Ok(())
-    } else {
-        Err(format!(
+    if !fresh.is_empty() {
+        return Err(format!(
             "post-merge: {} new failure(s) at {head}",
             fresh.len()
+        ));
+    }
+    image.map(|_| ())
+}
+
+/// Whether an image log (`SLEAN_IMAGE_LOG`: `<event> <key> <pid>` lines) records a hit.
+pub fn image_hit(log: &str) -> bool {
+    log.lines().any(|l| l.split(' ').next() == Some("hit"))
+}
+
+/// spec 011 / spec 004 FR6 (runtime, Dec 12): `import Mathlib` twice with a fresh image
+/// directory (`SLEAN_IMAGES=always`: the first run saves) must hit the image on the second run;
+/// a regression that silently falls back to an unsaveable import (or rejects the image) fails.
+fn image_check(root: &Path, work: &Path) -> Result<String, String> {
+    let mathlib = work.join("src/mathlib4");
+    let lean = root.join("target/slean-toolchain/bin/lean");
+    if !mathlib.join(".lake/build/lib/lean/Mathlib.olean").is_file() {
+        return Ok(format!(
+            "post-merge: image check skipped: no Mathlib build in {}",
+            mathlib.display()
+        ));
+    }
+    let mut paths = vec![mathlib.join(".lake/build/lib/lean")];
+    if let Ok(rd) = std::fs::read_dir(mathlib.join(".lake/packages")) {
+        let mut pkgs: Vec<_> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
+        pkgs.sort();
+        paths.extend(pkgs.into_iter().map(|p| p.join(".lake/build/lib/lean")));
+    }
+    let lean_path = std::env::join_paths(&paths).map_err(|e| e.to_string())?;
+    let dir = std::env::temp_dir().join(format!("slean-image-check-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    // The image directory exists first: with SLEAN_IMAGES=always nothing else creates it, and a
+    // save lock in a missing directory reads as `busy`.
+    std::fs::create_dir_all(dir.join("images")).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("check.lean"), "import Mathlib\n").map_err(|e| e.to_string())?;
+    let mut logs = vec![];
+    let mut times = vec![];
+    for run in 0..2 {
+        let log = dir.join(format!("image-{run}.log"));
+        let t = std::time::Instant::now();
+        let out = Command::new(&lean)
+            .arg("check.lean")
+            .current_dir(&dir)
+            .env("LEAN_PATH", &lean_path)
+            .env("SLEAN_IMAGE_DIR", dir.join("images"))
+            .env("SLEAN_IMAGES", "always")
+            .env("SLEAN_IMAGE_LOG", &log)
+            .output()
+            .map_err(|e| format!("{}: {e}", lean.display()))?;
+        times.push(t.elapsed().as_secs_f64());
+        if !out.status.success() {
+            let _ = std::fs::remove_dir_all(&dir);
+            return Err(format!(
+                "image check: `import Mathlib` failed: {}",
+                String::from_utf8_lossy(&out.stderr)
+                    .lines()
+                    .take(5)
+                    .collect::<Vec<_>>()
+                    .join(" | ")
+            ));
+        }
+        logs.push(std::fs::read_to_string(&log).unwrap_or_default());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    if image_hit(&logs[1]) {
+        Ok(format!(
+            "post-merge: image check: `import Mathlib` saved its image ({:.1} s) and hit it on the second run ({:.1} s)",
+            times[0], times[1]
+        ))
+    } else {
+        Err(format!(
+            "image check: the second `import Mathlib` didn't hit its image (first run's log: {:?}; second's: {:?})",
+            logs[0].trim(),
+            logs[1].trim()
         ))
     }
 }
@@ -240,6 +317,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR6: the image check passes only on a hit in the second run's log (positive
+    /// control: a save without a later hit, the unsaveable fallback, fails).
+    #[test]
+    fn the_image_check_needs_a_hit() {
+        assert!(image_hit("hit 1a2b 77\n"));
+        assert!(!image_hit("miss 1a2b 76\nsave 1a2b 76\n"));
+        assert!(!image_hit("miss 1a2b 76\nsave-failed 1a2b 76\n"));
+        assert!(!image_hit(""));
+    }
 
     /// spec 004 FR6: the bisection finds the first failing commit in log2 steps, for any
     /// position (positive control: the last commit, which is known bad).
