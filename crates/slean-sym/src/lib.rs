@@ -27,6 +27,10 @@ slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-sym.rs
 pub mod meta_startup;
 
 pub mod abstract_s;
+// spec 036 FR4: v4.37 declarations the ported code calls through their compiled originals.
+slean_version::if_ge_4_37! {
+    pub mod v437;
+}
 pub mod alpha_share_builder;
 pub mod alpha_share_common_safe;
 pub mod apply;

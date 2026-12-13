@@ -47,13 +47,19 @@ name! {
     EQ_MPR_PROP = "Eq.mpr_prop",
     EQ_MPR_NOT = "Eq.mpr_not",
     SYM_DITE_COND_CONGR = "Lean.Sym.dite_cond_congr",
-    COND_TRUE = "cond_true",
-    COND_FALSE = "cond_false",
     SYM_COND_COND_EQ_TRUE = "Lean.Sym.cond_cond_eq_true",
     SYM_COND_COND_EQ_FALSE = "Lean.Sym.cond_cond_eq_false",
     SYM_COND_COND_CONGR = "Lean.Sym.cond_cond_congr",
     N_H = "h",
 }
+
+// `cond_true`/`cond_false` are `Bool.cond_true`/`Bool.cond_false` in v4.37 (spec 036 FR4).
+static COND_TRUE: lean_obj::statics::LeanLazy<Name> = lean_obj::statics::LeanLazy::new(|| {
+    crate::names::make(slean_version::if_else_ge_4_37!({ "Bool.cond_true" } else { "cond_true" }))
+});
+static COND_FALSE: lean_obj::statics::LeanLazy<Name> = lean_obj::statics::LeanLazy::new(|| {
+    crate::names::make(slean_version::if_else_ge_4_37!({ "Bool.cond_false" } else { "cond_false" }))
+});
 
 /// `f.constLevels!` as a vector.
 fn const_levels(f: &Expr) -> Vec<lean_types::lean::level::Level> {
