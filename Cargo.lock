@@ -1032,9 +1032,11 @@ version = "0.0.0"
 dependencies = [
  "blake3",
  "rayon",
+ "ruzstd",
  "serde",
  "serde_json",
  "slean-db",
+ "tar",
 ]
 
 [[package]]
