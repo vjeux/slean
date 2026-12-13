@@ -475,15 +475,31 @@ fn code_name(f: *mut core::ffi::c_void) -> String {
 /// spec 003 FR14: the names of the closure functions `code` (addresses in this process), each an
 /// exported Lean function (`l_…`): the executable's, from its `.dynsym`, or a loaded library's.
 /// An image whose closures point anywhere else is not saved.
+/// The executable's exported functions by run-time address (its `.dynsym`), read once.
+fn exported_table() -> Result<&'static std::collections::HashMap<u64, String>, String> {
+    static T: std::sync::OnceLock<Result<std::collections::HashMap<u64, String>, String>> =
+        std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let me = dl_info(code_names as *const core::ffi::c_void).ok_or("no load address")?;
+        let (syms, pie) = verify::exported_functions(Path::new("/proc/self/exe"))?;
+        let bias = if pie { me.base as u64 } else { 0 };
+        Ok(syms.into_iter().map(|(v, n)| (v + bias, n)).collect())
+    })
+    .as_ref()
+    .map_err(Clone::clone)
+}
+
+/// Whether the code at `f` is an exported Lean function, which an image can name (a thunk of
+/// any other code is forced when saved: [`slean_olean_abi::live::LiveGraph::keep_lazy`]).
+fn exported_code(f: usize) -> bool {
+    exported_table().is_ok_and(|t| t.get(&(f as u64)).is_some_and(|n| verify::is_code_name(n)))
+}
+
 fn code_names(code: &[u64]) -> Result<Vec<String>, String> {
     if code.is_empty() {
         return Ok(Vec::new());
     }
-    let me = dl_info(code_names as *const core::ffi::c_void).ok_or("no load address")?;
-    let (syms, pie) = verify::exported_functions(Path::new("/proc/self/exe"))?;
-    let bias = if pie { me.base as u64 } else { 0 };
-    let table: std::collections::HashMap<u64, String> =
-        syms.into_iter().map(|(v, n)| (v + bias, n)).collect();
+    let table = exported_table()?;
     code.iter()
         .map(|&f| match table.get(&f) {
             Some(n) => Ok(n.clone()),
@@ -792,6 +808,9 @@ pub unsafe fn save_image(
             // an unevaluated thunk stays unevaluated: forcing it at save time would move its
             // evaluation (and allocations, i.e. heartbeats) out of the command that forces it
             lazy_thunks: true,
+            // except a thunk of code the image cannot name (a Rust closure: spec 017 FR23's lazy
+            // imported states, which restore the heartbeats they use)
+            keep_lazy: exported_code,
         };
         let pair = lean_alloc_ctor(0, 2, 0);
         lean_ctor_set(pair, 0, mk_string(fingerprint));

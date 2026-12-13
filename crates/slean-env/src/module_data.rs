@@ -63,7 +63,7 @@ pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>
             AsyncModeView::Async { .. } => AsyncMode::sync(),
             _ => e.async_mode().clone(),
         };
-        let state = crate::environment::persistent_state_ref(
+        let state = crate::environment::persistent_export_state(
             || {
                 lean_calls::lean::environment::INST_INHABITED_ENV_EXTENSION_STATE
                     .get()
@@ -73,9 +73,8 @@ pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>
             p_ext,
             &env,
             &mode,
-            &Name::anonymous(),
-            false,
-        );
+        )
+        .map_err(IoError::from_obj)?;
         let oe = Closure::cast_ref(p_ext.export_entries_fn()).apply2(env.clone().into_obj(), state);
         all.push((p_ext.name().clone(), OLeanEntries::from_obj(oe)));
     }
@@ -1371,7 +1370,10 @@ pub fn finalize_persistent_extensions_loop(
     );
     // `SLEAN_PARALLEL_IMPORT` (crate::parallel_import): the pure extensions' imported states,
     // computed on workers from the start, each taken at its extension's index below.
-    let mut prefetch = if i == 0 {
+    // `SLEAN_LAZY_IMPORT` (crate::lazy_import): the pure extensions' imported states computed on
+    // first use instead (nothing left for the workers).
+    let lazy = crate::lazy_import::mode();
+    let mut prefetch = if i == 0 && lazy == crate::lazy_import::Mode::Off {
         let descrs = persistent_env_extensions();
         crate::parallel_import::start(&descrs, |j| {
             let d = descrs.get(j).expect("in range");
@@ -1399,6 +1401,24 @@ pub fn finalize_persistent_extensions_loop(
         let prev_size = persistent_env_extensions().len();
         let prev_attr_size = lean_calls::lean::environment::get_num_builtin_attributes()?;
         let ctx = lean_types::lean::environment::Context::mk(env.clone(), opts.clone());
+        let ext_idx = {
+            use lean_types::lean::environment::EnvExtensionApi;
+            descr
+                .to_env_extension()
+                .idx()
+                .to_u64()
+                .map_or(usize::MAX, |x| x as usize)
+        };
+        let lazy_state = (lazy != crate::lazy_import::Mode::Off
+            && crate::parallel_import::is_pure(ext_idx))
+        .then(|| {
+            crate::lazy_import::lazy_state(
+                ext_idx,
+                descr.add_imported_fn().clone(),
+                s.imported_entries().clone().into_obj(),
+            )
+        })
+        .flatten();
         let sequential = || {
             lean_obj::closure::decode_est_out(Closure::cast_ref(descr.add_imported_fn()).apply3(
                 s.imported_entries().clone().into_obj(),
@@ -1406,20 +1426,41 @@ pub fn finalize_persistent_extensions_loop(
                 Obj::boxed(0),
             ))
         };
-        let r = match prefetch.as_mut() {
-            Some(p) => match p.take(i, &name_string(descr.name()), sequential) {
-                Some(r) => r,
-                None => sequential(),
-            },
-            None => sequential(),
+        let slot = match lazy_state {
+            Some(thunk) => {
+                if lazy == crate::lazy_import::Mode::Check {
+                    let eager = sequential().map_err(IoError::from_obj)?;
+                    let eager = PersistentEnvExtensionState::<Obj, Obj>::mk(
+                        s.imported_entries().clone(),
+                        eager,
+                    );
+                    crate::lazy_import::check(
+                        &name_string(descr.name()),
+                        ext_idx,
+                        &thunk,
+                        eager.as_obj(),
+                    );
+                }
+                thunk
+            }
+            None => {
+                let r = match prefetch.as_mut() {
+                    Some(p) => match p.take(i, &name_string(descr.name()), sequential) {
+                        Some(r) => r,
+                        None => sequential(),
+                    },
+                    None => sequential(),
+                };
+                let new_state = r.map_err(IoError::from_obj)?;
+                PersistentEnvExtensionState::<Obj, Obj>::mk(s.imported_entries().clone(), new_state)
+                    .into_obj()
+            }
         };
-        let new_state = r.map_err(IoError::from_obj)?;
         // unlogged: nothing has been recorded against this environment yet
         env = crate::environment::env_ext_set_state(
             EnvExtension::from_obj(ext.into_obj()),
             env,
-            PersistentEnvExtensionState::<Obj, Obj>::mk(s.imported_entries().clone(), new_state)
-                .into_obj(),
+            slot,
             &AsyncMode::sync(),
             WriteLog::unlogged(),
         );

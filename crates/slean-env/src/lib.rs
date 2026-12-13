@@ -34,6 +34,7 @@ pub mod isolated_streams;
 pub mod keyed_decls_attribute;
 pub mod label_attribute;
 pub mod label_attribute_startup;
+pub mod lazy_import;
 pub mod load_dynlib;
 pub mod log;
 pub mod module_data;

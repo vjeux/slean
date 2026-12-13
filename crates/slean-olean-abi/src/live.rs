@@ -13,6 +13,11 @@ pub struct LiveGraph<'a> {
     /// Write an unevaluated thunk as such ([`Node::LazyThunk`], heap images) instead of forcing
     /// it as Lean's compactor does (`.olean` files).
     pub lazy_thunks: bool,
+    /// With `lazy_thunks`, whether an unevaluated thunk whose closure runs the code at this address
+    /// may stay unevaluated; the others are forced as Lean's compactor does (a heap image holds
+    /// only closures of exported Lean functions: a thunk of Rust code, such as a lazy imported
+    /// extension state of spec 017 FR23, is evaluated when saved).
+    pub keep_lazy: fn(usize) -> bool,
 }
 
 fn child(o: *mut lean_object) -> Child<usize> {
@@ -81,7 +86,13 @@ impl ObjGraph for LiveGraph<'_> {
                     let v = t.m_value.load(std::sync::atomic::Ordering::Acquire);
                     let c = t.m_closure.load(std::sync::atomic::Ordering::Acquire);
                     // (both null: another thread is evaluating it; wait for its value)
-                    if self.lazy_thunks && v.is_null() && !c.is_null() {
+                    if self.lazy_thunks
+                        && v.is_null()
+                        && !c.is_null()
+                        && !lean_is_scalar(c)
+                        && lean_ptr_tag(c) == LeanClosure
+                        && (self.keep_lazy)(lean_closure_fun(c) as usize)
+                    {
                         Node::LazyThunk(child(c))
                     } else {
                         Node::Thunk(child(lean_thunk_get(o)))

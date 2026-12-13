@@ -25,6 +25,8 @@ pub struct SaveState {
     pub libs: Vec<LibInfo>,
     /// Keep unevaluated thunks unevaluated (heap images; see [`LiveGraph::lazy_thunks`]).
     pub lazy_thunks: bool,
+    /// Which of them may stay so ([`LiveGraph::keep_lazy`]).
+    pub keep_lazy: fn(usize) -> bool,
 }
 
 unsafe extern "C-unwind" fn finalize_state(p: *mut c_void) {
@@ -129,6 +131,7 @@ pub unsafe fn save_part(
     let graph = LiveGraph {
         deps: &st.deps,
         lazy_thunks: st.lazy_thunks,
+        keep_lazy: st.keep_lazy,
     };
     let mut out = header.to_bytes().to_vec();
     if !allow_closures {
@@ -185,6 +188,7 @@ pub unsafe fn new_state(
         deps,
         libs: loaded_libs(),
         lazy_thunks: false,
+        keep_lazy: |_| false,
     }
 }
 

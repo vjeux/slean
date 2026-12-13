@@ -730,11 +730,15 @@ pub fn register_simple_scoped_env_extension(
     );
     let ext = register_scoped_env_extension_unsafe(d)?;
     // Pure by construction (`ofOLeanEntry` returns its entry, `mkInitial` the initial state):
-    // `SLEAN_PARALLEL_IMPORT` may compute its imported state on a worker.
+    // `SLEAN_PARALLEL_IMPORT` may compute its imported state on a worker, `SLEAN_LAZY_IMPORT` on
+    // first use; its exported entries are its `newEntries` only (`exportEntriesFn`).
     {
         use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
         use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi;
-        crate::parallel_import::note_pure(ext.ext().to_env_extension().idx().to_u64());
+        let idx = ext.ext().to_env_extension().idx().to_u64();
+        crate::parallel_import::note_pure(idx);
+        crate::lazy_import::note_pure(idx);
+        crate::lazy_import::note_export_local(idx);
     }
     Ok(ext.into_obj())
 }

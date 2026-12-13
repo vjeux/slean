@@ -921,3 +921,45 @@ fn eviction_reads_last_use_from_markers() {
     assert_eq!(left, ["x.img", "x.ok"], "z goes with its marker");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// spec 017 FR23, spec 011 FR6: an unevaluated thunk of Rust code (a lazy imported extension
+/// state), which an image cannot name, is forced when the image is saved and maps back computed;
+/// a thunk of an exported Lean function beside it stays unevaluated.
+#[test]
+fn thunks_of_rust_code_are_forced_when_saved() {
+    use lean_obj::Value;
+    init();
+    unsafe {
+        let rust = lean_obj::closure::Closure::from_fn(1, |_| {
+            lean_obj::LString::new("computed when saved").into_obj()
+        });
+        let rust = rust.into_obj();
+        // the closure's reference moves to the thunk
+        let raw = rust.addr() as *mut lean_object;
+        std::mem::forget(rust);
+        let th = lean_mk_thunk(raw);
+        let clo = lean_alloc_closure(l_slean_image_test_counted as *mut c_void, 2, 1);
+        lean_closure_set(clo, 0, lean_box(1));
+        let lazy = lean_mk_thunk(clo);
+        let root = mk_array(vec![th, lazy]);
+        let dir = temp_dir("rust-thunk");
+        let path = dir.join("t.img");
+        save_image(&path, "fp-rt", root, vec![]).unwrap();
+        let evaluated = |t: *mut lean_object| {
+            !(*lean_to_thunk(t))
+                .m_value
+                .load(std::sync::atomic::Ordering::Acquire)
+                .is_null()
+        };
+        assert!(evaluated(th), "saving forced the Rust thunk");
+        assert!(!evaluated(lazy), "saving left the Lean thunk unevaluated");
+        let img = load_image(&path, "fp-rt", vec![]).expect("image loads");
+        let (a, b) = (lean_array_get_core(img, 0), lean_array_get_core(img, 1));
+        assert!(evaluated(a), "the Rust thunk maps back computed");
+        assert_eq!(str_of(lean_thunk_get(a)), "computed when saved");
+        assert!(!evaluated(b), "the Lean thunk stays unevaluated");
+        assert_eq!(lean_thunk_get(b), lean_box(2));
+        lean_dec(root);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

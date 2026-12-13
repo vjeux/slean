@@ -78,6 +78,11 @@ pub fn note_pure(idx: Option<u64>) {
     }
 }
 
+/// Whether the environment extension with index `idx` was made by one of the pure constructors.
+pub fn is_pure(idx: usize) -> bool {
+    pure_exts().lock().unwrap().contains(&idx)
+}
+
 /// The fewest imported entries for which a worker pays off.
 const MIN_ENTRIES: usize = 1000;
 
@@ -199,7 +204,7 @@ fn put(stream: Stream, bytes: &[u8]) {
 /// The first difference between the object graphs `a` and `b` (constructors by tag, scalars and
 /// fields; arrays and strings by contents; big numbers by value; closures by code and captured
 /// arguments), shared pairs compared once, or `None` when they are equal: `check`'s comparison.
-fn graph_diff(a: &Obj, b: &Obj) -> Option<String> {
+pub(crate) fn graph_diff(a: &Obj, b: &Obj) -> Option<String> {
     let mut seen: FxHashSet<(usize, usize)> = FxHashSet::default();
     let mut todo: Vec<(Obj, Obj, usize)> = vec![(a.clone(), b.clone(), 0)];
     while let Some((x, y, depth)) = todo.pop() {

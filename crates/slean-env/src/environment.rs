@@ -80,7 +80,10 @@ fn state_at(env: &Obj, idx: usize) -> Option<Obj> {
     } else {
         env.base().private().extensions()
     };
-    exts.get(idx & !CHECKED).cloned()
+    let i = idx & !CHECKED;
+    exts.get(i)
+        .cloned()
+        .map(|s| crate::lazy_import::force(i, s))
 }
 
 /// The index (see [`CHECKED`]) and current state of the extension `ext` in `env`.
@@ -237,6 +240,20 @@ pub(crate) fn get_state_port(
     async_decl: &Name,
     gen_recorded: bool,
 ) -> Option<Obj> {
+    let idx = usize::try_from(ext.idx().to_u64()?).ok()?;
+    get_slot(ext, env, async_mode, async_decl, gen_recorded)
+        .map(|s| crate::lazy_import::force(idx, s))
+}
+
+/// The extension state slot `getStateUnsafe` reads, as stored: a lazy imported state not forced
+/// (crate::lazy_import); `None` where it panics.
+fn get_slot(
+    ext: &EnvExtension<Obj>,
+    env: &LeanEnvironment,
+    async_mode: &AsyncMode,
+    async_decl: &Name,
+    gen_recorded: bool,
+) -> Option<Obj> {
     if unrecorded_read(ext, env, gen_recorded) {
         return None;
     }
@@ -361,7 +378,7 @@ pub fn modify_state_core(
             k.update_extensions(|mut exts| {
                 {
                     let mut a = exts.make_mut();
-                    let s = a.take(idx);
+                    let s = crate::lazy_import::force(idx, a.take(idx));
                     a.set(idx, f.apply1(s));
                 }
                 exts
@@ -575,8 +592,8 @@ pub fn get_module_entries(
         .to_u64()
         .and_then(|i| usize::try_from(i).ok());
     // `(ext.toEnvExtension.getStateImpl exts).importedEntries[m]!`
-    let state = match idx.and_then(|i| exts.get(i)) {
-        Some(s) => s.clone(),
+    let state = match idx.and_then(|i| exts.get(i).map(|s| (i, s))) {
+        Some((i, s)) => crate::lazy_import::force(i, s.clone()),
         None => get_state_impl_panic(&default_persistent_state(&inst)),
     };
     imported_entries(&state, m).unwrap_or_else(array_get_panic)
@@ -622,6 +639,35 @@ pub fn persistent_get_state(
 /// `PersistentEnvExtension.getState` on a borrowed environment, the `Inhabited` default built only
 /// where the original needs it (its panic paths): no allocation and no reference-count traffic
 /// on the shared environment on the way to the state.
+/// The state `computeExtEntries` passes to `ext`'s `exportEntriesFn`: [`persistent_state_ref`]'s,
+/// except that a lazy imported state no read or write needed is not computed when the exported
+/// entries do not depend on it (crate::lazy_import::unmodified_export_state).
+pub(crate) fn persistent_export_state(
+    default: impl FnOnce() -> Obj,
+    ext: &PersistentEnvExtension<Obj, Obj, Obj>,
+    env: &LeanEnvironment,
+    async_mode: &AsyncMode,
+) -> Result<Obj, Obj> {
+    let e = EnvExtension::<Obj>::cast_ref(ext.to_env_extension().as_obj());
+    if let Some(idx) = e.idx().to_u64().and_then(|i| usize::try_from(i).ok())
+        && let Some(raw) = get_slot(e, env, async_mode, &Name::anonymous(), false)
+        && let Some(r) = crate::lazy_import::unmodified_export_state(idx, &raw, e.mk_initial())
+    {
+        if slean_record::active() {
+            slean_record::record_ext(ext_key(e));
+        }
+        return r;
+    }
+    Ok(persistent_state_ref(
+        default,
+        ext,
+        env,
+        async_mode,
+        &Name::anonymous(),
+        false,
+    ))
+}
+
 pub(crate) fn persistent_state_ref(
     default: impl FnOnce() -> Obj,
     ext: &PersistentEnvExtension<Obj, Obj, Obj>,
@@ -4232,7 +4278,7 @@ pub fn get_state_impl_port<S: Value>(
     exts: &LArray<Obj>,
 ) -> Obj {
     match ext_index(ext, exts) {
-        Some(i) => exts.get(i).expect("index checked").clone(),
+        Some(i) => crate::lazy_import::force(i, exts.get(i).expect("index checked").clone()),
         None => {
             use lean_types::init::prelude::InhabitedApi;
             invalid_ext_panic(inh.default().clone(), "getStateImpl", 1611)
@@ -4265,7 +4311,7 @@ pub fn modify_state_impl_port<S: Value>(
             let mut exts = exts;
             {
                 let mut m = exts.make_mut();
-                let s = m.take(i);
+                let s = crate::lazy_import::force(i, m.take(i));
                 m.set(i, f(s));
             }
             exts
