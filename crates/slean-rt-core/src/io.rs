@@ -9,6 +9,17 @@ use core::ffi::{c_char, c_int, c_void};
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+// The `unsafe` blocks of this file rely on these invariants, cited as IO1-IO3, and on `lean.h`'s
+// object model (object.rs's O1-O4):
+// IO1. `IO_HANDLE_CLASS` and `STREAM_STDIN/STDOUT/STDERR` are written once, by `initialize_io`
+//      at runtime initialization (before any Lean code or thread runs), and only read after; the
+//      three streams are persistent.
+// IO2. A handle (`IO.FS.Handle`) is an external object of `IO_HANDLE_CLASS` owning an open C
+//      `FILE*` (closed once, by its finalizer); a borrowed handle keeps its stream open.
+// IO3. The C library gets valid arguments: NUL-terminated strings (`c_path`'s checked paths,
+//      C string literals, a borrowed Lean string's bytes, which a NUL follows) and buffers of the
+//      sizes passed with them.
+
 unsafe extern "C-unwind" {
     // Defined in Lean's `Init` (`@[export]`); the runtime builds IO errors and streams with them.
     fn lean_stream_of_handle(h: lean_obj_arg) -> lean_obj_res;
@@ -209,6 +220,8 @@ fn crt_to_uv_err(err: c_int) -> c_int {
 
 unsafe fn decode_uv_error_impl(code: c_int, posix: c_int, fname: b_lean_obj_arg) -> lean_obj_res {
     use libc::*;
+    // SAFETY: O2: the borrowed file name (or null) gets a reference for each error built with it;
+    // the details string is fresh and passes on owned to Lean's error constructors.
     unsafe {
         let details = crate::string::mk_string(&uv_strerror(code));
         let e = posix as u32;
@@ -288,6 +301,7 @@ pub unsafe extern "C-unwind" fn lean_decode_io_error(
     errnum: c_int,
     fname: b_lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: the borrowed file name (or null) passes on borrowed.
     unsafe { decode_uv_error_impl(crt_to_uv_err(errnum), errnum, fname) }
 }
 
@@ -296,6 +310,7 @@ pub unsafe extern "C-unwind" fn lean_decode_uv_error(
     errnum: c_int,
     fname: b_lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: as `lean_decode_io_error`.
     unsafe { decode_uv_error_impl(errnum, -errnum, fname) }
 }
 
@@ -304,16 +319,20 @@ pub(crate) fn errno() -> c_int {
 }
 
 pub(crate) unsafe fn io_error_errno(fname: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: as `lean_decode_io_error`; the error passes on owned into a fresh result.
     unsafe { lean_io_result_mk_error(lean_decode_io_error(errno(), fname)) }
 }
 
 /// An `IO` error result with a user error message (`io_result_mk_error` of Lean's `io.cpp`).
 pub unsafe fn io_result_mk_error_str(msg: &str) -> lean_obj_res {
+    // SAFETY: a fresh message string, passed on owned.
     unsafe { lean_io_result_mk_error(lean_mk_io_user_error(crate::string::mk_string(msg))) }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_result_show_error(r: b_lean_obj_arg) {
+    // SAFETY: O1, O2: the borrowed error result's error gets the reference `IO.Error.toString`
+    // takes; its string result is read, then released.
     unsafe {
         let err = lean_io_result_get_error(r);
         lean_inc(err);
@@ -332,17 +351,20 @@ pub unsafe extern "C-unwind" fn lean_io_result_show_error(r: b_lean_obj_arg) {
 static mut IO_HANDLE_CLASS: *mut lean_external_class = core::ptr::null_mut();
 
 unsafe extern "C-unwind" fn io_handle_finalizer(h: *mut c_void) {
+    // SAFETY: IO2: the dead handle's own stream, closed once.
     unsafe { libc::fclose(h as *mut libc::FILE) };
 }
 
 unsafe extern "C-unwind" fn io_handle_foreach(_: *mut c_void, _: b_lean_obj_arg) {}
 
 pub(crate) unsafe fn io_wrap_handle(f: *mut libc::FILE) -> lean_obj_res {
+    // SAFETY: IO1, IO2: a fresh handle of the registered class taking ownership of the stream.
     unsafe { lean_alloc_external(IO_HANDLE_CLASS, f as *mut c_void) }
 }
 
 #[inline(always)]
 unsafe fn io_get_handle(h: b_lean_obj_arg) -> *mut libc::FILE {
+    // SAFETY: IO2: `h` is a borrowed handle (the caller's contract).
     unsafe { lean_get_external_data(h) as *mut libc::FILE }
 }
 
@@ -356,6 +378,8 @@ thread_local! {
 }
 
 unsafe fn get_stream(i: usize) -> lean_obj_res {
+    // SAFETY: IO1: the defaults are read-only after initialization; a thread's own stream (set by
+    // `get_set_stream`) is kept alive by the reference its slot owns; the caller gets a new one.
     unsafe {
         let o = CUR_STREAMS
             .with(|c| c.borrow()[i])
@@ -371,6 +395,8 @@ unsafe fn get_stream(i: usize) -> lean_obj_res {
 }
 
 unsafe fn get_set_stream(i: usize, h: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: IO1, O2: the slot takes the owned `h`; the stream it held (its own reference, or a
+    // new reference to the default) goes to the caller.
     unsafe {
         let old = CUR_STREAMS.with(|c| c.borrow_mut()[i].replace(h as usize));
         match old {
@@ -390,31 +416,38 @@ unsafe fn get_set_stream(i: usize, h: lean_obj_arg) -> lean_obj_res {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_get_stdin() -> lean_obj_res {
+    // SAFETY: as `get_stream`.
     unsafe { get_stream(0) }
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_get_stdout() -> lean_obj_res {
+    // SAFETY: as `get_stream`.
     unsafe { get_stream(1) }
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_get_stderr() -> lean_obj_res {
+    // SAFETY: as `get_stream`.
     unsafe { get_stream(2) }
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_get_set_stdin(h: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: the owned stream passes on owned.
     unsafe { get_set_stream(0, h) }
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_get_set_stdout(h: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: the owned stream passes on owned.
     unsafe { get_set_stream(1, h) }
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_get_set_stderr(h: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: the owned stream passes on owned.
     unsafe { get_set_stream(2, h) }
 }
 
 /// Prints `s` and a newline on Lean's current stderr stream (consumes `s`).
 pub unsafe fn io_eprintln(s: lean_obj_arg) {
+    // SAFETY: O2: the owned string passes on owned to `IO.eprintln`; its result is released.
     unsafe {
         let r = lean_io_eprintln(s);
         lean_dec(r);
@@ -422,6 +455,7 @@ pub unsafe fn io_eprintln(s: lean_obj_arg) {
 }
 
 pub fn flush_std_streams() {
+    // SAFETY: the C library's own `stdout` and `stderr` streams, open for the process.
     unsafe {
         libc::fflush(stdout);
         libc::fflush(stderr);
@@ -429,6 +463,8 @@ pub fn flush_std_streams() {
 }
 
 pub(crate) unsafe fn initialize_io() {
+    // SAFETY: IO1: once, at runtime initialization, before any reader: registers the handle class
+    // and builds the three default streams (made persistent) from the C library's streams.
     unsafe {
         IO_HANDLE_CLASS =
             lean_register_external_class(Some(io_handle_finalizer), Some(io_handle_foreach));
@@ -444,6 +480,7 @@ pub(crate) unsafe fn initialize_io() {
 }
 
 pub(crate) unsafe fn embedded_nul_error(s: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: O2: the borrowed name gets the reference the error takes; the details are fresh.
     unsafe {
         lean_inc(s);
         lean_io_result_mk_error(lean_mk_io_error_invalid_argument_file(
@@ -456,6 +493,8 @@ pub(crate) unsafe fn embedded_nul_error(s: b_lean_obj_arg) -> lean_obj_res {
 
 /// The path of a Lean string as a C string, or `None` if it contains NUL bytes.
 pub(crate) unsafe fn c_path(s: b_lean_obj_arg) -> Option<*const c_char> {
+    // SAFETY: O1: a borrowed Lean string's bytes, which a NUL follows, so `strlen` stops within
+    // them; the pointer lives as long as the borrow.
     unsafe {
         let p = lean_string_cstr(s) as *const c_char;
         if libc::strlen(p) != lean_string_size(s) - 1 {
@@ -472,6 +511,8 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_mk(
     filename: b_lean_obj_arg,
     mode: u8,
 ) -> lean_obj_res {
+    // SAFETY: IO3: a checked path and C string literal modes; the opened descriptor becomes a
+    // stream owned by a fresh handle (IO2).
     unsafe {
         let Some(fname) = c_path(filename) else {
             return embedded_nul_error(filename);
@@ -505,6 +546,7 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_mk(
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_lock(h: b_lean_obj_arg, x: u8) -> lean_obj_res {
+    // SAFETY: IO2: the borrowed handle's open stream.
     unsafe {
         if libc::flock(
             libc::fileno(io_get_handle(h)),
@@ -523,6 +565,7 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_try_lock(
     h: b_lean_obj_arg,
     x: u8,
 ) -> lean_obj_res {
+    // SAFETY: IO2: the borrowed handle's open stream.
     unsafe {
         let op = (if x != 0 { libc::LOCK_EX } else { libc::LOCK_SH }) | libc::LOCK_NB;
         if libc::flock(libc::fileno(io_get_handle(h)), op) == 0 {
@@ -537,6 +580,7 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_try_lock(
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_unlock(h: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: IO2: the borrowed handle's open stream.
     unsafe {
         if libc::flock(libc::fileno(io_get_handle(h)), libc::LOCK_UN) == 0 {
             lean_io_result_mk_ok(lean_box(0))
@@ -548,11 +592,13 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_unlock(h: b_lean_obj_arg) ->
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_is_tty(h: b_lean_obj_arg) -> u8 {
+    // SAFETY: IO2: the borrowed handle's open stream.
     unsafe { (libc::isatty(libc::fileno(io_get_handle(h))) != 0) as u8 }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_flush(h: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: IO2: the borrowed handle's open stream.
     unsafe {
         if libc::fflush(io_get_handle(h)) == 0 {
             lean_io_result_mk_ok(lean_box(0))
@@ -564,6 +610,7 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_flush(h: b_lean_obj_arg) -> 
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_rewind(h: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: IO2: the borrowed handle's open stream.
     unsafe {
         if libc::fseek(io_get_handle(h), 0, libc::SEEK_SET) == 0 {
             lean_io_result_mk_ok(lean_box(0))
@@ -575,6 +622,7 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_rewind(h: b_lean_obj_arg) ->
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_truncate(h: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: IO2: the borrowed handle's open stream.
     unsafe {
         let fp = io_get_handle(h);
         if libc::ftruncate(libc::fileno(fp), libc::ftello(fp)) == 0 {
@@ -590,6 +638,8 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_read(
     h: b_lean_obj_arg,
     nbytes: usize,
 ) -> lean_obj_res {
+    // SAFETY: IO2, IO3: `fread` fills at most `nbytes` bytes of a fresh byte array of that
+    // capacity, whose size is set to what was read.
     unsafe {
         let fp = io_get_handle(h);
         if nbytes.checked_add(24).is_none() {
@@ -623,6 +673,7 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_write(
     h: b_lean_obj_arg,
     buf: b_lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: IO2, IO3: the borrowed byte array's `n` bytes go to the borrowed handle's stream.
     unsafe {
         let n = lean_sarray_size(buf);
         let m = libc::fwrite(
@@ -641,6 +692,8 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_write(
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_get_line(h: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: IO2: the borrowed handle's open stream, read under its own lock (`flockfile`) with
+    // the unlocked `getc`.
     unsafe {
         let fp = io_get_handle(h);
         let mut result = Vec::new();
@@ -672,6 +725,8 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_put_str(
     h: b_lean_obj_arg,
     s: b_lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: IO2, IO3: the borrowed string's bytes (without the NUL) go to the borrowed handle's
+    // stream.
     unsafe {
         let n = lean_string_size(s) - 1;
         let m = libc::fwrite(lean_string_cstr(s) as *const c_void, 1, n, io_get_handle(h));
@@ -691,22 +746,26 @@ fn steady_now() -> std::time::Duration {
         tv_sec: 0,
         tv_nsec: 0,
     };
+    // SAFETY: `clock_gettime` writes the local `timespec`.
     unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) };
     std::time::Duration::new(ts.tv_sec as u64, ts.tv_nsec as u32)
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_mono_ms_now() -> lean_obj_res {
+    // SAFETY: a fresh `Nat`.
     unsafe { lean_uint64_to_nat(steady_now().as_millis() as u64) }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_mono_nanos_now() -> lean_obj_res {
+    // SAFETY: a fresh `Nat`.
     unsafe { lean_uint64_to_nat(steady_now().as_nanos() as u64) }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_get_current_time() -> lean_obj_res {
+    // SAFETY: a fresh two-field constructor whose fields are fresh `Int`s.
     unsafe {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -721,6 +780,8 @@ pub unsafe extern "C-unwind" fn lean_get_current_time() -> lean_obj_res {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_get_random_bytes(nbytes: usize) -> lean_obj_res {
+    // SAFETY: IO3: each call fills bytes `done..` of a fresh byte array of capacity `nbytes`,
+    // within its remaining room; the size is set once all are filled.
     unsafe {
         let res = lean_alloc_sarray(1, 0, nbytes);
         let mut done = 0;
@@ -758,11 +819,13 @@ pub unsafe extern "C-unwind" fn lean_io_get_random_bytes(nbytes: usize) -> lean_
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_get_num_heartbeats() -> lean_obj_res {
+    // SAFETY: a fresh `Nat`.
     unsafe { lean_uint64_to_nat(crate::alloc::get_num_heartbeats()) }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_set_heartbeats(count: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: O2: the owned `Nat` is read, then released.
     unsafe {
         crate::alloc::set_heartbeats(lean_uint64_of_nat(count));
         lean_dec(count);
@@ -772,6 +835,8 @@ pub unsafe extern "C-unwind" fn lean_io_set_heartbeats(count: lean_obj_arg) -> l
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_getenv(var: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: IO3: a checked name; `getenv`'s result, when not null, is a NUL-terminated string,
+    // copied into a fresh `some` before anything can change the environment on this thread.
     unsafe {
         let Some(name) = c_path(var) else {
             return lean_box(0);
@@ -808,11 +873,13 @@ pub extern "C-unwind" fn lean_io_exit(code: u8) -> lean_obj_res {
     for f in hooks.into_iter().rev() {
         f();
     }
+    // SAFETY: `exit` runs the C library's exit handlers and ends the process.
     unsafe { libc::exit(code as c_int) }
 }
 
 #[abi]
 pub extern "C-unwind" fn lean_io_force_exit(code: u8) -> lean_obj_res {
+    // SAFETY: `_exit` ends the process at once.
     unsafe { libc::_exit(code as c_int) }
 }
 
@@ -822,6 +889,8 @@ pub unsafe extern "C-unwind" fn lean_io_timeit(
     msg: b_lean_obj_arg,
     f: lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: O2: the owned action is applied once; the borrowed message is only read; the
+    // printed line is a fresh string passed on owned.
     unsafe {
         let start = steady_now();
         let r = lean_apply_1(f, lean_io_mk_world());
@@ -844,6 +913,7 @@ pub(crate) fn fmt_g3(x: f64) -> String {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_app_path() -> lean_obj_res {
+    // SAFETY: fresh strings and results.
     unsafe {
         match std::env::current_exe() {
             Ok(p) => lean_io_result_mk_ok(crate::string::mk_string_from_bytes(
@@ -856,6 +926,7 @@ pub unsafe extern "C-unwind" fn lean_io_app_path() -> lean_obj_res {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_current_dir() -> lean_obj_res {
+    // SAFETY: fresh strings and results.
     unsafe {
         match std::env::current_dir() {
             Ok(p) => lean_io_result_mk_ok(crate::string::mk_string_from_bytes(
@@ -870,6 +941,7 @@ pub unsafe extern "C-unwind" fn lean_io_current_dir() -> lean_obj_res {
 // File system
 
 unsafe fn mk_file_not_found_error(fname: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: O2: the borrowed name gets the reference the error takes; the details are fresh.
     unsafe {
         lean_inc(fname);
         lean_io_result_mk_error(lean_mk_io_error_no_file_or_directory(
@@ -882,6 +954,8 @@ unsafe fn mk_file_not_found_error(fname: b_lean_obj_arg) -> lean_obj_res {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_realpath(filename: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: IO3: a checked path and a `PATH_MAX` buffer, which `realpath` fills with a
+    // NUL-terminated path; O2: the owned name is released once, on every path.
     unsafe {
         let Some(p) = c_path(filename) else {
             let r = embedded_nul_error(filename);
@@ -905,6 +979,9 @@ pub unsafe extern "C-unwind" fn lean_io_realpath(filename: lean_obj_arg) -> lean
 /// `readDir : @& FilePath → IO (Array DirEntry)` with `DirEntry = {root, filename}`.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_read_dir(dirname: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: IO3: a checked path; each `readdir` entry's name is NUL-terminated and read before
+    // the next call; the stream is closed once; O2: each entry takes a new reference to the
+    // borrowed directory name.
     unsafe {
         let Some(p) = c_path(dirname) else {
             return embedded_nul_error(dirname);
@@ -935,6 +1012,7 @@ pub unsafe extern "C-unwind" fn lean_io_read_dir(dirname: b_lean_obj_arg) -> lea
 }
 
 unsafe fn timespec_to_obj(sec: i64, nsec: i64) -> lean_obj_res {
+    // SAFETY: a fresh constructor of one object field and 4 scalar bytes, all set.
     unsafe {
         let o = lean_alloc_ctor(0, 1, 4);
         lean_ctor_set(o, 0, lean_int64_to_int(sec));
@@ -945,6 +1023,7 @@ unsafe fn timespec_to_obj(sec: i64, nsec: i64) -> lean_obj_res {
 
 /// `IO.FS.Metadata`: accessed, modified, byteSize, (nlink), type.
 unsafe fn metadata_core(st: &libc::stat) -> lean_obj_res {
+    // SAFETY: a fresh `Metadata` (two objects, two `UInt64`s and a `UInt8`), every field set.
     unsafe {
         let m = lean_alloc_ctor(0, 2, 2 * 8 + 1);
         lean_ctor_set(m, 0, timespec_to_obj(st.st_atime, st.st_atime_nsec));
@@ -964,6 +1043,7 @@ unsafe fn metadata_core(st: &libc::stat) -> lean_obj_res {
 }
 
 unsafe fn stat_common(filename: b_lean_obj_arg, follow: bool) -> lean_obj_res {
+    // SAFETY: IO3: a checked path; `stat`/`lstat` fill a zeroed (valid) `stat`.
     unsafe {
         let Some(p) = c_path(filename) else {
             return embedded_nul_error(filename);
@@ -984,16 +1064,19 @@ unsafe fn stat_common(filename: b_lean_obj_arg, follow: bool) -> lean_obj_res {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_metadata(filename: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: the borrowed name passes on borrowed.
     unsafe { stat_common(filename, true) }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_symlink_metadata(filename: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: the borrowed name passes on borrowed.
     unsafe { stat_common(filename, false) }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_create_dir(p: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: IO3: a checked path.
     unsafe {
         let Some(s) = c_path(p) else {
             return embedded_nul_error(p);
@@ -1008,6 +1091,7 @@ pub unsafe extern "C-unwind" fn lean_io_create_dir(p: b_lean_obj_arg) -> lean_ob
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_remove_dir(p: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: IO3: a checked path.
     unsafe {
         let Some(s) = c_path(p) else {
             return embedded_nul_error(p);
@@ -1025,6 +1109,8 @@ pub unsafe extern "C-unwind" fn lean_io_rename(
     from: b_lean_obj_arg,
     to: b_lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: IO3: checked paths; O2: the error's combined name is fresh, borrowed by the decoder
+    // and released after.
     unsafe {
         let Some(f) = c_path(from) else {
             return embedded_nul_error(from);
@@ -1052,6 +1138,7 @@ pub unsafe extern "C-unwind" fn lean_io_hard_link(
     orig: b_lean_obj_arg,
     link: b_lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: IO3: checked paths.
     unsafe {
         let Some(o) = c_path(orig) else {
             return embedded_nul_error(orig);
@@ -1097,6 +1184,9 @@ fn temp_template() -> Result<Vec<u8>, c_int> {
 /// `createTempFile : IO (Handle × FilePath)`
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_create_tempfile() -> lean_obj_res {
+    // SAFETY: IO3: `mkostemp` rewrites the template's `XXXXXXXX` in place (a NUL-terminated
+    // buffer this function owns); the descriptor becomes a stream owned by a fresh handle (IO2),
+    // and the pair is fresh with both fields set.
     unsafe {
         let mut path = match temp_template() {
             Ok(p) => p,
@@ -1123,6 +1213,8 @@ pub unsafe extern "C-unwind" fn lean_io_create_tempfile() -> lean_obj_res {
 /// `createTempDir : IO FilePath`
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_create_tempdir() -> lean_obj_res {
+    // SAFETY: IO3: `mkdtemp` rewrites the template's `XXXXXXXX` in place (a NUL-terminated buffer
+    // this function owns).
     unsafe {
         let mut path = match temp_template() {
             Ok(p) => p,
@@ -1139,6 +1231,7 @@ pub unsafe extern "C-unwind" fn lean_io_create_tempdir() -> lean_obj_res {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_remove_file(filename: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: IO3: a checked path.
     unsafe {
         let Some(p) = c_path(filename) else {
             return embedded_nul_error(filename);
@@ -1154,6 +1247,7 @@ pub unsafe extern "C-unwind" fn lean_io_remove_file(filename: b_lean_obj_arg) ->
 /// `IO.setAccessRights (filename : @& String) (mode : UInt32) : IO Unit`
 #[abi]
 pub unsafe extern "C-unwind" fn lean_chmod(filename: b_lean_obj_arg, mode: u32) -> lean_obj_res {
+    // SAFETY: IO3: a checked path.
     unsafe {
         let Some(p) = c_path(filename) else {
             return embedded_nul_error(filename);
@@ -1171,6 +1265,8 @@ pub unsafe extern "C-unwind" fn lean_chmod(filename: b_lean_obj_arg, mode: u32) 
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_process_get_current_dir() -> lean_obj_res {
+    // SAFETY: IO3: `getcwd` fills a `PATH_MAX` buffer with a NUL-terminated path when it
+    // succeeds.
     unsafe {
         let mut buf = [0 as c_char; libc::PATH_MAX as usize];
         if libc::getcwd(buf.as_mut_ptr(), buf.len()).is_null() {
@@ -1187,6 +1283,8 @@ pub unsafe extern "C-unwind" fn lean_io_process_get_current_dir() -> lean_obj_re
 pub unsafe extern "C-unwind" fn lean_io_process_set_current_dir(
     path: b_lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: IO3: the borrowed string's bytes, which a NUL follows (an embedded NUL ends the
+    // path early, as in Lean).
     unsafe {
         if libc::chdir(lean_string_cstr(path) as *const c_char) == 0 {
             lean_io_result_mk_ok(lean_box(0))
@@ -1205,6 +1303,8 @@ pub extern "C-unwind" fn lean_io_process_get_pid() -> u32 {
 pub extern "C-unwind" fn lean_io_get_tid() -> u64 {
     // the kernel's thread id: `gettid` on Linux, `pthread_threadid_np` on Darwin (as Lean's
     // io.cpp)
+    // SAFETY: `gettid` takes no arguments; `pthread_threadid_np` (thread 0: the calling one)
+    // writes the local `tid`.
     unsafe {
         #[cfg(target_os = "linux")]
         let tid = libc::syscall(libc::SYS_gettid) as u64;
@@ -1228,6 +1328,7 @@ pub unsafe extern "C-unwind" fn lean_windows_get_next_transition(
     _tm: u64,
     _default_time: u8,
 ) -> lean_obj_res {
+    // SAFETY: a fresh error result with a fresh message.
     unsafe {
         lean_io_result_mk_error(lean_mk_io_error_invalid_argument(
             libc::EINVAL as u32,
@@ -1239,6 +1340,7 @@ pub unsafe extern "C-unwind" fn lean_windows_get_next_transition(
 /// `Std.Time.Database.Windows.getLocalTimeZoneIdentifierAt`
 #[abi]
 pub unsafe extern "C-unwind" fn lean_get_windows_local_timezone_id_at(_tm: u64) -> lean_obj_res {
+    // SAFETY: a fresh error result with a fresh message.
     unsafe {
         lean_io_result_mk_error(lean_mk_io_error_invalid_argument(
             libc::EINVAL as u32,
@@ -1297,6 +1399,8 @@ pub unsafe extern "C-unwind" fn lean_io_allocprof(
     msg: b_lean_obj_arg,
     f: lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: O2: the owned action is applied once; the borrowed message's bytes are copied into
+    // a fresh string passed on owned.
     unsafe {
         let res = lean_apply_1(f, lean_io_mk_world());
         let mut out = lean_string_bytes(msg).to_vec();
@@ -1309,6 +1413,8 @@ pub unsafe extern "C-unwind" fn lean_io_allocprof(
 /// `ByteSlice` equality: `{ byteArray, start, stop }` views compared bytewise.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_byteslice_beq(a: b_lean_obj_arg, b: b_lean_obj_arg) -> u8 {
+    // SAFETY: O1: two borrowed `ByteSlice`s (a byte array and two small `Nat` bounds within it,
+    // the structure's invariant), compared over their `na` bytes.
     unsafe {
         if a == b {
             return 1;
