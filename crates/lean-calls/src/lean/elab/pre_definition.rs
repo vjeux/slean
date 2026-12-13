@@ -3,7 +3,6 @@ pub mod basic;
 pub mod eqns;
 pub mod eqns_utils;
 pub mod fixed_params;
-pub mod main;
 pub mod mutual;
 pub mod partial_fixpoint;
 pub mod structural;

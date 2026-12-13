@@ -15,8 +15,6 @@ lean_obj::import! {
     pub fn mk_since_hint(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_Linter_mkSinceHint"(stx0, m..2);
 }
 lean_obj::global! {
-    /// `Lean.Linter.instInhabitedDeprecationEntry`
-    pub static INST_INHABITED_DEPRECATION_ENTRY: lean_types::init::prelude::Inhabited<lean_types::lean::linter::deprecated::DeprecationEntry> = "l_Lean_Linter_instInhabitedDeprecationEntry";
     /// `Lean.Linter.deprecatedAttr`
     pub static DEPRECATED_ATTR: lean_types::lean::attributes::ParametricAttribute<lean_types::lean::linter::deprecated::DeprecationEntry> = "l_Lean_Linter_deprecatedAttr";
     /// `Lean.Linter.linter.deprecated`
