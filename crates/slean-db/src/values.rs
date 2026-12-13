@@ -543,6 +543,9 @@ pub struct Encoded {
     pub bodies: Vec<u8>,
     pub refs: Vec<u8>,
     pub modules: Vec<u8>,
+    /// spec 038 FR6 tier 2: the proof-term cache entries stored with the modules
+    /// ([`proof_cache_section`]; empty: none), not part of the content id.
+    pub proof_cache: Vec<u8>,
 }
 
 /// The active time slots of the move-to-front ranks: a bit per slot, and a Fenwick tree over the
@@ -711,6 +714,80 @@ pub struct PartsModule {
 /// the same files.
 pub fn encode_parts(modules: Vec<PartsModule>) -> Result<Encoded> {
     with_parts(modules, |s| encode_impl(s, None, SEGMENT, None))
+}
+
+/// spec 038 FR6 tier 2: the [`Encoded::proof_cache`] section of proof-term cache `entries` (a key,
+/// the hash of a theorem's statement and proof syntax, and its blob, opaque here): the entries
+/// sorted by key, one per key (the first given), as a count (`u32`), a table of (key, offset,
+/// length: 32 + 8 + 8 bytes) and the blobs, offsets counted from the section's start.
+pub fn proof_cache_section(mut entries: Vec<([u8; 32], Vec<u8>)>) -> Vec<u8> {
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    entries.dedup_by(|b, a| a.0 == b.0);
+    let mut out = (entries.len() as u32).to_le_bytes().to_vec();
+    let mut off = (4 + 48 * entries.len()) as u64;
+    for (k, blob) in &entries {
+        out.extend_from_slice(k);
+        out.extend_from_slice(&off.to_le_bytes());
+        out.extend_from_slice(&(blob.len() as u64).to_le_bytes());
+        off += blob.len() as u64;
+    }
+    for (_, blob) in &entries {
+        out.extend_from_slice(blob);
+    }
+    out
+}
+
+/// The blob of `key` in a [`proof_cache_section`] (binary search in place), if it holds one.
+pub fn proof_cache_find<'a>(section: &'a [u8], key: &[u8; 32]) -> Option<&'a [u8]> {
+    let n = u32::from_le_bytes(section.get(..4)?.try_into().ok()?) as usize;
+    let row = |i: usize| section.get(4 + 48 * i..4 + 48 * (i + 1));
+    let (mut lo, mut hi) = (0, n);
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        let r = row(mid)?;
+        match r[..32].cmp(key) {
+            std::cmp::Ordering::Less => lo = mid + 1,
+            std::cmp::Ordering::Greater => hi = mid,
+            std::cmp::Ordering::Equal => {
+                let off = u64::from_le_bytes(r[32..40].try_into().ok()?) as usize;
+                let len = u64::from_le_bytes(r[40..48].try_into().ok()?) as usize;
+                return section.get(off..off.checked_add(len)?);
+            }
+        }
+    }
+    None
+}
+
+/// spec 038 FR6 tier 2: the proof-term cache stored in a `.slean` file (a module's own, or a store),
+/// mapped, its entries looked up in place (nothing decoded).
+pub struct ProofCache {
+    bytes: crate::Bytes,
+    range: std::ops::Range<usize>,
+}
+
+impl ProofCache {
+    /// The proof-term cache of the `.slean` file at `path`; `None` when it stores none.
+    pub fn of_path(path: &std::path::Path) -> Result<Option<ProofCache>> {
+        let bytes = crate::map_file(path)?;
+        let h = crate::format::parse_header(bytes.as_ref())?;
+        let Some(i) = h
+            .sections
+            .iter()
+            .position(|s| s.0 == crate::format::sec::VALUES_PROOF_CACHE)
+        else {
+            return Ok(None);
+        };
+        if h.codecs[i] != crate::format::codec::RAW {
+            return Err(corrupt("a proof-term cache not stored raw"));
+        }
+        let range = h.sections[i].1.clone();
+        Ok(Some(ProofCache { bytes, range }))
+    }
+
+    /// The blob stored for `key`, if any.
+    pub fn find(&self, key: &[u8; 32]) -> Option<&[u8]> {
+        proof_cache_find(&self.bytes.as_ref()[self.range.clone()], key)
+    }
 }
 
 /// spec 038 FR2: [`encode_delta`] over modules given as their part files' bytes: the delta store
@@ -2359,7 +2436,11 @@ pub fn to_file_with(enc: Encoded, profile: Profile) -> Result<Vec<u8>> {
         .into_sections()
         .into_iter()
         .map(|(id, b)| {
-            if id == sec::VALUES_REFS || id == sec::VALUES_BASE || profile == Profile::Local {
+            if id == sec::VALUES_REFS
+                || id == sec::VALUES_BASE
+                || id == sec::VALUES_PROOF_CACHE
+                || profile == Profile::Local
+            {
                 (id, codec::RAW, b)
             } else if BROTLI_SECTIONS.contains(&id) {
                 (
@@ -2417,6 +2498,7 @@ fn of_sections(section: impl Fn(u32) -> Result<Option<Vec<u8>>>) -> Result<Optio
         lens: col(sec::VALUES_LENS)?,
         bodies: col(sec::VALUES_BODIES)?,
         refs: col(sec::VALUES_REFS)?,
+        proof_cache: section(sec::VALUES_PROOF_CACHE)?.unwrap_or_default(),
     }))
 }
 
@@ -2438,6 +2520,9 @@ impl Encoded {
             let mut s = b.id.to_vec();
             s.extend_from_slice(&b.count.to_le_bytes());
             out.push((sec::VALUES_BASE, s));
+        }
+        if !self.proof_cache.is_empty() {
+            out.push((sec::VALUES_PROOF_CACHE, self.proof_cache));
         }
         out
     }

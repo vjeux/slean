@@ -127,6 +127,7 @@ fn read_held(
     limit: usize,
 ) -> Result<Parts, IoError> {
     let name = crate::db_import::dotted(m).unwrap_or_default();
+    note_held(held.path());
     let fail = |e: slean_db::Error| {
         crate::module_data::user_error(&format!("failed to read '{}': {e}", held.path().display()))
     };
@@ -301,4 +302,69 @@ pub fn read_object(path: &Path) -> Result<Prod<ModuleData, CompactedRegion>, IoE
         .ok_or_else(|| fail("no region".into()))?;
     let fname = FilePath::mk(lean_obj::LString::new(&path.to_string_lossy()));
     region::read_bytes(&fname, &LByteArray::from_slice(bytes), &LArray::new())
+}
+
+/// spec 038 FR6 tier 2: the proof-term cache entries of the modules this process elaborates, by
+/// main module (perf-meta's elaboration adds them as each theorem's proof is stored, from the
+/// commands' linter tasks; `lean -o M.slean` stores them in the module's `.slean`).
+fn proof_entries() -> &'static std::sync::Mutex<HashMap<String, Vec<([u8; 32], Vec<u8>)>>> {
+    static E: std::sync::OnceLock<std::sync::Mutex<HashMap<String, Vec<([u8; 32], Vec<u8>)>>>> =
+        std::sync::OnceLock::new();
+    E.get_or_init(Default::default)
+}
+
+/// spec 038 FR6 tier 2: adds proof-term cache entries (a key and its blob) to those the module
+/// `main` (its dotted name) stores when written as a `.slean`.
+pub fn add_proof_entries(main: &str, entries: Vec<([u8; 32], Vec<u8>)>) {
+    proof_entries()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .entry(main.to_owned())
+        .or_default()
+        .extend(entries);
+}
+
+/// The proof-term cache entries added for the module `main`, taken (`write_module_slean`).
+pub(crate) fn take_proof_entries(main: &str) -> Vec<([u8; 32], Vec<u8>)> {
+    proof_entries()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(main)
+        .unwrap_or_default()
+}
+
+/// The `.slean` files (a module's own, a directory's store) this process read modules from.
+fn held_files() -> &'static std::sync::Mutex<Vec<PathBuf>> {
+    static F: std::sync::OnceLock<std::sync::Mutex<Vec<PathBuf>>> = std::sync::OnceLock::new();
+    F.get_or_init(Default::default)
+}
+
+fn note_held(path: &Path) {
+    let mut f = held_files().lock().unwrap_or_else(|e| e.into_inner());
+    if !f.iter().any(|p| p == path) {
+        f.push(path.to_path_buf());
+    }
+}
+
+/// spec 038 FR6 tier 2: the blob stored for proof-term cache `key` in the `.slean` files this
+/// process imported modules from (each file's cache mapped once, looked up in place), if any.
+pub fn proof_entry(key: &[u8; 32]) -> Option<Vec<u8>> {
+    type Caches = HashMap<PathBuf, Option<slean_db::values::ProofCache>>;
+    static CACHES: std::sync::OnceLock<std::sync::Mutex<Caches>> = std::sync::OnceLock::new();
+    let files = held_files()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+    let mut caches = CACHES
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    files.iter().find_map(|f| {
+        caches
+            .entry(f.clone())
+            .or_insert_with(|| slean_db::values::ProofCache::of_path(f).ok().flatten())
+            .as_ref()?
+            .find(key)
+            .map(<[u8]>::to_vec)
+    })
 }

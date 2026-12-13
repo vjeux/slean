@@ -115,6 +115,10 @@ pub mod sec {
     /// count (`u32`); the store's objects are numbered after the base's, and its references reach
     /// them.
     pub const VALUES_BASE: u32 = 74;
+    /// spec 038 FR6 tier 2: a module's stored proof-term cache entries (perf-meta's blobs, opaque
+    /// here), a sorted table of (key, offset, length) then the blobs, stored raw so that a lookup
+    /// binary-searches it in place ([`crate::values::ProofCache`]). Not part of the content id.
+    pub const VALUES_PROOF_CACHE: u32 = 75;
 }
 
 /// The name of section `id` (as in [`sec`]), for statistics.
@@ -168,6 +172,7 @@ pub fn section_name(id: u32) -> &'static str {
         sec::VALUES_BODIES => "VALUES_BODIES",
         sec::VALUES_REFS => "VALUES_REFS",
         sec::VALUES_BASE => "VALUES_BASE",
+        sec::VALUES_PROOF_CACHE => "VALUES_PROOF_CACHE",
         _ => "?",
     }
 }

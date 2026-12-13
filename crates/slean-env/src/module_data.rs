@@ -234,12 +234,15 @@ fn write_module_slean(
         .into_iter()
         .filter_map(|(p, b)| p.strip_prefix(&stem).map(|s| (s.to_owned(), b)))
         .collect();
-    let enc = slean_db::values::encode_parts(vec![slean_db::values::PartsModule {
+    let mut enc = slean_db::values::encode_parts(vec![slean_db::values::PartsModule {
         name: main.split('.').map(str::to_owned).collect(),
         path: olean.clone(),
         parts,
     }])
     .map_err(|e| at(&e))?;
+    // spec 038 FR6 tier 2: the proof-term cache entries its elaboration stored.
+    enc.proof_cache =
+        slean_db::values::proof_cache_section(crate::native_slean::take_proof_entries(&main));
     let bytes = slean_db::values::to_file_with(enc, slean_db::values::Profile::Local)
         .map_err(|e| at(&e))?;
     let tmp = target.with_extension(format!("slean.{}.tmp", std::process::id()));

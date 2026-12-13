@@ -560,6 +560,40 @@ fn a_delta_of_parts_is_the_delta_of_their_files() {
     assert_eq!(from_parts.content_id(), from_files.content_id());
 }
 
+/// spec 038 FR6 tier 2: a module's `.slean` stores the proof-term cache entries its elaboration
+/// stored (a section of its own, raw), found in place by key, one blob per key; the module's
+/// content id does not depend on them.
+#[test]
+fn a_slean_file_stores_proof_term_cache_entries() {
+    use slean_db::values::{
+        Profile, ProofCache, encode_parts, ids_of_path, proof_cache_section, to_file_with,
+    };
+    let module = prelude_parts;
+    let key = |i: u8| [i; 32];
+    let entries = vec![
+        (key(7), b"seven".to_vec()),
+        (key(1), b"one".to_vec()),
+        (key(7), b"seven again".to_vec()),
+        (key(200), vec![0u8; 5000]),
+    ];
+    let dir = std::env::temp_dir().join(format!("slean-proof-cache-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (with, without) = (dir.join("with.slean"), dir.join("without.slean"));
+    let mut enc = encode_parts(vec![module()]).unwrap();
+    enc.proof_cache = proof_cache_section(entries);
+    std::fs::write(&with, to_file_with(enc, Profile::Local).unwrap()).unwrap();
+    let plain = encode_parts(vec![module()]).unwrap();
+    std::fs::write(&without, to_file_with(plain, Profile::Local).unwrap()).unwrap();
+    let cache = ProofCache::of_path(&with).unwrap().unwrap();
+    assert_eq!(cache.find(&key(1)), Some(&b"one"[..]));
+    assert_eq!(cache.find(&key(7)), Some(&b"seven"[..]));
+    assert_eq!(cache.find(&key(200)).map(<[u8]>::len), Some(5000));
+    assert_eq!(cache.find(&key(3)), None);
+    assert!(ProofCache::of_path(&without).unwrap().is_none());
+    assert_eq!(ids_of_path(&with).unwrap(), ids_of_path(&without).unwrap());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 fn walk(d: &std::path::Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for e in std::fs::read_dir(d).unwrap().flatten() {
