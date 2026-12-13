@@ -162,7 +162,7 @@ pub fn expand_decl_id(
             {
                 let msg = crate::exception::already_declared_universe_level_msg(id);
                 return crate::term::term_elab_m::with_ref(m, id_stx, |m| {
-                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+                    crate::term::term_elab_m::term_throw_error(m, msg)
                         .map(|_| unreachable!("throwError returns no value"))
                 });
             }
@@ -367,7 +367,7 @@ fn term_throw<T>(
     m: &mut lean_types::monad::TermM<'_>,
     msg: lean_types::lean::message::MessageData,
 ) -> TermR<T> {
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+    crate::term::term_elab_m::term_throw_error(m, msg)?;
     unreachable!("throwError returned")
 }
 
