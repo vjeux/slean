@@ -186,12 +186,12 @@ lean_obj::import! {
 
 /// `_private.Lean.Parser.0.Lean.Parser.initFn._@.Lean.Parser.1428529586._hygCtx._hyg.2`
 pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("ws")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("checkWsBefore")]),
-        AliasValue::r#const(lean_calls::lean::parser::basic::check_ws_before(
-            LString::new("space before"),
-        )),
+        AliasValue::r#const(slean_parser::safe::entries::check_ws_before(LString::new(
+            "space before",
+        ))),
         lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("checkWsBefore")])),
         ParserAliasInfo::mk(
             name(&[]),
@@ -211,10 +211,10 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             lean_pretty_printer_parenthesizer_check_ws_before_parenthesizer_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("noWs")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("checkNoWsBefore")]),
-        AliasValue::r#const(lean_calls::lean::parser::basic::check_no_ws_before(
+        AliasValue::r#const(slean_parser::safe::entries::check_no_ws_before(
             LString::new("no space before"),
         )),
         lean_types::Option::some(name(&[
@@ -240,10 +240,10 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             lean_pretty_printer_parenthesizer_check_no_ws_before_parenthesizer_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("linebreak")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("checkLinebreakBefore")]),
-        AliasValue::r#const(lean_calls::lean::parser::basic::check_linebreak_before(
+        AliasValue::r#const(slean_parser::safe::entries::check_linebreak_before(
             LString::new("line break"),
         )),
         lean_types::Option::some(name(&[
@@ -270,7 +270,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
                 .into_obj(),
         ),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("num")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("numLit")]),
         AliasValue::r#const(lean_calls::lean::parser::extra::NUM_LIT.get().clone()),
@@ -289,7 +289,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("num")]),
         AliasValue::r#const(lean_parser_num_lit_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("str")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("strLit")]),
         AliasValue::r#const(lean_calls::lean::parser::extra::STR_LIT.get().clone()),
@@ -308,7 +308,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("str")]),
         AliasValue::r#const(lean_parser_str_lit_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("char")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("charLit")]),
         AliasValue::r#const(lean_calls::lean::parser::extra::CHAR_LIT.get().clone()),
@@ -327,7 +327,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("char")]),
         AliasValue::r#const(lean_parser_char_lit_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("name")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("nameLit")]),
         AliasValue::r#const(lean_calls::lean::parser::extra::NAME_LIT.get().clone()),
@@ -346,7 +346,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("name")]),
         AliasValue::r#const(lean_parser_name_lit_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("scientific")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("scientificLit")]),
         AliasValue::r#const(
@@ -369,7 +369,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("scientific")]),
         AliasValue::r#const(lean_parser_scientific_lit_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("ident")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("ident")]),
         AliasValue::r#const(lean_calls::lean::parser::extra::IDENT.get().clone()),
@@ -388,7 +388,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("ident")]),
         AliasValue::r#const(lean_parser_ident_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("rawIdent")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("rawIdent")]),
         AliasValue::r#const(lean_calls::lean::parser::extra::RAW_IDENT.get().clone()),
@@ -407,7 +407,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("rawIdent")]),
         AliasValue::r#const(lean_parser_raw_ident_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("hygieneInfo")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("hygieneInfo")]),
         AliasValue::r#const(lean_calls::lean::parser::extra::HYGIENE_INFO.get().clone()),
@@ -426,10 +426,10 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("hygieneInfo")]),
         AliasValue::r#const(lean_parser_hygiene_info_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("colGt")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("checkColGt")]),
-        AliasValue::r#const(lean_calls::lean::parser::basic::check_col_gt(LString::new(
+        AliasValue::r#const(slean_parser::safe::entries::check_col_gt(LString::new(
             "checkColGt",
         ))),
         lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("checkColGt")])),
@@ -451,10 +451,10 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             lean_pretty_printer_parenthesizer_check_col_gt_parenthesizer_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("colGe")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("checkColGe")]),
-        AliasValue::r#const(lean_calls::lean::parser::basic::check_col_ge(LString::new(
+        AliasValue::r#const(slean_parser::safe::entries::check_col_ge(LString::new(
             "checkColGe",
         ))),
         lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("checkColGe")])),
@@ -476,10 +476,10 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             lean_pretty_printer_parenthesizer_check_col_ge_parenthesizer_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("colEq")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("checkColEq")]),
-        AliasValue::r#const(lean_calls::lean::parser::basic::check_col_eq(LString::new(
+        AliasValue::r#const(slean_parser::safe::entries::check_col_eq(LString::new(
             "checkColEq",
         ))),
         lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("checkColEq")])),
@@ -501,12 +501,12 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             lean_pretty_printer_parenthesizer_check_col_eq_parenthesizer_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("lineEq")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("checkLineEq")]),
-        AliasValue::r#const(lean_calls::lean::parser::basic::check_line_eq(
-            LString::new("checkLineEq"),
-        )),
+        AliasValue::r#const(slean_parser::safe::entries::check_line_eq(LString::new(
+            "checkLineEq",
+        ))),
         lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("checkLineEq")])),
         ParserAliasInfo::mk(
             name(&[]),
@@ -526,7 +526,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             lean_pretty_printer_parenthesizer_check_line_eq_parenthesizer_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("lookahead")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("lookahead")]),
         AliasValue::unary(lean_parser_lookahead_closure().into_obj()),
@@ -547,7 +547,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             lean_pretty_printer_parenthesizer_lookahead_parenthesizer_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("atomic")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("atomic")]),
         AliasValue::unary(lean_parser_atomic_closure().into_obj()),
@@ -564,7 +564,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             lean_pretty_printer_parenthesizer_atomic_parenthesizer_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("many")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("many")]),
         AliasValue::unary(lean_parser_many_closure().into_obj()),
@@ -583,7 +583,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("many")]),
         AliasValue::unary(lean_parser_many_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("many1")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("many1")]),
         AliasValue::unary(lean_parser_many1_closure().into_obj()),
@@ -602,7 +602,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("many1")]),
         AliasValue::unary(lean_parser_many1_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("manyIndent")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("manyIndent")]),
         AliasValue::unary(lean_parser_many_indent_closure().into_obj()),
@@ -621,7 +621,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("manyIndent")]),
         AliasValue::unary(lean_parser_many_indent_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("many1Indent")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("many1Indent")]),
         AliasValue::unary(lean_parser_many1_indent_closure().into_obj()),
@@ -640,7 +640,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("many1Indent")]),
         AliasValue::unary(lean_parser_many1_indent_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("optional")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("optional")]),
         AliasValue::unary(lean_parser_optional_closure().into_obj()),
@@ -659,7 +659,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("optional")]),
         AliasValue::unary(lean_parser_optional_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("withPosition")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("withPosition")]),
         AliasValue::unary(lean_parser_with_position_closure().into_obj()),
@@ -676,7 +676,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             lean_pretty_printer_parenthesizer_with_position_parenthesizer_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("withoutPosition")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("withoutPosition")]),
         AliasValue::unary(lean_parser_without_position_closure().into_obj()),
@@ -695,7 +695,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("withoutPosition")]),
         AliasValue::unary(lean_parser_without_position_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("withoutForbidden")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("withoutForbidden")]),
         AliasValue::unary(lean_parser_without_forbidden_closure().into_obj()),
@@ -714,7 +714,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("withoutForbidden")]),
         AliasValue::unary(lean_parser_without_forbidden_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("interpolatedStr")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("interpolatedStr")]),
         AliasValue::unary(lean_parser_interpolated_str_closure().into_obj()),
@@ -741,7 +741,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             lean_pretty_printer_parenthesizer_interpolated_str_parenthesizer_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("hexnum")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("hexnum")]),
         AliasValue::r#const(lean_calls::lean::parser::extra::HEXNUM.get().clone()),
@@ -762,7 +762,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             lean_pretty_printer_parenthesizer_hexnum_parenthesizer_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("orelse")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("orelse")]),
         AliasValue::binary(lean_parser_orelse_closure().into_obj()),
@@ -783,7 +783,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             lean_pretty_printer_parenthesizer_orelse_parenthesizer_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("andthen")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("andthen")]),
         AliasValue::binary(lean_parser_andthen_closure().into_obj()),
@@ -800,7 +800,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             lean_pretty_printer_parenthesizer_andthen_parenthesizer_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("recover")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("recover")]),
         AliasValue::binary(lean_parser_recover_closure().into_obj()),
@@ -821,7 +821,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             lean_pretty_printer_parenthesizer_recover_parenthesizer_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("notFollowedBy")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("notFollowedBy")]),
         AliasValue::unary(init_fn_1428529586_2_lam_0_closure().into_obj()),
@@ -849,7 +849,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
 
 /// `_private.Lean.Parser.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.1428529586._hygCtx._hyg.2`: `fun x => Lean.Parser.notFollowedBy x …`.
 pub fn init_fn_1428529586_2_lam_0(x: lean_obj::Obj) -> lean_obj::Obj {
-    lean_obj::Value::into_obj(lean_calls::lean::parser::basic::not_followed_by(
+    lean_obj::Value::into_obj(slean_parser::safe::entries::not_followed_by(
         lean_obj::Value::from_obj(x),
         LString::new("element"),
     ))

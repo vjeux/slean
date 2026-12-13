@@ -1219,7 +1219,7 @@ pub fn register_alias(
     alias_name: Name,
     v: lean_types::lean::parser::extension::AliasValue<Obj>,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_alias_core(
+    slean_parser::safe::extension::alias_entries::register_alias_core(
         lean_calls::lean::pretty_printer::parenthesizer::PARENTHESIZER_ALIASES_REF.get(),
         alias_name,
         v,

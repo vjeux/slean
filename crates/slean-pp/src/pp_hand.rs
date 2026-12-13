@@ -41,13 +41,13 @@ pub fn parse_token(
         lean_obj::LArray::new(),
     );
     let c = ParserContext::mk(ParserContextCore::mk(ictx, pmctx, cc, tokens));
-    let st = lean_calls::lean::parser::extension::mk_parser_state(&s);
+    let st = slean_parser::safe::entries2::mk_parser_state(&s);
     // `andthenFn whitespace (tokenFn [])`
-    let st = lean_calls::lean::parser::basic::whitespace(c.clone(), st);
+    let st = slean_parser::safe::entries::whitespace(c.clone(), st);
     if st.error_msg().get().is_some() {
         return Ok(st);
     }
-    Ok(lean_calls::lean::parser::basic::token_fn(
+    Ok(slean_parser::safe::entries::token_fn(
         lean_types::List::nil(),
         c,
         st,

@@ -1699,6 +1699,7 @@ dependencies = [
  "slean-env",
  "slean-leanobj",
  "slean-meta",
+ "slean-parser",
  "slean-rt",
 ]
 

@@ -1177,7 +1177,7 @@ pub fn format(
         ))
     })?;
     let options = slean_env::core_m_ops::checked_options(m.ctx());
-    let table = lean_calls::lean::parser::extension::get_token_table(m.env());
+    let table = slean_parser::safe::entries2::get_token_table(m.env());
     let ctx = Context::mk(options.clone(), table);
     let init = FormatterState::mk(
         slean_data::vocab::syntax::traverser_from_syntax(stx),
@@ -1295,7 +1295,7 @@ pub fn register_alias(
     alias_name: Name,
     v: lean_types::lean::parser::extension::AliasValue<Obj>,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_alias_core(
+    slean_parser::safe::extension::alias_entries::register_alias_core(
         lean_calls::lean::pretty_printer::formatter::FORMATTER_ALIASES_REF.get(),
         alias_name,
         v,

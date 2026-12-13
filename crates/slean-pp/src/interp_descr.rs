@@ -76,23 +76,31 @@ fn nat(o: &Obj) -> lean_obj::Nat {
 
 /// `Formatter.interpretParserDescr d`.
 pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> Res<Obj> {
-    use lean_calls::lean::parser::extension as ext;
     use lean_calls::lean::parser::extra as ex;
     use lean_calls::lean::pretty_printer::formatter as fm;
     let aliases = || fm::FORMATTER_ALIASES_REF.get().clone();
     Ok(match d.view() {
         ParserDescrView::Const { name } => {
-            let r = ext::get_const_alias::<Obj>(&aliases(), name.clone());
+            let r = slean_parser::safe::extension::alias_entries::get_const_alias(
+                &aliases(),
+                name.clone(),
+            );
             lift_io(m, r)?
         }
         ParserDescrView::Unary { name, p } => {
-            let r = ext::get_unary_alias(&aliases(), name.clone());
+            let r = slean_parser::safe::extension::alias_entries::get_unary_alias(
+                &aliases(),
+                name.clone(),
+            );
             let f = lift_io(m, r)?;
             let p = formatter_interpret_parser_descr(m, p)?;
             Closure::from_obj(f).apply(vec![p])
         }
         ParserDescrView::Binary { name, p1, p2 } => {
-            let r = ext::get_binary_alias(&aliases(), name.clone());
+            let r = slean_parser::safe::extension::alias_entries::get_binary_alias(
+                &aliases(),
+                name.clone(),
+            );
             let f = lift_io(m, r)?;
             let a = formatter_interpret_parser_descr(m, p1)?;
             let b = formatter_interpret_parser_descr(m, p2)?;
@@ -199,23 +207,31 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
 
 /// `Parenthesizer.interpretParserDescr d`.
 pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> Res<Obj> {
-    use lean_calls::lean::parser::extension as ext;
     use lean_calls::lean::parser::extra as ex;
     use lean_calls::lean::pretty_printer::parenthesizer as pz;
     let aliases = || pz::PARENTHESIZER_ALIASES_REF.get().clone();
     Ok(match d.view() {
         ParserDescrView::Const { name } => {
-            let r = ext::get_const_alias::<Obj>(&aliases(), name.clone());
+            let r = slean_parser::safe::extension::alias_entries::get_const_alias(
+                &aliases(),
+                name.clone(),
+            );
             lift_io(m, r)?
         }
         ParserDescrView::Unary { name, p } => {
-            let r = ext::get_unary_alias(&aliases(), name.clone());
+            let r = slean_parser::safe::extension::alias_entries::get_unary_alias(
+                &aliases(),
+                name.clone(),
+            );
             let f = lift_io(m, r)?;
             let p = parenthesizer_interpret_parser_descr(m, p)?;
             Closure::from_obj(f).apply(vec![p])
         }
         ParserDescrView::Binary { name, p1, p2 } => {
-            let r = ext::get_binary_alias(&aliases(), name.clone());
+            let r = slean_parser::safe::extension::alias_entries::get_binary_alias(
+                &aliases(),
+                name.clone(),
+            );
             let f = lift_io(m, r)?;
             let a = parenthesizer_interpret_parser_descr(m, p1)?;
             let b = parenthesizer_interpret_parser_descr(m, p2)?;

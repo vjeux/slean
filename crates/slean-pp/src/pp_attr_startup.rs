@@ -209,7 +209,7 @@ pub fn category_parenthesizer_eval_key_l(
     let env = m.with_state(|s| s.env().clone());
     let stx = slean_env::attributes::get_ident(m, Syntax::from_obj(stx))?;
     let id = lean_calls::init::prelude::get_id(&stx);
-    let cat = lean_calls::lean::parser::extension::get_parser_category_q(env, &id);
+    let cat = slean_parser::safe::entries2::get_parser_category(env, &id);
     let Some(cat) = cat.get() else {
         let msg = slean_core::m!(
             "Invalid `[category_parenthesizer]` argument: Unknown parser category `",
@@ -285,7 +285,7 @@ fn eval_syntax_kind_key(
         && slean_env::environment::find_q(env.clone(), id.clone(), false)
             .get()
             .is_some())
-        || lean_calls::lean::parser::extension::is_valid_syntax_node_kind(env, id.clone());
+        || slean_parser::safe::extension::wrap_entries::is_valid_syntax_node_kind(env, id.clone());
     if !known {
         let msg = slean_core::m!(
             format!("Invalid `[{attr}]` argument: Unknown syntax kind `").as_str(),
