@@ -419,10 +419,31 @@ pub fn decl_global(global: &str) -> Obj {
 
 /// spec 002 FR19: whether registrations are checked against the originals' (`SLEAN_BUILTIN_CHECK=1`): a
 /// module's `init!` step then runs the original's registration first, and the entry compares the
-/// value it registers with what the original registered.
+/// value it registers with what the original registered. Off for the rest of the process once
+/// [`check_unavailable`] found the binary without the originals (spec 002 FR29).
 pub fn checking() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("SLEAN_BUILTIN_CHECK").is_some())
+    checking_with(*ON.get_or_init(|| std::env::var_os("SLEAN_BUILTIN_CHECK").is_some()))
+}
+
+/// Set once check mode found an original registration missing (an all-Rust binary).
+static CHECK_OFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// [`checking`] with the variable's answer given (`asked`).
+fn checking_with(asked: bool) -> bool {
+    asked && !CHECK_OFF.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// spec 002 FR29: check mode met a registration whose original (`symbol`) the binary lacks, as
+/// an all-Rust binary lacks every one of Lean's: the check is turned off for the rest of the
+/// process, before any comparison against a registration the original never made, and the
+/// first time says so, where it used to abort the process at its first registration.
+pub fn check_unavailable(symbol: &str) {
+    if !CHECK_OFF.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        eprintln!(
+            "slean: SLEAN_BUILTIN_CHECK is ignored: this binary has no Lean originals to compare registrations with ({symbol} is not linked); `cargo xtask slean --hybrid` builds one with them"
+        );
+    }
 }
 
 /// spec 002 FR19: checks that the entry's registered value (`ours`) is the original's (`original`,
@@ -452,6 +473,18 @@ pub fn check(module: &str, decl: &str, what: &str, original: Option<&Obj>, ours:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 002 FR29: once a registration's original is found missing, check mode is off for
+    /// the rest of the process, asked for or not.
+    #[test]
+    fn check_mode_turns_off_without_the_originals() {
+        assert!(checking_with(true) || CHECK_OFF.load(std::sync::atomic::Ordering::Relaxed));
+        assert!(!checking_with(false));
+        check_unavailable("l_no_such_regBuiltin_1");
+        assert!(!checking_with(true), "off once an original is missing");
+        check_unavailable("l_no_such_regBuiltin_2");
+        assert!(!checking_with(true));
+    }
 
     builtin_entry!(
         TEST_ENTRY = BuiltinEntry {

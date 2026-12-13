@@ -438,6 +438,13 @@ pub unsafe fn original<F: Copy>(symbol: &str) -> F {
     unsafe { std::mem::transmute_copy::<*mut c_void, F>(&p) }
 }
 
+/// Whether the running executable has the function or variable `name` (its exact symbol): a
+/// registration's original, which check mode runs before comparing (spec 002 FR29), is missing
+/// from an all-Rust binary.
+pub fn linked(name: &str) -> bool {
+    !find_symbol(name.as_bytes()).is_null()
+}
+
 /// The function `name` of the running executable, by its exact symbol. Aborts when the binary
 /// lacks it.
 ///

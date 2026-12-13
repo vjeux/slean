@@ -2051,16 +2051,21 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                         ) {
                             Some(e) => {
                                 // Check mode: the original's registration first, which the entry compares
-                                // with its own (the attribute's own registration is not compared).
+                                // with its own (the attribute's own registration is not compared). A binary
+                                // without the original (all-Rust) turns check mode off instead (spec 002 FR29).
                                 if ::lean_obj::builtin::checking()
                                     && e.kind() != ::lean_obj::builtin::BuiltinKind::Declare
                                 {
-                                    type F = unsafe extern "C" fn() -> O;
-                                    let res = ::slean_leanobj::port::resolve::<F>(#sym_s)();
-                                    if lean_io_result_is_error(res) {
-                                        return Some(res);
+                                    if ::slean_leanobj::port::linked(#sym_s) {
+                                        type F = unsafe extern "C" fn() -> O;
+                                        let res = ::slean_leanobj::port::resolve::<F>(#sym_s)();
+                                        if lean_io_result_is_error(res) {
+                                            return Some(res);
+                                        }
+                                        lean_dec_ref(res);
+                                    } else {
+                                        ::lean_obj::builtin::check_unavailable(#sym_s);
                                     }
-                                    lean_dec_ref(res);
                                 }
                                 if let Err(err) = ::slean_core::rt::builtin::run(e) {
                                     return Some(lean_io_result_mk_error(::lean_obj::ffi::into_raw(err)));
@@ -2545,6 +2550,37 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    /// spec 002 FR29: in check mode a registry step runs the original's registration only when
+    /// the binary has it (`port::linked`); otherwise check mode is turned off
+    /// (`check_unavailable`), never an abort on the missing symbol.
+    #[test]
+    fn check_mode_needs_the_registrations_original() {
+        let m: Module = syn::parse_str(
+            r#"module m = "M";
+            initializers runtime_initialize_M, meta_initialize_M, initialize_M;
+            imports [];
+            phases runtime [] meta [];
+            forward [];
+            aliases [];
+            globals [];
+            scalar_globals [];
+            init_steps runtime [builtin l_M_d___regBuiltin_M_d_docString_1 "M.d" DocString] meta [];"#,
+        )
+        .expect("a module item");
+        let s = expand_module(&m).expect("expands").to_string();
+        let linked = s
+            .find(":: slean_leanobj :: port :: linked (")
+            .unwrap_or_else(|| panic!("no linked test: {s}"));
+        let resolve = s[linked..]
+            .find(":: slean_leanobj :: port :: resolve ::")
+            .map(|i| i + linked)
+            .unwrap_or_else(|| panic!("no resolve after it: {s}"));
+        let off = s
+            .find(":: lean_obj :: builtin :: check_unavailable (")
+            .unwrap_or_else(|| panic!("no check_unavailable: {s}"));
+        assert!(linked < resolve && resolve < off, "{s}");
     }
 
     /// spec 016 FR5: a handle's compared state cells go to `monadic`, its contexts to neither.
