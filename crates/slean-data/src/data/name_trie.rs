@@ -118,18 +118,96 @@ pub fn find_longest_prefix_q(t: Obj, k: &Name) -> LOption<Obj> {
 /// `NameTrie.findLongestPrefix? t (privateToUserName k)` without building the user name: the key's
 /// parts are `k`'s components after its private prefix (Lean/PrivateName.lean
 /// `privateToUserName`), read in place. `AsyncConsts.findPrefix?` asks this of the private name
-/// that `resolvePrivateName` tries for every identifier at every enclosing namespace, and building
-/// its user name allocated a node per component (3.7% of lean-bench core/ParserMacro).
+/// that `resolvePrivateName` tries for every identifier at every enclosing namespace. One walk
+/// collects `k`'s nodes, which give both the private prefix and the parts.
 pub fn find_longest_prefix_user_q(t: &Obj, k: &Name) -> LOption<Obj> {
-    let depth = name_depth(k);
-    let skip = private_prefix_depth(k, depth);
-    let parts = (skip..depth).map(|i| name_ancestor(k, depth - 1 - i).obj());
+    let mut nodes = [k; MAX_NODES];
+    let Some(depth) = collect_nodes(k, &mut nodes) else {
+        return find_longest_prefix_user_slow(t, k);
+    };
+    let nodes = &nodes[..depth];
+    let user = depth - private_skip(nodes);
+    let parts = (0..user).rev().map(|i| nodes[i].obj());
     LOption::from_obj(find_longest_prefix_by(&node_part_cmp, t, parts))
 }
 
 /// `privateToUserName a == privateToUserName b` without building either user name: the components
 /// after each private prefix, compared from the last one.
 pub fn user_names_eq(a: &Name, b: &Name) -> bool {
+    let (mut na, mut nb) = ([a; MAX_NODES], [b; MAX_NODES]);
+    let (Some(da), Some(db)) = (collect_nodes(a, &mut na), collect_nodes(b, &mut nb)) else {
+        return user_names_eq_slow(a, b);
+    };
+    let (na, nb) = (&na[..da], &nb[..db]);
+    let len = da - private_skip(na);
+    len == db - private_skip(nb) && (0..len).all(|i| same_last_component(na[i], nb[i]))
+}
+
+/// The most components [`find_longest_prefix_user_q`] and [`user_names_eq`] collect on the stack;
+/// a longer name takes the walking versions.
+const MAX_NODES: usize = 32;
+
+/// `k`'s nodes from the last component to the first (`out[0]` is `k`): their number, or `None`
+/// beyond [`MAX_NODES`].
+fn collect_nodes<'a>(k: &'a Name, out: &mut [&'a Name; MAX_NODES]) -> Option<usize> {
+    let mut n = 0;
+    let mut cur = k;
+    loop {
+        match cur.view() {
+            NameView::Str { pre, .. } | NameView::Num { pre, .. } => {
+                if n == MAX_NODES {
+                    return None;
+                }
+                out[n] = cur;
+                n += 1;
+                cur = pre;
+            }
+            NameView::Anonymous => return Some(n),
+        }
+    }
+}
+
+/// How many leading components `privateToUserName` drops, from a name's nodes (last component
+/// first): for a private name (its first component the string `_private`, `isPrivateName`), those
+/// through the `num 0` node `privateToUserNameAux` stops at, the first non-`str` node after the
+/// first component (`isPrivatePrefix`: `_private`, then `str` components only, then `0`); none
+/// otherwise, nor when that node is another number or missing (the auxiliary function then keeps
+/// every component).
+fn private_skip(nodes: &[&Name]) -> usize {
+    let depth = nodes.len();
+    match nodes.last().map(|n| n.view()) {
+        Some(NameView::Str { str, .. }) if str.as_bytes() == b"_private" => {}
+        _ => return 0,
+    }
+    for p in (0..depth - 1).rev() {
+        match nodes[p].view() {
+            NameView::Str { .. } => {}
+            NameView::Num { i, .. } => return if i.is_zero() { depth - p } else { 0 },
+            NameView::Anonymous => return 0,
+        }
+    }
+    0
+}
+
+/// Whether two name nodes end with the same component.
+fn same_last_component(a: &Name, b: &Name) -> bool {
+    match (a.view(), b.view()) {
+        (NameView::Str { str: s, .. }, NameView::Str { str: t, .. }) => s.as_str() == t.as_str(),
+        (NameView::Num { i, .. }, NameView::Num { i: j, .. }) => i == j,
+        _ => false,
+    }
+}
+
+/// [`find_longest_prefix_user_q`] for a name beyond [`MAX_NODES`] components: one walk per part.
+fn find_longest_prefix_user_slow(t: &Obj, k: &Name) -> LOption<Obj> {
+    let depth = name_depth(k);
+    let skip = private_prefix_depth(k, depth);
+    let parts = (skip..depth).map(|i| name_ancestor(k, depth - 1 - i).obj());
+    LOption::from_obj(find_longest_prefix_by(&node_part_cmp, t, parts))
+}
+
+/// [`user_names_eq`] for names beyond [`MAX_NODES`] components.
+fn user_names_eq_slow(a: &Name, b: &Name) -> bool {
     let (da, db) = (name_depth(a), name_depth(b));
     let len = da - private_prefix_depth(a, da);
     if len != db - private_prefix_depth(b, db) {
@@ -137,18 +215,14 @@ pub fn user_names_eq(a: &Name, b: &Name) -> bool {
     }
     let (mut x, mut y) = (a, b);
     for _ in 0..len {
+        if !same_last_component(x, y) {
+            return false;
+        }
         match (x.view(), y.view()) {
-            (NameView::Str { pre: p, str: s }, NameView::Str { pre: q, str: t }) => {
-                if s.as_str() != t.as_str() {
-                    return false;
-                }
-                x = p;
-                y = q;
-            }
-            (NameView::Num { pre: p, i }, NameView::Num { pre: q, i: j }) => {
-                if i != j {
-                    return false;
-                }
+            (
+                NameView::Str { pre: p, .. } | NameView::Num { pre: p, .. },
+                NameView::Str { pre: q, .. } | NameView::Num { pre: q, .. },
+            ) => {
                 x = p;
                 y = q;
             }
@@ -158,11 +232,11 @@ pub fn user_names_eq(a: &Name, b: &Name) -> bool {
     true
 }
 
-/// How many leading components `privateToUserName k` drops, `k` having `depth` components:
-/// `privateToUserNameAux` keeps the components after the last-reached `num 0` node (walking from
-/// the end) whose prefix is `_private` followed by `str` components only (`isPrivatePrefix`);
-/// none when `k` is not private (`isPrivateName`: its first component is the string `_private`)
-/// or has no such node (the auxiliary function then rebuilds every component).
+/// How many leading components `privateToUserName k` drops, `k` having `depth` components (the
+/// walking form of [`private_skip`]): `privateToUserNameAux` keeps the components after the
+/// last-reached `num 0` node (walking from the end) whose prefix is `_private` followed by `str`
+/// components only (`isPrivatePrefix`); none when `k` is not private (`isPrivateName`: its first
+/// component is the string `_private`) or has no such node.
 fn private_prefix_depth(k: &Name, depth: usize) -> usize {
     /// `isPrivatePrefix.go`: `_private` followed by `str` components only.
     fn private_header_strs(mut n: &Name) -> bool {
