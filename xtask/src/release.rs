@@ -746,6 +746,26 @@ fn check_stock(dir: &Path, lean: &str) -> Result<String, String> {
     if !v.contains(&format!("version {lean},")) {
         return Err(format!("{}: not Lean v{lean} ({v})", dir.display()));
     }
+    // A stock toolchain holds none of slean's Lean-core files: a store, or a first run's marker
+    // and lock, copied into it would be staged as the release's own (perf-sat, Dec 13: an archive
+    // with the store, no module files and the marker, whose first run then found no Init.olean).
+    let lib = dir.join("lib/lean");
+    let foreign: Vec<&str> = [
+        slean_db::native::STORE_FILE,
+        slean_cdn::core::STORE,
+        slean_cdn::core::MARKER,
+        slean_cdn::core::LOCK,
+    ]
+    .into_iter()
+    .filter(|f| lib.join(f).exists())
+    .collect();
+    if !foreign.is_empty() {
+        return Err(format!(
+            "{}: not a stock toolchain: its lib/lean holds slean's {} (spec 035 FR4)",
+            dir.display(),
+            foreign.join(", ")
+        ));
+    }
     Ok(v)
 }
 
@@ -2220,6 +2240,32 @@ mod tests {
 
     /// spec 035 FR2 (DEC-1): tags are `v<lean version>-slean.<major>.<minor>.<patch>`, three
     /// non-negative integers without leading zeros; the single-integer `slean.<N>` is refused.
+    /// spec 035 FR4: a stock toolchain whose lib/lean holds one of slean's Lean-core files (a store,
+    /// a first run's marker or lock) is refused, since staging it would ship them as the release's
+    /// own (perf-sat, Dec 13).
+    #[test]
+    fn stock_toolchains_hold_no_slean_core_files() {
+        let sysroot =
+            PathBuf::from(std::env::var("LEAN_SYSROOT").expect("LEAN_SYSROOT: stock Lean"));
+        let dir = std::env::temp_dir().join(format!("slean-stock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("bin")).unwrap();
+        std::fs::create_dir_all(dir.join("lib/lean")).unwrap();
+        std::os::unix::fs::symlink(sysroot.join("bin/lean"), dir.join("bin/lean")).unwrap();
+        check_stock(&dir, LEAN_VERSION).unwrap();
+        for f in [
+            slean_cdn::core::MARKER,
+            slean_cdn::core::STORE,
+            slean_db::native::STORE_FILE,
+        ] {
+            std::fs::write(dir.join("lib/lean").join(f), b"").unwrap();
+            let e = check_stock(&dir, LEAN_VERSION).unwrap_err();
+            assert!(e.contains(f), "{e}");
+            std::fs::remove_file(dir.join("lib/lean").join(f)).unwrap();
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn tags_follow_the_release_scheme() {
         let t = tag1();
