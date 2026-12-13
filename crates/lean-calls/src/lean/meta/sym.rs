@@ -8,5 +8,4 @@ pub mod let_to_have;
 pub mod lift_let;
 pub mod simp;
 pub mod sym_m;
-pub mod synth_instance;
 pub mod util;

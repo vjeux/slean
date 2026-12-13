@@ -417,7 +417,9 @@ pub fn priority_num_prio_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         crate::gen_pp::extra::num_lit_parenthesizer(m).map(drop)?;
         slean_pp::paren_entries::check_prec_parenthesizer(
             m,
-            lean_calls::lean::parser::types::MAX_PREC.get().clone(),
+            slean_parser::lean_globals::lean::parser::types::MAX_PREC
+                .get()
+                .clone(),
         )
         .map(drop)
     }

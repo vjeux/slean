@@ -26,11 +26,3 @@ lean_obj::import! {
     #[slot]
     pub fn simp_target_star(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, ctx1: lean_types::lean::meta::tactic::simp::types::Context, simprocs2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, discharge_q3: lean_types::Option<lean_obj::Obj>, stats4: lean_types::lean::meta::tactic::simp::types::Stats) -> core::result::Result<lean_types::Prod<lean_types::lean::meta::tactic::util::TacticResultCNM, lean_types::lean::meta::tactic::simp::types::Stats>, lean_types::lean::exception::Exception> = "l_Lean_Meta_simpTargetStar"(mvar_id0, ctx1, simprocs2, discharge_q3, stats4, m..4);
 }
-lean_obj::global! {
-    /// `Lean.Meta.Simp.congrHypothesisExceptionId`
-    pub static CONGR_HYPOTHESIS_EXCEPTION_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_Meta_Simp_congrHypothesisExceptionId";
-    /// `Lean.Meta.Simp.debug.simp.check.have`
-    pub static HAVE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Simp_debug_simp_check_have";
-    /// `Lean.Meta.Simp.backward.dsimp.proofs`
-    pub static PROOFS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Simp_backward_dsimp_proofs";
-}

@@ -11,9 +11,3 @@ lean_obj::import! {
     #[slot]
     pub fn find_interp_decl_boxed(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::ir::basic::Decl> = "lean_ir_find_env_decl_boxed";
 }
-lean_obj::global! {
-    /// `Lean.IR.declMapExt`
-    pub static DECL_MAP_EXT: lean_obj::Obj = "l_Lean_IR_declMapExt";
-    /// `Lean.IR.tracePrefixOptionName`
-    pub static TRACE_PREFIX_OPTION_NAME: lean_types::init::prelude::Name = "l_Lean_IR_tracePrefixOptionName";
-}

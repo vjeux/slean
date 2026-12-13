@@ -36,16 +36,12 @@ lean_obj::import! {
     pub fn simp(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "lean_simp"(e0, m..7 owned(0, 1, 2, 3, 4, 5, 6));
 }
 lean_obj::global! {
-    /// `Lean.Meta.Simp.backward.dsimp.instances`
-    pub static INSTANCES: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Simp_backward_dsimp_instances";
     /// `Lean.Meta.Simp.instInhabitedStats.default`
     pub static INST_INHABITED_STATS_DEFAULT: lean_types::lean::meta::tactic::simp::types::Stats = "l_Lean_Meta_Simp_instInhabitedStats_default";
     /// `Lean.Meta.Simp.instInhabitedUsedSimps.default`
     pub static INST_INHABITED_USED_SIMPS_DEFAULT: lean_types::lean::meta::tactic::simp::types::UsedSimps = "l_Lean_Meta_Simp_instInhabitedUsedSimps_default";
     /// `Lean.Meta.Simp.instInhabitedSimprocs.default`
     pub static INST_INHABITED_SIMPROCS_DEFAULT: lean_types::lean::meta::tactic::simp::types::Simprocs = "l_Lean_Meta_Simp_instInhabitedSimprocs_default";
-    /// `Lean.Meta.Simp.instInhabitedSimprocs`
-    pub static INST_INHABITED_SIMPROCS: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::types::Simprocs> = "l_Lean_Meta_Simp_instInhabitedSimprocs";
     /// `Lean.Meta.Simp.instInhabitedDiagnostics.default`
     pub static INST_INHABITED_DIAGNOSTICS_DEFAULT: lean_types::lean::meta::tactic::simp::types::Diagnostics = "l_Lean_Meta_Simp_instInhabitedDiagnostics_default";
 }

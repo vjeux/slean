@@ -6,20 +6,8 @@ lean_obj::import! {
     pub fn throw_not_marked_with_grind_attribute<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, decl_name1: lean_types::init::prelude::Name) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_throwNotMarkedWithGrindAttribute"(_, decl_name1, m..2);
 }
 lean_obj::global! {
-    /// `Lean.Meta.Grind.instTheoremLikeEMatchTheorem`
-    pub static INST_THEOREM_LIKE_E_MATCH_THEOREM: lean_types::lean::meta::tactic::grind::theorems::TheoremLike<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem> = "l_Lean_Meta_Grind_instTheoremLikeEMatchTheorem";
-    /// `Lean.Meta.Grind.instInhabitedEMatchTheorem`
-    pub static INST_INHABITED_E_MATCH_THEOREM: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem> = "l_Lean_Meta_Grind_instInhabitedEMatchTheorem";
-    /// `Lean.Meta.Grind.instTheoremLikeInjectiveTheorem`
-    pub static INST_THEOREM_LIKE_INJECTIVE_THEOREM: lean_types::lean::meta::tactic::grind::theorems::TheoremLike<lean_types::lean::meta::tactic::grind::extension::InjectiveTheorem> = "l_Lean_Meta_Grind_instTheoremLikeInjectiveTheorem";
     /// `Lean.Meta.Grind.instInhabitedExtensionState`
     pub static INST_INHABITED_EXTENSION_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::ExtensionState> = "l_Lean_Meta_Grind_instInhabitedExtensionState";
-    /// `Lean.Meta.Grind.instInhabitedSymbolPriorities.default`
-    pub static INST_INHABITED_SYMBOL_PRIORITIES_DEFAULT: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities = "l_Lean_Meta_Grind_instInhabitedSymbolPriorities_default";
-    /// `Lean.Meta.Grind.instInhabitedExtensionState.default`
-    pub static INST_INHABITED_EXTENSION_STATE_DEFAULT: lean_types::lean::meta::tactic::grind::extension::ExtensionState = "l_Lean_Meta_Grind_instInhabitedExtensionState_default";
-    /// `Lean.Meta.Grind.instInhabitedSymbolPriorities`
-    pub static INST_INHABITED_SYMBOL_PRIORITIES: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::SymbolPriorities> = "l_Lean_Meta_Grind_instInhabitedSymbolPriorities";
     /// `Lean.Meta.Grind.instInhabitedCasesTypes.default`
     pub static INST_INHABITED_CASES_TYPES_DEFAULT: lean_types::lean::meta::tactic::grind::extension::CasesTypes = "l_Lean_Meta_Grind_instInhabitedCasesTypes_default";
 }

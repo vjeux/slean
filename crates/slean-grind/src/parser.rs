@@ -32,7 +32,9 @@ pub fn command_grind_cnstr_is_ground() -> Parser {
                         false,
                     ),
                     slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::IDENT.get().clone(),
+                        slean_grammar::lean_globals::lean::parser::extra::IDENT
+                            .get()
+                            .clone(),
                         slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
                             LString::new(";"),
                         )),
@@ -94,7 +96,9 @@ pub fn command_grind_cnstr_not_strict_value() -> Parser {
                         false,
                     ),
                     slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::IDENT.get().clone(),
+                        slean_grammar::lean_globals::lean::parser::extra::IDENT
+                            .get()
+                            .clone(),
                         slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
                             LString::new(";"),
                         )),
@@ -125,7 +129,9 @@ pub fn command_grind_cnstr_not_value() -> Parser {
                         false,
                     ),
                     slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::IDENT.get().clone(),
+                        slean_grammar::lean_globals::lean::parser::extra::IDENT
+                            .get()
+                            .clone(),
                         slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
                             LString::new(";"),
                         )),
@@ -253,21 +259,29 @@ pub fn command_grind_pattern() -> Parser {
                 name(&["Lean", "Parser", "Command", "grindPattern"]),
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
-                    lean_calls::lean::parser::term::ATTR_KIND.get().clone(),
+                    slean_grammar::lean_globals::lean::parser::term::ATTR_KIND
+                        .get()
+                        .clone(),
                     slean_parser::safe::entries::andthen(
                         slean_parser::safe::entries::symbol(LString::new("grind_pattern ")),
                         slean_parser::safe::entries::andthen(
                             slean_grammar::extra::optional(slean_parser::safe::entries::andthen(
                                 slean_parser::safe::entries::symbol(LString::new("[")),
                                 slean_parser::safe::entries::andthen(
-                                    lean_calls::lean::parser::extra::IDENT.get().clone(),
+                                    slean_grammar::lean_globals::lean::parser::extra::IDENT
+                                        .get()
+                                        .clone(),
                                     slean_parser::safe::entries::symbol(LString::new("]")),
                                 ),
                             )),
                             slean_parser::safe::entries::andthen(
-                                lean_calls::lean::parser::extra::IDENT.get().clone(),
+                                slean_grammar::lean_globals::lean::parser::extra::IDENT
+                                    .get()
+                                    .clone(),
                                 slean_parser::safe::entries::andthen(
-                                    lean_calls::lean::parser::term::DARROW.get().clone(),
+                                    slean_grammar::lean_globals::lean::parser::term::DARROW
+                                        .get()
+                                        .clone(),
                                     slean_parser::safe::entries::andthen(
                                         slean_parser::safe::entries::sep_by1(
                                             slean_parser::safe::entries::term_parser(Nat::small(0)),
@@ -306,7 +320,9 @@ pub fn command_grind_pattern_cnstrs() -> Parser {
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("where ")),
                     slean_grammar::extra::many1_indent(slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                        slean_grammar::lean_globals::lean::parser::extra::PP_LINE
+                            .get()
+                            .clone(),
                         command_grind_pattern_cnstr(),
                     )),
                 ),
@@ -335,7 +351,9 @@ pub fn command_grind_cnstr_is_value() -> Parser {
                         false,
                     ),
                     slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::IDENT.get().clone(),
+                        slean_grammar::lean_globals::lean::parser::extra::IDENT
+                            .get()
+                            .clone(),
                         slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
                             LString::new(";"),
                         )),
@@ -397,7 +415,9 @@ pub fn command_grind_cnstr_is_strict_value() -> Parser {
                         false,
                     ),
                     slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::IDENT.get().clone(),
+                        slean_grammar::lean_globals::lean::parser::extra::IDENT
+                            .get()
+                            .clone(),
                         slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
                             LString::new(";"),
                         )),
@@ -425,11 +445,15 @@ pub fn command_grind_cnstr_size_lt() -> Parser {
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::non_reserved_symbol(LString::new("size "), false),
                     slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::IDENT.get().clone(),
+                        slean_grammar::lean_globals::lean::parser::extra::IDENT
+                            .get()
+                            .clone(),
                         slean_parser::safe::entries::andthen(
                             slean_parser::safe::entries::symbol(LString::new(" < ")),
                             slean_parser::safe::entries::andthen(
-                                lean_calls::lean::parser::extra::NUM_LIT.get().clone(),
+                                slean_grammar::lean_globals::lean::parser::extra::NUM_LIT
+                                    .get()
+                                    .clone(),
                                 slean_grammar::extra::optional(
                                     slean_parser::safe::entries::symbol(LString::new(";")),
                                 ),
@@ -461,7 +485,9 @@ pub fn command_grind_cnstr_gen_lt() -> Parser {
                     slean_parser::safe::entries::andthen(
                         slean_parser::safe::entries::symbol(LString::new(" < ")),
                         slean_parser::safe::entries::andthen(
-                            lean_calls::lean::parser::extra::NUM_LIT.get().clone(),
+                            slean_grammar::lean_globals::lean::parser::extra::NUM_LIT
+                                .get()
+                                .clone(),
                             slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
                                 LString::new(";"),
                             )),
@@ -495,7 +521,9 @@ pub fn command_grind_cnstr_max_insts() -> Parser {
                     slean_parser::safe::entries::andthen(
                         slean_parser::safe::entries::symbol(LString::new(" < ")),
                         slean_parser::safe::entries::andthen(
-                            lean_calls::lean::parser::extra::NUM_LIT.get().clone(),
+                            slean_grammar::lean_globals::lean::parser::extra::NUM_LIT
+                                .get()
+                                .clone(),
                             slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
                                 LString::new(";"),
                             )),
@@ -523,7 +551,9 @@ pub fn command_grind_cnstr_not_def_eq() -> Parser {
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::IDENT.get().clone(),
+                        slean_grammar::lean_globals::lean::parser::extra::IDENT
+                            .get()
+                            .clone(),
                         slean_parser::safe::entries::symbol(LString::new(" =/= ")),
                     )),
                     slean_parser::safe::entries::andthen(
@@ -558,11 +588,15 @@ pub fn command_grind_cnstr_depth_lt() -> Parser {
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::non_reserved_symbol(LString::new("depth "), false),
                     slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::IDENT.get().clone(),
+                        slean_grammar::lean_globals::lean::parser::extra::IDENT
+                            .get()
+                            .clone(),
                         slean_parser::safe::entries::andthen(
                             slean_parser::safe::entries::symbol(LString::new(" < ")),
                             slean_parser::safe::entries::andthen(
-                                lean_calls::lean::parser::extra::NUM_LIT.get().clone(),
+                                slean_grammar::lean_globals::lean::parser::extra::NUM_LIT
+                                    .get()
+                                    .clone(),
                                 slean_grammar::extra::optional(
                                     slean_parser::safe::entries::symbol(LString::new(";")),
                                 ),
@@ -598,12 +632,16 @@ pub fn command_init_grind_norm() -> Parser {
                     slean_parser::safe::entries::symbol(LString::new("init_grind_norm ")),
                     slean_parser::safe::entries::andthen(
                         slean_grammar::extra::many(
-                            lean_calls::lean::parser::extra::IDENT.get().clone(),
+                            slean_grammar::lean_globals::lean::parser::extra::IDENT
+                                .get()
+                                .clone(),
                         ),
                         slean_parser::safe::entries::andthen(
                             slean_parser::safe::entries::symbol(LString::new("| ")),
                             slean_grammar::extra::many(
-                                lean_calls::lean::parser::extra::IDENT.get().clone(),
+                                slean_grammar::lean_globals::lean::parser::extra::IDENT
+                                    .get()
+                                    .clone(),
                             ),
                         ),
                     ),
@@ -629,7 +667,9 @@ pub fn command_grind_cnstr_def_eq() -> Parser {
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::IDENT.get().clone(),
+                        slean_grammar::lean_globals::lean::parser::extra::IDENT
+                            .get()
+                            .clone(),
                         slean_parser::safe::entries::symbol(LString::new(" =?= ")),
                     )),
                     slean_parser::safe::entries::andthen(

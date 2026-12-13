@@ -74,7 +74,11 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
     slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("letDecl")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("Term"), P::S("letDecl")]),
-        AliasValue::r#const(lean_calls::lean::parser::term::LET_DECL.get().clone()),
+        AliasValue::r#const(
+            crate::lean_globals::lean::parser::term::LET_DECL
+                .get()
+                .clone(),
+        ),
         lean_types::Option::some(name(&[
             P::S("Lean"),
             P::S("Parser"),
@@ -103,7 +107,11 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             P::S("Term"),
             P::S("letConfig"),
         ]),
-        AliasValue::r#const(lean_calls::lean::parser::term::LET_CONFIG.get().clone()),
+        AliasValue::r#const(
+            crate::lean_globals::lean::parser::term::LET_CONFIG
+                .get()
+                .clone(),
+        ),
         lean_types::Option::some(name(&[
             P::S("Lean"),
             P::S("Parser"),
@@ -132,7 +140,11 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             P::S("Term"),
             P::S("sufficesDecl"),
         ]),
-        AliasValue::r#const(lean_calls::lean::parser::term::SUFFICES_DECL.get().clone()),
+        AliasValue::r#const(
+            crate::lean_globals::lean::parser::term::SUFFICES_DECL
+                .get()
+                .clone(),
+        ),
         lean_types::Option::some(name(&[
             P::S("Lean"),
             P::S("Parser"),
@@ -161,7 +173,11 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             P::S("Term"),
             P::S("letRecDecls"),
         ]),
-        AliasValue::r#const(lean_calls::lean::parser::term::LET_REC_DECLS.get().clone()),
+        AliasValue::r#const(
+            crate::lean_globals::lean::parser::term::LET_REC_DECLS
+                .get()
+                .clone(),
+        ),
         lean_types::Option::some(name(&[
             P::S("Lean"),
             P::S("Parser"),
@@ -185,7 +201,11 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
     slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("hole")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("Term"), P::S("hole")]),
-        AliasValue::r#const(lean_calls::lean::parser::term::basic::HOLE.get().clone()),
+        AliasValue::r#const(
+            crate::lean_globals::lean::parser::term::basic::HOLE
+                .get()
+                .clone(),
+        ),
         lean_types::Option::some(name(&[
             P::S("Lean"),
             P::S("Parser"),
@@ -215,7 +235,7 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             P::S("syntheticHole"),
         ]),
         AliasValue::r#const(
-            lean_calls::lean::parser::term::basic::SYNTHETIC_HOLE
+            crate::lean_globals::lean::parser::term::basic::SYNTHETIC_HOLE
                 .get()
                 .clone(),
         ),
@@ -247,7 +267,11 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             P::S("Term"),
             P::S("matchDiscr"),
         ]),
-        AliasValue::r#const(lean_calls::lean::parser::term::MATCH_DISCR.get().clone()),
+        AliasValue::r#const(
+            crate::lean_globals::lean::parser::term::MATCH_DISCR
+                .get()
+                .clone(),
+        ),
         lean_types::Option::some(name(&[
             P::S("Lean"),
             P::S("Parser"),
@@ -305,7 +329,11 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
     slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("attrKind")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("Term"), P::S("attrKind")]),
-        AliasValue::r#const(lean_calls::lean::parser::term::ATTR_KIND.get().clone()),
+        AliasValue::r#const(
+            crate::lean_globals::lean::parser::term::ATTR_KIND
+                .get()
+                .clone(),
+        ),
         lean_types::Option::some(name(&[
             P::S("Lean"),
             P::S("Parser"),
@@ -392,7 +420,11 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             P::S("Term"),
             P::S("optConfig"),
         ]),
-        AliasValue::r#const(lean_calls::lean::parser::term::OPT_CONFIG.get().clone()),
+        AliasValue::r#const(
+            crate::lean_globals::lean::parser::term::OPT_CONFIG
+                .get()
+                .clone(),
+        ),
         lean_types::Option::some(name(&[
             P::S("Lean"),
             P::S("Parser"),

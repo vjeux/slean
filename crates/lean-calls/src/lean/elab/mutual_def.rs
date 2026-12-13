@@ -5,23 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn command_elab_mutual_def(m: &mut lean_types::monad::CommandM<'_>, ds0: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_elabMutualDef"(ds0, m..2);
 }
-lean_obj::global! {
-    /// `Lean.Elab.Term.linter.unusedSectionVars`
-    pub static UNUSED_SECTION_VARS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Term_linter_unusedSectionVars";
-    /// `Lean.Elab.Term.warn.redundantExpose`
-    pub static REDUNDANT_EXPOSE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Term_warn_redundantExpose";
-    /// `Lean.Elab.Term.deprecated.oldSectionVars`
-    pub static OLD_SECTION_VARS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Term_deprecated_oldSectionVars";
-    /// `Lean.Elab.instInhabitedDefViewElabHeader.default`
-    pub static DEFAULT: lean_types::lean::elab::mutual_def::DefViewElabHeader = "l_Lean_Elab_instInhabitedDefViewElabHeader_default";
-    /// `Lean.Elab.Term.warn.classDefReducibility`
-    pub static CLASS_DEF_REDUCIBILITY: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Term_warn_classDefReducibility";
-    /// `Lean.Elab.Term.instTypeNameAsyncBodyInfo`
-    pub static INST_TYPE_NAME_ASYNC_BODY_INFO: lean_types::init::dynamic::TypeName<lean_types::lean::elab::mutual_def::AsyncBodyInfo> = "l_Lean_Elab_Term_instTypeNameAsyncBodyInfo";
-    /// `Lean.Elab.instInhabitedDefViewElabHeader`
-    pub static INST_INHABITED_DEF_VIEW_ELAB_HEADER: lean_types::init::prelude::Inhabited<lean_types::lean::elab::mutual_def::DefViewElabHeader> = "l_Lean_Elab_instInhabitedDefViewElabHeader";
-    /// `Lean.Elab.Term.warn.exposeOnPrivate`
-    pub static EXPOSE_ON_PRIVATE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Term_warn_exposeOnPrivate";
-    /// `Lean.Elab.Term.debug.proofAsSorry`
-    pub static PROOF_AS_SORRY: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Term_debug_proofAsSorry";
-}

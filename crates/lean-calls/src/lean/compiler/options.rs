@@ -3,6 +3,4 @@
 lean_obj::global! {
     /// `Lean.Compiler.compiler.postponeCompile`
     pub static POSTPONE_COMPILE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Compiler_compiler_postponeCompile";
-    /// `Lean.Compiler.compiler.inLeanIR`
-    pub static IN_LEAN_IR: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Compiler_compiler_inLeanIR";
 }

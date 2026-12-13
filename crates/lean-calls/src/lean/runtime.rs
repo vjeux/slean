@@ -14,17 +14,3 @@ lean_obj::import! {
     #[slot]
     pub fn max_small_nat_fn(a0: lean_obj::Obj) -> lean_obj::Nat = "lean_max_small_nat";
 }
-lean_obj::global! {
-    /// `Lean.usizeSize`
-    pub static USIZE_SIZE: lean_obj::Nat = "l_Lean_usizeSize";
-    /// `Lean.maxCtorTag`
-    pub static MAX_CTOR_TAG: lean_obj::Nat = "l_Lean_maxCtorTag";
-    /// `Lean.maxCtorScalarsSize`
-    pub static MAX_CTOR_SCALARS_SIZE: lean_obj::Nat = "l_Lean_maxCtorScalarsSize";
-    /// `Lean.closureMaxArgs`
-    pub static CLOSURE_MAX_ARGS: lean_obj::Nat = "l_Lean_closureMaxArgs";
-    /// `Lean.maxCtorNumObjs`
-    pub static MAX_CTOR_NUM_OBJS: lean_obj::Nat = "l_Lean_maxCtorNumObjs";
-    /// `Lean.maxSmallNat`
-    pub static MAX_SMALL_NAT: lean_obj::Nat = "l_Lean_maxSmallNat";
-}

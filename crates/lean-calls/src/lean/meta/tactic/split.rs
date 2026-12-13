@@ -11,7 +11,3 @@ lean_obj::import! {
     #[slot]
     pub fn simp_match_target(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_Meta_Split_simpMatchTarget"(mvar_id0, m..4);
 }
-lean_obj::global! {
-    /// `Lean.Meta.Split.discrGenExId`
-    pub static DISCR_GEN_EX_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_Meta_Split_discrGenExId";
-}

@@ -5,9 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn of_position(text0: &lean_types::lean::data::position::FileMap, pos1: lean_types::lean::data::position::Position) -> lean_types::init::prelude::PosRaw = "l_Lean_FileMap_ofPosition";
 }
-lean_obj::global! {
-    /// `Lean.instInhabitedFileMap.default`
-    pub static INST_INHABITED_FILE_MAP_DEFAULT: lean_types::lean::data::position::FileMap = "l_Lean_instInhabitedFileMap_default";
-    /// `Lean.instInhabitedFileMap`
-    pub static INST_INHABITED_FILE_MAP: lean_types::init::prelude::Inhabited<lean_types::lean::data::position::FileMap> = "l_Lean_instInhabitedFileMap";
-}

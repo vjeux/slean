@@ -14,7 +14,3 @@ lean_obj::import! {
     #[slot]
     pub fn get_module_package_by_idx_q(env0: &lean_types::lean::environment::LeanEnvironment, idx1: &lean_obj::Nat) -> lean_types::Option<lean_obj::LString> = "l_Lean_Environment_getModulePackageByIdx_x3f";
 }
-lean_obj::global! {
-    /// `_private.Lean.Compiler.ModPkgExt.0.Lean.modPkgExt`
-    pub static MOD_PKG_EXT: lean_obj::Obj = "l___private_Lean_Compiler_ModPkgExt_0__Lean_modPkgExt";
-}

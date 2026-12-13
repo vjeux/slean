@@ -6,9 +6,3 @@ lean_obj::import! {
     #[slot]
     pub fn add_builtin_incremental_elab(decl0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Elab_addBuiltinIncrementalElab";
 }
-lean_obj::global! {
-    /// `Lean.Elab.builtinIncrementalElabs`
-    pub static BUILTIN_INCREMENTAL_ELABS: lean_obj::Obj = "l_Lean_Elab_builtinIncrementalElabs";
-    /// `Lean.Elab.incrementalAttr`
-    pub static INCREMENTAL_ATTR: lean_types::lean::attributes::TagAttribute = "l_Lean_Elab_incrementalAttr";
-}

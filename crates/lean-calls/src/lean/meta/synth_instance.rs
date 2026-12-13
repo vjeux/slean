@@ -5,13 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn get_max_heartbeats(opts0: &lean_types::lean::data::options::Options) -> lean_obj::Nat = "l_Lean_Meta_SynthInstance_getMaxHeartbeats";
 }
-lean_obj::global! {
-    /// `Lean.Meta.synthInstance.maxSize`
-    pub static MAX_SIZE: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Meta_synthInstance_maxSize";
-    /// `Lean.Meta.debug.synthInstance.checkCacheHits`
-    pub static CHECK_CACHE_HITS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_debug_synthInstance_checkCacheHits";
-    /// `Lean.Meta.synthInstance.maxHeartbeats`
-    pub static MAX_HEARTBEATS: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Meta_synthInstance_maxHeartbeats";
-    /// `Lean.Meta.backward.synthInstance.canonInstances`
-    pub static CANON_INSTANCES: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_synthInstance_canonInstances";
-}

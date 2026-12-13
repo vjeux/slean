@@ -9,16 +9,6 @@ lean_obj::import! {
     pub fn collect_imports(header_stx0: lean_types::init::prelude::TSyntax) -> lean_obj::LArray<lean_types::lean::data::lsp::internal::ImportInfo> = "l_Lean_Server_collectImports";
 }
 lean_obj::global! {
-    /// `Lean.Lsp.RefInfo.empty`
-    pub static REF_INFO_EMPTY: lean_types::lean::data::lsp::internal::RefInfo = "l_Lean_Lsp_RefInfo_empty";
-    /// `Lean.Server.instInhabitedModuleImport`
-    pub static INST_INHABITED_MODULE_IMPORT: lean_types::init::prelude::Inhabited<lean_types::lean::server::references::ModuleImport> = "l_Lean_Server_instInhabitedModuleImport";
-    /// `Lean.Server.instFromJsonIlean`
-    pub static INST_FROM_JSON_ILEAN: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::references::Ilean> = "l_Lean_Server_instFromJsonIlean";
-    /// `Lean.Server.RefInfo.empty`
-    pub static REF_INFO_EMPTY_: lean_types::lean::server::references::RefInfo = "l_Lean_Server_RefInfo_empty";
-    /// `Lean.Server.instInhabitedModuleImport.default`
-    pub static INST_INHABITED_MODULE_IMPORT_DEFAULT: lean_types::lean::server::references::ModuleImport = "l_Lean_Server_instInhabitedModuleImport_default";
     /// `Lean.Server.instToJsonIlean`
     pub static INST_TO_JSON_ILEAN: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::references::Ilean> = "l_Lean_Server_instToJsonIlean";
 }

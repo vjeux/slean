@@ -14,7 +14,3 @@ lean_obj::import! {
     #[slot]
     pub fn get_profiler(o0: lean_types::lean::data::options::Options) -> bool = "lean_get_profiler";
 }
-lean_obj::global! {
-    /// `Lean.profiler`
-    pub static PROFILER: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_profiler";
-}

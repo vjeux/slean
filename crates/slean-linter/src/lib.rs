@@ -32,6 +32,10 @@ pub mod env_linter_frontend;
 #[path = "gen/exports.rs"]
 pub mod exports;
 slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-linter.rs";);
+#[cfg(not(slean_non_default_abi))]
+#[path = "gen/lean_globals.rs"]
+pub mod lean_globals;
+slean_version::abi_non_default_leaf_mod!(pub mod lean_globals = "lean_globals/slean-linter.rs";);
 pub mod extra_startup;
 pub mod global_attribute_in;
 pub mod info_util;

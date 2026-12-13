@@ -17,6 +17,4 @@ lean_obj::import! {
 lean_obj::global! {
     /// `Lean.Meta.Tactic.Cbv.cbv.warning`
     pub static WARNING: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Tactic_Cbv_cbv_warning";
-    /// `Lean.Meta.Tactic.Cbv.cbv.maxSteps`
-    pub static MAX_STEPS: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Meta_Tactic_Cbv_cbv_maxSteps";
 }

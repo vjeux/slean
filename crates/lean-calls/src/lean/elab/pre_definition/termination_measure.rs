@@ -11,7 +11,3 @@ lean_obj::import! {
     #[slot]
     pub fn structural_arg(m: &mut lean_types::monad::MetaM<'_>, measure0: lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l_Lean_Elab_TerminationMeasure_structuralArg"(measure0, m..4);
 }
-lean_obj::global! {
-    /// `Lean.Elab.instInhabitedTerminationMeasure`
-    pub static INST_INHABITED_TERMINATION_MEASURE: lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure> = "l_Lean_Elab_instInhabitedTerminationMeasure";
-}

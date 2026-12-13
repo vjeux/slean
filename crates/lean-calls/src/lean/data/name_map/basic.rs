@@ -8,9 +8,3 @@ lean_obj::import! {
     #[slot]
     pub fn name_map_insert<T0: lean_obj::Value>(m1: lean_obj::Obj, n2: lean_types::init::prelude::Name, a3: T0) -> lean_types::lean_std::data::tree_map::basic::TreeMap<lean_types::init::prelude::Name, T0> = "l_Lean_NameMap_insert"(_, m1, n2, a3);
 }
-lean_obj::global! {
-    /// `Lean.NameSet.empty`
-    pub static NAME_SET_EMPTY: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> = "l_Lean_NameSet_empty";
-    /// `Lean.NameSet.instInhabited`
-    pub static NAME_SET_INST_INHABITED: lean_types::init::prelude::Inhabited<lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>> = "l_Lean_NameSet_instInhabited";
-}

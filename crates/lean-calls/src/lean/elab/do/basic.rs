@@ -21,14 +21,8 @@ lean_obj::import! {
     pub fn mk_monad_app(m: &mut lean_types::monad::DoElabM<'_>, result_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Do_mkMonadApp"(result_type0, m..7);
 }
 lean_obj::global! {
-    /// `Lean.Elab.Do.instToMessageDataMutVar`
-    pub static INST_TO_MESSAGE_DATA_MUT_VAR: lean_types::lean::message::ToMessageData<lean_types::lean::elab::r#do::basic::MutVar> = "l_Lean_Elab_Do_instToMessageDataMutVar";
     /// `Lean.Elab.Do.doElemElabAttribute`
     pub static DO_ELEM_ELAB_ATTRIBUTE: lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj> = "l_Lean_Elab_Do_doElemElabAttribute";
-    /// `Lean.Elab.Do.instInhabitedMutVar.default`
-    pub static INST_INHABITED_MUT_VAR_DEFAULT: lean_types::lean::elab::r#do::basic::MutVar = "l_Lean_Elab_Do_instInhabitedMutVar_default";
-    /// `Lean.Elab.Do.DoOps.default`
-    pub static DO_OPS_DEFAULT: lean_types::lean::elab::r#do::basic::DoOps = "l_Lean_Elab_Do_DoOps_default";
     /// `Lean.Elab.Do.experimental.intrinsic`
     pub static INTRINSIC: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Do_experimental_intrinsic";
 }

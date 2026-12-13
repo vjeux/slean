@@ -6,14 +6,6 @@ lean_obj::import! {
     pub fn of_message(a0: &lean_types::lean::data::json_rpc::Message) -> u8 = "l_Lean_JsonRpc_MessageKind_ofMessage";
 }
 lean_obj::global! {
-    /// `Lean.JsonRpc.instFromJsonMessage`
-    pub static INST_FROM_JSON_MESSAGE: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::json_rpc::Message> = "l_Lean_JsonRpc_instFromJsonMessage";
-    /// `Lean.JsonRpc.instBEqRequestID`
-    pub static INST_B_EQ_REQUEST_ID: lean_types::init::prelude::BEq<lean_types::lean::data::json_rpc::RequestID> = "l_Lean_JsonRpc_instBEqRequestID";
-    /// `Lean.JsonRpc.instInhabitedMessage`
-    pub static INST_INHABITED_MESSAGE: lean_types::init::prelude::Inhabited<lean_types::lean::data::json_rpc::Message> = "l_Lean_JsonRpc_instInhabitedMessage";
     /// `Lean.JsonRpc.instToJsonMessage`
     pub static INST_TO_JSON_MESSAGE: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::json_rpc::Message> = "l_Lean_JsonRpc_instToJsonMessage";
-    /// `Lean.JsonRpc.instHashableRequestID`
-    pub static INST_HASHABLE_REQUEST_ID: lean_types::init::prelude::Hashable<lean_types::lean::data::json_rpc::RequestID> = "l_Lean_JsonRpc_instHashableRequestID";
 }

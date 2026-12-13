@@ -17,7 +17,3 @@ lean_obj::import! {
     #[slot]
     pub fn unfold_reducible(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_unfoldReducible"(e0, m..4);
 }
-lean_obj::global! {
-    /// `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.symExtensionsRef`
-    pub static SYM_EXTENSIONS_REF: lean_obj::Obj = "l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_symExtensionsRef";
-}

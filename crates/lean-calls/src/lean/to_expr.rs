@@ -12,34 +12,8 @@ lean_obj::import! {
     pub fn inst_to_expr_int_mk_nat(n0: lean_obj::Nat) -> lean_types::lean::expr::Expr = "l_Lean_instToExprInt_mkNat";
 }
 lean_obj::global! {
-    /// `Lean.instToExprBool`
-    pub static INST_TO_EXPR_BOOL: lean_types::lean::to_expr::ToExpr<lean_types::Boxed<bool>> = "l_Lean_instToExprBool";
-    /// `Lean.instToExprUInt8`
-    pub static INST_TO_EXPR_U_INT8: lean_types::lean::to_expr::ToExpr<lean_types::Boxed<u8>> = "l_Lean_instToExprUInt8";
-    /// `Lean.instToExprString`
-    pub static INST_TO_EXPR_STRING: lean_types::lean::to_expr::ToExpr<lean_obj::LString> = "l_Lean_instToExprString";
-    /// `Lean.instToExprInt8`
-    pub static INST_TO_EXPR_INT8: lean_types::lean::to_expr::ToExpr<lean_types::Boxed<u8>> = "l_Lean_instToExprInt8";
-    /// `Lean.instToExprUInt64`
-    pub static INST_TO_EXPR_U_INT64: lean_types::lean::to_expr::ToExpr<lean_types::Boxed<u64>> = "l_Lean_instToExprUInt64";
-    /// `Lean.instToExprChar`
-    pub static INST_TO_EXPR_CHAR: lean_types::lean::to_expr::ToExpr<lean_types::Boxed<u32>> = "l_Lean_instToExprChar";
     /// `Lean.instToExprName`
     pub static INST_TO_EXPR_NAME: lean_types::lean::to_expr::ToExpr<lean_types::init::prelude::Name> = "l_Lean_instToExprName";
     /// `Lean.instToExprPreresolved`
     pub static INST_TO_EXPR_PRERESOLVED: lean_types::lean::to_expr::ToExpr<lean_types::init::prelude::Preresolved> = "l_Lean_instToExprPreresolved";
-    /// `Lean.instToExprInt64`
-    pub static INST_TO_EXPR_INT64: lean_types::lean::to_expr::ToExpr<lean_types::Boxed<u64>> = "l_Lean_instToExprInt64";
-    /// `Lean.instToExprNat`
-    pub static INST_TO_EXPR_NAT: lean_types::lean::to_expr::ToExpr<lean_obj::Nat> = "l_Lean_instToExprNat";
-    /// `Lean.instToExprInt`
-    pub static INST_TO_EXPR_INT: lean_types::lean::to_expr::ToExpr<lean_obj::Int> = "l_Lean_instToExprInt";
-    /// `Lean.instToExprInt32`
-    pub static INST_TO_EXPR_INT32: lean_types::lean::to_expr::ToExpr<lean_types::Boxed<u32>> = "l_Lean_instToExprInt32";
-    /// `Lean.instToExprInt16`
-    pub static INST_TO_EXPR_INT16: lean_types::lean::to_expr::ToExpr<lean_types::Boxed<u16>> = "l_Lean_instToExprInt16";
-    /// `Lean.instToExprUInt16`
-    pub static INST_TO_EXPR_U_INT16: lean_types::lean::to_expr::ToExpr<lean_types::Boxed<u16>> = "l_Lean_instToExprUInt16";
-    /// `Lean.instToExprUInt32`
-    pub static INST_TO_EXPR_U_INT32: lean_types::lean::to_expr::ToExpr<lean_types::Boxed<u32>> = "l_Lean_instToExprUInt32";
 }

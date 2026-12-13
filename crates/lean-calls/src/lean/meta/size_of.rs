@@ -5,9 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn mk_size_of_instances(m: &mut lean_types::monad::MetaM<'_>, type_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkSizeOfInstances"(type_name0, m..4);
 }
-lean_obj::global! {
-    /// `Lean.Meta.genSizeOf`
-    pub static GEN_SIZE_OF: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_genSizeOf";
-    /// `Lean.Meta.genSizeOfSpec`
-    pub static GEN_SIZE_OF_SPEC: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_genSizeOfSpec";
-}

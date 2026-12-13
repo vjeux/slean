@@ -5,7 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn is_extern(env0: lean_types::lean::environment::LeanEnvironment, r_fn1: lean_types::init::prelude::Name) -> bool = "l_Lean_isExtern";
 }
-lean_obj::global! {
-    /// `Lean.externAttr`
-    pub static EXTERN_ATTR: lean_types::lean::attributes::ParametricAttribute<lean_types::lean::compiler::extern_attr::ExternAttrData> = "l_Lean_externAttr";
-}

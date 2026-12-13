@@ -5,7 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn collect_above_threshold<T0: lean_obj::Value>(inst1: &lean_types::init::prelude::BEq<T0>, inst2: &lean_types::init::prelude::Hashable<T0>, counters3: &lean_obj::Obj, threshold4: lean_obj::Nat, p5: lean_obj::Obj, lt6: lean_obj::Obj) -> lean_obj::LArray<lean_types::Prod<T0, lean_obj::Nat>> = "l_Lean_Meta_collectAboveThreshold"(_, inst1, inst2, counters3, threshold4, p5, lt6);
 }
-lean_obj::global! {
-    /// `Lean.Meta.instInhabitedDiagSummary.default`
-    pub static DEFAULT: lean_types::lean::meta::diagnostics::DiagSummary = "l_Lean_Meta_instInhabitedDiagSummary_default";
-}

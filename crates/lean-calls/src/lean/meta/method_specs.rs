@@ -8,8 +8,6 @@ lean_obj::import! {
 lean_obj::global! {
     /// `_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr`
     pub static METHOD_SPECS_ATTR: lean_types::lean::attributes::ParametricAttribute<lean_types::lean::meta::method_specs::MethodSpecsAttrData> = "l___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsAttr";
-    /// `_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsSimpExtension`
-    pub static METHOD_SPECS_SIMP_EXTENSION: lean_obj::Obj = "l___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsSimpExtension";
     /// `Lean.instInhabitedMethodSpecsAttrData`
     pub static INST_INHABITED_METHOD_SPECS_ATTR_DATA: lean_types::init::prelude::Inhabited<lean_types::lean::meta::method_specs::MethodSpecsAttrData> = "l_Lean_instInhabitedMethodSpecsAttrData";
 }

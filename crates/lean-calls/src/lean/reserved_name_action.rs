@@ -5,7 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn register_reserved_name_action(act0: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_registerReservedNameAction";
 }
-lean_obj::global! {
-    /// `_private.Lean.ReservedNameAction.0.Lean.reservedNameActionsRef`
-    pub static RESERVED_NAME_ACTIONS_REF: lean_obj::Obj = "l___private_Lean_ReservedNameAction_0__Lean_reservedNameActionsRef";
-}

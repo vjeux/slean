@@ -14,10 +14,6 @@ lean_obj::import! {
     #[slot]
     pub fn elab_binders<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, binders1: lean_obj::LArray<lean_types::init::prelude::Syntax>, k2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabBinders"(_, binders1, k2, m..6);
 }
-lean_obj::global! {
-    /// `Lean.Elab.Term.checkBinderAnnotations`
-    pub static CHECK_BINDER_ANNOTATIONS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Term_checkBinderAnnotations";
-}
 // From calls-aux.txt, checked against the IR:
 lean_obj::import! {
     /// `Lean.Elab.Term.mkFreshIdent._at_._private.Lean.Elab.Binders.0.Lean.Elab.Term.expandBinderIdent.spec_0` (calls-aux.txt)

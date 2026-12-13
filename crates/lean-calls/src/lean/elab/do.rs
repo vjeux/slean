@@ -2,4 +2,3 @@
 pub mod basic;
 pub mod infer_control_info;
 pub mod legacy;
-pub mod switch;

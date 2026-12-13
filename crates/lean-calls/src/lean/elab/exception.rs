@@ -16,12 +16,6 @@ lean_obj::global! {
     pub static ABORT_COMMAND_EXCEPTION_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_Elab_abortCommandExceptionId";
     /// `Lean.Elab.abortTermExceptionId`
     pub static ABORT_TERM_EXCEPTION_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_Elab_abortTermExceptionId";
-    /// `Lean.Elab.postponeExceptionId`
-    pub static POSTPONE_EXCEPTION_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_Elab_postponeExceptionId";
-    /// `Lean.Elab.autoBoundImplicitExceptionId`
-    pub static AUTO_BOUND_IMPLICIT_EXCEPTION_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_Elab_autoBoundImplicitExceptionId";
     /// `Lean.Elab.unsupportedSyntaxExceptionId`
     pub static UNSUPPORTED_SYNTAX_EXCEPTION_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_Elab_unsupportedSyntaxExceptionId";
-    /// `Lean.Elab.abortTacticExceptionId`
-    pub static ABORT_TACTIC_EXCEPTION_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_Elab_abortTacticExceptionId";
 }

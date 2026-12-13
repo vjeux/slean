@@ -32,27 +32,3 @@ lean_obj::import! {
     #[slot]
     pub fn add_simproc_builtin_attr(decl_name0: lean_types::init::prelude::Name, post1: bool, proc2: lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Simp_addSimprocBuiltinAttr";
 }
-lean_obj::global! {
-    /// `Lean.Meta.Simp.instInhabitedSimprocDeclExtState`
-    pub static INST_INHABITED_SIMPROC_DECL_EXT_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simproc::SimprocDeclExtState> = "l_Lean_Meta_Simp_instInhabitedSimprocDeclExtState";
-    /// `Lean.Meta.Simp.instInhabitedSimprocDeclExtState.default`
-    pub static INST_INHABITED_SIMPROC_DECL_EXT_STATE_DEFAULT: lean_types::lean::meta::tactic::simp::simproc::SimprocDeclExtState = "l_Lean_Meta_Simp_instInhabitedSimprocDeclExtState_default";
-    /// `Lean.Meta.Simp.simprocs`
-    pub static SIMPROCS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Simp_simprocs";
-    /// `Lean.Meta.Simp.builtinSimprocsRef`
-    pub static BUILTIN_SIMPROCS_REF: lean_obj::Obj = "l_Lean_Meta_Simp_builtinSimprocsRef";
-    /// `Lean.Meta.Simp.instBEqSimprocEntry`
-    pub static INST_B_EQ_SIMPROC_ENTRY: lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::simp::types::SimprocEntry> = "l_Lean_Meta_Simp_instBEqSimprocEntry";
-    /// `Lean.Meta.Simp.builtinSimprocDeclsRef`
-    pub static BUILTIN_SIMPROC_DECLS_REF: lean_obj::Obj = "l_Lean_Meta_Simp_builtinSimprocDeclsRef";
-    /// `Lean.Meta.Simp.simprocExtensionMapRef`
-    pub static SIMPROC_EXTENSION_MAP_REF: lean_obj::Obj = "l_Lean_Meta_Simp_simprocExtensionMapRef";
-    /// `Lean.Meta.Simp.simprocSEvalExtension`
-    pub static SIMPROC_S_EVAL_EXTENSION: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs> = "l_Lean_Meta_Simp_simprocSEvalExtension";
-    /// `Lean.Meta.Simp.builtinSEvalprocsRef`
-    pub static BUILTIN_S_EVALPROCS_REF: lean_obj::Obj = "l_Lean_Meta_Simp_builtinSEvalprocsRef";
-    /// `Lean.Meta.Simp.simprocDeclExt`
-    pub static SIMPROC_DECL_EXT: lean_types::lean::environment::PersistentEnvExtension<lean_types::lean::meta::tactic::simp::simproc::SimprocDecl, lean_types::lean::meta::tactic::simp::simproc::SimprocDecl, lean_types::lean::meta::tactic::simp::simproc::SimprocDeclExtState> = "l_Lean_Meta_Simp_simprocDeclExt";
-    /// `Lean.Meta.Simp.simprocExtension`
-    pub static SIMPROC_EXTENSION: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs> = "l_Lean_Meta_Simp_simprocExtension";
-}

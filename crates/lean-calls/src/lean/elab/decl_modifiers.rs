@@ -6,12 +6,6 @@ lean_obj::import! {
     pub fn visibility_is_inferred_public(env0: &lean_types::lean::environment::LeanEnvironment, v1: u8) -> bool = "l_Lean_Elab_Visibility_isInferredPublic";
 }
 lean_obj::global! {
-    /// `Lean.Elab.instInhabitedModifiers.default`
-    pub static INST_INHABITED_MODIFIERS_DEFAULT: lean_types::lean::elab::decl_modifiers::Modifiers = "l_Lean_Elab_instInhabitedModifiers_default";
-    /// `Lean.Elab.instToFormatModifiers`
-    pub static INST_TO_FORMAT_MODIFIERS: lean_types::init::data::format::basic::ToFormat<lean_types::lean::elab::decl_modifiers::Modifiers> = "l_Lean_Elab_instToFormatModifiers";
-    /// `Lean.linter.redundantVisibility`
-    pub static REDUNDANT_VISIBILITY: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_linter_redundantVisibility";
     /// `Lean.Elab.instInhabitedModifiers`
     pub static INST_INHABITED_MODIFIERS: lean_types::init::prelude::Inhabited<lean_types::lean::elab::decl_modifiers::Modifiers> = "l_Lean_Elab_instInhabitedModifiers";
 }
