@@ -73,6 +73,7 @@ fn make_sides(
                 id: KeyBuilder::new("slean-side")
                     .hash(sl.id)
                     .hash(ctx.reference_id)
+                    .u64(corpus::TEST_BIN_LAYOUT)
                     .finish(),
                 is_slean: true,
             })

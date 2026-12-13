@@ -278,6 +278,15 @@ mod tests {
         let extra = crate::corpus::item_slean_env("tests/lake/tests/precompileLink");
         assert_eq!(extra, &[("SLEAN_PRECOMPILE_CLANG", "1")]);
         assert!(crate::corpus::item_slean_env("tests/elab/1234.lean").is_empty());
+        // spec 040 FR53: the items asserting `.olean` files also get SLEAN_OLEAN=1.
+        assert_eq!(
+            crate::corpus::item_slean_env("tests/lake/tests/copyDep"),
+            &[("SLEAN_PRECOMPILE_CLANG", "1"), ("SLEAN_OLEAN", "1")]
+        );
+        assert_eq!(
+            crate::corpus::item_slean_env("tests/pkg/rebuild"),
+            &[("SLEAN_OLEAN", "1")]
+        );
         let spec = sl.apply_with(crate::process::Spec::new(&bin, &dir), extra);
         let own: Vec<_> = spec
             .env
