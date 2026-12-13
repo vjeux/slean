@@ -415,20 +415,29 @@ enum Wrap {
     AsU8,
 }
 
-/// Wraps the byte ranges `(start, end, wrap)` of `file`'s text, last first.
-fn wrap(file: &Path, mut edits: Vec<(usize, usize, Wrap)>) -> Result<(), String> {
+/// Wraps the byte ranges `(start, end, wrap)` of `file`'s text, last first. Returns the conversions
+/// simplified to a constructor (new text, original text), which a revert restores by text.
+fn wrap(
+    file: &Path,
+    mut edits: Vec<(usize, usize, Wrap)>,
+) -> Result<Vec<(String, String)>, String> {
     let mut text = std::fs::read_to_string(file).map_err(|e| e.to_string())?;
     edits.sort_by(|a, b| b.0.cmp(&a.0));
     edits.dedup_by_key(|e| e.0);
+    let mut simplified = vec![];
     for (s, e, w) in edits {
         let arg = text[s..e].to_string();
         let new = match w {
             Wrap::FromRepr(p) => simplified_from_repr(&p, &arg),
             Wrap::AsU8 => format!("({arg} as u8)"),
         };
+        if !new.contains("::from_repr(") && !new.ends_with(" as u8)") {
+            simplified.push((new.clone(), arg));
+        }
         text.replace_range(s..e, &new);
     }
-    std::fs::write(file, text).map_err(|e| e.to_string())
+    std::fs::write(file, text).map_err(|e| e.to_string())?;
+    Ok(simplified)
 }
 
 /// `<p>::from_repr(<arg>)`, or the constructor itself when `arg` is one of the enum's own
@@ -448,7 +457,11 @@ pub fn simplified_from_repr(p: &str, arg: &str) -> String {
 
 /// Undoes the `<enum>::from_repr(…)` conversions inside the argument list of the call through
 /// `r.to` (before `r` itself is reverted: lean-calls takes the index again).
-fn unwrap_in(r: &Rewrite, enums: &BTreeMap<String, String>) -> Result<(), String> {
+fn unwrap_in(
+    r: &Rewrite,
+    enums: &BTreeMap<String, String>,
+    simplified: &[(PathBuf, String, String)],
+) -> Result<(), String> {
     let mut text = std::fs::read_to_string(&r.file).map_err(|e| e.to_string())?;
     let Some((open, mut close)) = call_extent(&text, r.line, &r.to) else {
         return Ok(());
@@ -473,6 +486,20 @@ fn unwrap_in(r: &Rewrite, enums: &BTreeMap<String, String>) -> Result<(), String
         text.replace_range(p..=inner_close, &inner);
         close -= inner_close + 1 - p - inner.len();
         at = p + inner.len();
+    }
+    // A conversion simplified to a constructor (`MetavarKind::Natural`) has no `from_repr` to
+    // undo: inside the reverted call (lean-calls takes indices, so an enum constructor there came
+    // from a conversion) its original text comes back.
+    for (f, new, orig) in simplified.iter().filter(|(f, _, _)| *f == r.file) {
+        let _ = f;
+        // The original contains the new text (`X::C as u8` holds `X::C`): search on after each one.
+        let mut from = open;
+        while let Some(p) = text[from..close].find(new.as_str()) {
+            let at = from + p;
+            text.replace_range(at..at + new.len(), orig);
+            close = close + orig.len() - new.len();
+            from = at + orig.len();
+        }
     }
     std::fs::write(&r.file, text).map_err(|e| e.to_string())
 }
@@ -825,6 +852,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let mut kept: Vec<Rewrite> = all.clone();
     let mut wrapped = 0usize;
+    let mut simplified: Vec<(PathBuf, String, String)> = vec![];
     let enums = repr_enums(&root);
     // Whether a span holds a rewritten call (its value is the call's result).
     let covers = |kept: &[Rewrite], f: &Path, s: usize, e: usize| {
@@ -873,7 +901,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if !edits.is_empty() {
             for (f, es) in edits {
                 wrapped += es.len();
-                wrap(&f, es)?;
+                for (new, orig) in wrap(&f, es)? {
+                    simplified.push((f.clone(), new, orig));
+                }
             }
             continue;
         }
@@ -924,7 +954,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             ));
         }
         for r in &bad {
-            unwrap_in(r, &enums)?;
+            unwrap_in(r, &enums, &simplified)?;
             apply(r, true)?;
         }
     }
@@ -1110,13 +1140,31 @@ mod tests {
         ]
         .into_iter()
         .collect();
-        unwrap_in(&r, &enums).unwrap();
+        unwrap_in(&r, &enums, &[]).unwrap();
         apply(&r, true).unwrap();
         assert_eq!(
             std::fs::read_to_string(&f).unwrap(),
             format!(
                 "let r = lean_calls::lean::a::run(m, pu, g(ph as u8));\nlet s = h({p}::from_repr(pu));\n"
             )
+        );
+        // A conversion simplified to a constructor gets its original text back (which holds
+        // the new text) inside the reverted call only, without looping on it.
+        std::fs::write(
+            &f,
+            "let r = crate::a::run(m, MetavarKind::Natural, MetavarKind::Natural);\nlet s = h(MetavarKind::Natural);\n",
+        )
+        .unwrap();
+        let simplified = vec![(
+            f.clone(),
+            "MetavarKind::Natural".to_string(),
+            "MetavarKind::Natural as u8".to_string(),
+        )];
+        unwrap_in(&r, &enums, &simplified).unwrap();
+        apply(&r, true).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&f).unwrap(),
+            "let r = lean_calls::lean::a::run(m, MetavarKind::Natural as u8, MetavarKind::Natural as u8);\nlet s = h(MetavarKind::Natural);\n"
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
