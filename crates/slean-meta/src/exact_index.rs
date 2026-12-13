@@ -19,13 +19,13 @@
 //! set (the same modules, search and options, built from other files or by another binary: they
 //! can never be read again).
 //!
-//! Only a search whose caller names it (`with_role`, library search's `libSearchFindDecls`) is
-//! indexed. Its tree is what `createImportedDiscrTree` computes from the imported modules, the
-//! entry function, the dropped keys, the task size and the context it runs in, so the index is
-//! keyed by all of them: the modules' names and imports (with their module-system flags, which
-//! decide the private names the search may see), the identity of every region file of the import,
-//! the search's role (and the entry function's digest, when it has one), the dropped keys, the
-//! task size, the options and recursion limit, whether the dropped entries are kept, and the
+//! Only a search whose caller names it (`with_role`: library search's `libSearchFindDecls`, `rw?`'s
+//! `rwFindDecls`) is indexed. Its tree is what `createImportedDiscrTree` computes from the imported
+//! modules, the entry function, the dropped keys, the task size and the context it runs in, so the
+//! index is keyed by all of them: the modules' names and imports (with their module-system flags,
+//! which decide the private names the search may see), the identity of every region file of the
+//! import, the search's role (and the entry function's digest, when it has one), the dropped keys,
+//! the task size, the options and recursion limit, whether the dropped entries are kept, and the
 //! slean binary. Within an import, the entries also depend on reducibility, which nothing after a
 //! declaration's own module changes except entries its importers carry (ReducibilityAttrs.lean
 //! refuses the rest) or local and scoped attributes of the current file: an environment with any
