@@ -66,7 +66,7 @@ All numbers below compare `slean` against stock Lean `v4.36.0` on the same machi
   - **`Lean`:** **4.8 s** vs. stock **181 s** (**38× faster**).
   - **`Mathlib` (789,565 declarations):** **17.6 s** vs. stock **2,010 s (33.5 min)** (**114× faster**).
 - **Real-world `v4.36.0` corpora (PGO clean builds vs. stock `v4.36.0`):**
-  - Mega repos (`TauCeti`, `google-deepmind/formal-papers`, `atlas-lean`): **1.86× geomean** (`TauCeti` **2.46×**, `formal-papers` **1.66×**, `atlas-lean` **1.57×**; `atlas-lean` reaches **4.0× wall / 7.3× CPU** with `SLEAN_PROOF_CACHE` + `SLEAN_KERNEL=nbe`).
+  - Mega repos: **1.86× geomean** (`TauCeti` **2.46×**, `google-deepmind/formal-papers` **1.66×**, `atlas-lean` **1.57×**; `atlas-lean` reaches **4.0× wall / 7.3× CPU** with `SLEAN_PROOF_CACHE` + `SLEAN_KERNEL=nbe`).
   - Programming-language verification (`cedar-spec`, `iris-lean`, `Aeneas`, `veil`, `physproof`): **1.62× build geomean**, **2.67× no-op rebuilds** (`cedar-spec` `Datetime.Lemmas`: **5.5×**).
   - AI proof search (PutnamBench, 672 problems × 8 tactics = 5,376 attempts): **22.5× faster** pipelined (`1,569 s → 69.7 s`).
   - Independent kernel ([Lean Kernel Arena](https://arena.lean-lang.org/), identical NDJSON export): **#4 overall (`98/150/30`)**, **70.7 s** virtual CPU, **4.6 GB** RAM.
