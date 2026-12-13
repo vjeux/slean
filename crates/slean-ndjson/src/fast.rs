@@ -158,6 +158,28 @@ pub fn fast_line(line: &[u8], ar: &mut Arenas) -> Option<FastRec> {
     record(&mut c, ar)
 }
 
+/// The application record at the start of `buf`, `{"app":{"arg":A,"fn":F},"ie":I}` ending at a
+/// newline (nine lines in ten of an export): `(I, F, A)` and the position of that newline. The
+/// lines [`fast_record`] reads as `ERec::App(F, A)` of id `I`, without the dispatch on the kind
+/// and the record in between.
+#[inline(always)]
+pub fn app_line(buf: &[u8]) -> Option<(u64, u64, u64, usize)> {
+    let mut c = C {
+        s: buf,
+        i: 0,
+        nl: true,
+    };
+    c.lit(b"{\"app\":{\"arg\":")?;
+    let a = c.num()?;
+    c.lit(b",\"fn\":")?;
+    let f = c.num()?;
+    c.lit(b"},\"ie\":")?;
+    let id = c.num()?;
+    c.lit(b"}")?;
+    c.done()?;
+    Some((id, f, a, c.i))
+}
+
 /// The record at the start of `buf` if it has one of the common layouts and ends at a
 /// newline, with the position of that newline (so the line needs no separate scan).
 #[inline]

@@ -223,6 +223,45 @@ struct Placer<'s> {
     id_bound: u64,
 }
 
+/// Writes the expression record `raw` at its id `id` (below the placer's bound).
+#[inline(always)]
+fn write_raw(p: Placer<'_>, id: u64, raw: RawExpr) {
+    // SAFETY: the store is in bulk mode for expressions; each id is written once by
+    // the thread parsing its line (a duplicate id leaves a hole that the fast path
+    // detects), and nothing reads it before this chunk reaches the builder thread, which
+    // publishes it (`bulk_publish_exprs`) only after its own fix-up writes.
+    unsafe { p.store.bulk_write_expr(id as u32, raw) };
+}
+
+/// [`place`] of an application (the lines [`fast::app_line`] reads).
+#[inline(always)]
+fn place_app(p: Placer<'_>, id: u64, f: u64, a: u64, chunk: &mut Chunk) {
+    let small = |v: u64| u32::try_from(v).ok().filter(|&x| x < slean_term::LOCAL_BIT);
+    let (Some(fx), Some(ax)) = (small(f), small(a)) else {
+        chunk.fallback = true;
+        return;
+    };
+    if id >= p.id_bound {
+        chunk.fallback = true;
+        return;
+    }
+    write_raw(
+        p,
+        id,
+        RawExpr {
+            kind: ExprKind::App,
+            bits: 0,
+            a: fx,
+            b: ax,
+            c: 0,
+            d: 0,
+        },
+    );
+    chunk.n_exprs += 1;
+    chunk.expr_min = chunk.expr_min.min(id);
+    chunk.expr_end = chunk.expr_end.max(id + 1);
+}
+
 /// Writes an expression record at its export id, with export ids for names and levels
 /// and chunk-relative references for level lists and literals (see `fix_up`).
 #[inline(always)]
@@ -268,23 +307,18 @@ fn place(p: Placer<'_>, id: u64, e: ERec, chunk: &mut Chunk) {
         chunk.fallback = true;
         return;
     }
-    // SAFETY: the store is in bulk mode for expressions; each id is written once by
-    // the thread parsing its line (a duplicate id leaves a hole that the fast path
-    // detects), and nothing reads it before this chunk reaches the builder thread, which
-    // publishes it (`bulk_publish_exprs`) only after its own fix-up writes.
-    unsafe {
-        p.store.bulk_write_expr(
-            id as u32,
-            RawExpr {
-                kind,
-                bits,
-                a,
-                b,
-                c,
-                d,
-            },
-        );
-    }
+    write_raw(
+        p,
+        id,
+        RawExpr {
+            kind,
+            bits,
+            a,
+            b,
+            c,
+            d,
+        },
+    );
     chunk.n_exprs += 1;
     if !(matches!(kind, ExprKind::App | ExprKind::BVar)
         || (kind == ExprKind::NatLit && bits & 8 == 0))
@@ -381,6 +415,15 @@ fn parse_chunk(
     let end_rel = (end - read_start) as usize;
     chunk.recs.reserve((end - start) as usize / 48);
     while pos < end_rel && (read_start + pos as u64) < size {
+        // Applications first (nine lines in ten), straight into the store.
+        if let Some(p) = placer
+            && let Some((id, f, a, nl)) = fast::app_line(&rb.bytes()[pos..])
+        {
+            chunk.lines += 1;
+            place_app(p, id, f, a, &mut chunk);
+            pos += nl + 1;
+            continue;
+        }
         // The common records parse straight from the buffer, finding their newline as
         // they end; any other line is found with a scan and parsed in full.
         if let Some((r, nl)) = fast::fast_record(&rb.bytes()[pos..], &mut chunk.ar) {
