@@ -41,7 +41,11 @@ pub mod decl_util;
 pub mod declaration;
 pub mod declaration_range;
 pub mod def_view;
-pub mod deprecated_syntax;
+// v4.37 moved it to `Lean.Elab.DeprecatedSyntax.Basic` and reworked it (replacements, `CoreM`
+// checks); its initFns and checks are held there (compiled originals).
+slean_version::if_lt_4_37! {
+    pub mod deprecated_syntax;
+}
 pub mod error_utils;
 pub mod eval;
 pub mod exception;

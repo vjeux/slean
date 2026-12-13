@@ -48,10 +48,12 @@ lean_obj::global! {
     pub static LINTER_DEPRECATED_SYNTAX: Obj = "l_Lean_Linter_linter_deprecated_syntax";
 }
 
+slean_version::if_lt_4_37! {
 /// The environment of a `PrecheckM` computation.
 fn env(m: &PrecheckM<'_>) -> lean_types::lean::environment::LeanEnvironment {
     use slean_core::rt::CoreOps;
     m.inner().inner().inner().env().clone()
+}
 }
 
 /// `getOptions` in `PrecheckM` (`Core.instMonadOptionsCoreM.checkedOptions`).
@@ -59,6 +61,7 @@ fn options(m: &PrecheckM<'_>) -> lean_types::lean::data::options::Options {
     slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().inner().ctx())
 }
 
+slean_version::if_lt_4_37! {
 /// `Linter.logLintIf linterOption stx msg` at `PrecheckM`: `logLint` (a warning at `stx`) when the
 /// linter is on in `getLinterOptions` (was `precheck`'s compiled specialization).
 fn log_lint_if(
@@ -75,7 +78,9 @@ fn log_lint_if(
     }
     Ok(Obj::boxed(0))
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `withRef ref x` in `PrecheckM`: `x` with the core context's reference at `ref` (when it has
 /// a position).
 fn with_ref<T>(
@@ -96,6 +101,7 @@ fn with_ref<T>(
             f(&mut p)
         },
     )
+}
 }
 
 /// `throwUnsupportedSyntax`.
@@ -145,6 +151,7 @@ pub fn has_quoted_ident(stx: &Syntax) -> bool {
     }
 }
 
+slean_version::if_lt_4_37! {
 /// `catchInternalId unsupportedSyntaxExceptionId (withRef stx (p stx); pure true) (fun _ => pure false)`:
 /// whether the registered hook `p` handled `stx`.
 fn run_hook(m: &mut PrecheckM<'_>, p: &Obj, stx: &Syntax) -> R<bool> {
@@ -164,10 +171,15 @@ fn run_hook(m: &mut PrecheckM<'_>, p: &Obj, stx: &Syntax) -> R<bool> {
         Err(ex) => Err(ex),
     }
 }
+}
 
 /// `precheck stx`: an unbound identifier of the quotation `stx` reported now (deprecated syntax
 /// kinds linted), by the first `[quot_precheck]` hook of its kind, else by its macro expansion.
 pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        lean_calls::lean::elab::quotation::precheck::precheck(m, stx.clone()).map(|_| ())
+    } else {{
     use lean_types::lean::elab::deprecated_syntax::SyntaxDeprecationEntryApi as _;
     let kind = lean_calls::init::prelude::get_kind(stx.clone());
     // Deprecated syntax kinds in quotations.
@@ -243,6 +255,7 @@ pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
         ),
     ]);
     crate::port_util::throw_error_at(m, stx, msg)
+    }})
 }
 
 /// `runPrecheck stx`: `precheck stx` from no quotation locals, when `quotPrecheck` and `hygiene`

@@ -179,7 +179,8 @@ fn import_modules_with_image(
                 return Ok(env);
             }
             let env = lean_calls::lean::environment::finalize_import(
-                &s,
+                // v4.37's compiled `finalizeImport` takes the state.
+                slean_version::if_else_ge_4_37!({ s.clone() } else { &s }),
                 imports.clone(),
                 opts.clone(),
                 trust_level,
@@ -703,7 +704,12 @@ pub fn parse_imports(
     };
     let end_pos = PosRaw::mk(Nat::from_u64(input.as_bytes().len() as u64));
     let input_ctx = mk_input_context(input, file_name, true, end_pos);
-    let r = parse_header(input_ctx.clone())?;
+    // v4.37's `parseHeader` takes a start position (`0` by default).
+    let r = slean_version::if_else_ge_4_37!({
+        parse_header(input_ctx.clone(), PosRaw::mk(Nat::small(0)))
+    } else {
+        parse_header(input_ctx.clone())
+    })?;
     let (header, rest) = (r.fst(), r.snd());
     let (parser_state, messages) = (rest.fst(), rest.snd());
     let imports = header_imports(header.clone(), true);

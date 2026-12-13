@@ -88,3 +88,8 @@
 >=4.37 _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.applyAttributesCore = pending
 >=4.37 _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux = pending
 # ---- end of port-drift 4.37 ----
+# ---- elaborator core: v4.37 holds port-drift does not see (spec 036 FR2) ----
+# v4.37 moved DeprecatedSyntax to `.Basic` and reworked it (replacements, CoreM checks): the module is not compiled there.
+>=4.37 Lean.Elab.isDeprecatedSyntax = pending
+# v4.37's `Environment.constants` is a `ConstMap` (Lean/ConstMap.lean): its folds differ.
+>=4.37 _private.Lean.Elab.App.0.Lean.Elab.Term.reverseFieldLookup = pending
