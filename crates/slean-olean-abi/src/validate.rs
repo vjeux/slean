@@ -74,14 +74,13 @@ impl Starts {
 
 /// A dependency region a validated region may point into: its data section was written at
 /// `base`, `size` bytes long.
-#[derive(Clone, Copy, Debug)]
-pub struct Dep<'a> {
+#[derive(Clone, Debug)]
+pub struct Dep {
     pub base: u64,
     pub size: u64,
-    /// Its object starts; `None` for a region whose reader vouches for it without a walk (a
-    /// `SLEAN_DB` database's recorded region, a heap image's): a pointer into it is only checked
-    /// to be aligned and inside it.
-    pub starts: Option<&'a Starts>,
+    /// Its object starts; `None` for a region whose reader vouches for it without a walk (a heap
+    /// image's): a pointer into it is only checked to be aligned and inside it.
+    pub starts: Option<std::sync::Arc<Starts>>,
 }
 
 /// Why a region was refused: the offset into its data section of the object at fault.
@@ -138,10 +137,18 @@ fn walk(
         return refuse(0, "a truncated root".into());
     }
     let len = data.len();
-    // Sorted by base, for the dependency holding a pointer.
-    let mut sorted: Vec<Dep> = deps.to_vec();
-    sorted.sort_by_key(|d| d.base);
-    let deps = &sorted[..];
+    // Sorted by base, for the dependency holding a pointer (copied only when they are not).
+    let sorted: Vec<Dep>;
+    let deps = if deps.is_sorted_by_key(|d| d.base) {
+        deps
+    } else {
+        sorted = {
+            let mut v = deps.to_vec();
+            v.sort_by_key(|d| d.base);
+            v
+        };
+        &sorted[..]
+    };
     let mut starts = Starts::with_len(len);
     // A pointer word held by the object at `at`, which starts `at` bytes in: a scalar, or the
     // start of an earlier object, or of a dependency's.
@@ -171,7 +178,7 @@ fn walk(
         if let Some(d) = i.checked_sub(1).map(|i| &deps[i])
             && let Some(off) = v.checked_sub(d.base).filter(|o| *o < d.size)
         {
-            let ok = match d.starts {
+            let ok = match d.starts.as_deref() {
                 Some(s) => s.get(off as usize),
                 None => off % 8 == 0,
             };
@@ -531,7 +538,7 @@ mod tests {
         let deps = [Dep {
             base: BASE,
             size: dep_data.len() as u64,
-            starts: Some(&dep_starts),
+            starts: Some(std::sync::Arc::new(dep_starts.clone())),
         }];
         let mk = |target: u64| {
             let mut bytes = vec![0u8; 8];

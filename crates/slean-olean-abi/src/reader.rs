@@ -90,7 +90,18 @@ impl Drop for Fd {
 /// `buffer`/`size`/`is_mmap` must come from one [`read_file_with`], and nothing may use the region's
 /// objects afterwards.
 pub unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
-    validated().lock().unwrap().remove(&(buffer as usize));
+    if validated()
+        .lock()
+        .unwrap()
+        .remove(&(buffer as usize))
+        .is_some()
+    {
+        // Cached dependency views that include it no longer hold.
+        let mut c = dep_cache().lock().unwrap();
+        if c.as_ref().is_some_and(|e| e.0.contains(&(buffer as usize))) {
+            *c = None;
+        }
+    }
     // SAFETY: see the caller's contract.
     unsafe {
         if is_mmap {
@@ -348,7 +359,7 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
         return Ok(());
     }
     // (data section base, size, object starts) of the parts read so far.
-    let mut deps: Vec<(u64, u64, Starts)> = Vec::new();
+    let mut deps: Vec<(u64, u64, std::sync::Arc<Starts>)> = Vec::new();
     for (path, id) in parts.iter().zip(&ids) {
         let bytes = std::fs::read(path).map_err(|e| format!("failed to read '{path}': {e}"))?;
         if bytes.len() < HEADER_SIZE || &bytes[..5] != b"olean" || bytes[6] != crate::FLAGS {
@@ -366,7 +377,7 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
             .map(|(b, s, st)| Dep {
                 base: *b,
                 size: *s,
-                starts: Some(st),
+                starts: Some(st.clone()),
             })
             .collect();
         let starts = validate(&bytes[HEADER_SIZE..], base, &views, Policy::DATA)
@@ -374,7 +385,11 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
         if let Some(i) = id {
             crate::valid_cache::note(i, Policy::DATA);
         }
-        deps.push((base, (bytes.len() - HEADER_SIZE) as u64, starts));
+        deps.push((
+            base,
+            (bytes.len() - HEADER_SIZE) as u64,
+            std::sync::Arc::new(starts),
+        ));
     }
     Ok(())
 }
@@ -408,6 +423,61 @@ enum StartsOf {
     /// Vouched for without a walk (a heap image, which slean-image authenticates): a pointer into
     /// it is only checked to be aligned and inside it.
     Vouched,
+}
+
+/// The last dependency list views were built for ([`dep_views`]): its regions (by where their
+/// bytes are) and the views. Dropped when one of those regions is released ([`release`]).
+type DepCache = Option<(Vec<usize>, std::sync::Arc<Vec<Dep>>)>;
+
+fn dep_cache() -> &'static std::sync::Mutex<DepCache> {
+    static C: OnceLock<std::sync::Mutex<DepCache>> = OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+static DEP_VIEWS_BUILT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How many times dependency views were built rather than reused ([`dep_views`]).
+pub fn dep_views_built() -> u64 {
+    DEP_VIEWS_BUILT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The dependency views of the regions `deps`, sorted by base, for validating a region read with
+/// them: each one's data section and object starts (walked on demand for one validated in an
+/// earlier process). Kept for the last list asked for while none of its regions is released: an
+/// import reads every part, and kernel-perf's library-search slices 11,000 regions, with the same
+/// `header.regions()` (spec 017 FR22). A dependency that was not validated is refused.
+fn dep_views(deps: &[RegionView]) -> Result<std::sync::Arc<Vec<Dep>>, String> {
+    let cache = dep_cache();
+    if let Some((k, v)) = cache.lock().unwrap().as_ref()
+        && k.len() == deps.len()
+        && k.iter().zip(deps).all(|(a, d)| *a == d.begin)
+    {
+        return Ok(v.clone());
+    }
+    let records: Vec<Option<Validated>> = {
+        let v = validated().lock().unwrap();
+        deps.iter().map(|d| v.get(&d.begin).cloned()).collect()
+    };
+    let mut views = Vec::with_capacity(deps.len());
+    for (d, rec) in deps.iter().zip(records) {
+        let Some(r) = rec else {
+            return Err(format!(
+                "a dependency region at {:#x} that was not validated",
+                d.base_addr
+            ));
+        };
+        let starts = starts_of(d.begin, &r).map_err(|e| format!("a dependency region: {e}"))?;
+        views.push(Dep {
+            base: r.data_base,
+            size: r.data_size,
+            starts,
+        });
+    }
+    views.sort_by_key(|d| d.base);
+    let views = std::sync::Arc::new(views);
+    DEP_VIEWS_BUILT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    *cache.lock().unwrap() = Some((deps.iter().map(|d| d.begin).collect(), views.clone()));
+    Ok(views)
 }
 
 /// The object starts of the validated region `r`, computed (and kept) on first need for a region
@@ -543,12 +613,8 @@ unsafe fn finish(
     // spec 017 FR22: every object and pointer checked before any is read through, whether or not
     // the region is at its base address.
     let data_base = (base_addr + data_off) as u64;
-    let records: Vec<Option<Validated>> = {
-        let v = validated().lock().unwrap();
-        deps.iter().map(|d| v.get(&d.begin).cloned()).collect()
-    };
     // A file validated in an earlier process (unchanged since: its identity is the same) is not
-    // walked again.
+    // walked again, and needs nothing of its dependencies.
     let cached = !policy.allow_code
         && id
             .as_ref()
@@ -560,34 +626,10 @@ unsafe fn finish(
     } else if cached {
         StartsOf::Cached
     } else {
-        let mut dep_starts = Vec::with_capacity(deps.len());
-        for (d, rec) in deps.iter().zip(&records) {
-            match rec {
-                Some(r) => match starts_of(d.begin, r) {
-                    Ok(s) => dep_starts.push((r.data_base, r.data_size, s)),
-                    Err(e) => return fail(format!("{REFUSED}: a dependency region: {e}")),
-                },
-                // A dependency read by another reader: its bounds only, and only for a heap
-                // image.
-                None if policy.allow_code => {
-                    dep_starts.push((d.base_addr as u64, d.size as u64, None))
-                }
-                None => {
-                    return fail(format!(
-                        "{REFUSED}: a dependency region at {:#x} that was not validated",
-                        d.base_addr
-                    ));
-                }
-            }
-        }
-        let views: Vec<Dep> = dep_starts
-            .iter()
-            .map(|(base, size, s)| Dep {
-                base: *base,
-                size: *size,
-                starts: s.as_deref(),
-            })
-            .collect();
+        let views = match dep_views(&deps) {
+            Ok(v) => v,
+            Err(e) => return fail(format!("{REFUSED}: {e}")),
+        };
         match validate(
             &bytes[data_off..data_off + data_sz],
             data_base,

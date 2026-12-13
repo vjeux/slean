@@ -39,6 +39,12 @@ fn temp_dir() -> PathBuf {
 
 /// The runtime, and a validation record and key of this test process's own (set before the
 /// first read, which reads them).
+/// The tests of this file read through one registry and one dependency-view cache: one at a time.
+fn serial() -> std::sync::MutexGuard<'static, ()> {
+    static L: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    L.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 fn init() {
     static INIT: Once = Once::new();
     INIT.call_once(|| {
@@ -123,6 +129,7 @@ const HEADER: usize = 88;
 /// crashes.
 #[test]
 fn a_corrupted_olean_is_refused_cleanly() {
+    let _serial = serial();
     init();
     let src = lib_lean().join("Init/Prelude.olean");
     let bytes = std::fs::read(&src).unwrap();
@@ -157,6 +164,7 @@ fn a_corrupted_olean_is_refused_cleanly() {
 /// reads, and with a pointer into the main part moved off an object start it is refused.
 #[test]
 fn a_cached_dependency_gives_its_object_starts_on_demand() {
+    let _serial = serial();
     init();
     let lib = lib_lean();
     let main = lib.join("Init/Prelude.olean");
@@ -208,6 +216,7 @@ fn a_cached_dependency_gives_its_object_starts_on_demand() {
 /// the main part moved off its object) they do not, and Lake rebuilds the module from source.
 #[test]
 fn lakes_check_of_a_modules_parts() {
+    let _serial = serial();
     init();
     let lib = lib_lean();
     let main = lib.join("Init/Prelude.olean");
@@ -259,4 +268,47 @@ fn lakes_check_of_a_modules_parts() {
         e.contains(REFUSED) && e.contains("Prelude.olean.server"),
         "{e}"
     );
+}
+
+/// spec 017 FR22: regions read with the same dependency list share its views (built once), and
+/// releasing a region invalidates them: a dependency mapped anew at the same address (the same
+/// key) gets its views built again, not the released one's.
+#[test]
+fn dependency_views_are_shared_until_a_region_is_released() {
+    let _serial = serial();
+    init();
+    let lib = lib_lean();
+    let main = lib.join("Init/Prelude.olean");
+    let server = std::fs::read(lib.join("Init/Prelude.olean.server")).unwrap();
+    let d = temp_dir().join("views");
+    std::fs::create_dir_all(&d).unwrap();
+    // SAFETY: the externs on region files of this test.
+    unsafe {
+        let m = region_of(read(&main, &[]).expect("Prelude reads"));
+        // Two fresh copies of the server part (each walked: unknown identities), over `m`.
+        let (a, b) = (d.join("A.olean.server"), d.join("B.olean.server"));
+        std::fs::write(&a, &server).unwrap();
+        std::fs::write(&b, &server).unwrap();
+        let built = slean_olean_abi::reader::dep_views_built();
+        free(region_of(read(&a, &[m]).expect("a copy reads")));
+        free(region_of(read(&b, &[m]).expect("another copy reads")));
+        assert_eq!(
+            slean_olean_abi::reader::dep_views_built() - built,
+            1,
+            "shared"
+        );
+        // Released and mapped again (the same address): the views are built anew.
+        free(m);
+        let m = region_of(read(&main, &[]).expect("Prelude reads again"));
+        let c = d.join("C.olean.server");
+        std::fs::write(&c, &server).unwrap();
+        let built = slean_olean_abi::reader::dep_views_built();
+        free(region_of(read(&c, &[m]).expect("a third copy reads")));
+        assert_eq!(
+            slean_olean_abi::reader::dep_views_built() - built,
+            1,
+            "rebuilt"
+        );
+        free(m);
+    }
 }
