@@ -477,12 +477,44 @@ pub struct Chain {
 }
 
 /// A module in the store: its name, how many objects its chains need (a prefix: the objects are
-/// numbered in closure order), and its chains (its data, then its IR if it has one).
+/// numbered in closure order), the package its files came from (the search-path entry that held
+/// them: its index among the store's entries and its package's name, `""` for the toolchain's
+/// library), and its chains (its data, then its IR if it has one).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModuleParts {
     pub name: String,
     pub end: u32,
+    pub entry: u32,
+    pub package: String,
     pub chains: Vec<Chain>,
+}
+
+/// The value store's layout version (what the module table holds and how), for whoever ships stores
+/// (spec 037's channels): 1 = count, content id and segment size, then the segment table, the
+/// search-path entries' packages, and per module its bound, entry and chains.
+pub const LAYOUT: u32 = 1;
+
+/// The search-path entry a module's `.olean` at `path` came from (`path` without the module's own
+/// relative path), and that entry's package: `<pkg>` for `.../.lake/packages/<pkg>/...`, the
+/// workspace's directory name for `<root>/.lake/build/lib/lean`, `""` otherwise (the toolchain).
+fn entry_of(path: &std::path::Path, name: &[String]) -> (String, String) {
+    let mut dir = path.to_path_buf();
+    for _ in 0..name.len() {
+        dir.pop();
+    }
+    let d = dir.to_string_lossy().into_owned();
+    let package = if let Some(i) = d.find("/.lake/packages/") {
+        d[i + "/.lake/packages/".len()..]
+            .split('/')
+            .next()
+            .unwrap_or("")
+            .to_owned()
+    } else if let Some(root) = d.strip_suffix("/.lake/build/lib/lean") {
+        root.rsplit('/').next().unwrap_or("").to_owned()
+    } else {
+        String::new()
+    };
+    (d, package)
 }
 
 /// An encoded value store: its columns and module table.
@@ -882,6 +914,7 @@ pub fn encode_traced(
     let mut ctxs: Vec<RefCtx> = Vec::new();
     let mut out: Vec<Ref> = Vec::new();
     let mut cuts: Vec<usize> = Vec::new();
+    let mut seg_starts: Vec<(usize, usize, usize)> = Vec::new();
     let mut last = vec![0usize; count];
     let mut last_seg = vec![u32::MAX; count];
     let mut fen = Fenwick::new(0);
@@ -891,6 +924,7 @@ pub fn encode_traced(
         if id % segment == 0 {
             seg = (id / segment) as u32;
             cuts.push(out.len());
+            seg_starts.push((enc.lens.len(), enc.bodies.len(), out.len()));
             let end = (id + segment).min(count);
             let refs_in: usize = reps[id..end]
                 .iter()
@@ -939,11 +973,43 @@ pub fn encode_traced(
     }
     drop(fresh);
     enc.refs = refcode::encode_split(&ctxs, &out, &cuts);
-    // The module table: each module's chains, their headers and roots.
+    // The segment table: where each segment starts (its first lens and bodies bytes, its first
+    // reference and block), so that a decoder takes up a segment without reading those before.
+    put_var(&mut enc.modules, seg_starts.len() as u64);
+    let mut block = 0usize;
+    for (k, &(lens, bodies, refs)) in seg_starts.iter().enumerate() {
+        put_var(&mut enc.modules, lens as u64);
+        put_var(&mut enc.modules, bodies as u64);
+        put_var(&mut enc.modules, refs as u64);
+        put_var(&mut enc.modules, block as u64);
+        let next = seg_starts.get(k + 1).map_or(out.len(), |s| s.2);
+        block += (next - refs).div_ceil(refcode::BLOCK);
+    }
+    // The search-path entries the modules came from, by their packages' names.
+    let mut entries: Vec<(String, String)> = Vec::new();
+    let entry_ids: Vec<u32> = closure
+        .iter()
+        .map(|m| {
+            let e = entry_of(&m.path, &m.name);
+            match entries.iter().position(|x| x.0 == e.0) {
+                Some(i) => i as u32,
+                None => {
+                    entries.push(e);
+                    (entries.len() - 1) as u32
+                }
+            }
+        })
+        .collect();
+    put_var(&mut enc.modules, entries.len() as u64);
+    for (_, package) in &entries {
+        put_str(&mut enc.modules, package);
+    }
+    // The module table: each module's bound, entry, chains, their headers and roots.
     let mut ci = 0;
     for (mi, m) in closure.iter().enumerate() {
         put_str(&mut enc.modules, &m.name.join("."));
         put_var(&mut enc.modules, u64::from(ends[mi]));
+        put_var(&mut enc.modules, u64::from(entry_ids[mi]));
         let start = ci;
         while ci < chains.len() && chains[ci].module == mi as u32 {
             ci += 1;
@@ -1069,17 +1135,49 @@ impl Decoded {
 
 /// The module table of a store: each module's name, the number of objects its chains need (the
 /// objects are numbered in closure order, so a module needs a prefix of them), and its chains.
-fn module_table(enc: &Encoded) -> Result<Vec<ModuleParts>> {
+fn module_table(enc: &Encoded) -> Result<(Vec<SegStart>, Vec<ModuleParts>)> {
     let n = enc.count as usize;
+    let seg = (enc.segment as usize).max(1);
     let mut m = Cursor {
         b: &enc.modules,
         pos: 0,
     };
-    let mut modules = Vec::new();
     let string = |m: &mut Cursor| -> Result<String> {
         let len = m.var()? as usize;
         String::from_utf8(m.take(len)?.to_vec()).map_err(|_| corrupt("a module table string"))
     };
+    // The segment table.
+    let nsegs = m.var()? as usize;
+    if nsegs != n.div_ceil(seg) {
+        return Err(corrupt("a segment table of the wrong length"));
+    }
+    let mut segs = Vec::with_capacity(nsegs);
+    for k in 0..nsegs {
+        let s = SegStart {
+            id: k * seg,
+            lens: m.var()? as usize,
+            bodies: m.var()? as usize,
+            refs: m.var()? as usize,
+            block: m.var()? as usize,
+        };
+        let ordered = segs.last().is_none_or(|p: &SegStart| {
+            p.lens <= s.lens && p.bodies <= s.bodies && p.refs <= s.refs && p.block <= s.block
+        });
+        if !ordered {
+            return Err(corrupt("a segment's start"));
+        }
+        segs.push(s);
+    }
+    // The search-path entries' packages.
+    let nentries = m.var()? as usize;
+    if nentries > enc.modules.len() {
+        return Err(corrupt("a module table's entries"));
+    }
+    let mut packages = Vec::with_capacity(nentries);
+    for _ in 0..nentries {
+        packages.push(string(&mut m)?);
+    }
+    let mut modules = Vec::new();
     let mut prev_end = 0u32;
     while m.pos < m.b.len() {
         let name = string(&mut m)?;
@@ -1088,6 +1186,11 @@ fn module_table(enc: &Encoded) -> Result<Vec<ModuleParts>> {
             .filter(|&e| e as usize <= n && e >= prev_end)
             .ok_or_else(|| corrupt("a module's object bound"))?;
         prev_end = end;
+        let entry = u32::try_from(m.var()?)
+            .ok()
+            .filter(|&e| (e as usize) < packages.len())
+            .ok_or_else(|| corrupt("a module's entry"))?;
+        let package = packages[entry as usize].clone();
         let nchains = m.var()? as usize;
         if nchains > 2 {
             return Err(corrupt("a module with more than two chains"));
@@ -1127,9 +1230,15 @@ fn module_table(enc: &Encoded) -> Result<Vec<ModuleParts>> {
                 roots,
             });
         }
-        modules.push(ModuleParts { name, end, chains });
+        modules.push(ModuleParts {
+            name,
+            end,
+            entry,
+            package,
+            chains,
+        });
     }
-    Ok(modules)
+    Ok((segs, modules))
 }
 
 /// Where a segment of a store starts: its first object, its place in `lens` and `bodies`, its first
@@ -1188,61 +1297,33 @@ impl<'a> Decoder<'a> {
     /// found from `lens` and `bodies`).
     pub fn new(enc: &'a Encoded) -> Result<Decoder<'a>> {
         let n = enc.count as usize;
-        let seg = (enc.segment as usize).max(1);
         let blocks = refcode::blocks(&enc.refs)?;
         let total: usize = blocks.iter().map(|b| b.refs).sum();
-        let modules = module_table(enc)?;
+        let (segs, modules) = module_table(enc)?;
         let by_name = modules
             .iter()
             .enumerate()
             .map(|(i, m)| (m.name.clone(), i))
             .collect();
-        // Where each segment starts.
-        let mut segs = Vec::with_capacity(n.div_ceil(seg));
-        let (mut lens, mut bodies) = (
-            Cursor {
-                b: &enc.lens,
-                pos: 0,
-            },
-            Cursor {
-                b: &enc.bodies,
-                pos: 0,
-            },
-        );
-        let (mut refs, mut block, mut block_end) = (0usize, 0usize, 0usize);
-        for id in 0..n {
-            if id % seg == 0 {
-                // A segment starts at a block (the encoder splits blocks there).
-                while block_end < refs {
-                    block_end += blocks
-                        .get(block)
-                        .ok_or_else(|| corrupt("too few references"))?
-                        .refs;
-                    block += 1;
-                }
-                if block_end != refs {
-                    return Err(corrupt("a block across segments"));
-                }
-                segs.push(SegStart {
-                    id,
-                    lens: lens.pos,
-                    bodies: bodies.pos,
-                    refs,
-                    block,
-                });
-            }
-            let len = (lens.var()? >> 5) as usize;
-            let k = kids_of(bodies.take(len)?)?;
-            if k > (total - refs) as u64 {
-                return Err(corrupt("more children than references"));
-            }
-            refs += k as usize;
+        // Each segment starts at a block (the encoder splits the blocks there).
+        let mut before = Vec::with_capacity(blocks.len() + 1);
+        before.push(0usize);
+        for b in &blocks {
+            before.push(before.last().unwrap() + b.refs);
         }
-        if refs != total {
-            return Err(corrupt("fewer children than references"));
+        for s in &segs {
+            if before.get(s.block) != Some(&s.refs) {
+                return Err(corrupt("a segment that does not start at a block"));
+            }
         }
-        if lens.pos != enc.lens.len() || bodies.pos != enc.bodies.len() {
-            return Err(corrupt("bytes after the last object"));
+        if segs
+            .first()
+            .is_some_and(|s| s.lens != 0 || s.bodies != 0 || s.refs != 0)
+            || segs.last().is_some_and(|s| {
+                s.lens > enc.lens.len() || s.bodies > enc.bodies.len() || s.refs > total
+            })
+        {
+            return Err(corrupt("a segment table that does not fit the columns"));
         }
         let mut d = Decoded {
             tags: Vec::with_capacity(n),
@@ -1354,8 +1435,14 @@ impl<'a> Decoder<'a> {
                 });
             }
         }
-        if ctxs.len() != end_refs - s.refs {
-            return Err(corrupt("a segment's references"));
+        let (end_lens, end_bodies) = self
+            .segs
+            .get(k + 1)
+            .map_or((self.enc.lens.len(), self.enc.bodies.len()), |t| {
+                (t.lens, t.bodies)
+            });
+        if ctxs.len() != end_refs - s.refs || lens.pos != end_lens || bodies.pos != end_bodies {
+            return Err(corrupt("a segment that does not end where the next starts"));
         }
         // Its blocks.
         let mut refs: Vec<Ref> = Vec::with_capacity(ctxs.len());
@@ -1810,7 +1897,7 @@ fn lazy_init() -> Option<(std::path::PathBuf, std::path::PathBuf)> {
             ..Encoded::default()
         };
         let modules = match module_table(&table) {
-            Ok(t) => t,
+            Ok(t) => t.1,
             Err(e) => {
                 report(e);
                 return None;
@@ -1854,8 +1941,8 @@ fn module_of(rel: &std::path::Path) -> Option<String> {
 
 /// spec 018 FR13: writes the files of the module whose file `path` is, when `path` lies under the
 /// directory [`hydrated_from_env`] gave and the store has that module: the store decoded as far as
-/// the module needs (once per process, each module continuing where the last stopped; the store's
-/// columns are checked against its content id first). Whether it wrote them.
+/// the module needs (once per process, each module continuing where the last stopped). Whether it
+/// wrote them.
 pub fn hydrate_missing(path: &std::path::Path) -> bool {
     let Some(Some((db_path, dir))) = LAZY_DIR.get() else {
         return false;
@@ -1866,10 +1953,10 @@ pub fn hydrate_missing(path: &std::path::Path) -> bool {
     let mut lazy = LAZY.lock().unwrap_or_else(|e| e.into_inner());
     if lazy.is_none() {
         let opened = crate::Db::open(db_path).and_then(|db| {
+            // Not checked against its content id here (a gigabyte hashed by every process): the
+            // fetcher checks the whole file (spec 037), [`hydrate_into`] the store, and each file
+            // written is validated when read (spec 017 FR22).
             let enc = of_db(&db)?.ok_or_else(|| corrupt("no value store"))?;
-            if stored_id(&db) != Some(enc.content_id_bytes()) {
-                return Err(corrupt("its content does not match its content id"));
-            }
             // Kept for the life of the process: the decoder reads it as it goes.
             let enc: &'static Encoded = Box::leak(Box::new(enc));
             Decoder::new(enc)
@@ -1895,5 +1982,34 @@ pub fn hydrate_missing(path: &std::path::Path) -> bool {
             eprintln!("slean: SLEAN_DB={}: module {name}: {e}", db_path.display());
             false
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 018 FR13: a module's search-path entry and its package's name: a Lake package's
+    /// (`.lake/packages/<pkg>`), the workspace's (its directory), none for the toolchain's library.
+    #[test]
+    fn entries_name_their_packages() {
+        let name = |s: &str| s.split('.').map(str::to_owned).collect::<Vec<_>>();
+        let p = std::path::Path::new(
+            "/w/proj/.lake/packages/batteries/.lake/build/lib/lean/Batteries/Data/List.olean",
+        );
+        assert_eq!(
+            entry_of(p, &name("Batteries.Data.List")),
+            (
+                "/w/proj/.lake/packages/batteries/.lake/build/lib/lean".to_owned(),
+                "batteries".to_owned()
+            )
+        );
+        let p = std::path::Path::new("/w/proj/.lake/build/lib/lean/Proj/Main.olean");
+        assert_eq!(entry_of(p, &name("Proj.Main")).1, "proj");
+        let p = std::path::Path::new("/t/lib/lean/Init/Prelude.olean");
+        assert_eq!(
+            entry_of(p, &name("Init.Prelude")),
+            ("/t/lib/lean".to_owned(), String::new())
+        );
     }
 }

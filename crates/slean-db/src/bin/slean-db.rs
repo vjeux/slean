@@ -54,6 +54,7 @@ fn main() -> ExitCode {
         Some("values-par") => values_par::cmd_values_par(&args[1..]),
         Some("store") => cmd_store(&args[1..]),
         Some("hydrate") => cmd_hydrate(&args[1..]),
+        Some("lazy-probe") => cmd_lazy_probe(&args[1..]),
         Some("instances") => cmd_instances(&args[1..]),
         Some("simp") => cmd_simp(&args[1..]),
         _ => {
@@ -1432,6 +1433,36 @@ fn cmd_hydrate(args: &[String]) -> slean_db::Result<()> {
         "{n} files of {} modules under {out}: decoded in {t_dec:.2?}, written in {:.2?}",
         dec.modules.len(),
         t.elapsed() - t_dec
+    );
+    Ok(())
+}
+
+/// `lazy-probe <module file>`: with `SLEAN_DB` (and `SLEAN_HYDRATED_CACHE`) set, what lazy
+/// hydration does for one module file (spec 018 FR13): the directory, then whether the file is
+/// written.
+fn cmd_lazy_probe(args: &[String]) -> slean_db::Result<()> {
+    let dir = slean_db::values::hydrated_from_env();
+    println!("hydrated directory: {dir:?}");
+    let Some(path) = args.first() else {
+        return Ok(());
+    };
+    if let Some(name) = args.get(1) {
+        let db = Db::open(Path::new(&std::env::var("SLEAN_DB").unwrap_or_default()))?;
+        let enc = slean_db::values::of_db(&db)?.unwrap();
+        let dec = slean_db::values::Decoder::new(&enc)?;
+        println!(
+            "{} modules; {name}: {:?}; first: {:?}",
+            dec.decoded().modules.len(),
+            dec.module(name),
+            dec.decoded().modules.first().map(|m| &m.name)
+        );
+    }
+    let t = Instant::now();
+    let wrote = slean_db::values::hydrate_missing(Path::new(path));
+    println!(
+        "{path}: written {wrote} in {:.2?}; exists now: {}",
+        t.elapsed(),
+        Path::new(path).exists()
     );
     Ok(())
 }
