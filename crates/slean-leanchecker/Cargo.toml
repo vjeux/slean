@@ -17,6 +17,9 @@ slean-core = { path = "../slean-core" }
 slean-panic = { path = "../slean-panic" }
 # The rest of slean's ports, which the driver's code calls (imports, the kernel's replay).
 slean-frontend = { path = "../slean-frontend" }
+# spec 038 FR3: a module held natively is read as `lean`'s imports read it (`readModuleDataPartsOfMod`).
+slean-env = { path = "../slean-env" }
+slean-db = { path = "../slean-db" }
 # `leanchecker --from-export` reads lean4export files with LeanExport's reader (ported there).
 slean-leanexport = { path = "../slean-leanexport" }
 # LeanChecker links Lake (its manifest): slean-lake defines the ported Lake modules.

@@ -99,23 +99,33 @@ fn import_of(module: Name) -> Import {
 /// into the environment of its imports.
 pub fn replay_from_imports(module: Name) -> Result<(), IoError> {
     let m_file = lean_calls::lean::util::path::find_o_lean(module.clone())?;
-    if !lean_calls::init::system::io::path_exists(&m_file) {
-        return Err(user_error(format!(
-            "object file '{}' of module {} does not exist",
-            path_str(&m_file),
-            name_str(&module)
-        )));
-    }
-    let mut fnames = vec![m_file.clone()];
-    let s_file = lean_calls::lean::environment::adjust_file_name(m_file.clone(), OLEAN_SERVER);
-    if lean_calls::init::system::io::path_exists(&s_file) {
-        fnames.push(s_file);
-        let p_file = lean_calls::lean::environment::adjust_file_name(m_file.clone(), OLEAN_PRIVATE);
-        if lean_calls::init::system::io::path_exists(&p_file) {
-            fnames.push(p_file);
+    let parts = if !lean_calls::init::system::io::path_exists(&m_file)
+        && !slean_db::native::olean_only()
+    {
+        // spec 038 FR3: a module held natively (its directory's store, its own `.slean`) has no
+        // `.olean`: its parts are read as `lean`'s imports read them (the same error when it is
+        // not held at all).
+        slean_env::module_data::read_module_data_parts_of_mod(module.clone())?
+    } else {
+        if !lean_calls::init::system::io::path_exists(&m_file) {
+            return Err(user_error(format!(
+                "object file '{}' of module {} does not exist",
+                path_str(&m_file),
+                name_str(&module)
+            )));
         }
-    }
-    let parts = lean_calls::lean::environment::read_module_data_parts(&LArray::from_vec(fnames))?;
+        let mut fnames = vec![m_file.clone()];
+        let s_file = lean_calls::lean::environment::adjust_file_name(m_file.clone(), OLEAN_SERVER);
+        if lean_calls::init::system::io::path_exists(&s_file) {
+            fnames.push(s_file);
+            let p_file =
+                lean_calls::lean::environment::adjust_file_name(m_file.clone(), OLEAN_PRIVATE);
+            if lean_calls::init::system::io::path_exists(&p_file) {
+                fnames.push(p_file);
+            }
+        }
+        lean_calls::lean::environment::read_module_data_parts(&LArray::from_vec(fnames))?
+    };
     let parts: Vec<_> = parts.iter().cloned().collect();
     let Some(first) = parts.first() else {
         return Err(user_error("failed to read module data".to_string()));

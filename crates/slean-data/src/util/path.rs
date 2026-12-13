@@ -334,7 +334,12 @@ pub fn real_path_normalized(p: FilePath) -> Result<FilePath, IoError> {
     real_path(p)
 }
 fn module_name_of(fname: &FilePath, root_dir: Option<&FilePath>) -> Result<Name, IoError> {
-    let fname = real_path(fname.clone())?;
+    let fname = match real_path(fname.clone()) {
+        Ok(f) => f,
+        // spec 038 FR3: a module held natively has no `.olean` file; `findAllWithExt` lists it by
+        // the `.olean` path `findOLean` resolves it to, whose directory exists.
+        Err(e) => native_olean_path(fname).ok_or(e)?,
+    };
     let root = match root_dir {
         Some(r) => r.clone(),
         None => current_dir()?,
@@ -355,6 +360,22 @@ fn module_name_of(fname: &FilePath, root_dir: Option<&FilePath>) -> Result<Name,
         .split('/')
         .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c))))
 }
+/// spec 038 FR3: the real path of the `.olean` path `fname` of a module held natively (no such file,
+/// its directory real), as [`find_all_with_ext`] lists it; `None` for anything else or with
+/// `SLEAN_OLEAN=1`.
+fn native_olean_path(fname: &FilePath) -> Option<FilePath> {
+    if std::env::var_os("SLEAN_OLEAN").is_some_and(|v| v == "1") {
+        return None;
+    }
+    let s = fname.to_string().as_str().to_owned();
+    let (dir, file) = s.rsplit_once('/')?;
+    if !file.ends_with(".olean") || dir.is_empty() {
+        return None;
+    }
+    let dir = real_path(fp(dir)).ok()?;
+    Some(fp(&format!("{}/{file}", dir.to_string().as_str())))
+}
+
 /// `moduleNameOfFileName fname rootDir`: the path below the root directory (the current one by
 /// default), without its extension, as a name.
 pub fn module_name_of_file_name(
@@ -502,17 +523,40 @@ pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
     }
 }
 
+/// What lists the modules a search-path directory's store (`<dir>/.store.slean`) holds, set by
+/// the driver (slean-db's `native::store_modules`): spec 038 FR3.
+static STORE_MODULES_HOOK: std::sync::OnceLock<fn(&str) -> Vec<String>> =
+    std::sync::OnceLock::new();
+
+/// Sets what lists the modules of a directory's store (the first call wins).
+pub fn set_store_modules_hook(f: fn(&str) -> Vec<String>) {
+    let _ = STORE_MODULES_HOOK.set(f);
+}
+
 /// `SearchPath.findAllWithExt sp ext`: the files with extension `ext` under the search path's
-/// directories, each directory walked in turn (`walkDir`, entering every subdirectory).
+/// directories, each directory walked in turn (`walkDir`, entering every subdirectory). spec 038
+/// FR3: asked for `.olean` files, it also lists, as the `.olean` paths `findOLean` resolves them
+/// to, the modules a directory holds natively: in its store and in their own `.slean` files (an
+/// `.olean` file of the same module listed once); not with `SLEAN_OLEAN=1`.
 pub fn find_all_with_ext(
     sp: &List<FilePath>,
     ext: LString,
 ) -> Result<lean_obj::LArray<FilePath>, IoError> {
     use lean_obj::Value as _;
+    let native =
+        ext.as_str() == "olean" && !std::env::var_os("SLEAN_OLEAN").is_some_and(|v| v == "1");
     let mut paths = Vec::new();
+    let mut held: Vec<String> = Vec::new();
     for p in sp.iter() {
         if !is_dir(p) {
             continue;
+        }
+        if native && let Some(list) = STORE_MODULES_HOOK.get() {
+            let dir = p.to_string().as_str().to_owned();
+            for m in list(&dir) {
+                let rel: Vec<&str> = m.split('.').collect();
+                held.push(format!("{dir}/{}.olean", rel.join("/")));
+            }
         }
         // `walkDir`'s default `enter := fun _ => pure true`, an `IO` closure (`EST.Out`)
         let enter = lean_obj::closure::Closure::from_fn_with(Vec::new(), 2, |_, _| {
@@ -523,6 +567,25 @@ pub fn find_all_with_ext(
             let e = lean_calls::init::system::file_path::extension(f.clone());
             if e.get().is_some_and(|e| e.as_str() == ext.as_str()) {
                 paths.push(f.clone());
+            } else if native && e.get().is_some_and(|e| e.as_str() == "slean") {
+                let s = f.to_string().as_str().to_owned();
+                if !s.ends_with("/.store.slean")
+                    && let Some(stem) = s.strip_suffix(".slean")
+                {
+                    held.push(format!("{stem}.olean"));
+                }
+            }
+        }
+    }
+    if !held.is_empty() {
+        let listed: std::collections::HashSet<String> = paths
+            .iter()
+            .map(|f| f.to_string().as_str().to_owned())
+            .collect();
+        let mut seen = std::collections::HashSet::new();
+        for h in held {
+            if !listed.contains(&h) && seen.insert(h.clone()) {
+                paths.push(fp(&h));
             }
         }
     }
