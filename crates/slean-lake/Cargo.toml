@@ -24,6 +24,8 @@ slean-build = { path = "../slean-build" }
 # (no compiled specializations of those monad-generic helpers).
 slean-elab = { path = "../slean-elab" }
 slean-env = { path = "../slean-env" }
+# spec 038 FR3: `SLEAN_OLEAN=1` (`slean_db::native::olean_only`) for the builtin linters' header read.
+slean-db = { path = "../slean-db" }
 # spec 017 FR22: a module whose region files do not validate is rebuilt from its source.
 slean-olean-abi = { path = "../slean-olean-abi" }
 # `CoreM`'s runtime operations (`withRef`), for the TOML elaborator.

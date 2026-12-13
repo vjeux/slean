@@ -1075,13 +1075,36 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
     for m in &mods {
         drop(slean_data::util::importing_flag::enable_initializers_execution());
         // The `.olean` header tells whether `m` is a module-system module: import at the server
-        // level then, as `processHeaderCore` does, exposing `lintLogExt`'s state.
+        // level then, as `processHeaderCore` does, exposing `lintLogExt`'s state. spec 038 FR3: a
+        // module held natively (its own `.slean`, a store) has no `.olean`: its parts are read as
+        // `lean`'s imports read them.
         let mod_file = find_olean(m.clone())?;
-        let data = slean_env::module_data::read_module_data(&mod_file)?;
-        let is_module = get_is_module(data.fst().as_obj());
+        // The header read stays referenced until the end of the iteration, as before: the import
+        // below maps the module's `.olean` again at its base address, where it is then dropped.
+        let header;
+        let is_module = if !std::path::Path::new(mod_file.to_string().as_str()).exists()
+            && !slean_db::native::olean_only()
+        {
+            // Held natively: its regions are kept (they may be decoded in memory), not freed.
+            header = slean_env::module_data::read_module_data_parts_of_mod(m.clone())?;
+            let Some(first) = header.iter().next() else {
+                return Err(lean_types::init::system::io_error::ErrorApi::user_error(
+                    LString::new(&format!(
+                        "{}: no module data",
+                        mod_file.to_string().as_str()
+                    )),
+                ));
+            };
+            get_is_module(first.fst().as_obj())
+        } else {
+            let data = slean_env::module_data::read_module_data(&mod_file)?;
+            let is_module = get_is_module(data.fst().as_obj());
+            compacted_region_free(data.snd().as_obj().clone())?;
+            header = LArray::from_vec(vec![data]);
+            is_module
+        };
         // `OLeanLevel.server` (1) or `.private` (2)
         let level = if is_module { 1 } else { 2 };
-        compacted_region_free(data.snd().as_obj().clone())?;
         let mut imports = vec![import_of(m.clone()), env_linter_module.clone()];
         imports.extend(check_imports.iter().cloned());
         let env = slean_env::module_data::import_modules(
