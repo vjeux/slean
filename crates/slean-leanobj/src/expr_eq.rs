@@ -103,6 +103,13 @@ fn levels_eq(l1: &ObjRef, l2: &ObjRef) -> bool {
     }
 }
 
+/// The panic of an `app` node without its two fields (a malformed term), out of line.
+#[cold]
+#[inline(never)]
+fn bad_app() -> ! {
+    panic!("expr_eq: an app node without two fields")
+}
+
 /// C++ `expr_eq_fn<CompareBinderInfo>`.
 struct ExprEq<const COMPARE_BINDER_INFO: bool> {
     cache: Option<FxHashSet<(usize, usize)>>,
@@ -167,11 +174,19 @@ impl<const COMPARE_BINDER_INFO: bool> ExprEq<COMPARE_BINDER_INFO> {
             }
             ExprKind::Const => name_eq(&fa[0], &fb[0]) && levels_eq(&fa[1], &fb[1]),
             ExprKind::App => {
-                if !self.apply(na.expr(1), nb.expr(1), false) {
+                let ([a_f, a_a], [b_f, b_a]) = (fa, fb) else {
+                    bad_app()
+                };
+                if !self.apply(Expr::cast_ref(a_a), Expr::cast_ref(b_a), false) {
                     return false;
                 }
-                let (mut curr_a, mut curr_b) = (na.expr(0), nb.expr(0));
+                let (mut curr_a, mut curr_b) = (Expr::cast_ref(a_f), Expr::cast_ref(b_f));
                 loop {
+                    // The rest of both spines is one object: equal, and the C++ walk down it
+                    // would count and cache nothing (each argument stops at its pointer test).
+                    if curr_a.ptr_eq(curr_b) {
+                        return true;
+                    }
                     let nca = ExprNode::of(curr_a);
                     if nca.kind != ExprKind::App {
                         break;
@@ -180,11 +195,14 @@ impl<const COMPARE_BINDER_INFO: bool> ExprEq<COMPARE_BINDER_INFO> {
                     if ncb.kind != ExprKind::App {
                         return false;
                     }
-                    if !self.apply(nca.expr(1), ncb.expr(1), false) {
+                    let ([ca_f, ca_a], [cb_f, cb_a]) = (nca.fields, ncb.fields) else {
+                        bad_app()
+                    };
+                    if !self.apply(Expr::cast_ref(ca_a), Expr::cast_ref(cb_a), false) {
                         return false;
                     }
-                    curr_a = nca.expr(0);
-                    curr_b = ncb.expr(0);
+                    curr_a = Expr::cast_ref(ca_f);
+                    curr_b = Expr::cast_ref(cb_f);
                 }
                 self.apply(curr_a, curr_b, false)
             }
