@@ -260,9 +260,7 @@ pub fn handle_rpc_connect(
     ctx: &WorkerContext,
     st: &StRef<Obj, WorkerState>,
 ) -> Result<u64, IoError> {
-    let wire_format = lean_types::lean::server::rpc::basic::RpcWireFormat::from_repr(
-        (slean_data::data::lsp::rpc_wire_format(ctx.init_params().capabilities()) as u8),
-    );
+    let wire_format = slean_data::data::lsp::rpc_wire_format(ctx.init_params().capabilities());
     let pr = crate::server::file_worker::utils::rpc_session_new(wire_format)?;
     let (new_id, new_sesh) = pr.view();
     let sesh_ref = LeanRef::alloc(new_sesh.clone());

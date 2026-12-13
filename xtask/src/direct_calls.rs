@@ -429,15 +429,26 @@ fn wrap(
         let arg = text[s..e].to_string();
         let new = match w {
             Wrap::FromRepr(p) => simplified_from_repr(&p, &arg),
+            // A whole argument (between `(`/`,` and `)`/`,`) needs no parentheses (rustc warns
+            // about them there); anywhere else they keep `x as u8 < 1` and the like parsing.
+            Wrap::AsU8 if is_argument(&text, s, e) => format!("{arg} as u8"),
             Wrap::AsU8 => format!("({arg} as u8)"),
         };
-        if !new.contains("::from_repr(") && !new.ends_with(" as u8)") {
+        if !new.contains("::from_repr(") && !new.ends_with(" as u8)") && !new.ends_with(" as u8") {
             simplified.push((new.clone(), arg));
         }
         text.replace_range(s..e, &new);
     }
     std::fs::write(file, text).map_err(|e| e.to_string())?;
     Ok(simplified)
+}
+
+/// Whether bytes `s..e` of `text` are a whole call argument: `(` or `,` before them and `)` or
+/// `,` after them, whitespace aside.
+pub fn is_argument(text: &str, s: usize, e: usize) -> bool {
+    let before = text[..s].trim_end().chars().last();
+    let after = text[e..].trim_start().chars().next();
+    matches!(before, Some('(' | ',')) && matches!(after, Some(')' | ','))
 }
 
 /// `<p>::from_repr(<arg>)`, or the constructor itself when `arg` is one of the enum's own
@@ -1056,6 +1067,10 @@ mod tests {
         assert_eq!(repr_wrapper("expected `Expr`, found `u8`", &enums), None);
         assert!(repr_index("expected `u8`, found `Purity`", &enums));
         assert!(!repr_index("expected `u8`, found `Expr`", &enums));
+        // An enum result converted to its index needs no parentheses as a whole argument.
+        assert!(is_argument("f(a, x(y), b)", 5, 9));
+        assert!(is_argument("f(\n    x(y),\n)", 7, 11));
+        assert!(!is_argument("if x(y) < 1 {", 3, 7));
         // A constructor cast to its index converts back to the constructor itself.
         let p = "lean_types::lean::metavar_context::MetavarKind";
         assert_eq!(
