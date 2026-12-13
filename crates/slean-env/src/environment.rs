@@ -3733,6 +3733,18 @@ lean_obj::import! {
         "l_Lean_Environment_realizeConst___lam__5___boxed" / 4;
     pap fn rc_lam_6_pap(new_priv: Obj) -> Closure = "l_Lean_Environment_realizeConst___lam__6" / 2;
 }
+// v4.37's lambdas of `realizeConst` (src/Lean/Environment.lean), held by ports-compat so these are
+// Lean's own: `_lam_6` maps the kernel replay (`replayKernel doCheck kenv`, `doCheck := !env.isRealizing`)
+// through `_lam_5` (v4.36's `_lam_4`), and `_lam_4` extends `allRealizations` (v4.36's `_lam_6`).
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        pap fn rc37_lam_2_pap(sync: Obj, exts: Obj, new_priv: Obj, new_checked: Obj, prio: Obj, old_checked: Obj) -> Closure =
+            "l_Lean_Environment_realizeConst___lam__2___boxed" / 8;
+        pap fn rc37_lam_4_pap(new_priv: Obj) -> Closure = "l_Lean_Environment_realizeConst___lam__4" / 2;
+        pap fn rc37_lam_6_pap(ex_promise: Obj, replay: Obj, env: Obj, do_check: Obj) -> Closure =
+            "l_Lean_Environment_realizeConst___lam__6___boxed" / 6;
+    }
+}
 lean_obj::global! {
     /// `TypeName RealizeConstKey` (the key type's name).
     pub static TN_REALIZE_CONST_KEY: Obj =
@@ -3874,14 +3886,25 @@ pub fn rc_lam_3(
             .get()
             .as_obj(),
     ));
-    let replay = rc_lam_2_pap(
-        Obj::boxed(t as usize),
-        exts,
-        new_priv.clone().into_obj(),
-        env2.checked().clone().into_obj(),
-        Obj::boxed(0),
-        renv.checked().clone().into_obj(),
-    );
+    let replay = slean_version::if_else_ge_4_37!({
+        rc37_lam_2_pap(
+            Obj::boxed(t as usize),
+            exts,
+            new_priv.clone().into_obj(),
+            env2.checked().clone().into_obj(),
+            Obj::boxed(0),
+            renv.checked().clone().into_obj(),
+        )
+    } else {
+        rc_lam_2_pap(
+            Obj::boxed(t as usize),
+            exts,
+            new_priv.clone().into_obj(),
+            env2.checked().clone().into_obj(),
+            Obj::boxed(0),
+            renv.checked().clone().into_obj(),
+        )
+    });
     let res = RealizeConstResult::mk(
         VisibilityMap::mk(new_priv, new_pub),
         replay.into_obj(),
@@ -4009,15 +4032,33 @@ pub fn realize_const(
     };
     let private = add_new(env1.async_consts_map().private().clone(), &new_priv);
     let public = add_new(env1.async_consts_map().public().clone(), &new_pub);
+    // v4.37 numbers the lambdas differently and passes the replay `doCheck := !env.isRealizing`
+    // (`_lam_6`, given this environment and `true`); its `_lam_4` extends `allRealizations`.
+    let (bind_fn, all_fn) = slean_version::if_else_ge_4_37!({
+        (
+            rc37_lam_6_pap(
+                ex_promise.clone().into_obj(),
+                res.replay_kernel().clone(),
+                env1.clone().into_obj(),
+                Obj::boxed(1),
+            ),
+            rc37_lam_4_pap(new_priv.into_obj()),
+        )
+    } else {
+        (
+            rc_lam_5_pap(ex_promise.clone().into_obj(), res.replay_kernel().clone()),
+            rc_lam_6_pap(new_priv.into_obj()),
+        )
+    });
     let checked =
         lean_calls::init::system::io::base_io_bind_task::<KernelEnvironment, KernelEnvironment>(
             env1.checked().clone(),
-            rc_lam_5_pap(ex_promise.clone().into_obj(), res.replay_kernel().clone()).into_obj(),
+            bind_fn.into_obj(),
             Nat::small(0),
             true,
         );
     let all = task_map_core_e(
-        rc_lam_6_pap(new_priv.into_obj()).into_obj(),
+        all_fn.into_obj(),
         env1.all_realizations().clone().into_obj(),
         0,
         1,
