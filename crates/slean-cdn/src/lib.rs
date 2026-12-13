@@ -64,6 +64,17 @@ pub struct Entry {
     /// when the project was built for publishing, `<digest>.lake.tar.zst` (spec 037 DEC-4).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lake_files: Option<Asset>,
+    /// The Lake packages the object holds, each at the git revision it was built from (DEC-5): a
+    /// workspace whose `lake-manifest.json` pins every one of them at that revision can use it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub packages: Vec<PackageRev>,
+}
+
+/// A Lake package at a git revision (DEC-5).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackageRev {
+    pub name: String,
+    pub rev: String,
 }
 
 /// A release asset with its size and BLAKE3-256 digest (lowercase hex), which a fetch checks.
@@ -167,6 +178,16 @@ impl Index {
             .iter()
             .filter(|e| e.covers(imports))
             .min_by_key(|e| e.size)
+    }
+
+    /// The object for a workspace whose manifest pins `pins` (package, revision) (DEC-5): of the
+    /// objects whose every package the workspace pins at the same revision, the one holding the
+    /// most packages, then the smallest.
+    pub fn for_pins(&self, pins: &[PackageRev]) -> Option<&Entry> {
+        self.objects
+            .iter()
+            .filter(|e| !e.packages.is_empty() && e.packages.iter().all(|p| pins.contains(p)))
+            .max_by_key(|e| (e.packages.len(), std::cmp::Reverse(e.size)))
     }
 }
 
@@ -417,6 +438,7 @@ mod tests {
             modules: modules.iter().map(|s| s.to_string()).collect(),
             modules_asset: None,
             lake_files: None,
+            packages: vec![],
         }
     }
 
@@ -447,6 +469,7 @@ mod tests {
             modules: vec!["Lean".into(), "Init".into()],
             modules_asset: None,
             lake_files: None,
+            packages: vec![],
         };
         let index = Index {
             schema: SCHEMA,
@@ -536,6 +559,54 @@ mod tests {
         assert!(!f.object_path(&bad).exists());
         assert!(!cache.join(format!("{}.part", bad.file_name())).exists());
         let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 037 DEC-5: a workspace gets the object whose every package it pins at the same
+    /// revision, the one holding the most packages; none when a revision differs.
+    #[test]
+    fn objects_are_found_by_the_revisions_a_workspace_pins() {
+        let pin = |n: &str, r: &str| PackageRev {
+            name: n.into(),
+            rev: r.into(),
+        };
+        let entry = |project: &str, packages: Vec<PackageRev>| Entry {
+            project: project.into(),
+            digest: "0".repeat(64),
+            size: 1,
+            content_id: "0".repeat(32),
+            roots: vec![],
+            modules: vec![],
+            modules_asset: None,
+            lake_files: None,
+            packages,
+        };
+        let index = Index {
+            schema: SCHEMA,
+            channel: channel(),
+            objects: vec![
+                entry("mathlib", vec![pin("mathlib", "x"), pin("aesop", "y")]),
+                entry("batteries", vec![pin("batteries", "z")]),
+                entry("mathlib-next", vec![pin("mathlib", "w")]),
+                entry("lean", vec![]),
+            ],
+        };
+        let all = [
+            pin("mathlib", "x"),
+            pin("aesop", "y"),
+            pin("batteries", "z"),
+        ];
+        assert_eq!(index.for_pins(&all).unwrap().project, "mathlib");
+        assert_eq!(index.for_pins(&all[2..]).unwrap().project, "batteries");
+        assert_eq!(
+            index.for_pins(&[pin("mathlib", "x")]),
+            None,
+            "aesop is not pinned"
+        );
+        assert_eq!(
+            index.for_pins(&[pin("mathlib", "v")]),
+            None,
+            "another revision"
+        );
     }
 
     /// spec 037 FR4, DEC-4: an object's Lake files are fetched and checked as the object is; an

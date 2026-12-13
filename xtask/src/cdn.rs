@@ -29,8 +29,9 @@ pub const USAGE: &str =
       every module the workspace's packages built (each a root, proofs omitted), packed as
       OUT/PROJECT.slean, and their Lake files as OUT/PROJECT.lake.tar.zst; prints the `cdn
       publish` call that publishes both. Mathlib's needs ~40 GB of memory.
-  cdn get --base URL --project PROJECT --workspace DIR
-      Fetches PROJECT's object and Lake files from the CDN release at URL (https or file),
+  cdn get --base URL [--project PROJECT] --workspace DIR
+      Fetches PROJECT's object and Lake files from the CDN release at URL (https or file), or,
+      without --project, the object for the package revisions DIR's lake-manifest.json pins,
       checked (FR1, FR4), and puts them in the Lake workspace DIR without overwriting a file: each
       module's hydrated files and Lake files go to its package's `.lake/build` (DEC-4), so that
       `lake build` replays it. The reference for lake's own use of the CDN.
@@ -124,8 +125,39 @@ fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
         modules,
         modules_asset: None,
         lake_files: None,
+        packages: vec![],
     };
     Ok((channel, entry))
+}
+
+/// The packages a workspace pins (DEC-5): each of `lake-manifest.json`'s packages at its `rev`, and,
+/// with `own`, the workspace's own package at its checkout's commit (a publisher's view).
+fn pins_of(ws: &Path, own: bool) -> Result<Vec<slean_cdn::PackageRev>, String> {
+    let text = std::fs::read_to_string(ws.join("lake-manifest.json"))
+        .map_err(|e| format!("{}: {e}", ws.join("lake-manifest.json").display()))?;
+    let m: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let mut pins = Vec::new();
+    if own {
+        let name = m["name"]
+            .as_str()
+            .map(str::to_string)
+            .or_else(|| lakefile_name(ws))
+            .ok_or("lake-manifest.json: no name")?;
+        let rev = crate::release::git(ws, &["rev-parse", "HEAD"])?;
+        pins.push(slean_cdn::PackageRev {
+            name,
+            rev: rev.trim().to_string(),
+        });
+    }
+    for p in m["packages"].as_array().into_iter().flatten() {
+        if let (Some(name), Some(rev)) = (p["name"].as_str(), p["rev"].as_str()) {
+            pins.push(slean_cdn::PackageRev {
+                name: name.into(),
+                rev: rev.into(),
+            });
+        }
+    }
+    Ok(pins)
 }
 
 /// The package a lakefile declares, for a workspace Lake has not resolved yet: `name = "..."` in
@@ -285,6 +317,11 @@ fn build(args: &Args) -> Result<(), String> {
     let files = lake_files(&ws, &entry.modules)?;
     let lake = out.join(format!("{project}.lake.tar.zst"));
     write_lake_files(&files, &lake)?;
+    // DEC-5: the revisions it was built from, which `cdn publish` records in its entry.
+    let pins = pins_of(&ws, true)?;
+    let sidecar = out.join(format!("{project}.slean.packages.json"));
+    std::fs::write(&sidecar, serde_json::to_string_pretty(&pins).unwrap())
+        .map_err(|e| format!("{}: {e}", sidecar.display()))?;
     eprintln!(
         "cdn build: {} Lake files -> {}",
         files.len(),
@@ -301,7 +338,6 @@ fn build(args: &Args) -> Result<(), String> {
 /// `cdn get` (FR4, DEC-4): a project's object and Lake files into a workspace.
 fn get(args: &Args) -> Result<(), String> {
     let base = args.value("base").ok_or("--base URL")?;
-    let project = args.value("project").ok_or("--project PROJECT")?;
     let ws = PathBuf::from(args.value("workspace").ok_or("--workspace DIR")?);
     let ws = ws
         .canonicalize()
@@ -313,10 +349,20 @@ fn get(args: &Args) -> Result<(), String> {
         layouts: &[LAYOUT],
     };
     let index = fetcher.fetch_index(known)?;
-    let entry = index
-        .find(project)
-        .ok_or_else(|| format!("{base}: no {project} in its index"))?
-        .clone();
+    // By name, or (DEC-5) the object for the revisions the workspace's manifest pins.
+    let entry = match args.value("project") {
+        Some(p) => index
+            .find(p)
+            .ok_or_else(|| format!("{base}: no {p} in its index"))?,
+        None => {
+            let pins = pins_of(&ws, false)?;
+            index.for_pins(&pins).ok_or_else(|| {
+                format!("{base}: no object for the revisions {} pins", ws.display())
+            })?
+        }
+    }
+    .clone();
+    let project = entry.project.as_str();
     let object = fetcher.fetch(&entry)?;
     let lake = fetcher
         .fetch_lake_files(&entry)?
@@ -600,7 +646,12 @@ fn publish(args: &Args) -> Result<(), String> {
         }
         let v = v.as_deref().unwrap_or_default();
         let (project, file) = v.split_once('=').ok_or("--object PROJECT=FILE")?;
-        let (c, e) = entry_of(Path::new(file), project)?;
+        let (c, mut e) = entry_of(Path::new(file), project)?;
+        // DEC-5: the revisions `cdn build` recorded beside the object.
+        let sidecar = format!("{file}.packages.json");
+        if let Ok(text) = std::fs::read_to_string(&sidecar) {
+            e.packages = serde_json::from_str(&text).map_err(|err| format!("{sidecar}: {err}"))?;
+        }
         if channel.as_ref().is_some_and(|ch| *ch != c) {
             return Err(format!(
                 "{file}: another channel than the other objects' ({}); publish channels apart",
@@ -833,6 +884,7 @@ mod tests {
             modules: vec!["Init".into()],
             modules_asset: None,
             lake_files: None,
+            packages: vec![],
         }
     }
 

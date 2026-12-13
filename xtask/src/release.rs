@@ -431,7 +431,7 @@ fn sidecar(archive: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(s)
 }
 
-fn git(root: &Path, args: &[&str]) -> Result<String, String> {
+pub(crate) fn git(root: &Path, args: &[&str]) -> Result<String, String> {
     let o = Command::new("git")
         .args(args)
         .current_dir(root)
