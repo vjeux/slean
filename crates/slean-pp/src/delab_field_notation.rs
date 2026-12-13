@@ -181,8 +181,12 @@ fn get_const_info(
 /// `isAppOfBaseName e baseName` (private): the head constant, without its private prefix, is
 /// `baseName` and accessible.
 fn is_app_of_base_name(m: &mut MetaM<'_>, e: &Expr, base_name: &Name) -> R<bool> {
-    let head =
-        lean_calls::lean::expr::get_app_fn(&lean_calls::lean::expr::cleanup_annotations(e.clone()));
+    // spec 036 FR4: `cleanupAnnotations` borrows its argument from v4.37.
+    let head = lean_calls::lean::expr::get_app_fn(&slean_version::if_else_ge_4_37!({
+        lean_calls::lean::expr::cleanup_annotations(e)
+    } else {
+        lean_calls::lean::expr::cleanup_annotations(e.clone())
+    }));
     match lean_calls::lean::expr::const_name_q(&head).get() {
         Some(c) => {
             if lean_calls::lean::private_name::private_to_user_name(c.clone()) != *base_name {
