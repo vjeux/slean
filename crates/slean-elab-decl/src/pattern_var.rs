@@ -212,12 +212,21 @@ pub fn process_ctor(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
 
 /// `collect.processId stx`: an identifier is a constructor-like constant or a pattern variable.
 pub fn process_id(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
-    let f = lean_calls::lean::elab::term::term_elab_m::resolve_id_q(
-        m.inner_mut(),
-        stx.clone(),
-        LString::new("pattern"),
-        false,
-    )?;
+    // v4.37 resolves under `withoutCheckDeprecated` (deprecated constructors are reported when the
+    // pattern is elaborated; variables are not uses).
+    let resolve = |m: &mut lean_types::monad::TermM<'_>| {
+        lean_calls::lean::elab::term::term_elab_m::resolve_id_q(
+            m,
+            stx.clone(),
+            LString::new("pattern"),
+            false,
+        )
+    };
+    let f = slean_version::if_else_ge_4_37!({
+        slean_elab::term::term_elab_m::without_check_deprecated(m.inner_mut(), resolve)
+    } else {
+        resolve(m.inner_mut())
+    })?;
     let Some(f) = f.get().cloned() else {
         return process_var(m, stx);
     };
@@ -338,12 +347,21 @@ pub fn process_ctor_app_core(
         );
         return throw_error(m, msg);
     };
-    let r = lean_calls::lean::elab::term::term_elab_m::resolve_id_q(
-        m.inner_mut(),
-        f_id.clone(),
-        LString::new("pattern"),
-        true,
-    )?;
+    // v4.37 resolves under `withoutCheckDeprecated` (deprecated constructors are reported when the
+    // pattern is elaborated).
+    let resolve = |m: &mut lean_types::monad::TermM<'_>| {
+        lean_calls::lean::elab::term::term_elab_m::resolve_id_q(
+            m,
+            f_id.clone(),
+            LString::new("pattern"),
+            true,
+        )
+    };
+    let r = slean_version::if_else_ge_4_37!({
+        slean_elab::term::term_elab_m::without_check_deprecated(m.inner_mut(), resolve)
+    } else {
+        resolve(m.inner_mut())
+    })?;
     let f_name = match r.get().map(|e| e.view()) {
         Some(ExprView::Const { decl_name, .. }) => decl_name.clone(),
         _ => return throw_ctor_expected_t(m, LOption::some(f_id)),
