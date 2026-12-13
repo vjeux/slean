@@ -455,24 +455,6 @@ pub const DATA_SUFFIXES: [&str; 3] = [".olean", ".olean.server", ".olean.private
 pub const IR_SUFFIXES: [&str; 2] = [".ir.sig", ".ir"];
 
 /// The IR chain next to the `.olean` file `olean` (`X.ir.sig`, `X.ir`), if the module has one.
-/// Whether the module parts next to the `.olean` files `a` and `b` are the same files or have the
-/// same bytes (the data parts and the IR's).
-fn same_files(a: &std::path::Path, b: &std::path::Path) -> bool {
-    if a == b {
-        return true;
-    }
-    ["olean", "olean.server", "olean.private", "ir.sig", "ir"]
-        .iter()
-        .all(|ext| {
-            let (x, y) = (a.with_extension(ext), b.with_extension(ext));
-            match (std::fs::read(&x), std::fs::read(&y)) {
-                (Ok(p), Ok(q)) => p == q,
-                (Err(_), Err(_)) => !x.exists() && !y.exists(),
-                _ => false,
-            }
-        })
-}
-
 fn ir_chain(olean: &std::path::Path) -> Result<Option<Image>> {
     let sig = olean.with_extension("ir.sig");
     let ir = olean.with_extension("ir");
@@ -501,6 +483,9 @@ pub struct Chain {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModuleParts {
     pub name: String,
+    /// The module's own content id (spec 038 FR2): the BLAKE3 hash of its parts' bytes, the same
+    /// in every store that holds the module ([`module_id`]).
+    pub id: [u8; 16],
     pub end: u32,
     pub entry: u32,
     pub package: String,
@@ -511,8 +496,8 @@ pub struct ModuleParts {
 /// (spec 037's channels): 1 = count, content id and segment size, then the segment table, the
 /// search-path entries' packages, and per module its bound, entry and chains; 2 = the same, its
 /// references one block per segment, coded by sibling and cache hits, fresh objects and ranks
-/// (refcode, perf-db, Dec 13).
-pub const LAYOUT: u32 = 2;
+/// (refcode, perf-db, Dec 13); 3 = the same, each module's own content id after its name (spec 038 FR2).
+pub const LAYOUT: u32 = 3;
 
 /// The search-path entry a module's `.olean` at `path` came from (`path` without the module's own
 /// relative path), and that entry's package: `<pkg>` for `.../.lake/packages/<pkg>/...`, the
@@ -675,6 +660,113 @@ impl Fenwick {
 fn put_str(out: &mut Vec<u8>, s: &str) {
     put_var(out, s.len() as u64);
     out.extend_from_slice(s.as_bytes());
+}
+
+/// A module as the encoder takes it: its name, the path of its `.olean` (the search-path entry and
+/// package it came from), its data chain and its IR chain.
+pub struct Source<'a> {
+    pub name: &'a ModName,
+    pub path: &'a std::path::Path,
+    pub data: &'a Image,
+    pub ir: Option<&'a Image>,
+}
+
+/// spec 038 FR2: a module's own content id, the BLAKE3 hash of its parts' bytes (its data chain's
+/// parts, then its IR chain's, each with its place and length), so that it is the same whether
+/// the module comes from its own `.slean` or from a store of many.
+pub fn module_id(m: &Source) -> [u8; 16] {
+    let mut h = blake3::Hasher::new();
+    let chains = [Some(m.data), m.ir];
+    for (ci, img) in chains.iter().enumerate() {
+        for (pi, b) in img.map(part_bytes).unwrap_or_default().iter().enumerate() {
+            h.update(&[ci as u8, pi as u8]);
+            h.update(&(b.len() as u64).to_le_bytes());
+            h.update(b);
+        }
+    }
+    h.finalize().as_bytes()[..16].try_into().expect("16 bytes")
+}
+
+/// A chain's parts' bytes.
+fn part_bytes(img: &Image) -> Vec<&[u8]> {
+    img.parts().iter().map(|p| p.bytes()).collect()
+}
+
+/// Whether two modules' chains have the same parts, byte for byte.
+fn same_parts(a: &Source, b: &Source) -> bool {
+    part_bytes(a.data) == part_bytes(b.data) && a.ir.map(part_bytes) == b.ir.map(part_bytes)
+}
+
+/// A module given as the bytes of its part files (spec 038 FR1): what `saveModuleData` and the IR
+/// writer would write next to `path`, its `.olean`, as `(suffix, bytes)` for each of
+/// [`DATA_SUFFIXES`] and [`IR_SUFFIXES`] it has (`.olean` at least).
+pub struct PartsModule {
+    pub name: ModName,
+    pub path: std::path::PathBuf,
+    pub parts: Vec<(String, Vec<u8>)>,
+}
+
+/// spec 038 FR1: the value store of modules given as their part files' bytes, in their order (a
+/// module's own `.slean` is the store of that module alone), the same store [`encode`] makes of
+/// the same files.
+pub fn encode_parts(modules: Vec<PartsModule>) -> Result<Encoded> {
+    let mut built: Vec<(ModName, std::path::PathBuf, Image, Option<Image>)> = Vec::new();
+    for mut m in modules {
+        let mut chain = |suffixes: &[&str]| -> Result<Vec<slean_olean::image::Part>> {
+            let mut parts = Vec::new();
+            for s in suffixes {
+                if let Some(i) = m.parts.iter().position(|(x, _)| x == s) {
+                    let bytes = std::mem::take(&mut m.parts[i].1);
+                    parts.push(slean_olean::image::Part::from_vec(
+                        slean_olean::image::add_extension(&m.path.with_extension(""), &s[1..]),
+                        bytes,
+                    )?);
+                }
+            }
+            Ok(parts)
+        };
+        let data = chain(&DATA_SUFFIXES)?;
+        if data.is_empty() {
+            return Err(corrupt(format!("{}: no .olean part", m.name.join("."))));
+        }
+        let ir = chain(&IR_SUFFIXES)?;
+        let ir = match ir.len() {
+            0 => None,
+            2 => Some(Image::from_parts(ir)?),
+            _ => return Err(corrupt(format!("{}: half an IR chain", m.name.join(".")))),
+        };
+        built.push((m.name, m.path, Image::from_parts(data)?, ir));
+    }
+    let sources: Vec<Source> = built
+        .iter()
+        .map(|(name, path, data, ir)| Source {
+            name,
+            path,
+            data,
+            ir: ir.as_ref(),
+        })
+        .collect();
+    encode_impl(&sources, None, SEGMENT, None)
+}
+
+/// The modules of a closure as [`Source`]s, their IR chains opened (in parallel), for `f`.
+fn with_sources<T>(closure: &[ClosureModule], f: impl FnOnce(&[Source]) -> Result<T>) -> Result<T> {
+    use rayon::prelude::*;
+    let irs: Vec<Option<Image>> = closure
+        .par_iter()
+        .map(|m| ir_chain(&m.path))
+        .collect::<Result<_>>()?;
+    let sources: Vec<Source> = closure
+        .iter()
+        .zip(&irs)
+        .map(|(m, ir)| Source {
+            name: &m.name,
+            path: &m.path,
+            data: &m.image,
+            ir: ir.as_ref(),
+        })
+        .collect();
+    f(&sources)
 }
 
 /// Encodes every part of `closure`'s modules (in its order: imports first).
@@ -857,7 +949,7 @@ pub fn encode_traced(
     trace: Option<&mut Vec<(u32, u8, u64)>>,
     segment: usize,
 ) -> Result<Encoded> {
-    encode_impl(closure, trace, segment, None)
+    with_sources(closure, |s| encode_impl(s, trace, segment, None))
 }
 
 /// spec 018 FR14: the delta store of `closure` against `base`, the store of `closure`'s first
@@ -872,11 +964,13 @@ pub fn encode_delta(
     trace: Option<&mut Vec<(u32, u8, u64)>>,
     segment: usize,
 ) -> Result<Encoded> {
-    encode_impl(closure, trace, segment, Some((base, base_len)))
+    with_sources(closure, |s| {
+        encode_impl(s, trace, segment, Some((base, base_len)))
+    })
 }
 
 fn encode_impl(
-    closure: &[ClosureModule],
+    closure: &[Source],
     trace: Option<&mut Vec<(u32, u8, u64)>>,
     segment: usize,
     base: Option<(&Encoded, usize)>,
@@ -890,14 +984,14 @@ fn encode_impl(
         let by_name: FxHashMap<&ModName, usize> = closure[..base_len.min(closure.len())]
             .iter()
             .enumerate()
-            .map(|(i, m)| (&m.name, i))
+            .map(|(i, m)| (m.name, i))
             .collect();
         closure
             .par_iter()
             .enumerate()
             .map(|(mi, m)| {
                 let &bi = by_name.get(&m.name).filter(|_| mi >= base_len)?;
-                same_files(&closure[bi].path, &m.path).then_some(bi)
+                same_parts(&closure[bi], m).then_some(bi)
             })
             .collect()
     };
@@ -909,9 +1003,9 @@ fn encode_impl(
             if alias[mi].is_some() {
                 return Ok(Vec::new());
             }
-            let mut v = vec![chain_objs(mi as u32, false, &m.image, &m.path)?];
-            if let Some(ir) = ir_chain(&m.path)? {
-                v.push(chain_objs(mi as u32, true, &ir, &m.path)?);
+            let mut v = vec![chain_objs(mi as u32, false, m.data, m.path)?];
+            if let Some(ir) = m.ir {
+                v.push(chain_objs(mi as u32, true, ir, m.path)?);
             }
             Ok(v)
         })
@@ -1143,8 +1237,10 @@ fn encode_impl(
         }
         *r = (start, ci);
     }
+    let ids: Vec<[u8; 16]> = closure[base_len..].par_iter().map(module_id).collect();
     for (mi, m) in closure.iter().enumerate().skip(base_len) {
         put_str(&mut enc.modules, &m.name.join("."));
+        enc.modules.extend_from_slice(&ids[mi - base_len]);
         put_var(&mut enc.modules, u64::from(ends[mi]));
         put_var(&mut enc.modules, u64::from(entry_ids[mi - base_len]));
         let (start, ci) = range[alias[mi].unwrap_or(mi)];
@@ -1324,6 +1420,10 @@ fn module_table(enc: &Encoded) -> Result<(Vec<SegStart>, Vec<ModuleParts>)> {
     let mut prev_end = 0u32;
     while m.pos < m.b.len() {
         let name = string(&mut m)?;
+        let id: [u8; 16] = m
+            .take(16)?
+            .try_into()
+            .map_err(|_| corrupt("a module's id"))?;
         let end = u32::try_from(m.var()?)
             .ok()
             .filter(|&e| e as usize <= first + n && (enc.base.is_some() || e >= prev_end))
@@ -1375,6 +1475,7 @@ fn module_table(enc: &Encoded) -> Result<(Vec<SegStart>, Vec<ModuleParts>)> {
         }
         modules.push(ModuleParts {
             name,
+            id,
             end,
             entry,
             package,
@@ -2072,6 +2173,21 @@ pub fn of_path(path: &std::path::Path) -> Result<Option<Encoded>> {
     of_file(crate::map_file(path)?.as_ref())
 }
 
+/// spec 038 FR2: the content id of the store file at `path` and each of its modules' own content
+/// ids ([`module_id`]: a module's own `.slean` gives its module's), read from its module table
+/// alone; `None` for a file without a value store.
+pub fn ids_of_path(path: &std::path::Path) -> Result<Option<([u8; 16], Vec<(String, [u8; 16])>)>> {
+    let m = crate::map_file(path)?;
+    let Some((id, enc)) = table_of_file(m.as_ref())? else {
+        return Ok(None);
+    };
+    let (_, modules) = module_table(&enc)?;
+    Ok(Some((
+        id,
+        modules.into_iter().map(|m| (m.name, m.id)).collect(),
+    )))
+}
+
 /// The content id and module table (with its counts, segment and base: no columns) of the value
 /// store of a database file's bytes, read from its module table and base sections alone.
 fn table_of_file(b: &[u8]) -> Result<Option<([u8; 16], Encoded)>> {
@@ -2132,7 +2248,22 @@ pub const BROTLI_SECTIONS: [u32; 3] = [
     crate::format::sec::VALUES_MODULES,
 ];
 
+/// How a store file's sections are stored (spec 038): `Distribute` for a store that is shipped (the
+/// columns under brotli at quality 11, [`to_file`]'s), `Local` for a file written and read on one
+/// machine (`lean`'s own `.slean`: every section raw, nothing to undo when it is read).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Profile {
+    Distribute,
+    Local,
+}
+
+/// [`to_file_with`] under [`Profile::Distribute`].
 pub fn to_file(enc: Encoded) -> Result<Vec<u8>> {
+    to_file_with(enc, Profile::Distribute)
+}
+
+/// The bytes of a store file holding `enc` alone, its sections stored as `profile` says.
+pub fn to_file_with(enc: Encoded, profile: Profile) -> Result<Vec<u8>> {
     use crate::format::{codec, sec};
     let (_, modules) = module_table(&enc)?;
     let (v, g) = modules
@@ -2145,7 +2276,7 @@ pub fn to_file(enc: Encoded) -> Result<Vec<u8>> {
         .into_sections()
         .into_iter()
         .map(|(id, b)| {
-            if id == sec::VALUES_REFS || id == sec::VALUES_BASE {
+            if id == sec::VALUES_REFS || id == sec::VALUES_BASE || profile == Profile::Local {
                 (id, codec::RAW, b)
             } else if BROTLI_SECTIONS.contains(&id) {
                 (
