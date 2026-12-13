@@ -626,7 +626,7 @@ impl Buffers {
             val_index: HashTable::with_capacity(session_values()),
             envs: Vec::with_capacity(INITIAL_VALUES / 2),
             frame_vals: Vec::with_capacity(INITIAL_VALUES),
-            env_index: HashTable::with_capacity(session_values() / 2),
+            env_index: HashTable::with_capacity(session_values()),
             eval_open: table((u32::MAX, 0, 0, 0)),
             eval_closed: table((u32::MAX, 0, 0)),
             inst_cache: table((u32::MAX, 0, 0)),
@@ -811,10 +811,10 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             .shrink_to(keep, |&id| spread(val_hash32(&vals[id as usize])));
         let (envs, fv) = (&self.envs, &self.frame_vals);
         self.env_index
-            .shrink_to(keep / 2, |&id| spread(env_hash32(&envs[id as usize], fv)));
+            .shrink_to(keep, |&id| spread(env_hash32(&envs[id as usize], fv)));
         self.eval_memo.shrink_to(keep / 2);
         self.deq_memo.shrink_to(keep / 2);
-        self.infer_memo[0].shrink_to(keep / 2);
+        self.infer_memo[0].shrink_to(keep);
         self.infer_memo[1].shrink_to(keep / 2);
         for e in self.trim_cache.iter_mut() {
             e.0 = u32::MAX;

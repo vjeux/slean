@@ -437,25 +437,34 @@ fn part(t: usize, n: u32, threads: usize) -> (u32, u32) {
     (start as u32, (start + per).min(u64::from(n)) as u32)
 }
 
-/// How many of each thread's part of the expressions `0..n` fall in each shard.
-fn shard_counts(exprs: &Chunked<ExprNode>, n: u32, threads: usize) -> Vec<Vec<u32>> {
-    std::thread::scope(|s| {
-        let hs: Vec<_> = (0..threads)
-            .map(|t| {
-                s.spawn(move || {
-                    let mut c = vec![0u32; SHARDS];
-                    let (start, end) = part(t, n, threads);
-                    for id in start..end {
-                        c[shard_of(exprs.get(id).hash())] += 1;
-                    }
-                    c
-                })
-            })
-            .collect();
+/// How many of each thread's part of the expressions `0..n` fall in each shard, and each
+/// expression's shard (one byte an expression: the passes over the groups read it rather
+/// than every node again).
+fn shard_counts(exprs: &Chunked<ExprNode>, n: u32, threads: usize) -> (Vec<Vec<u32>>, Vec<u8>) {
+    const { assert!(SHARDS <= 256) };
+    let mut bytes = vec![0u8; n as usize];
+    let counts = std::thread::scope(|s| {
+        let mut rest: &mut [u8] = &mut bytes;
+        let mut hs = Vec::with_capacity(threads);
+        for t in 0..threads {
+            let (start, end) = part(t, n, threads);
+            let (mine, tail) = std::mem::take(&mut rest).split_at_mut((end - start) as usize);
+            rest = tail;
+            hs.push(s.spawn(move || {
+                let mut c = vec![0u32; SHARDS];
+                for (b, id) in mine.iter_mut().zip(start..end) {
+                    let sh = shard_of(exprs.get(id).hash());
+                    *b = sh as u8;
+                    c[sh] += 1;
+                }
+                c
+            }));
+        }
         hs.into_iter()
             .map(|h| h.join().expect("count thread"))
             .collect()
-    })
+    });
+    (counts, bytes)
 }
 
 /// The expression index of the expressions `0..n` of `exprs`, one table per shard, built on
@@ -478,7 +487,8 @@ pub(crate) fn build_expr_shards(
     threads: usize,
 ) -> Box<[HashTable<u32>]> {
     let threads = threads.max(1);
-    let counts = shard_counts(exprs, n, threads);
+    let (counts, shard_bytes) = shard_counts(exprs, n, threads);
+    let shard_bytes = &shard_bytes;
     let total = |sh: usize| counts.iter().map(|c| c[sh] as usize).sum::<usize>();
     let tables: Vec<Mutex<HashTable<u32>>> = (0..SHARDS)
         .map(|sh| Mutex::new(HashTable::with_capacity(total(sh))))
@@ -519,10 +529,11 @@ pub(crate) fn build_expr_shards(
                 s.spawn(move || {
                     let mut pos = vec![0usize; per_group];
                     let (start, end) = part(t, n, threads);
-                    for id in start..end {
-                        let h = exprs.get(id).hash();
-                        let sh = shard_of(h);
+                    let bytes = &shard_bytes[start as usize..end as usize];
+                    for (&b, id) in bytes.iter().zip(start..end) {
+                        let sh = b as usize;
                         if group.contains(&sh) {
+                            let h = exprs.get(id).hash();
                             let k = sh - first;
                             mine[k][pos[k]] = [id, h as u32, (h >> 32) as u32];
                             pos[k] += 1;
