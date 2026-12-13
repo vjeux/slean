@@ -80,7 +80,6 @@ fn with_transparency<R>(
 }
 
 /// `Expr` constructor tags.
-const T_APP: u8 = 5;
 const T_LAM: u8 = 6;
 
 fn tag(e: &Expr) -> u8 {
@@ -286,9 +285,12 @@ pub fn to_ctor_if_lit(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     Ok(e)
 }
 
+/// The `"_sunfold"` component, one shared string (the compiled code's closed literal).
+static SUNFOLD: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("_sunfold"));
+
 /// `mkSmartUnfoldingNameFor declName`.
 pub fn mk_smart_unfolding_name_for(n: &Name) -> Name {
-    Name::str(n.clone(), LString::new("_sunfold"))
+    Name::str(n.clone(), SUNFOLD.get().clone())
 }
 
 fn smart_unfolding_match_q(e: &Expr) -> Option<Expr> {
@@ -859,17 +861,23 @@ fn whnf_matcher(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
 /// `reduceMatcher? e`.
 pub fn reduce_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<ReduceMatcherResult> {
     let e = crate::infer_type::consume_mdata(e);
-    let Some(decl_name) = e.get_app_fn().const_name() else {
+    // The head read in place: most heads are not matchers.
+    let mut head = e;
+    while let ExprView::App { r#fn, .. } = head.view() {
+        head = r#fn;
+    }
+    let ExprView::Const {
+        decl_name,
+        us: decl_levels,
+    } = head.view()
+    else {
         return Ok(ReduceMatcherResult::NotMatcher);
     };
+    if !lean::may_be_matcher_name(decl_name) {
+        return Ok(ReduceMatcherResult::NotMatcher);
+    }
     let Some(info) = m.with_env_ref(|env| lean::get_matcher_info_q(env, decl_name)) else {
         return Ok(ReduceMatcherResult::NotMatcher);
-    };
-    let ExprView::Const {
-        us: decl_levels, ..
-    } = e.get_app_fn().view()
-    else {
-        unreachable!("reduceMatcher?: a constant")
     };
     let args = e.get_app_args();
     let num_params = nat_usize(info.num_params());
@@ -919,21 +927,36 @@ pub fn reduce_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<ReduceMatcher
 /// `projectCore? e i`.
 pub fn project_core_q(m: &mut MetaM<'_>, e: Expr, i: usize) -> MetaResult<Option<Expr>> {
     let e = to_ctor_if_lit(m, e)?;
-    let Some(n) = const_name(e.get_app_fn()) else {
+    // `matchConstCtor e.getAppFn`: the head and its number of parameters read in place, then
+    // `e.getArg! idx` by walking the spine (no argument vector).
+    let mut f = &e;
+    let mut num_args = 0;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+        num_args += 1;
+    }
+    let ExprView::Const { decl_name, .. } = f.view() else {
         return Ok(None);
     };
-    let Some(ctor_val) = find_with(m, n, |ci| match ci.map(|c| c.view()) {
-        Some(ConstantInfoView::CtorInfo { val }) => Some(val.clone()),
+    let Some(num_params) = find_with(m, decl_name, |ci| match ci.map(|c| c.view()) {
+        Some(ConstantInfoView::CtorInfo { val }) => Some(nat_usize(val.num_params())),
         _ => None,
     }) else {
         return Ok(None);
     };
-    let num_args = e.get_app_num_args();
-    let idx = nat_usize(ctor_val.num_params()) + i;
-    if idx < num_args {
-        Ok(Some(e.get_app_args()[idx].clone()))
-    } else {
-        Ok(None)
+    let idx = num_params + i;
+    if idx >= num_args {
+        return Ok(None);
+    }
+    let mut f = &e;
+    for _ in 0..(num_args - idx - 1) {
+        if let ExprView::App { r#fn, .. } = f.view() {
+            f = r#fn;
+        }
+    }
+    match f.view() {
+        ExprView::App { arg, .. } => Ok(Some(arg.clone())),
+        _ => Ok(None),
     }
 }
 
@@ -1401,14 +1424,19 @@ pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaRes
                 return unfold_default(m, &f_info, f_lvls, e);
             }
             let f_name = const_info_name(&f_info);
-            let aux =
-                slean_env::environment::find_q(m.env(), mk_smart_unfolding_name_for(&f_name), true)
-                    .get()
-                    .cloned();
+            // `(← getEnv).find? (skipRealize := true) (mkSmartUnfoldingNameFor fInfo.name)` lent by
+            // slean-env (no environment handle, no `Option` object); only a definition is cloned.
+            let s_name = mk_smart_unfolding_name_for(&f_name);
+            let aux = m.with_env_ref(|env| {
+                slean_env::environment::find_info_with(env, &s_name, true, |c| match c {
+                    Some(c) if matches!(c.view(), ConstantInfoView::DefnInfo { .. }) => {
+                        Some(c.clone())
+                    }
+                    _ => None,
+                })
+            });
             match aux {
-                Some(f_aux_info)
-                    if matches!(f_aux_info.view(), ConstantInfoView::DefnInfo { .. }) =>
-                {
+                Some(f_aux_info) => {
                     let Some(e1) =
                         delta_beta_definition(m, &f_aux_info, f_lvls, &get_app_rev_args(e), true)?
                     else {
@@ -1692,16 +1720,8 @@ fn nat_op_hashes() -> &'static [u64] {
 
 /// `reduceNat? e`.
 pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
-    if tag(e) != T_APP {
-        return Ok(None);
-    }
-    let head = e.get_app_fn();
-    let ExprView::Const { decl_name, .. } = head.view() else {
-        return Ok(None);
-    };
-    if !nat_op_hashes().contains(&decl_name.hash()) {
-        return Ok(None);
-    }
+    // Lean's match on `.app (.const fn _) a` and `.app (.app (.const fn _) a1) a2`, read in place
+    // (no spine walk for other heads); the operators' hashes filter the second shape.
     let ExprView::App { r#fn, arg } = e.view() else {
         return Ok(None);
     };
@@ -1725,6 +1745,9 @@ pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
             else {
                 return Ok(None);
             };
+            if !nat_op_hashes().contains(&fname.hash()) {
+                return Ok(None);
+            }
             let a2 = arg;
             let op: Option<fn(&Nat, &Nat) -> Nat> = if fname == N_NAT_ADD.get() {
                 Some(Nat::add)
