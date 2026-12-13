@@ -959,7 +959,8 @@ pub fn lean_calls_paths(root: &Path) -> Result<BTreeMap<String, Callee>, String>
 /// crates/slean-grammar/direct-calls.txt) and `out_crate`'s own, for code generated into `out_crate`: a function the
 /// record names is called by its Rust path, not through lean-calls, when that path is `out_crate`'s
 /// own (as `crate::`) or one of its dependencies' (the record's paths are slean-grammar's: its
-/// `crate::` is slean-grammar); otherwise, and for statics, the lean-calls path stays.
+/// `crate::` is slean-grammar); otherwise the lean-calls path stays. A static is read through its
+/// crate's `lean_globals` reader when `out_crate` reaches that crate (spec 016 FR59).
 pub fn with_direct_calls(
     mut calls: BTreeMap<String, Callee>,
     root: &Path,
@@ -988,6 +989,27 @@ pub fn with_direct_calls(
             {
                 c.path = path;
             }
+        }
+    }
+    // spec 016 FR59: a static whose reader a crate's `lean_globals` has is read through that reader
+    // when `out_crate` is that crate or depends on it (lean-calls may no longer have it then).
+    for (_, (owner, path, decl)) in crate::globals_gen::readers(root) {
+        let base = if owner == out_crate {
+            "crate".to_string()
+        } else if let Some(i) = deps.get(&owner) {
+            i.clone()
+        } else {
+            continue;
+        };
+        let c = calls.entry(decl).or_insert_with(|| Callee {
+            path: String::new(),
+            is_static: true,
+            monad: None,
+            types: vec![],
+            borrowed: vec![],
+        });
+        if c.is_static {
+            c.path = format!("{base}::lean_globals::{path}");
         }
     }
     calls
