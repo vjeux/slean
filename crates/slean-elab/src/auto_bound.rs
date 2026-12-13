@@ -113,7 +113,6 @@ pub fn inst_empty_collection_auto_bound_implicit_context()
     };
     AutoBoundImplicitContext::mk(
         false,
-        lean_calls::lean::data::persistent_array::empty::<lean_types::lean::expr::Expr>()
-            .into_obj(),
+        slean_data::data::persistent_array::empty().into_obj(),
     )
 }

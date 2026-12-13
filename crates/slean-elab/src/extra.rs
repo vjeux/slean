@@ -203,7 +203,7 @@ pub fn has_heterogeneous_default_instances(
     let class_name = slean_data::data::name::get_prefix(f_name);
     let def_instances = {
         // `getDefaultInstances className` (the generic declaration on `MetaM`'s dictionaries)
-        let action = lean_calls::lean::meta::instances::get_default_instances::<Obj>(
+        let action = slean_meta::generic::get_default_instances(
             lean_calls::lean::meta::basic::INST_MONAD_META_M
                 .get()
                 .clone(),
@@ -1348,7 +1348,7 @@ pub fn to_tree_process_un_op_entry(
 /// `throwUnknownConstantAt ref c` at the `MetaM` under `TermElabM` (the generic declaration on
 /// `MetaM`'s dictionaries; Lean source: src/Lean/Exception.lean).
 fn throw_unknown_constant_at<T>(m: &mut MetaM<'_>, r: &Syntax, c: Name) -> Result<T> {
-    let action = lean_calls::lean::exception::throw_unknown_constant_at::<Obj>(
+    let action = slean_env::exception::throw_unknown_constant_at(
         lean_calls::lean::meta::basic::INST_MONAD_META_M
             .get()
             .clone(),

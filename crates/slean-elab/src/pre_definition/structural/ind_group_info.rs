@@ -3,7 +3,6 @@
 //! `IndGroupInst.isDefEq` and `nestedTypeFormers` (MetaM over closures) stay compiled.
 
 use lean_calls::init::meta::defs::append_index_after;
-use lean_calls::lean::aux_recursor::mk_b_rec_on_name;
 use lean_obj::{HashEq, LArray, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{InductiveVal, InductiveValApi};
@@ -32,7 +31,7 @@ pub fn num_motives(group: &IndGroupInfo) -> Nat {
 /// ones numbered after the first inductive's).
 pub fn brec_on_name(info: &IndGroupInfo, idx: &Nat) -> Name {
     if let Some(n) = idx.to_u64().and_then(|i| info.all().get(i as usize)) {
-        return mk_b_rec_on_name(n.clone());
+        return slean_core::aux_recursor::mk_b_rec_on_name(n.clone());
     }
     let j = idx
         .sub(&Nat::from_u64(info.all().len() as u64))

@@ -737,7 +737,10 @@ fn diff_lines(original: lean_obj::LArray<LString>, edited: lean_obj::LArray<LStr
         original,
         edited,
     );
-    lean_calls::lean::util::diff::lines_to_string::<LString>(TO_STRING_STRING.get().clone(), d)
+    slean_data::util::diff::lines_to_string(
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(TO_STRING_STRING.get().clone())),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(d)),
+    )
 }
 
 /// `getDocStringText stx` at `CommandElabM`: the comment body's text, else `throwErrorAt stx

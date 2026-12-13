@@ -329,7 +329,7 @@ pub fn add(
         );
         return slean_core::rt::monad_env::throw_error(m, msg);
     };
-    if lean_calls::lean::private_name::is_private_name(&decl) {
+    if slean_core::private_name::is_private_name(&decl) {
         return slean_core::rt::monad_env::throw_error(
             m,
             slean_data::vocab::message_format::string_to_message_data_port(LString::new(

@@ -139,7 +139,7 @@ fn throw_unknown_constant_at<M: OpenDeclM, T>(m: &mut M, r: &Syntax, const_name:
 fn check_private_in_public<M: OpenDeclM>(m: &mut M, r: &Syntax, id: &Name) -> Res<()> {
     use lean_types::lean::environment::LeanEnvironmentApi as _;
     let env = m.get_env();
-    if !env.is_exporting() || !lean_calls::lean::private_name::is_private_name(id) {
+    if !env.is_exporting() || !slean_core::private_name::is_private_name(id) {
         return Ok(());
     }
     let opts = m.get_options();
@@ -181,7 +181,7 @@ fn resolve_global_name<M: OpenDeclM>(
     if env.is_exporting()
         && let Some(prv) = res
             .iter()
-            .find(|(n, _)| lean_calls::lean::private_name::is_private_name(n))
+            .find(|(n, _)| slean_core::private_name::is_private_name(n))
     {
         let prv = prv.0.clone();
         check_private_in_public(m, r, &prv)?;

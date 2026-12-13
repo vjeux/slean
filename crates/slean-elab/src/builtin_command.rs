@@ -675,7 +675,7 @@ pub fn elab_init_quot(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> 
             .map(|_| Obj::boxed(0))
             .map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::command::lift_core_m::<Obj>(m, lean_obj::Value::into_obj(k))?;
+    crate::command::lift_core_m(m, lean_obj::Value::into_obj(k))?;
     Ok(())
 }
 
@@ -894,8 +894,7 @@ pub fn elab_synth(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     let run = crate::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(
         0,
         move |m, _args| {
-            lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, elab_fn.get().clone())
-                .map_err(|e| e.into_obj())
+            crate::command::run_term_elab_m(m, elab_fn.get().clone()).map_err(|e| e.into_obj())
         },
     );
     let env = m.with_state(|s| s.env().clone());
@@ -1026,8 +1025,7 @@ pub fn elab_check_core(
     let run = crate::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(
         0,
         move |m, _args| {
-            lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, elab_fn.get().clone())
-                .map_err(|e| e.into_obj())
+            crate::command::run_term_elab_m(m, elab_fn.get().clone()).map_err(|e| e.into_obj())
         },
     );
     let env = m.with_state(|s| s.env().clone());
@@ -1054,7 +1052,7 @@ fn run_term_elab_m_r(
         crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, _| {
             f(m).map_err(|e| e.into_obj())
         });
-    lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, k.into_obj())
+    crate::command::run_term_elab_m(m, k.into_obj())
 }
 
 /// `throwErrorAt ref msg` in `CommandElabM`.
@@ -2297,13 +2295,15 @@ pub fn throw_if_has_doc_string(m: &mut CommandM<'_>, decl_name: &Name) -> Comman
         env.clone(),
         decl_name.clone(),
         &local,
-    ) || lean_calls::lean::env_extension::contains(
-        Inhabited::mk(
+    ) || slean_env::env_extension::map_contains(
+        Inhabited::mk(::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
             lean_calls::lean::doc_string::extension::INST_INHABITED_VERSO_DOC_STRING_DEFAULT
                 .get()
                 .clone(),
-        ),
-        lean_calls::lean::doc_string::extension::VERSO_DOC_STRING_EXT.get(),
+        ))),
+        ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(
+            lean_calls::lean::doc_string::extension::VERSO_DOC_STRING_EXT.get(),
+        )),
         env,
         decl_name.clone(),
         &local,
@@ -2768,7 +2768,7 @@ fn run_term_elab_m_vars(
             );
             f(m, vars).map_err(|e| e.into_obj())
         });
-    lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, k.into_obj())
+    crate::command::run_term_elab_m(m, k.into_obj())
 }
 
 /// `elabOmit stx`: `omit $omits*` — each omit (an identifier, `[x : _]` or an instance type
@@ -3503,8 +3503,7 @@ fn elab_reduce_go(
     let run = crate::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(
         0,
         move |m, _args| {
-            lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, elab_fn.get().clone())
-                .map_err(|e| e.into_obj())
+            crate::command::run_term_elab_m(m, elab_fn.get().clone()).map_err(|e| e.into_obj())
         },
     );
     let env = m.with_state(|s| s.env().clone());

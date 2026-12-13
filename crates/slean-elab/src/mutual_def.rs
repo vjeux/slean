@@ -680,8 +680,7 @@ pub fn check_all_decl_names_distinct(
     // `Std.HashMap Name Syntax`: only lookups and (overwriting) inserts, by name equality.
     let mut names: Vec<(Name, lean_types::init::prelude::Syntax)> = Vec::new();
     for pre_def in pre_defs.iter() {
-        let user_name =
-            lean_calls::lean::private_name::private_to_user_name(pre_def.decl_name().clone());
+        let user_name = slean_core::private_name::private_to_user_name(pre_def.decl_name().clone());
         if let Some((_, dup_stx)) = names
             .iter()
             .find(|(n, _)| lean_calls::init::prelude::name_beq(n, &user_name))
@@ -1217,7 +1216,7 @@ pub fn elab_fun_values(
                 slean_env::core_m_ops::get_and_empty_snapshot_tasks(m.inner_mut().inner_mut())?;
             // `desc := decl_name%.toString`
             let desc = lean_calls::init::data::to_string::name::to_string(
-                lean_calls::lean::private_name::mk_private_name_core(
+                slean_core::private_name::mk_private_name_core(
                     name_of(&["Lean", "Elab", "MutualDef"]),
                     name_of(&["Lean", "Elab", "Term", "elabFunValues"]),
                 ),
@@ -1475,7 +1474,7 @@ fn elab_fun_value_telescope(
     if view.type_q().get().is_none()
         && slean_env::environment::header(&env).is_module()
         && !env.is_exporting()
-        && !lean_calls::lean::private_name::is_private_name(&decl_name)
+        && !slean_core::private_name::is_private_name(&decl_name)
         && view.kind() != DefKind::Example
     {
         let ty2 = ty.clone();
@@ -1929,7 +1928,7 @@ fn elab_headers_core(
                 slean_env::core_m_ops::get_and_empty_snapshot_tasks(m.inner_mut().inner_mut())?;
             // `desc := decl_name%.toString`
             let desc = lean_calls::init::data::to_string::name::to_string(
-                lean_calls::lean::private_name::mk_private_name_core(
+                slean_core::private_name::mk_private_name_core(
                     name_of(&["Lean", "Elab", "MutualDef"]),
                     name_of(&["Lean", "Elab", "Term", "elabHeaders"]),
                 ),
@@ -2045,11 +2044,7 @@ fn elab_header_act(
                                     .map(Value::into_obj)
                                     .map_err(|e| e.into_obj())
                             });
-                            lean_calls::lean::elab::binders::elab_binders_ex::<DefViewElabHeader>(
-                                m,
-                                binders,
-                                k.into_obj(),
-                            )
+                            crate::binders::elab_binders_ex(m, binders, k.into_obj())
                         })
                         .map(Value::into_obj)
                         .map_err(|e| e.into_obj())
@@ -2499,11 +2494,7 @@ pub fn command_elab_mutual_def(
         });
     let (run, _scope_run) =
         crate::scoped::scoped_monadic_fn::<lean_types::monad::CommandFamily>(0, move |m, _| {
-            lean_calls::lean::elab::command::run_term_elab_m::<lean_obj::Obj>(
-                m,
-                elab.clone().into_obj(),
-            )
-            .map_err(|e| e.into_obj())
+            crate::command::run_term_elab_m(m, elab.clone().into_obj()).map_err(|e| e.into_obj())
         });
     crate::command::with_init_quot_context(
         m,
@@ -2558,7 +2549,7 @@ pub fn log_goals_accomplished_snapshot_task(
     // `{ diagnostics := .empty }` (`desc := decl_name%.toString`)
     let element = Snapshot::mk(
         lean_calls::init::data::to_string::name::to_string(
-            lean_calls::lean::private_name::mk_private_name_core(
+            slean_core::private_name::mk_private_name_core(
                 name_of(&["Lean", "Elab", "MutualDef"]),
                 name_of(&["Lean", "Elab", "Term", "logGoalsAccomplishedSnapshotTask"]),
             ),
@@ -2668,7 +2659,7 @@ pub fn log_goals_accomplished_snapshot_task(
         act.into_obj(),
         LOption::none(),
         lean_calls::init::data::to_string::name::to_string(
-            lean_calls::lean::private_name::mk_private_name_core(
+            slean_core::private_name::mk_private_name_core(
                 name_of(&["Lean", "Elab", "MutualDef"]),
                 name_of(&["Lean", "Elab", "Term", "logGoalsAccomplishedSnapshotTask"]),
             ),
@@ -2783,7 +2774,7 @@ pub fn elab_mutual_def_go(
         v.kind() != DefKind::Example || crate::decl_modifiers::modifiers_is_public(v.modifiers())
     }) && expanded
         .iter()
-        .any(|e| !lean_calls::lean::private_name::is_private_name(e.decl_name()));
+        .any(|e| !slean_core::private_name::is_private_name(e.decl_name()));
     let expanded = LArray::from_vec(expanded);
     let body_promises = LArray::from_vec(body_promises);
     let tac_promises = LArray::from_vec(tac_promises);
@@ -3540,7 +3531,7 @@ pub fn fill_holes_from_where_finally(
             let st = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
                 .get()
                 .clone();
-            lean_calls::lean::elab::term::term_elab_m::run_prime::<lean_obj::Obj>(
+            crate::term::term_elab_m::term_elab_m_run_prime(
                 m.inner_mut(),
                 inner.into_obj(),
                 crate::port_util::default_term_context(),
@@ -3678,7 +3669,7 @@ pub fn elab_mutual_def_elab_async(
     use slean_core::rt::CoreOps;
     // `assert! view.kind.isTheorem`: the caller only goes async for theorems
     let decl_name = decl_id.decl_name().clone();
-    let is_private = lean_calls::lean::private_name::is_private_name(&decl_name);
+    let is_private = slean_core::private_name::is_private_name(&decl_name);
     let mut env = m.inner().inner().env();
     if slean_env::environment::header(&env).is_module() && !is_private {
         env = slean_env::add_decl::record_original_const_kind(

@@ -260,7 +260,7 @@ fn resolve_global_const_no_overload(m: &mut CommandM<'_>, id: Syntax) -> R<Name>
             .get()
             .clone(),
     );
-    let act = lean_calls::lean::resolve_name::resolve_global_const_no_overload::<Obj>(
+    let act = slean_env::resolve_name::const_stx::resolve_global_const_no_overload(
         c::INST_MONAD_COMMAND_ELAB_M.get().clone(),
         crate::command::inst_monad_resolve_name_command_elab_m(),
         c::INST_MONAD_ENV_COMMAND_ELAB_M.get().clone(),

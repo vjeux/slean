@@ -183,7 +183,7 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
             text("invalid `[inherit_doc]` attribute, cycle detected"),
         );
     }
-    let is_private = |n: &Name| lean_calls::lean::private_name::is_private_name(n);
+    let is_private = |n: &Name| slean_core::private_name::is_private_name(n);
     let inherit = |m: &mut CoreM<'_>| {
         modify_env(m, |e| {
             lean_calls::lean::env_extension::insert(

@@ -878,11 +878,7 @@ pub fn term_info_run_meta_m(
     x: lean_obj::Obj,
 ) -> IoResult<lean_obj::Obj> {
     use lean_types::lean::elab::info_tree::types::TermInfoApi as _;
-    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<lean_obj::Obj>(
-        ctx,
-        info.lctx().clone(),
-        x,
-    )
+    crate::info_tree::main::context_info_run_meta_m(ctx, info.lctx().clone(), x)
 }
 
 /// `TermInfo.format ctx info`: `[Term] e : type @ range` (the type `<failed-to-infer-type>` when
@@ -2040,7 +2036,7 @@ pub fn add_const_info_red_arg(
 ) -> lean_obj::Obj {
     let (to_bind, _, _, _) = info_tree_ops(&inst_monad, &inst_info_tree);
     let k = add_const_info_paps::push(stx, expected_type_q, inst_monad.clone(), inst_info_tree);
-    let c = lean_calls::lean::monad_env::mk_const_with_level_params::<lean_obj::Obj>(
+    let c = slean_env::monad_env::mk_const_with_level_params(
         lean_obj::Value::from_obj(inst_monad),
         lean_obj::Value::from_obj(inst_env),
         lean_obj::Value::from_obj(inst_error),
@@ -2446,7 +2442,7 @@ pub fn with_saved_partial_info_context_trees(
     k: lean_obj::Obj,
     st: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _, InfoTree};
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
     let st = InfoState::from_obj(st);
     let f = saved_partial_paps::tree(
         st.assignment().clone().into_obj(),
@@ -2454,10 +2450,10 @@ pub fn with_saved_partial_info_context_trees(
         to_bind.clone(),
         ctx_q,
     );
-    let trees = lean_calls::lean::data::persistent_array::map_m::<InfoTree, lean_obj::Obj>(
+    let trees = slean_data::data::persistent_array::map_m(
         lean_obj::Value::from_obj(inst_monad),
         f.into_obj(),
-        st.trees().clone(),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(st.trees().clone())),
     );
     bind(&to_bind, trees, k)
 }

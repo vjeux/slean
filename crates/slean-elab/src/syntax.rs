@@ -345,11 +345,11 @@ fn check_syntax_node_kind(
     if valid(k) {
         return Some(k.clone());
     }
-    if !env.is_exporting() && !lean_calls::lean::private_name::is_private_name(k) {
+    if !env.is_exporting() && !slean_core::private_name::is_private_name(k) {
         // `mkPrivateName env k`
-        let k = lean_calls::lean::private_name::mk_private_name_core(
+        let k = slean_core::private_name::mk_private_name_core(
             slean_env::environment::main_module(env),
-            lean_calls::lean::private_name::private_to_user_name(k.clone()),
+            slean_core::private_name::private_to_user_name(k.clone()),
         );
         if valid(&k) {
             return Some(k);
@@ -1511,8 +1511,7 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
                     let ns = curr_namespace(m)?;
                     let full = lean_calls::init::prelude::name_append(ns.clone(), n.clone());
                     let taken = has_const_cmd(m, &full, false) || {
-                        let p =
-                            lean_calls::lean::modifiers::mk_private_name(&cmd_env(m), full.clone());
+                        let p = slean_core::modifiers::mk_private_name(&cmd_env(m), full.clone());
                         has_const_cmd(m, &p, true)
                     };
                     if !taken {
@@ -1538,7 +1537,7 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
         let ns = curr_namespace(m)?;
         let mut kind = lean_calls::init::prelude::name_append(ns.clone(), nm.clone());
         if local {
-            kind = lean_calls::lean::modifiers::mk_private_name(&cmd_env(m), kind);
+            kind = slean_core::modifiers::mk_private_name(&cmd_env(m), kind);
         }
         let cat_parser_id = lean_calls::init::meta::defs::mk_ident_from(
             &id_ref,

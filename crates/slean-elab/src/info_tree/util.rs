@@ -23,7 +23,6 @@ use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{Format, FormatView};
 use lean_types::init::prelude::{Name, PosRaw, Syntax};
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::data::options::OptionDecl;
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::elab::info_tree::types::{
     CompletionInfo, ContextInfo, Info, InfoTree, InfoTreeView, InfoView,
@@ -769,14 +768,12 @@ pub fn doc_string_q(m: &mut MetaM<'_>, i: Info) -> Result<LOption<LString>, Exce
                 return Ok(doc);
             }
             let decls = lift_io(m, slean_data::data::options::get_option_decls())?;
-            let decl = lean_calls::lean::data::name_map::basic::find_q::<OptionDecl>(
-                &decls,
-                oi.option_name(),
-            );
-            return Ok(LOption::from_option(
-                decl.get()
-                    .map(|d| lean_calls::lean::data::options::full_descr(d.clone())),
-            ));
+            let decl = slean_data::data::name_map::basic::name_map_find_q(&decls, oi.option_name());
+            return Ok(LOption::from_option(decl.get().map(|d| {
+                slean_data::data::options::full_descr(::lean_obj::Value::from_obj(
+                    ::lean_obj::Value::into_obj(d.clone()),
+                ))
+            })));
         }
         InfoView::OfErrorNameInfo { i: eni } => {
             let e = get_error_explanation(m, eni.error_name());
@@ -1163,7 +1160,9 @@ pub fn visit_m_go(
                         )
                     },
                 );
-                let cs = lean_calls::lean::data::persistent_array::to_list(Trees::cast_ref(&c[3]));
+                let cs = slean_data::data::persistent_array::to_list(::lean_obj::Value::cast_ref(
+                    ::lean_obj::Value::as_obj(Trees::cast_ref(&c[3])),
+                ));
                 let as_ = list_map_m_loop(
                     lean_types::init::prelude::Monad::from_obj(c[7].clone()),
                     go.into_obj(),
@@ -1335,9 +1334,11 @@ pub fn fold_info_m_go(
                         )
                     },
                 );
-                lean_calls::lean::data::persistent_array::foldl_m::<InfoTree, Obj, Obj>(
+                slean_data::data::persistent_array::foldl_m(
                     lean_types::init::prelude::Monad::from_obj(c[2].clone()),
-                    Trees::from_obj(c[4].clone()),
+                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(Trees::from_obj(
+                        c[4].clone(),
+                    ))),
                     go.into_obj(),
                     a,
                     &Nat::small(0),

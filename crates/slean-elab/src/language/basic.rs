@@ -422,7 +422,7 @@ lean_obj::import! {
 pub fn transform_with(t: SnapshotTask<Obj>, f: Obj, trans: &SnapshotTreeTransform) -> Obj {
     let g = transform_with_lam_0_pap(f, trans.clone().into_obj()).into_obj();
     let (stx, range) = (t.stx_q().clone(), t.reporting_range().clone());
-    lean_calls::lean::language::basic::map::<Obj, SnapshotTree>(t, g, stx, range, true).into_obj()
+    crate::language::basic::snapshot_task_map(t, g, stx, range, true).into_obj()
 }
 
 /// `SnapshotTask.transform t := t.transformWith toSnapshotTreeM`, the instance's function.

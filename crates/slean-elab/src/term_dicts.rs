@@ -165,7 +165,7 @@ pub fn unresolve_name_global_avoiding_locals(
     n: lean_types::init::prelude::Name,
     full_names: bool,
 ) -> R<lean_types::init::prelude::Name> {
-    let a = lean_calls::lean::resolve_name::unresolve_name_global_avoiding_locals::<Obj>(
+    let a = slean_env::resolve_name::unresolve::unresolve_name_global_avoiding_locals(
         monad(),
         resolve_name(),
         env(),
@@ -189,7 +189,7 @@ pub fn resolve_local_name(
         lean_types::Prod<lean_types::lean::expr::Expr, lean_types::List<lean_obj::LString>>,
     >,
 > {
-    let a = lean_calls::lean::resolve_name::resolve_local_name::<Obj>(
+    let a = slean_env::resolve_name::local_name::resolve_local_name(
         monad(),
         resolve_name(),
         env(),
@@ -268,7 +268,7 @@ pub fn resolve_global_const_no_overload(
     t: &mut TermM<'_>,
     id: lean_types::init::prelude::Syntax,
 ) -> R<lean_types::init::prelude::Name> {
-    let a = lean_calls::lean::resolve_name::resolve_global_const_no_overload::<Obj>(
+    let a = slean_env::resolve_name::const_stx::resolve_global_const_no_overload(
         monad(),
         resolve_name(),
         env(),
@@ -286,7 +286,7 @@ pub fn resolve_namespace(
     t: &mut TermM<'_>,
     id: lean_types::init::prelude::TSyntax,
 ) -> R<lean_types::List<lean_types::init::prelude::Name>> {
-    let a = lean_calls::lean::resolve_name::lean_resolve_namespace::<Obj>(
+    let a = slean_env::resolve_name::namespaces::resolve_namespace_m(
         monad(),
         resolve_name(),
         env(),
@@ -401,7 +401,12 @@ pub fn is_well_formed(
     lctx: lean_types::lean::local_context::LocalContext,
     e: lean_types::lean::expr::Expr,
 ) -> R<bool> {
-    let a = lean_calls::lean::metavar_context::is_well_formed::<Obj>(monad(), mctx(), lctx, e);
+    let a = slean_data::vocab::metavar_context::is_well_formed::is_well_formed(
+        monad(),
+        mctx(),
+        lctx,
+        e,
+    );
     run(t, a).map(|b| b.unbox() == Some(1))
 }
 

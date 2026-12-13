@@ -96,7 +96,7 @@ pub fn use_ctor(ival: &InductiveVal, ctor: &Name) -> bool {
         return false;
     };
     !lean_calls::init::prelude::has_macro_scopes(ctor)
-        && !lean_calls::lean::private_name::is_private_name(ctor)
+        && !slean_core::private_name::is_private_name(ctor)
         && pre == ival.to_constant_val().name()
 }
 

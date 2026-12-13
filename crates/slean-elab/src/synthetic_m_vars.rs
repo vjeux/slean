@@ -1365,7 +1365,7 @@ pub fn report_stuck_synthetic_mvar(
                     None => lean_types::Option::none(),
                 };
                 let ety = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
-                lean_calls::lean::elab::term::term_elab_m::throw_type_mismatch_error::<Obj>(
+                crate::term::term_elab_m::throw_type_mismatch_error(
                     m.inner_mut(),
                     &header,
                     expected_type,

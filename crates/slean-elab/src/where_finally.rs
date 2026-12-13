@@ -56,12 +56,8 @@ pub fn mk_where_finally_view(
         return pure_view(&to_pure, &where_finally);
     }
     let to_bind = monad.to_bind().bind().clone();
-    let thrown = lean_calls::lean::exception::throw_error_at::<Obj>(
-        monad,
-        error,
-        stx,
-        NAMED_SUB_SECTIONS.get().clone(),
-    );
+    let thrown =
+        slean_env::exception::throw_error_at(monad, error, stx, NAMED_SUB_SECTIONS.get().clone());
     let k = Closure::from_fn_with(vec![to_pure, where_finally.into_obj()], 1, |c, _| {
         pure_view(&c[0], Syntax::cast_ref(&c[1]))
     });

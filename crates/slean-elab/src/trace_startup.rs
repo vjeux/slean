@@ -556,7 +556,7 @@ pub fn eq_unfold_reserved_name_action(
         return Ok(Obj::boxed(0));
     }
     let env = slean_env::environment::set_exporting(m.env(), false);
-    let user = lean_calls::lean::private_name::private_to_user_name(pre.clone());
+    let user = slean_core::private_name::private_to_user_name(pre.clone());
     for p in [pre.clone(), user] {
         if slean_env::environment::is_safe_definition(env.clone(), p.clone()) {
             let r = slean_meta::startup::run_meta(m, |mm| {

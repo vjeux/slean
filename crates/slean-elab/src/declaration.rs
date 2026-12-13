@@ -285,7 +285,7 @@ pub fn elab_axiom(
                 .map(|()| lean_obj::Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         });
-    lean_calls::lean::elab::command::run_term_elab_m::<lean_obj::Obj>(m, elab_fn.into_obj())?;
+    crate::command::run_term_elab_m(m, elab_fn.into_obj())?;
     Ok(())
 }
 
@@ -383,22 +383,14 @@ fn elab_axiom_body(
     let main = lean_obj::Shared::new(main.into_obj());
     let binder_args = lean_obj::Shared::new(lean_calls::init::prelude::get_args(&ax.binders));
     let with_binders = crate::port_util::closure_monadic_fn::<TermFamily>(0, move |m, _args| {
-        lean_calls::lean::elab::binders::elab_binders::<lean_obj::Obj>(
-            m,
-            binder_args.get().clone(),
-            main.get().clone(),
-        )
-        .map_err(|e| e.into_obj())
+        crate::binders::elab_binders(m, binder_args.get().clone(), main.get().clone())
+            .map_err(|e| e.into_obj())
     });
     let with_binders = lean_obj::Shared::new(with_binders.into_obj());
     let ul2 = lean_obj::Shared::new(all_user_level_names.clone());
     let with_levels = crate::port_util::closure_monadic_fn::<TermFamily>(0, move |m, _args| {
-        lean_calls::lean::elab::term::term_elab_m::with_level_names::<lean_obj::Obj>(
-            m,
-            ul2.get().clone(),
-            with_binders.get().clone(),
-        )
-        .map_err(|e| e.into_obj())
+        crate::term::term_elab_m::with_level_names(m, ul2.get().clone(), with_binders.get().clone())
+            .map_err(|e| e.into_obj())
     });
     let with_levels = lean_obj::Shared::new(with_levels.into_obj());
     // `withDeprecationContextFromAttrs modifiers.attrs <| withDeclName declName <| ...`
@@ -643,12 +635,8 @@ pub fn elab_mutual(
             .map_err(|e| e.into_obj())
                 },
             );
-            lean_calls::lean::elab::command::without_command_incrementality::<lean_obj::Obj>(
-                m,
-                true,
-                act.into_obj(),
-            )
-            .map_err(|e| e.into_obj())
+            crate::command::without_command_incrementality(m, true, act.into_obj())
+                .map_err(|e| e.into_obj())
         },
     );
     crate::log::with_exporting(m, k.into_obj(), is_public)?;
@@ -1086,12 +1074,8 @@ pub fn elab_declaration(
                 .map(|_| lean_obj::Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         });
-        lean_calls::lean::elab::command::without_command_incrementality::<lean_obj::Obj>(
-            m,
-            true,
-            act.into_obj(),
-        )
-        .map_err(|e| e.into_obj())
+        crate::command::without_command_incrementality(m, true, act.into_obj())
+            .map_err(|e| e.into_obj())
     });
     crate::log::with_exporting(m, k.into_obj(), is_public)?;
     Ok(())
@@ -1266,7 +1250,7 @@ fn elab_attr_ident(
         Err(ex) => return Err(ex),
     };
     let decl_name = crate::log::term_ensure_non_ambiguous(t, ident.clone(), decl_names)?;
-    let exporting = !lean_calls::lean::private_name::is_private_name(&decl_name)
+    let exporting = !slean_core::private_name::is_private_name(&decl_name)
         && attrs.iter().any(|a| a.kind() != AttributeKind::Local);
     let n = lean_obj::Shared::new(decl_name.clone());
     let rec = crate::port_util::closure_monadic_fn::<TermFamily>(0, move |t, _| {
@@ -1681,7 +1665,7 @@ fn elab_initialize_named(
     let env = m.with_state(|s| s.env().clone());
     if !lean_calls::lean::elab::decl_modifiers::visibility_is_inferred_public(&env, visibility) {
         let env = m.with_state(|s| s.env().clone());
-        full_id = lean_calls::lean::modifiers::mk_private_name(&env, full_id);
+        full_id = slean_core::modifiers::mk_private_name(&env, full_id);
     }
     // `id`'s ranges come before `initFn` is elaborated (and `id` itself): otherwise the info
     // context `with_decl_name` creates is incomplete and breaks the call hierarchy.

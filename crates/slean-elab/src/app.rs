@@ -1737,12 +1737,9 @@ pub fn should_elab_as_elim(m: &mut lean_types::monad::CoreM<'_>, decl_name: Name
     if slean_env::monad_env::is_rec_core(env.clone(), decl_name.clone()) {
         return Ok(true);
     }
-    use lean_calls::lean::aux_recursor::{
-        is_b_rec_on_recursor, is_cases_on_recursor, is_rec_on_recursor,
-    };
-    if is_cases_on_recursor(env.clone(), decl_name.clone())
-        || is_b_rec_on_recursor(env.clone(), decl_name.clone())
-        || is_rec_on_recursor(env.clone(), decl_name.clone())
+    if slean_core::aux_recursor::is_cases_on_recursor(env.clone(), decl_name.clone())
+        || slean_core::aux_recursor::is_b_rec_on_recursor(env.clone(), decl_name.clone())
+        || slean_core::aux_recursor::is_rec_on_recursor(env.clone(), decl_name.clone())
     {
         return Ok(true);
     }
@@ -3854,7 +3851,7 @@ pub fn find_method_q(
         {
             // getStructureResolutionOrder at MetaM: the generic declaration (slean-env's port) over
             // MetaM's Monad and MonadEnv, its action run here.
-            let act = lean_calls::lean::structure::get_structure_resolution_order::<Obj>(
+            let act = slean_env::structure::generic::get_structure_resolution_order(
                 lean_calls::lean::meta::basic::INST_MONAD_META_M
                     .get()
                     .clone(),
@@ -3889,7 +3886,7 @@ fn find_method_in(
     use lean_types::ProdApi as _;
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let full = lean_calls::init::prelude::name_append(
-        lean_calls::lean::private_name::private_to_user_name(struct_name.clone()),
+        slean_core::private_name::private_to_user_name(struct_name.clone()),
         field_name.clone(),
     );
     let core_ctx = m.inner().ctx().clone();
@@ -4043,7 +4040,6 @@ pub fn resolve_lval_aux(
     lval: lean_types::lean::elab::term::term_elab_m::LVal,
 ) -> Result<lean_types::lean::elab::app::LValResolution> {
     use lean_calls::lean::elab::app as ca;
-    use lean_calls::lean::message::indent_expr;
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::declaration::{
         ConstantInfoView, ConstructorValApi as _, InductiveValApi as _,
@@ -4124,7 +4120,7 @@ pub fn resolve_lval_aux(
                     text(
                         "Invalid projection: Projections extract constructor fields for one-constructor inductive types. The expression",
                     ),
-                    indent_expr(e.clone()),
+                    slean_data::vocab::message_format::indent_expr_port(e.clone()),
                     text("\nhas type"),
                     inline(&e_type),
                     text("which is not a one-constructor inductive type."),
@@ -4175,7 +4171,7 @@ pub fn resolve_lval_aux(
                         text(
                             "Invalid projection: Explicit universe levels are only supported for inductive types defined using the `structure` command. The expression",
                         ),
-                        indent_expr(e.clone()),
+                        slean_data::vocab::message_format::indent_expr_port(e.clone()),
                         text("\nhas type"),
                         inline(&e_type),
                         text("which is not a `structure`."),
@@ -4192,7 +4188,7 @@ pub fn resolve_lval_aux(
                     text(
                         "Invalid projection: Projections extract constructor fields for one-constructor inductive types. The expression",
                     ),
-                    indent_expr(e.clone()),
+                    slean_data::vocab::message_format::indent_expr_port(e.clone()),
                     text("\nhas type"),
                     inline(&e_type),
                     text("which has no fields."),
@@ -4208,7 +4204,7 @@ pub fn resolve_lval_aux(
             };
             let note = cat(vec![
                 text("The expression"),
-                indent_expr(e.clone()),
+                slean_data::vocab::message_format::indent_expr_port(e.clone()),
                 text("\nhas type"),
                 inline(&e_type),
                 text("which has only "),
@@ -4259,7 +4255,7 @@ pub fn resolve_lval_aux(
                     }
                 }
                 let full_name = <Name as lean_types::init::prelude::NameApi>::str(
-                    lean_calls::lean::private_name::private_to_user_name(struct_name.clone()),
+                    slean_core::private_name::private_to_user_name(struct_name.clone()),
                     field_name.clone(),
                 );
                 let lctx = m.inner().ctx().lctx().clone();
@@ -4284,7 +4280,7 @@ pub fn resolve_lval_aux(
                     };
                     if name_beq(
                         &full_name,
-                        &lean_calls::lean::private_name::private_to_user_name(decl_full),
+                        &slean_core::private_name::private_to_user_name(decl_full),
                     ) {
                         if levels.iter().next().is_some() {
                             crate::term::term_elab_m::throw_invalid_explicit_universes_for_local(
@@ -4385,7 +4381,7 @@ pub fn resolve_lval_aux(
         (ExprView::ForallE { .. }, LValView::FieldIdx { .. }) => {
             let msg = cat(vec![
                 text("Invalid projection: Projections cannot be used on functions, and"),
-                indent_expr(e.clone()),
+                slean_data::vocab::message_format::indent_expr_port(e.clone()),
                 text("\nhas function type"),
                 slean_data::vocab::message_inline::inline_expr_trailing(
                     e_type.clone(),
@@ -4441,7 +4437,7 @@ pub fn resolve_lval_aux(
             };
             let msg = cat(vec![
                 text("Invalid field notation: Type of"),
-                indent_expr(e.clone()),
+                slean_data::vocab::message_format::indent_expr_port(e.clone()),
                 text("\nis not known; cannot resolve field `"),
                 slean_data::vocab::message_format::string_to_message_data_port(field_name.clone()),
                 text("`"),
@@ -4451,7 +4447,7 @@ pub fn resolve_lval_aux(
         (ExprView::Mvar { .. }, LValView::FieldIdx { i, .. }) => {
             let msg = cat(vec![
                 text("Invalid projection: Type of"),
-                indent_expr(e.clone()),
+                slean_data::vocab::message_format::indent_expr_port(e.clone()),
                 text("\nis not known; cannot resolve projection `"),
                 nat(i),
                 text("`"),
@@ -4476,7 +4472,7 @@ pub fn resolve_lval_aux(
                     text(
                         "Invalid field notation: Field projection operates on types of the form `C ...` where C is a constant. The expression",
                     ),
-                    indent_expr(e.clone()),
+                    slean_data::vocab::message_format::indent_expr_port(e.clone()),
                     text("\nhas type"),
                     inline(&e_type),
                     text("which does not have the necessary form."),
@@ -4488,7 +4484,7 @@ pub fn resolve_lval_aux(
                     text(
                         "Invalid projection: Projection operates on types of the form `C ...` where C is a constant. The expression",
                     ),
-                    indent_expr(e.clone()),
+                    slean_data::vocab::message_format::indent_expr_port(e.clone()),
                     text("\nhas type"),
                     inline(&e_type),
                     text("which does not have the necessary form."),
@@ -4514,7 +4510,6 @@ pub fn elab_app_args_state_get_f_type(s: ElabAppArgsState) -> Expr {
 /// synthetic metavariables synthesized; a non-function `f` coerced to a function, or the error
 /// (deprecated or invalid named arguments first).
 pub fn synthesize_pending_and_normalize_fun_type(m: &mut ElabAppArgsM<'_>) -> Result<()> {
-    use lean_calls::lean::message::indent_expr;
     use lean_types::lean::elab::arg::ArgView;
     try_synthesize_app_inst_mvars(m)?;
     // `synthesizeSyntheticMVars` (`postpone := .yes`).
@@ -4570,9 +4565,9 @@ pub fn synthesize_pending_and_normalize_fun_type(m: &mut ElabAppArgsM<'_>) -> Re
     )?;
     let msg = [
         text("Function expected at"),
-        indent_expr(f),
+        slean_data::vocab::message_format::indent_expr_port(f),
         text("\nbut this term has type"),
-        indent_expr(f_ty),
+        slean_data::vocab::message_format::indent_expr_port(f_ty),
         extra,
         hint,
     ]
@@ -4666,7 +4661,6 @@ pub fn elab_pipe_proj(
 /// type specialized (under-application) or generalized over the extra arguments
 /// (over-application), the motive computed and unified, pending instances synthesized.
 pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
-    use lean_calls::lean::message::indent_expr;
     use lean_types::lean::elab::app::{ElabElimContextApi as _, ElabElimStateApi as _};
     let text =
         |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
@@ -4735,7 +4729,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     text(
                         "failed to elaborate eliminator, insufficient number of arguments, expected type:",
                     ),
-                    indent_expr(et.clone()),
+                    slean_data::vocab::message_format::indent_expr_port(et.clone()),
                 );
                 lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
                 unreachable!("throwError returns no value")
@@ -4808,7 +4802,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                         text(
                             "failed to elaborate eliminator, after generalizing over-applied arguments, expected type is type incorrect:",
                         ),
-                        indent_expr(expected_type.clone()),
+                        slean_data::vocab::message_format::indent_expr_port(expected_type.clone()),
                     );
                     lean_calls::lean::elab::term::term_elab_m::term_throw_error(
                         m.inner_mut(),
@@ -4877,7 +4871,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
             )? {
                 let msg = MessageData::compose(
                     text("failed to elaborate eliminator, invalid motive"),
-                    indent_expr(motive_val),
+                    slean_data::vocab::message_format::indent_expr_port(motive_val),
                 );
                 lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
                 unreachable!("throwError returns no value")
@@ -5298,7 +5292,6 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
     full_name: Name,
     decl_hint: Name,
 ) -> Result<Obj> {
-    use lean_calls::lean::message::indent_expr;
     use lean_containers::tree_set::TreeSetExt as _;
     let text =
         |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
@@ -5312,7 +5305,7 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
         text("`, so it is not possible to project the field `"),
         field,
         text("` from an expression"),
-        indent_expr(e),
+        slean_data::vocab::message_format::indent_expr_port(e),
         text("\nof type"),
         slean_data::vocab::message_inline::inline_expr_trailing(e_type, Nat::from_u64(30)),
     ]
@@ -5695,7 +5688,7 @@ pub fn resolve_dotted_ident_fn_go(
                 }
                 let core_ctx = m.inner().inner().ctx().clone();
                 let full_name = lean_calls::init::prelude::name_append(
-                    lean_calls::lean::private_name::private_to_user_name(decl_name),
+                    slean_core::private_name::private_to_user_name(decl_name),
                     id.clone(),
                 );
                 let opts = slean_env::core_m_ops::checked_options(&core_ctx);
@@ -5737,7 +5730,7 @@ pub fn resolve_dotted_ident_fn_go(
                     if local.snd().iter().next().is_none() {
                         let fvar = local.fst().clone();
                         if explicit_univs.iter().next().is_some() {
-                            lean_calls::lean::elab::term::term_elab_m::throw_invalid_explicit_universes_for_local::<Obj>(
+                            crate::term::term_elab_m::throw_invalid_explicit_universes_for_local(
                                 m,
                                 fvar.clone(),
                             )?;
@@ -6583,7 +6576,7 @@ pub fn resolve_global_name<'a, H: slean_core::rt::trace::TraceM<'a>>(
     if enable_log && env.is_exporting() {
         if let Some(prv) = res
             .iter()
-            .find(|p| lean_calls::lean::private_name::is_private_name(p.fst()))
+            .find(|p| slean_core::private_name::is_private_name(p.fst()))
         {
             slean_core::rt::monad_env::check_private_in_public(h, &prv.fst().clone())?;
         }

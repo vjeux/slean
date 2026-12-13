@@ -95,12 +95,8 @@ pub fn get_const_unfold_eqn_for_q(
                             .map_err(|e| e.into_obj())
                     },
                 );
-            lean_calls::lean::meta::eqns::with_eqn_options::<lean_obj::Obj>(
-                m,
-                decl_name,
-                body.into_obj(),
-            )
-            .map_err(|e| e.into_obj())
+            slean_meta::eqns::exports::with_eqn_options_e(m, decl_name, body.into_obj())
+                .map_err(|e| e.into_obj())
         },
     );
     slean_meta::realize::exports::realize_const(m, decl_name, name.clone(), act.into_obj())?;

@@ -169,9 +169,13 @@ pub fn elab_attr<H: crate::util::MacroLiftM>(
     // skip `builtin_initialize` attributes: `regularInitAttr.getParam? env impl.ref |>.isSome`
     // (an `initialize` block's own `IO Unit` init function included: its parameter is anonymous,
     // which `getRegularInitFnNameFor?` would drop).
-    if lean_calls::lean::attributes::get_param_q::<Name>(
-        lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
-        lean_calls::lean::compiler::init_attr::REGULAR_INIT_ATTR.get(),
+    if slean_env::attributes::get_param_q(
+        lean_types::init::prelude::Inhabited::mk(::lean_obj::Value::from_obj(
+            ::lean_obj::Value::into_obj(Name::anonymous()),
+        )),
+        ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(
+            lean_calls::lean::compiler::init_attr::REGULAR_INIT_ATTR.get(),
+        )),
         env.clone(),
         impl_ref.clone(),
     )

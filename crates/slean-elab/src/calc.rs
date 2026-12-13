@@ -373,7 +373,7 @@ pub fn throw_calc_failure(
             }
         }
     }
-    lean_calls::lean::elab::term::term_elab_m::throw_type_mismatch_error::<Obj>(
+    crate::term::term_elab_m::throw_type_mismatch_error(
         m,
         &LOption::some(text("'calc' expression")),
         expected_type,

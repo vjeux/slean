@@ -955,7 +955,12 @@ pub fn expand_fields(
                             name.clone(),
                             ExpandedFieldVal::term(fv.val().clone()),
                         );
-                        fields = name_map_insert(fields, name, f).into_obj();
+                        fields = slean_data::data::name_map::basic::name_map_insert(
+                            fields,
+                            name,
+                            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(f)),
+                        )
+                        .into_obj();
                     } else {
                         let fv2 = fv.clone().with_lhs(rest());
                         let val = ExpandedFieldVal::nested(
@@ -963,10 +968,12 @@ pub fn expand_fields(
                             lean_obj::LArray::new(),
                             lean_obj::LArray::new(),
                         );
-                        fields = name_map_insert(
+                        fields = slean_data::data::name_map::basic::name_map_insert(
                             fields,
                             name.clone(),
-                            ExpandedField::mk(ident.clone(), name, val),
+                            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+                                ExpandedField::mk(ident.clone(), name, val),
+                            )),
                         )
                         .into_obj();
                     }
@@ -1011,7 +1018,12 @@ pub fn expand_fields(
                             name.clone(),
                         );
                         let f = ExpandedField::mk(r.clone(), parent_field.clone(), val);
-                        fields = name_map_insert(fields, parent_field.clone(), f).into_obj();
+                        fields = slean_data::data::name_map::basic::name_map_insert(
+                            fields,
+                            parent_field.clone(),
+                            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(f)),
+                        )
+                        .into_obj();
                     }
                 }
                 _ => panic!("expandFields: normalizeField returns a field name or a parent field"),
@@ -1528,11 +1540,7 @@ fn reduce_field_projs_in(
         {
             let env = m.inner().env();
             if let Some(proj_info) =
-                lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(
-                    env.clone(),
-                    proj_name.clone(),
-                )
-                .get()
+                slean_core::proj_fns::get_projection_fn_info_q(env.clone(), proj_name.clone()).get()
             {
                 let ci = slean_env::environment::find_q(
                     env.clone(),
@@ -1749,10 +1757,9 @@ fn reduce_self_projs_parent_proj_info_in(
     let NameView::Str { str: field, .. } = c.view() else {
         return None;
     };
-    let info =
-        lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(env.clone(), c.clone())
-            .get()
-            .cloned()?;
+    let info = slean_core::proj_fns::get_projection_fn_info_q(env.clone(), c.clone())
+        .get()
+        .cloned()?;
     let ci = slean_env::environment::find_q(env.clone(), info.ctor_name().clone(), false)
         .get()
         .cloned()?;
@@ -1818,7 +1825,7 @@ fn reduce_self_projs_replace_parent_proj_in(
         false,
     );
     let all = parent_fields.iter().all(|n| {
-        lean_calls::lean::data::name_map::basic::find_q::<Expr>(&st.field_map, n)
+        slean_data::data::name_map::basic::name_map_find_q(&st.field_map, n)
             .get()
             .is_some()
     });
@@ -2780,10 +2787,12 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
                                     return Err(throw_struct_inst_error(m, msg));
                                 }
                                 let meta = m.inner_mut().inner_mut();
-                                if !lean_calls::lean::meta::basic::is_def_eq(
+                                if !slean_meta::basic_misc::exports::is_def_eq(
                                     meta,
                                     proj.clone(),
-                                    field_val.clone(),
+                                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+                                        field_val.clone(),
+                                    )),
                                 )? {
                                     let msg = slean_core::m!(
                                         "parent field `",
@@ -2795,7 +2804,11 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
                                             proj.clone()
                                         ),
                                         "\nis not definitionally equal to overlapping field",
-                                        lean_calls::lean::message::indent_expr(field_val.clone())
+                                        slean_data::vocab::message_format::indent_expr_port(
+                                            ::lean_obj::Value::from_obj(
+                                                ::lean_obj::Value::into_obj(field_val.clone())
+                                            )
+                                        )
                                     );
                                     return Err(throw_struct_inst_error(m, msg));
                                 }
@@ -2813,12 +2826,11 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
                             None => {
                                 let (k, v) = (parent_field.clone(), proj.clone());
                                 m.state().update(|s| {
-                                    let fm =
-                                        lean_calls::lean::data::name_map::basic::name_map_insert(
-                                            s.field_map().clone(),
-                                            k,
-                                            v,
-                                        );
+                                    let fm = slean_data::data::name_map::basic::name_map_insert(
+                                        s.field_map().clone(),
+                                        k,
+                                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(v)),
+                                    );
                                     s.with_field_map(fm.into_obj())
                                 });
                                 let (f, t) = (parent_field.clone(), parent_ty.clone());

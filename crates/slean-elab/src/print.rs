@@ -200,7 +200,7 @@ pub fn mk_header(
         DefinitionSafety::Partial => msg = MessageData::compose(msg, text("partial ")),
         _ => {}
     }
-    let id_shown = match lean_calls::lean::private_name::private_to_user_name_q(id.clone()).get() {
+    let id_shown = match slean_core::private_name::private_to_user_name_q(id.clone()).get() {
         Some(user) => {
             msg = MessageData::compose(msg, text("private "));
             let opts = options(m)?;
@@ -213,7 +213,7 @@ pub fn mk_header(
         None => id.clone(),
     };
     let e = env(m);
-    if lean_calls::lean::modifiers::is_protected(e.clone(), id.clone()) {
+    if slean_core::modifiers::is_protected(e.clone(), id.clone()) {
         msg = MessageData::compose(msg, text("protected "));
     }
     if lean_calls::lean::compiler::meta_attr::is_marked_meta(e, id.clone()) {
@@ -361,8 +361,7 @@ pub fn print_id_core(m: &mut CommandM<'_>, sig_only: bool, id: &Name) -> R<()> {
             let cv = val.to_constant_val();
             let (us, t) = (cv.level_params(), cv.r#type());
             let safety = safety_of(val.is_unsafe());
-            let kind =
-                lean_calls::lean::original_const_kind::get_original_const_kind_q(e, id.clone());
+            let kind = slean_core::original_const_kind::get_original_const_kind_q(e, id.clone());
             use lean_types::lean::environment::ConstantKind;
             match kind.get().map(|k| k.get()) {
                 Some(ConstantKind::Defn) => print_def_like(
@@ -1431,7 +1430,7 @@ fn print_structure_body(
                     };
                     let fi = get_field_origin(m.inner_mut(), &source, field)?;
                     let proj = fi.proj_fn().clone();
-                    let modifier = if lean_calls::lean::private_name::is_private_name(&proj) {
+                    let modifier = if slean_core::private_name::is_private_name(&proj) {
                         "private "
                     } else {
                         ""
@@ -1491,7 +1490,7 @@ fn print_structure_body(
                 use lean_types::lean::declaration::{ConstantValApi as _, ConstructorValApi as _};
                 cinfo.to_constant_val().name().clone()
             };
-            let ctor_modifier = if lean_calls::lean::private_name::is_private_name(&cname) {
+            let ctor_modifier = if slean_core::private_name::is_private_name(&cname) {
                 "private "
             } else {
                 ""

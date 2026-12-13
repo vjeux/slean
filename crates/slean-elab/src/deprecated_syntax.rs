@@ -105,7 +105,7 @@ fn state(env: LeanEnvironment) -> Obj {
         .to_env_extension()
         .async_mode()
         .clone();
-    lean_calls::lean::env_extension::get_state::<Obj>(
+    slean_env::env_extension::simple_get_state(
         Inhabited::mk(empty()),
         ext,
         env,

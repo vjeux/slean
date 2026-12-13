@@ -129,11 +129,11 @@ pub fn eval_meta_eval(
             let env = m.inner().env();
             crate::port_util::meta_modify_env(m, |e| slean_env::environment::unlock_async(e));
             // `DefinitionSafety.partial` is 2.
-            let r = lean_calls::lean::meta::eval::eval_expr_prime::<Obj>(
+            let r = slean_meta::eval::exports::eval_expr_prime(
                 m,
                 type_name.clone(),
                 e.clone(),
-                2,
+                lean_types::lean::declaration::DefinitionSafety::from_repr(2),
                 true,
             );
             crate::port_util::meta_modify_env(m, |_| env);

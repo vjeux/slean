@@ -256,10 +256,9 @@ pub fn get_parent_proj_arg(m: &mut MetaM<'_>, e: &Expr) -> Result<LOption<Expr>>
     };
     let field = field.clone();
     let env = m.inner().with_state(|s| s.env().clone());
-    let Some(info) =
-        lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(env.clone(), c.clone())
-            .get()
-            .cloned()
+    let Some(info) = slean_core::proj_fns::get_projection_fn_info_q(env.clone(), c.clone())
+        .get()
+        .cloned()
     else {
         return Ok(LOption::none());
     };
@@ -490,7 +489,7 @@ pub fn mk_base_name_with_suffix_prime(
                     .map(|n| n.into_obj())
                     .map_err(|e| e.into_obj())
                 });
-            lean_calls::lean::elab::binders::elab_binders::<Name>(m, binders.clone(), k.into_obj())
+            crate::binders::elab_binders(m, binders.clone(), k.into_obj())
                 .map(|n| n.into_obj())
                 .map_err(|e| e.into_obj())
         });

@@ -888,7 +888,7 @@ fn resolve_global_name(
         && env.is_exporting()
         && let Some(prv) = res
             .iter()
-            .find(|p| lean_calls::lean::private_name::is_private_name(p.fst()))
+            .find(|p| slean_core::private_name::is_private_name(p.fst()))
     {
         check_private_in_public(m, &env, cold.options(), &prv.fst().clone())?;
     }
@@ -907,7 +907,7 @@ fn check_private_in_public(
     use lean_types::lean::environment::LeanEnvironmentApi as _;
     let o = lean_calls::lean::resolve_name::WARN.get();
     if env.is_exporting()
-        && lean_calls::lean::private_name::is_private_name(id)
+        && slean_core::private_name::is_private_name(id)
         && slean_data::data::options::option_get_bool(
             opts.clone(),
             o.name().clone(),

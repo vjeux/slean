@@ -14,7 +14,7 @@ use lean_calls::init::system::io_error::to_string as io_error_to_string;
 use lean_calls::init::util::mk_panic_message_with_decl;
 use lean_calls::lean::compiler::mod_pkg_ext::set_module_package;
 use lean_calls::lean::core_m::IN_SERVER;
-use lean_calls::lean::data::name_map::basic::{find_q as name_map_find_q, name_map_insert};
+use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
 use lean_calls::lean::deprecated_module::MODULE as LINTER_DEPRECATED_MODULE;
 use lean_calls::lean::parser::extension::mk_input_context;
 use lean_calls::lean::parser::module::parse_header;
@@ -441,7 +441,12 @@ pub fn check_deprecated_imports(
                 ignore = slean_data::data::name_map::basic::name_set_insert(ignore, get_id(n));
             }
             if let Some(pos) = syntax_get_pos_q(imp, false).get() {
-                positions = name_map_insert(positions, get_id(n), pos.clone()).into_obj();
+                positions = slean_data::data::name_map::basic::name_map_insert(
+                    positions,
+                    get_id(n),
+                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(pos.clone())),
+                )
+                .into_obj();
             }
         }
     }

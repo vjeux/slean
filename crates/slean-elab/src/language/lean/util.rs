@@ -340,11 +340,8 @@ pub fn snapshot_tree_fold_infos_in_range(
                             )
                         },
                     );
-                    let acc = lean_calls::lean::elab::info_tree::util::fold_info::<Obj>(
-                        step.into_obj(),
-                        acc,
-                        info_tree.clone(),
-                    );
+                    let acc =
+                        crate::info_tree::util::fold_info(step.into_obj(), acc, info_tree.clone());
                     pair(acc, Control::proceed(true).into_obj())
                 }),
             )

@@ -1257,7 +1257,7 @@ fn ensure_reserved_name_available(
     decl_name: Name,
     suffix: &str,
 ) -> MetaResult<()> {
-    let action = lean_calls::lean::resolve_name::ensure_reserved_name_available::<Obj>(
+    let action = slean_env::resolve_name::reserved::ensure_reserved_name_available(
         lean_calls::lean::meta::basic::INST_MONAD_META_M
             .get()
             .clone(),

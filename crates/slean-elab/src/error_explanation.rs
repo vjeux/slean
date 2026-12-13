@@ -492,7 +492,13 @@ pub fn elab_register_error_explanation_lam_1(
     if slean_data::util::sorry::has_synthetic_sorry(&e) {
         return Err(crate::exception::abort_term_exception());
     }
-    lean_calls::lean::meta::eval::eval_expr::<lean_obj::Obj>(m.inner_mut(), ty, e, 1, b)
+    slean_meta::eval::exports::eval_expr(
+        m.inner_mut(),
+        ty,
+        e,
+        lean_types::lean::declaration::DefinitionSafety::from_repr(1),
+        b,
+    )
 }
 
 /// `throwError msg` at `TermElabM`.

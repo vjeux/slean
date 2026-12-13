@@ -179,7 +179,6 @@ pub fn elab_command_using(
     stx: Syntax,
     elab_fns: List<lean_types::lean::keyed_decls_attribute::AttributeEntry<Obj>>,
 ) -> CommandResult<()> {
-    use lean_calls::lean::elab::command::without_command_incrementality;
     use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi, OLeanEntryApi};
     use lean_types::monad::CommandFamily;
     for elab_fn in elab_fns.iter() {
@@ -208,7 +207,7 @@ pub fn elab_command_using(
                 )
                 .map_err(|e| e.into_obj())
             });
-            without_command_incrementality::<Obj>(m, !incremental, act.into_obj())?;
+            crate::command::without_command_incrementality(m, !incremental, act.into_obj())?;
             Ok(())
         })();
         match r {
@@ -489,7 +488,7 @@ pub fn run_term_elab_m(m: &mut CommandM<'_>, elab_fn: Obj) -> CommandResult<Obj>
         vec![binders.into_obj(), body.into_obj()],
         0,
         |m, caps, _args| {
-            lean_calls::lean::elab::binders::elab_binders::<Obj>(
+            crate::binders::elab_binders(
                 m,
                 lean_obj::LArray::<Syntax>::from_obj(caps[0].clone()),
                 caps[1].clone(),
@@ -1189,7 +1188,7 @@ pub fn add_trace_as_messages(m: &mut CommandM<'_>) -> CommandResult<()> {
     }) {
         return Ok(());
     }
-    let act = lean_calls::lean::util::trace::add_trace_as_messages::<Obj>(
+    let act = slean_data::util::trace::add_trace_as_messages(
         c::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
         c::INST_MONAD_COMMAND_ELAB_M.get().clone(),
         c::INST_MONAD_REF_COMMAND_ELAB_M.get().clone(),
@@ -1547,7 +1546,7 @@ fn elab_expanded_commands(m: &mut CommandM<'_>, decl: &Name, stx_new: Syntax) ->
     );
     // `desc := decl_name%.toString`
     let desc = lean_calls::init::data::to_string::name::to_string(
-        lean_calls::lean::private_name::mk_private_name_core(
+        slean_core::private_name::mk_private_name_core(
             crate::options::name_of(&["Lean", "Elab", "Command"]),
             crate::options::name_of(&["Lean", "Elab", "Command", "elabCommand", "go"]),
         ),
@@ -1886,7 +1885,7 @@ pub fn mk_state(
         }
     };
     let aux_decl_n_gen = slean_env::core_m::decl_name_gen_of_prefix(
-        lean_calls::lean::modifiers::mk_private_name(&env, Name::anonymous()),
+        slean_core::modifiers::mk_private_name(&env, Name::anonymous()),
     );
     let info_state = InfoState::mk(
         true,

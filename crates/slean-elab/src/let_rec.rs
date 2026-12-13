@@ -242,7 +242,7 @@ pub fn mk_let_rec_decl_view(
             m.inner().inner().with_state(|s| s.env().clone())
         };
         if slean_env::environment::header(&env).is_module() && !env.is_exporting() {
-            decl_name = lean_calls::lean::modifiers::mk_private_name(&env, decl_name);
+            decl_name = slean_core::modifiers::mk_private_name(&env, decl_name);
         }
         if decls
             .iter()

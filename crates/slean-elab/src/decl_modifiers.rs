@@ -405,7 +405,6 @@ fn check_not_already_declared_body(
     env: &LeanEnvironment,
     decl_name: &Name,
 ) -> TermR<()> {
-    use lean_calls::lean::private_name::{private_to_user_name, private_to_user_name_q};
     // `addInfo declName`: a term info leaf for the constant at the current reference.
     let add_info = |m: &mut lean_types::monad::TermM<'_>, n: &Name| -> TermR<()> {
         use lean_types::lean::core_m::ContextApi as _;
@@ -414,7 +413,7 @@ fn check_not_already_declared_body(
     };
     if slean_env::environment::contains(env.clone(), decl_name.clone(), true) {
         add_info(m, decl_name)?;
-        return match private_to_user_name_q(decl_name.clone()).get() {
+        return match slean_core::private_name::private_to_user_name_q(decl_name.clone()).get() {
             None => term_throw(
                 m,
                 m!(
@@ -435,13 +434,13 @@ fn check_not_already_declared_body(
     }
     let reserved_user = lean_calls::lean::environment::is_reserved_name(
         env.clone(),
-        private_to_user_name(decl_name.clone()),
+        slean_core::private_name::private_to_user_name(decl_name.clone()),
     );
     if reserved_user || {
         let cur = term_env(m);
         lean_calls::lean::environment::is_reserved_name(
             env.clone(),
-            lean_calls::lean::modifiers::mk_private_name(&cur, decl_name.clone()),
+            slean_core::modifiers::mk_private_name(&cur, decl_name.clone()),
         )
     } {
         return term_throw(
@@ -453,7 +452,7 @@ fn check_not_already_declared_body(
             ),
         );
     }
-    let private = lean_calls::lean::modifiers::mk_private_name(env, decl_name.clone());
+    let private = slean_core::modifiers::mk_private_name(env, decl_name.clone());
     if slean_env::environment::contains(env.clone(), private.clone(), true) {
         add_info(m, &private)?;
         return term_throw(
@@ -465,7 +464,7 @@ fn check_not_already_declared_body(
             ),
         );
     }
-    if let Some(user) = private_to_user_name_q(decl_name.clone()).get()
+    if let Some(user) = slean_core::private_name::private_to_user_name_q(decl_name.clone()).get()
         && slean_env::environment::contains(env.clone(), user.clone(), true)
     {
         add_info(m, user)?;
@@ -490,13 +489,13 @@ pub fn apply_visibility_term(
 ) -> TermR<Name> {
     let mut decl_name = decl_name;
     if !visibility_is_inferred_public(&term_env(m), modifiers.visibility()) {
-        decl_name = lean_calls::lean::modifiers::mk_private_name(&term_env(m), decl_name);
+        decl_name = slean_core::modifiers::mk_private_name(&term_env(m), decl_name);
     }
     check_not_already_declared_term(m, &decl_name)?;
     if modifiers.is_protected() {
         let n = decl_name.clone();
         crate::port_util::meta_modify_env(m.inner_mut(), |env| {
-            lean_calls::lean::modifiers::add_protected(env, n)
+            slean_core::modifiers::add_protected(env, n)
         });
     }
     Ok(decl_name)

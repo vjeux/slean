@@ -728,7 +728,7 @@ pub fn add_and_compile_expr_for_eval(
     );
     let view = crate::def_view::mk_def_view_of_def(modifiers, stx);
     let env = m.inner().inner().with_state(|st| st.env().clone());
-    let priv_name = lean_calls::lean::modifiers::mk_private_name(&env, decl_name);
+    let priv_name = slean_core::modifiers::mk_private_name(&env, decl_name);
     let scope = lean_types::lean::elab::command::scope::Scope::mk(
         LString::new(""),
         lean_calls::lean::data::options::EMPTY.get().clone(),
@@ -1006,8 +1006,7 @@ fn term_eval_const(
         ));
     }
     let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
-    let r =
-        lean_calls::lean::environment::eval_const::<lean_obj::Obj>(&env, &opts, decl, check_meta);
+    let r = slean_env::environment::eval_const(&env, &opts, decl, check_meta);
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => {
@@ -1249,7 +1248,7 @@ fn eval_term_action(
     use lean_obj::Value as _;
     let decl_name = name(&["_eval"]);
     let env = m.inner().inner().with_state(|st| st.env().clone());
-    let priv_name = lean_calls::lean::modifiers::mk_private_name(&env, decl_name.clone());
+    let priv_name = slean_core::modifiers::mk_private_name(&env, decl_name.clone());
     let body = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
         vec![
             term.into_obj(),

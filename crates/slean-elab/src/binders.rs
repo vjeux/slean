@@ -1358,11 +1358,12 @@ pub fn check_match_alt_pattern_counts(
     num_discrs: lean_obj::Nat,
     expected_type: lean_types::lean::expr::Expr,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
-    use lean_calls::lean::message::string_to_message_data;
     use lean_types::OptionApi as _;
     use lean_types::lean::elab::match_alt_view::MatchAltViewApi as _;
     use lean_types::lean::message::{MessageData, MessageDataApi};
-    let text = |s: &str| string_to_message_data(lean_obj::LString::new(s));
+    let text = |s: &str| {
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
+    };
     let sep_pats = |pats: &lean_obj::LArray<lean_types::init::prelude::Syntax>| {
         slean_data::vocab::message::message_join_sep(
             lean_types::List::from_vec(
@@ -2590,14 +2591,14 @@ pub fn precheck_fun(
                 0,
                 move |m, _| qp::precheck(m, ty.clone()).map_err(|e| e.into_obj()),
             );
-            qp::with_new_locals::<Obj>(m, &ids, k.into_obj())?;
+            crate::quotation::precheck::entry_with_new_locals(m, &ids, k.into_obj())?;
             ids = ids.push(lean_calls::init::prelude::get_id(v.id()));
         }
     }
     let k = Closure::from_monadic_fn_local::<lean_types::monad::PrecheckFamily>(0, move |m, _| {
         qp::precheck(m, body.clone()).map_err(|e| e.into_obj())
     });
-    qp::with_new_locals::<Obj>(m, &ids, k.into_obj())?;
+    crate::quotation::precheck::entry_with_new_locals(m, &ids, k.into_obj())?;
     Ok(())
 }
 

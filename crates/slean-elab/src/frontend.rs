@@ -198,7 +198,7 @@ pub fn set_main_module(snap: HeaderParsedSnapshot, m: Name) -> HeaderParsedSnaps
         return snap;
     }
     let new_env = slean_env::environment::set_main_module(hps.cmd_state().env().clone(), m);
-    let prefix = lean_calls::lean::modifiers::mk_private_name(&new_env, Name::anonymous());
+    let prefix = slean_core::modifiers::mk_private_name(&new_env, Name::anonymous());
     let aux = hps
         .cmd_state()
         .aux_decl_n_gen()
@@ -656,7 +656,7 @@ pub fn run_frontend(
                         )
                     },
                 );
-                lean_calls::lean::importing_flag::with_importing::<Obj>(act.into_obj())?;
+                slean_data::util::importing_flag::with_importing(act.into_obj())?;
                 // `withImporting` resets the initializer-execution flag; the slow path of
                 // `Language.Lean.process` needs it set. Restore it.
                 run_frontend_unsafe_7();

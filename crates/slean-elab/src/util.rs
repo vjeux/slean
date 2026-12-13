@@ -305,7 +305,7 @@ pub fn mk_macro_attribute_unsafe(
 > {
     use crate::options::name_of;
     use lean_types::init::prelude::NameApi as _;
-    lean_calls::lean::elab::util::mk_elab_attribute::<lean_obj::Obj>(
+    crate::util::mk_elab_attribute(
         name_of(&["builtin_macro"]),
         name_of(&["macro"]),
         Name::anonymous(),
@@ -467,7 +467,7 @@ pub fn throw_error_with_nested_errors_throw(
         ),
         slean_data::vocab::message_format::to_message_list(lean_obj::Value::from_obj(msgs)),
     );
-    lean_calls::lean::exception::throw_error::<lean_obj::Obj>(
+    slean_env::exception::throw_error(
         lean_obj::Value::from_obj(inst_monad),
         lean_obj::Value::from_obj(inst_error),
         m,
@@ -616,7 +616,7 @@ pub fn log_exception_internal(
         )),
         slean_data::vocab::message::message_of_name(Name::from_obj(name)),
     );
-    lean_calls::lean::log::log_error::<lean_obj::Obj>(
+    slean_env::log::log_error(
         lean_obj::Value::from_obj(inst1),
         lean_obj::Value::from_obj(inst2),
         lean_obj::Value::from_obj(inst3),
@@ -644,16 +644,14 @@ pub fn log_exception_red_arg(
     );
     let ex = Exception::from_obj(ex);
     match ex.view() {
-        ExceptionView::Error { r#ref, msg } => {
-            lean_calls::lean::log::log_error_at::<lean_obj::Obj>(
-                lean_obj::Value::from_obj(inst_monad.clone()),
-                lean_obj::Value::from_obj(inst_log),
-                lean_obj::Value::from_obj(inst_add_message_context),
-                lean_obj::Value::from_obj(inst_options),
-                r#ref.clone(),
-                msg.clone(),
-            )
-        }
+        ExceptionView::Error { r#ref, msg } => slean_env::log::log_error_at(
+            lean_obj::Value::from_obj(inst_monad.clone()),
+            lean_obj::Value::from_obj(inst_log),
+            lean_obj::Value::from_obj(inst_add_message_context),
+            lean_obj::Value::from_obj(inst_options),
+            r#ref.clone(),
+            msg.clone(),
+        ),
         ExceptionView::Internal { id, .. } => {
             if crate::exception::is_abort_exception_id(id)
                 || slean_env::exception::is_interrupt(&ex)
@@ -797,7 +795,7 @@ pub fn nested_exception_to_message_data_red_arg(
         .to_monad_file_map()
         .clone()
         .into_obj();
-    let pos = lean_calls::lean::log::get_ref_pos::<lean_obj::Obj>(
+    let pos = slean_env::log::get_ref_pos(
         lean_obj::Value::from_obj(inst_monad),
         lean_obj::Value::from_obj(inst_log),
     );
@@ -836,7 +834,7 @@ mod check_kind_paps {
 
 /// `throwError "failed"` (the message of the syntax node kind checks).
 fn throw_failed(inst_monad: lean_obj::Obj, inst_error: lean_obj::Obj) -> lean_obj::Obj {
-    lean_calls::lean::exception::throw_error::<lean_obj::Obj>(
+    slean_env::exception::throw_error(
         lean_obj::Value::from_obj(inst_monad),
         lean_obj::Value::from_obj(inst_error),
         slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
@@ -880,10 +878,8 @@ pub fn check_syntax_node_kind_private_name(
     get_env: lean_obj::Obj,
     env: &lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let k = lean_calls::lean::modifiers::mk_private_name(
-        lean_obj::Value::cast_ref(env),
-        Name::from_obj(k),
-    );
+    let k =
+        slean_core::modifiers::mk_private_name(lean_obj::Value::cast_ref(env), Name::from_obj(k));
     let f = check_kind_paps::check_private(k.into_obj(), fail, to_pure);
     lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
         lean_obj::Obj::boxed(0),
@@ -904,7 +900,7 @@ pub fn check_syntax_node_kind_try_private(
 ) -> lean_obj::Obj {
     use lean_types::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};
     if !LeanEnvironment::cast_ref(env).is_exporting()
-        && !lean_calls::lean::private_name::is_private_name(Name::cast_ref(k))
+        && !slean_core::private_name::is_private_name(Name::cast_ref(k))
     {
         return lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
             lean_obj::Obj::boxed(0),
@@ -1363,11 +1359,11 @@ fn macro_methods(
         let decl = Name::from_obj(args[0].clone());
         let r = slean_env::environment::contains(
             env.clone(),
-            lean_calls::lean::modifiers::mk_private_name(&env, decl.clone()),
+            slean_core::modifiers::mk_private_name(&env, decl.clone()),
             true,
         ) || slean_env::environment::contains(
             env,
-            lean_calls::lean::private_name::private_to_user_name(decl),
+            slean_core::private_name::private_to_user_name(decl),
             true,
         );
         macro_ok(lean_obj::Obj::boxed(r as usize), args[2].clone())
@@ -1818,8 +1814,8 @@ fn core_check_syntax_node_kind(
     if lean_calls::lean::parser::extension::is_valid_syntax_node_kind(env.clone(), k.clone()) {
         return Ok(k);
     }
-    if !env.is_exporting() && !lean_calls::lean::private_name::is_private_name(&k) {
-        let k = lean_calls::lean::modifiers::mk_private_name(&env, k);
+    if !env.is_exporting() && !slean_core::private_name::is_private_name(&k) {
+        let k = slean_core::modifiers::mk_private_name(&env, k);
         if lean_calls::lean::parser::extension::is_valid_syntax_node_kind(env, k.clone()) {
             return Ok(k);
         }

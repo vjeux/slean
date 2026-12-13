@@ -293,7 +293,6 @@ fn get_rec_arg_infos_body(
     >,
 ) -> MetaResult<Prod<LArray<RecArgInfo>, MessageData>> {
     use lean_calls::lean::elab::pre_definition::fixed_params::build_args;
-    use lean_calls::lean::elab::pre_definition::structural::find_rec_arg::get_rec_arg_info;
     use lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasureApi;
     if let Some(term_measure) = term_measure_q.get().cloned() {
         let r = term_measure.r#ref().clone();
@@ -306,7 +305,7 @@ fn get_rec_arg_infos_body(
                         m,
                         term_measure.clone(),
                     )?;
-                    Ok(get_rec_arg_info(m, fn_name.clone(), fpp.clone(), &args, i)?.into_obj())
+                    Ok(crate::pre_definition::structural::find_rec_arg::get_rec_arg_info(m, fn_name.clone(), fpp.clone(), ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(&args)), i)?.into_obj())
                 })()
                 .map_err(|e| e.into_obj())
             });
@@ -332,11 +331,11 @@ fn get_rec_arg_infos_body(
     let mut report = text("");
     for idx in 0..args.len() {
         let i = Nat::from_u64(idx as u64);
-        match get_rec_arg_info(
+        match crate::pre_definition::structural::find_rec_arg::get_rec_arg_info(
             m,
             fn_name.clone(),
             fixed_param_perm.clone(),
-            &args,
+            ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(&args)),
             i.clone(),
         ) {
             Ok(r) => rec_arg_infos.push(r),

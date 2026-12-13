@@ -1146,7 +1146,7 @@ pub fn run_config_elab(
         let tst = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
             .get()
             .clone();
-        lean_calls::lean::elab::term::term_elab_m::run_prime::<lean_obj::Obj>(
+        crate::term::term_elab_m::term_elab_m_run_prime(
             &mut mm,
             inner.into_obj(),
             crate::port_util::default_term_context(),

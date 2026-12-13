@@ -246,7 +246,7 @@ fn full_approx_def_eq_t<T>(
     x: impl FnOnce(&mut TermM<'_>) -> Result<T>,
 ) -> Result<T> {
     let ctx = meta_ctx_under(m.inner_mut(), |mm, k| {
-        lean_calls::lean::meta::basic::full_approx_def_eq_imp::<Obj>(mm, k)
+        slean_meta::scoped::exports::full_approx_def_eq_imp(mm, k)
     })?;
     tem::with_meta_ctx(m, &ctx, x)
 }
@@ -1823,7 +1823,7 @@ pub fn generalize(
             .collect(),
     );
     let (ctx, ds, ty) = telescope_ctx(m.inner_mut(), |mm, k| {
-        lean_calls::lean::meta::basic::forall_bounded_telescope_imp::<Obj>(
+        slean_meta::scoped::exports::forall_bounded_telescope_imp(
             mm,
             match_type.clone(),
             LOption::some(Nat::from_u64(discrs.len() as u64)),
@@ -2267,7 +2267,7 @@ pub fn elab_match_aux(
         .call(m.inner_mut(), Vec::new())
         .map_err(Exception::from_obj)?;
     let (ctx, xs, body) = telescope_ctx(m.inner_mut(), |mm, k| {
-        lean_calls::lean::meta::basic::forall_bounded_telescope_imp::<Obj>(
+        slean_meta::scoped::exports::forall_bounded_telescope_imp(
             mm,
             match_type.clone(),
             LOption::some(Nat::from_u64(num_discrs as u64)),
@@ -2725,10 +2725,10 @@ pub fn elab_patterns(
                         });
                         with_pattern_elab_config(m, inner.into_obj()).map_err(|e| e.into_obj())
                     });
-                    let r = lean_calls::lean::elab::synthetic_m_vars::with_synthesize_imp::<Obj>(
+                    let r = crate::synthetic_m_vars::with_synthesize_imp(
                         m,
                         x.into_obj(),
-                        1,
+                        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
                     )?;
                     Ok(Ok(Expr::from_obj(r)))
                 },
@@ -2826,9 +2826,11 @@ pub fn with_elaborated_lhs(
                 .map(|r| r.into_obj())
                 .map_err(|e| e.into_obj())
         });
-    let r = PatternResult::from_obj(
-        lean_calls::lean::elab::synthetic_m_vars::with_synthesize_imp::<Obj>(m, x.into_obj(), 1)?,
-    );
+    let r = PatternResult::from_obj(crate::synthetic_m_vars::with_synthesize_imp(
+        m,
+        x.into_obj(),
+        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
+    )?);
     let (patterns, match_type) = match r.view() {
         ExceptView::Error { a0 } => {
             return Ok(lean_types::init::prelude::Except::error(a0.clone()));
@@ -3876,7 +3878,7 @@ pub fn elab_no_fun(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr
     }
     let expected_type = wait_expected_type(m, expected_type_q.clone())?;
     let (_, args, _) = telescope_ctx(m.inner_mut(), |mm, k| {
-        lean_calls::lean::meta::basic::forall_telescope_reducing_imp::<Obj>(
+        slean_meta::scoped::exports::forall_telescope_reducing_imp(
             mm,
             expected_type.clone(),
             k,
@@ -4339,7 +4341,7 @@ pub fn precheck_match(
             0,
             move |m, _| qp::precheck(m, rhs.clone()).map_err(|e| e.into_obj()),
         );
-        qp::with_new_locals::<Obj>(m, &names, k.into_obj())?;
+        crate::quotation::precheck::entry_with_new_locals(m, &names, k.into_obj())?;
     }
     Ok(())
 }

@@ -197,7 +197,7 @@ pub fn ensure_no_rec_fn(m: &mut MetaM<'_>, rec_fn_names: LArray<Name>, e: Expr) 
         Ok(Obj::boxed(0))
     });
     // `forEachExpr` (the generic declaration on `MetaM`'s dictionaries)
-    let action = lean_calls::lean::meta::for_each_expr::for_each_expr::<Obj>(
+    let action = slean_meta::generic::for_each_expr(
         lean_calls::lean::meta::basic::INST_MONAD_META_M
             .get()
             .clone(),

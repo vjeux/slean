@@ -3368,7 +3368,7 @@ pub fn with_auto_bound_implicit(m: &mut TermM<'_>, k: Obj) -> TermResult<Obj> {
     };
     let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
     let enabled = crate::options::get_bool_option(&opts, AUTO_IMPLICIT.get(), true);
-    let empty = lean_calls::lean::data::persistent_array::empty::<Expr>().into_obj();
+    let empty = slean_data::data::persistent_array::empty().into_obj();
     let init_ctx = AutoBoundImplicitContext::mk(enabled, empty);
     if enabled {
         let s = save_state(m)?;
@@ -4015,7 +4015,9 @@ pub fn get_info_tree_with_context_q(
         PartialContextInfo, PartialContextInfoApi,
     };
     let st = m.get_info_state();
-    let trees = lean_calls::lean::data::persistent_array::to_array(st.trees());
+    let trees = slean_data::data::persistent_array::to_array(::lean_obj::Value::cast_ref(
+        ::lean_obj::Value::as_obj(st.trees()),
+    ));
     if trees.len() > 1 {
         let msg = lean_calls::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Elab.Term.TermElabM"),
@@ -4035,7 +4037,10 @@ pub fn get_info_tree_with_context_q(
     let Some(t) = trees.iter().next().cloned() else {
         return Ok(LOption::none());
     };
-    let t = lean_calls::lean::elab::info_tree::basic::substitute(t, st.assignment());
+    let t = crate::info_tree::basic::substitute(
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(t)),
+        st.assignment(),
+    );
     let cold = m.inner().inner().ctx().to_cold().clone();
     let (env, ngen) = m
         .inner()
@@ -4225,7 +4230,7 @@ pub fn mk_coe(
                     unreachable!("throwError returns no value");
                 }
                 let ety = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
-                lean_calls::lean::elab::term::term_elab_m::throw_type_mismatch_error::<Obj>(
+                crate::term::term_elab_m::throw_type_mismatch_error(
                     m.inner_mut(),
                     &header(&error_msg_header_q),
                     expected_type.clone(),
@@ -4285,7 +4290,7 @@ pub fn apply_attributes_core(
                     for attr in LArray::<Attribute>::cast_ref(&caps[1]).iter() {
                         let exporting = attr.kind() as u8
                             != lean_types::lean::attributes::AttributeKind::Local as u8
-                            && !lean_calls::lean::private_name::is_private_name(dn);
+                            && !slean_core::private_name::is_private_name(dn);
                         let k = Closure::from_monadic_fn_with::<TermFamily>(
                             vec![caps[0].clone(), attr.clone().into_obj(), caps[2].clone()],
                             0,
@@ -4928,7 +4933,10 @@ pub fn inst_monad_auto_implicits_get(m: &mut TermM<'_>) -> TermResult<Obj> {
             let vars = lean_types::lean::data::persistent_array::PersistentArray::<Expr>::from_obj(
                 c.bound_variables().clone(),
             );
-            lean_calls::lean::data::persistent_array::to_array(&vars).into_obj()
+            slean_data::data::persistent_array::to_array(::lean_obj::Value::cast_ref(
+                ::lean_obj::Value::as_obj(&vars),
+            ))
+            .into_obj()
         }
         None => LArray::<Expr>::new().into_obj(),
     })
@@ -5470,7 +5478,7 @@ pub fn mk_term_elab_attribute_unsafe(
     lean_types::init::system::io_error::Error,
 > {
     use crate::options::name_of;
-    lean_calls::lean::elab::util::mk_elab_attribute::<Obj>(
+    crate::util::mk_elab_attribute(
         name_of(&["builtin_term_elab"]),
         name_of(&["term_elab"]),
         name_of(&["Lean", "Parser", "Term"]),
@@ -6189,7 +6197,7 @@ pub fn throw_unknown_identifier_at<T>(
 pub fn is_inaccessible_private_name(m: &mut TermM<'_>, n: &Name) -> TermResult<bool> {
     use lean_types::lean::environment::{EffectiveImportApi as _, EnvironmentHeaderApi as _};
     use lean_types::lean::setup::ImportApi as _;
-    if !lean_calls::lean::private_name::is_private_name(n) {
+    if !slean_core::private_name::is_private_name(n) {
         return Ok(false);
     }
     let env = m.inner().inner().with_state(|s| s.env().clone());
@@ -6630,7 +6638,7 @@ pub fn resolve_local_name(
                          given: &MacroScopesView|
      -> bool {
         let full_view = extract_macro_scopes(full);
-        let user = lean_calls::lean::private_name::private_to_user_name_q(full_view.name().clone())
+        let user = slean_core::private_name::private_to_user_name_q(full_view.name().clone())
             .get()
             .cloned()
             .unwrap_or_else(|| full_view.name().clone());
@@ -6803,11 +6811,10 @@ fn monad_options_term_elab_m() -> lean_types::lean::data::options::MonadOptions<
     let lift1 = lean_types::init::prelude::MonadLift::from_obj(
         term_monad_paps::state_ref_t_lift(erased(), erased(), erased()).into_obj(),
     );
-    let mid =
-        lean_calls::lean::data::options::inst_monad_options_of_monad_lift::<Obj, Obj>(lift1, meta);
+    let mid = slean_data::data::options::inst_monad_options_of_monad_lift(lift1, meta);
     let lift2 =
         lean_types::init::prelude::MonadLift::from_obj(term_monad_paps::reader_t_lift().into_obj());
-    lean_calls::lean::data::options::inst_monad_options_of_monad_lift::<Obj, Obj>(lift2, mid)
+    slean_data::data::options::inst_monad_options_of_monad_lift(lift2, mid)
 }
 
 /// `instance : AddErrorMessageContext TermElabM` (Lean/Elab/Term/TermElabM.lean): its one field,

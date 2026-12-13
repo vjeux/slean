@@ -381,9 +381,7 @@ pub fn elab_termination_hints_generic(
                 .borrow_mut()
                 .take()
                 .expect("a failed check reports its error");
-            lean_calls::lean::exception::throw_error_at::<lean_obj::Obj>(
-                inst_monad, inst_error, r, msg,
-            )
+            slean_env::exception::throw_error_at(inst_monad, inst_error, r, msg)
         }
     }
 }

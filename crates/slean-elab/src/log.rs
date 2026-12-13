@@ -306,9 +306,9 @@ pub fn add_declaration_ranges<M: EnvFileMapM>(
             .clone()
             .into_obj(),
     );
-    if lean_calls::lean::env_extension::contains(
+    if slean_env::env_extension::map_contains(
         default,
-        ext,
+        ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(ext)),
         env,
         decl_name.clone(),
         &lean_types::lean::environment::AsyncMode::local(),
@@ -652,9 +652,15 @@ pub fn term_with_save_info_context(
     let r = crate::command::run(m, &x);
     let st = m.get_info_state();
     let mut all = trees_saved;
-    for tree in lean_calls::lean::data::persistent_array::to_array(st.trees()).iter() {
-        let tree =
-            lean_calls::lean::elab::info_tree::basic::substitute(tree.clone(), st.assignment());
+    for tree in slean_data::data::persistent_array::to_array(::lean_obj::Value::cast_ref(
+        ::lean_obj::Value::as_obj(st.trees()),
+    ))
+    .iter()
+    {
+        let tree = crate::info_tree::basic::substitute(
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(tree.clone())),
+            st.assignment(),
+        );
         let ctx = term_command_context_info_save(m);
         all = lean_calls::lean::data::persistent_array::push(
             all,
@@ -869,7 +875,12 @@ pub fn is_mutual_inductive(m: &mut CommandM<'_>, stx: &Syntax) -> bool {
         .iter()
         .all(|elem| {
             let kind = lean_calls::init::prelude::get_kind(crate::quot::arg(elem, 1));
-            !lean_calls::lean::keyed_decls_attribute::get_entries(attr, env.clone(), &kind).is_nil()
+            !slean_env::keyed_decls_attribute::get_entries(
+                ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(attr)),
+                env.clone(),
+                &kind,
+            )
+            .is_nil()
         })
 }
 
@@ -892,8 +903,8 @@ pub fn check_syntax_node_kind(m: &mut CoreM<'_>, k: &Name) -> Result<Name, Excep
     if lean_calls::lean::parser::extension::is_valid_syntax_node_kind(env.clone(), k.clone()) {
         return Ok(k.clone());
     }
-    if !env.is_exporting() && !lean_calls::lean::private_name::is_private_name(k) {
-        let k = lean_calls::lean::modifiers::mk_private_name(&env, k.clone());
+    if !env.is_exporting() && !slean_core::private_name::is_private_name(k) {
+        let k = slean_core::modifiers::mk_private_name(&env, k.clone());
         if lean_calls::lean::parser::extension::is_valid_syntax_node_kind(env, k.clone()) {
             return Ok(k);
         }

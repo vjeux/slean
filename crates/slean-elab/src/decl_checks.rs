@@ -66,10 +66,9 @@ fn check_not_already_declared_body(
     env: &LeanEnvironment,
     decl_name: &Name,
 ) -> Result<()> {
-    use lean_calls::lean::private_name::{private_to_user_name, private_to_user_name_q};
     if slean_env::environment::contains(env.clone(), decl_name.clone(), true) {
         add_info(m, decl_name)?;
-        let msg = match private_to_user_name_q(decl_name.clone()).get() {
+        let msg = match slean_core::private_name::private_to_user_name_q(decl_name.clone()).get() {
             None => slean_core::m!(
                 "`",
                 of_const_name(decl_name, true),
@@ -83,10 +82,10 @@ fn check_not_already_declared_body(
         };
         return crate::port_util::throw_error(m, msg);
     }
-    let private = lean_calls::lean::modifiers::mk_private_name(env, decl_name.clone());
+    let private = slean_core::modifiers::mk_private_name(env, decl_name.clone());
     if lean_calls::lean::environment::is_reserved_name(
         env.clone(),
-        private_to_user_name(decl_name.clone()),
+        slean_core::private_name::private_to_user_name(decl_name.clone()),
     ) || lean_calls::lean::environment::is_reserved_name(env.clone(), private.clone())
     {
         let msg = slean_core::m!("`", of_const_name(decl_name, false), "` is a reserved name");
@@ -101,7 +100,7 @@ fn check_not_already_declared_body(
         );
         return crate::port_util::throw_error(m, msg);
     }
-    if let Some(n) = private_to_user_name_q(decl_name.clone()).get() {
+    if let Some(n) = slean_core::private_name::private_to_user_name_q(decl_name.clone()).get() {
         if slean_env::environment::contains(env.clone(), n.clone(), true) {
             add_info(m, n)?;
             let msg = slean_core::m!(
@@ -124,14 +123,12 @@ pub fn apply_visibility(m: &mut MetaM<'_>, modifiers: &Modifiers, decl_name: Nam
         &env,
         modifiers.visibility() as u8,
     ) {
-        decl_name = lean_calls::lean::modifiers::mk_private_name(&env, decl_name);
+        decl_name = slean_core::modifiers::mk_private_name(&env, decl_name);
     }
     check_not_already_declared(m, &decl_name)?;
     if modifiers.is_protected() {
         let n = decl_name.clone();
-        slean_meta::imports::meta_modify_env(m, |env| {
-            lean_calls::lean::modifiers::add_protected(env, n)
-        });
+        slean_meta::imports::meta_modify_env(m, |env| slean_core::modifiers::add_protected(env, n));
     }
     Ok(decl_name)
 }

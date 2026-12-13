@@ -91,14 +91,14 @@ fn with_let_decl_ctx(
             Ok(Prod::new(mm.ctx().clone(), Expr::from_obj(x)).into_obj())
         },
     );
-    let r: Obj = lean_calls::lean::meta::basic::with_let_decl_imp::<Obj>(
+    let r: Obj = slean_meta::scoped::exports::with_let_decl_imp(
         m,
         n,
         ty,
         val,
         k.into_obj(),
         false,
-        0,
+        lean_types::lean::local_context::LocalDeclKind::from_repr(0),
     )?;
     let p = Prod::<lean_types::lean::meta::basic::Context, Expr>::from_obj(r);
     Ok((p.fst().clone(), p.snd().clone()))

@@ -1321,5 +1321,5 @@ pub fn perm_forall_telescope_generic(
             perm_forall_telescope_impl(m, perm, ty, k).map_err(|e| e.into_obj())
         },
     );
-    lean_calls::lean::meta::basic::map1_meta_m::<Obj>(inst_control, inst_monad, f.into_obj(), k)
+    slean_meta::generic::map1_meta_m_e(inst_control, inst_monad, f.into_obj(), k)
 }

@@ -134,9 +134,7 @@ pub(crate) fn forall_bounded_telescope_ctx(
         None => lean_types::Option::none(),
     };
     telescope_ctx(m, |m, k| {
-        lean_calls::lean::meta::basic::forall_bounded_telescope_imp::<Obj>(
-            m, ty, max, k, cleanup, whnf_type,
-        )
+        slean_meta::scoped::exports::forall_bounded_telescope_imp(m, ty, max, k, cleanup, whnf_type)
     })
 }
 
@@ -342,7 +340,7 @@ pub(crate) fn forall_telescope_ctx(
     cleanup: bool,
 ) -> R<(MetaContext, lean_obj::LArray<Expr>, Expr)> {
     telescope_ctx(m, |m, k| {
-        lean_calls::lean::meta::basic::forall_telescope_imp::<Obj>(m, ty, k, cleanup, false)
+        slean_meta::scoped::exports::forall_telescope_imp(m, ty, k, cleanup, false)
     })
 }
 

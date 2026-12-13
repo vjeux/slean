@@ -1147,8 +1147,8 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
                 &inherited_trace_options(),
                 opts,
                 elab_info.clone(),
-            ) && let Ok(msg) = lean_calls::lean::elab::info_tree::main::info_tree_format(
-                info_tree.clone(),
+            ) && let Ok(msg) = crate::info_tree::main::info_tree_format(
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(info_tree.clone())),
                 LOption::none(),
             ) {
                 use lean_types::lean::message::{MessageData, TraceData};

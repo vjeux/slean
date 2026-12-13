@@ -89,7 +89,7 @@ pub fn init_fn_trace_elab_info() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_command_elab_attribute() -> Result<Obj, IoError> {
     use slean_core::rt::names::name;
-    lean_calls::lean::elab::util::mk_elab_attribute::<Obj>(
+    crate::util::mk_elab_attribute(
         Shared::new(name(&["builtin_command_elab"])).into_inner(),
         Shared::new(name(&["command_elab"])).into_inner(),
         Shared::new(name(&["Lean", "Parser", "Command"])).into_inner(),
