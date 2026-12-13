@@ -371,12 +371,13 @@ fn begin_merge(log: &Path, index: &Path) -> std::io::Result<Option<Pending>> {
             .create_new(true)
             .mode(0o600)
             .open(&lock)
+            .and_then(|mut f| f.write_all(&lock_owner()))
     };
     if take().is_err() {
         let stale = std::fs::metadata(&lock)
             .and_then(|m| m.modified())
             .is_ok_and(|t| t.elapsed().is_ok_and(|d| d.as_secs() > 60));
-        if !stale {
+        if !stale && !holder_exited(&lock) {
             return Ok(None);
         }
         let _ = std::fs::remove_file(&lock);
@@ -415,6 +416,35 @@ fn begin_merge(log: &Path, index: &Path) -> std::io::Result<Option<Pending>> {
             Err(e)
         }
     }
+}
+
+/// What a merge writes in its lock: this boot's id and its process id, so that a merge on the same
+/// machine tells a lock left by a process that has exited (which takes a minute to go stale).
+fn lock_owner() -> Vec<u8> {
+    format!("{} {}\n", boot_id(), std::process::id()).into_bytes()
+}
+
+/// The machine's boot id (empty where there is none).
+fn boot_id() -> String {
+    std::fs::read_to_string("/proc/sys/kernel/random/boot_id")
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default()
+}
+
+/// Whether the lock at `lock` was taken by a process of this boot of this machine that has exited
+/// (a lock from elsewhere, or without an owner, goes stale with age alone).
+fn holder_exited(lock: &Path) -> bool {
+    let Ok(s) = std::fs::read_to_string(lock) else {
+        return false;
+    };
+    let mut parts = s.split_whitespace();
+    let (Some(boot), Some(pid)) = (parts.next(), parts.next()) else {
+        return false;
+    };
+    boot == boot_id()
+        && pid
+            .parse::<u32>()
+            .is_ok_and(|p| !Path::new(&format!("/proc/{p}")).exists())
 }
 
 /// The rest of [`merge`]: the logs folded into the index, written under a temporary name and
@@ -577,6 +607,45 @@ mod tests {
 
     /// spec 017 FR22: the log merges into a sorted index (one entry per identity, the newest; the log
     /// spec 017 FR22: a merge also takes the logs other merges moved aside and never finished
+    /// spec 017 FR22: a merge takes over a lock whose process, on this boot of this machine, has
+    /// exited, without waiting for it to go stale; it leaves a running process's lock, and a lock
+    /// from another boot, as they are until they are a minute old.
+    #[test]
+    fn a_lock_whose_process_exited_is_taken_over() {
+        let dir = std::env::temp_dir().join(format!("slean-valid-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (log, idx) = (dir.join("rec"), dir.join("rec.idx"));
+        let lock = dir.join("rec.idx.lock");
+        let entry = |i: u64| {
+            let mut x = id();
+            x.ino = 2000 + i;
+            let w = words(&x, Policy::DATA);
+            let mut b = bytes_of(&w).to_vec();
+            b.extend_from_slice(&seal(&[3u8; 32], &w));
+            (w, b)
+        };
+        let (w0, b0) = entry(0);
+        std::fs::write(&log, &b0).unwrap();
+        // A running process's lock (this one's): left, the log too.
+        std::fs::write(&lock, format!("{} {}\n", boot_id(), std::process::id())).unwrap();
+        merge(&log, &idx, 1000).unwrap();
+        assert!(log.exists() && lock.exists() && !idx.exists());
+        // Another boot's lock with an exited process's id: left.
+        std::fs::write(&lock, "another-boot 4000000000\n").unwrap();
+        merge(&log, &idx, 1000).unwrap();
+        assert!(log.exists() && !idx.exists());
+        if boot_id().is_empty() {
+            return;
+        }
+        // This boot's lock whose process has exited (no process has that id): taken over.
+        std::fs::write(&lock, format!("{} 4000000000\n", boot_id())).unwrap();
+        merge(&log, &idx, 1000).unwrap();
+        assert!(!log.exists() && !lock.exists());
+        assert!(index_find(&read_index(&idx), &w0).is_some());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// (their process exited during the merge, leaving `<log>.merging.<pid>`), one cut short in
     /// the middle of an entry included, and removes them; with no log of its own it merges theirs.
     #[test]
