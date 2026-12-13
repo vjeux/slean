@@ -1187,7 +1187,7 @@ impl Jit {
     /// Registers the unwind information of the functions finalized since the last call with the
     /// system unwinder (`__register_frame`, libgcc's: one call per `.eh_frame` section).
     fn register_unwind_info(&mut self) -> Result<(), String> {
-        use cranelift_codegen::gimli::write::{Address, EhFrame, EndianVec, FrameTable};
+        use cranelift_codegen::gimli::write::Address;
         let Backend::Jit { module, unwind, .. } = &mut self.backend else {
             return Ok(());
         };
@@ -1198,39 +1198,65 @@ impl Jit {
             .isa()
             .create_systemv_cie()
             .ok_or("no System V unwind information for this target")?;
-        let mut table = FrameTable::default();
-        let cie_id = table.add_cie(cie);
-        for (func, info) in unwind.drain(..) {
-            let addr = module.get_finalized_function(func) as u64;
-            table.add_fde(cie_id, info.to_fde(Address::Constant(addr)));
-        }
-        let mut eh = EhFrame(EndianVec::new(
-            cranelift_codegen::gimli::RunTimeEndian::Little,
-        ));
-        table.write_eh_frame(&mut eh).map_err(|e| e.to_string())?;
-        let mut bytes = eh.0.into_vec();
-        // The section ends with a zero-length entry.
-        bytes.extend_from_slice(&[0; 4]);
-        let bytes: &'static [u8] = Box::leak(bytes.into_boxed_slice());
-        unsafe extern "C" {
-            fn __register_frame(begin: *const u8);
-        }
-        // libgcc takes the section; macOS's unwinder (libunwind) one FDE per call.
-        let starts: Vec<*const u8> = if cfg!(target_vendor = "apple") {
-            fde_offsets(bytes)
-                .into_iter()
-                .map(|o| bytes[o..].as_ptr())
-                .collect()
-        } else {
-            vec![bytes.as_ptr()]
-        };
-        for p in starts {
-            // SAFETY: a well-formed `.eh_frame` section, or an FDE of one, that lives as long as
-            // the process.
-            unsafe { __register_frame(p) };
-        }
-        Ok(())
+        let fdes: Vec<_> = unwind
+            .drain(..)
+            .map(|(func, info)| {
+                info.to_fde(Address::Constant(module.get_finalized_function(func) as u64))
+            })
+            .collect();
+        register_fdes(&cie, fdes)
     }
+}
+
+/// The `.eh_frame` sections of the frame descriptions `fdes` (under `cie`): one per function, its
+/// CIE and its FDE alone, each ending with the zero-length entry. A section registered with
+/// libgcc spans its FDEs' hull, and a batch's functions need not be contiguous: code memory comes
+/// in chunks, which other threads' batches interleave; libgcc's b-tree of registered frames must
+/// not hold overlapping ranges (with 16 REPL sessions of one server compiling at once, a NULL
+/// child in `btree_insert` and heap corruption crashed every run). Functions never overlap.
+fn eh_frame_sections(
+    cie: &cranelift_codegen::gimli::write::CommonInformationEntry,
+    fdes: Vec<cranelift_codegen::gimli::write::FrameDescriptionEntry>,
+) -> Result<Vec<Vec<u8>>, String> {
+    use cranelift_codegen::gimli::write::{EhFrame, EndianVec, FrameTable};
+    fdes.into_iter()
+        .map(|fde| {
+            let mut table = FrameTable::default();
+            let cie_id = table.add_cie(cie.clone());
+            table.add_fde(cie_id, fde);
+            let mut eh = EhFrame(EndianVec::new(
+                cranelift_codegen::gimli::RunTimeEndian::Little,
+            ));
+            table.write_eh_frame(&mut eh).map_err(|e| e.to_string())?;
+            let mut bytes = eh.0.into_vec();
+            bytes.extend_from_slice(&[0; 4]);
+            Ok(bytes)
+        })
+        .collect()
+}
+
+/// Registers the frame descriptions `fdes` (under `cie`) with the system unwinder, for the life
+/// of the process (`__register_frame`), each function on its own ([`eh_frame_sections`]).
+fn register_fdes(
+    cie: &cranelift_codegen::gimli::write::CommonInformationEntry,
+    fdes: Vec<cranelift_codegen::gimli::write::FrameDescriptionEntry>,
+) -> Result<(), String> {
+    unsafe extern "C" {
+        fn __register_frame(begin: *const u8);
+    }
+    for bytes in eh_frame_sections(cie, fdes)? {
+        let bytes: &'static [u8] = Box::leak(bytes.into_boxed_slice());
+        // libgcc takes the section; macOS's unwinder (libunwind) the FDE.
+        let start = if cfg!(target_vendor = "apple") {
+            fde_offsets(bytes).first().copied().unwrap_or(0)
+        } else {
+            0
+        };
+        // SAFETY: a well-formed `.eh_frame` section, or its FDE, that lives as long as the
+        // process.
+        unsafe { __register_frame(bytes[start..].as_ptr()) };
+    }
+    Ok(())
 }
 
 /// The offsets of the FDEs of the `.eh_frame` section `eh`: its entries (a 4-byte length, then
@@ -2412,5 +2438,80 @@ mod eh_frame_tests {
                 0
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod frame_tests {
+    /// spec 015 FR11: each function's frame description goes in a section of its own (its CIE,
+    /// its one FDE, the terminator), so a registered range is one function's, never the hull of a
+    /// batch whose functions other batches interleave.
+    #[test]
+    fn each_function_gets_its_own_eh_frame_section() {
+        use cranelift_codegen::gimli::write::{Address, FrameDescriptionEntry};
+        let cie = super::host_isa(false)
+            .unwrap()
+            .create_systemv_cie()
+            .unwrap();
+        let at = [0x10_0000u64, 0x30_0000, 0x20_0000];
+        let fdes = at
+            .iter()
+            .map(|&a| FrameDescriptionEntry::new(Address::Constant(a), 64))
+            .collect();
+        let sections = super::eh_frame_sections(&cie, fdes).unwrap();
+        assert_eq!(sections.len(), 3);
+        for (s, a) in sections.iter().zip(at) {
+            let fdes = super::fde_offsets(s);
+            assert_eq!(fdes.len(), 1, "one FDE");
+            // the FDE's initial location (absolute, after its length and CIE pointer)
+            let pc = u64::from_le_bytes(s[fdes[0] + 8..fdes[0] + 16].try_into().unwrap());
+            assert_eq!(pc, a);
+            assert_eq!(&s[s.len() - 4..], &[0; 4], "the terminator");
+        }
+    }
+
+    /// spec 015 FR11: compiled code's unwind information registers one function at a time, so
+    /// no two registered ranges overlap however batches interleave in memory: 1024 batches of 4
+    /// functions, each batch's functions a page apart and the batches' interleaved (as other
+    /// threads' batches fill a batch's gaps), registered from 16 threads; the unwinder still
+    /// works after. One section per batch would span its functions' hull, and libgcc's b-tree of
+    /// registered frames corrupts itself on overlapping ranges (NULL children in btree_insert:
+    /// 16 REPL sessions of one server crashed with the JIT on).
+    #[test]
+    fn interleaved_batches_register_without_overlapping_ranges() {
+        use cranelift_codegen::gimli::write::{Address, FrameDescriptionEntry};
+        const PAGE: usize = 4096;
+        const SIZE: usize = 32;
+        // Described, never run.
+        let code: &'static [u8] = Box::leak(vec![0u8; 4 * PAGE * 8].into_boxed_slice());
+        let base = code.as_ptr() as usize;
+        let threads: Vec<_> = (0..16)
+            .map(|t| {
+                std::thread::spawn(move || {
+                    let cie = super::host_isa(false)
+                        .unwrap()
+                        .create_systemv_cie()
+                        .unwrap();
+                    for k in 0..64 {
+                        // batches of all threads interleaved, in no order of address
+                        let b = (k * 16 + t) * 7919 % 1024;
+                        let fdes = (0..4)
+                            .map(|i| {
+                                let at = base + i * PAGE * 8 + b * SIZE;
+                                FrameDescriptionEntry::new(
+                                    Address::Constant(at as u64),
+                                    SIZE as u32,
+                                )
+                            })
+                            .collect();
+                        super::register_fdes(&cie, fdes).unwrap();
+                    }
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        assert!(std::panic::catch_unwind(|| panic!("unwinds")).is_err());
     }
 }
