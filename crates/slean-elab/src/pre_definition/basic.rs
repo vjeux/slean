@@ -92,7 +92,7 @@ pub fn get_level_params_pre_decls(
     match r.view() {
         ExceptView::Error { a0: msg } => {
             let msg = lean_calls::lean::message::of_format(Format::text(msg.clone()));
-            lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+            crate::term::term_elab_m::term_throw_error(m, msg)
                 .map(|_| unreachable!("throwError returns no value"))
         }
         ExceptView::Ok { a0: level_params } => Ok(level_params.clone()),
@@ -295,7 +295,12 @@ fn is_unsafe(pre_def: &PreDefinition) -> bool {
 }
 
 /// `addAsAxiom preDef`: the predefinition added (temporarily) as an axiom.
-pub fn add_as_axiom(m: &mut MetaM<'_>, pre_def: &PreDefinition) -> Result<()> {
+/// `preDef` is borrowed by v4.36's compiled signature and owned by v4.37's.
+pub fn add_as_axiom(
+    m: &mut MetaM<'_>,
+    pre_def: impl std::borrow::Borrow<PreDefinition>,
+) -> Result<()> {
+    let pre_def: &PreDefinition = pre_def.borrow();
     with_ref_meta(m, pre_def.r#ref(), |m| {
         let decl = Declaration::axiom_decl(AxiomVal::mk(constant_val(pre_def), is_unsafe(pre_def)));
         lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, false)?;
