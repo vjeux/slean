@@ -1139,8 +1139,7 @@ fn map1_find_memo(env: &LeanEnvironment, n: &Name) -> Option<ConstantInfo> {
 /// `AsyncConsts.findPrefix? aconsts declName`: the constant whose user name is the longest
 /// prefix of `declName`'s.
 fn async_consts_find_prefix(ac: &AsyncConsts, n: &Name) -> Option<AsyncConst> {
-    let t = ac.normalized_trie().clone();
-    slean_data::data::name_trie::find_longest_prefix_q(t, &private_to_user_name(n))
+    slean_data::data::name_trie::find_longest_prefix_user_q(ac.normalized_trie(), n)
         .get()
         .map(|o| AsyncConst::cast_ref(o).clone())
 }
@@ -1150,7 +1149,7 @@ fn async_consts_find_rec(ac: &AsyncConsts, n: &Name) -> Option<AsyncConst> {
     if c.const_info().name() == n {
         return Some(c);
     }
-    if private_to_user_name(c.const_info().name()) == private_to_user_name(n) {
+    if slean_data::data::name_trie::user_names_eq(c.const_info().name(), n) {
         return None;
     }
     let nested = aconsts_get(&c);
@@ -1729,7 +1728,7 @@ fn find_rec_and_parent(
             return Some((c, parent));
         }
         // privacy the only difference: `n` does not exist (the `add` invariant)
-        if private_to_user_name(c.const_info().name()) == private_to_user_name(n) {
+        if slean_data::data::name_trie::user_names_eq(c.const_info().name(), n) {
             return None;
         }
         let nested = aconsts_get(&c);

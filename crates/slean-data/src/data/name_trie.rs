@@ -115,6 +115,93 @@ pub fn find_longest_prefix_q(t: Obj, k: &Name) -> LOption<Obj> {
     LOption::from_obj(find_longest_prefix_by(&node_part_cmp, &t, parts))
 }
 
+/// `NameTrie.findLongestPrefix? t (privateToUserName k)` without building the user name: the key's
+/// parts are `k`'s components after its private prefix (Lean/PrivateName.lean
+/// `privateToUserName`), read in place. `AsyncConsts.findPrefix?` asks this of the private name
+/// that `resolvePrivateName` tries for every identifier at every enclosing namespace, and building
+/// its user name allocated a node per component (3.7% of lean-bench core/ParserMacro).
+pub fn find_longest_prefix_user_q(t: &Obj, k: &Name) -> LOption<Obj> {
+    let depth = name_depth(k);
+    let skip = private_prefix_depth(k, depth);
+    let parts = (skip..depth).map(|i| name_ancestor(k, depth - 1 - i).obj());
+    LOption::from_obj(find_longest_prefix_by(&node_part_cmp, t, parts))
+}
+
+/// `privateToUserName a == privateToUserName b` without building either user name: the components
+/// after each private prefix, compared from the last one.
+pub fn user_names_eq(a: &Name, b: &Name) -> bool {
+    let (da, db) = (name_depth(a), name_depth(b));
+    let len = da - private_prefix_depth(a, da);
+    if len != db - private_prefix_depth(b, db) {
+        return false;
+    }
+    let (mut x, mut y) = (a, b);
+    for _ in 0..len {
+        match (x.view(), y.view()) {
+            (NameView::Str { pre: p, str: s }, NameView::Str { pre: q, str: t }) => {
+                if s.as_str() != t.as_str() {
+                    return false;
+                }
+                x = p;
+                y = q;
+            }
+            (NameView::Num { pre: p, i }, NameView::Num { pre: q, i: j }) => {
+                if i != j {
+                    return false;
+                }
+                x = p;
+                y = q;
+            }
+            _ => return false,
+        }
+    }
+    true
+}
+
+/// How many leading components `privateToUserName k` drops, `k` having `depth` components:
+/// `privateToUserNameAux` keeps the components after the last-reached `num 0` node (walking from
+/// the end) whose prefix is `_private` followed by `str` components only (`isPrivatePrefix`);
+/// none when `k` is not private (`isPrivateName`: its first component is the string `_private`)
+/// or has no such node (the auxiliary function then rebuilds every component).
+fn private_prefix_depth(k: &Name, depth: usize) -> usize {
+    /// `isPrivatePrefix.go`: `_private` followed by `str` components only.
+    fn private_header_strs(mut n: &Name) -> bool {
+        loop {
+            match n.view() {
+                NameView::Str { pre, str } => {
+                    if matches!(pre.view(), NameView::Anonymous) {
+                        return str.as_bytes() == b"_private";
+                    }
+                    n = pre;
+                }
+                _ => return false,
+            }
+        }
+    }
+    if depth == 0 {
+        return 0;
+    }
+    match name_ancestor(k, depth - 1).view() {
+        NameView::Str { str, .. } if str.as_bytes() == b"_private" => {}
+        _ => return 0,
+    }
+    let mut cur = k;
+    let mut from_end = 0;
+    loop {
+        match cur.view() {
+            NameView::Str { pre, .. } => cur = pre,
+            NameView::Num { pre, i } => {
+                if i.is_zero() && private_header_strs(pre) {
+                    return depth - from_end;
+                }
+                cur = pre;
+            }
+            NameView::Anonymous => return 0,
+        }
+        from_end += 1;
+    }
+}
+
 /// The number of components of `n`.
 fn name_depth(n: &Name) -> usize {
     let mut d = 0;
