@@ -58,12 +58,8 @@ impl Toolchain {
     pub fn at_sysroot(sysroot: PathBuf) -> Result<Toolchain, String> {
         let lean = sysroot.join("bin").join("lean");
         let lake = sysroot.join("bin").join("lake");
-        let out = std::process::Command::new(&lean)
-            .arg("--version")
-            .output()
-            .map_err(|e| format!("running {} --version: {e}", lean.display()))?;
         // `Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117b..., Release)`
-        let v = String::from_utf8_lossy(&out.stdout).to_string();
+        let v = lean_version_line(&lean, Some(&user_cache_dir().join("slean")))?;
         let inner = v
             .trim()
             .strip_prefix("Lean (version ")
@@ -2708,4 +2704,53 @@ fn user_cache_dir() -> PathBuf {
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
         .unwrap_or_else(std::env::temp_dir)
+}
+
+/// The file in `dir` that keeps `lean --version`'s line for the binary at `lean`: named by the
+/// binary's identity, so another binary at the same path has another entry.
+pub fn version_cache_entry(lean: &Path, dir: &Path) -> Option<PathBuf> {
+    use std::os::unix::fs::MetadataExt;
+    let m = std::fs::metadata(lean).ok()?;
+    Some(dir.join(format!(
+        "lean-version-{}-{}-{}-{}.{}-{}.{}",
+        m.dev(),
+        m.ino(),
+        m.size(),
+        m.mtime(),
+        m.mtime_nsec(),
+        m.ctime(),
+        m.ctime_nsec()
+    )))
+}
+
+/// spec 031 FR19: `lean --version`'s line for the binary at `lean`, kept in `cache` (when given)
+/// under the binary's identity (device, inode, size, modification and change times), so that a
+/// replaced or rebuilt `lean` is asked again. A cold `lake build` otherwise spent most of its
+/// no-op time starting `lean` for it (78-88 ms of 0.10 s, perf-daemon's measurement of Dec 12).
+pub fn lean_version_line(lean: &Path, cache: Option<&Path>) -> Result<String, String> {
+    let entry = cache.and_then(|dir| version_cache_entry(lean, dir));
+    if let Some(e) = &entry
+        && let Ok(v) = std::fs::read_to_string(e)
+        && v.starts_with("Lean (version ")
+    {
+        return Ok(v);
+    }
+    let out = std::process::Command::new(lean)
+        .arg("--version")
+        .output()
+        .map_err(|e| format!("running {} --version: {e}", lean.display()))?;
+    let v = String::from_utf8_lossy(&out.stdout).to_string();
+    if out.status.success()
+        && v.starts_with("Lean (version ")
+        && let Some(e) = &entry
+        && let Some(dir) = e.parent()
+        && std::fs::create_dir_all(dir).is_ok()
+    {
+        // Written aside and renamed: a concurrent reader sees the whole line or none.
+        let tmp = e.with_extension(format!("tmp{}", std::process::id()));
+        if std::fs::write(&tmp, &v).is_ok() && std::fs::rename(&tmp, e).is_err() {
+            let _ = std::fs::remove_file(&tmp);
+        }
+    }
+    Ok(v)
 }
