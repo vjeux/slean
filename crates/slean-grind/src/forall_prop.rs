@@ -189,8 +189,8 @@ fn mk_ematch_theorem_with_kind_prime_q(
     ) {
         Ok(r) => Ok(r.get().cloned()),
         Err(ex)
-            if lean_calls::lean::exception::is_interrupt(&ex)
-                || lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+            if slean_env::exception::is_interrupt(&ex)
+                || slean_env::core_m::is_runtime(ex.clone()) =>
         {
             Err(ex)
         }
@@ -841,7 +841,7 @@ pub fn simp_exists(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<SSt
             alpha.clone(),
         );
         if let Some(inst) =
-            lean_calls::lean::meta::synth_instance::synth_instance_q(mt, nonempty, LOption::none())?
+            slean_meta::synth_instance::exports::synth_instance_q(mt, nonempty, LOption::none())?
                 .get()
                 .cloned()
         {

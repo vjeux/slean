@@ -65,8 +65,7 @@ fn trace(
 }
 
 fn is_rethrown(ex: &lean_types::lean::exception::Exception) -> bool {
-    lean_calls::lean::exception::is_interrupt(ex)
-        || lean_calls::lean::core_m::is_runtime(ex.clone())
+    slean_env::exception::is_interrupt(ex) || slean_env::core_m::is_runtime(ex.clone())
 }
 
 fn app_fn(e: &Expr) -> &Expr {
@@ -248,7 +247,7 @@ fn old_collect(m: &mut MetaM<'_>, c: &mut Coll<'_>, e: &Expr) -> Res<()> {
                     Ok(false) => {}
                     Err(ex) if is_rethrown(&ex) => return Err(ex),
                     Err(ex) => {
-                        let msg = lean_calls::lean::exception::to_message_data(ex.clone());
+                        let msg = slean_env::exception::to_message_data(ex.clone());
                         trace(m, || {
                             m!("skip, exception during normalization", indent_d(msg))
                         })?;
@@ -354,7 +353,7 @@ fn normalize_pattern_q(
     match r {
         Err(ex) if is_rethrown(&ex) => Err(ex),
         Err(ex) => {
-            let msg = lean_calls::lean::exception::to_message_data(ex.clone());
+            let msg = slean_env::exception::to_message_data(ex.clone());
             trace(m, || {
                 m!("skip, exception during normalization", indent_d(msg))
             })?;
@@ -734,7 +733,7 @@ fn collect_singletons(
                     Ok(false) => {}
                     Err(ex) if is_rethrown(&ex) => return Err(ex),
                     Err(ex) => {
-                        let msg = lean_calls::lean::exception::to_message_data(ex.clone());
+                        let msg = slean_env::exception::to_message_data(ex.clone());
                         trace(m, || {
                             m!("skip, exception during normalization", indent_d(msg))
                         })?;
@@ -984,7 +983,7 @@ pub fn get_pattern_arg_kinds(
     use lean_types::lean::meta::basic::{FunInfoApi, ParamInfoApi};
     let n = num_args.to_u64().unwrap_or(u64::MAX) as usize;
     let pinfos =
-        lean_calls::lean::meta::fun_info::get_fun_info_n_args(m, f.clone(), num_args.clone())?;
+        slean_meta::fun_info::exports::get_fun_info_n_args_ported(m, f.clone(), num_args.clone())?;
     let pinfos: Vec<bool> = pinfos
         .param_info()
         .iter()
@@ -998,7 +997,7 @@ pub fn get_pattern_arg_kinds(
                 PatternArgKind::Relevant
             } else if crate::meta_calls::is_proof(m, x.clone())? {
                 PatternArgKind::Proof
-            } else if lean_calls::lean::meta::infer_type::is_type_former(m, x.clone())? {
+            } else if slean_meta::infer_type::exports::is_type_former(m, x.clone())? {
                 match pinfos.get(idx) {
                     Some(true) => PatternArgKind::TypeFormer,
                     Some(false) => PatternArgKind::Relevant,
@@ -1015,12 +1014,12 @@ pub fn get_pattern_arg_kinds(
                     PatternArgKind::InstImplicit
                 } else {
                     let ty = lean_calls::lean::local_context::r_type(&decl);
-                    if lean_calls::lean::meta::basic::is_class_q(m, ty.clone())?
+                    if slean_meta::basic_misc::exports::is_class_q(m, ty.clone())?
                         .get()
                         .is_some()
                     {
                         PatternArgKind::InstImplicit
-                    } else if lean_calls::lean::expr::is_out_param(&ty) {
+                    } else if slean_data::vocab::expr2::is_out_param(&ty) {
                         PatternArgKind::OutParam
                     } else {
                         PatternArgKind::Relevant
@@ -1037,7 +1036,7 @@ pub fn get_pattern_arg_kinds(
 /// unfolded, normalized (when asked) and eta-reduced, offsets detected and projections folded.
 pub fn preprocess_pattern(m: &mut MetaM<'_>, pat: Expr, normalize_pattern: bool) -> Res<Expr> {
     let pat = m.instantiate_mvars(pat);
-    let pat = lean_calls::lean::meta::sym::sym_m::unfold_reducible(m, pat)?;
+    let pat = slean_sym::sym_m::entry_unfold_reducible(m, pat)?;
     let pat = if normalize_pattern {
         let cfg = crate::e_match_theorem::norm_config();
         let n = lean_calls::lean::meta::tactic::grind::util::normalize(m, pat, cfg)?;

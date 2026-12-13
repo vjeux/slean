@@ -93,7 +93,7 @@ fn step_visit(expr: Expr, proof: Option<Expr>) -> Step {
 
 /// `mkSemiringThm declName α`: `declName α inst` for `α`'s `Grind.Semiring` instance.
 pub fn mk_semiring_thm(m: &mut MetaM<'_>, decl_name: Name, alpha: Expr) -> Res<LOption<Expr>> {
-    let Some(u) = lean_calls::lean::meta::dec_level::get_dec_level_q(m, alpha.clone())?
+    let Some(u) = slean_meta::dec_level::exports::get_dec_level_q(m, alpha.clone())?
         .get()
         .cloned()
     else {
@@ -103,10 +103,9 @@ pub fn mk_semiring_thm(m: &mut MetaM<'_>, decl_name: Name, alpha: Expr) -> Res<L
         c(SEMIRING.get(), List::from_vec(vec![u.clone()])),
         alpha.clone(),
     );
-    let Some(inst) =
-        lean_calls::lean::meta::sym::synth_instance::synth_instance_meta_q(m, semiring)?
-            .get()
-            .cloned()
+    let Some(inst) = slean_sym::synth_instance::synth_instance_meta_q(m, semiring)?
+        .get()
+        .cloned()
     else {
         return Ok(LOption::none());
     };
@@ -134,7 +133,7 @@ pub fn expand_pow01(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     if app_of(&nh, &na, NAT.get(), 0).is_none() {
         return Ok(step_continue());
     }
-    let Some(kv) = lean_calls::lean::meta::lit_values::get_nat_value_q(meta(m), &k)?
+    let Some(kv) = slean_meta::lit_values::exports::get_nat_value_q(meta(m), &k)?
         .get()
         .cloned()
     else {
@@ -150,7 +149,7 @@ pub fn expand_pow01(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
         else {
             return Ok(step_continue());
         };
-        let r = lean_calls::lean::meta::app_builder::mk_numeral(meta(m), alpha, Nat::small(1))?;
+        let r = slean_meta::app_builder::exports::mk_numeral(meta(m), alpha, Nat::small(1))?;
         return Ok(step_done(r, Some(Expr::app(hp, x))));
     }
     if kv == Nat::small(1) {
@@ -193,11 +192,9 @@ pub fn is_not_field_quick(ty: &Expr) -> bool {
 }
 
 fn synth(m: &mut MetaM<'_>, ty: Expr) -> Res<Option<Expr>> {
-    Ok(
-        lean_calls::lean::meta::sym::synth_instance::synth_instance_meta_q(m, ty)?
-            .get()
-            .cloned(),
-    )
+    Ok(slean_sym::synth_instance::synth_instance_meta_q(m, ty)?
+        .get()
+        .cloned())
 }
 
 /// `expandDiv e`: `a / b` as `a * b⁻¹` in a field.
@@ -458,7 +455,7 @@ pub fn norm_nat_of_nat_inst(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep
     if is_norm_nat_num(alpha, n, inst) {
         return Ok(TransformStep::done(e));
     }
-    let Some(v) = lean_calls::lean::meta::lit_values::get_nat_value_q(meta(m), &e)?
+    let Some(v) = slean_meta::lit_values::exports::get_nat_value_q(meta(m), &e)?
         .get()
         .cloned()
     else {
@@ -493,7 +490,7 @@ pub fn norm_int_of_nat_inst(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep
     if is_norm_int_num(alpha, n, inst) {
         return Ok(TransformStep::done(e));
     }
-    let Some(v) = lean_calls::lean::meta::lit_values::get_int_value_q(meta(m), e.clone())?
+    let Some(v) = slean_meta::lit_values::exports::get_int_value_q(meta(m), e.clone())?
         .get()
         .cloned()
     else {
@@ -515,7 +512,7 @@ pub fn norm_nat_cast_num(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
         return Ok(step_continue());
     };
     let (alpha, x) = (alpha.clone(), x.clone());
-    let Some(k) = lean_calls::lean::meta::lit_values::get_nat_value_q(meta(m), &x)?
+    let Some(k) = slean_meta::lit_values::exports::get_nat_value_q(meta(m), &x)?
         .get()
         .cloned()
     else {
@@ -526,7 +523,7 @@ pub fn norm_nat_cast_num(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let Some(inst) = synth(meta(m), semiring)? else {
         return Ok(step_continue());
     };
-    let n = lean_calls::lean::meta::app_builder::mk_numeral(meta(m), alpha.clone(), k)?;
+    let n = slean_meta::app_builder::exports::mk_numeral(meta(m), alpha.clone(), k)?;
     let h = app_n(c(NATCAST_EQ_OFNAT.get(), us), &[alpha, inst, x]);
     Ok(step_done(n, Some(h)))
 }
@@ -544,7 +541,7 @@ pub fn norm_int_cast_num(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
         return Ok(step_continue());
     };
     let (alpha, x) = (alpha.clone(), x.clone());
-    let Some(k) = lean_calls::lean::meta::lit_values::get_int_value_q(meta(m), x.clone())?
+    let Some(k) = slean_meta::lit_values::exports::get_int_value_q(meta(m), x.clone())?
         .get()
         .cloned()
     else {
@@ -555,7 +552,7 @@ pub fn norm_int_cast_num(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let Some(ring_inst) = synth(meta(m), ring)? else {
         return Ok(step_continue());
     };
-    let n = lean_calls::lean::meta::app_builder::mk_numeral(meta(m), alpha.clone(), k.nat_abs())?;
+    let n = slean_meta::app_builder::exports::mk_numeral(meta(m), alpha.clone(), k.nat_abs())?;
     let rfl = lx::EAGER_REFL_BOOL_TRUE.get().clone();
     if k < Int::from_i64(0) {
         let Some(neg_inst) = synth(meta(m), Expr::app(c(NEG.get(), us.clone()), alpha.clone()))?
@@ -674,7 +671,7 @@ pub fn norm_field_inv(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
         return Ok(step_continue());
     };
     let (expr, h) = (p.fst().clone(), p.snd().clone());
-    lean_calls::lean::meta::check::check_with_kernel(meta(m), h.clone())?;
+    slean_meta::check::exports::check_with_kernel(meta(m), h.clone())?;
     Ok(step_done(expr, Some(h)))
 }
 
@@ -701,24 +698,21 @@ pub fn norm_pow_rat_int(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
         return cont();
     };
     let (a, b) = (a.clone(), b.clone());
-    let Some(v1) = lean_calls::lean::meta::lit_values::get_rat_value_q(meta(m), a)?
+    let Some(v1) = slean_meta::lit_values::exports::get_rat_value_q(meta(m), a)?
         .get()
         .cloned()
     else {
         return cont();
     };
-    let Some(v2) = lean_calls::lean::meta::lit_values::get_int_value_q(meta(m), b)?
+    let Some(v2) = slean_meta::lit_values::exports::get_int_value_q(meta(m), b)?
         .get()
         .cloned()
     else {
         return cont();
     };
     let warning = m.inner().ctx().config().warn_exponents();
-    if !lean_calls::lean::util::safe_exponentiation::check_exponent(
-        meta(m).inner_mut(),
-        v2.nat_abs(),
-        warning,
-    )? {
+    if !slean_env::safe_exponentiation::check_exponent(meta(m).inner_mut(), v2.nat_abs(), warning)?
+    {
         return cont();
     }
     if v2 < lean_obj::Int::from_i64(0) {

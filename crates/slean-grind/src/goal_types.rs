@@ -671,7 +671,7 @@ pub fn mk_enode(g: &mut GoalM<'_>, e: Expr, generation: Nat, fun_cc: bool) -> Re
     if already_internalized(g, &e)? {
         return Ok(());
     }
-    let ctor = lean_calls::lean::meta::ctor_recognizer::is_constructor_app_core_q(meta(g), &e)?
+    let ctor = slean_meta::dec_level::exports::is_constructor_app_core_q(meta(g), &e)?
         .get()
         .is_some();
     let interpreted = is_interpreted(meta(g), e.clone())?;
@@ -1033,9 +1033,9 @@ pub fn entry_throw_non_internalized_expr(
 /// current reference with the full message context.
 pub fn inst_inhabited_goal_m_red_arg() -> lean_obj::Obj {
     lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::GoalFamily>(0, |g, _| {
-        let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-            "<GoalM action default value>",
-        ));
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(
+            lean_obj::LString::new("<GoalM action default value>"),
+        );
         throw_error::<lean_obj::Obj>(g, msg).map_err(lean_obj::Value::into_obj)
     })
     .into_obj()

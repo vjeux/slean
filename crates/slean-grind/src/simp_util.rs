@@ -158,7 +158,7 @@ fn discr(m: &mut MetaSimpM<'_>, e: &Expr) -> Expr {
 /// A nested `match_expr x with` discriminant: `x` instantiated (when its head is a metavariable)
 /// and cleaned of annotations; the branches keep using `x` itself.
 fn mdiscr(m: &mut MetaSimpM<'_>, x: &Expr) -> Expr {
-    lean_calls::lean::expr::cleanup_annotations(discr(m, x))
+    slean_data::vocab::expr2::cleanup_annotations(discr(m, x))
 }
 
 /// `simpEq e`: `Bool` equalities oriented and split into propositions, `a = a`, `p = True` and
@@ -359,17 +359,17 @@ pub fn push_not(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
         let (alpha, x, b) = (a[0].clone(), a[2].clone(), a[3].clone());
         let ad = mdiscr(m, &alpha);
         if is_const_of(&ad, INT.get()) {
-            let one = lean_calls::lean::expr::mk_int_lit(&lean_obj::Int::from_i64(1));
-            let expr = lean_calls::lean::expr::mk_int_le(
-                lean_calls::lean::expr::mk_int_add(b.clone(), one),
+            let one = slean_data::vocab::expr3::mk_int_lit(&lean_obj::Int::from_i64(1));
+            let expr = slean_data::vocab::expr3::mk_int_le(
+                slean_data::vocab::expr3::mk_int_add(b.clone(), one),
                 x.clone(),
             );
             return Ok(visit(expr, Some(app_n(c(INT_NOT_LE_EQ.get()), &[x, b]))));
         }
         if is_const_of(&ad, NAT.get()) {
-            let one = lean_calls::lean::expr::mk_nat_lit(lean_obj::Nat::small(1));
-            let expr = lean_calls::lean::expr::mk_nat_le(
-                lean_calls::lean::expr::mk_nat_add(b.clone(), one),
+            let one = slean_data::vocab::expr::mk_nat_lit(lean_obj::Nat::small(1));
+            let expr = slean_data::vocab::expr3::mk_nat_le(
+                slean_data::vocab::expr3::mk_nat_add(b.clone(), one),
                 x.clone(),
             );
             return Ok(visit(expr, Some(app_n(c(NAT_NOT_LE_EQ.get()), &[x, b]))));
@@ -471,13 +471,13 @@ pub fn reduce_ctor_eq_cheap(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
         return Ok(cont());
     };
     let (lhs, rhs) = (args[1].clone(), args[2].clone());
-    let Some(c1) = lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q(meta(m), lhs)?
+    let Some(c1) = slean_meta::dec_level::exports::is_constructor_app_q(meta(m), lhs)?
         .get()
         .cloned()
     else {
         return Ok(cont());
     };
-    let Some(c2) = lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q(meta(m), rhs)?
+    let Some(c2) = slean_meta::dec_level::exports::is_constructor_app_q(meta(m), rhs)?
         .get()
         .cloned()
     else {
@@ -487,9 +487,8 @@ pub fn reduce_ctor_eq_cheap(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
         return Ok(cont());
     }
     meta(m).with_local_decl(H.get().clone(), BinderInfo::Default, e, |m, h| {
-        let nc =
-            lean_calls::lean::meta::app_builder::mk_no_confusion(m, c(FALSE.get()), h.clone())?;
-        let lam = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+        let nc = slean_meta::app_builder::exports::mk_no_confusion(m, c(FALSE.get()), h.clone())?;
+        let lam = slean_meta::binding::exports::mk_lambda_fvars(
             m,
             &lean_obj::LArray::from_vec(vec![h]),
             nc,
@@ -497,11 +496,11 @@ pub fn reduce_ctor_eq_cheap(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
             true,
             false,
             true,
-            0,
+            lean_types::lean::expr::BinderInfo::from_repr(0),
         )?;
         let pf = m.with_transparency(
             lean_types::init::meta_types::TransparencyMode::Default,
-            |m| lean_calls::lean::meta::app_builder::mk_eq_false_prime(m, lam),
+            |m| slean_meta::app_builder::exports::mk_eq_false_prime(m, lam),
         )?;
         Ok(done(c(FALSE.get()), Some(pf)))
     })

@@ -118,13 +118,11 @@ fn canon_expr(g: &mut GoalM<'_>, e: Obj) -> crate::handles::Res<Obj> {
 
 /// `synthInstance? e`: `Sym.synthInstance? e`.
 fn synth_instance_q(g: &mut GoalM<'_>, e: Obj) -> crate::handles::Res<Obj> {
-    Ok(
-        lean_calls::lean::meta::sym::synth_instance::synth_instance_q(
-            crate::handles::sym(g),
-            lean_types::lean::expr::Expr::from_obj(e),
-        )?
-        .into_obj(),
-    )
+    Ok(slean_sym::synth_instance::synth_instance_q(
+        crate::handles::sym(g),
+        lean_types::lean::expr::Expr::from_obj(e),
+    )?
+    .into_obj())
 }
 
 macro_rules! canon_instances {

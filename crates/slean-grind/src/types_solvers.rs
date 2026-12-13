@@ -513,7 +513,7 @@ pub fn register_solver_extension(
     mk_initial: Obj,
 ) -> Result<SolverExtension<Obj>, lean_types::init::system::io_error::Error> {
     use lean_types::lean::meta::tactic::grind::types::SolverExtensionApi;
-    if !lean_calls::lean::importing_flag::initializing() {
+    if !slean_data::util::importing_flag::initializing() {
         return Err(solver_user_error(
             "failed to register `grind` solver, extensions can only be registered during initialization",
         ));
@@ -549,7 +549,7 @@ pub fn solver_extension_set_methods(
     check_inv: Obj,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_types::lean::meta::tactic::grind::types::SolverExtensionApi;
-    if !lean_calls::lean::importing_flag::initializing() {
+    if !slean_data::util::importing_flag::initializing() {
         return Err(solver_user_error(
             "failed to register `grind` solver, extensions can only be registered during initialization",
         ));

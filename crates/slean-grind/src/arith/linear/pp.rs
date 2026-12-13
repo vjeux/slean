@@ -45,7 +45,7 @@ pub fn pp_struct_q(m: &mut MetaM<'_>, goal: &Goal, s: &Struct) -> Res<Option<Mes
     for p in model.iter() {
         let (e, v) = (p.fst().clone(), p.snd().clone());
         let msg = m!(
-            lean_calls::lean::meta::tactic::grind::arith::util::quote_if_arith_term(e),
+            crate::arith::util::quote_if_arith_term(e),
             " := ",
             rat_string(&v)
         );

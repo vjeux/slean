@@ -336,7 +336,7 @@ fn get_proof_for(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
                 m,
                 m!(
                     "invalid E-matching theorem `",
-                    lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                     "`, type is not a proposition"
                 ),
             );
@@ -496,7 +496,7 @@ pub fn mk_ematch_theorem_for_decl(
                     "`@",
                     attr.as_str(),
                     " theorem ",
-                    lean_calls::lean::message::of_const_name(decl_name, false),
+                    slean_data::vocab::message_format::of_const_name_port(decl_name, false),
                     "` ",
                     why,
                     ", consider using different options or the `grind_pattern` command"
@@ -512,7 +512,7 @@ pub fn mk_ematch_eq_theorems_for_def_q(
     decl_name: Name,
     show_info: bool,
 ) -> Res<LOption<LArray<EMatchTheorem>>> {
-    let Some(eqns) = lean_calls::lean::meta::eqns::get_eqns_for_q(m, decl_name)?
+    let Some(eqns) = slean_meta::eqns::exports::get_eqns_for_q(m, decl_name)?
         .get()
         .cloned()
     else {
@@ -593,7 +593,7 @@ pub fn detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
             if !hs.iter().any(|h| lean_calls::lean::expr::eqv(h, lhs)) {
                 return None;
             }
-            if lean_calls::lean::expr::contains_f_var(rhs, fvar_id) {
+            if slean_data::vocab::expr2::contains_fvar(rhs, fvar_id) {
                 return None;
             }
             if fvs::contains(s, fvar_id) {

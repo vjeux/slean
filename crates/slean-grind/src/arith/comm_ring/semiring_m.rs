@@ -224,7 +224,7 @@ fn denote_as_ring_expr_go(
             let a = denote_as_ring_expr_go(m, gen_, a)?;
             Ok(Expr::app(
                 Expr::app(f, a),
-                lean_calls::lean::expr::mk_nat_lit(k.clone()),
+                slean_data::vocab::expr::mk_nat_lit(k.clone()),
             ))
         }
         _ => crate::handles::panic_m(

@@ -51,7 +51,7 @@ pub fn check_max_ematch_exceeded(g: &mut GoalM<'_>) -> Res<bool> {
 }
 
 fn lctx_size(m: &mut MetaM<'_>, goal: &Goal) -> Res<Nat> {
-    let decl = lean_calls::lean::meta::basic::m_var_id_get_decl(m, goal.mvar_id().clone())?;
+    let decl = slean_meta::meta_basic::exports::mvar_id_get_decl(m, goal.mvar_id().clone())?;
     Ok(Nat::small(lean_containers::PersistentArrayExt::size(
         decl.lctx().decls(),
     )))

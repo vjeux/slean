@@ -23,7 +23,7 @@ fn meta<'b, 'a>(m: &'b mut MetaSimpM<'a>) -> &'b mut MetaM<'a> {
 
 /// `markAsSimpMatchDiscrsOnly e`: `Grind.simpMatchDiscrsOnly e`.
 pub fn mark_as_simp_match_discrs_only(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
-    lean_calls::lean::meta::app_builder::mk_app_m(
+    slean_meta::app_builder::exports::mk_app_m(
         m,
         SIMP_MATCH_DISCRS_ONLY.get().clone(),
         LArray::from_vec(vec![e]),

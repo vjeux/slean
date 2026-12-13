@@ -167,7 +167,7 @@ pub fn entry_is_ineq_parent(parent: LOption<Expr>) -> bool {
 /// `toInt? e` (private): `k` when `e` is the numeral `denoteInt k` (`OfNat.ofNat _ n _`, or
 /// `-OfNat.ofNat _ n _` with `n ≠ 0` and the ring's `Neg` instance).
 pub fn to_int_q(m: &mut RingM<'_>, e: Expr) -> Res<LOption<Int>> {
-    let e = lean_calls::lean::meta::basic::instantiate_m_vars_if_m_var_app(meta(goal(m)), e)?;
+    let e = slean_meta::scoped::exports::instantiate_mvars_if_mvar_app(meta(goal(m)), e)?;
     if let Some(a) = match_app(&e, NEG.get(), 3) {
         let (i, a) = (a[1].clone(), a[2].clone());
         if !slean_sym::arith::reify::is_neg_inst(&mut super::arith_insts::RingArith(m), &i)? {
@@ -255,7 +255,7 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
                         ty,
                         field_inst,
                         char_inst,
-                        lean_calls::lean::expr::mk_int_lit(&k),
+                        slean_data::vocab::expr3::mk_int_lit(&k),
                         refl,
                     ],
                 );
@@ -270,10 +270,10 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
                     cnst(INV_ZERO_EQ_C.get(), &u),
                     [
                         ty,
-                        lean_calls::lean::expr::mk_nat_lit(c),
+                        slean_data::vocab::expr::mk_nat_lit(c),
                         field_inst,
                         char_inst,
-                        lean_calls::lean::expr::mk_int_lit(&k),
+                        slean_data::vocab::expr3::mk_int_lit(&k),
                         refl,
                     ],
                 );
@@ -290,10 +290,10 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
                     cnst(INV_INT_EQ_C.get(), &u),
                     [
                         ty,
-                        lean_calls::lean::expr::mk_nat_lit(c),
+                        slean_data::vocab::expr::mk_nat_lit(c),
                         field_inst,
                         char_inst,
-                        lean_calls::lean::expr::mk_int_lit(&k),
+                        slean_data::vocab::expr3::mk_int_lit(&k),
                         refl,
                     ],
                 );
@@ -349,7 +349,7 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
             [
                 r.r#type().clone(),
                 cs_inst.clone(),
-                lean_calls::lean::expr::mk_nat_lit(p.clone()),
+                slean_data::vocab::expr::mk_nat_lit(p.clone()),
                 pow_identity_inst.clone(),
                 x,
             ],
@@ -362,7 +362,7 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
 
 /// `internalizeInv e` (private): `true` when `e` is a term `a⁻¹`.
 pub fn internalize_inv(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    let e2 = lean_calls::lean::meta::basic::instantiate_m_vars_if_m_var_app(meta(g), e.clone())?;
+    let e2 = slean_meta::scoped::exports::instantiate_mvars_if_mvar_app(meta(g), e.clone())?;
     let Some(a) = match_app(&e2, INV.get(), 3) else {
         return Ok(false);
     };

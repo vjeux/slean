@@ -32,7 +32,7 @@ fn grind_meta<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
 /// `processHypotheses.go` (the `ExceptT Unit` interruption is an early return that skips the
 /// final `setNextDeclToEnd`).
 fn go(g: &mut GoalM<'_>, goal: &Goal, num: &Option<Nat>) -> Res<()> {
-    let decl = lean_calls::lean::meta::basic::m_var_id_get_decl(
+    let decl = slean_meta::meta_basic::exports::mvar_id_get_decl(
         crate::handles::meta(g),
         goal.mvar_id().clone(),
     )?;
@@ -147,7 +147,7 @@ name! {
 /// assumptions: `e` simplified, then closed by `rfl` (through `Eq.mpr`) or by `True`.
 pub fn discharge_q(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<LOption<Expr>> {
     use lean_calls::lean::meta::tactic::simp as s;
-    let e = lean_calls::lean::expr::cleanup_annotations(e);
+    let e = slean_data::vocab::expr2::cleanup_annotations(e);
     let r = s::types::simp(m, e.clone())?;
     if let Some(p) = s::rewrite::discharge_rfl(m, r.expr().clone())?.get() {
         let p = p.clone();
@@ -158,11 +158,11 @@ pub fn discharge_q(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<LOp
             [e, r.expr().clone(), h, p].into_iter().fold(c, Expr::app),
         ));
     }
-    if lean_calls::lean::expr::is_true(r.expr().clone()) {
+    if slean_data::vocab::expr2::is_true(r.expr().clone()) {
         let meta = m.inner_mut().inner_mut();
         let h = s::types::get_proof(meta, r)?;
         return Ok(LOption::some(
-            lean_calls::lean::meta::app_builder::mk_of_eq_true(meta, h)?,
+            slean_meta::app_builder::exports::mk_of_eq_true(meta, h)?,
         ));
     }
     Ok(LOption::none())
@@ -253,7 +253,7 @@ pub fn init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) ->
         mvar_id.clone(),
         GRIND_TAG.get(),
     )?;
-    let goal = lean_calls::lean::meta::tactic::grind::main::mk_goal_core(m, mvar_id)?;
+    let goal = crate::main_run::mk_goal_core(m, mvar_id)?;
     if config.revert() {
         Ok(goal)
     } else {
@@ -292,7 +292,7 @@ fn resolve_delayed_go(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
     use slean_meta::basic::MetaOps;
     let mctx = m.mctx();
     for mvar_id in collect_mvars_of(&e) {
-        let Some(decl) = lean_calls::lean::metavar_context::find_decl_q(&mctx, &mvar_id)
+        let Some(decl) = slean_data::vocab::metavar_context::find_decl_q(&mctx, &mvar_id)
             .get()
             .cloned()
         else {
@@ -311,7 +311,7 @@ fn resolve_delayed_go(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
         let pending_decl = m.get_mvar_decl(&pending)?;
         let val = crate::handles::instantiate_mvars(m, val);
         let val = resolve_delayed_go(m, val)?;
-        let lam = lean_calls::lean::local_context::mk_lambda(
+        let lam = slean_data::vocab::local_context::binding_entries::mk_lambda(
             pending_decl.lctx().clone(),
             d.fvars(),
             &val,
@@ -334,7 +334,7 @@ pub fn resolve_delayed_mvar_assignments(m: &mut MetaM<'_>, e: Expr) -> Res<Expr>
     let e = resolve_delayed_go(m, e)?;
     let mctx = m.mctx();
     for mvar_id in collect_mvars_of(&e) {
-        if let Some(decl) = lean_calls::lean::metavar_context::find_decl_q(&mctx, &mvar_id).get() {
+        if let Some(decl) = slean_data::vocab::metavar_context::find_decl_q(&mctx, &mvar_id).get() {
             if decl.depth() == mctx.depth() {
                 let msg = slean_core::m!(
                     "`grind` failed, proof contains unresolved internal metavariable ",
@@ -374,7 +374,7 @@ pub fn with_protected_mctx_finalize(
         return Ok(val);
     }
     if crate::meta_calls::is_prop(m, ty.clone())? {
-        lean_calls::lean::meta::closure::mk_aux_theorem(
+        slean_meta::closure::exports::mk_aux_theorem(
             m,
             ty,
             val,
@@ -385,6 +385,6 @@ pub fn with_protected_mctx_finalize(
     } else {
         // `mkAuxDeclName `grind` (its compiled `MetaM` specialization).
         let name = slean_meta::imports::mk_aux_decl_name(m, N_GRIND_AUX.get().clone())?;
-        lean_calls::lean::meta::closure::mk_aux_definition(m, name, ty, val, true, true, true)
+        slean_meta::closure::exports::mk_aux_definition(m, name, ty, val, true, true, true)
     }
 }

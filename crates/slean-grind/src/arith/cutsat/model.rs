@@ -242,7 +242,7 @@ fn get_assignment_ext_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Rat>> {
 
 /// `ParentSet.elems`.
 fn parents_elems(p: &lean_types::lean::meta::tactic::grind::types::ParentSet) -> Vec<Expr> {
-    lean_calls::lean::meta::tactic::grind::types::elems(p)
+    crate::types_misc::parent_set_elems(p)
         .iter()
         .cloned()
         .collect()
@@ -276,8 +276,8 @@ fn is_nonlinear_term(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
         let r = match get_int_value_q(meta(g), a) {
             Ok(r) => r,
             Err(ex)
-                if lean_calls::lean::exception::is_interrupt(&ex)
-                    || lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+                if slean_env::exception::is_interrupt(&ex)
+                    || slean_env::core_m::is_runtime(ex.clone()) =>
             {
                 return Err(ex);
             }

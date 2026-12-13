@@ -70,7 +70,7 @@ pub fn goal_m_run<R>(
 
 /// `Grind.saveState`: the meta state and the grind state.
 pub fn save_state(m: &mut GrindM<'_>) -> Res<SavedState> {
-    let meta = lean_calls::lean::meta::basic::save_state(grind_meta(m))?;
+    let meta = slean_meta::basic_state::exports::save_state(grind_meta(m))?;
     let grind = m.inner().with_state(|s| s.clone());
     Ok(SavedState::mk(meta, grind))
 }
@@ -167,8 +167,8 @@ pub fn check_seq_at(
         match eval_tactic(&mut m2, goal, tac) {
             Ok(subgoals) => Ok(subgoals.is_nil()),
             Err(ex) => {
-                if lean_calls::lean::exception::is_interrupt(&ex)
-                    || lean_calls::lean::core_m::is_runtime(ex.clone())
+                if slean_env::exception::is_interrupt(&ex)
+                    || slean_env::core_m::is_runtime(ex.clone())
                 {
                     Err(ex)
                 } else {
@@ -695,12 +695,12 @@ pub fn action_loop(m: &mut GrindM<'_>, n: Nat, x: Obj, goal: Goal, kp: Obj) -> R
     match r {
         Ok(r) => Ok(r),
         Err(ex) => {
-            if lean_calls::lean::core_m::is_max_heartbeat(ex.clone())
-                || lean_calls::lean::exception::is_max_rec_depth(ex.clone())
+            if slean_env::core_m::is_max_heartbeat(ex.clone())
+                || slean_env::exception::is_max_rec_depth(ex.clone())
             {
-                let msg = lean_calls::lean::exception::to_message_data(ex);
+                let msg = slean_env::exception::to_message_data(ex);
                 let sym = m.inner_mut().inner_mut();
-                lean_calls::lean::meta::sym::sym_m::report_issue_if_verbose(sym, msg)?;
+                slean_sym::sym_m::report_issue_if_verbose(sym, msg)?;
                 Ok(ActionResult::stuck(List::from_vec(vec![goal])))
             } else {
                 Err(ex)
@@ -823,7 +823,7 @@ pub fn entry_assert_all(m: &mut GrindM<'_>, goal: Goal, _kna: &Obj, kp: Obj) -> 
 /// `SavedState.restore b` (`Types.lean`): the meta state restored and the grind state set back.
 pub fn saved_state_restore(m: &mut GrindM<'_>, b: &SavedState) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::types::SavedStateApi;
-    lean_calls::lean::meta::basic::restore(grind_meta(m), b.meta().clone())?;
+    slean_meta::basic_state::exports::saved_state_restore(grind_meta(m), b.meta().clone())?;
     m.inner_mut().state().set(b.grind().clone());
     Ok(())
 }
@@ -843,7 +843,7 @@ pub fn action_result_to_message_data(r: &ActionResult) -> lean_types::lean::mess
             let ms: Vec<MessageData> = seq
                 .iter()
                 .map(|t| {
-                    lean_calls::lean::message::of_syntax(
+                    slean_data::vocab::message_format::of_syntax(
                         lean_types::init::prelude::Syntax::from_obj(t.clone().into_obj()),
                     )
                 })

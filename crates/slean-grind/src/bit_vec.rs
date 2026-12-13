@@ -101,7 +101,11 @@ fn get_arg(e: &Expr, i: usize) -> Expr {
         f = r#fn;
     }
     let n = args.len();
-    lean_calls::lean::expr::get_arg_bang(e, &Nat::from_u64(i as u64), &Nat::from_u64(n as u64))
+    slean_data::vocab::expr_odb::more_entries::get_arg_bang(
+        e,
+        &Nat::from_u64(i as u64),
+        &Nat::from_u64(n as u64),
+    )
 }
 
 fn bv_nat(v: &BitVec) -> Nat {
@@ -109,14 +113,14 @@ fn bv_nat(v: &BitVec) -> Nat {
 }
 
 fn get_bv_value_q(g: &mut GoalM<'_>, r: &Expr) -> Res<Option<(Nat, BitVec)>> {
-    let o = lean_calls::lean::meta::lit_values::get_bit_vec_value_q(meta(g), r.clone())?;
+    let o = slean_meta::lit_values::exports::get_bit_vec_value_q_e(meta(g), r.clone())?;
     Ok(o.get()
         .map(|s: &Sigma<Nat, Obj>| (s.fst().clone(), BitVec::cast_ref(s.snd()).clone())))
 }
 
 fn get_nat_value_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Nat>> {
     Ok(
-        lean_calls::lean::meta::lit_values::get_nat_value_q(meta(g), e)?
+        slean_meta::lit_values::exports::get_nat_value_q(meta(g), e)?
             .get()
             .cloned(),
     )
@@ -124,7 +128,7 @@ fn get_nat_value_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Nat>> {
 
 fn get_int_value_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Int>> {
     Ok(
-        lean_calls::lean::meta::lit_values::get_int_value_q(meta(g), e.clone())?
+        slean_meta::lit_values::exports::get_int_value_q(meta(g), e.clone())?
             .get()
             .cloned(),
     )
@@ -134,9 +138,9 @@ fn get_int_value_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Int>> {
 fn mk_bv_lit(g: &mut GoalM<'_>, n: &Nat, v: &BitVec) -> Res<Expr> {
     let ty = Expr::app(
         Expr::r#const(BIT_VEC.get().clone(), List::nil()),
-        lean_calls::lean::expr::mk_nat_lit(n.clone()),
+        slean_data::vocab::expr::mk_nat_lit(n.clone()),
     );
-    let lit = lean_calls::lean::meta::app_builder::mk_numeral(meta(g), ty, bv_nat(v))?;
+    let lit = slean_meta::app_builder::exports::mk_numeral(meta(g), ty, bv_nat(v))?;
     slean_sym::sym_m::share_common(crate::handles::sym(g), lit)
 }
 
@@ -465,7 +469,7 @@ pub fn propagate_bv_to_nat(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         let Some((_, v)) = get_bv_value_q(g, r)? else {
             return Ok(None);
         };
-        let lit = lean_calls::lean::expr::mk_nat_lit(bv_nat(&v));
+        let lit = slean_data::vocab::expr::mk_nat_lit(bv_nat(&v));
         Ok(Some(slean_sym::sym_m::share_common(
             crate::handles::sym(g),
             lit,
@@ -488,7 +492,7 @@ pub fn propagate_bv_to_int(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         let Some((n, v)) = get_bv_value_q(g, r)? else {
             return Ok(None);
         };
-        let lit = lean_calls::lean::expr::mk_int_lit(&bv::to_int(&n, v));
+        let lit = slean_data::vocab::expr3::mk_int_lit(&bv::to_int(&n, v));
         Ok(Some(slean_sym::sym_m::share_common(
             crate::handles::sym(g),
             lit,
@@ -820,8 +824,10 @@ pub fn propagate_bv_get_elem(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     }
     let b = mk_bool_lit(g, bv::get_lsb_d(&n, &v, &iv))?;
     crate::internalize::internalize_impl(g, b.clone(), Nat::small(0), lean_types::Option::none())?;
-    let dom =
-        lean_calls::lean::expr::head_beta(app_n(valid.clone(), &[x_root.clone(), i_root.clone()]));
+    let dom = slean_data::vocab::expr2::head_beta(app_n(
+        valid.clone(),
+        &[x_root.clone(), i_root.clone()],
+    ));
     let h3 = Expr::lam(
         W.get().clone(),
         dom,
@@ -862,5 +868,5 @@ pub fn propagate_bv_get_elem(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 /// `getBV? x` (private, `BitVec.lean`): `getBitVecValue? (← getRoot x)`.
 pub fn entry_get_bv_q(g: &mut GoalM<'_>, x: Expr) -> Res<lean_types::Option<Sigma<Nat, Obj>>> {
     let r = crate::goal_types::get_root(g, &x)?;
-    lean_calls::lean::meta::lit_values::get_bit_vec_value_q(meta(g), r)
+    slean_meta::lit_values::exports::get_bit_vec_value_q_e(meta(g), r)
 }

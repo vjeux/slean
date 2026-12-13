@@ -170,7 +170,7 @@ pub fn mvar_id_clear_impl_details(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVa
             match clear(m, mvar_id.clone(), fvar_id.clone()) {
                 Ok(id) => mvar_id = id,
                 // `try … catch` (`Core.tryCatch`) rethrows interrupts and runtime exceptions.
-                Err(ex) if lean_calls::lean::exception::is_interrupt(&ex) || lean_calls::lean::core_m::is_runtime(ex.clone()) => return Err(ex),
+                Err(ex) if slean_env::exception::is_interrupt(&ex) || slean_env::core_m::is_runtime(ex.clone()) => return Err(ex),
                 Err(_) => {
                     let decl = m.get_fvar_decl(&fvar_id)?;
                     if is_aux_decl(&decl) {
@@ -415,15 +415,15 @@ pub fn add_pre_match_cond_simproc(
 pub fn mvar_id_instantiate_goal_mvars(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
     check_not_assigned(m, mvar_id.clone(), GRIND.get().clone())?;
-    let decl = lean_calls::lean::meta::basic::m_var_id_get_decl(m, mvar_id.clone())?;
+    let decl = slean_meta::meta_basic::exports::mvar_id_get_decl(m, mvar_id.clone())?;
     let lctx = instantiate_lctx_mvars(m, decl.lctx())?;
     let ty = m.instantiate_mvars(decl.r#type().clone());
-    let mvar_new = lean_calls::lean::meta::basic::mk_fresh_expr_m_var_at(
+    let mvar_new = slean_meta::meta_basic::exports::mk_fresh_expr_mvar_at(
         m,
         lctx,
         decl.local_instances().clone(),
         ty,
-        2, // `.syntheticOpaque`
+        lean_types::lean::metavar_context::MetavarKind::from_repr(2), // `.syntheticOpaque`
         decl.user_name().clone(),
         Nat::small(0),
     )?;
@@ -443,7 +443,7 @@ pub fn mvar_id_abstract_mvars(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId>
     }
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {
-        let r = lean_calls::lean::meta::abstract_m_vars::abstract_m_vars(m, ty, false)?;
+        let r = slean_meta::abstract_mvars::exports::abstract_mvars(m, ty, false)?;
         let ty_new = slean_meta::imports::lambda_telescope_imp(
             m,
             r.expr().clone(),
@@ -454,14 +454,14 @@ pub fn mvar_id_abstract_mvars(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId>
             None,
             false,
             |m, xs, body| {
-                lean_calls::lean::meta::basic::mk_forall_f_vars(
+                slean_meta::binding::exports::mk_forall_fvars(
                     m,
                     &lean_obj::LArray::from_vec(xs.to_vec()),
                     body,
                     false,
                     true,
                     true,
-                    1, // `.implicit`
+                    lean_types::lean::expr::BinderInfo::from_repr(1), // `.implicit`
                 )
             },
         )?;
@@ -519,7 +519,7 @@ pub fn instantiate_lctx_mvars(
                             user.as_str()
                         ));
                     };
-                    out = lean_calls::lean::local_context::mk_aux_decl(
+                    out = slean_data::vocab::local_context::mk_aux_decl(
                         out,
                         fvar_id.clone(),
                         user_name.clone(),
@@ -548,14 +548,14 @@ pub fn instantiate_lctx_mvars(
             } => {
                 let ty = m.instantiate_mvars(r#type.clone());
                 let v = m.instantiate_mvars(value.clone());
-                out = lean_calls::lean::local_context::mk_let_decl(
+                out = slean_data::vocab::local_context::mk_let_decl(
                     out,
                     fvar_id.clone(),
                     user_name.clone(),
                     ty,
                     v,
                     nondep,
-                    kind as u8,
+                    lean_types::lean::local_context::LocalDeclKind::from_repr(kind as u8),
                 );
             }
             _ => unreachable!(),

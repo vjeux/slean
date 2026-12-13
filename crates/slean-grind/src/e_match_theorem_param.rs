@@ -76,7 +76,7 @@ pub fn global_decl_to_grind_lemma_syntax(
     let unresolve = |m: &mut MetaM<'_>, n: Name| {
         slean_meta::dicts::unresolve_name_global_avoiding_locals_meta(m, n, false)
     };
-    let eqn = lean_calls::lean::meta::eqns::is_eqn_thm_q(m.inner_mut(), &decl_name)?;
+    let eqn = slean_meta::eqns::exports::is_eqn_thm_q(m.inner_mut(), &decl_name)?;
     let r = slean_core::rt::core_m::CoreOps::ref_(m.inner_mut());
     let i = lean_calls::init::prelude::from_ref(&r, false);
     if let Some(eqn) = eqn.get().cloned() {

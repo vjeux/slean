@@ -108,7 +108,7 @@ pub fn propagate_nat_bin_op(
     let k = op(&k1, &k2);
     let r = lean_calls::lean::meta::sym::sym_m::share_common(
         sym(g),
-        lean_calls::lean::expr::mk_nat_lit(k),
+        slean_data::vocab::expr::mk_nat_lit(k),
     )?;
     grind_internalize(g, r.clone(), Nat::small(0), LOption::none())?;
     let ha = mk_eq_proof(g, a.clone(), a_root.clone())?;

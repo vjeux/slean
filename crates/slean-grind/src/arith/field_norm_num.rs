@@ -98,7 +98,7 @@ fn run_q<R>(
     ty: &Expr,
     x: impl FnOnce(&mut MetaM<'_>, &Ctx) -> Res<Option<R>>,
 ) -> Res<Option<R>> {
-    let Some(u) = lean_calls::lean::meta::dec_level::get_dec_level_q(m, ty.clone())?
+    let Some(u) = slean_meta::dec_level::exports::get_dec_level_q(m, ty.clone())?
         .get()
         .cloned()
     else {
@@ -128,10 +128,10 @@ fn run_q<R>(
         &[
             ty.clone(),
             semiring_inst.clone(),
-            lean_calls::lean::expr::mk_nat_lit(Nat::small(0)),
+            slean_data::vocab::expr::mk_nat_lit(Nat::small(0)),
         ],
     );
-    lean_calls::lean::meta::check::check_with_kernel(m, is_char_p.clone())?;
+    slean_meta::check::exports::check_with_kernel(m, is_char_p.clone())?;
     let Some(is_char0_inst) = slean_sym::synth_instance::synth_instance_meta_q(m, is_char_p)?
         .get()
         .cloned()
@@ -150,7 +150,7 @@ fn run_q<R>(
 }
 
 fn is_def_eq_i(m: &mut MetaM<'_>, inst: &Expr, expected: Expr) -> Res<bool> {
-    lean_calls::lean::meta::basic::is_def_eq_i(m, inst.clone(), expected)
+    slean_meta::meta_basic::exports::is_def_eq_i(m, inst.clone(), expected)
 }
 
 /// `isAddInst inst`.
@@ -289,23 +289,18 @@ fn is_int_cast_inst(m: &mut MetaM<'_>, c: &Ctx, inst: &Expr) -> Res<bool> {
 }
 
 fn is_rethrown(ex: &lean_types::lean::exception::Exception) -> bool {
-    lean_calls::lean::exception::is_interrupt(ex)
-        || lean_calls::lean::core_m::is_runtime(ex.clone())
+    slean_env::exception::is_interrupt(ex) || slean_env::core_m::is_runtime(ex.clone())
 }
 
 /// `mkNatCast n`: `NatCast.natCast n` through the type's own instance when it has one.
 fn mk_nat_cast(m: &mut MetaM<'_>, c: &Ctx, n: &Nat) -> Res<Expr> {
-    let n = lean_calls::lean::expr::mk_nat_lit(n.clone());
+    let n = slean_data::vocab::expr::mk_nat_lit(n.clone());
     let args = LArray::from_vec(vec![
         LOption::some(c.ty.clone()),
         LOption::none(),
         LOption::some(n.clone()),
     ]);
-    match lean_calls::lean::meta::app_builder::mk_app_opt_m(
-        m,
-        NAT_CAST_NAT_CAST.get().clone(),
-        args,
-    ) {
+    match slean_meta::app_builder::exports::mk_app_opt_m(m, NAT_CAST_NAT_CAST.get().clone(), args) {
         Ok(e) => Ok(e),
         Err(ex) if is_rethrown(&ex) => Err(ex),
         Err(_) => Ok(app_n(
@@ -317,17 +312,13 @@ fn mk_nat_cast(m: &mut MetaM<'_>, c: &Ctx, n: &Nat) -> Res<Expr> {
 
 /// `mkIntCast n`: `IntCast.intCast n` through the type's own instance when it has one.
 fn mk_int_cast(m: &mut MetaM<'_>, c: &Ctx, n: &Int) -> Res<Expr> {
-    let n = lean_calls::lean::expr::mk_int_lit(n);
+    let n = slean_data::vocab::expr3::mk_int_lit(n);
     let args = LArray::from_vec(vec![
         LOption::some(c.ty.clone()),
         LOption::none(),
         LOption::some(n.clone()),
     ]);
-    match lean_calls::lean::meta::app_builder::mk_app_opt_m(
-        m,
-        INT_CAST_INT_CAST.get().clone(),
-        args,
-    ) {
+    match slean_meta::app_builder::exports::mk_app_opt_m(m, INT_CAST_INT_CAST.get().clone(), args) {
         Ok(e) => Ok(e),
         Err(ex) if is_rethrown(&ex) => Err(ex),
         Err(_) => Ok(app_n(
@@ -540,8 +531,7 @@ fn eval(m: &mut MetaM<'_>, c: &Ctx, e: &Expr) -> Res<Option<(Rat, Expr)>> {
     if &head == OF_NAT_OF_NAT.get() && n == 3 {
         guard!(is_of_nat_inst(m, c, &args[2], &args[1])?);
         let v = tri!(
-            lean_calls::lean::meta::lit_values::get_nat_value_q(m, &args[1])
-                .map(|o| o.get().cloned())
+            slean_meta::lit_values::exports::get_nat_value_q(m, &args[1]).map(|o| o.get().cloned())
         );
         let h = app_n(
             konst(NN_OF_NAT_EQ.get(), &c.u),
@@ -552,8 +542,7 @@ fn eval(m: &mut MetaM<'_>, c: &Ctx, e: &Expr) -> Res<Option<(Rat, Expr)>> {
     if &head == NAT_CAST_NAT_CAST.get() && n == 3 {
         guard!(is_nat_cast_inst(m, c, &args[1])?);
         let v = tri!(
-            lean_calls::lean::meta::lit_values::get_nat_value_q(m, &args[2])
-                .map(|o| o.get().cloned())
+            slean_meta::lit_values::exports::get_nat_value_q(m, &args[2]).map(|o| o.get().cloned())
         );
         let h = app_n(
             konst(NN_NAT_CAST_EQ.get(), &c.u),
@@ -564,7 +553,7 @@ fn eval(m: &mut MetaM<'_>, c: &Ctx, e: &Expr) -> Res<Option<(Rat, Expr)>> {
     if &head == INT_CAST_INT_CAST.get() && n == 3 {
         guard!(is_int_cast_inst(m, c, &args[1])?);
         let v = tri!(
-            lean_calls::lean::meta::lit_values::get_int_value_q(m, args[2].clone())
+            slean_meta::lit_values::exports::get_int_value_q(m, args[2].clone())
                 .map(|o| o.get().cloned())
         );
         let h = app_n(
@@ -578,9 +567,9 @@ fn eval(m: &mut MetaM<'_>, c: &Ctx, e: &Expr) -> Res<Option<(Rat, Expr)>> {
         if is_npow_inst(m, c, inst)? {
             let (v1, h1) = tri!(eval(m, c, a));
             let k = tri!(
-                lean_calls::lean::meta::lit_values::get_nat_value_q(m, b).map(|o| o.get().cloned())
+                slean_meta::lit_values::exports::get_nat_value_q(m, b).map(|o| o.get().cloned())
             );
-            guard!(lean_calls::lean::util::safe_exponentiation::check_exponent(
+            guard!(slean_env::safe_exponentiation::check_exponent(
                 m.inner_mut(),
                 k.clone(),
                 false
@@ -604,10 +593,10 @@ fn eval(m: &mut MetaM<'_>, c: &Ctx, e: &Expr) -> Res<Option<(Rat, Expr)>> {
         } else if is_zpow_inst(m, c, inst)? {
             let (v1, h1) = tri!(eval(m, c, a));
             let k = tri!(
-                lean_calls::lean::meta::lit_values::get_int_value_q(m, b.clone())
+                slean_meta::lit_values::exports::get_int_value_q(m, b.clone())
                     .map(|o| o.get().cloned())
             );
-            guard!(lean_calls::lean::util::safe_exponentiation::check_exponent(
+            guard!(slean_env::safe_exponentiation::check_exponent(
                 m.inner_mut(),
                 k.nat_abs(),
                 false
@@ -695,7 +684,7 @@ pub fn norm_field_expr_q(m: &mut MetaM<'_>, e: Expr, ty: Expr) -> Res<LOption<Pr
             Ok(Some((r, h)))
         } else if num == Int::from_i64(1) {
             let r = mk_nat_cast(m, c, &den)?;
-            let r = lean_calls::lean::meta::app_builder::mk_app_m(
+            let r = slean_meta::app_builder::exports::mk_app_m(
                 m,
                 INV_INV.get().clone(),
                 LArray::from_vec(vec![r]),
@@ -716,12 +705,12 @@ pub fn norm_field_expr_q(m: &mut MetaM<'_>, e: Expr, ty: Expr) -> Res<LOption<Pr
         } else {
             let n = mk_int_cast(m, c, &num)?;
             let d = mk_nat_cast(m, c, &den)?;
-            let d = lean_calls::lean::meta::app_builder::mk_app_m(
+            let d = slean_meta::app_builder::exports::mk_app_m(
                 m,
                 INV_INV.get().clone(),
                 LArray::from_vec(vec![d]),
             )?;
-            let r = lean_calls::lean::meta::app_builder::mk_mul(m, n, d)?;
+            let r = slean_meta::app_builder::exports::mk_mul(m, n, d)?;
             let h = app_n(
                 konst(NN_EQ_MUL_INV.get(), &c.u),
                 &[

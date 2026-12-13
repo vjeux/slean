@@ -266,7 +266,7 @@ fn get_false_proof_go(m: &mut lean_types::monad::MetaM<'_>, proof: Expr) -> Res<
             return Ok(Some(a[1].clone()));
         }
         if let Some(a) = app_args(&d, ID.get(), 2) {
-            return Ok(if lean_calls::lean::expr::is_false(a[0].clone()) {
+            return Ok(if slean_data::vocab::expr2::is_false(a[0].clone()) {
                 Some(a[1].clone())
             } else {
                 None
@@ -292,7 +292,7 @@ pub fn get_false_proof_q(
     use slean_meta::basic::MetaOps;
     m.with_mvar_context(mvar_id, |m| {
         let proof = m.instantiate_mvars(Expr::mvar(mvar_id.clone()));
-        if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(&proof) {
+        if slean_data::util::sorry::has_synthetic_sorry(&proof) {
             return Ok(None);
         }
         get_false_proof_go(m, proof)

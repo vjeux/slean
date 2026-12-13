@@ -60,7 +60,7 @@ pub fn init_fn_symbol_prio_ext() -> IoResult<Obj> {
         lean_types::Option::none(),
     );
     let descr = lean_obj::Shared::new(descr).into_inner();
-    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension(descr)
+    slean_env::scoped_env_extension::register_simple_scoped_env_extension(descr)
 }
 
 /// `addEntry s {declName, prio} := s.insert declName prio` (`initFn._lam_0`).

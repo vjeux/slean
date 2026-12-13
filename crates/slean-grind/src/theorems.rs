@@ -314,7 +314,7 @@ pub fn erase_decl(
     };
     let env = m.inner_mut().env();
     if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
-        let Some(eqns) = lean_calls::lean::meta::eqns::get_eqns_for_q(m, decl_name.clone())?
+        let Some(eqns) = slean_meta::eqns::exports::get_eqns_for_q(m, decl_name.clone())?
             .get()
             .cloned()
         else {
@@ -359,13 +359,13 @@ pub fn get_proof_with_fresh_mvar_levels(
             ) {
                 return Ok(proof);
             }
-            return lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(m, decl_name);
+            return slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(m, decl_name);
         }
         return Ok(proof);
     }
     let mut us2 = Vec::with_capacity(us.len());
     for _ in us.iter() {
-        us2.push(lean_calls::lean::meta::basic::mk_fresh_level_m_var(m)?);
+        us2.push(slean_meta::meta_basic::exports::mk_fresh_level_mvar(m)?);
     }
     Ok(
         slean_meta::level_params::exports::instantiate_level_params_array(

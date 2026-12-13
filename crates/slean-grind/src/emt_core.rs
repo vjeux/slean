@@ -201,7 +201,7 @@ pub(crate) fn check_coverage(
         };
         let mut fvars_found: HashSet<Name> = pattern_vars.iter().cloned().collect();
         for pv in pattern_vars.iter() {
-            let t = lean_calls::lean::meta::basic::get_type(m, FVarId::mk(pv.clone()))?;
+            let t = slean_meta::meta_basic::exports::fvar_id_get_type(m, FVarId::mk(pv.clone()))?;
             update(&mut fvars_found, &t);
         }
         if fvars_found.len() == n {
@@ -225,7 +225,7 @@ pub(crate) fn check_coverage(
                     let inst_implicit = if lean_calls::lean::local_context::binder_info(&decl) == BinderInfo::InstImplicit as u8 {
                         true
                     } else {
-                        lean_calls::lean::meta::basic::is_class_q(m, x_type.clone())?.get().is_some()
+                        slean_meta::basic_misc::exports::is_class_q(m, x_type.clone())?.get().is_some()
                     };
                     if inst_implicit {
                         if can_be_synthesized(m, &thm_vars, &fvars_found, x_type.clone())? {
@@ -280,10 +280,7 @@ pub fn mk_ematch_theorem_core(
     show_info: bool,
     min_indexable: bool,
 ) -> Res<EMatchTheorem> {
-    let prios =
-        lean_calls::lean::meta::tactic::grind::e_match_theorem::get_global_symbol_priorities(
-            m.inner_mut(),
-        )?;
+    let prios = crate::e_match_theorem::get_global_symbol_priorities(m.inner_mut())?;
     let r = crate::normalize_pattern::main(m, patterns, &prios, &Nat::small(1))?;
     let (patterns, symbols, bvars_found) = (
         r.fst().clone(),
@@ -327,12 +324,7 @@ pub fn mk_ematch_theorem_core(
             ),
         );
     }
-    lean_calls::lean::meta::tactic::grind::e_match_theorem::log_pattern_when(
-        m,
-        show_info,
-        origin.clone(),
-        patterns.clone(),
-    )?;
+    crate::e_match_theorem::log_pattern_when(m, show_info, origin.clone(), patterns.clone())?;
     Ok(EMatchTheorem::mk(
         level_params,
         proof,

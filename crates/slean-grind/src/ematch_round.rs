@@ -249,7 +249,7 @@ pub fn entry_m_run_prime(g: &mut GoalM<'_>, x: Obj) -> Res<Obj> {
 
 /// The options of the goal's `CoreM` context (`getOptions`).
 fn goal_options(g: &mut GoalM<'_>) -> lean_types::lean::data::options::Options {
-    lean_calls::lean::core_m::checked_options(crate::handles::core(g).ctx())
+    slean_env::core_m_ops::checked_options(crate::handles::core(g).ctx())
 }
 
 thread_local! {

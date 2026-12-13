@@ -374,7 +374,7 @@ pub fn select_next_split_q(g: &mut GoalM<'_>) -> Res<SplitCandidate> {
         if !check_anchor_refs(grind(g), &c)? {
             continue;
         }
-        let ce = lean_calls::lean::meta::tactic::grind::types::get_expr(&c);
+        let ce = crate::split_info::split_info_get_expr(&c);
         trace_goal(g, CLS_DEBUG_SPLIT.get(), |_| {
             Ok(m!("checking: ", ce.clone()))
         })?;

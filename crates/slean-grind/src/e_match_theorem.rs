@@ -146,12 +146,12 @@ pub fn is_gen_pattern_q(pat: &Expr) -> LOption<Prod<GenPatternInfo, Expr>> {
 
 /// `mkGroundPattern e`: `e` under the `grind.ground_pat` annotation.
 pub fn mk_ground_pattern(e: Expr) -> Expr {
-    lean_calls::lean::expr::mk_annotation(GROUND_PAT.get().clone(), e)
+    slean_data::vocab::expr3::mk_annotation(GROUND_PAT.get().clone(), e)
 }
 
 /// `groundPattern? e`.
 pub fn ground_pattern_q(e: &Expr) -> LOption<Expr> {
-    lean_calls::lean::expr::annotation_q(GROUND_PAT.get(), e)
+    slean_data::vocab::expr3::annotation_q(GROUND_PAT.get(), e)
 }
 
 /// `isPatternDontCare e`: `e == dontCare` (the constant `[grind_dontcare]`).
@@ -324,9 +324,9 @@ pub fn expand_offset_patterns(
                 if k == Nat::small(0) {
                     return Ok(Step::Continue(Some(b)));
                 }
-                Ok(Step::Continue(Some(lean_calls::lean::expr::mk_nat_add(
+                Ok(Step::Continue(Some(slean_data::vocab::expr3::mk_nat_add(
                     b,
-                    lean_calls::lean::expr::mk_nat_lit(k),
+                    slean_data::vocab::expr::mk_nat_lit(k),
                 ))))
             }
         }
@@ -640,7 +640,7 @@ pub fn extension_add_e_match_theorem(
     cnstrs: List<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint>,
 ) -> crate::handles::Res<()> {
     use lean_types::lean::meta::tactic::grind::extension::{Entry, EntryApi as _};
-    let thm = lean_calls::lean::meta::tactic::grind::e_match_theorem::mk_e_match_theorem(
+    let thm = crate::emt_eq::mk_ematch_theorem(
         m,
         decl_name,
         num_params,
@@ -684,7 +684,7 @@ pub fn log_pattern_when(
     let msg = slean_core::m!(
         crate::theorems::pp(origin),
         ": ",
-        lean_calls::lean::message::of_list(List::from_vec(pats))
+        slean_data::vocab::message::message_of_list(List::from_vec(pats))
     );
     slean_core::rt::log::log_info(m, msg)
 }
@@ -789,7 +789,7 @@ pub fn add_grind_eq_attr(
                 m,
                 slean_core::m!(
                     "`",
-                    lean_calls::lean::message::of_const_name(decl_name, false),
+                    slean_data::vocab::message_format::of_const_name_port(decl_name, false),
                     "` is a definition, you must only use the left-hand side for extracting patterns"
                 ),
             );

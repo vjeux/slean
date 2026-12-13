@@ -94,7 +94,7 @@ pub fn extension_state_add_entry(s: ExtensionState, e: Entry) -> ExtensionState 
 pub fn throw_not_marked_with_grind_attribute(m: &mut CoreM<'_>, decl_name: Name) -> Res<Obj> {
     let msg = m!(
         "`",
-        lean_calls::lean::message::of_const_name(decl_name, false),
+        slean_data::vocab::message_format::of_const_name_port(decl_name, false),
         "` is not marked with the `[grind]` attribute"
     );
     use slean_core::rt::core_m::CoreOps;

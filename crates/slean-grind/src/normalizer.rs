@@ -30,10 +30,8 @@ pub fn normalize_imp(m: &mut MetaM<'_>, e: Expr, config: Config) -> Res<Expr> {
     }
     slean_sym::sym_m::sym_m_run(m, |s| {
         let e = lean_calls::lean::meta::sym::util::preprocess_expr(s, e)?;
-        let thms =
-            lean_calls::lean::meta::tactic::grind::norm_sym::mk_norm_sym_theorems(s.inner_mut())?;
-        let methods =
-            lean_calls::lean::meta::tactic::grind::norm_sym::mk_norm_sym_methods(&config, thms);
+        let thms = crate::norm_sym::mk_norm_sym_theorems(s.inner_mut())?;
+        let methods = crate::norm_sym::mk_norm_sym_methods(&config, thms);
         // `{ maxSteps := 100000, maxDischargeDepth := 2 }`, the defaults.
         let sym_config = SymSimpConfig::mk(Nat::small(100000), Nat::small(2));
         let target = e.clone();

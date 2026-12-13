@@ -446,8 +446,8 @@ fn mk_hcongr_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<
         let thm = match mk_h_congr_with_arity(grind(g), f2, Nat::small(n2)) {
             Ok(thm) => thm,
             Err(ex)
-                if lean_calls::lean::exception::is_interrupt(&ex)
-                    || lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+                if slean_env::exception::is_interrupt(&ex)
+                    || slean_env::core_m::is_runtime(ex.clone()) =>
             {
                 return Err(ex);
             }

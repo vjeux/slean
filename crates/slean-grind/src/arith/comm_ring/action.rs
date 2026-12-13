@@ -36,12 +36,5 @@ pub fn ring(g: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResu
         0,
         |g, _, _| ring_lam_0(g).map(Value::into_obj).map_err(Value::into_obj),
     );
-    lean_calls::lean::meta::tactic::grind::action::solver_action(
-        g,
-        check_pap().into_obj(),
-        quote.into_obj(),
-        goal,
-        kna,
-        kp,
-    )
+    crate::action::entry_solver_action(g, check_pap().into_obj(), quote.into_obj(), goal, kna, kp)
 }

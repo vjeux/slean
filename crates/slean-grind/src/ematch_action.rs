@@ -173,7 +173,7 @@ fn mk_instantiate_tactic(
                         "\nall of them are instantiated by the generated `instantiate` tactic"
                     );
                     let sym = m.inner_mut().inner_mut();
-                    lean_calls::lean::meta::sym::sym_m::report_issue_if_verbose(sym, msg)?;
+                    slean_sym::sym_m::report_issue_if_verbose(sym, msg)?;
                 }
                 let a = crate::split_anchor::mk_anchor_syntax(grind_core(m), &num_digits, anchor);
                 let info = ref_info(grind_core(m));
@@ -219,7 +219,7 @@ fn mk_instantiate_tactic(
 }
 
 fn global_param(m: &mut GrindM<'_>, decl_name: &Name, thm: &EMatchTheorem) -> Res<Syntax> {
-    let p = lean_calls::lean::meta::tactic::grind::e_match_theorem_param::global_decl_to_instantiate_param_syntax(
+    let p = crate::e_match_theorem_param::global_decl_to_instantiate_param_syntax(
         grind_meta(m),
         decl_name.clone(),
         thm.kind(),
@@ -262,9 +262,9 @@ fn get_all_theorems(map: &InstanceMap) -> (Vec<EMatchTheorem>, HashMap<usize, us
     });
     // The unique ids are distinct, so `Name.lt` orders them totally.
     id_and_thms.sort_by(|a, b| {
-        if lean_calls::lean::data::name::lt(&a.0, &b.0) {
+        if slean_data::data::name::lt(&a.0, &b.0) {
             std::cmp::Ordering::Less
-        } else if lean_calls::lean::data::name::lt(&b.0, &a.0) {
+        } else if slean_data::data::name::lt(&b.0, &a.0) {
             std::cmp::Ordering::Greater
         } else {
             std::cmp::Ordering::Equal

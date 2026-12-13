@@ -106,7 +106,7 @@ pub fn mk_nat_eq_refl(a: Expr) -> Expr {
 }
 
 fn nat_lit(n: &Nat) -> Expr {
-    lean_calls::lean::expr::mk_nat_lit(n.clone())
+    slean_data::vocab::expr::mk_nat_lit(n.clone())
 }
 
 /// `let_expr n args… := e` (`e.cleanupAnnotations`, then the spine).
@@ -179,7 +179,7 @@ pub fn and_mask_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     } else {
         let k_e = nat_lit(&k);
         let p = nat_lit(&Nat::small(1).shiftl(&k));
-        let mul = lean_calls::lean::expr::mk_nat_mul(
+        let mul = slean_data::vocab::expr3::mk_nat_mul(
             mk_nat_mod(mk_nat_div(x.clone(), p.clone()), q.clone()),
             p.clone(),
         );
@@ -226,10 +226,8 @@ pub fn mul_large_coeff_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         return Ok(rfl());
     };
     let (inst_mul, a, b) = (&pargs[3], &pargs[4], &pargs[5]);
-    if !lean_calls::lean::meta::nat_inst_testers::structural_is_inst_h_mul_nat(
-        simp_meta(d),
-        inst_mul.clone(),
-    )? {
+    if !slean_meta::inst_testers::exports::nat_s_is_inst_h_mul_nat(simp_meta(d), inst_mul.clone())?
+    {
         return Ok(rfl());
     }
     let (x, c_e, c, flipped) = if let Some(c) = slean_sym::lit_values::get_nat_value(a) {
@@ -244,11 +242,11 @@ pub fn mul_large_coeff_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     }
     let c2_e = nat_lit(&m.sub(&c));
     let inner = mk_nat_mod(
-        lean_calls::lean::expr::mk_nat_mul(c2_e.clone(), x.clone()),
+        slean_data::vocab::expr3::mk_nat_mul(c2_e.clone(), x.clone()),
         m_e.clone(),
     );
     let e2 = mk_nat_mod(
-        lean_calls::lean::expr::mk_nat_sub(m_e.clone(), inner),
+        slean_data::vocab::expr3::mk_nat_sub(m_e.clone(), inner),
         m_e.clone(),
     );
     let e2 = slean_sym::sym_m::share(slean_sym::simp::simp_m::sym(d), e2)?;
@@ -337,9 +335,9 @@ fn init(g: &mut GoalM<'_>) -> Res<()> {
         return Ok(());
     }
     let core = crate::handles::core(g);
-    let thms = lean_calls::lean::meta::tactic::grind::homo::get_homo_theorems(core)?;
-    let preds = lean_calls::lean::meta::tactic::grind::homo::get_homo_pred_theorems(core)?;
-    let source_types = lean_calls::lean::meta::tactic::grind::homo::get_homo_source_types(core)?;
+    let thms = crate::homomorphism::get_homo_theorems(core)?;
+    let preds = crate::homomorphism::get_homo_pred_theorems(core)?;
+    let source_types = crate::homomorphism::get_homo_source_types(core)?;
     modify_with(g, move |s| {
         s.with_initialized(true)
             .with_thms(thms)
@@ -452,7 +450,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, _parent: &lean_types::Option<Expr
             crate::handles::meta(g),
             r.clone(),
         )?;
-        let h = lean_calls::lean::meta::app_builder::mk_eq_trans(crate::handles::meta(g), h1, rp)?;
+        let h = slean_meta::app_builder::exports::mk_eq_trans(crate::handles::meta(g), h1, rp)?;
         let rexpr = r.expr().clone();
         crate::internalize::internalize_impl(
             g,
@@ -495,7 +493,7 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
         return Ok(());
     };
     let pf = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(g, a.clone(), b.clone())?;
-    let fact = lean_calls::lean::meta::app_builder::mk_eq_mp_core(
+    let fact = slean_meta::app_builder::exports::mk_eq_mp_core(
         crate::handles::meta(g),
         eq.clone(),
         t.clone(),
@@ -524,12 +522,9 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
     let not_c = Expr::r#const(NOT.get().clone(), List::nil());
     let not_eq = Expr::app(not_c.clone(), eq);
     let not_t = Expr::app(not_c.clone(), t);
-    let cong = lean_calls::lean::meta::app_builder::mk_congr_arg(
-        crate::handles::meta(g),
-        not_c,
-        h_eq_prop,
-    )?;
-    let fact = lean_calls::lean::meta::app_builder::mk_eq_mp_core(
+    let cong =
+        slean_meta::app_builder::exports::mk_congr_arg(crate::handles::meta(g), not_c, h_eq_prop)?;
+    let fact = slean_meta::app_builder::exports::mk_eq_mp_core(
         crate::handles::meta(g),
         not_eq.clone(),
         not_t.clone(),
@@ -586,7 +581,7 @@ pub fn mk_homo_pred_instances(
     let lean_types::lean::expr::ExprView::Const { decl_name, .. } = f.view() else {
         return Ok(Vec::new());
     };
-    let preds = lean_calls::lean::meta::tactic::grind::homo::get_homo_pred_theorems(m.inner_mut())?;
+    let preds = crate::homomorphism::get_homo_pred_theorems(m.inner_mut())?;
     let cmp = |a: &Obj, b: &Obj| quick_cmp(Name::cast_ref(a), Name::cast_ref(b));
     let Some((_, thms)) = lean_containers::tree_map::raw::get_entry(&cmp, &preds, decl_name.obj())
     else {
@@ -605,7 +600,7 @@ pub fn mk_homo_pred_instances(
             continue;
         }
         let xs = lean_obj::LArray::from_vec(args[args.len() - arity..].to_vec());
-        let r = lean_calls::lean::meta::app_builder::mk_app_m(m, thm.decl_name().clone(), xs)
+        let r = slean_meta::app_builder::exports::mk_app_m(m, thm.decl_name().clone(), xs)
             .and_then(|proof| {
                 let ty = crate::meta_calls::infer_type(m, proof.clone())?;
                 Ok((proof, ty))
@@ -614,8 +609,8 @@ pub fn mk_homo_pred_instances(
             Ok(p) => result.push(p),
             // `try … catch _ => pure ()`: interrupts and runtime exceptions propagate.
             Err(ex) => {
-                if lean_calls::lean::exception::is_interrupt(&ex)
-                    || lean_calls::lean::core_m::is_runtime(ex.clone())
+                if slean_env::exception::is_interrupt(&ex)
+                    || slean_env::core_m::is_runtime(ex.clone())
                 {
                     return Err(ex);
                 }
@@ -668,7 +663,7 @@ pub fn validate_homo_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name: &N
         };
         let mut covered = vec![false; xs.len()];
         for (i, x) in xs.iter().enumerate() {
-            if lean_calls::lean::expr::contains_f_var(&lhs, &fvar_of(x)) {
+            if slean_data::vocab::expr2::contains_fvar(&lhs, &fvar_of(x)) {
                 covered[i] = true;
             }
         }
@@ -682,7 +677,7 @@ pub fn validate_homo_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name: &N
                 for j in 0..xs.len() {
                     if covered[j] {
                         let ty_y = crate::meta_calls::infer_type(m, xs[j].clone())?;
-                        if lean_calls::lean::expr::contains_f_var(&ty_y, &fvar_of(&xs[i])) {
+                        if slean_data::vocab::expr2::contains_fvar(&ty_y, &fvar_of(&xs[i])) {
                             covered[i] = true;
                             changed = true;
                             break;
@@ -692,7 +687,7 @@ pub fn validate_homo_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name: &N
             }
         }
         for (i, x) in xs.iter().enumerate() {
-            let decl = lean_calls::lean::meta::basic::get_f_var_local_decl(m, x)?;
+            let decl = slean_meta::meta_basic::exports::get_fvar_local_decl(m, x)?;
             // `binderInfo matches .instImplicit` (constructor index 3).
             if lean_calls::lean::local_context::binder_info(&decl) == 3 {
                 continue;
@@ -704,7 +699,7 @@ pub fn validate_homo_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name: &N
             let msg = if crate::meta_calls::is_prop(m, x_ty.clone())? {
                 slean_core::m!(
                     "invalid `[grind hom]` theorem, `",
-                    lean_calls::lean::message::of_const_name(dn.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(dn.clone(), false),
                     "` is conditional: hypothesis",
                     slean_core::rt::message::indent_expr(&x_ty),
                     "\nis not determined by the left-hand side and would have to be discharged when the rule is applied. Homomorphism rules must be unconditional; use E-matching attributes such as `[grind =]` or `[grind →]` for conditional theorems"
@@ -714,7 +709,7 @@ pub fn validate_homo_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name: &N
                     "invalid `[grind hom]` theorem, parameter `",
                     x.clone(),
                     "` of `",
-                    lean_calls::lean::message::of_const_name(dn.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(dn.clone(), false),
                     "` is not determined by the left-hand side of the rule"
                 )
             };
@@ -767,7 +762,7 @@ pub fn check_eq_injection_q(
             _ => {
                 let msg = slean_core::m!(
                     "invalid `[grind hom]` theorem, the source type of the `=`-injection rule `",
-                    lean_calls::lean::message::of_const_name(dn.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(dn.clone(), false),
                     "` is not headed by a constant",
                     slean_core::rt::message::indent_expr(&tau),
                     "\nhomomorphism rules translate concrete types; generic injections cannot be tracked by the E-graph"
@@ -801,7 +796,7 @@ fn homo_ext_state(m: &lean_types::monad::CoreM<'_>, ext: &Obj) -> Obj {
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
     // `Std.DTreeMap.Internal.Impl.leaf`, the empty tree.
     let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(1));
-    lean_calls::lean::scoped_env_extension::get_state(
+    slean_env::scoped_env_extension::get_state(
         &inst,
         &ext,
         slean_core::rt::core_m::CoreOps::env(m),
@@ -814,7 +809,7 @@ fn homo_ext_state(m: &lean_types::monad::CoreM<'_>, ext: &Obj) -> Obj {
 pub fn get_homo_theorems(
     m: &mut lean_types::monad::CoreM<'_>,
 ) -> Res<lean_types::lean::meta::sym::simp::theorems::Theorems> {
-    lean_calls::lean::meta::sym::simp::theorems::get_theorems(
+    slean_sym::simp::theorems::sym_simp_extension_get_theorems(
         m,
         lean_calls::lean::meta::tactic::grind::homo::HOMO_EXT.get(),
     )
@@ -855,7 +850,7 @@ pub fn add_homo_pred_attr(
             m,
             m!(
                 "invalid `[grind hom_pred]` theorem, `",
-                lean_calls::lean::message::of_const_name(decl_name, false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name, false),
                 "` is not a proposition"
             ),
         );
@@ -863,7 +858,7 @@ pub fn add_homo_pred_attr(
     m.forall_telescope(ty, false, move |m, xs, ty| {
         let mut xs_explicit = Vec::new();
         for x in xs {
-            let decl = lean_calls::lean::meta::basic::get_f_var_local_decl(m, x)?;
+            let decl = slean_meta::meta_basic::exports::get_fvar_local_decl(m, x)?;
             if matches!(decl.binder_info(), lean_types::lean::expr::BinderInfo::Default) {
                 xs_explicit.push(x.clone());
             }
@@ -873,7 +868,7 @@ pub fn add_homo_pred_attr(
                 m,
                 m!(
                     "invalid `[grind hom_pred]` theorem, `",
-                    lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                     "` must have at least one explicit parameter; the trigger is inferred from an application whose trailing arguments are the theorem's explicit parameters"
                 ),
             );
@@ -908,7 +903,7 @@ pub fn add_homo_pred_attr(
                 m,
                 m!(
                     "invalid `[grind hom_pred]` theorem, the conclusion of `",
-                    lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                     "` does not contain an application whose trailing arguments are the theorem's explicit parameters"
                 ),
             );
@@ -961,7 +956,7 @@ pub fn add_homo_attr(
     use lean_types::lean::meta::sym::simp::theorems::TheoremApi as _;
     if fallback {
         homo_validate(m, &decl_name, attr_kind)?;
-        let thm = lean_calls::lean::meta::sym::simp::theorems::mk_theorem_from_decl(m, decl_name)?;
+        let thm = slean_sym::simp::theorems::entry_mk_theorem_from_decl(m, decl_name)?;
         crate::handles::scoped_env_extension_add(
             m,
             lean_calls::lean::meta::tactic::grind::homo::HOMO_EXT.get(),
@@ -980,13 +975,13 @@ pub fn add_homo_attr(
                 .map_err(|e| e.into_obj())
         },
     );
-    lean_calls::lean::meta::sym::simp::attr::add_sym_simp_decl(
+    slean_sym::simp::attr::entry_add_sym_simp_decl(
         m,
         lean_calls::lean::meta::tactic::grind::homo::HOMO_EXT
             .get()
             .clone(),
         decl_name,
-        attr_kind as u8,
+        lean_types::lean::attributes::AttributeKind::from_repr(attr_kind as u8),
         validate.into_obj(),
     )
     .map(|_| ())

@@ -378,7 +378,7 @@ fn reify(m: &mut OfNatModuleM<'_>, st: &mut ReifyState, e: &Expr) -> Res<LinExpr
             return Ok(reify_var(st, e));
         }
         let (a, b) = (a.clone(), b.clone());
-        let Some(k) = lean_calls::lean::meta::lit_values::get_nat_value_q(meta(m.inner_mut()), &a)?
+        let Some(k) = slean_meta::lit_values::exports::get_nat_value_q(meta(m.inner_mut()), &a)?
             .get()
             .cloned()
         else {

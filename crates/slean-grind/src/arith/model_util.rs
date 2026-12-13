@@ -43,7 +43,7 @@ fn satisfy_diseqs(goal: &Goal, a: &Model, e: &Expr, v: &Int) -> bool {
         Some(v2) => !rat_is_int(v2, v),
         None => true,
     };
-    for parent in lean_calls::lean::meta::tactic::grind::types::elems(parents).iter() {
+    for parent in crate::types_misc::parent_set_elems(parents).iter() {
         let Some(args) = app_args(parent, EQ.get(), 3) else {
             continue;
         };
@@ -313,11 +313,7 @@ pub fn trace_model(
         } else {
             format!("{}/{}", v.num(), v.den())
         };
-        let msg = slean_core::m!(
-            lean_calls::lean::meta::tactic::grind::arith::util::quote_if_arith_term(x),
-            " := ",
-            s
-        );
+        let msg = slean_core::m!(crate::arith::util::quote_if_arith_term(x), " := ", s);
         slean_core::rt::trace::add_trace(m, trace_class, msg)?;
     }
     Ok(())

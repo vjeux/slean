@@ -131,7 +131,7 @@ pub fn pp_enode_ref(g: &mut GoalM<'_>, e: Expr) -> Res<MessageData> {
 /// `Goal.ppENodeDeclValue goal e` (private): an application with its arguments as references.
 fn goal_pp_enode_decl_value(m: &mut MetaM<'_>, goal: &Goal, e: &Expr) -> Res<MessageData> {
     if matches!(e.view(), ExprView::App { .. })
-        && !lean_calls::lean::meta::lit_values::is_lit_value(m, e.clone())?
+        && !slean_meta::lit_values::exports::is_lit_value(m, e.clone())?
     {
         let mut args = Vec::new();
         let mut f = e;
@@ -151,7 +151,7 @@ fn goal_pp_enode_decl_value(m: &mut MetaM<'_>, goal: &Goal, e: &Expr) -> Res<Mes
         }
         Ok(r)
     } else {
-        let f = lean_calls::lean::meta::basic::pp_expr(m, e.clone())?;
+        let f = slean_meta::basic_misc::exports::pp_expr(m, e.clone())?;
         Ok(slean_core::rt::message::of_format(f))
     }
 }
@@ -210,7 +210,8 @@ pub fn goal_pp_state(m: &mut MetaM<'_>, goal: &Goal) -> Res<MessageData> {
             for e in eqc.iter() {
                 refs.push(goal_pp_enode_ref(m, goal, e)?);
             }
-            let joined = lean_calls::lean::message::join_sep(List::from_vec(refs), of_str(", "));
+            let joined =
+                slean_data::vocab::message::message_join_sep(List::from_vec(refs), of_str(", "));
             r = compose(
                 compose(compose(compose(r, of_str("\n")), of_str("{")), joined),
                 of_str("}"),
@@ -317,7 +318,7 @@ pub fn is_support_app(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
         use lean_types::lean::proj_fns::ProjectionFunctionInfoApi;
         if Nat::from_u64(num_args as u64) == info.num_params().add(&Nat::small(1)) {
             let arg = lean_calls::lean::expr::app_arg_bang(e);
-            if lean_calls::lean::meta::ctor_recognizer::is_constructor_app(m, arg)? {
+            if slean_meta::dec_level::exports::is_constructor_app(m, arg)? {
                 return Ok(true);
             }
         }
@@ -339,18 +340,21 @@ pub fn pp_eqc(eqc: &[Expr], children: Vec<MessageData>) -> MessageData {
     );
     let elems = List::from_vec(eqc.iter().map(of_expr).collect());
     let body = compose(
-        compose(of_str("{"), lean_calls::lean::message::join_sep(elems, sep)),
+        compose(
+            of_str("{"),
+            slean_data::vocab::message::message_join_sep(elems, sep),
+        ),
         of_str("}"),
     );
     trace_node(CLS_EQC.get(), true, MessageData::group(body), children)
 }
 
 fn expr_is_true(e: &Expr) -> bool {
-    lean_calls::lean::expr::is_true(e.clone())
+    slean_data::vocab::expr2::is_true(e.clone())
 }
 
 fn expr_is_false(e: &Expr) -> bool {
-    lean_calls::lean::expr::is_false(e.clone())
+    slean_data::vocab::expr2::is_false(e.clone())
 }
 
 /// `ppEqcs collapsedProps` (private).
@@ -440,7 +444,7 @@ fn pp_ematch_theorem(thm: &EMatchTheorem) -> MessageData {
     let pats: Vec<MessageData> = thm
         .patterns()
         .iter()
-        .map(|p| lean_calls::lean::meta::tactic::grind::e_match_theorem::pp_pattern(p.clone()))
+        .map(|p| crate::emt_misc::entry_pp_pattern(p.clone()))
         .collect();
     let msg = m!(
         crate::theorems::pp(thm.origin().clone()),
@@ -513,7 +517,7 @@ pub fn cutsat_pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<LOption<MessageData>> 
     if asz < vsz {
         return Ok(LOption::none());
     }
-    let model = lean_calls::lean::meta::tactic::grind::arith::cutsat::model::mk_model(m, goal)?;
+    let model = crate::arith::cutsat::model::entry_mk_model(m, goal)?;
     if model.is_empty() {
         return Ok(LOption::none());
     }
@@ -825,9 +829,7 @@ fn pp_comm_ring(
     rings: &Rings,
     out: &mut Vec<MessageData>,
 ) -> Res<()> {
-    if let Some(msg) =
-        lean_calls::lean::meta::tactic::grind::arith::comm_ring::pp::pp_q(m, goal, rings)?.get()
-    {
+    if let Some(msg) = crate::arith::comm_ring::pp::pp_q(m, goal, rings)?.get() {
         push_msg(out, msg.clone());
     }
     Ok(())

@@ -32,12 +32,12 @@ pub(crate) struct NodeOps;
 
 impl KeyOps for NodeOps {
     fn hash(&self, k: &Obj) -> u64 {
-        lean_calls::lean::meta::tactic::grind::types::inst_hashable_e_match_diag_node_hash(
+        crate::derived::lean_meta_grind_inst_hashable_ematch_diag_node_hash(
             EMatchDiagNode::cast_ref(k),
         )
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        lean_calls::lean::meta::tactic::grind::types::inst_b_eq_e_match_diag_node_beq(
+        crate::derived::lean_meta_grind_inst_beq_ematch_diag_node_beq(
             EMatchDiagNode::cast_ref(a),
             EMatchDiagNode::cast_ref(b),
         )
@@ -383,7 +383,7 @@ fn counters_with_origin_to_message_data(
         &mut data,
         &|a: &(bool, Name, Nat), b: &(bool, Name, Nat)| {
             if a.2 == b.2 {
-                lean_calls::lean::data::name::lt(&a.1, &b.1)
+                slean_data::data::name::lt(&a.1, &b.1)
             } else {
                 a.2 > b.2
             }
@@ -394,13 +394,13 @@ fn counters_with_origin_to_message_data(
         .map(|(is_decl, name, c)| {
             let body = if is_decl {
                 m!(
-                    lean_calls::lean::message::of_const_name(name, false),
+                    slean_data::vocab::message_format::of_const_name_port(name, false),
                     " ↦ ",
                     c.to_string()
                 )
             } else {
                 m!(
-                    lean_calls::lean::message::of_name(name),
+                    slean_data::vocab::message::message_of_name(name),
                     " ↦ ",
                     c.to_string()
                 )

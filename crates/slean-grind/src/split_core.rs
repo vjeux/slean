@@ -157,7 +157,7 @@ pub fn split_core(
     let gid = goal.mvar_id().clone();
     let ty = lean_calls::lean::meta::tactic::util::get_type(grind_meta(m), gid.clone())?;
     let v = slean_meta::basic::MetaOps::instantiate_mvars(grind_meta(m), Expr::mvar(mvar_id));
-    let v = if lean_calls::lean::expr::is_false(ty) {
+    let v = if slean_data::vocab::expr2::is_false(ty) {
         crate::meta_calls::mk_expected_prop_hint(v, Expr::r#const(FALSE.get().clone(), List::nil()))
     } else {
         v

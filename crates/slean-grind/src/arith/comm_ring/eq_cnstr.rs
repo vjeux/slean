@@ -80,7 +80,7 @@ use slean_sym::name;
 macro_rules! trace_goal_lazy {
     ($g:expr, $cls:expr, $msg:expr) => {
         if crate::handles::is_tracing_enabled($g, $cls) {
-            lean_calls::lean::meta::tactic::grind::types::update_last_tag($g)?;
+            crate::goal_limits::update_last_tag($g)?;
             let msg: lean_types::lean::message::MessageData = $msg;
             slean_core::rt::trace::add_trace(crate::handles::meta($g), $cls, msg)?;
         }
@@ -1027,7 +1027,7 @@ pub fn diseq_zero_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
 /// `mkNot (← mkEq a b)` for the assertion traces.
 fn mk_not_eq(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<Expr> {
     let e = mk_eq(meta(g), a.clone(), b.clone())?;
-    Ok(lean_calls::lean::expr::mk_not(e))
+    Ok(slean_data::vocab::expr3::mk_not(e))
 }
 
 /// `processNewDiseqCommRing a b` (private).

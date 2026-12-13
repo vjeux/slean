@@ -735,7 +735,7 @@ name! {
 /// `cleanupAnnotations`.
 fn match_expr_scrutinee(d: &mut SimpM<'_>, e: &Expr) -> Expr {
     let e = slean_meta::offset::instantiate_mvars_if_mvar_app(meta(d), e);
-    lean_calls::lean::expr::cleanup_annotations(e)
+    slean_data::vocab::expr2::cleanup_annotations(e)
 }
 
 /// `e.isConstOf n`.
@@ -899,7 +899,7 @@ pub fn simp_forall(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                 Expr::sort(Level::zero()),
                 info,
             );
-            if lean_calls::lean::meta::basic::is_expr_def_eq(meta(d), ty, expected)? {
+            if slean_meta::meta_basic::exports::is_expr_def_eq(meta(d), ty, expected)? {
                 let t = get_true_expr(sym(d))?;
                 return Ok(step_done(
                     t,

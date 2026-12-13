@@ -472,7 +472,7 @@ pub fn adapt_cnstr(g: &mut GoalM<'_>, e: Expr, lhs: Expr, rhs: Expr, is_lt: bool
         TOINT_LE_EQ.get()
     };
     let h = app_n(konst(thm, vec![]), [lhs, rhs, lhs2, rhs2, h1, h2]);
-    let int = lean_calls::lean::meta::sym::sym_m::get_int_expr(sym(g))?;
+    let int = slean_sym::sym_m::get_int_expr(sym(g))?;
     update_term_map(g, e, e_new.clone(), h, int)?;
     Ok(e_new)
 }
@@ -481,7 +481,7 @@ pub fn adapt_cnstr(g: &mut GoalM<'_>, e: Expr, lhs: Expr, rhs: Expr, is_lt: bool
 pub fn adapt_term(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let r = nat_to_int(g, e.clone())?;
     let (e_new, h) = (r.fst().clone(), r.snd().clone());
-    let int = lean_calls::lean::meta::sym::sym_m::get_int_expr(sym(g))?;
+    let int = slean_sym::sym_m::get_int_expr(sym(g))?;
     update_term_map(g, e, e_new.clone(), h, int)?;
     Ok(e_new)
 }
@@ -516,7 +516,7 @@ pub fn adapt_nat(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
 pub fn adapt(g: &mut GoalM<'_>, alpha: Expr, e: Expr) -> Res<Prod<Expr, Expr>> {
     if lean_glue::instances::lean_expr_eqv(alpha.obj(), konst(NAT.get(), vec![]).obj()) {
         let e_new = adapt_nat(g, e)?;
-        let int = lean_calls::lean::meta::sym::sym_m::get_int_expr(sym(g))?;
+        let int = slean_sym::sym_m::get_int_expr(sym(g))?;
         return Ok(Prod::new(int, e_new));
     }
     Ok(Prod::new(alpha, e))

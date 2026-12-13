@@ -94,7 +94,7 @@ fn get_symbols(m: &mut MetaM<'_>, proof: &Expr, has_universes: bool) -> Res<List
             ExprView::App { arg, .. } => arg.clone(),
             _ => ty.clone(),
         };
-        let f = lean_calls::lean::expr::eta(arg);
+        let f = slean_data::vocab::expr3::eta(arg);
         let mut names = Vec::new();
         if let ExprView::Const { decl_name, .. } = f.view() {
             names.push(decl_name.clone());

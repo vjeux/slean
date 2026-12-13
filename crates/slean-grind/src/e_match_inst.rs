@@ -64,7 +64,7 @@ fn origin_pp(o: &Origin) -> lean_types::lean::message::MessageData {
 
 /// `reportEMatchIssue! msg` (`Sym.reportDbgIssue`).
 fn report(g: &mut GoalM<'_>, msg: lean_types::lean::message::MessageData) -> Res<()> {
-    lean_calls::lean::meta::sym::sym_m::report_dbg_issue(sym(g), msg)?;
+    slean_sym::sym_m::report_dbg_issue(sym(g), msg)?;
     Ok(())
 }
 
@@ -82,7 +82,7 @@ fn synthesize_insts(m: &mut EMatchM<'_>, mvars: &[Expr], bis: &[BinderInfo]) -> 
     for (mvar, bi) in mvars.iter().zip(bis.iter()) {
         if matches!(bi, BinderInfo::InstImplicit) && !is_assigned(meta_m(m), &mvar_id_of(mvar)) {
             let ty = infer_type(meta_m(m), mvar.clone())?;
-            if !lean_calls::lean::meta::sym::synth_instance::synth_instance_and_assign(
+            if !slean_sym::synth_instance::synth_instance_and_assign(
                 sym(goal(m)),
                 mvar.clone(),
                 ty.clone(),
@@ -310,7 +310,7 @@ fn process_unassigned(
             *c = crate::e_match::unassign(c.clone(), &bidx);
             Ok(true)
         } else {
-            let msg2 = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+            let msg2 = slean_meta::check::exports::mk_has_type_but_is_expected_msg(
                 meta_m(m),
                 v_type.clone(),
                 mvar_type.clone(),
@@ -350,7 +350,7 @@ fn process_unassigned(
             Expr::app(Expr::r#const(NESTED_PROOF.get().clone(), List::nil()), eq),
             heq,
         );
-        let v2 = lean_calls::lean::meta::app_builder::mk_app_m(
+        let v2 = slean_meta::app_builder::exports::mk_app_m(
             meta_m(m),
             CAST.get().clone(),
             LArray::from_vec(vec![heq, v.clone()]),
@@ -422,7 +422,7 @@ fn check_def_eq(
     let lhs = get_lhs(meta(g), args, lhs)?;
     let rhs_expr =
         lean_calls::lean::expr::instantiate_rev(rhs.expr(), &LArray::from_vec(args.to_vec()));
-    let rhs_expr = lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
+    let rhs_expr = slean_meta::level_params::exports::instantiate_level_params(
         &rhs_expr,
         level_params.clone(),
         us.clone(),
@@ -432,13 +432,12 @@ fn check_def_eq(
         for _ in rhs.level_names().iter() {
             lv.push(mk_fresh_level_m_var(meta(g))?);
         }
-        let rhs_expr =
-            lean_calls::lean::util::instantiate_level_params::instantiate_level_params_array(
-                &rhs_expr,
-                rhs.level_names().clone(),
-                LArray::from_vec(lv),
-            );
-        let r = lean_calls::lean::meta::basic::lambda_meta_telescope(
+        let rhs_expr = slean_meta::level_params::exports::instantiate_level_params_array(
+            &rhs_expr,
+            rhs.level_names().clone(),
+            LArray::from_vec(lv),
+        );
+        let r = slean_meta::meta_telescope::exports::lambda_meta_telescope(
             meta(g),
             &rhs_expr,
             &LOption::some(rhs.num_m_vars().clone()),
@@ -486,7 +485,8 @@ pub fn check_size(m: &mut MetaM<'_>, e: &Expr, threshold: &Nat) -> Res<bool> {
                     }
                     return Ok(true);
                 }
-                let info = lean_calls::lean::meta::fun_info::get_fun_info(m, f, LOption::none())?;
+                let info =
+                    slean_meta::fun_info::exports::get_fun_info_ported(m, f, LOption::none())?;
                 let pinfos: Vec<_> = info.param_info().iter().cloned().collect();
                 for (i, a) in args.iter().enumerate() {
                     if let Some(p) = pinfos.get(i) {
@@ -517,7 +517,7 @@ pub fn is_value(m: &mut MetaM<'_>, e: &Expr, strict: bool) -> Res<bool> {
     }
     if let Some([_, n, _]) = app_of(&h, &a, OF_NAT_OF_NAT.get(), 3) {
         let n = n.clone();
-        return Ok(lean_calls::lean::meta::lit_values::get_nat_value_q(m, &n)?
+        return Ok(slean_meta::lit_values::exports::get_nat_value_q(m, &n)?
             .get()
             .is_some());
     }
@@ -528,10 +528,10 @@ pub fn is_value(m: &mut MetaM<'_>, e: &Expr, strict: bool) -> Res<bool> {
     if matches!(e.view(), ExprView::Lam { .. }) && !strict {
         return Ok(true);
     }
-    if lean_calls::lean::meta::lit_values::is_lit_value(m, e.clone())? {
+    if slean_meta::lit_values::exports::is_lit_value(m, e.clone())? {
         return Ok(true);
     }
-    let Some(r) = lean_calls::lean::meta::ctor_recognizer::constructor_app_prime_q(m, e.clone())?
+    let Some(r) = slean_meta::dec_level::exports::constructor_app_prime_q(m, e.clone())?
         .get()
         .cloned()
     else {
@@ -596,7 +596,7 @@ pub fn check_constraints(
             }
             EMatchTheoremConstraintView::GenLt { n } => generation < n,
             EMatchTheoremConstraintView::MaxInsts { n } => {
-                let k = lean_calls::lean::meta::tactic::grind::types::get_e_match_theorem_num_instances(grind(g), thm)?;
+                let k = crate::types_misc2::entry_get_ematch_theorem_num_instances(grind(g), thm)?;
                 k.add(&Nat::small(1)) < *n
             }
             _ => true,
@@ -644,7 +644,7 @@ pub fn collect_guards(
             _ => continue,
         };
         let e = lean_calls::lean::expr::instantiate_rev(&e, &subst);
-        let e = lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
+        let e = slean_meta::level_params::exports::instantiate_level_params(
             &e,
             lps.clone(),
             us.clone(),
@@ -703,7 +703,7 @@ pub fn instantiate_theorem(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
         meta_m(m).with_state(|s| (s.mctx().clone(), s.postponed().clone()));
     meta_m(m).state().update(|s| {
         let mc = s.mctx().clone();
-        s.with_mctx(lean_calls::lean::metavar_context::inc_depth(mc, false))
+        s.with_mctx(slean_data::vocab::metavar_context::inc_depth(mc, false))
             .with_postponed(slean_core::rt::imports::persistent_array_empty())
     });
     let r = with_fresh_ngen(m, |m| instantiate_theorem_core(m, c));
@@ -741,11 +741,11 @@ fn instantiate_theorem_core(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
         );
     }
     let ty = infer_type(meta_m(m), proof.clone())?;
-    let r = lean_calls::lean::meta::basic::forall_meta_bounded_telescope(
+    let r = slean_meta::meta_telescope::exports::forall_meta_bounded_telescope(
         meta_m(m),
         ty,
         num_params.clone(),
-        0,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
     )?;
     let mvars: Vec<Expr> = r.fst().iter().cloned().collect();
     let bis: Vec<BinderInfo> = r.snd().fst().iter().map(|b| b.get()).collect();
@@ -796,7 +796,7 @@ fn instantiate_theorem_core(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
         }
     }
     let body = meta_m(m).instantiate_mvars(proof_app);
-    let proof = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+    let proof = slean_meta::binding::exports::mk_lambda_fvars(
         meta_m(m),
         &LArray::from_vec(pending),
         body,
@@ -804,7 +804,7 @@ fn instantiate_theorem_core(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
         true,
         false,
         true,
-        0,
+        lean_types::lean::expr::BinderInfo::from_repr(0),
     )?;
     crate::e_match_add::add_new_instance(m, thm, proof, c.r#gen(), guards, &sources)?;
     Ok(())

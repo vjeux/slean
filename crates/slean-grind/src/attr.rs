@@ -74,7 +74,7 @@ fn throw<T>(m: &mut CoreM<'_>, msg: lean_types::lean::message::MessageData) -> R
 fn unexpected<T>(m: &mut CoreM<'_>, stx: &Syntax) -> Res<T> {
     let msg = m!(
         "unexpected `grind` theorem kind: `",
-        lean_calls::lean::message::of_syntax(stx.clone()),
+        slean_data::vocab::message_format::of_syntax(stx.clone()),
         "`"
     );
     throw(m, msg)
@@ -324,7 +324,7 @@ pub fn extension_add_cases_attr(
     attr_kind: lean_types::lean::attributes::AttributeKind,
 ) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::extension::{Entry, EntryApi as _};
-    lean_calls::lean::meta::tactic::grind::cases::validate_cases_attr(m, decl_name.clone(), eager)?;
+    crate::cases::validate_cases_attr(m, decl_name.clone(), eager)?;
     ext_add(m, &ext, Entry::cases(decl_name, eager), attr_kind)
 }
 
@@ -336,7 +336,7 @@ pub fn extension_add_ext_attr(
     attr_kind: lean_types::lean::attributes::AttributeKind,
 ) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::extension::{Entry, EntryApi as _};
-    lean_calls::lean::meta::tactic::grind::ext_attr::validate_ext_attr(m, decl_name.clone())?;
+    crate::ext_attr::validate_ext_attr(m, decl_name.clone())?;
     ext_add(m, &ext, Entry::ext(decl_name), attr_kind)
 }
 
@@ -384,11 +384,7 @@ fn modify_ext_state(
 pub fn extension_erase_ext_attr(m: &mut CoreM<'_>, ext: lean_obj::Obj, decl_name: Name) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
     let s = state(m, &ext);
-    let ext_thms = lean_calls::lean::meta::tactic::grind::ext_attr::erase_decl(
-        m,
-        s.ext_thms().clone(),
-        decl_name,
-    )?;
+    let ext_thms = crate::ext_attr::ext_theorems_erase_decl(m, s.ext_thms().clone(), decl_name)?;
     modify_ext_state(m, &ext, ext_thms, |s, v| s.with_ext_thms(v));
     Ok(())
 }
@@ -400,13 +396,9 @@ pub fn extension_erase_cases_attr(
     decl_name: Name,
 ) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::extension::{CasesTypes, ExtensionStateApi as _};
-    lean_calls::lean::meta::tactic::grind::cases::ensure_not_builtin_cases(m, decl_name.clone())?;
+    crate::cases::ensure_not_builtin_cases(m, decl_name.clone())?;
     let s = state(m, &ext);
-    let cases_types = lean_calls::lean::meta::tactic::grind::cases::erase_decl(
-        m,
-        s.cases_types().clone(),
-        decl_name,
-    )?;
+    let cases_types = crate::cases::cases_types_erase_decl(m, s.cases_types().clone(), decl_name)?;
     modify_ext_state(m, &ext, cases_types.into_obj(), |s, v| {
         s.with_cases_types(CasesTypes::from_obj(v))
     });
@@ -574,8 +566,7 @@ pub fn entry_lam_add(
     };
     let prio_default = || lean_obj::Nat::small(1000);
     let unit = || Ok(lean_obj::Obj::boxed(0));
-    let k =
-        lean_calls::lean::meta::tactic::grind::attr::get_attr_kind_from_opt(m.inner_mut(), &stx)?;
+    let k = crate::attr::entry_get_attr_kind_from_opt(m.inner_mut(), &stx)?;
     match k.view() {
         AttrKindView::Symbol { prio } => {
             only_default(m, "symbol priorities")?;
@@ -620,15 +611,20 @@ pub fn entry_lam_add(
         }
         AttrKindView::Homo { fallback } => {
             only_default(m, "homomorphism rules")?;
-            lean_calls::lean::meta::tactic::grind::homo::add_homo_attr(
-                m, decl_name, attr_kind, fallback,
+            crate::homomorphism::add_homo_attr(
+                m,
+                decl_name,
+                lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),
+                fallback,
             )?;
             unit()
         }
         AttrKindView::HomoPred => {
             only_default(m, "homomorphism predicates")?;
-            lean_calls::lean::meta::tactic::grind::homo::add_homo_pred_attr(
-                m, decl_name, attr_kind,
+            crate::homomorphism::add_homo_pred_attr(
+                m,
+                decl_name,
+                lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),
             )?;
             unit()
         }
@@ -663,19 +659,15 @@ pub fn entry_lam_add(
         }
         AttrKindView::Intro => {
             let info =
-                lean_calls::lean::meta::tactic::grind::cases::is_cases_attr_predicate_candidate_q(
-                    m,
-                    decl_name.clone(),
-                    false,
-                )?;
+                crate::cases::is_cases_attr_predicate_candidate_q(m, decl_name.clone(), false)?;
             let Some(info) = info.get().cloned() else {
                 return slean_meta::synth_instance::throw_error(
                     m,
                     m!(
                         "invalid `[",
-                        lean_calls::lean::message::of_name(attr_name),
+                        slean_data::vocab::message::message_of_name(attr_name),
                         " intro]`, `",
-                        lean_calls::lean::message::of_const_name(decl_name, false),
+                        slean_data::vocab::message_format::of_const_name_port(decl_name, false),
                         "` is not an inductive predicate"
                     ),
                 );
@@ -696,11 +688,8 @@ pub fn entry_lam_add(
             unit()
         }
         AttrKindView::Infer => {
-            let cases = lean_calls::lean::meta::tactic::grind::cases::is_cases_attr_candidate_q(
-                m.inner_mut(),
-                decl_name.clone(),
-                false,
-            )?;
+            let cases =
+                crate::cases::is_cases_attr_candidate_q(m.inner_mut(), decl_name.clone(), false)?;
             if let Some(cases_name) = cases.get().cloned() {
                 extension_add_cases_attr(
                     m.inner_mut(),
@@ -709,7 +698,8 @@ pub fn entry_lam_add(
                     false,
                     kind,
                 )?;
-                let pred = lean_calls::lean::meta::basic::is_inductive_predicate_q(m, cases_name)?;
+                let pred =
+                    slean_meta::basic_misc::exports::is_inductive_predicate_q(m, cases_name)?;
                 if let Some(info) = pred.get().cloned() {
                     for ctor in info.ctors().iter() {
                         let prios =
@@ -728,12 +718,12 @@ pub fn entry_lam_add(
                 }
             } else {
                 let prios = crate::e_match_theorem::get_global_symbol_priorities(m.inner_mut())?;
-                lean_calls::lean::meta::tactic::grind::e_match_theorem::add_e_match_attr_and_suggest(
+                crate::emt_suggest::extension_add_ematch_attr_and_suggest(
                     m,
                     ext,
                     stx,
                     decl_name,
-                    attr_kind,
+                    lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),
                     prios,
                     min_indexable,
                     show_info,
@@ -743,8 +733,11 @@ pub fn entry_lam_add(
             unit()
         }
         AttrKindView::Inj => {
-            lean_calls::lean::meta::tactic::grind::injective::add_injective_attr(
-                m, ext, decl_name, attr_kind,
+            crate::injective::extension_add_injective_attr(
+                m,
+                ext,
+                decl_name,
+                lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),
             )?;
             unit()
         }
@@ -820,7 +813,7 @@ pub fn mk_grind_attr_lam_1(
 ) -> Res<lean_obj::Obj> {
     meta_run_prime(c, |m| {
         if show_info != 0 {
-            let n = lean_calls::lean::message::of_name(Name::from_obj(attr_name));
+            let n = slean_data::vocab::message::message_of_name(Name::from_obj(attr_name));
             return slean_meta::synth_instance::throw_error(
                 m,
                 m!(
@@ -952,7 +945,7 @@ For example, if a theorem `@[{s} =] theorem foo_idempotent : foo (foo x) = foo x
         AttributeApplicationTime::AfterCompilation,
     );
     let attr = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
-    lean_calls::lean::attributes::register_builtin_attribute(attr).map(drop)
+    slean_env::attributes::register_builtin_attribute(attr).map(drop)
 }
 
 /// `registerAttr attrName ref`: the extension `ref` names, its four attributes (`attr?`, `attr`,

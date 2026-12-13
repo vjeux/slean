@@ -982,7 +982,7 @@ fn mk_context(m: &mut ACProofM<'_>, h: Expr) -> Res<Expr> {
         .map(|x| vd.get(x).cloned().unwrap_or_else(|| default.clone()))
         .collect();
     let var_ids: lean_obj::LArray<Expr> = (0..vars2.len()).map(|i| nat_e(&Nat::small(i))).collect();
-    let h = lean_calls::lean::expr::replace_f_vars(&h, &var_fvars, &var_ids);
+    let h = slean_data::vocab::expr2::replace_fvars(&h, &var_fvars, &var_ids);
     let up = Expr::app(
         Expr::r#const(
             C_PLIFT_UP.get().clone(),

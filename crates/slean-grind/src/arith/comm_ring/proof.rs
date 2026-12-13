@@ -1091,7 +1091,7 @@ fn nc_denote_prime(n: &mut NonCommRingM<'_>, vars: &LArray<Expr>, e: &RingExpr) 
 
 /// `mkPropEq a b` (`@Eq Prop a b`).
 fn mk_prop_eq(a: Expr, b: Expr) -> Expr {
-    lean_calls::lean::expr::mk_prop_eq(a, b)
+    slean_data::vocab::expr3::mk_prop_eq(a, b)
 }
 
 fn expected(h: Expr, ty: Expr) -> Expr {

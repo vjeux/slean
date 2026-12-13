@@ -188,7 +188,7 @@ pub fn mon_find_inv_numeral_var_q(m: &mut RingM<'_>, mon: &Mon) -> Res<LOption<P
                 slean_sym::expr_match::safe::app_of(&h2, &a2, OF_NAT_OF_NAT.get(), 3)
             {
                 let n = n.clone();
-                if let Some(v) = lean_calls::lean::meta::lit_values::get_nat_value_q(
+                if let Some(v) = slean_meta::lit_values::exports::get_nat_value_q(
                     crate::handles::meta(goal(m)),
                     &n,
                 )?

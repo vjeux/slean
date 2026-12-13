@@ -47,5 +47,5 @@ pub fn diseq_cnstr_denote_expr<'a, A: ArithM<'a>>(d: &mut A, c: &DiseqCnstr) -> 
     let p = poly_derivation_denote_expr(d, c.d())?;
     let zero = denote_num(d, &Int::from_i64(0))?;
     let eq = mk_eq(d, p, zero)?;
-    Ok(lean_calls::lean::expr::mk_not(eq))
+    Ok(slean_data::vocab::expr3::mk_not(eq))
 }

@@ -71,7 +71,7 @@ fn internalize_pattern(
         {
             let e = crate::simp::preprocess_light(g, e)?;
             let e = if e.has_level_param() && matches!(origin.view(), OriginView::Decl { .. }) {
-                let st = lean_calls::lean::util::collect_level_params::collect_level_params(
+                let st = slean_data::util::collect_level_params::collect_level_params(
                     <lean_types::lean::util::collect_level_params::State as lean_types::lean::util::collect_level_params::StateApi>::mk(
                         lean_containers::hash_set::HashSetExt::empty(),
                         lean_containers::hash_set::HashSetExt::empty(),
@@ -82,11 +82,11 @@ fn internalize_pattern(
                 let ps: LArray<Name> = st.params().clone();
                 let mut us: Vec<Level> = Vec::new();
                 for _ in ps.iter() {
-                    us.push(lean_calls::lean::meta::basic::mk_fresh_level_m_var(meta(
+                    us.push(slean_meta::meta_basic::exports::mk_fresh_level_mvar(meta(
                         g,
                     ))?);
                 }
-                lean_calls::lean::util::instantiate_level_params::instantiate_level_params_array(
+                slean_meta::level_params::exports::instantiate_level_params_array(
                     &e,
                     ps,
                     LArray::from_vec(us),
@@ -148,9 +148,7 @@ pub fn activate_theorem(g: &mut GoalM<'_>, thm: EMatchTheorem, generation: Nat) 
         trace_goal(g, CLS_EMATCH.get(), |_| {
             let pps: Vec<lean_types::lean::message::MessageData> = pats
                 .iter()
-                .map(|p| {
-                    lean_calls::lean::meta::tactic::grind::e_match_theorem::pp_pattern(p.clone())
-                })
+                .map(|p| crate::emt_misc::entry_pp_pattern(p.clone()))
                 .collect();
             Ok(m!(
                 "activated `",
@@ -269,7 +267,7 @@ fn mk_ematch_theorem_with_kind_prime_q(
     kind: EMatchTheoremKind,
     sym_prios: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities,
 ) -> Res<LOption<EMatchTheorem>> {
-    match lean_calls::lean::meta::tactic::grind::e_match_theorem::mk_e_match_theorem_with_kind_q(
+    match crate::emt_collect::mk_ematch_theorem_with_kind_q(
         m,
         origin,
         level_params,
@@ -282,7 +280,7 @@ fn mk_ematch_theorem_with_kind_prime_q(
     ) {
         Ok(r) => Ok(r),
         Err(e) => {
-            if lean_calls::lean::core_m::is_runtime(e.clone()) {
+            if slean_env::core_m::is_runtime(e.clone()) {
                 return Err(e);
             }
             Ok(LOption::none())
@@ -298,7 +296,7 @@ pub fn activate_injective_theorem(
 ) -> Res<()> {
     let ty = crate::meta_calls::infer_type(meta(g), inj.proof().clone())?;
     if matches!(ty.view(), ExprView::ForallE { .. }) {
-        let prios = lean_calls::lean::meta::tactic::grind::types::get_symbol_priorities(grind(g))?;
+        let prios = crate::grind_m::get_symbol_priorities(grind(g))?;
         let mut thm = mk_ematch_theorem_with_kind_prime_q(
             meta(g),
             inj.origin().clone(),

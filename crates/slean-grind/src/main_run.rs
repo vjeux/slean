@@ -285,7 +285,7 @@ pub fn trace_ematch_diags_compact(m: &mut GrindM<'_>, diag: &Obj) -> Res<()> {
                     })
                     .collect();
                 crate::main_result::lean_qsort(&mut sources, &|a: &Name, b: &Name| {
-                    lean_calls::lean::data::name::lt(a, b)
+                    slean_data::data::name::lt(a, b)
                 });
                 let list = slean_core::rt::message::of_list(lean_types::List::from_vec(
                     sources
@@ -296,7 +296,7 @@ pub fn trace_ematch_diags_compact(m: &mut GrindM<'_>, diag: &Obj) -> Res<()> {
                 let msg = slean_core::m!(
                     list,
                     " => ",
-                    lean_calls::lean::message::of_const_name(target.clone(), false)
+                    slean_data::vocab::message_format::of_const_name_port(target.clone(), false)
                 );
                 slean_core::rt::trace::add_trace(mm, CLS_INST.get(), msg)?;
             }
@@ -317,7 +317,7 @@ pub fn mk_result(
     use lean_types::lean::meta::sym::arith::types::StateApi as ArithStateApi;
     use lean_types::lean::meta::tactic::simp::types::{StateApi as SimpStateApi, Stats};
     use slean_core::rt::core_m::CoreOps;
-    let issues = lean_calls::lean::meta::sym::sym_m::get_issues(m.inner_mut().inner_mut())?;
+    let issues = slean_sym::sym_m::get_issues(m.inner_mut().inner_mut())?;
     let (counters, split_diags, ematch_diags, simp) = m.inner().with_state(|s| {
         (
             s.counters().clone(),
@@ -338,10 +338,9 @@ pub fn mk_result(
             slean_core::rt::log::log_info(grind_meta(m), msg)?;
         }
     }
-    let rings =
-        lean_calls::lean::meta::sym::arith::types::get_arith_state(m.inner_mut().inner_mut())?
-            .rings()
-            .clone();
+    let rings = slean_sym::arith::types::get_arith_state(m.inner_mut().inner_mut())?
+        .rings()
+        .clone();
     Ok(GrindResult::mk(
         failure_q,
         issues,
@@ -569,7 +568,7 @@ pub fn grind_m_run<R>(
             let sym_config = sym_ctx.config().clone().with_verbose(config.verbose());
             let sym_ctx = sym_ctx.with_config(sym_config);
             s.with_ctx(&sym_ctx, |s| {
-                let opts = lean_calls::lean::core_m::checked_options(s.inner().inner().ctx());
+                let opts = slean_env::core_m_ops::checked_options(s.inner().inner().ctx());
                 let flag =
                     |o: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>| {
                         let (name, default) = slean_core::rt::imports::bool_option(o);

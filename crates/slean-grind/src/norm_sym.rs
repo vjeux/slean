@@ -31,8 +31,7 @@ fn try_catch<T>(
     match x(m) {
         Ok(v) => Ok(v),
         Err(ex) => {
-            if lean_calls::lean::exception::is_interrupt(&ex)
-                || lean_calls::lean::core_m::is_runtime(ex.clone())
+            if slean_env::exception::is_interrupt(&ex) || slean_env::core_m::is_runtime(ex.clone())
             {
                 Err(ex)
             } else {
@@ -64,7 +63,7 @@ fn add_norm_sym_theorem(m: &mut MetaM<'_>, thms: Theorems, thm: &SimpTheorem) ->
         slean_core::rt::trace::trace(m, CLS_NORM_SYM.get(), || {
             m!(
                 "skipping `",
-                lean_calls::lean::message::of_name(key),
+                slean_data::vocab::message::message_of_name(key),
                 "`, not a global declaration"
             )
         })?;
@@ -79,11 +78,11 @@ fn add_norm_sym_theorem(m: &mut MetaM<'_>, thms: Theorems, thm: &SimpTheorem) ->
             Ok(slean_sym::simp::theorems::theorems_insert(thms, t))
         },
         |m, ex| {
-            let msg = lean_calls::lean::exception::to_message_data(ex.clone());
+            let msg = slean_env::exception::to_message_data(ex.clone());
             slean_core::rt::trace::trace(m, CLS_NORM_SYM.get(), || {
                 m!(
                     "skipping `",
-                    lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                     "`: ",
                     msg
                 )
@@ -171,11 +170,14 @@ pub fn mk_norm_sym_theorems(
                 Ok(Some((post, dsimp)))
             },
             |m, ex| {
-                let msg = lean_calls::lean::exception::to_message_data(ex.clone());
+                let msg = slean_env::exception::to_message_data(ex.clone());
                 slean_core::rt::trace::trace(m, CLS_NORM_SYM.get(), || {
                     m!(
                         "skipping unfold `",
-                        lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(
+                            decl_name.clone(),
+                            false
+                        ),
                         "`: ",
                         msg
                     )

@@ -81,12 +81,9 @@ pub fn mk_params(
     config: &Config,
     extensions: LArray<ExtensionState>,
 ) -> Res<Params> {
-    let norm = lean_calls::lean::meta::tactic::grind::simp_util::get_simp_context(m, config)?;
-    let norm_procs = lean_calls::lean::meta::tactic::grind::simp_util::get_simprocs(m)?;
-    let sym_prios =
-        lean_calls::lean::meta::tactic::grind::e_match_theorem::get_global_symbol_priorities(
-            m.inner_mut(),
-        )?;
+    let norm = crate::simp_util::get_simp_context(m, config)?;
+    let norm_procs = crate::simp_util::get_simprocs(m)?;
+    let sym_prios = crate::e_match_theorem::get_global_symbol_priorities(m.inner_mut())?;
     let empty = || PersistentArray::<Obj>::empty().into_obj();
     Ok(Params::mk(
         config.clone(),

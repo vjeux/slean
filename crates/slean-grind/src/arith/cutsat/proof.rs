@@ -1960,7 +1960,7 @@ fn mk_context(
         .map(|x| vd.get(x).cloned().unwrap_or_else(|| default.clone()))
         .collect();
     let var_ids: LArray<Expr> = (0..vars2.len()).map(|i| nat_e(&Nat::small(i))).collect();
-    let h = lean_calls::lean::expr::replace_f_vars(&h, &var_fvars, &var_ids);
+    let h = slean_data::vocab::expr2::replace_fvars(&h, &var_fvars, &var_ids);
     let r = var_rename.clone();
     let h = mk_let_of_map(
         &expr_decls,
@@ -2177,7 +2177,7 @@ pub fn to_context_expr_core(
     ty: &Expr,
 ) -> Res<Expr> {
     let v: Vec<Expr> = vars.iter().cloned().collect();
-    let zero = lean_calls::lean::expr::mk_int_lit(&lean_obj::Int::from_i64(0));
+    let zero = slean_data::vocab::expr3::mk_int_lit(&lean_obj::Int::from_i64(0));
     slean_sym::arith::norm::mk_context(m, ty, &zero, &v)
 }
 
@@ -2194,7 +2194,7 @@ pub fn entry_to_context_expr_core(
 
 /// `getIntRingId?` (`Cutsat/CommRing.lean`): the commutative-ring id of `Int`.
 pub fn get_int_ring_id_q(g: &mut GoalM<'_>) -> Res<LOption<Nat>> {
-    let int = lean_calls::lean::meta::sym::sym_m::get_int_expr(crate::handles::sym(g))?;
+    let int = slean_sym::sym_m::get_int_expr(crate::handles::sym(g))?;
     crate::arith::comm_ring::ring_id::get_comm_ring_id(g, int)
 }
 

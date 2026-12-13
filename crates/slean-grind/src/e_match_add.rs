@@ -86,14 +86,14 @@ fn annotate_eqn_type_conds(
     with_meta_ctx_m(m, &ctx, |m| {
         let inner = lean_calls::lean::expr::instantiate1(&b, &x);
         let r = annotate_eqn_type_conds(m, inner, k)?;
-        lean_calls::lean::meta::basic::mk_forall_f_vars(
+        slean_meta::binding::exports::mk_forall_fvars(
             meta_m(m),
             &LArray::from_vec(vec![x.clone()]),
             r,
             false,
             true,
             true,
-            1,
+            lean_types::lean::expr::BinderInfo::from_repr(1),
         )
     })
 }
@@ -111,7 +111,7 @@ fn annotate_match_eqn_type(m: &mut EMatchM<'_>, prop: Expr, init_app: Expr) -> R
             ExprView::Const { us, .. } => us.clone(),
             _ => List::nil(),
         };
-        let lhs = lean_calls::lean::meta::tactic::grind::match_discr_only::mark_as_simp_match_discrs_only(meta_m(m), lhs)?;
+        let lhs = crate::match_discr_only::entry_mark_as_simp_match_discrs_only(meta_m(m), lhs)?;
         Ok([alpha, lhs, rhs, init_app.clone()]
             .into_iter()
             .fold(Expr::r#const(EQ_MATCH.get().clone(), us), Expr::app))
@@ -132,7 +132,7 @@ fn add_new_instance_go(
     let mut proof = proof;
     let mut prop = prop;
     if config(goal(m)).trace() || config(goal(m)).mark_instances() {
-        let n = lean_calls::lean::meta::tactic::grind::types::get_num_theorem_instances(goal(m))?;
+        let n = crate::goal_limits::get_num_theorem_instances(goal(m))?;
         let unique_id = Name::num(GRIND_INST.get().clone(), n);
         proof = crate::e_match::mark_theorem_instance_proof(proof, unique_id.clone());
         let thm2 = thm.clone();
@@ -147,14 +147,11 @@ fn add_new_instance_go(
         });
     }
     let key = crate::theorems::key(thm.origin());
-    if lean_calls::lean::meta::tactic::grind::types::is_match_eq_like_decl_name(
-        core(goal(m)),
-        key.clone(),
-    )? {
+    if crate::types_misc2::is_match_eq_like_decl_name(core(goal(m)), key.clone())? {
         let init_app = m.ctx().init_app().clone();
         prop = annotate_match_eqn_type(m, prop, init_app)?;
         proof = crate::meta_calls::mk_expected_prop_hint(proof, prop.clone());
-    } else if lean_calls::lean::meta::eqns::is_eqn_thm(core(goal(m)), &key)? {
+    } else if slean_meta::eqns::exports::is_eqn_thm(core(goal(m)), &key)? {
         let mut k = |_: &mut EMatchM<'_>, p: Expr| -> Res<Expr> { Ok(p) };
         prop = annotate_eqn_type_conds(m, prop, &mut k)?;
         proof = crate::meta_calls::mk_expected_prop_hint(proof, prop.clone());
@@ -204,7 +201,11 @@ pub fn add_new_instance(
         lean_calls::lean::meta::tactic::grind::types::PROOFS.get(),
     );
     if slean_core::rt::options::get_bool(&opts, &pname, pdef) {
-        lean_calls::lean::meta::check::meta_check(meta_m(m), proof.clone(), 0)?;
+        slean_meta::check::exports::check(
+            meta_m(m),
+            proof.clone(),
+            lean_types::init::meta_types::TransparencyMode::from_repr(0),
+        )?;
     }
     let prop = crate::meta_calls::infer_type(meta_m(m), proof.clone())?;
     let sources_list = phash_set_to_list(sources);
@@ -213,7 +214,7 @@ pub fn add_new_instance(
         let pps = assign_unassigned_level_mvars(goal(m), us, proof, prop.clone())?;
         if pps.is_empty() {
             let o = crate::theorems::pp(thm.origin().clone());
-            lean_calls::lean::meta::sym::sym_m::report_dbg_issue(
+            slean_sym::sym_m::report_dbg_issue(
                 sym(goal(m)),
                 m!(
                     "failed to instantiate `",
@@ -341,7 +342,7 @@ pub fn get_unassigned_level_mvars(
     Ok(us
         .into_iter()
         .filter(|u| {
-            let d = lean_calls::lean::metavar_context::get_level_decl(&mctx, u.clone());
+            let d = slean_data::vocab::metavar_context::get_level_decl(&mctx, u.clone());
             d.depth() >= mctx.level_assign_depth()
         })
         .collect())

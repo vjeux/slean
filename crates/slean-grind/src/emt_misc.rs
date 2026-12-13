@@ -46,7 +46,7 @@ pub fn ematch_theorem_get_proof_with_fresh_mvar_levels(
             if info.level_params().is_nil() {
                 return Ok(proof);
             }
-            return lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(
+            return slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
                 m,
                 decl_name.clone(),
             );
@@ -57,10 +57,10 @@ pub fn ematch_theorem_get_proof_with_fresh_mvar_levels(
     }
     let mut lvls = Vec::with_capacity(us.len());
     for _ in us.iter() {
-        lvls.push(lean_calls::lean::meta::basic::mk_fresh_level_m_var(m)?);
+        lvls.push(slean_meta::meta_basic::exports::mk_fresh_level_mvar(m)?);
     }
     Ok(
-        lean_calls::lean::util::instantiate_level_params::instantiate_level_params_array(
+        slean_meta::level_params::exports::instantiate_level_params_array(
             &proof,
             us.clone(),
             LArray::from_vec(lvls),
@@ -88,7 +88,7 @@ fn pp_arg(arg: &Expr) -> MessageData {
     if is_atomic_pattern(arg) {
         pp_pattern(arg)
     } else {
-        lean_calls::lean::message::paren(pp_pattern(arg))
+        slean_data::vocab::message::message_paren(pp_pattern(arg))
     }
 }
 
@@ -181,7 +181,7 @@ pub fn ematch_theorems_contains_with_same_patterns(
     find_thms(s, origin).iter().any(|thm| {
         list_eq(thm.patterns(), patterns, |a, b| a == b)
             && list_eq(thm.cnstrs(), cnstrs, |a, b| {
-                lean_calls::lean::meta::tactic::grind::extension::inst_b_eq_e_match_theorem_constraint_beq(a, b)
+                crate::derived::lean_meta_grind_inst_beq_ematch_theorem_constraint_beq(a, b)
             })
     })
 }
@@ -353,7 +353,7 @@ pub fn ematch_theorems_erase_decl(
     let back = |t: Theorems<lean_obj::Obj>| Theorems::from_obj(t.into_obj());
     let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
     if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
-        let eqns = lean_calls::lean::meta::eqns::get_eqns_for_q(m, decl_name.clone())?;
+        let eqns = slean_meta::eqns::exports::get_eqns_for_q(m, decl_name.clone())?;
         let Some(eqns) = eqns.get().cloned() else {
             return lean_calls::lean::meta::tactic::grind::extension::throw_not_marked_with_grind_attribute(m.inner_mut(), decl_name.clone());
         };

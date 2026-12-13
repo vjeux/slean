@@ -264,7 +264,7 @@ pub fn propagate_char_to_nat_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     };
     let n = share_common(
         sym(g),
-        lean_calls::lean::expr::mk_nat_lit(Nat::small(v.get() as usize)),
+        slean_data::vocab::expr::mk_nat_lit(Nat::small(v.get() as usize)),
     )?;
     let fun = konst(CHAR_TO_NAT.get(), vec![]);
     let pxc = crate::proof::mk_eq_proof(g, x, c.clone())?;

@@ -67,7 +67,7 @@ pub fn trace(
 
 /// `reportIssue! msg` (`Sym.reportIssueIfVerbose`).
 pub fn report_issue(g: &mut GoalM<'_>, msg: lean_types::lean::message::MessageData) -> Res<()> {
-    lean_calls::lean::meta::sym::sym_m::report_issue_if_verbose(sym(g), msg).map(|_| ())
+    slean_sym::sym_m::report_issue_if_verbose(sym(g), msg).map(|_| ())
 }
 
 /// `instantiateMVars e` in `MetaM` (Lean/MetavarContext.lean), the metavariable context updated.
@@ -79,7 +79,7 @@ pub fn instantiate_mvars(
         return e;
     }
     let mctx = m.with_state(|st| st.mctx().clone());
-    let r = lean_calls::lean::metavar_context::instantiate_m_vars_core(mctx, e);
+    let r = slean_data::vocab::metavar_context::instantiate::instantiate_mvars_core(mctx, e);
     let (e, mctx) = (r.fst().clone(), r.snd().clone());
     m.state().update(|st| st.with_mctx(mctx));
     e
@@ -143,7 +143,7 @@ pub fn get_enode(
     e: lean_types::lean::expr::Expr,
 ) -> Res<lean_types::lean::meta::tactic::grind::types::ENode> {
     let goal = get_goal(g);
-    lean_calls::lean::meta::tactic::grind::types::goal_get_e_node(meta(g), &goal, e)
+    crate::goal_types::goal_get_enode(meta(g), &goal, e)
 }
 
 /// `trace_goal[cls] msg`: `updateLastTag` before the trace when `cls` is enabled.
@@ -155,7 +155,7 @@ pub fn trace_goal(
     if !is_tracing_enabled(g, cls) {
         return Ok(());
     }
-    lean_calls::lean::meta::tactic::grind::types::update_last_tag(g)?;
+    crate::goal_limits::update_last_tag(g)?;
     trace(g, cls, msg)
 }
 
@@ -170,7 +170,7 @@ pub fn with_new_mctx_depth<R>(
         meta(g).with_state(|s| (s.mctx().clone(), s.postponed().clone()));
     meta(g).state().update(|s| {
         let m = s.mctx().clone();
-        s.with_mctx(lean_calls::lean::metavar_context::inc_depth(
+        s.with_mctx(slean_data::vocab::metavar_context::inc_depth(
             m,
             allow_level_assignments,
         ))

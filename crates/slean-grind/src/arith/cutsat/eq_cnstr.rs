@@ -1160,7 +1160,9 @@ fn internalize_int(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     trace(g, CLS_INTERNALIZE.get(), |g| {
         let pp = poly_pp(g, p.clone())?;
         Ok(m!(
-            lean_calls::lean::message::aquote(lean_calls::lean::message::of_expr(e.clone())),
+            slean_data::vocab::message_format::aquote(
+                slean_data::vocab::message_format::of_expr_port(e.clone())
+            ),
             ":= ",
             pp
         ))

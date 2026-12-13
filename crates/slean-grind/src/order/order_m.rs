@@ -288,7 +288,7 @@ pub fn has_lt(m: &mut OrderM<'_>) -> Res<bool> {
 /// `isInt`: the structure's type is (pointer-equal to) `Int`.
 pub fn is_int(m: &mut OrderM<'_>) -> Res<bool> {
     let o = get_order(m)?;
-    let int = lean_calls::lean::meta::sym::sym_m::get_int_expr(sym(m.inner_mut()))?;
+    let int = slean_sym::sym_m::get_int_expr(sym(m.inner_mut()))?;
     Ok(o.r#type().ptr_eq(&int))
 }
 

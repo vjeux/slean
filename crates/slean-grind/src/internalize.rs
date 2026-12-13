@@ -209,7 +209,7 @@ pub fn update_app_map(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             },
         )
     });
-    lean_calls::lean::meta::tactic::grind::types::save_app_of(grind(g), key)?;
+    crate::types_misc2::entry_save_app_of(grind(g), key)?;
     Ok(())
 }
 
@@ -224,10 +224,7 @@ pub fn check_and_add_split_candidate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     match e.view() {
         ExprView::App { .. } => {
             let cfg = config(g);
-            if cfg.split_ite()
-                && (lean_calls::lean::meta::tactic::grind::util::is_ite(&e)
-                    || lean_calls::lean::meta::tactic::grind::util::is_d_ite(&e))
-            {
+            if cfg.split_ite() && (crate::util::is_ite(&e) || crate::util::is_dite(&e)) {
                 return add_default_split_candidate(g, e);
             }
             if crate::core::is_morally_iff(&e) {
@@ -236,7 +233,7 @@ pub fn check_and_add_split_candidate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             if cfg.split_match() {
                 let env = slean_core::rt::core_m::CoreOps::env(core(g));
                 if lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core(env, &e) {
-                    let r = lean_calls::lean::meta::whnf::reduce_matcher_q(meta(g), &e)?;
+                    let r = slean_meta::whnf::exports::reduce_matcher_q(meta(g), &e)?;
                     if matches!(r.view(), ReduceMatcherResultView::Reduced { .. }) {
                         return Ok(());
                     }
@@ -375,7 +372,7 @@ pub fn mk_enode_prime(g: &mut GoalM<'_>, e: Expr, generation: &Nat, fun_cc: bool
 
 /// `tryEta e generation` (private): `e` equated with its eta-reduced form.
 pub fn try_eta(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<()> {
-    let e2 = lean_calls::lean::expr::eta(e.clone());
+    let e2 = slean_data::vocab::expr3::eta(e.clone());
     if lean_glue::instances::lean_expr_eqv(e.obj(), e2.obj()) {
         return Ok(());
     }
@@ -904,7 +901,7 @@ fn internalize_go(
             add_congr_table(g, e.clone())?;
             solvers_internalize(g, e.clone(), p())?;
             push_propagate_up(g, e.clone())?;
-            lean_calls::lean::meta::tactic::grind::beta::propagate_beta_for_new_app(g, e.clone())?;
+            crate::beta::propagate_beta_for_new_app(g, e.clone())?;
             crate::propagate_inj::mk_inj_eq(g, e.clone())?;
             Ok(())
         }
@@ -1204,10 +1201,7 @@ pub fn use_fun_congr_at_decl(m: &mut GrindM<'_>, decl_name: Name) -> Res<bool> {
     }
     let env =
         slean_core::rt::core_m::CoreOps::env(m.inner_mut().inner_mut().inner_mut().inner_mut());
-    if lean_calls::lean::reducibility_attrs::is_instance_reducible_core(
-        env.clone(),
-        decl_name.clone(),
-    ) {
+    if slean_env::reducibility_attrs::is_instance_reducible_core(env.clone(), decl_name.clone()) {
         return Ok(false);
     }
     let Some(proj_info) = lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(

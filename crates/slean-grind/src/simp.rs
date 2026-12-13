@@ -68,7 +68,7 @@ pub fn preprocess_impl(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
     let e2 = crate::mark_nested_subsingletons::mark_nested_subsingletons(grind(g), e2)?;
     let e2 = crate::util::erase_irrelevant_mdata(core(g), e2)?;
     let e2 = crate::util::fold_projs(meta(g), e2)?;
-    let e2 = lean_calls::lean::meta::sym::util::normalize_levels(core(g), e2)?;
+    let e2 = slean_sym::util::entry_normalize_levels(core(g), e2)?;
     let r2 = crate::match_discr_only::erase_simp_match_discrs_only(meta(g), e2)?;
     let r = result_mk_eq_trans(meta(g), r, r2.clone())?;
     let e2 = r2.expr().clone();
@@ -126,7 +126,7 @@ pub fn preprocess_light(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let e = crate::mark_nested_subsingletons::mark_nested_subsingletons(grind(g), e)?;
     let e = crate::util::erase_irrelevant_mdata(core(g), e)?;
     let e = crate::util::fold_projs(meta(g), e)?;
-    let e = lean_calls::lean::meta::sym::util::normalize_levels(core(g), e)?;
+    let e = slean_sym::util::entry_normalize_levels(core(g), e)?;
     let e = lean_calls::lean::meta::sym::canon::sym_canon(sym(g), e)?;
     share_common(sym(g), e)
 }

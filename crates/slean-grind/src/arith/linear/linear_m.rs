@@ -356,10 +356,7 @@ pub fn reset_assignment_from(m: &mut LinearM<'_>, x: &Nat) -> Res<()> {
     let n = x.clone();
     modify_struct_with(m, move |s| {
         // `shrink` (Arith/Util.lean): popped down to `x` values.
-        let a = lean_calls::lean::meta::tactic::grind::arith::util::shrink(
-            assignment(&s).clone().into_obj(),
-            &n,
-        );
+        let a = crate::arith::util::shrink(assignment(&s).clone().into_obj(), &n);
         s.with_assignment(a)
     });
     Ok(())

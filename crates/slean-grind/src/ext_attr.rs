@@ -25,14 +25,14 @@ pub fn validate_ext_attr(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
         return Ok(());
     }
     let env = m.env().clone();
-    if lean_calls::lean::structure::is_structure(env, decl_name.clone()) {
+    if slean_env::structure::is_structure(env, decl_name.clone()) {
         return Ok(());
     }
     throw_core(
         m,
         slean_core::m!(
             "invalid `[grind ext]`, `",
-            lean_calls::lean::message::of_const_name(decl_name, false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name, false),
             "` is neither tagged with `[ext]` nor is a structure"
         ),
     )
@@ -48,7 +48,7 @@ pub fn ext_theorems_erase_decl(m: &mut CoreM<'_>, s: Obj, decl_name: Name) -> Re
             m,
             slean_core::m!(
                 "`",
-                lean_calls::lean::message::of_const_name(decl_name, false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name, false),
                 "` is not marked with the `[grind ext]` attribute"
             ),
         )

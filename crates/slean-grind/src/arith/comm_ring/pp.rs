@@ -133,7 +133,7 @@ fn get_state_core(m: &mut MetaM<'_>, goal: &Goal) -> Res<State> {
         .clone();
     lean_calls::lean::meta::tactic::grind::types::get_state_core_impl::<State>(&ext, goal).map_err(
         |err| {
-            let msg = lean_calls::lean::message::string_to_message_data(
+            let msg = slean_data::vocab::message_format::string_to_message_data_port(
                 lean_calls::init::system::io_error::to_string(err),
             );
             Exception::error(m.inner().ref_(), msg)
@@ -160,10 +160,7 @@ pub fn pp_q(
                 ),
             );
         };
-        let state = lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::get_ring(
-            &s,
-            &Nat::small(i),
-        );
+        let state = crate::arith::comm_ring::types::state_get_ring(&s, &Nat::small(i));
         let (msg, _) = pp_ring_q(m, ring_info(ring, state))?;
         if let Some(msg) = msg {
             msgs.push(msg);
@@ -222,7 +219,7 @@ pub fn entry_push(
 fn to_trace_elem(e: lean_types::lean::expr::Expr, cls: &Name) -> MessageData {
     MessageData::trace(
         trace_data(cls),
-        lean_calls::lean::message::of_expr(e),
+        slean_data::vocab::message_format::of_expr_port(e),
         LArray::new(),
     )
 }
@@ -246,7 +243,7 @@ impl<'b, 'a> slean_sym::arith::monad::ArithM<'a> for PpArith<'b, 'a> {
         &mut self,
         ty: lean_types::lean::expr::Expr,
     ) -> Res<Option<lean_types::lean::expr::Expr>> {
-        let r = lean_calls::lean::meta::synth_instance::synth_instance_q(
+        let r = slean_meta::synth_instance::exports::synth_instance_q(
             self.meta,
             ty,
             lean_types::Option::none(),

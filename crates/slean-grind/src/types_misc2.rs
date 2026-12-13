@@ -179,10 +179,7 @@ pub fn get_ematch_theorem_num_instances(m: &mut GrindM<'_>, thm: &EMatchTheorem)
 
 /// `isMatchEqLikeDeclName declName`.
 pub fn is_match_eq_like_decl_name(m: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
-    if lean_calls::lean::meta::tactic::grind::e_match_theorem::is_match_congr_eq_decl_name(
-        m,
-        decl_name.clone(),
-    )? {
+    if crate::emt_misc::entry_is_match_congr_eq_decl_name(m, decl_name.clone())? {
         return Ok(true);
     }
     let env = slean_core::rt::core_m::CoreOps::env(m);

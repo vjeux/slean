@@ -82,7 +82,7 @@ fn counters_to_message_data(header: &str, cls: &Name, mut data: Vec<(Name, Nat)>
         &mut data,
         &|(d1, c1): &(Name, Nat), (d2, c2): &(Name, Nat)| {
             if c1 == c2 {
-                lean_calls::lean::data::name::lt(d1, d2)
+                slean_data::data::name::lt(d1, d2)
             } else {
                 c1 > c2
             }
@@ -92,7 +92,7 @@ fn counters_to_message_data(header: &str, cls: &Name, mut data: Vec<(Name, Nat)>
         .into_iter()
         .map(|(n, c)| {
             let msg = m!(
-                lean_calls::lean::message::of_const_name(n, false),
+                slean_data::vocab::message_format::of_const_name_port(n, false),
                 " ↦ ",
                 of_text(&c.to_string())
             );
@@ -251,7 +251,7 @@ pub fn result_to_message_data(m: &mut MetaM<'_>, result: &GrindResult) -> Res<Me
             msgs.push(msg);
         }
     }
-    Ok(lean_calls::lean::message::join_sep(
+    Ok(slean_data::vocab::message::message_join_sep(
         List::from_vec(msgs),
         m!("\n"),
     ))

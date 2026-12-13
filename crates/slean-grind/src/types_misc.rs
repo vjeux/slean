@@ -36,7 +36,7 @@ pub fn is_interpreted(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
     if expr_is_true(&e) || expr_is_false(&e) {
         return Ok(true);
     }
-    lean_calls::lean::meta::lit_values::is_lit_value(m, e)
+    slean_meta::lit_values::exports::is_lit_value(m, e)
 }
 
 /// `ENode.isRoot n`.
@@ -115,7 +115,7 @@ pub fn mvar_id_assign_false_proof(
             );
             slean_meta::imports::mvar_id_assign(m, mvar_id, hint)
         } else {
-            let v = lean_calls::lean::meta::app_builder::mk_false_elim(m, target, false_proof)?;
+            let v = slean_meta::app_builder::exports::mk_false_elim(m, target, false_proof)?;
             slean_meta::imports::mvar_id_assign(m, mvar_id, v)
         }
     })
@@ -259,7 +259,7 @@ pub fn mk_hcongr_with_arity(
         let mut mm = meta_m.rebind(&ctx2);
         let mut r = None;
         if let ExprView::Const { decl_name, us } = f.view() {
-            r = lean_calls::lean::meta::congr_theorems::mk_h_congr_with_arity_for_const_q(
+            r = slean_meta::congr_theorems::exports::mk_h_congr_with_arity_for_const_q(
                 &mut mm,
                 decl_name.clone(),
                 us.clone(),
@@ -270,7 +270,7 @@ pub fn mk_hcongr_with_arity(
         }
         match r {
             Some(r) => r,
-            None => lean_calls::lean::meta::congr_theorems::mk_h_congr_with_arity(
+            None => slean_meta::congr_theorems::exports::mk_hcongr_with_arity(
                 &mut mm,
                 f.clone(),
                 num_args.clone(),
@@ -376,7 +376,9 @@ pub fn entry_goal_admit(
 pub(crate) fn expr_is_true(e: &Expr) -> bool {
     match e.view() {
         ExprView::Const { decl_name, .. } => decl_name == TRUE.get(),
-        ExprView::App { .. } | ExprView::Mdata { .. } => lean_calls::lean::expr::is_true(e.clone()),
+        ExprView::App { .. } | ExprView::Mdata { .. } => {
+            slean_data::vocab::expr2::is_true(e.clone())
+        }
         _ => false,
     }
 }
@@ -386,7 +388,7 @@ pub(crate) fn expr_is_false(e: &Expr) -> bool {
     match e.view() {
         ExprView::Const { decl_name, .. } => decl_name == FALSE.get(),
         ExprView::App { .. } | ExprView::Mdata { .. } => {
-            lean_calls::lean::expr::is_false(e.clone())
+            slean_data::vocab::expr2::is_false(e.clone())
         }
         _ => false,
     }

@@ -266,16 +266,16 @@ pub fn check_proofs(g: &mut GoalM<'_>) -> Res<()> {
                 if a.ptr_eq(b) {
                     continue;
                 }
-                let p = lean_calls::lean::meta::tactic::grind::types::mk_eq_h_eq_proof(
-                    g,
-                    a.clone(),
-                    b.clone(),
-                )?;
+                let p = crate::goal_types::mk_eq_heq_proof(g, a.clone(), b.clone())?;
                 {
                     let (a2, b2) = (a.clone(), b.clone());
                     trace_goal(g, CLS_DEBUG_PROOFS.get(), |_| Ok(m!(a2, " = ", b2)))?;
                 }
-                lean_calls::lean::meta::check::meta_check(meta(g), p.clone(), 0)?;
+                slean_meta::check::exports::check(
+                    meta(g),
+                    p.clone(),
+                    lean_types::init::meta_types::TransparencyMode::from_repr(0),
+                )?;
                 if crate::handles::is_tracing_enabled(g, CLS_DEBUG_PROOFS.get()) {
                     let t = crate::meta_calls::infer_type(meta(g), p.clone())?;
                     trace_goal(g, CLS_DEBUG_PROOFS.get(), |_| Ok(m!("checked: ", t)))?;

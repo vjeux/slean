@@ -464,10 +464,9 @@ pub fn process_offset(
         let n = get_enode(goal(m), &curr)?;
         if *n.generation() < max_generation {
             let sym = crate::handles::sym(goal(m));
-            if let Some(ok) =
-                lean_calls::lean::meta::sym::arith::eval_num::is_offset_q(sym, curr.clone())?
-                    .get()
-                    .cloned()
+            if let Some(ok) = slean_sym::arith::eval_num::entry_is_offset_q(sym, curr.clone())?
+                .get()
+                .cloned()
             {
                 let (e_arg, k2) = (ok.fst().clone(), ok.snd().clone());
                 if let Some(c1) = assign_gen_info_q(goal(m), gen_info, c.clone(), e)?
@@ -486,9 +485,9 @@ pub fn process_offset(
                             push_choice(m, choice_update_gen(c2, n.generation()))?;
                         }
                     } else {
-                        let e2 = lean_calls::lean::expr::mk_nat_add(
+                        let e2 = slean_data::vocab::expr3::mk_nat_add(
                             e_arg,
-                            lean_calls::lean::expr::mk_nat_lit(k2.sub(k)),
+                            slean_data::vocab::expr::mk_nat_lit(k2.sub(k)),
                         );
                         let e2 = lean_calls::lean::meta::sym::canon::sym_canon(
                             crate::handles::sym(goal(m)),
@@ -509,7 +508,7 @@ pub fn process_offset(
                         }
                     }
                 }
-            } else if let Some(k2) = lean_calls::lean::meta::sym::arith::eval_num::eval_nat_q(
+            } else if let Some(k2) = slean_sym::arith::eval_num::entry_eval_nat_q(
                 crate::handles::sym(goal(m)),
                 curr.clone(),
             )?
@@ -520,7 +519,7 @@ pub fn process_offset(
                     .cloned()
                 && k2 >= *k
             {
-                let e2 = lean_calls::lean::expr::mk_nat_lit(k2.sub(k));
+                let e2 = slean_data::vocab::expr::mk_nat_lit(k2.sub(k));
                 let e2 = lean_calls::lean::meta::sym::canon::sym_canon(
                     crate::handles::sym(goal(m)),
                     e2,
@@ -719,7 +718,7 @@ pub fn match_eq_bwd_pat(m: &mut EMatchM<'_>, p: &Expr) -> Res<()> {
     let assignment = replicate_unassigned(&num_params);
     let use_mt = ctx(m).use_mt();
     let gmt = goal(m).with_state(|goal| goal.to_goal_state().ematch().gmt().clone());
-    let false_e = lean_calls::lean::meta::sym::sym_m::get_false_expr(crate::handles::sym(goal(m)))?;
+    let false_e = slean_sym::sym_m::get_false_expr(crate::handles::sym(goal(m)))?;
     let mut curr = false_e.clone();
     loop {
         if check_max_instances_exceeded(goal(m))? {
@@ -845,7 +844,7 @@ pub fn ematch_theorems(m: &mut EMatchM<'_>, thms: &lean_obj::Obj) -> Res<()> {
 pub fn mark_theorem_instance_proof(proof: Expr, unique_id: Name) -> Expr {
     use lean_types::lean::data::kv_map::{DataValue, DataValueApi, KVMap, KVMapApi};
     let empty = KVMap::mk(lean_types::List::nil());
-    let d = lean_calls::lean::data::kv_map::insert(
+    let d = slean_data::data::kv_map::insert(
         empty,
         THM_INSTANCE_KEY.get().clone(),
         DataValue::of_name(unique_id),
@@ -858,7 +857,7 @@ pub fn is_theorem_instance_proof_q(proof: &Expr) -> LOption<Name> {
     let ExprView::Mdata { data_0: data, .. } = proof.view() else {
         return LOption::none();
     };
-    match lean_calls::lean::data::kv_map::find(data, THM_INSTANCE_KEY.get()).get() {
+    match slean_data::data::kv_map::find(data, THM_INSTANCE_KEY.get()).get() {
         Some(v) => match v.view() {
             lean_types::lean::data::kv_map::DataValueView::OfName { v } => LOption::some(v.clone()),
             _ => LOption::none(),

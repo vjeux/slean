@@ -43,7 +43,7 @@ pub fn register_builtin_propagator_core(
     up: bool,
     proc_: Obj,
 ) -> Result<(), IoError> {
-    if !lean_calls::lean::importing_flag::initializing() {
+    if !slean_data::util::importing_flag::initializing() {
         return Err(IoError::user_error(LString::new(
             "invalid builtin `grind` propagator declaration, it can only be registered during initialization",
         )));
@@ -121,8 +121,8 @@ fn resolve_global_const_no_overload(
                     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
                     use slean_core::rt::core_m::CoreOps as _;
                     let ctx = m.inner().ctx().clone();
-                    let opts = lean_calls::lean::core_m::checked_options(&ctx);
-                    let cs = lean_calls::lean::resolve_name::resolve_name_resolve_global_name(
+                    let opts = slean_env::core_m_ops::checked_options(&ctx);
+                    let cs = slean_env::resolve_name::resolve_global_name(
                         m.inner().env(),
                         &opts,
                         ctx.to_cold().curr_namespace().clone(),
@@ -182,7 +182,9 @@ fn resolve_global_const_no_overload(
     throw_error_at(
         m,
         id,
-        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(&msg)),
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
+            &msg,
+        )),
     )
 }
 
@@ -214,12 +216,12 @@ pub fn add_builtin(c: &mut CoreM<'_>, propagator_name: Name, stx: &Syntax) -> Re
             let nil = || lean_types::List::nil();
             let f = lean_calls::lean::expr::mk_const(add_decl_name.clone(), nil());
             let args = LArray::from_vec(vec![
-                lean_calls::lean::to_expr::name_to_expr_aux(decl_name),
+                slean_data::vocab::to_expr::name_to_expr_aux(decl_name),
                 lean_calls::lean::expr::mk_const(propagator_name.clone(), nil()),
             ]);
-            let val: Expr = lean_calls::lean::expr::mk_app_n(f, &args);
+            let val: Expr = slean_data::vocab::expr::mk_app_n(f, &args);
             let core = m.inner_mut();
-            let init_decl_name = lean_calls::lean::core_m::mk_fresh_user_name(
+            let init_decl_name = slean_env::core_m_ops::mk_fresh_user_name(
                 core,
                 lean_calls::init::prelude::name_append(
                     propagator_name.clone(),
@@ -274,9 +276,9 @@ pub fn propagator_attr_erase(
     c: &mut CoreM<'_>,
     _decl: &lean_obj::Obj,
 ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
-    let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-        "Not implemented yet, [-builtin_simproc]",
-    ));
+    let msg = slean_data::vocab::message_format::string_to_message_data_port(
+        lean_obj::LString::new("Not implemented yet, [-builtin_simproc]"),
+    );
     slean_core::rt::monad_env::throw_error(c, msg)
 }
 

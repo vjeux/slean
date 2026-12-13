@@ -41,8 +41,7 @@ pub(crate) fn goal_canon_expr(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
 
 /// `synthInstance? e` in the solver monads: `Grind.synthInstance? e` (`Sym.synthInstance?`).
 pub(crate) fn goal_synth_instance_q(g: &mut GoalM<'_>, ty: Expr) -> Res<Option<Expr>> {
-    let r =
-        lean_calls::lean::meta::sym::synth_instance::synth_instance_q(crate::handles::sym(g), ty)?;
+    let r = slean_sym::synth_instance::synth_instance_q(crate::handles::sym(g), ty)?;
     Ok(r.get().cloned())
 }
 

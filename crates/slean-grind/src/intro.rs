@@ -149,14 +149,14 @@ fn mk_clean_name(g: &mut GoalM<'_>, name: Name, ty: &Expr) -> Res<Name> {
     } else if lean_calls::init::prelude::has_macro_scopes(&name) {
         let name2 = lean_calls::init::prelude::erase_macro_scopes(&name);
         if (&name2 == X.get() || &name2 == A.get()) && is_prop(g, ty)? {
-            return lean_calls::lean::core_m::mk_fresh_user_name(
+            return slean_env::core_m_ops::mk_fresh_user_name(
                 crate::handles::core(g),
                 H.get().clone(),
             );
         }
         Ok(name)
     } else {
-        lean_calls::lean::core_m::mk_fresh_user_name(crate::handles::core(g), name)
+        slean_env::core_m_ops::mk_fresh_user_name(crate::handles::core(g), name)
     }
 }
 
@@ -254,8 +254,15 @@ fn close_with_lambda(
     let (mid, mn, fv) = (mvar_id.clone(), mvar_new.clone(), fvar.clone());
     meta(g).with_mvar_context(&new_id, move |mm| {
         let xs = lean_obj::LArray::from_vec(vec![fv]);
-        let h = lean_calls::lean::meta::basic::mk_lambda_f_vars(
-            mm, &xs, mn, false, true, false, true, 1,
+        let h = slean_meta::binding::exports::mk_lambda_fvars(
+            mm,
+            &xs,
+            mn,
+            false,
+            true,
+            false,
+            true,
+            lean_types::lean::expr::BinderInfo::from_repr(1),
         )?;
         slean_meta::imports::mvar_id_assign(mm, mid, mk(h))
     })?;
@@ -308,7 +315,7 @@ fn intro_next_step(
             let mut insts: Vec<lean_types::lean::metavar_context::LocalInstance> =
                 meta(g).ctx().local_instances().iter().cloned().collect();
             if let Some(class_name) =
-                lean_calls::lean::meta::basic::is_class_q(meta(g), r.expr().clone())?.get()
+                slean_meta::basic_misc::exports::is_class_q(meta(g), r.expr().clone())?.get()
             {
                 use lean_types::lean::metavar_context::LocalInstanceApi;
                 insts.push(lean_types::lean::metavar_context::LocalInstance::mk(
@@ -318,12 +325,12 @@ fn intro_next_step(
             }
             let insts = lean_obj::LArray::from_vec(insts);
             let fresh = |g: &mut GoalM<'_>, ty: Expr| {
-                lean_calls::lean::meta::basic::mk_fresh_expr_m_var_at(
+                slean_meta::meta_basic::exports::mk_fresh_expr_mvar_at(
                     meta(g),
                     lctx.clone(),
                     insts.clone(),
                     ty,
-                    2,
+                    lean_types::lean::metavar_context::MetavarKind::from_repr(2),
                     tag.clone(),
                     Nat::small(0),
                 )
@@ -375,11 +382,8 @@ fn intro_next_step(
         }
         ExprView::LetE { .. } => {
             if config(g).zeta_delta() {
-                let target_new = lean_calls::lean::meta::whnf::expand_let(
-                    &target,
-                    lean_obj::LArray::new(),
-                    true,
-                );
+                let target_new =
+                    slean_meta::whnf::exports::expand_let(&target, lean_obj::LArray::new(), true);
                 let mvar_id = get_goal(g).mvar_id().clone();
                 let mid = mvar_id.clone();
                 let new = meta(g).with_mvar_context(&mvar_id, move |mm| {
@@ -402,7 +406,7 @@ fn intro_next_step(
             let ctx = meta(g).with_mvar_context(&mvar_id, |mm| Ok(mm.ctx().clone()))?;
             crate::handles::with_meta_ctx(g, &ctx, |g| {
                 let decl =
-                    lean_calls::lean::meta::basic::f_var_id_get_decl(meta(g), fvar_id.clone())?;
+                    slean_meta::meta_basic::exports::fvar_id_get_decl(meta(g), fvar_id.clone())?;
                 let ty = lean_calls::lean::local_context::r_type(&decl);
                 if is_prop(g, &ty)? {
                     let n = mk_clean_name(g, H.get().clone(), &ty)?;
@@ -416,8 +420,10 @@ fn intro_next_step(
                     )?;
                     Ok(Next::Done(IR::new_dep_hyp(set_mvar_id(g, new_id))))
                 } else {
-                    let decl =
-                        lean_calls::lean::meta::basic::f_var_id_get_decl(meta(g), fvar_id.clone())?;
+                    let decl = slean_meta::meta_basic::exports::fvar_id_get_decl(
+                        meta(g),
+                        fvar_id.clone(),
+                    )?;
                     let v = lean_calls::lean::local_context::value(&decl, false);
                     let r = preprocess_hypothesis(g, v)?;
                     let x = lean_calls::lean::meta::sym::sym_m::share_common(
@@ -585,7 +591,8 @@ fn apply_cases_q(
         ActionResult, ActionResultView, EMatchStateApi,
     };
     with_goal_context(m, &goal.clone(), |m| {
-        let fty = lean_calls::lean::meta::basic::get_type(grind_meta(m), fvar_id.clone())?;
+        let fty =
+            slean_meta::meta_basic::exports::fvar_id_get_type(grind_meta(m), fvar_id.clone())?;
         let ty = crate::meta_calls::whnf(grind_meta(m), fty)?;
         if !is_eager_cases_candidate(m, &ty)? {
             return Ok(None);
@@ -602,7 +609,8 @@ fn apply_cases_q(
         {
             let ((), goal) = crate::action::goal_m_run(m, goal, |g| {
                 crate::core::add_hypothesis(g, fvar_id.clone(), generation.clone())?;
-                let t = lean_calls::lean::meta::basic::get_type(meta(g), fvar_id.clone())?;
+                let t =
+                    slean_meta::meta_basic::exports::fvar_id_get_type(meta(g), fvar_id.clone())?;
                 crate::split_info::mark_case_split_as_resolved(g, t)
             })?;
             goal
@@ -663,7 +671,7 @@ pub fn action_intro(
     }
     let target =
         lean_calls::lean::meta::tactic::util::get_type(grind_meta(m), goal.mvar_id().clone())?;
-    if lean_calls::lean::expr::is_false(target) {
+    if slean_data::vocab::expr2::is_false(target) {
         return call_k(m, kna, goal);
     }
     let r = intro_next(m, goal, generation)?;
@@ -680,11 +688,8 @@ pub fn action_intro(
                 ExprView::ForallE { .. } | ExprView::LetE { .. }
             ) {
                 call_k(m, kp, goal)
-            } else if let Some(id) = lean_calls::lean::meta::tactic::grind::util::by_contra_q(
-                grind_meta(m),
-                goal.mvar_id().clone(),
-            )?
-            .get()
+            } else if let Some(id) =
+                crate::util::mvar_id_by_contra_q(grind_meta(m), goal.mvar_id().clone())?.get()
             {
                 let id = id.clone();
                 call_k(m, kp, goal.with_mvar_id(id))
@@ -757,7 +762,7 @@ fn assert_at(
 ) -> Res<lean_types::lean::meta::tactic::grind::types::ActionResult> {
     if is_eager_cases_candidate(m, &prop)? {
         let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
-        let n = lean_calls::lean::core_m::mk_fresh_user_name(core, H.get().clone())?;
+        let n = slean_env::core_m_ops::mk_fresh_user_name(core, H.get().clone())?;
         let id = lean_calls::lean::meta::tactic::assert::assert(
             grind_meta(m),
             goal.mvar_id().clone(),

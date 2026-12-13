@@ -594,7 +594,7 @@ pub fn ring_ineq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &RingIneqCnst
                     r,
                     p,
                     rfl_true(),
-                    lean_calls::lean::meta::app_builder::mk_of_eq_true_core(e, t),
+                    slean_meta::app_builder::exports::mk_of_eq_true_core_e(e, t),
                 ],
             ))
         }
@@ -619,7 +619,7 @@ pub fn ring_ineq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &RingIneqCnst
                     r,
                     p,
                     rfl_true(),
-                    lean_calls::lean::meta::app_builder::mk_of_eq_false_core(e, f),
+                    slean_meta::app_builder::exports::mk_of_eq_false_core_e(e, f),
                 ],
             ))
         }
@@ -826,10 +826,10 @@ fn of_nat_rel(
         let g = om.inner_mut();
         let hp = if negated {
             let f = crate::goal_types::mk_eq_false_proof(g, e.clone())?;
-            lean_calls::lean::meta::app_builder::mk_of_eq_false_core(e.clone(), f)
+            slean_meta::app_builder::exports::mk_of_eq_false_core_e(e.clone(), f)
         } else {
             let t = crate::goal_types::mk_eq_true_proof(g, e.clone())?;
-            lean_calls::lean::meta::app_builder::mk_of_eq_true_core(e.clone(), t)
+            slean_meta::app_builder::exports::mk_of_eq_true_core_e(e.clone(), t)
         };
         Ok(app_n(h, &[a, b, a2, b2, ha, hb, hp]))
     })
@@ -899,7 +899,7 @@ fn ineq_core(m: &mut LinearProofM<'_>, c2: &IneqCnstr) -> Res<Expr> {
                     r,
                     p,
                     rfl_true(),
-                    lean_calls::lean::meta::app_builder::mk_of_eq_true_core(e, t),
+                    slean_meta::app_builder::exports::mk_of_eq_true_core_e(e, t),
                 ],
             ))
         }
@@ -924,7 +924,7 @@ fn ineq_core(m: &mut LinearProofM<'_>, c2: &IneqCnstr) -> Res<Expr> {
                     r,
                     p,
                     rfl_true(),
-                    lean_calls::lean::meta::app_builder::mk_of_eq_false_core(e, f),
+                    slean_meta::app_builder::exports::mk_of_eq_false_core_e(e, f),
                 ],
             ))
         }
@@ -1461,7 +1461,7 @@ fn mk_context(m: &mut LinearProofM<'_>, h: Expr) -> Res<Expr> {
         .map(|x| vd.get(x).cloned().unwrap_or_else(|| default.clone()))
         .collect();
     let var_ids: lean_obj::LArray<Expr> = (0..vars2.len()).map(|i| nat_e(&Nat::small(i))).collect();
-    let h = lean_calls::lean::expr::replace_f_vars(&h, &var_fvars, &var_ids);
+    let h = slean_data::vocab::expr2::replace_fvars(&h, &var_fvars, &var_ids);
     let r = var_rename.clone();
     let h = mk_let_of_map(&expr_decls, h, N_E.get(), &cnst0(LIN_EXPR.get()), |e| {
         crate::arith::linear::to_expr::of_lin_expr(vr::expr_rename_vars(
@@ -1567,7 +1567,7 @@ fn mk_ring_context(m: &mut LinearProofM<'_>, h: Expr) -> Res<Expr> {
         .iter()
         .map(|(v, _)| nat_e(&rename(&var_rename, v)))
         .collect();
-    let h = lean_calls::lean::expr::replace_f_vars(&h, &var_fvars, &var_ids);
+    let h = slean_data::vocab::expr2::replace_fvars(&h, &var_fvars, &var_ids);
     let rc = ring_ctx(m);
     let h = lean_calls::lean::expr::r_abstract(&h, &lean_obj::LArray::from_vec(vec![rc]));
     if h.loose_bvar_range() > 0 {
@@ -1735,7 +1735,10 @@ impl DecVarsSink for LeanDecVars {
     }
     fn mark_as_found(&mut self, h: &lean_types::lean::expr::FVarId) {
         use lean_types::lean::meta::tactic::grind::arith::util::StateApi;
-        let found = lean_calls::lean::expr::f_var_id_set_insert(self.0.found().clone(), h.clone());
+        let found = slean_data::vocab::expr_odb::entries::fvar_id_set_insert(
+            self.0.found().clone(),
+            h.clone(),
+        );
         self.0 = self.0.clone().with_found(found);
     }
 }

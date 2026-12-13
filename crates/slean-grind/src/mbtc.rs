@@ -97,7 +97,7 @@ fn is_app_of_arity(e: &Expr, n: &Name, k: usize) -> bool {
 fn mk_key(g: &mut GoalM<'_>, e: &Expr, i: usize) -> Res<Expr> {
     use lean_types::lean::meta::basic::FunInfoApi;
     let (f, mut args) = spine(e);
-    let info = lean_calls::lean::meta::fun_info::get_fun_info(
+    let info = slean_meta::fun_info::exports::get_fun_info_ported(
         meta(g),
         f.clone(),
         lean_types::Option::none(),
@@ -159,7 +159,7 @@ fn is_fn_instance(g: &mut GoalM<'_>, f: &Expr) -> bool {
         return false;
     };
     let env = slean_core::rt::core_m::CoreOps::env(crate::handles::core(g));
-    lean_calls::lean::reducibility_attrs::is_instance_reducible_core(env, decl_name.clone())
+    slean_env::reducibility_attrs::is_instance_reducible_core(env, decl_name.clone())
 }
 
 /// `Array.qsort` (`Init/Data/Array/QSort/Basic.lean`): the same comparisons and swaps.

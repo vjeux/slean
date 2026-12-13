@@ -169,17 +169,10 @@ pub fn add_theorem_instance(
                     Ok(m!(o.clone(), ": ", p.clone()))
                 })?;
             }
-            lean_calls::lean::meta::tactic::grind::types::save_e_match_theorem(
-                grind(g),
-                thm.clone(),
-            )?;
+            crate::types_misc2::entry_save_ematch_theorem(grind(g), thm.clone())?;
             let source = if grind_ctx(g).ematch_diag() {
                 let target = EMatchDiagNode::mk(thm.origin().clone(), proof.clone());
-                lean_calls::lean::meta::tactic::grind::types::save_e_match_diag_info(
-                    grind(g),
-                    sources,
-                    target,
-                )?;
+                crate::types_misc2::save_ematch_diag_info(grind(g), sources, target)?;
                 EMatchDiagSource::ematch(thm.origin().clone(), proof.clone())
             } else {
                 EMatchDiagSource::other()

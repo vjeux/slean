@@ -163,7 +163,7 @@ pub fn invert_trans(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
 /// `isCongrRelevant parent` (private): an application other than a match condition, or an arrow.
 pub fn is_congr_relevant(parent: &Expr) -> bool {
     match parent.view() {
-        ExprView::App { .. } => !lean_calls::lean::meta::tactic::grind::util::is_match_cond(parent),
+        ExprView::App { .. } => !crate::util::is_match_cond(parent),
         ExprView::ForallE { body, .. } => body.loose_bvar_range() == 0,
         _ => false,
     }
@@ -356,7 +356,7 @@ fn check_delayed_thm_insts(g: &mut GoalM<'_>, to_propagate_down: &[Expr]) -> Res
 }
 
 fn pp_ref(g: &mut GoalM<'_>, e: &Expr) -> Res<lean_types::lean::message::MessageData> {
-    lean_calls::lean::meta::tactic::grind::pp::grind_pp_e_node_ref(g, e.clone())
+    crate::pp::pp_enode_ref(g, e.clone())
 }
 
 /// `addEqStep.go`: `lhs`'s class merged into `rhs`'s.
@@ -389,17 +389,17 @@ fn add_eq_go(
             .with_proof_q(LOption::some(proof.clone()))
             .with_flipped(flipped),
     )?;
-    let lams1 = lean_calls::lean::meta::tactic::grind::beta::get_eqc_lambdas(g, lhs_root)?;
-    let lams2 = lean_calls::lean::meta::tactic::grind::beta::get_eqc_lambdas(g, rhs_root)?;
+    let lams1 = crate::beta::get_eqc_lambdas(g, lhs_root)?;
+    let lams2 = crate::beta::get_eqc_lambdas(g, rhs_root)?;
     let fns1 = if lams1.is_empty() {
         LArray::new()
     } else {
-        lean_calls::lean::meta::tactic::grind::beta::get_fn_roots(g, rhs_root.self_().clone())?
+        crate::beta::get_fn_roots(g, rhs_root.self_().clone())?
     };
     let fns2 = if lams2.is_empty() {
         LArray::new()
     } else {
-        lean_calls::lean::meta::tactic::grind::beta::get_fn_roots(g, lhs_root.self_().clone())?
+        crate::beta::get_fn_roots(g, lhs_root.self_().clone())?
     };
     let parents = remove_parents(g, lhs_root.self_())?;
     update_roots(g, lhs, rhs_node.root())?;
@@ -515,18 +515,14 @@ pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq:
         close_goal_with_true_eq_false(g)?;
     }
     if !is_inconsistent(g)? && lhs_root.ctor() && rhs_root.ctor() {
-        lean_calls::lean::meta::tactic::grind::ctor::propagate_ctor(
-            g,
-            lhs_root.self_().clone(),
-            rhs_root.self_().clone(),
-        )?;
+        crate::ctor::propagate_ctor(g, lhs_root.self_().clone(), rhs_root.self_().clone())?;
     }
     if !is_inconsistent(g)? && value_inconsistency {
         close_goal_with_values_eq(g, lhs_root.self_().clone(), rhs_root.self_().clone())?;
     }
     if is_tracing_enabled(g, CLS_DEBUG.get()) {
         let goal = crate::handles::get_goal(g);
-        let st = lean_calls::lean::meta::tactic::grind::pp::pp_state(meta(g), &goal)?;
+        let st = crate::pp::entry_goal_pp_state(meta(g), &goal)?;
         trace_goal(g, CLS_DEBUG.get(), |_| {
             Ok(m!("after addEqStep, ", st.clone()))
         })?;
@@ -758,7 +754,7 @@ pub fn add_hypothesis(
     fvar_id: lean_types::lean::expr::FVarId,
     generation: Nat,
 ) -> Res<()> {
-    let ty = lean_calls::lean::meta::basic::get_type(meta(g), fvar_id.clone())?;
+    let ty = slean_meta::meta_basic::exports::fvar_id_get_type(meta(g), fvar_id.clone())?;
     add(g, ty, Expr::fvar(fvar_id), generation)
 }
 
@@ -992,13 +988,11 @@ pub fn propagate_unit_const_funs(
             Expr::r#const(C_INHABITED.get().clone(), us.clone()),
             d1.clone(),
         );
-        let Some(inh_inst) = lean_calls::lean::meta::synth_instance::synth_instance_q(
-            meta(g),
-            inh,
-            LOption::none(),
-        )?
-        .get()
-        .cloned() else {
+        let Some(inh_inst) =
+            slean_meta::synth_instance::exports::synth_instance_q(meta(g), inh, LOption::none())?
+                .get()
+                .cloned()
+        else {
             continue;
         };
         let is_target = if b1.loose_bvar_range() == 0 {
@@ -1008,7 +1002,7 @@ pub fn propagate_unit_const_funs(
                 Expr::r#const(C_SUBSINGLETON.get().clone(), us.clone()),
                 d1.clone(),
             );
-            lean_calls::lean::meta::synth_instance::synth_instance_q(meta(g), sub, LOption::none())?
+            slean_meta::synth_instance::exports::synth_instance_q(meta(g), sub, LOption::none())?
                 .get()
                 .is_some()
         };
@@ -1039,7 +1033,7 @@ pub fn propagate_unit_const_funs(
         let lhs = lean_calls::lean::expr::instantiate1(&b1, &val);
         let rhs = lean_calls::lean::expr::instantiate1(&b2, &val);
         let h = mk_eq_proof(g, l1[0].clone(), l2[0].clone())?;
-        let cf = lean_calls::lean::meta::app_builder::mk_congr_fun(meta(g), h, val)?;
+        let cf = slean_meta::app_builder::exports::mk_congr_fun(meta(g), h, val)?;
         let eq = mk_eq(meta(g), lhs, rhs)?;
         let p = crate::meta_calls::mk_expected_prop_hint(cf, eq);
         crate::simp::push_new_fact(g, p, Nat::small(0))?;

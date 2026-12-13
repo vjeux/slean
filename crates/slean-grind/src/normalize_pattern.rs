@@ -340,8 +340,7 @@ fn go(
         return Ok(mk_offset_pattern(e, k));
     }
     let Some(f) = get_pattern_fn_q(m, st, pattern, in_support, root, &relevant)? else {
-        let pp =
-            lean_calls::lean::meta::tactic::grind::e_match_theorem::pp_pattern(pattern.clone());
+        let pp = crate::emt_misc::entry_pp_pattern(pattern.clone());
         return slean_meta::synth_instance::throw_error(
             m,
             m!(

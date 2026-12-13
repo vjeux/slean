@@ -299,11 +299,11 @@ pub fn cases_match(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<Vec<MVarI
         let splitter_type = infer_type(m, splitter_app.clone())?;
         let splitter_type = add_match_conds_to_splitter(&splitter_type, num_alts);
         // `forallMetaBoundedTelescope splitterType numAlts (kind := .syntheticOpaque)`.
-        let t = lean_calls::lean::meta::basic::forall_meta_bounded_telescope(
+        let t = slean_meta::meta_telescope::exports::forall_meta_bounded_telescope(
             m,
             splitter_type,
             Nat::small(num_alts),
-            2,
+            lean_types::lean::metavar_context::MetavarKind::from_repr(2),
         )?;
         let mvars: LArray<Expr> = t.fst().clone();
         for x in mvars.iter() {

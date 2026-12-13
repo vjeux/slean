@@ -779,18 +779,13 @@ pub fn poly_norm_comm_ring_q(
             e,
         )?;
         let generation = poly_get_generation_go(r.inner_mut(), &p, Nat::small(0))?;
-        let Some(re) =
-            lean_calls::lean::meta::tactic::grind::arith::comm_ring::reify::reify_q(r, e, true)?
-                .get()
-                .cloned()
+        let Some(re) = crate::arith::comm_ring::reify::reify_q(r, e, true)?
+            .get()
+            .cloned()
         else {
             return Ok(LOption::none());
         };
-        let Some(p1) =
-            lean_calls::lean::meta::tactic::grind::arith::comm_ring::safe_poly::to_poly_m_q(
-                r,
-                re.clone(),
-            )?
+        let Some(p1) = crate::arith::comm_ring::safe_poly::expr_to_poly_m_q(r, re.clone())?
             .get()
             .cloned()
         else {
@@ -800,7 +795,7 @@ pub fn poly_norm_comm_ring_q(
             &mut crate::arith::comm_ring::arith_insts::RingArith(r),
             &p1,
         )?;
-        let e1 = lean_calls::lean::meta::tactic::grind::simp::preprocess_light(r.inner_mut(), e1)?;
+        let e1 = crate::simp::preprocess_light(r.inner_mut(), e1)?;
         lean_calls::lean::meta::tactic::grind::types::grind_internalize(
             r.inner_mut(),
             e1.clone(),
