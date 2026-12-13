@@ -59,7 +59,7 @@ fn result_of(e: Expr) -> SimpResult {
 
 /// `mkCoe e ty`: `(e : ty)`.
 pub fn mk_coe(m: &mut MetaM<'_>, e: &Expr, ty: &Expr) -> MetaResult<Expr> {
-    let r = lean_calls::lean::meta::coe::coerce_q(m, e.clone(), ty.clone())?;
+    let r = slean_meta::coe::exports::coerce_q(m, e.clone(), ty.clone())?;
     match r.view() {
         LOptionView::Some { a0 } => Ok(a0.clone()),
         _ => failed(m),
@@ -69,7 +69,7 @@ pub fn mk_coe(m: &mut MetaM<'_>, e: &Expr, ty: &Expr) -> MetaResult<Expr> {
 /// `isCoeOf? e`: the coerced expression, when `e` is a fully applied coercion.
 pub fn is_coe_of(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
     if let ExprView::Const { decl_name, .. } = e.get_app_fn().view() {
-        let info = lean_calls::lean::meta::coe_attr::get_coe_fn_info_q(m.inner_mut(), decl_name)?
+        let info = slean_meta::coe_attr::exports::get_coe_fn_info_q(m.inner_mut(), decl_name)?
             .get()
             .cloned();
         if let Some(info) = info {
@@ -308,7 +308,7 @@ fn splitting_attempts(
                         return failed(m);
                     };
                     let alpha = m.infer_type(x1)?;
-                    let num = lean_calls::lean::meta::app_builder::mk_numeral(m, alpha, n)?;
+                    let num = slean_meta::app_builder::exports::mk_numeral(m, alpha, n)?;
                     let y2 = mk_coe(m, &num, gamma)?;
                     let Some(y_y2) = prove_eq_using_down(m, y, &y2)? else {
                         return failed(m);
@@ -326,7 +326,7 @@ fn splitting_attempts(
                                 return failed(m);
                             };
                             let beta = m.infer_type(y1)?;
-                            let num = lean_calls::lean::meta::app_builder::mk_numeral(m, beta, n)?;
+                            let num = slean_meta::app_builder::exports::mk_numeral(m, beta, n)?;
                             let x2 = mk_coe(m, &num, gamma)?;
                             let Some(x_x2) = prove_eq_using_down(m, x, &x2)? else {
                                 return failed(m);
@@ -355,9 +355,9 @@ pub fn numeral_to_coe(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<SimpResult> {
     let args = vec![
         lean_types::Option::some(alpha),
         lean_types::Option::none(),
-        lean_types::Option::some(lean_calls::lean::expr::mk_nat_lit(n)),
+        lean_types::Option::some(slean_data::vocab::expr::mk_nat_lit(n)),
     ];
-    let new_e = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+    let new_e = slean_meta::app_builder::exports::mk_app_opt_m(
         m,
         NAME_NAT_CAST.get().clone(),
         LArray::from_vec(args),
@@ -479,7 +479,7 @@ fn simp_main_post(
     let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
         .get()
         .clone();
-    let r = lean_calls::lean::meta::tactic::simp::main::main(m, e, ctx, stats, methods)?;
+    let r = slean_simp::main::exports::main(m, e, ctx, stats, methods)?;
     Ok(r.fst().clone())
 }
 
@@ -503,10 +503,9 @@ pub fn derive(
         |m| {
             let e = m.instantiate_mvars(e.clone());
             let config = config.to_config().clone();
-            let congr =
-                lean_calls::lean::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(
-                    m.inner_mut(),
-                )?;
+            let congr = slean_simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(
+                m.inner_mut(),
+            )?;
             let r = result_of(e);
             let no_opts = lean_calls::lean::data::options::EMPTY.get().clone();
             // step 1: pre-processing of numerals
@@ -715,8 +714,7 @@ pub fn eval_push_cast(
             get_thms.into_obj(),
         )
     })?;
-    let ctx =
-        lean_calls::lean::meta::tactic::simp::types::set_fail_if_unchanged(r.ctx().clone(), false);
+    let ctx = slean_simp::types::exports::context_set_fail_if_unchanged(r.ctx().clone(), false);
     let simprocs = r.simprocs().clone();
     let loc = crate::elab::tactic::location::expand_opt_location(&crate::syntax::arg(stx, 5));
     crate::elab::tactic::simp::discharge_wrapper_with(t, r.discharge_wrapper(), move |t, d| {
@@ -815,11 +813,10 @@ pub fn elab_add_elim(
                 .clone();
             let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
                 let mut m = m2.reborrow();
-                let decl =
-                    lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
-                        m.inner_mut(),
-                        id,
-                    )?;
+                let decl = slean_meta::reserved_name_action::realize_global_const_no_overload(
+                    m.inner_mut(),
+                    id,
+                )?;
                 crate::meta::tactic::norm_cast::add_elim(&mut m, &decl, 0, &Nat::small(1000))
             });
             r.map(|()| lean_obj::Obj::boxed(0)).map_err(Value::into_obj)

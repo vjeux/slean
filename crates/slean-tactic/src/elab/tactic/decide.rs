@@ -70,7 +70,7 @@ pub fn preprocess_prop_to_decide(t: &mut TermM<'_>, expected: Expr) -> MetaResul
     let m = t.inner_mut();
     let mut e = m.instantiate_mvars(expected);
     if e.has_fvar() {
-        e = lean_calls::lean::meta::transform::zeta_reduce(m, e, true, true, true)?;
+        e = slean_meta::transform::exports::zeta_reduce(m, e, true, true, true)?;
     }
     if e.has_mvar() {
         let msg = m!(
@@ -80,7 +80,7 @@ pub fn preprocess_prop_to_decide(t: &mut TermM<'_>, expected: Expr) -> MetaResul
         return throw_error(m, msg);
     }
     if e.has_fvar() {
-        let hint = lean_calls::lean::message::hint_prime(m!(
+        let hint = slean_data::vocab::message::message_hint_prime(m!(
             "Use the `+revert` option to automatically clean up and revert free variables"
         ));
         let msg = calls::message_append(
@@ -109,7 +109,7 @@ fn app_arg(e: &Expr) -> Expr {
 /// `evalDecideCore.doElab tacticName expectedType`: `decide p` reduced to `true` by `whnf`.
 fn do_elab(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> TacticResult<Expr> {
     let m = meta(t);
-    let dec = lean_calls::lean::meta::app_builder::mk_decide(m, expected.clone())?;
+    let dec = slean_meta::app_builder::exports::mk_decide(m, expected.clone())?;
     let inst = app_arg(&dec);
     let r =
         calls::with_at_least_transparency(m, TransparencyMode::Default, |m| m.whnf(dec.clone()))?;
@@ -126,7 +126,7 @@ fn do_elab(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> TacticRe
                 Expr::r#const(NAME_TRUE.get().clone(), List::nil()),
             ],
         );
-        let refl = lean_calls::lean::meta::app_builder::mk_expected_prop_hint(
+        let refl = slean_meta::app_builder::exports::mk_expected_prop_hint_e(
             lean_calls::lean::expr::REFL_BOOL_TRUE.get().clone(),
             eq,
         );
@@ -154,7 +154,7 @@ fn do_elab(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> TacticRe
             .map(|msg: MessageData| msg.into_obj())
             .map_err(|e: Exception| e.into_obj())
     });
-    let msg = lean_calls::lean::meta::basic::of_lazy_m(
+    let msg = slean_meta::basic_misc::exports::message_data_of_lazy_m(
         lazy.into_obj(),
         LArray::from_vec(vec![expected.clone()]),
     );
@@ -173,7 +173,7 @@ pub fn eval_decide_core(
             let g = cleanup_core(m, &g, &[], true)?;
             let decl = m.get_mvar_decl(&g)?;
             use lean_types::lean::metavar_context::MetavarDeclApi;
-            let fvars: Vec<_> = lean_calls::lean::local_context::get_f_var_ids(decl.lctx())
+            let fvars: Vec<_> = slean_data::vocab::local_context::get_fvar_ids(decl.lctx())
                 .iter()
                 .cloned()
                 .collect();
@@ -217,8 +217,8 @@ pub fn elab_native_decide_core(
     use slean_core::rt::core_m::CoreOps;
     let r#ref = meta(t).inner().ref_();
     let m = meta(t);
-    let d = lean_calls::lean::meta::app_builder::mk_decide(m, expected.clone())?;
-    let r = lean_calls::lean::meta::native::native_eq_true(
+    let d = slean_meta::app_builder::exports::mk_decide(m, expected.clone())?;
+    let r = slean_meta::native::exports::native_eq_true(
         m,
         tactic_name.clone(),
         d.clone(),
@@ -516,7 +516,7 @@ fn diagnose(
                 for n in unfolded {
                     let e = crate::meta::tactic::util::mk_const_with_level_params(m, &n)?;
                     let ty = m.infer_type(e.clone())?;
-                    let class = lean_calls::lean::meta::basic::is_class_q(m, ty)?;
+                    let class = slean_meta::basic_misc::exports::is_class_q(m, ty)?;
                     if class
                         .get()
                         .is_some_and(|c| calls::name_beq(c, &dname("Decidable")))
@@ -688,7 +688,7 @@ fn do_kernel(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> Tactic
         .map(|msg: MessageData| msg.into_obj())
         .map_err(|e: Exception| e.into_obj())
     });
-    let msg = lean_calls::lean::meta::basic::of_lazy_m(
+    let msg = slean_meta::basic_misc::exports::message_data_of_lazy_m(
         lazy.into_obj(),
         LArray::from_vec(vec![expected.clone()]),
     );

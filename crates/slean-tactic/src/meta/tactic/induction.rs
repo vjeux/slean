@@ -71,7 +71,7 @@ fn get_target_arity(e: &Expr) -> usize {
         ExprView::Mdata { expr, .. } => get_target_arity(expr),
         ExprView::ForallE { body, .. } => get_target_arity(body) + 1,
         _ => {
-            if lean_calls::lean::expr::is_head_beta_target_fn(false, e) {
+            if slean_data::vocab::expr2::is_head_beta_target_fn(false, e) {
                 get_target_arity(&calls::head_beta(e.clone()))
             } else {
                 0
@@ -450,7 +450,7 @@ pub fn mk_recursor_app_prefix(
             "` can only eliminate into `Prop`"
         );
         let msg = mk_tactic_ex_msg(tactic_name, mvar_id, &msg);
-        let msg = lean_calls::lean::message::tag_with_error_name(
+        let msg = slean_data::vocab::message::tag_with_error_name(
             msg,
             ERR_PROP_REC_LARGE_ELIM.get().clone(),
         );
@@ -462,7 +462,7 @@ pub fn mk_recursor_app_prefix(
         let major_ty = m.infer_type(major.clone())?;
         // `motive.abstractM #[major]`: `MetavarContext.abstractRange`, whose `elimMVarDeps`
         // replaces a metavariable whose context holds `major` by a fresh one applied to it.
-        let body = lean_calls::lean::meta::basic::abstract_m(
+        let body = slean_meta::binding::exports::abstract_m(
             m,
             target,
             &LArray::from_vec(vec![major.clone()]),

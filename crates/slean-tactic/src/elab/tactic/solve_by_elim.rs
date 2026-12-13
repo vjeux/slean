@@ -120,7 +120,7 @@ pub fn process_syntax(
             .map(|s| lean_types::init::prelude::TSyntax::from_obj(s.into_obj()))
             .collect()
     };
-    let set = lean_calls::lean::meta::tactic::solve_by_elim::mk_assumption_set(
+    let set = crate::meta::tactic::solve_by_elim::exports::mk_assumption_set(
         m,
         only,
         star,
@@ -199,7 +199,7 @@ pub fn eval_apply_assumption(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<
     }
     let (star, add, remove) = parse_args(opt(stx, 3).as_ref());
     let use_ = parse_using(opt(stx, 4).as_ref());
-    let cfg: SolveByElimConfig = lean_calls::lean::elab::tactic::solve_by_elim::elab_config(
+    let cfg: SolveByElimConfig = crate::elab::tactic::solve_by_elim::exports::elab_config(
         t,
         syntax::arg(stx, 1),
         crate::meta::tactic::solve_by_elim::default_config(),
@@ -237,7 +237,7 @@ pub fn eval_apply_rules(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let (star, add, remove) = parse_args(opt(stx, 3).as_ref());
     let use_ = parse_using(opt(stx, 4).as_ref());
     let arc: ApplyRulesConfig =
-        lean_calls::lean::elab::tactic::solve_by_elim::elab_apply_rules_config(
+        crate::elab::tactic::solve_by_elim::exports::elab_apply_rules_config(
             t,
             syntax::arg(stx, 1),
             crate::meta::tactic::solve_by_elim::default_apply_rules_config(),
@@ -274,7 +274,7 @@ pub fn eval_solve_by_elim(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
     } else {
         List::cons(get_main_goal(t)?, List::nil())
     };
-    let cfg: SolveByElimConfig = lean_calls::lean::elab::tactic::solve_by_elim::elab_config(
+    let cfg: SolveByElimConfig = crate::elab::tactic::solve_by_elim::exports::elab_config(
         t,
         syntax::arg(stx, 2),
         crate::meta::tactic::solve_by_elim::default_config(),

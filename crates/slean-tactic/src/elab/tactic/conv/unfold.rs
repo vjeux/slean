@@ -24,7 +24,7 @@ pub fn eval_unfold(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 match e.view() {
                     ExprView::Const { decl_name, .. } => {
                         let lhs = get_lhs(t)?;
-                        let r = lean_calls::lean::meta::tactic::unfold::unfold(
+                        let r = crate::meta::tactic::unfold::exports::unfold(
                             t.inner_mut().inner_mut(),
                             lhs,
                             decl_name.clone(),
@@ -33,7 +33,7 @@ pub fn eval_unfold(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                     }
                     ExprView::Fvar { fvar_id } => {
                         let fvar_id = fvar_id.clone();
-                        if !lean_calls::lean::meta::basic::is_let_var(
+                        if !slean_meta::meta_basic::exports::fvar_id_is_let_var(
                             t.inner_mut().inner_mut(),
                             fvar_id.clone(),
                             false,
@@ -47,7 +47,7 @@ pub fn eval_unfold(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                         }
                         let lhs = get_lhs(t)?;
                         let lhs = t.inner_mut().inner_mut().instantiate_mvars(lhs);
-                        let e2 = lean_calls::lean::meta::transform::zeta_delta_f_vars(
+                        let e2 = slean_meta::transform::exports::zeta_delta_fvars(
                             t.inner_mut().inner_mut(),
                             lhs,
                             LArray::from_vec(vec![fvar_id]),

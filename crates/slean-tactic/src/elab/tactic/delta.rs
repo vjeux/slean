@@ -37,7 +37,7 @@ fn delta_expand(m: &mut MetaM<'_>, e: Expr, decl_names: &[Name]) -> TacticResult
         let names = lean_obj::LArray::<Name>::cast_ref(&c[0]);
         Obj::boxed(names.iter().any(|x| calls::name_beq(x, &n)) as usize)
     });
-    lean_calls::lean::meta::tactic::delta::delta_expand(m.inner_mut(), e, p.into_obj(), false)
+    crate::meta::tactic::delta::exports::delta_expand(m.inner_mut(), e, p.into_obj(), false)
 }
 
 fn names_message(names: &[Name]) -> lean_types::lean::message::MessageData {
@@ -93,12 +93,11 @@ pub fn delta_target(t: &mut TacticM<'_>, decl_names: &[Name]) -> TacticResult<()
 pub fn eval_delta(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let mut decl_names = Vec::new();
     for id in syntax::args(&syntax::arg(stx, 1)).iter() {
-        let n =
-            lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
-                t.inner_mut().inner_mut().inner_mut(),
-                id.clone(),
-                lean_types::Option::none(),
-            )?;
+        let n = slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
+            t.inner_mut().inner_mut().inner_mut(),
+            id.clone(),
+            lean_types::Option::none(),
+        )?;
         decl_names.push(n);
     }
     let loc = expand_opt_location(&syntax::arg(stx, 2));

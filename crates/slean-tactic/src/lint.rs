@@ -21,7 +21,7 @@ pub fn log_lint<'a, H: TraceM<'a>>(
     use lean_types::lean::message::MessageDataApi as _;
     use slean_core::rt::message::{of_name, of_str};
     // `m!"This linter can be disabled with `set_option {linterOption.name} false`"`
-    let disable = lean_calls::lean::message::note(MessageData::compose(
+    let disable = slean_data::vocab::message::message_note(MessageData::compose(
         MessageData::compose(
             of_str("This linter can be disabled with `set_option "),
             of_name(option_name),

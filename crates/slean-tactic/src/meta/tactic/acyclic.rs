@@ -39,11 +39,11 @@ pub fn init() {
 /// `isTarget lhs rhs`: `lhs` is a variable occurring in the constructor application `rhs`.
 fn is_target(m: &mut MetaM<'_>, lhs: &Expr, rhs: &Expr) -> MetaResult<bool> {
     if !matches!(lhs.view(), ExprView::Fvar { .. })
-        || !lean_calls::lean::util::find_expr::occurs(lhs.clone(), rhs)
+        || !slean_data::util::find_expr::occurs(lhs.clone(), rhs)
     {
         return Ok(false);
     }
-    lean_calls::lean::meta::ctor_recognizer::is_constructor_app_prime(m, rhs.clone())
+    slean_meta::dec_level::exports::is_constructor_app_prime(m, rhs.clone())
 }
 
 /// `acyclic.go h lhs rhs`: `sizeOf lhs < sizeOf rhs` by `simp (arith)`, then `False`.
@@ -53,11 +53,8 @@ fn go(m: &mut MetaM<'_>, mvar_id: &MVarId, h: &Expr, lhs: &Expr, rhs: &Expr) -> 
         |m| {
             let size_of_lhs = calls::mk_app_m(m, NAME_SIZE_OF.get(), std::slice::from_ref(lhs))?;
             let size_of_rhs = calls::mk_app_m(m, NAME_SIZE_OF.get(), std::slice::from_ref(rhs))?;
-            let size_of_eq = lean_calls::lean::meta::app_builder::meta_mk_lt_(
-                m,
-                size_of_lhs.clone(),
-                size_of_rhs,
-            )?;
+            let size_of_eq =
+                slean_meta::app_builder::exports::mk_lt_rel(m, size_of_lhs.clone(), size_of_rhs)?;
             let hlt = calls::mk_fresh_expr_mvar(
                 m,
                 size_of_eq,
@@ -69,9 +66,8 @@ fn go(m: &mut MetaM<'_>, mvar_id: &MVarId, h: &Expr, lhs: &Expr, rhs: &Expr) -> 
                 .get()
                 .clone()
                 .with_arith(true);
-            let simp_theorems =
-                lean_calls::lean::meta::tactic::simp::attr::get_simp_theorems(m.inner_mut())?;
-            let ctx = lean_calls::lean::meta::tactic::simp::types::mk_context(
+            let simp_theorems = slean_simp::attr::exports::get_simp_theorems(m.inner_mut())?;
+            let ctx = slean_simp::types::exports::mk_context(
                 m,
                 config,
                 LArray::from_vec(vec![simp_theorems]),
@@ -80,7 +76,7 @@ fn go(m: &mut MetaM<'_>, mvar_id: &MVarId, h: &Expr, lhs: &Expr, rhs: &Expr) -> 
                     .clone(),
                 lean_calls::lean::data::options::EMPTY.get().clone(),
             )?;
-            let r = lean_calls::lean::meta::tactic::simp::main::simp_target(
+            let r = slean_simp::main::exports::simp_target(
                 m,
                 hlt.mvar_id().clone(),
                 ctx,
@@ -98,12 +94,12 @@ fn go(m: &mut MetaM<'_>, mvar_id: &MVarId, h: &Expr, lhs: &Expr, rhs: &Expr) -> 
                 ExprView::App { r#fn, .. } => r#fn.clone(),
                 _ => calls::default_expr(),
             };
-            let symm = lean_calls::lean::meta::app_builder::mk_eq_symm(m, h.clone())?;
-            let heq = lean_calls::lean::meta::app_builder::mk_congr_arg(m, size_of_fn, symm)?;
+            let symm = slean_meta::app_builder::exports::mk_eq_symm(m, h.clone())?;
+            let heq = slean_meta::app_builder::exports::mk_congr_arg(m, size_of_fn, symm)?;
             let hlt_self = calls::mk_app_m(m, NAME_LT_OF_LT_OF_EQ.get(), &[hlt, heq])?;
             let hlt_irrefl = calls::mk_app_m(m, NAME_LT_IRREFL.get(), &[size_of_lhs])?;
             let ty = crate::meta::tactic::util::get_type(m, mvar_id)?;
-            let pf = lean_calls::lean::meta::app_builder::mk_false_elim(
+            let pf = slean_meta::app_builder::exports::mk_false_elim(
                 m,
                 ty,
                 Expr::app(hlt_irrefl, hlt_self),
@@ -120,7 +116,7 @@ fn go(m: &mut MetaM<'_>, mvar_id: &MVarId, h: &Expr, lhs: &Expr, rhs: &Expr) -> 
 pub fn acyclic(m: &mut MetaM<'_>, mvar_id: &MVarId, h: &Expr) -> MetaResult<bool> {
     m.with_mvar_context(mvar_id, |m| {
         let ty = m.infer_type(h.clone())?;
-        let ty = lean_calls::lean::meta::basic::whnf_d(m, ty)?;
+        let ty = slean_meta::meta_basic::exports::whnf_d(m, ty)?;
         trace(m, TRACE_ACYCLIC.get(), || m!("type: ", ty.clone()))?;
         // `type.eq?`.
         let args = ty.get_app_args();
@@ -133,7 +129,7 @@ pub fn acyclic(m: &mut MetaM<'_>, mvar_id: &MVarId, h: &Expr) -> MetaResult<bool
         if is_target(m, &lhs, &rhs)? {
             go(m, mvar_id, h, &lhs, &rhs)
         } else if is_target(m, &rhs, &lhs)? {
-            let h2 = lean_calls::lean::meta::app_builder::mk_eq_symm(m, h.clone())?;
+            let h2 = slean_meta::app_builder::exports::mk_eq_symm(m, h.clone())?;
             go(m, mvar_id, &h2, &rhs, &lhs)
         } else {
             Ok(false)

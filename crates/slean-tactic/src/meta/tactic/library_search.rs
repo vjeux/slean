@@ -346,7 +346,7 @@ pub fn library_search_symm(
 
 /// `mkLibrarySearchLemma lem mod`.
 pub fn mk_library_search_lemma(m: &mut MetaM<'_>, lem: &Name, md: DeclMod) -> MetaResult<Expr> {
-    let lem = lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(m, lem.clone())?;
+    let lem = slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(m, lem.clone())?;
     let iff = match md {
         DeclMod::None => return Ok(lem),
         DeclMod::Mp => NAME_IFF_MP.get().clone(),
@@ -358,7 +358,7 @@ pub fn mk_library_search_lemma(m: &mut MetaM<'_>, lem: &Name, md: DeclMod) -> Me
             .map(|e| e.into_obj())
             .map_err(|e| e.into_obj())
     });
-    lean_calls::lean::meta::basic::map_forall_telescope(m, f.into_obj(), lem)
+    slean_meta::basic_misc::exports::map_forall_telescope(m, f.into_obj(), lem)
 }
 
 /// `librarySearchLemma cfg act allowFailure cand`.
@@ -751,7 +751,7 @@ pub fn solve_by_elim(
     } else if grind {
         cfg = sbe::with_discharge(cfg, discharger_closure(grind_discharger));
     }
-    let r = lean_calls::lean::meta::tactic::solve_by_elim::mk_assumption_set(
+    let r = crate::meta::tactic::solve_by_elim::exports::mk_assumption_set(
         m,
         false,
         false,

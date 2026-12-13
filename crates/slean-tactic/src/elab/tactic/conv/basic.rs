@@ -35,10 +35,10 @@ fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
 /// goal.
 pub fn mk_lhs_goal(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     if calls::eq_q(&e).is_some() {
-        Ok(lean_calls::lean::expr::mk_lhs_goal_raw(e))
+        Ok(slean_data::vocab::expr3::mk_lhs_goal_raw(e))
     } else {
         let e = m.whnf(e)?;
-        Ok(lean_calls::lean::expr::mk_lhs_goal_raw(e))
+        Ok(slean_data::vocab::expr3::mk_lhs_goal_raw(e))
     }
 }
 
@@ -51,7 +51,7 @@ pub fn mk_conv_goal_for(
     let lhs_type = m.infer_type(lhs.clone())?;
     let rhs = calls::mk_fresh_expr_mvar(m, lhs_type, MetavarKind::Natural, names::anonymous())?;
     let eq = calls::mk_eq(m, lhs.clone(), rhs.clone())?;
-    let target_new = lean_calls::lean::expr::mk_lhs_goal_raw(eq);
+    let target_new = slean_data::vocab::expr3::mk_lhs_goal_raw(eq);
     let new_goal = mk_fresh_expr_synthetic_opaque_mvar(m, target_new, tag)?;
     Ok((rhs, new_goal))
 }
@@ -59,7 +59,7 @@ pub fn mk_conv_goal_for(
 /// `markAsConvGoal mvarId`.
 pub fn mark_as_conv_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
     let target = get_type(m, mvar_id)?;
-    if lean_calls::lean::expr::is_lhs_goal_q(&target)
+    if slean_data::vocab::expr3::is_lhs_goal_q(&target)
         .get()
         .is_some()
     {
@@ -83,7 +83,7 @@ fn close_by_refl_or_instance(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<()> {
             let g2 = g.clone();
             lean_obj::except::try_catch(
                 m,
-                |m| lean_calls::lean::meta::tactic::util::infer_instance(m, g2).map(drop),
+                |m| crate::meta::tactic::util::exports::infer_instance(m, g2).map(drop),
                 |m, _| {
                     m.restore(&s2)?;
                     Ok(())
@@ -117,7 +117,7 @@ pub fn convert(
         if goals.iter().next().is_some() {
             let msg = m!(
                 "Tactic `conv` failed: There are unsolved goals\n",
-                lean_calls::lean::elab::tactic::basic::goals_to_message_data(goals)
+                crate::elab::tactic::basic::exports::goals_to_message_data(goals)
             );
             return throw_error(meta(t), msg);
         }
@@ -134,7 +134,7 @@ pub fn convert(
 pub fn get_lhs_rhs_core(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<(Expr, Expr)> {
     m.with_mvar_context(mvar_id, |m| {
         let ty = get_type(m, mvar_id)?;
-        let r = lean_calls::lean::meta::match_util::match_eq_q(m, ty)?;
+        let r = slean_meta::match_util::exports::match_eq_q(m, ty)?;
         let Some(p) = r.get() else {
             return throw_error(
                 m,
@@ -172,10 +172,10 @@ pub fn update_lhs(t: &mut TacticM<'_>, lhs2: Expr, h: Expr) -> TacticResult<()> 
     let tag = get_tag(meta(t), &g)?;
     let new_goal = mk_fresh_expr_synthetic_opaque_mvar(
         meta(t),
-        lean_calls::lean::expr::mk_lhs_goal_raw(eq),
+        slean_data::vocab::expr3::mk_lhs_goal_raw(eq),
         tag,
     )?;
-    let proof = lean_calls::lean::meta::app_builder::mk_eq_trans(meta(t), h, new_goal.clone())?;
+    let proof = slean_meta::app_builder::exports::mk_eq_trans(meta(t), h, new_goal.clone())?;
     calls::assign(meta(t), &g, proof);
     let ExprView::Mvar { mvar_id } = new_goal.view() else {
         unreachable!("a metavariable");
@@ -191,7 +191,7 @@ pub fn change_lhs(t: &mut TacticM<'_>, lhs2: Expr) -> TacticResult<()> {
         crate::meta::tactic::replace::replace_target_def_eq(
             m,
             &g,
-            lean_calls::lean::expr::mk_lhs_goal_raw(eq),
+            slean_data::vocab::expr3::mk_lhs_goal_raw(eq),
         )
         .map(Some)
     })
@@ -224,7 +224,7 @@ pub fn eval_whnf(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 pub fn eval_reduce(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     with_main_context(t, |t| {
         let lhs = get_lhs(t)?;
-        let e = lean_calls::lean::meta::reduce::reduce(meta(t), lhs, true, true, true)?;
+        let e = slean_meta::reduce::exports::reduce(meta(t), lhs, true, true, true)?;
         change_lhs(t, e)
     })
 }
@@ -240,7 +240,7 @@ pub fn eval_reduce(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 pub fn eval_zeta(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     with_main_context(t, |t| {
         let lhs = get_lhs(t)?;
-        let e = lean_calls::lean::meta::transform::zeta_reduce(meta(t), lhs, true, true, true)?;
+        let e = slean_meta::transform::exports::zeta_reduce(meta(t), lhs, true, true, true)?;
         change_lhs(t, e)
     })
 }
@@ -260,7 +260,7 @@ pub fn conv_clear(m: &mut MetaM<'_>, mvar_id: &MVarId, fvar_id: &FVarId) -> Meta
     let g2 = crate::meta::tactic::replace::replace_target_def_eq(
         m,
         mvar_id,
-        lean_calls::lean::expr::mk_lhs_goal_raw(eq),
+        slean_data::vocab::expr3::mk_lhs_goal_raw(eq),
     )?;
     crate::meta::tactic::clear::clear(m, &g2, fvar_id)
 }
@@ -333,7 +333,7 @@ pub fn remark_as_conv_goal(t: &mut TacticM<'_>) -> TacticResult<()> {
     for g in goals {
         let g2 = meta(t).with_mvar_context(&g, |m| {
             let target = get_type(m, &g)?;
-            let r = lean_calls::lean::meta::match_util::match_eq_q(m, target.clone())?;
+            let r = slean_meta::match_util::exports::match_eq_q(m, target.clone())?;
             if let Some(p) = r.get() {
                 let rhs = p.snd().snd().clone();
                 if matches!(
@@ -376,7 +376,7 @@ pub fn eval_nested_tactic_core(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResul
 pub fn eval_nested_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let seq = syntax::arg(stx, 2);
     let target = get_main_target(t)?;
-    if lean_calls::lean::expr::is_lhs_goal_q(&target)
+    if slean_data::vocab::expr3::is_lhs_goal_q(&target)
         .get()
         .is_some()
     {

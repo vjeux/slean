@@ -30,7 +30,7 @@ pub fn eval_apply_rfl(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     }
     with_main_context(t, |t| {
         lift_meta_finishing_tactic(t, |m, g| {
-            lean_calls::lean::meta::tactic::rfl::apply_rfl(m, g).map(drop)
+            crate::meta::tactic::rfl::exports::apply_rfl(m, g).map(drop)
         })
     })
 }

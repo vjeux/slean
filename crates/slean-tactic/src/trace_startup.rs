@@ -99,7 +99,7 @@ pub fn init_fn_no_fallback_attr() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let s = |v: &str| lean_obj::Shared::new(slean_data::data::options::name(v)).into_inner();
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_env::attributes::register_tag_attribute(
         s("no_fallback"),
         lean_obj::Shared::new(lean_obj::LString::new(
             "disables automatic fallback on tactic macro/elab failure",
@@ -107,7 +107,7 @@ pub fn init_fn_no_fallback_attr() -> Result<Obj, IoError> {
         .into_inner(),
         lean_obj::Shared::new(no_fallback_validate().into_obj()).into_inner(),
         s("Lean.Elab.Tactic.noFallbackAttr"),
-        0,
+        lean_types::lean::attributes::AttributeApplicationTime::from_repr(0),
         AsyncMode::main_only(),
         false,
     )
@@ -123,7 +123,7 @@ pub fn init_fn_no_fallback_attr_lam_0(_decl: &Obj, _ctx: &Obj, _s: &Obj) -> Obj 
 /// ← registerSimpAttr `bitvec_to_nat "…"`: its `initFn`.
 pub fn init_fn_bitvec_to_nat() -> Result<Obj, IoError> {
     let s = |v: &str| lean_obj::Shared::new(slean_data::data::options::name(v)).into_inner();
-    lean_calls::lean::meta::tactic::simp::attr::register_simp_attr(
+    slean_simp::attr::exports::register_simp_attr(
         s("bitvec_to_nat"),
         lean_obj::Shared::new(lean_obj::LString::new(
             "simp lemmas converting `BitVec` goals to `Nat` goals",

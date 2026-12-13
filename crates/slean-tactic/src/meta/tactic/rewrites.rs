@@ -88,14 +88,14 @@ pub fn local_hypotheses(
         }
         let he = Expr::fvar(h);
         let ty = m.infer_type(he.clone())?;
-        let r = lean_calls::lean::meta::basic::forall_meta_telescope_reducing(
+        let r = slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
             m,
             ty,
             lean_types::Option::none(),
-            0,
+            lean_types::lean::metavar_context::MetavarKind::from_repr(0),
         )?;
         let ty = r.snd().snd().clone();
-        let ty = lean_calls::lean::meta::basic::whnf_r(m, ty)?;
+        let ty = slean_meta::meta_basic::exports::whnf_r(m, ty)?;
         let fn_args = (ty.get_app_fn(), ty.get_app_num_args());
         let is_rel = match fn_args.0.view() {
             ExprView::Const { decl_name, .. } => {
@@ -166,7 +166,7 @@ pub fn dischargable_with_rfl(
 
 /// `RewriteResult.ppResult r`.
 fn pp_result(m: &mut MetaM<'_>, r: &RewriteResult) -> MetaResult<String> {
-    let f = lean_calls::lean::meta::basic::pp_expr(m, r.result().e_new().clone())?;
+    let f = slean_meta::basic_misc::exports::pp_expr(m, r.result().e_new().clone())?;
     let s = lean_calls::init::data::format::basic::pretty(
         f,
         &Nat::from_u64(120),
@@ -191,12 +191,12 @@ fn rw_lemma_compiled(
     symm: bool,
     weight: &Nat,
 ) -> MetaResult<Option<RewriteResult>> {
-    Ok(lean_calls::lean::meta::tactic::rewrites::rw_lemma(
+    Ok(crate::meta::tactic::rewrites::exports::rw_lemma(
         m,
         ctx.clone(),
         goal.clone(),
         target.clone(),
-        side as u8,
+        lean_types::lean::meta::tactic::rewrites::SideConditions::from_repr(side as u8),
         lean_types::init::core::Sum::from_obj(lem.clone()),
         symm,
         weight.clone(),
@@ -233,7 +233,7 @@ pub fn solve_by_elim(m: &mut MetaM<'_>, goals: List<MVarId>, depth: u64) -> Meta
         false,
     );
     let cfg = SolveByElimConfig::mk(arc, true, true, true, false);
-    let r = lean_calls::lean::meta::tactic::solve_by_elim::mk_assumption_set(
+    let r = crate::meta::tactic::solve_by_elim::exports::mk_assumption_set(
         m,
         false,
         false,
@@ -564,8 +564,7 @@ pub fn take_list_aux(
     let mut acc = acc;
     let max = calls::nat_to_usize(cfg.max());
     for (lem, symm, weight) in xs {
-        let remaining =
-            lean_calls::lean::util::heartbeats::get_remaining_heartbeats(m.inner_mut())?;
+        let remaining = slean_data::util::heartbeats::get_remaining_heartbeats(m.inner_mut())?;
         if calls::nat_to_usize(&remaining) < calls::nat_to_usize(cfg.min_heartbeats()) {
             return Ok(acc);
         }
@@ -638,7 +637,7 @@ pub fn find_rewrites(
 ) -> MetaResult<Vec<RewriteResult>> {
     use lean_calls::lean::util::heartbeats as hb;
     let mctx = m.mctx();
-    let cands = lean_calls::lean::meta::tactic::rewrites::rewrite_candidates(
+    let cands = crate::meta::tactic::rewrites::exports::rewrite_candidates(
         m,
         hyps,
         module_ref,
@@ -916,7 +915,7 @@ fn add_import(
         m.with_reducible(|m| {
             m.forall_telescope_reducing(ty, false, false, |m, _, ty| {
                 let f = lean_calls::lean::expr::get_app_fn(&ty);
-                let args: Vec<Expr> = lean_calls::lean::expr::get_app_args(ty.clone())
+                let args: Vec<Expr> = slean_data::vocab::expr::get_app_args(ty.clone())
                     .iter()
                     .cloned()
                     .collect();

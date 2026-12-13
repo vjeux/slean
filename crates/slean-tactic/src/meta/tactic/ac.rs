@@ -326,7 +326,7 @@ fn mk_context(
         &[alpha.clone(), pc.op().clone()],
     );
     let vars_lit =
-        lean_calls::lean::meta::app_builder::mk_list_lit(m, var_ty, List::from_vec(var_terms))?;
+        slean_meta::app_builder::exports::mk_list_lit(m, var_ty, List::from_vec(var_terms))?;
     let comm_class = app_n(
         konst(NAME_COMMUTATIVE.get(), vec![u.clone()]),
         &[alpha.clone(), pc.op().clone()],
@@ -366,7 +366,7 @@ fn convert(e: &AcExpr) -> Expr {
         ),
         AcExprView::Var { x } => Expr::app(
             konst(NAME_EXPR_VAR.get(), vec![]),
-            lean_calls::lean::expr::mk_nat_lit(x.clone()),
+            slean_data::vocab::expr::mk_nat_lit(x.clone()),
         ),
         _ => unreachable!(),
     }
@@ -468,10 +468,9 @@ pub fn post(sm: &mut MetaSimpM<'_>, e: &Expr) -> MetaResult<Step> {
 /// The simp context of `ac_nf` (`Simp.neutralConfig`, no lemmas, the congruence theorems) and
 /// `Simp.main` with `post` on `e`.
 fn simp_post(m: &mut MetaM<'_>, e: Expr) -> MetaResult<SimpResult> {
-    let congr = lean_calls::lean::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(
-        m.inner_mut(),
-    )?;
-    let ctx = lean_calls::lean::meta::tactic::simp::types::mk_context(
+    let congr =
+        slean_simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.inner_mut())?;
+    let ctx = slean_simp::types::exports::mk_context(
         m,
         lean_calls::init::meta_types::NEUTRAL_CONFIG.get().clone(),
         LArray::new(),
@@ -488,7 +487,7 @@ fn simp_post(m: &mut MetaM<'_>, e: Expr) -> MetaResult<SimpResult> {
     let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
         .get()
         .clone();
-    let r = lean_calls::lean::meta::tactic::simp::main::main(m, e, ctx, stats, methods)?;
+    let r = slean_simp::main::exports::main(m, e, ctx, stats, methods)?;
     Ok(r.fst().clone())
 }
 
@@ -497,12 +496,7 @@ pub fn rewrite_unnormalized(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<M
     let ty = crate::meta::tactic::util::get_type(m, mvar_id)?;
     let tgt = m.instantiate_mvars(ty);
     let res = simp_post(m, tgt.clone())?;
-    lean_calls::lean::meta::tactic::simp::types::apply_simp_result_to_target(
-        m,
-        mvar_id.clone(),
-        &tgt,
-        res,
-    )
+    slean_simp::main::exports::apply_simp_result_to_target(m, mvar_id.clone(), &tgt, res)
 }
 
 /// `rewriteUnnormalizedRefl goal`.
@@ -525,10 +519,10 @@ pub fn ac_nf_hyp_meta(
     fvar_id: &FVarId,
 ) -> MetaResult<Option<MVarId>> {
     m.with_mvar_context(goal, |m| {
-        let ty = lean_calls::lean::meta::basic::get_type(m, fvar_id.clone())?;
+        let ty = slean_meta::meta_basic::exports::fvar_id_get_type(m, fvar_id.clone())?;
         let tgt = m.instantiate_mvars(ty);
         let res = simp_post(m, tgt)?;
-        let r = lean_calls::lean::meta::tactic::simp::main::apply_simp_result_to_local_decl(
+        let r = slean_simp::main::exports::apply_simp_result_to_local_decl(
             m,
             goal.clone(),
             fvar_id.clone(),

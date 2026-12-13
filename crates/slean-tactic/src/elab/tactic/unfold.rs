@@ -34,7 +34,7 @@ pub fn unfold_local_decl(
     fvar_id: &FVarId,
 ) -> TacticResult<()> {
     let g = get_main_goal(t)?;
-    let g2 = lean_calls::lean::meta::tactic::unfold::unfold_local_decl(
+    let g2 = crate::meta::tactic::unfold::exports::unfold_local_decl(
         meta(t),
         g,
         fvar_id.clone(),
@@ -46,7 +46,7 @@ pub fn unfold_local_decl(
 /// `unfoldTarget declName`.
 pub fn unfold_target(t: &mut TacticM<'_>, decl_name: &Name) -> TacticResult<()> {
     let g = get_main_goal(t)?;
-    let g2 = lean_calls::lean::meta::tactic::unfold::unfold_target(meta(t), g, decl_name.clone())?;
+    let g2 = crate::meta::tactic::unfold::exports::unfold_target(meta(t), g, decl_name.clone())?;
     replace_main_goal(t, &List::cons(g2, List::nil()))
 }
 
@@ -57,7 +57,7 @@ pub fn zeta_delta_local_decl(
     fvar_id: &FVarId,
 ) -> TacticResult<()> {
     let g = get_main_goal(t)?;
-    let g2 = lean_calls::lean::meta::tactic::unfold::zeta_delta_local_decl(
+    let g2 = crate::meta::tactic::unfold::exports::zeta_delta_local_decl(
         meta(t),
         g,
         fvar_id.clone(),
@@ -69,11 +69,8 @@ pub fn zeta_delta_local_decl(
 /// `zetaDeltaTarget declFVarId`.
 pub fn zeta_delta_target(t: &mut TacticM<'_>, decl_fvar_id: &FVarId) -> TacticResult<()> {
     let g = get_main_goal(t)?;
-    let g2 = lean_calls::lean::meta::tactic::unfold::zeta_delta_target(
-        meta(t),
-        g,
-        decl_fvar_id.clone(),
-    )?;
+    let g2 =
+        crate::meta::tactic::unfold::exports::zeta_delta_target(meta(t), g, decl_fvar_id.clone())?;
     replace_main_goal(t, &List::cons(g2, List::nil()))
 }
 
@@ -106,8 +103,11 @@ fn unfold_go(t: &mut TacticM<'_>, id: &Syntax, loc: &Location) -> TacticResult<(
                 }
                 ExprView::Fvar { fvar_id } => {
                     let fvar_id = fvar_id.clone();
-                    if !lean_calls::lean::meta::basic::is_let_var(meta(t), fvar_id.clone(), false)?
-                    {
+                    if !slean_meta::meta_basic::exports::fvar_id_is_let_var(
+                        meta(t),
+                        fvar_id.clone(),
+                        false,
+                    )? {
                         let msg = m!(
                             "Tactic `unfold` failed: Local variable `",
                             Expr::fvar(fvar_id.clone()),

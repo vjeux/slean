@@ -150,14 +150,13 @@ fn mk_congr_thm(
     add_implicit_args: bool,
     name_subgoals: bool,
 ) -> MetaResult<CongrThmResult> {
-    let fun_info = lean_calls::lean::meta::fun_info::get_fun_info_n_args(
+    let fun_info = slean_meta::fun_info::exports::get_fun_info_n_args_ported(
         m,
         f.clone(),
         Nat::small(args.len()),
     )?;
-    let kinds =
-        lean_calls::lean::meta::congr_theorems::get_congr_simp_kinds(m, f.clone(), &fun_info)?;
-    let thm = lean_calls::lean::meta::congr_theorems::mk_congr_simp_core_q(
+    let kinds = slean_meta::congr_theorems::exports::get_congr_simp_kinds(m, f.clone(), &fun_info)?;
+    let thm = slean_meta::congr_theorems::exports::mk_congr_simp_core_q(
         m,
         f.clone(),
         fun_info.clone(),
@@ -200,7 +199,7 @@ fn mk_congr_thm(
                     let tag = if name_subgoals {
                         let pt = m.infer_type(proof.clone())?;
                         let pt = m.whnf(pt)?;
-                        lean_calls::lean::meta::tactic::util::append_tag(
+                        crate::meta::tactic::util::exports::append_tag(
                             orig_tag.clone(),
                             &binding_name(&pt),
                         )
@@ -213,7 +212,7 @@ fn mk_congr_thm(
                     new_goals.push(Some(mvar_id_of(&mvar_new)));
                 } else {
                     e_new = Expr::app(e_new, arg.clone());
-                    let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(m, arg.clone())?;
+                    let refl = slean_meta::app_builder::exports::mk_eq_refl(m, arg.clone())?;
                     proof = mk_app_n(proof, &[arg.clone(), arg, refl]);
                 }
             }
@@ -247,9 +246,9 @@ fn mk_congr_thm(
         let (proof2, goals2, insts2) =
             mk_congr_thm(m, orig_tag, e_new, rest, add_implicit_args, name_subgoals)?;
         for a in rest {
-            proof = lean_calls::lean::meta::app_builder::mk_congr_fun(m, proof, a.clone())?;
+            proof = slean_meta::app_builder::exports::mk_congr_fun(m, proof, a.clone())?;
         }
-        proof = lean_calls::lean::meta::app_builder::mk_eq_trans(m, proof, proof2)?;
+        proof = slean_meta::app_builder::exports::mk_eq_trans(m, proof, proof2)?;
         new_goals.extend(goals2);
         new_insts.extend(insts2);
     }
@@ -299,7 +298,7 @@ pub fn congr(
         let orig_tag = get_tag(m, mvar_id)?;
         let (lhs, rhs) = get_lhs_rhs_core(m, mvar_id)?;
         let lhs = m.instantiate_mvars(lhs);
-        let lhs = lean_calls::lean::expr::cleanup_annotations(lhs);
+        let lhs = slean_data::vocab::expr2::cleanup_annotations(lhs);
         if is_implies(m, &lhs)? {
             return Ok(congr_implies(m, mvar_id)?.into_iter().map(Some).collect());
         }
@@ -340,7 +339,7 @@ pub fn congr_fun_n(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
     m.with_mvar_context(mvar_id, |m| {
         let (lhs, rhs) = get_lhs_rhs_core(m, mvar_id)?;
         let lhs = m.instantiate_mvars(lhs);
-        let lhs = lean_calls::lean::expr::cleanup_annotations(lhs);
+        let lhs = slean_data::vocab::expr2::cleanup_annotations(lhs);
         if !matches!(lhs.view(), ExprView::App { .. }) {
             let msg = m!(
                 "invalid `arg 0` conv tactic, application expected",
@@ -352,7 +351,7 @@ pub fn congr_fun_n(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
         let (g, mvar_new) = mk_conv_goal_for(m, &f, names::anonymous())?;
         let mut p = mvar_new.clone();
         for x in &xs {
-            p = lean_calls::lean::meta::app_builder::mk_congr_fun(m, p, x.clone())?;
+            p = slean_meta::app_builder::exports::mk_congr_fun(m, p, x.clone())?;
         }
         calls::assign(m, mvar_id, p);
         resolve_rhs(m, "arg 0", &rhs, &mk_app_n(g, &xs))?;
@@ -368,14 +367,14 @@ fn mk_congr_arg_zero_thm(
     f: Expr,
     args: &[Expr],
 ) -> MetaResult<(Expr, MVarId, Vec<MVarId>)> {
-    let fun_info = lean_calls::lean::meta::fun_info::get_fun_info_n_args(
+    let fun_info = slean_meta::fun_info::exports::get_fun_info_n_args_ported(
         m,
         f.clone(),
         Nat::small(args.len()),
     )?;
     let kinds =
-        lean_calls::lean::meta::congr_theorems::get_congr_simp_kinds_for_arg_zero(m, &fun_info)?;
-    let thm = lean_calls::lean::meta::congr_theorems::mk_congr_simp_core_q(
+        slean_meta::congr_theorems::exports::get_congr_simp_kinds_for_arg_zero(m, &fun_info)?;
+    let thm = slean_meta::congr_theorems::exports::mk_congr_simp_core_q(
         m,
         f.clone(),
         fun_info.clone(),
@@ -450,7 +449,7 @@ fn mk_congr_arg_zero_thm(
     }
     let _ = e_new;
     for a in args.iter().skip(arg_kinds.len()) {
-        proof = lean_calls::lean::meta::app_builder::mk_congr_fun(m, proof, a.clone())?;
+        proof = slean_meta::app_builder::exports::mk_congr_fun(m, proof, a.clone())?;
     }
     Ok((proof, new_goal.expect("an `eq` argument"), new_insts))
 }
@@ -478,7 +477,7 @@ pub fn congr_arg_forall(
         if b.loose_bvar_range() == 0 {
             let tag = get_tag(m, mvar_id)?;
             let (t2, g) = mk_conv_goal_for(m, &t, tag)?;
-            let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(m, b.clone())?;
+            let refl = slean_meta::app_builder::exports::mk_eq_refl(m, b.clone())?;
             let p = calls::mk_app_m(m, NAME_IMPLIES_CONGR.get(), &[g.clone(), refl])?;
             calls::assign(m, mvar_id, p);
             resolve_rhs(m, tactic_name, rhs, &Expr::forall_e(n, t2, b, bi))?;
@@ -607,7 +606,7 @@ pub fn congr_arg_n(
     m.with_mvar_context(mvar_id, |m| {
         let (lhs, rhs) = get_lhs_rhs_core(m, mvar_id)?;
         let lhs = m.instantiate_mvars(lhs);
-        let lhs = lean_calls::lean::expr::cleanup_annotations(lhs);
+        let lhs = slean_data::vocab::expr2::cleanup_annotations(lhs);
         if matches!(lhs.view(), ExprView::ForallE { .. }) {
             if i < -2 || i == 0 || i > 2 {
                 let msg = m!(
@@ -710,7 +709,7 @@ pub fn eval_fun(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     let new_goal = meta(t).with_mvar_context(&g, |m| {
         let (lhs, rhs) = get_lhs_rhs_core(m, &g)?;
         let lhs = m.instantiate_mvars(lhs);
-        let lhs = lean_calls::lean::expr::cleanup_annotations(lhs);
+        let lhs = slean_data::vocab::expr2::cleanup_annotations(lhs);
         let ExprView::App { r#fn, arg } = lhs.view() else {
             let msg = m!(
                 "invalid `fun` conv tactic, application expected",
@@ -720,7 +719,7 @@ pub fn eval_fun(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
         };
         let (f, a) = (r#fn.clone(), arg.clone());
         let (g2, mvar_new) = mk_conv_goal_for(m, &f, names::anonymous())?;
-        let p = lean_calls::lean::meta::app_builder::mk_congr_fun(m, mvar_new.clone(), a.clone())?;
+        let p = slean_meta::app_builder::exports::mk_congr_fun(m, mvar_new.clone(), a.clone())?;
         calls::assign(m, &g, p);
         resolve_rhs(m, "fun", &rhs, &Expr::app(g2, a))?;
         Ok(mvar_id_of(&mvar_new))
@@ -776,8 +775,8 @@ pub fn ext_let_body_congr_q(
         Ok((beta, u2, f2))
     })?;
     let (arg, g2) = m.with_local_decl(n, BinderInfo::Default, t.clone(), |m, x| {
-        let eq_lhs = lean_calls::lean::expr::beta(f.clone(), LArray::from_vec(vec![x.clone()]));
-        let eq_rhs = lean_calls::lean::expr::beta(f2.clone(), LArray::from_vec(vec![x.clone()]));
+        let eq_lhs = slean_data::vocab::expr2::beta(f.clone(), LArray::from_vec(vec![x.clone()]));
+        let eq_rhs = slean_data::vocab::expr2::beta(f2.clone(), LArray::from_vec(vec![x.clone()]));
         let eq = calls::mk_eq(m, eq_lhs, eq_rhs)?;
         let mvar_new = mk_fresh_expr_synthetic_opaque_mvar(m, eq, names::anonymous())?;
         let arg = calls::mk_lambda_fvars(m, std::slice::from_ref(&x), mvar_new.clone())?;
@@ -797,7 +796,7 @@ fn ext_core(m: &mut MetaM<'_>, mvar_id: &MVarId, user_name: Option<Name>) -> Met
     m.with_mvar_context(mvar_id, |m| {
         let (lhs, rhs) = get_lhs_rhs_core(m, mvar_id)?;
         let lhs = m.instantiate_mvars(lhs);
-        let lhs = lean_calls::lean::expr::cleanup_annotations(lhs);
+        let lhs = slean_data::vocab::expr2::cleanup_annotations(lhs);
         if let ExprView::ForallE {
             binder_name: n,
             binder_type: d,

@@ -729,7 +729,7 @@ pub fn throw_apply_error<T>(
             .map_err(|e: lean_types::lean::exception::Exception| e.into_obj())
         },
     );
-    let msg = lean_calls::lean::meta::basic::of_lazy_m(lazy.into_obj(), es);
+    let msg = slean_meta::basic_misc::exports::message_data_of_lazy_m(lazy.into_obj(), es);
     crate::meta::tactic::util::throw_tactic_ex(m, NAME_APPLY.get(), mvar_id, Some(&msg))
 }
 

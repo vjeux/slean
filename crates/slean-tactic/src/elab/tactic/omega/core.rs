@@ -219,7 +219,7 @@ fn omega_const(parts: &[&str]) -> lean_types::lean::expr::Expr {
 }
 
 fn nat_to_expr(n: &Nat) -> lean_types::lean::expr::Expr {
-    lean_calls::lean::expr::mk_nat_lit(n.clone())
+    slean_data::vocab::expr::mk_nat_lit(n.clone())
 }
 
 fn app_n(
@@ -329,7 +329,7 @@ pub fn bmod_proof(
             i.clone(),
         ],
     );
-    let h = lean_calls::lean::meta::app_builder::mk_decide_proof(mm, le)?;
+    let h = slean_meta::app_builder::exports::mk_decide_proof(mm, le)?;
     let lhs = app_n(
         closed!(omega_const(&["Lean", "Omega", "Coeffs", "get"])),
         vec![v.clone(), i.clone()],
@@ -438,7 +438,7 @@ pub fn prove_false(
             lean_types::List::nil()
         )),
     )?;
-    let impossible = lean_calls::lean::meta::app_builder::mk_decide_proof(mm, eq)?;
+    let impossible = slean_meta::app_builder::exports::mk_decide_proof(mm, eq)?;
     Ok(app_n(
         closed!(omega_const(&[
             "Lean",
@@ -824,17 +824,17 @@ fn sorry_proof() -> Obj {
             .inner_mut()
             .inner_mut()
             .inner_mut();
-        let ty = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+        let ty = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
             meta,
             lean_types::Option::none(),
-            lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+            lean_types::lean::metavar_context::MetavarKind::Natural,
             crate::names::anonymous(),
         );
         let ty = match ty {
             Ok(t) => t,
             Err(e) => return Err(e.into_obj()),
         };
-        to_result(lean_calls::lean::meta::sorry::mk_sorry(meta, ty, false))
+        to_result(slean_meta::sorry::exports::mk_sorry(meta, ty, false))
     })
     .into_obj()
 }

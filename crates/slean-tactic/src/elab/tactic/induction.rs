@@ -196,7 +196,7 @@ pub fn mk_elim_app(
     let mut alts: Vec<Alt> = Vec::new();
     let mut insts: Vec<MVarId> = Vec::new();
     loop {
-        f_type = lean_calls::lean::meta::basic::whnf_forall(t.inner_mut(), f_type)?;
+        f_type = slean_meta::meta_basic::exports::whnf_forall(t.inner_mut(), f_type)?;
         let ExprView::ForallE {
             binder_name,
             binder_type,
@@ -236,7 +236,7 @@ pub fn mk_elim_app(
             }
             let target = targets[target_pos].clone();
             let target = calls::with_assignable_synthetic_opaque_term(t, |t| {
-                lean_calls::lean::elab::term::term_elab_m::ensure_has_type(
+                slean_elab::term::term_elab_m::ensure_has_type(
                     t,
                     lean_types::Option::some(expected),
                     target,
@@ -259,7 +259,7 @@ pub fn mk_elim_app(
                         t.inner_mut(),
                         expected,
                         MetavarKind::Synthetic,
-                        lean_calls::lean::meta::tactic::util::append_tag(tag.clone(), &binder_name),
+                        crate::meta::tactic::util::exports::append_tag(tag.clone(), &binder_name),
                     )?;
                     insts.push(mvar_id_of(&mv));
                     mv
@@ -268,7 +268,7 @@ pub fn mk_elim_app(
                     let mv = crate::meta::tactic::util::mk_fresh_expr_synthetic_opaque_mvar(
                         t.inner_mut(),
                         expected,
-                        lean_calls::lean::meta::tactic::util::append_tag(tag.clone(), &binder_name),
+                        crate::meta::tactic::util::exports::append_tag(tag.clone(), &binder_name),
                     )?;
                     let info = alts_info.get(alts.len()).cloned().unwrap_or_else(|| {
                         use lean_types::lean::meta::tactic::elim_info::ElimAltInfo;
@@ -295,7 +295,7 @@ pub fn mk_elim_app(
         let ok = lean_obj::except::try_catch(
             t,
             |t| {
-                lean_calls::lean::elab::term::term_elab_m::synthesize_inst_m_var_core(
+                slean_elab::term::term_elab_m::synthesize_inst_mvar_core(
                     t,
                     g.clone(),
                     lean_types::Option::none(),
@@ -380,19 +380,16 @@ pub fn set_motive_arg(
     let ty = m.infer_type(Expr::mvar(mvar_id.clone()))?;
     let motive_type = m.infer_type(Expr::mvar(motive_arg.clone()))?;
     let target_exprs: Vec<Expr> = targets.iter().map(|f| Expr::fvar(f.clone())).collect();
-    let inst = lean_calls::lean::meta::basic::instantiate_forall(
+    let inst = slean_meta::basic_misc::exports::instantiate_forall(
         m,
         motive_type.clone(),
         &LArray::from_vec(target_exprs.clone()),
     )?;
-    let expt: Vec<Expr> = lean_calls::lean::meta::infer_type::arrow_domains_n(
-        m,
-        Nat::small(complex_args.len()),
-        inst,
-    )?
-    .iter()
-    .cloned()
-    .collect();
+    let expt: Vec<Expr> =
+        slean_meta::infer_type::exports::arrow_domains_n(m, Nat::small(complex_args.len()), inst)?
+            .iter()
+            .cloned()
+            .collect();
     let mut abs_type = ty;
     for (complex_arg, expt_type) in complex_args.iter().rev().zip(expt.iter().rev()) {
         trace(m, TRACE_INDUCTION.get(), || {
@@ -405,7 +402,7 @@ pub fn set_motive_arg(
         })?;
         let complex_type = m.infer_type(complex_arg.clone())?;
         if m.is_def_eq(complex_type.clone(), expt_type.clone())? {
-            let abs = lean_calls::lean::meta::k_abstract::kabstract(
+            let abs = slean_meta::kabstract::exports::kabstract(
                 m,
                 abs_type.clone(),
                 complex_arg.clone(),
@@ -446,7 +443,7 @@ pub fn set_motive_arg(
     let motive = calls::mk_lambda_fvars(m, &target_exprs, abs_type)?;
     let inferred = m.infer_type(motive.clone())?;
     if !calls::is_def_eq_guarded(m, inferred.clone(), motive_type.clone())? {
-        let expected = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+        let expected = slean_meta::check::exports::mk_has_type_but_is_expected_msg(
             m,
             inferred,
             motive_type,
@@ -726,7 +723,7 @@ pub fn elab_term_for_elim(t: &mut TermM<'_>, stx: &Syntax) -> MetaResult<Expr> {
     use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
     use slean_meta::term::TermOps;
     if syntax::is_ident(stx) {
-        let r = lean_calls::lean::elab::term::term_elab_m::resolve_id_q(
+        let r = slean_elab::term::term_elab_m::resolve_id_q(
             t,
             stx.clone(),
             lean_obj::LString::new("term"),
@@ -743,20 +740,23 @@ pub fn elab_term_for_elim(t: &mut TermM<'_>, stx: &Syntax) -> MetaResult<Expr> {
         .with_heed_elab_as_elim(false);
     let stx = stx.clone();
     t.with_term_ctx(&ctx, |t| {
-        let e = lean_calls::lean::elab::term::term_elab_m::elab_term(
+        let e = slean_elab::term::term_elab_m::elab_term(
             t,
             stx,
             lean_types::Option::none(),
             true,
             false,
         )?;
-        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(t, 1, true)?;
+        slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
+            t,
+            lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
+            true,
+        )?;
         let e = t.inner_mut().instantiate_mvars(e);
-        let e = lean_calls::lean::expr::eta(e);
+        let e = slean_data::vocab::expr3::eta(e);
         use slean_core::rt::views::ExprExt;
         if e.has_mvar() {
-            let r =
-                lean_calls::lean::meta::abstract_m_vars::abstract_m_vars(t.inner_mut(), e, false)?;
+            let r = slean_meta::abstract_mvars::exports::abstract_mvars(t.inner_mut(), e, false)?;
             use lean_types::lean::meta::basic::AbstractMVarsResultApi;
             Ok(r.expr().clone())
         } else {
@@ -774,7 +774,7 @@ pub fn get_elim_name_info(
     induction: bool,
 ) -> TacticResult<ElimInfo> {
     let get_base_name = |m: &mut MetaM<'_>, elim_name: &Name| -> Option<Name> {
-        let p = lean_calls::lean::data::name::get_prefix(elim_name);
+        let p = slean_data::data::name::get_prefix(elim_name);
         let info = lean_calls::lean::environment::environment_find_q_(m.env(), p.clone(), false);
         matches!(
             info.get().map(|i| i.view()),
@@ -811,7 +811,7 @@ pub fn get_elim_name_info(
             return unsupported(t, "a nested inductive type");
         }
         let elim_name = if induction {
-            lean_calls::lean::declaration::mk_rec_name(ind_name.clone())
+            slean_data::vocab::declaration::mk_rec_name(ind_name.clone())
         } else {
             lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone())
         };
@@ -971,7 +971,7 @@ pub fn elab_elim_targets(
         let mut infos = Vec::new();
         for target in targets {
             let view = mk_target_view(t, target)?;
-            let expr = lean_calls::lean::elab::tactic::elab_term::elab_term(
+            let expr = crate::elab::tactic::elab_term::exports::elab_term(
                 t,
                 view.term().clone(),
                 lean_types::Option::none(),
@@ -1493,7 +1493,7 @@ pub fn eval_alt(
                         .map_err(|e| e.into_obj())
                     },
                 );
-                lean_calls::lean::elab::tactic::basic::close_using_or_admit(t, tac.into_obj())
+                crate::elab::tactic::basic::exports::close_using_or_admit(t, tac.into_obj())
                     .map(drop)
             }
         })();
@@ -1523,7 +1523,7 @@ pub fn check_alt_names(
                 if !calls::name_beq(&alt_name, NAME_UNDERSCORE.get()) {
                     if seen.iter().any(|n| calls::name_beq(n, &alt_name)) {
                         let msg = m!("Duplicate alternative name `", alt_name.clone(), "`");
-                        lean_calls::lean::elab::tactic::basic::throw_or_log_error_at(
+                        crate::elab::tactic::basic::exports::throw_or_log_error_at(
                             t, alt_stx, msg,
                         )?;
                     } else {
@@ -1550,7 +1550,7 @@ pub fn check_alt_names(
     } else {
         m!(
             "Expected ",
-            lean_calls::lean::message::or_list(List::from_vec(unhandled))
+            slean_data::vocab::message::message_or_list(List::from_vec(unhandled))
         )
     };
     for (alt_stx, alt_name) in invalid {
@@ -1559,7 +1559,7 @@ pub fn check_alt_names(
         } else {
             m!("Invalid alternative name `", alt_name, "`: ", msg.clone())
         };
-        lean_calls::lean::elab::tactic::basic::throw_or_log_error_at(t, &alt_stx, m2)?;
+        crate::elab::tactic::basic::exports::throw_or_log_error_at(t, &alt_stx, m2)?;
     }
     Ok(())
 }
@@ -1583,7 +1583,7 @@ pub fn get_user_generalizing_fvar_ids(
         }
         let g2 = gen_stx.clone();
         trace(t.inner_mut().inner_mut(), TRACE_INDUCTION.get(), || {
-            lean_calls::lean::message::of_syntax(g2)
+            slean_data::vocab::message_format::of_syntax(g2)
         })?;
         let vars: Vec<Syntax> = syntax::args(&syntax::arg(&gen_stx, 1))
             .iter()
@@ -1687,7 +1687,7 @@ fn no_fun_ind_theorem<T>(t: &mut TacticM<'_>, cases: bool, fn_name: &Name) -> Ta
         "No functional ",
         calls::string_to_message_data(kind),
         " theorem for `",
-        lean_calls::lean::message::of_const_name(fn_name.clone(), false),
+        slean_data::vocab::message_format::of_const_name_port(fn_name.clone(), false),
         "`, or the function is mutually recursive"
     );
     throw_error(meta(t), msg)
@@ -1699,12 +1699,11 @@ pub fn elab_fun_target_call(t: &mut TacticM<'_>, cases: bool, stx: &Syntax) -> T
     if !syntax::is_ident(stx) {
         return crate::elab::tactic::elab_term::elab_term(t, stx, None, false);
     }
-    let fn_name =
-        lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
-            meta(t).inner_mut(),
-            stx.clone(),
-            lean_types::Option::none(),
-        )?;
+    let fn_name = slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
+        meta(t).inner_mut(),
+        stx.clone(),
+        lean_types::Option::none(),
+    )?;
     let unfolding = fun_induction_unfolding(t);
     let Some(info) = crate::meta::tactic::fun_ind_info::get_fun_ind_info_q(
         meta(t).inner_mut(),
@@ -1720,7 +1719,7 @@ pub fn elab_fun_target_call(t: &mut TacticM<'_>, cases: bool, stx: &Syntax) -> T
     if candidates.is_empty() {
         let msg = m!(
             "Could not find suitable call of `",
-            lean_calls::lean::message::of_const_name(fn_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(fn_name.clone(), false),
             "` in the goal"
         );
         return throw_error(meta(t), msg);
@@ -1728,7 +1727,7 @@ pub fn elab_fun_target_call(t: &mut TacticM<'_>, cases: bool, stx: &Syntax) -> T
     if candidates.len() > 1 {
         let msg = m!(
             "Found more than one suitable call of `",
-            lean_calls::lean::message::of_const_name(fn_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(fn_name.clone(), false),
             "` in the goal. Please include the desired arguments."
         );
         return throw_error(meta(t), msg);
@@ -1773,7 +1772,7 @@ pub fn elab_fun_target(
             if fun_args.len() != n_params {
                 let msg = m!(
                     "Expected fully applied application of `",
-                    lean_calls::lean::message::of_const_name(fn_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(fn_name.clone(), false),
                     "` with ",
                     calls::string_to_message_data(&n_params.to_string()),
                     " arguments, but found ",
@@ -1805,7 +1804,7 @@ pub fn elab_fun_target(
             trace(meta(t), cls, || {
                 let lv: Vec<lean_types::lean::message::MessageData> = us2
                     .iter()
-                    .map(|u| lean_calls::lean::message::of_level(u.clone()))
+                    .map(|u| slean_data::vocab::message_format::of_level(u.clone()))
                     .collect();
                 let pv: Vec<lean_types::lean::message::MessageData> =
                     p2.iter().map(|e| m!(e.clone())).collect();
@@ -1831,7 +1830,10 @@ pub fn elab_fun_target(
                 let msg = m!(
                     calls::string_to_message_data(tac),
                     " got confused trying to use `",
-                    lean_calls::lean::message::of_const_name(info.fun_ind_name().clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(
+                        info.fun_ind_name().clone(),
+                        false
+                    ),
                     "`. Does it take ",
                     calls::string_to_message_data(&targets.len().to_string()),
                     " or ",
@@ -1936,11 +1938,11 @@ pub fn check_for_induction_with_no_alts(
         "Invalid syntax for ",
         tactic_kind,
         " tactic: The `with` keyword must be followed by a tactic or by an alternative (e.g. `| zero =>`), but here it is followed by the identifier `",
-        lean_calls::lean::message::of_syntax(var),
+        slean_data::vocab::message_format::of_syntax(var),
         "`."
     );
     // `throwNamedErrorAt ref name msg`: `withRef ref <| throwError (msg.tagWithErrorName name)`.
-    let msg = lean_calls::lean::message::tag_with_error_name(
+    let msg = slean_data::vocab::message::tag_with_error_name(
         msg,
         dotted(&["lean", "inductionWithNoAlts"]),
     );
@@ -1950,7 +1952,7 @@ pub fn check_for_induction_with_no_alts(
 /// `getElimNameInfo.throwMissingEliminator`.
 pub fn throw_missing_eliminator<T>(t: &mut TacticM<'_>, induction: bool) -> TacticResult<T> {
     let tac_name = if induction { "induction" } else { "cases" };
-    let hint = lean_calls::lean::message::hint_prime(m!(
+    let hint = slean_data::vocab::message::message_hint_prime(m!(
         "Write `using <eliminator-name>` to specify an eliminator, or register a default eliminator with the attribute `[",
         tac_name,
         "_eliminator]`"
@@ -1970,7 +1972,7 @@ pub fn throw_unsupported_induction_type<T>(
     name: &Name,
     kind: &str,
 ) -> TacticResult<T> {
-    let hint = lean_calls::lean::message::hint_prime(calls::string_to_message_data(
+    let hint = slean_data::vocab::message::message_hint_prime(calls::string_to_message_data(
         "Consider using the `cases` tactic instead",
     ));
     let msg = calls::message_append(
@@ -2360,7 +2362,7 @@ fn eval_alts_go_with_info(
                     let stx_q = lean_types::Option::some(stx.clone());
                     SnapshotTask::mk(
                         stx_q.clone(),
-                        lean_calls::lean::language::basic::default_reporting_range(&stx_q),
+                        slean_elab::language::basic::default_reporting_range(&stx_q),
                         cancel_tk_q.clone(),
                         lean_types::Task::from_obj(promise_result_d_obj(
                             prom.clone().into_obj(),
@@ -2404,7 +2406,7 @@ fn eval_alts_go_with_info(
                 t.save_state()?
             };
             let more_snaps =
-                lean_calls::lean::core_m::get_and_empty_snapshot_tasks(meta(t).inner_mut())?;
+                slean_env::core_m_ops::get_and_empty_snapshot_tasks(meta(t).inner_mut())?;
             let _ = lean_calls::init::system::promise::resolve(
                 TacticFinishedSnapshot::mk(
                     go_with_info_snapshot(),
@@ -2508,7 +2510,7 @@ fn eval_alts_go_with_incremental(
         check_alt_names(t, &alts, &alt_stxs)?;
         let has_errors = meta(t)
             .inner_mut()
-            .with_state(|s| lean_calls::lean::message::has_errors(s.messages()));
+            .with_state(|s| slean_data::vocab::message::has_errors(s.messages()));
         let tac_snaps = if has_errors { Vec::new() } else { tac_snaps };
         crate::elab::tactic::basic::without_tactic_incrementality(t, has_errors, |t| {
             let mut alts = alts;

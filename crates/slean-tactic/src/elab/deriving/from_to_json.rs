@@ -286,7 +286,7 @@ fn ctor_info(
             m,
             slean_core::m!(
                 "`",
-                lean_calls::lean::message::of_const_name(ctor_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(ctor_name.clone(), false),
                 "` is not a constructor"
             ),
         ),
@@ -366,14 +366,11 @@ pub fn mk_to_json_body_for_struct(
     header: &Header,
     ind_name: &Name,
 ) -> MetaResult<Syntax> {
-    let fields: Vec<Name> = lean_calls::lean::structure::get_structure_fields_flattened(
-        m.env(),
-        ind_name.clone(),
-        false,
-    )
-    .iter()
-    .cloned()
-    .collect();
+    let fields: Vec<Name> =
+        slean_env::structure::get_structure_fields_flattened(m.env(), ind_name.clone(), false)
+            .iter()
+            .cloned()
+            .collect();
     let mut entries = Vec::with_capacity(fields.len());
     for field in &fields {
         let (is_opt, nm) = mk_json_field(m.inner_mut(), field)?;
@@ -435,7 +432,7 @@ fn ctor_fields(
         if !crate::calls::has_macro_scopes(&user_name) {
             user_names.push(user_name);
         }
-        let a = mk_ident(&lean_calls::lean::core_m::mk_fresh_user_name(
+        let a = mk_ident(&slean_env::core_m_ops::mk_fresh_user_name(
             m.inner_mut(),
             N_A.get().clone(),
         )?);
@@ -598,14 +595,11 @@ fn to_string_app(q: &Q, arg: Syntax) -> Syntax {
 
 /// `mkFromJsonBodyForStruct indName`: a `do` block reading each field with `getObjValAs?`.
 pub fn mk_from_json_body_for_struct(m: &mut MetaM<'_>, ind_name: &Name) -> MetaResult<Syntax> {
-    let fields: Vec<Name> = lean_calls::lean::structure::get_structure_fields_flattened(
-        m.env(),
-        ind_name.clone(),
-        false,
-    )
-    .iter()
-    .cloned()
-    .collect();
+    let fields: Vec<Name> =
+        slean_env::structure::get_structure_fields_flattened(m.env(), ind_name.clone(), false)
+            .iter()
+            .cloned()
+            .collect();
     let mut getters = Vec::with_capacity(fields.len());
     for field in &fields {
         let (_, key) = mk_json_field(m.inner_mut(), field)?;
@@ -924,7 +918,7 @@ pub fn mk_to_json_body(
     e: &Expr,
 ) -> MetaResult<Syntax> {
     let ind_name = head_const(m, e);
-    if lean_calls::lean::structure::is_structure(m.env(), ind_name.clone()) {
+    if slean_env::structure::is_structure(m.env(), ind_name.clone()) {
         mk_to_json_body_for_struct(m, header, &ind_name)
     } else {
         mk_to_json_body_for_induct(m, ctx, header, &ind_name)
@@ -934,7 +928,7 @@ pub fn mk_to_json_body(
 /// `mkFromJsonBody ctx e`.
 pub fn mk_from_json_body(m: &mut MetaM<'_>, ctx: &Context, e: &Expr) -> MetaResult<Syntax> {
     let ind_name = head_const(m, e);
-    if lean_calls::lean::structure::is_structure(m.env(), ind_name.clone()) {
+    if slean_env::structure::is_structure(m.env(), ind_name.clone()) {
         mk_from_json_body_for_struct(m, &ind_name)
     } else {
         mk_from_json_body_for_induct(m, ctx, &ind_name)
@@ -1006,7 +1000,7 @@ fn with_elab_target<R: Value>(
     all.extend(caps);
     let cont = Closure::from_monadic_fn_with::<TermFamily>(all, 1, move |t, c, _| {
         let r = (|| -> MetaResult<R> {
-            let ty = lean_calls::lean::elab::term::term_elab_m::elab_term(
+            let ty = slean_elab::term::term_elab_m::elab_term(
                 t,
                 Syntax::from_obj(c[0].clone()),
                 lean_types::Option::none(),

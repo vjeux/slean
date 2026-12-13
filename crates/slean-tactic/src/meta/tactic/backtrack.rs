@@ -103,7 +103,7 @@ fn run(
         Err(e) => {
             let msg = calls::message_append(
                 calls::string_to_message_data("BacktrackConfig.proc failed: "),
-                lean_calls::lean::exception::to_message_data(e.clone()),
+                slean_env::exception::to_message_data(e.clone()),
             );
             return node(m, s, msg, move |_| Err(e));
         }
@@ -193,8 +193,8 @@ fn pp_mvar_ids(m: &mut MetaM<'_>, gs: &List<MVarId>) -> MetaResult<MessageData> 
     let mut items = Vec::new();
     for g in gs.iter() {
         let ty = crate::meta::tactic::util::get_type(m, g)?;
-        let f = lean_calls::lean::meta::basic::pp_expr(m, ty)?;
-        items.push(lean_calls::lean::message::of_format(f));
+        let f = slean_meta::basic_misc::exports::pp_expr(m, ty)?;
+        items.push(slean_data::vocab::message::message_of_format(f));
     }
     Ok(slean_core::rt::message::of_list(List::from_vec(items)))
 }

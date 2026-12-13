@@ -203,7 +203,7 @@ fn ctor_info(
             m,
             slean_core::m!(
                 "`",
-                lean_calls::lean::message::of_const_name(ctor_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(ctor_name.clone(), false),
                 "` is not a constructor"
             ),
         ),
@@ -327,7 +327,7 @@ pub fn mk_to_type_expr(
         let mut args = Vec::new();
         for (arg_name, x) in arg_names.iter().zip(xs.iter()) {
             let a = mk_ident(arg_name);
-            let is_type = lean_calls::lean::meta::infer_type::is_type(m, x.clone())?;
+            let is_type = slean_meta::infer_type::exports::is_type(m, x.clone())?;
             let q = mkq(m);
             args.push(if is_type {
                 to_type_expr(&q, a)
@@ -390,7 +390,7 @@ pub fn mk_to_expr_body(
                     args.push(a.clone());
                     return Ok(app(&q, mk_ident(aux_fun_name), args));
                 }
-                if lean_calls::lean::meta::infer_type::is_type(m, x.clone())? {
+                if slean_meta::infer_type::exports::is_type(m, x.clone())? {
                     Ok(to_type_expr(&mkq(m), a.clone()))
                 } else {
                     Ok(to_expr(&mkq(m), a.clone()))
@@ -411,7 +411,7 @@ pub fn mk_to_expr_body(
                 rhs_args.push(mk_arg(m, &x, &a)?);
             }
             for i in 0..num_fields {
-                let a = mk_ident(&lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), N_A.get().clone())?);
+                let a = mk_ident(&slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), N_A.get().clone())?);
                 ctor_args.push(a.clone());
                 let x = xs.get(num_params + i).cloned().unwrap_or_else(|| {
                     crate::calls::lean_panic("index out of bounds");
@@ -480,7 +480,7 @@ pub fn mk_local_instance_let_decls(
         arg_names_new.extend(curr_indices.iter().cloned());
         let ind_type = u::mk_inductive_app(m, ind_val, &arg_names_new);
         let inst_name =
-            lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), N_LOCALINST.get().clone())?;
+            slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), N_LOCALINST.get().clone())?;
         let to_type_expr = mk_to_type_expr(m, ind_val, arg_names)?;
         let q = mkq(m);
         let mut aux_args = vec![];
@@ -584,7 +584,7 @@ pub fn mk_aux_function(m: &mut MetaM<'_>, ctx: &Context, i: usize) -> MetaResult
     let mut to_level_insts = Vec::new();
     let mut level_binders = Vec::new();
     for lvl in level_param_names(&ind_val) {
-        let inst = mk_ident(&lean_calls::lean::core_m::mk_fresh_user_name(
+        let inst = mk_ident(&slean_env::core_m_ops::mk_fresh_user_name(
             m.inner_mut(),
             N_INST.get().clone(),
         )?);
@@ -708,7 +708,7 @@ pub fn mk_instance_cmds(
         )?);
         let mut to_level_insts = Vec::new();
         for lvl in level_param_names(ind_val) {
-            let inst = mk_ident(&lean_calls::lean::core_m::mk_fresh_user_name(
+            let inst = mk_ident(&slean_env::core_m_ops::mk_fresh_user_name(
                 m.inner_mut(),
                 N_INST.get().clone(),
             )?);
@@ -828,10 +828,10 @@ pub fn mk_to_expr_instance_handler(
     // `withScope (fun scope => { scope with opts := autoImplicit.set scope.opts true })`
     let scopes = c.with_state(|s| s.scopes().clone());
     let lean_types::containers::ListView::Cons { head: h, tail: t } = scopes.view() else {
-        lean_calls::lean::elab::command::elab_command(c, stx)?;
+        slean_elab::command::elab_command(c, stx)?;
         return Ok(true);
     };
-    let opts = lean_calls::lean::data::options::set_bool(
+    let opts = slean_data::data::options::set_bool(
         h.opts().clone(),
         crate::elab::deriving::dotted(&["autoImplicit"]),
         true,
@@ -840,7 +840,7 @@ pub fn mk_to_expr_instance_handler(
     let (h, t) = (h.clone(), t.clone());
     c.state()
         .update(|s| s.with_scopes(lean_types::List::cons(h2, t.clone())));
-    let r = lean_calls::lean::elab::command::elab_command(c, stx);
+    let r = slean_elab::command::elab_command(c, stx);
     c.state()
         .update(|s| s.with_scopes(lean_types::List::cons(h, t)));
     r?;

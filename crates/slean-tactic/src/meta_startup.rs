@@ -102,7 +102,7 @@ pub fn init_fn_lean_meta_library_search_abort_speculation_exception_id() -> Resu
     lean_types::lean::internal_exception_id::InternalExceptionId,
     lean_types::init::system::io_error::Error,
 > {
-    lean_calls::lean::internal_exception_id::register_internal_exception_id(
+    slean_env::internal_exception_id::register_internal_exception_id(
         lean_obj::Shared::new(slean_core::rt::names::name(&[
             "Lean",
             "Meta",
@@ -116,7 +116,7 @@ pub fn init_fn_lean_meta_library_search_abort_speculation_exception_id() -> Resu
 /// `builtin_initialize … ← registerSimpAttr `push_cast` (Lean.Meta.Tactic.NormCast): its `initFn`.
 pub fn init_fn_push_cast_simp_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    lean_calls::lean::meta::tactic::simp::attr::register_simp_attr(
+    slean_simp::attr::exports::register_simp_attr(
         lean_obj::Shared::new(slean_core::rt::names::name(&["push_cast"])).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new("The `push_cast` simp attribute uses `norm_cast` lemmas to move casts toward the leaf nodes of the expression.")).into_inner(),
         lean_obj::Shared::new(slean_core::rt::names::name(&["Lean", "Meta", "NormCast", "pushCastExt"])).into_inner(),

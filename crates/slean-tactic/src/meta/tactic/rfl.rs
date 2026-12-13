@@ -63,7 +63,7 @@ fn approx_def_eq<R>(m: &mut MetaM<'_>, x: impl FnOnce(&mut MetaM<'_>) -> R) -> R
 fn unsolved_goals_msg(gs: lean_types::List<MVarId>) -> MessageData {
     let msg = m!(
         "unsolved goals\n",
-        lean_calls::lean::elab::tactic::basic::goals_to_message_data(gs)
+        crate::elab::tactic::basic::exports::goals_to_message_data(gs)
     );
     use lean_types::lean::message::MessageDataApi;
     MessageData::tagged(NAME_UNSOLVED_GOALS.get().clone(), msg)
@@ -92,7 +92,7 @@ pub fn apply_rfl(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<()> {
         let t = m.with_transparency(TransparencyMode::Reducible, |m| m.whnf(ty))?;
         let (_, targs) = app_fn_args(&t);
         if targs.len() < 2 {
-            let hint = lean_calls::lean::message::hint_prime(m!(
+            let hint = slean_data::vocab::message::message_hint_prime(m!(
                 "Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`"
             ));
             let msg = calls::message_append(m!("Expected the goal to be a binary relation"), hint);
@@ -135,7 +135,7 @@ pub fn apply_rfl(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<()> {
                 let config = lean_types::lean::meta::basic::Config::cast_ref(&caps[0]);
                 let (l2, r2) = (Expr::cast_ref(&caps[1]), Expr::cast_ref(&caps[2]));
                 let r: MetaResult<MessageData> = calls::with_meta_config(m, config, |m| {
-                    let pair = lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(
+                    let pair = slean_meta::check::exports::add_pp_explicit_to_expose_diff(
                         m,
                         l2.clone(),
                         r2.clone(),
@@ -150,7 +150,7 @@ pub fn apply_rfl(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<()> {
                 r.map(|msg| msg.into_obj())
                     .map_err(|e: Exception| e.into_obj())
             });
-            let explanation = lean_calls::lean::meta::basic::of_lazy_m(
+            let explanation = slean_meta::basic_misc::exports::message_data_of_lazy_m(
                 lazy.into_obj(),
                 LArray::from_vec(vec![lhs.clone(), rhs.clone()]),
             );
@@ -209,9 +209,9 @@ pub fn apply_rfl(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<()> {
             m.restore(&s_err)?;
             return Err(e);
         }
-        let hint = lean_calls::lean::message::hint_prime(m!(
+        let hint = slean_data::vocab::message::message_hint_prime(m!(
             "Add the `[refl]` attribute to reflexivity lemmas for",
-            lean_calls::lean::message::inline_expr(rel.clone(), lean_obj::Nat::small(30)),
+            slean_data::vocab::message_inline::inline_expr(rel.clone(), lean_obj::Nat::small(30)),
             "to use this tactic"
         ));
         let msg = calls::message_append(
@@ -248,7 +248,7 @@ pub fn lift_refl_to_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId
         let r = lean_obj::except::try_catch(
             m,
             |m| -> MetaResult<Option<MVarId>> {
-                let c = lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(
+                let c = slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
                     m,
                     names::simple("rel_of_eq_and_refl"),
                 )?;
@@ -259,7 +259,7 @@ pub fn lift_refl_to_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId
                 let [g_eq, g_r] = gs.as_slice() else {
                     return calls::failure(m);
                 };
-                let c = lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(
+                let c = slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
                     m,
                     lem.clone(),
                 )?;
@@ -372,7 +372,7 @@ pub mod refl_attr {
     use slean_meta::basic::{MetaOps as _, TransparencyMode};
 
     fn str_msg(s: &str) -> MessageData {
-        lean_calls::lean::message::string_to_message_data(LString::new(s))
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
     }
 
     fn name(parts: &[&str]) -> Name {

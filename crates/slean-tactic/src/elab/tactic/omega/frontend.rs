@@ -189,7 +189,7 @@ fn prop_decidable(p: &Expr) -> Expr {
 /// `match_expr e with | f a₁ … aₙ => …`: the arguments when `e`, its annotations cleaned up at
 /// each application, is `f` applied to exactly `n` arguments.
 fn match_app(e: &Expr, f: &ConstName, n: usize) -> Option<Vec<Expr>> {
-    let mut e = lean_calls::lean::expr::cleanup_annotations(e.clone());
+    let mut e = slean_data::vocab::expr2::cleanup_annotations(e.clone());
     let mut args = Vec::with_capacity(n);
     for _ in 0..n {
         let (fun, arg) = match e.view() {
@@ -197,7 +197,7 @@ fn match_app(e: &Expr, f: &ConstName, n: usize) -> Option<Vec<Expr>> {
             _ => return None,
         };
         args.push(arg);
-        e = lean_calls::lean::expr::cleanup_annotations(fun);
+        e = slean_data::vocab::expr2::cleanup_annotations(fun);
     }
     match e.view() {
         ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, f.get()) => {
@@ -274,7 +274,7 @@ fn is_prop(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
 
 /// `MetaProblem.pushNot h P`: a more useful fact from `h : ¬ P`.
 pub fn push_not(m: &mut MetaM<'_>, h: &Expr, p: &Expr) -> MetaResult<Option<Expr>> {
-    let p = lean_calls::lean::meta::basic::whnf_r(m, p.clone())?;
+    let p = slean_meta::meta_basic::exports::whnf_r(m, p.clone())?;
     slean_core::rt::trace::trace(m, N_TRACE_OMEGA.get(), || {
         slean_core::m!("pushing negation: ", p.clone())
     })?;
@@ -473,15 +473,11 @@ pub fn add_int_equality(
                 .inner_mut()
                 .inner_mut()
                 .inner_mut();
-            let symm = lean_calls::lean::meta::app_builder::mk_eq_symm(meta, pr)
-                .map_err(|e| e.into_obj())?;
-            lean_calls::lean::meta::app_builder::mk_eq_trans(
-                meta,
-                symm,
-                Expr::cast_ref(&c[1]).clone(),
-            )
-            .map(|e| e.into_obj())
-            .map_err(|e| e.into_obj())
+            let symm =
+                slean_meta::app_builder::exports::mk_eq_symm(meta, pr).map_err(|e| e.into_obj())?;
+            slean_meta::app_builder::exports::mk_eq_trans(meta, symm, Expr::cast_ref(&c[1]).clone())
+                .map(|e| e.into_obj())
+                .map_err(|e| e.into_obj())
         });
     let problem = super::core::add_equality(
         p.problem().clone(),
@@ -550,7 +546,7 @@ pub fn add_fact(m: &mut OmegaM<'_>, p: MetaProblem, h: Expr) -> MetaResult<(Meta
     let t = {
         let mm = meta(m);
         let ty = slean_meta::basic::MetaOps::infer_type(mm, h.clone())?;
-        let ty = lean_calls::lean::meta::basic::whnf_r(mm, ty)?;
+        let ty = slean_meta::meta_basic::exports::whnf_r(mm, ty)?;
         mm.instantiate_mvars(ty)
     };
     slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
@@ -584,7 +580,7 @@ pub fn add_fact(m: &mut OmegaM<'_>, p: MetaProblem, h: Expr) -> MetaResult<(Meta
                 let (x, y) = (a[1].clone(), a[2].clone());
                 return match ty_of(meta(m), &a[0]) {
                     Ty::Int => {
-                        if lean_calls::lean::expr::int_q(y.clone())
+                        if slean_data::vocab::expr2::int_q(y.clone())
                             .get()
                             .is_some_and(|i| i == &Int::from_i64(0))
                         {
@@ -602,7 +598,7 @@ pub fn add_fact(m: &mut OmegaM<'_>, p: MetaProblem, h: Expr) -> MetaResult<(Meta
                 let (x, y) = (a[2].clone(), a[3].clone());
                 return match ty_of(meta(m), &a[0]) {
                     Ty::Int => {
-                        if lean_calls::lean::expr::int_q(x.clone())
+                        if slean_data::vocab::expr2::int_q(x.clone())
                             .get()
                             .is_some_and(|i| i == &Int::from_i64(0))
                         {
@@ -877,11 +873,8 @@ pub fn mk_coordinate_eval_atoms_eq(m: &mut OmegaM<'_>, e: &Expr, n: &Nat) -> Met
             let atoms = super::omega_m::atoms(m);
             let int = N_INT.expr(vec![]);
             let rest: Vec<Expr> = atoms.iter().skip(k + 1).cloned().collect();
-            let tail = lean_calls::lean::meta::app_builder::mk_list_lit(
-                meta(m),
-                int,
-                List::from_vec(rest),
-            )?;
+            let tail =
+                slean_meta::app_builder::exports::mk_list_lit(meta(m), int, List::from_vec(rest))?;
             let lem = match k {
                 0 => closed!(lc_const("coordinate_eval_0")),
                 1 => closed!(lc_const("coordinate_eval_1")),
@@ -897,11 +890,11 @@ pub fn mk_coordinate_eval_atoms_eq(m: &mut OmegaM<'_>, e: &Expr, n: &Nat) -> Met
             let mut args: Vec<Expr> = atoms.iter().take(k + 1).cloned().collect();
             args.push(tail);
             let app = args.into_iter().fold(lem, Expr::app);
-            lean_calls::lean::meta::app_builder::mk_eq_symm(meta(m), app)
+            slean_meta::app_builder::exports::mk_eq_symm(meta(m), app)
         }
         _ => {
             let atoms = super::omega_m::atoms_coeffs(m)?;
-            let ne = lean_calls::lean::expr::mk_nat_lit(n.clone());
+            let ne = slean_data::vocab::expr::mk_nat_lit(n.clone());
             let get = Expr::app(
                 Expr::app(
                     closed!(Expr::r#const(
@@ -914,8 +907,8 @@ pub fn mk_coordinate_eval_atoms_eq(m: &mut OmegaM<'_>, e: &Expr, n: &Nat) -> Met
             );
             let eq = super::omega_m::mk_eq_refl_with_expected_type(meta(m), e.clone(), get)?;
             let ce = Expr::app(Expr::app(closed!(lc_const("coordinate_eval")), ne), atoms);
-            let symm = lean_calls::lean::meta::app_builder::mk_eq_symm(meta(m), ce)?;
-            lean_calls::lean::meta::app_builder::mk_eq_trans(meta(m), eq, symm)
+            let symm = slean_meta::app_builder::exports::mk_eq_symm(meta(m), ce)?;
+            slean_meta::app_builder::exports::mk_eq_trans(meta(m), eq, symm)
         }
     }
 }
@@ -1022,7 +1015,7 @@ fn rewrite(m: &mut OmegaM<'_>, lhs: &Expr, rw: Expr) -> MetaResult<LcResult> {
         let p = Closure::from_obj(c[0].clone())
             .call(m, Vec::new())
             .map(Expr::from_obj)?;
-        meta_err(lean_calls::lean::meta::app_builder::mk_eq_trans(
+        meta_err(slean_meta::app_builder::exports::mk_eq_trans(
             meta(m),
             Expr::cast_ref(&c[1]).clone(),
             p,
@@ -1047,15 +1040,8 @@ fn congr_proof(
         );
     }
     let c = meta_err(calls::mk_app_m(meta(m), congr.get(), &args))?;
-    let s = meta_err(lean_calls::lean::meta::app_builder::mk_eq_symm(
-        meta(m),
-        eval,
-    ))?;
-    meta_err(lean_calls::lean::meta::app_builder::mk_eq_trans(
-        meta(m),
-        c,
-        s,
-    ))
+    let s = meta_err(slean_meta::app_builder::exports::mk_eq_symm(meta(m), eval))?;
+    meta_err(slean_meta::app_builder::exports::mk_eq_trans(meta(m), c, s))
 }
 
 fn atoms_coeffs_err(m: &mut OmegaM<'_>) -> Result<Expr, Obj> {
@@ -1074,7 +1060,8 @@ pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult
         return Ok((lc, prf, Vec::new()));
     }
     if let ExprView::Fvar { fvar_id } = e.view() {
-        let v = lean_calls::lean::meta::basic::get_value_q(meta(m), fvar_id.clone(), false)?;
+        let v =
+            slean_meta::meta_basic::exports::fvar_id_get_value_q(meta(m), fvar_id.clone(), false)?;
         return match v.get().cloned() {
             Some(v) => {
                 let rw = super::omega_m::mk_eq_refl_with_expected_type(meta(m), e.clone(), v)?;
@@ -1152,7 +1139,7 @@ pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult
             let prf = proof_fn_with(caps, |m, c| {
                 let (a, b) = (Lc::cast_ref(&c[0]), Lc::cast_ref(&c[1]));
                 let (xp, yp) = (&c[2], &c[3]);
-                let h = meta_err(lean_calls::lean::meta::app_builder::mk_decide_proof(
+                let h = meta_err(slean_meta::app_builder::exports::mk_decide_proof(
                     meta(m),
                     Expr::cast_ref(&c[4]).clone(),
                 ))?;
@@ -1284,7 +1271,8 @@ fn is_level_zero(l: &Level) -> bool {
 /// `asLinearComboImpl.handleNatCast e i n`: `((n : Nat) : Int)`, with the cast pushed inside.
 fn handle_nat_cast(m: &mut OmegaM<'_>, e: &Expr, i: &Expr, n: &Expr) -> MetaResult<LcResult> {
     if let ExprView::Fvar { fvar_id } = n.view() {
-        let v = lean_calls::lean::meta::basic::get_value_q(meta(m), fvar_id.clone(), false)?;
+        let v =
+            slean_meta::meta_basic::exports::fvar_id_get_value_q(meta(m), fvar_id.clone(), false)?;
         return match v.get().cloned() {
             Some(v) => {
                 let c = [cnst(&N_INT, vec![]), i.clone(), v]
@@ -1416,7 +1404,8 @@ fn handle_fin_val(
     x: &Expr,
 ) -> MetaResult<LcResult> {
     if let ExprView::Fvar { fvar_id } = x.view() {
-        let v = lean_calls::lean::meta::basic::get_value_q(meta(m), fvar_id.clone(), false)?;
+        let v =
+            slean_meta::meta_basic::exports::fvar_id_get_value_q(meta(m), fvar_id.clone(), false)?;
         return match v.get().cloned() {
             Some(v) => {
                 let val = app(&N_FIN_VAL, vec![n.clone(), v]);
@@ -1430,7 +1419,7 @@ fn handle_fin_val(
         };
     }
     let (f, a) = app_parts(x);
-    let nat = lean_calls::lean::expr::nat_q(n.clone()).get().cloned();
+    let nat = slean_data::vocab::expr2::nat_q(n.clone()).get().cloned();
     if is(&f, &N_HADD) && a.len() == 6 {
         return rewrite(
             m,
@@ -1471,7 +1460,7 @@ fn handle_fin_val(
                     let y = y.clone();
                     let r = y.modulo(&mm);
                     let refl =
-                        lean_calls::lean::meta::app_builder::mk_eq_refl(meta(m), nat_to_expr(&r))?;
+                        slean_meta::app_builder::exports::mk_eq_refl(meta(m), nat_to_expr(&r))?;
                     let pf = app(
                         &N_FIN_OF_NAT_VAL_NAT_CAST,
                         vec![
@@ -1513,7 +1502,7 @@ fn in_scope(m: &mut MetaM<'_>, s: &str) -> MetaResult<bool> {
     );
     let res = slean_meta::dicts::resolve_global_name_meta(m, n.clone(), true)?;
     if res.iter().next().is_none()
-        && lean_calls::lean::local_context::find_from_user_name_q(m.lctx(), &n)
+        && slean_data::vocab::local_context::find_from_user_name_q(m.lctx(), &n)
             .get()
             .is_none()
     {
@@ -1645,7 +1634,10 @@ pub fn pretty_atoms(
         .filter(|(i, _)| mask.get(*i).copied().unwrap_or(false))
         .map(|(_, (n, a))| slean_core::m!(" ", calls::string_to_message_data(n), " := ", a.clone()))
         .collect();
-    lean_calls::lean::message::join_sep(List::from_vec(lines), calls::string_to_message_data("\n"))
+    slean_data::vocab::message::message_join_sep(
+        List::from_vec(lines),
+        calls::string_to_message_data("\n"),
+    )
 }
 
 /// `formatErrorMessage p`: why `omega` failed.
@@ -1687,7 +1679,7 @@ pub fn format_error_message(
             );
             Ok(msg.into_obj())
         });
-    Ok(lean_calls::lean::meta::basic::of_lazy_m(
+    Ok(slean_meta::basic_misc::exports::message_data_of_lazy_m(
         lazy.into_obj(),
         atoms,
     ))
@@ -1765,7 +1757,7 @@ fn assuming_fact(
     let _ = m;
     Ok(slean_core::m!(
         "Assuming fact:",
-        lean_calls::lean::message::indent_expr(ty.clone())
+        slean_data::vocab::message_format::indent_expr_port(ty.clone())
     ))
 }
 
@@ -1782,7 +1774,7 @@ pub fn split_disjunction(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr>
     };
     let t = List::from_vec(rest.to_vec());
     let h_ty = meta(m).infer_type(h.clone())?;
-    let h_type = lean_calls::lean::meta::basic::whnf_d(meta(m), h_ty)?;
+    let h_type = slean_meta::meta_basic::exports::whnf_d(meta(m), h_ty)?;
     slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
         slean_core::m!("Case splitting on ", h_type.clone())
     })?;
@@ -1836,7 +1828,7 @@ pub fn split_disjunction(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr>
                         .with_disjunctions(t.clone());
                     let p2 = omega_impl(m, m2)?;
                     let p2 = calls::mk_lambda_fvars(meta(m), &[h2.clone()], p2)?;
-                    Ok(lean_calls::lean::expr::mk_app_n(
+                    Ok(slean_data::vocab::expr::mk_app_n(
                         cnst(&N_OR_ELIM, vec![]),
                         &LArray::from_vec(vec![
                             ty1.clone(),
@@ -1966,15 +1958,15 @@ pub fn omega_tactic(
                 let n = lean_calls::init::data::repr::repr_fast(Nat::small(hyps.len()));
                 let types: Vec<lean_types::lean::message::MessageData> = hyp_types
                     .iter()
-                    .map(|e| lean_calls::lean::message::of_expr(e.clone()))
+                    .map(|e| slean_data::vocab::message_format::of_expr_port(e.clone()))
                     .collect();
                 slean_core::m!(
                     "analyzing ",
-                    lean_calls::lean::message::of_format(
+                    slean_data::vocab::message::message_of_format(
                         lean_types::init::data::format::basic::Format::text(n)
                     ),
                     " hypotheses:\n",
-                    lean_calls::lean::message::of_list(List::from_vec(types))
+                    slean_data::vocab::message::message_of_list(List::from_vec(types))
                 )
             })?;
             omega(
@@ -1983,7 +1975,7 @@ pub fn omega_tactic(
                 &lean_calls::lean::expr::mvar_id_bang(&g_new),
                 cfg,
             )?;
-            let value = lean_calls::lean::meta::basic::instantiate_m_vars_profiling(m, g_new)?;
+            let value = slean_meta::basic_misc::exports::instantiate_mvars_profiling(m, g_new)?;
             let e = slean_meta::closure::mk_aux_theorem(
                 m,
                 &ty,
@@ -2031,7 +2023,7 @@ pub fn eval_omega(
             let tk = lean_types::init::prelude::Syntax::cast_ref(&c[0]);
             unit(
                 t.with_transparency_tactic(slean_meta::basic::TransparencyMode::Instances, |t| {
-                    lean_calls::lean::elab::tactic::builtin_tactic::eval_assumption(t, tk).map(drop)
+                    crate::elab::tactic::builtin_tactic::exports::eval_assumption(t, tk).map(drop)
                 }),
             )
         },

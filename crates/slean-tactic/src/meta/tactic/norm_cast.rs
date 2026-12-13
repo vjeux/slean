@@ -51,11 +51,12 @@ fn get_arg(e: &Expr, i: usize) -> Expr {
 
 fn coe_fn_info(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<CoeFnInfo>> {
     match e.get_app_fn().view() {
-        ExprView::Const { decl_name, .. } => Ok(
-            lean_calls::lean::meta::coe_attr::get_coe_fn_info_q(m.inner_mut(), decl_name)?
-                .get()
-                .cloned(),
-        ),
+        ExprView::Const { decl_name, .. } => Ok(slean_meta::coe_attr::exports::get_coe_fn_info_q(
+            m.inner_mut(),
+            decl_name,
+        )?
+        .get()
+        .cloned()),
         _ => Ok(None),
     }
 }
@@ -63,7 +64,7 @@ fn coe_fn_info(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<CoeFnInfo>> {
 /// `getSimpArgs e`: the arguments `simp` rewrites in (those of `eq` kind in the congruence
 /// theorem), or all of them.
 pub fn get_simp_args(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
-    let thm = lean_calls::lean::meta::congr_theorems::mk_congr_simp_q(
+    let thm = slean_meta::congr_theorems::exports::mk_congr_simp_q(
         m,
         e.get_app_fn().clone(),
         true,
@@ -138,7 +139,7 @@ fn is_app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
 }
 
 fn coe_fn_note() -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::note(m!(
+    slean_data::vocab::message::message_note(m!(
         "coe functions are registered using the `[coe]` attribute"
     ))
 }

@@ -7,7 +7,7 @@
 use lean_types::init::system::io_error::Error as IoError;
 
 fn register_simp_attr(attr: &[&str], descr: &str, r: &[&str]) -> Result<lean_obj::Obj, IoError> {
-    lean_calls::lean::meta::tactic::simp::attr::register_simp_attr(
+    slean_simp::attr::exports::register_simp_attr(
         lean_obj::Shared::new(slean_core::rt::names::name(attr)).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new(descr)).into_inner(),
         lean_obj::Shared::new(slean_core::rt::names::name(r)).into_inner(),

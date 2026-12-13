@@ -186,7 +186,7 @@ fn ctor_info(
             m,
             slean_core::m!(
                 "`",
-                lean_calls::lean::message::of_const_name(ctor_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(ctor_name.clone(), false),
                 "` is not a constructor"
             ),
         ),
@@ -195,8 +195,8 @@ fn ctor_info(
 
 /// `isType x <||> isProof x`.
 fn is_type_or_proof(m: &mut MetaM<'_>, x: &Expr) -> MetaResult<bool> {
-    Ok(lean_calls::lean::meta::infer_type::is_type(m, x.clone())?
-        || lean_calls::lean::meta::infer_type::is_proof(m, x.clone())?)
+    Ok(slean_meta::infer_type::exports::is_type(m, x.clone())?
+        || slean_meta::infer_type::exports::is_proof(m, x.clone())?)
 }
 
 /// `mkReprHeader indVal`: `mkHeader` with a `(prec : Nat)` binder.
@@ -259,11 +259,10 @@ pub fn mk_body_for_struct(
     });
     let ctor_val = ctor_info(m, &ctor_name)?;
     let ind_name = ind_val.to_constant_val().name().clone();
-    let field_names: Vec<Name> =
-        lean_calls::lean::structure::get_structure_fields(m.env(), ind_name)
-            .iter()
-            .cloned()
-            .collect();
+    let field_names: Vec<Name> = slean_env::structure::get_structure_fields(m.env(), ind_name)
+        .iter()
+        .cloned()
+        .collect();
     let num_params = nat(ind_val.num_params());
     let target = mk_ident(&header.target_names().get(0).cloned().unwrap_or_else(|| {
         crate::calls::lean_panic("index out of bounds");
@@ -400,7 +399,7 @@ fn mk_alts(
                         crate::names::anonymous()
                     }))
                 } else {
-                    mk_ident(&lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), N_A.get().clone())?)
+                    mk_ident(&slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), N_A.get().clone())?)
                 };
                 if i < num_params {
                     ctor_args.push(hole(m));
@@ -510,7 +509,7 @@ pub fn mk_body(
     aux_fun_name: &Name,
 ) -> MetaResult<Syntax> {
     let ind_name = ind_val.to_constant_val().name().clone();
-    if lean_calls::lean::structure::is_structure(m.env(), ind_name) {
+    if slean_env::structure::is_structure(m.env(), ind_name) {
         mk_body_for_struct(m, header, ind_val)
     } else {
         mk_body_for_induct(m, header, ind_val, aux_fun_name)

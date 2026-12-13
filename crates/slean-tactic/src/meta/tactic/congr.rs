@@ -108,12 +108,12 @@ pub fn congr_q(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Option<List<MV
             let Some((_, lhs, _)) = calls::eq_q(&target) else {
                 return Ok(None);
             };
-            let lhs = lean_calls::lean::expr::cleanup_annotations(lhs);
+            let lhs = slean_data::vocab::expr2::cleanup_annotations(lhs);
             if !is_app(&lhs) {
                 return Ok(None);
             }
             let (f, args) = app_fn_args(&lhs);
-            let thm = lean_calls::lean::meta::congr_theorems::mk_congr_simp_q(
+            let thm = slean_meta::congr_theorems::exports::mk_congr_simp_q(
                 m,
                 f,
                 false,
@@ -134,17 +134,17 @@ pub fn hcongr_q(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Option<List<M
         let g = eq_of_heq(m, mvar_id)?;
         m.with_mvar_context(&g, |m| {
             let target = get_type_prime(m, &g)?;
-            let r = lean_calls::lean::util::recognizers::heq_q(&target);
+            let r = slean_data::util::recognizers::heq_q(&target);
             let Some(p) = r.get() else {
                 return Ok(None);
             };
             let lhs = p.snd().fst().clone();
-            let lhs = lean_calls::lean::expr::cleanup_annotations(lhs);
+            let lhs = slean_data::vocab::expr2::cleanup_annotations(lhs);
             if !is_app(&lhs) {
                 return Ok(None);
             }
             let (f, args) = app_fn_args(&lhs);
-            let thm = lean_calls::lean::meta::congr_theorems::mk_h_congr_with_arity(
+            let thm = slean_meta::congr_theorems::exports::mk_hcongr_with_arity(
                 m,
                 f,
                 Nat::small(args.len()),

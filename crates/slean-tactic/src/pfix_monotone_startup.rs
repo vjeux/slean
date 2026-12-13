@@ -53,7 +53,7 @@ pub fn partial_fixpoint_monotone_not_monotone(
         slean_core::rt::message::of_str(
             "`[partial_fixpoint_monotone]` attribute only applies to lemmas proving ",
         ),
-        lean_calls::lean::message::of_const_name(n, false),
+        slean_data::vocab::message_format::of_const_name_port(n, false),
     );
     slean_core::rt::monad_env::throw_error(m, msg)
 }
@@ -83,11 +83,11 @@ pub fn partial_fixpoint_monotone_add(
         let info = slean_core::rt::monad_env::get_const_info(mm, decl.clone())?;
         let ty = lean_calls::lean::declaration::r_type(&info);
         let r = mm.with_reducible(|mm| {
-            lean_calls::lean::meta::basic::forall_meta_telescope_reducing(
+            slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
                 mm,
                 ty,
                 lean_types::Option::none(),
-                0,
+                lean_types::lean::metavar_context::MetavarKind::from_repr(0),
             )
         })?;
         let target = r.snd().snd().clone();
@@ -117,11 +117,11 @@ pub fn partial_fixpoint_monotone_add(
             return partial_fixpoint_monotone_not_monotone(mm, lean.clone(), Obj::boxed(0))
                 .map(|_| ());
         }
-        let f = lean_calls::lean::expr::head_beta(f.expect("five arguments"));
+        let f = slean_data::vocab::expr2::head_beta(f.expect("five arguments"));
         let f = if matches!(f.view(), ExprView::Lam { .. }) {
             f
         } else {
-            lean_calls::lean::meta::basic::eta_expand(mm, f)?
+            slean_meta::basic_misc::exports::eta_expand(mm, f)?
         };
         let f = crate::elab::tactic::monotonicity::exports::head_beta_under_lambda(f);
         slean_meta::imports::lambda_telescope_imp(
@@ -136,7 +136,7 @@ pub fn partial_fixpoint_monotone_add(
             |mm, _xs, e| {
                 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
                 let key = mm.with_reducible(|mm| {
-                    lean_calls::lean::meta::discr_tree::main::mk_path(mm, e, false)
+                    slean_meta::discr_tree::main::exports::mk_path(mm, e, false)
                 })?;
                 let ext: lean_types::lean::scoped_env_extension::ScopedEnvExtension<Obj, Obj, Obj> =
                     lean_obj::Value::from_obj(
@@ -148,7 +148,13 @@ pub fn partial_fixpoint_monotone_add(
                 let core = mm.inner_mut();
                 let ns = core.ctx().to_cold().curr_namespace().clone();
                 slean_core::rt::core_m::CoreOps::modify_env(core, |env| {
-                    lean_calls::lean::scoped_env_extension::add_core(env, ext, entry, kind, ns)
+                    slean_env::scoped_env_extension::add_core(
+                        env,
+                        ext,
+                        entry,
+                        lean_types::lean::attributes::AttributeKind::from_repr(kind),
+                        ns,
+                    )
                 });
                 Ok(())
             },

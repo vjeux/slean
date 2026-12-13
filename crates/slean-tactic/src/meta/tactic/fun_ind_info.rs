@@ -71,7 +71,7 @@ pub fn get_fun_induct_q(
             } else {
                 get_fun_induct_name(decl_name, unfolding)
             };
-            lean_calls::lean::reserved_name_action::realize_global_const_no_overload_core(c, thm)
+            slean_meta::reserved_name_action::realize_global_const_no_overload_core(c, thm)
                 .map(Some)
         },
         |_, _| Ok(None),

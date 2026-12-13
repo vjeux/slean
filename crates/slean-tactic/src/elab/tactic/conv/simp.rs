@@ -24,7 +24,7 @@ pub fn apply_simp_result(t: &mut TacticM<'_>, result: &SimpResult) -> TacticResu
 pub fn eval_simp_match(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     with_main_context(t, |t| {
         let lhs = get_lhs(t)?;
-        let r = lean_calls::lean::meta::tactic::split::simp_match(t.inner_mut().inner_mut(), lhs)?;
+        let r = crate::meta::tactic::split::exports::simp_match(t.inner_mut().inner_mut(), lhs)?;
         apply_simp_result(t, &r)
     })
 }

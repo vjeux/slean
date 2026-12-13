@@ -284,7 +284,7 @@ pub fn require_using_all(cfg: SolveByElimConfig, use_: List<Expr>) -> SolveByEli
             let sols = List::<Expr>::from_obj(args.pop().expect("one argument"));
             let all = use_.iter().all(|e| {
                 sols.iter()
-                    .any(|s| lean_calls::lean::util::find_expr::occurs(e.clone(), s))
+                    .any(|s| slean_data::util::find_expr::occurs(e.clone(), s))
             });
             Ok(Obj::boxed(all as usize))
         },
@@ -341,7 +341,7 @@ pub fn apply_tactics(
                     let r = lean_obj::except::try_catch(
                         m,
                         |m| {
-                            lean_calls::lean::meta::tactic::util::infer_instance(m, g.clone())
+                            crate::meta::tactic::util::exports::infer_instance(m, g.clone())
                                 .map(|_| false)
                         },
                         |_, _| Ok(true),
@@ -561,7 +561,7 @@ pub fn solve_by_elim(
                         ))
                     },
                     |m| {
-                        let g = lean_calls::lean::meta::tactic::apply::exfalso(m, gv[0].clone())?;
+                        let g = crate::meta::tactic::apply::exports::exfalso(m, gv[0].clone())?;
                         run(m, &cfg, &lemmas, &ctx, List::cons(g, List::nil()))
                     },
                     true,
@@ -630,7 +630,7 @@ pub fn apply_rules(
 /// `elab' t`: `Term.elabTerm t none` as a `TermElabM Expr` thunk.
 fn elab_thunk(t: lean_types::init::prelude::Syntax) -> Obj {
     Closure::from_monadic_fn_with::<TermFamily>(vec![t.into_obj()], 0, |m, caps, _args| {
-        lean_calls::lean::elab::term::term_elab_m::elab_term(
+        slean_elab::term::term_elab_m::elab_term(
             m,
             lean_types::init::prelude::Syntax::from_obj(caps[0].clone()),
             lean_types::Option::none(),
@@ -646,7 +646,7 @@ fn elab_thunk(t: lean_types::init::prelude::Syntax) -> Obj {
 /// `liftM (mkConstWithFreshMVarLevels n)` as a `TermElabM Expr` thunk.
 fn const_thunk(n: Name) -> Obj {
     Closure::from_monadic_fn_with::<TermFamily>(vec![n.into_obj()], 0, |m, caps, _args| {
-        lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(
+        slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
             m.inner_mut(),
             Name::from_obj(caps[0].clone()),
         )
@@ -718,7 +718,7 @@ pub fn mk_assumption_set(
     let mut labelled = Vec::new();
     for id in use_.iter() {
         let attr = lean_calls::init::prelude::get_id(id);
-        for n in lean_calls::lean::label_attribute::labelled(m.inner_mut(), attr)?.iter() {
+        for n in slean_env::label_attribute::labelled(m.inner_mut(), attr)?.iter() {
             labelled.push(const_thunk(n.clone()));
         }
     }
@@ -748,7 +748,7 @@ pub fn mk_assumption_set(
                 let hyps = local_hyps(m.inner());
                 let mut removed = Vec::new();
                 for t in remove.iter() {
-                    removed.push(lean_calls::lean::elab::term::term_elab_m::elab_term(
+                    removed.push(slean_elab::term::term_elab_m::elab_term(
                         m,
                         t.clone(),
                         lean_types::Option::none(),
@@ -797,7 +797,7 @@ pub mod exports {
         t: lean_types::init::prelude::TSyntax,
     ) -> MetaResult<Expr> {
         crate::init_ports();
-        lean_calls::lean::elab::term::term_elab_m::elab_term(
+        slean_elab::term::term_elab_m::elab_term(
             m,
             t.raw().clone(),
             lean_types::Option::none(),

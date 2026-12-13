@@ -168,7 +168,7 @@ pub fn eval_let_to_have(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     }
     with_main_context(t, |t| {
         let lhs = get_lhs(t)?;
-        let lhs2 = lean_calls::lean::meta::let_to_have::let_to_have(meta(t), lhs.clone())?;
+        let lhs2 = slean_meta::let_to_have::exports::let_to_have(meta(t), lhs.clone())?;
         if calls::expr_eqv(&lhs, &lhs2) {
             return made_no_progress(t, NAME_LET_TO_HAVE.get());
         }

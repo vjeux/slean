@@ -74,7 +74,7 @@ pub fn rename_inaccessibles(
             continue;
         }
         let user_name = lean_calls::lean::local_context::user_name(&local_decl);
-        let inaccessible = !lean_calls::lean::elab::util::equal_scope(
+        let inaccessible = !slean_elab::util::macro_scopes_view_equal_scope(
             &lean_calls::init::prelude::extract_macro_scopes(user_name.clone()),
             &caller_scopes,
         );
@@ -86,7 +86,7 @@ pub fn rename_inaccessibles(
             });
             if let Some(h) = binder_ident(&back) {
                 let fvar_id = lean_calls::lean::local_context::fvar_id(&local_decl);
-                lctx = lean_calls::lean::local_context::local_context_set_user_name(
+                lctx = slean_data::vocab::local_context::lctx_set_user_name(
                     lctx,
                     fvar_id.clone(),
                     lean_calls::init::prelude::get_id(&h),
@@ -133,7 +133,7 @@ pub fn rename_inaccessibles(
                 |m| m.rebind(&mctx),
                 |t| -> MetaResult<()> {
                     for (fvar_id, stx) in fvars.iter().zip(stxs.iter()) {
-                        lean_calls::lean::elab::binders::add_local_var_info(
+                        slean_elab::binders::add_local_var_info(
                             t,
                             stx.clone(),
                             Expr::fvar(fvar_id.clone()),

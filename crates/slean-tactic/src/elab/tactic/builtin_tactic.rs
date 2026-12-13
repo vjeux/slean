@@ -532,7 +532,7 @@ fn first_loop(t: &mut TacticM<'_>, tacs: &[Syntax], i: usize) -> TacticResult<()
 )]
 pub fn eval_fail(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let goals = t.get_goals();
-    let goals_msg = lean_calls::lean::elab::tactic::basic::goals_to_message_data(goals);
+    let goals_msg = crate::elab::tactic::basic::exports::goals_to_message_data(goals);
     if !syntax::is_of_kind(stx, KIND_FAIL.get()) || syntax::num_args(stx) != 2 {
         return throw_unsupported_syntax();
     }
@@ -735,7 +735,7 @@ fn case_goal(
     use lean_obj::Value;
     let (g, gs) = get_case_goals(t, &Syntax::from_obj(tag.clone().into_obj()))?;
     let hs_arr: lean_obj::LArray<Syntax> = syntax::args(hs);
-    let g = lean_calls::lean::elab::tactic::rename_inaccessibles::rename_inaccessibles(
+    let g = crate::elab::tactic::rename_inaccessibles::exports::rename_inaccessibles(
         t.inner_mut(),
         g,
         hs_arr.into_obj(),
@@ -816,7 +816,7 @@ pub fn eval_rename_inaccessibles(t: &mut TacticM<'_>, stx: &Syntax) -> TacticRes
     }
     let g = crate::elab::tactic::basic::get_main_goal(t)?;
     let hs: lean_obj::LArray<Syntax> = syntax::args(&syntax::arg(stx, 1));
-    let g = lean_calls::lean::elab::tactic::rename_inaccessibles::rename_inaccessibles(
+    let g = crate::elab::tactic::rename_inaccessibles::exports::rename_inaccessibles(
         t.inner_mut(),
         g,
         hs.into_obj(),
@@ -934,7 +934,7 @@ pub fn intro_eval_arg(t: &mut TacticM<'_>, a: &Syntax) -> TacticResult<()> {
     }
     // A pattern: `intro h; match @h with | t => ?_; try clear h`.
     let fresh =
-        lean_calls::lean::core_m::mk_fresh_user_name(meta(t).inner_mut(), NAME_H.get().clone())?;
+        slean_env::core_m_ops::mk_fresh_user_name(meta(t).inner_mut(), NAME_H.get().clone())?;
     let h =
         Syntax::from_obj(lean_calls::init::meta::defs::mk_ident_from(a, fresh, false).into_obj());
     let q = crate::quote::Q::new(meta(t).inner().ctx());
@@ -1026,10 +1026,12 @@ pub fn intro_step(
                 t,
                 move |term| {
                     let ty = with_mvar_context_term(term, &mvar_id_orig2, |term| {
-                        lean_calls::lean::elab::term::term_elab_m::elab_type(term, type_stx.clone())
+                        slean_elab::term::term_elab_m::elab_type(term, type_stx.clone())
                     })?;
-                    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(
-                        term, 0, false,
+                    slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
+                        term,
+                        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(0),
+                        false,
                     )?;
                     let _ =
                         calls::is_def_eq_guarded(term.inner_mut(), ty.clone(), fvar_type2.clone())?;
@@ -1038,7 +1040,7 @@ pub fn intro_step(
                 false,
             )?;
             if !calls::is_def_eq_guarded(meta(t), ty.clone(), fvar_type.clone())? {
-                let tail = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+                let tail = slean_meta::check::exports::mk_has_type_but_is_expected_msg(
                     meta(t),
                     fvar_type.clone(),
                     ty.clone(),
@@ -1074,7 +1076,7 @@ pub fn intro_step(
                 lean_types::lean::data::kv_map::KVMap::mk(List::nil()),
                 fvar.clone(),
             );
-            lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+            slean_elab::term::term_elab_m::add_term_info_prime(
                 t.inner_mut(),
                 nref.clone(),
                 md,
@@ -1335,7 +1337,7 @@ fn with_reuse_context<R>(
 ) -> R {
     use lean_types::lean::core_m::ContextApi as _;
     let ctx = meta(t).inner().ctx().clone();
-    let suppress = ctx.suppress_elab_errors() && lean_calls::lean::syntax::has_missing(stx);
+    let suppress = ctx.suppress_elab_errors() && slean_data::vocab::syntax::has_missing(stx);
     let ctx = ctx
         .with_ref(stx.clone())
         .with_suppress_elab_errors(suppress);
@@ -1357,14 +1359,14 @@ pub(crate) fn with_narrowed_tactic_reuse<R>(
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     use lean_types::lean::language::basic::{SnapshotBundleApi, SyntaxGuardedApi};
     let (outer, inner) = split(stx);
-    let opts = lean_calls::lean::core_m::checked_options(meta(t).inner().ctx());
+    let opts = slean_env::core_m_ops::checked_options(meta(t).inner().ctx());
     let ctx = t.inner().ctx().clone();
     let new_snap = match ctx.tac_snap_q().get() {
         None => lean_types::Option::none(),
         Some(tac_snap) => {
             let old = tac_snap.old_q().get().and_then(|old| {
                 let (old_outer, old_inner) = split(old.stx());
-                if lean_calls::lean::syntax::eq_with_info_and_trace_reuse(
+                if slean_data::vocab::syntax::eq_with_info_and_trace_reuse(
                     &opts,
                     outer.clone(),
                     old_outer,
@@ -1542,7 +1544,7 @@ fn sep_go_even_body(
     let tac_q = lean_types::Option::some(tac.clone());
     let inner_task = SnapshotTask::<ParsedSnap>::mk(
         tac_q.clone(),
-        lean_calls::lean::language::basic::default_reporting_range(&tac_q),
+        slean_elab::language::basic::default_reporting_range(&tac_q),
         cancel_tk.clone(),
         lean_types::Task::from_obj(promise_result_d_parsed(&inner)),
     );
@@ -1563,7 +1565,7 @@ fn sep_go_even_body(
     let next_range = if syntax::args(stxs).iter().next().is_none() {
         ReportingRange::skip()
     } else {
-        lean_calls::lean::language::basic::default_reporting_range(&stxs_q)
+        slean_elab::language::basic::default_reporting_range(&stxs_q)
     };
     let next_task = SnapshotTask::<ParsedSnap>::mk(
         stxs_q,
@@ -1597,13 +1599,11 @@ fn sep_go_even_body(
             move |t| with_reuse_context(t, &tac2, |t| eval_tactic(t, tac2.clone())),
         )?;
         let log = meta(t).inner().with_state(|s| s.messages().clone());
-        meta(t)
-            .inner_mut()
-            .state()
-            .update(|s| s.with_messages(lean_calls::lean::message::mark_all_reported(log.clone())));
-        let diagnostics = lean_calls::lean::language::basic::of_message_log(log);
-        let info_tree =
-            lean_calls::lean::elab::term::term_elab_m::get_info_tree_with_context_q(t.inner_mut())?;
+        meta(t).inner_mut().state().update(|s| {
+            s.with_messages(slean_data::vocab::message::mark_all_reported(log.clone()))
+        });
+        let diagnostics = slean_elab::language::basic::of_message_log(log);
+        let info_tree = slean_elab::term::term_elab_m::get_info_tree_with_context_q(t.inner_mut())?;
         let more = meta(t).inner().with_state(|s| s.snapshot_tasks().clone());
         meta(t)
             .inner_mut()
@@ -1627,11 +1627,11 @@ fn sep_go_even_body(
             let f = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, mut args| {
                 let tree =
                     lean_types::lean::elab::info_tree::types::InfoTree::from_obj(args.remove(0));
-                let tree = lean_calls::lean::elab::info_tree::basic::substitute(
+                let tree = slean_elab::info_tree::basic::substitute(
                     tree,
                     lean_obj::Value::cast_ref(&c[0]),
                 );
-                lean_calls::lean::elab::info_tree::basic::add_trailing(
+                slean_elab::info_tree::basic::add_trailing_entry(
                     lean_obj::Value::from_obj(c[1].clone()),
                     tree,
                 )
@@ -1784,8 +1784,8 @@ pub fn find_tag_q(
             let un = lean_calls::init::prelude::erase_macro_scopes(&case_get_user_name(t, g)?);
             let hit = match pass {
                 0 => calls::name_beq(tag, &un),
-                1 => lean_calls::lean::data::name::is_suffix_of(tag, &un),
-                _ => lean_calls::lean::data::name::is_prefix_of(tag, &un),
+                1 => slean_data::data::name::is_suffix_of(tag, &un),
+                _ => slean_data::data::name::is_prefix_of(tag, &un),
             };
             if hit {
                 return Ok(Some(g.clone()));
@@ -1844,14 +1844,14 @@ pub fn comma_list(
 ) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::message::{MessageData, MessageDataApi};
-    let line = || lean_calls::lean::message::of_format(Format::line());
+    let line = || slean_data::vocab::message::message_of_format(Format::line());
     let sep = MessageData::compose(
-        lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(","))),
+        slean_data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(","))),
         line(),
     );
     let body = MessageData::compose(
         line(),
-        lean_calls::lean::message::join_sep(List::from_vec(items), sep),
+        slean_data::vocab::message::message_join_sep(List::from_vec(items), sep),
     );
     MessageData::group(MessageData::nest(lean_obj::Nat::small(2), body))
 }
@@ -1880,7 +1880,7 @@ pub fn case_not_found<T>(
         .filter(|n| !calls::name_beq(n, &names::anonymous()))
         .collect();
     let hint: MessageData = match names.len() {
-        0 => lean_calls::lean::message::note(m!("There are no cases to select.")),
+        0 => slean_data::vocab::message::message_note(m!("There are no cases to select.")),
         1 => {
             let msg = m!(
                 "The only available case tag is ",
@@ -1898,7 +1898,7 @@ pub fn case_not_found<T>(
                     false,
                 )?
             } else {
-                lean_calls::lean::message::hint_prime(msg)
+                slean_data::vocab::message::message_hint_prime(msg)
             }
         }
         _ => {
@@ -1915,7 +1915,7 @@ pub fn case_not_found<T>(
                 )?
             } else {
                 let items: Vec<MessageData> = names.iter().map(show_tag_name).collect();
-                lean_calls::lean::message::hint_prime(m!(msg, comma_list(items)))
+                slean_data::vocab::message::message_hint_prime(m!(msg, comma_list(items)))
             }
         }
     };
@@ -2036,8 +2036,7 @@ impl slean_elab::open::OpenDeclM for TacticH<'_, '_> {
     }
     fn catches(&mut self, ex: &lean_types::lean::exception::Exception) -> bool {
         // `Core.tryCatch` under `TacticM`'s: interrupts and runtime exceptions are not caught.
-        !lean_calls::lean::exception::is_interrupt(ex)
-            && !lean_calls::lean::core_m::is_runtime(ex.clone())
+        !slean_env::exception::is_interrupt(ex) && !slean_env::core_m::is_runtime(ex.clone())
     }
     fn get_file_map(&mut self) -> lean_types::lean::data::position::FileMap {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
@@ -2108,7 +2107,7 @@ pub fn elab_set_option(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                     with_narrowed_arg_tactic_reuse(t, 5, eval_tactic_closure(), stx)
                 });
             if diagnostics {
-                lean_calls::lean::meta::diagnostics::report_diag(meta(t))?;
+                slean_meta::diagnostics::exports::report_diag(meta(t))?;
             }
             r
         },
@@ -2182,7 +2181,12 @@ pub fn eval_run_tac(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         lean_types::lean::expr::Expr::r#const(N_UNIT.get().clone(), List::nil()),
     );
     // `DefinitionSafety.safe`
-    let tac: lean_obj::Obj = lean_calls::lean::elab::eval::eval_term(t.inner_mut(), ty, val, 1)?;
+    let tac: lean_obj::Obj = slean_elab::eval::entry_eval_term(
+        t.inner_mut(),
+        ty,
+        val,
+        lean_types::lean::declaration::DefinitionSafety::from_repr(1),
+    )?;
     Closure::from_obj(tac)
         .call(t, vec![])
         .map(drop)
@@ -2220,7 +2224,7 @@ pub fn eval_replace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         for fv in vars.iter() {
             let id = lean_calls::init::prelude::get_id(fv);
             if let Some(d) =
-                lean_calls::lean::local_context::find_from_user_name_q(&orig_lctx, &id).get()
+                slean_data::vocab::local_context::find_from_user_name_q(&orig_lctx, &id).get()
             {
                 to_clear.push(d.fvar_id().clone());
             }
@@ -2321,7 +2325,7 @@ pub fn eval_clear_value(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 })?;
                 if !ok {
                     let pair = calls::with_assignable_synthetic_opaque(meta(t), |m| {
-                        lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(
+                        slean_meta::check::exports::add_pp_explicit_to_expose_diff(
                             m,
                             e.clone(),
                             e2.clone(),
@@ -2339,15 +2343,14 @@ pub fn eval_clear_value(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                         ),
                     );
                 }
-                let mvars =
-                    lean_calls::lean::meta::collect_m_vars::get_m_vars(meta(t), e2.clone())?;
+                let mvars = slean_meta::collect_mvars::exports::get_mvars(meta(t), e2.clone())?;
                 let gs: Vec<MVarId> = mvars.iter().cloned().collect();
                 let mvars = crate::elab::tactic::elab_term::filter_old_mvars(
                     meta(t),
                     &gs,
                     &mvar_counter_saved,
                 );
-                lean_calls::lean::elab::tactic::elab_term::log_unassigned_and_abort(
+                crate::elab::tactic::elab_term::exports::log_unassigned_and_abort(
                     t,
                     &LArray::from_vec(mvars),
                 )?;
@@ -2364,11 +2367,10 @@ pub fn eval_clear_value(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                     )?
                 };
                 let fx = Expr::fvar(f.clone());
-                let ty =
-                    lean_calls::lean::meta::app_builder::mk_eq(meta(t), fx.clone(), e2.clone())?;
-                let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(meta(t), fx)?;
+                let ty = slean_meta::app_builder::exports::mk_eq(meta(t), fx.clone(), e2.clone())?;
+                let refl = slean_meta::app_builder::exports::mk_eq_refl(meta(t), fx)?;
                 let value =
-                    lean_calls::lean::meta::app_builder::mk_expected_prop_hint(refl, ty.clone());
+                    slean_meta::app_builder::exports::mk_expected_prop_hint_e(refl, ty.clone());
                 hyps.push(crate::meta::tactic::assert::Hypothesis {
                     user_name,
                     ty,
@@ -2389,7 +2391,7 @@ pub fn eval_clear_value(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         let g_ctx = g.clone();
         t.with_mvar_context_tactic(&g_ctx, |t| -> TacticResult<()> {
             for (hs, hf) in hyp_stxs.iter().zip(hyp_fvar_ids.iter()) {
-                lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+                slean_elab::term::term_elab_m::add_term_info_prime(
                     t.inner_mut(),
                     hs.clone(),
                     Expr::fvar(hf.clone()),
@@ -2882,7 +2884,7 @@ pub(crate) fn push_initial_info(t: &mut TacticM<'_>, init_info: lean_obj::Obj) -
 pub fn eval_tactic_seq_bracketed(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use crate::runtime::TacticCtxOps;
     let init_info =
-        lean_calls::lean::elab::tactic::basic::mk_initial_tactic_info(t, syntax::arg(stx, 0))?;
+        crate::elab::tactic::basic::exports::mk_initial_tactic_info(t, syntax::arg(stx, 0))?;
     let stx2 = stx.clone();
     t.with_ref_tactic(&syntax::arg(stx, 2), |t| {
         close_using_or_admit(t, move |t| {
@@ -2896,7 +2898,7 @@ pub fn eval_tactic_seq_bracketed(t: &mut TacticM<'_>, stx: &Syntax) -> TacticRes
 pub fn eval_tactic_c_dot(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use crate::runtime::TacticCtxOps;
     let init_info =
-        lean_calls::lean::elab::tactic::basic::mk_initial_tactic_info(t, syntax::arg(stx, 0))?;
+        crate::elab::tactic::basic::exports::mk_initial_tactic_info(t, syntax::arg(stx, 0))?;
     let stx2 = stx.clone();
     // `withCaseRef stx[0] stx[1]`: `withRef (mkNullNode #[arrow, body])`.
     let r = mk_null_node(vec![syntax::arg(stx, 0), syntax::arg(stx, 1)]);
@@ -2912,7 +2914,7 @@ pub fn eval_tactic_c_dot(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
 pub fn eval_focus(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use crate::runtime::TacticOps;
     let init_info =
-        lean_calls::lean::elab::tactic::basic::mk_initial_tactic_info(t, syntax::arg(stx, 0))?;
+        crate::elab::tactic::basic::exports::mk_initial_tactic_info(t, syntax::arg(stx, 0))?;
     // `focus`: only the main goal, the others put back after it.
     let goals = crate::elab::tactic::basic::get_unsolved_goals(t);
     let gv: Vec<MVarId> = goals.iter().cloned().collect();

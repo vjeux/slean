@@ -340,7 +340,7 @@ fn occurs_or_in_type(m: &MetaM<'_>, e: &Expr, t: &Expr) -> bool {
                 match lean_calls::lean::local_context::find_q(lctx.clone(), fvar_id.clone()).get() {
                     Some(decl) => {
                         crate::calls::expr_eqv(&s, e)
-                            || lean_calls::lean::util::find_expr::occurs(
+                            || slean_data::util::find_expr::occurs(
                                 e.clone(),
                                 &lean_calls::lean::local_context::r_type(decl),
                             )
@@ -352,7 +352,7 @@ fn occurs_or_in_type(m: &MetaM<'_>, e: &Expr, t: &Expr) -> bool {
         };
         Obj::boxed(r as usize)
     });
-    lean_calls::lean::util::find_expr::find_q(&pred.into_obj(), t)
+    slean_data::util::find_expr::find_q(&pred.into_obj(), t)
         .get()
         .is_some()
 }
@@ -369,7 +369,7 @@ fn ctor_info(
             m,
             slean_core::m!(
                 "`",
-                lean_calls::lean::message::of_const_name(ctor_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(ctor_name.clone(), false),
                 "` is not a constructor"
             ),
         ),
@@ -384,15 +384,15 @@ fn compatible_ctors(m: &mut MetaM<'_>, c1: &Name, c2: &Name) -> MetaResult<bool>
     if !crate::calls::name_beq(i1.induct(), i2.induct()) {
         return Ok(false);
     }
-    let t1 = lean_calls::lean::meta::basic::forall_meta_telescope(
+    let t1 = slean_meta::meta_telescope::exports::forall_meta_telescope(
         m,
         i1.to_constant_val().r#type().clone(),
-        lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+        lean_types::lean::metavar_context::MetavarKind::Natural,
     )?;
-    let t2 = lean_calls::lean::meta::basic::forall_meta_telescope(
+    let t2 = slean_meta::meta_telescope::exports::forall_meta_telescope(
         m,
         i2.to_constant_val().r#type().clone(),
-        lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+        lean_types::lean::metavar_context::MetavarKind::Natural,
     )?;
     m.is_def_eq(t1.snd().snd().clone(), t2.snd().snd().clone())
 }
@@ -402,7 +402,7 @@ fn nat(n: &Nat) -> usize {
 }
 
 fn fresh(m: &mut MetaM<'_>, n: &Name) -> MetaResult<Syntax> {
-    Ok(mk_ident(&lean_calls::lean::core_m::mk_fresh_user_name(
+    Ok(mk_ident(&slean_env::core_m_ops::mk_fresh_user_name(
         m.inner_mut(),
         n.clone(),
     )?))
@@ -485,7 +485,7 @@ pub fn mk_match_old(
                 let num_fields = nat(ci.num_fields());
                 let ty = ci.to_constant_val().r#type().clone();
                 let alt = m.forall_telescope_reducing(ty, false, false, |m, xs, ty| {
-                    let ty = lean_calls::lean::meta::transform::beta_reduce(m.inner_mut(), ty)?;
+                    let ty = slean_meta::transform::exports::beta_reduce(m.inner_mut(), ty)?;
                     let mut patterns = patterns.clone();
                     let mut args1 = Vec::new();
                     let mut args2 = Vec::new();
@@ -576,12 +576,12 @@ pub fn mk_match_new(
     let x2 = mk_ident(&target(1));
     let ind_name = ind_val.to_constant_val().name().clone();
     let ctor_idx_name =
-        lean_calls::lean::meta::constructions::ctor_idx::mk_ctor_idx_name(ind_name.clone());
-    let cases_on_same_ctor_name = lean_calls::lean::core_m::mk_fresh_user_name(
+        slean_meta_match::constructions::ctor_idx::exports::mk_ctor_idx_name(ind_name.clone());
+    let cases_on_same_ctor_name = slean_env::core_m_ops::mk_fresh_user_name(
         m.inner_mut(),
         crate::calls::name_append(&ind_name, N_MATCH_ON_SAME_CTOR.get()),
     )?;
-    lean_calls::lean::meta::constructions::cases_on_same_ctor::mk_cases_on_same_ctor(
+    slean_meta_match::constructions::cases_on_same_ctor::exports::mk_cases_on_same_ctor(
         m,
         cases_on_same_ctor_name.clone(),
         ind_name.clone(),
@@ -594,7 +594,7 @@ pub fn mk_match_new(
         let num_fields = nat(ci.num_fields());
         let ty = ci.to_constant_val().r#type().clone();
         let alt = m.forall_telescope_reducing(ty, false, false, |m, xs, ty| {
-            let ty = lean_calls::lean::meta::transform::beta_reduce(m.inner_mut(), ty)?;
+            let ty = slean_meta::transform::exports::beta_reduce(m.inner_mut(), ty)?;
             let mut args1 = Vec::new();
             let mut args2 = Vec::new();
             let mut todo = Vec::new();
@@ -603,7 +603,7 @@ pub fn mk_match_new(
                 let ExprView::Fvar { fvar_id } = x.view() else {
                     unreachable!("a telescope variable")
                 };
-                if lean_calls::lean::expr::contains_f_var(&ty, fvar_id) {
+                if slean_data::vocab::expr2::contains_fvar(&ty, fvar_id) {
                     args1.push(hole(m));
                 } else {
                     let a = fresh(m, N_A.get())?;
@@ -909,7 +909,7 @@ pub fn mk_enum_of_nat(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<()> {
         lean_types::lean::expr::BinderInfo::Default,
         nat.clone(),
         |m, n| {
-            let value = lean_calls::lean::meta::nat_table::mk_nat_lookup_table(
+            let value = slean_meta::small_utils::exports::mk_nat_lookup_table(
                 m,
                 n.clone(),
                 enum_type.clone(),
@@ -917,7 +917,7 @@ pub fn mk_enum_of_nat(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<()> {
             )?;
             let value = crate::calls::mk_lambda_fvars(m, &[n.clone()], value)?;
             let ty =
-                lean_calls::lean::core_m::mk_arrow(m.inner_mut(), nat.clone(), enum_type.clone())?;
+                slean_env::core_m_ops::mk_arrow(m.inner_mut(), nat.clone(), enum_type.clone())?;
             let decl = lean_types::lean::declaration::Declaration::defn_decl(
                 lean_types::lean::declaration::DefinitionVal::mk(
                     lean_types::lean::declaration::ConstantVal::mk(
@@ -932,7 +932,7 @@ pub fn mk_enum_of_nat(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<()> {
                     lean_types::List::from_vec(vec![mk_str(decl_name, "ofNat")]),
                 ),
             );
-            lean_calls::lean::add_decl::add_and_compile(m.inner_mut(), decl, true, false)?;
+            slean_env::add_decl::add_and_compile(m.inner_mut(), decl, true, false)?;
             Ok(())
         },
     )
@@ -943,7 +943,7 @@ pub fn mk_enum_of_nat_thm(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<()>
     let ind_val = u::get_const_info_induct(m, decl_name)?;
     let levels = level_params(&ind_val);
     let ctor_idx = cnst(
-        &lean_calls::lean::meta::constructions::ctor_idx::mk_ctor_idx_name(decl_name.clone()),
+        &slean_meta_match::constructions::ctor_idx::exports::mk_ctor_idx_name(decl_name.clone()),
         &levels,
     );
     let of_nat = cnst(&mk_str(decl_name, "ofNat"), &levels);
@@ -990,7 +990,7 @@ pub fn mk_enum_of_nat_thm(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<()>
                     lean_types::List::from_vec(vec![mk_str(decl_name, "ofNat_ctorIdx")]),
                 ),
             );
-            lean_calls::lean::add_decl::add_and_compile(m.inner_mut(), decl, true, false)?;
+            slean_env::add_decl::add_and_compile(m.inner_mut(), decl, true, false)?;
             Ok(())
         },
     )
@@ -1064,7 +1064,7 @@ pub fn mk_dec_eq_enum(c: &mut lean_types::monad::CommandM<'_>, decl_name: &Name)
         })?;
         Ok(super::util::cmd::unit())
     })?;
-    lean_calls::lean::elab::command::elab_command(c, cmd)?;
+    slean_elab::command::elab_command(c, cmd)?;
     Ok(())
 }
 

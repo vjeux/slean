@@ -563,7 +563,7 @@ pub fn unify_eqs_q(
         }
         let (eq_fvar, g) = intro::intro1(m, mvar_id)?;
         let mut acyclic = |m: &mut MetaM<'_>, g: &MVarId, h: Expr| {
-            lean_calls::lean::meta::tactic::acyclic::acyclic(m, g.clone(), h)
+            crate::meta::tactic::acyclic::exports::acyclic(m, g.clone(), h)
         };
         let r = unify_eq_q(m, &g, &eq_fvar, subst, &mut acyclic, case_name)?;
         match r {
@@ -633,13 +633,15 @@ fn induction_cases_on(
             );
             let has_ctor_idx = lean_calls::lean::environment::contains(
                 env,
-                lean_calls::lean::meta::constructions::ctor_idx::mk_ctor_idx_name(ind_name.clone()),
+                slean_meta_match::constructions::ctor_idx::exports::mk_ctor_idx_name(
+                    ind_name.clone(),
+                ),
                 true,
             );
             if has_ne && has_ctor_idx && !interesting.is_empty() && interesting.len() < ctors.len()
             {
                 let cases_on =
-                    lean_calls::lean::meta::constructions::sparse_cases_on::mk_sparse_cases_on(
+                    slean_meta_match::constructions::sparse_cases_on::exports::mk_sparse_cases_on(
                         m,
                         ind_name.clone(),
                         LArray::from_vec(interesting.to_vec()),
@@ -829,7 +831,7 @@ pub fn by_cases(
         )?;
         let (else_part, else_sub) = mk_by_cases_subgoal(
             m,
-            lean_calls::lean::expr::mk_not(p.clone()),
+            slean_data::vocab::expr3::mk_not(p.clone()),
             h_name,
             &goal_type,
             calls::name_append(&goal_tag, NAME_IS_FALSE.get()),
@@ -865,7 +867,7 @@ pub fn by_cases_dec(
         )?;
         let (else_part, else_sub) = mk_by_cases_subgoal(
             m,
-            lean_calls::lean::expr::mk_not(p.clone()),
+            slean_data::vocab::expr3::mk_not(p.clone()),
             h_name,
             &goal_type,
             calls::name_append(&goal_tag, NAME_IS_FALSE.get()),

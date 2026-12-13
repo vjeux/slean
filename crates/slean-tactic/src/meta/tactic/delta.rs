@@ -55,8 +55,8 @@ pub fn delta_q(
             us.clone(),
             allow_opaque,
         )?;
-        let rev_args = lean_calls::lean::expr::get_app_rev_args(e.clone());
-        Ok(Some(lean_calls::lean::expr::beta_rev(
+        let rev_args = slean_data::vocab::expr::get_app_rev_args(e.clone());
+        Ok(Some(slean_data::vocab::expr2::beta_rev(
             fv, &rev_args, true, false,
         )))
     } else {

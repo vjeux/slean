@@ -17,7 +17,7 @@ pub fn eval_delta(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     with_main_context(t, |t| {
         let mut decl_names = Vec::new();
         for id in syntax::args(&syntax::arg(stx, 1)).iter() {
-            let n = lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+            let n = slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                 t.inner_mut().inner_mut().inner_mut(),
                 id.clone(),
                 lean_types::Option::none(),
@@ -32,7 +32,7 @@ pub fn eval_delta(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             let names = lean_obj::LArray::<Name>::cast_ref(&c[0]);
             Obj::boxed(names.iter().any(|x| calls::name_beq(x, &n)) as usize)
         });
-        let lhs_new = lean_calls::lean::meta::tactic::delta::delta_expand(
+        let lhs_new = crate::meta::tactic::delta::exports::delta_expand(
             t.inner_mut().inner_mut().inner_mut(),
             lhs,
             p.into_obj(),

@@ -87,14 +87,14 @@ pub fn register_deriving_handler(
     handler: lean_obj::Obj,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_types::prelude::*;
-    if !lean_calls::lean::importing_flag::initializing() {
+    if !slean_data::util::importing_flag::initializing() {
         return Err(lean_calls::init::system::io_error::user_error(
             lean_obj::LString::new(
                 "failed to register deriving handler, it can only be registered during initialization",
             ),
         ));
     }
-    lean_calls::lean::elab::term::term_elab_m::register_derivable_class(class_name.clone())?;
+    slean_elab::term::term_elab_m::register_derivable_class(class_name.clone())?;
     let r = lean_obj::monad::LeanRef::<lean_obj::Obj>::new(DERIVING_HANDLERS_REF.get().clone())
         .expect("IO.Ref");
     r.modify(|m| {
@@ -232,7 +232,7 @@ pub fn apply_deriving_handlers(
                 |_, _| {
                     Ok(slean_core::m!(
                         "running deriving handlers for `",
-                        lean_calls::lean::message::of_const_name(cls.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(cls.clone(), false),
                         "`"
                     ))
                 },
@@ -249,7 +249,10 @@ pub fn apply_deriving_handlers(
                             m,
                             slean_core::m!(
                                 "No deriving handlers have been implemented for class `",
-                                lean_calls::lean::message::of_const_name(class_name.clone(), false),
+                                slean_data::vocab::message_format::of_const_name_port(
+                                    class_name.clone(),
+                                    false
+                                ),
                                 "`"
                             ),
                         );
@@ -267,7 +270,10 @@ pub fn apply_deriving_handlers(
                         .map(|n| {
                             slean_core::m!(
                                 "`",
-                                lean_calls::lean::message::of_const_name(n.clone(), false),
+                                slean_data::vocab::message_format::of_const_name_port(
+                                    n.clone(),
+                                    false
+                                ),
                                 "`"
                             )
                         })
@@ -276,9 +282,14 @@ pub fn apply_deriving_handlers(
                         m,
                         slean_core::m!(
                             "None of the deriving handlers for class `",
-                            lean_calls::lean::message::of_const_name(class_name.clone(), false),
+                            slean_data::vocab::message_format::of_const_name_port(
+                                class_name.clone(),
+                                false
+                            ),
                             "` applied to ",
-                            lean_calls::lean::message::and_list(lean_types::List::from_vec(names))
+                            slean_data::vocab::message::message_and_list(
+                                lean_types::List::from_vec(names)
+                            )
                         ),
                     )
                 },
@@ -372,7 +383,7 @@ pub fn elab_deriving(
                     let mut out = Vec::with_capacity(ids.len());
                     for id in ids.iter() {
                         out.push(
-                            lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                            slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                                 c,
                                 id.clone(),
                                 lean_types::Option::none(),
@@ -611,7 +622,7 @@ mod delta {
     }
 
     fn of_const_name(n: &Name) -> MessageData {
-        lean_calls::lean::message::of_const_name(n.clone(), false)
+        slean_data::vocab::message_format::of_const_name_port(n.clone(), false)
     }
 
     fn indent_expr(e: &Expr) -> MessageData {
@@ -803,7 +814,7 @@ mod delta {
                 use lean_types::lean::metavar_context::MetavarDeclApi as _;
                 decl.r#type().clone()
             };
-            if lean_calls::lean::expr::is_out_param(&decl_ty) {
+            if slean_data::vocab::expr2::is_out_param(&decl_ty) {
                 continue;
             }
             if !slean_elab::term::term_elab_m::is_mvar_app(m, x.clone())? {
@@ -849,15 +860,17 @@ mod delta {
                     m!("Option for argument ", i, " failed")
                 })?;
                 log_exception(m, ex)?;
-                messages = lean_calls::lean::message::append(messages, get_message_log(m));
+                messages =
+                    slean_data::vocab::message::message_log_append(messages, get_message_log(m));
                 slean_elab::term::term_elab_m::saved_state_restore(m, state.clone(), false)?;
                 continue;
             }
-            if lean_calls::lean::message::has_errors(&get_message_log(m)) {
+            if slean_data::vocab::message::has_errors(&get_message_log(m)) {
                 slean_core::rt::trace::trace(m, &deriving_cls(), || {
                     m!("Option for argument ", i, " failed, logged errors")
                 })?;
-                messages = lean_calls::lean::message::append(messages, get_message_log(m));
+                messages =
+                    slean_data::vocab::message::message_log_append(messages, get_message_log(m));
                 slean_elab::term::term_elab_m::saved_state_restore(m, state.clone(), false)?;
                 continue;
             }
@@ -939,7 +952,7 @@ mod delta {
                 {
                     return Err(ex);
                 }
-                if !lean_calls::lean::message::has_errors(&messages) {
+                if !slean_data::vocab::message::has_errors(&messages) {
                     return Err(ex);
                 }
                 reset_message_log(m);
@@ -953,9 +966,9 @@ mod delta {
             );
             throw_delta_derive_failure(m.inner_mut(), g.class_name, g.decl_name, Some(msg), m!(""))
         } else {
-            let log = lean_calls::lean::message::append(messages, get_message_log(m));
+            let log = slean_data::vocab::message::message_log_append(messages, get_message_log(m));
             set_message_log(m, log);
-            let note = lean_calls::lean::message::note(m!(
+            let note = slean_data::vocab::message::message_note(m!(
                 "Delta deriving tries the following strategies: (1) inserting the definition into each explicit non-out-param parameter of a class and (2) unfolding definitions further."
             ));
             throw_delta_derive_failure(m.inner_mut(), g.class_name, g.decl_name, None, note)
@@ -977,7 +990,7 @@ mod delta {
                 }
             },
         );
-        lean_calls::lean::util::replace_expr::replace(&f.into_obj(), e)
+        slean_data::util::replace_expr::expr_replace(&f.into_obj(), e)
     }
 }
 
@@ -1026,7 +1039,7 @@ mod process {
     }
 
     fn of_const_name(n: &Name) -> lean_types::lean::message::MessageData {
-        lean_calls::lean::message::of_const_name(n.clone(), false)
+        slean_data::vocab::message_format::of_const_name_port(n.clone(), false)
     }
 
     fn throw<T>(m: &mut TermM<'_>, msg: lean_types::lean::message::MessageData) -> R<T> {
@@ -1241,7 +1254,7 @@ mod process {
                 }
             };
             let args = super::delta_args(&decl);
-            let value = lean_calls::lean::expr::beta(value, LArray::from_vec(args));
+            let value = slean_data::vocab::expr2::beta(value, LArray::from_vec(args));
             let (result, pre_norm_value, inst_name) = lambda_telescope(
                 m,
                 value,
@@ -1258,11 +1271,11 @@ mod process {
                             let user_name = lean_calls::lean::local_context::user_name(
                                 found.get().expect("a telescope's local"),
                             );
-                            let fresh = lean_calls::lean::core_m::mk_fresh_user_name(
+                            let fresh = slean_env::core_m_ops::mk_fresh_user_name(
                                 m.inner_mut().inner_mut(),
                                 user_name,
                             )?;
-                            lctx = lean_calls::lean::local_context::local_context_set_user_name(
+                            lctx = slean_data::vocab::local_context::lctx_set_user_name(
                                 lctx, fvar, fresh,
                             );
                         }
@@ -1286,7 +1299,7 @@ mod process {
                                 lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::Partial,
                                 false,
                             )?;
-                                if lean_calls::lean::message::has_errors(&get_message_log(m)) {
+                                if slean_data::vocab::message::has_errors(&get_message_log(m)) {
                                     return Err(slean_elab::exception::abort_term_exception());
                                 }
                                 forall_telescope(m, class_expr, |m, _, class_expr| {
@@ -1356,8 +1369,10 @@ mod process {
                                     Ok((closure, pre_norm.value, inst_name))
                                 })
                             })();
-                            let log =
-                                lean_calls::lean::message::append(msg_log, get_message_log(m));
+                            let log = slean_data::vocab::message::message_log_append(
+                                msg_log,
+                                get_message_log(m),
+                            );
                             set_message_log(m, log);
                             r
                         })
@@ -1381,9 +1396,8 @@ mod process {
                 let height =
                     slean_env::environment::get_max_height(env.clone(), result.value.clone());
                 let hints = ReducibilityHints::regular(height.wrapping_add(1));
-                let unsafe_ =
-                    lean_calls::lean::environment::has_unsafe(env.clone(), &result.r#type)
-                        || lean_calls::lean::environment::has_unsafe(env.clone(), &result.value);
+                let unsafe_ = slean_env::environment::has_unsafe(env.clone(), &result.r#type)
+                    || slean_env::environment::has_unsafe(env.clone(), &result.value);
                 let dval = DefinitionVal::mk(
                     ConstantVal::mk(inst_name.clone(), level_params, result.r#type.clone()),
                     result.value.clone(),
@@ -1413,7 +1427,7 @@ mod process {
                     if let Some(noncomp_ref) = noncomp {
                         if let Some(cmd_ref) = cmd_ref {
                             if let Some(orig) =
-                                lean_calls::lean::syntax::reprint(cmd_ref.clone()).get()
+                                slean_data::vocab::syntax::reprint(cmd_ref.clone()).get()
                             {
                                 let new_text = super::replace_trim(
                                     orig,
@@ -1492,8 +1506,8 @@ mod process {
         env: &lean_types::lean::environment::LeanEnvironment,
         thm: TheoremVal,
     ) -> Declaration {
-        if lean_calls::lean::environment::has_unsafe(env.clone(), thm.to_constant_val().r#type())
-            || lean_calls::lean::environment::has_unsafe(env.clone(), thm.value())
+        if slean_env::environment::has_unsafe(env.clone(), thm.to_constant_val().r#type())
+            || slean_env::environment::has_unsafe(env.clone(), thm.value())
         {
             let cv = thm.to_constant_val().clone();
             Declaration::defn_decl(DefinitionVal::mk(
@@ -1620,10 +1634,11 @@ mod def_deriving {
             with_ref(m, decl, |m| {
                 with_logging(m, |m| {
                     let decl_expr: Expr = if lean_calls::init::prelude::is_ident(decl) {
-                        let decl_name = lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
-                            m.inner_mut().inner_mut(),
-                            decl.clone(),
-                        )?;
+                        let decl_name =
+                            slean_meta::reserved_name_action::realize_global_const_no_overload(
+                                m.inner_mut().inner_mut(),
+                                decl.clone(),
+                            )?;
                         let env = {
                             use slean_core::rt::core_m::CoreOps as _;
                             m.inner().inner().env()
@@ -1641,12 +1656,15 @@ mod def_deriving {
                             }
                         };
                         if !matches!(info.view(), ConstantInfoView::DefnInfo { .. }) {
-                            let note = lean_calls::lean::message::note(m!(
+                            let note = slean_data::vocab::message::message_note(m!(
                                 "When any declaration is a definition, this command goes into delta deriving mode, which applies only to definitions. Delta deriving unfolds definitions and infers pre-existing instances."
                             ));
                             let msg = m!(
                                 "Declaration `",
-                                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                                slean_data::vocab::message_format::of_const_name_port(
+                                    decl_name.clone(),
+                                    false
+                                ),
                                 "` is not a definition.",
                                 note
                             );
@@ -1756,7 +1774,7 @@ pub mod startup {
 
     /// `builtin_initialize registerTraceClass `Elab.Deriving`: its `initFn`.
     pub fn init_fn_trace_class() -> Result<(), lean_types::init::system::io_error::Error> {
-        lean_calls::lean::util::trace::register_trace_class(
+        slean_data::util::trace::register_trace_class(
             lean_obj::Shared::new(slean_core::rt::names::name(&["Elab", "Deriving"])).into_inner(),
             false,
             slean_core::rt::names::hygienic_private_name(

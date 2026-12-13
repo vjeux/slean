@@ -153,7 +153,7 @@ fn mk_alts(m: &mut MetaM<'_>, ctx: &Context, ind_val: &InductiveVal) -> MetaResu
                 m,
                 slean_core::m!(
                     "`",
-                    lean_calls::lean::message::of_const_name(ctor_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(ctor_name.clone(), false),
                     "` is not a constructor"
                 ),
             );
@@ -181,7 +181,7 @@ fn mk_alts(m: &mut MetaM<'_>, ctx: &Context, ind_val: &InductiveVal) -> MetaResu
                     Expr::bvar(Nat::small(0))
                 });
                 let a_name =
-                    lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), N_A.get().clone())?;
+                    slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), N_A.get().clone())?;
                 let a = mk_ident(&a_name);
                 ctor_args.push(a.clone());
                 let x_ty = m.infer_type(x)?;

@@ -82,7 +82,7 @@ pub fn mk_nonempty_instance(t: &mut TermM<'_>, decl_name: &Name) -> MetaResult<S
             let decl = m.get_fvar_local_decl(x)?;
             let user = lean_calls::lean::local_context::user_name(&decl);
             let base = lean_calls::init::prelude::erase_macro_scopes(&user);
-            let arg = mk_ident(&lean_calls::lean::core_m::mk_fresh_user_name(
+            let arg = mk_ident(&slean_env::core_m_ops::mk_fresh_user_name(
                 m.inner_mut(),
                 base,
             )?);
@@ -101,7 +101,7 @@ pub fn mk_nonempty_instance(t: &mut TermM<'_>, decl_name: &Name) -> MetaResult<S
             let x_ty = m.whnf(x_ty)?;
             if let ExprView::Sort { u } = x_ty.view() {
                 let u = u.clone();
-                if lean_calls::lean::meta::dec_level::dec_level_q(m, u)?
+                if slean_meta::dec_level::exports::dec_level_q(m, u)?
                     .get()
                     .is_some()
                 {
@@ -266,7 +266,7 @@ pub fn mk_nonempty_instance_handler(
             let cmd = super::util::cmd::lift_term(c, vec![n1.clone().into_obj()], |t, caps| {
                 mk_nonempty_instance(t, Name::cast_ref(&caps[0]))
             })?;
-            lean_calls::lean::elab::command::elab_command(c, cmd)?;
+            slean_elab::command::elab_command(c, cmd)?;
             Ok(super::util::cmd::unit())
         })?;
     }

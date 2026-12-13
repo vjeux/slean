@@ -78,7 +78,7 @@ pub(crate) fn beq_instance_header(
             )),
         );
     }
-    if lean_calls::lean::declaration::is_nested(&ind_val) {
+    if slean_data::vocab::declaration::is_nested(&ind_val) {
         return crate::meta::tactic::util::throw_error(
             m,
             crate::calls::string_to_message_data(&format!(

@@ -38,7 +38,7 @@ lean_obj::import! {
 fn doc_comment_markdown(c: &mut CommandM<'_>, doc: TSyntax) -> MetaResult<LString> {
     use lean_types::lean::doc_string::extension::{VersoDocString, VersoDocStringApi};
     use lean_types::lean::doc_string::markdown::ToMarkdownApi;
-    if !lean_calls::lean::doc_string::extension::is_verso_doc_comment(&doc) {
+    if !slean_parser::safe::doc_extension::entries::is_verso_doc_comment(&doc) {
         return get_doc_string_text(c, doc);
     }
     let parsed: lean_types::Option<TSyntax> =
@@ -92,7 +92,7 @@ fn add_entry<A: Value, B: Value, S: Value>(
 
 /// `.ofConstName n`.
 fn of_const(n: &Name) -> MessageData {
-    lean_calls::lean::message::of_const_name(n.clone(), false)
+    slean_data::vocab::message_format::of_const_name_port(n.clone(), false)
 }
 
 /// `elabTacticExtension`: `/-- doc -/ tactic_extension tac` records the documentation comment
@@ -118,7 +118,7 @@ pub fn elab_tactic_extension(c: &mut CommandM<'_>, stx: &Syntax) -> MetaResult<(
                 c,
                 vec![tac.clone().into_obj()],
                 |t, caps| {
-                    lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                    slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                         t.inner_mut().inner_mut(),
                         Syntax::cast_ref(&caps[0]).clone(),
                         lean_types::Option::none(),
@@ -339,7 +339,9 @@ pub fn add_first_tokens(tactics: &ParserCategory, table: &Obj, firsts: Obj) -> O
 }
 
 fn line() -> MessageData {
-    lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::line())
+    slean_data::vocab::message::message_of_format(
+        lean_types::init::data::format::basic::Format::line(),
+    )
 }
 
 fn text(s: &str) -> MessageData {
@@ -373,7 +375,7 @@ fn show_parser_name(c: &mut CommandM<'_>, firsts: &Obj, n: &Name) -> MetaResult<
             )),
         },
     };
-    let hover = lean_calls::lean::message::with_expr_hover(
+    let hover = slean_data::vocab::message_inline::hover::with_expr_hover(
         tok,
         Expr::r#const(n.clone(), params),
         lean_calls::lean::local_context::EMPTY.get().clone(),
@@ -413,7 +415,7 @@ pub fn elab_print_tac_tags(c: &mut CommandM<'_>, _stx: &Syntax) -> MetaResult<()
                         .clone()
                         .into_obj()
                 });
-            let set = lean_calls::lean::data::name_map::basic::name_set_insert(
+            let set = slean_data::data::name_map::basic::name_set_insert(
                 lean_obj::Value::from_obj(set),
                 tac.clone(),
             );
@@ -428,7 +430,10 @@ pub fn elab_print_tac_tags(c: &mut CommandM<'_>, _stx: &Syntax) -> MetaResult<()
                 let lines: Vec<MessageData> = d.as_str().split('\n').map(text).collect();
                 m!(
                     line(),
-                    lean_calls::lean::message::join_sep(lean_types::List::from_vec(lines), line())
+                    slean_data::vocab::message::message_join_sep(
+                        lean_types::List::from_vec(lines),
+                        line()
+                    )
                 )
             }
         }
@@ -461,7 +466,7 @@ pub fn elab_print_tac_tags(c: &mut CommandM<'_>, _stx: &Syntax) -> MetaResult<()
                     }
                     m!(
                         line(),
-                        lean_calls::lean::message::join_sep(
+                        slean_data::vocab::message::message_join_sep(
                             lean_types::List::from_vec(shown),
                             text(", ")
                         )
@@ -476,16 +481,20 @@ pub fn elab_print_tac_tags(c: &mut CommandM<'_>, _stx: &Syntax) -> MetaResult<()
             lean_calls::lean::message::NIL.get().clone()
         };
         let body = m!(
-            m!("`", lean_calls::lean::message::of_name(name.clone()), "`"),
+            m!(
+                "`",
+                slean_data::vocab::message::message_of_name(name.clone()),
+                "`"
+            ),
             user_part,
             show_docs(docs),
             tactics
         );
-        descrs.push(m!("• ", lean_calls::lean::message::nest_d(body)));
+        descrs.push(m!("• ", slean_data::vocab::message::nest_d(body)));
     }
-    let list = lean_calls::lean::message::nest_d(m!(
+    let list = slean_data::vocab::message::nest_d(m!(
         line(),
-        lean_calls::lean::message::join_sep(lean_types::List::from_vec(descrs), line())
+        slean_data::vocab::message::message_join_sep(lean_types::List::from_vec(descrs), line())
     ));
     slean_core::rt::log::log_info(c, m!("Available tags: ", list))?;
     Ok(())
@@ -515,7 +524,7 @@ pub fn all_tactic_docs(
                         .clone()
                         .into_obj()
                 });
-            let set = lean_calls::lean::data::name_map::basic::name_set_insert(
+            let set = slean_data::data::name_map::basic::name_set_insert(
                 lean_obj::Value::from_obj(set),
                 tag.clone(),
             );
@@ -556,7 +565,7 @@ pub fn all_tactic_docs(
         ) {
             Ok(d) => d,
             Err(e) => {
-                let msg = lean_calls::lean::message::of_format(
+                let msg = slean_data::vocab::message::message_of_format(
                     lean_types::init::data::format::basic::Format::text(
                         lean_calls::init::system::io_error::to_string(e),
                     ),

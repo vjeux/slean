@@ -309,7 +309,7 @@ pub fn injections(
 ) -> MetaResult<lean_types::lean::meta::tactic::injection::InjectionsResult> {
     use lean_types::lean::meta::basic::ContextApi as _;
     m.with_mvar_context(mvar_id, |m| {
-        let fvar_ids: Vec<FVarId> = lean_calls::lean::local_context::get_f_var_ids(m.ctx().lctx())
+        let fvar_ids: Vec<FVarId> = slean_data::vocab::local_context::get_fvar_ids(m.ctx().lctx())
             .iter()
             .cloned()
             .collect();

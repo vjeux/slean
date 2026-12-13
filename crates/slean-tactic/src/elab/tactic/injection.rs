@@ -101,7 +101,7 @@ pub fn eval_injections(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         .collect();
     let ids = List::from_vec(ids);
     lift_meta_tactic(t, |m, g| {
-        let r = lean_calls::lean::meta::tactic::injection::injections(
+        let r = crate::meta::tactic::injection::exports::injections(
             m,
             g.clone(),
             ids.clone(),

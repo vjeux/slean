@@ -133,7 +133,11 @@ fn with_synthesize_term<R>(
     let saved = t.pending_mvars();
     t.set_pending_mvars(List::nil());
     let r = k(t).and_then(|a| {
-        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(t, 1, false)?;
+        slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
+            t,
+            lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
+            false,
+        )?;
         Ok(a)
     });
     let mut all: Vec<MVarId> = t.pending_mvars().iter().cloned().collect();
@@ -145,7 +149,7 @@ fn with_synthesize_term<R>(
 /// `Term.addTermInfo' stx (.mdata {} e)`.
 fn add_term_info_mdata(t: &mut TermM<'_>, stx: &Syntax, e: &Expr) -> MetaResult<()> {
     let e = Expr::mdata(KVMap::mk(List::nil()), e.clone());
-    lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+    slean_elab::term::term_elab_m::add_term_info_prime(
         t,
         stx.clone(),
         e,
@@ -159,8 +163,7 @@ fn add_term_info_mdata(t: &mut TermM<'_>, stx: &Syntax, e: &Expr) -> MetaResult<
 }
 
 fn synthesize_no_postponing(t: &mut TermM<'_>) -> MetaResult<()> {
-    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(t, false)
-        .map(drop)
+    slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(t, false).map(drop)
 }
 
 fn fvar_of(e: &Expr) -> Option<FVarId> {
@@ -313,7 +316,7 @@ fn process_constructors(
     };
     let f = mk_const_with_level_params(m, c)?;
     let fun_info =
-        lean_calls::lean::meta::fun_info::get_fun_info(m, f, lean_types::Option::none())?;
+        slean_meta::fun_info::exports::get_fun_info_ported(m, f, lean_types::Option::none())?;
     let info: Vec<bool> = fun_info
         .param_info()
         .iter()
@@ -422,7 +425,7 @@ fn rcases_core_body(
         }
         RCasesPattView::Typed { r#ref, a1, a2 } => {
             add_term_info_mdata(t, r#ref, &e)?;
-            let expected = lean_calls::lean::elab::term::term_elab_m::elab_type(
+            let expected = slean_elab::term::term_elab_m::elab_type(
                 t,
                 Syntax::from_obj(a2.clone().into_obj()),
             )?;
@@ -518,7 +521,7 @@ fn rcases_split(
             let (xs, ps) = process_constructor(&patt_ref(&pat), &[true], explicit, 0, pat1);
             let x = xs.into_iter().next().expect("one name");
             let fvar = fvar_of(&e).expect("a free variable");
-            let to_generalize = lean_calls::lean::meta::generalize_vars::get_f_vars_to_generalize(
+            let to_generalize = slean_meta::generalize_vars::exports::get_fvars_to_generalize(
                 t.inner_mut(),
                 &LArray::from_vec(vec![e.clone()]),
                 lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
@@ -795,7 +798,7 @@ pub fn rcases(
                 RCasesPattView::Typed { r#ref, a1, a2 } => {
                     let (r#ref, a1, a2) = (r#ref.clone(), a1.clone(), a2.clone());
                     with_ref_term(t, &r#ref, |t| -> MetaResult<_> {
-                        let ty = lean_calls::lean::elab::term::term_elab_m::elab_type(
+                        let ty = slean_elab::term::term_elab_m::elab_type(
                             t,
                             Syntax::from_obj(a2.into_obj()),
                         )?;
@@ -812,14 +815,14 @@ pub fn rcases(
                 Some(ty) => lean_types::Option::some(ty.clone()),
                 None => lean_types::Option::none(),
             };
-            let e = lean_calls::lean::elab::term::term_elab_m::elab_term(
+            let e = slean_elab::term::term_elab_m::elab_term(
                 t,
                 tgt.clone(),
                 ty_opt.clone(),
                 true,
                 true,
             )?;
-            let expr = lean_calls::lean::elab::term::term_elab_m::ensure_has_type(
+            let expr = slean_elab::term::term_elab_m::ensure_has_type(
                 t,
                 ty_opt,
                 e,
@@ -865,7 +868,7 @@ fn obtain_none(
     g: MVarId,
 ) -> MetaResult<Vec<MVarId>> {
     with_synthesize_term(t, |t| {
-        let ty = lean_calls::lean::elab::term::term_elab_m::elab_type(t, ty.clone())?;
+        let ty = slean_elab::term::term_elab_m::elab_type(t, ty.clone())?;
         let g1 = calls::mk_fresh_expr_mvar(
             t.inner_mut(),
             ty.clone(),
@@ -1021,7 +1024,7 @@ pub fn eval_rcases(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     };
     let mut tgts = Vec::new();
     for tgt in syntax::sep_args(&syntax::arg(stx, 1)) {
-        let view = lean_calls::lean::elab::tactic::induction::mk_target_view(t, tgt)?;
+        let view = crate::elab::tactic::induction::exports::mk_target_view(t, tgt)?;
         let h = view
             .h_ident_q()
             .get()

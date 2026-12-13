@@ -49,12 +49,12 @@ pub fn eval_symm(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         &loc,
         |t, h| {
             lift_meta_tactic1(t, |m, g| {
-                lean_calls::lean::meta::tactic::symm::apply_symm_at(m, h, g).map(Some)
+                crate::meta::tactic::symm::exports::apply_symm_at(m, h, g).map(Some)
             })
         },
         |t| {
             lift_meta_tactic1(t, |m, g| {
-                lean_calls::lean::meta::tactic::symm::m_var_id_apply_symm(m, g).map(Some)
+                crate::meta::tactic::symm::exports::mvar_apply_symm(m, g).map(Some)
             })
         },
         |t, _| {
@@ -72,7 +72,7 @@ pub fn eval_symm_saturate(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
         return throw_unsupported_syntax();
     }
     lift_meta_tactic1(t, |m, g| {
-        lean_calls::lean::meta::tactic::symm::symm_saturate(m, g).map(Some)
+        crate::meta::tactic::symm::exports::symm_saturate(m, g).map(Some)
     })
 }
 

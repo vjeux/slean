@@ -20,7 +20,7 @@ pub fn init_fn_meta_tactic_trace_class()
         1901113268,
         2,
     );
-    lean_calls::lean::util::trace::register_trace_class(
+    slean_data::util::trace::register_trace_class(
         lean_obj::Shared::new(slean_core::rt::names::name(&["Meta", "Tactic"])).into_inner(),
         false,
         r,

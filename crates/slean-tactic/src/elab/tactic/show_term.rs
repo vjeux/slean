@@ -77,7 +77,7 @@ pub fn elab_show_term(
     }
     let tk = lean_calls::init::prelude::get_arg(stx, &Nat::small(0));
     let term = lean_calls::init::prelude::get_arg(stx, &Nat::small(1));
-    let e = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+    let e = slean_elab::term::term_elab_m::elab_term_ensuring_type(
         t,
         term,
         ty,
@@ -85,7 +85,7 @@ pub fn elab_show_term(
         true,
         lean_types::Option::none(),
     )?;
-    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(t, false)?;
+    slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(t, false)?;
     let m: &mut MetaM<'_> = t.inner_mut();
     let shown = m.instantiate_mvars(e.clone());
     let shown = crate::calls::head_beta(shown);

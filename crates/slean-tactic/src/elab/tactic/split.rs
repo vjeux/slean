@@ -44,7 +44,7 @@ fn dotted(s: &str) -> Name {
 use lean_obj::Value as _;
 
 fn msg(s: &str) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
 }
 
 fn cat(
@@ -59,7 +59,7 @@ fn cat(
 
 fn nil() -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    lean_calls::lean::message::of_format(Format::nil())
+    slean_data::vocab::message::message_of_format(Format::nil())
 }
 
 /// `traceHint`: `.ofLazyM`, the hint to turn `trace.split.failure` on when it is off.
@@ -70,7 +70,7 @@ pub fn trace_hint() -> lean_types::lean::message::MessageData {
             let opts = slean_core::rt::core_m::CoreOps::options(m.inner());
             let on = slean_core::rt::options::get_bool(opts, &dotted("trace.split.failure"), false);
             let r = if !on {
-                lean_calls::lean::message::hint_prime(msg(
+                slean_data::vocab::message::message_hint_prime(msg(
                     "Use `set_option trace.split.failure true` to display additional diagnostic information",
                 ))
             } else {
@@ -79,7 +79,7 @@ pub fn trace_hint() -> lean_types::lean::message::MessageData {
             Ok(r.into_obj())
         },
     );
-    lean_calls::lean::meta::basic::of_lazy_m(f.into_obj(), LArray::new())
+    slean_meta::basic_misc::exports::message_data_of_lazy_m(f.into_obj(), LArray::new())
 }
 
 /// `mkCasesHint type`: `.ofLazyM`, the hint to use `cases` on a conjunction, pair or structure.
@@ -112,7 +112,7 @@ pub fn mk_cases_hint(ty: &lean_types::lean::expr::Expr) -> lean_types::lean::mes
                 None
             };
             let r = match kind {
-                Some(k) => lean_calls::lean::message::hint_prime(msg(&format!(
+                Some(k) => slean_data::vocab::message::message_hint_prime(msg(&format!(
                     "If you meant to destruct this {k}, use the `cases` tactic instead"
                 ))),
                 None => nil(),
@@ -120,7 +120,7 @@ pub fn mk_cases_hint(ty: &lean_types::lean::expr::Expr) -> lean_types::lean::mes
             Ok(r.into_obj())
         },
     );
-    lean_calls::lean::meta::basic::of_lazy_m(f.into_obj(), LArray::new())
+    slean_meta::basic_misc::exports::message_data_of_lazy_m(f.into_obj(), LArray::new())
 }
 
 /// `throwCouldNotSplitGoal mvarId`.
@@ -144,12 +144,12 @@ pub fn throw_could_not_split_hyp(
     g: &MVarId,
 ) -> crate::runtime::TacticResult<List<MVarId>> {
     use lean_types::lean::expr::{Expr, ExprApi as _};
-    let fvar_type = lean_calls::lean::meta::basic::get_type(m, fvar_id.clone())?;
+    let fvar_type = slean_meta::meta_basic::exports::fvar_id_get_type(m, fvar_id.clone())?;
     let text = cat(vec![
         msg("Could not split an `if` or `match` expression in the type"),
-        lean_calls::lean::message::inline_expr(fvar_type.clone(), lean_obj::Nat::small(30)),
+        slean_data::vocab::message_inline::inline_expr(fvar_type.clone(), lean_obj::Nat::small(30)),
         msg("of `"),
-        lean_calls::lean::message::of_expr(Expr::fvar(fvar_id.clone())),
+        slean_data::vocab::message_format::of_expr_port(Expr::fvar(fvar_id.clone())),
         msg("`"),
         mk_cases_hint(&fvar_type),
         trace_hint(),
@@ -164,7 +164,7 @@ pub fn throw_could_not_split_wildcard<T>(
     g: &MVarId,
 ) -> crate::runtime::TacticResult<T> {
     use lean_types::lean::expr::{Expr, ExprApi as _};
-    let note = lean_calls::lean::message::note(msg(
+    let note = slean_data::vocab::message::message_note(msg(
         "`split at *` does not attempt to split at non-propositional hypotheses or those on which other hypotheses depend. It may still be possible to manually split a hypothesis using `split at`",
     ));
     let text = if !fvar_ids.is_empty() {
@@ -173,12 +173,13 @@ pub fn throw_could_not_split_wildcard<T>(
             .map(|f| {
                 cat(vec![
                     msg("`"),
-                    lean_calls::lean::message::of_expr(Expr::fvar(f.clone())),
+                    slean_data::vocab::message_format::of_expr_port(Expr::fvar(f.clone())),
                     msg("`"),
                 ])
             })
             .collect();
-        let joined = lean_calls::lean::message::join_sep(List::from_vec(fvar_msgs), msg(", "));
+        let joined =
+            slean_data::vocab::message::message_join_sep(List::from_vec(fvar_msgs), msg(", "));
         cat(vec![
             msg("Could not split the goal or any of the following hypotheses: "),
             joined,
@@ -211,7 +212,7 @@ pub fn throw_multiple_locations_at<T>(
         .map(|h| {
             cat(vec![
                 msg("`"),
-                lean_calls::lean::message::of_syntax(h.clone()),
+                slean_data::vocab::message_format::of_syntax(h.clone()),
                 msg("`"),
             ])
         })
@@ -222,14 +223,14 @@ pub fn throw_multiple_locations_at<T>(
         } else {
             msg("hypotheses")
         },
-        lean_calls::lean::message::and_list(List::from_vec(hyp_msgs)),
+        slean_data::vocab::message::message_and_list(List::from_vec(hyp_msgs)),
     );
     let text = cat(vec![
         msg("Tactic `split` failed: Specifying multiple targets ("),
         msg(goal_str),
         hyps_str,
         msg(") is not supported"),
-        lean_calls::lean::message::hint_prime(msg(
+        slean_data::vocab::message::message_hint_prime(msg(
             "Specify a single target to split, or use `split at *` to split the first target that can be automatically split",
         )),
     ]);
@@ -261,7 +262,7 @@ fn throw_term_unsupported(
                     t.inner_mut().inner_mut().lctx().clone()
                 };
                 if let Some(decl) =
-                    lean_calls::lean::local_context::find_from_user_name_q(&lctx, &name)
+                    slean_data::vocab::local_context::find_from_user_name_q(&lctx, &name)
                         .get()
                         .cloned()
                 {
@@ -379,7 +380,7 @@ pub fn eval_split(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         }
         LocationView::Wildcard => lift_meta_tactic(t, |m, g| {
             let fvar_ids: Vec<FVarId> =
-                lean_calls::lean::meta::tactic::util::get_nondep_prop_hyps(m, g.clone())?
+                crate::meta::tactic::util::exports::get_nondep_prop_hyps(m, g.clone())?
                     .iter()
                     .cloned()
                     .collect();

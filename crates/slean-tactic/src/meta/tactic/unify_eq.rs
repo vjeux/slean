@@ -86,7 +86,7 @@ fn heq_to_eq_prime(m: &mut MetaM<'_>, mvar_id: &MVarId, eq_decl: &LocalDecl) -> 
 fn to_offset_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Option<(Expr, Nat)>> {
     if let Some(k) = eval_nat(m, e.clone())?.get() {
         return Ok(Some((
-            lean_calls::lean::expr::mk_nat_lit(Nat::small(0)),
+            slean_data::vocab::expr::mk_nat_lit(Nat::small(0)),
             k.clone(),
         )));
     }
@@ -226,18 +226,18 @@ fn injection_offset_q(
         return Ok(None);
     }
     let (x, y, k) = if ka < kb {
-        let d = lean_calls::lean::expr::mk_nat_lit(nat_sub(&kb, &ka));
+        let d = slean_data::vocab::expr::mk_nat_lit(nat_sub(&kb, &ka));
         (xa, calls::mk_add(m, xb, d)?, ka)
     } else if ka == kb {
         (xa, xb, ka)
     } else {
-        let d = lean_calls::lean::expr::mk_nat_lit(nat_sub(&ka, &kb));
+        let d = slean_data::vocab::expr::mk_nat_lit(nat_sub(&ka, &kb));
         (calls::mk_add(m, xa, d)?, xb, kb)
     };
     let target = get_type(m, mvar_id)?;
     let u = calls::get_level(m, target.clone())?;
     let eq = calls::mk_eq(m, x.clone(), y.clone())?;
-    let new_target = lean_calls::lean::core_m::mk_arrow(m.inner_mut(), eq, target.clone())?;
+    let new_target = slean_env::core_m_ops::mk_arrow(m.inner_mut(), eq, target.clone())?;
     let tag = get_tag(m, mvar_id)?;
     let new_mvar = mk_fresh_expr_synthetic_opaque_mvar(m, new_target, tag)?;
     let c = Expr::r#const(ELIM_OFFSET.get().clone(), List::cons(u, List::nil()));
@@ -247,7 +247,7 @@ fn injection_offset_q(
             target,
             x,
             y,
-            lean_calls::lean::expr::mk_nat_lit(k),
+            slean_data::vocab::expr::mk_nat_lit(k),
             Expr::fvar(eq_fvar_id.clone()),
             new_mvar.clone(),
         ],

@@ -110,7 +110,7 @@ pub fn elab_change_with(
         t,
         |term| {
             let ty = term.inner_mut().infer_type(e2.clone())?;
-            let p = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+            let p = slean_elab::term::term_elab_m::elab_term_ensuring_type(
                 term,
                 p_stx.clone(),
                 lean_types::Option::some(ty),
@@ -120,8 +120,10 @@ pub fn elab_change_with(
             )?;
             if !term.inner_mut().is_def_eq(p.clone(), e2.clone())? {
                 // `PostponeBehavior.partial`.
-                lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(
-                    term, 2, false,
+                slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
+                    term,
+                    lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(2),
+                    false,
                 )?;
                 let _ = term.inner_mut().is_def_eq(p.clone(), e2.clone())?;
             }
@@ -140,7 +142,7 @@ pub fn elab_change_with(
             let lazy = Closure::from_monadic_fn_with::<MetaFamily>(caps, 0, move |m, c, _| {
                 let config = lean_types::lean::meta::basic::Config::cast_ref(&c[0]);
                 let r = calls::with_meta_config(m, config, |m| {
-                    let pair = lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(
+                    let pair = slean_meta::check::exports::add_pp_explicit_to_expose_diff(
                         m,
                         Expr::cast_ref(&c[1]).clone(),
                         Expr::cast_ref(&c[2]).clone(),
@@ -150,7 +152,7 @@ pub fn elab_change_with(
                 r.map(|msg: MessageData| msg.into_obj())
                     .map_err(|e: lean_types::lean::exception::Exception| e.into_obj())
             });
-            let msg = lean_calls::lean::meta::basic::of_lazy_m(
+            let msg = slean_meta::basic_misc::exports::message_data_of_lazy_m(
                 lazy.into_obj(),
                 LArray::from_vec(vec![p.clone(), e.clone()]),
             );

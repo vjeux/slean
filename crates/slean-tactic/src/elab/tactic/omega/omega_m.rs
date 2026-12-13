@@ -138,11 +138,11 @@ fn int_ty() -> Expr {
 }
 
 fn nat_q(e: &Expr) -> Option<Nat> {
-    lean_calls::lean::expr::nat_q(e.clone()).get().cloned()
+    slean_data::vocab::expr2::nat_q(e.clone()).get().cloned()
 }
 
 fn int_q(e: &Expr) -> Option<Int> {
-    lean_calls::lean::expr::int_q(e.clone()).get().cloned()
+    slean_data::vocab::expr2::int_q(e.clone()).get().cloned()
 }
 
 /// `toExpr (i : Int)`.
@@ -586,7 +586,7 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
 /// with its facts (`none` when it was already recorded).
 pub fn lookup(m: &mut OmegaM<'_>, e: Expr) -> MetaResult<(Nat, Option<Vec<Expr>>)> {
     let c = m.inner_mut().get_state();
-    let e = lean_calls::lean::meta::canonicalizer::canon(canon_m(m), e)?;
+    let e = slean_meta::canonicalizer::exports::canon(canon_m(m), e)?;
     let found = lean_calls::lean_std::data::hash_map::basic::get_q(
         expr_beq(),
         expr_hashable(),
@@ -614,7 +614,7 @@ pub fn lookup(m: &mut OmegaM<'_>, e: Expr) -> MetaResult<(Nat, Option<Vec<Expr>>
                 "New facts: ",
                 slean_core::rt::message::of_list(List::from_vec(
                     tys.iter()
-                        .map(|t| lean_calls::lean::message::of_expr(t.clone()))
+                        .map(|t| slean_data::vocab::message_format::of_expr_port(t.clone()))
                         .collect(),
                 ))
             )

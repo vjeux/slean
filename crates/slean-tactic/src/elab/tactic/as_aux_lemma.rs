@@ -51,7 +51,7 @@ pub fn elab_as_aux_lemma(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
                 .map(|()| Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         });
-        let mvars = lean_calls::lean::elab::tactic::basic::run(
+        let mvars = crate::elab::tactic::basic::exports::tactic_run(
             t.inner_mut(),
             mvar_id.clone(),
             x.into_obj(),

@@ -71,9 +71,9 @@ pub fn with_synthesize<R>(
     let saved = t.inner_mut().pending_mvars();
     t.inner_mut().set_pending_mvars(List::nil());
     let r = k(t).and_then(|a| {
-        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(
+        slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
             t.inner_mut(),
-            1,
+            lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
             false,
         )?;
         Ok(a)
@@ -114,7 +114,7 @@ pub(crate) fn with_instances_type_check_note_tactic<R>(
 fn type_check_note(m: &mut MetaM<'_>, e: &Expr, ex: Exception) -> MetaResult<Exception> {
     // `Meta.mapError` catches through `Core.tryCatch`, which rethrows runtime exceptions
     // (`maxRecDepth`, `maxHeartbeats`) untouched: `try` must still see them as runtime errors.
-    if lean_calls::lean::core_m::is_runtime(ex.clone()) {
+    if slean_env::core_m::is_runtime(ex.clone()) {
         return Ok(ex);
     }
     {
@@ -130,10 +130,10 @@ fn type_check_note(m: &mut MetaM<'_>, e: &Expr, ex: Exception) -> MetaResult<Exc
                     let r: MetaResult<MessageData> = lean_obj::except::try_catch(
                         m,
                         |m| {
-                            lean_calls::lean::meta::check::meta_check(
+                            slean_meta::check::exports::check(
                                 m,
                                 e2.clone(),
-                                lean_types::init::meta_types::TransparencyMode::Implicit as u8,
+                                lean_types::init::meta_types::TransparencyMode::Implicit,
                             )?;
                             Ok(lean_calls::lean::message::NIL.get().clone())
                         },
@@ -143,14 +143,14 @@ fn type_check_note(m: &mut MetaM<'_>, e: &Expr, ex: Exception) -> MetaResult<Exc
                                 "The target expression is not type-correct under the `implicit` transparency level, which may have triggered the failure. This is usually caused by unfolding of semireducible definitions in prior tactic steps. Use `set_option linter.tacticCheckInstances true` to investigate the source of the issue.\nFull error:",
                                 slean_core::rt::message::indent_d(full)
                             );
-                            Ok(lean_calls::lean::message::note(note))
+                            Ok(slean_data::vocab::message::message_note(note))
                         },
                     );
                     r.map(|msg| msg.into_obj())
                         .map_err(|e: Exception| e.into_obj())
                 },
             );
-            let note = lean_calls::lean::meta::basic::of_lazy_m(
+            let note = slean_meta::basic_misc::exports::message_data_of_lazy_m(
                 lazy.into_obj(),
                 LArray::from_vec(vec![e.clone()]),
             );
@@ -174,7 +174,7 @@ pub fn elab_rewrite(
 ) -> TacticResult<RewriteResult> {
     let saved = calls::mvar_counter(meta(t));
     let thm = elab_term(t, stx, None, true)?;
-    if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(&thm) {
+    if slean_data::util::sorry::has_synthetic_sorry(&thm) {
         return throw_abort_tactic();
     }
     if !calls::occurs_check(meta(t), mvar_id, &thm)? {
@@ -333,17 +333,14 @@ pub fn fold_rw_rules_seq<A: Clone>(
                 let term = syntax::arg(&rule2, 1);
                 let process_id = |t: &mut TacticM<'_>, id: &Syntax| -> TacticResult<A> {
                     let local = with_main_context(t, |t| {
-                        lean_calls::lean::elab::term::term_elab_m::is_local_ident_q(
-                            t.inner_mut(),
-                            id.clone(),
-                        )
+                        slean_elab::term::term_elab_m::is_local_ident_q(t.inner_mut(), id.clone())
                     })?;
                     if local.get().is_some() {
                         return x(t, acc0.clone(), symm, term.clone());
                     }
                     let decl_name = match t.try_catch_restore(
                         |t| {
-                            lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+                            slean_meta::reserved_name_action::realize_global_const_no_overload(
                                 t.inner_mut().inner_mut().inner_mut(),
                                 id.clone(),
                             )
@@ -355,7 +352,7 @@ pub fn fold_rw_rules_seq<A: Clone>(
                         None => return x(t, acc0.clone(), symm, term.clone()),
                     };
                     let eq_thms =
-                        lean_calls::lean::meta::eqns::get_eqns_for_q(meta(t), decl_name.clone())?;
+                        slean_meta::eqns::exports::get_eqns_for_q(meta(t), decl_name.clone())?;
                     let Some(eq_thms) = eq_thms.get().cloned() else {
                         return x(t, acc0.clone(), symm, term.clone());
                     };
@@ -369,7 +366,7 @@ pub fn fold_rw_rules_seq<A: Clone>(
                                 .get()
                                 .clone(),
                         );
-                        lean_calls::lean::message::hint_prime(m!(
+                        slean_data::vocab::message::message_hint_prime(m!(
                             "Try rewriting with `",
                             unfold,
                             "`"
@@ -380,7 +377,7 @@ pub fn fold_rw_rules_seq<A: Clone>(
                         &decl_name,
                     )?;
                     let lctx = meta(t).lctx().clone();
-                    lean_calls::lean::elab::term::term_elab_m::add_term_info(
+                    slean_elab::term::term_elab_m::add_term_info(
                         t.inner_mut(),
                         id.clone(),
                         c,
@@ -408,7 +405,7 @@ pub fn fold_rw_rules_seq<A: Clone>(
                                 m!(
                                     m!(
                                         "Failed to rewrite using equation theorems for `",
-                                        lean_calls::lean::message::of_const_name(
+                                        slean_data::vocab::message_format::of_const_name_port(
                                             decl_name.clone(),
                                             false
                                         ),

@@ -291,7 +291,7 @@ pub fn sort_mvar_ids_by_index(m: &mut MetaM<'_>, mvar_ids: Vec<MVarId>) -> Vec<M
             a.0 < b.0
         } else {
             use lean_types::lean::expr::MVarIdApi;
-            lean_calls::lean::data::name::quick_lt(a.1.name(), b.1.name())
+            slean_data::data::name::quick_lt(a.1.name(), b.1.name())
         }
     };
     calls::qsort(keyed, lt)
@@ -659,12 +659,12 @@ fn eval_constructor_core(t: &mut TacticM<'_>, stx: &Syntax, first: bool) -> Tact
                 .map(|c| {
                     m!(
                         "`",
-                        lean_calls::lean::message::of_const_name(c.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(c.clone(), false),
                         "`"
                     )
                 })
                 .collect();
-            let others_msg = lean_calls::lean::message::and_list(List::from_vec(items));
+            let others_msg = slean_data::vocab::message::message_and_list(List::from_vec(items));
             let suggestion = Suggestion::mk(
                 TryThisSuggestion::mk(
                     SuggestionText::string(lean_obj::LString::new("constructor!")),
@@ -696,7 +696,7 @@ fn eval_constructor_core(t: &mut TacticM<'_>, stx: &Syntax, first: bool) -> Tact
             let msg = m!(
                 m!(
                     "Tactic `constructor` applied constructor `",
-                    lean_calls::lean::message::of_const_name(ctors[0].clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(ctors[0].clone(), false),
                     "`, but ",
                     others_msg,
                     " also ",
@@ -707,7 +707,7 @@ fn eval_constructor_core(t: &mut TacticM<'_>, stx: &Syntax, first: bool) -> Tact
             );
             slean_core::rt::log::log_warning(t, msg)?;
         }
-        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(
+        slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(
             t.inner_mut(),
             false,
         )?;
@@ -746,7 +746,7 @@ pub fn eval_rename(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 meta(t).with_state(|s| (s.mctx().clone(), s.postponed().clone()));
             meta(t).state().update(|s| {
                 let m = s.mctx().clone();
-                s.with_mctx(lean_calls::lean::metavar_context::inc_depth(m, false))
+                s.with_mctx(slean_data::vocab::metavar_context::inc_depth(m, false))
                     .with_postponed(slean_core::rt::imports::persistent_array_empty())
             });
             let r = t.without_recover(|t| {
@@ -817,7 +817,7 @@ pub mod exports {
             .into_iter()
             .map(|g| {
                 (
-                    lean_calls::lean::metavar_context::get_decl(mctx, g.clone())
+                    slean_data::vocab::metavar_context::mctx_get_decl(mctx, g.clone())
                         .index()
                         .clone(),
                     g,
@@ -828,7 +828,7 @@ pub mod exports {
             if a.0 != b.0 {
                 a.0 < b.0
             } else {
-                lean_calls::lean::data::name::quick_lt(a.1.name(), b.1.name())
+                slean_data::data::name::quick_lt(a.1.name(), b.1.name())
             }
         };
         calls::qsort(keyed, lt)
@@ -903,7 +903,7 @@ pub mod exports {
                     vec![val.clone(), c[2].clone()],
                     0,
                     |m, c, _| {
-                        let ids = lean_calls::lean::meta::collect_m_vars::get_m_vars_no_delayed(
+                        let ids = slean_meta::collect_mvars::exports::get_mvars_no_delayed(
                             m,
                             Expr::cast_ref(&c[0]).clone(),
                         )

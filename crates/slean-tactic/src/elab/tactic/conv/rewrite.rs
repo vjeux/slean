@@ -43,7 +43,7 @@ pub fn eval_rewrite(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         });
         r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::tactic::rewrite::with_rw_rules_seq(
+    crate::elab::tactic::rewrite::exports::with_rw_rules_seq(
         t,
         syntax::arg(stx, 0),
         &syntax::arg(stx, 2),

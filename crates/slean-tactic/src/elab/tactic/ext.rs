@@ -64,17 +64,17 @@ pub fn apply_ext_theorem_at(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<List
                 m,
                 |m| {
                     m.with_new_mctx_depth(false, |m| -> MetaResult<()> {
-                        let c = lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(
+                        let c = slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
                             m,
                             decl_name.clone(),
                         )?;
                         let c_ty = m.infer_type(c)?;
                         let r = m.with_transparency(TransparencyMode::Default, |m| {
-                            lean_calls::lean::meta::basic::forall_meta_telescope_reducing(
+                            slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
                                 m,
                                 c_ty,
                                 lean_types::Option::none(),
-                                0,
+                                lean_types::lean::metavar_context::MetavarKind::from_repr(0),
                             )
                         })?;
                         let decl_ty = r.snd().snd().clone();
@@ -84,7 +84,7 @@ pub fn apply_ext_theorem_at(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<List
                         }
                         Ok(())
                     })?;
-                    let c = lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(
+                    let c = slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
                         m,
                         decl_name.clone(),
                     )?;
@@ -100,7 +100,7 @@ pub fn apply_ext_theorem_at(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<List
                 return Ok(gs);
             }
         }
-        let note = lean_calls::lean::message::note(m!(
+        let note = slean_data::vocab::message::message_note(m!(
             "Extensionality theorems can be registered by marking them with the `[ext]` attribute"
         ));
         let msg = calls::message_append(
@@ -237,7 +237,7 @@ pub fn eval_ext(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             .map(|s| TSyntax::from_obj(s.clone().into_obj()))
             .collect(),
     );
-    let pats = lean_calls::lean::elab::tactic::r_cases::expand_r_intro_pats(
+    let pats = crate::elab::tactic::rcases::exports::expand_rintro_pats(
         &pats_in,
         LArray::new(),
         lean_types::Option::none(),
@@ -251,7 +251,7 @@ pub fn eval_ext(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     };
     let g = crate::elab::tactic::basic::get_main_goal(t)?;
     let (used, gs) = ext_core(t.inner_mut(), &g, &pats, depth, true)?;
-    let opts = lean_calls::lean::core_m::checked_options(t.inner().inner().inner().context());
+    let opts = slean_env::core_m_ops::checked_options(t.inner().inner().inner().context());
     let linter = lean_calls::lean::elab::tactic::r_cases::UNUSED_R_CASES_PATTERN.get();
     if {
         use lean_types::lean::data::options::OptionApi as _;
@@ -259,7 +259,7 @@ pub fn eval_ext(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     } && used < pats.len()
     {
         let rest = &pats[used..];
-        let unused = lean_calls::lean::message::and_list(List::from_vec(
+        let unused = slean_data::vocab::message::message_and_list(List::from_vec(
             rest.iter()
                 .map(|p| m!("`", slean_core::rt::message::of_syntax(p.raw()), "`"))
                 .collect(),
@@ -362,12 +362,12 @@ pub fn with_ext_hyps<R>(
 ) -> MRes<R> {
     use lean_types::lean::expr::Expr;
     use slean_core::rt::core_m::CoreOps as _;
-    if !lean_calls::lean::structure::is_structure(m.inner().env(), struct_name.clone()) {
+    if !slean_env::structure::is_structure(m.inner().env(), struct_name.clone()) {
         return throw_error(
             m,
             m!(
                 "Internal error when constructing `ext` hypotheses: `",
-                lean_calls::lean::message::of_name(struct_name.clone()),
+                slean_data::vocab::message::message_of_name(struct_name.clone()),
                 "` is not a structure"
             ),
         );
@@ -382,10 +382,10 @@ pub fn with_ext_hyps<R>(
             let ExprView::Fvar { fvar_id } = p.view() else {
                 continue;
             };
-            lctx = lean_calls::lean::local_context::local_context_set_binder_info(
+            lctx = slean_data::vocab::local_context::lctx_set_binder_info(
                 lctx,
                 fvar_id.clone(),
-                1,
+                lean_types::lean::expr::BinderInfo::from_repr(1),
             );
         }
         let params: Vec<Expr> = params.to_vec();
@@ -407,35 +407,30 @@ pub fn with_ext_hyps<R>(
                         move |m, y| {
                             let env = m.inner().env();
                             let fields = if flat {
-                                lean_calls::lean::structure::get_structure_fields_flattened(
+                                slean_env::structure::get_structure_fields_flattened(
                                     env,
                                     struct_name.clone(),
                                     false,
                                 )
                             } else {
-                                lean_calls::lean::structure::get_structure_fields(
-                                    env,
-                                    struct_name.clone(),
-                                )
+                                slean_env::structure::get_structure_fields(env, struct_name.clone())
                             };
                             let mut hyps = Vec::new();
                             for field in fields.iter() {
-                                let x_f = lean_calls::lean::meta::app_builder::mk_projection(
+                                let x_f = slean_meta::app_builder::exports::mk_projection(
                                     m,
                                     x.clone(),
                                     field.clone(),
                                 )?;
-                                let y_f = lean_calls::lean::meta::app_builder::mk_projection(
+                                let y_f = slean_meta::app_builder::exports::mk_projection(
                                     m,
                                     y.clone(),
                                     field.clone(),
                                 )?;
-                                if !lean_calls::lean::meta::infer_type::is_proof(m, x_f.clone())? {
+                                if !slean_meta::infer_type::exports::is_proof(m, x_f.clone())? {
                                     hyps.push((
                                         field.clone(),
-                                        lean_calls::lean::meta::app_builder::mk_eq_h_eq(
-                                            m, x_f, y_f,
-                                        )?,
+                                        slean_meta::app_builder::exports::mk_eq_heq(m, x_f, y_f)?,
                                     ));
                                 }
                             }
@@ -463,21 +458,21 @@ pub fn mk_ext_type(
     );
     m.with_local_context(empty, LArray::new(), |m| {
         with_ext_hyps(m, struct_name, flat, |m, params, x, y, hyps| {
-            let eq = lean_calls::lean::meta::app_builder::mk_eq(m, x.clone(), y.clone())?;
+            let eq = slean_meta::app_builder::exports::mk_eq(m, x.clone(), y.clone())?;
             let ty = hyps.iter().rev().fold(eq, |ty, (f, h)| {
                 Expr::forall_e(f.clone(), h.clone(), ty, BinderInfo::Default)
             });
             let mut xs: Vec<Expr> = params.to_vec();
             xs.push(x);
             xs.push(y);
-            lean_calls::lean::meta::basic::mk_forall_f_vars(
+            slean_meta::binding::exports::mk_forall_fvars(
                 m,
                 &LArray::from_vec(xs),
                 ty,
                 false,
                 true,
                 true,
-                1,
+                lean_types::lean::expr::BinderInfo::from_repr(1),
             )
         })
     })
@@ -506,13 +501,13 @@ pub fn mk_ext_iff_type(
                     m,
                     m!(
                         "Expected a theorem proving a proposition of the form `x = y`, but `",
-                        lean_calls::lean::message::of_const_name(ext_thm_name.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(ext_thm_name.clone(), false),
                         "` proves",
                         indent_expr(ty)
                     ),
                 )
             };
-            let Some(eq) = lean_calls::lean::util::recognizers::eq_q(&ty).get().cloned() else {
+            let Some(eq) = slean_data::util::recognizers::eq_q(&ty).get().cloned() else {
                 return fail_not_eq(m, &ty);
             };
             let (x, y) = (eq.snd().fst().clone(), eq.snd().snd().clone());
@@ -527,9 +522,9 @@ pub fn mk_ext_iff_type(
                     m,
                     m!(
                         "Expected `",
-                        lean_calls::lean::message::of_expr(x.clone()),
+                        slean_data::vocab::message_format::of_expr_port(x.clone()),
                         "` and `",
-                        lean_calls::lean::message::of_expr(y.clone()),
+                        slean_data::vocab::message_format::of_expr_port(y.clone()),
                         "` to be consecutive arguments"
                     ),
                 );
@@ -542,16 +537,16 @@ pub fn mk_ext_iff_type(
                 rev_types.push(m.infer_type(e.clone())?);
             }
             for fvar in &to_revert {
-                if !lean_calls::lean::meta::infer_type::is_proof(m, fvar.clone())? {
+                if !slean_meta::infer_type::exports::is_proof(m, fvar.clone())? {
                     return throw_error(
                         m,
                         m!(
                             "Argument `",
-                            lean_calls::lean::message::of_expr(fvar.clone()),
+                            slean_data::vocab::message_format::of_expr_port(fvar.clone()),
                             "` is not a proof, but all arguments after `",
-                            lean_calls::lean::message::of_expr(x.clone()),
+                            slean_data::vocab::message_format::of_expr_port(x.clone()),
                             "` and `",
-                            lean_calls::lean::message::of_expr(y.clone()),
+                            slean_data::vocab::message_format::of_expr_port(y.clone()),
                             "` must be proofs"
                         ),
                     );
@@ -559,36 +554,36 @@ pub fn mk_ext_iff_type(
                 let ExprView::Fvar { fvar_id } = fvar.view() else {
                     unreachable!("forallTelescopeReducing: its variables are free variables")
                 };
-                if rev_types.iter().any(|t| lean_calls::lean::expr::contains_f_var(t, fvar_id)) {
+                if rev_types.iter().any(|t| slean_data::vocab::expr2::contains_fvar(t, fvar_id)) {
                     return throw_error(
                         m,
                         m!(
                             "Argument `",
-                            lean_calls::lean::message::of_expr(fvar.clone()),
+                            slean_data::vocab::message_format::of_expr_port(fvar.clone()),
                             "` is depended upon by a subsequent argument, which is not supported for arguments after `",
-                            lean_calls::lean::message::of_expr(x.clone()),
+                            slean_data::vocab::message_format::of_expr_port(x.clone()),
                             "` and `",
-                            lean_calls::lean::message::of_expr(y.clone()),
+                            slean_data::vocab::message_format::of_expr_port(y.clone()),
                             "`"
                         ),
                     );
                 }
             }
-            let conj = lean_calls::lean::expr::mk_and_n(List::from_vec(rev_types.clone()));
+            let conj = slean_data::vocab::expr3::mk_and_n(List::from_vec(rev_types.clone()));
             // Everything implicit but the instance implicits.
             let mut lctx = m.lctx().clone();
             for fvar in &args[..start_idx] {
                 let ExprView::Fvar { fvar_id } = fvar.view() else { continue };
-                let bi = lean_calls::lean::meta::basic::get_binder_info(m, fvar_id.clone())?;
+                let bi = slean_meta::meta_basic::exports::fvar_id_get_binder_info(m, fvar_id.clone())?;
                 // `.default` (0) or `.strictImplicit` (2).
                 if bi == 0 || bi == 2 {
-                    lctx = lean_calls::lean::local_context::local_context_set_binder_info(lctx, fvar_id.clone(), 1);
+                    lctx = slean_data::vocab::local_context::lctx_set_binder_info(lctx, fvar_id.clone(), lean_types::lean::expr::BinderInfo::from_repr(1));
                 }
             }
             let prefix = LArray::from_vec(args[..start_idx].to_vec());
-            let body = lean_calls::lean::expr::mk_iff(ty.clone(), conj);
+            let body = slean_data::vocab::expr3::mk_iff(ty.clone(), conj);
             m.with_lctx(lctx, move |m| {
-                lean_calls::lean::meta::basic::mk_forall_f_vars(m, &prefix, body, false, true, true, 1)
+                slean_meta::binding::exports::mk_forall_fvars(m, &prefix, body, false, true, true, lean_types::lean::expr::BinderInfo::from_repr(1))
             })
         })
     })
@@ -1135,9 +1130,9 @@ pub fn realize_ext_theorem(t: &mut TermM<'_>, struct_name: &Name, flat: bool) ->
             }
             let msg = m!(
                 "Failed to generate an `ext` theorem for `",
-                lean_calls::lean::message::of_const_name(struct_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(struct_name.clone(), false),
                 "`: ",
-                lean_calls::lean::exception::to_message_data(e)
+                slean_env::exception::to_message_data(e)
             );
             return throw_error(t.inner_mut(), msg);
         }
@@ -1204,11 +1199,11 @@ pub fn realize_ext_iff_theorem(t: &mut TermM<'_>, ext_name: &Name) -> TermRes<Na
             let msg = lean_types::lean::message::MessageData::compose(
                 m!(
                     "Failed to generate an `ext_iff` theorem from `",
-                    lean_calls::lean::message::of_const_name(ext_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(ext_name.clone(), false),
                     "`: ",
-                    lean_calls::lean::exception::to_message_data(e)
+                    slean_env::exception::to_message_data(e)
                 ),
-                lean_calls::lean::message::hint_prime(m!(
+                slean_data::vocab::message::message_hint_prime(m!(
                     "Try `@[ext (iff := false)]` to prevent generating an `ext_iff` theorem."
                 )),
             );
@@ -1302,7 +1297,7 @@ fn ext_attr_add_term(
     let eq = {
         let f = lean_calls::lean::expr::get_app_fn(&decl_ty);
         let a: Vec<lean_types::lean::expr::Expr> =
-            lean_calls::lean::expr::get_app_args(decl_ty.clone())
+            slean_data::vocab::expr::get_app_args(decl_ty.clone())
                 .iter()
                 .cloned()
                 .collect();
@@ -1433,7 +1428,7 @@ pub fn ext_attr_erase(
             c,
             m!(
                 "Cannot erase `[ext]` attribute from `",
-                lean_calls::lean::message::of_const_name(decl, false),
+                slean_data::vocab::message_format::of_const_name_port(decl, false),
                 "`: It does not have this attribute"
             ),
         );

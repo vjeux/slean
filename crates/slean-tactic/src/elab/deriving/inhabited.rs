@@ -156,13 +156,17 @@ impl Using {
         lean_obj::except::try_catch(
             t,
             |t| {
-                let inst_type = lean_calls::lean::meta::app_builder::mk_app_m(
+                let inst_type = slean_meta::app_builder::exports::mk_app_m(
                     meta(t),
                     N_INHABITED.get().clone(),
                     LArray::from_vec(vec![x.clone()]),
                 )?;
-                lean_calls::lean::meta::check::meta_check(meta(t), inst_type.clone(), 0)?;
-                let n = lean_calls::lean::core_m::mk_fresh_user_name(
+                slean_meta::check::exports::check(
+                    meta(t),
+                    inst_type.clone(),
+                    lean_types::init::meta_types::TransparencyMode::from_repr(0),
+                )?;
+                let n = slean_env::core_m_ops::mk_fresh_user_name(
                     meta(t).inner_mut(),
                     N_INST.get().clone(),
                 )?;
@@ -219,7 +223,7 @@ impl Using {
         let n =
             calls::nat_to_usize(ind_val.num_params()) + calls::nat_to_usize(ind_val.num_indices());
         for i in 0..n {
-            let arg = mk_ident(&lean_calls::lean::core_m::mk_fresh_user_name(
+            let arg = mk_ident(&slean_env::core_m_ops::mk_fresh_user_name(
                 meta(t).inner_mut(),
                 N_A.get().clone(),
             )?);
@@ -317,10 +321,10 @@ impl Using {
             // withImplicitBinderInfos xs
             let mut lctx = meta(t).lctx().clone();
             for x in &xs {
-                lctx = lean_calls::lean::local_context::local_context_set_binder_info(
+                lctx = slean_data::vocab::local_context::lctx_set_binder_info(
                     lctx,
                     fvar_id(x),
-                    BinderInfo::Implicit as u8,
+                    BinderInfo::Implicit,
                 );
             }
             let ctx2 = meta(t).ctx().clone();
@@ -354,10 +358,8 @@ impl Using {
             Expr::r#const(self.inductive_type_name.clone(), levels.clone()),
             xs.to_vec(),
         );
-        let is_structure = lean_calls::lean::structure::is_structure(
-            meta(t).env(),
-            self.inductive_type_name.clone(),
-        );
+        let is_structure =
+            slean_env::structure::is_structure(meta(t).env(), self.inductive_type_name.clone());
         let val = if is_structure {
             let ty2 = ty.clone();
             slean_core::rt::trace::with_trace_node(
@@ -369,7 +371,7 @@ impl Using {
                     let q = mkq(t);
                     let stx = q.node(&K_STRUCT_INST_DEFAULT, vec![q.atom("struct_inst_default%")]);
                     without_err_to_sorry(t, |t| {
-                        lean_calls::lean::elab::synthetic_m_vars::elab_term_and_synthesize(
+                        slean_elab::synthetic_m_vars::elab_term_and_synthesize(
                             t,
                             stx,
                             lean_types::Option::some(ty2.clone()),
@@ -391,7 +393,10 @@ impl Using {
                 |_, _| {
                     Ok(m!(
                         "using constructor `",
-                        lean_calls::lean::message::of_const_name(self.ctor_name.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(
+                            self.ctor_name.clone(),
+                            false
+                        ),
                         "`"
                     ))
                 },
@@ -401,11 +406,11 @@ impl Using {
                         params.clone(),
                     );
                     let vty = meta(t).infer_type(val.clone())?;
-                    let r = lean_calls::lean::meta::basic::forall_meta_telescope_reducing(
+                    let r = slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
                         meta(t),
                         vty,
                         lean_types::Option::none(),
-                        0,
+                        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
                     )?;
                     let mvars: Vec<Expr> = r.fst().iter().cloned().collect();
                     let ty_ctor = r.snd().snd().clone();
@@ -433,7 +438,10 @@ impl Using {
                 meta(t),
                 m!(
                     "default value contains metavariables",
-                    lean_calls::lean::message::inline_expr_trailing(val.clone(), Nat::small(30))
+                    slean_data::vocab::message_inline::inline_expr_trailing(
+                        val.clone(),
+                        Nat::small(30)
+                    )
                 ),
             );
         }
@@ -461,7 +469,7 @@ impl Using {
             trace(t, || {
                 m!(
                     "inhabited instance using",
-                    lean_calls::lean::message::inline_expr(val2.clone(), Nat::small(30)),
+                    slean_data::vocab::message_inline::inline_expr(val2.clone(), Nat::small(30)),
                     tail
                 )
             })?;
@@ -536,7 +544,7 @@ impl Using {
             |t| with_decl_name(t, aux_name2.clone(), body.into_obj()).map(Some),
             |t, e| {
                 if trace_on(t) {
-                    let msg = lean_calls::lean::exception::to_message_data(e);
+                    let msg = slean_env::exception::to_message_data(e);
                     trace(t, || m!("error: ", msg))?;
                 }
                 Ok(None)
@@ -548,14 +556,14 @@ impl Using {
         let used: IndexSet = r.snd().snd().iter().map(calls::nat_to_usize).collect();
         // mkDefinitionValInferringUnsafe
         let env = meta(t).env();
-        let safety = if lean_calls::lean::environment::has_unsafe(env.clone(), &aux_type)
-            || lean_calls::lean::environment::has_unsafe(env.clone(), &aux_val)
+        let safety = if slean_env::environment::has_unsafe(env.clone(), &aux_type)
+            || slean_env::environment::has_unsafe(env.clone(), &aux_val)
         {
             DefinitionSafety::Unsafe
         } else {
             DefinitionSafety::Safe
         };
-        let height = lean_calls::lean::environment::get_max_height(env, aux_val.clone());
+        let height = slean_env::environment::get_max_height(env, aux_val.clone());
         let level_params = ind_val.to_constant_val().level_params().clone();
         let cval =
             <ConstantVal as ConstantValApi>::mk(aux_fun_name.clone(), level_params, aux_type);
@@ -592,7 +600,7 @@ impl Using {
         trace(t, || {
             m!(
                 "defined ",
-                lean_calls::lean::message::of_const_name(n, false)
+                slean_data::vocab::message_format::of_const_name_port(n, false)
             )
         })?;
         let cmd = self.mk_instance_cmd_with(
@@ -694,7 +702,7 @@ fn collect_used_locals_insts(mut used: IndexSet, map: &LocalInst2Index, e: &Expr
 
 /// `solveMVarsWithDefault e`.
 pub fn solve_mvars_with_default(t: &mut TermM<'_>, e: &Expr) -> MetaResult<()> {
-    let mvars = lean_calls::lean::meta::collect_m_vars::get_m_vars_no_delayed(meta(t), e.clone())?;
+    let mvars = slean_meta::collect_mvars::exports::get_mvars_no_delayed(meta(t), e.clone())?;
     for g in mvars.iter() {
         let g: MVarId = g.clone();
         let decl_ctx = meta(t).get_mvar_decl(&g)?;
@@ -720,19 +728,19 @@ pub fn solve_mvars_with_default(t: &mut TermM<'_>, e: &Expr) -> MetaResult<()> {
                 move |_, _| {
                     Ok(m!(
                         "synthesizing Inhabited instance for",
-                        lean_calls::lean::message::inline_expr_trailing(
+                        slean_data::vocab::message_inline::inline_expr_trailing(
                             ty2.clone(),
                             Nat::small(30)
                         )
                     ))
                 },
                 |t| {
-                    let val = lean_calls::lean::meta::app_builder::mk_default(meta(t), ty.clone())?;
+                    let val = slean_meta::app_builder::exports::mk_default(meta(t), ty.clone())?;
                     calls::assign(meta(t), &g, val.clone());
                     trace(t, || {
                         m!(
                             "value:",
-                            lean_calls::lean::message::inline_expr_trailing(
+                            slean_data::vocab::message_inline::inline_expr_trailing(
                                 val.clone(),
                                 Nat::small(30)
                             )
@@ -766,7 +774,7 @@ pub fn mk_inhabited_instance_using(
     })?;
     match cmd.get() {
         Some(cmd) => {
-            lean_calls::lean::elab::command::elab_command(c, cmd.clone())?;
+            slean_elab::command::elab_command(c, cmd.clone())?;
             Ok(true)
         }
         None => Ok(false),
@@ -794,7 +802,7 @@ pub fn mk_inhabited_instance(c: &mut CommandM<'_>, decl_name: &Name) -> MetaResu
                 c,
                 m!(
                     "failed to generate `Inhabited` instance for `",
-                    lean_calls::lean::message::of_const_name(n.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
                     "`"
                 ),
             )

@@ -58,10 +58,8 @@ pub fn match_pattern(
     e: &Expr,
 ) -> MetaResult<Option<(Expr, Vec<Expr>)>> {
     m.with_new_mctx_depth(false, |m| {
-        let opened = lean_calls::lean::meta::abstract_m_vars::open_abstract_m_vars_result(
-            m,
-            pattern.clone(),
-        )?;
+        let opened =
+            slean_meta::abstract_mvars::exports::open_abstract_mvars_result(m, pattern.clone())?;
         let pattern = opened.snd().snd().clone();
         m.with_transparency(slean_meta::basic::TransparencyMode::Reducible, |m| {
             match_go(m, &pattern, e)
@@ -165,7 +163,7 @@ fn pre(
     state.borrow_mut().accept(new_goal.mvar_id().clone());
     let mut proof = new_goal;
     for arg in &extra_args {
-        proof = lean_calls::lean::meta::app_builder::mk_congr_fun(m, proof, arg.clone())?;
+        proof = slean_meta::app_builder::exports::mk_congr_fun(m, proof, arg.clone())?;
     }
     Ok(Step::done(simp_result(
         crate::expr_util::mk_app_n(rhs, extra_args),
@@ -195,7 +193,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             let act = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |t, _| {
                 let r: MetaResult<AbstractMVarsResult> = (|| {
                     let e = crate::elab::tactic::rcases::with_ref_term_pub(t, &p3, |t| {
-                        lean_calls::lean::elab::term::term_elab_m::elab_term(
+                        slean_elab::term::term_elab_m::elab_term(
                             t,
                             p3.clone(),
                             lean_types::Option::none(),
@@ -203,7 +201,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                             true,
                         )
                     })?;
-                    lean_calls::lean::meta::abstract_m_vars::abstract_m_vars(t.inner_mut(), e, true)
+                    slean_meta::abstract_mvars::exports::abstract_mvars(t.inner_mut(), e, true)
                 })();
                 r.map(|a| a.into_obj()).map_err(|e| e.into_obj())
             });
@@ -245,7 +243,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         let state = Rc::new(RefCell::new(initial));
         let m = t.inner_mut().inner_mut();
         let ctx = get_context(m)?;
-        let ctx = lean_calls::lean::meta::tactic::simp::types::set_memoize(ctx, memoize);
+        let ctx = slean_simp::types::exports::context_set_memoize(ctx, memoize);
         let (pat, st) = (pattern_a.clone(), state.clone());
         let pre_closure =
             Closure::from_monadic_fn_local::<MetaSimpFamily>(1, move |sm, mut args| {
@@ -258,7 +256,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
             .get()
             .clone();
-        let r = lean_calls::lean::meta::tactic::simp::main::main(m, lhs, ctx, stats, methods)?;
+        let r = slean_simp::main::exports::main(m, lhs, ctx, stats, methods)?;
         let result = r.fst().clone();
         let final_state = state.borrow().clone();
         let subgoals: Vec<MVarId> = match final_state {
@@ -296,7 +294,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         let rhs = get_rhs(t)?;
         let m = t.inner_mut().inner_mut();
         calls::assign(m, rhs.mvar_id(), result.expr().clone());
-        let proof = lean_calls::lean::meta::tactic::simp::types::get_proof(m, result)?;
+        let proof = slean_simp::types::exports::result_get_proof(m, result)?;
         let g = get_main_goal(t)?;
         calls::assign(t.inner_mut().inner_mut(), &g, proof);
         replace_main_goal(t, &List::from_vec(subgoals))

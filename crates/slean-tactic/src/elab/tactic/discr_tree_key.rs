@@ -26,25 +26,25 @@ pub fn mk_key(m: &mut MetaM<'_>, e: &Expr, simp: bool) -> MetaResult<LArray<Key>
     let (_, _, ty) = m.with_transparency(slean_meta::basic::TransparencyMode::Reducible, |m| {
         crate::calls::forall_meta_telescope_reducing(m, e, None)
     })?;
-    let ty = lean_calls::lean::meta::basic::whnf_r(m, ty)?;
+    let ty = slean_meta::meta_basic::exports::whnf_r(m, ty)?;
     if !simp {
         return mk_path(m, ty);
     }
     let x = Closure::from_monadic_fn_with::<MetaFamily>(vec![ty.into_obj()], 0, |m, c, _| {
         let ty = Expr::cast_ref(&c[0]);
         let r = (|| -> MetaResult<LArray<Key>> {
-            if let Some(p) = lean_calls::lean::util::recognizers::eq_q(ty).get() {
+            if let Some(p) = slean_data::util::recognizers::eq_q(ty).get() {
                 return mk_path(m, p.snd().fst().clone());
             }
-            if let Some(p) = lean_calls::lean::util::recognizers::iff_q(ty).get() {
+            if let Some(p) = slean_data::util::recognizers::iff_q(ty).get() {
                 return mk_path(m, p.fst().clone());
             }
-            if let Some(p) = lean_calls::lean::util::recognizers::ne_q(ty).get() {
+            if let Some(p) = slean_data::util::recognizers::ne_q(ty).get() {
                 let (lhs, rhs) = (p.snd().fst().clone(), p.snd().snd().clone());
-                let eq = lean_calls::lean::meta::app_builder::mk_eq(m, lhs, rhs)?;
+                let eq = slean_meta::app_builder::exports::mk_eq(m, lhs, rhs)?;
                 return mk_path(m, eq);
             }
-            if let Some(p) = lean_calls::lean::util::recognizers::not_q(ty).get() {
+            if let Some(p) = slean_data::util::recognizers::not_q(ty).get() {
                 return mk_path(m, p.clone());
             }
             mk_path(m, ty.clone())
@@ -63,26 +63,19 @@ pub fn get_type(t: &mut TermM<'_>, stx: &Syntax) -> MetaResult<Expr> {
         let id = lean_calls::init::prelude::get_id(stx);
         let lctx = t.inner().lctx().clone();
         if let Some(ldecl) =
-            lean_calls::lean::local_context::find_from_user_name_q(&lctx, &id).get()
+            slean_data::vocab::local_context::find_from_user_name_q(&lctx, &id).get()
         {
             return Ok(lean_calls::lean::local_context::r_type(ldecl));
         }
         let core = t.inner_mut().inner_mut();
-        let n =
-            lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
-                core,
-                stx.clone(),
-                lean_types::Option::none(),
-            )?;
+        let n = slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
+            core,
+            stx.clone(),
+            lean_types::Option::none(),
+        )?;
         return crate::calls::const_type(t.inner(), &n);
     }
-    lean_calls::lean::elab::term::term_elab_m::elab_term(
-        t,
-        stx.clone(),
-        lean_types::Option::none(),
-        true,
-        true,
-    )
+    slean_elab::term::term_elab_m::elab_term(t, stx.clone(), lean_types::Option::none(), true, true)
 }
 
 /// `evalDiscrTreeKeyCmd` / `evalDiscrTreeSimpKeyCmd`: `#discr_tree_key t` and
@@ -100,7 +93,7 @@ fn eval_key_cmd(
         }
         let ty = get_type(t, &syntax::arg(stx, 1))?;
         let keys = mk_key(t.inner_mut(), &ty, simp)?;
-        let msg = lean_calls::lean::meta::discr_tree::basic::keys_as_pattern(
+        let msg = slean_meta::discr_tree::basic::exports::keys_as_pattern(
             t.inner_mut().inner_mut(),
             keys,
         )?;

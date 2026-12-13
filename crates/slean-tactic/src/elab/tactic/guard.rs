@@ -143,14 +143,14 @@ pub fn elab_and_eval_match_kind(
     use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
     let ctx = t.context().clone().with_err_to_sorry(false);
     t.with_term_ctx(&ctx, |t| {
-        let a = lean_calls::lean::elab::term::term_elab_m::elab_term(
+        let a = slean_elab::term::term_elab_m::elab_term(
             t,
             a.clone(),
             lean_types::Option::none(),
             true,
             false,
         )?;
-        let b = lean_calls::lean::elab::term::term_elab_m::elab_term(
+        let b = slean_elab::term::term_elab_m::elab_term(
             t,
             b.clone(),
             lean_types::Option::none(),
@@ -160,7 +160,11 @@ pub fn elab_and_eval_match_kind(
         let ta = t.inner_mut().infer_type(a.clone())?;
         let tb = t.inner_mut().infer_type(b.clone())?;
         let _ = calls::is_def_eq_guarded(t.inner_mut(), ta, tb)?;
-        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(t, 1, false)?;
+        slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
+            t,
+            lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
+            false,
+        )?;
         let a = t.inner_mut().instantiate_mvars(a);
         let b = t.inner_mut().instantiate_mvars(b);
         match_kind_is_eq(t.inner_mut(), mk, &a, &b)
@@ -333,7 +337,7 @@ pub fn eval_guard_cmd(c: &mut lean_types::monad::CommandM<'_>, stx: &Syntax) -> 
         vec![syntax::arg(stx, 1).into_obj()],
         |t, caps| {
             let bool_c = Expr::r#const(dotted(&["Bool"]), lean_types::List::nil());
-            let e = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+            let e = slean_elab::term::term_elab_m::elab_term_ensuring_type(
                 t,
                 Syntax::cast_ref(&caps[0]).clone(),
                 lean_types::Option::some(bool_c.clone()),
@@ -341,9 +345,7 @@ pub fn eval_guard_cmd(c: &mut lean_types::monad::CommandM<'_>, stx: &Syntax) -> 
                 true,
                 lean_types::Option::none(),
             )?;
-            lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(
-                t, false,
-            )?;
+            slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(t, false)?;
             let e = t.inner_mut().instantiate_mvars(e);
             let mvars = slean_meta::collect_mvars::get_mvars(t.inner_mut(), &e)?;
             if mvars.is_empty() {
@@ -360,7 +362,7 @@ pub fn eval_guard_cmd(c: &mut lean_types::monad::CommandM<'_>, stx: &Syntax) -> 
                     );
                 }
             } else {
-                lean_calls::lean::elab::term::term_elab_m::log_unassigned_using_error_infos(
+                slean_elab::term::term_elab_m::log_unassigned_using_error_infos(
                     t,
                     &lean_obj::LArray::from_vec(mvars),
                     lean_types::Option::none(),

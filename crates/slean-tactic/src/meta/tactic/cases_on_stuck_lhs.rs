@@ -53,7 +53,7 @@ fn find_fvar(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<FVarId>> {
     let ConstantInfoView::RecInfo { val } = cinfo.view() else {
         return Ok(None);
     };
-    let major_idx = calls::nat_to_usize(&lean_calls::lean::declaration::get_major_idx(val));
+    let major_idx = calls::nat_to_usize(&slean_data::vocab::declaration::get_major_idx(val));
     if major_idx >= args.len() {
         return Ok(None);
     }
@@ -68,13 +68,13 @@ fn find_fvar(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<FVarId>> {
 /// stuck on.
 pub fn cases_on_stuck_lhs(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Vec<MVarId>> {
     let target = crate::meta::tactic::util::get_type(m, mvar_id)?;
-    let lhs = lean_calls::lean::meta::match_util::match_eq_h_eq_lhs_q(m, target)?;
+    let lhs = slean_meta::match_util::exports::match_eq_heq_lhs_q(m, target)?;
     if let Some(p) = lhs.get() {
         // `some (α, lhs)`.
         let lhs = p.snd().clone();
         if let Some(fvar_id) = find_fvar(m, &lhs)? {
             // `MVarId.cases` through its export.
-            let subgoals = lean_calls::lean::meta::tactic::cases::m_var_id_cases(
+            let subgoals = crate::meta::tactic::cases::exports::mvar_cases(
                 m,
                 mvar_id.clone(),
                 fvar_id,

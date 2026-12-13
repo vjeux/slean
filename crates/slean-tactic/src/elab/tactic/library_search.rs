@@ -51,7 +51,7 @@ fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
 
 /// `(e.instantiateMVars).headBeta` for the goal's value.
 fn mvar_value(m: &mut MetaM<'_>, mvar: &MVarId) -> Expr {
-    lean_calls::lean::expr::head_beta(m.instantiate_mvars(Expr::mvar(mvar.clone())))
+    slean_data::vocab::expr2::head_beta(m.instantiate_mvars(Expr::mvar(mvar.clone())))
 }
 
 fn with_mctx<T>(
@@ -154,7 +154,7 @@ pub fn exact_q(
             r.map(|gv| {
                 let all = req2
                     .iter()
-                    .all(|e| lean_calls::lean::util::find_expr::occurs(e.clone(), &gv));
+                    .all(|e| slean_data::util::find_expr::occurs(e.clone(), &gv));
                 Obj::boxed(all as usize)
             })
             .map_err(|e| e.into_obj())
@@ -200,7 +200,7 @@ pub fn exact_q(
             );
             return throw_error(meta(t), msg);
         }
-        lean_calls::lean::util::heartbeats::report_out_of_heartbeats(
+        slean_data::util::heartbeats::report_out_of_heartbeats(
             meta(t).inner_mut(),
             NAME_APPLY_Q.get().clone(),
             &r#ref,

@@ -63,7 +63,9 @@ fn rewrite_ctx(m: &MetaM<'_>, config: &RewriteConfig) -> lean_types::lean::meta:
         .with_transparency(config.transparency())
         .with_offset_cnstrs(config.offset_cnstrs());
     ctx.clone()
-        .with_keyed_config(lean_calls::lean::meta::basic::to_config_with_key(cfg))
+        .with_keyed_config(slean_meta::basic_state::exports::config_to_config_with_key(
+            cfg,
+        ))
 }
 
 fn mvar_id_of(e: &Expr) -> MVarId {
@@ -120,7 +122,7 @@ pub fn rewrite(
             };
             let msg = m!(
                 "Invalid rewrite argument: Expected an equality or iff proof or definition name, but",
-                lean_calls::lean::message::inline_expr(heq.clone(), Nat::small(30)),
+                slean_data::vocab::message_inline::inline_expr(heq.clone(), Nat::small(30)),
                 "is ",
                 value_descr,
                 indent_expr(&heq_type)
@@ -205,7 +207,7 @@ pub fn rewrite(
             },
         )?;
         if !non_dep {
-            let note = lean_calls::lean::message::note(m!(
+            let note = slean_data::vocab::message::message_note(m!(
                 "The rewrite tactic cannot substitute terms on which the type of the target expression depends. The type of the expression",
                 indent_expr(&e),
                 "\ndepends on the value",

@@ -72,7 +72,7 @@ pub fn get_const_info_induct(m: &mut MetaM<'_>, n: &Name) -> MetaResult<Inductiv
 fn not_inductive_msg(n: &Name) -> lean_types::lean::message::MessageData {
     slean_core::m!(
         "`",
-        lean_calls::lean::message::of_const_name(n.clone(), false),
+        slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
         "` is not an inductive type"
     )
 }
@@ -111,7 +111,7 @@ pub fn mk_induct_arg_names(m: &mut MetaM<'_>, ind_val: &InductiveVal) -> MetaRes
             let decl = m.get_fvar_local_decl(x)?;
             let user = lean_calls::lean::local_context::user_name(&decl);
             let base = lean_calls::init::prelude::erase_macro_scopes(&user);
-            arg_names.push(lean_calls::lean::core_m::mk_fresh_user_name(
+            arg_names.push(slean_env::core_m_ops::mk_fresh_user_name(
                 m.inner_mut(),
                 base,
             )?);
@@ -223,7 +223,7 @@ pub fn mk_inst_name(t: &mut TermM<'_>, class_name: &Name, ind_name: &Name) -> Me
     let binders = mk_implicit_binders(meta(t), &arg_names);
     let ind_type = mk_inductive_app(meta(t), &ind_val, &arg_names);
     let ty = class_app(meta(t), class_name, ind_type);
-    lean_calls::lean::elab::decl_name_gen::mk_base_name_with_suffix_prime(
+    slean_elab::decl_name_gen::mk_base_name_with_suffix_prime(
         t,
         lean_obj::LString::new("inst"),
         LArray::from_vec(binders),
@@ -274,7 +274,7 @@ pub fn mk_context(
             ))
         )
     })?;
-    let use_partial = lean_calls::lean::declaration::is_nested(&ind_val)
+    let use_partial = slean_data::vocab::declaration::is_nested(&ind_val)
         || type_infos.len() > 1
         || (ind_val.is_rec() && !supports_rec);
     Ok(Context::mk(
@@ -310,7 +310,7 @@ pub fn mk_local_instance_let_decls(
         let ty = class_app(m, class_name, ind_type);
         let val = anonymous_ctor(m, mk_ident(&aux_fun_name));
         let inst_name =
-            lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), N_LOCALINST.get().clone())?;
+            slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), N_LOCALINST.get().clone())?;
         let q = q(m);
         let decl = q.node(
             &K_LET_DECL,
@@ -434,7 +434,7 @@ pub fn mk_header(
     let target_type = mk_inductive_app(m, ind_val, &arg_names);
     let mut target_names = Vec::with_capacity(arity);
     for _ in 0..arity {
-        target_names.push(lean_calls::lean::core_m::mk_fresh_user_name(
+        target_names.push(slean_env::core_m_ops::mk_fresh_user_name(
             m.inner_mut(),
             N_X.get().clone(),
         )?);
@@ -686,7 +686,7 @@ pub(crate) mod cmd {
         let env = env(c);
         names
             .iter()
-            .all(|n| lean_calls::lean::monad_env::is_inductive_core(env.clone(), n.clone()))
+            .all(|n| slean_env::monad_env::is_inductive_core(env.clone(), n.clone()))
     }
 
     /// `liftTermElabM x`: `x` gets the Lean values `caps` (the closure's captures, spec 003 FR13).
@@ -773,7 +773,10 @@ pub(crate) mod cmd {
                     c,
                     slean_core::m!(
                         "cannot use `deriving ... @[expose]` with `",
-                        lean_calls::lean::message::of_const_name(type_name.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(
+                            type_name.clone(),
+                            false
+                        ),
                         "` as it has one or more private constructors"
                     ),
                 )
@@ -831,7 +834,7 @@ pub(crate) mod cmd {
     /// `cmds.forM elabCommand`.
     pub fn elab_commands(c: &mut CommandM<'_>, cmds: &LArray<Syntax>) -> MetaResult<()> {
         for cmd in cmds.iter() {
-            lean_calls::lean::elab::command::elab_command(c, cmd.clone())?;
+            slean_elab::command::elab_command(c, cmd.clone())?;
         }
         Ok(())
     }

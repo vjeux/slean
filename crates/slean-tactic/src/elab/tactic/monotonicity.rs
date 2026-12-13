@@ -61,7 +61,7 @@ fn is_lambda(e: &Expr) -> bool {
 }
 
 fn head_beta(e: &Expr) -> Expr {
-    lean_calls::lean::expr::head_beta(e.clone())
+    slean_data::vocab::expr2::head_beta(e.clone())
 }
 
 /// `headBetaUnderLambda f`.
@@ -83,7 +83,7 @@ pub fn head_beta_under_lambda(f: &Expr) -> Expr {
                 ),
                 _ => break,
             };
-            if !lean_calls::lean::expr::is_head_beta_target(&body, false) {
+            if !slean_data::vocab::expr2::is_head_beta_target(&body, false) {
                 break;
             }
             f = Expr::lam(bn, bt, head_beta(&body), bi);
@@ -123,7 +123,7 @@ fn default_fail_k<T>(m: &mut MetaM<'_>, f: &Expr, mono_thms: &[Name]) -> MetaRes
             mono_thms.iter().map(|n| m!("'", n.clone(), "'")).collect();
         m!(
             "Tried to apply ",
-            lean_calls::lean::message::and_list(List::from_vec(items)),
+            slean_data::vocab::message::message_and_list(List::from_vec(items)),
             ", but failed."
         )
     };
@@ -173,11 +173,11 @@ fn apply_const(m: &mut MetaM<'_>, goal: &MVarId, name: &Name) -> MetaResult<List
     let cfg = ApplyConfig::mk(ApplyNewGoals::NonDependentFirst, false, false, true);
     let prefix = m!(
         "Could not apply ",
-        lean_calls::lean::message::of_const_name(name.clone(), false),
+        slean_data::vocab::message_format::of_const_name_port(name.clone(), false),
         ":"
     );
     prepend_error(m, prefix, |m| {
-        let c = lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(m, name.clone())?;
+        let c = slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(m, name.clone())?;
         crate::meta::tactic::apply::apply(m, goal, c, &cfg, None)
     })
 }
@@ -202,7 +202,7 @@ fn mk_app_opt_m(m: &mut MetaM<'_>, n: &Name, args: Vec<Option<Expr>>) -> MetaRes
             None => lean_types::Option::none(),
         })
         .collect();
-    lean_calls::lean::meta::app_builder::mk_app_opt_m(m, n.clone(), LArray::from_vec(args))
+    slean_meta::app_builder::exports::mk_app_opt_m(m, n.clone(), LArray::from_vec(args))
 }
 
 fn internal_error<T>(
@@ -234,13 +234,11 @@ pub fn solve_mono_call(
                 return internal_error(m, e, m!("unexpected type ", ty));
             };
             let inst = margs[3].clone();
-            let Some(inst) = lean_calls::lean::meta::whnf::whnf_until(
-                m,
-                inst.clone(),
-                NAME_INST_ORDER_PI.get(),
-            )?
-            .get()
-            .cloned() else {
+            let Some(inst) =
+                slean_meta::whnf::exports::whnf_until(m, inst.clone(), NAME_INST_ORDER_PI.get())?
+                    .get()
+                    .cloned()
+            else {
                 return internal_error(m, e, m!("unexpected instance ", inst));
             };
             let Some(iargs) = app_args_of(&inst, NAME_INST_ORDER_PI.get(), 3) else {
@@ -272,7 +270,7 @@ pub fn solve_mono_call(
             return internal_error(m, e, m!("unexpected type ", ty));
         };
         let inst = margs[3].clone();
-        let Some(inst) = lean_calls::lean::meta::whnf::whnf_until(
+        let Some(inst) = slean_meta::whnf::exports::whnf_until(
             m,
             inst.clone(),
             NAME_INST_PARTIAL_ORDER_PPROD.get(),
@@ -321,7 +319,7 @@ fn eta_expand_if_needed(m: &mut MetaM<'_>, f: Expr) -> MetaResult<Expr> {
     if is_lambda(&f) {
         Ok(f)
     } else {
-        lean_calls::lean::meta::basic::eta_expand(m, f)
+        slean_meta::basic_misc::exports::eta_expand(m, f)
     }
 }
 
@@ -445,7 +443,7 @@ pub fn solve_mono_step(m: &mut MetaM<'_>, k: &FailK, goal: &MVarId) -> MetaResul
             if gs.len() != 1 {
                 let msg = m!(
                     "Unexpected number of goals after `",
-                    lean_calls::lean::message::of_const_name(
+                    slean_data::vocab::message_format::of_const_name_port(
                         NAME_MONOTONE_OF_MONOTONE_APPLY.get().clone(),
                         false
                     ),
@@ -488,7 +486,7 @@ pub fn solve_mono_step(m: &mut MetaM<'_>, k: &FailK, goal: &MVarId) -> MetaResul
         trace(m, TRACE_MONO.get(), || {
             let items: Vec<lean_types::lean::message::MessageData> = mono_thms
                 .iter()
-                .map(|n| lean_calls::lean::message::of_const_name(n.clone(), false))
+                .map(|n| slean_data::vocab::message_format::of_const_name_port(n.clone(), false))
                 .collect();
             m!(
                 "Found monoThms: ",
@@ -503,13 +501,16 @@ pub fn solve_mono_step(m: &mut MetaM<'_>, k: &FailK, goal: &MVarId) -> MetaResul
                     trace(m, TRACE_MONO.get(), || {
                         m!(
                             "Succeeded with ",
-                            lean_calls::lean::message::of_const_name(thm.clone(), false)
+                            slean_data::vocab::message_format::of_const_name_port(
+                                thm.clone(),
+                                false
+                            )
                         )
                     })?;
                     Ok(Some(gs))
                 },
                 |m, ex| {
-                    let msg = lean_calls::lean::exception::to_message_data(ex);
+                    let msg = slean_env::exception::to_message_data(ex);
                     trace(m, TRACE_MONO.get(), || msg)?;
                     Ok(None)
                 },
@@ -534,7 +535,7 @@ pub fn solve_mono_step(m: &mut MetaM<'_>, k: &FailK, goal: &MVarId) -> MetaResul
                 .all(|i| args.get(i).is_some_and(|a| a.loose_bvar_range() == 0));
             if candidate {
                 // `Split.splitMatch` through its export.
-                return lean_calls::lean::meta::tactic::split::split_match(
+                return crate::meta::tactic::split::exports::split_match(
                     m,
                     goal.clone(),
                     e.clone(),

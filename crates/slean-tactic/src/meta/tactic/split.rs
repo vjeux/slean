@@ -97,7 +97,7 @@ fn throw_internal_misuse_error<T>(
     m: &mut MetaM<'_>,
     msg: lean_types::lean::message::MessageData,
 ) -> MetaResult<T> {
-    let note = lean_calls::lean::message::note(m!(
+    let note = slean_data::vocab::message::message_note(m!(
         "This error typically occurs when the `split` tactic's internal functions have been used in a new metaprogram"
     ));
     throw_error(m, calls::message_append(msg, note))
@@ -114,7 +114,7 @@ fn generalize_match_prop_discrs(
         let mut out = Vec::new();
         for discr in discrs {
             if fvar_of(discr).is_none()
-                && lean_calls::lean::meta::infer_type::is_proof(m, discr.clone())?
+                && slean_meta::infer_type::exports::is_proof(m, discr.clone())?
             {
                 let arg = GeneralizeArg::mk(
                     discr.clone(),
@@ -209,7 +209,7 @@ fn with_eqs<R>(
         if i < lhs.len() {
             let name = calls::mk_fresh_user_name(m, names::simple("heq"))?;
             let r = rhs.get(i).cloned().unwrap_or_else(calls::default_expr);
-            let ty = lean_calls::lean::meta::app_builder::mk_eq_h_eq(m, lhs[i].clone(), r)?;
+            let ty = slean_meta::app_builder::exports::mk_eq_heq(m, lhs[i].clone(), r)?;
             m.with_local_decl(
                 name,
                 lean_types::lean::expr::BinderInfo::Default,
@@ -283,13 +283,9 @@ fn with_new_alt_eqs(
                 ty,
                 move |m, alt_eq_new| {
                     let t = if heq {
-                        lean_calls::lean::meta::app_builder::mk_h_eq_trans(
-                            m,
-                            eq,
-                            alt_eq_new.clone(),
-                        )?
+                        slean_meta::app_builder::exports::mk_heq_trans(m, eq, alt_eq_new.clone())?
                     } else {
-                        lean_calls::lean::meta::app_builder::mk_eq_trans(m, eq, alt_eq_new.clone())?
+                        slean_meta::app_builder::exports::mk_eq_trans(m, eq, alt_eq_new.clone())?
                     };
                     let (mut a, mut s) = (alt_eqs_new, subst);
                     a.push(alt_eq_new);
@@ -306,12 +302,12 @@ fn with_new_alt_eqs(
         }
         let heq4 = |e: &Expr| {
             // `(α, a, β, b)`: the last two.
-            lean_calls::lean::util::recognizers::heq_q(e)
+            slean_data::util::recognizers::heq_q(e)
                 .get()
                 .map(|p| (p.snd().snd().fst().clone(), p.snd().snd().snd().clone()))
         };
         if let (Some((_, discr_var)), Some((_, pattern))) = (heq4(&eq_type), heq4(&alt_eq_type)) {
-            let ty = lean_calls::lean::meta::app_builder::mk_h_eq(m, discr_var, pattern)?;
+            let ty = slean_meta::app_builder::exports::mk_heq(m, discr_var, pattern)?;
             return next(m, ty, true);
         }
         throw_internal_misuse_error(
@@ -388,7 +384,7 @@ fn mk_new_target(m: &mut MetaM<'_>, cx: &NewTarget<'_>, e: &Expr) -> MetaResult<
                 false,
                 |m, xs, body| {
                     if xs.len() < anp || xs.len() < nde {
-                        let note = lean_calls::lean::message::note(m!(
+                        let note = slean_data::vocab::message::message_note(m!(
                             "This error typically occurs when the `match` expression has been constructed using metaprogramming."
                         ));
                         return throw_error(
@@ -409,7 +405,7 @@ fn mk_new_target(m: &mut MetaM<'_>, cx: &NewTarget<'_>, e: &Expr) -> MetaResult<
                     } else {
                         let alt_eqs = &xs[anp.saturating_sub(nde)..anp];
                         with_new_alt_eqs(m, cx.info, cx.eqs, alt_eqs, |m, alt_eqs_new, subst| {
-                            let body = lean_calls::lean::expr::replace_f_vars(
+                            let body = slean_data::vocab::expr2::replace_fvars(
                                 &body,
                                 &LArray::from_vec(alt_eqs.to_vec()),
                                 &LArray::from_vec(subst.to_vec()),
@@ -558,7 +554,7 @@ pub fn apply_match_splitter(
     let Some(info) = info else {
         let msg = m!(
             "Internal error in `split` tactic: `",
-            lean_calls::lean::message::of_const_name(matcher_decl_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(matcher_decl_name.clone(), false),
             "` is not an auxiliary declaration used to encode `match`-expressions"
         );
         return throw_internal_misuse_error(m, msg);
@@ -575,7 +571,7 @@ pub fn apply_match_splitter(
         params.to_vec(),
     );
     let splitter_ty = m.infer_type(splitter_pre)?;
-    let motive_type = match lean_calls::lean::meta::basic::whnf_forall(m, splitter_ty)?.view() {
+    let motive_type = match slean_meta::meta_basic::exports::whnf_forall(m, splitter_ty)?.view() {
         ExprView::ForallE { binder_type, .. } => binder_type.clone(),
         _ => calls::default_expr(),
     };
@@ -600,7 +596,7 @@ pub fn apply_match_splitter(
         trace(m, TRACE_SPLIT_DEBUG.get(), || {
             let eqs: Vec<lean_types::lean::message::MessageData> = discr_eqs
                 .iter()
-                .map(|f| lean_calls::lean::message::of_expr(Expr::fvar(f.clone())))
+                .map(|f| slean_data::vocab::message_format::of_expr_port(Expr::fvar(f.clone())))
                 .collect();
             calls::message_append(
                 calls::string_to_message_data("discrEqs after generalizeTargetsEq: "),
@@ -623,7 +619,7 @@ pub fn apply_match_splitter(
         .collect();
     let mvar_type = crate::meta::tactic::util::get_type(m, &g)?;
     let elim_univ = m.with_mvar_context(&g, |m| {
-        lean_calls::lean::meta::infer_type::get_level(m, mvar_type.clone())
+        slean_meta::infer_type::exports::get_level(m, mvar_type.clone())
     })?;
     let mut us: Vec<_> = us.to_vec();
     match info.u_elim_pos_q().get() {
@@ -637,7 +633,7 @@ pub fn apply_match_splitter(
             if !calls::level_is_zero(&elim_univ) {
                 let msg = m!(
                     "`split` tactic failed to split a match-expression: The splitter auxiliary theorem `",
-                    lean_calls::lean::message::of_const_name(
+                    slean_data::vocab::message_format::of_const_name_port(
                         match_eqns.splitter_name().clone(),
                         false
                     ),
@@ -666,9 +662,13 @@ pub fn apply_match_splitter(
         args.extend(discrs_new.iter().cloned());
         let splitter = crate::expr_util::mk_app_n(splitter, args);
         // `check` (default transparency `.all`).
-        lean_calls::lean::meta::check::meta_check(m, splitter.clone(), 0)?;
+        slean_meta::check::exports::check(
+            m,
+            splitter.clone(),
+            lean_types::init::meta_types::TransparencyMode::from_repr(0),
+        )?;
         trace(m, TRACE_SPLIT_DEBUG.get(), || m!("after check splitter"))?;
-        let mvar_ids = lean_calls::lean::meta::tactic::apply::apply_n(
+        let mvar_ids = crate::meta::tactic::apply::exports::apply_n(
             m,
             g.clone(),
             splitter,
@@ -744,7 +744,7 @@ pub fn split_match(m: &mut MetaM<'_>, mvar_id: &MVarId, e: &Expr) -> MetaResult<
                 .get(i)
                 .cloned()
                 .unwrap_or_else(names::anonymous);
-            let g = lean_calls::lean::meta::tactic::split::simp_match_target_core(
+            let g = crate::meta::tactic::split::exports::simp_match_target_core(
                 m,
                 g.clone(),
                 app.matcher_name().clone(),
@@ -826,7 +826,7 @@ pub fn split_target(
                         if is_discr_gen_exception(&ex) {
                             trace(m, TRACE_SPLIT_FAILURE.get(), || mk_discr_gen_error_msg(&e))?;
                         } else {
-                            let ex_msg = lean_calls::lean::exception::to_message_data(ex.clone());
+                            let ex_msg = slean_env::exception::to_message_data(ex.clone());
                             trace(m, TRACE_SPLIT_FAILURE.get(), || {
                                 m!(
                                     "`split` tactic failed at",
@@ -903,7 +903,7 @@ pub fn split_local_decl(
             let goal_ty = crate::meta::tactic::util::get_type(m, mvar_id)?;
             let depends = is_let
                 || calls::expr_depends_on(m, &goal_ty, fvar_id)?
-                || lean_calls::lean::meta::basic::has_forward_deps(m, fvar_id.clone())?;
+                || slean_meta::basic_misc::exports::fvar_id_has_forward_deps(m, fvar_id.clone())?;
             if depends {
                 let decl_ty = decl.type_().clone();
                 let user_name = match decl.view() {
@@ -952,16 +952,15 @@ pub fn get_simp_match_context(
     m: &mut MetaM<'_>,
 ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
     use lean_types::init::meta_types::SimpConfigApi as _;
-    let congr = lean_calls::lean::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(
-        m.inner_mut(),
-    )?;
+    let congr =
+        slean_simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.inner_mut())?;
     let config = lean_calls::init::meta_types::NEUTRAL_CONFIG
         .get()
         .clone()
         .with_dsimp(false)
         .with_eta_struct(lean_types::init::meta_types::EtaStructMode::None)
         .with_let_to_have(true);
-    lean_calls::lean::meta::tactic::simp::types::mk_context(
+    slean_simp::types::exports::mk_context(
         m,
         config,
         LArray::new(),
@@ -1026,13 +1025,13 @@ pub fn simp_match_pre(
         return Ok(Step::r#continue(lean_types::Option::none()));
     }
     let matcher = lean_calls::lean::expr::const_name_bang(&lean_calls::lean::expr::get_app_fn(&e));
-    match lean_calls::lean::meta::whnf::reduce_rec_matcher_q(s.inner_mut().inner_mut(), &e)?.get() {
+    match slean_meta::whnf::exports::reduce_rec_matcher_q(s.inner_mut().inner_mut(), &e)?.get() {
         Some(e2) => Ok(Step::done(SimpResult::mk(
             e2.clone(),
             lean_types::Option::none(),
             true,
         ))),
-        None => lean_calls::lean::meta::tactic::simp::rewrite::simp_match_core(s, matcher, e),
+        None => slean_simp::rewrite::exports::simp_match_core(s, matcher, e),
     }
 }
 
@@ -1058,7 +1057,7 @@ pub fn simp_match(
     )
     .into_obj();
     let methods = Methods::mk(pre, post, dpre, dpost, discharge, true);
-    let r = lean_calls::lean::meta::tactic::simp::main::main(
+    let r = slean_simp::main::exports::main(
         m,
         e,
         ctx,
@@ -1074,12 +1073,7 @@ pub fn simp_match_target(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVar
         let ty = crate::meta::tactic::util::get_type(m, mvar_id)?;
         let target = m.instantiate_mvars(ty);
         let r = simp_match(m, target.clone())?;
-        lean_calls::lean::meta::tactic::simp::types::apply_simp_result_to_target(
-            m,
-            mvar_id.clone(),
-            &target,
-            r,
-        )
+        slean_simp::main::exports::apply_simp_result_to_target(m, mvar_id.clone(), &target, r)
     })
 }
 
@@ -1122,7 +1116,7 @@ pub fn simp_match_core_pre(
         return Ok(Step::r#continue(lean_types::Option::none()));
     }
     if let Some(e2) =
-        lean_calls::lean::meta::whnf::reduce_rec_matcher_q(s.inner_mut().inner_mut(), &e)?.get()
+        slean_meta::whnf::exports::reduce_rec_matcher_q(s.inner_mut().inner_mut(), &e)?.get()
     {
         return Ok(Step::done(SimpResult::mk(
             e2.clone(),
@@ -1131,15 +1125,11 @@ pub fn simp_match_core_pre(
         )));
     }
     let core = s.inner_mut().inner_mut().inner_mut();
-    let rfl = lean_calls::lean::meta::tactic::simp::simp_theorems::is_rfl_theorem(
+    let rfl = slean_simp::simp_theorems::exports::is_rfl_theorem(core, match_eq_decl_name.clone())?;
+    let backward_rfl = slean_simp::simp_theorems::exports::is_backward_rfl_theorem(
         core,
         match_eq_decl_name.clone(),
     )?;
-    let backward_rfl =
-        lean_calls::lean::meta::tactic::simp::simp_theorems::is_backward_rfl_theorem(
-            core,
-            match_eq_decl_name.clone(),
-        )?;
     let thm = SimpTheorem::mk(
         LArray::new(),
         LArray::new(),
@@ -1152,7 +1142,7 @@ pub fn simp_match_core_pre(
         backward_rfl,
     );
     let r = with_reducible_simp(s, |s| {
-        lean_calls::lean::meta::tactic::simp::rewrite::try_theorem_q(s, e, thm)
+        slean_simp::rewrite::exports::try_theorem_q(s, e, thm)
     })?;
     Ok(match r.get() {
         None => Step::r#continue(lean_types::Option::none()),
@@ -1184,7 +1174,7 @@ fn simp_match_core(
         )
         .into_obj();
     let methods = Methods::mk(pre, post, dpre, dpost, discharge, true);
-    let r = lean_calls::lean::meta::tactic::simp::main::main(
+    let r = slean_simp::main::exports::main(
         m,
         e,
         ctx,
@@ -1208,13 +1198,13 @@ pub fn simp_match_target_core(
         let target = m.instantiate_mvars(ty);
         let r = simp_match_core(m, match_decl_name, match_eq_decl_name, target)?;
         match r.proof_q().get() {
-            Some(proof) => lean_calls::lean::meta::tactic::replace::replace_target_eq(
+            Some(proof) => crate::meta::tactic::replace::exports::replace_target_eq(
                 m,
                 mvar_id.clone(),
                 r.expr().clone(),
                 proof.clone(),
             ),
-            None => lean_calls::lean::meta::tactic::replace::replace_target_def_eq(
+            None => crate::meta::tactic::replace::exports::replace_target_def_eq(
                 m,
                 mvar_id.clone(),
                 r.expr().clone(),
@@ -1421,7 +1411,7 @@ pub mod startup {
         lean_types::lean::internal_exception_id::InternalExceptionId,
         lean_types::init::system::io_error::Error,
     > {
-        lean_calls::lean::internal_exception_id::register_internal_exception_id(
+        slean_env::internal_exception_id::register_internal_exception_id(
             lean_obj::Shared::new(slean_core::rt::names::name(&["discrGeneralizationFailure"]))
                 .into_inner(),
         )
@@ -1439,7 +1429,7 @@ pub mod startup {
             )
         };
         for c in [["split", "debug"], ["split", "failure"]] {
-            lean_calls::lean::util::trace::register_trace_class(
+            slean_data::util::trace::register_trace_class(
                 lean_obj::Shared::new(slean_core::rt::names::name(&c)).into_inner(),
                 false,
                 r(),

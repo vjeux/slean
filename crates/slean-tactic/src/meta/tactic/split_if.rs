@@ -203,7 +203,7 @@ fn visit<V: Visited>(
     if let Some(c) = is_candidate(&m.env().clone(), ctx, e) {
         return Ok(Some(c));
     }
-    if e.loose_bvar_range() == 0 && lean_calls::lean::meta::infer_type::is_proof(m, e.clone())? {
+    if e.loose_bvar_range() == 0 && slean_meta::infer_type::exports::is_proof(m, e.clone())? {
         return Ok(None);
     }
     match e.view() {
@@ -241,7 +241,7 @@ fn visit_app<V: Visited>(
     let param_info: Vec<(bool, bool)> = if f.loose_bvar_range() > 0 {
         Vec::new()
     } else {
-        let info = lean_calls::lean::meta::fun_info::get_fun_info(
+        let info = slean_meta::fun_info::exports::get_fun_info_ported(
             m,
             f.clone(),
             lean_types::Option::none(),
@@ -347,10 +347,9 @@ pub fn split_if_at(
         let e = m.instantiate_mvars(e);
         if let Some((cond, dec_inst)) = find_if_to_split(m, e.clone())? {
             let h_name = match h_name {
-                None => lean_calls::lean::core_m::mk_fresh_user_name(
-                    m.inner_mut(),
-                    NAME_H.get().clone(),
-                )?,
+                None => {
+                    slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), NAME_H.get().clone())?
+                }
                 Some(h) => h,
             };
             trace(m, TRACE_SPLIT_IF.get(), || {
@@ -370,7 +369,7 @@ pub fn split_if_at(
 fn get_binder_name(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Name> {
     match e.view() {
         ExprView::Lam { binder_name, .. } => Ok(binder_name.clone()),
-        _ => lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), NAME_H.get().clone()),
+        _ => slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), NAME_H.get().clone()),
     }
 }
 
@@ -380,16 +379,15 @@ fn get_simp_context_prime(
     m: &mut MetaM<'_>,
 ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
     use lean_types::init::meta_types::SimpConfigApi as _;
-    let congr = lean_calls::lean::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(
-        m.inner_mut(),
-    )?;
+    let congr =
+        slean_simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.inner_mut())?;
     let config = lean_calls::init::meta_types::NEUTRAL_CONFIG
         .get()
         .clone()
         .with_dsimp(false)
         .with_let_to_have(true);
     // `simpTheorems := {}`: the empty `SimpTheoremsArray`.
-    lean_calls::lean::meta::tactic::simp::types::mk_context(
+    slean_simp::types::exports::mk_context(
         m,
         config,
         LArray::new(),
@@ -431,7 +429,7 @@ pub fn simp_if_target(
         let ctx = get_simp_context_prime(m)?;
         let num_indices = get_num_indices(m, mvar_id)?;
         let s = get_simprocs(&num_indices, use_decide);
-        lean_calls::lean::meta::tactic::simp::main::simp_target(
+        slean_simp::main::exports::simp_target(
             m,
             mvar_id.clone(),
             ctx,
@@ -443,7 +441,7 @@ pub fn simp_if_target(
     } else {
         let ctx = si::get_simp_context(m)?;
         let d = m.with_mvar_context(mvar_id, |m| si::mk_discharge_q(m, use_decide))?;
-        lean_calls::lean::meta::tactic::simp::main::simp_target(
+        slean_simp::main::exports::simp_target(
             m,
             mvar_id.clone(),
             ctx,
@@ -471,7 +469,7 @@ pub fn simp_if_local_decl(
         let ctx = get_simp_context_prime(m)?;
         let num_indices = get_num_indices(m, mvar_id)?;
         let s = get_simprocs(&num_indices, false);
-        lean_calls::lean::meta::tactic::simp::main::simp_local_decl(
+        slean_simp::main::exports::simp_local_decl(
             m,
             mvar_id.clone(),
             fvar_id.clone(),
@@ -484,7 +482,7 @@ pub fn simp_if_local_decl(
     } else {
         let ctx = si::get_simp_context(m)?;
         let d = m.with_mvar_context(mvar_id, |m| si::mk_discharge_q(m, false))?;
-        lean_calls::lean::meta::tactic::simp::main::simp_local_decl(
+        slean_simp::main::exports::simp_local_decl(
             m,
             mvar_id.clone(),
             fvar_id.clone(),
@@ -620,7 +618,7 @@ pub fn get_simp_context(
         &N_DITE_EQ_LEFT,
         &N_DITE_EQ_RIGHT,
     ] {
-        s = lean_calls::lean::meta::tactic::simp::simp_theorems::add_const(
+        s = slean_simp::simp_theorems::exports::add_const(
             m,
             s,
             n.get().clone(),
@@ -629,15 +627,14 @@ pub fn get_simp_context(
             lean_obj::Nat::small(1000),
         )?;
     }
-    let congr = lean_calls::lean::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(
-        m.inner_mut(),
-    )?;
+    let congr =
+        slean_simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.inner_mut())?;
     let config = lean_calls::init::meta_types::NEUTRAL_CONFIG
         .get()
         .clone()
         .with_dsimp(false)
         .with_let_to_have(true);
-    lean_calls::lean::meta::tactic::simp::types::mk_context(
+    slean_simp::types::exports::mk_context(
         m,
         config,
         LArray::from_vec(vec![s]),
@@ -659,9 +656,9 @@ pub fn discharge(
     use slean_meta::basic::LocalDeclExt as _;
     let prop = m.instantiate_mvars(prop);
     slean_core::rt::trace::trace(m, TRACE_SPLIT_IF.get(), || {
-        let not_not = match lean_calls::lean::util::recognizers::not_not_q(&prop).get() {
-            Some(a) => lean_calls::lean::message::of_expr(a.clone()),
-            None => lean_calls::lean::message::of_format(
+        let not_not = match slean_data::util::recognizers::not_not_q(&prop).get() {
+            Some(a) => slean_data::vocab::message_format::of_expr_port(a.clone()),
+            None => slean_data::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::text(lean_obj::LString::new(
                     "<not-available>",
                 )),
@@ -669,7 +666,7 @@ pub fn discharge(
         };
         m!(
             "discharge? ",
-            lean_calls::lean::message::of_expr(prop.clone()),
+            slean_data::vocab::message_format::of_expr_port(prop.clone()),
             ", ",
             not_not
         )
@@ -677,14 +674,14 @@ pub fn discharge(
     if use_decide {
         let p = m.instantiate_mvars(prop.clone());
         if !p.has_fvar() && !(p.has_expr_mvar() || p.has_level_mvar()) {
-            let d = lean_calls::lean::meta::app_builder::mk_decide(m, p.clone())?;
+            let d = slean_meta::app_builder::exports::mk_decide(m, p.clone())?;
             let r = m.with_transparency(
                 lean_types::init::meta_types::TransparencyMode::Default,
                 |m| m.whnf(d.clone()),
             )?;
             if lean_calls::lean::expr::is_const_of(&r, N_TRUE_BOOL.get()) {
                 let tru = Expr::r#const(N_TRUE_BOOL.get().clone(), lean_types::List::nil());
-                let rfl = lean_calls::lean::meta::app_builder::mk_eq_refl(m, tru)?;
+                let rfl = slean_meta::app_builder::exports::mk_eq_refl(m, tru)?;
                 let f = Expr::r#const(N_OF_DECIDE_EQ_TRUE.get().clone(), lean_types::List::nil());
                 let arg = lean_calls::lean::expr::app_arg_bang(&d);
                 return Ok(Some(lean_calls::lean::expr::mk_app3(f, p, arg, rfl)));
@@ -701,7 +698,7 @@ pub fn discharge(
         if m.is_def_eq(prop.clone(), ty.clone())? {
             return Ok(Some(Expr::fvar(decl.fvar_id().clone())));
         }
-        if let Some(arg) = lean_calls::lean::util::recognizers::not_not_q(&prop)
+        if let Some(arg) = slean_data::util::recognizers::not_not_q(&prop)
             .get()
             .cloned()
         {
@@ -1094,7 +1091,7 @@ fn let_expr_const(
     if !calls::name_beq(decl_name, &slean_core::rt::names::name(&[c])) {
         return None;
     }
-    let args: Vec<Expr> = lean_calls::lean::expr::get_app_args(e.clone())
+    let args: Vec<Expr> = slean_data::vocab::expr::get_app_args(e.clone())
         .iter()
         .cloned()
         .collect();
@@ -1183,12 +1180,12 @@ pub fn reduce_d_ite_prime(
     };
     let (alpha, c, i, tb, eb) = (&a[0], &a[1], &a[2], &a[3], &a[4]);
     if let Some(h) = discharge(m, num_indices, use_decide, c.clone())? {
-        let e2 = lean_calls::lean::expr::head_beta(Expr::app(tb.clone(), h.clone()));
+        let e2 = slean_data::vocab::expr2::head_beta(Expr::app(tb.clone(), h.clone()));
         let h = app_n(cnst(&["dite_eq_left"], &us), &[c, i, &h, alpha, tb, eb]);
         return Ok(simp_done(e2, Some(h)));
     }
     if let Some(h) = discharge(m, num_indices, use_decide, mk_not(c))? {
-        let e2 = lean_calls::lean::expr::head_beta(Expr::app(eb.clone(), h.clone()));
+        let e2 = slean_data::vocab::expr2::head_beta(Expr::app(eb.clone(), h.clone()));
         let h = app_n(cnst(&["dite_eq_right"], &us), &[c, i, &h, alpha, tb, eb]);
         return Ok(simp_done(e2, Some(h)));
     }
@@ -1208,7 +1205,7 @@ pub fn reduce_d_ite_prime(
     };
     let none = lean_types::List::nil();
     let bvar0 = Expr::bvar(lean_obj::Nat::small(0));
-    let tb2 = lean_calls::lean::expr::head_beta(Expr::app(
+    let tb2 = slean_data::vocab::expr2::head_beta(Expr::app(
         tb.clone(),
         app_n(cnst(&["Eq", "mpr_prop"], &none), &[c, &c2, &h, &bvar0]),
     ));
@@ -1218,7 +1215,7 @@ pub fn reduce_d_ite_prime(
         tb2,
         lean_types::lean::expr::BinderInfo::Default,
     );
-    let eb2 = lean_calls::lean::expr::head_beta(Expr::app(
+    let eb2 = slean_data::vocab::expr2::head_beta(Expr::app(
         eb.clone(),
         app_n(cnst(&["Eq", "mpr_not"], &none), &[c, &c2, &h, &bvar0]),
     ));

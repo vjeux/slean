@@ -139,7 +139,7 @@ pub fn with_location(
             t.with_mvar_context_tactic(&g, |t| {
                 let mut worked = worked;
                 let fvars =
-                    lean_calls::lean::local_context::get_f_var_ids(t.inner().inner().lctx());
+                    slean_data::vocab::local_context::get_fvar_ids(t.inner().inner().lctx());
                 let fvars: Vec<lean_types::lean::expr::FVarId> = fvars.iter().cloned().collect();
                 for f in fvars.iter().rev() {
                     let decl = t

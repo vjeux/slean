@@ -252,7 +252,7 @@ pub fn message_data_note(msg: MessageData) -> MessageData {
 
 /// `ex.toMessageData`.
 pub fn exception_to_message_data(ex: &lean_types::lean::exception::Exception) -> MessageData {
-    lean_calls::lean::exception::to_message_data(ex.clone())
+    slean_env::exception::to_message_data(ex.clone())
 }
 
 /// `mkLabeledSorry type synthetic unique`.
@@ -288,7 +288,7 @@ pub fn replace_fvar_id(e: &Expr, fvar: &FVarId, v: &Expr) -> Expr {
 /// `synthInstance type`.
 pub fn synth_instance(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Expr> {
     // Through the compiled symbol: elaborator core's port when it is swapped in.
-    lean_calls::lean::meta::synth_instance::meta_synth_instance(m, ty, lean_types::Option::none())
+    slean_meta::synth_instance::exports::synth_instance(m, ty, lean_types::Option::none())
 }
 
 /// `mkAppM constName args`.
@@ -435,7 +435,7 @@ pub fn options_get_bool(
     n: &Name,
     default: bool,
 ) -> bool {
-    lean_calls::lean::data::options::options_get_bool(opts, n, default)
+    slean_data::data::options::get_bool(opts, n, default)
 }
 
 /// `collectForwardDeps fvars preserveOrder` (`generalizeNondepLet := true`).
@@ -561,7 +561,7 @@ pub fn forall_meta_bounded_telescope(
 /// `getMVarsNoDelayed e`.
 pub fn get_mvars_no_delayed(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Vec<MVarId>> {
     Ok(
-        lean_calls::lean::meta::collect_m_vars::get_m_vars_no_delayed(m, e)?
+        slean_meta::collect_mvars::exports::get_mvars_no_delayed(m, e)?
             .iter()
             .cloned()
             .collect(),
@@ -687,7 +687,7 @@ pub fn checked_assign(m: &mut MetaM<'_>, id: &MVarId, val: Expr) -> MetaResult<b
 
 /// `getMVars e`: the unassigned metavariables of `e`.
 pub fn get_mvars(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LArray<MVarId>> {
-    lean_calls::lean::meta::collect_m_vars::get_m_vars(m, e)
+    slean_meta::collect_mvars::exports::get_mvars(m, e)
 }
 
 /// `Term.logUnassignedUsingErrorInfos pendingMVarIds` (no extra message): whether any were
@@ -696,7 +696,7 @@ pub fn log_unassigned_using_error_infos(
     t: &mut lean_types::monad::TermM<'_>,
     pending: &LArray<MVarId>,
 ) -> MetaResult<bool> {
-    lean_calls::lean::elab::term::term_elab_m::log_unassigned_using_error_infos(
+    slean_elab::term::term_elab_m::log_unassigned_using_error_infos(
         t,
         pending,
         lean_types::Option::none(),
@@ -789,12 +789,12 @@ pub fn with_assignable_synthetic_opaque<R>(
 pub fn contradiction(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<()> {
     use lean_types::lean::meta::tactic::contradiction::{Config, ConfigApi};
     let cfg = Config::mk(true, true, Nat::small(16), false);
-    lean_calls::lean::meta::tactic::contradiction::contradiction(m, g, cfg).map(drop)
+    crate::meta::tactic::contradiction::exports::contradiction(m, g, cfg).map(drop)
 }
 
 /// `mvarId.refl` (`check := true`).
 pub fn refl(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<()> {
-    lean_calls::lean::meta::tactic::refl::refl(m, g, true).map(drop)
+    crate::meta::tactic::refl::exports::refl(m, g, true).map(drop)
 }
 
 /// `Term.addLocalVarInfo stx fvar`.
@@ -803,7 +803,7 @@ pub fn add_local_var_info(
     stx: lean_types::init::prelude::Syntax,
     fvar: Expr,
 ) -> MetaResult<()> {
-    lean_calls::lean::elab::binders::add_local_var_info(t, stx, fvar).map(drop)
+    slean_elab::binders::add_local_var_info(t, stx, fvar).map(drop)
 }
 
 /// `sortFVarIds fvarIds`: by position in the local context.
@@ -816,12 +816,12 @@ pub fn sort_fvar_ids(m: &mut MetaM<'_>, fvars: &[FVarId]) -> MetaResult<Vec<FVar
 
 /// `Meta.subst mvarId h`.
 pub fn subst(m: &mut MetaM<'_>, g: MVarId, h: FVarId) -> MetaResult<MVarId> {
-    lean_calls::lean::meta::tactic::subst::subst(m, g, h)
+    crate::meta::tactic::subst::exports::subst(m, g, h)
 }
 
 /// `substVars mvarId`.
 pub fn subst_vars(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
-    lean_calls::lean::meta::tactic::subst::subst_vars(m, g)
+    crate::meta::tactic::subst::exports::subst_vars(m, g)
 }
 
 /// `pushInfoLeaf (.ofChoiceResolutionInfo { stx := choiceStx, chosenAltIdx := i })` (into the
@@ -982,7 +982,7 @@ pub fn options(m: &MetaM<'_>) -> lean_types::lean::data::options::Options {
 
 /// `MessageData.ofConstName c` (`fullNames := false`).
 pub fn of_const_name(c: &Name) -> MessageData {
-    lean_calls::lean::message::of_const_name(c.clone(), false)
+    slean_data::vocab::message_format::of_const_name_port(c.clone(), false)
 }
 
 /// `MessageData` of a list of names (`toMessageData (names : List Name)`: `.ofList` of
@@ -1013,13 +1013,9 @@ pub fn mk_add(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<Expr> {
 /// `synthInstance? type`.
 pub fn synth_instance_q(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Option<Expr>> {
     Ok(
-        lean_calls::lean::meta::synth_instance::synth_instance_q(
-            m,
-            ty,
-            lean_types::Option::none(),
-        )?
-        .get()
-        .cloned(),
+        slean_meta::synth_instance::exports::synth_instance_q(m, ty, lean_types::Option::none())?
+            .get()
+            .cloned(),
     )
 }
 

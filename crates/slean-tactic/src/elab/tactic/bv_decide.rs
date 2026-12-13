@@ -121,7 +121,7 @@ pub fn ensure_bv_decide(c: &mut CoreM<'_>) -> TacticResult<()> {
     if idx.get().is_none() {
         throw_error_core(
             c,
-            lean_calls::lean::message::string_to_message_data(LString::new(
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                 "to use `bv_decide`, please include `import Std.Tactic.BVDecide`",
             )),
         )?;
@@ -141,12 +141,12 @@ pub fn get_src_dir(m: &mut TermM<'_>) -> TacticResult<FilePath> {
         None => {
             let msg = MessageData::compose(
                 MessageData::compose(
-                    lean_calls::lean::message::string_to_message_data(LString::new(
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                         "cannot compute parent directory of `",
                     )),
                     slean_core::rt::message::of_text_string(file_name),
                 ),
-                lean_calls::lean::message::string_to_message_data(LString::new("`")),
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new("`")),
             );
             throw_error_term(m, msg).map(|_| unreachable!())
         }
@@ -417,7 +417,7 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
                 )
             })
             .collect();
-        let r = lean_calls::lean::meta::tactic::assert::assert_hypotheses(
+        let r = crate::meta::tactic::assert::exports::assert_hypotheses(
             meta(t),
             goal,
             LArray::from_vec(hyps),
@@ -604,7 +604,7 @@ fn bv_check_warn(
     let stx = bv_normalize_stx(&ref_, cfg_stx, types);
     log_warning_meta(
         m,
-        lean_calls::lean::message::string_to_message_data(LString::new(
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "This goal can be closed by only applying bv_normalize, no need to keep the LRAT proof around.",
         )),
     )?;
@@ -752,13 +752,13 @@ pub fn get_lrat_file_name(m: &mut TermM<'_>) -> TacticResult<FilePath> {
             .get()
             .cloned()
     else {
-        let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "could not find file name",
         ));
         return throw_error_term(m, msg).map(|_| unreachable!());
     };
     let Some(decl_name) = m.ctx().decl_name_q().get().cloned() else {
-        let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "could not find declaration name",
         ));
         return throw_error_term(m, msg).map(|_| unreachable!());
@@ -772,7 +772,7 @@ pub fn get_lrat_file_name(m: &mut TermM<'_>) -> TacticResult<FilePath> {
             use lean_types::init::prelude::PosRawApi;
             lean_types::init::prelude::PosRaw::mk(lean_obj::Nat::small(0))
         });
-    let p = lean_calls::lean::data::position::to_position(cold.file_map().clone(), &pos);
+    let p = slean_data::data::position::to_position(cold.file_map().clone(), &pos);
     let s = format!(
         "{}-{}-{}-{}.lrat",
         base.as_str(),
@@ -882,7 +882,7 @@ pub fn eval_bv_trace(
         .get()
         .cloned()
     else {
-        let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "could not find file name",
         ));
         return throw_error_meta_bv_trace(g.inner_mut().inner_mut().inner_mut(), msg)

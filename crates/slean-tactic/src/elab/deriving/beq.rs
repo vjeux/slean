@@ -241,7 +241,7 @@ fn occurs_or_in_type(m: &MetaM<'_>, e: &Expr, t: &Expr) -> bool {
                 match lean_calls::lean::local_context::find_q(lctx.clone(), fvar_id.clone()).get() {
                     Some(decl) => {
                         crate::calls::expr_eqv(&s, e)
-                            || lean_calls::lean::util::find_expr::occurs(
+                            || slean_data::util::find_expr::occurs(
                                 e.clone(),
                                 &lean_calls::lean::local_context::r_type(decl),
                             )
@@ -253,7 +253,7 @@ fn occurs_or_in_type(m: &MetaM<'_>, e: &Expr, t: &Expr) -> bool {
         };
         Obj::boxed(r as usize)
     });
-    lean_calls::lean::util::find_expr::find_q(&pred.into_obj(), t)
+    slean_data::util::find_expr::find_q(&pred.into_obj(), t)
         .get()
         .is_some()
 }
@@ -274,7 +274,7 @@ fn ctor_info(
             m,
             slean_core::m!(
                 "`",
-                lean_calls::lean::message::of_const_name(ctor_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(ctor_name.clone(), false),
                 "` is not a constructor"
             ),
         ),
@@ -286,7 +286,7 @@ fn nat(n: &Nat) -> usize {
 }
 
 fn fresh(m: &mut MetaM<'_>, n: &Name) -> MetaResult<Syntax> {
-    Ok(mk_ident(&lean_calls::lean::core_m::mk_fresh_user_name(
+    Ok(mk_ident(&slean_env::core_m_ops::mk_fresh_user_name(
         m.inner_mut(),
         n.clone(),
     )?))
@@ -333,7 +333,7 @@ fn add_field(
     let mut depends = false;
     for y in &xs[pos + 1..] {
         let ty = m.infer_type(y.clone())?;
-        if lean_calls::lean::expr::contains_f_var(&ty, &fvar_id) {
+        if slean_data::vocab::expr2::contains_fvar(&ty, &fvar_id) {
             depends = true;
             break;
         }
@@ -380,7 +380,7 @@ fn mk_alts_old(
         let num_fields = nat(ci.num_fields());
         let ty = ci.to_constant_val().r#type().clone();
         let alt = m.forall_telescope_reducing(ty, false, false, |m, xs, ty| {
-            let ty = lean_calls::lean::meta::transform::beta_reduce(m.inner_mut(), ty)?;
+            let ty = slean_meta::transform::exports::beta_reduce(m.inner_mut(), ty)?;
             let mut patterns = Vec::new();
             for _ in 0..num_indices {
                 patterns.push(hole(m));
@@ -486,12 +486,12 @@ pub fn mk_match_new(
     let x2 = mk_ident(&target(1));
     let ind_name = ind_val.to_constant_val().name().clone();
     let ctor_idx_name =
-        lean_calls::lean::meta::constructions::ctor_idx::mk_ctor_idx_name(ind_name.clone());
-    let cases_on_same_ctor_name = lean_calls::lean::core_m::mk_fresh_user_name(
+        slean_meta_match::constructions::ctor_idx::exports::mk_ctor_idx_name(ind_name.clone());
+    let cases_on_same_ctor_name = slean_env::core_m_ops::mk_fresh_user_name(
         m.inner_mut(),
         crate::calls::name_append(&ind_name, N_MATCH_ON_SAME_CTOR.get()),
     )?;
-    lean_calls::lean::meta::constructions::cases_on_same_ctor::mk_cases_on_same_ctor(
+    slean_meta_match::constructions::cases_on_same_ctor::exports::mk_cases_on_same_ctor(
         m,
         cases_on_same_ctor_name.clone(),
         ind_name.clone(),
@@ -509,7 +509,7 @@ pub fn mk_match_new(
         let num_fields = nat(ci.num_fields());
         let ty = ci.to_constant_val().r#type().clone();
         let alt = m.forall_telescope_reducing(ty, false, false, |m, xs, ty| {
-            let ty = lean_calls::lean::meta::transform::beta_reduce(m.inner_mut(), ty)?;
+            let ty = slean_meta::transform::exports::beta_reduce(m.inner_mut(), ty)?;
             let mut args1 = Vec::new();
             let mut args2 = Vec::new();
             let mut rhs = {
@@ -524,7 +524,7 @@ pub fn mk_match_new(
                     unreachable!("a telescope variable")
                 };
                 let fvar_id = fvar_id.clone();
-                if lean_calls::lean::expr::contains_f_var(&ty, &fvar_id) {
+                if slean_data::vocab::expr2::contains_fvar(&ty, &fvar_id) {
                     args1.push(hole(m));
                 } else {
                     let decl = m.get_fvar_local_decl(&x)?;
@@ -899,7 +899,7 @@ pub fn mk_beq_instance(
                     q.null(vec![mk_ident(ctx.inst_name())]),
                 ],
             );
-            lean_calls::lean::elab::command::elab_command(c, stx)?;
+            slean_elab::command::elab_command(c, stx)?;
         }
         Ok(super::util::cmd::unit())
     })

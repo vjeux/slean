@@ -353,7 +353,7 @@ pub fn tag_untagged_goals(
 
 /// `mctx.isAnonymousMVar g`.
 fn is_anonymous_in(mctx: &lean_types::lean::metavar_context::MetavarContext, g: &MVarId) -> bool {
-    lean_calls::lean::metavar_context::find_decl_q(mctx, g)
+    slean_data::vocab::metavar_context::find_decl_q(mctx, g)
         .get()
         .is_some_and(|d| matches!(d.user_name().view(), NameView::Anonymous))
 }
@@ -531,7 +531,7 @@ pub fn without_tactic_incrementality<R>(
 ) -> R {
     use lean_types::lean::elab::term::term_elab_m::ContextApi;
     use lean_types::lean::language::basic::{SnapshotBundleApi, SyntaxGuardedApi};
-    let opts = lean_calls::lean::core_m::checked_options(core(t).ctx());
+    let opts = slean_env::core_m_ops::checked_options(core(t).ctx());
     with_term_ctx(
         t,
         |ctx| {
@@ -540,7 +540,7 @@ pub fn without_tactic_incrementality<R>(
                 Some(tac_snap) => {
                     if let Some(old) = tac_snap.old_q().get() {
                         if cond
-                            && lean_calls::lean::data::options::options_get_bool(
+                            && slean_data::data::options::get_bool(
                                 &opts,
                                 N_TRACE_ELAB_REUSE.get(),
                                 false,
@@ -637,7 +637,7 @@ fn profileit_tactic(
 ) -> TacticResult<()> {
     use lean_obj::Value;
     use lean_obj::closure::Closure;
-    if !lean_calls::lean::util::profile::get_profiler(opts.clone()) {
+    if !slean_data::util::profile::get_profiler(opts.clone()) {
         return x(t, &caps);
     }
     let action = Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
@@ -696,7 +696,7 @@ fn with_ref_rec_depth_fresh_scope<R>(
 pub fn eval_tactic_impl(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_obj::Value;
     lean_calls::lean::core_m::check_system(core(t), lean_obj::LString::new("tactic execution"))?;
-    let opts = lean_calls::lean::core_m::checked_options(core(t).ctx());
+    let opts = slean_env::core_m_ops::checked_options(core(t).ctx());
     let decl = lean_calls::init::prelude::get_kind(stx.clone());
     profileit_tactic(
         t,
@@ -733,7 +733,7 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 t,
                 N_ELAB_STEP.get(),
                 slean_core::rt::trace::default_trace_result,
-                move |_, _| Ok(lean_calls::lean::message::of_syntax(stx_msg)),
+                move |_, _| Ok(slean_data::vocab::message_format::of_syntax(stx_msg)),
                 |t| {
                     let term_ctx = t.inner().ctx().clone();
                     if term_ctx.check_deprecated() {
@@ -753,12 +753,12 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                         )?;
                     }
                     let env = meta(t).env();
-                    let eval_fns = lean_calls::lean::keyed_decls_attribute::get_entries(
+                    let eval_fns = slean_env::keyed_decls_attribute::get_entries(
                         basic_calls::TACTIC_ELAB_ATTRIBUTE.get(),
                         env.clone(),
                         &kind,
                     );
-                    let macros = lean_calls::lean::keyed_decls_attribute::get_entries(
+                    let macros = slean_env::keyed_decls_attribute::get_entries(
                         lean_calls::lean::elab::util::MACRO_ATTRIBUTE.get(),
                         env,
                         &kind,
@@ -798,7 +798,7 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             meta(t),
             m!(
                 "Unexpected tactic",
-                slean_core::rt::message::indent_d(lean_calls::lean::message::of_syntax(
+                slean_core::rt::message::indent_d(slean_data::vocab::message_format::of_syntax(
                     stx.clone()
                 ))
             ),
@@ -837,7 +837,7 @@ pub fn throw_exs(
             stx,
             m!(
                 "Unexpected syntax",
-                slean_core::rt::message::indent_d(lean_calls::lean::message::of_syntax(
+                slean_core::rt::message::indent_d(slean_data::vocab::message_format::of_syntax(
                     stx.clone()
                 ))
             ),
@@ -864,7 +864,7 @@ pub fn handle_ex(
     use lean_types::lean::exception::ExceptionView;
     use lean_types::lean::internal_exception_id::InternalExceptionIdApi;
     let _ = stx;
-    let no_fallback = lean_calls::lean::attributes::has_tag(
+    let no_fallback = slean_env::attributes::has_tag(
         basic_calls::NO_FALLBACK_ATTR.get(),
         meta(t).env(),
         decl_name.clone(),
@@ -876,7 +876,7 @@ pub fn handle_ex(
             }
             let ex2 = ex.clone();
             slean_core::rt::trace::trace(t, N_ELAB_TACTIC_BACKTRACK.get(), || {
-                lean_calls::lean::exception::to_message_data(ex2)
+                slean_env::exception::to_message_data(ex2)
             })?;
             let saved = t.save_state()?;
             let failures = failures.push(EvalTacticFailure::mk(ex, saved));
@@ -900,7 +900,7 @@ pub fn handle_ex(
                 }
                 use lean_types::lean::core_m::StateApi;
                 let log = core(t).with_state(|s| s.messages().clone());
-                for msg in lean_calls::lean::message::to_list(&log).iter() {
+                for msg in slean_data::vocab::message::to_list(&log).iter() {
                     use lean_types::lean::message::BaseMessageApi;
                     let data = msg.data().clone();
                     slean_core::rt::trace::trace(t, N_ELAB_TACTIC_BACKTRACK.get(), || data)?;
@@ -1143,7 +1143,7 @@ fn expand_eval_incremental(
     let stx2_q = lean_types::Option::some(stx2.clone());
     let next_task = SnapshotTask::<TacticParsedSnapshot>::mk(
         stx2_q.clone(),
-        lean_calls::lean::language::basic::default_reporting_range(&stx2_q),
+        slean_elab::language::basic::default_reporting_range(&stx2_q),
         cancel_tk_q,
         lean_types::Task::from_obj(promise_result_d(&promise)),
     );
@@ -1176,7 +1176,7 @@ pub fn goals_to_message_data(goals: &List<MVarId>) -> MessageData {
         .iter()
         .map(|g| MessageData::of_goal(g.clone()))
         .collect();
-    lean_calls::lean::message::join_sep(List::from_vec(items), m!("\n\n"))
+    slean_data::vocab::message::message_join_sep(List::from_vec(items), m!("\n\n"))
 }
 
 /// `Term.reportUnsolvedGoals goals`: logs the unsolved goals and admits them.
@@ -1238,11 +1238,11 @@ pub fn with_captured_messages<R>(
 ) -> TacticResult<(R, List<lean_types::lean::message::BaseMessage<MessageData>>)> {
     use lean_types::lean::core_m::StateApi;
     let initial = core(t).with_state(|s| s.messages().clone());
-    let initial_count = lean_calls::lean::message::to_list(&initial).iter().count();
+    let initial_count = slean_data::vocab::message::to_list(&initial).iter().count();
     let r = action(t)?;
     let now = core(t).with_state(|s| s.messages().clone());
     let new_msgs: Vec<lean_types::lean::message::BaseMessage<MessageData>> =
-        lean_calls::lean::message::to_list(&now)
+        slean_data::vocab::message::to_list(&now)
             .iter()
             .skip(initial_count)
             .cloned()
@@ -1509,7 +1509,7 @@ pub fn with_save_info_context_in<'b, H, R>(
         lean_types::Option::none(),
         ctx.to_cold().file_map().clone(),
         meta_of(t).with_state(|s| s.mctx().clone()),
-        lean_calls::lean::core_m::checked_options(&ctx),
+        slean_env::core_m_ops::checked_options(&ctx),
         ctx.to_cold().curr_namespace().clone(),
         ctx.to_cold().open_decls().clone(),
         ngen,
@@ -1520,7 +1520,7 @@ pub fn with_save_info_context_in<'b, H, R>(
     let f = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, mut args| {
         let tree = InfoTree::from_obj(args.remove(0));
         let assignment = lean_obj::Value::cast_ref(&c[0]);
-        let tree = lean_calls::lean::elab::info_tree::basic::substitute(tree, assignment);
+        let tree = slean_elab::info_tree::basic::substitute(tree, assignment);
         let info = CommandContextInfo::cast_ref(&c[1]).clone();
         InfoTree::context(PartialContextInfo::command_ctx(info), tree).into_obj()
     });

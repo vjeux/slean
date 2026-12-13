@@ -80,7 +80,7 @@ fn nested_false_elim(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<bool> {
     };
     let false_proof = app_arg(false_elim);
     let ty = get_type(m, mvar_id)?;
-    let v = lean_calls::lean::meta::app_builder::mk_false_elim(m, ty, false_proof)?;
+    let v = slean_meta::app_builder::exports::mk_false_elim(m, ty, false_proof)?;
     calls::assign(m, mvar_id, v);
     Ok(true)
 }
@@ -156,7 +156,7 @@ fn elim_empty(
             let found = m.with_mvar_context(&g, |m| {
                 for field in &fields {
                     let field =
-                        lean_calls::lean::meta::tactic::f_var_subst::apply(subst.clone(), field);
+                        crate::meta::tactic::fvar_subst::exports::apply(subst.clone(), field);
                     if let ExprView::Fvar { fvar_id: ff } = field.view() {
                         let ff = ff.clone();
                         if is_elim_empty_inductive_candidate(m, &ff)?
@@ -186,7 +186,7 @@ fn elim_empty_inductive(
     m.with_mvar_context(mvar_id, |m| {
         if is_elim_empty_inductive_candidate(m, fvar_id)? {
             commit_when(m, |m| {
-                let g = lean_calls::lean::meta::tactic::apply::exfalso(m, mvar_id.clone())?;
+                let g = crate::meta::tactic::apply::exports::exfalso(m, mvar_id.clone())?;
                 let mut fuel = fuel;
                 elim_empty(m, &mut fuel, &g, fvar_id)
             })
@@ -254,30 +254,27 @@ fn process_gen_diseq(
                 continue;
             }
             let at = m.infer_type(arg.clone())?;
-            if let Some(p) = lean_calls::lean::meta::match_util::match_eq_q(m, at.clone())?.get() {
+            if let Some(p) = slean_meta::match_util::exports::match_eq_q(m, at.clone())?.get() {
                 let lhs = p.snd().fst().clone();
-                let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(m, lhs)?;
+                let refl = slean_meta::app_builder::exports::mk_eq_refl(m, lhs)?;
                 if !m.is_def_eq(arg.clone(), refl)? {
                     return Ok(None);
                 }
             }
-            if let Some(p) = lean_calls::lean::meta::match_util::match_h_eq_q(m, at)?.get() {
+            if let Some(p) = slean_meta::match_util::exports::match_heq_q(m, at)?.get() {
                 let lhs = p.snd().fst().clone();
-                let refl = lean_calls::lean::meta::app_builder::mk_h_eq_refl(m, lhs)?;
+                let refl = slean_meta::app_builder::exports::mk_heq_refl(m, lhs)?;
                 if !m.is_def_eq(arg.clone(), refl)? {
                     return Ok(None);
                 }
             }
         }
         let false_proof = m.instantiate_mvars(crate::expr_util::mk_app_n(h.clone(), args.clone()));
-        if lean_calls::lean::meta::has_assignable_m_var::has_assignable_m_var(
-            m,
-            false_proof.clone(),
-        )? {
+        if slean_meta::has_assignable_mvar::exports::has_assignable_mvar(m, false_proof.clone())? {
             return Ok(None);
         }
         let ty = get_type(m, mvar_id)?;
-        Ok(Some(lean_calls::lean::meta::app_builder::mk_false_elim(
+        Ok(Some(slean_meta::app_builder::exports::mk_false_elim(
             m,
             ty,
             false_proof,
@@ -312,39 +309,39 @@ pub fn contradiction_core(
             let ty = decl.type_().clone();
             let h = Expr::fvar(decl.fvar_id().clone());
             // (h : ¬ p) (h' : p)
-            if let Some(p) = lean_calls::lean::meta::match_util::match_not_q(m, ty.clone())?.get().cloned() {
+            if let Some(p) = slean_meta::match_util::exports::match_not_q(m, ty.clone())?.get().cloned() {
                 if let Some(pf) = find_local_decl_with_type(m, &p)? {
                     let gt = get_type(m, mvar_id)?;
-                    let v = lean_calls::lean::meta::app_builder::mk_false_elim(m, gt, Expr::app(h.clone(), Expr::fvar(pf)))?;
+                    let v = slean_meta::app_builder::exports::mk_false_elim(m, gt, Expr::app(h.clone(), Expr::fvar(pf)))?;
                     calls::assign(m, mvar_id, v);
                     return Ok(true);
                 }
             }
             // (h : Nat.hasNotBit mask i) where that bit is set
-            if let Some(prf) = lean_calls::lean::meta::has_not_bit::refutable_has_not_bit_q(m, ty.clone())?.get().cloned() {
+            if let Some(prf) = slean_meta::small_utils::exports::refutable_has_not_bit_q(m, ty.clone())?.get().cloned() {
                 let gt = get_type(m, mvar_id)?;
-                let v = lean_calls::lean::meta::app_builder::mk_absurd(m, gt, prf, h.clone())?;
+                let v = slean_meta::app_builder::exports::mk_absurd(m, gt, prf, h.clone())?;
                 calls::assign(m, mvar_id, v);
                 return Ok(true);
             }
             // (h : x ≠ x)
-            if let Some(p) = lean_calls::lean::meta::match_util::match_ne_q(m, ty.clone())?.get().cloned() {
+            if let Some(p) = slean_meta::match_util::exports::match_ne_q(m, ty.clone())?.get().cloned() {
                 let (lhs, rhs) = (p.snd().fst().clone(), p.snd().snd().clone());
                 if m.is_def_eq(lhs.clone(), rhs)? {
                     let gt = get_type(m, mvar_id)?;
-                    let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(m, lhs)?;
-                    let v = lean_calls::lean::meta::app_builder::mk_absurd(m, gt, refl, h.clone())?;
+                    let refl = slean_meta::app_builder::exports::mk_eq_refl(m, lhs)?;
+                    let v = slean_meta::app_builder::exports::mk_absurd(m, gt, refl, h.clone())?;
                     calls::assign(m, mvar_id, v);
                     return Ok(true);
                 }
             }
             let mut is_eq = false;
             // (h : ctor₁ ... = ctor₂ ...)
-            if let Some(p) = lean_calls::lean::meta::match_util::match_eq_q(m, ty.clone())?.get().cloned() {
+            if let Some(p) = slean_meta::match_util::exports::match_eq_q(m, ty.clone())?.get().cloned() {
                 is_eq = true;
                 let (lhs, rhs) = (p.snd().fst().clone(), p.snd().snd().clone());
-                if let Some(lc) = lean_calls::lean::meta::match_util::match_constructor_app_q(m, lhs)?.get().cloned() {
-                    if let Some(rc) = lean_calls::lean::meta::match_util::match_constructor_app_q(m, rhs)?.get().cloned() {
+                if let Some(lc) = slean_meta::match_util::exports::match_constructor_app_q(m, lhs)?.get().cloned() {
+                    if let Some(rc) = slean_meta::match_util::exports::match_constructor_app_q(m, rhs)?.get().cloned() {
                         if !calls::name_beq(&calls::ctor_val_name(&lc), &calls::ctor_val_name(&rc)) {
                             let gt = get_type(m, mvar_id)?;
                             let v = calls::mk_no_confusion(m, gt, h.clone())?;
@@ -356,14 +353,14 @@ pub fn contradiction_core(
             }
             let mut is_heq = false;
             // (h : ctor₁ ... ≍ ctor₂ ...)
-            if let Some(p) = lean_calls::lean::meta::match_util::match_h_eq_q(m, ty.clone())?.get().cloned() {
+            if let Some(p) = slean_meta::match_util::exports::match_heq_q(m, ty.clone())?.get().cloned() {
                 is_heq = true;
                 let alpha = p.fst().clone();
                 let lhs = p.snd().fst().clone();
                 let beta = p.snd().snd().fst().clone();
                 let rhs = p.snd().snd().snd().clone();
-                if let Some(lc) = lean_calls::lean::meta::match_util::match_constructor_app_q(m, lhs)?.get().cloned() {
-                    if let Some(rc) = lean_calls::lean::meta::match_util::match_constructor_app_q(m, rhs)?.get().cloned() {
+                if let Some(lc) = slean_meta::match_util::exports::match_constructor_app_q(m, lhs)?.get().cloned() {
+                    if let Some(rc) = slean_meta::match_util::exports::match_constructor_app_q(m, rhs)?.get().cloned() {
                         if !calls::name_beq(&calls::ctor_val_name(&lc), &calls::ctor_val_name(&rc))
                             && m.is_def_eq(alpha, beta)?
                         {
@@ -383,10 +380,10 @@ pub fn contradiction_core(
                     let r = lean_obj::except::try_catch(
                         m,
                         |m| {
-                            let d = lean_calls::lean::meta::app_builder::mk_decide(m, ty.clone())?;
+                            let d = slean_meta::app_builder::exports::mk_decide(m, ty.clone())?;
                             let r = m.with_transparency(TransparencyMode::Default, |m| m.whnf(d.clone()))?;
                             if matches!(r.view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, NAME_FALSE.get())) {
-                                let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(m, d.clone())?;
+                                let refl = slean_meta::app_builder::exports::mk_eq_refl(m, d.clone())?;
                                 let mut args = app_fn_args(&d).1;
                                 args.push(refl);
                                 let hn = crate::expr_util::mk_app_n(
@@ -394,7 +391,7 @@ pub fn contradiction_core(
                                     args,
                                 );
                                 let gt = get_type(m, mvar_id)?;
-                                let v = lean_calls::lean::meta::app_builder::mk_absurd(m, gt, h.clone(), hn)?;
+                                let v = slean_meta::app_builder::exports::mk_absurd(m, gt, h.clone(), hn)?;
                                 calls::assign(m, mvar_id, v);
                                 return Ok(true);
                             }
