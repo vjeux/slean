@@ -2996,7 +2996,7 @@ pub fn gen_wrapper(
                         t.inner_mut(),
                         e.clone(),
                     )?;
-                    let e2 = lean_calls::lean::expr::cleanup_annotations(e2);
+                    let e2 = slean_meta::imports::expr_cleanup_annotations(e2);
                     if lean_calls::lean::expr::is_const_of(&e2, BOOL_TRUE_NAME.get()) {
                         arg_spec.push(ArgSpec::flag(name, true));
                     } else if lean_calls::lean::expr::is_const_of(&e2, BOOL_FALSE_NAME.get()) {
