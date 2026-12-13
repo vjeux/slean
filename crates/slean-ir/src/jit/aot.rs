@@ -1422,14 +1422,17 @@ pub fn link_shared_sealed(
     out: &Path,
     key: &crate::jit::seal::Key,
 ) -> Result<(), String> {
+    // The link's own files, named for this link alone: processes (Lake's jobs) and threads may link
+    // the same library at once, and each removes its files when its link is done.
+    let tag = unique_tag();
     // A response file: Mathlib has thousands of modules.
-    let rsp = out.with_extension("rsp");
+    let rsp = out.with_extension(format!("{tag}.rsp"));
     let mut args = String::new();
     for o in objs {
         args.push_str(&format!("\"{}\"\n", o.display()));
     }
     std::fs::write(&rsp, args).map_err(|e| format!("{}: {e}", rsp.display()))?;
-    let list = out.with_extension("dynlist");
+    let list = out.with_extension(format!("{tag}.dynlist"));
     let mut preemptible = Vec::new();
     for o in objs {
         if o.extension().is_none_or(|e| e != "o") {
@@ -1459,7 +1462,7 @@ pub fn link_shared_sealed(
         std::fs::write(&list, text).map_err(|e| format!("{}: {e}", list.display()))?;
         format!("-Wl,--dynamic-list={}", list.display())
     };
-    let tmp = out.with_extension(format!("tmp{}", std::process::id()));
+    let tmp = out.with_extension(format!("{tag}.tmp"));
     let mut cc = std::process::Command::new("cc");
     if cfg!(target_vendor = "apple") {
         // Mach-O (spec 035 FR7): references to the host slean resolve when the library is
@@ -1492,6 +1495,14 @@ pub fn link_shared_sealed(
         return Err(e);
     }
     std::fs::rename(&tmp, out).map_err(|e| format!("{}: {e}", out.display()))
+}
+
+/// A tag no other link or seal of this process or of another running one uses: the process id and
+/// a count within it.
+pub(crate) fn unique_tag() -> String {
+    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("{}.{n}", std::process::id())
 }
 
 /// The global symbols the object file `path` defines and exports (not the hidden ones), by their C
@@ -2163,6 +2174,66 @@ pub fn load_libraries(search_path: &[PathBuf]) -> Vec<Result<PathBuf, String>> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 015 FR18: links of one library at once (Lake's jobs loading the same plugins all
+    /// build its shim) each use files of their own: 8 threads link the same objects into the
+    /// same library 6 times each, overlapping, and every link succeeds with a library that
+    /// verifies, leaving no file behind. With the response file and dynamic list named for the
+    /// library alone, one link removed them while another's linker was about to read them
+    /// ("cannot open linker script file …dynlist", in a corpus build of verso-slides; this test
+    /// on that code: the same error, 3 runs of 3).
+    #[test]
+    fn concurrent_links_of_one_library_all_succeed() {
+        use cranelift_codegen::ir::{AbiParam, InstBuilder, types};
+        use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
+        use cranelift_module::{Linkage, Module, default_libcall_names};
+        use cranelift_object::{ObjectBuilder, ObjectModule};
+        let dir = std::env::temp_dir().join(format!("slean-link-race-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let isa = super::super::host_isa(true).unwrap();
+        let mut module =
+            ObjectModule::new(ObjectBuilder::new(isa, "t", default_libcall_names()).unwrap());
+        let mut ctx = module.make_context();
+        ctx.func.signature.returns.push(AbiParam::new(types::I64));
+        // exported and not reached lazily: in the dynamic list
+        let id = module
+            .declare_function("l_slean_link_race", Linkage::Export, &ctx.func.signature)
+            .unwrap();
+        let mut fctx = FunctionBuilderContext::new();
+        let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+        let entry = b.create_block();
+        b.switch_to_block(entry);
+        b.seal_block(entry);
+        let v = b.ins().iconst(types::I64, 42);
+        b.ins().return_(&[v]);
+        b.finalize(module.target_config());
+        module.define_function(id, &mut ctx).unwrap();
+        let obj = dir.join("T.o");
+        std::fs::write(&obj, module.finish().emit().unwrap()).unwrap();
+        let out = dir.join("libT.so");
+        let key = [0x1du8; 32];
+        // staggered and repeated, so that links start while others finish (and remove their files)
+        let links: Vec<_> = (0..8u64)
+            .map(|t| {
+                let (obj, out) = (obj.clone(), out.clone());
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(3 * t));
+                    (0..6).try_for_each(|_| super::link_shared_sealed(&[obj.clone()], &out, &key))
+                })
+            })
+            .collect();
+        for l in links {
+            l.join().unwrap().expect("every link succeeds");
+        }
+        crate::jit::seal::verify_with(&key, &out).expect("the library verifies");
+        let left: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|n| n != "T.o" && n != "libT.so" && n != "libT.so.seal")
+            .collect();
+        assert!(left.is_empty(), "no link's files left behind: {left:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// spec 015 FR13: a Mach-O object's `.eh_frame` gives each FDE's function address as a
     /// `SUBTRACTOR` (the section's start symbol) and `UNSIGNED` (the function) pair, the
     /// PC-relative form ld64 takes, pairs in descending offsets, with the place's distance from the

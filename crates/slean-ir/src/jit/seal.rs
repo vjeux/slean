@@ -141,7 +141,7 @@ fn write_seal(
     id: Option<&str>,
 ) -> Result<(), String> {
     let seal = seal_path(lib);
-    let tmp = seal_path(&lib.with_extension(format!("{}.tmp", std::process::id())));
+    let tmp = seal_path(&lib.with_extension(format!("{}.tmp", crate::jit::aot::unique_tag())));
     let mut text = format!("{}\n", content.to_hex());
     if let Some(id) = id {
         text.push_str(&format!(

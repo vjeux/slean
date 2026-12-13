@@ -59,7 +59,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 | FR15 | slean-ir `jit::runtime_import_tests::every_runtime_import_is_listed`; `cargo xtask byname-check` (its `jit-import` rows) | unit, integration |
 | FR16 | `oracle lean-tests`, `slean-tests`, `core-selftest` (externs of test files, implemented in the binary); `import Mathlib` with its ahead-of-time library current (every Mathlib module native) and stale (none) (Dec 12) | integration, corpus |
 | FR17 | slean-ir `probe::tests::native_misses_logged_only_for_gaps`, `probe::tests::each_symbol_logged_once_appended`; an all-Rust `link-check` binary run with `SLEAN_PROBE_LOG` set | unit, integration |
-| FR18 | slean-ir `plugin_shim::a_shim_defines_what_the_process_lacks_and_imports_what_it_has`, `jit::shim::soname_tests`, `jit::shim::tests`; `misc_dir/plugin` and `pkg/lean-beam` on the all-Rust binary (`link-check --run-tests`) | unit, integration |
+| FR18 | slean-ir `plugin_shim::a_shim_defines_what_the_process_lacks_and_imports_what_it_has`, `jit::shim::soname_tests`, `jit::shim::tests`, `jit::aot::tests::concurrent_links_of_one_library_all_succeed` (processes building one shim at once); `misc_dir/plugin` and `pkg/lean-beam` on the all-Rust binary (`link-check --run-tests`) | unit, integration |
 | FR19 | slean-ir `name::tests::names_display_as_cpp_does` | unit |
 | FR20 | tests/lean/compiler/interpretation_profiler_category.lean | integration |
 | FR21 | TODO: unit and integration tests confirming pure-Lean `precompileModules` libraries build and execute via Cranelift JIT/AOT without invoking `clang`, while FFI `precompileModules` libraries still delegate to `clang` (`iris-lean`, `AxiomMath/CFSG`) | unit, integration, corpus |
