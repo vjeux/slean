@@ -1488,11 +1488,28 @@ pub fn finalize_persistent_extensions_loop(
     } else {
         None
     };
+    let timing = std::env::var_os("SLEAN_IMPORT_EXT_TIMES").is_some();
+    let mut times: Vec<(f64, String)> = Vec::new();
+    let loop_start = std::time::Instant::now();
     loop {
         let descrs = persistent_env_extensions();
         if i >= descrs.len() {
+            if timing {
+                times.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+                let total: f64 = times.iter().map(|t| t.0).sum();
+                eprintln!(
+                    "slean import: finalize loop {:.1} ms ({} steps, {:.1} ms in steps)",
+                    loop_start.elapsed().as_secs_f64() * 1000.0,
+                    times.len(),
+                    total
+                );
+                for (ms, n) in times.iter().take(25) {
+                    eprintln!("  {ms:8.2} ms  {n}");
+                }
+            }
             return Ok(env);
         }
+        let step_start = std::time::Instant::now();
         let descr = descrs.get(i).expect("checked in range").clone();
         let ext = descr.to_env_extension().clone();
         let e = EnvExtension::<Obj>::cast_ref(ext.as_obj());
@@ -1564,11 +1581,27 @@ pub fn finalize_persistent_extensions_loop(
             &AsyncMode::sync(),
             lean_types::compat::write_log_unlogged(),
         );
+        let mut step_name = name_string(descr.name());
         if descr.name() == &init_attr {
+            if timing {
+                times.push((
+                    step_start.elapsed().as_secs_f64() * 1000.0,
+                    step_name.clone(),
+                ));
+            }
+            let init_start = std::time::Instant::now();
             // `[init]` attributes run once `regularInitAttr`'s entries are set, before later
             // (user-defined) extensions use the declarations they initialize
             lean_calls::lean::environment::run_init_attrs(env.clone(), opts.clone())?;
+            if timing {
+                times.push((
+                    init_start.elapsed().as_secs_f64() * 1000.0,
+                    "(runInitAttrs)".into(),
+                ));
+            }
+            step_name = String::new();
         }
+        let tail_start = std::time::Instant::now();
         env = crate::environment::ensure_extensions_array_size(env)?;
         if persistent_env_extensions().len() > prev_size
             || lean_calls::lean::environment::get_num_builtin_attributes()? > prev_attr_size
@@ -1583,6 +1616,15 @@ pub fn finalize_persistent_extensions_loop(
             )?;
             env = crate::environment::set_checked_sync(env, kenv.with_extensions(exts));
             env = lean_calls::lean::environment::update_env_attributes(env)?;
+            if timing {
+                times.push((
+                    tail_start.elapsed().as_secs_f64() * 1000.0,
+                    format!("(new extensions after {step_name})"),
+                ));
+            }
+        }
+        if timing && !step_name.is_empty() {
+            times.push((step_start.elapsed().as_secs_f64() * 1000.0, step_name));
         }
         i += 1;
     }
