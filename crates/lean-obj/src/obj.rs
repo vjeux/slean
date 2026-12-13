@@ -285,17 +285,27 @@ impl<'a> Ctor<'a> {
         self.num_objs == num_objs && self.scalar_size >= scalar_size
     }
 
+    /// The object fields (borrowed), bounds-checked once: a slice pattern (`let [f, a] =
+    /// c.fields() else { .. }`) reads a constructor's fields with one length test.
+    #[inline]
+    pub fn fields(&self) -> &'a [Obj] {
+        // SAFETY: the constructor's `num_objs` field slots hold valid objects owned by it, which
+        // `'a` keeps alive; `Obj` is `repr(transparent)` over the pointer.
+        unsafe {
+            core::slice::from_raw_parts(
+                lean_ctor_obj_cptr(self.obj.ptr) as *const Obj,
+                self.num_objs,
+            )
+        }
+    }
+
     /// Object field `i` (borrowed). Panics when out of range.
     #[inline]
     pub fn field(&self, i: usize) -> &'a Obj {
-        assert!(
-            i < self.num_objs,
-            "field {i} of a constructor with {} fields",
-            self.num_objs
-        );
-        // SAFETY: `i` is in range; a field slot holds a valid object owned by the constructor,
-        // which `'a` keeps alive; `Obj` is `repr(transparent)` over the pointer.
-        unsafe { &*(lean_ctor_obj_cptr(self.obj.ptr).add(i) as *const Obj) }
+        match self.fields().get(i) {
+            Some(f) => f,
+            None => panic!("field {i} of a constructor with {} fields", self.num_objs),
+        }
     }
 
     #[inline]

@@ -38,11 +38,12 @@ pub fn has_loose_bvar(e: &Expr, i: u32) -> bool {
         if n_i < i {
             return false; // overflow, vidx can't be >= max unsigned
         }
-        if n_i >= e.loose_bvar_range() {
+        let en = ExprNode::of(e);
+        if n_i >= en.loose_bvar_range() {
             return false; // e has no loose bound variables with idx >= n_i
         }
-        if e.kind() == ExprKind::BVar {
-            let vidx = e.bvar_idx();
+        if en.kind == ExprKind::BVar {
+            let vidx = &en.fields[0];
             if vidx.unbox() == Some(n_i as usize) {
                 found = true;
             }
@@ -62,11 +63,12 @@ pub fn lower_loose_bvars(e: &Expr, s: u32, d: u32) -> Expr {
         if s1 < s {
             return Some(e.clone()); // overflow, vidx can't be >= max unsigned
         }
-        if s1 >= e.loose_bvar_range() {
+        let en = ExprNode::of(e);
+        if s1 >= en.loose_bvar_range() {
             return Some(e.clone()); // e has no loose bound variables with idx >= s1
         }
-        if e.kind() == ExprKind::BVar && idx_ge(e.bvar_idx(), s1) {
-            Some(mk_bvar(&idx_offset(e.bvar_idx(), d, false)))
+        if en.kind == ExprKind::BVar && idx_ge(&en.fields[0], s1) {
+            Some(mk_bvar(&idx_offset(&en.fields[0], d, false)))
         } else {
             None
         }
@@ -83,12 +85,13 @@ pub fn lift_loose_bvars(e: &Expr, s: u32, d: u32) -> Expr {
         if s1 < s {
             return Some(e.clone()); // overflow, vidx can't be >= max unsigned
         }
-        if s1 >= e.loose_bvar_range() {
+        let en = ExprNode::of(e);
+        if s1 >= en.loose_bvar_range() {
             return Some(e.clone()); // e has no loose bound variables with idx >= s1
         }
         // C++ compares with `s + offset`, which is `s1`.
-        if e.kind() == ExprKind::BVar && idx_ge(e.bvar_idx(), s1) {
-            Some(mk_bvar(&idx_offset(e.bvar_idx(), d, true)))
+        if en.kind == ExprKind::BVar && idx_ge(&en.fields[0], s1) {
+            Some(mk_bvar(&idx_offset(&en.fields[0], d, true)))
         } else {
             None
         }

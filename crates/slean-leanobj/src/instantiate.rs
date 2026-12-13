@@ -31,11 +31,12 @@ pub fn instantiate(a: &Expr, s: u32, subst: &[&Expr]) -> Expr {
         if s1 < s {
             return Some(m.clone()); // overflow, vidx can't be >= max unsigned
         }
-        if s1 >= m.loose_bvar_range() {
+        let mn = ExprNode::of(m);
+        if s1 >= mn.loose_bvar_range() {
             return Some(m.clone()); // m has no loose bound variables with idx >= s1
         }
-        if m.kind() == ExprKind::BVar {
-            let vidx = m.bvar_idx();
+        if mn.kind == ExprKind::BVar {
+            let vidx = &mn.fields[0];
             // C++ compares the `nat` with an `unsigned`: a big number is larger.
             let ge = small_nat(vidx).is_none_or(|v| v >= s1 as usize);
             if ge {
@@ -79,11 +80,12 @@ pub fn instantiate_core<S: SubstEntry>(a: &Expr, subst: &[S], rev: bool) -> Expr
         return a.clone();
     }
     replace(a, |m, offset| {
-        if offset >= m.loose_bvar_range() {
+        let mn = ExprNode::of(m);
+        if offset >= mn.loose_bvar_range() {
             return Some(m.clone()); // m has no loose bound variables with idx >= offset
         }
-        if m.kind() == ExprKind::BVar {
-            let vidx = m.bvar_idx();
+        if mn.kind == ExprKind::BVar {
+            let vidx = &mn.fields[0];
             let ge = small_nat(vidx).is_none_or(|v| v >= offset as usize);
             if ge {
                 let h = (offset as usize).wrapping_add(n);

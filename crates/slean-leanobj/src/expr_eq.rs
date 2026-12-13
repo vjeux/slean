@@ -92,19 +92,21 @@ impl<const COMPARE_BINDER_INFO: bool> ExprEq<COMPARE_BINDER_INFO> {
         if a.ptr_eq(b) {
             return true;
         }
-        if a.hash() != b.hash() {
+        let (na, nb) = (ExprNode::of(a), ExprNode::of(b));
+        // C++ `hash(a) != hash(b)`: the low 32 bits of the data words.
+        if na.data as u32 != nb.data as u32 {
             return false;
         }
-        if a.kind() != b.kind() {
+        if na.kind != nb.kind {
             return false;
         }
-        match a.kind() {
-            ExprKind::BVar => return nat_eq(a.bvar_idx(), b.bvar_idx()),
-            ExprKind::Lit => return lit_eq(a.lit_value(), b.lit_value()),
-            ExprKind::MVar => return name_eq(a.mvar_name(), b.mvar_name()),
-            ExprKind::FVar => return name_eq(a.fvar_name(), b.fvar_name()),
+        let (fa, fb) = (na.fields, nb.fields);
+        match na.kind {
+            ExprKind::BVar => return nat_eq(&fa[0], &fb[0]),
+            ExprKind::Lit => return lit_eq(&fa[0], &fb[0]),
+            ExprKind::MVar | ExprKind::FVar => return name_eq(&fa[0], &fb[0]),
             ExprKind::Sort => {
-                return level_eq(Level::of(a.sort_level()), Level::of(b.sort_level()));
+                return level_eq(Level::of(&fa[0]), Level::of(&fb[0]));
             }
             _ => {}
         }
@@ -114,55 +116,53 @@ impl<const COMPARE_BINDER_INFO: bool> ExprEq<COMPARE_BINDER_INFO> {
         // Comparisons that allocate nothing still count, like in the C++: they are added to the
         // heartbeats when the comparison ends.
         self.counter += 1;
-        match a.kind() {
+        match na.kind {
             ExprKind::BVar | ExprKind::Lit | ExprKind::MVar | ExprKind::FVar | ExprKind::Sort => {
                 unreachable!()
             }
             ExprKind::MData => {
-                self.apply(a.mdata_expr(), b.mdata_expr(), false)
-                    && kvmap_eq(a.mdata_data(), b.mdata_data())
+                self.apply(na.expr(1), nb.expr(1), false) && kvmap_eq(&fa[0], &fb[0])
             }
             ExprKind::Proj => {
-                self.apply(a.proj_expr(), b.proj_expr(), false)
-                    && name_eq(a.proj_sname(), b.proj_sname())
-                    && nat_eq(a.proj_idx(), b.proj_idx())
+                self.apply(na.expr(2), nb.expr(2), false)
+                    && name_eq(&fa[0], &fb[0])
+                    && nat_eq(&fa[1], &fb[1])
             }
-            ExprKind::Const => {
-                name_eq(a.const_name(), b.const_name())
-                    && levels_eq(a.const_levels(), b.const_levels())
-            }
+            ExprKind::Const => name_eq(&fa[0], &fb[0]) && levels_eq(&fa[1], &fb[1]),
             ExprKind::App => {
-                if !self.apply(a.app_arg(), b.app_arg(), false) {
+                if !self.apply(na.expr(1), nb.expr(1), false) {
                     return false;
                 }
-                let (mut curr_a, mut curr_b) = (a.app_fn(), b.app_fn());
+                let (mut curr_a, mut curr_b) = (na.expr(0), nb.expr(0));
                 loop {
-                    if curr_a.kind() != ExprKind::App {
+                    let nca = ExprNode::of(curr_a);
+                    if nca.kind != ExprKind::App {
                         break;
                     }
-                    if curr_b.kind() != ExprKind::App {
+                    let ncb = ExprNode::of(curr_b);
+                    if ncb.kind != ExprKind::App {
                         return false;
                     }
-                    if !self.apply(curr_a.app_arg(), curr_b.app_arg(), false) {
+                    if !self.apply(nca.expr(1), ncb.expr(1), false) {
                         return false;
                     }
-                    curr_a = curr_a.app_fn();
-                    curr_b = curr_b.app_fn();
+                    curr_a = nca.expr(0);
+                    curr_b = ncb.expr(0);
                 }
                 self.apply(curr_a, curr_b, false)
             }
             ExprKind::Lambda | ExprKind::Pi => {
-                self.apply(a.binding_domain(), b.binding_domain(), false)
-                    && self.apply(a.binding_body(), b.binding_body(), false)
-                    && (!COMPARE_BINDER_INFO || name_eq(a.binding_name(), b.binding_name()))
+                self.apply(na.expr(1), nb.expr(1), false)
+                    && self.apply(na.expr(2), nb.expr(2), false)
+                    && (!COMPARE_BINDER_INFO || name_eq(&fa[0], &fb[0]))
                     && (!COMPARE_BINDER_INFO || a.binding_info() == b.binding_info())
             }
             ExprKind::Let => {
-                self.apply(a.let_type(), b.let_type(), false)
-                    && self.apply(a.let_value(), b.let_value(), false)
-                    && self.apply(a.let_body(), b.let_body(), false)
+                self.apply(na.expr(1), nb.expr(1), false)
+                    && self.apply(na.expr(2), nb.expr(2), false)
+                    && self.apply(na.expr(3), nb.expr(3), false)
                     && a.let_nondep() == b.let_nondep()
-                    && (!COMPARE_BINDER_INFO || name_eq(a.let_name(), b.let_name()))
+                    && (!COMPARE_BINDER_INFO || name_eq(&fa[0], &fb[0]))
             }
         }
     }

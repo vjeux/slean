@@ -217,6 +217,49 @@ impl ExprExt for Expr {
     }
 }
 
+/// One expression node read once: its kind, cached `Expr.Data` word and object fields. Each
+/// [`ExprExt`] accessor checks the constructor's shape again (spec 003 DEC-4's checked reads);
+/// the traversals read a node through one view instead, so its fields cost one length test.
+#[derive(Clone, Copy)]
+pub struct ExprNode<'a> {
+    pub kind: ExprKind,
+    /// The cached `Expr.Data` word (C++ `get_data`).
+    pub data: u64,
+    /// The object fields, in `Lean.Expr`'s constructor order.
+    pub fields: &'a [ObjRef],
+}
+
+impl<'a> ExprNode<'a> {
+    #[inline]
+    pub fn of(e: &'a Expr) -> ExprNode<'a> {
+        let c = e.obj().ctor().expect("an expression");
+        ExprNode {
+            kind: EXPR_KINDS[c.tag() as usize],
+            data: c.u64(0),
+            fields: c.fields(),
+        }
+    }
+    /// Field `i` as an expression.
+    #[inline]
+    pub fn expr(&self, i: usize) -> &'a Expr {
+        Expr::cast_ref(&self.fields[i])
+    }
+    /// C++ `get_loose_bvar_range`.
+    #[inline]
+    pub fn loose_bvar_range(&self) -> u32 {
+        (self.data >> 44) as u32
+    }
+    #[inline]
+    pub fn has_fvar(&self) -> bool {
+        (self.data >> 40) & 1 == 1
+    }
+    /// `has_expr_mvar || has_univ_mvar`.
+    #[inline]
+    pub fn has_mvar(&self) -> bool {
+        (self.data >> 41) & 3 != 0
+    }
+}
+
 // Lean's exported constructors (`src/Lean/Expr.lean`, `@[export lean_expr_mk_*]`): owned
 // arguments, owned result. The C++ `mk_*` functions call them; so do the ports, which keeps
 // allocations identical.
@@ -324,6 +367,53 @@ pub fn update_let(e: &Expr, new_type: &Expr, new_value: &Expr, new_body: &Expr) 
         mk_let(e.let_name(), new_type, new_value, new_body, e.let_nondep())
     } else {
         e.clone()
+    }
+}
+
+/// C++ `update_mdata`, `update_proj`, `update_app`, `update_binding` and `update_let` on the node
+/// `n` of `e` ([`ExprNode::of`]): `e` rebuilt with the new children `cs` (in field order, after
+/// the name and index fields), or `e` itself when every child is the same object.
+pub fn update_node(e: &Expr, n: &ExprNode<'_>, cs: &[Expr]) -> Expr {
+    match (n.kind, n.fields, cs) {
+        (ExprKind::MData, [d, x], [t]) => {
+            if !Expr::cast_ref(x).ptr_eq(t) {
+                mk_mdata(d, t)
+            } else {
+                e.clone()
+            }
+        }
+        (ExprKind::Proj, [s, i, x], [t]) => {
+            if !Expr::cast_ref(x).ptr_eq(t) {
+                mk_proj(s, i, t)
+            } else {
+                e.clone()
+            }
+        }
+        (ExprKind::App, [f, a], [new_f, new_a]) => {
+            if !Expr::cast_ref(f).ptr_eq(new_f) || !Expr::cast_ref(a).ptr_eq(new_a) {
+                mk_app(new_f, new_a)
+            } else {
+                e.clone()
+            }
+        }
+        (ExprKind::Lambda | ExprKind::Pi, [name, d, b], [new_d, new_b]) => {
+            if !Expr::cast_ref(d).ptr_eq(new_d) || !Expr::cast_ref(b).ptr_eq(new_b) {
+                mk_binding(n.kind, name, new_d, new_b, e.binding_info())
+            } else {
+                e.clone()
+            }
+        }
+        (ExprKind::Let, [name, t, v, b], [new_t, new_v, new_b]) => {
+            if !Expr::cast_ref(t).ptr_eq(new_t)
+                || !Expr::cast_ref(v).ptr_eq(new_v)
+                || !Expr::cast_ref(b).ptr_eq(new_b)
+            {
+                mk_let(name, new_t, new_v, new_b, e.let_nondep())
+            } else {
+                e.clone()
+            }
+        }
+        _ => unreachable!("update_node: {:?} with {} new children", n.kind, cs.len()),
     }
 }
 

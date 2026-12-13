@@ -13,11 +13,12 @@ pub fn abstract_core(e: &Expr, n: usize, subst: &[Expr]) -> Expr {
         return e.clone();
     }
     replace(e, |m, offset| {
-        if !m.has_fvar() && !m.has_mvar() {
+        let mn = ExprNode::of(m);
+        if !mn.has_fvar() && !mn.has_mvar() {
             return Some(m.clone()); // m contains no free/meta variables
         }
-        let fv = m.kind() == ExprKind::FVar;
-        let mv = m.kind() == ExprKind::MVar;
+        let fv = mn.kind == ExprKind::FVar;
+        let mv = mn.kind == ExprKind::MVar;
         if fv || mv {
             let mut i = n;
             while i > 0 {

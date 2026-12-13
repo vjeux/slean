@@ -84,43 +84,40 @@ impl<F: FnMut(&Expr, u32) -> Option<Expr>> ReplaceRec<F> {
         if let Some(r) = (self.f)(e, offset) {
             return self.save_result(e, offset, r, shared);
         }
-        match e.kind() {
+        let n = ExprNode::of(e);
+        let r = match n.kind {
             ExprKind::Const
             | ExprKind::Sort
             | ExprKind::BVar
             | ExprKind::Lit
             | ExprKind::MVar
-            | ExprKind::FVar => self.save_result(e, offset, e.clone(), shared),
+            | ExprKind::FVar => e.clone(),
             ExprKind::MData => {
-                let new_e = self.apply(e.mdata_expr(), offset);
-                let r = update_mdata(e, &new_e);
-                self.save_result(e, offset, r, shared)
+                let new_e = self.apply(n.expr(1), offset);
+                update_node(e, &n, &[new_e])
             }
             ExprKind::Proj => {
-                let new_e = self.apply(e.proj_expr(), offset);
-                let r = update_proj(e, &new_e);
-                self.save_result(e, offset, r, shared)
+                let new_e = self.apply(n.expr(2), offset);
+                update_node(e, &n, &[new_e])
             }
             ExprKind::App => {
-                let new_f = self.apply(e.app_fn(), offset);
-                let new_a = self.apply(e.app_arg(), offset);
-                let r = update_app(e, &new_f, &new_a);
-                self.save_result(e, offset, r, shared)
+                let new_f = self.apply(n.expr(0), offset);
+                let new_a = self.apply(n.expr(1), offset);
+                update_node(e, &n, &[new_f, new_a])
             }
             ExprKind::Pi | ExprKind::Lambda => {
-                let new_d = self.apply(e.binding_domain(), offset);
-                let new_b = self.apply(e.binding_body(), offset + 1);
-                let r = update_binding(e, &new_d, &new_b);
-                self.save_result(e, offset, r, shared)
+                let new_d = self.apply(n.expr(1), offset);
+                let new_b = self.apply(n.expr(2), offset + 1);
+                update_node(e, &n, &[new_d, new_b])
             }
             ExprKind::Let => {
-                let new_t = self.apply(e.let_type(), offset);
-                let new_v = self.apply(e.let_value(), offset);
-                let new_b = self.apply(e.let_body(), offset + 1);
-                let r = update_let(e, &new_t, &new_v, &new_b);
-                self.save_result(e, offset, r, shared)
+                let new_t = self.apply(n.expr(1), offset);
+                let new_v = self.apply(n.expr(2), offset);
+                let new_b = self.apply(n.expr(3), offset + 1);
+                update_node(e, &n, &[new_t, new_v, new_b])
             }
-        }
+        };
+        self.save_result(e, offset, r, shared)
     }
 }
 
@@ -161,38 +158,40 @@ impl ReplaceLean<'_> {
             drop(r);
             return self.save_result(e, &e_new, shared);
         }
-        match e.kind() {
+        let n = ExprNode::of(e);
+        let r = match n.kind {
             ExprKind::Const
             | ExprKind::Sort
             | ExprKind::BVar
             | ExprKind::Lit
             | ExprKind::MVar
-            | ExprKind::FVar => self.save_result(e, e, shared),
+            | ExprKind::FVar => return self.save_result(e, e, shared),
             ExprKind::MData => {
-                let new_e = self.apply(e.mdata_expr());
-                self.save_result(e, &update_mdata(e, &new_e), shared)
+                let new_e = self.apply(n.expr(1));
+                update_node(e, &n, &[new_e])
             }
             ExprKind::Proj => {
-                let new_e = self.apply(e.proj_expr());
-                self.save_result(e, &update_proj(e, &new_e), shared)
+                let new_e = self.apply(n.expr(2));
+                update_node(e, &n, &[new_e])
             }
             ExprKind::App => {
-                let new_f = self.apply(e.app_fn());
-                let new_a = self.apply(e.app_arg());
-                self.save_result(e, &update_app(e, &new_f, &new_a), shared)
+                let new_f = self.apply(n.expr(0));
+                let new_a = self.apply(n.expr(1));
+                update_node(e, &n, &[new_f, new_a])
             }
             ExprKind::Pi | ExprKind::Lambda => {
-                let new_d = self.apply(e.binding_domain());
-                let new_b = self.apply(e.binding_body());
-                self.save_result(e, &update_binding(e, &new_d, &new_b), shared)
+                let new_d = self.apply(n.expr(1));
+                let new_b = self.apply(n.expr(2));
+                update_node(e, &n, &[new_d, new_b])
             }
             ExprKind::Let => {
-                let new_t = self.apply(e.let_type());
-                let new_v = self.apply(e.let_value());
-                let new_b = self.apply(e.let_body());
-                self.save_result(e, &update_let(e, &new_t, &new_v, &new_b), shared)
+                let new_t = self.apply(n.expr(1));
+                let new_v = self.apply(n.expr(2));
+                let new_b = self.apply(n.expr(3));
+                update_node(e, &n, &[new_t, new_v, new_b])
             }
-        }
+        };
+        self.save_result(e, &r, shared)
     }
 }
 

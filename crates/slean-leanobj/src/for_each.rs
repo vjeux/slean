@@ -70,16 +70,18 @@ impl<F: FnMut(&Expr) -> bool, const PARTIAL_APPS: bool> ForEach<F, PARTIAL_APPS>
     }
 
     fn apply_fn(&mut self, e: &Expr) {
-        if e.kind() == ExprKind::App {
-            self.apply_fn(e.app_fn());
-            self.apply(e.app_arg());
+        let n = ExprNode::of(e);
+        if n.kind == ExprKind::App {
+            self.apply_fn(n.expr(0));
+            self.apply(n.expr(1));
         } else {
             self.apply(e);
         }
     }
 
     pub fn apply(&mut self, e: &Expr) {
-        if let ExprKind::Const | ExprKind::BVar | ExprKind::Sort = e.kind() {
+        let n = ExprNode::of(e);
+        if let ExprKind::Const | ExprKind::BVar | ExprKind::Sort = n.kind {
             (self.f)(e);
             return;
         }
@@ -89,31 +91,31 @@ impl<F: FnMut(&Expr) -> bool, const PARTIAL_APPS: bool> ForEach<F, PARTIAL_APPS>
         if !(self.f)(e) {
             return;
         }
-        match e.kind() {
+        match n.kind {
             ExprKind::Const
             | ExprKind::BVar
             | ExprKind::Sort
             | ExprKind::Lit
             | ExprKind::MVar
             | ExprKind::FVar => {}
-            ExprKind::MData => self.apply(e.mdata_expr()),
-            ExprKind::Proj => self.apply(e.proj_expr()),
+            ExprKind::MData => self.apply(n.expr(1)),
+            ExprKind::Proj => self.apply(n.expr(2)),
             ExprKind::App => {
                 if PARTIAL_APPS {
-                    self.apply(e.app_fn());
+                    self.apply(n.expr(0));
                 } else {
-                    self.apply_fn(e.app_fn());
+                    self.apply_fn(n.expr(0));
                 }
-                self.apply(e.app_arg());
+                self.apply(n.expr(1));
             }
             ExprKind::Lambda | ExprKind::Pi => {
-                self.apply(e.binding_domain());
-                self.apply(e.binding_body());
+                self.apply(n.expr(1));
+                self.apply(n.expr(2));
             }
             ExprKind::Let => {
-                self.apply(e.let_type());
-                self.apply(e.let_value());
-                self.apply(e.let_body());
+                self.apply(n.expr(1));
+                self.apply(n.expr(2));
+                self.apply(n.expr(3));
             }
         }
     }
@@ -148,7 +150,8 @@ impl<F: FnMut(&Expr, u32) -> bool> ForEachOffset<F> {
     }
 
     pub fn apply(&mut self, e: &Expr, offset: u32) {
-        if let ExprKind::Const | ExprKind::BVar | ExprKind::Sort = e.kind() {
+        let n = ExprNode::of(e);
+        if let ExprKind::Const | ExprKind::BVar | ExprKind::Sort = n.kind {
             (self.f)(e, offset);
             return;
         }
@@ -158,27 +161,27 @@ impl<F: FnMut(&Expr, u32) -> bool> ForEachOffset<F> {
         if !(self.f)(e, offset) {
             return;
         }
-        match e.kind() {
+        match n.kind {
             ExprKind::Const
             | ExprKind::BVar
             | ExprKind::Sort
             | ExprKind::Lit
             | ExprKind::MVar
             | ExprKind::FVar => {}
-            ExprKind::MData => self.apply(e.mdata_expr(), offset),
-            ExprKind::Proj => self.apply(e.proj_expr(), offset),
+            ExprKind::MData => self.apply(n.expr(1), offset),
+            ExprKind::Proj => self.apply(n.expr(2), offset),
             ExprKind::App => {
-                self.apply(e.app_fn(), offset);
-                self.apply(e.app_arg(), offset);
+                self.apply(n.expr(0), offset);
+                self.apply(n.expr(1), offset);
             }
             ExprKind::Lambda | ExprKind::Pi => {
-                self.apply(e.binding_domain(), offset);
-                self.apply(e.binding_body(), offset + 1);
+                self.apply(n.expr(1), offset);
+                self.apply(n.expr(2), offset + 1);
             }
             ExprKind::Let => {
-                self.apply(e.let_type(), offset);
-                self.apply(e.let_value(), offset);
-                self.apply(e.let_body(), offset + 1);
+                self.apply(n.expr(1), offset);
+                self.apply(n.expr(2), offset);
+                self.apply(n.expr(3), offset + 1);
             }
         }
     }
