@@ -356,9 +356,31 @@ fn merge(log: &Path, index: &Path, max: usize) -> std::io::Result<()> {
     }
     let moved = with_suffix(log, &format!(".merging.{}", std::process::id()));
     let merged = (|| -> std::io::Result<()> {
-        std::fs::rename(log, &moved)?;
+        // The log moved aside (none when every entry is an orphan's, below).
+        let mut logs = Vec::new();
+        match std::fs::rename(log, &moved) {
+            Ok(()) => logs.push(moved.clone()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e),
+        }
+        // Logs other merges moved aside and never finished (their process exited during the
+        // merge): this merge holds the lock, so no running one is using them.
+        if let (Some(dir), Some(name)) = (log.parent(), log.file_name()) {
+            let mut prefix = name.to_os_string();
+            prefix.push(".merging.");
+            let prefix = prefix.as_encoded_bytes().to_vec();
+            for e in std::fs::read_dir(dir)?.flatten() {
+                let p = e.path();
+                if p != moved && e.file_name().as_encoded_bytes().starts_with(&prefix) {
+                    logs.push(p);
+                }
+            }
+        }
         let old = read_index(index);
-        let log_bytes = std::fs::read(&moved)?;
+        let mut log_data = Vec::with_capacity(logs.len());
+        for l in &logs {
+            log_data.push(std::fs::read(l)?);
+        }
         let mut all: Vec<(Words, [u8; 32], u64)> = Vec::new();
         let mut newest = 0u64;
         if let Some(entries) = old.get(INDEX_MAGIC.len()..) {
@@ -368,8 +390,11 @@ fn merge(log: &Path, index: &Path, max: usize) -> std::io::Result<()> {
                 all.push((words_at(e), e[64..96].try_into().unwrap(), epoch));
             }
         }
-        for e in log_bytes.chunks_exact(ENTRY) {
-            all.push((words_at(e), e[64..96].try_into().unwrap(), newest + 1));
+        // Each log on its own: one cut short by its process ends in part of an entry.
+        for bytes in &log_data {
+            for e in bytes.chunks_exact(ENTRY) {
+                all.push((words_at(e), e[64..96].try_into().unwrap(), newest + 1));
+            }
         }
         // One entry per identity, the newest.
         all.sort_by(|a, b| a.0.cmp(&b.0).then(b.2.cmp(&a.2)));
@@ -395,7 +420,10 @@ fn merge(log: &Path, index: &Path, max: usize) -> std::io::Result<()> {
             .open(&tmp)?
             .write_all(&out)?;
         std::fs::rename(&tmp, index)?;
-        std::fs::remove_file(&moved)
+        for l in &logs {
+            std::fs::remove_file(l)?;
+        }
+        Ok(())
     })();
     let _ = std::fs::remove_file(&lock);
     merged
@@ -500,6 +528,59 @@ mod tests {
     }
 
     /// spec 017 FR22: the log merges into a sorted index (one entry per identity, the newest; the log
+    /// spec 017 FR22: a merge also takes the logs other merges moved aside and never finished
+    /// (their process exited during the merge, leaving `<log>.merging.<pid>`), one cut short in
+    /// the middle of an entry included, and removes them; with no log of its own it merges theirs.
+    #[test]
+    fn interrupted_merges_logs_are_merged_by_the_next() {
+        let dir = std::env::temp_dir().join(format!("slean-valid-orphan-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (log, idx) = (dir.join("rec"), dir.join("rec.idx"));
+        let key = [5u8; 32];
+        let ident = |i: u64| {
+            let mut x = id();
+            x.ino = 1000 + i;
+            words(&x, Policy::DATA)
+        };
+        let write = |path: &Path, ws: &[Words], cut: usize| {
+            let mut b = Vec::new();
+            for w in ws {
+                b.extend_from_slice(&bytes_of(w));
+                b.extend_from_slice(&seal(&key, w));
+            }
+            b.truncate(b.len() - cut);
+            std::fs::write(path, b).unwrap();
+        };
+        let mine: Vec<Words> = (0..10).map(ident).collect();
+        let orphan: Vec<Words> = (10..20).map(ident).collect();
+        let cut_short: Vec<Words> = (20..25).map(ident).collect();
+        write(&log, &mine, 0);
+        write(&dir.join("rec.merging.4000001"), &orphan, 0);
+        // The last entry half written.
+        write(&dir.join("rec.merging.4000002"), &cut_short, ENTRY / 2);
+        merge(&log, &idx, 1000).unwrap();
+        let index = read_index(&idx);
+        assert_eq!((index.len() - INDEX_MAGIC.len()) / INDEX_ENTRY, 24);
+        for w in mine.iter().chain(&orphan).chain(&cut_short[..4]) {
+            assert!(same(&index_find(&index, w).unwrap(), &seal(&key, w)));
+        }
+        assert!(index_find(&index, &cut_short[4]).is_none());
+        let left: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        assert_eq!(left, vec![std::ffi::OsString::from("rec.idx")]);
+        // An orphan alone, with no log of this process.
+        let late: Vec<Words> = (30..33).map(ident).collect();
+        write(&dir.join("rec.merging.4000003"), &late, 0);
+        merge(&log, &idx, 1000).unwrap();
+        let index = read_index(&idx);
+        assert!(late.iter().all(|w| index_find(&index, w).is_some()));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// emptied) whose entries a binary search finds with their seals; past the cap, the identities
     /// of the oldest merges go; a merge that finds the lock taken leaves the log as it is.
     #[test]
