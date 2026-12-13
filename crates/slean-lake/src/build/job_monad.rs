@@ -540,12 +540,68 @@ pub fn mix_list(jobs: lean_types::List<Obj>, caption: LString) -> Obj {
         })
 }
 
+/// `jobs.foldl (fun s j => s.zipWith (sync := true) (f · i ·) j) s` (`i`: the job's index), as one
+/// job of an anonymous kind: it waits for `s` and every job in order, then folds `f` and the
+/// states' merges in one closure, where the accumulated value and state stay exclusive and grow in
+/// place (spec 031 FR21). Its result is the steps' (a failed job: an error at position 0, every
+/// state merged); only no intermediate job exists. Through one `zipWith` per job, a step whose job
+/// was unfinished ran as a task, whose result is resolved multi-threaded and so never exclusive:
+/// every later step copied the accumulator (Mathlib.lean's 7,000 imports).
+pub(crate) fn zip_fold(
+    s: Obj,
+    jobs: Vec<Obj>,
+    f: impl Fn(Obj, usize, Obj) -> Obj + Send + Sync + 'static,
+) -> Obj {
+    if jobs.is_empty() {
+        return s;
+    }
+    let first = take_task(s);
+    let tasks: Vec<lean_obj::Shared<Obj>> = jobs
+        .iter()
+        .map(|j| lean_obj::Shared::new(job_field(j, 0)))
+        .collect();
+    drop(jobs);
+    // One task finished once `s` and every job are, in order (a `sync` bind of a finished task
+    // is the next task itself).
+    let mut wait = first.clone();
+    for t in &tasks {
+        let t = t.clone();
+        let next = Closure::from_fn(1, move |_| t.get().clone());
+        wait = task_bind_core(wait, next.into_obj(), 0, 1, 0);
+    }
+    let first = lean_obj::Shared::new(first);
+    let fold = Closure::from_fn(1, move |_| {
+        let value = |t: &Obj| lean_obj::LTask::<Obj>::cast_ref(t).get().clone();
+        let (mut tag, mut acc, mut state) = take_result_parts(value(first.get()));
+        for (i, t) in tasks.iter().enumerate() {
+            let (ty, b, sb) = take_result_parts(value(t.get()));
+            if tag == 0 && ty == 0 {
+                acc = f(acc, i, b);
+            } else {
+                tag = 1;
+                acc = Nat::from_u64(0).into_obj();
+            }
+            state = merge(state, sb);
+        }
+        eresult(tag, acc, state)
+    });
+    job_of_task(task_map_core(fold.into_obj(), wait, 0, 1, 0), Obj::boxed(0))
+}
+
 /// `Lake.Job.mixArray jobs traceCaption`: `jobs.foldl (·.mix ·) (traceRoot () traceCaption)`.
 pub fn mix_array(jobs: &LArray<Obj>, caption: LString) -> Obj {
-    jobs.iter()
-        .fold(trace_root(Obj::boxed(0), caption), |acc, j| {
-            mix_core(acc, j)
-        })
+    let init = trace_root(Obj::boxed(0), caption);
+    if jobs.is_empty() {
+        return init;
+    }
+    let jobs: Vec<Obj> = jobs.iter().cloned().collect();
+    let j = zip_fold(init, jobs, |_, _, _| Obj::boxed(0));
+    // `mix`'s jobs are of the unit kind.
+    let mut j = j;
+    j.make_mut()
+        .expect("a Job")
+        .set(1, DATA_KIND_UNIT.get().clone());
+    j
 }
 
 /// `zipWith (sync := true) g acc job` of a collection step (anonymous kind).
@@ -577,10 +633,9 @@ pub fn collect_list(jobs: lean_types::List<Obj>, caption: LString) -> Obj {
 /// (traceRoot (Array.mkEmpty jobs.size) traceCaption)`.
 pub fn collect_array(jobs: &LArray<Obj>, caption: LString) -> Obj {
     let init = trace_root(LArray::<Obj>::new().into_obj(), caption);
-    jobs.iter().fold(init, |acc, j| {
-        collect_step(acc, j, |arr, a| {
-            LArray::<Obj>::from_obj(arr).push(a).into_obj()
-        })
+    let jobs: Vec<Obj> = jobs.iter().cloned().collect();
+    zip_fold(init, jobs, |arr, _, a| {
+        LArray::<Obj>::from_obj(arr).push(a).into_obj()
     })
 }
 
@@ -1470,4 +1525,78 @@ pub fn job_collect_vector(n: Nat, jobs: impl Value, caption: LString) -> Obj {
         job = zip_with(Obj::boxed(0), set, job, other, Nat::from_u64(0), true);
     }
     job
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn field(o: &Obj, i: usize) -> &Obj {
+        o.ctor().expect("a structure").field(i)
+    }
+
+    fn job(value: Obj, caption: &str) -> Obj {
+        let s = crate::build::job_basic::job_state(
+            LArray::<Obj>::new().into_obj(),
+            crate::build::trace::build_trace_nil(LString::new(caption)),
+            Nat::from_u64(0).into_obj(),
+            0,
+            false,
+            false,
+        );
+        job_of_task(
+            lean_obj::LTask::pure(eresult(0, value, s)).into_obj(),
+            Obj::boxed(0),
+        )
+    }
+
+    fn result(j: &Obj) -> Obj {
+        lean_obj::LTask::<Obj>::cast_ref(&job_field(j, 0))
+            .get()
+            .clone()
+    }
+
+    /// spec 031 FR21: `collectArray` folds its jobs in order in one job, its result the `zipWith`
+    /// steps': the values in order, the state the steps' merges (the trace mixes each job's trace
+    /// in order), and a failed job an error at position 0 with every state merged.
+    #[test]
+    fn collected_jobs_fold_in_order() {
+        let jobs: LArray<Obj> = LArray::from_vec(
+            (0..5)
+                .map(|i| job(Obj::boxed(i), &format!("j{i}")))
+                .collect(),
+        );
+        let r = result(&collect_array(&jobs, LString::new("all")));
+        let (tag, arr, state) = take_result_parts(r);
+        assert_eq!(tag, 0);
+        let arr = LArray::<Obj>::from_obj(arr);
+        let got: Vec<usize> = arr.iter().map(|o| o.unbox().unwrap()).collect();
+        assert_eq!(got, vec![0, 1, 2, 3, 4]);
+        let trace = field(&state, 1);
+        let inputs = LArray::<Obj>::cast_ref(field(&trace, 1));
+        let captions: Vec<String> = inputs
+            .iter()
+            .map(|t| LString::cast_ref(field(t, 0)).as_str().to_string())
+            .collect();
+        assert_eq!(captions, vec!["j0", "j1", "j2", "j3", "j4"]);
+        // A failed job: an error at position 0, every state still merged.
+        let s = crate::build::job_basic::job_state(
+            LArray::<Obj>::new().into_obj(),
+            crate::build::trace::build_trace_nil(LString::new("bad")),
+            Nat::from_u64(0).into_obj(),
+            0,
+            false,
+            false,
+        );
+        let bad = job_of_task(
+            lean_obj::LTask::pure(eresult(1, Nat::from_u64(0).into_obj(), s)).into_obj(),
+            Obj::boxed(0),
+        );
+        let jobs: LArray<Obj> =
+            LArray::from_vec(vec![job(Obj::boxed(7), "a"), bad, job(Obj::boxed(8), "b")]);
+        let (tag, _, state) = take_result_parts(result(&collect_array(&jobs, LString::new("all"))));
+        assert_eq!(tag, 1);
+        let trace = field(&state, 1);
+        assert_eq!(LArray::<Obj>::cast_ref(field(&trace, 1)).len(), 3);
+    }
 }

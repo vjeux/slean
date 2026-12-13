@@ -634,6 +634,21 @@ fn job_of(task: Obj) -> Obj {
     job_of_task(task)
 }
 
+/// The pending `s.zipWith (sync := true) (·.addImport nonModule imp ·) importJob` steps applied to
+/// `s` as one job ([`crate::build::job_monad::zip_fold`]: the import info grows in place, spec
+/// 031 FR21), `pending` emptied.
+fn flush_imports(s: Obj, pending: &mut Vec<(Obj, Obj)>, non_module: bool) -> Obj {
+    if pending.is_empty() {
+        return s;
+    }
+    let (imps, jobs): (Vec<Obj>, Vec<Obj>) = std::mem::take(pending).into_iter().unzip();
+    let imps: Vec<lean_obj::Shared<Obj>> = imps.into_iter().map(lean_obj::Shared::new).collect();
+    crate::build::job_monad::zip_fold(s, jobs, move |info, i, exp| {
+        let imp = lean_types::lean::setup::Import::cast_ref(imps[i].get()).clone();
+        crate::build::module_misc::add_import(info, non_module, imp, exp)
+    })
+}
+
 /// `fetchImportInfo fileName pkgName modName header allowNonModules`: the import information of
 /// a header, each import's export information added (`addImport`; several modules of that name
 /// must agree on their disambiguation hash, else Lake's error). A module importing itself
@@ -656,6 +671,7 @@ pub fn fetch_import_info(
     let non_module = hc.u8(0) == 0;
     let info = crate::build::module_misc::import_info_nil(mod_name.clone());
     let mut s = job_of(lean_obj::LTask::pure(eresult(0, info, default_state())).into_obj());
+    let mut pending: Vec<(Obj, Obj)> = Vec::new();
     let mut log = crate::util::elog::Log::of(log);
     let file = file_name.as_str().to_string();
     let ws = field(ctx, 1).clone();
@@ -667,6 +683,8 @@ pub fn fetch_import_info(
                 &format!("{file}: module imports itself"),
             );
             let st = default_state();
+            // `return .error`: the steps so far are dropped with `s`.
+            pending.clear();
             s = job_of(
                 lean_obj::LTask::pure(eresult(1, Nat::from_u64(0).into_obj(), st)).into_obj(),
             );
@@ -719,23 +737,11 @@ pub fn fetch_import_info(
                 let pos = Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize;
                 return log.finish(Err(crate::util::elog::Failed(pos)));
             }
-            let import_job = c.field(0).clone();
-            let f = Closure::from_fn(2, move |args| {
-                let imp = lean_types::lean::setup::Import::cast_ref(imp_s.get()).clone();
-                // The import info moved in (spec 031 FR21): exclusive, `addImport` grows it in place.
-                let [info, exp]: [Obj; 2] = args.try_into().expect("two arguments");
-                crate::build::module_misc::add_import(info, non_module, imp, exp)
-            })
-            .into_obj();
-            s = crate::build::job_monad::zip_with(
-                Obj::boxed(0),
-                f,
-                s,
-                import_job,
-                Nat::from_u64(0),
-                true,
-            );
+            // `s.zipWith (sync := true) (·.addImport nonModule imp ·) importJob`, one job for the
+            // run of such steps ([`flush_imports`]).
+            pending.push((imp.clone(), c.field(0).clone()));
         } else {
+            s = flush_imports(s, &mut pending, non_module);
             let mut jobs = Vec::with_capacity(n);
             for m in mods.iter() {
                 let r = module_fetch_export_info(
@@ -826,6 +832,7 @@ pub fn fetch_import_info(
             );
         }
     }
+    let s = flush_imports(s, &mut pending, non_module);
     log.finish(Ok(s))
 }
 
