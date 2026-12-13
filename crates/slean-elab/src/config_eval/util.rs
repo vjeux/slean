@@ -369,6 +369,14 @@ fn use_dep_types(
     Ok(plan)
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `withClassInstDeps className type extraDeps mkCmd`: v4.37's compiled original (its port is
+        /// held there).
+        fn with_class_inst_deps_v437(m: &mut CommandM<'_>, class_name0: Name, ty1: Expr, extra_deps2: Obj, mk_cmd3: Obj) -> core::result::Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_ConfigEval_withClassInstDeps"(class_name0, ty1, extra_deps2, mk_cmd3, m..2);
+    }
+}
+
 /// `withClassInstDeps className type extraDeps mkCmd`: elaborates `mkCmd type'` for every type
 /// of the derivation plan, one command at a time.
 pub fn with_class_inst_deps(
@@ -378,6 +386,12 @@ pub fn with_class_inst_deps(
     extra_deps: &Obj,
     mk_cmd: &Obj,
 ) -> R<()> {
+    // Held on v4.37 (it elaborates the generated commands under `withoutCheckDeprecated` there):
+    // Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        with_class_inst_deps_v437(m, class_name.clone(), ty.clone(), extra_deps.clone(), mk_cmd.clone())
+            .map(|_| ())
+    } else {{
     use lean_obj::closure::Closure;
     use lean_types::monad::TermFamily;
     let caps = vec![
@@ -453,6 +467,7 @@ pub fn with_class_inst_deps(
         })?;
     }
     Ok(())
+    }})
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
