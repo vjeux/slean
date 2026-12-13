@@ -2952,7 +2952,6 @@ pub fn structure_syntax_to_view(
     stx: Syntax,
 ) -> R<lean_types::lean::elab::structure::StructView> {
     use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
-    use lean_types::lean::elab::attributes::{Attribute, AttributeApi};
     use lean_types::lean::elab::decl_modifiers::{ExpandDeclIdResultApi, ModifiersApi};
     use lean_types::lean::elab::mutual_inductive::InductiveView;
     use lean_types::lean::elab::structure::StructView;
@@ -2972,7 +2971,7 @@ pub fn structure_syntax_to_view(
     let modifiers = if is_class {
         lean_calls::lean::elab::decl_modifiers::add_first_attr(
             modifiers,
-            Attribute::mk(
+            lean_types::compat::attribute_mk(
                 lean_types::lean::attributes::AttributeKind::Global,
                 CLASS_ATTR.get().clone(),
                 Syntax::missing(),
