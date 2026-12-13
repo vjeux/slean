@@ -708,7 +708,7 @@ pub fn mk_verso_ref_name_from(src: &Syntax, value: &LString, canonical: bool) ->
 
 /// `mkVersoLinkUrlFrom src value canonical`.
 pub fn mk_verso_link_url_from(src: &Syntax, value: &LString, canonical: bool) -> Syntax {
-    let v = dsyn::escape_verso_link_url(value);
+    let v = crate::safe::doc_syntax::entries::escape_verso_link_url(value);
     lit(
         dsyn::VERSO_LINK_URL_KIND.get().clone(),
         v,
@@ -718,7 +718,7 @@ pub fn mk_verso_link_url_from(src: &Syntax, value: &LString, canonical: bool) ->
 
 /// `mkVersoImageAltFrom src value canonical`.
 pub fn mk_verso_image_alt_from(src: &Syntax, value: &LString, canonical: bool) -> Syntax {
-    let v = dsyn::escape_verso_image_alt(value);
+    let v = crate::safe::doc_syntax::entries::escape_verso_image_alt(value);
     lit(
         dsyn::VERSO_IMAGE_ALT_KIND.get().clone(),
         v,

@@ -665,6 +665,12 @@ _private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addPart = sa
 _private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addBlocks = safe::doc_extension::rest::doc_context_add_blocks
 _private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addSnippet = safe::doc_extension::rest::doc_context_add_snippet
 Lean.VersoModuleDocs.assemble = safe::doc_extension::rest::assemble
+# runtime: the monad-generic docstring writers, forwarded to the originals until the all-Rust default link (perf-sat's post-flip list):
+Lean.throwIfHasDocString = safe::doc_extension::writers::throw_if_has_doc_string
+Lean.addDocStringCore = safe::doc_extension::writers::add_doc_string_core
+Lean.removeDocStringCore = safe::doc_extension::writers::remove_doc_string_core
+Lean.addDocStringCore' = safe::doc_extension::writers::add_doc_string_core_prime
+Lean.addInheritedDocString = safe::doc_extension::writers::add_inherited_doc_string
 
 # Linters (Extra, List, Builtin, EnvLinter, PersistentLintLog), Tactic/Term.Doc, ParserCompiler.getDeclFor?, the rest of PrettyPrinter and ConfigEval helpers (batch switched on after its landing gate):
 Lean.Parser.compileParserDescr = safe::extension::descr_entries::compile_parser_descr

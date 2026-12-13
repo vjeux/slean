@@ -2008,7 +2008,7 @@ pub fn code_boundary_spaces_to_ws(c: &ParserContext, s: ParserState) -> ParserSt
                 .unwrap_or_default()
         })
         .collect();
-    if !dsyn::verso_code_boundary_spaces(LString::new(&text)) {
+    if !crate::safe::doc_syntax::entries::verso_code_boundary_spaces(LString::new(&text)) {
         return s;
     }
     let original_line = |l: &Syntax| match l.view() {

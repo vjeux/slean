@@ -6,7 +6,6 @@
 
 use super::doc_formatter::{code_string, reindented, text_string, trailing_line_endings};
 use super::view::*;
-use lean_calls::lean::doc_string::syntax as dsyn;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Syntax, SyntaxView, TSyntax, TSyntaxApi};
 use lean_types::lean::doc_string::types::MathMode;
@@ -26,7 +25,7 @@ fn is_ws(c: char) -> bool {
 }
 
 fn verso_text(t: &TSyntax) -> String {
-    s(dsyn::get_verso_text(t))
+    s(crate::safe::doc_syntax::entries::get_verso_text(t))
 }
 
 fn stx_to_string(stx: &Syntax) -> String {
@@ -150,9 +149,11 @@ pub fn blank_inline(inl: &Syntax) -> bool {
     if linebreak_view_of(inl).is_some() {
         true
     } else if let Some(t) = text_view_of(inl) {
-        s(dsyn::get_verso_text_source(t.content()))
-            .chars()
-            .all(is_ws)
+        s(crate::safe::doc_syntax::entries::get_verso_text_source(
+            t.content(),
+        ))
+        .chars()
+        .all(is_ws)
     } else {
         false
     }
@@ -312,13 +313,17 @@ impl Printer {
         match t.view() {
             LinkTargetViewView::Ref { name, .. } => {
                 self.out("[");
-                self.out(&s(dsyn::get_verso_ref_name(name)));
+                self.out(&s(crate::safe::doc_syntax::entries::get_verso_ref_name(
+                    name,
+                )));
                 self.out("]");
             }
             LinkTargetViewView::Url { url, .. } => {
                 self.out("(");
-                let u = dsyn::get_verso_link_url(url);
-                self.out(&s(dsyn::escape_verso_link_url(&u)));
+                let u = crate::safe::doc_syntax::entries::get_verso_link_url(url);
+                self.out(&s(crate::safe::doc_syntax::entries::escape_verso_link_url(
+                    &u,
+                )));
                 self.out(")");
             }
         }
@@ -449,8 +454,10 @@ impl Printer {
             }
             InlineViewView::Image { view_ } => {
                 self.out("![");
-                let alt = dsyn::get_verso_image_alt(view_.alt());
-                self.out(&s(dsyn::escape_verso_image_alt(&alt)));
+                let alt = crate::safe::doc_syntax::entries::get_verso_image_alt(view_.alt());
+                self.out(&s(
+                    crate::safe::doc_syntax::entries::escape_verso_image_alt(&alt),
+                ));
                 self.out("]");
                 self.link_target(view_.target());
             }
@@ -472,12 +479,14 @@ impl Printer {
                     self.seq(&content, false, i);
                 }
             }
-            InlineViewView::Code { view_ } => {
-                self.out(&code_string(&s(dsyn::get_verso_code(view_.content()))))
-            }
+            InlineViewView::Code { view_ } => self.out(&code_string(&s(
+                crate::safe::doc_syntax::entries::get_verso_code(view_.content()),
+            ))),
             InlineViewView::Footnote { view_ } => {
                 self.out("[^");
-                self.out(&s(dsyn::get_verso_ref_name(view_.name())));
+                self.out(&s(crate::safe::doc_syntax::entries::get_verso_ref_name(
+                    view_.name(),
+                )));
                 self.out("]");
             }
             InlineViewView::Linebreak { .. } => self.out("\n"),
@@ -486,9 +495,9 @@ impl Printer {
                     MathMode::Inline => "$",
                     _ => "$$",
                 });
-                self.out(&code_string(&s(dsyn::get_verso_code(
-                    view_.code().content(),
-                ))));
+                self.out(&code_string(&s(
+                    crate::safe::doc_syntax::entries::get_verso_code(view_.code().content()),
+                )));
             }
         }
     }
@@ -554,7 +563,9 @@ impl Printer {
             }
             BlockViewView::Codeblock { view_ } => {
                 self.start_block(i);
-                let written = s(dsyn::get_verso_code_block(view_.content()));
+                let written = s(crate::safe::doc_syntax::entries::get_verso_code_block(
+                    view_.content(),
+                ));
                 let run = super::markdown::longest_backtick_run(&written) + 1;
                 let fence = "`".repeat(3.max(run));
                 self.out(&fence);
@@ -614,16 +625,22 @@ impl Printer {
             BlockViewView::LinkRef { view_ } => {
                 self.start_block(i);
                 self.out("[");
-                self.out(&s(dsyn::get_verso_ref_name(view_.name())));
+                self.out(&s(crate::safe::doc_syntax::entries::get_verso_ref_name(
+                    view_.name(),
+                )));
                 self.out("]:");
                 self.out(" ");
-                self.out(&s(dsyn::get_verso_link_ref_url(view_.url())));
+                self.out(&s(
+                    crate::safe::doc_syntax::entries::get_verso_link_ref_url(view_.url()),
+                ));
                 self.end_block();
             }
             BlockViewView::FootnoteRef { view_ } => {
                 self.start_block(i);
                 self.out("[^");
-                self.out(&s(dsyn::get_verso_ref_name(view_.name())));
+                self.out(&s(crate::safe::doc_syntax::entries::get_verso_ref_name(
+                    view_.name(),
+                )));
                 self.out("]:");
                 self.out(" ");
                 let content = arr(view_.content());

@@ -120,10 +120,10 @@ pub fn init_fn_3226070615_2() -> Result<(), lean_types::init::system::io_error::
 
 /// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.346849000._hygCtx._hyg.2`
 pub fn init_fn_346849000_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_builtin_parser_attribute(
+    crate::safe::extension::register_builtin_parser_attribute(
         name(&[P::S("builtin_term_parser")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("Category"), P::S("term")]),
-        lean_types::lean::parser::basic::LeadingIdentBehavior::Default as u8,
+        lean_types::lean::parser::basic::LeadingIdentBehavior::Default,
         name(&[
             P::S("_private"),
             P::S("Lean"),
@@ -148,7 +148,7 @@ pub fn init_fn_346849000_2() -> Result<(), lean_types::init::system::io_error::E
 
 /// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.2342493449._hygCtx._hyg.2`
 pub fn init_fn_2342493449_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_builtin_parser_attribute(
+    crate::safe::extension::register_builtin_parser_attribute(
         name(&[P::S("builtin_command_parser")]),
         name(&[
             P::S("Lean"),
@@ -156,7 +156,7 @@ pub fn init_fn_2342493449_2() -> Result<(), lean_types::init::system::io_error::
             P::S("Category"),
             P::S("command"),
         ]),
-        lean_types::lean::parser::basic::LeadingIdentBehavior::Default as u8,
+        lean_types::lean::parser::basic::LeadingIdentBehavior::Default,
         name(&[
             P::S("_private"),
             P::S("Lean"),

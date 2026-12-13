@@ -684,7 +684,7 @@ fn is_parser(env: &Env, n: &Name) -> Option<bool> {
     use lean_types::lean::expr::ExprView;
     let ci = lean_calls::lean::environment::environment_find_q_(env.clone(), n.clone(), false);
     let ci = ci.get()?;
-    let ty = lean_calls::lean::declaration::r_type(ci);
+    let ty = slean_data::vocab::declaration::ci_type(ci);
     match ty.view() {
         ExprView::Const { decl_name, .. } => {
             if *decl_name == b::name(&["Lean", "Parser", "Parser"])
@@ -1025,16 +1025,15 @@ pub fn mk_input_context(
     normalize: bool,
     end_pos: &PosRaw,
 ) -> InputContext {
-    use lean_calls::lean::data::position as pos;
     let text = file_map_of_string(input);
     let (text, end) = if normalize {
-        let end_pos2 = pos::to_position(text.clone(), end_pos);
+        let end_pos2 = slean_data::data::position::to_position(text.clone(), end_pos);
         let text = if text.source().as_str().contains("\r\n") {
-            pos::of_string(LString::new(&crlf_to_lf(text.source().as_str())))
+            slean_data::data::position::of_string(LString::new(&crlf_to_lf(text.source().as_str())))
         } else {
             text
         };
-        let end = pos::of_position(&text, end_pos2);
+        let end = slean_data::data::position::of_position(&text, end_pos2);
         (text, end)
     } else {
         (text, end_pos.clone())
@@ -2305,7 +2304,7 @@ pub fn declare_builtin_parser(
         declare_imports::name_to_expr(cat_name),
         declare_imports::name_to_expr(decl_name.clone()),
         c(decl_name.clone()),
-        lean_calls::lean::expr::mk_raw_nat_lit(prio),
+        slean_data::vocab::expr::mk_raw_nat_lit(prio),
     ]
     .into_iter()
     .fold(c(add_fn_name), Expr::app);
@@ -2383,7 +2382,7 @@ pub fn mk_parser_of_constant_unsafe(
     else {
         return Err(user_error(format!("Unknown constant `{}`", shown())));
     };
-    let ty = lean_calls::lean::declaration::r_type(&info);
+    let ty = slean_data::vocab::declaration::ci_type(&info);
     let head = match ty.view() {
         ExprView::Const { decl_name, .. } => decl_name.clone(),
         _ => Name::anonymous(),
@@ -2692,7 +2691,7 @@ fn builtin_parser_attribute_add(
         return slean_core::rt::monad_env::throw_error(m, msg);
     }
     let decl = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-    let ty = lean_calls::lean::declaration::r_type(&decl);
+    let ty = slean_data::vocab::declaration::ci_type(&decl);
     let kind_of = match ty.view() {
         ExprView::Const { decl_name: c, .. }
             if *c == b::name(&["Lean", "Parser", "TrailingParser"]) =>

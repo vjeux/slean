@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5dfe4e28913b18db
+//! ports.txt fingerprint: 534dc8f538408c5b
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -21,19 +21,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_DeclarationRange, runtime_initialize_Lean_DocString_Types, runtime_initialize_Lean_DocString_DeferredCheck, runtime_initialize_Init_Data_String_Extra, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_Length, runtime_initialize_Init_Omega, runtime_initialize_Lean_PrivateName] meta [];
     forward [
-        l_Lean_addDocStringCore(O, O, O, O, O, O, O) -> O; // Lean.addDocStringCore def (Erased, Object, Object, Object, @& TObject, TObject, Object) : TObject
-        l_Lean_addDocStringCore___boxed(O, O, O, O, O, O, O) -> O; // Lean.addDocStringCore (boxed)
-        l_Lean_addDocStringCore___redArg(O, O, O, O, O) -> O; // Lean.addDocStringCore._redArg def (Object, Object, Object, TObject, Object) : TObject
-        l_Lean_addDocStringCore_x27(O, O, O, O, O, O, O) -> O; // Lean.addDocStringCore' def (Erased, Object, Object, Object, @& TObject, TObject, TObject) : TObject
-        l_Lean_addDocStringCore_x27___boxed(O, O, O, O, O, O, O) -> O; // Lean.addDocStringCore' (boxed)
-        l_Lean_addDocStringCore_x27___redArg(O, O, O, O, O) -> O; // Lean.addDocStringCore'._redArg def (Object, Object, Object, TObject, TObject) : TObject
-        l_Lean_addInheritedDocString(O, O, O, O, O, O, O) -> O; // Lean.addInheritedDocString def (Erased, Object, Object, Object, TObject, TObject, TObject) : TObject
-        l_Lean_addInheritedDocString___redArg(O, O, O, O, O, O) -> O; // Lean.addInheritedDocString._redArg def (Object, Object, Object, TObject, TObject, TObject) : TObject
-        l_Lean_removeDocStringCore(O, O, O, O, O, O) -> O; // Lean.removeDocStringCore def (Erased, Object, Object, Object, @& TObject, TObject) : TObject
-        l_Lean_removeDocStringCore___boxed(O, O, O, O, O, O) -> O; // Lean.removeDocStringCore (boxed)
-        l_Lean_removeDocStringCore___redArg(O, O, O, O) -> O; // Lean.removeDocStringCore._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_throwIfHasDocString(O, O, O, O, O) -> O; // Lean.throwIfHasDocString def (Erased, Object, Object, Object, TObject) : TObject
-        l_Lean_throwIfHasDocString___redArg(O, O, O, O) -> O; // Lean.throwIfHasDocString._redArg def (Object, Object, Object, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_docStringExt, l_Lean_doc_verso, l_Lean_doc_verso_module, l_Lean_versoDocStringExt, l___private_Lean_DocString_Extension_0__Lean_inheritDocStringExt, l___private_Lean_DocString_Extension_0__Lean_builtinDocStrings, l___private_Lean_DocString_Extension_0__Lean_builtinVersoDocStrings, l___private_Lean_DocString_Extension_0__Lean_moduleDocExt, l___private_Lean_DocString_Extension_0__Lean_versoModuleDocExt];
@@ -248,6 +235,29 @@ lean_obj::export! {
     port "Lean.VersoModuleDocs.assemble" = crate::safe::doc_extension::rest::assemble {
         fn l_Lean_VersoModuleDocs_assemble(x0: &lean_types::lean::doc_string::extension::VersoModuleDocs) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::doc_string::extension::VersoDocString>;
         boxed l_Lean_VersoModuleDocs_assemble___boxed;
+    }
+    port "Lean.throwIfHasDocString" = crate::safe::doc_extension::writers::throw_if_has_doc_string {
+        fn l_Lean_throwIfHasDocString(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_throwIfHasDocString___redArg(x1, x2, x3, x4);
+    }
+    port "Lean.addDocStringCore" = crate::safe::doc_extension::writers::add_doc_string_core {
+        fn l_Lean_addDocStringCore(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: &lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x5: lean_types::init::prelude::Name, x6: lean_obj::LString) -> lean_obj::Obj;
+        boxed l_Lean_addDocStringCore___boxed;
+        red_arg l_Lean_addDocStringCore___redArg(x1, x2, x3, x5, x6);
+    }
+    port "Lean.removeDocStringCore" = crate::safe::doc_extension::writers::remove_doc_string_core {
+        fn l_Lean_removeDocStringCore(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: &lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x5: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        boxed l_Lean_removeDocStringCore___boxed;
+        red_arg l_Lean_removeDocStringCore___redArg(x1, x2, x3, x5);
+    }
+    port "Lean.addDocStringCore'" = crate::safe::doc_extension::writers::add_doc_string_core_prime {
+        fn l_Lean_addDocStringCore_x27(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: &lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x5: lean_types::init::prelude::Name, x6: lean_types::Option<lean_obj::LString>) -> lean_obj::Obj;
+        boxed l_Lean_addDocStringCore_x27___boxed;
+        red_arg l_Lean_addDocStringCore_x27___redArg(x1, x2, x3, x5, x6);
+    }
+    port "Lean.addInheritedDocString" = crate::safe::doc_extension::writers::add_inherited_doc_string {
+        fn l_Lean_addInheritedDocString(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x5: lean_types::init::prelude::Name, x6: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_addInheritedDocString___redArg(x1, x2, x3, x4, x5, x6);
     }
     port "Lean.addMainModuleDoc" = crate::safe::doc_extension::rest::add_main_module_doc {
         fn l_Lean_addMainModuleDoc(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::doc_string::extension::ModuleDoc) -> lean_types::lean::environment::LeanEnvironment;
