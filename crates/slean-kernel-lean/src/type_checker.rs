@@ -672,7 +672,7 @@ impl<'d> TypeChecker<'d> {
                 if is_prop_type && !self.is_prop(binding_domain(&r))? {
                     return Err(KernelError::invalid_proj(self.env(), &self.lctx, e));
                 }
-                let p = mk_proj(i_name, &Nat::from_u64(u64::from(i)), proj_expr(e));
+                let p = mk_proj(i_name, &Nat::from_u64(i as u64), proj_expr(e));
                 r = instantiate1(binding_body(&r), &p);
             } else {
                 r = binding_body(&r).clone();
