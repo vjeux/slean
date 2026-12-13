@@ -98,7 +98,8 @@ const T_LIT_STR: u8 = 18;
 const T_MDATA: u8 = 19;
 const T_PROJ: u8 = 20;
 
-const MAGIC: &[u8] = b"slean-fr6-v1\n";
+const MAGIC: &[u8] = b"slean-fr6-v2\n";
+const T_TRAILER: u8 = 0xff;
 
 /// What the encoding does not represent: free variables, metavariables, metadata holding
 /// syntax.
@@ -586,6 +587,112 @@ pub fn decode(bytes: &[u8]) -> Option<Expr> {
     d.objs.last().cloned().map(Expr::from_obj)
 }
 
+/// A declaration the proof's elaboration added that the proof names: an auxiliary theorem
+/// (`mkAuxTheorem`'s `_proof_i`, `abel`'s `_abel_i`, ...) or a reserved name it realized (an
+/// equation lemma).
+pub enum Aux {
+    Thm {
+        name: Name,
+        lparams: Vec<Name>,
+        ty: Expr,
+        val: Expr,
+    },
+    Realize(Name),
+}
+
+/// A cache entry: the auxiliary declarations (dependencies first) and the proof body.
+pub struct Entry {
+    pub aux: Vec<Aux>,
+    pub body: Expr,
+}
+
+/// `entry`'s encoding: the records, then the trailer naming the auxiliary declarations' parts
+/// and the body.
+pub fn encode_entry(entry: &Entry) -> Result<Vec<u8>, Unsupported> {
+    let mut enc = Enc::new();
+    let mut parts: Vec<(u8, Vec<u32>)> = Vec::new();
+    for a in &entry.aux {
+        match a {
+            Aux::Thm {
+                name,
+                lparams,
+                ty,
+                val,
+            } => {
+                let mut ids = vec![enc.name(name)];
+                ids.push(lparams.len() as u32);
+                for l in lparams {
+                    ids.push(enc.name(l));
+                }
+                ids.push(enc.expr(ty)?);
+                ids.push(enc.expr(val)?);
+                parts.push((0, ids));
+            }
+            Aux::Realize(n) => parts.push((1, vec![enc.name(n)])),
+        }
+    }
+    let body = enc.expr(&entry.body)?;
+    enc.out.push(T_TRAILER);
+    enc.var(parts.len() as u64);
+    for (kind, ids) in parts {
+        enc.var(kind as u64);
+        enc.var(ids.len() as u64);
+        for i in ids {
+            enc.var(i as u64);
+        }
+    }
+    enc.var(body as u64);
+    Ok(enc.out)
+}
+
+/// The entry `bytes` encodes.
+pub fn decode_entry(bytes: &[u8]) -> Option<Entry> {
+    let mut d = Dec {
+        b: bytes,
+        at: 0,
+        objs: Vec::new(),
+    };
+    while *bytes.get(d.at)? != T_TRAILER {
+        let o = d.record()?;
+        d.objs.push(o);
+    }
+    d.at += 1;
+    let n = d.var()? as usize;
+    let mut aux = Vec::with_capacity(n);
+    for _ in 0..n {
+        let kind = d.var()?;
+        let k = d.var()? as usize;
+        let mut ids = Vec::with_capacity(k);
+        for _ in 0..k {
+            ids.push(d.var()? as usize);
+        }
+        let get = |i: usize| d.objs.get(*ids.get(i)?).cloned();
+        match kind {
+            0 => {
+                let name = Name::from_obj(get(0)?);
+                let nl = *ids.get(1)?;
+                let mut lparams = Vec::with_capacity(nl);
+                for j in 0..nl {
+                    lparams.push(Name::from_obj(get(2 + j)?));
+                }
+                let ty = Expr::from_obj(get(2 + nl)?);
+                let val = Expr::from_obj(get(3 + nl)?);
+                aux.push(Aux::Thm {
+                    name,
+                    lparams,
+                    ty,
+                    val,
+                });
+            }
+            1 => aux.push(Aux::Realize(Name::from_obj(get(0)?))),
+            _ => return None,
+        }
+    }
+    let bi = d.var()? as usize;
+    let body = Expr::from_obj(d.objs.get(bi)?.clone());
+    Some(Entry { aux, body })
+}
+
 // -------------------------------------------------------------------------------------------------
 // Keys and the store.
 
@@ -690,17 +797,17 @@ pub fn key(ty: &Expr, stx: &Syntax) -> Option<Key> {
     Some(Key(*h.finalize().as_bytes()))
 }
 
-/// The cached body under `key`, abstracted over the theorem's telescope.
-pub fn lookup(dir: &Path, key: &Key) -> Option<Expr> {
+/// The cache entry under `key` (its body abstracted over the theorem's telescope).
+pub fn lookup(dir: &Path, key: &Key) -> Option<Entry> {
     let bytes = std::fs::read(key.path(dir)).ok()?;
     let body = bytes.strip_prefix(MAGIC)?;
-    decode(body)
+    decode_entry(body)
 }
 
-/// Writes `body` (abstracted over the telescope) under `key`; a failure leaves the cache as it
-/// was (the write goes to a temporary file renamed into place).
-pub fn store(dir: &Path, key: &Key, body: &Expr) -> bool {
-    let Ok(enc) = encode(body) else {
+/// Writes `entry` under `key`; a failure leaves the cache as it was (the write goes to a
+/// temporary file renamed into place).
+pub fn store(dir: &Path, key: &Key, entry: &Entry) -> bool {
+    let Ok(enc) = encode_entry(entry) else {
         return false;
     };
     let path = key.path(dir);
@@ -746,6 +853,9 @@ pub struct Probe {
     closed_ty: Expr,
     decl: Name,
     lparams: List<Name>,
+    // The environment before the body is elaborated: what its elaboration adds is what is not
+    // here.
+    env_before: lean_types::lean::environment::LeanEnvironment,
 }
 
 /// What `store` compares against: the messages and lifted `let rec`s before the elaboration.
@@ -811,12 +921,17 @@ pub fn probe(
         return None;
     }
     let key = key(&closed_ty, stx)?;
+    let env_before = {
+        use slean_core::rt::CoreOps as _;
+        m.inner_mut().inner_mut().env()
+    };
     Some(Probe {
         key,
         fvars,
         closed_ty,
         decl: decl.clone(),
         lparams: lparams.clone(),
+        env_before,
     })
 }
 
@@ -829,11 +944,55 @@ impl Probe {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         use slean_core::rt::CoreOps as _;
         let start = Instant::now();
-        let Some(body) = lookup(dir()?, &self.key) else {
+        let Some(entry) = lookup(dir()?, &self.key) else {
             log("miss", &self.decl, start.elapsed().as_micros());
             return None;
         };
         let decoded = start.elapsed().as_micros();
+        // The auxiliary declarations the proof names, as its elaboration added them: realized
+        // reserved names, and auxiliary theorems added (and so kernel-checked) as `mkAuxTheorem`
+        // adds them.
+        for a in &entry.aux {
+            let core = m.inner_mut().inner_mut();
+            let env = core.env();
+            match a {
+                Aux::Realize(n) => {
+                    if !slean_env::environment::contains(env, n.clone(), false)
+                        && slean_meta::reserved_name_action::execute_reserved_name_action(
+                            core,
+                            n.clone(),
+                        )
+                        .is_err()
+                    {
+                        log("miss-realize", &self.decl, start.elapsed().as_micros());
+                        return None;
+                    }
+                }
+                Aux::Thm {
+                    name,
+                    lparams,
+                    ty,
+                    val,
+                } => {
+                    if !slean_env::environment::contains(env, name.clone(), true) {
+                        let d = Declaration::thm_decl(TheoremVal::mk(
+                            ConstantVal::mk(
+                                name.clone(),
+                                List::from_vec(lparams.clone()),
+                                ty.clone(),
+                            ),
+                            val.clone(),
+                            List::from_vec(vec![name.clone()]),
+                        ));
+                        if slean_env::add_decl::add_decl(core, d, false).is_err() {
+                            log("miss-aux-add", &self.decl, start.elapsed().as_micros());
+                            return None;
+                        }
+                    }
+                }
+            }
+        }
+        let body = entry.body;
         if body.loose_bvar_range() as usize > self.fvars.len() {
             log("reject-shape", &self.decl, decoded);
             return None;
@@ -950,10 +1109,21 @@ impl Probe {
             log("skip-fvar", &self.decl, us);
             return;
         }
+        let env_after = {
+            use slean_core::rt::CoreOps as _;
+            m.inner_mut().inner_mut().env()
+        };
+        let aux = match collect_aux(&self.env_before, &env_after, val) {
+            Ok(aux) => aux,
+            Err(why) => {
+                log(why, &self.decl, us);
+                return;
+            }
+        };
         let Some(dir) = dir() else {
             return;
         };
-        if store(dir, &self.key, &body) {
+        if store(dir, &self.key, &Entry { aux, body }) {
             log("store", &self.decl, us);
         } else {
             log("skip-encode", &self.decl, us);
@@ -974,7 +1144,9 @@ fn missing_constants(
             ExprView::Const { decl_name, .. } => {
                 let s = name_string(decl_name);
                 if seen.insert(s.clone())
-                    && !slean_env::environment::contains(env.clone(), decl_name.clone(), false)
+                    && !slean_env::environment::contains(env.clone(), decl_name.clone(), true)
+                    && !(slean_env::resolve_name::is_reserved_name(env.clone(), decl_name.clone())
+                        && slean_env::environment::contains(env.clone(), decl_name.clone(), false))
                 {
                     out.push(s);
                 }
@@ -1032,4 +1204,115 @@ fn exception_summary(e: &lean_types::lean::environment::Exception) -> String {
         V::Interrupted => "interrupted".into(),
         _ => "other".into(),
     }
+}
+
+/// The constants `e` names, each once, in the order met.
+fn constants_of(e: &Expr, out: &mut Vec<Name>, seen: &mut std::collections::HashSet<String>) {
+    let mut stack = vec![e.clone()];
+    let mut visited: FxHashMap<usize, ()> = FxHashMap::default();
+    let mut keep: Vec<Expr> = Vec::new();
+    while let Some(e) = stack.pop() {
+        if visited.insert(e.obj().addr(), ()).is_some() {
+            continue;
+        }
+        keep.push(e.clone());
+        match e.view() {
+            ExprView::Const { decl_name, .. } => {
+                if seen.insert(name_string(decl_name)) {
+                    out.push(decl_name.clone());
+                }
+            }
+            ExprView::App { r#fn, arg } => {
+                stack.push(r#fn.clone());
+                stack.push(arg.clone());
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                stack.push(binder_type.clone());
+                stack.push(body.clone());
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                stack.push(r#type.clone());
+                stack.push(value.clone());
+                stack.push(body.clone());
+            }
+            ExprView::Mdata { expr, .. } => stack.push(expr.clone()),
+            ExprView::Proj { r#struct, .. } => stack.push(r#struct.clone()),
+            _ => {}
+        }
+    }
+}
+
+/// The declarations the elaboration of `val` added (in `after`, not in `before`) that it names,
+/// dependencies first: reserved names it realized, and auxiliary theorems (their own auxiliary
+/// declarations before them). Another kind of added declaration (an auxiliary definition, a
+/// matcher) is not stored.
+fn collect_aux(
+    before: &lean_types::lean::environment::LeanEnvironment,
+    after: &lean_types::lean::environment::LeanEnvironment,
+    val: &Expr,
+) -> Result<Vec<Aux>, &'static str> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::declaration::{
+        ConstantInfoView, ConstantValApi as _, TheoremValApi as _,
+    };
+    fn go(
+        before: &lean_types::lean::environment::LeanEnvironment,
+        after: &lean_types::lean::environment::LeanEnvironment,
+        e: &Expr,
+        seen: &mut std::collections::HashSet<String>,
+        out: &mut Vec<Aux>,
+        depth: usize,
+    ) -> Result<(), &'static str> {
+        if depth > 64 {
+            return Err("skip-aux-depth");
+        }
+        let mut names = Vec::new();
+        let mut local_seen = std::collections::HashSet::new();
+        constants_of(e, &mut names, &mut local_seen);
+        for n in names {
+            if slean_env::environment::contains(before.clone(), n.clone(), true) {
+                continue;
+            }
+            if !seen.insert(name_string(&n)) {
+                continue;
+            }
+            if slean_env::resolve_name::is_reserved_name(after.clone(), n.clone()) {
+                out.push(Aux::Realize(n));
+                continue;
+            }
+            let info = slean_env::environment::find_q(after.clone(), n.clone(), true);
+            let Some(info) = info.get() else {
+                return Err("skip-aux-unknown");
+            };
+            match info.view() {
+                ConstantInfoView::ThmInfo { val } => {
+                    let cv = val.to_constant_val();
+                    go(before, after, cv.r#type(), seen, out, depth + 1)?;
+                    go(before, after, val.value(), seen, out, depth + 1)?;
+                    out.push(Aux::Thm {
+                        name: n.clone(),
+                        lparams: cv.level_params().iter().cloned().collect(),
+                        ty: cv.r#type().clone(),
+                        val: val.value().clone(),
+                    });
+                }
+                _ => return Err("skip-aux-kind"),
+            }
+        }
+        Ok(())
+    }
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    go(before, after, val, &mut seen, &mut out, 0)?;
+    Ok(out)
 }
