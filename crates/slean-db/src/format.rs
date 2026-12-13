@@ -498,6 +498,94 @@ pub mod codec {
     /// The term store's compact form (`slean_term::Frozen::to_compact`) in one zstd frame: `TERMS`
     /// only. A database with it is a compact database (spec 018 FR11), unpacked before use.
     pub const COMPACT_TERMS: u32 = 2;
+    /// Brotli (the `brotli` crate, quality 11, window 2^24) in independent chunks of at most
+    /// [`super::BROTLI_CHUNK`] bytes, encoded and decoded in parallel: `raw length: u64 | chunk
+    /// size: u32 | chunk count: u32 | each chunk's stored length: u32 | the chunks`. The value
+    /// store's lens, bodies and module table (spec 018 FR10), which it stores ~3.5x smaller than
+    /// ruzstd's only encoder.
+    pub const BROTLI: u32 = 3;
+}
+
+/// The most bytes one [`codec::BROTLI`] chunk holds.
+pub const BROTLI_CHUNK: usize = 8 << 20;
+
+/// [`codec::BROTLI`]'s encoding: chunks compressed in parallel at quality 11.
+fn brotli_encode(raw: &[u8]) -> Vec<u8> {
+    brotli_encode_in(raw, BROTLI_CHUNK)
+}
+
+fn brotli_encode_in(raw: &[u8], chunk: usize) -> Vec<u8> {
+    use rayon::prelude::*;
+    use std::io::Write;
+    let chunks: Vec<&[u8]> = raw.chunks(chunk).collect();
+    let coded: Vec<Vec<u8>> = chunks
+        .par_iter()
+        .map(|c| {
+            let mut out = Vec::with_capacity(c.len() / 4);
+            {
+                let mut w = brotli::CompressorWriter::new(&mut out, 1 << 16, 11, 24);
+                w.write_all(c).expect("writing to a Vec");
+            }
+            out
+        })
+        .collect();
+    let mut out =
+        Vec::with_capacity(16 + 4 * coded.len() + coded.iter().map(Vec::len).sum::<usize>());
+    out.extend_from_slice(&(raw.len() as u64).to_le_bytes());
+    out.extend_from_slice(&(chunk as u32).to_le_bytes());
+    out.extend_from_slice(&(coded.len() as u32).to_le_bytes());
+    for c in &coded {
+        out.extend_from_slice(&(c.len() as u32).to_le_bytes());
+    }
+    for c in &coded {
+        out.extend_from_slice(c);
+    }
+    out
+}
+
+/// [`codec::BROTLI`]'s decoding, chunks in parallel straight into the mapping.
+fn brotli_decode(stored: &[u8]) -> std::result::Result<Decoded, String> {
+    use rayon::prelude::*;
+    use std::io::Read;
+    let word = |at: usize, n: usize| -> std::result::Result<u64, String> {
+        let b = stored.get(at..at + n).ok_or("shorter than its header")?;
+        let mut x = [0u8; 8];
+        x[..n].copy_from_slice(b);
+        Ok(u64::from_le_bytes(x))
+    };
+    let len = usize::try_from(word(0, 8)?).map_err(|e| e.to_string())?;
+    let chunk = word(8, 4)? as usize;
+    let count = word(12, 4)? as usize;
+    if chunk == 0 || count != len.div_ceil(chunk) {
+        return Err(format!("{count} chunks of {chunk} bytes for {len} bytes"));
+    }
+    let mut at = 16 + 4 * count;
+    let mut parts = Vec::with_capacity(count);
+    for i in 0..count {
+        let n = word(16 + 4 * i, 4)? as usize;
+        parts.push(stored.get(at..at + n).ok_or("a chunk past the section")?);
+        at += n;
+    }
+    if at != stored.len() {
+        return Err("bytes after its last chunk".into());
+    }
+    if len == 0 {
+        return Decoded::new(&[]).map_err(|e| e.to_string());
+    }
+    let mut m = memmap2::MmapMut::map_anon(len).map_err(|e| e.to_string())?;
+    m[..]
+        .par_chunks_mut(chunk)
+        .zip(parts.par_iter())
+        .try_for_each(|(dst, src)| -> std::result::Result<(), String> {
+            let mut d = brotli::Decompressor::new(*src, 1 << 16);
+            d.read_exact(dst).map_err(|e| e.to_string())?;
+            if d.read(&mut [0u8; 1]).map_err(|e| e.to_string())? != 0 {
+                return Err("a chunk longer than its share".into());
+            }
+            Ok(())
+        })?;
+    let map = m.make_read_only().map_err(|e| e.to_string())?;
+    Ok(Decoded { map, len })
 }
 
 /// A decoded section: its bytes in a page-aligned anonymous mapping, so that its records (`u128`
@@ -532,6 +620,7 @@ pub fn encode_section(codec: u32, raw: &[u8]) -> Vec<u8> {
         codec::ZSTD => {
             ruzstd::encoding::compress_to_vec(raw, ruzstd::encoding::CompressionLevel::Fastest)
         }
+        codec::BROTLI => brotli_encode(raw),
         _ => raw.to_vec(),
     }
 }
@@ -562,6 +651,7 @@ pub fn decode_section(id: u32, codec: u32, stored: &[u8]) -> Result<Decoded> {
             dec.read_to_end(&mut out).map_err(|e| corrupt(&e))?;
             Decoded::new(&out)
         }
+        codec::BROTLI => brotli_decode(stored).map_err(|e| corrupt(&e)),
         codec::RAW => Err(corrupt(&"raw sections are read in place")),
         _ => Err(corrupt(&format!("unknown codec {codec}"))),
     }
@@ -570,6 +660,36 @@ pub fn decode_section(id: u32, codec: u32, stored: &[u8]) -> Result<Decoded> {
 #[cfg(test)]
 mod codec_tests {
     use super::*;
+
+    /// spec 018 FR10: a brotli section decodes to its bytes across its chunks (the last one short),
+    /// an empty one too, and a truncated or padded one is refused.
+    #[test]
+    fn brotli_sections_round_trip_in_chunks() {
+        let raw: Vec<u8> = (0..10_000u32)
+            .flat_map(|i| (i % 251).to_le_bytes())
+            .collect();
+        let stored = brotli_encode_in(&raw, 4096);
+        assert!(stored.len() < raw.len() / 4, "{} bytes", stored.len());
+        let d = decode_section(72, codec::BROTLI, &stored).unwrap();
+        assert_eq!(d.as_bytes(), &raw[..]);
+        let empty = brotli_encode_in(&[], 4096);
+        assert!(
+            decode_section(72, codec::BROTLI, &empty)
+                .unwrap()
+                .as_bytes()
+                .is_empty()
+        );
+        assert!(decode_section(72, codec::BROTLI, &stored[..stored.len() - 1]).is_err());
+        let mut padded = stored.clone();
+        padded.push(0);
+        assert!(decode_section(72, codec::BROTLI, &padded).is_err());
+        let mut wrong = stored.clone();
+        wrong[8..12].fill(0);
+        assert!(
+            decode_section(72, codec::BROTLI, &wrong).is_err(),
+            "a zero chunk size"
+        );
+    }
 
     /// spec 018 FR10: a zstd section decodes to its bytes, 16-byte aligned, and an unknown codec
     /// is refused.

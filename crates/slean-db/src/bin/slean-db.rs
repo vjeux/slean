@@ -1294,9 +1294,9 @@ fn cmd_store(args: &[String]) -> slean_db::Result<()> {
     // base's closure (its module table's modules, in order), then the roots' closure.
     let base = match opt(args, "--base=") {
         None => None,
+        // A database or a store file (`values::to_file`): either holds the base's value store.
         Some(p) => {
-            let db = Db::open(Path::new(&p))?;
-            let b = slean_db::values::of_db(&db)?
+            let b = slean_db::values::of_path(Path::new(&p))?
                 .ok_or_else(|| slean_db::Error::Unsupported(format!("{p}: no value store")))?;
             Some(b)
         }

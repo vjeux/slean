@@ -56,6 +56,12 @@ pub fn pack(db: &Db) -> Result<Vec<u8>> {
             ));
         } else if KEPT_RAW.contains(id) {
             out.push((*id, codec::RAW, raw.to_vec()));
+        } else if crate::values::BROTLI_SECTIONS.contains(id) {
+            out.push((
+                *id,
+                codec::BROTLI,
+                format::encode_section(codec::BROTLI, raw),
+            ));
         } else {
             out.push((*id, codec::ZSTD, format::encode_section(codec::ZSTD, raw)));
         }

@@ -2056,6 +2056,15 @@ fn table_of_file(b: &[u8]) -> Result<Option<([u8; 16], Encoded)>> {
 /// store ships in: a toolchain's, which only hydrates, or a delta store), under the Lean version and
 /// githash of its first module's files; its columns compressed but the references (range-coded
 /// already).
+/// The value store's sections stored under [`crate::format::codec::BROTLI`] by [`to_file`] and
+/// `compact::pack` (spec 018 FR10): its lens, bodies and module table, which brotli at quality 11
+/// stores 3.5–4x smaller than ruzstd's only encoder (Mathlib, Dec 13).
+pub const BROTLI_SECTIONS: [u32; 3] = [
+    crate::format::sec::VALUES_LENS,
+    crate::format::sec::VALUES_BODIES,
+    crate::format::sec::VALUES_MODULES,
+];
+
 pub fn to_file(enc: Encoded) -> Result<Vec<u8>> {
     use crate::format::{codec, sec};
     let (_, modules) = module_table(&enc)?;
@@ -2071,6 +2080,12 @@ pub fn to_file(enc: Encoded) -> Result<Vec<u8>> {
         .map(|(id, b)| {
             if id == sec::VALUES_REFS || id == sec::VALUES_BASE {
                 (id, codec::RAW, b)
+            } else if BROTLI_SECTIONS.contains(&id) {
+                (
+                    id,
+                    codec::BROTLI,
+                    crate::format::encode_section(codec::BROTLI, &b),
+                )
             } else {
                 (
                     id,

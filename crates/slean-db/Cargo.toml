@@ -16,3 +16,5 @@ rustc-hash = "2"
 num-bigint = "0.5"
 # Compressed proof blocks (spec 018 FR8), pure Rust.
 ruzstd = "0.9"
+# spec 018 FR10: the value store's columns (codec 3), pure Rust.
+brotli = "8"

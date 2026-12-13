@@ -123,7 +123,7 @@ fn a_database_hydrates_its_module_files() {
     let db = Db::from_vec(built.main).unwrap();
     let enc = slean_db::values::of_db(&db).unwrap().unwrap();
     // spec 018 FR11: packed, the value store's sections come back the same, the references
-    // stored raw (range-coded already) and the other columns compressed.
+    // stored raw (range-coded already) and the other columns under brotli (spec 018 FR10).
     {
         use slean_db::format::{codec, sec};
         let c = slean_db::compact::pack(&db).unwrap();
@@ -136,7 +136,9 @@ fn a_database_hydrates_its_module_files() {
                 .expect("a section")]
         };
         assert_eq!(codec_of(sec::VALUES_REFS), codec::RAW);
-        assert_eq!(codec_of(sec::VALUES_BODIES), codec::ZSTD);
+        for id in [sec::VALUES_BODIES, sec::VALUES_LENS, sec::VALUES_MODULES] {
+            assert_eq!(codec_of(id), codec::BROTLI, "section {id}");
+        }
         let unpacked = Db::from_vec(c).unwrap();
         for id in [
             sec::VALUES_MODULES,
