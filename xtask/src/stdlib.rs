@@ -125,6 +125,9 @@ pub const USAGE: &str =
       --pgo builds the release and benchmark toolchain (the nightly's; ~10% fewer cycles than
       --lto), with the port switches compiled out (SLEAN_RUST and SLEAN_RUST_CHECK ignored);
       --lto is the quick build for A/B loops and keeps them.
+      The thin-LTO builds have no debug info (the `release` profile); --debuginfo (with --lto
+      or --pgo) builds them with line tables (`release-debug`, for perf annotate or a symbolized
+      backtrace), as are the --memcheck and --asan builds.
 ";
 
 struct Unit {
@@ -203,7 +206,15 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     args.check(
         &[
             &flags[..],
-            &["coverage", "memcheck", "asan", "lto", "pgo-generate", "pgo"],
+            &[
+                "coverage",
+                "memcheck",
+                "asan",
+                "lto",
+                "pgo-generate",
+                "pgo",
+                "debuginfo",
+            ],
         ]
         .concat(),
     )?;
@@ -273,14 +284,16 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         "target"
     });
-    // The profile (spec 004 FR18, DEC-3): `gate` (no LTO, relinks in seconds) for the gates and the
-    // lander; `release` (thin LTO) with --lto, and for the debug, coverage and PGO variants, whose
-    // numbers and baselines come from it.
-    let profile: &str = if args.has("lto") || coverage || memcheck || asan || pgo != Pgo::Off {
-        "release"
-    } else {
-        "gate"
-    };
+    // The profile (spec 004 FR18, DEC-3, DEC-5): `gate` (no LTO, relinks in seconds) for the gates
+    // and the lander; `release` (thin LTO, no debug info) with --lto, and for the coverage and PGO
+    // variants, whose numbers and baselines come from it; `release-debug` (`release` with line
+    // tables) with --debuginfo, and for memcheck and asan, whose reports name source lines.
+    let profile = toolchain_profile(
+        args.has("lto") || pgo != Pgo::Off,
+        coverage,
+        memcheck || asan,
+        args.has("debuginfo"),
+    )?;
     // The binaries' own codegen flags (spec 004 FR21, FR22), under an explicit target so that
     // they stay off build scripts and procedural macros.
     let codegen = binary_rustflags(profile, coverage || memcheck || asan, &pgo);
@@ -882,13 +895,35 @@ fn pgo_mode(args: &Args) -> Result<Pgo, String> {
 /// Under the PIE default, rustc's x86-64 Linux target calls every function it cannot prove local
 /// (one of another codegen unit) through the GOT, with relocations the linker cannot relax; the
 /// static relocation model makes those calls, and accesses to statics, direct.
+/// The cargo profile of a toolchain build (spec 004 FR18, FR25, DEC-3, DEC-5): `gate` by default;
+/// `release` (thin LTO, no debug info) for the thin-LTO builds (`release`: --lto or PGO) and
+/// coverage; `release-debug` (`release` with line tables) for them with --debuginfo, and for the
+/// memcheck and asan builds (`checked`), whose reports name source lines.
+fn toolchain_profile(
+    release: bool,
+    coverage: bool,
+    checked: bool,
+    debuginfo: bool,
+) -> Result<&'static str, String> {
+    if debuginfo && !release {
+        return Err("--debuginfo is for the thin-LTO builds (--lto, --pgo)".into());
+    }
+    Ok(if checked || debuginfo {
+        "release-debug"
+    } else if release || coverage {
+        "release"
+    } else {
+        "gate"
+    })
+}
+
 /// Whether thin-LTO builds compile non-PIC (spec 004 FR22): the GOT detour it removes is x86-64's.
 const STATIC_RELOCATION: bool = cfg!(all(target_os = "linux", target_arch = "x86_64"));
 
 fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo) -> Vec<String> {
     let mut flags = Vec::new();
     // (x86-64 Linux only: an Apple Silicon executable must be position-independent, spec 035 FR7.)
-    if profile == "release" && !instrumented && STATIC_RELOCATION {
+    if profile.starts_with("release") && !instrumented && STATIC_RELOCATION {
         flags.push("-Crelocation-model=static".to_string());
     }
     match pgo {
@@ -2258,6 +2293,39 @@ mod tests {
         assert_eq!(super::gate_add_unresolved(&link, dup).unwrap(), 1);
         assert_eq!(list(&dir), ["l_bar"]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 004 FR25: the thin-LTO builds carry no debug info unless --debuginfo asks for line
+    /// tables; the memcheck and asan builds keep them; `--debuginfo` alone is refused; and the
+    /// workspace's `release` profile sets no `debug`, while `release-debug` inherits it with
+    /// line tables.
+    #[test]
+    fn release_builds_have_no_debug_info_unless_asked() {
+        use super::toolchain_profile as p;
+        assert_eq!(p(false, false, false, false), Ok("gate"));
+        assert_eq!(p(true, false, false, false), Ok("release"));
+        assert_eq!(p(false, true, false, false), Ok("release"));
+        assert_eq!(p(true, false, false, true), Ok("release-debug"));
+        assert_eq!(p(true, false, true, false), Ok("release-debug"));
+        assert_eq!(p(false, false, true, false), Ok("release-debug"));
+        assert!(p(false, false, false, true).is_err());
+        let toml = std::fs::read_to_string(crate::util::repo_root().join("Cargo.toml")).unwrap();
+        let section = |name: &str| -> String {
+            let start = toml
+                .find(&format!("[profile.{name}]\n"))
+                .unwrap_or_else(|| panic!("Cargo.toml has [profile.{name}]"));
+            let body = &toml[start..];
+            let end = body[1..].find("\n[").map_or(body.len(), |i| i + 1);
+            body[..end].to_string()
+        };
+        let release = section("release");
+        assert!(
+            !release.lines().any(|l| l.trim_start().starts_with("debug")),
+            "[profile.release] sets no debug info: {release}"
+        );
+        let release_debug = section("release-debug");
+        assert!(release_debug.contains("inherits = \"release\""));
+        assert!(release_debug.contains("debug = 1"));
     }
 
     /// spec 035 FR7: the link arguments of Linux's linkers, and the same link for ld64 on macOS: one

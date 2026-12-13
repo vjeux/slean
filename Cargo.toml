@@ -8,10 +8,19 @@ edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/vjeux/slean"
 
+# The measured toolchain (`cargo xtask slean --lto`, the PGO and coverage builds; spec 004 FR25):
+# thin LTO and no debug info. Line tables made bin/lean 3.75 GB and bin/lake 3.96 GB, and a cold
+# `--lto` build took 54 min at a 46 GB peak (Dec 12); the builds that want them take
+# `release-debug`.
 [profile.release]
-debug = 1
 lto = "thin"
 codegen-units = 16
+
+# `release` with line tables, for reports that name source lines: `cargo xtask slean --lto
+# --debuginfo` (or `--pgo --debuginfo`), and the memcheck and asan builds.
+[profile.release-debug]
+inherits = "release"
+debug = 1
 
 # `cargo build`/`cargo test` (spec 004 FR18, vjeux Dec 11: "Please fix everything"): debug
 # assertions on, no debug info. Debug info made each debug binary 4.6 GB and target/debug 550 GB.
