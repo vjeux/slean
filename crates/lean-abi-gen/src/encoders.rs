@@ -133,6 +133,11 @@ impl TypeDb {
         };
         for ty in DECODE_CONFIGS {
             let lean = format!("Lake.{ty}.decodeToml");
+            // A configuration type the version has no decoder for (v4.37 dropped
+            // `CacheServiceConfig` from `gen_toml_decoders%`).
+            if g.env.decl(&IrName::parse_escaped(&lean))?.is_none() {
+                continue;
+            }
             let rust = format!("{}_decode_toml", snake(ty));
             let code = g
                 .decoder(&lean, &rust)
