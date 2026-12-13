@@ -1138,6 +1138,14 @@ fn transient(is_slean: bool, r: &ScriptRun) -> bool {
         && r.usage.user_s < 0.5
 }
 
+/// spec 040 FR48: whether a cached script run is served again: not a transient slean failure,
+/// and on the slean side not a failed test at all (a failure of one run, another run's
+/// interference or a loaded box, would otherwise be served again for the same binary; runtime
+/// and compiler-ir, Dec 13). A slean failure that is real fails again when run anew.
+fn reusable(is_slean: bool, r: &ScriptRun) -> bool {
+    !transient(is_slean, r) && !(is_slean && r.exit != Exit::Code(0))
+}
+
 fn run_script(
     ctx: &Ctx,
     side: &ScriptSide,
@@ -1170,7 +1178,7 @@ fn run_script_once(
     let cached = !(side.is_slean && ctx.coverage.is_some());
     if cached
         && let Some(r) = ctx.cache.get::<ScriptRun>(ns, &key)
-        && !transient(side.is_slean, &r)
+        && reusable(side.is_slean, &r)
     {
         return Ok(r);
     }
@@ -1838,6 +1846,18 @@ pub fn cmd_step_spec(t: &CmdTask, s: &Step, bin: &Path, dir: &Path) -> Result<Sp
 }
 
 fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result<CmdRun, String> {
+    run_cmd_side_with(ctx, item, t, slean_side, false).map(|(r, _)| r)
+}
+
+/// [`run_cmd_side`], with `fresh` skipping a cached result; also whether the result came from the
+/// cache.
+fn run_cmd_side_with(
+    ctx: &Ctx,
+    item: &Item,
+    t: &CmdTask,
+    slean_side: bool,
+    fresh: bool,
+) -> Result<(CmdRun, bool), String> {
     let (bin, side_id) = cmd_side(ctx, slean_side)?;
     let mut k = harness_key("cmd", CMD_KEY_VERSION, side_id);
     k.u64(if slean_side {
@@ -1872,8 +1892,11 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
     };
     // A coverage run must run slean: its results are not cached.
     let cached = !(slean_side && ctx.coverage.is_some());
-    if cached && let Some(r) = ctx.cache.get::<CmdRun>(ns, &key) {
-        return Ok(r);
+    if cached
+        && !fresh
+        && let Some(r) = ctx.cache.get::<CmdRun>(ns, &key)
+    {
+        return Ok((r, true));
     }
     let dir = cmd_dir(ctx, item, t, slean_side)?;
     let trace = ctx
@@ -1967,7 +1990,7 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
     if run.exit != Exit::Timeout && cached {
         ctx.cache.put(ns, &key, &run)?;
     }
-    Ok(run)
+    Ok((run, false))
 }
 
 fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> {
@@ -2008,7 +2031,20 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
     if ctx.slean.is_none() {
         return Ok(res);
     }
-    let s = run_cmd_side(ctx, item, t, true)?;
+    let same = |s: &CmdRun| {
+        s.setup_error.is_none()
+            && r.setup_error.is_none()
+            && s.exit == r.exit
+            && crate::normalize::same_output(&s.output, &r.output)
+    };
+    let (mut s, from_cache) = run_cmd_side_with(ctx, item, t, true, false)?;
+    // spec 040 FR48: a cached slean result that differs from the reference is run again before
+    // it fails the item, so a failure of one run (another run's interference, a loaded box)
+    // isn't served again for the same binary (runtime and compiler-ir, Dec 13: two slean-tests
+    // kept failing from a cached 02:57 result while every fresh run passed).
+    if from_cache && !same(&s) {
+        s = run_cmd_side_with(ctx, item, t, true, true)?.0;
+    }
     res.slean_usage = Some(s.usage);
     let declined = decline_marker(&s.output);
     res.status = if s.exit == Exit::Timeout {
@@ -2342,6 +2378,34 @@ mod tests {
         assert!(!transient(true, &run(Exit::Code(1), Some(""), 3.0)));
         assert!(!transient(true, &run(Exit::Code(0), Some(""), 0.099)));
         assert!(!transient(true, &run(Exit::Timeout, Some(""), 0.099)));
+    }
+
+    /// spec 040 FR48: a cached slean run that failed its test is run anew, a passing one and any
+    /// reference run are served from the cache (positive control).
+    #[test]
+    fn failed_slean_runs_are_never_served_from_the_cache() {
+        let run = |exit| ScriptRun {
+            exit,
+            usage: Usage {
+                wall_s: 4.9,
+                user_s: 3.0,
+                sys_s: 0.0,
+                max_rss_kb: 0,
+                major_faults: 0,
+                instructions: None,
+                cycles: None,
+                load1: None,
+            },
+            produced: Some("out".to_string()),
+            log: String::new(),
+            exercised: true,
+            declined: None,
+            artifacts: BTreeMap::new(),
+        };
+        assert!(reusable(true, &run(Exit::Code(0))));
+        assert!(!reusable(true, &run(Exit::Code(1))));
+        assert!(reusable(false, &run(Exit::Code(1))));
+        assert!(reusable(false, &run(Exit::Code(0))));
     }
 
     /// spec 040 FR34: a crashed slean run (a signal, a child killed by one, a crash message) is a
