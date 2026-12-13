@@ -141,8 +141,17 @@ fn pre_def_bang(pre_defs: &[PreDefinition], i: usize) -> PreDefinition {
     }
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `elimMutualRecursion preDefs fixedParamPerms xs recArgInfos` (private): v4.37's compiled
+        /// original (its port is held there).
+        fn elim_mutual_recursion_v437(m: &mut MetaM<'_>, pre_defs0: LArray<PreDefinition>, fixed_param_perms1: FixedParamPerms, xs2: LArray<Expr>, rec_arg_infos3: LArray<RecArgInfo>) -> core::result::Result<LArray<PreDefinition>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_Structural_Main_0__Lean_Elab_Structural_elimMutualRecursion"(pre_defs0, fixed_param_perms1, xs2, rec_arg_infos3, m..4);
+    }
+}
+
 /// `elimMutualRecursion preDefs fixedParamPerms xs recArgInfos`: the functions' new, non
 /// recursive values.
+#[allow(unreachable_code)]
 pub fn elim_mutual_recursion(
     m: &mut MetaM<'_>,
     pre_defs: &[PreDefinition],
@@ -150,6 +159,18 @@ pub fn elim_mutual_recursion(
     xs: &[Expr],
     rec_arg_infos: &[RecArgInfo],
 ) -> Res<Vec<PreDefinition>> {
+    // spec 036 FR4: `elimMutualRecursion` is held on v4.37 (its source changed): Rust callers reach
+    // the compiled original.
+    slean_version::if_ge_4_37! {
+        return elim_mutual_recursion_v437(
+            m,
+            LArray::from_vec(pre_defs.to_vec()),
+            fixed_param_perms.clone(),
+            LArray::from_vec(xs.to_vec()),
+            LArray::from_vec(rec_arg_infos.to_vec()),
+        )
+        .map(|a| a.iter().cloned().collect());
+    }
     let xs_arr = LArray::from_vec(xs.to_vec());
     let mut values = Vec::with_capacity(pre_defs.len());
     for (i, p) in pre_defs.iter().enumerate() {

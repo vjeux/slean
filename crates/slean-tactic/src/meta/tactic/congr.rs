@@ -108,7 +108,7 @@ pub fn congr_q(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Option<List<MV
             let Some((_, lhs, _)) = calls::eq_q(&target) else {
                 return Ok(None);
             };
-            let lhs = lean_calls::lean::expr::cleanup_annotations(lhs);
+            let lhs = slean_meta::imports::expr_cleanup_annotations(lhs);
             if !is_app(&lhs) {
                 return Ok(None);
             }
@@ -139,7 +139,7 @@ pub fn hcongr_q(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Option<List<M
                 return Ok(None);
             };
             let lhs = p.snd().fst().clone();
-            let lhs = lean_calls::lean::expr::cleanup_annotations(lhs);
+            let lhs = slean_meta::imports::expr_cleanup_annotations(lhs);
             if !is_app(&lhs) {
                 return Ok(None);
             }

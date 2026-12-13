@@ -27,6 +27,8 @@ pub fn init_fn_aux_lemmas_ext() -> Result<lean_obj::Obj, lean_types::init::syste
     )
 }
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// `builtin_initialize cbvTheoremsLookup : EnvExtension CbvTheoremsLookupState ←
 /// registerEnvExtension (pure {}) (asyncMode := .local)` (Lean.Meta.Tactic.Cbv.TheoremsLookup, a
 /// private declaration): its `initFn`.
@@ -47,6 +49,7 @@ pub fn init_fn_cbv_theorems_lookup()
         AsyncMode::local(),
         false,
     )
+}
 }
 
 /// `builtin_initialize extExtension : SimpleScopedEnvExtension ExtTheorem ExtTheorems ←
@@ -98,6 +101,8 @@ pub fn init_fn_ext_extension() -> Result<lean_obj::Obj, lean_types::init::system
     )
 }
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// `builtin_initialize cbvOpaqueExt : CbvOpaqueExtension ← registerSimpleScopedEnvExtension {
 /// name := `cbvOpaqueExt, initial := {}, addEntry := fun s n => s.insert n }`
 /// (Lean.Meta.Tactic.Cbv.Opaque; a `Std.HashSet Name`): its `initFn`.
@@ -117,7 +122,10 @@ pub fn init_fn_cbv_opaque_ext() -> Result<lean_obj::Obj, lean_types::init::syste
         export_uniform,
     )
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// `builtin_initialize cbvEvalExt : CbvEvalExtension ← registerSimpleScopedEnvExtension { name :=
 /// `cbvEvalExt, initial := {}, addEntry := CbvEvalState.addEntry, exportEntry? := … }`
 /// (Lean.Meta.Tactic.Cbv.CbvEvalExt): its `initFn`. An entry exports at every level, a private
@@ -155,6 +163,7 @@ pub fn init_fn_cbv_eval_ext() -> Result<lean_obj::Obj, lean_types::init::system:
             .into_obj()
         },
     )
+}
 }
 
 // ---- Reserved-name actions: they live in a global ref (outside the environment), so they are
@@ -203,6 +212,7 @@ lean_obj::import! {
 }
 
 /// `ext.add b kind` at `CoreM` (`ScopedEnvExtension.add`: the entry at the current namespace).
+#[allow(dead_code)]
 fn scoped_add_core(
     c: &mut lean_types::monad::CoreM<'_>,
     ext: &lean_obj::Obj,
@@ -218,6 +228,8 @@ fn scoped_add_core(
     });
 }
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// Cbv.Opaque's `cbv_opaque` attribute's `add` (`_lam_0`): a reducible declaration refused, else
 /// `cbvOpaqueExt.add declName kind`.
 pub fn cbv_opaque_attr_add(
@@ -251,7 +263,10 @@ pub fn cbv_opaque_attr_add(
     );
     Ok(lean_obj::Obj::boxed(0))
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// Cbv.Opaque's `cbv_opaque` attribute's `erase` (`_lam_2`; a hoisted constant first): the
 /// declaration erased from `cbvOpaqueExt`'s state.
 pub fn cbv_opaque_attr_erase(
@@ -281,7 +296,10 @@ pub fn cbv_opaque_attr_erase(
     });
     Ok(lean_obj::Obj::boxed(0))
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// Cbv.Opaque's `builtin_initialize registerBuiltinAttribute { ref := `cbvOpaqueAttr, name :=
 /// `cbv_opaque, … }` (after compilation): its `initFn`.
 pub fn init_fn_cbv_opaque_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
@@ -303,7 +321,10 @@ pub fn init_fn_cbv_opaque_attr() -> Result<lean_obj::Obj, lean_types::init::syst
         )),
     )
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// Cbv.CbvEvalExt's `cbv_eval` attribute's `add` (`_lam_0`; a hoisted constant first): the
 /// theorem's `cbv` rule (`inv` when `stx[1]` is present) built at `MetaM.run`, then
 /// `cbvEvalExt.add entry kind`.
@@ -329,7 +350,10 @@ pub fn cbv_eval_attr_add(
     );
     Ok(lean_obj::Obj::boxed(0))
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// Cbv.CbvEvalExt's `cbv_eval` attribute's `erase` (`_lam_2`; a hoisted constant first): the
 /// declaration's rules erased from `cbvEvalExt`'s state, or a warning when it has none.
 pub fn cbv_eval_attr_erase(
@@ -365,7 +389,10 @@ pub fn cbv_eval_attr_erase(
     }
     Ok(lean_obj::Obj::boxed(0))
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// Cbv.CbvEvalExt's `builtin_initialize registerBuiltinAttribute { ref := `cbvEvalAttr, name :=
 /// `cbv_eval, … }` (after compilation): its `initFn`.
 pub fn init_fn_cbv_eval_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
@@ -386,16 +413,22 @@ pub fn init_fn_cbv_eval_attr() -> Result<lean_obj::Obj, lean_types::init::system
         )),
     )
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 lean_obj::import! {
     pap fn cbv_opaque_attr_add_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_Opaque_0__Lean_Meta_Tactic_Cbv_initFn___lam__0_00___x40_Lean_Meta_Tactic_Cbv_Opaque_2610012288____hygCtx___hyg_2____boxed" / 6;
     pap fn cbv_opaque_attr_erase_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_Opaque_0__Lean_Meta_Tactic_Cbv_initFn___lam__2_00___x40_Lean_Meta_Tactic_Cbv_Opaque_2610012288____hygCtx___hyg_2____boxed" / 5;
     pap fn cbv_eval_attr_add_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_initFn___lam__0_00___x40_Lean_Meta_Tactic_Cbv_CbvEvalExt_2146700013____hygCtx___hyg_2____boxed" / 7;
     pap fn cbv_eval_attr_erase_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_initFn___lam__2_00___x40_Lean_Meta_Tactic_Cbv_CbvEvalExt_2146700013____hygCtx___hyg_2____boxed" / 5;
 }
+}
 
 // ---- Cbv.CbvSimproc (its refs and extensions are global: built `Shared`, Rust closures) ----
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// Cbv.CbvSimproc's `builtin_initialize builtinCbvSimprocDeclsRef : IO.Ref BuiltinCbvSimprocs ←
 /// IO.mkRef {}`: its `initFn`.
 pub fn init_fn_builtin_cbv_simproc_decls_ref()
@@ -414,7 +447,10 @@ pub fn init_fn_builtin_cbv_simproc_decls_ref()
         .clone(),
     )
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// Cbv.CbvSimproc's `builtin_initialize builtinCbvSimprocsRef : IO.Ref CbvSimprocs ← IO.mkRef {}`:
 /// its `initFn`.
 pub fn init_fn_builtin_cbv_simprocs_ref()
@@ -427,7 +463,10 @@ pub fn init_fn_builtin_cbv_simprocs_ref()
         .clone(),
     )
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// `{}` of `CbvSimprocs`: three empty discrimination trees and two empty name sets.
 fn empty_cbv_simprocs() -> lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocs {
     use lean_containers::PersistentHashSetExt as _;
@@ -446,7 +485,10 @@ fn empty_cbv_simprocs() -> lean_types::lean::meta::tactic::cbv::cbv_simproc::Cbv
     };
     CbvSimprocs::mk(tree(), tree(), tree(), set(), set())
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// `{ builtin := (← builtinCbvSimprocDeclsRef.get).keys }` (`newEntries := {}`).
 fn cbv_simproc_decl_ext_initial() -> lean_obj::Obj {
     use lean_types::lean::meta::tactic::cbv::cbv_simproc::{
@@ -464,7 +506,10 @@ fn cbv_simproc_decl_ext_initial() -> lean_obj::Obj {
         empty_phash_map(),
     ))
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// Cbv.CbvSimproc's `builtin_initialize cbvSimprocDeclExt : PersistentEnvExtension CbvSimprocDecl
 /// CbvSimprocDecl CbvSimprocDeclExtState ← registerPersistentEnvExtension { mkInitial,
 /// addImportedFn, addEntryFn, exportEntriesFn }`: its `initFn`. The initial and imported states
@@ -556,7 +601,10 @@ pub fn init_fn_cbv_simproc_decl_ext()
     )
     .map(lean_obj::Value::into_obj)
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// Cbv.CbvSimproc's `builtin_initialize cbvSimprocExtension : CbvSimprocExtension ←
 /// registerScopedEnvExtension { name := `cbvSimprocExt, mkInitial := builtinCbvSimprocsRef.get,
 /// ofOLeanEntry := fun _ => toCbvSimprocEntry, toOLeanEntry := (·.toCbvSimprocOLeanEntry),
@@ -638,7 +686,10 @@ pub fn init_fn_cbv_simproc_extension()
     >(lean_obj::Shared::new(descr).into_inner())
     .map(lean_obj::Value::into_obj)
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// Cbv.CbvSimproc's `builtin_initialize registerBuiltinAttribute { name := `cbvSimprocAttr, add :=
 /// addCbvSimprocAttr, erase := eraseCbvSimprocAttr, … }` (after compilation): its `initFn`. Both
 /// closures are the ported functions' symbols (the lambdas eta-reduce).
@@ -659,7 +710,10 @@ pub fn init_fn_cbv_simproc_attr() -> Result<lean_obj::Obj, lean_types::init::sys
         erase_cbv_simproc_attr_pap(),
     )
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// Cbv.CbvSimproc's `addBuiltinCbvSimproc declName stx` (`go.run' {}`): an initializer
 /// `declName ++ declare` (fresh) declared as a builtin running `addCbvSimprocBuiltinAttr declName
 /// phase declName`, the phase from `stx[1]`.
@@ -693,7 +747,10 @@ fn add_builtin_cbv_simproc(
             .map(|_| ())
     })
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// Cbv.CbvSimproc's `cbvSimprocBuiltinAttr`'s `add` (`_lam_0`): `addBuiltinCbvSimproc declName
 /// stx`.
 pub fn cbv_simproc_builtin_attr_add(
@@ -710,7 +767,10 @@ pub fn cbv_simproc_builtin_attr_add(
     )?;
     Ok(lean_obj::Obj::boxed(0))
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// Cbv.CbvSimproc's `cbvSimprocBuiltinAttr`'s `erase` (`_lam_1`): `throwError "Not implemented
 /// yet, [-builtin_cbv_simproc]"`.
 pub fn cbv_simproc_builtin_attr_erase(
@@ -725,7 +785,10 @@ pub fn cbv_simproc_builtin_attr_erase(
     ))?;
     Err(lean_types::lean::exception::Exception::error(r, msg))
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// Cbv.CbvSimproc's `builtin_initialize registerBuiltinAttribute { name :=
 /// `cbvSimprocBuiltinAttr, … }` (after compilation): its `initFn`.
 pub fn init_fn_cbv_simproc_builtin_attr()
@@ -745,14 +808,20 @@ pub fn init_fn_cbv_simproc_builtin_attr()
         cbv_simproc_builtin_attr_erase_pap(),
     )
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 lean_obj::import! {
     pap fn add_cbv_simproc_attr_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_Cbv_addCbvSimprocAttr___boxed" / 6;
     pap fn erase_cbv_simproc_attr_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_Cbv_eraseCbvSimprocAttr___boxed" / 4;
     pap fn cbv_simproc_builtin_attr_add_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvSimproc_0__Lean_Meta_Tactic_Cbv_initFn___lam__0_00___x40_Lean_Meta_Tactic_Cbv_CbvSimproc_3124561870____hygCtx___hyg_2____boxed" / 6;
     pap fn cbv_simproc_builtin_attr_erase_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvSimproc_0__Lean_Meta_Tactic_Cbv_initFn___lam__1_00___x40_Lean_Meta_Tactic_Cbv_CbvSimproc_3124561870____hygCtx___hyg_2____boxed" / 4;
 }
+}
 
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// `addBuiltinCbvSimproc declName stx` (Cbv.CbvSimproc's private function) as an entry.
 pub fn add_builtin_cbv_simproc_entry(
     c: &mut lean_types::monad::CoreM<'_>,
@@ -761,4 +830,5 @@ pub fn add_builtin_cbv_simproc_entry(
 ) -> CoreR<lean_obj::Obj> {
     add_builtin_cbv_simproc(c, decl, stx)?;
     Ok(lean_obj::Obj::boxed(0))
+}
 }

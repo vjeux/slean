@@ -1,7 +1,10 @@
 //! `Lean.Meta.Tactic.*` modules of the tactic-meta track.
 
 pub mod aux_lemma;
-pub mod cbv;
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
+    pub mod cbv;
+}
 pub mod ext;
 pub mod fun_ind;
 pub mod independent_of;

@@ -189,7 +189,7 @@ fn prop_decidable(p: &Expr) -> Expr {
 /// `match_expr e with | f a₁ … aₙ => …`: the arguments when `e`, its annotations cleaned up at
 /// each application, is `f` applied to exactly `n` arguments.
 fn match_app(e: &Expr, f: &ConstName, n: usize) -> Option<Vec<Expr>> {
-    let mut e = lean_calls::lean::expr::cleanup_annotations(e.clone());
+    let mut e = slean_meta::imports::expr_cleanup_annotations(e.clone());
     let mut args = Vec::with_capacity(n);
     for _ in 0..n {
         let (fun, arg) = match e.view() {
@@ -197,7 +197,7 @@ fn match_app(e: &Expr, f: &ConstName, n: usize) -> Option<Vec<Expr>> {
             _ => return None,
         };
         args.push(arg);
-        e = lean_calls::lean::expr::cleanup_annotations(fun);
+        e = slean_meta::imports::expr_cleanup_annotations(fun);
     }
     match e.view() {
         ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, f.get()) => {
@@ -584,7 +584,7 @@ pub fn add_fact(m: &mut OmegaM<'_>, p: MetaProblem, h: Expr) -> MetaResult<(Meta
                 let (x, y) = (a[1].clone(), a[2].clone());
                 return match ty_of(meta(m), &a[0]) {
                     Ty::Int => {
-                        if lean_calls::lean::expr::int_q(y.clone())
+                        if slean_version::if_else_ge_4_37!({ lean_calls::lean::expr::int_q(&y) } else { lean_calls::lean::expr::int_q(y.clone()) })
                             .get()
                             .is_some_and(|i| i == &Int::from_i64(0))
                         {
@@ -602,7 +602,7 @@ pub fn add_fact(m: &mut OmegaM<'_>, p: MetaProblem, h: Expr) -> MetaResult<(Meta
                 let (x, y) = (a[2].clone(), a[3].clone());
                 return match ty_of(meta(m), &a[0]) {
                     Ty::Int => {
-                        if lean_calls::lean::expr::int_q(x.clone())
+                        if slean_version::if_else_ge_4_37!({ lean_calls::lean::expr::int_q(&x) } else { lean_calls::lean::expr::int_q(x.clone()) })
                             .get()
                             .is_some_and(|i| i == &Int::from_i64(0))
                         {
@@ -1430,7 +1430,7 @@ fn handle_fin_val(
         };
     }
     let (f, a) = app_parts(x);
-    let nat = lean_calls::lean::expr::nat_q(n.clone()).get().cloned();
+    let nat = slean_version::if_else_ge_4_37!({ lean_calls::lean::expr::nat_q(&n) } else { lean_calls::lean::expr::nat_q(n.clone()) }).get().cloned();
     if is(&f, &N_HADD) && a.len() == 6 {
         return rewrite(
             m,

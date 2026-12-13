@@ -2,7 +2,10 @@
 pub mod auto_try;
 pub mod auto_try_hook;
 pub mod calc;
-pub mod cbv_simproc;
+// spec 036 FR4: held on v4.37 with the rest of Cbv (ports-compat.txt).
+slean_version::if_lt_4_37! {
+    pub mod cbv_simproc;
+}
 pub mod classical;
 pub mod config;
 pub mod config_legacy;

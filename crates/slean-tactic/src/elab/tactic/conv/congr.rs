@@ -299,7 +299,7 @@ pub fn congr(
         let orig_tag = get_tag(m, mvar_id)?;
         let (lhs, rhs) = get_lhs_rhs_core(m, mvar_id)?;
         let lhs = m.instantiate_mvars(lhs);
-        let lhs = lean_calls::lean::expr::cleanup_annotations(lhs);
+        let lhs = slean_meta::imports::expr_cleanup_annotations(lhs);
         if is_implies(m, &lhs)? {
             return Ok(congr_implies(m, mvar_id)?.into_iter().map(Some).collect());
         }
@@ -340,7 +340,7 @@ pub fn congr_fun_n(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
     m.with_mvar_context(mvar_id, |m| {
         let (lhs, rhs) = get_lhs_rhs_core(m, mvar_id)?;
         let lhs = m.instantiate_mvars(lhs);
-        let lhs = lean_calls::lean::expr::cleanup_annotations(lhs);
+        let lhs = slean_meta::imports::expr_cleanup_annotations(lhs);
         if !matches!(lhs.view(), ExprView::App { .. }) {
             let msg = m!(
                 "invalid `arg 0` conv tactic, application expected",
@@ -607,7 +607,7 @@ pub fn congr_arg_n(
     m.with_mvar_context(mvar_id, |m| {
         let (lhs, rhs) = get_lhs_rhs_core(m, mvar_id)?;
         let lhs = m.instantiate_mvars(lhs);
-        let lhs = lean_calls::lean::expr::cleanup_annotations(lhs);
+        let lhs = slean_meta::imports::expr_cleanup_annotations(lhs);
         if matches!(lhs.view(), ExprView::ForallE { .. }) {
             if i < -2 || i == 0 || i > 2 {
                 let msg = m!(
@@ -710,7 +710,7 @@ pub fn eval_fun(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     let new_goal = meta(t).with_mvar_context(&g, |m| {
         let (lhs, rhs) = get_lhs_rhs_core(m, &g)?;
         let lhs = m.instantiate_mvars(lhs);
-        let lhs = lean_calls::lean::expr::cleanup_annotations(lhs);
+        let lhs = slean_meta::imports::expr_cleanup_annotations(lhs);
         let ExprView::App { r#fn, arg } = lhs.view() else {
             let msg = m!(
                 "invalid `fun` conv tactic, application expected",
@@ -797,7 +797,7 @@ fn ext_core(m: &mut MetaM<'_>, mvar_id: &MVarId, user_name: Option<Name>) -> Met
     m.with_mvar_context(mvar_id, |m| {
         let (lhs, rhs) = get_lhs_rhs_core(m, mvar_id)?;
         let lhs = m.instantiate_mvars(lhs);
-        let lhs = lean_calls::lean::expr::cleanup_annotations(lhs);
+        let lhs = slean_meta::imports::expr_cleanup_annotations(lhs);
         if let ExprView::ForallE {
             binder_name: n,
             binder_type: d,

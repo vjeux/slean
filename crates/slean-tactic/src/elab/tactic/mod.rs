@@ -3,7 +3,10 @@
 pub mod as_aux_lemma;
 pub mod basic;
 pub mod builtin_tactic;
-pub mod bv_decide;
+// spec 036 FR4: v4.37 reworked bv_decide (Normalize.Hyp, its frontend's structures): every port held there.
+slean_version::if_lt_4_37! {
+    pub mod bv_decide;
+}
 pub mod cbv;
 pub mod change;
 pub mod config_elabs;
