@@ -1,0 +1,91 @@
+//! The fast kernel on `addDecl` (spec 014 FR15), through the toolchain's `lean`
+//! (`cargo xtask slean`); skipped, with a note, when the toolchain is not built.
+
+use std::path::PathBuf;
+use std::process::Command;
+
+fn lean() -> Option<PathBuf> {
+    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/slean-toolchain/bin/lean");
+    p.exists().then_some(p)
+}
+
+fn data() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/fast_kernel_add_decl.lean")
+}
+
+/// `lean`'s output on the test file, with `env` set.
+fn run(lean: &PathBuf, env: &[(&str, String)]) -> String {
+    let mut c = Command::new(lean);
+    c.arg(data());
+    for (k, v) in env {
+        c.env(k, v);
+    }
+    let out = c.output().expect("run lean");
+    String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr)
+}
+
+/// The positions (`line:column`) of the kernel's rejections in `lean`'s output.
+fn kernel_errors(out: &str) -> Vec<String> {
+    out.lines()
+        .filter(|l| l.contains(": error: (kernel)"))
+        .filter_map(|l| {
+            let rest = l.split(".lean:").nth(1)?;
+            let mut it = rest.split(':');
+            Some(format!("{}:{}", it.next()?, it.next()?))
+        })
+        .collect()
+}
+
+/// spec 014 FR15: with `SLEAN_FAST_KERNEL_CHECK=1`, the fast kernel checks the declarations the
+/// elaborator adds beside the reference and agrees with it on each (accepted and rejected ones
+/// alike), logging no disagreement and no panic; with `SLEAN_KERNEL=nbe`, its verdicts are the
+/// elaborator's: the same declarations are rejected as with the reference kernel.
+#[test]
+fn the_fast_kernel_checks_add_decl() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!("slean-fast-kernel-{}.log", std::process::id()));
+    let _ = std::fs::remove_file(&log);
+    let shadow = run(
+        &lean,
+        &[
+            ("SLEAN_FAST_KERNEL_CHECK", "1".into()),
+            ("SLEAN_FAST_KERNEL_LOG_ALL", "1".into()),
+            ("SLEAN_FAST_KERNEL_LOG", log.display().to_string()),
+        ],
+    );
+    let text = std::fs::read_to_string(&log).expect("the log");
+    let _ = std::fs::remove_file(&log);
+    assert!(
+        !text.contains("disagreement") && !text.contains("panic"),
+        "{text}"
+    );
+    for line in [
+        "slean-kernel: fkDouble reference=accept fast=accept",
+        "slean-kernel: fkDouble_two reference=accept fast=accept",
+        "slean-kernel: FkTree reference=accept fast=accept",
+        "slean-kernel: FkTree.size reference=accept fast=accept",
+        "slean-kernel: fkPair_eta reference=accept fast=accept",
+        "slean-kernel: fkGoodThm reference=accept fast=accept",
+        "slean-kernel: fkBadThm reference=reject fast=reject",
+        "slean-kernel: fkBadDef reference=reject fast=reject",
+        "slean-kernel: fkUnknown reference=reject fast=reject",
+    ] {
+        assert!(text.contains(line), "no `{line}` in the log:\n{text}");
+    }
+    let reference = kernel_errors(&run(&lean, &[]));
+    assert_eq!(
+        reference.len(),
+        4,
+        "the reference's rejections: {reference:?}"
+    );
+    assert_eq!(
+        kernel_errors(&shadow),
+        reference,
+        "the shadow check changed the output"
+    );
+    let nbe = run(&lean, &[("SLEAN_KERNEL", "nbe".into())]);
+    assert_eq!(kernel_errors(&nbe), reference, "{nbe}");
+}

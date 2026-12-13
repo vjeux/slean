@@ -23,6 +23,7 @@ pub mod level;
 pub mod local_ctx;
 pub mod name;
 pub mod nat;
+pub mod nbe_bridge;
 pub mod obj;
 pub mod quot;
 pub mod sharecommon;

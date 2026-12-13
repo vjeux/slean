@@ -61,9 +61,17 @@ pub fn decline<T>(msg: impl Into<String>) -> R<T> {
     }))
 }
 
-/// Upper bound on the bytes of numerals the kernel computes (Lean's
-/// `LEAN_NAT_MAX_SIZE` default).
-const NAT_MAX_SIZE: usize = 128 * 1024 * 1024;
+/// Upper bound on the bytes of numerals the kernel computes: Lean's `LEAN_NAT_MAX_SIZE`
+/// (read once; 128 MiB by default, as in Lean).
+pub(crate) fn nat_max_size() -> usize {
+    static N: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *N.get_or_init(|| {
+        std::env::var("LEAN_NAT_MAX_SIZE")
+            .ok()
+            .and_then(|s| s.parse::<u64>().ok())
+            .map_or(128 * 1024 * 1024, |v| v as usize)
+    })
+}
 
 /// Room a checker assumes it has on a thread it did not set up (see `set_stack_room`).
 const DEFAULT_STACK_ROOM: usize = 4 << 20;
@@ -150,8 +158,10 @@ fn pair_key(a: ExprId, b: ExprId) -> u64 {
 }
 
 /// The size in bytes of a natural number, as Lean's `lean_nat_size_in_bytes` bounds it.
-fn nat_bytes(v: &BigUint) -> usize {
-    (v.bits() as usize).div_ceil(8)
+/// The bytes Lean counts for a numeral (`lean_nat_size_in_bytes`): eight per 64-bit limb, eight
+/// for a small one.
+pub(crate) fn nat_bytes(v: &BigUint) -> usize {
+    (v.bits() as usize).div_ceil(64).max(1) * 8
 }
 
 /// One kernel worker: a term store overlay, caches and a local context.
@@ -190,6 +200,9 @@ pub struct Checker<'a> {
     depth: u32,
     stack_base: usize,
     stack_limit: usize,
+    /// A theorem's value could not be loaded where the check would have unfolded it (spec 014
+    /// FR15): a rejection after that is no verdict ([`Checker::settle`]).
+    pub(crate) value_missing: bool,
     e: WellKnown,
 }
 
@@ -278,6 +291,7 @@ impl<'a> Checker<'a> {
             depth: 0,
             stack_base: 0,
             stack_limit: 0,
+            value_missing: false,
             e,
         };
         c.set_stack_room(DEFAULT_STACK_ROOM);
@@ -772,7 +786,7 @@ impl<'a> Checker<'a> {
         match node.view() {
             ExprView::NatSmall(_) => Ok(self.e.nat),
             ExprView::NatBig(n) => {
-                if nat_bytes(self.st.nat(n)) > NAT_MAX_SIZE {
+                if nat_bytes(self.st.nat(n)) > nat_max_size() {
                     return reject(
                         "the kernel refused a `Nat` numeral because its size exceeds the maximum",
                     );
@@ -1504,6 +1518,19 @@ impl<'a> Checker<'a> {
         Ok(args.get(i).copied())
     }
 
+    /// The result of a check, with a rejection reached after a theorem's value could not be
+    /// loaded (and so was not unfolded) made a decline: Lean's kernel may have unfolded it, and
+    /// leaving a constant folded can only lose definitional equalities (spec 014 FR15).
+    pub(crate) fn settle<T>(&mut self, r: R<T>) -> R<T> {
+        let missing = std::mem::take(&mut self.value_missing);
+        match r {
+            Err(e) if missing && e.failure == Failure::Reject => {
+                decline("the value of a theorem is not available")
+            }
+            r => r,
+        }
+    }
+
     /// `is_delta`: the definition or theorem at the head of `e`, if it can be unfolded.
     fn is_delta(&self, e: ExprId) -> Option<CRef<'a>> {
         let f = self.st.app_head(e);
@@ -1527,8 +1554,15 @@ impl<'a> Checker<'a> {
         };
         let d = self.is_delta(e)?;
         let value = match &*d {
-            // A theorem value left out of the store that cannot be loaded is not unfolded.
-            ConstantInfo::Thm(t) => self.theorem_value(t.cval.name, t.value).ok()?,
+            // A theorem value left out of the store that cannot be loaded is not unfolded, and a
+            // rejection that follows is no verdict ([`Checker::settle`]).
+            ConstantInfo::Thm(t) => match self.theorem_value(t.cval.name, t.value) {
+                Ok(v) => v,
+                Err(_) => {
+                    self.value_missing = true;
+                    return None;
+                }
+            },
             _ => d.value().expect("delta constants have values"),
         };
         let ls: Vec<LevelId> = self.st.levels(us).to_vec();
@@ -1585,7 +1619,7 @@ impl<'a> Checker<'a> {
     }
 
     fn check_nat_size(&self, bytes: usize) -> R<()> {
-        if bytes > NAT_MAX_SIZE {
+        if bytes > nat_max_size() {
             return reject(
                 "the kernel refused a `Nat` numeral because its size exceeds the maximum",
             );
@@ -1653,7 +1687,7 @@ impl<'a> Checker<'a> {
             }
             3 => {
                 let k = self.count_arg(&v2, "Nat.pow")?;
-                if v1 > BigUint::one() && k != 0 && nat_bytes(&v1) > NAT_MAX_SIZE / k as usize {
+                if v1 > BigUint::one() && k != 0 && nat_bytes(&v1) > nat_max_size() / k as usize {
                     return reject(
                         "the kernel refused to evaluate `Nat.pow` because the result would exceed the maximum numeral size",
                     );
@@ -2181,5 +2215,24 @@ impl<'a> Checker<'a> {
             return Ok(true);
         }
         Ok(false)
+    }
+}
+
+#[cfg(test)]
+mod nat_size_tests {
+    use super::nat_bytes;
+    use num_bigint::BigUint;
+
+    /// spec 014 FR15: numerals are measured as Lean measures them (`lean_nat_size_in_bytes`: eight
+    /// bytes per 64-bit limb, eight for a small one), so `LEAN_NAT_MAX_SIZE` refuses the numerals
+    /// Lean's kernel refuses (lean4 tests/elab/nat_size_limit.lean: 2^64 is within 16 bytes, 2^128
+    /// is not).
+    #[test]
+    fn numerals_are_measured_as_lean_measures_them() {
+        assert_eq!(nat_bytes(&BigUint::from(0u32)), 8);
+        assert_eq!(nat_bytes(&BigUint::from(u64::MAX)), 8);
+        assert_eq!(nat_bytes(&(BigUint::from(1u32) << 64)), 16);
+        assert_eq!(nat_bytes(&((BigUint::from(1u32) << 128) - 1u32)), 16);
+        assert_eq!(nat_bytes(&(BigUint::from(1u32) << 128)), 24);
     }
 }

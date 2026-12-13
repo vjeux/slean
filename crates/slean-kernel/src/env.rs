@@ -80,8 +80,26 @@ impl Env {
         }
     }
 
+    /// Removes constant `n`: it is no longer found (its entry stays, out of reach). Whether it
+    /// was there.
+    pub fn hide(&mut self, n: NameId) -> bool {
+        match self.map.remove(&n) {
+            Some(_) => {
+                if let Some(slot) = self.dense.get_mut(n.0 as usize) {
+                    *slot = u32::MAX;
+                }
+                true
+            }
+            None => false,
+        }
+    }
+
     /// Iterates over the constants in insertion order.
     pub fn iter(&self) -> impl Iterator<Item = &Entry> {
-        self.entries.iter()
+        self.entries
+            .iter()
+            .enumerate()
+            .filter(|(i, e)| self.map.get(&e.info.name()) == Some(&(*i as u32)))
+            .map(|(_, e)| e)
     }
 }

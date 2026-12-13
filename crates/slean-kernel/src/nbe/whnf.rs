@@ -13,12 +13,7 @@ use super::Vk;
 use super::value::*;
 use crate::tc::{R, reject};
 
-/// Upper bound on the bytes of numerals the kernel computes (Lean's `LEAN_NAT_MAX_SIZE`).
-const NAT_MAX_SIZE: usize = 128 * 1024 * 1024;
-
-fn nat_bytes(v: &BigUint) -> usize {
-    (v.bits() as usize).div_ceil(8)
-}
+use crate::tc::{nat_bytes, nat_max_size};
 
 impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
     /// `whnf_core`: projections, iota, quotients and `let` variables, no delta. The
@@ -553,7 +548,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
     }
 
     fn check_nat_size(&self, bytes: usize) -> R<()> {
-        if bytes > NAT_MAX_SIZE {
+        if bytes > nat_max_size() {
             return reject(
                 "the kernel refused a `Nat` numeral because its size exceeds the maximum",
             );
@@ -711,7 +706,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             }
             3 => {
                 let k = self.count_arg(v2, "Nat.pow")?;
-                if *v1 > BigUint::one() && k != 0 && nat_bytes(v1) > NAT_MAX_SIZE / k as usize {
+                if *v1 > BigUint::one() && k != 0 && nat_bytes(v1) > nat_max_size() / k as usize {
                     return reject(
                         "the kernel refused to evaluate `Nat.pow` because the result would exceed the maximum numeral size",
                     );

@@ -317,7 +317,7 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
             }
             ExprView::NatSmall(_) => Ok(self.w.nat),
             ExprView::NatBig(id) => {
-                if self.st.nat(id).bits() > 8 * 128 * 1024 * 1024 {
+                if crate::tc::nat_bytes(self.st.nat(id)) > crate::tc::nat_max_size() {
                     return reject(
                         "the kernel refused a `Nat` numeral because its size exceeds the maximum",
                     );

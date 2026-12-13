@@ -872,6 +872,34 @@ pub(crate) enum FrozenIndex {
 }
 
 impl Frozen {
+    /// The store back from a frozen one built in memory ([`Store::freeze`]), to intern more
+    /// terms into: every id stays what it was. A mapped store, or one whose expression index is
+    /// deferred, is given back as it is.
+    pub fn thaw(self) -> Result<Store, Frozen> {
+        if self.backing.is_some() || self.deferred_exprs.is_some() {
+            return Err(self);
+        }
+        let Frozen { data, index, .. } = self;
+        match index {
+            FrozenIndex::Heap(index) => Ok(Store {
+                data,
+                index: index.map(|tables| {
+                    tables
+                        .into_vec()
+                        .into_iter()
+                        .map(|t| Shard(Mutex::new(t)))
+                        .collect()
+                }),
+            }),
+            index => Err(Frozen {
+                data,
+                index,
+                backing: None,
+                deferred_exprs: None,
+            }),
+        }
+    }
+
     /// A fresh per-worker overlay on this store.
     pub fn local(&self) -> crate::Local<'_> {
         crate::Local::new(self)

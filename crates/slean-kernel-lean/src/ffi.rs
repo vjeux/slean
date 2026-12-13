@@ -63,14 +63,18 @@ fn elab_add(
 ) -> R<Obj> {
     let kenv = {
         let k = to_kernel_env(elab_env);
-        let spec = if check {
-            crate::spec::consume(&k, d, max_heartbeat, max_rec_depth, cancel_tk)
+        if check {
+            // The reference's checked addition: a valid speculative check, or the check itself;
+            // with the fast kernel as `SLEAN_KERNEL` and `SLEAN_FAST_KERNEL_CHECK` say (spec 014
+            // FR15).
+            crate::nbe_bridge::add_checked(&k, d, || {
+                match crate::spec::consume(&k, d, max_heartbeat, max_rec_depth, cancel_tk) {
+                    Some(e) => Ok(e),
+                    None => k.add(d, true),
+                }
+            })?
         } else {
-            None
-        };
-        match spec {
-            Some(e) => e,
-            None => k.add(d, check)?,
+            k.add(d, false)?
         }
     };
     Ok(lean_elab_environment_update_base_after_kernel_add(
@@ -92,7 +96,12 @@ fn add_decl(
     let r = {
         let e = Environment::from_obj(env);
         let d = decl.clone();
-        let r = e.add(&d, check).map(Environment::into_obj);
+        let r = if check {
+            crate::nbe_bridge::add_checked(&e, &d, || e.add(&d, true))
+        } else {
+            e.add(&d, false)
+        }
+        .map(Environment::into_obj);
         drop(d);
         drop(e);
         r

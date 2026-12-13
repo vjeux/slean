@@ -1383,10 +1383,13 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "libc",
+ "num-bigint",
  "rustc-hash",
  "slean-env",
+ "slean-kernel",
  "slean-leanobj",
  "slean-rt",
+ "slean-term",
  "smallvec",
 ]
 

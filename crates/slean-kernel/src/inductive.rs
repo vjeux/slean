@@ -288,8 +288,11 @@ impl Checker<'_> {
     /// it (types, constructors, recursors, in that order). The environment is not
     /// changed; `self.overlay` is used and cleared.
     pub fn add_inductive(&mut self, d: &IndDecl) -> R<Vec<ConstantInfo>> {
-        self.add_inductive_with(d, None)
-            .map(|(generated, _)| generated)
+        self.value_missing = false;
+        let r = self
+            .add_inductive_with(d, None)
+            .map(|(generated, _)| generated);
+        self.settle(r)
     }
 
     /// [`Checker::add_inductive`], with `nbe` type-checking the types of the declaration's

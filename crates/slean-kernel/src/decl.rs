@@ -37,6 +37,12 @@ impl Checker<'_> {
     /// `self.limit`. `block` lists the other members of an unsafe/partial mutual block,
     /// visible while checking the value.
     pub fn check_constant(&mut self, c: &ConstantInfo, block: &[ConstantInfo]) -> R<()> {
+        self.value_missing = false;
+        let r = self.check_constant_impl(c, block);
+        self.settle(r)
+    }
+
+    fn check_constant_impl(&mut self, c: &ConstantInfo, block: &[ConstantInfo]) -> R<()> {
         match c {
             ConstantInfo::Axiom(a) => {
                 let safety = if a.is_unsafe {
@@ -305,6 +311,18 @@ impl Checker<'_> {
     /// [`Checker::check_inductive_block`], with `nbe` type-checking the block's own terms
     /// (see [`crate::inductive::BlockChecker`]).
     pub(crate) fn check_inductive_block_with(
+        &mut self,
+        types: &[InductiveVal],
+        ctors: &[ConstructorVal],
+        recs: &[RecursorVal],
+        nbe: Option<&mut dyn BlockChecker>,
+    ) -> R<()> {
+        self.value_missing = false;
+        let r = self.check_inductive_block_impl(types, ctors, recs, nbe);
+        self.settle(r)
+    }
+
+    fn check_inductive_block_impl(
         &mut self,
         types: &[InductiveVal],
         ctors: &[ConstructorVal],
