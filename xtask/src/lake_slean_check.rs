@@ -1,0 +1,303 @@
+//! `cargo xtask lake-slean-check`: slean's `lake build` in native mode keeps modules as `.slean`
+//! files and builds as it does with `.olean` files (spec 038 FR2).
+
+use crate::util::{Args, repo_root};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// `cargo xtask lake-slean-check [--slean BIN]`.
+pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args = Args::parse(args, &["slean"])?;
+    run(&args)
+}
+
+pub const USAGE: &str = "  lake-slean-check [--slean BIN]
+      Checks spec 038 FR2 on a generated workspace (module-system modules with public, meta and
+      `import all` imports, a non-module file, `#eval`s of imported definitions, a path
+      dependency): slean's `lake build` with SLEAN_NATIVE_SLEAN=1 must write each module as its
+      own `.slean` and no `.olean`, report what the same build with `.olean` files reports (exit
+      code, messages, built and replayed modules), write the same traces (each module's depHash and
+      part hashes; its content id beside them), replay everything when nothing changed, and
+      rebuild after an edit what the `.olean` build rebuilds (a proof-only edit stops at the public
+      part); with SLEAN_OLEAN=1 as well, `.olean` files. BIN is a slean toolchain's lake (default
+      target/slean-toolchain/bin/lake).
+";
+
+struct Outcome {
+    code: i32,
+    out: String,
+    err: String,
+}
+
+fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<Outcome, String> {
+    let o = Command::new(exe)
+        .args(args)
+        .current_dir(dir)
+        .env_remove("SLEAN_NATIVE_SLEAN")
+        .env_remove("SLEAN_OLEAN")
+        .env_remove("SLEAN_DAEMON")
+        .env_remove("SLEAN_LAKE_NATIVE")
+        .env_remove("SLEAN_CDN")
+        .envs(env.iter().copied())
+        .output()
+        .map_err(|e| format!("{}: {e}", exe.display()))?;
+    Ok(Outcome {
+        code: o.status.code().unwrap_or(-1),
+        out: String::from_utf8_lossy(&o.stdout).into_owned(),
+        err: String::from_utf8_lossy(&o.stderr).into_owned(),
+    })
+}
+
+fn write(path: &Path, text: &str) -> Result<(), String> {
+    if let Some(d) = path.parent() {
+        std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+    }
+    std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The workspace: `foo`, requiring `bar` by path.
+fn fixture(root: &Path) -> Result<PathBuf, String> {
+    let toolchain = "leanprover/lean4:v4.36.0\n";
+    let bar = root.join("bar");
+    write(&bar.join("lean-toolchain"), toolchain)?;
+    write(
+        &bar.join("lakefile.toml"),
+        "name = \"bar\"\nversion = \"0.2.0\"\n\n[[lean_lib]]\nname = \"Bar\"\n",
+    )?;
+    write(
+        &bar.join("Bar.lean"),
+        "module\n\npublic def Bar.x : Nat := 41\n",
+    )?;
+    let ws = root.join("foo");
+    write(&ws.join("lean-toolchain"), toolchain)?;
+    write(
+        &ws.join("lakefile.toml"),
+        "name = \"foo\"\nversion = \"0.1.0\"\ndefaultTargets = [\"Foo\"]\n\n[[require]]\nname = \"bar\"\npath = \"../bar\"\n\n[[lean_lib]]\nname = \"Foo\"\nglobs = [\"Foo.*\"]\n",
+    )?;
+    write(
+        &ws.join("Foo.lean"),
+        "module\n\npublic import Foo.Basic\npublic import Bar\n\npublic def z := Bar.x + 1\n",
+    )?;
+    write(
+        &ws.join("Foo/Basic.lean"),
+        "module\n\npublic def hello := \"world\"\ntheorem t : 1 + 1 = 2 := rfl\nprivate def secret := 7\n",
+    )?;
+    write(
+        &ws.join("Foo/Legacy.lean"),
+        "import Foo.Basic\n\ndef legacy := hello\n#eval legacy\n",
+    )?;
+    write(
+        &ws.join("Foo/Meta.lean"),
+        "module\n\nmeta import Foo.Basic\nimport all Foo.Basic\n\ndef y := secret + 2\n#eval y\n",
+    )?;
+    Ok(ws)
+}
+
+/// The files under `dir` with extension `ext`.
+fn files_with(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in entries.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            files_with(&p, ext, out);
+        } else if p.extension().is_some_and(|x| x == ext) {
+            out.push(p);
+        }
+    }
+}
+
+/// Each module's trace (its `.trace` file under `dir`, by path relative to `dir`): its depHash and
+/// the part hashes of its outputs descriptor, and its content id (`s`) apart.
+fn traces(dir: &Path) -> Result<Vec<(String, String, Option<String>)>, String> {
+    let mut files = Vec::new();
+    files_with(dir, "trace", &mut files);
+    files.sort();
+    let mut out = Vec::new();
+    for f in files {
+        let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+        let v: serde_json::Value =
+            serde_json::from_str(&text).map_err(|e| format!("{}: {e}", f.display()))?;
+        let mut o = v.get("outputs").cloned().unwrap_or_default();
+        let s = o
+            .as_object_mut()
+            .and_then(|o| o.remove("s"))
+            .and_then(|s| s.as_str().map(str::to_string));
+        let rel = f.strip_prefix(dir).unwrap_or(&f).display().to_string();
+        out.push((rel, format!("{} {}", v["depHash"], o), s));
+    }
+    Ok(out)
+}
+
+/// What a build reports that must match: its exit code, and its output's lines with the
+/// workspace's directory as `<ws>`, job numbers and durations cut, sorted (independent jobs finish in any
+/// order).
+fn comparable(o: &Outcome, ws: &Path) -> (i32, Vec<String>) {
+    let ws = ws.to_string_lossy();
+    let mut lines: Vec<String> = format!("{}{}", o.out, o.err)
+        .replace(ws.as_ref(), "<ws>")
+        .lines()
+        .map(|l| {
+            let l = match l.rfind(" (") {
+                Some(i) if l.ends_with(')') && l[i + 2..l.len() - 1].ends_with('s') => &l[..i],
+                _ => l,
+            };
+            // A job's `[k/N]`: Lake numbers jobs as they finish.
+            match (l.find('['), l.find('/'), l.find(']')) {
+                (Some(a), Some(s), Some(b))
+                    if a < s && s < b && l[a + 1..s].bytes().all(|c| c.is_ascii_digit()) =>
+                {
+                    format!("{}[_{}", &l[..a], &l[s..])
+                }
+                _ => l.to_string(),
+            }
+        })
+        .collect();
+    lines.sort();
+    (o.code, lines)
+}
+
+fn count(o: &Outcome, word: &str) -> usize {
+    o.out
+        .lines()
+        .chain(o.err.lines())
+        .filter(|l| l.contains(word))
+        .count()
+}
+
+pub fn run(args: &Args) -> Result<(), String> {
+    let lake = args
+        .value("slean")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| repo_root().join("target/slean-toolchain/bin/lake"));
+    let lake = std::path::absolute(&lake).map_err(|e| format!("{}: {e}", lake.display()))?;
+    let sysroot = lake
+        .parent()
+        .and_then(Path::parent)
+        .ok_or("--slean: a toolchain's bin/lake")?
+        .to_string_lossy()
+        .into_owned();
+    let scratch = repo_root().join("target/lake-slean-check");
+    let _ = std::fs::remove_dir_all(&scratch);
+    let native_ws = fixture(&scratch.join("native"))?;
+    let olean_ws = fixture(&scratch.join("olean"))?;
+    let native_env = [
+        ("SLEAN_NATIVE_SLEAN", "1"),
+        ("LEAN_SYSROOT", sysroot.as_str()),
+    ];
+    let olean_env = [("LEAN_SYSROOT", sysroot.as_str())];
+    // The manifests first, the dependency's too (a workspace missing one goes to Lake's own build,
+    // which writes `.olean` files).
+    let update = |ws: &Path| -> Result<(), String> {
+        for dir in [ws.parent().unwrap_or(ws).join("bar"), ws.to_path_buf()] {
+            let u = run_in(&dir, &lake, &["update"], &olean_env)?;
+            if u.code != 0 {
+                return Err(format!(
+                    "lake update in {}:\n{}{}",
+                    dir.display(),
+                    u.out,
+                    u.err
+                ));
+            }
+        }
+        Ok(())
+    };
+    update(&native_ws)?;
+    update(&olean_ws)?;
+    let mut failures = Vec::new();
+    let mut step = |k: usize, what: &str, ok: bool, detail: String| {
+        println!(" {k}. {what:<46} {}", if ok { "ok" } else { "WRONG" });
+        if !ok {
+            failures.push(format!("{what}:\n{detail}"));
+        }
+    };
+    // 1. The first builds.
+    let n1 = run_in(&native_ws, &lake, &["build"], &native_env)?;
+    let o1 = run_in(&olean_ws, &lake, &["build"], &olean_env)?;
+    step(
+        1,
+        "first build: as with .olean files",
+        n1.code == 0 && comparable(&n1, &native_ws) == comparable(&o1, &olean_ws),
+        format!(
+            "native:\n{}{}\n.olean:\n{}{}",
+            n1.out, n1.err, o1.out, o1.err
+        ),
+    );
+    let (mut sleans, mut oleans) = (Vec::new(), Vec::new());
+    for dir in [native_ws.join(".lake"), scratch.join("native/bar/.lake")] {
+        files_with(&dir, "slean", &mut sleans);
+        files_with(&dir, "olean", &mut oleans);
+    }
+    step(
+        2,
+        "native: each module its own .slean, no .olean",
+        sleans.len() == 5 && oleans.is_empty(),
+        format!(".slean: {sleans:?}\n.olean: {oleans:?}"),
+    );
+    // 3. The same traces, the content id aside.
+    let (nt, ot) = (
+        traces(&native_ws.join(".lake"))?,
+        traces(&olean_ws.join(".lake"))?,
+    );
+    let strip = |t: &[(String, String, Option<String>)]| -> Vec<(String, String)> {
+        t.iter().map(|(f, h, _)| (f.clone(), h.clone())).collect()
+    };
+    let ids = nt.iter().filter(|(_, _, s)| s.is_some()).count();
+    step(
+        3,
+        "traces: Lake's, with each module's content id",
+        strip(&nt) == strip(&ot) && ids == nt.len() && !nt.is_empty(),
+        format!("native: {nt:#?}\n.olean: {ot:#?}"),
+    );
+    // 4. A no-op build replays everything.
+    let n2 = run_in(&native_ws, &lake, &["build"], &native_env)?;
+    step(
+        4,
+        "no-op: nothing built",
+        n2.code == 0 && count(&n2, "Built") == 0,
+        format!("{}{}", n2.out, n2.err),
+    );
+    // 5. A proof-only edit: the public part is unchanged.
+    let edit = "module\n\npublic def hello := \"world\"\ntheorem t : 1 + 1 = 2 := by decide\nprivate def secret := 7\n";
+    write(&native_ws.join("Foo/Basic.lean"), edit)?;
+    write(&olean_ws.join("Foo/Basic.lean"), edit)?;
+    let n3 = run_in(&native_ws, &lake, &["build"], &native_env)?;
+    let o3 = run_in(&olean_ws, &lake, &["build"], &olean_env)?;
+    step(
+        5,
+        "proof-only edit: rebuilds what .olean's rebuilds",
+        n3.code == 0 && comparable(&n3, &native_ws) == comparable(&o3, &olean_ws),
+        format!(
+            "native:\n{}{}\n.olean:\n{}{}",
+            n3.out, n3.err, o3.out, o3.err
+        ),
+    );
+    // 6. SLEAN_OLEAN=1 overrides SLEAN_NATIVE_SLEAN=1.
+    let compat_ws = fixture(&scratch.join("compat"))?;
+    update(&compat_ws)?;
+    let c1 = run_in(
+        &compat_ws,
+        &lake,
+        &["build"],
+        &[
+            ("SLEAN_NATIVE_SLEAN", "1"),
+            ("SLEAN_OLEAN", "1"),
+            ("LEAN_SYSROOT", sysroot.as_str()),
+        ],
+    )?;
+    let (mut cs, mut co) = (Vec::new(), Vec::new());
+    files_with(&compat_ws.join(".lake"), "slean", &mut cs);
+    files_with(&compat_ws.join(".lake"), "olean", &mut co);
+    step(
+        6,
+        "SLEAN_OLEAN=1: .olean files",
+        c1.code == 0 && cs.is_empty() && co.len() == 4,
+        format!("{}{}\n.slean: {cs:?}\n.olean: {co:?}", c1.out, c1.err),
+    );
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("lake-slean-check:\n{}", failures.join("\n\n")))
+    }
+}

@@ -34,6 +34,7 @@ mod ir;
 mod kbench;
 mod lake_archive_check;
 mod lake_cdn_check;
+mod lake_slean_check;
 mod lander;
 mod layout_fields;
 mod lean_build;
@@ -145,6 +146,7 @@ fn usage() -> String {
         daemon_check::USAGE,
         daemon_check_lake::USAGE,
         lake_cdn_check::USAGE,
+        lake_slean_check::USAGE,
         nightly::USAGE,
         bench_summary::USAGE,
         scoreboard::USAGE,
@@ -241,6 +243,7 @@ fn main() {
         Some("ci-watch") => ci_watch::run(args),
         Some("daemon-check") => daemon_check::run_cmd(args),
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
+        Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("nightly") => nightly::run(args),
         Some("bench-summary") => bench_summary::run(args),
         Some("scoreboard") => scoreboard::run(args),
