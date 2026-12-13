@@ -197,6 +197,18 @@ impl Tag {
     }
 }
 
+/// spec 035 FR9: the bootstrapper of platform `p` (spec 037 FR7), `slean-install-<platform>`: no
+/// elan needle in it, so elan never picks it.
+pub fn bootstrapper_name(p: Platform) -> String {
+    format!("slean-install-{}", p.informal())
+}
+
+/// The platform a bootstrapper's name names.
+pub fn parse_bootstrapper_name(name: &str) -> Option<Platform> {
+    let p = Platform::parse(name.strip_prefix("slean-install-")?)?;
+    (bootstrapper_name(p) == name).then_some(p)
+}
+
 pub fn parse_archive_name(name: &str) -> Option<(Tag, Platform)> {
     let rest = name.strip_suffix(".tar.zst")?.strip_prefix("slean-")?;
     let (version, platform) = rest.rsplit_once('-')?;
@@ -613,6 +625,13 @@ fn build(args: &Args) -> Result<(), String> {
     std::fs::write(sidecar(&archive, ".sha256"), format!("{sha}  {name}\n"))
         .map_err(|e| e.to_string())?;
     std::fs::remove_dir_all(&stage).map_err(|e| e.to_string())?;
+    // spec 035 FR9: the platform's bootstrapper (spec 037 FR7), beside the archive.
+    let boot = build_bootstrapper(&root, &out, platform)?;
+    eprintln!(
+        "release: {} ({} KB)",
+        boot.display(),
+        std::fs::metadata(&boot).map(|m| m.len() >> 10).unwrap_or(0)
+    );
     let size = std::fs::metadata(&archive).map(|m| m.len()).unwrap_or(0);
     println!(
         "{} ({} MB, sha256 {sha}, commit {commit}{}) in {:.0} s",
@@ -745,6 +764,32 @@ fn stage_tool(src: &Path, dst: &Path) -> Result<(), String> {
             .map_err(|e| format!("{}: {e}", dst.display()));
     }
     strip_binary(src, dst)
+}
+
+/// spec 035 FR9: `slean-install` built (release profile) and written stripped (signed again on
+/// Apple Silicon) beside the archives as the platform's bootstrapper, with its `.sha256`.
+fn build_bootstrapper(root: &Path, out: &Path, platform: Platform) -> Result<PathBuf, String> {
+    let st = Command::new("cargo")
+        .args(["build", "--release", "-p", "slean-install"])
+        .current_dir(root)
+        .status()
+        .map_err(|e| format!("cargo build -p slean-install: {e}"))?;
+    if !st.success() {
+        return Err(format!("cargo build -p slean-install: {st}"));
+    }
+    let target = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root.join("target"));
+    let name = bootstrapper_name(platform);
+    let dst = out.join(&name);
+    strip_binary(&target.join("release/slean-install"), &dst)?;
+    let sha = sha256_file(&dst)?;
+    std::fs::write(sidecar(&dst, ".sha256"), format!("{sha}  {name}\n"))
+        .map_err(|e| e.to_string())?;
+    if std::fs::metadata(&dst).map(|m| m.len()).unwrap_or(u64::MAX) > 50 << 20 {
+        return Err(format!("{name}: over 50 MB (spec 037 FR7)"));
+    }
+    Ok(dst)
 }
 
 /// slean's binary without its symbol table and debug information (813 → 562 MB for `lean`,
@@ -1495,6 +1540,66 @@ fn verify(args: &Args) -> Result<(), String> {
             slean_cdn::core::STORE
         ));
     }
+    // spec 035 FR9: the bootstrapper beside the archive installs it, as a user's would from the
+    // release (its assets copied into a directory with their SHA256SUMS), then runs.
+    let boot = archive.with_file_name(bootstrapper_name(platform));
+    let boot_record = if boot.is_file() {
+        let t = Instant::now();
+        let rel = work.join("release-assets");
+        std::fs::create_dir_all(&rel).map_err(|e| e.to_string())?;
+        if std::fs::hard_link(&archive, rel.join(&name)).is_err() {
+            std::fs::copy(&archive, rel.join(&name)).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(rel.join(SUMS), format!("{sha}  {name}\n")).map_err(|e| e.to_string())?;
+        let elan = work.join("bootstrapped");
+        let o = Command::new(&boot)
+            .args(["--tag", &tag.name(), "--from"])
+            .arg(format!("file://{}", rel.display()))
+            .arg("--elan-home")
+            .arg(&elan)
+            .output()
+            .map_err(|e| format!("{}: {e}", boot.display()))?;
+        if !o.status.success() {
+            return Err(format!(
+                "{} could not install {name} (spec 035 FR9): {}",
+                boot.display(),
+                String::from_utf8_lossy(&o.stderr).trim()
+            ));
+        }
+        let installed = elan
+            .join("toolchains")
+            .join(slean_install::toolchain_dir_name(DEFAULT_REPO, &tag.name()));
+        let v = Command::new(installed.join("bin/lean"))
+            .arg("--version")
+            .output()
+            .map_err(|e| format!("{}: {e}", installed.display()))?;
+        let core = installed.join("lib/lean");
+        if !v.status.success()
+            || (core.join(slean_cdn::core::STORE).is_file()
+                && !core.join(slean_cdn::core::MARKER).is_file())
+        {
+            return Err(format!(
+                "{name} as {} installed it does not run, or has no Lean core (spec 035 FR9)",
+                boot.display()
+            ));
+        }
+        let step = format!(
+            "ok: {} installs it and it runs ({:.1} s)",
+            bootstrapper_name(platform),
+            t.elapsed().as_secs_f64()
+        );
+        steps.push(step.clone());
+        Some(serde_json::json!({
+            "bootstrapper": bootstrapper_name(platform),
+            "sha256": sha256_file(&boot)?,
+            "ok": true,
+            "tag": tag.name(),
+            "archive": name,
+            "steps": [step],
+        }))
+    } else {
+        None
+    };
     let record = serde_json::json!({
         "archive": name,
         "sha256": sha,
@@ -1506,6 +1611,12 @@ fn verify(args: &Args) -> Result<(), String> {
     });
     std::fs::write(sidecar(&archive, ".verified.json"), format!("{record:#}\n"))
         .map_err(|e| e.to_string())?;
+    // FR9: the bootstrapper's own record, with the archive's manifest (its commit), for `--attach`.
+    if let Some(mut b) = boot_record {
+        b["manifest"] = manifest.clone();
+        std::fs::write(sidecar(&boot, ".verified.json"), format!("{b:#}\n"))
+            .map_err(|e| e.to_string())?;
+    }
     for s in steps.iter().chain(notes.iter()) {
         println!("{s}");
     }
@@ -1574,6 +1685,8 @@ pub struct Attachment {
     pub commit: String,
     pub clean: bool,
     pub verified: bool,
+    /// The platform's bootstrapper (FR9) rather than its archive.
+    pub bootstrapper: bool,
 }
 
 impl Attachment {
@@ -1583,14 +1696,22 @@ impl Attachment {
             .and_then(|n| n.to_str())
             .unwrap_or_default()
             .to_string();
-        let (tag, platform) =
-            parse_archive_name(&name).ok_or_else(|| format!("{name}: not a release archive"))?;
         let record: serde_json::Value = std::fs::read_to_string(sidecar(path, ".verified.json"))
             .ok()
             .and_then(|t| serde_json::from_str(&t).ok())
             .ok_or_else(|| {
                 format!("{name} is not verified: run `cargo xtask release verify` (spec 035 FR5)")
             })?;
+        // An archive names its tag; a bootstrapper (FR9) has the tag of the archive it installed.
+        let (tag, platform, bootstrapper) = match parse_archive_name(&name) {
+            Some((t, p)) => (t, p, false),
+            None => {
+                let p = parse_bootstrapper_name(&name)
+                    .ok_or_else(|| format!("{name}: not a release archive or bootstrapper"))?;
+                let t = Tag::parse(record["tag"].as_str().unwrap_or_default())?;
+                (t, p, true)
+            }
+        };
         let sha256 = sha256_file(path)?;
         Ok(Attachment {
             path: path.to_path_buf(),
@@ -1604,6 +1725,7 @@ impl Attachment {
             tag,
             platform,
             sha256,
+            bootstrapper,
         })
     }
 }
@@ -1709,15 +1831,16 @@ pub fn plan_attach(remote: &Remote, tag: &Tag, a: &Attachment) -> Result<Vec<Act
         ));
     }
     let sums = body_sums(&r.body);
+    // A bootstrapper's name has no needle (FR9): it is refused only if attached already.
     if r.assets
         .iter()
-        .any(|x| x.name == a.name || x.name.contains(&a.platform.needle()))
+        .any(|x| x.name == a.name || (!a.bootstrapper && x.name.contains(&a.platform.needle())))
         || sums.iter().any(|(_, n)| *n == a.name)
     {
         return Err(format!(
-            "{} already has a {} archive: assets are never replaced (spec 035 FR2)",
+            "{} already has {}: assets are never replaced (spec 035 FR2)",
             tag.name(),
-            a.platform.informal()
+            a.name
         ));
     }
     let mut sums = sums;
@@ -1746,7 +1869,8 @@ pub fn plan_finalize(
     check_asset_names(tag, &names)?;
     let sums = body_sums(&r.body);
     for a in &r.assets {
-        if a.name != SUMS && !platforms.iter().any(|p| tag.archive(*p) == a.name) {
+        let ours = |p: &Platform| tag.archive(*p) == a.name || bootstrapper_name(*p) == a.name;
+        if a.name != SUMS && !platforms.iter().any(ours) {
             return Err(format!("{} is attached but not in --platforms", a.name));
         }
     }
@@ -1773,6 +1897,15 @@ pub fn plan_finalize(
             ));
         }
         lines.push(format!("{sha}  {name}\n"));
+        // FR9: the platform's bootstrapper, when one is attached, is summed with it.
+        let boot = bootstrapper_name(*p);
+        if r.assets.iter().any(|a| a.name == boot) {
+            let (sha, _) = sums
+                .iter()
+                .find(|(_, n)| *n == boot)
+                .ok_or_else(|| format!("the notes record no checksum for {boot}"))?;
+            lines.push(format!("{sha}  {boot}\n"));
+        }
     }
     lines.sort();
     let content: String = lines.concat();
@@ -2322,7 +2455,59 @@ mod tests {
             commit: commit.into(),
             clean: true,
             verified: true,
+            bootstrapper: false,
         }
+    }
+
+    fn boot_attachment(p: Platform, commit: &str) -> Attachment {
+        Attachment {
+            path: PathBuf::from(format!("/out/{}", bootstrapper_name(p))),
+            name: bootstrapper_name(p),
+            sha256: format!("{:064x}", p as u8 + 100),
+            bootstrapper: true,
+            ..attachment(p, commit)
+        }
+    }
+
+    /// spec 035 FR9: a platform's bootstrapper rides with its archive: attached once, summed in
+    /// SHA256SUMS beside it, its name one elan never picks.
+    #[test]
+    fn bootstrappers_ride_with_their_archives() {
+        assert_eq!(bootstrapper_name(Platform::Linux), "slean-install-linux");
+        for p in Platform::ALL {
+            assert_eq!(parse_bootstrapper_name(&bootstrapper_name(p)), Some(p));
+        }
+        assert_eq!(parse_bootstrapper_name("slean-install-nowhere"), None);
+        let (t, c) = (tag1(), "c".repeat(40));
+        let mut remote = Remote::default();
+        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c).unwrap();
+        apply(&mut remote, &t, &acts, "");
+        let (a, b) = (
+            attachment(Platform::Linux, &c),
+            boot_attachment(Platform::Linux, &c),
+        );
+        let acts = plan_attach(&remote, &t, &a).unwrap();
+        apply(&mut remote, &t, &acts, &a.sha256);
+        let acts = plan_attach(&remote, &t, &b).unwrap();
+        apply(&mut remote, &t, &acts, &b.sha256);
+        assert!(plan_attach(&remote, &t, &b).is_err(), "attached once");
+        let names: Vec<String> = remote.releases[0]
+            .assets
+            .iter()
+            .map(|x| x.name.clone())
+            .collect();
+        check_asset_names(&t, &names).unwrap();
+        let sums_file = PathBuf::from("/tmp/x/SHA256SUMS");
+        let (_, content) = plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).unwrap();
+        assert_eq!(
+            content,
+            format!("{}  {}\n{}  {}\n", a.sha256, a.name, b.sha256, b.name)
+        );
+        // A bootstrapper of a platform not released is refused at finalize.
+        let m = boot_attachment(Platform::DarwinAarch64, &c);
+        let acts = plan_attach(&remote, &t, &m).unwrap();
+        apply(&mut remote, &t, &acts, &m.sha256);
+        assert!(plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).is_err());
     }
 
     /// Applies planned actions to a simulated GitHub (uploads get GitHub's digest of `sha`).
