@@ -4714,9 +4714,7 @@ pub fn remove_unused(
 > {
     use lean_types::lean::elab::mutual_inductive::InductiveElabStep2Api;
     let r = lean_obj::monad::LeanRef::<lean_types::lean::util::collect_f_vars::State>::alloc(
-        lean_calls::lean::util::collect_f_vars::DEFAULT
-            .get()
-            .clone(),
+        slean_meta::imports::collect_fvars_state_default(),
     );
     let r_obj = r.as_obj().clone();
     collect_used(
