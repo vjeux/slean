@@ -987,7 +987,38 @@ pub fn crlf_to_lf(text: &str) -> String {
     text.replace("\r\n", "\n")
 }
 
+thread_local! {
+    /// The last input string [`file_map_of_string`] mapped, and its map (the string kept alive so
+    /// its address names it alone).
+    static LAST_FILE_MAP: std::cell::RefCell<Option<(LString, lean_types::lean::data::position::FileMap)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// `FileMap.ofString input`, reused while the same string object comes back.
+fn file_map_of_string(input: &LString) -> lean_types::lean::data::position::FileMap {
+    let addr = |s: &LString| lean_obj::ffi::as_raw(s.as_obj()) as usize;
+    let kept = LAST_FILE_MAP.with(|c| {
+        c.borrow()
+            .as_ref()
+            .filter(|(s, _)| addr(s) == addr(input))
+            .map(|(_, m)| m.clone())
+    });
+    if let Some(m) = kept {
+        return m;
+    }
+    let m = slean_data::data::position::of_string(input.clone());
+    let old = LAST_FILE_MAP.with(|c| c.borrow_mut().replace((input.clone(), m.clone())));
+    // the replaced string and map are released outside the borrow
+    drop(old);
+    m
+}
+
 /// `mkInputContext input fileName normalizeLineEndings endPos`.
+///
+/// `FileMap.ofString` is computed once per input string object: docstring elaboration (Verso
+/// roles, `parseContent`) builds an input context over the whole file's source for each code
+/// element, and rebuilding its map each time made such files quadratic. And when the input has no
+/// `\r\n`, `crlfToLf` gives the same contents, so the normalized map is the first one.
 pub fn mk_input_context(
     input: &LString,
     file_name: &LString,
@@ -995,10 +1026,14 @@ pub fn mk_input_context(
     end_pos: &PosRaw,
 ) -> InputContext {
     use lean_calls::lean::data::position as pos;
-    let text = pos::of_string(input.clone());
+    let text = file_map_of_string(input);
     let (text, end) = if normalize {
         let end_pos2 = pos::to_position(text.clone(), end_pos);
-        let text = pos::of_string(LString::new(&crlf_to_lf(text.source().as_str())));
+        let text = if text.source().as_str().contains("\r\n") {
+            pos::of_string(LString::new(&crlf_to_lf(text.source().as_str())))
+        } else {
+            text
+        };
         let end = pos::of_position(&text, end_pos2);
         (text, end)
     } else {
