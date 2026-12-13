@@ -216,3 +216,57 @@ pub fn capture_save(path: &str, bytes: Vec<u8>) -> Option<Vec<u8>> {
         None => Some(bytes),
     })
 }
+
+/// spec 038 FR3: saves `data` as one region (`saveModuleData path key data`'s bytes) in a `.slean`
+/// at `path`, a one-part one-module store under the local profile (the REPL's pickles); written
+/// under a temporary name and renamed into place.
+pub fn save_object(path: &Path, key: &Name, data: &ModuleData) -> Result<(), IoError> {
+    let fail = |m: String| {
+        crate::module_data::user_error(&format!("failed to write '{}': {m}", path.display()))
+    };
+    // The region's bytes, through a scratch `.olean` beside it (until regions save to memory).
+    let scratch = PathBuf::from(format!(
+        "{}.tmp.{}.olean",
+        path.display(),
+        std::process::id()
+    ));
+    let fname = FilePath::mk(lean_obj::LString::new(&scratch.to_string_lossy()));
+    crate::module_data::save_module_data(&fname, key, data)?;
+    let bytes = std::fs::read(&scratch).map_err(|e| fail(e.to_string()));
+    let _ = std::fs::remove_file(&scratch);
+    let bytes = bytes?;
+    let enc = slean_db::values::encode_parts(vec![slean_db::values::PartsModule {
+        name: vec![crate::db_import::dotted(key).unwrap_or_default()],
+        path: path.with_extension("olean"),
+        parts: vec![(".olean".to_string(), bytes)],
+    }])
+    .map_err(|e| fail(e.to_string()))?;
+    let file = slean_db::values::to_file_with(enc, slean_db::values::Profile::Local)
+        .map_err(|e| fail(e.to_string()))?;
+    let tmp = PathBuf::from(format!("{}.tmp.{}", path.display(), std::process::id()));
+    std::fs::write(&tmp, file).map_err(|e| fail(e.to_string()))?;
+    std::fs::rename(&tmp, path).map_err(|e| fail(e.to_string()))
+}
+
+/// spec 038 FR3: the region a `.slean` at `path` holds as its one module's `.olean` part (what
+/// [`save_object`] wrote), read as `readModuleData` reads a file: decoded in memory, nothing
+/// written.
+pub fn read_object(path: &Path) -> Result<Prod<ModuleData, CompactedRegion>, IoError> {
+    let fail = |m: String| {
+        crate::module_data::user_error(&format!("failed to read '{}': {m}", path.display()))
+    };
+    let enc = slean_db::values::of_path(path)
+        .map_err(|e| fail(e.to_string()))?
+        .ok_or_else(|| fail("not a .slean store".into()))?;
+    let dec = slean_db::values::decode(&enc).map_err(|e| fail(e.to_string()))?;
+    if dec.modules.len() != 1 {
+        return Err(fail(format!("{} modules, not one", dec.modules.len())));
+    }
+    let files = dec.module_files(0).map_err(|e| fail(e.to_string()))?;
+    let (_, bytes) = files
+        .iter()
+        .find(|(s, _)| *s == ".olean")
+        .ok_or_else(|| fail("no region".into()))?;
+    let fname = FilePath::mk(lean_obj::LString::new(&path.to_string_lossy()));
+    region::read_bytes(&fname, &LByteArray::from_slice(bytes), &LArray::new())
+}
