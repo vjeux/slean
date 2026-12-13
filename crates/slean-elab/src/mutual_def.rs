@@ -2662,6 +2662,13 @@ pub fn log_goals_accomplished_snapshot_task(
     Ok(())
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Term.elabMutualDef vars sc views`: v4.37's compiled original (its port is held there).
+        fn term_elab_mutual_def_v437(m: &mut TermM<'_>, vars0: LArray<Expr>, sc1: lean_types::lean::elab::command::scope::Scope, views2: LArray<DefView>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabMutualDef"(vars0, sc1, views2, m..6);
+    }
+}
+
 /// `Term.elabMutualDef vars sc views`: the definitions of a mutual block (examples without
 /// changing the environment, with their diagnostics reported).
 pub fn term_elab_mutual_def(
@@ -2670,6 +2677,11 @@ pub fn term_elab_mutual_def(
     sc: lean_types::lean::elab::command::scope::Scope,
     views: LArray<DefView>,
 ) -> Result<()> {
+    // Held on v4.37 (it records each body's `DeclValueInfo` there): Rust callers reach the compiled
+    // original.
+    slean_version::if_else_ge_4_37!({
+        term_elab_mutual_def_v437(m, vars, sc, views).map(|_| ())
+    } else {{
     if !is_example(&views) {
         return elab_mutual_def_go(m, vars, sc, views);
     }
@@ -2691,6 +2703,7 @@ pub fn term_elab_mutual_def(
     });
     slean_meta::imports::meta_modify_env(m.inner_mut(), |_| saved_env);
     r
+    }})
 }
 
 /// `elabMutualDef.go`: declaration names, headers (with the instance reducibility default),

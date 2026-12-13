@@ -2367,12 +2367,15 @@ pub fn elab_proj(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
 // ---------------------------------------------------------------------------------------------
 // Field notation: `e.f`, `e.1`, ...
 
+#[allow(unused_imports)] // the view reads lvals in the v4.36 bodies (v4.37 forwards them)
 use lean_types::lean::elab::app::{LValResolution, LValResolutionView};
 use lean_types::lean::elab::term::term_elab_m::LVal;
 
 static IDENT_PROJ_KIND: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "identProj"]));
+slean_version::if_lt_4_37! {
 static SELF: LeanLazy<Name> = LeanLazy::new(|| name_of(&["self"]));
+}
 
 /// `consumeImplicits stx e eType hasArgs`: `e` applied to fresh metavariables for its leading
 /// implicit (and, with arguments, strict implicit) and instance parameters, and to the defaults of
@@ -2571,6 +2574,7 @@ pub fn add_proj_term_info(
     )
 }
 
+slean_version::if_lt_4_37! {
 fn add_proj_term_info_default(m: &mut TermM<'_>, stx: Syntax, e: Expr) -> Result<Expr> {
     add_proj_term_info(
         m,
@@ -2583,6 +2587,15 @@ fn add_proj_term_info_default(m: &mut TermM<'_>, stx: Syntax, e: Expr) -> Result
         false,
         false,
     )
+}
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `elabAppLValsAux namedArgs args expectedType? explicit ellipsis f lvals` (private): v4.37's
+        /// compiled original.
+        fn elab_app_lvals_aux_v437(m: &mut TermM<'_>, named_args0: LArray<NamedArg>, args1: LArray<Arg>, expected_type_q2: LOption<Expr>, explicit3: bool, ellipsis4: bool, f5: Expr, lvals6: List<LVal>) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAppLValsAux"(named_args0, args1, expected_type_q2, explicit3, ellipsis4, f5, lvals6, m..6);
+    }
 }
 
 /// `elabAppLValsAux.loop namedArgs args expectedType? explicit ellipsis f lvals`: the field
@@ -2598,6 +2611,11 @@ pub fn elab_app_lvals_aux_loop(
     f: Expr,
     lvals: List<LVal>,
 ) -> Result<Expr> {
+    // Held on v4.37 (deprecated projections are reported there): Rust callers reach the compiled
+    // original of `elabAppLValsAux`, whose loop this is.
+    slean_version::if_else_ge_4_37!({
+        elab_app_lvals_aux_v437(m, named_args, args, expected_type_q, explicit, ellipsis, f, lvals)
+    } else {{
     use lean_types::ProdApi;
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::term::term_elab_m::LValView;
@@ -2827,6 +2845,7 @@ pub fn elab_app_lvals_aux_loop(
             _ => unreachable!("LValResolution has four constructors"),
         }
     }
+    }})
 }
 
 /// `elabAppLValsAux namedArgs args expectedType? explicit ellipsis f lvals`.
@@ -6120,6 +6139,7 @@ pub fn reverse_field_lookup(env: LeanEnvironment, field_name: LString) -> LArray
     }})
 }
 
+slean_version::if_lt_4_37! {
 static K_CHOICE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["choice"]));
 static K_PROJ: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "proj"]));
 static K_PIPE_PROJ: LeanLazy<Name> =
@@ -6135,7 +6155,9 @@ static K_EXPLICIT: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "explicit"]));
 static K_HOLE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "hole"]));
 static K_FIELD_IDX: LeanLazy<Name> = LeanLazy::new(|| name_of(&["fieldIdx"]));
+}
 
+slean_version::if_lt_4_37! {
 /// How `elabAppFn`'s syntax match ends (the `match f with` alternatives).
 enum AppFnCase {
     FieldIdx(Syntax, Syntax, Option<Syntax>),
@@ -6148,7 +6170,9 @@ enum AppFnCase {
     Hole,
     Default,
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `elabAppFn`'s `match f with`: which alternative `f` takes, with the parts it binds (the
 /// universes as the `.{…}` syntax whose separated arguments are elaborated).
 fn elab_app_fn_case(f: &Syntax) -> AppFnCase {
@@ -6256,6 +6280,15 @@ fn elab_app_fn_case(f: &Syntax) -> AppFnCase {
     }
     AppFnCase::Default
 }
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `elabAppFn f lvals namedArgs args expectedType? explicit ellipsis overloaded acc` (private):
+        /// v4.37's compiled original.
+        fn elab_app_fn_v437(m: &mut TermM<'_>, f0: Syntax, lvals1: List<LVal>, named_args2: LArray<NamedArg>, args3: LArray<Arg>, expected_type_q4: LOption<Expr>, explicit5: bool, ellipsis6: bool, overloaded7: bool, acc8: LArray<Obj>) -> core::result::Result<LArray<Obj>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAppFn"(f0, lvals1, named_args2, args3, expected_type_q4, explicit5, ellipsis6, overloaded7, acc8, m..6);
+    }
+}
 
 /// `elabAppFn f lvals namedArgs args expectedType? explicit ellipsis overloaded acc` (private in
 /// Lean): the candidates for the function `f` (one per alternative of a choice node and per
@@ -6273,6 +6306,11 @@ pub fn elab_app_fn(
     overloaded: bool,
     acc: LArray<Obj>,
 ) -> Result<LArray<Obj>> {
+    // Held on v4.37 (deprecated fields and dotted identifiers are reported there): Rust callers reach
+    // the compiled original.
+    slean_version::if_else_ge_4_37!({
+        elab_app_fn_v437(m, f, lvals, named_args, args, expected_type_q, explicit, ellipsis, overloaded, acc)
+    } else {{
     use lean_types::OptionApi as _;
     use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, LValApi as _};
     if lean_calls::init::prelude::name_beq(
@@ -6519,6 +6557,7 @@ pub fn elab_app_fn(
             Ok(acc.push(s.into_obj()))
         }
     }
+    }})
 }
 
 /// `resolveGlobalName id enableLog` (Lean/ResolveName.lean) in any monad over `CoreM`: the
