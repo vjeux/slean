@@ -1,0 +1,276 @@
+//! `cargo xtask port-drift`: which ported declarations' Lean source changed between two Lean
+//! releases (spec 036 FR4, FR5). A port of a v4.36 declaration whose source v4.37 rewrote stays
+//! v4.36's behavior on a v4.37 build until it is re-ported, which no compile error shows; this
+//! lists them. For every ports.txt entry (active or held), the declaration it ports is located in
+//! each toolchain by its module's `Lean.declRangeExt` (a compiler-made name, such as a lambda,
+//! a specialization or a reduced-arity form, takes the declaration it was made from), and its
+//! source text (`<sysroot>/src/lean/<Module>.lean`, Lake's under `src/lean/lake/`) is compared.
+
+use rayon::prelude::*;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+
+pub const USAGE: &str = "  port-drift [--lean-version V] [--base V] [--crate C] [--diff]
+      For each crate's ports.txt entries (active or held), whether the Lean source of the
+      declaration it ports differs between the --base toolchain (default 4.36) and the
+      --lean-version one (default 4.37), both elan's as `abi-gen --lean-version` finds them:
+      changed, removed in the target, unchanged, or unlocated (no source range). Prints a table
+      per crate, then each changed and removed declaration with its module and lines; --crate
+      keeps one crate, --diff prints both texts of each change.
+";
+
+type Range = (lean_abi_gen::calls::Position, lean_abi_gen::calls::Position);
+
+/// A toolchain's declarations with a source range: name → (module, range), and its sources.
+struct Toolchain {
+    sysroot: PathBuf,
+    decls: HashMap<String, (String, Range)>,
+}
+
+impl Toolchain {
+    fn load(sysroot: PathBuf) -> Result<Toolchain, String> {
+        let lib = sysroot.join("lib/lean");
+        let mut modules = Vec::new();
+        collect_modules(&lib, &lib, &mut modules);
+        if modules.is_empty() {
+            return Err(format!("no modules under {}", lib.display()));
+        }
+        let search = vec![lib];
+        let per_module: Vec<(String, BTreeMap<String, Range>)> = modules
+            .par_iter()
+            .filter_map(|m| {
+                lean_abi_gen::calls::decl_ranges(&search, m)
+                    .ok()
+                    .map(|r| (m.clone(), r))
+            })
+            .collect();
+        let mut decls = HashMap::new();
+        for (m, ranges) in per_module {
+            for (d, r) in ranges {
+                decls.insert(d, (m.clone(), r));
+            }
+        }
+        Ok(Toolchain { sysroot, decls })
+    }
+
+    /// The declaration `name` stands for: itself when it has a range, else the nearest prefix
+    /// that has one (`f._lam_0`, `f._redArg`, `f.match_1`, `f._at_.g.spec_1` → `f`).
+    fn locate<'a>(&self, name: &'a str) -> Option<&'a str> {
+        let mut n = name;
+        loop {
+            if self.decls.contains_key(n) {
+                return Some(n);
+            }
+            n = &n[..n.rfind('.')?];
+        }
+    }
+
+    /// The source text of `decl` (located), each line's trailing whitespace dropped.
+    fn text(&self, decl: &str, files: &mut HashMap<PathBuf, Vec<String>>) -> Option<String> {
+        let (module, ((l0, c0), (l1, c1))) = self.decls.get(decl)?;
+        let rel = module.replace('.', "/") + ".lean";
+        let path = [
+            self.sysroot.join("src/lean").join(&rel),
+            self.sysroot.join("src/lean/lake").join(&rel),
+        ]
+        .into_iter()
+        .find(|p| p.is_file())?;
+        let lines = files.entry(path.clone()).or_insert_with(|| {
+            std::fs::read_to_string(&path)
+                .map(|s| s.lines().map(str::to_owned).collect())
+                .unwrap_or_default()
+        });
+        let (l0, l1) = (l0.checked_sub(1)?, l1.checked_sub(1)?);
+        if l1 >= lines.len() || l0 > l1 {
+            return None;
+        }
+        let mut out = String::new();
+        for (i, line) in lines[l0..=l1].iter().enumerate() {
+            let chars: Vec<char> = line.chars().collect();
+            let from = if i == 0 { (*c0).min(chars.len()) } else { 0 };
+            let to = if l0 + i == l1 {
+                (*c1).min(chars.len())
+            } else {
+                chars.len()
+            };
+            let s: String = chars[from..to.max(from)].iter().collect();
+            out.push_str(s.trim_end());
+            out.push('\n');
+        }
+        Some(out)
+    }
+}
+
+/// The module names of the `.olean` files under `dir` (relative to `lib`).
+fn collect_modules(lib: &Path, dir: &Path, out: &mut Vec<String>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in entries.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            collect_modules(lib, &p, out);
+        } else if p.extension().is_some_and(|x| x == "olean")
+            && let Ok(rel) = p.with_extension("").strip_prefix(lib)
+        {
+            out.push(rel.to_string_lossy().replace('/', "."));
+        }
+    }
+}
+
+/// Every crate's ports.txt declarations, active or held (`# pending (…): `, `# compiled (…): `,
+/// `# unreferenced (…): `), by crate; `M = module` lines are no declaration.
+fn ported(root: &Path) -> BTreeMap<String, BTreeSet<String>> {
+    let mut out = BTreeMap::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+            continue;
+        };
+        let decls: &mut BTreeSet<String> = out
+            .entry(d.file_name().to_string_lossy().into_owned())
+            .or_default();
+        for l in text.lines().map(str::trim) {
+            let held = ["# pending (", "# compiled (", "# unreferenced ("]
+                .iter()
+                .find_map(|p| l.strip_prefix(p))
+                .and_then(|r| r.split_once("): "))
+                .map(|(_, e)| e);
+            let entry = match held {
+                Some(e) => e,
+                None if l.is_empty() || l.starts_with('#') => continue,
+                None => l,
+            };
+            let (lean, rust) = match entry.split_once('=') {
+                Some((lean, rust)) => (lean.trim(), rust.trim()),
+                None => (entry.trim(), ""),
+            };
+            if rust != "module" && !lean.is_empty() && !lean.contains(' ') {
+                decls.insert(lean.to_owned());
+            }
+        }
+    }
+    out.retain(|_, d| !d.is_empty());
+    out
+}
+
+#[derive(Default)]
+struct Counts {
+    entries: usize,
+    decls: usize,
+    changed: usize,
+    removed: usize,
+    unlocated: usize,
+}
+
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args: Vec<String> = args.collect();
+    let flag = |f: &str| -> Option<String> {
+        let eq = format!("{f}=");
+        args.iter().enumerate().find_map(|(i, a)| {
+            a.strip_prefix(&eq)
+                .map(str::to_owned)
+                .or_else(|| (a == f).then(|| args.get(i + 1).cloned()).flatten())
+        })
+    };
+    let target = slean_version::LeanMinor::parse(&flag("--lean-version").unwrap_or("4.37".into()))?;
+    let base = slean_version::LeanMinor::parse(&flag("--base").unwrap_or("4.36".into()))?;
+    let only = flag("--crate");
+    let show_diff = args.iter().any(|a| a == "--diff");
+    let (base_root, target_root) = (
+        crate::abi_gen::resolve_sysroot(base, true)?,
+        crate::abi_gen::resolve_sysroot(target, true)?,
+    );
+    eprintln!(
+        "port-drift: {} ({}) → {} ({})",
+        base.minor_str(),
+        base_root.display(),
+        target.minor_str(),
+        target_root.display()
+    );
+    let (b, t) = rayon::join(
+        || Toolchain::load(base_root),
+        || Toolchain::load(target_root),
+    );
+    let (b, t) = (b?, t?);
+    let root = PathBuf::from(".");
+    let ports = ported(&root);
+    let (mut bfiles, mut tfiles) = (HashMap::new(), HashMap::new());
+    let mut table = Vec::new();
+    let mut details = String::new();
+    for (krate, decls) in &ports {
+        if only.as_ref().is_some_and(|c| c != krate) {
+            continue;
+        }
+        let mut c = Counts {
+            entries: decls.len(),
+            ..Counts::default()
+        };
+        // The located declarations of the crate's entries, each with the entries it stands for.
+        let mut roots: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        for d in decls {
+            match b.locate(d) {
+                Some(r) => roots.entry(r).or_default().push(d),
+                None => c.unlocated += 1,
+            }
+        }
+        c.decls = roots.len();
+        for (r, entries) in &roots {
+            let (module, ((bl0, _), (bl1, _))) = &b.decls[*r];
+            let Some(btext) = b.text(r, &mut bfiles) else {
+                c.unlocated += 1;
+                continue;
+            };
+            let Some(ttext) = t.decls.get(*r).and_then(|_| t.text(r, &mut tfiles)) else {
+                c.removed += 1;
+                details.push_str(&format!(
+                    "- {krate}: `{r}` ({module}:{bl0}-{bl1}): removed in {} ({} entries)\n",
+                    target.minor_str(),
+                    entries.len()
+                ));
+                continue;
+            };
+            if btext != ttext {
+                c.changed += 1;
+                let (tmodule, ((tl0, _), (tl1, _))) = &t.decls[*r];
+                details.push_str(&format!(
+                    "- {krate}: `{r}` ({module}:{bl0}-{bl1} → {tmodule}:{tl0}-{tl1}), {} entries\n",
+                    entries.len()
+                ));
+                if show_diff {
+                    details.push_str(&format!(
+                        "```lean\n-- {}\n{btext}-- {}\n{ttext}```\n",
+                        base.minor_str(),
+                        target.minor_str()
+                    ));
+                }
+            }
+        }
+        table.push((krate.clone(), c));
+    }
+    println!(
+        "Ported declarations whose Lean source differs between {} and {}:\n\n| crate | entries | declarations | changed | removed | unlocated |\n|---|--:|--:|--:|--:|--:|",
+        base.minor_str(),
+        target.minor_str()
+    );
+    let mut total = Counts::default();
+    for (krate, c) in &table {
+        println!(
+            "| {krate} | {} | {} | {} | {} | {} |",
+            c.entries, c.decls, c.changed, c.removed, c.unlocated
+        );
+        total.entries += c.entries;
+        total.decls += c.decls;
+        total.changed += c.changed;
+        total.removed += c.removed;
+        total.unlocated += c.unlocated;
+    }
+    println!(
+        "| total | {} | {} | {} | {} | {} |\n",
+        total.entries, total.decls, total.changed, total.removed, total.unlocated
+    );
+    print!("{details}");
+    Ok(())
+}

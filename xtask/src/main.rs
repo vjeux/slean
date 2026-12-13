@@ -48,6 +48,7 @@ mod perf_bisect;
 mod perf_ports;
 mod perf_tests;
 mod port_context;
+mod port_drift;
 mod port_reach;
 mod port_skeleton;
 mod porting;
@@ -108,6 +109,7 @@ fn usage() -> String {
         port_context::USAGE,
         release::USAGE,
         remaining::USAGE,
+        port_drift::USAGE,
         builtin_attrs::USAGE,
         stall::USAGE,
         startup::USAGE,
@@ -196,6 +198,7 @@ fn main() {
         Some("merge-queue") => merge_queue::run(args),
         Some("port-context") => port_context::run(args),
         Some("remaining") => remaining::run(args),
+        Some("port-drift") => port_drift::run(args),
         Some("stall-check") => stall::run(args),
         Some("startup") => startup::run(args),
         Some("byname-check") => byname::run(args),

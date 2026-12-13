@@ -173,7 +173,7 @@ fn olean_entries<'a>(
 }
 
 /// A source position: line, column.
-type Position = (usize, usize);
+pub type Position = (usize, usize);
 
 /// The start of each declaration's range (`Lean.declRangeExt`: `(Name × DeclarationRanges)`
 /// pairs; `DeclarationRanges` is `[range, selectionRange]`, `DeclarationRange` is `[pos, ...]`,
@@ -351,6 +351,40 @@ fn command_keyword(text: &str) -> Option<&str> {
             return Some(word);
         }
     }
+}
+
+/// Each declaration of `module` with a range (`Lean.declRangeExt`, in any part of its `.olean`
+/// chain): its range's start and end positions, (line, codepoint column) each
+/// (`DeclarationRanges` is `[range, selectionRange]`, `DeclarationRange` is `[pos, charUtf16,
+/// endPos, endCharUtf16]`, `Position` is `[line, column]`), for `xtask port-drift`.
+pub fn decl_ranges(
+    search_path: &[PathBuf],
+    module: &str,
+) -> Result<BTreeMap<String, (Position, Position)>, String> {
+    let name = Name::from_dotted(module);
+    let olean = find_module_file(search_path, &name, "olean")
+        .ok_or_else(|| format!("module {module} not found"))?;
+    let img = Image::open_module(&olean).map_err(|e| format!("{}: {e}", olean.display()))?;
+    let err = |e: slean_ir::decode::DecodeError| e.to_string();
+    let pos = |o: FileObj| -> Result<Option<Position>, String> {
+        let (line, col) = (o.field(0).map_err(err)?, o.field(1).map_err(err)?);
+        Ok((line.is_scalar() && col.is_scalar()).then(|| (line.unbox(), col.unbox())))
+    };
+    let mut d = Decoder::new();
+    let mut out = BTreeMap::new();
+    for part in img.parts() {
+        let md = ModuleData::read(&img, part.root()).map_err(|e| e.to_string())?;
+        for e in olean_entries(&img, &md, "Lean.declRangeExt")? {
+            let range = e.field(1).map_err(err)?.field(0).map_err(err)?;
+            let start = pos(range.field(0).map_err(err)?)?;
+            let end = pos(range.field(2).map_err(err)?)?;
+            if let (Some(start), Some(end)) = (start, end) {
+                let n = d.name(e.field(0).map_err(err)?).map_err(err)?;
+                out.insert(n.to_string(), (start, end));
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// The source line of each declaration of `module` with a range (`Lean.declRangeExt`), for a

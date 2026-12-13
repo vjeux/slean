@@ -34,7 +34,7 @@ pub const USAGE: &str = "  abi-gen --calls [--prune | --all] [--lean-version V]
 
 /// Resolve the Lean toolchain sysroot for `minor`: explicit `--lean-version` prefers elan's
 /// install of that version (unless `LEAN_SYSROOT` is set and no `--lean-version` was given).
-fn resolve_sysroot(
+pub(crate) fn resolve_sysroot(
     minor: slean_version::LeanMinor,
     explicit_version: bool,
 ) -> Result<PathBuf, String> {
