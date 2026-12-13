@@ -1,16 +1,14 @@
 import Lean
--- env: SLEAN_RUST=none
--- env: SLEAN_RUST=all
 /-!
 Differential test of `Lean.Elab.WF.GuessLex.solve`, monad-generic, ported as `entry_solve_generic`
 (crates/slean-sym/src/elab/pre_definition/wf/guess_lex.rs). Each `SleanElabDecl` declaration is a
 Rust entry point (crates/slean-sym/src/selftest.rs): the plain one runs the port on the caller's
-dictionary, the `Orig` one calls the generic compiled symbol through lean-calls (Lean's compiled
-code under `SLEAN_RUST=none`, the generated entry otherwise). A direct call would be specialized at
-its call site, so only these reach the generic code. Both search the same tables of relations
-(one row per call, one column per measure) in a `StateM` that logs every evaluated call, and must
-agree on the solution and on the log: which calls ran, in which order (the inner loop's `break`,
-the outer loop's `continue`, the measure removed once it is chosen).
+dictionary, the `Orig` one calls the generic compiled symbol through lean-calls (which reaches the
+port's generated entry: every port is on). A direct call would be specialized at its call site, so
+only these reach the generic code. Both search the same tables of relations (one row per call, one
+column per measure) in a `StateM` that logs every evaluated call, and must agree on the solution and
+on the log: which calls ran, in which order (the inner loop's `break`, the outer loop's `continue`,
+the measure removed once it is chosen).
 spec 022 FR10: generic code through dictionaries.
 -/
 open Lean Elab WF GuessLex

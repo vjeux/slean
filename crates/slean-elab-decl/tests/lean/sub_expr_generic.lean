@@ -1,16 +1,14 @@
 import Lean
--- env: SLEAN_RUST=none
--- env: SLEAN_RUST=all
 /-!
 Differential test of the monad-generic helpers of `Lean.PrettyPrinter.Delaborator.SubExpr`
-(`descend`, the `with*` navigators, `nextExtraPos`), ported in crates/slean-pp/src/sub_expr_generic.rs.
-Each `SleanElabDecl` declaration is a Rust entry point (crates/slean-pp/src/selftest.rs): the plain
-one runs the port on the caller's dictionaries, the `Orig` one calls the generic compiled symbol
-through lean-calls (Lean's compiled code under `SLEAN_RUST=none`, the generated entry otherwise). A
-direct call would be specialized at its call site, so only these reach the generic code. Both run
-in `ReaderT SubExpr (StateT HoleIterator MetaM)` on the same expressions, and must agree on what
-the navigated actions observe: the expression and position at each step, the local declarations
-the binder navigators introduce, the folds' order, the hole iterator's positions.
+(`descend`, the `with*` navigators, `nextExtraPos`), ported in
+crates/slean-pp/src/sub_expr_generic.rs. Each `SleanElabDecl` declaration is a Rust entry point
+(crates/slean-pp/src/selftest.rs): the plain one runs the port on the caller's dictionaries, the
+`Orig` one calls the generic compiled symbol through lean-calls (which reaches the port's generated
+entry: every port is on). A direct call would be specialized at its call site, so only these reach
+the generic code. Both run in `ReaderT SubExpr (StateT HoleIterator MetaM)` on the same expressions,
+and must agree on what the navigated actions observe: the expression and position at each step, the
+local declarations the binder navigators introduce, the folds' order, the hole iterator's positions.
 spec 022 FR10: generic code through dictionaries.
 -/
 open Lean Meta PrettyPrinter.Delaborator
