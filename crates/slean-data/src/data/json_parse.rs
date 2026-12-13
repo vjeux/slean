@@ -243,9 +243,13 @@ impl P<'_> {
         }
     }
     fn array_core(&mut self) -> R<Vec<Json>> {
+        self.array_core_d(TOP_DEPTH)
+    }
+    /// `arrayCore depth acc` (v4.37's `depth`: levels of nesting still allowed).
+    fn array_core_d(&mut self, depth: usize) -> R<Vec<Json>> {
         let mut acc = Vec::with_capacity(4);
         loop {
-            acc.push(self.any_core()?);
+            acc.push(self.any_core_d(depth)?);
             let c = self.any()?;
             if c == ']' {
                 self.ws();
@@ -257,11 +261,15 @@ impl P<'_> {
             }
         }
     }
-    fn object_core(&mut self) -> R<Map> {
-        self.object_core_from(Map::empty())
+    fn object_core(&mut self, depth: usize) -> R<Map> {
+        self.object_core_from_d(Map::empty(), depth)
     }
     /// `objectCore kvs`.
     fn object_core_from(&mut self, kvs: Map) -> R<Map> {
+        self.object_core_from_d(kvs, TOP_DEPTH)
+    }
+    /// `objectCore depth kvs`.
+    fn object_core_from_d(&mut self, kvs: Map, depth: usize) -> R<Map> {
         let mut kvs = kvs;
         loop {
             self.lookahead(|c| c == '"', "\"")?;
@@ -275,7 +283,7 @@ impl P<'_> {
             self.lookahead(|c| c == ':', ":")?;
             self.pos += 1;
             self.ws();
-            let v = self.any_core()?;
+            let v = self.any_core_d(depth)?;
             let c = self.any()?;
             kvs = kvs.insert(cmp, k, v);
             if c == '}' {
@@ -289,7 +297,14 @@ impl P<'_> {
         }
     }
     fn any_core(&mut self) -> R<Json> {
+        self.any_core_d(TOP_DEPTH)
+    }
+    /// `anyCore depth`: from v4.37 an array or object `depth` levels down fails (`maxDepth`).
+    fn any_core_d(&mut self, depth: usize) -> R<Json> {
         let c = self.peek()?;
+        if (c == '[' || c == '{') && depth == 0 {
+            return fail(&format!("nesting deeper than {MAX_DEPTH} levels"));
+        }
         match c {
             '[' => {
                 self.skip(c);
@@ -300,7 +315,7 @@ impl P<'_> {
                     self.ws();
                     Ok(Json::arr(LArray::from_vec(Vec::new())))
                 } else {
-                    Ok(Json::arr(LArray::from_vec(self.array_core()?)))
+                    Ok(Json::arr(LArray::from_vec(self.array_core_d(depth - 1)?)))
                 }
             }
             '{' => {
@@ -312,7 +327,7 @@ impl P<'_> {
                     self.ws();
                     Map::empty()
                 } else {
-                    self.object_core()?
+                    self.object_core(depth - 1)?
                 };
                 Ok(Json::obj_(Raw::from_obj(kvs.into_obj())))
             }
@@ -593,3 +608,12 @@ pub fn any(it: It) -> PR<Json> {
         }
     })
 }
+
+/// `Json.Parser.maxDepth` (v4.37): the deepest nesting of arrays and objects `Json.parse` accepts.
+const MAX_DEPTH: usize = 10000;
+/// The nesting a top-level value may have: v4.37's `maxDepth`, none before.
+const TOP_DEPTH: usize = if slean_version::LEAN_MINOR >= 37 {
+    MAX_DEPTH
+} else {
+    usize::MAX
+};
