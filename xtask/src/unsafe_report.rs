@@ -300,8 +300,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
 /// FR1). A crate leaves this list for TIER1_BUDGETS once audited, or for FORBID once at zero.
 pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     // -6 (Dec 12, the Darwin port): timespecs built as literals, the libc structs zeroed by one
-    // `os::zeroed`, `pipe2` behind `os::pipe_cloexec`.
-    ("slean-rt-core", 938),
+    // `os::zeroed`, `pipe2` behind `os::pipe_cloexec`. -13 (Dec 12, the tier-1 audit, perf-rt's
+    // files): alloc.rs's memcheck branches folded into their free paths, its stress tests'
+    // allocate-fill and check-free pairs behind two helpers.
+    ("slean-rt-core", 925),
     // +1 (Dec 12, coordinator's OK: AlreadyImported for Rust callers).
     // +1 (Dec 12, coordinator's OK: spec 017 FR22's object starts of a dependency validated in an earlier process, walked on demand).
     ("slean-olean-abi", 60),

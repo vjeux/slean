@@ -108,7 +108,28 @@ struct Heap {
     abandoned_next: *mut Heap,
 }
 
+// The invariants the `unsafe` blocks of this file rely on, cited as I1-I5:
+// I1. Segments: a `*mut Segment` is the start of a live `SEG_SIZE`-aligned mapping made by
+//     `os_alloc_segment` and registered in `SEGMENTS`. Segments are never unmapped, so a pointer
+//     into one finds its header with `segment_of` and its page header with `page_of`.
+// I2. Ownership: a heap's bin queues, its segments' free page lists and its pages' owner fields
+//     (`free`, `used`, `bump`, `end`, `next`, `prev`, `assigned`) are touched only by the thread
+//     owning the heap (whose id is in `Segment::owner`, and the heap in its `TLS`). Other threads
+//     touch a page only through its atomics (`thread_free`, `in_full`, `in_remote`) and its
+//     `remote_next` link, which the `remote_pages` CAS publishes.
+// I3. Heaps: `TLS`'s heap is `empty_heap()` or a heap from `init_heap`, live for the rest of the
+//     process (an exiting thread abandons its heap, a later thread adopts it; none is freed).
+//     `EMPTY_HEAP`'s queues hold only `EMPTY_PAGE`, which is never written: its null free list
+//     sends every allocation to `alloc_slow`, which installs a real heap first.
+// I4. Blocks: a page's free lists and its unused range `[bump, end)` hold blocks of
+//     `block_size` bytes inside the page; a free block's first word is its `next` link; a block
+//     handed out is on no list.
+// I5. The entry points' callers pass blocks this allocator handed out, with the size they asked
+//     for where the entry point takes one.
+
 struct SyncCell<T>(T);
+// SAFETY: the two statics wrapped are `EMPTY_PAGE`/`EMPTY_HEAP`, never written (I3), and the
+// registries' `Mutex`es, which are `Sync` themselves.
 unsafe impl<T> Sync for SyncCell<T> {}
 
 static EMPTY_PAGE: SyncCell<Page> = SyncCell(Page {
@@ -164,6 +185,8 @@ impl Drop for HeapOwner {
         let _ = TLS.try_with(|t| {
             let h = t.heap.replace(empty_heap());
             if h != empty_heap() {
+                // SAFETY: I3: the exiting thread's own live heap, out of its `TLS` so nothing
+                // allocates from it here again.
                 unsafe { abandon_heap(h) };
             }
         });
@@ -227,10 +250,14 @@ unsafe fn segment_of(p: *mut u8) -> *mut Segment {
 
 #[inline(always)]
 unsafe fn page_of(seg: *mut Segment, p: *mut u8) -> *mut Page {
+    // SAFETY: I1: `p` lies in segment `seg` (the caller's contract), so its page index is below
+    // `PAGES_PER_SEG`.
     unsafe { (&raw mut (*seg).pages[(p as usize - seg as usize) >> PAGE_SHIFT]) as *mut Page }
 }
 
 unsafe fn os_alloc_segment() -> *mut Segment {
+    // SAFETY: a fresh private anonymous mapping of twice the segment size, trimmed to its aligned
+    // segment: the `munmap`s release only the unaligned head and tail of that mapping.
     unsafe {
         let size = 2 * SEG_SIZE;
         // No address hint (unlike mimalloc's 2-6 TiB hint area): the kernel's top-down
@@ -266,6 +293,8 @@ unsafe fn os_alloc_segment() -> *mut Segment {
 }
 
 unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
+    // SAFETY: I1, I2: a fresh zeroed segment for `heap`, this thread's: its header and page
+    // headers are set before the segment goes on the heap's list.
     unsafe {
         let seg = os_alloc_segment();
         register_segment(seg as usize);
@@ -293,6 +322,8 @@ unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
 
 /// Takes an unassigned page from the heap and prepares it for `bin`.
 unsafe fn alloc_page(heap: *mut Heap, bin: usize) -> *mut Page {
+    // SAFETY: I1, I2: `heap` is this thread's, and so are its segments and their free pages; the
+    // page's blocks end within its 64 KiB (the first page starts after the segment header).
     unsafe {
         let mut seg = (*heap).segs_with_free;
         while !seg.is_null() && (*seg).free_pages.is_null() {
@@ -325,6 +356,7 @@ unsafe fn alloc_page(heap: *mut Heap, bin: usize) -> *mut Page {
 
 /// Returns an empty page to its segment.
 unsafe fn free_page(heap: *mut Heap, pg: *mut Page) {
+    // SAFETY: I2: an empty page of this thread's heap goes back to its segment's free list.
     unsafe {
         let seg = segment_of(pg as *mut u8);
         (*pg).assigned = false;
@@ -342,6 +374,7 @@ unsafe fn free_page(heap: *mut Heap, pg: *mut Page) {
 }
 
 unsafe fn queue_push_front(heap: *mut Heap, pg: *mut Page) {
+    // SAFETY: I2: `heap` is this thread's and `pg` one of its pages; queue links are owner-only.
     unsafe {
         let bin = (*pg).bin as usize;
         let head = (*heap).direct[bin];
@@ -358,6 +391,7 @@ unsafe fn queue_push_front(heap: *mut Heap, pg: *mut Page) {
 }
 
 unsafe fn queue_push_back(heap: *mut Heap, pg: *mut Page) {
+    // SAFETY: as `queue_push_front`.
     unsafe {
         let bin = (*pg).bin as usize;
         let tail = (*heap).tail[bin];
@@ -373,6 +407,7 @@ unsafe fn queue_push_back(heap: *mut Heap, pg: *mut Page) {
 }
 
 unsafe fn queue_remove(heap: *mut Heap, pg: *mut Page) {
+    // SAFETY: as `queue_push_front`; `pg` is in its bin's queue.
     unsafe {
         let bin = (*pg).bin as usize;
         if (*pg).prev.is_null() {
@@ -396,6 +431,8 @@ unsafe fn queue_remove(heap: *mut Heap, pg: *mut Page) {
 
 /// Moves the blocks freed by other threads to the page's local free list.
 unsafe fn collect_thread_free(pg: *mut Page) {
+    // SAFETY: I2, I4: the owner takes the whole remote list with one swap (its Acquire pairs with
+    // the freeing threads' CAS); every block on it is a block of this page.
     unsafe {
         let mut b = (*pg).thread_free.swap(null_mut(), Ordering::Acquire);
         while !b.is_null() {
@@ -411,6 +448,7 @@ unsafe fn collect_thread_free(pg: *mut Page) {
 /// Carves up to a batch of never-used blocks into the free list.
 #[inline(always)]
 unsafe fn extend_free(pg: *mut Page) -> bool {
+    // SAFETY: I2, I4: the owner carves blocks out of the page's never-used range `[bump, end)`.
     unsafe {
         if (*pg).bump >= (*pg).end {
             return false;
@@ -433,6 +471,8 @@ unsafe fn extend_free(pg: *mut Page) -> bool {
 
 /// Puts the pages that other threads freed into while full back into their bin queues.
 unsafe fn drain_remote_pages(heap: *mut Heap) {
+    // SAFETY: I2: the owner takes its heap's whole remote page stack with one swap; every page on
+    // it belongs to this heap.
     unsafe {
         let mut pg = (*heap).remote_pages.swap(null_mut(), Ordering::AcqRel);
         while !pg.is_null() {
@@ -450,6 +490,8 @@ unsafe fn drain_remote_pages(heap: *mut Heap) {
 
 #[inline(never)]
 unsafe fn alloc_slow(bin: usize) -> *mut u8 {
+    // SAFETY: I3: the thread's heap is a real one after `init_heap`; I2: the pages of its queues
+    // are its own.
     unsafe {
         let mut heap = TLS.with(|t| t.heap.get());
         if heap == empty_heap() {
@@ -491,6 +533,7 @@ unsafe fn alloc_slow(bin: usize) -> *mut u8 {
 
 #[inline(always)]
 unsafe fn pop(pg: *mut Page) -> *mut u8 {
+    // SAFETY: I2, I4: `pg` is this thread's, with a non-empty free list (the caller checked).
     unsafe {
         let b = (*pg).free;
         (*pg).free = (*b).next;
@@ -501,6 +544,7 @@ unsafe fn pop(pg: *mut Page) -> *mut u8 {
 
 #[inline(always)]
 unsafe fn alloc_block(sz: usize) -> *mut u8 {
+    // SAFETY: as `alloc_block_now`.
     let p = unsafe { alloc_block_now(sz) };
     #[cfg(feature = "memcheck")]
     crate::memcheck::on_alloc(p);
@@ -510,6 +554,8 @@ unsafe fn alloc_block(sz: usize) -> *mut u8 {
 #[inline(always)]
 unsafe fn alloc_block_now(sz: usize) -> *mut u8 {
     let bin = bin_of(sz);
+    // SAFETY: I3: the queue head of the thread's heap is one of its pages or `EMPTY_PAGE`, whose
+    // null free list sends the allocation to `alloc_slow`; I2, I4: the owner pops a free block.
     unsafe {
         let heap = TLS.with(|t| t.heap.get());
         let pg = (*heap).direct[bin];
@@ -526,19 +572,23 @@ unsafe fn alloc_block_now(sz: usize) -> *mut u8 {
 /// Frees the block `p`; with `memcheck`, poisons and quarantines it instead (it is freed later).
 #[inline(always)]
 unsafe fn free_block(p: *mut u8) {
-    #[cfg(feature = "memcheck")]
+    // SAFETY: I5: `p` is a block of this allocator, so (I1) its page header gives its size.
     unsafe {
-        let size = (*page_of(segment_of(p), p)).block_size as usize;
-        if crate::memcheck::on_free(p, size, crate::memcheck::Kind::Block, free_now) {
-            return;
+        #[cfg(feature = "memcheck")]
+        {
+            let size = (*page_of(segment_of(p), p)).block_size as usize;
+            if crate::memcheck::on_free(p, size, crate::memcheck::Kind::Block, free_now) {
+                return;
+            }
         }
+        free_block_now(p)
     }
-    unsafe { free_block_now(p) }
 }
 
 /// Gives a block leaving `memcheck`'s quarantine back.
 #[cfg(feature = "memcheck")]
 unsafe fn free_now(p: *mut u8, kind: crate::memcheck::Kind) {
+    // SAFETY: a block leaving the quarantine goes back to the allocator `on_free` recorded.
     unsafe {
         match kind {
             crate::memcheck::Kind::Block => free_block_now(p),
@@ -551,18 +601,21 @@ unsafe fn free_now(p: *mut u8, kind: crate::memcheck::Kind) {
 /// quarantines it instead.
 #[inline(always)]
 unsafe fn free_malloc(p: *mut u8, size: usize) {
-    #[cfg(feature = "memcheck")]
+    // SAFETY: I5: `p` is a block of `size` bytes from the C library's allocator.
     unsafe {
+        #[cfg(feature = "memcheck")]
         if size >= 8 && crate::memcheck::on_free(p, size, crate::memcheck::Kind::Malloc, free_now) {
             return;
         }
+        let _ = size;
+        libc::free(p as *mut libc::c_void)
     }
-    let _ = size;
-    unsafe { libc::free(p as *mut libc::c_void) }
 }
 
 #[inline(always)]
 unsafe fn free_block_now(p: *mut u8) {
+    // SAFETY: I1, I5: `p`'s segment and page headers; I2: the owner pushes the block onto the
+    // page's local list, any other thread onto its atomic list.
     unsafe {
         let seg = segment_of(p);
         let pg = page_of(seg, p);
@@ -582,6 +635,8 @@ unsafe fn free_block_now(p: *mut u8) {
 
 #[inline(never)]
 unsafe fn free_local_slow(seg: *mut Segment, pg: *mut Page) {
+    // SAFETY: I2: this thread owns the segment (the caller checked), so its heap's queues and the
+    // page's owner fields are its own.
     unsafe {
         let heap = (*seg).heap;
         if (*pg).in_full.load(Ordering::Relaxed) {
@@ -603,6 +658,9 @@ unsafe fn free_local_slow(seg: *mut Segment, pg: *mut Page) {
 
 #[inline(never)]
 unsafe fn free_remote(seg: *mut Segment, pg: *mut Page, b: *mut Block) {
+    // SAFETY: I2: a thread other than the owner touches the page's atomic list and, once (the
+    // `in_remote` swap admits one thread), its `remote_next` link, published by the
+    // `remote_pages` CAS; I3: the segment's heap stays live.
     unsafe {
         let mut head = (*pg).thread_free.load(Ordering::Relaxed);
         loop {
@@ -643,6 +701,9 @@ static ABANDONED: SyncCell<std::sync::Mutex<usize>> = SyncCell(std::sync::Mutex:
 
 #[cold]
 unsafe fn init_heap() -> *mut Heap {
+    // SAFETY: I3: a heap adopted under `ABANDONED`'s lock (no other thread can take it), whose
+    // segments are retagged with this thread's id, or a fresh heap from the C library, fully
+    // written before it is installed in `TLS`.
     unsafe {
         let tid = thread_id();
         // Adopt an abandoned heap if there is one.
@@ -691,6 +752,7 @@ unsafe fn for_each_segment(heap: *mut Heap, mut f: impl FnMut(*mut Segment)) {
     let head = SEGMENTS.0.lock().unwrap();
     let mut seg = *head as *mut Segment;
     while !seg.is_null() {
+        // SAFETY: I1: the registry, walked under its lock, links live segments only.
         unsafe {
             if (*seg).heap == heap {
                 f(seg);
@@ -701,6 +763,8 @@ unsafe fn for_each_segment(heap: *mut Heap, mut f: impl FnMut(*mut Segment)) {
 }
 
 unsafe fn abandon_heap(heap: *mut Heap) {
+    // SAFETY: I3: the exiting thread's own heap: its segments lose their owner, then the heap
+    // goes on the abandoned list under that list's lock.
     unsafe {
         for_each_segment(heap, |seg| (*seg).owner.store(0, Ordering::SeqCst));
         (*heap).tid = 0;
@@ -715,6 +779,7 @@ unsafe fn abandon_heap(heap: *mut Heap) {
 
 #[inline(always)]
 unsafe fn raw_alloc(sz: usize) -> *mut lean_object {
+    // SAFETY: a block of at least `sz` bytes from this allocator or the C library (null checked).
     unsafe {
         if sz <= MEDIUM_MAX {
             alloc_block(sz) as *mut lean_object
@@ -734,6 +799,8 @@ unsafe fn raw_alloc(sz: usize) -> *mut lean_object {
 /// and stores `sz` in `m_cs_sz`.
 #[inline(always)]
 pub unsafe fn alloc_small(sz: usize) -> *mut lean_object {
+    // SAFETY: as `alloc_block_now`; the header's size field is written into the fresh block of at
+    // least 8 bytes.
     unsafe {
         let o = TLS.with(|t| {
             t.heartbeat.set(t.heartbeat.get().wrapping_add(1));
@@ -758,12 +825,15 @@ pub unsafe fn alloc_small(sz: usize) -> *mut lean_object {
 /// Frees an object allocated by `alloc_small`. Does not read `m_cs_sz`.
 #[inline(always)]
 pub unsafe fn free_small(o: *mut lean_object) {
+    // SAFETY: I5: `o` came from `alloc_small` (the caller's contract).
     unsafe { free_block(o as *mut u8) }
 }
 
 /// Frees an object of `sz` bytes allocated by `lean_alloc_object`.
 #[inline(always)]
 pub unsafe fn dealloc(o: *mut lean_object, sz: usize) {
+    // SAFETY: I5: `sz` is the size `o` was allocated with, which names the allocator that served
+    // it (`raw_alloc`'s split at `MEDIUM_MAX`).
     unsafe {
         if sz <= MEDIUM_MAX {
             free_block(o as *mut u8)
@@ -775,16 +845,19 @@ pub unsafe fn dealloc(o: *mut lean_object, sz: usize) {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_alloc_small_object_core(sz: u32) -> *mut lean_object {
+    // SAFETY: `alloc_small` has no precondition beyond its size range, which `lean.h` keeps.
     unsafe { alloc_small(sz as usize) }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_free_small_object_core(o: *mut lean_object) {
+    // SAFETY: I5: `lean.h` frees here only objects of `lean_alloc_small_object_core`.
     unsafe { free_small(o) }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_alloc_object(sz: usize) -> *mut lean_object {
+    // SAFETY: a fresh block of `sz` bytes, at least an object header (`lean.h`'s callers).
     unsafe {
         let o = raw_alloc(sz);
         // not a small object
@@ -798,11 +871,13 @@ pub unsafe extern "C-unwind" fn lean_alloc_object(sz: usize) -> *mut lean_object
 /// them for small objects.
 #[abi]
 pub unsafe extern "C-unwind" fn mi_malloc(sz: usize) -> *mut libc::c_void {
+    // SAFETY: as `raw_alloc`.
     unsafe { raw_alloc(sz) as *mut libc::c_void }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn mi_free(p: *mut libc::c_void) {
+    // SAFETY: I5: Lean's `lean.h` frees here only the small objects it got from `mi_malloc`.
     unsafe { free_block(p as *mut u8) }
 }
 
@@ -823,9 +898,14 @@ fn from_heap(size: usize, align: usize) -> bool {
     align <= 8 && size <= MEDIUM_MAX
 }
 
+// SAFETY: `alloc` returns null or a block of at least `l.size()` bytes aligned to `l.align()`
+// (this heap's blocks are 8-aligned, others come from `posix_memalign`), and `dealloc` and
+// `realloc` route each block back by the same `from_heap(size, align)` test, from the layout the
+// block was allocated with.
 unsafe impl core::alloc::GlobalAlloc for RustAlloc {
     #[inline]
     unsafe fn alloc(&self, l: core::alloc::Layout) -> *mut u8 {
+        // SAFETY: as the impl states.
         unsafe {
             if from_heap(l.size(), l.align()) {
                 alloc_block(l.size())
@@ -843,6 +923,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
 
     #[inline]
     unsafe fn dealloc(&self, p: *mut u8, l: core::alloc::Layout) {
+        // SAFETY: `p` was allocated by `alloc` with layout `l` (`GlobalAlloc`'s contract).
         unsafe {
             if from_heap(l.size(), l.align()) {
                 free_block(p)
@@ -854,6 +935,9 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
 
     #[inline]
     unsafe fn realloc(&self, p: *mut u8, l: core::alloc::Layout, new_size: usize) -> *mut u8 {
+        // SAFETY: `p` was allocated with layout `l` and `new_size` is a valid size for its
+        // alignment (`GlobalAlloc`'s contract); a block that stays with the C library is resized
+        // in place, any other is copied into a new one before the old one is freed.
         unsafe {
             // the C library's blocks are 16-aligned (with `memcheck`, the old block is quarantined)
             if cfg!(not(feature = "memcheck"))
@@ -906,12 +990,32 @@ mod stress {
     }
 
     unsafe fn fill(p: *mut u8, sz: usize, tag: u8) {
+        // SAFETY: `p` is a fresh block of at least `sz` bytes (the callers' allocation).
         unsafe { core::ptr::write_bytes(p, tag, sz) }
     }
 
     unsafe fn check(p: *mut u8, sz: usize, tag: u8) {
-        for i in 0..sz {
-            assert_eq!(unsafe { *p.add(i) }, tag, "block corrupted");
+        // SAFETY: `p` is a live block of at least `sz` bytes (the callers' allocation).
+        let block = unsafe { core::slice::from_raw_parts(p, sz) };
+        assert!(block.iter().all(|&b| b == tag), "block corrupted");
+    }
+
+    /// A fresh block of `sz` bytes filled with `tag`.
+    fn filled(sz: usize, tag: u8) -> *mut u8 {
+        // SAFETY: a block of `sz` bytes from `raw_alloc`, filled within its size.
+        unsafe {
+            let p = raw_alloc(sz) as *mut u8;
+            fill(p, sz, tag);
+            p
+        }
+    }
+
+    /// Checks then frees a block of `filled`.
+    fn release(p: usize, sz: usize, tag: u8) {
+        // SAFETY: `p` is a live block of `sz` bytes from `filled`, freed once.
+        unsafe {
+            check(p as *mut u8, sz, tag);
+            dealloc(p as *mut lean_object, sz);
         }
     }
 
@@ -926,33 +1030,22 @@ mod stress {
                 let sz = 8
                     + (rng(&mut s) as usize % (if round % 7 == 0 { MEDIUM_MAX } else { 512 })) / 8
                         * 8;
-                let p = unsafe { raw_alloc(sz) } as *mut u8;
                 let tag = (rng(&mut s) & 0xff) as u8;
-                unsafe { fill(p, sz, tag) };
-                live.push((p as usize, sz, tag));
+                live.push((filled(sz, tag) as usize, sz, tag));
             } else {
                 let i = rng(&mut s) as usize % live.len();
                 let (p, sz, tag) = live.swap_remove(i);
-                unsafe {
-                    check(p as *mut u8, sz, tag);
-                    dealloc(p as *mut lean_object, sz);
-                }
+                release(p, sz, tag);
             }
             // Periodically free almost everything so whole pages become empty.
             if round % 50_000 == 49_999 {
                 for (p, sz, tag) in live.drain(..) {
-                    unsafe {
-                        check(p as *mut u8, sz, tag);
-                        dealloc(p as *mut lean_object, sz);
-                    }
+                    release(p, sz, tag);
                 }
             }
         }
         for (p, sz, tag) in live {
-            unsafe {
-                check(p as *mut u8, sz, tag);
-                dealloc(p as *mut lean_object, sz);
-            }
+            release(p, sz, tag);
         }
     }
 
@@ -971,10 +1064,7 @@ mod stress {
         let consumer = std::thread::spawn(move || {
             while let Ok(batch) = rx.recv() {
                 for (p, sz) in batch {
-                    unsafe {
-                        check(p as *mut u8, sz, 0x5a);
-                        dealloc(p as *mut lean_object, sz);
-                    }
+                    release(p, sz, 0x5a);
                 }
             }
         });
@@ -983,9 +1073,7 @@ mod stress {
             let mut batch = Vec::new();
             for _ in 0..2000 {
                 let sz = 8 + (rng(&mut s) as usize % 256) / 8 * 8;
-                let p = unsafe { raw_alloc(sz) } as *mut u8;
-                unsafe { fill(p, sz, 0x5a) };
-                batch.push((p as usize, sz));
+                batch.push((filled(sz, 0x5a) as usize, sz));
             }
             tx.send(batch).unwrap();
         }
@@ -993,8 +1081,7 @@ mod stress {
         consumer.join().unwrap();
         // The owner can still allocate after the remote frees (pages recycled).
         for _ in 0..100_000 {
-            let p = unsafe { raw_alloc(64) };
-            unsafe { dealloc(p, 64) };
+            release(filled(64, 0) as usize, 64, 0);
         }
     }
 
@@ -1008,9 +1095,7 @@ mod stress {
                 let mut v = Vec::new();
                 for i in 0..10_000 {
                     let sz = 16 + (i % 64) * 8;
-                    let p = unsafe { raw_alloc(sz) } as *mut u8;
-                    unsafe { fill(p, sz, t as u8) };
-                    v.push((p as usize, sz, t as u8));
+                    v.push((filled(sz, t as u8) as usize, sz, t as u8));
                 }
                 v
             });
@@ -1018,10 +1103,7 @@ mod stress {
         }
         // Free blocks of exited threads from this thread (remote frees into abandoned heaps).
         for (p, sz, tag) in keep {
-            unsafe {
-                check(p as *mut u8, sz, tag);
-                dealloc(p as *mut lean_object, sz);
-            }
+            release(p, sz, tag);
         }
     }
 }
@@ -1041,9 +1123,11 @@ mod segment_reuse {
             let n = 3 * SEG_SIZE / sz;
             let mut v = Vec::with_capacity(n);
             for _ in 0..n {
+                // SAFETY: `raw_alloc` has no precondition.
                 v.push(unsafe { raw_alloc(sz) } as usize);
             }
             for p in v {
+                // SAFETY: each block of `sz` bytes from `raw_alloc` is freed once.
                 unsafe { dealloc(p as *mut lean_object, sz) };
             }
         }
