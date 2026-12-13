@@ -415,6 +415,8 @@ pub(crate) struct Vk<'a, const OVERLAY: bool = false> {
     /// The big natural numbers of the session's values (`Tag::NatBig`: `a` indexes them),
     /// hash-consed by value.
     big_nats: Vec<num_bigint::BigUint>,
+    /// Their hashes ([`Vk::big_hash`]).
+    big_hashes: Vec<u64>,
     big_index: HashTable<u32>,
     /// Value ids with the high half of their hash.
     val_index: HashTable<u32>,
@@ -551,6 +553,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             memo: Vec::with_capacity(INITIAL_VALUES),
             spine: Vec::with_capacity(INITIAL_VALUES),
             big_nats: Vec::new(),
+            big_hashes: Vec::new(),
             big_index: HashTable::with_capacity(1 << 16),
             val_index: HashTable::with_capacity(session_values()),
             envs: Vec::with_capacity(INITIAL_VALUES / 2),
@@ -635,6 +638,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         self.memo.clear();
         self.spine.clear();
         self.big_nats.clear();
+        self.big_hashes.clear();
         self.big_index.clear();
         self.val_index.clear();
         self.envs.clear();
@@ -908,9 +912,10 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         if digits.len() <= 1 {
             return self.mk_nat_small(digits.next().unwrap_or(0));
         }
-        let id = match self.find_big(&v) {
+        let h = Self::big_hash(&v);
+        let id = match self.find_big(&v, h) {
             Some(i) => i,
-            None => self.push_big(v),
+            None => self.push_big(v, h),
         };
         self.intern(Node::new(Tag::NatBig, false, id, 0, 0, 0))
     }
@@ -925,21 +930,22 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         x
     }
 
-    /// The index of `v` in the session's big numbers, if it is there.
-    fn find_big(&self, v: &num_bigint::BigUint) -> Option<u32> {
-        let h = Self::big_hash(v);
+    /// The index of `v` (of hash `h`, [`Vk::big_hash`]) in the session's big numbers, if it is
+    /// there.
+    fn find_big(&self, v: &num_bigint::BigUint, h: u64) -> Option<u32> {
         let nats = &self.big_nats;
         self.big_index.find(h, |&i| nats[i as usize] == *v).copied()
     }
 
-    /// Adds `v` (not there yet) to the session's big numbers.
-    fn push_big(&mut self, v: num_bigint::BigUint) -> u32 {
-        let h = Self::big_hash(&v);
+    /// Adds `v` (of hash `h`, not there yet) to the session's big numbers. Each keeps its hash,
+    /// so neither this nor the index's growth hashes a number of thousands of digits again
+    /// (5 G instructions of the arena's perf/gf3-matrix-product, 609,961-bit numbers).
+    fn push_big(&mut self, v: num_bigint::BigUint, h: u64) -> u32 {
         let i = self.big_nats.len() as u32;
         self.big_nats.push(v);
-        let nats = &self.big_nats;
-        self.big_index
-            .insert_unique(h, i, |&j| Self::big_hash(&nats[j as usize]));
+        self.big_hashes.push(h);
+        let hashes = &self.big_hashes;
+        self.big_index.insert_unique(h, i, |&j| hashes[j as usize]);
         i
     }
 
@@ -949,11 +955,12 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         v: &num_bigint::BigUint,
         make: impl FnOnce(&num_bigint::BigUint) -> num_bigint::BigUint,
     ) -> u32 {
-        match self.find_big(v) {
+        let h = Self::big_hash(v);
+        match self.find_big(v, h) {
             Some(i) => i,
             None => {
                 let owned = make(v);
-                self.push_big(owned)
+                self.push_big(owned, h)
             }
         }
     }
