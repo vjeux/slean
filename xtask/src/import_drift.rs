@@ -1,0 +1,485 @@
+//! `cargo xtask import-drift`: the Rust imports of Lean's compiled functions whose C signature
+//! changed between two Lean builds (spec 036 FR2). A crate imports compiled Lean code by symbol
+//! (`lean_obj::import!`'s `fn … = "sym"` and `pap fn … = "sym" / N`, `global!` statics). When a
+//! release renumbers a declaration's lambdas or changes its parameters, the same symbol names
+//! another function: a pap of v4.36's arity then builds a closure the v4.37 function misreads,
+//! which no compile error shows (`realizeConst._lam_6`: v4.36's two-parameter `allRealizations`
+//! update, v4.37's five-parameter `checked` bind). This lists every imported symbol the target
+//! build lacks, whose parameter types differ from the base build's, or whose pap arity is not the
+//! target's parameter count, from the C each build compiled (the declarations `LEAN_EXPORT`s).
+
+use rayon::prelude::*;
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+
+pub const USAGE: &str =
+    "  import-drift [--lean-version V] [--base-c DIR] [--target-c DIR] [--crate C]
+      Every symbol the crates import from Lean's compiled code (`lean_obj::import!`'s
+      `fn … = \"sym\"` and `pap fn … = \"sym\" / N`, `global!` statics), checked against the C
+      of two Lean builds (default target/lean4 and target/lean4-<minor of --lean-version,
+      default 4.37>, as `lean-build` leaves them: build/release/stage1/lib/temp): symbols the
+      target lacks, symbols whose parameter types changed, and paps whose arity is not the
+      target's parameter count. Only symbols the base build defines are checked. --crate keeps
+      one crate. Exits non-zero when it finds any.
+";
+
+/// A C declaration: its parameter types, or `None` for a global (`LEAN_EXPORT lean_object* l_x;`).
+type Sig = Option<Vec<String>>;
+
+/// The `LEAN_EXPORT` declarations of every `.c` file under `dir`.
+fn c_signatures(dir: &Path) -> Result<HashMap<String, Sig>, String> {
+    let mut files = Vec::new();
+    collect(dir, "c", &mut files);
+    if files.is_empty() {
+        return Err(format!(
+            "no C files under {} (build it with `cargo xtask lean-build`)",
+            dir.display()
+        ));
+    }
+    let per_file: Vec<Vec<(String, Sig)>> = files
+        .par_iter()
+        .map(|f| {
+            let text = std::fs::read_to_string(f).unwrap_or_default();
+            text.lines().filter_map(parse_decl).collect()
+        })
+        .collect();
+    let mut out = HashMap::new();
+    for decls in per_file {
+        for (name, sig) in decls {
+            out.entry(name).or_insert(sig);
+        }
+    }
+    Ok(out)
+}
+
+/// `LEAN_EXPORT <ret> <name>(<types>);` or `LEAN_EXPORT <ret> <name>;` (definitions, ending in
+/// `{`, repeat a declaration and are skipped).
+fn parse_decl(line: &str) -> Option<(String, Sig)> {
+    let rest = line.strip_prefix("LEAN_EXPORT ")?.trim_end();
+    let rest = rest.strip_suffix(';')?;
+    match rest.find('(') {
+        Some(open) => {
+            let name = last_ident(&rest[..open])?;
+            let params = rest[open + 1..].strip_suffix(')')?;
+            let types = if params.trim().is_empty() {
+                Vec::new()
+            } else {
+                params
+                    .split(',')
+                    .map(|p| p.split_whitespace().collect::<Vec<_>>().join(" "))
+                    .collect()
+            };
+            Some((name, Some(types)))
+        }
+        None => Some((last_ident(rest)?, None)),
+    }
+}
+
+fn last_ident(s: &str) -> Option<String> {
+    let t = s.trim_end().rsplit([' ', '*']).next()?;
+    (!t.is_empty()).then(|| t.to_owned())
+}
+
+fn collect(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            collect(&p, ext, out);
+        } else if p.extension().is_some_and(|x| x == ext) {
+            out.push(p);
+        }
+    }
+}
+
+/// One import of a compiled symbol in a crate's sources.
+#[derive(Debug)]
+struct Import {
+    file: PathBuf,
+    line: usize,
+    symbol: String,
+    /// `pap fn`'s arity.
+    pap: Option<usize>,
+    /// The `slean_version` gates around it: `(true, m)` for `if_ge_4_m!` (or the first block of
+    /// `if_else_ge_4_m!`), `(false, m)` for `if_lt_4_m!` (or its `else` block).
+    gates: Vec<(bool, u32)>,
+}
+
+/// The `= "sym"` (`= "sym" / N` for a pap) imports of `text`: a string literal right after `=`,
+/// ending its item, in an item that declares a `fn` or a `static`.
+fn imports_of(file: &Path, text: &str) -> Vec<Import> {
+    let mut out = Vec::new();
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while let Some(off) = text[i..].find('"') {
+        let quote = i + off;
+        let start = quote + 1;
+        // Every quote is tried as an opening one (string and char literals are not tracked): an
+        // import is `= "sym"` with nothing but `/ N` before its `;`.
+        i = start;
+        let Some(len) = text[start..].find('"') else {
+            break;
+        };
+        // The literal follows `=` (and any whitespace, a line break included).
+        let before = text[..quote].trim_end();
+        if !before.ends_with('=') {
+            continue;
+        }
+        let at = before.len() - 1;
+        let symbol = &text[start..start + len];
+        let ok = !symbol.is_empty()
+            && symbol
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            && (symbol.starts_with("l_") || symbol.starts_with("lean_"));
+        if !ok {
+            continue;
+        }
+        let mut j = start + len + 1;
+        let skip_ws = |j: &mut usize| {
+            while *j < bytes.len() && bytes[*j].is_ascii_whitespace() {
+                *j += 1;
+            }
+        };
+        skip_ws(&mut j);
+        let mut pap_arity = None;
+        if j < bytes.len() && bytes[j] == b'/' {
+            j += 1;
+            skip_ws(&mut j);
+            let digits = text[j..].bytes().take_while(u8::is_ascii_digit).count();
+            pap_arity = text[j..j + digits].parse().ok();
+            j += digits;
+            skip_ws(&mut j);
+        }
+        if j >= bytes.len() || bytes[j] != b';' {
+            continue;
+        }
+        // The item: back to the previous `;`, `{` or `}`.
+        let item_start = text[..at].rfind([';', '{', '}']).map_or(0, |p| p + 1);
+        let item = &text[item_start..at];
+        let is_pap = item.contains("pap fn");
+        if !(item.contains("fn ") || item.contains("static ")) {
+            continue;
+        }
+        out.push(Import {
+            file: file.to_path_buf(),
+            line: text[..quote].matches('\n').count() + 1,
+            symbol: symbol.to_owned(),
+            pap: if is_pap { pap_arity } else { None },
+            gates: gates_at(text, at),
+        });
+    }
+    out
+}
+
+/// The `slean_version` gates enclosing byte `pos` of `text`, innermost first: each unmatched `{`
+/// before it, walking back, that opens an `if_ge_4_m!`/`if_lt_4_m!` block, or the first or `else`
+/// block of an `if_else_ge_4_m!(…)`.
+fn gates_at(text: &str, pos: usize) -> Vec<(bool, u32)> {
+    let b = text.as_bytes();
+    let mut out = Vec::new();
+    let mut depth = 0usize;
+    let mut i = pos;
+    while i > 0 {
+        i -= 1;
+        match b[i] {
+            b'}' => depth += 1,
+            b'{' if depth > 0 => depth -= 1,
+            b'{' => {
+                let before = text[..i].trim_end();
+                let before = before.strip_suffix('(').unwrap_or(before).trim_end();
+                if let Some(g) = gate_macro(before) {
+                    out.push(g);
+                } else if let Some(rest) = before.strip_suffix("else") {
+                    // `if_else_ge_4_m!({ … } else { … })`: the first block's `{` is before the
+                    // `}` that ends it.
+                    let rest = rest.trim_end();
+                    if let Some(close) = rest.strip_suffix('}').map(str::len) {
+                        if let Some(open) = matching_open(b, close) {
+                            let head = text[..open].trim_end();
+                            let head = head.strip_suffix('(').unwrap_or(head).trim_end();
+                            if let Some((true, m)) =
+                                gate_macro(head).filter(|_| head.contains("if_else_ge_4_"))
+                            {
+                                out.push((false, m));
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// The gate a macro name ending `s` opens: `if_ge_4_m!` and `if_else_ge_4_m!` → `(true, m)`,
+/// `if_lt_4_m!` → `(false, m)`.
+fn gate_macro(s: &str) -> Option<(bool, u32)> {
+    let s = s.strip_suffix('!')?;
+    let tail_start = s.rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))? + 1;
+    let word = &s[tail_start..];
+    let (ge, minor) = if let Some(m) = word
+        .strip_prefix("if_else_ge_4_")
+        .or_else(|| word.strip_prefix("if_ge_4_"))
+    {
+        (true, m)
+    } else {
+        (false, word.strip_prefix("if_lt_4_")?)
+    };
+    Some((ge, minor.parse().ok()?))
+}
+
+/// The `{` matching the `}` at byte `close`.
+fn matching_open(b: &[u8], close: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    let mut i = close;
+    loop {
+        match b[i] {
+            b'}' => depth += 1,
+            b'{' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i);
+                }
+            }
+            _ => {}
+        }
+        i = i.checked_sub(1)?;
+    }
+}
+
+/// The signature of the function a `…___boxed` wrapper wraps, when the build has it.
+fn unboxed<'a>(sigs: &'a HashMap<String, Sig>, symbol: &str) -> Option<&'a Sig> {
+    sigs.get(symbol.strip_suffix("___boxed")?)
+}
+
+/// Whether code under `gates` is compiled for Lean 4.`minor`.
+fn compiled_for(gates: &[(bool, u32)], minor: u32) -> bool {
+    gates
+        .iter()
+        .all(|&(ge, m)| if ge { minor >= m } else { minor < m })
+}
+
+pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
+    let root = crate::util::repo_root();
+    let (mut minor, mut base_c, mut target_c, mut krate) = (37u32, None, None, None);
+    while let Some(a) = args.next() {
+        let mut val = |what: &str| args.next().ok_or_else(|| format!("{a}: missing {what}"));
+        match a.as_str() {
+            "--lean-version" => {
+                let v = val("version")?;
+                minor = v
+                    .split('.')
+                    .nth(1)
+                    .and_then(|m| m.parse().ok())
+                    .ok_or_else(|| format!("--lean-version {v}: expected 4.N"))?;
+            }
+            "--base-c" => base_c = Some(PathBuf::from(val("directory")?)),
+            "--target-c" => target_c = Some(PathBuf::from(val("directory")?)),
+            "--crate" => krate = Some(val("crate")?),
+            _ => return Err(format!("import-drift: unknown argument {a}\n{USAGE}")),
+        }
+    }
+    let temp = "build/release/stage1/lib/temp";
+    let base_c = base_c.unwrap_or_else(|| root.join("target/lean4").join(temp));
+    let target_c =
+        target_c.unwrap_or_else(|| root.join(format!("target/lean4-4.{minor}")).join(temp));
+    let (base, target) = (c_signatures(&base_c)?, c_signatures(&target_c)?);
+    let mut sources = Vec::new();
+    let crates = std::fs::read_dir(root.join("crates")).map_err(|e| e.to_string())?;
+    for d in crates.flatten() {
+        let name = d.file_name().to_string_lossy().into_owned();
+        // lean-calls is generated whole, for each version from its own IR.
+        if krate.as_ref().is_some_and(|k| *k != name) || name == "lean-calls" {
+            continue;
+        }
+        collect(&d.path().join("src"), "rs", &mut sources);
+    }
+    // `src/gen/` holds the default version's generated glue; another version compiles its own
+    // (target/lean-abi/<minor>/), regenerated from that version's IR.
+    sources.retain(|p| !p.components().any(|c| c.as_os_str() == "gen"));
+    let imports: Vec<Import> = sources
+        .par_iter()
+        .flat_map_iter(|f| {
+            let text = std::fs::read_to_string(f).unwrap_or_default();
+            imports_of(f, &text)
+        })
+        .collect();
+    let mut findings: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut checked = 0usize;
+    let base_minor = 36;
+    for imp in &imports {
+        if !compiled_for(&imp.gates, minor) {
+            continue;
+        }
+        // An import the base build does not compile (behind `if_ge_4_37!`) is held to the
+        // target alone.
+        let b = if compiled_for(&imp.gates, base_minor) {
+            match base.get(&imp.symbol) {
+                Some(b) => Some(b),
+                None => continue,
+            }
+        } else if target.contains_key(&imp.symbol) {
+            None
+        } else {
+            continue;
+        };
+        checked += 1;
+        let at = format!(
+            "{}:{}",
+            imp.file.strip_prefix(&root).unwrap_or(&imp.file).display(),
+            imp.line
+        );
+        // A boxed wrapper is compared with its own signature and with the function it wraps':
+        // its own only says how many arguments it takes (`lean_object**` past 16), the wrapped
+        // one their types (without an `IO` function's world token, which the wrapper takes).
+        let show = |s: Option<&Sig>| match s {
+            Some(Some(p)) => p.join(", "),
+            Some(None) => "global".into(),
+            None => "-".into(),
+        };
+        let finding = match target.get(&imp.symbol) {
+            None => Some(format!("{at}: `{}` is gone", imp.symbol)),
+            Some(t) => {
+                let (bu, tu) = (unboxed(&base, &imp.symbol), unboxed(&target, &imp.symbol));
+                if b.is_some_and(|b| b != t) || (b.is_some() && bu != tu) {
+                    let (from, to) = if b.is_some_and(|b| b != t) {
+                        (show(b), show(Some(t)))
+                    } else {
+                        (show(bu), show(tu))
+                    };
+                    Some(format!(
+                        "{at}: `{}` changed: ({from}) -> ({to})",
+                        imp.symbol
+                    ))
+                } else {
+                    // A closure's arity: the wrapper's argument count, or past 16 the wrapped
+                    // function's (one more with a world token).
+                    let arity_ok = |n: usize| match t {
+                        Some(p) if p.len() == 1 && p[0] == "lean_object**" => tu
+                            .and_then(|u| u.as_ref())
+                            .is_none_or(|u| n == u.len() || n == u.len() + 1),
+                        Some(p) => n == p.len(),
+                        None => true,
+                    };
+                    match imp.pap {
+                        Some(n) if !arity_ok(n) => Some(format!(
+                            "{at}: `{}` pap of arity {n}, the function takes ({})",
+                            imp.symbol,
+                            show(Some(t))
+                        )),
+                        _ => None,
+                    }
+                }
+            }
+        };
+        if let Some(f) = finding {
+            let krate = imp
+                .file
+                .strip_prefix(root.join("crates"))
+                .ok()
+                .and_then(|p| p.iter().next())
+                .map_or_else(String::new, |c| c.to_string_lossy().into_owned());
+            findings.entry(krate).or_default().push(f);
+        }
+    }
+    let total: usize = findings.values().map(Vec::len).sum();
+    for (krate, fs) in &findings {
+        println!("{krate} ({}):", fs.len());
+        for f in fs {
+            println!("  {f}");
+        }
+    }
+    println!(
+        "import-drift: {checked} imports of compiled Lean symbols checked against {}: {total} changed",
+        target_c.display()
+    );
+    if total > 0 {
+        Err(format!(
+            "import-drift: {total} imports to redo for v4.{minor}"
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 036 FR2: declarations, definitions and globals of the C Lean emits.
+    #[test]
+    fn c_declarations_are_parsed() {
+        assert_eq!(
+            parse_decl(
+                "LEAN_EXPORT lean_object* l_f___lam__6(lean_object*, uint8_t, lean_object*);"
+            ),
+            Some((
+                "l_f___lam__6".into(),
+                Some(vec![
+                    "lean_object*".into(),
+                    "uint8_t".into(),
+                    "lean_object*".into()
+                ])
+            ))
+        );
+        assert_eq!(
+            parse_decl("LEAN_EXPORT lean_object* l_g;"),
+            Some(("l_g".into(), None))
+        );
+        assert_eq!(parse_decl("LEAN_EXPORT uint8_t l_h(lean_object* x){"), None);
+        assert_eq!(
+            parse_decl("LEAN_EXPORT lean_object* l_u(void);"),
+            Some(("l_u".into(), Some(vec!["void".into()])))
+        );
+    }
+
+    /// spec 036 FR2: imports of `lean_obj::import!` (fn, multi-line pap) and `global!`.
+    #[test]
+    fn imports_are_found() {
+        let text = "lean_obj::import! {\n    pap fn p(a: Obj,\n        b: Obj) -> Closure =\n        \"l_f___lam__6___boxed\" / 6;\n    fn g(x: &Obj) -> Obj = \"l_g\";\n}\nlean_obj::global! {\n    pub static S: Obj = \"l_s\";\n}\nconst X: &str = \"l_not_an_import\" ;\nlet y = \"l_z\";\n";
+        let found = imports_of(Path::new("x.rs"), text);
+        let got: Vec<(&str, Option<usize>, usize)> = found
+            .iter()
+            .map(|i| (i.symbol.as_str(), i.pap, i.line))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                ("l_f___lam__6___boxed", Some(6), 4),
+                ("l_g", None, 5),
+                ("l_s", None, 8)
+            ]
+        );
+    }
+}
+
+#[cfg(test)]
+mod gate_tests {
+    use super::*;
+
+    /// spec 036 FR2: an import's `slean_version` gates, `if_else` blocks included.
+    #[test]
+    fn gates_are_found() {
+        let text = "fn a() {}\nslean_version::if_ge_4_37! {\n    lean_obj::import! {\n        fn x() -> Obj = \"l_x\";\n    }\n}\nslean_version::if_lt_4_37! {\n    lean_obj::import! { fn y() -> Obj = \"l_y\"; }\n}\nfn f() {\n    let v = slean_version::if_else_ge_4_37!({\n        1\n    } else {\n        lean_obj::import! { fn z() -> Obj = \"l_z\"; }\n    });\n}\nlean_obj::import! { fn w() -> Obj = \"l_w\"; }\n";
+        let found = imports_of(Path::new("x.rs"), text);
+        let got: Vec<(&str, Vec<(bool, u32)>)> = found
+            .iter()
+            .map(|i| (i.symbol.as_str(), i.gates.clone()))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                ("l_x", vec![(true, 37)]),
+                ("l_y", vec![(false, 37)]),
+                ("l_z", vec![(false, 37)]),
+                ("l_w", vec![]),
+            ]
+        );
+        assert!(compiled_for(&[(true, 37)], 37) && !compiled_for(&[(true, 37)], 36));
+        assert!(compiled_for(&[(false, 37)], 36) && !compiled_for(&[(false, 37)], 37));
+    }
+}

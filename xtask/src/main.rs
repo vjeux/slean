@@ -26,6 +26,7 @@ mod grammar_gen;
 mod grammar_gen_init;
 mod grammar_gen_pp;
 mod images_aot_check;
+mod import_drift;
 mod interfaces;
 mod ir;
 mod kbench;
@@ -110,6 +111,7 @@ fn usage() -> String {
         release::USAGE,
         remaining::USAGE,
         port_drift::USAGE,
+        import_drift::USAGE,
         builtin_attrs::USAGE,
         stall::USAGE,
         startup::USAGE,
@@ -199,6 +201,7 @@ fn main() {
         Some("port-context") => port_context::run(args),
         Some("remaining") => remaining::run(args),
         Some("port-drift") => port_drift::run(args),
+        Some("import-drift") => import_drift::run(args),
         Some("stall-check") => stall::run(args),
         Some("startup") => startup::run(args),
         Some("byname-check") => byname::run(args),

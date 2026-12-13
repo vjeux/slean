@@ -3719,19 +3719,24 @@ pub fn realize_value(
 // tasks: every closure is a pap of the compiled code's own lambda (spec 003 FR13).
 
 lean_obj::import! {
-    pap fn rc_lam_0_pap(skip: Obj, old: Obj, exts: Obj, new_priv: Obj, kenv: Obj) -> Closure =
-        "l_Lean_Environment_realizeConst___lam__0___boxed" / 6;
-    pap fn rc_lam_1_pap(sync: Obj, exts: Obj, new_priv: Obj, kenv: Obj, new_checked: Obj, prio: Obj) -> Closure =
-        "l_Lean_Environment_realizeConst___lam__1___boxed" / 7;
-    pap fn rc_lam_2_pap(sync: Obj, exts: Obj, new_priv: Obj, new_checked: Obj, prio: Obj, old_checked: Obj) -> Closure =
-        "l_Lean_Environment_realizeConst___lam__2___boxed" / 7;
     pap fn rc_lam_3_pap(const_name: Obj, t: Obj, realize: Obj, tn_result: Obj) -> Closure =
         "l_Lean_Environment_realizeConst___lam__3___boxed" / 7;
-    pap fn rc_lam_4_pap(ex_promise: Obj, kenv: Obj) -> Closure =
-        "l_Lean_Environment_realizeConst___lam__4___boxed" / 4;
-    pap fn rc_lam_5_pap(ex_promise: Obj, replay: Obj) -> Closure =
-        "l_Lean_Environment_realizeConst___lam__5___boxed" / 4;
-    pap fn rc_lam_6_pap(new_priv: Obj) -> Closure = "l_Lean_Environment_realizeConst___lam__6" / 2;
+}
+// v4.36's other lambdas of `realizeConst` (v4.37 renumbered them, see below).
+slean_version::if_lt_4_37! {
+    lean_obj::import! {
+        pap fn rc_lam_0_pap(skip: Obj, old: Obj, exts: Obj, new_priv: Obj, kenv: Obj) -> Closure =
+            "l_Lean_Environment_realizeConst___lam__0___boxed" / 6;
+        pap fn rc_lam_1_pap(sync: Obj, exts: Obj, new_priv: Obj, kenv: Obj, new_checked: Obj, prio: Obj) -> Closure =
+            "l_Lean_Environment_realizeConst___lam__1___boxed" / 7;
+        pap fn rc_lam_2_pap(sync: Obj, exts: Obj, new_priv: Obj, new_checked: Obj, prio: Obj, old_checked: Obj) -> Closure =
+            "l_Lean_Environment_realizeConst___lam__2___boxed" / 7;
+        pap fn rc_lam_4_pap(ex_promise: Obj, kenv: Obj) -> Closure =
+            "l_Lean_Environment_realizeConst___lam__4___boxed" / 4;
+        pap fn rc_lam_5_pap(ex_promise: Obj, replay: Obj) -> Closure =
+            "l_Lean_Environment_realizeConst___lam__5___boxed" / 4;
+        pap fn rc_lam_6_pap(new_priv: Obj) -> Closure = "l_Lean_Environment_realizeConst___lam__6" / 2;
+    }
 }
 // v4.37's lambdas of `realizeConst` (src/Lean/Environment.lean), held by ports-compat so these are
 // Lean's own: `_lam_6` maps the kernel replay (`replayKernel doCheck kenv`, `doCheck := !env.isRealizing`)
@@ -3779,6 +3784,7 @@ pub fn rc_lam_0(skip: u8, old: &Obj, exts: &Obj, new_priv: Obj, kenv: Obj, new: 
             .into_obj()
     })
 }
+slean_version::if_lt_4_37! {
 /// `_lam_1`: `newChecked.map fun newKEnv => replayKernel ..` (given the old kernel environment).
 pub fn rc_lam_1(
     sync: u8,
@@ -3813,6 +3819,7 @@ pub fn rc_lam_2(
         prio,
     );
     task_bind_core_e(old_checked, f.into_obj(), p, sync, 0)
+}
 }
 /// `_lam_3`, the realization given to `realizeValue`: `realize` on the realizing branch (kernel
 /// checks skipped), then the new constants (realized, with the extension states they saw) and
@@ -3926,6 +3933,7 @@ pub fn rc_lam_4(ex_promise: &Obj, kenv: &Obj, r: Obj) -> Obj {
         lean_types::init::prelude::ExceptView::Ok { a0: k } => k.clone(),
     }
 }
+slean_version::if_lt_4_37! {
 /// `_lam_5`: `BaseIO.mapTask (replayKernel kenv) _lam_4`.
 pub fn rc_lam_5(ex_promise: Obj, replay: Obj, kenv: Obj) -> Obj {
     let f = rc_lam_4_pap(ex_promise, kenv.clone());
@@ -3937,6 +3945,7 @@ pub fn rc_lam_5(ex_promise: Obj, replay: Obj, kenv: Obj) -> Obj {
         false,
     )
     .into_obj()
+}
 }
 /// `_lam_6`: the realized constants added to `allRealizations` (by name).
 pub fn rc_lam_6(new_priv: Obj, all: Obj) -> Obj {
