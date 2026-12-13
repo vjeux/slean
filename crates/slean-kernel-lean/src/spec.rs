@@ -75,6 +75,25 @@ fn default_workers() -> usize {
         .clamp(1, 8)
 }
 
+/// spec 010 FR17: whether submitted declarations are frozen (`Shared::freeze`): their objects never
+/// freed, their counts never touched again. The workers instantiate and compare the same
+/// declarations' terms as the elaborating threads, and every reference they took and dropped to an
+/// object shared with those threads bounced its count's cache line between cores: on a structure
+/// of dependent fields (`big_struct_dep`), 8 workers retired 0.2 G instructions in 24 G cycles and
+/// used 6 times the CPU of no speculation; frozen, the file takes a third of the time and a fifth
+/// of the CPU. A batch elaboration keeps its declarations to the end (the environment it writes),
+/// so freezing them costs no memory there, but for those of abandoned elaboration branches (+0.25%
+/// max RSS on a deriving-heavy file whose submissions are a quarter abandoned). Only a batch elaboration freezes, as `lean_main` decides
+/// from its options (`slean_rt::init::batch_elaboration`): a long-lived process (the language
+/// server and its file workers, a `--run` script, the REPL, the daemon, Lake) elaborates file after
+/// file, or edit after edit, and would keep every version. `SLEAN_SPEC_FREEZE=0` turns it off.
+fn freeze_declarations() -> bool {
+    // read at each call: `lean_main` sets it after the initializers, which may add declarations
+    static OFF: OnceLock<bool> = OnceLock::new();
+    slean_rt::init::batch_elaboration()
+        && !*OFF.get_or_init(|| std::env::var("SLEAN_SPEC_FREEZE").as_deref() == Ok("0"))
+}
+
 /// Registers [`hook`] with `addDecl` when speculation is on.
 pub fn install() {
     if enabled() {
@@ -345,6 +364,9 @@ pub fn submit(
     let Some(d) = shared_of(decl) else {
         return;
     };
+    if freeze_declarations() {
+        d.freeze();
+    }
     let cancel_tk = match cancel_tk.map(shared_of) {
         None => None,
         Some(Some(t)) => Some(t),

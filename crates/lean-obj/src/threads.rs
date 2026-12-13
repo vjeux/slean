@@ -60,6 +60,19 @@ impl<T: Value> Shared<T> {
         &self.v
     }
 
+    /// spec 010 FR17: makes the value's immutable object graph sticky (`freeze_shared`): those
+    /// objects are never freed, and taking or dropping a reference to one touches no count, so
+    /// threads that share a large graph stop bouncing its counts' cache lines between cores. Use
+    /// it for values that live as long as the process anyway (a batch elaboration's
+    /// declarations): the memory of a frozen object is never given back.
+    pub fn freeze(&self) {
+        let o = self.v.as_obj();
+        // SAFETY: `o` is a valid object (or scalar) this handle holds a reference to, and its
+        // graph is thread-shared (`Shared::new` marked it multi-threaded), as `freeze_shared`
+        // requires; freezing only changes how the counts are represented.
+        unsafe { slean_rt::object::freeze_shared(o.as_raw()) }
+    }
+
     /// The value, owned by the thread that holds this handle.
     pub fn into_inner(self) -> T {
         self.v

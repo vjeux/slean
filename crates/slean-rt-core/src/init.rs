@@ -109,6 +109,25 @@ pub unsafe extern "C-unwind" fn lean_setup_args(
     unsafe { crate::uv::sys::setup_args(argc, argv) }
 }
 
+/// Whether this process is one batch elaboration (`batch_elaboration`).
+static BATCH_ELABORATION: AtomicBool = AtomicBool::new(false);
+
+/// spec 010 FR17: whether this process is one batch elaboration: `lean_main` running the frontend on
+/// one file, neither the language server or one of its file workers (`--server`, `--worker`) nor a
+/// script (`--run`, which may go on elaborating for as long as it runs). Such a process keeps what
+/// it elaborates to its end (the environment it writes), so values that live as long as it may be
+/// frozen (`object::freeze_shared`). False in every other program (the REPL, the daemon, Lake,
+/// slean's subcommands), which never call `lean_main`.
+pub fn batch_elaboration() -> bool {
+    BATCH_ELABORATION.load(Ordering::Relaxed)
+}
+
+// set by `lean_main` (the `lean-lib` feature)
+#[cfg_attr(not(feature = "lean-lib"), allow(dead_code))]
+pub(crate) fn set_batch_elaboration(v: bool) {
+    BATCH_ELABORATION.store(v, Ordering::Relaxed);
+}
+
 /// Default stack size of threads running Lean code (`LEAN_DEFAULT_THREAD_STACK_SIZE`, 64-bit).
 static THREAD_STACK_SIZE: AtomicUsize = AtomicUsize::new(1024 * 1024 * 1024);
 /// Extra space reserved on top of a requested stack size (`LEAN_STACK_BUFFER_SPACE`).

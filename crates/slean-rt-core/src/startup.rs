@@ -317,6 +317,8 @@ pub unsafe extern "C-unwind" fn lean_main(argc: c_int, argv: *mut *mut c_char) -
             }))
             .collect();
         let mut shell_opts = lean_shell_options_mk(lean_box(0));
+        // the language server or one of its file workers: long-lived (`init::batch_elaboration`)
+        let mut server = false;
         loop {
             let c = libc::getopt_long(
                 argc,
@@ -328,6 +330,7 @@ pub unsafe extern "C-unwind" fn lean_main(argc: c_int, argv: *mut *mut c_char) -
             if c == -1 {
                 break; // end of command line
             }
+            server |= c == b'S' as c_int || c == b'W' as c_int;
             let arg = if optarg.is_null() {
                 lean_box(0)
             } else {
@@ -352,6 +355,9 @@ pub unsafe extern "C-unwind" fn lean_main(argc: c_int, argv: *mut *mut c_char) -
             }
         }
         crate::io::lean_io_mark_end_initialization();
+        lean_inc(shell_opts);
+        let script = lean_shell_options_get_run(shell_opts) != 0;
+        crate::init::set_batch_elaboration(!server && !script);
         lean_inc(shell_opts);
         if lean_shell_options_get_profiler(shell_opts) != 0 {
             crate::time_task::REPORT_TASK_GET_BLOCKED.store(true, Ordering::Relaxed);
