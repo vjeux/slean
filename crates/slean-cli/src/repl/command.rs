@@ -149,7 +149,7 @@ pub fn process_input(
                 }
             };
             drop(guard);
-            let header_only = lean_calls::lean::elab::command::mk_state(env, messages, opts);
+            let header_only = slean_elab::command::mk_state(env, messages, opts);
             let (after, messages, trees) = process_commands_with_info_trees(
                 input_ctx,
                 parser_state,

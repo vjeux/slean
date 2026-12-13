@@ -193,7 +193,7 @@ pub fn unpickle_command(path: &str) -> Result<CommandSnapshot, IoError> {
     let env = import_modules(imports)?;
     let env = replay_to_elab_env(env, &parts[1]);
     let compact = parts[2].ctor().expect("CompactableCommandSnapshot");
-    let state = lean_calls::lean::elab::command::mk_state(
+    let state = slean_elab::command::mk_state(
         env,
         lean_calls::lean::message::EMPTY.get().clone(),
         lean_calls::lean::data::options::EMPTY.get().clone(),
@@ -223,7 +223,7 @@ fn activate_scoped_env(env: LeanEnvironment, ns: &Name) -> LeanEnvironment {
     .expect("scopedEnvExtensionsRef is a reference");
     let mut env = env;
     for ext in r.get().iter() {
-        env = lean_calls::lean::scoped_env_extension::scoped_env_extension_activate_scoped(
+        env = slean_env::scoped_env_extension::activate_scoped(
             AnyScopedExt::from_obj(ext.clone()),
             env,
             ns.clone(),
@@ -313,7 +313,7 @@ pub fn pickle_proof(p: &super::snapshots::ProofSnapshot, path: &str) -> Result<(
     let compact_meta = Obj::new_ctor(
         0,
         [
-            lean_calls::lean::meta::basic::config(mc).into_obj(),
+            slean_meta::basic_state::exports::context_config(mc).into_obj(),
             mc.lctx().clone().into_obj(),
             mc.local_instances().clone().into_obj(),
             mc.def_eq_ctx_q().clone().into_obj(),

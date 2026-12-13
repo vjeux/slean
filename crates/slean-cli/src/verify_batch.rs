@@ -774,10 +774,10 @@ fn import_header(
     opts: &lean_types::lean::data::options::Options,
 ) -> Result<lean_types::lean::environment::LeanEnvironment, String> {
     let split = split_header(code, "<batch>")?;
-    let imports = lean_calls::lean::elab::import::header_to_imports(split.header.clone(), true);
+    let imports = slean_elab::import::header_to_imports(split.header.clone(), true);
     let is_module = header_key(code).starts_with("module");
     let r = lean_calls::lean::elab::import::process_header_core(
-        lean_calls::lean::elab::import::start_pos(&split.header),
+        slean_elab::import::header_start_pos(&split.header),
         imports,
         is_module,
         opts.clone(),

@@ -921,8 +921,8 @@ fn setup_imports(caps: &[Obj], stx: &lean_types::init::prelude::TSyntax) -> Obj 
     let result = SetupImportsResult::mk(
         main_module_name,
         LOption::none(),
-        lean_calls::lean::elab::import::is_module(stx),
-        lean_calls::lean::elab::import::imports(stx.clone(), true),
+        slean_elab::import::header_is_module(stx),
+        slean_elab::import::header_imports(stx.clone(), true),
         opts,
         trust_level,
         lean_calls::lean::data::name_map::basic::mk_name_map(),

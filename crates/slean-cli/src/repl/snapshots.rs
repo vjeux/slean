@@ -147,7 +147,7 @@ impl ProofSnapshot {
         let (r, _) = self.run_meta_m(|m| {
             goals
                 .iter()
-                .map(|g| lean_calls::lean::meta::pp_goal::pp_goal(m, g))
+                .map(|g| slean_meta::pp_goal::exports::pp_goal(m, g))
                 .collect::<Result<Vec<_>, _>>()
         });
         let fs = r.map_err(|e| exception_string(&e))?;
@@ -164,7 +164,7 @@ pub fn format_string(f: lean_types::init::data::format::basic::Format) -> String
 
 /// An exception's message, as `CoreM.toIO` turns it into an `IO` error.
 pub fn exception_string(e: &lean_types::lean::exception::Exception) -> String {
-    let md = lean_calls::lean::exception::to_message_data(e.clone());
+    let md = slean_env::exception::to_message_data(e.clone());
     lean_calls::lean::message::message_data_to_string(md)
         .as_str()
         .to_string()
@@ -211,7 +211,7 @@ pub fn context_pp_goals(ctx: &ContextInfo, goals: &[MVarId]) -> Result<String, I
             let nl = || Format::text(lean_obj::LString::new("\n"));
             let mut f: Option<Format> = None;
             for g in LArray::<Obj>::cast_ref(&caps[0]).iter() {
-                let pg = lean_calls::lean::meta::pp_goal::pp_goal(m, &MVarId::from_obj(g.clone()))?;
+                let pg = slean_meta::pp_goal::exports::pp_goal(m, &MVarId::from_obj(g.clone()))?;
                 f = Some(match f {
                     None => Format::append(nl(), pg),
                     Some(acc) => Format::append(Format::append(acc, nl()), pg),

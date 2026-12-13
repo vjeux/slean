@@ -175,7 +175,7 @@ fn syntax_json(stx: &Syntax, ctx: &ContextInfo, lctx: &LocalContext) -> Json {
         cci.curr_namespace().clone(),
         cci.open_decls().clone(),
     );
-    let f = lean_calls::lean::util::pp_ext::pp_term(
+    let f = slean_env::pp_ext::pp_term(
         pp_ctx,
         lean_types::init::prelude::TSyntax::from_obj(stx.clone().into_obj()),
     );
@@ -194,7 +194,7 @@ fn pp_expr(
 ) -> Result<String, Uncaught> {
     let r = run_meta_m_in(ctx, lctx.clone(), vec![e.clone().into_obj()], |m, caps| {
         let e = m.instantiate_mvars(lean_types::lean::expr::Expr::from_obj(caps[0].clone()));
-        lean_calls::lean::meta::basic::pp_expr(m, e).map(Value::into_obj)
+        slean_meta::basic_misc::exports::pp_expr(m, e).map(Value::into_obj)
     })
     .map_err(super::io_uncaught)?;
     Ok(format_string(
@@ -220,7 +220,7 @@ fn goal_state(
             let mut out = vec![];
             for g in LArray::<Obj>::cast_ref(&caps[1]).iter() {
                 out.push(
-                    lean_calls::lean::meta::pp_goal::pp_goal(m, &MVarId::from_obj(g.clone()))?
+                    slean_meta::pp_goal::exports::pp_goal(m, &MVarId::from_obj(g.clone()))?
                         .into_obj(),
                 );
             }
@@ -247,7 +247,7 @@ fn strings(v: Vec<String>) -> Json {
 pub fn to_json(t: &InfoTree, ctx: Option<ContextInfo>) -> Result<Json, Uncaught> {
     match t.view() {
         InfoTreeView::Context { i, t } => {
-            let ctx = lean_calls::lean::elab::info_tree::basic::merge_into_outer_q(
+            let ctx = slean_elab::info_tree::basic::merge_into_outer_q(
                 i.clone(),
                 match ctx {
                     Some(c) => lean_types::Option::some(c),
@@ -336,7 +336,7 @@ pub fn to_json(t: &InfoTree, ctx: Option<ContextInfo>) -> Result<Json, Uncaught>
                 lean_calls::lean::local_context::EMPTY.get().clone(),
                 vec![mvar_id.clone().into_obj()],
                 |m, caps| {
-                    lean_calls::lean::meta::pp_goal::pp_goal(m, &MVarId::from_obj(caps[0].clone()))
+                    slean_meta::pp_goal::exports::pp_goal(m, &MVarId::from_obj(caps[0].clone()))
                         .map(Value::into_obj)
                 },
             )

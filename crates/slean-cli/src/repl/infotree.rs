@@ -61,7 +61,7 @@ fn find_all_info(
 ) {
     match t.view() {
         InfoTreeView::Context { i, t } => {
-            let ctx = lean_calls::lean::elab::info_tree::basic::merge_into_outer_q(
+            let ctx = slean_elab::info_tree::basic::merge_into_outer_q(
                 i.clone(),
                 match ctx {
                     Some(c) => lean_types::Option::some(c),
@@ -183,7 +183,7 @@ pub fn info_is_original(i: &Info) -> bool {
     if matches!(i.view(), InfoView::OfFVarAliasInfo { .. }) {
         return true;
     }
-    let stx = lean_calls::lean::elab::info_tree::basic::info_stx(i);
+    let stx = slean_elab::info_tree::basic::info_stx(i);
     matches!(
         lean_calls::init::prelude::get_head_info(&stx).view(),
         lean_types::init::prelude::SourceInfoView::Original { .. }
@@ -220,7 +220,7 @@ fn merge_ctx(
     i: &lean_types::lean::elab::info_tree::types::PartialContextInfo,
     ctx: Option<ContextInfo>,
 ) -> Option<ContextInfo> {
-    lean_calls::lean::elab::info_tree::basic::merge_into_outer_q(
+    slean_elab::info_tree::basic::merge_into_outer_q(
         i.clone(),
         match ctx {
             Some(c) => lean_types::Option::some(c),

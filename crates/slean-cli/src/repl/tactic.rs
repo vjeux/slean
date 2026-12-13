@@ -141,9 +141,7 @@ impl ProofSnapshot {
         lean_calls::lean::data::persistent_array::to_list(info.trees())
             .iter()
             .skip(skip)
-            .map(|t| {
-                lean_calls::lean::elab::info_tree::basic::substitute(t.clone(), info.assignment())
-            })
+            .map(|t| slean_elab::info_tree::basic::substitute(t.clone(), info.assignment()))
             .collect()
     }
 
@@ -318,8 +316,8 @@ pub fn proof_status(p: &ProofSnapshot) -> Result<String, String> {
                     lean_types::List::from_vec(vec![Name::anonymous()]),
                 ),
             );
-            if let Err(ex) = lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, false) {
-                let md = lean_calls::lean::exception::to_message_data(ex);
+            if let Err(ex) = slean_env::add_decl::add_decl(m.inner_mut(), decl, false) {
+                let md = slean_env::exception::to_message_data(ex);
                 return Ok(format!(
                     "Error: kernel type check failed: {}",
                     lean_calls::lean::message::message_data_to_string(md).as_str()
