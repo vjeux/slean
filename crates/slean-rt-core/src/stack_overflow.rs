@@ -11,6 +11,9 @@ unsafe extern "C" {
 }
 
 unsafe fn is_within_stack_guard(addr: *mut c_void) -> bool {
+    // SAFETY: the pthread queries read the calling thread's own stack; on Linux `attr` is a local
+    // that `pthread_attr_init` initializes before `pthread_getattr_np` fills it and
+    // `pthread_attr_destroy` releases it; `sysconf` has no preconditions.
     unsafe {
         // the stack's lowest address: `pthread_getattr_np`'s on Linux; on Darwin the top
         // `pthread_get_stackaddr_np` gives minus the size (as Lean's `stack_overflow.cpp`)
@@ -42,6 +45,9 @@ unsafe fn is_within_stack_guard(addr: *mut c_void) -> bool {
 }
 
 extern "C" fn segv_handler(signum: i32, info: *mut libc::siginfo_t, _: *mut c_void) {
+    // SAFETY: the kernel calls this handler (installed with SA_SIGINFO) with a valid `info`;
+    // `write`, `abort` and `sigaction` are async-signal-safe; an all-zero `sigaction` (integers,
+    // a signal mask, a handler address) is a valid value.
     unsafe {
         if is_within_stack_guard((*info).si_addr()) {
             let msg = b"\nStack overflow detected. Aborting.\n";
@@ -63,6 +69,8 @@ pub struct StackGuard {
 
 impl StackGuard {
     pub fn new() -> StackGuard {
+        // SAFETY: `sigaltstack` gets a block of `size` bytes from `malloc` for the calling thread;
+        // the block lives until `drop` disables the alternate stack, then frees it.
         unsafe {
             let size = libc::SIGSTKSZ.max(64 * 1024);
             let stack = libc::malloc(size);
@@ -90,6 +98,8 @@ impl Drop for StackGuard {
         if self.stack.is_null() {
             return;
         }
+        // SAFETY: the thread's alternate stack is disabled before the block `new` gave
+        // `sigaltstack` (and nothing else) is freed.
         unsafe {
             let ss = libc::stack_t {
                 ss_sp: core::ptr::null_mut(),
@@ -107,6 +117,8 @@ pub fn initialize_stack_overflow() {
     // The main thread's guard lives for the whole process.
     core::mem::forget(StackGuard::new());
     for signum in [libc::SIGSEGV, libc::SIGBUS] {
+        // SAFETY: `sigaction` reads the current action into a zeroed (valid) struct, then installs
+        // `segv_handler`, an `extern "C"` function of the SA_SIGINFO handler's signature.
         unsafe {
             let mut action: libc::sigaction = core::mem::zeroed();
             libc::sigaction(signum, core::ptr::null(), &mut action);

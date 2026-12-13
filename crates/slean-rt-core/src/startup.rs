@@ -58,6 +58,8 @@ unsafe extern "C-unwind" {
 
 /// The message of the IO error result `r` (`lean_io_error_to_string`); consumes `r`.
 unsafe fn io_error_message(r: lean_obj_arg) -> String {
+    // SAFETY: `r` is an owned IO error result: its error takes its own reference before `r` is
+    // released; the message string is valid UTF-8 bytes (with a NUL after them) until released.
     unsafe {
         let err = lean_io_result_get_error(r);
         lean_inc(err);
@@ -76,6 +78,7 @@ unsafe fn io_error_message(r: lean_obj_arg) -> String {
 /// `consume_io_result` where nothing catches its exception: an error ends the process the way
 /// an uncaught C++ exception does.
 unsafe fn consume_io_result(r: lean_obj_arg) {
+    // SAFETY: `r` is an owned IO result, released here or by `io_error_message`.
     unsafe {
         if lean_io_result_is_ok(r) {
             lean_dec(r);
@@ -94,6 +97,8 @@ unsafe fn consume_io_result(r: lean_obj_arg) {
 
 /// `initialize_minimal_core`: the modules defining the Lean functions Lean's C++ called.
 unsafe fn initialize_minimal_core(builtin: u8) {
+    // SAFETY: the compiled module initializers, called once (under `initialize_impl`'s flag) in
+    // the order Lean's C++ `initialize_minimal_core` calls them; each result is consumed.
     unsafe {
         consume_io_result(initialize_Lean_Compiler_ExportAttr(builtin));
         consume_io_result(initialize_Lean_Compiler_IR_CompilerM(builtin));
@@ -120,6 +125,8 @@ unsafe fn initialize_minimal_core(builtin: u8) {
 /// of `initialize_ir_interpreter` (`src/library/ir_interpreter.cpp`), through `register_option`
 /// (`src/util/option_declarations.cpp`).
 unsafe fn register_interpreter_prefer_native() {
+    // SAFETY: fresh strings, name and `OptionDecl` (five object fields, all set), the name kept
+    // alive as persistent; `lean_register_option` takes both owned.
     unsafe {
         let s = |t: &str| lean_mk_string_from_bytes(t.as_ptr().cast(), t.len());
         let n = lean_name_mk_string(
@@ -151,6 +158,8 @@ unsafe fn initialize_impl(minimal: bool) {
     if INITIALIZED.swap(true, Ordering::SeqCst) {
         return;
     }
+    // SAFETY: runs once (the flag above): the runtime module first, then the compiled package
+    // initializers in Lean's order, each result consumed.
     unsafe {
         crate::init::lean_initialize_runtime_module();
         let builtin = 1;
@@ -174,6 +183,7 @@ unsafe fn initialize_impl(minimal: bool) {
 /// of every module using `Lean` calls it.
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_initialize() {
+    // SAFETY: `initialize_impl` is idempotent and has no other precondition.
     unsafe { initialize_impl(false) }
 }
 
@@ -181,6 +191,7 @@ pub unsafe extern "C-unwind" fn lean_initialize() {
 /// called into.
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_initialize_minimal() {
+    // SAFETY: as `lean_initialize`.
     unsafe { initialize_impl(true) }
 }
 
@@ -233,6 +244,8 @@ const LONG_OPTIONS: &[(&core::ffi::CStr, c_int, u8)] = {
 const OPT_STR: &core::ffi::CStr = c"PdD:o:i:b:c:C:qgvVht:012j:012rR:M:012T:012ap:eE:Y:Z:H:s:012";
 
 struct SendPtr<T>(T);
+// SAFETY: carries `lean_main`'s argv pointers and its shell options to the one thread that runs
+// the shell, while `lean_main` only waits for that thread.
 unsafe impl<T> Send for SendPtr<T> {}
 impl<T> SendPtr<T> {
     fn into_inner(self) -> T {
@@ -243,6 +256,8 @@ impl<T> SendPtr<T> {
 /// `run_shell_main`: `lean_shell_main` on the remaining arguments; an IO error is printed and
 /// gives exit code 1.
 unsafe fn run_shell_main(argc: c_int, argv: *mut *mut c_char, shell_opts: lean_obj_arg) -> c_int {
+    // SAFETY: `argv` holds `argc` C strings (the process's arguments left by getopt); the list
+    // cells are fresh and fully set; `shell_opts` passes on owned; the result is consumed.
     unsafe {
         let mut args = lean_box(0);
         for i in (0..argc.max(0) as usize).rev() {
@@ -267,6 +282,9 @@ unsafe fn run_shell_main(argc: c_int, argv: *mut *mut c_char, shell_opts: lean_o
 /// The `lean` executable's `main`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_main(argc: c_int, argv: *mut *mut c_char) -> c_int {
+    // SAFETY: the process's `main` arguments: `getopt_long` walks `argv` (and sets `optarg` and
+    // `optind`, read right after each call on this thread); every Lean result is consumed and the
+    // shell options' references balanced around each borrowing call.
     unsafe {
         let init_start = std::time::Instant::now();
         initialize_impl(false);

@@ -127,6 +127,9 @@ pub fn display_profiling_time(secs: f64) -> String {
 /// `.`, an empty string component as `«»`, `[anonymous]` for the anonymous name.
 pub(crate) unsafe fn display_name(n: b_lean_obj_arg) -> String {
     unsafe fn core(n: b_lean_obj_arg, out: &mut String) {
+        // SAFETY: `n` is a borrowed non-anonymous `Name`: its prefix (field 0) and its component
+        // (field 1: a string, valid UTF-8 with a NUL after it, for `str` (tag 1); a scalar or an
+        // mpz `Nat` for `num`), all alive as long as the borrow.
         unsafe {
             let pre = lean_ctor_get(n, 0);
             if !lean_is_scalar(pre) {
@@ -156,6 +159,7 @@ pub(crate) unsafe fn display_name(n: b_lean_obj_arg) -> String {
         }
     }
     let mut out = String::new();
+    // SAFETY: `n` is a borrowed `Name` (the caller's contract).
     unsafe {
         if lean_is_scalar(n) {
             out.push_str("[anonymous]");
@@ -172,6 +176,7 @@ unsafe fn tout(s: &str) {
         // `IO.eprint` (Init.System.IO); argument owned.
         fn lean_io_eprint(s: lean_obj_arg) -> lean_obj_res;
     }
+    // SAFETY: a fresh string passed owned to the compiled `IO.eprint`; its result is consumed.
     unsafe {
         let r = lean_io_eprint(lean_mk_string_from_bytes(s.as_ptr().cast(), s.len()));
         if !lean_io_result_is_ok(r) {
@@ -210,6 +215,7 @@ impl Drop for TimeTask {
                 tout(&msg);
             }
         }
+        // SAFETY: the task owns `decl` (`profileit`'s argument) and releases it once, here.
         unsafe { lean_dec(self.decl) };
     }
 }
@@ -228,6 +234,9 @@ pub unsafe extern "C-unwind" fn lean_profileit(
         fn lean_get_profiler(opts: lean_obj_arg) -> u8;
         fn lean_get_profiler_threshold(opts: lean_obj_arg) -> f64;
     }
+    // SAFETY: `opts` and `category` are borrowed (`opts` gets a reference for each owned call;
+    // `category` is valid UTF-8 with a NUL after it); `f` and `decl` are owned: `f` is applied
+    // once, `decl` released or handed to the task.
     unsafe {
         lean_inc(opts);
         if lean_get_profiler(opts) == 0 {

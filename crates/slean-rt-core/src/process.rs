@@ -12,11 +12,20 @@ const PIPED: u8 = 0;
 const INHERIT: u8 = 1;
 const NUL: u8 = 2;
 
+#[cfg(target_os = "linux")]
 unsafe extern "C" {
     fn clearenv() -> c_int;
 }
+// Darwin has no `clearenv`: a child with no inherited environment gets a null `environ`, as in
+// Lean's process.cpp.
+#[cfg(target_os = "macos")]
+unsafe extern "C" {
+    static mut environ: *mut *mut c_char;
+}
 
 unsafe fn pid_of(child: b_lean_obj_arg) -> libc::pid_t {
+    // SAFETY: `child` is a borrowed `IO.Process.Child`: three handle fields, then its pid as the
+    // `UInt32` at scalar offset 3 * 8.
     unsafe { lean_ctor_get_uint32(child, 3 * 8) as libc::pid_t }
 }
 
@@ -30,6 +39,7 @@ fn exit_code(status: c_int) -> u32 {
 }
 
 unsafe fn io_error(err: c_int) -> lean_obj_res {
+    // SAFETY: a fresh `IO` error result decoded from an errno value, without a file name.
     unsafe { lean_io_result_mk_error(lean_decode_io_error(err, core::ptr::null_mut())) }
 }
 
@@ -38,6 +48,7 @@ pub unsafe extern "C-unwind" fn lean_io_process_child_wait(
     _: b_lean_obj_arg,
     child: b_lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: `waitpid` on the borrowed child's pid into a local status; the result is fresh.
     unsafe {
         let mut status = 0;
         if libc::waitpid(pid_of(child), &mut status, 0) == -1 {
@@ -52,6 +63,8 @@ pub unsafe extern "C-unwind" fn lean_io_process_child_try_wait(
     _: b_lean_obj_arg,
     child: b_lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: a non-blocking `waitpid` on the borrowed child's pid; `some status` is a fresh
+    // one-field constructor, set before it is returned.
     unsafe {
         let mut status = 0;
         match libc::waitpid(pid_of(child), &mut status, libc::WNOHANG) {
@@ -71,6 +84,8 @@ pub unsafe extern "C-unwind" fn lean_io_process_child_kill(
     _: b_lean_obj_arg,
     child: b_lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: reads the borrowed child's pid and its `setsid` flag (the `UInt8` after the pid),
+    // then signals that process (group).
     unsafe {
         let pid = pid_of(child);
         let setsid = lean_ctor_get_uint8(child, 3 * 8 + 4) != 0;
@@ -91,6 +106,7 @@ pub unsafe extern "C-unwind" fn lean_io_process_child_pid(
     _: b_lean_obj_arg,
     child: b_lean_obj_arg,
 ) -> u32 {
+    // SAFETY: as `pid_of`.
     unsafe { pid_of(child) as u32 }
 }
 
@@ -100,6 +116,9 @@ pub unsafe extern "C-unwind" fn lean_io_process_child_take_stdin(
     _: b_lean_obj_arg,
     child: lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: `child2` is a fresh `Child` of the same layout (three objects, the pid and the
+    // flag); each field copied from the owned `child` takes its own reference before `child` is
+    // released; the pair is fresh and set before it is returned.
     unsafe {
         let child2 = lean_alloc_ctor(0, 3, 4 + 1);
         lean_ctor_set(child2, 0, lean_box(0));
@@ -142,6 +161,7 @@ fn setup_stdio(mode: u8) -> Result<Option<Pipe>, c_int> {
 
 /// The C string Lean's `string.data()` denotes: the bytes up to the first NUL.
 unsafe fn cstring(s: b_lean_obj_arg) -> CString {
+    // SAFETY: `s` is a borrowed Lean string, whose bytes live as long as the borrow.
     let b = unsafe { lean_string_bytes(s) };
     let end = b.iter().position(|&c| c == 0).unwrap_or(b.len());
     CString::new(&b[..end]).unwrap()
@@ -152,6 +172,8 @@ unsafe fn cstring(s: b_lean_obj_arg) -> CString {
 /// stdio), the inherited stdout buffer is flushed first: whatever the parent had buffered lands in
 /// the child's stdout.
 unsafe fn child_fail(parts: &[&[u8]]) -> ! {
+    // SAFETY: in the forked child: flushes the inherited `stdout` stream, writes the message's
+    // byte slices to fd 2, then `_exit`s without running the parent's exit handlers.
     unsafe {
         libc::fflush(*(&raw const crate::io::stdout));
         for p in parts {
@@ -162,6 +184,8 @@ unsafe fn child_fail(parts: &[&[u8]]) -> ! {
 }
 
 unsafe fn redirect(mode: u8, pipe: &Option<Pipe>, target: c_int) {
+    // SAFETY: in the forked child, on descriptors it owns: the pipe ends `spawn` made before the
+    // fork, standard descriptor `target`, and `/dev/null` opened here.
     unsafe {
         if let Some(p) = pipe {
             if target == 0 {
@@ -195,6 +219,11 @@ unsafe fn spawn(
     inherit_env: bool,
     do_setsid: bool,
 ) -> Result<lean_obj_res, c_int> {
+    // SAFETY: the borrowed `SpawnArgs` fields are read as Lean lays them out (arrays of strings,
+    // `Option String`s, pairs). Every C string and argv pointer is built before `fork`; the child
+    // only sets up its environment, descriptors, directory and session, then `execvp`s or
+    // `_exit`s. The parent closes its pipe ends and wraps the others in fresh handles, and the
+    // `Child` cell it returns is fresh, with every field set.
     unsafe {
         let pipes = [
             setup_stdio(modes[0])?,
@@ -228,7 +257,12 @@ unsafe fn spawn(
         let pid = libc::fork();
         if pid == 0 {
             if !inherit_env {
+                #[cfg(target_os = "linux")]
                 clearenv();
+                #[cfg(target_os = "macos")]
+                {
+                    environ = core::ptr::null_mut();
+                }
             }
             for (k, v) in &env_c {
                 match v {
@@ -282,6 +316,8 @@ unsafe fn spawn(
 /// `spawn (args : SpawnArgs) : IO (Child args.toStdioConfig)`
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_process_spawn(args: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: the owned `SpawnArgs`: its stdio config's three `UInt8` modes, its five object
+    // fields (borrowed by `spawn`) and two `UInt8` flags at scalar offset 5 * 8; released after.
     unsafe {
         let cfg = lean_ctor_get(args, 0);
         let modes = [

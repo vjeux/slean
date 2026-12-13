@@ -17,6 +17,8 @@ unsafe extern "C-unwind" {
 /// `initLLVM : IO Unit`
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_init_llvm() -> lean_obj_res {
+    // SAFETY: the compiled module initializer of Lean.Compiler.IR.EmitLLVM, called as Lean's
+    // `initLLVM` calls it (not as a builtin initialization).
     unsafe { initialize_Lean_Compiler_IR_EmitLLVM(0) }
 }
 
@@ -27,6 +29,8 @@ pub unsafe extern "C-unwind" fn lean_emit_llvm(
     mod_name: lean_obj_arg,
     filepath: lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: the caller's three owned arguments pass on to the compiled `emitLLVM`, which takes
+    // them owned.
     unsafe { lean_ir_emit_llvm(env, mod_name, filepath) }
 }
 

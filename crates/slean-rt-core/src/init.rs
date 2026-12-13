@@ -23,6 +23,7 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
             "slean: SLEAN_RUST and SLEAN_RUST_CHECK are ignored: this release toolchain has no port switches (spec 004 FR23); use a gate or `cargo xtask slean --lto` toolchain"
         );
     }
+    // SAFETY: once, at runtime initialization, before any Lean code runs.
     unsafe { crate::io::initialize_io() };
     crate::stack_overflow::initialize_stack_overflow();
     // A binary built with `lean-lib` links Lean's CaDiCaL bindings (`src/runtime/cadical.cpp`),
@@ -32,6 +33,7 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
         unsafe extern "C-unwind" {
             fn initialize_cadical();
         }
+        // SAFETY: Lean's CaDiCaL bindings' initializer, once, as Lean's runtime calls it.
         unsafe { initialize_cadical() };
     }
 }
@@ -105,6 +107,7 @@ pub unsafe extern "C-unwind" fn lean_setup_args(
     argc: i32,
     argv: *mut *mut c_char,
 ) -> *mut *mut c_char {
+    // SAFETY: the process's `main` arguments, as the caller's contract states.
     unsafe { crate::uv::sys::setup_args(argc, argv) }
 }
 
@@ -143,6 +146,8 @@ pub(crate) fn set_thread_stack_size_from_env() {
 }
 
 struct SendPtr<T>(T);
+// SAFETY: carries the main function, its argv and its result between `lean_run_main` and the one
+// thread that runs `main_fn`, which `lean_run_main` joins.
 unsafe impl<T> Send for SendPtr<T> {}
 
 /// Runs the program's main function on a thread with Lean's stack size (unless
@@ -155,6 +160,7 @@ pub unsafe extern "C-unwind" fn lean_run_main(
 ) -> lean_obj_res {
     set_thread_stack_size_from_env();
     if std::env::var("LEAN_MAIN_USE_THREAD").as_deref() == Ok("0") {
+        // SAFETY: the compiled program's `main` with the process's arguments.
         return unsafe { main_fn(argc, argv) };
     }
     let args = SendPtr((main_fn, argv));
@@ -163,6 +169,7 @@ pub unsafe extern "C-unwind" fn lean_run_main(
         .spawn(move || {
             let a = args;
             let _guard = crate::stack_overflow::StackGuard::new();
+            // SAFETY: as above, on the main thread's stand-in.
             SendPtr(unsafe { (a.0.0)(argc, a.0.1) })
         })
         .expect("failed to create thread");
@@ -201,6 +208,7 @@ pub const LEAN_GITHASH: &str = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_get_githash(_: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: a fresh string from a `&str`.
     unsafe { crate::string::mk_string(LEAN_GITHASH) }
 }
 #[abi]
@@ -221,6 +229,7 @@ pub extern "C-unwind" fn lean_internal_is_debug(_: lean_obj_arg) -> u8 {
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_internal_get_build_type(_: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: a fresh string from a `&str`.
     unsafe { crate::string::mk_string("Release") }
 }
 #[abi]
@@ -259,11 +268,13 @@ pub extern "C-unwind" fn lean_internal_enable_debug(_tag: b_lean_obj_arg) -> lea
 /// libuv 1.48.0, the version Lean v4.36.0 bundles.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_libuv_version(_: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: a small `Nat` (a boxed scalar), no allocation.
     unsafe { lean_unsigned_to_nat(0x013000) }
 }
 /// OpenSSL 3.6.0, the version Lean v4.36.0 bundles.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_openssl_version(_: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: a small `Nat` (a boxed scalar), no allocation.
     unsafe { lean_unsigned_to_nat(0x30600000) }
 }
 
