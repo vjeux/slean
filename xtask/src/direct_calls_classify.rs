@@ -472,6 +472,50 @@ pub fn report(root: &Path, only: Option<&str>) -> String {
     s
 }
 
+/// spec 016 FR58: the dependencies crate `krate` reaches only through other dependencies and whose
+/// ports or storage its references need (`fn-trans`, `st-trans`): a direct dependency on each adds no
+/// build edge. Returns them, after adding them to its Cargo.toml when `write`.
+pub fn add_transitive_deps(root: &Path, krate: &str, write: bool) -> Result<Vec<String>, String> {
+    let owners: BTreeSet<String> = classify(root, Some(krate))
+        .into_iter()
+        .filter(|c| matches!(c.class, Class::FnTransitive | Class::StaticTransitive))
+        .map(|c| c.owner)
+        .collect();
+    let path = root.join("crates").join(krate).join("Cargo.toml");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    if write && !owners.is_empty() {
+        std::fs::write(&path, with_deps(&text, &owners)).map_err(|e| e.to_string())?;
+    }
+    Ok(owners.into_iter().collect())
+}
+
+/// A Cargo.toml with a `<dep> = { path = "../<dep>" }` line for each of `deps` at the end of its
+/// `[dependencies]` table (after its last entry).
+pub fn with_deps(text: &str, deps: &BTreeSet<String>) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let Some(start) = lines.iter().position(|l| l.trim() == "[dependencies]") else {
+        return text.to_string();
+    };
+    let end = lines[start + 1..]
+        .iter()
+        .position(|l| l.trim_start().starts_with('['))
+        .map_or(lines.len(), |i| start + 1 + i);
+    let last = (start + 1..end)
+        .rev()
+        .find(|&i| !lines[i].trim().is_empty())
+        .unwrap_or(start);
+    let mut out: Vec<String> = lines[..=last].iter().map(|l| l.to_string()).collect();
+    for d in deps {
+        out.push(format!("{d} = {{ path = \"../{d}\" }}"));
+    }
+    out.extend(lines[last + 1..].iter().map(|l| l.to_string()));
+    let mut s = out.join("\n");
+    if text.ends_with('\n') {
+        s.push('\n');
+    }
+    s
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -500,6 +544,17 @@ mod tests {
                 "lean::meta::basic::whnf",
                 "lean::parser::types::MAX_PREC"
             ]
+        );
+    }
+
+    /// spec 016 FR58: the transitive dependencies go at the end of `[dependencies]`.
+    #[test]
+    fn dependencies_are_added_at_the_end_of_the_table() {
+        let toml = "[package]\nname = \"x\"\n\n[dependencies]\na = { path = \"../a\" }\nb = { path = \"../b\" }\n\n[dev-dependencies]\nc = { path = \"../c\" }\n";
+        let deps: BTreeSet<String> = ["slean-pp".to_string()].into();
+        assert_eq!(
+            with_deps(toml, &deps),
+            "[package]\nname = \"x\"\n\n[dependencies]\na = { path = \"../a\" }\nb = { path = \"../b\" }\nslean-pp = { path = \"../slean-pp\" }\n\n[dev-dependencies]\nc = { path = \"../c\" }\n"
         );
     }
 

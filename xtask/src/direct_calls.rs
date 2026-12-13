@@ -13,6 +13,8 @@ pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--re
       generators, as --write --record does for the calls it rewrites).
       --only DECL[,DECL...]: with --crate, consider only these declarations' calls.
       --crate all: each crate with counted references in turn (as its own run, most first).
+      --add-deps: with --crate, a direct dependency on each crate it reaches only through others
+      whose ports or storage its references need (no new build edge; spec 016 FR58).
       --classify: what each counted reference needs to become direct (spec 016 FR58): its port or
       storage in the crate or a direct dependency, a dependency's dependency, a crate it does not
       reach, a crate depending on it, or none; totals, per crate, the edges and the top declarations.
@@ -1814,6 +1816,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut explain = false;
     let mut missing = false;
     let mut classify = false;
+    let mut add_deps = false;
     let mut natives_only = false;
     let mut record_existing = false;
     let mut only: Option<BTreeSet<String>> = None;
@@ -1831,6 +1834,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--explain" => explain = true,
             "--missing-deps" => missing = true,
             "--classify" => classify = true,
+            "--add-deps" => add_deps = true,
             "--natives" => natives_only = true,
             "--record-existing" => record_existing = true,
             "--only" => {
@@ -1872,6 +1876,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let krate = krate.ok_or(USAGE)?;
     let root = util::repo_root();
+    if add_deps {
+        let added = crate::direct_calls_classify::add_transitive_deps(&root, &krate, true)?;
+        println!(
+            "direct-calls: {} dependencies added to {krate} (its dependencies' already): {}",
+            added.len(),
+            added.join(", ")
+        );
+        return Ok(());
+    }
     if tidy {
         let n = tidy_uses(&root, &krate, &BTreeSet::new())?;
         println!("direct-calls: {n} unused lean-calls import(s) removed from {krate}");
