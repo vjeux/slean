@@ -1403,7 +1403,6 @@ lean::data::position::INST_INHABITED_FILE_MAP
 lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
 lean::data::position::line_start
 lean::data::position::of_position
-lean::data::position::of_string
 lean::data::position::to_file_map
 lean::data::position::to_position
 lean::data::r_array::of_array
@@ -1545,8 +1544,6 @@ lean::doc_string::syntax::VERSO_REF
 lean::doc_string::syntax::VERSO_REF_KIND
 lean::doc_string::syntax::VERSO_TEXT
 lean::doc_string::syntax::VERSO_TEXT_KIND
-lean::doc_string::syntax::escape_verso_image_alt
-lean::doc_string::syntax::escape_verso_link_url
 lean::doc_string::syntax::get_verso_blocks
 lean::doc_string::syntax::get_verso_code
 lean::doc_string::syntax::get_verso_code_block
@@ -1555,11 +1552,9 @@ lean::doc_string::syntax::get_verso_code_line
 lean::doc_string::syntax::get_verso_code_lines
 lean::doc_string::syntax::get_verso_image_alt
 lean::doc_string::syntax::get_verso_link_ref_url
-lean::doc_string::syntax::get_verso_link_url
 lean::doc_string::syntax::get_verso_ref_name
 lean::doc_string::syntax::get_verso_text
 lean::doc_string::syntax::get_verso_text_source
-lean::doc_string::syntax::verso_code_boundary_spaces
 lean::doc_string::types::block_empty
 lean::doc_string::types::inline_empty
 lean::doc_string::view::INST_INHABITED_BLOCK_VIEW_DEFAULT
@@ -2836,6 +2831,7 @@ lean::meta::has_assignable_m_var::has_assignable_m_var
 lean::meta::hint::hint
 lean::meta::ind_pred_below::mk_below
 lean::meta::infer_type::get_level
+lean::meta::infer_type::infer
 lean::meta::infer_type::infer_argument_types_n
 lean::meta::infer_type::is_proof
 lean::meta::infer_type::is_prop
