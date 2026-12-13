@@ -37,9 +37,12 @@ pub fn get_bool(o: &Options, n: &Name, def: bool) -> bool {
 
 /// `LinterOptions.getSet o opt` by the option's name: the linter sets the option belongs to.
 pub fn get_set(o: &LinterOptions, opt_name: &Name) -> Vec<Name> {
-    let found: lean_types::Option<LArray<Name>> =
-        lean_calls::lean::data::name_map::basic::find_q(o.linter_sets(), opt_name);
-    match found.get() {
+    use lean_containers::TreeMapExt as _;
+    use lean_obj::Value as _;
+    // `NameMap.find?` (a `Std.TreeMap Name _ Name.quickCmp`), looked up in place: no `Option`
+    // object built for the answer.
+    type Sets = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, LArray<Name>>;
+    match Sets::cast_ref(o.linter_sets()).get(lean_containers::name::quick_cmp, opt_name) {
         Some(a) => a.iter().cloned().collect(),
         None => Vec::new(),
     }
