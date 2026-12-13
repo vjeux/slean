@@ -9,6 +9,7 @@ mod c_closed;
 mod c_scan;
 mod callgrind;
 mod calls_usage;
+mod cdn;
 mod ci_watch;
 mod closure_audit;
 mod compiler_diff;
@@ -110,6 +111,7 @@ fn usage() -> String {
         merge_queue::USAGE,
         port_context::USAGE,
         release::USAGE,
+        cdn::USAGE,
         remaining::USAGE,
         builtin_attrs::USAGE,
         stall::USAGE,
@@ -263,6 +265,7 @@ fn main() {
         Some("gen-apply") => rt::gen_apply(args),
         Some("regions-archive") => rt::regions_archive(args),
         Some("release") => release::run(args),
+        Some("cdn") => cdn::run(args),
         Some(task) => Err(format!("unknown task: {task}\n\n{}", usage())),
     };
     if let Err(e) = result {

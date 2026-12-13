@@ -2185,6 +2185,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "slean-cdn",
  "slean-db",
  "slean-ir",
  "slean-olean",

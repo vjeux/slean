@@ -20,7 +20,7 @@ Building Mathlib's `.olean` files takes hours, and `lake exe cache get` download
 ## Requirements
 
 - **FR1 — Content-addressed objects.** An object MUST be named `<digest>.slean`. A fetched object whose size or digest differs from its name and the index's MUST be rejected and deleted. Its hydrated modules MUST be cached under its value store's content id (spec 018), so that the same modules hit the same cache however they arrived.
-- **FR2 — One index per channel.** Each channel MUST have one index, `index.json`, holding its schema version, the channel (Lean version and githash, format version, layout) and for each published project and revision (`lean`, `mathlib@v4.36.0`, …) the object's digest, size, content id, roots, and the modules it holds, or the name of a `<digest>.modules` asset listing them. A project's imports are covered by an object exactly when every imported module is among its modules. A fetcher MUST ignore fields it does not know, and MUST refuse an index whose schema version, format version or layout it does not know, and use a channel only when its githash is the running toolchain's.
+- **FR2 — One index per channel.** Each channel MUST have one index, `index.json`, holding its schema version, the channel (Lean version and githash, format version, layout) and for each published project and revision (`lean`, `mathlib@v4.36.0`, …) the object's digest, size, content id, roots, the modules it holds (or the name of a `<digest>.modules` asset listing them), and the digest and size of its Lake files asset (DEC-4). A project's imports are covered by an object exactly when every imported module is among its modules. A fetcher MUST ignore fields it does not know, and MUST refuse an index whose schema version, format version or layout it does not know, and use a channel only when its githash is the running toolchain's.
 - **FR3 — Immutable hosting.** Objects and indexes MUST be GitHub Release assets of the CDN repository, one release per channel, under its channel tag, never marked as the latest release. An object asset, once uploaded, MUST NOT be replaced or deleted; publishing adds assets and replaces only `index.json`.
 - **FR4 — Verified fetch.** `slean` MUST fetch the object of a project's dependencies named by the channel's index into `$XDG_CACHE_HOME/slean/cdn/`, verify it (FR1) before any use, reuse a verified object without downloading it again, and resume an interrupted download. It MUST NOT touch the network when the project's imports are already built or cached locally, so that a build with nothing to do stays offline. A fetched object is data: nothing in it MUST be executed or `dlopen`ed (spec 003 FR14).
 - **FR5 — A missing CDN is never an error.** When the index or an object cannot be fetched or fails verification, slean MUST fall back to the `.olean` files Lake builds or downloads, as stock Lean does. It MUST say so only in the log `SLEAN_CDN_LOG` names, never on standard output or standard error, whose bytes stay stock Lean's (spec 031).
@@ -33,10 +33,10 @@ Building Mathlib's `.olean` files takes hours, and `lake exe cache get` download
 |---|---|---|
 | FR1 | `fetched_objects_are_verified_and_reused` | unit |
 | FR2 | `indexes_refuse_what_this_slean_cannot_read`; `objects_cover_imports_within_their_modules`; `indexes_are_fetched_and_checked` | unit |
-| FR3 | `channels_are_tagged_by_lean_format_and_layout`; TODO the publisher's refusal to replace an object | unit |
+| FR3 | `channels_are_tagged_by_lean_format_and_layout`; `cdn_publish_adds_objects_and_never_changes_a_project` | unit |
 | FR4 | `fetched_objects_are_verified_and_reused`; `interrupted_downloads_resume`; TODO lake's use, offline when nothing is to be built | unit, integration |
 | FR5 | `notes_go_to_the_named_log_only`; TODO lake's fallback to .olean files | unit, integration |
-| FR6 | TODO | unit |
+| FR6 | `cdn_publish_adds_objects_and_never_changes_a_project`; TODO building the objects and the Lake files with the release toolchain | unit |
 | FR7 | TODO | integration |
 
 ## Decision log
@@ -52,6 +52,10 @@ perf-db, Dec 13: the fetch (FR4), the publisher and the bootstrapper download wi
 ### DEC-3 — The bootstrapper is not the multi-call binary
 
 perf-daemon, Dec 13: slean's multi-call binary is 618 MB stripped and 139 MB compressed, so it can never fit FR7's 50 MB. The bootstrapper is a separate small binary (an estimated 5–10 MB) owned with the release tooling, which installs the multi-call toolchain. Its checks: a build that fails over 50 MB, and an install from a local copy of a release, run through elan.
+
+### DEC-4 — Lake is served as `lake exe cache get` serves it
+
+perf-db, Dec 13, with olean/db and perf-daemon: the value store holds a module's compacted regions (`.olean`, `.olean.server`, `.olean.private`, `.ir.sig`, `.ir`), not Lake's build state. Each object therefore comes with a second asset, `<digest>.lake.tar.zst`, holding every module's Lake files (`.trace`, `.hash` files, `.ilean`) as Lake wrote them when the publisher built the project. The fetcher hydrates the store into each package's `.lake/build/lib/lean/`, using the store's module-to-package map, and unpacks the Lake files beside them. Lake then finds what `lake exe cache get` would leave, and checks the traces against the user's sources, so a checkout at another revision rebuilds what differs. Treating store-held modules as built in slean's native lake was considered: it would make lake's output differ from stock Lean's, which the oracle compares, and leave the server without `.ilean` files.
 
 ## Open questions
 

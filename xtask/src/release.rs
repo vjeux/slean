@@ -1809,7 +1809,7 @@ pub fn gh_argv(a: &Action, repo: &str, tag: &Tag) -> Vec<String> {
     v.into_iter().map(String::from).collect()
 }
 
-fn gh(args: &[&str]) -> Result<String, String> {
+pub(crate) fn gh(args: &[&str]) -> Result<String, String> {
     let o = Command::new("gh")
         .args(args)
         .output()
