@@ -873,9 +873,38 @@ lean_obj::import! {
     /// `realizeEqnTypes key` (the ported entry's boxed form), as `realizeValue`'s action.
     pap fn realize_eqn_types_pap(key: lean_obj::Obj) -> lean_obj::closure::Closure =
         "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_realizeEqnTypes___boxed" / 6;
-    /// `realizeEqn declName name type` (the ported entry's boxed form), as `realizeConst`'s action.
-    pap fn realize_eqn_pap(decl_name: lean_obj::Obj, name: lean_obj::Obj, ty: lean_obj::Obj) -> lean_obj::closure::Closure =
-        "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_realizeEqn___boxed" / 8;
+}
+
+/// `realizeEqn declName name type`, as `realizeConst`'s action.
+fn realize_eqn_pap(
+    decl_name: lean_obj::Obj,
+    name: lean_obj::Obj,
+    ty: lean_obj::Obj,
+) -> lean_obj::closure::Closure {
+    slean_version::if_else_ge_4_36!({
+        {
+            lean_obj::import! {
+                pap fn p(decl_name: lean_obj::Obj, name: lean_obj::Obj, ty: lean_obj::Obj) -> lean_obj::closure::Closure =
+                    "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_realizeEqn___boxed" / 8;
+            }
+            p(decl_name, name, ty)
+        }
+    } else {
+        lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+            vec![decl_name, name, ty],
+            0,
+            |m, caps, _| {
+                realize_eqn(
+                    m,
+                    Name::cast_ref(&caps[0]).clone(),
+                    Name::cast_ref(&caps[1]).clone(),
+                    Expr::cast_ref(&caps[2]).clone(),
+                )
+                .map(|()| lean_obj::Obj::boxed(0))
+                .map_err(lean_obj::Value::into_obj)
+            },
+        )
+    })
 }
 
 crate::name! {

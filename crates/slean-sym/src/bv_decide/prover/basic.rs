@@ -170,8 +170,10 @@ pub fn close_with_bv_reflection(
     use lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogicalApi;
     use slean_core::rt::message::{format_text, of_format, of_str};
     with_mvar_context(m, g, |m| {
-        let (r, _lemmas) =
-            crate::bv_decide::reflect::basic::lemma_m_run(m, empty_lemma_state(), |l| {
+        let (r, _lemmas) = crate::bv_decide::reflect::basic::lemma_m_run(
+            m,
+            empty_lemma_state(),
+            |l| {
                 let rr = slean_core::rt::trace::with_trace_node(
                     l,
                     META_TACTIC_BV.get(),
@@ -249,7 +251,8 @@ pub fn close_with_bv_reflection(
                         }
                     }
                 })
-            })?;
+            },
+        )?;
         Ok(r)
     })
 }

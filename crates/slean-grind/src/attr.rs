@@ -186,10 +186,14 @@ pub fn get_attr_kind_core(m: &mut CoreM<'_>, stx: &Syntax) -> Res<AttrKind> {
         return Ok(AttrKind::unfold());
     }
     if of_kind(&x, K_HOM.get()) {
-        return Ok(slean_version::if_else_ge_4_36!({ AttrKind::homo(false) } else { AttrKind::homo() }));
+        return Ok(
+            slean_version::if_else_ge_4_36!({ AttrKind::homo(false) } else { AttrKind::homo() }),
+        );
     }
     if of_kind(&x, K_HOM_FALLBACK.get()) {
-        return Ok(slean_version::if_else_ge_4_36!({ AttrKind::homo(true) } else { AttrKind::homo() }));
+        return Ok(
+            slean_version::if_else_ge_4_36!({ AttrKind::homo(true) } else { AttrKind::homo() }),
+        );
     }
     if of_kind(&x, K_HOM_PRED.get()) {
         return Ok(AttrKind::homo_pred());

@@ -797,7 +797,9 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
     } else {
         lean_calls::init::system::io::read_bin_file(&file_path(file_name.clone()))?
     };
-    let contents = sh::from_utf8_lossy(&bytes);
+    let contents = lean_obj::LString::new(&String::from_utf8_lossy(
+        lean_obj::LByteArray::cast_ref(bytes.as_obj()).as_slice(),
+    ));
     if opts.only_deps() {
         lean_calls::lean::elab::import::print_imports(contents, some(file_name))?;
         return Ok(0);
@@ -979,8 +981,6 @@ mod sh {
     lean_obj::import! {
         /// `Std.Internal.UV.System.osGetPid`
         pub fn os_get_pid() -> core::result::Result<u64, lean_types::init::system::io_error::Error> = "lean_uv_os_getpid";
-        /// `String.fromUTF8Lossy`
-        pub fn from_utf8_lossy(b0: &lean_types::ByteArray) -> lean_obj::LString = "l_String_fromUTF8Lossy";
     /// `_private.Lean.Shell.0.Lean.Internal.isDebug`
     #[slot]
     pub fn is_debug(x0: lean_obj::Obj) -> bool = "lean_internal_is_debug";

@@ -414,14 +414,14 @@ pub fn ring_mk_var_core(
     m: &mut lean_types::monad::RingM<'_>,
     e: lean_types::lean::expr::Expr,
 ) -> crate::handles::Res<lean_obj::Nat> {
+    use crate::arith::comm_ring::types::{
+        CompatRingStateApi as _, comm_ring_state_to_ring, comm_ring_state_with_to_ring,
+    };
     use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
     use lean_types::lean::data::persistent_array::PersistentArray;
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
     use lean_types::lean::expr::Expr;
     use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-    use crate::arith::comm_ring::types::{
-        CompatRingStateApi as _, comm_ring_state_to_ring, comm_ring_state_with_to_ring,
-    };
     let s = crate::arith::comm_ring::ring_m::get_comm_ring_state(m)?;
     let rs = comm_ring_state_to_ring(&s);
     let key = ExprPtr::mk(e.clone());
@@ -442,7 +442,10 @@ pub fn ring_mk_var_core(
         let map = PersistentHashMap::<ExprPtr, lean_obj::Nat>::cast_ref(rs.var_map())
             .clone()
             .insert(ExprPtr::mk(e2), var2);
-        comm_ring_state_with_to_ring(s, rs.with_vars(vars.into_obj()).with_var_map(map.into_obj()))
+        comm_ring_state_with_to_ring(
+            s,
+            rs.with_vars(vars.into_obj()).with_var_map(map.into_obj()),
+        )
     });
     crate::arith::comm_ring::ring_m::set_term_ring_id(m, e.clone())?;
     lean_calls::lean::meta::tactic::grind::types::mark_term(

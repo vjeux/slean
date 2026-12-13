@@ -196,14 +196,10 @@ lean_obj::import! {
     pap fn simproc_and_then(f: Obj, g: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_Simproc_andThen___boxed" / 13;
     /// `Sym.DSimp.DSimproc.andThen f g` as a closure.
     pap fn dsimproc_and_then(f: Obj, g: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_DSimproc_andThen___boxed" / 13;
-    /// `Sym.Simp.simpArith d lhsOnly distrib`.
-    pap fn simp_arith(d: Obj, lhs_only: Obj, distrib: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_simpArith___boxed" / 14;
     /// `thms.rewrite d`.
     pap fn theorems_rewrite(thms: Obj, d: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_Theorems_rewrite___boxed" / 13;
     /// `Sym.Simp.evalGround config`.
     pap fn simp_eval_ground(config: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_evalGround___boxed" / 12;
-    /// `decls.toDSimproc`.
-    pap fn decls_to_dsimproc(decls: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_Decls_toDSimproc___boxed" / 12;
     /// `Sym.DSimp.evalGround config`.
     pap fn dsimp_eval_ground(config: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_evalGround___boxed" / 12;
     pap fn sym_simp_beta() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_beta___boxed" / 11;
@@ -229,6 +225,59 @@ lean_obj::import! {
     pap fn reduce_ctor_eq() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_reduceCtorEq___boxed" / 11;
     pap fn simp_forall() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpForall___boxed" / 11;
     pap fn simp_exists() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpExists___boxed" / 11;
+}
+
+/// `Sym.Simp.simpArith d lhsOnly distrib`.
+fn simp_arith(d: Obj, lhs_only: Obj, distrib: Obj) -> lean_obj::closure::Closure {
+    slean_version::if_else_ge_4_36!({
+        {
+            lean_obj::import! {
+                pap fn p(d: Obj, lhs_only: Obj, distrib: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_simpArith___boxed" / 14;
+            }
+            p(d, lhs_only, distrib)
+        }
+    } else {
+        lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::SimpFamily>(
+            vec![d, lhs_only, distrib],
+            1,
+            |m, caps, mut args| {
+                let e = Expr::from_obj(args.pop().expect("expr"));
+                slean_sym::simp::arith::simp_arith(
+                    m,
+                    caps[0].clone(),
+                    caps[1].unbox().unwrap_or(0) != 0,
+                    caps[2].unbox().unwrap_or(0) != 0,
+                    e,
+                )
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+            },
+        )
+    })
+}
+
+/// `decls.toDSimproc`.
+fn decls_to_dsimproc(decls: Obj) -> lean_obj::closure::Closure {
+    slean_version::if_else_ge_4_36!({
+        {
+            lean_obj::import! {
+                pap fn p(decls: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_Decls_toDSimproc___boxed" / 12;
+            }
+            p(decls)
+        }
+    } else {
+        lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::DSimpFamily>(
+            vec![decls],
+            1,
+            |m, caps, mut args| {
+                let e = Expr::from_obj(args.pop().expect("expr"));
+                let d = lean_types::lean::meta::sym::d_simp::rewrite::Decls::cast_ref(&caps[0]);
+                slean_sym::d_simp::rewrite::decls_to_dsimproc(m, d, e)
+                    .map(Value::into_obj)
+                    .map_err(Value::into_obj)
+            },
+        )
+    })
 }
 
 /// `f₁ >> f₂ >> … >> fₙ` over `andThen` (`>>` is right-associative: `f₁ >> (f₂ >> …)`).

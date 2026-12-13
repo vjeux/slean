@@ -73,10 +73,7 @@ fn eager_refl_bool_true() -> Expr {
 }
 
 /// `mkConst declName [s.u]`.
-fn head(
-    m: &mut OrderM<'_>,
-    decl_name: &Name,
-) -> Res<(Expr, super::order_m::CompatOrder)> {
+fn head(m: &mut OrderM<'_>, decl_name: &Name) -> Res<(Expr, super::order_m::CompatOrder)> {
     let s = get_order(m)?;
     Ok((
         Expr::r#const(decl_name.clone(), List::from_vec(vec![s.u().clone()])),

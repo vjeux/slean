@@ -790,8 +790,7 @@ pub fn poly_norm_comm_ring_q(
             )?
         })
         .get()
-        .cloned()
-        else {
+        .cloned() else {
             return Ok(LOption::none());
         };
         let Some(p1) =

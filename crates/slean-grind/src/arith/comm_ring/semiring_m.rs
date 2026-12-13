@@ -8,11 +8,9 @@
 //! export!.
 
 use super::ring_m::{get_prime, modify_with};
+use super::types::{CompatCommSemiringState as SemiringState, state_get_semiring as get_semiring};
 use crate::handles::{Res, report_issue, sym, throw_error};
 use lean_calls::lean::meta::sym::arith::types::get_arith_state;
-use super::types::{
-    CompatCommSemiringState as SemiringState, state_get_semiring as get_semiring,
-};
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{Nat, Value};
 use lean_types::Option as LOption;

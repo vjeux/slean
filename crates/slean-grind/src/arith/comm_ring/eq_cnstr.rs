@@ -33,6 +33,10 @@ use super::types::{
     modify_comm_ring_state, non_comm_ring_m_run, non_comm_semiring_m_run, poly_derivation_p,
     ring_m_run, semiring_m_run, with_check_coeff_dvd,
 };
+use crate::arith::comm_ring::ring_m::get_one;
+use crate::arith::comm_ring::types::{
+    CompatRingState as RingState, CompatSemiringState as SemiringState,
+};
 use crate::arith::util::gcd_ext;
 use crate::check_result::join;
 use crate::handles::{Res, core, meta, panic_m, report_issue, sym, trace, trace_goal};
@@ -40,7 +44,6 @@ use crate::meta_calls::mk_eq;
 use lean_calls::init::grind::ring::comm_solver as cs;
 use lean_calls::lean::meta::sym::canon::sym_canon;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use crate::arith::comm_ring::ring_m::get_one;
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::ring_m::get_next_q;
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::safe_poly::{
     simp_m_q, spol_m, to_poly_m_q,
@@ -61,9 +64,6 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use crate::arith::comm_ring::types::{
-    CompatRingState as RingState, CompatSemiringState as SemiringState,
-};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
     DiseqCnstr, EqCnstr, EqCnstrProof, PolyDerivation,
 };
@@ -280,7 +280,8 @@ fn to_ring_expr_q(g: &mut GoalM<'_>, ring: &RingState, e: &Expr) -> Res<Option<R
 
 /// `toRingExpr? e` at `RingM`.
 fn ring_to_ring_expr_q(m: &mut RingM<'_>, e: &Expr) -> Res<Option<RingExpr>> {
-    let ring = crate::arith::comm_ring::types::comm_ring_state_to_ring(&get_comm_ring_state(m)?).clone();
+    let ring =
+        crate::arith::comm_ring::types::comm_ring_state_to_ring(&get_comm_ring_state(m)?).clone();
     to_ring_expr_q(goal(m), &ring, e)
 }
 
@@ -908,7 +909,8 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
                 s.inner_mut(),
                 crate::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
                 &a,
-            )? else {
+            )?
+            else {
                 return Ok(());
             };
             let st = get_semiring_state(s)?;
@@ -916,7 +918,8 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
                 s.inner_mut(),
                 crate::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
                 &b,
-            )? else {
+            )?
+            else {
                 return Ok(());
             };
             let ga = grind_get_generation(s.inner_mut(), &a)?;
@@ -1094,7 +1097,8 @@ pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) 
             s.inner_mut(),
             crate::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
             &a,
-        )? else {
+        )?
+        else {
             return Ok(());
         };
         let st = get_semiring_state(s)?;
@@ -1102,7 +1106,8 @@ pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) 
             s.inner_mut(),
             crate::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
             &b,
-        )? else {
+        )?
+        else {
             return Ok(());
         };
         let ga = grind_get_generation(s.inner_mut(), &a)?;
@@ -1141,7 +1146,8 @@ pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) 
             s.inner_mut(),
             crate::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
             &a,
-        )? else {
+        )?
+        else {
             return Ok(());
         };
         let st = get_semiring_state(s)?;
@@ -1149,7 +1155,8 @@ pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) 
             s.inner_mut(),
             crate::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
             &b,
-        )? else {
+        )?
+        else {
             return Ok(());
         };
         if poly_beq(&cs::to_poly(sa.clone()), &cs::to_poly(sb.clone())) {

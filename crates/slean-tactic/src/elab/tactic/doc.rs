@@ -23,12 +23,48 @@ use slean_core::m;
 use slean_meta::imports::MetaResult;
 
 lean_obj::import! {
-    // The actions `docCommentMarkdown` lifts: `parseVersoDocString doc` (CoreM),
-    // `(Doc.elabBlocks blocks).execForModule` (TermElabM) and `MarkdownM.run' act` (CoreM).
-    pap fn parse_verso_doc_string(doc: TSyntax) -> lean_obj::closure::Closure = "l_Lean_parseVersoDocString___boxed" / 4;
+    // The actions `docCommentMarkdown` lifts: `(Doc.elabBlocks blocks).execForModule` (TermElabM)
+    // and `MarkdownM.run' act` (CoreM).
     pap fn elab_blocks(blocks: Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_elabBlocks___boxed" / 11;
     pap fn exec_for_module(alpha: Obj, act: Obj, suggestion_mode: Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_DocM_execForModule___boxed" / 10;
     pap fn markdown_run(act: Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_MarkdownM_run_x27___boxed" / 4;
+}
+
+fn parse_verso_doc_string(doc: TSyntax) -> lean_obj::closure::Closure {
+    slean_version::if_else_ge_4_36!({
+        {
+            lean_obj::import! {
+                pap fn p(doc: TSyntax) -> lean_obj::closure::Closure = "l_Lean_parseVersoDocString___boxed" / 4;
+            }
+            p(doc)
+        }
+    } else {
+        {
+            lean_obj::import! {
+                fn p(
+                    x1: Obj,
+                    x2: Obj,
+                    x3: Obj,
+                    x4: Obj,
+                    x5: Obj,
+                    x6: Obj,
+                    x7: Obj,
+                    doc: TSyntax,
+                ) -> Obj = "l_Lean_parseVersoDocString___redArg";
+            }
+            let z = Obj::boxed(0);
+            lean_obj::closure::Closure::from_obj(p(
+                z.clone(),
+                z.clone(),
+                z.clone(),
+                z.clone(),
+                z.clone(),
+                z.clone(),
+                z,
+                doc,
+            ))
+        }
+    })
 }
 
 /// `docCommentMarkdown doc`: the text of a documentation comment as Markdown. A Verso comment is

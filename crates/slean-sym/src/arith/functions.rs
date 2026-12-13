@@ -875,8 +875,12 @@ pub mod dict {
             Kind::Ring => {
                 let r = Ring::cast_ref(s);
                 match f {
-                    F::NatSMul => slean_version::if_else_ge_4_36!({ r.nat_s_mul_fn_q().clone() } else { lean_types::Option::none() }),
-                    F::IntSMul => slean_version::if_else_ge_4_36!({ r.int_s_mul_fn_q().clone() } else { lean_types::Option::none() }),
+                    F::NatSMul => {
+                        slean_version::if_else_ge_4_36!({ r.nat_s_mul_fn_q().clone() } else { lean_types::Option::none() })
+                    }
+                    F::IntSMul => {
+                        slean_version::if_else_ge_4_36!({ r.int_s_mul_fn_q().clone() } else { lean_types::Option::none() })
+                    }
                     F::Add => r.add_fn_q().clone(),
                     F::Mul => r.mul_fn_q().clone(),
                     F::Sub => r.sub_fn_q().clone(),
@@ -891,14 +895,18 @@ pub mod dict {
                 let r = CommRing::cast_ref(s);
                 match f {
                     F::Inv => r.inv_fn_q().clone(),
-                    F::Div => slean_version::if_else_ge_4_36!({ r.div_fn_q().clone() } else { lean_types::Option::none() }),
+                    F::Div => {
+                        slean_version::if_else_ge_4_36!({ r.div_fn_q().clone() } else { lean_types::Option::none() })
+                    }
                     _ => unreachable!("a ring function of a commutative ring"),
                 }
             }
             Kind::Semiring => {
                 let r = Semiring::cast_ref(s);
                 match f {
-                    F::NatSMul => slean_version::if_else_ge_4_36!({ r.nat_s_mul_fn_q().clone() } else { lean_types::Option::none() }),
+                    F::NatSMul => {
+                        slean_version::if_else_ge_4_36!({ r.nat_s_mul_fn_q().clone() } else { lean_types::Option::none() })
+                    }
                     F::Add => r.add_fn_q().clone(),
                     F::Mul => r.mul_fn_q().clone(),
                     F::Pow => r.pow_fn_q().clone(),

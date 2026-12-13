@@ -155,11 +155,7 @@ pub fn is_conjunctive_in(env: &LeanEnvironment, qs: &[MVarId], e: &Expr) -> bool
     is_conjunctive_in_opt_env(Some(env), qs, e)
 }
 
-pub fn is_conjunctive_in_opt_env(
-    env: Option<&LeanEnvironment>,
-    qs: &[MVarId],
-    e: &Expr,
-) -> bool {
+pub fn is_conjunctive_in_opt_env(env: Option<&LeanEnvironment>, qs: &[MVarId], e: &Expr) -> bool {
     if !occurs_mvar(qs, e) {
         return true;
     }
@@ -177,19 +173,21 @@ pub fn is_conjunctive_in_opt_env(
                 ExprView::Mvar { mvar_id } => {
                     qs.iter().any(|m| m == mvar_id) && args.iter().all(|a| !occurs_mvar(qs, a))
                 }
-                ExprView::Const { decl_name, .. } => match conjunctive_args_opt_env_q(env, decl_name) {
-                    Some((arity, conj)) => {
-                        arity <= args.len()
-                            && (0..args.len()).all(|i| {
-                                if conj.contains(&i) {
-                                    is_conjunctive_in_opt_env(env, qs, &args[i])
-                                } else {
-                                    !occurs_mvar(qs, &args[i])
-                                }
-                            })
+                ExprView::Const { decl_name, .. } => {
+                    match conjunctive_args_opt_env_q(env, decl_name) {
+                        Some((arity, conj)) => {
+                            arity <= args.len()
+                                && (0..args.len()).all(|i| {
+                                    if conj.contains(&i) {
+                                        is_conjunctive_in_opt_env(env, qs, &args[i])
+                                    } else {
+                                        !occurs_mvar(qs, &args[i])
+                                    }
+                                })
+                        }
+                        None => false,
                     }
-                    None => false,
-                },
+                }
                 _ => false,
             }
         }

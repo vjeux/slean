@@ -102,7 +102,8 @@ pub fn skip_if_unchanged(e: &Expr, result: SResult) -> SResult {
 /// `mkBitVecLit a`: `BitVec.ofNat n a`, or `OfNat.ofNat (BitVec n) a` when
 /// `bitVecOfNat` is off.
 fn mk_bitvec_lit(d: &mut SimpM<'_>, cfg: &Cfg, n: &Nat, a: &Nat) -> Res<Expr> {
-    let bv_of_nat = slean_version::if_else_ge_4_36!({ cfg.bit_vec_of_nat() } else { { let _ = cfg; false } });
+    let bv_of_nat =
+        slean_version::if_else_ge_4_36!({ cfg.bit_vec_of_nat() } else { { let _ = cfg; false } });
     if bv_of_nat {
         return share(sym(d), to_expr(&Val::BitVec(n.clone(), a.clone())));
     }

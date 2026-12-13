@@ -7,6 +7,10 @@
 //! `MonadRing`/`MonadSemiring` come from `MonadCommRing`/`MonadCommSemiring` where Lean derives
 //! them (`MonadRing.lean`'s and `MonadSemiring.lean`'s generic instances).
 
+use crate::arith::comm_ring::types::{
+    CompatCommRingStateApi as _, CompatRingStateApi as _, comm_ring_state_to_ring,
+    comm_ring_state_vars, comm_ring_state_with_to_ring,
+};
 use crate::arith::comm_ring::{non_comm, ring_m, semiring_m};
 use crate::handles::Res;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
@@ -15,10 +19,6 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::arith::types::{
     CommRing, CommRingApi as _, CommSemiring, CommSemiringApi as _, Ring, Semiring,
-};
-use crate::arith::comm_ring::types::{
-    CompatCommRingStateApi as _, CompatRingStateApi as _, comm_ring_state_to_ring,
-    comm_ring_state_vars, comm_ring_state_with_to_ring,
 };
 use lean_types::monad::{GoalM, MetaM, NonCommRingM, NonCommSemiringM, RingM, SemiringM};
 use lean_types::prelude::*;

@@ -169,6 +169,15 @@ pub const LEAN_MANUAL_ROOT: &str = match TARGET {
     LeanMinor::V4_37 => "https://lean-lang.org/doc/reference/4.37.0/",
 };
 
+/// The Lean git commit hash corresponding to [`TARGET`] (used by `lean_get_githash`).
+pub const LEAN_GITHASH: &str = match TARGET {
+    LeanMinor::V4_33 => "0000000000000000000000000000000000000000",
+    LeanMinor::V4_34 => "0000000000000000000000000000000000000000",
+    LeanMinor::V4_35 => "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
+    LeanMinor::V4_36 => "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+    LeanMinor::V4_37 => "0000000000000000000000000000000000000000",
+};
+
 /// `Lean.toolchain` gained the `"v"` prefix (`"leanprover/lean4:v4.36.0"`) in v4.36.0.
 pub const HAS_TOOLCHAIN_V_PREFIX: bool = LEAN_MINOR >= 36;
 

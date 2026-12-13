@@ -249,9 +249,48 @@ fn deprecated_arg_init_fn_name() -> Name {
     )
 }
 
-lean_obj::import! {
-    pap fn deprecated_arg_add_pap(c0: lean_obj::Obj, c1: lean_obj::Obj, c2: lean_obj::Obj, c3: lean_obj::Obj, c4: lean_obj::Obj, c5: lean_obj::Obj, c6: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__2_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2____boxed" / 13;
-    pap fn deprecated_arg_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__3_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2____boxed" / 5;
+slean_version::if_ge_4_36! {
+    lean_obj::import! {
+        pap fn deprecated_arg_add_pap(c0: lean_obj::Obj, c1: lean_obj::Obj, c2: lean_obj::Obj, c3: lean_obj::Obj, c4: lean_obj::Obj, c5: lean_obj::Obj, c6: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__2_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2____boxed" / 13;
+        pap fn deprecated_arg_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__3_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2____boxed" / 5;
+    }
+}
+slean_version::if_lt_4_36! {
+    lean_obj::import! {
+        pap fn deprecated_arg_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__2_00___x40_Lean_Elab_DeprecatedArg_3249530483____hygCtx___hyg_2____boxed" / 5;
+    }
+    fn deprecated_arg_add_pap(
+        c0: lean_obj::Obj,
+        c1: lean_obj::Obj,
+        c2: lean_obj::Obj,
+        c3: lean_obj::Obj,
+        c4: lean_obj::Obj,
+        c5: lean_obj::Obj,
+        c6: lean_obj::Obj,
+    ) -> lean_obj::closure::Closure {
+        let _ = (c0, c1, c2, c3, c4, c5, c6);
+        lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(3, |m, args| {
+            let mut it = args.into_iter();
+            let decl = it.next().expect("decl");
+            let stx = it.next().expect("stx");
+            let kind = it.next().expect("kind").unbox().unwrap_or(0) as u8;
+            let z = Obj::boxed(0);
+            deprecated_arg_add(
+                m,
+                z.clone(),
+                z.clone(),
+                z.clone(),
+                z.clone(),
+                z.clone(),
+                z.clone(),
+                &z,
+                decl,
+                stx,
+                kind,
+            )
+            .map_err(|e| e.into_obj())
+        })
+    }
 }
 
 /// `builtin_initialize registerBuiltinAttribute { name := `deprecated_arg, descr := "mark a

@@ -9,3 +9,4 @@
 <=4.35 Lean.Elab.addNonRec = compat_entries::add_non_rec
 <=4.35 _private.Lean.Language.Lean.0.Lean.Language.Lean.process.parseCmd = compat_entries::process_parse_cmd
 <=4.35 _private.Lean.Language.Lean.0.Lean.Language.Lean.process.doElab = compat_entries::process_do_elab
+<=4.35 _private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._lam_2._@.Lean.Elab.DeprecatedArg.3249530483._hygCtx._hyg.2 = frontend_startup::deprecated_arg_erase

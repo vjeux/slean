@@ -700,26 +700,17 @@ pub fn mk_sym_simp_ext(name: Name) -> Result<Obj, lean_types::init::system::io_e
     let initial = lean_calls::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
         .get()
         .clone();
-    let descr = Obj::new_ctor(
-        0,
-        [
-            name.into_obj(),
-            insert_pap().into_obj(),
-            initial.into_obj(),
-            finalize_import_pap().into_obj(),
-            export_entry_pap().into_obj(),
-            // `entryDecl? := none`
-            Obj::boxed(0),
-        ],
-        2,
-    )
-    // `trackGen := false`, `logWrites := false`
-    .u8(0, 0)
-    .u8(1, 0)
-    .finish();
-    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension::<Obj, Obj>(
-        lean_obj::Value::from_obj(descr),
-    )
+    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
+        name,
+        insert_pap().into_obj(),
+        initial.into_obj(),
+        finalize_import_pap().into_obj(),
+        export_entry_pap().into_obj(),
+        false,
+        false,
+        lean_types::Option::none(),
+    );
+    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension::<Obj, Obj>(descr)
 }
 
 /// `mkSymSimpExt name`.

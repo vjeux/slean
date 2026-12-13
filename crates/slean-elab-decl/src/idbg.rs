@@ -1308,7 +1308,14 @@ fn idbg_run_core(
         LOption::none(),
         lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
     );
-    let ctx = lean_types::compat::core_ctx_mk(cold, Nat::small(0), Syntax::missing(), flags, false, false);
+    let ctx = lean_types::compat::core_ctx_mk(
+        cold,
+        Nat::small(0),
+        Syntax::missing(),
+        flags,
+        false,
+        false,
+    );
     let r = Closure::cast_ref(x).apply3(ctx.into_obj(), st.as_obj().clone(), Obj::boxed(0));
     match lean_obj::closure::decode_est_out(r) {
         Ok(a) => Ok((a, State::from_obj(st.get()).env().clone())),

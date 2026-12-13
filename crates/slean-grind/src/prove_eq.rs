@@ -8,6 +8,7 @@
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
 //! export!.
 
+use crate::core::process_to_do;
 use crate::handles::{Res, get_goal, meta, sym, trace};
 use crate::meta_calls::get_level;
 use crate::meta_calls::infer_type;
@@ -17,7 +18,6 @@ use lean_calls::lean::meta::tactic::grind::simp::preprocess_light;
 use lean_calls::lean::meta::tactic::grind::types::{
     already_internalized, grind_internalize, has_same_type, is_eqv, mk_h_eq_proof,
 };
-use crate::core::process_to_do;
 use lean_containers::HashMapExt;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};

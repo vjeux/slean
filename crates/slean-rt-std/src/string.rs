@@ -135,6 +135,16 @@ pub fn from_utf8_unchecked(a: LByteArray) -> LString {
     from_valid(a.as_slice())
 }
 
+/// `lean_decode_lossy_utf8` (<= v4.35 `Lean.Shell.lean` / `runtime/object.cpp`, spec 036 FR3).
+pub fn decode_lossy_utf8(a: &LByteArray) -> LString {
+    LString::new(&String::from_utf8_lossy(a.as_slice()))
+}
+
+/// `lean_get_max_ctor_fields` (<= v4.35, `LEAN_MAX_CTOR_FIELDS = 256`, spec 036 FR3).
+pub fn get_max_ctor_fields(_u: lean_obj::Obj) -> Nat {
+    Nat::small(256)
+}
+
 /// `String.toUTF8 s` (`lean_string_to_utf8`, owned in >= v4.36).
 pub fn to_utf8(s: LString) -> LByteArray {
     LByteArray::from_slice(s.as_bytes())

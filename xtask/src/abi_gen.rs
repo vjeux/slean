@@ -1035,6 +1035,175 @@ fn read_ports_compat(
     Ok(out)
 }
 
+/// Automatically remap `builtin_initialize` `initFn` hygiene hashes between checked-in `v4.36`
+/// (`crates/<krate>/src/gen/exports.rs`) and the target Lean version's IR by matching each
+/// `init <fn> -> <global>` entry on `<global>` (spec 036 FR2, FR4).
+///
+/// Rewrites matching `p.lean` entries in `ports` (both the `initFn` and all its `_lam_K` helpers)
+/// to the target version's exact hygiene suffix, and returns `(v436_c_sym, target_c_sym)` alias
+/// pairs so `lean_obj::import!` paps referencing `v4.36`'s hash resolve at link time via
+/// `PROVIDE_HIDDEN(v436 = target)`.
+fn rewrite_init_fn_hashes(
+    v36_exports: &std::path::Path,
+    search: &[PathBuf],
+    env: &slean_ir::fileenv::FileEnv,
+    ports: &mut [lean_abi_gen::calls::exports::Port],
+) -> Vec<(String, String)> {
+    use lean_abi_gen::calls::Step;
+    use slean_ir::interp::Env as _;
+    use std::collections::BTreeMap;
+
+    let Ok(text) = std::fs::read_to_string(v36_exports) else {
+        return Vec::new();
+    };
+    let mut modules: Vec<String> = Vec::new();
+    let mut cur_mod: Option<String> = None;
+    let mut v36_init_by_decl: BTreeMap<String, String> = BTreeMap::new();
+    let mut v36_unnamed_by_mod: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut v36_lean_by_csym: BTreeMap<String, String> = BTreeMap::new();
+    let mut v36_csym_by_lean: BTreeMap<String, String> = BTreeMap::new();
+    let mut pending_port_lean: Option<String> = None;
+
+    for line in text.lines() {
+        let t = line.trim();
+        if let Some(rest) = t.strip_prefix("module ") {
+            if let Some((_, rhs)) = rest.split_once("= \"") {
+                if let Some((m, _)) = rhs.split_once('"') {
+                    modules.push(m.to_string());
+                    cur_mod = Some(m.to_string());
+                }
+            }
+        } else if t.starts_with("init_steps ") {
+            // Scan all `init <init_sym> [-> <decl_sym>]` occurrences in this line.
+            let mut rest = t;
+            while let Some(pos) = rest.find("init ") {
+                rest = &rest[pos + 5..];
+                let init_sym = rest
+                    .split(|ch: char| ch == ',' || ch == ']' || ch.is_whitespace())
+                    .next()
+                    .unwrap_or("");
+                if !init_sym.starts_with("l_") {
+                    continue;
+                }
+                let after = rest[init_sym.len()..].trim_start();
+                if let Some(after_arrow) = after.strip_prefix("-> ") {
+                    let decl_sym = after_arrow
+                        .split(|ch: char| ch == ',' || ch == ']' || ch.is_whitespace())
+                        .next()
+                        .unwrap_or("");
+                    if decl_sym.starts_with("l_") {
+                        v36_init_by_decl.insert(decl_sym.to_string(), init_sym.to_string());
+                    }
+                } else if init_sym.contains("_00___x40_") {
+                    if let Some(m) = &cur_mod {
+                        v36_unnamed_by_mod
+                            .entry(m.clone())
+                            .or_default()
+                            .push(init_sym.to_string());
+                    }
+                }
+            }
+        } else if let Some(rest) = t.strip_prefix("port \"") {
+            if let Some((lean_name, _)) = rest.split_once('"') {
+                pending_port_lean = Some(lean_name.to_string());
+            }
+        } else if let Some(lean_name) = pending_port_lean.take() {
+            if let Some(rest) = t.strip_prefix("fn ") {
+                if let Some((csym, _)) = rest.split_once('(') {
+                    v36_lean_by_csym.insert(csym.to_string(), lean_name.clone());
+                    v36_csym_by_lean.insert(lean_name, csym.to_string());
+                }
+            }
+        }
+    }
+
+    let c = |n: &slean_ir::name::Name| env.export_name(n).unwrap_or_else(|| env.symbol_stem(n));
+    // Maps v4.36 Lean suffix (`._@.<Mod>.<H36>._hygCtx._hyg.<N>`) ->
+    // (target Lean suffix, v4.36 C suffix `_00___x40_...`, target C suffix `_00___x40_...`).
+    let mut suffix_map: BTreeMap<String, (String, String, String)> = BTreeMap::new();
+    let mut record_pair = |v36_init_csym: &str, target_init_lean: &str, target_init_csym: &str| {
+        let Some(v36_init_lean) = v36_lean_by_csym.get(v36_init_csym) else {
+            return;
+        };
+        let (Some(i36), Some(it)) = (v36_init_lean.find("._@."), target_init_lean.find("._@."))
+        else {
+            return;
+        };
+        let (Some(c36), Some(ct)) = (
+            v36_init_csym.find("_00___x40_"),
+            target_init_csym.find("_00___x40_"),
+        ) else {
+            return;
+        };
+        let s36 = &v36_init_lean[i36..];
+        let st = &target_init_lean[it..];
+        if s36 != st {
+            suffix_map.insert(
+                s36.to_string(),
+                (
+                    st.to_string(),
+                    v36_init_csym[c36..].to_string(),
+                    target_init_csym[ct..].to_string(),
+                ),
+            );
+        }
+    };
+    for m in &modules {
+        let Ok(schedule) = lean_abi_gen::calls::init_schedule(search, m) else {
+            continue;
+        };
+        let mut target_unnamed: Vec<(String, String)> = Vec::new();
+        for step in schedule {
+            let Step::Init(e) = step else { continue };
+            match &e.init_fn {
+                Some(f) => {
+                    let decl_sym = c(&e.decl);
+                    if let Some(v36_init_csym) = v36_init_by_decl.get(&decl_sym) {
+                        record_pair(v36_init_csym, &f.to_string(), &c(f));
+                    }
+                }
+                None => {
+                    let target_lean = e.decl.to_string();
+                    let target_csym = c(&e.decl);
+                    if target_csym.contains("_00___x40_") {
+                        target_unnamed.push((target_lean, target_csym));
+                    }
+                }
+            }
+        }
+        if let Some(v36_list) = v36_unnamed_by_mod.get(m) {
+            if v36_list.len() == target_unnamed.len() {
+                for (v36_csym, (t_lean, t_csym)) in v36_list.iter().zip(target_unnamed.iter()) {
+                    record_pair(v36_csym, t_lean, t_csym);
+                }
+            }
+        }
+    }
+    if suffix_map.is_empty() {
+        return Vec::new();
+    }
+
+    let mut aliases: Vec<(String, String)> = Vec::new();
+    for p in ports.iter_mut() {
+        if let Some(idx) = p.lean.find("._@.") {
+            let suf = &p.lean[idx..];
+            if let Some((new_suf, c36_suf, ct_suf)) = suffix_map.get(suf) {
+                let old_lean = p.lean.clone();
+                let new_lean = format!("{}{}", &p.lean[..idx], new_suf);
+                if let Some(old_c) = v36_csym_by_lean.get(&old_lean) {
+                    let new_c = old_c.replace(c36_suf.as_str(), ct_suf.as_str());
+                    if *old_c != new_c {
+                        aliases.push((old_c.clone(), new_c.clone()));
+                        aliases.push((format!("{old_c}___boxed"), format!("{new_c}___boxed")));
+                    }
+                }
+                p.lean = new_lean;
+            }
+        }
+    }
+    aliases
+}
+
 /// Convert `//!` inner doc comments to `//` so leaf files under `target/lean-abi/<minor>/` can be
 /// loaded via `include!` inside `slean_version::abi_non_default_leaf_mod!`.
 fn strip_inner_doc_comments(text: &str) -> String {
@@ -1332,6 +1501,19 @@ fn write_exports(
         };
         let mut ports = lean_abi_gen::calls::exports::read_ports(&ports_text)?;
         if !is_default {
+            let init_aliases =
+                rewrite_init_fn_hashes(&dir.join("src/gen/exports.rs"), &search, &env, &mut ports);
+            if !constants {
+                let alias_dir = abi_out_dir(minor).join("init-aliases");
+                std::fs::create_dir_all(&alias_dir)
+                    .map_err(|e| format!("{}: {e}", alias_dir.display()))?;
+                let alias_text: String = init_aliases
+                    .iter()
+                    .map(|(old_c, new_c)| format!("{old_c} {new_c}\n"))
+                    .collect();
+                std::fs::write(alias_dir.join(format!("{krate}.txt")), &alias_text)
+                    .map_err(|e| e.to_string())?;
+            }
             let compat = read_ports_compat(&dir, minor)?;
             if !compat.is_empty() {
                 for p in &mut ports {

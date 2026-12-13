@@ -618,22 +618,19 @@ pub fn init_fn_cbv_simproc_extension()
         let a = args.pop().expect("two arguments");
         export_uniform(lean_obj::Obj::boxed(0), a)
     });
-    let descr = lean_types::compat::scoped_env_ext_descr_mk::<
-        lean_obj::Obj,
-        lean_obj::Obj,
-        lean_obj::Obj,
-    >(
-        slean_core::rt::names::name(&["cbvSimprocExt"]),
-        mk_initial.into_obj(),
-        of_olean.into_obj(),
-        to_olean.into_obj(),
-        add_entry.into_obj(),
-        finalize.into_obj(),
-        export.into_obj(),
-        false,
-        false,
-        <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
-    );
+    let descr =
+        lean_types::compat::scoped_env_ext_descr_mk::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>(
+            slean_core::rt::names::name(&["cbvSimprocExt"]),
+            mk_initial.into_obj(),
+            of_olean.into_obj(),
+            to_olean.into_obj(),
+            add_entry.into_obj(),
+            finalize.into_obj(),
+            export.into_obj(),
+            false,
+            false,
+            <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
+        );
     lean_calls::lean::scoped_env_extension::register_scoped_env_extension_unsafe::<
         lean_obj::Obj,
         lean_obj::Obj,

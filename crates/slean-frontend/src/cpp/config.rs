@@ -24,15 +24,28 @@ pub const LEANC_EXTRA_CC_FLAGS: &str = "-fstack-clash-protection -ffp-contract=o
 pub const LEANC_INTERNAL_FLAGS: &str = "--sysroot ROOT -nostdinc -isystem ROOT/include/clang";
 
 /// Linker flags for linking against Lean's static libraries.
-pub const LEANC_STATIC_LINKER_FLAGS: &str = "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
+pub const LEANC_STATIC_LINKER_FLAGS: &str = slean_version::if_else_ge_4_36!({
+    "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
      -Wl,--start-group -lInit -lleanrt -Wl,--end-group -lcadical -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
      -lLake -lLeanExport -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
-     -Wl,--gc-sections -lm -ldl -pthread";
+     -Wl,--gc-sections -lm -ldl -pthread"
+} else {
+    "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
+     -Wl,--start-group -lInit -lleanrt -Wl,--end-group -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
+     -lLake -lLeanExport -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
+     -Wl,--gc-sections -lm -ldl -pthread"
+});
 
 /// Linker flags for linking against Lean's shared libraries.
-pub const LEANC_SHARED_LINKER_FLAGS: &str = "-lcadical -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
+pub const LEANC_SHARED_LINKER_FLAGS: &str = slean_version::if_else_ge_4_36!({
+    "-lcadical -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
      -Wl,--as-needed -lLake_shared -Wl,--no-as-needed -Wl,-Bsymbolic -Wl,--as-needed -lgmp -luv -lssl \
-     -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed -Wl,--gc-sections -lm -ldl -pthread";
+     -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed -Wl,--gc-sections -lm -ldl -pthread"
+} else {
+    "-Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
+     -Wl,--as-needed -lLake_shared -Wl,--no-as-needed -Wl,-Bsymbolic -Wl,--as-needed -lgmp -luv -lssl \
+     -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed -Wl,--gc-sections -lm -ldl -pthread"
+});
 
 /// Flags for the linker bundled with the toolchain.
 pub const LEANC_INTERNAL_LINKER_FLAGS: &str = "--sysroot ROOT -L ROOT/lib -L ROOT/lib/glibc -lc -lc_nonshared \

@@ -16,6 +16,7 @@ slean-rt = { path = "../slean-rt" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 slean-env = { path = "../slean-env" }
+slean-version = { path = "../slean-version" }
 
 [dev-dependencies]
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).

@@ -189,6 +189,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     let flags = [
         "lean-build",
+        "lean-version",
         "include",
         "out",
         "cc",
@@ -207,6 +208,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         ]
         .concat(),
     )?;
+    let minor = parse_minor(&args)?;
     if args.has("pgo") {
         return build_slean_pgo(&args, &raw);
     }
@@ -235,23 +237,26 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 040 FR19: the build stamp goes first, so a build that fails anywhere below leaves a
     // toolchain the oracle refuses; it is written last.
     let root = util::repo_root();
-    let toolchain_dir = root.join(if coverage {
-        "target/slean-coverage-toolchain"
+    let tc_name = if coverage {
+        "target/slean-coverage-toolchain".to_string()
     } else if memcheck {
-        "target/slean-memcheck-toolchain"
+        "target/slean-memcheck-toolchain".to_string()
     } else if asan {
-        "target/slean-asan-toolchain"
+        "target/slean-asan-toolchain".to_string()
     } else if pgo == Pgo::Generate {
-        "target/slean-pgo-gen-toolchain"
+        "target/slean-pgo-gen-toolchain".to_string()
     } else if pgo != Pgo::Off {
-        "target/slean-pgo-toolchain"
+        "target/slean-pgo-toolchain".to_string()
+    } else if !minor.is_default() {
+        format!("target/slean-toolchain-{}", minor.minor_str())
     } else {
-        "target/slean-toolchain"
-    });
+        "target/slean-toolchain".to_string()
+    };
+    let toolchain_dir = root.join(tc_name);
     let _ = std::fs::remove_file(toolchain_dir.join(util::BUILD_STAMP));
     // slean's Rust expects the Lean build's lean-patches (spec 031 FR16).
     let lean_build = lean_build_dir(&args)?;
-    crate::lean_build::check_patch_record(&lean_build)?;
+    crate::lean_build::check_patch_record_for(&lean_build, minor)?;
     // The previous toolchain goes first: a build that fails below leaves none behind, so the
     // oracle cannot run an old binary as if it were this tree's.
     if toolchain_dir.exists() {
@@ -355,7 +360,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         "slean-leanir",
         "slean-leanchecker",
     ];
-    let cargo_args = toolchain_cargo_args(profile, &features, &PACKAGES);
+    let cargo_args = toolchain_cargo_args_for(profile, &features, &PACKAGES, minor);
     // sccache, when installed, shares compiled crates by content (third-party crates across
     // worktrees; workspace crates within one): the coordinator, Dec 10.
     let wrapper: Vec<(&str, String)> = match (std::env::var_os("RUSTC_WRAPPER"), sccache()) {
@@ -387,7 +392,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // workspace a second time and link three throwaway binaries (13 GB). An LTO profile's rlibs
     // hold bitcode without symbol tables, so an LTO build reads the `gate` profile's.
     let rust_symbols = {
-        let mut scan: Vec<String> = toolchain_cargo_args("gate", &features, &LIBRARIES);
+        let mut scan: Vec<String> = toolchain_cargo_args_for("gate", &features, &LIBRARIES, minor);
         // A build with its own codegen flags (thin LTO, PGO) reads the normal build's libraries (the
         // same symbols, nothing compiled twice): no explicit target, no codegen flags, the normal
         // target directory and link-argument files.
@@ -395,7 +400,11 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             if let Some(i) = scan.iter().position(|a| a == "--target") {
                 scan.drain(i..i + 2);
             }
-            let normal = root.join("target/slean");
+            let normal = if minor.is_default() {
+                root.join("target/slean")
+            } else {
+                root.join(format!("target/slean-{}", minor.minor_str()))
+            };
             (
                 root.join("target"),
                 (
@@ -412,8 +421,8 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             .iter()
             .position(|a| a == "--features")
             .and_then(|i| scan.get(i + 1).cloned());
-        for p in workspace_closure(&cargo, &root, &LIBRARIES, features_arg.as_deref())? {
-            if !LIBRARIES.contains(&p.as_str()) {
+        for p in workspace_closure(&cargo, &root, &LIBRARIES, features_arg.as_deref(), minor)? {
+            if !LIBRARIES.contains(&p.as_str()) && p != "slean-version" {
                 scan.push("-p".into());
                 scan.push(p);
             }
@@ -581,7 +590,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let base = match args.value("toolchain-base") {
         Some(d) => PathBuf::from(d),
-        None => official_toolchain().unwrap_or(lean_build_dir(&args)?),
+        None => official_toolchain_for(minor).unwrap_or(lean_build_dir(&args)?),
     };
     let toolchain = assemble_toolchain(&built, &base, &toolchain_dir)?;
     // The toolchain records the lean-patches set it links, for the oracle's check.
@@ -760,13 +769,30 @@ fn llvm_profdata(root: &Path) -> Result<PathBuf, String> {
     }
 }
 
-/// Elan's install of the official Lean v4.36.0 release, if present.
-pub(crate) fn official_toolchain() -> Option<PathBuf> {
+fn parse_minor(args: &Args) -> Result<slean_version::LeanMinor, String> {
+    match args.value("lean-version") {
+        Some(v) => slean_version::LeanMinor::parse(v),
+        None => Ok(slean_version::LeanMinor::V4_36),
+    }
+}
+
+/// Elan's install of the official Lean release for `minor`, if present (spec 036 FR3).
+pub(crate) fn official_toolchain_for(minor: slean_version::LeanMinor) -> Option<PathBuf> {
     let elan = std::env::var_os("ELAN_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".elan")))?;
-    let dir = elan.join("toolchains/leanprover--lean4---v4.36.0");
-    dir.join("bin/lean").exists().then_some(dir)
+    for dir_name in minor.elan_toolchain_dirs() {
+        let dir = elan.join("toolchains").join(dir_name);
+        if dir.join("bin/lean").exists() {
+            return Some(dir);
+        }
+    }
+    None
+}
+
+/// Elan's install of the official Lean v4.36.0 release, if present.
+pub(crate) fn official_toolchain() -> Option<PathBuf> {
+    official_toolchain_for(slean_version::LeanMinor::V4_36)
 }
 
 /// A Lean toolchain directory around `slean`: `bin/lean` is a copy of slean (Lean finds its
@@ -826,17 +852,25 @@ fn assemble_toolchain(
     Ok(dir.to_path_buf())
 }
 
-/// The Lean stage-1 build directory: `--lean-build`, default target/lean4/build/release/stage1.
+/// The Lean stage-1 build directory: `--lean-build`, default `target/lean4/build/release/stage1`
+/// (or `target/lean4-<minor>/build/release/stage1` for non-default `--lean-version`).
 fn lean_build_dir(args: &Args) -> Result<PathBuf, String> {
     match args.value("lean-build") {
         Some(d) => Ok(PathBuf::from(d)),
         None => {
-            let d = util::repo_root().join("target/lean4/build/release/stage1");
+            let minor = parse_minor(args)?;
+            let rel = if minor.is_default() {
+                "target/lean4/build/release/stage1".to_string()
+            } else {
+                format!("target/lean4-{}/build/release/stage1", minor.minor_str())
+            };
+            let d = util::repo_root().join(&rel);
             if d.exists() {
                 Ok(d)
             } else {
                 Err(format!(
-                    "no Lean build: pass --lean-build or run `cargo xtask lean-build`\n\nusage:\n{USAGE}"
+                    "no Lean build at {rel}: pass --lean-build or run `cargo xtask lean-build --lean-version {}`\n\nusage:\n{USAGE}",
+                    minor.default_version_str()
                 ))
             }
         }
@@ -932,7 +966,8 @@ fn pgo_cflags(pgo: &Pgo) -> Result<(Vec<String>, String), String> {
 /// The output directory: `--out`, default `target/slean`.
 fn out_dir(args: &Args) -> PathBuf {
     args.value("out").map(PathBuf::from).unwrap_or_else(|| {
-        util::repo_root().join(if args.has("coverage") {
+        let minor = parse_minor(args).unwrap_or(slean_version::LeanMinor::V4_36);
+        let base = if args.has("coverage") {
             "target/slean-coverage"
         } else if args.has("memcheck") {
             "target/slean-memcheck"
@@ -944,7 +979,12 @@ fn out_dir(args: &Args) -> PathBuf {
             "target/slean-pgo"
         } else {
             "target/slean"
-        })
+        };
+        if minor.is_default() {
+            util::repo_root().join(base)
+        } else {
+            util::repo_root().join(format!("{base}-{}", minor.minor_str()))
+        }
     })
 }
 
@@ -984,10 +1024,14 @@ fn workspace_closure(
     root: &Path,
     roots: &[&str],
     features: Option<&str>,
+    minor: slean_version::LeanMinor,
 ) -> Result<Vec<String>, String> {
     let mut c = Command::new(cargo);
     c.current_dir(root)
         .args(["metadata", "--format-version", "1"]);
+    if !minor.is_default() {
+        c.arg("--no-default-features");
+    }
     if let Some(f) = features {
         c.args(["--features", f]);
     }
@@ -1129,6 +1173,7 @@ fn rename_replaced(
 /// of symbols in `replaced` (defined by slean's Rust crates) are renamed out of the way.
 fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> {
     let root = util::repo_root();
+    let minor = parse_minor(args)?;
     let lean_build = lean_build_dir(args)?;
     let slean_runtime = slean_runtime(args)?;
     let include = args
@@ -1203,6 +1248,37 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     // Rebuild everything when the flags, compiler or headers change; otherwise only C files
     // newer than their object.
     let mut flags: Vec<String> = CFLAGS.iter().map(|s| s.to_string()).collect();
+    if !minor.is_default() {
+        // Override `lean/version.h` for non-default Lean versions without modifying
+        // `crates/slean-rt/include/lean/version.h` (keeps default v4.36 cache untouched).
+        let ver_inc = out.join("include");
+        let ver_dir = ver_inc.join("lean");
+        std::fs::create_dir_all(&ver_dir).map_err(|e| format!("{}: {e}", ver_dir.display()))?;
+        let base_vh = std::fs::read_to_string(include.join("lean/version.h"))
+            .map_err(|e| format!("read version.h: {e}"))?;
+        let patched_vh = base_vh
+            .replace(
+                "#define LEAN_VERSION_MINOR 36",
+                &format!("#define LEAN_VERSION_MINOR {}", minor.minor()),
+            )
+            .replace(
+                "#define LEAN_VERSION_PATCH 0",
+                &format!("#define LEAN_VERSION_PATCH {}", minor.default_patch()),
+            )
+            .replace(
+                "#define LEAN_VERSION_STRING \"4.36.0\"",
+                &format!(
+                    "#define LEAN_VERSION_STRING \"{}\"",
+                    minor.default_version_str()
+                ),
+            );
+        let ver_path = ver_dir.join("version.h");
+        if std::fs::read_to_string(&ver_path).ok().as_deref() != Some(patched_vh.as_str()) {
+            std::fs::write(&ver_path, patched_vh)
+                .map_err(|e| format!("{}: {e}", ver_path.display()))?;
+        }
+        flags.push(format!("-I{}", ver_inc.display()));
+    }
     flags.push(format!("-I{}", include.display()));
     if args.has("coverage") {
         flags.push(COVERAGE_CFLAG.to_string());
@@ -1453,17 +1529,21 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     for u in &units {
         referenced.extend(crate::symbols::object_undefined(&u.o)?);
     }
-    // With slean-rt as the runtime, Lean's C++ is not linked but for CaDiCaL's bindings.
-    let cpp_referencing: Vec<PathBuf> = if slean_runtime {
-        vec![lean_build.join("lib/lean/libcadical.a")]
+    // With slean-rt as the runtime, Lean's C++ is not linked but for CaDiCaL's bindings (when
+    // present: Lean >= v4.36 links in-process CaDiCaL, <= v4.35 invokes external `cadical`).
+    let cadical_a = lean_build.join("lib/lean/libcadical.a");
+    let mut cpp_referencing: Vec<PathBuf> = if slean_runtime {
+        Vec::new()
     } else {
         vec![
             lean_build.join("lib/temp/libleanshell.a"),
             lean_build.join("lib/lean/libleancpp.a"),
             lean_build.join("lib/lean/libleanrt.a"),
-            lean_build.join("lib/lean/libcadical.a"),
         ]
     };
+    if cadical_a.exists() {
+        cpp_referencing.push(cadical_a);
+    }
     for l in cpp_referencing {
         for m in crate::symbols::Library::read(&l)?.members {
             referenced.extend(m.undefined);
@@ -1647,12 +1727,16 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             );
         }
         if !missing.is_empty() {
-            partly.push(format!(
-                "module {} is only partly defined in Rust; missing: {}",
-                u.module,
-                missing.join(" ")
-            ));
-            continue;
+            if minor.is_default() {
+                partly.push(format!(
+                    "module {} is only partly defined in Rust; missing: {}",
+                    u.module,
+                    missing.join(" ")
+                ));
+                continue;
+            } else {
+                partly.push(format!("{} ({})", u.module, missing.len()));
+            }
         }
         // The globals the module's initializers set (zero-initialized data in Lean's C: every
         // `l_...` object or scalar global, `_autoParam` syntax included): the port's initializers
@@ -1751,7 +1835,14 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         }
     }
     if !partly.is_empty() {
-        return Err(partly.join("\n"));
+        if minor.is_default() {
+            return Err(partly.join("\n"));
+        }
+        eprintln!(
+            "stdlib ({}): {} ported modules leave version-specific symbols to orig/*.o",
+            minor.minor_str(),
+            partly.len()
+        );
     }
     if !ported.is_empty() {
         eprintln!(
@@ -1868,35 +1959,41 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     let shell = lean_build.join("lib/temp/libleanshell.a");
     let mut all_renamed = Vec::new();
     let mut cpp_libs = Vec::new();
+    let cadical_a = lean_lib.join("libcadical.a");
     if slean_runtime {
-        let dir = out.join("cpp");
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let rt = lean_lib.join("libleanrt.a");
-        let member = dir.join("cadical.cpp.o");
-        // Extracted again only when the runtime archive changed: a fresh member's modification
-        // time re-runs the binaries' build scripts (they watch every object they link).
-        let fresh = matches!((mtime(&member), mtime(&rt)), (Some(m), Some(r)) if m > r);
-        if !fresh {
-            let status = Command::new(&ar)
-                .current_dir(&dir)
-                .arg("x")
-                .arg(&rt)
-                .arg("cadical.cpp.o")
-                .status()
-                .map_err(|e| format!("{ar}: {e}"))?;
-            if !status.success() {
-                return Err(format!("{ar} x {} cadical.cpp.o failed", rt.display()));
+        if cadical_a.exists() {
+            let dir = out.join("cpp");
+            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            let rt = lean_lib.join("libleanrt.a");
+            let member = dir.join("cadical.cpp.o");
+            // Extracted again only when the runtime archive changed: a fresh member's modification
+            // time re-runs the binaries' build scripts (they watch every object they link).
+            let fresh = matches!((mtime(&member), mtime(&rt)), (Some(m), Some(r)) if m > r);
+            if !fresh {
+                let status = Command::new(&ar)
+                    .current_dir(&dir)
+                    .arg("x")
+                    .arg(&rt)
+                    .arg("cadical.cpp.o")
+                    .status()
+                    .map_err(|e| format!("{ar}: {e}"))?;
+                if !status.success() {
+                    return Err(format!("{ar} x {} cadical.cpp.o failed", rt.display()));
+                }
             }
+            cpp_libs.push(member.display().to_string());
+            cpp_libs.push(cadical_a.display().to_string());
         }
-        cpp_libs.push(member.display().to_string());
-        cpp_libs.push(lean_lib.join("libcadical.a").display().to_string());
     } else {
-        for l in [
+        let mut libs = vec![
             shell,
             lean_lib.join("libleancpp.a"),
             lean_lib.join("libleanrt.a"),
-            lean_lib.join("libcadical.a"),
-        ] {
+        ];
+        if cadical_a.exists() {
+            libs.push(cadical_a);
+        }
+        for l in libs {
             if !l.exists() {
                 return Err(format!("{}: missing (incomplete Lean build?)", l.display()));
             }
@@ -1922,6 +2019,49 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         );
     }
     tail.extend(system_ldflags(&lean_build, &cc)?);
+    if !minor.is_default() {
+        let alias_dir = util::repo_root()
+            .join("target/lean-abi")
+            .join(minor.minor_str())
+            .join("init-aliases");
+        let mut ld = String::from(
+            "/* spec 036 FR2, FR4: v4.36 -> target-version initFn hygiene-hash aliases. */\n",
+        );
+        let mut count = 0usize;
+        if let Ok(entries) = std::fs::read_dir(&alias_dir) {
+            let mut paths: Vec<PathBuf> = entries
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|p| p.extension().is_some_and(|e| e == "txt"))
+                .collect();
+            paths.sort();
+            for p in paths {
+                if let Ok(text) = std::fs::read_to_string(&p) {
+                    for line in text.lines() {
+                        let mut parts = line.split_whitespace();
+                        if let (Some(old_c), Some(new_c)) = (parts.next(), parts.next()) {
+                            if old_c != new_c
+                                && !replaced.contains(old_c)
+                                && replaced.contains(new_c)
+                            {
+                                ld.push_str(&format!("PROVIDE_HIDDEN({old_c} = {new_c});\n"));
+                                count += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if count > 0 {
+            let ld_path = out.join("init-aliases.ld");
+            write_if_changed(&ld_path, &ld)?;
+            eprintln!(
+                "stdlib ({}): wrote {} ({count} initFn hygiene-hash aliases)",
+                minor.minor_str(),
+                ld_path.display()
+            );
+            tail.push(format!("-Wl,-T,{}", ld_path.display()));
+        }
+    }
     tail.push(linker.export_dynamic().into());
     link.extend(tail.iter().cloned());
     let link_file = out.join("link-args.txt");
@@ -2693,20 +2833,43 @@ fn gate_add_unresolved(link_file: &Path, stderr: &str) -> Result<usize, String> 
 /// `cargo build --profile <profile>` of the toolchain's `packages`, with `features` (the
 /// `cargo xtask slean` flags' cargo arguments): each `--features` list qualified by every package,
 /// the other arguments as they are.
-fn toolchain_cargo_args(profile: &str, features: &[&str], packages: &[&str]) -> Vec<String> {
+fn toolchain_cargo_args_for(
+    profile: &str,
+    features: &[&str],
+    packages: &[&str],
+    minor: slean_version::LeanMinor,
+) -> Vec<String> {
     let mut args: Vec<String> = vec!["build".into(), "--profile".into(), profile.into()];
+    if !minor.is_default() {
+        args.push("-p".into());
+        args.push("slean-version".into());
+    }
     for p in packages {
         args.push("-p".into());
         args.push(p.to_string());
     }
+    if !minor.is_default() {
+        args.push("--no-default-features".into());
+    }
+    let mut extra_features: Vec<String> = Vec::new();
+    if !minor.is_default() {
+        let vf = minor.feature_name();
+        extra_features.push(format!("slean-version/{vf}"));
+        for p in packages {
+            extra_features.push(format!("{p}/{vf}"));
+        }
+    }
+    let mut saw_features = false;
     let mut i = 0;
     while i < features.len() {
         if features[i] == "--features" && i + 1 < features.len() {
-            let qualified: Vec<String> = features[i + 1]
+            saw_features = true;
+            let mut qualified: Vec<String> = features[i + 1]
                 .split(',')
                 .filter(|f| !f.is_empty())
                 .flat_map(|f| packages.iter().map(move |p| format!("{p}/{f}")))
                 .collect();
+            qualified.extend(extra_features.iter().cloned());
             args.push("--features".into());
             args.push(qualified.join(","));
             i += 2;
@@ -2715,7 +2878,16 @@ fn toolchain_cargo_args(profile: &str, features: &[&str], packages: &[&str]) -> 
             i += 1;
         }
     }
+    if !saw_features && !extra_features.is_empty() {
+        args.push("--features".into());
+        args.push(extra_features.join(","));
+    }
     args
+}
+
+#[allow(dead_code)]
+fn toolchain_cargo_args(profile: &str, features: &[&str], packages: &[&str]) -> Vec<String> {
+    toolchain_cargo_args_for(profile, features, packages, slean_version::LeanMinor::V4_36)
 }
 
 /// A swapped module's required symbols that Rust does not define (stdlib's "only partly defined"

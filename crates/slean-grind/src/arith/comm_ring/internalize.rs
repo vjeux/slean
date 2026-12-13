@@ -24,12 +24,12 @@ use super::types::{
     non_comm_ring_m_run, non_comm_semiring_m_run, ring_m_run, semiring_m_run,
 };
 use crate::arith::util::is_int_module_virtual_parent;
+use crate::goal_types::push_new_fact_core;
 use crate::handles::{Res, config, meta, trace_goal};
 use crate::meta_calls::{mk_eq, mk_expected_prop_hint};
 use lean_calls::lean::meta::lit_values::get_nat_value_q;
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT;
 use lean_calls::lean::meta::tactic::grind::simp::push_new_fact;
-use crate::goal_types::push_new_fact_core;
 use lean_calls::lean::meta::tactic::grind::types::{mark_term, push_eq};
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt};
 use lean_obj::{Int, Nat, Value};

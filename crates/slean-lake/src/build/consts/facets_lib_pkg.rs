@@ -73,8 +73,6 @@ lean_obj::import! {
     pap fn lib_rec_build_shared() -> Closure = "l___private_Lake_Build_Library_0__Lake_LeanLib_recBuildShared___boxed" / 8;
     pap fn lib_rec_build_extra_dep_targets() -> Closure = "l___private_Lake_Build_Library_0__Lake_LeanLib_recBuildExtraDepTargets___boxed" / 8;
     pap fn lib_rec_build_default_facets() -> Closure = "l___private_Lake_Build_Library_0__Lake_LeanLib_recBuildDefaultFacets___boxed" / 8;
-    /// The format of a `Unit` output (the library's).
-    pap fn lib_format_unit() -> Closure = "l_Lake_LeanLib_elabArtsFacetConfig___lam__0___boxed" / 2;
 
     pap fn pkg_rec_fetch_deps() -> Closure = "l___private_Lake_Build_Package_0__Lake_Package_recFetchDeps___boxed" / 8;
     pap fn pkg_rec_collect_default_modules() -> Closure = "l___private_Lake_Build_Package_0__Lake_Package_recCollectDefaultModules___boxed" / 8;
@@ -88,6 +86,26 @@ lean_obj::import! {
     pap fn pkg_github_release_fetch(opt: Obj, facet: Obj, kind: Obj) -> Closure = "l_Lake_Package_gitHubReleaseFacetConfig___lam__2___boxed" / 11;
     /// The format of a `Unit` output (the package's).
     pap fn pkg_format_unit() -> Closure = "l_Lake_Package_extraDepFacetConfig___lam__0___boxed" / 2;
+}
+
+/// The format of a `Unit` output (the library's).
+fn lib_format_unit() -> Closure {
+    slean_version::if_else_ge_4_36!({
+        {
+            lean_obj::import! {
+                pap fn p() -> Closure = "l_Lake_LeanLib_elabArtsFacetConfig___lam__0___boxed" / 2;
+            }
+            p()
+        }
+    } else {
+        Closure::from_fn(2, |args| {
+            super::facet_lambdas::lean_lib_unit_format_lam_0(
+                args[0].unbox().unwrap_or(0) as u8,
+                args[1].clone(),
+            )
+            .into_obj()
+        })
+    })
 }
 
 fn g(x: &'static lean_obj::ffi::Global<Obj>) -> Obj {
@@ -185,8 +203,6 @@ static LIB_MAP: LeanLazy<Obj> = LeanLazy::new(|| {
     );
     m = lib_insert(g(&LIB_MODULES), LIB_MODULES_CONFIG.get().clone(), m);
     for (k, v) in [
-        (&LIB_ELAB_ARTS, &LIB_ELAB_ARTS_CONFIG),
-        (&LIB_IR_ARTS, &LIB_IR_ARTS_CONFIG),
         (&LIB_LEAN_ARTS, &LIB_LEAN_ARTS_CONFIG),
         (&LIB_STATIC, &LIB_STATIC_CONFIG),
         (&LIB_STATIC_EXPORT, &LIB_STATIC_EXPORT_CONFIG),
@@ -194,6 +210,14 @@ static LIB_MAP: LeanLazy<Obj> = LeanLazy::new(|| {
         (&LIB_EXTRA_DEP, &LIB_EXTRA_DEP_CONFIG),
     ] {
         m = lib_insert(g(k), v.get().clone(), m);
+    }
+    slean_version::if_ge_4_36! {
+        for (k, v) in [
+            (&LIB_ELAB_ARTS, &LIB_ELAB_ARTS_CONFIG),
+            (&LIB_IR_ARTS, &LIB_IR_ARTS_CONFIG),
+        ] {
+            m = lib_insert(g(k), v.get().clone(), m);
+        }
     }
     m
 });

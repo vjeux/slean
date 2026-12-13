@@ -404,6 +404,12 @@ pub fn entry_with_checking_num_eq0(m: &mut RingM<'_>, k: lean_obj::Obj) -> Res<(
 /// The `Inhabited` instances' values (spec 002 FR16: built once per process, one object per
 /// distinct closed term, as Lean's closed-term cache shares them).
 pub mod defaults {
+    use super::{
+        CompatCommRingState as CommRingState, CompatCommRingStateApi as CommRingStateApi,
+        CompatCommSemiringState as CommSemiringState, CompatRingState as RingState,
+        CompatRingStateApi as RingStateApi, CompatSemiringState as SemiringState,
+        CompatSemiringStateApi as SemiringStateApi,
+    };
     use lean_containers::{
         PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt,
     };
@@ -415,12 +421,6 @@ pub mod defaults {
     use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
     use lean_types::lean::expr::Expr;
     use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
-    use super::{
-        CompatCommRingState as CommRingState, CompatCommRingStateApi as CommRingStateApi,
-        CompatCommSemiringState as CommSemiringState, CompatRingState as RingState,
-        CompatRingStateApi as RingStateApi, CompatSemiringState as SemiringState,
-        CompatSemiringStateApi as SemiringStateApi,
-    };
     use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
         EqCnstr, EqCnstrApi, EqCnstrProof, EqCnstrProofApi, State, StateApi,
     };

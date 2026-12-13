@@ -1022,8 +1022,38 @@ lean_obj::import! {
     pap fn sym_eval_ground(config: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_evalGround___boxed" / 12;
     pap fn sym_theorems_rewrite(thms: Obj, d: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_Theorems_rewrite___boxed" / 13;
     pap fn sym_discharge_none() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_dischargeNone___boxed" / 11;
-    pap fn and_mask_simproc_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_andMaskSimproc___boxed" / 11;
-    pap fn mul_large_coeff_simproc_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_mulLargeCoeffSimproc___boxed" / 11;
+}
+
+fn and_mask_simproc_pap() -> lean_obj::closure::Closure {
+    slean_version::if_else_ge_4_36!({
+        {
+            lean_obj::import! {
+                pap fn p() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_andMaskSimproc___boxed" / 11;
+            }
+            p()
+        }
+    } else {
+        lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(1, |d, mut args| {
+            let e = Expr::from_obj(args.pop().expect("expr"));
+            and_mask_simproc(d, e).map(Value::into_obj).map_err(Value::into_obj)
+        })
+    })
+}
+
+fn mul_large_coeff_simproc_pap() -> lean_obj::closure::Closure {
+    slean_version::if_else_ge_4_36!({
+        {
+            lean_obj::import! {
+                pap fn p() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_mulLargeCoeffSimproc___boxed" / 11;
+            }
+            p()
+        }
+    } else {
+        lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(1, |d, mut args| {
+            let e = Expr::from_obj(args.pop().expect("expr"));
+            mul_large_coeff_simproc(d, e).map(Value::into_obj).map_err(Value::into_obj)
+        })
+    })
 }
 
 /// `mkRewriter`'s `_lam_0`: `evalGround { bitVecOfNat := false } <|> thms.rewrite <|>

@@ -12,6 +12,7 @@ use super::assert::{
     add_edge, propagate_eq_false, propagate_eq_true, propagate_self_eq_false,
     propagate_self_eq_true,
 };
+use super::order_m::CompatOrder as Order;
 use super::order_m::{
     cnstr_get_weight, get_dist_q, get_order, get_prime, get_struct, get_struct_id, has_lt,
     modify_struct_with, modify_with, node_map, nodes, run, weight_add, weight_is_neg, weight_le,
@@ -37,7 +38,6 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
-use super::order_m::CompatOrder as Order;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::non_comm_ring_m::Context as NcContext;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;

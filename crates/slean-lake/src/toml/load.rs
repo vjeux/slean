@@ -271,10 +271,10 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
     );
     let sref = mk_ref(core_state(env.into_obj()));
     // `CoreM.run`: the kernel's diagnostics follow the options' `diagnostics`.
-    let diag = slean_env::core_m::option_flags_of_options(
-        lean_calls::lean::data::options::EMPTY.get(),
-    ) & 512
-        != 0;
+    let diag =
+        slean_env::core_m::option_flags_of_options(lean_calls::lean::data::options::EMPTY.get())
+            & 512
+            != 0;
     let st = ref_get(&sref);
     let st_env = lean_types::lean::environment::LeanEnvironment::cast_ref(field(&st, 0)).clone();
     if lean_calls::lean::environment::kernel_is_diagnostics_enabled(&st_env) != diag {

@@ -313,7 +313,8 @@ pub fn get_linter_options_generic(
     menv: &lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
 ) -> lean_obj::Obj {
     use lean_obj::Value as _;
-    let get_options = dict_field(mopts.obj(), 0);
+    use lean_types::lean::data::options::MonadOptionsApi as _;
+    let get_options = mopts.get_options().clone();
     let k = lean_obj::closure::Closure::from_fn_with(
         vec![monad.clone().into_obj(), menv.clone().into_obj()],
         1,

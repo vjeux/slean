@@ -1,4 +1,4 @@
-# Multi-version C-ABI trampolines for slean-doc (spec 036 FR2, FR4).
+<=4.35 _private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1913258924._hygCtx._hyg.2 = startup_attrs::attr_lams::erase_lam_2
 # Read ONLY by `cargo xtask abi-gen --exports --lean-version <V>` when V != 4.36.
 <=4.35 Lean.parseVersoDocString = compat_entries::parse_verso_doc_string
 <=4.35 Lean.reportVersoParseFailure = compat_entries::report_verso_parse_failure

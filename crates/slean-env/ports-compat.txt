@@ -18,3 +18,7 @@
 <=4.35 Lean.registerEnvExtension = compat_entries::register_env_extension
 <=4.35 _private.Lean.Environment.0.Lean.Environment.updateBaseAfterKernelAdd = compat_entries::update_base_after_kernel_add
 <=4.35 Lean.ScopedEnvExtension.getState = compat_entries::scoped_get_state
+
+# In v4.35, `reducibilityExtraExt` has no `entryDecl?`, so `_lam_0` is exportEntry and `_lam_1` is addEntry.
+<=4.35 _private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.3557922905._hygCtx._hyg.2 = reducibility_attrs_startup::rxe_export_entry_l
+<=4.35 _private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_1._@.Lean.ReducibilityAttrs.3557922905._hygCtx._hyg.2 = reducibility_attrs_startup::rxe_add_entry_l

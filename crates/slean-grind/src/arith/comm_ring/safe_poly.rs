@@ -14,7 +14,6 @@ use lean_types::init::grind::ring::comm_solver::{
     Mon, MonApi, MonView, Poly, PolyApi, PolyView, Power, PowerApi,
 };
 use lean_types::lean::meta::sym::arith::poly::{SPolResult, SPolResultApi};
-use slean_sym::arith::safe_poly::{PolyConfig, PolyConfigApi};
 use lean_types::lean::meta::sym::arith::types::{CommRingApi, RingApi};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::safe_poly::{
     SimpResult, SimpResultApi,
@@ -24,6 +23,7 @@ use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
 use slean_core::m;
 use slean_sym::arith::safe_poly as sym_poly;
+use slean_sym::arith::safe_poly::{PolyConfig, PolyConfigApi};
 use slean_sym::name;
 
 name! {

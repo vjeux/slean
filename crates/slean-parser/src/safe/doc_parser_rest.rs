@@ -49,10 +49,34 @@ lean_obj::import! {
     pap fn ord_ordered_pap() -> Closure = "l_Lean_Doc_Parser_instOrdOrderedListType___lam__0___boxed" / 2;
     /// `instOrdUnorderedListType._lam_0` (`compare`), as the instance holds it.
     pap fn ord_unordered_pap() -> Closure = "l_Lean_Doc_Parser_instOrdUnorderedListType___lam__0___boxed" / 2;
-    /// `documentInfo._lam_0` (`collectKinds`).
-    pap fn document_info_kinds_pap() -> Closure = "l_Lean_Doc_Parser_documentInfo___lam__0" / 1;
-    /// `documentInfo._lam_1` (`collectTokens`: `id`).
-    pap fn document_info_tokens_pap() -> Closure = "l_Lean_Doc_Parser_documentInfo___lam__1___boxed" / 1;
+}
+
+fn document_info_kinds_pap() -> Closure {
+    slean_version::if_else_ge_4_36!({
+        {
+            lean_obj::import! {
+                /// `documentInfo._lam_0` (`collectKinds`).
+                pap fn p() -> Closure = "l_Lean_Doc_Parser_documentInfo___lam__0" / 1;
+            }
+            p()
+        }
+    } else {
+        Closure::from_fn(1, |args| document_info_lam_0(args[0].clone()))
+    })
+}
+
+fn document_info_tokens_pap() -> Closure {
+    slean_version::if_else_ge_4_36!({
+        {
+            lean_obj::import! {
+                /// `documentInfo._lam_1` (`collectTokens`: `id`).
+                pap fn p() -> Closure = "l_Lean_Doc_Parser_documentInfo___lam__1___boxed" / 1;
+            }
+            p()
+        }
+    } else {
+        Closure::from_fn(1, |args| document_info_lam_1(&args[0]))
+    })
 }
 
 /// `instance : Ord OrderedListType`: the exported `compare` (a closure over native code, so the

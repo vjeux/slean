@@ -1567,9 +1567,30 @@ mod run_core_m_imports {
             s: lean_obj::Obj,
         ) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> =
             "l_Lean_Core_CoreM_toIO___redArg";
-        /// `Core.withOptionsUnrestricted f x` as a `CoreM` action.
-        pub pap fn with_options_unrestricted(f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Core_withOptionsUnrestricted___redArg___boxed" / 5;
+    }
+
+    /// `Core.withOptionsUnrestricted f x` as a `CoreM` action.
+    pub fn with_options_unrestricted(
+        f: lean_obj::Obj,
+        x: lean_obj::Obj,
+    ) -> lean_obj::closure::Closure {
+        slean_version::if_else_ge_4_36!({
+            {
+                lean_obj::import! {
+                    pap fn p(f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
+                        "l_Lean_Core_withOptionsUnrestricted___redArg___boxed" / 5;
+                }
+                p(f, x)
+            }
+        } else {
+            {
+                lean_obj::import! {
+                    pap fn p(alpha: lean_obj::Obj, f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
+                        "l_Lean_Core_instMonadWithOptionsCoreM___lam__0___boxed" / 6;
+                }
+                p(lean_obj::Obj::boxed(0), f, x)
+            }
+        })
     }
 }
 

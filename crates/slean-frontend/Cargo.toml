@@ -37,6 +37,7 @@ slean-compiler = { path = "../slean-compiler" }
 slean-server = { path = "../slean-server" }
 slean-compiler-ir = { path = "../slean-compiler-ir" }
 slean-rt = { path = "../slean-rt" }
+slean-version = { path = "../slean-version" }
 # The C exports of the expression utilities (spec 003 DEC-4: export!'s native form).
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }

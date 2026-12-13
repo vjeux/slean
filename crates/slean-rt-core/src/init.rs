@@ -199,8 +199,8 @@ pub extern "C-unwind" fn lean_system_platform_emscripten(_: lean_obj_arg) -> u8 
     0
 }
 
-/// The commit of the Lean release slean is compatible with (Lean v4.36.0).
-pub const LEAN_GITHASH: &str = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
+/// The commit of the Lean release slean is compiled for (`slean_version::LEAN_GITHASH`).
+pub const LEAN_GITHASH: &str = slean_version::LEAN_GITHASH;
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_get_githash(_: lean_obj_arg) -> lean_obj_res {

@@ -8,15 +8,15 @@
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
 //! export!.
 
+use super::types::{
+    CompatCommRingState as CommRingState, CompatCommRingStateApi as CommRingStateApi,
+    state_get_ring as get_ring,
+};
 use crate::handles::{Res, config, report_issue, sym, throw_error};
 use lean_calls::lean::meta::sym::arith::poly::degree as poly_degree;
 use lean_calls::lean::meta::sym::arith::types::get_arith_state;
 use lean_calls::lean::meta::sym::canon::sym_canon;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use super::types::{
-    CompatCommRingState as CommRingState, CompatCommRingStateApi as CommRingStateApi,
-    state_get_ring as get_ring,
-};
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT;
 use lean_containers::{PersistentHashMapExt, TreeSetExt};
 use lean_obj::{LArray, Nat, Value};
@@ -275,8 +275,8 @@ pub fn get_one(m: &mut RingM<'_>) -> Res<Expr> {
     let denoted = PersistentHashMap::<ExprPtr, lean_obj::Obj>::cast_ref(
         crate::arith::comm_ring::types::comm_ring_state_to_ring(&st).denote(),
     )
-            .find(&ExprPtr::mk(one.clone()))
-            .is_some();
+    .find(&ExprPtr::mk(one.clone()))
+    .is_some();
     if !denoted {
         lean_calls::lean::meta::tactic::grind::types::grind_internalize(
             m.inner_mut(),

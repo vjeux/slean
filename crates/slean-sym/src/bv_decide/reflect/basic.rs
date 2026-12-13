@@ -340,7 +340,8 @@ pub fn lookup(m: &mut ReifyM<'_>, e: &Expr, width: &Nat, synthetic: bool) -> Res
     m.state().update(|s| {
         let atom = Atom::mk(width.clone(), n, synthetic);
         // `atoms` (a `Std.HashMap`, field 0) updated in place, not cloned.
-        let s = slean_core::rt::fields::modify_field_as(s, 0, |s| s.atoms(), |a| a.insert(key, atom));
+        let s =
+            slean_core::rt::fields::modify_field_as(s, 0, |s| s.atoms(), |a| a.insert(key, atom));
         slean_version::if_else_ge_4_36!({
             s.with_atoms_assignment_expr_cache(lean_types::Option::none())
                 .with_atoms_assignment_map_cache(lean_types::Option::none())
@@ -610,12 +611,8 @@ fn update_atoms_assignment(m: &mut ReifyM<'_>) -> Res<Expr> {
         )
         .into_obj()
     });
-    let e = lean_calls::lean::data::r_array::to_expr(
-        reify_meta(m),
-        packed_type,
-        pack.into_obj(),
-        ras,
-    )?;
+    let e =
+        lean_calls::lean::data::r_array::to_expr(reify_meta(m), packed_type, pack.into_obj(), ras)?;
     let e = crate::sym_m::share_common(reify_sym(m), e)?;
     let cached = lean_types::Option::some(e.clone());
     m.state().update(|s| {

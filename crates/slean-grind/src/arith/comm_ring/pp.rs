@@ -7,6 +7,9 @@
 //! are [`PpArith`]'s, for the generic `denoteExpr`. Safe code over lean-types handles; entries
 //! from export!.
 
+use super::types::{
+    CompatCommRingState as CommRingState, CompatCommRingStateApi as CommRingStateApi,
+};
 use crate::handles::Res;
 use lean_containers::PersistentArrayExt;
 use lean_obj::{LArray, Nat, Obj};
@@ -16,7 +19,6 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::exception::{Exception, ExceptionApi};
 use lean_types::lean::message::{MessageData, MessageDataApi, TraceData, TraceDataApi};
 use lean_types::lean::meta::sym::arith::types::CommRing as SymCommRing;
-use super::types::{CompatCommRingState as CommRingState, CompatCommRingStateApi as CommRingStateApi};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
     DiseqCnstr, EqCnstr, State, StateApi,
 };

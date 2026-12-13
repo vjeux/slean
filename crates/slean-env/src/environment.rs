@@ -522,9 +522,20 @@ pub fn msc_lam_0(ext: &Obj, f: Obj, kenv: Obj) -> Obj {
         .into_obj()
 }
 
-lean_obj::import! {
-    pap fn msc_lam_0_pap(ext: Obj, f: Obj) -> Closure =
-        "l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___redArg___lam__0___boxed" / 3;
+fn msc_lam_0_pap(ext: Obj, f: Obj) -> Closure {
+    slean_version::if_else_ge_4_36!({
+        {
+            lean_obj::import! {
+                pap fn p(ext: Obj, f: Obj) -> Closure =
+                    "l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___redArg___lam__0___boxed" / 3;
+            }
+            p(ext, f)
+        }
+    } else {
+        Closure::from_fn_with(vec![ext, f], 1, |caps, args| {
+            msc_lam_0(&caps[0], caps[1].clone(), args[0].clone())
+        })
+    })
 }
 
 /// `PersistentEnvExtension.addEntry`: records the entry, by content, as the extension's write.

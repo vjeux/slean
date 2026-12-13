@@ -1120,7 +1120,8 @@ pub fn mk_le_iff_proof(
 ) -> Res<Expr> {
     let ring = get_comm_ring(m)?;
     let r = ring.to_ring();
-    let vars = crate::arith::comm_ring::types::comm_ring_state_vars(&get_comm_ring_state(m)?).clone();
+    let vars =
+        crate::arith::comm_ring::types::comm_ring_state_vars(&get_comm_ring_state(m)?).clone();
     let nr = norm(&vars, lhs, rhs, lhs2, rhs2);
     let ctx = to_context_expr(&mut RingArith(m), nr.vars())?;
     let h = apps(
@@ -1172,7 +1173,8 @@ pub fn mk_lt_iff_proof(
 ) -> Res<Expr> {
     let ring = get_comm_ring(m)?;
     let r = ring.to_ring();
-    let vars = crate::arith::comm_ring::types::comm_ring_state_vars(&get_comm_ring_state(m)?).clone();
+    let vars =
+        crate::arith::comm_ring::types::comm_ring_state_vars(&get_comm_ring_state(m)?).clone();
     let nr = norm(&vars, lhs, rhs, lhs2, rhs2);
     let ctx = to_context_expr(&mut RingArith(m), nr.vars())?;
     let h = apps(
@@ -1230,7 +1232,8 @@ pub fn mk_eq_iff_proof(
 ) -> Res<Expr> {
     let ring = get_comm_ring(m)?;
     let r = ring.to_ring();
-    let vars = crate::arith::comm_ring::types::comm_ring_state_vars(&get_comm_ring_state(m)?).clone();
+    let vars =
+        crate::arith::comm_ring::types::comm_ring_state_vars(&get_comm_ring_state(m)?).clone();
     let nr = norm(&vars, lhs, rhs, lhs2, rhs2);
     let ctx = to_context_expr(&mut RingArith(m), nr.vars())?;
     let h = apps(
@@ -1263,7 +1266,8 @@ pub fn mk_eq_iff_proof(
 pub fn mk_term_eq_proof(m: &mut RingM<'_>, e: RingExpr, e2: RingExpr) -> Res<Expr> {
     let ring = get_comm_ring(m)?;
     let r = ring.to_ring();
-    let vars = crate::arith::comm_ring::types::comm_ring_state_vars(&get_comm_ring_state(m)?).clone();
+    let vars =
+        crate::arith::comm_ring::types::comm_ring_state_vars(&get_comm_ring_state(m)?).clone();
     let zero = RingExpr::num(Int::from_i64(0));
     let nr = norm(&vars, e, zero.clone(), e2, zero);
     let ctx = to_context_expr(&mut RingArith(m), nr.vars())?;

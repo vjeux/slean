@@ -320,7 +320,10 @@ pub fn document_uri_from_module_q(mod_name: Name) -> Result<LOption<LString>, Io
 /// `Lean.Server.moduleFromDocumentUri uri`: the module the URI's file is in the source search
 /// path, or `` `external:<uri> ``.
 pub fn module_from_document_uri(uri: LString) -> Result<Name, IoError> {
-    let Some(path) = slean_core::rt::compat::file_uri_to_path_q(&uri).get().cloned() else {
+    let Some(path) = slean_core::rt::compat::file_uri_to_path_q(&uri)
+        .get()
+        .cloned()
+    else {
         return Ok(external_uri_to_name(&uri));
     };
     let is_lean = file_path_calls::extension(path.clone())

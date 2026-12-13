@@ -621,7 +621,8 @@ pub fn grind_m_run<R>(
             let sym_config = sym_ctx.config().clone().with_verbose(config.verbose());
             let sym_ctx = sym_ctx.with_config(sym_config);
             s.with_ctx(&sym_ctx, |s| {
-                let opts = slean_core::rt::compat::core_ctx_checked_options(s.inner().inner().ctx());
+                let opts =
+                    slean_core::rt::compat::core_ctx_checked_options(s.inner().inner().ctx());
                 let flag =
                     |o: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>| {
                         let (name, default) = slean_core::rt::imports::bool_option(o);

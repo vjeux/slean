@@ -174,7 +174,17 @@ pub fn deps(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["src", "deps", "patches", "jobs", "cmake-arg"])?;
+    let args = Args::parse(
+        args,
+        &[
+            "src",
+            "deps",
+            "patches",
+            "jobs",
+            "cmake-arg",
+            "lean-version",
+        ],
+    )?;
     args.check(&[
         "src",
         "deps",
@@ -183,12 +193,21 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
         "recording",
         "jobs",
         "cmake-arg",
+        "lean-version",
     ])?;
+    let minor = match args.value("lean-version") {
+        Some(v) => slean_version::LeanMinor::parse(v)?,
+        None => slean_version::LeanMinor::V4_36,
+    };
+    let tag = format!("v{}", minor.default_version_str());
     let root = util::repo_root();
-    let src = args
-        .value("src")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| root.join("target/lean4"));
+    let src = args.value("src").map(PathBuf::from).unwrap_or_else(|| {
+        if minor.is_default() {
+            root.join("target/lean4")
+        } else {
+            root.join(format!("target/lean4-{}", minor.minor_str()))
+        }
+    });
     let deps = args.value("deps").map(PathBuf::from).or_else(|| {
         let d = root.join("target/lean-deps");
         d.exists().then_some(d)
@@ -198,14 +217,14 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
     if !src.join("src/Init/Prelude.lean").exists() {
         run_cmd(
             Command::new("git")
-                .args(["clone", "--depth", "1", "--branch", LEAN_TAG, LEAN_REPO])
+                .args(["clone", "--depth", "1", "--branch", &tag, LEAN_REPO])
                 .arg(&src),
         )?;
     }
     let patch_dir = match (args.has("no-patches"), args.value("patches")) {
         (true, _) => None,
         (false, Some(d)) => Some(PathBuf::from(d)),
-        (false, None) => Some(root.join("lean-patches")),
+        (false, None) => Some(patches_dir_for(minor)),
     };
     let applied = match &patch_dir {
         Some(dir) => read_patch_set(dir, args.has("recording"))?,
@@ -570,10 +589,28 @@ fn check_patch_record_against(dir: &Path, expected: &str) -> Result<(), String> 
     }
 }
 
+/// Directory of `lean-patches` for `minor`: `lean-patches/<minor>` when present for non-default
+/// versions, else `lean-patches/` (spec 036 FR3).
+pub fn patches_dir_for(minor: slean_version::LeanMinor) -> PathBuf {
+    let root = util::repo_root();
+    if !minor.is_default() {
+        let ver_dir = root.join("lean-patches").join(minor.minor_str());
+        if ver_dir.is_dir() {
+            return ver_dir;
+        }
+    }
+    root.join("lean-patches")
+}
+
+/// [`check_patch_record_against`] the patch set for `minor` (spec 036 FR3).
+pub fn check_patch_record_for(dir: &Path, minor: slean_version::LeanMinor) -> Result<(), String> {
+    let set = read_patch_set(&patches_dir_for(minor), false)?;
+    check_patch_record_against(dir, &patch_record(&set))
+}
+
 /// [`check_patch_record_against`] the tree's default set (`lean-patches/*.patch`).
 pub fn check_patch_record(dir: &Path) -> Result<(), String> {
-    let set = read_patch_set(&util::repo_root().join("lean-patches"), false)?;
-    check_patch_record_against(dir, &patch_record(&set))
+    check_patch_record_for(dir, slean_version::LeanMinor::V4_36)
 }
 
 /// The patch set recorded by [`apply_patches`], if any.

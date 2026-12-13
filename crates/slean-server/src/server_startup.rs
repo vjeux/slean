@@ -1231,9 +1231,7 @@ pub fn widget_module_add_body(
         lean_calls::lean::compiler::init_attr::declare_builtin(m.inner_mut(), decl, value)?;
     } else {
         use lean_types::init::prelude::NameApi as _;
-        use lean_types::lean::environment::{
-            EnvExtensionApi as _, PersistentEnvExtensionApi as _,
-        };
+        use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
         let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(
             lean_calls::lean::widget::user_widget::MODULE_REGISTRY
                 .get()

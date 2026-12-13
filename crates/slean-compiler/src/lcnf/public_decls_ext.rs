@@ -21,10 +21,6 @@ lean_obj::global! {
 lean_obj::import! {
     fn name_set_insert(s: Obj, n: Name) -> Obj = "l_Lean_NameSet_insert";
     fn name_set_contains(s: &Obj, n: &Name) -> bool = "l_Lean_NameSet_contains";
-    fn panic_unlogged_write(ext: EnvExtension<Obj>, env: &LeanEnvironment) -> LeanEnvironment =
-        "l___private_Lean_Environment_0__Lean_EnvExtension_panicUnloggedWrite"(_, ext, env);
-    fn modify_state_core(ext: EnvExtension<Obj>, env: LeanEnvironment, f: Obj, async_mode: &lean_types::lean::environment::AsyncMode, async_decl: Name, check: bool) -> LeanEnvironment =
-        "l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore"(_, ext, env, f, async_mode, async_decl, check);
 }
 
 fn ext() -> EnvExtension<Obj> {
@@ -142,12 +138,16 @@ pub(crate) fn env_ext_modify_state(
     e: &EnvExtension<Obj>,
     f: Closure,
 ) -> LeanEnvironment {
-    let env = if lean_types::compat::env_ext_log_writes(e) {
-        panic_unlogged_write(e.clone(), &env)
+    let env = slean_version::if_else_ge_4_36!({
+        if lean_types::compat::env_ext_log_writes(e) {
+            lean_calls::lean::environment::panic_unlogged_write(e.clone(), &env)
+        } else {
+            env
+        }
     } else {
         env
-    };
-    modify_state_core(
+    });
+    slean_env::environment::modify_state_core(
         e.clone(),
         env,
         f.into_obj(),

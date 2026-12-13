@@ -18,12 +18,32 @@ mod paps {
         pub pap fn skip_until_lam_2() -> lean_obj::closure::Closure = "l___private_Lean_Parser_Command_0__Lean_Parser_Command_skipUntil___lam__2___boxed" / 1;
         pub pap fn skip_until_ws_or_delim_lam_0() -> lean_obj::closure::Closure = "l___private_Lean_Parser_Command_0__Lean_Parser_Command_skipUntilWsOrDelim___lam__0___boxed" / 1;
         pub pap fn decl_id_lam_0(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_Command_declId___lam__0___boxed" / 2;
-        pub pap fn comment_body_fn() -> lean_obj::closure::Closure = "l_Lean_Parser_Command_commentBodyFn" / 2;
         pub pap fn verso_comment_body_fn() -> lean_obj::closure::Closure = "l_Lean_Parser_Command_versoCommentBodyFn" / 2;
         pub pap fn verso_comment_body_lam_0(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_Command_versoCommentBody___lam__0" / 2;
         pub pap fn take_until_fn(pred: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_takeUntilFn___boxed" / 3;
         pub pap fn take_while_fn(pred: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_takeWhileFn___boxed" / 3;
         pub pap fn andthen_fn(p: lean_obj::Obj, q: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_andthenFn" / 4;
+    }
+
+    pub fn comment_body_fn() -> lean_obj::closure::Closure {
+        slean_version::if_else_ge_4_36!({
+            {
+                lean_obj::import! {
+                    pap fn p() -> lean_obj::closure::Closure = "l_Lean_Parser_Command_commentBodyFn" / 2;
+                }
+                p()
+            }
+        } else {
+            lean_obj::closure::Closure::from_fn(2, |args| {
+                use lean_obj::Value as _;
+                use lean_types::lean::parser::types::{ParserContext, ParserState};
+                slean_parser::safe::term_comments::comment_body_fn(
+                    ParserContext::cast_ref(&args[0]),
+                    ParserState::from_obj(args[1].clone()),
+                )
+                .into_obj()
+            })
+        })
     }
 }
 

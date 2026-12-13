@@ -273,9 +273,30 @@ lean_obj::import! {
     /// `Std.Time.DateTime.toPlainDate dt`.
     fn date_time_to_plain_date(dt: &lean_types::lean_std::time::date_time::DateTime) -> PlainDate =
         "l_Std_Time_DateTime_toPlainDate"(dt);
-    /// `mkSinceHint._lam_0 since _`: the code action's title, `"Try this: " ++ since`.
-    pap fn try_this_title_pap(since: LString) -> lean_obj::closure::Closure =
-        "l_Lean_Linter_mkSinceHint___lam__0___boxed" / 2;
+}
+
+/// `mkSinceHint._lam_0 since _`: the code action's title, `"Try this: " ++ since`.
+fn try_this_title_pap(since: LString) -> lean_obj::closure::Closure {
+    slean_version::if_else_ge_4_36!({
+        {
+            lean_obj::import! {
+                pap fn p(since: LString) -> lean_obj::closure::Closure =
+                    "l_Lean_Linter_mkSinceHint___lam__0___boxed" / 2;
+            }
+            p(since)
+        }
+    } else {
+        {
+            use lean_obj::Value as _;
+            lean_obj::closure::Closure::from_fn_with(vec![since.into_obj()], 1, |caps, _| {
+                LString::new(&format!(
+                    "Try this: {}",
+                    LString::cast_ref(&caps[0]).as_str()
+                ))
+                .into_obj()
+            })
+        }
+    })
 }
 
 lean_obj::global! {
