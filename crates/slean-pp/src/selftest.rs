@@ -78,7 +78,7 @@ pub fn with_type_orig(monad: M, reader: Rd, wr: Wr, lift: MonadLiftT<Obj, Obj>, 
 }
 /// `withAppFnArgs` through its generic symbol.
 pub fn with_app_fn_args_orig(monad: M, reader: Rd, wr: Wr, xf: Obj, xa: Obj) -> Obj {
-    orig::with_app_fn_args::<Obj>(monad, reader, wr, xf, xa)
+    crate::sub_expr_generic::entries::with_app_fn_args(monad, reader, wr, xf, xa)
 }
 /// `withBoundedAppFnArgs` through its generic symbol.
 pub fn with_bounded_app_fn_args_orig(
@@ -117,7 +117,7 @@ pub fn with_binding_body_orig(monad: M, reader: Rd, wr: Wr, control: Ctl, n: Nam
 }
 /// `withProj` through its generic symbol.
 pub fn with_proj_orig(inhabited: Inhabited<Obj>, monad: M, reader: Rd, wr: Wr, x: Obj) -> Obj {
-    orig::with_proj::<Obj, Obj>(inhabited, monad, reader, wr, x)
+    crate::sub_expr_generic::entries::with_proj(inhabited, monad, reader, wr, x)
 }
 /// `withMDataExpr` through its generic symbol.
 pub fn with_m_data_expr_orig(
@@ -127,7 +127,7 @@ pub fn with_m_data_expr_orig(
     wr: Wr,
     x: Obj,
 ) -> Obj {
-    orig::with_m_data_expr::<Obj, Obj>(inhabited, monad, reader, wr, x)
+    crate::sub_expr_generic::entries::with_m_data_expr(inhabited, monad, reader, wr, x)
 }
 /// `withLetVarType` through its generic symbol.
 pub fn with_let_var_type_orig(
@@ -137,11 +137,11 @@ pub fn with_let_var_type_orig(
     wr: Wr,
     x: Obj,
 ) -> Obj {
-    orig::with_let_var_type::<Obj, Obj>(inhabited, monad, reader, wr, x)
+    crate::sub_expr_generic::entries::with_let_var_type(inhabited, monad, reader, wr, x)
 }
 /// `withLetValue` through its generic symbol.
 pub fn with_let_value_orig(inhabited: Inhabited<Obj>, monad: M, reader: Rd, wr: Wr, x: Obj) -> Obj {
-    orig::with_let_value::<Obj, Obj>(inhabited, monad, reader, wr, x)
+    crate::sub_expr_generic::entries::with_let_value(inhabited, monad, reader, wr, x)
 }
 /// `withLetBody` through its generic symbol.
 pub fn with_let_body_orig(
@@ -164,7 +164,7 @@ pub fn with_nary_arg_orig(monad: M, reader: Rd, wr: Wr, arg_idx: Nat, x: Obj) ->
 }
 /// `nextExtraPos` through its generic symbol.
 pub fn next_extra_pos_orig(monad: M, state: MonadStateOf<Obj>) -> Obj {
-    orig::next_extra_pos::<Obj>(monad, state)
+    crate::sub_expr_generic::entries::next_extra_pos(monad, state)
 }
 
 /// The entry points, referenced so that the linker keeps them.

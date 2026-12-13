@@ -185,7 +185,7 @@ fn is_app_of_base_name(m: &mut MetaM<'_>, e: &Expr, base_name: &Name) -> R<bool>
     ));
     match slean_data::vocab::expr::const_name_q(&head).get() {
         Some(c) => {
-            if lean_calls::lean::private_name::private_to_user_name(c.clone()) != *base_name {
+            if slean_core::private_name::private_to_user_name(c.clone()) != *base_name {
                 return Ok(false);
             }
             Ok(!is_inaccessible_private_name(m, c.clone())?)
@@ -220,7 +220,7 @@ fn generalized_field_info(m: &mut MetaM<'_>, c: &Name, args: &[Expr]) -> R<Optio
     let NameView::Str { pre, str: field } = c.view() else {
         return Ok(None);
     };
-    let base_name = lean_calls::lean::private_name::private_to_user_name(pre.clone());
+    let base_name = slean_core::private_name::private_to_user_name(pre.clone());
     if base_name == Name::anonymous() {
         return Ok(None);
     }

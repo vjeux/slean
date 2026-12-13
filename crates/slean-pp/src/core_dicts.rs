@@ -40,7 +40,7 @@ pub fn run(m: &mut CoreM<'_>, action: Obj) -> Result<Obj, Exception> {
 
 /// `throwError msg` in `CoreM`.
 pub fn throw_error(m: &mut CoreM<'_>, msg: MessageData) -> Result<Obj, Exception> {
-    let action = lean_calls::lean::exception::throw_error::<Obj>(
+    let action = slean_env::exception::throw_error(
         lean_calls::lean::core_m::INST_MONAD_CORE_M.get().clone(),
         monad_error(),
         msg,
@@ -51,7 +51,7 @@ pub fn throw_error(m: &mut CoreM<'_>, msg: MessageData) -> Result<Obj, Exception
 /// `evalConst α c checkMeta` in `CoreM`.
 pub fn eval_const(m: &mut CoreM<'_>, c: Name, check_meta: bool) -> Result<Obj, Exception> {
     use lean_calls::lean::core_m as cm;
-    let action = lean_calls::lean::monad_env::eval_const::<Obj>(
+    let action = slean_env::monad_env::eval_const_m(
         cm::INST_MONAD_CORE_M.get().clone(),
         cm::INST_MONAD_ENV_CORE_M.get().clone(),
         monad_error(),

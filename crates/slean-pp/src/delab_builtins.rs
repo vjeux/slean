@@ -3133,10 +3133,10 @@ fn modify_base_private_to_user(n: &Name) -> Name {
     use lean_types::init::prelude::MacroScopesViewApi;
     if lean_calls::init::prelude::has_macro_scopes(n) {
         let view = lean_calls::init::prelude::extract_macro_scopes(n.clone());
-        let base = lean_calls::lean::private_name::private_to_user_name(view.name().clone());
+        let base = slean_core::private_name::private_to_user_name(view.name().clone());
         lean_calls::init::prelude::review(view.with_name(base))
     } else {
-        lean_calls::lean::private_name::private_to_user_name(n.clone())
+        slean_core::private_name::private_to_user_name(n.clone())
     }
 }
 
@@ -3154,7 +3154,7 @@ pub fn delab_const(m: &mut DelabM<'_>) -> RS {
     };
     let (c0, ls) = (decl_name.clone(), us.clone());
     let env = crate::delab_basic::env(m);
-    let is_private = lean_calls::lean::private_name::is_private_name(&c0);
+    let is_private = slean_core::private_name::is_private_name(&c0);
     let c = if is_private && opt(m, crate::delab_options::get_pp_private_names)? {
         c0.clone()
     } else {
@@ -3165,9 +3165,9 @@ pub fn delab_const(m: &mut DelabM<'_>) -> RS {
                 if !slean_env::environment::contains(env.clone(), c0.clone(), true) {
                     let erased = lean_calls::init::prelude::erase_macro_scopes(&c0);
                     if is_private
-                        && lean_calls::lean::modifiers::mk_private_name(
+                        && slean_core::modifiers::mk_private_name(
                             &env,
-                            lean_calls::lean::private_name::private_to_user_name(erased.clone()),
+                            slean_core::private_name::private_to_user_name(erased.clone()),
                         ) == erased
                     {
                         modify_base_private_to_user(&c0)
@@ -3176,7 +3176,7 @@ pub fn delab_const(m: &mut DelabM<'_>) -> RS {
                     }
                 } else {
                     let erased = lean_calls::init::prelude::erase_macro_scopes(&c0);
-                    let c = match lean_calls::lean::private_name::private_prefix_q(&erased).get() {
+                    let c = match slean_core::private_name::private_prefix_q(&erased).get() {
                         Some(p) => match p.view() {
                             lean_types::init::prelude::NameView::Num { pre, i }
                                 if *i == Nat::small(0) =>

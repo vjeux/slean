@@ -40,7 +40,7 @@ fn with_reader(wr: &Obj, f: Obj, x: Obj) -> Obj {
 
 /// `getExpr` (runtime's port, through its symbol).
 fn get_expr(monad: &Obj, reader: &Obj) -> Obj {
-    lean_calls::lean::pretty_printer::delaborator::sub_expr::get_expr::<Obj>(
+    crate::delab_consts::sub_expr_get_expr(
         Monad::from_obj(monad.clone()),
         MonadReaderOf::from_obj(reader.clone()),
     )
@@ -48,7 +48,7 @@ fn get_expr(monad: &Obj, reader: &Obj) -> Obj {
 
 /// `getPos` (runtime's port, through its symbol).
 fn get_pos(monad: &Obj, reader: &Obj) -> Obj {
-    lean_calls::lean::pretty_printer::delaborator::sub_expr::get_pos::<Obj>(
+    crate::delab_consts::sub_expr_get_pos(
         Monad::from_obj(monad.clone()),
         MonadReaderOf::from_obj(reader.clone()),
     )

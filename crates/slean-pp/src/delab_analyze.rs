@@ -247,7 +247,7 @@ fn contains_num(n: &Name) -> bool {
 /// `TopDownAnalyze.nameNotRoundtrippable n`.
 pub fn name_not_roundtrippable(n: &Name) -> bool {
     lean_calls::init::prelude::has_macro_scopes(n)
-        || lean_calls::lean::private_name::is_private_name(n)
+        || slean_core::private_name::is_private_name(n)
         || contains_num(n)
 }
 

@@ -554,7 +554,7 @@ pub mod entries_basic {
     ) -> Result<Obj, Exception> {
         use slean_core::rt::core_m::CoreOps;
         let env = m.env();
-        let vals = lean_calls::lean::keyed_decls_attribute::get_values::<Obj>(&attr, env, &k);
+        let vals = slean_env::keyed_decls_attribute::get_values(&attr, env, &k);
         if let Some(p) = vals.iter().next() {
             return Ok(p.clone());
         }

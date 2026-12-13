@@ -216,7 +216,7 @@ fn unresolve_name_global_q(
 ) -> Option<Name> {
     let view = lean_calls::init::prelude::extract_macro_scopes(n0.clone());
     // `n₁`: the name without any private prefix or macro scopes
-    let n1 = lean_calls::lean::private_name::private_to_user_name(view.name().clone());
+    let n1 = slean_core::private_name::private_to_user_name(view.name().clone());
     let root = || Name::str(Name::anonymous(), LString::new("_root_"));
     // `tryResolve view? n`
     let try_resolve = |g: &mut Globals, with_view: bool, n: Name| -> Option<Name> {
@@ -238,7 +238,7 @@ fn unresolve_name_global_q(
         if lean_calls::init::prelude::has_macro_scopes(&n) {
             return None;
         }
-        let n = lean_calls::lean::private_name::private_to_user_name(n);
+        let n = slean_core::private_name::private_to_user_name(n);
         let mut candidate = Name::anonymous();
         for cmpt in slean_data::data::name::components_rev(n).iter() {
             candidate = lean_calls::init::prelude::name_append_core(cmpt, candidate);
