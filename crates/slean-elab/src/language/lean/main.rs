@@ -382,8 +382,11 @@ pub fn truncate_to_header(snap: HeaderParsedSnapshot) -> HeaderParsedSnapshot {
         return snap;
     };
     let base = empty_snapshot(&TRUNCATE_TO_HEADER_DESC);
-    let result_snap =
-        CommandResultSnapshot::mk(base.clone(), hps.cmd_state().clone(), LArray::new());
+    let result_snap = slean_version::if_else_ge_4_36!({
+        CommandResultSnapshot::mk(base.clone(), hps.cmd_state().clone(), LArray::new())
+    } else {
+        CommandResultSnapshot::mk(base.clone(), hps.cmd_state().clone())
+    });
     let elab_snap = elaborating_snapshot(
         base.clone(),
         finished_typed(LOption::none(), result_snap),
@@ -524,8 +527,12 @@ pub fn process_do_elab(
     let init: CommandState = cmd_state
         .with_messages(lean_calls::lean::message::EMPTY.get().clone())
         .with_trace_state(empty_traces())
-        .with_snapshot_tasks(LArray::new())
-        .with_code_quality_entry_tasks(LArray::new());
+        .with_snapshot_tasks(LArray::new());
+    let init: CommandState = slean_version::if_else_ge_4_36!({
+        init.with_code_quality_entry_tasks(LArray::new())
+    } else {
+        init
+    });
     let snap_q = if bool_option(
         scope.opts(),
         lean_calls::lean::core_m::CMDLINE_SNAPSHOTS.get(),
@@ -571,7 +578,11 @@ pub fn process_do_elab(
                 Ok(())
             })();
             if let Err(ex) = r {
-                let _ = lean_calls::lean::elab::command::log_exception_at_run_linters(m, ex);
+                slean_version::if_else_ge_4_36!({
+                    let _ = lean_calls::lean::elab::command::log_exception_at_run_linters(m, ex);
+                } else {
+                    let _ = crate::log::log_exception(m, &ex);
+                });
             }
         })
     });
@@ -851,8 +862,11 @@ pub fn process_parse_cmd(
                 );
             }
         }
-        let result =
-            CommandResultSnapshot::mk(empty_snapshot(&PARSE_CMD_DESC), cmd_state, LArray::new());
+        let result = slean_version::if_else_ge_4_36!({
+            CommandResultSnapshot::mk(empty_snapshot(&PARSE_CMD_DESC), cmd_state, LArray::new())
+        } else {
+            CommandResultSnapshot::mk(empty_snapshot(&PARSE_CMD_DESC), cmd_state)
+        });
         let elab_snap = elaborating_snapshot(
             empty_snapshot(&PARSE_CMD_DESC),
             finished_typed(LOption::none(), result),
@@ -1105,19 +1119,24 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
         )
         .with_max_rec_depth(Nat::small(0));
     }
+    let snap_base = snapshot(
+        &PARSE_CMD_DESC,
+        crate::language::basic::of_message_log(cmd_state.messages().clone()),
+        LOption::none(),
+        cmd_state.trace_state().clone(),
+        false,
+    );
     resolve(
         &result_promise,
-        CommandResultSnapshot::mk(
-            snapshot(
-                &PARSE_CMD_DESC,
-                crate::language::basic::of_message_log(cmd_state.messages().clone()),
-                LOption::none(),
-                cmd_state.trace_state().clone(),
-                false,
-            ),
-            reported_cmd_state,
-            cmd_state.code_quality_entry_tasks().clone(),
-        ),
+        slean_version::if_else_ge_4_36!({
+            CommandResultSnapshot::mk(
+                snap_base,
+                reported_cmd_state,
+                cmd_state.code_quality_entry_tasks().clone(),
+            )
+        } else {
+            CommandResultSnapshot::mk(snap_base, reported_cmd_state)
+        }),
     );
     // report info tree when relevant tasks are finished
     let k = Closure::from_fn_with(
@@ -1252,7 +1271,7 @@ fn core_context_of(ictx: &InputContext, opts: &Options) -> lean_types::lean::cor
         LOption::none(),
         lean_types::lean_std::data::hash_set::basic::HashSet::<Name>::empty(),
     );
-    lean_types::lean::core_m::Context::mk(
+    lean_types::compat::core_ctx_mk(
         cold,
         Nat::small(0),
         Syntax::missing(),
@@ -1268,7 +1287,20 @@ fn core_state_of(
 ) -> lean_types::lean::core_m::State {
     use lean_containers::PersistentHashMapExt as _;
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-    lean_types::lean::core_m::State::mk(
+    let recorded_deps: Obj = slean_version::if_else_ge_4_36!({
+        lean_types::lean::core_m::RecordedDeps::mk(
+            LArray::new(),
+            lean_calls::lean::data::options::EMPTY.get().clone(),
+            LArray::new(),
+            Nat::small(0),
+            Nat::small(0),
+            Nat::small(0),
+        )
+        .into_obj()
+    } else {
+        Obj::boxed(0)
+    });
+    lean_types::compat::core_state_mk(
         env,
         lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -1281,14 +1313,7 @@ fn core_state_of(
         ),
         empty_traces(),
         lean_types::lean::core_m::Cache::mk(PersistentHashMap::empty(), PersistentHashMap::empty()),
-        lean_types::lean::core_m::RecordedDeps::mk(
-            LArray::new(),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
-            LArray::new(),
-            Nat::small(0),
-            Nat::small(0),
-            Nat::small(0),
-        ),
+        recorded_deps,
         lean_calls::lean::message::EMPTY.get().clone(),
         lean_types::lean::elab::info_tree::types::InfoState::mk(
             true,

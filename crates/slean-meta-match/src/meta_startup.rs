@@ -543,7 +543,7 @@ pub fn init_fn_matcher_extension()
         OLeanEntries::<LArray<lean_obj::Obj>>::mk(exported.clone(), exported, LArray::from_vec(all))
             .into_obj()
     });
-    let descr = SimplePersistentEnvExtensionDescr::<lean_obj::Obj, lean_obj::Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk(
         slean_core::rt::names::name(&["Lean", "Meta", "Match", "Extension", "extension"]),
         add_entry_fn.into_obj(),
         add_imported_fn.into_obj(),

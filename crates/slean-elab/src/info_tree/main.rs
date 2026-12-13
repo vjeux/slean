@@ -572,6 +572,7 @@ pub fn doc_info_format(
 }
 
 /// `ChoiceResolutionInfo.format ctx info`.
+slean_version::if_ge_4_36! {
 pub fn choice_resolution_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::ChoiceResolutionInfo,
@@ -590,6 +591,7 @@ pub fn choice_resolution_info_format(
     );
     let f = fapp(fapp(fapp(f, ftext(" (")), fname(kind)), ftext(") @ "));
     fapp(f, format_stx_range(ctx, &stx))
+}
 }
 
 /// `FVarAliasInfo.format info`.
@@ -696,10 +698,20 @@ pub fn info_format(
         V::OfFieldRedeclInfo { i } => Ok(field_redecl_info_format(ctx, i)),
         V::OfDelabTermInfo { i } => delab_term_info_format(ctx, i.clone()),
         V::OfChoiceInfo { i } => Ok(choice_info_format(ctx, i.clone())),
-        V::OfChoiceResolutionInfo { i } => Ok(choice_resolution_info_format(ctx, i.clone())),
         V::OfDocInfo { i } => Ok(doc_info_format(ctx, i.clone())),
         V::OfDocElabInfo { i } => Ok(doc_elab_info_format(ctx, i.clone())),
-        _ => unreachable!("Info has eighteen constructors"),
+        _ => {
+            slean_version::if_else_ge_4_36!({
+                match info.view() {
+                    V::OfChoiceResolutionInfo { i } => {
+                        Ok(choice_resolution_info_format(ctx, i.clone()))
+                    }
+                    _ => unreachable!("Info has eighteen constructors"),
+                }
+            } else {
+                unreachable!("Info has seventeen constructors")
+            })
+        }
     }
 }
 
@@ -1545,9 +1557,30 @@ mod run_core_m_imports {
             s: lean_obj::Obj,
         ) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> =
             "l_Lean_Core_CoreM_toIO___redArg";
-        /// `Core.withOptionsUnrestricted f x` as a `CoreM` action.
-        pub pap fn with_options_unrestricted(f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Core_withOptionsUnrestricted___redArg___boxed" / 5;
+    }
+
+    /// `Core.withOptionsUnrestricted f x` as a `CoreM` action.
+    pub fn with_options_unrestricted(
+        f: lean_obj::Obj,
+        x: lean_obj::Obj,
+    ) -> lean_obj::closure::Closure {
+        slean_version::if_else_ge_4_36!({
+            {
+                lean_obj::import! {
+                    pap fn p(f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
+                        "l_Lean_Core_withOptionsUnrestricted___redArg___boxed" / 5;
+                }
+                p(f, x)
+            }
+        } else {
+            {
+                lean_obj::import! {
+                    pap fn p(alpha: lean_obj::Obj, f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
+                        "l_Lean_Core_instMonadWithOptionsCoreM___lam__0___boxed" / 6;
+                }
+                p(lean_obj::Obj::boxed(0), f, x)
+            }
+        })
     }
 }
 
@@ -1573,10 +1606,7 @@ pub fn context_info_run_core_m(
     use lean_containers::persistent_array::PersistentArrayExt as _;
     use lean_obj::Value as _;
     use lean_types::ProdApi as _;
-    use lean_types::lean::core_m::{
-        CacheApi as _, ColdApi as _, ContextApi as _, DeclNameGeneratorApi as _,
-        RecordedDepsApi as _, StateApi as _,
-    };
+    use lean_types::lean::core_m::{CacheApi as _, ColdApi as _, DeclNameGeneratorApi as _};
     use lean_types::lean::elab::info_tree::types::{
         CommandContextInfoApi as _, ContextInfoApi as _,
     };
@@ -1607,7 +1637,7 @@ pub fn context_info_run_core_m(
         lean_types::Option::none(),
         inherited,
     );
-    let ctx = lean_types::lean::core_m::Context::mk(
+    let ctx = lean_types::compat::core_ctx_mk(
         cold,
         Nat::from_u64(0),
         lean_types::init::prelude::Syntax::missing(),
@@ -1617,7 +1647,23 @@ pub fn context_info_run_core_m(
     );
     let empty_cache_map =
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
-    let st = lean_types::lean::core_m::State::mk(
+    let recorded_deps: lean_obj::Obj = slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
+            RecordedDeps::mk(
+                lean_obj::LArray::new(),
+                lean_calls::lean::data::options::EMPTY.get().clone(),
+                lean_obj::LArray::new(),
+                Nat::from_u64(0),
+                Nat::from_u64(0),
+                Nat::from_u64(0),
+            )
+            .into_obj()
+        }
+    } else {
+        lean_obj::Obj::boxed(0)
+    });
+    let st = lean_types::compat::core_state_mk(
         env,
         lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE.get().add(&Nat::from_u64(1)),
         cci.ngen().clone(),
@@ -1627,14 +1673,7 @@ pub fn context_info_run_core_m(
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
         ),
         lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
-        lean_types::lean::core_m::RecordedDeps::mk(
-            lean_obj::LArray::new(),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
-            lean_obj::LArray::new(),
-            Nat::from_u64(0),
-            Nat::from_u64(0),
-            Nat::from_u64(0),
-        ),
+        recorded_deps,
         lean_calls::lean::message::EMPTY.get().clone(),
         <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
             true,

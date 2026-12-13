@@ -16,6 +16,7 @@ slean-driver = { path = "../slean-driver" }
 # (`cargo xtask kbench-build`) or the linked Lean runtime's mimalloc.
 slean-rt = { path = "../slean-rt" }
 slean-kernel = { path = "../slean-kernel" }
+slean-version = { path = "../slean-version" }
 
 [dev-dependencies]
 # tests/serve.rs (the binary's `--server`).
@@ -27,3 +28,8 @@ slean-runtime = ["slean-driver/slean-runtime", "slean-rt/lean-lib"]
 coverage = ["slean-driver/coverage"]
 memcheck = ["slean-runtime", "slean-driver/memcheck"]
 asan = ["memcheck", "slean-driver/asan"]
+lean_4_33 = ["slean-version/lean_4_33"]
+lean_4_34 = ["slean-version/lean_4_34"]
+lean_4_35 = ["slean-version/lean_4_35"]
+lean_4_36 = ["slean-version/lean_4_36"]
+lean_4_37 = ["slean-version/lean_4_37"]

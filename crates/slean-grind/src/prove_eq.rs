@@ -8,13 +8,14 @@
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
 //! export!.
 
+use crate::core::process_to_do;
 use crate::handles::{Res, get_goal, meta, sym, trace};
 use crate::meta_calls::get_level;
 use crate::meta_calls::infer_type;
 use lean_calls::init::meta::defs::append_index_after;
 use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::grind::types::{
-    already_internalized, grind_internalize, mk_h_eq_proof, process_to_do,
+    already_internalized, grind_internalize, mk_h_eq_proof,
 };
 use lean_containers::HashMapExt;
 use lean_obj::{LArray, Nat};
@@ -257,7 +258,13 @@ fn without_modifying_state<R>(
 ) -> Res<R> {
     let saved = get_goal(g);
     crate::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| gs.with_to_process(LArray::from_vec(Vec::new())))
+        gsm.update(|gs| {
+            slean_version::if_else_ge_4_36!({
+                gs.with_to_process(LArray::from_vec(Vec::new()))
+            } else {
+                gs.with_new_facts(LArray::from_vec(Vec::new()))
+            })
+        })
     });
     let r = x(g);
     g.state().update(move |_| saved);

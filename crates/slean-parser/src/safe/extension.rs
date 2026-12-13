@@ -331,7 +331,7 @@ pub fn ext_state(env: &LeanEnvironment) -> State {
     let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION.get();
     let inh = lean_calls::lean::parser::extension::INST_INHABITED_STATE.get();
     let async_mode = ext.ext().to_env_extension().async_mode();
-    lean_calls::lean::scoped_env_extension::get_state(inh, ext, env.clone(), async_mode, false)
+    slean_core::rt::compat::scoped_ext_get_state(inh, ext, env.clone(), async_mode, false)
 }
 
 /// `getTokenTable env`.

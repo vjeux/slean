@@ -9,8 +9,8 @@ use super::expr::{get_app_args, get_app_fn, has_fvar, has_mvar, hash as expr_has
 use super::expr2::{beta_rev, head_beta};
 use super::expr3::{update_forall_e_bang, update_lambda_e_bang, update_let_e_bang};
 use super::local_context::{
-    contains as lctx_contains, erase as lctx_erase, fvar_id as decl_fvar_id, index as decl_index,
-    is_let as decl_is_let, user_name as decl_user_name,
+    contains as lctx_contains, fvar_id as decl_fvar_id, index as decl_index, is_let as decl_is_let,
+    user_name as decl_user_name,
 };
 use super::metavar_context::add_expr_mvar_decl;
 use crate::data::persistent_array as pa;
@@ -951,7 +951,7 @@ fn reduce_local_context(lctx: &LocalContext, to_revert: &[Expr]) -> LocalContext
         .iter()
         .rev()
         .fold(lctx.clone(), |l, x| match is_fvar(x) {
-            Some(f) => lctx_erase(l, f),
+            Some(f) => crate::vocab::local_context::erase_ref(l, f),
             None => l,
         })
 }

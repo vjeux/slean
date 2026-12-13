@@ -9,6 +9,7 @@ repository.workspace = true
 autobins = false
 
 [dependencies]
+slean-version = { path = "../slean-version" }
 slean-rt = { path = "../slean-rt" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-env = { path = "../slean-env" }

@@ -1,0 +1,12 @@
+# Multi-version C-ABI trampolines for slean-elab (spec 036 FR2, FR4).
+# Read ONLY by `cargo xtask abi-gen --exports --lean-version <V>` when V != 4.36.
+<=4.35 _private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.elabChoiceAux = compat_entries::elab_choice_aux
+<=4.35 Lean.Elab.Command.elabChoice = compat_entries::elab_choice
+<=4.35 Lean.Elab.Command.elabDeprecatedSyntax = compat_entries::elab_deprecated_syntax
+<=4.35 Lean.Elab.Command.runLintersAsync = compat_entries::run_linters_async
+<=4.35 Lean.Elab.Command.elabCommandTopLevel = compat_entries::elab_command_top_level
+<=4.35 _private.Lean.Elab.PreDefinition.Basic.0.Lean.Elab.addNonRecAux = compat_entries::add_non_rec_aux
+<=4.35 Lean.Elab.addNonRec = compat_entries::add_non_rec
+<=4.35 _private.Lean.Language.Lean.0.Lean.Language.Lean.process.parseCmd = compat_entries::process_parse_cmd
+<=4.35 _private.Lean.Language.Lean.0.Lean.Language.Lean.process.doElab = compat_entries::process_do_elab
+<=4.35 _private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._lam_2._@.Lean.Elab.DeprecatedArg.3249530483._hygCtx._hyg.2 = frontend_startup::deprecated_arg_erase

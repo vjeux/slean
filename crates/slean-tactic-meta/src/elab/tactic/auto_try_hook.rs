@@ -158,9 +158,30 @@ mod core_imports {
             s: lean_obj::Obj,
         ) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> =
             "l_Lean_Core_CoreM_toIO___redArg";
-        /// `Core.withOptionsUnrestricted f x` as a `CoreM` action.
-        pub pap fn with_options_unrestricted(f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Core_withOptionsUnrestricted___redArg___boxed" / 5;
+    }
+
+    /// `Core.withOptionsUnrestricted f x` as a `CoreM` action.
+    pub fn with_options_unrestricted(
+        f: lean_obj::Obj,
+        x: lean_obj::Obj,
+    ) -> lean_obj::closure::Closure {
+        slean_version::if_else_ge_4_36!({
+            {
+                lean_obj::import! {
+                    pap fn p(f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
+                        "l_Lean_Core_withOptionsUnrestricted___redArg___boxed" / 5;
+                }
+                p(f, x)
+            }
+        } else {
+            {
+                lean_obj::import! {
+                    pap fn p(alpha: lean_obj::Obj, f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
+                        "l_Lean_Core_instMonadWithOptionsCoreM___lam__0___boxed" / 6;
+                }
+                p(lean_obj::Obj::boxed(0), f, x)
+            }
+        })
     }
 }
 
@@ -199,10 +220,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
     use lean_containers::PersistentHashMapExt as _;
     use lean_containers::persistent_array::PersistentArrayExt as _;
     use lean_types::ProdApi as _;
-    use lean_types::lean::core_m::{
-        CacheApi as _, ColdApi as _, ContextApi as _, DeclNameGeneratorApi as _,
-        RecordedDepsApi as _, StateApi as _,
-    };
+    use lean_types::lean::core_m::{CacheApi as _, ColdApi as _, DeclNameGeneratorApi as _};
     use lean_types::lean::elab::command::ContextApi as _;
     use lean_types::lean::message::NamingContextApi as _;
     let cmd_ctx = m.ctx().clone();
@@ -229,7 +247,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
         cmd_ctx.cancel_tk_q().clone(),
         inherited,
     );
-    let ctx = lean_types::lean::core_m::Context::mk(
+    let ctx = lean_types::compat::core_ctx_mk(
         cold,
         Nat::from_u64(0),
         Syntax::missing(),
@@ -239,7 +257,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
     );
     let empty_cache_map =
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
-    let st = lean_types::lean::core_m::State::mk(
+    let st = lean_types::compat::core_state_mk(
         env,
         lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -258,14 +276,22 @@ fn run_meta_m_in_scope<T: Value + 'static>(
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
         ),
         lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
-        lean_types::lean::core_m::RecordedDeps::mk(
-            LArray::new(),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
-            LArray::new(),
-            Nat::from_u64(0),
-            Nat::from_u64(0),
-            Nat::from_u64(0),
-        ),
+        slean_version::if_else_ge_4_36!({
+            {
+                use lean_types::lean::core_m::RecordedDepsApi as _;
+                lean_types::lean::core_m::RecordedDeps::mk(
+                    LArray::new(),
+                    lean_calls::lean::data::options::EMPTY.get().clone(),
+                    LArray::new(),
+                    Nat::from_u64(0),
+                    Nat::from_u64(0),
+                    Nat::from_u64(0),
+                )
+                .into_obj()
+            }
+        } else {
+            Obj::boxed(0)
+        }),
         lean_calls::lean::message::EMPTY.get().clone(),
         <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
             true,

@@ -6,12 +6,15 @@
 #![forbid(unsafe_code)]
 
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/derived/mod.rs"]
 pub mod derived;
+slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-lake.rs";);
 
 pub mod build;
 pub mod check;
 pub mod cli;
+pub mod compat_entries;
 pub mod config;
 pub mod dsl;
 pub mod lake_main;
@@ -23,8 +26,10 @@ pub mod version;
 
 /// The ported modules' generated C entries (`cargo xtask abi-gen --exports` from `ports.txt`):
 /// `lean_obj::export!` invocations only (spec 016 FR12).
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
+slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-lake.rs";);
 
 /// Every entry point of the ported modules, referenced from `lake` so the linker keeps them:
 /// the interpreter finds them by name.
@@ -32,11 +37,17 @@ pub fn entry_points() -> Vec<*const ()> {
     exports::entry_points()
 }
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/constants.rs"]
 pub mod gen_constants;
+slean_version::abi_non_default_leaf_mod!(pub mod gen_constants = "constants/slean-lake.rs";);
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/encoders.rs"]
 pub mod gen_encoders;
+slean_version::abi_non_default_leaf_mod!(pub mod gen_encoders = "lake/encoders.rs";);
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/decoders.rs"]
 pub mod gen_decoders;
+slean_version::abi_non_default_leaf_mod!(pub mod gen_decoders = "lake/decoders.rs";);

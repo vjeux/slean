@@ -7,9 +7,7 @@ use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
-use lean_types::lean::environment::{
-    AsyncBranch, AsyncMode, AsyncModeApi, LeanEnvironment, WriteLog, WriteLogApi,
-};
+use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi, LeanEnvironment};
 use lean_types::lean::meta::r#match::match_eqs_ext::{
     MatchEqns, MatchEqnsApi, MatchEqnsExtState, MatchEqnsExtStateApi,
 };
@@ -42,7 +40,7 @@ pub fn is_match_eqn_theorem(env: &LeanEnvironment, decl_name: &Name) -> bool {
     let inst =
         lean_calls::lean::meta::r#match::match_eqs_ext::INST_INHABITED_MATCH_EQNS_EXT_STATE.get();
     let mode = AsyncMode::r#async(AsyncBranch::AsyncEnv);
-    let s: MatchEqnsExtState = lean_calls::lean::environment::get_state_unsafe(
+    let s: MatchEqnsExtState = slean_core::rt::compat::env_ext_get_state_unsafe(
         inst,
         ext,
         env.clone(),
@@ -90,7 +88,7 @@ pub mod exports {
                 &mode,
                 crate::names::anonymous(),
                 true,
-                WriteLog::unlogged(),
+                lean_types::compat::write_log_unlogged(),
             )
         });
         Ok(())

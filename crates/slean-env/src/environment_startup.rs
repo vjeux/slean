@@ -81,7 +81,7 @@ pub fn dho_mk_initial_l(init: Obj) -> Obj {
 pub fn kernel_environment_header_default() -> lean_types::lean::environment::EnvironmentHeader {
     use lean_types::init::prelude::NameApi as _;
     use lean_types::lean::environment::{EnvironmentHeader, EnvironmentHeaderApi as _};
-    EnvironmentHeader::mk(
+    lean_types::compat::env_header_mk(
         0,
         lean_types::init::prelude::Name::anonymous(),
         false,

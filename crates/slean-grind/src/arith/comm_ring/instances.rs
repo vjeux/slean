@@ -273,16 +273,16 @@ pub fn entry_ring_state_linear_modify(
     m: &mut lean_types::monad::LinearM<'_>,
     f: Obj,
 ) -> crate::handles::Res<Obj> {
-    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-        CommRingStateApi as _, RingState,
+    use crate::arith::comm_ring::types::{
+        CompatRingState as RingState, comm_ring_state_to_ring, comm_ring_state_with_to_ring,
     };
     crate::arith::linear::linear_m::with_ring_m(m, |r| {
         crate::arith::comm_ring::types::modify_comm_ring_state(r, |s| {
             let rs = RingState::from_obj(
                 lean_obj::closure::Closure::cast_ref(&f)
-                    .apply1(s.to_ring_state().clone().into_obj()),
+                    .apply1(comm_ring_state_to_ring(&s).clone().into_obj()),
             );
-            s.with_to_ring_state(rs)
+            comm_ring_state_with_to_ring(s, rs)
         });
         Ok(())
     })?;
@@ -320,13 +320,10 @@ pub fn entry_get_var_ring_lam(
     inst: &Obj,
     x: &Obj,
 ) -> crate::handles::Res<Obj> {
-    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-        CommRingStateApi, RingStateApi,
-    };
     let s = crate::arith::comm_ring::ring_m::get_comm_ring_state(m)?;
     let vars = lean_types::lean::data::persistent_array::PersistentArray::<
         lean_types::lean::expr::Expr,
-    >::cast_ref(s.to_ring_state().vars());
+    >::cast_ref(crate::arith::comm_ring::types::comm_ring_state_vars(&s));
     Ok(vars_get_bang(inst, vars, x))
 }
 
@@ -336,7 +333,7 @@ pub fn entry_get_var_nc_ring_lam(
     inst: &Obj,
     x: &Obj,
 ) -> crate::handles::Res<Obj> {
-    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingStateApi;
+    use crate::arith::comm_ring::types::CompatRingStateApi as _;
     let s = crate::arith::comm_ring::non_comm::nc_get_ring_state(m)?;
     let vars = lean_types::lean::data::persistent_array::PersistentArray::<
         lean_types::lean::expr::Expr,
@@ -381,15 +378,12 @@ pub fn entry_get_var_linear_lam(
     inst: &Obj,
     x: &Obj,
 ) -> crate::handles::Res<Obj> {
-    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-        CommRingStateApi, RingStateApi,
-    };
     let s = crate::arith::linear::linear_m::with_ring_m(m, |r| {
         crate::arith::comm_ring::ring_m::get_comm_ring_state(r)
     })?;
     let vars = lean_types::lean::data::persistent_array::PersistentArray::<
         lean_types::lean::expr::Expr,
-    >::cast_ref(s.to_ring_state().vars());
+    >::cast_ref(crate::arith::comm_ring::types::comm_ring_state_vars(&s));
     Ok(vars_get_bang(inst, vars, x))
 }
 
@@ -418,16 +412,16 @@ pub fn ring_mk_var_core(
     m: &mut lean_types::monad::RingM<'_>,
     e: lean_types::lean::expr::Expr,
 ) -> crate::handles::Res<lean_obj::Nat> {
+    use crate::arith::comm_ring::types::{
+        CompatRingStateApi as _, comm_ring_state_to_ring, comm_ring_state_with_to_ring,
+    };
     use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
     use lean_types::lean::data::persistent_array::PersistentArray;
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
     use lean_types::lean::expr::Expr;
     use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-        CommRingStateApi, RingStateApi,
-    };
     let s = crate::arith::comm_ring::ring_m::get_comm_ring_state(m)?;
-    let rs = s.to_ring_state();
+    let rs = comm_ring_state_to_ring(&s);
     let key = ExprPtr::mk(e.clone());
     if let Some(var) =
         PersistentHashMap::<ExprPtr, lean_obj::Nat>::cast_ref(rs.var_map()).find(&key)
@@ -439,14 +433,17 @@ pub fn ring_mk_var_core(
     )) as u64);
     let (e2, var2) = (e.clone(), var.clone());
     crate::arith::comm_ring::types::modify_comm_ring_state(m, move |s| {
-        let rs = s.to_ring_state().clone();
+        let rs = comm_ring_state_to_ring(&s).clone();
         let vars = PersistentArray::<Expr>::cast_ref(rs.vars())
             .clone()
             .push(e2.clone());
         let map = PersistentHashMap::<ExprPtr, lean_obj::Nat>::cast_ref(rs.var_map())
             .clone()
             .insert(ExprPtr::mk(e2), var2);
-        s.with_to_ring_state(rs.with_vars(vars.into_obj()).with_var_map(map.into_obj()))
+        comm_ring_state_with_to_ring(
+            s,
+            rs.with_vars(vars.into_obj()).with_var_map(map.into_obj()),
+        )
     });
     crate::arith::comm_ring::ring_m::set_term_ring_id(m, e.clone())?;
     crate::solver_ext::entry_mark_term(
@@ -563,20 +560,32 @@ pub fn entry_mk_var_semiring_lam(
     _f: Obj,
     e: Obj,
 ) -> crate::handles::Res<Obj> {
-    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringStateApi;
+    use crate::arith::comm_ring::types::{
+        comm_semiring_state_var_map, comm_semiring_state_vars,
+        comm_semiring_state_with_vars_and_map,
+    };
     let e = lean_types::lean::expr::Expr::from_obj(e);
     if !crate::goal_types::already_internalized(m.inner_mut(), &e)? {
         return throw_not_internalized(m.inner_mut(), "semiring", &e);
     }
     let s = crate::arith::comm_ring::semiring_m::get_semiring_state(m)?;
-    let var = match var_core_step(s.vars(), s.var_map(), &e) {
+    let var = match var_core_step(
+        comm_semiring_state_vars(&s),
+        comm_semiring_state_var_map(&s),
+        &e,
+    ) {
         Ok(var) => return Ok(var.into_obj()),
         Err(var) => var,
     };
     let (e2, var2) = (e.clone(), var.clone());
     crate::arith::comm_ring::types::modify_semiring_state(m, move |s| {
-        let (v, mm) = var_core_insert(s.vars(), s.var_map(), e2, var2);
-        s.with_vars(v).with_var_map(mm)
+        let (v, mm) = var_core_insert(
+            comm_semiring_state_vars(&s),
+            comm_semiring_state_var_map(&s),
+            e2,
+            var2,
+        );
+        comm_semiring_state_with_vars_and_map(s, v, mm)
     });
     crate::arith::comm_ring::semiring_m::set_term_semiring_id(m, e.clone())?;
     crate::solver_ext::entry_mark_term(
@@ -601,7 +610,7 @@ pub fn entry_mk_var_nc_ring_lam(
     _f: Obj,
     e: Obj,
 ) -> crate::handles::Res<Obj> {
-    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingStateApi;
+    use crate::arith::comm_ring::types::CompatRingStateApi as _;
     let e = lean_types::lean::expr::Expr::from_obj(e);
     if !crate::goal_types::already_internalized(m.inner_mut(), &e)? {
         return throw_not_internalized(m.inner_mut(), "ring", &e);
@@ -639,7 +648,7 @@ pub fn entry_mk_var_nc_semiring_lam(
     _f: Obj,
     e: Obj,
 ) -> crate::handles::Res<Obj> {
-    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringStateApi;
+    use crate::arith::comm_ring::types::CompatSemiringStateApi as _;
     let e = lean_types::lean::expr::Expr::from_obj(e);
     if !crate::goal_types::already_internalized(m.inner_mut(), &e)? {
         return throw_not_internalized(m.inner_mut(), "semiring", &e);

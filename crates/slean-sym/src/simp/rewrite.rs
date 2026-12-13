@@ -221,10 +221,15 @@ pub fn theorems_rewrite(d: &mut SimpM<'_>, thms: &Theorems, dis: &Obj, e: &Expr)
     let mctx = meta(d).mctx();
     let cands = crate::simp::theorems::theorems_get_match_with_extra(thms, &mctx, e);
     let (result, any_cd) = rewrite_using(d, &cands, e, dis, false)?;
-    if is_rfl(&result) && !thms.fallback().root().is_empty() {
-        let mctx = meta(d).mctx();
-        let cands = crate::simp::theorems::theorems_get_fallback_match_with_extra(thms, &mctx, e);
-        return Ok(rewrite_using(d, &cands, e, dis, any_cd)?.0);
+    if is_rfl(&result) {
+        slean_version::if_ge_4_36! {
+            if !thms.fallback().root().is_empty() {
+                let mctx = meta(d).mctx();
+                let cands =
+                    crate::simp::theorems::theorems_get_fallback_match_with_extra(thms, &mctx, e);
+                return Ok(rewrite_using(d, &cands, e, dis, any_cd)?.0);
+            }
+        }
     }
     Ok(result)
 }

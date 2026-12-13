@@ -79,7 +79,7 @@ fn refl_lemmas(m: &mut MetaM<'_>, rel: &Expr) -> MetaResult<Vec<Name>> {
     let inh = lean_calls::lean::meta::discr_tree::basic::inst_inhabited::<Name>();
     let async_mode = ext.ext().to_env_extension().async_mode();
     let tree: Tree =
-        lean_calls::lean::scoped_env_extension::get_state(&inh, &ext, m.env(), async_mode, false);
+        slean_core::rt::compat::scoped_ext_get_state(&inh, &ext, m.env(), async_mode, false);
     let r = lean_calls::lean::meta::discr_tree::main::get_match(m, &tree, rel.clone())?;
     Ok(r.iter().cloned().collect())
 }
@@ -345,7 +345,7 @@ pub mod startup {
             .fold(lean_types::init::prelude::Name::anonymous(), |p, s| {
                 lean_types::init::prelude::Name::str(p, lean_obj::LString::new(s))
             });
-        let descr = SimpleScopedEnvExtensionDescr::<Obj, Obj>::mk(
+        let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
             name,
             add_entry.into_obj(),
             slean_meta::discr_tree::basic::exports::empty().into_obj(),

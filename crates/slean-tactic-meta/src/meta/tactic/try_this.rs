@@ -234,11 +234,15 @@ fn with_options_ctx(
     use slean_core::rt::imports as li;
     let ctx = c.ctx().clone();
     let opts = ctx.to_cold().options().clone();
-    let options = if ctx.is_recording_deps() {
-        slean_env::globals::core_report_violation(opts)
+    let options = slean_version::if_else_ge_4_36!({
+        if ctx.is_recording_deps() {
+            slean_env::globals::core_report_violation(opts)
+        } else {
+            f(opts)
+        }
     } else {
         f(opts)
-    };
+    });
     let flags = li::option_flags_of_options(&options);
     let diag = flags & slean_core::rt::core_m::OPTION_FLAG_DIAG != 0;
     if li::kernel_is_diagnostics_enabled(&c.env()) != diag {
@@ -251,7 +255,7 @@ fn with_options_ctx(
         .clone()
         .with_options(options)
         .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
-    ctx.with_to_cold(cold).with_option_flags(flags)
+    lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags)
 }
 
 /// `opts.set name false`, a `Bool` option.

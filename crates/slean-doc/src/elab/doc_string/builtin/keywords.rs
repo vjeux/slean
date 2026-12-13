@@ -1455,7 +1455,7 @@ pub(crate) fn eval_const_check_term(
     if lean_calls::lean::monad_env::has_compile_error(env.clone(), const_name.clone()) {
         return Err(slean_elab::exception::abort_command_exception());
     }
-    let opts = lean_calls::lean::core_m::checked_options(t.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(t.inner().inner().ctx());
     let r = Except::<LString, Obj>::from_obj(lean_calls::lean::environment::eval_const_check(
         env, &opts, type_name, const_name,
     ));

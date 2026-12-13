@@ -762,17 +762,30 @@ pub fn structural_recursion(
     }
     for p in &pre_defs_non_rec {
         let p = pb::erase_rec_app_syntax(m.inner_mut().inner_mut(), p.clone())?;
-        let r = pb::add_non_rec(
-            m,
-            doc_ctx.clone(),
-            p,
-            false,
-            names_list.clone(),
-            true,
-            false,
-            true,
-            true,
-        );
+        let r = slean_version::if_else_ge_4_36!({
+            pb::add_non_rec(
+                m,
+                doc_ctx.clone(),
+                p,
+                false,
+                names_list.clone(),
+                true,
+                false,
+                true,
+                true,
+            )
+        } else {
+            pb::add_non_rec(
+                m,
+                doc_ctx.clone(),
+                p,
+                false,
+                names_list.clone(),
+                true,
+                false,
+                true,
+            )
+        });
         if let Err(ex) = r {
             let msg = slean_core::rt::message::of_str(
                 "structural recursion failed, produced type incorrect term",

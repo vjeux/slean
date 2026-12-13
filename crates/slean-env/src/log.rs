@@ -318,13 +318,11 @@ pub fn log_at(
         r.into_obj(),
         msg.into_obj(),
     ];
-    // `getOptions`: the instance's field 0 (`MonadOptions` also carries the unchecked read)
-    let get_options = opts
-        .as_obj()
-        .ctor()
-        .expect("a MonadOptions instance")
-        .field(0)
-        .clone();
+    // `getOptions`: unboxed closure on <= v4.35, field 0 of 2-field ctor on >= v4.36.
+    let get_options = {
+        use lean_types::lean::data::options::MonadOptionsApi as _;
+        opts.get_options().clone()
+    };
     d.bind_with(get_options, caps, move |c, o| {
         use lean_types::lean::data::options::OptionApi as _;
         let o = lean_types::lean::data::options::Options::from_obj(o);
@@ -475,9 +473,16 @@ pub fn append_description_widget_if_named(msg: MessageData) -> MessageData {
     else {
         return msg;
     };
-    let javascript_hash =
-        Module::cast_ref(&crate::gen_constants::c_l_lean_errordescriptionwidget())
-            .javascript_hash();
+    let javascript_hash = slean_version::if_else_ge_4_36!({
+        Module::cast_ref(&crate::gen_constants::c_l_lean_errordescriptionwidget()).javascript_hash()
+    } else {
+        {
+            lean_obj::global! {
+                pub static ERROR_DESCRIPTION_WIDGET: Obj = "l_Lean_errorDescriptionWidget";
+            }
+            Module::cast_ref(ERROR_DESCRIPTION_WIDGET.get()).javascript_hash()
+        }
+    });
     let code = lean_calls::init::data::to_string::name::to_string(error_name, true);
     let mut url = String::from(
         lean_calls::lean::doc_string::links::MANUAL_ROOT

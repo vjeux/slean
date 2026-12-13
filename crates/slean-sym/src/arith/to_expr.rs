@@ -26,6 +26,44 @@ name! {
     EXPR_INT_CAST = "Lean.Grind.CommRing.Expr.intCast",
     EXPR_NAT_CAST = "Lean.Grind.CommRing.Expr.natCast",
     EXPR_VAR = "Lean.Grind.CommRing.Expr.var",
+    RARRAY_LEAF = "Lean.RArray.leaf",
+    RARRAY_BRANCH = "Lean.RArray.branch",
+}
+
+/// `RArray.toExpr type id (RArray.ofFn (vars[·]))` (shared by `Sym.Arith.Norm` and `grind` proof builders).
+pub fn mk_context(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ty: &Expr,
+    zero: &Expr,
+    vars: &[Expr],
+) -> Result<Expr, lean_types::lean::exception::Exception> {
+    let u = lean_calls::lean::meta::dec_level::get_dec_level(m, ty.clone())?;
+    let leaf = Expr::r#const(RARRAY_LEAF.get().clone(), List::from_vec(vec![u.clone()]));
+    let branch = Expr::r#const(RARRAY_BRANCH.get().clone(), List::from_vec(vec![u]));
+    fn go(leaf: &Expr, branch: &Expr, ty: &Expr, vars: &[Expr], lb: usize, ub: usize) -> Expr {
+        if lb + 1 == ub {
+            return Expr::app(Expr::app(leaf.clone(), ty.clone()), vars[lb].clone());
+        }
+        let mid = (lb + ub) / 2;
+        let l = go(leaf, branch, ty, vars, lb, mid);
+        let r = go(leaf, branch, ty, vars, mid, ub);
+        let m_e = {
+            use lean_types::lean::expr::{Literal, LiteralApi as _};
+            Expr::lit(Literal::nat_val(Nat::from_u64(mid as u64)))
+        };
+        Expr::app(
+            Expr::app(Expr::app(Expr::app(branch.clone(), ty.clone()), m_e), l),
+            r,
+        )
+    }
+    if vars.is_empty() {
+        return Ok(Expr::app(Expr::app(leaf, ty.clone()), zero.clone()));
+    }
+    Ok(go(&leaf, &branch, ty, vars, 0, vars.len()))
+}
+
+name! {
+    _TO_EXPR_SENTINEL = "",
     EXPR_ADD = "Lean.Grind.CommRing.Expr.add",
     EXPR_MUL = "Lean.Grind.CommRing.Expr.mul",
     EXPR_SUB = "Lean.Grind.CommRing.Expr.sub",

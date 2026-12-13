@@ -104,7 +104,6 @@ lean_obj::import! {
     pap fn fetch_compute_export_info() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_computeExportInfo___boxed" / 8;
     pap fn format_export_info_facet_config_lam_0() -> Closure = "l_Lake_Module_exportInfoFacetConfig___lam__0___boxed" / 2;
     pap fn fetch_compute_meta_export_info() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_computeMetaExportInfo___boxed" / 8;
-    pap fn format_meta_export_info_facet_config_lam_0() -> Closure = "l_Lake_Module_metaExportInfoFacetConfig___lam__0___boxed" / 2;
     pap fn fetch_rec_fetch_pre_setup() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recFetchPreSetup___boxed" / 8;
     pap fn format_presetup_facet_config_lam_0() -> Closure = "l_Lake_Module_presetupFacetConfig___lam__0___boxed" / 2;
     pap fn format_dep_trace_facet_config_lam_0() -> Closure = "l_Lake_Module_depTraceFacetConfig___lam__0___boxed" / 2;
@@ -113,7 +112,6 @@ lean_obj::import! {
     pap fn fetch_rec_fetch_setup() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recFetchSetup___boxed" / 8;
     pap fn fetch_rec_build_ltar() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recBuildLtar___boxed" / 8;
     pap fn fetch_rec_build_elab_arts() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recBuildElabArts___boxed" / 8;
-    pap fn format_elab_arts_facet_config_lam_0() -> Closure = "l_Lake_Module_elabArtsFacetConfig___lam__0___boxed" / 2;
     pap fn fetch_rec_build_i_r_arts() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recBuildIRArts___boxed" / 8;
     pap fn fetch_lean_arts() -> Closure = "l_Lake_Module_leanArtsFacetConfig___lam__0___boxed" / 8;
     pap fn fetch_rec_build_lean_c_to_o_export() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recBuildLeanCToOExport___boxed" / 8;
@@ -202,7 +200,7 @@ fn fixed_fetch(facet: &str) -> Obj {
 }
 
 macro_rules! configs {
-    ($($f:ident / $st:ident: $facet:literal = $fetch:expr, $out:expr, $fmt:expr, $b:literal, $m:literal;)*) => {$(
+    ($($f:ident / $st:ident: $facet:literal = $fetch:expr, $out:expr, $fmt:expr, $b:literal, $m:expr;)*) => {$(
         static $st: LeanLazy<Obj> = LeanLazy::new(|| facet_config(g(&MODULE_KEYWORD), $fetch, $out, $fmt, $b, $m));
         #[doc = concat!("`Lake.Module.", $facet, "FacetConfig`.")]
         pub fn $f() -> Obj {
@@ -235,7 +233,16 @@ configs! {
     module_olean_private_facet_config / CONFIG_OLEAN_PRIVATE: "oleanPrivate" = fixed_fetch("oleanPrivate"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
     module_ilean_facet_config / CONFIG_ILEAN: "ilean" = fixed_fetch("ilean"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
     module_ir_arts_facet_config / CONFIG_IR_ARTS: "irArts" = fetch_rec_build_i_r_arts().into_obj(), Obj::boxed(0), format_elab_arts_facet_config_lam_0().into_obj(), true, true;
-    module_lean_arts_facet_config / CONFIG_LEAN_ARTS: "leanArts" = fetch_lean_arts().into_obj(), Obj::boxed(0), format_elab_arts_facet_config_lam_0().into_obj(), true, false;
+    module_lean_arts_facet_config / CONFIG_LEAN_ARTS: "leanArts" = slean_version::if_else_ge_4_36!({
+        fetch_lean_arts().into_obj()
+    } else {
+        {
+            lean_obj::import! {
+                pap fn rec_build_lean() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recBuildLean___boxed" / 8;
+            }
+            rec_build_lean().into_obj()
+        }
+    }), Obj::boxed(0), format_elab_arts_facet_config_lam_0().into_obj(), true, slean_version::if_else_ge_4_36!({ false } else { true });
     module_ir_sig_facet_config / CONFIG_IR_SIG: "irSig" = fixed_fetch("irSig"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
     module_ir_facet_config / CONFIG_IR: "ir" = fixed_fetch("ir"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
     module_c_facet_config / CONFIG_C: "c" = fixed_fetch("c"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
@@ -268,12 +275,9 @@ static MAP: LeanLazy<Obj> = LeanLazy::new(|| {
         (&FACET_DEP_HASH, &CONFIG_DEP_HASH),
         (&FACET_DEPS, &CONFIG_DEPS),
         (&FACET_LEAN_ARTS, &CONFIG_LEAN_ARTS),
-        (&FACET_ELAB_ARTS, &CONFIG_ELAB_ARTS),
-        (&FACET_IR_ARTS, &CONFIG_IR_ARTS),
         (&FACET_IMPORT_ARTS, &CONFIG_IMPORT_ARTS),
         (&FACET_IMPORT_ALL_ARTS, &CONFIG_IMPORT_ALL_ARTS),
         (&FACET_EXPORT_INFO, &CONFIG_EXPORT_INFO),
-        (&FACET_META_EXPORT_INFO, &CONFIG_META_EXPORT_INFO),
         (&FACET_LTAR, &CONFIG_LTAR),
         (&FACET_OLEAN, &CONFIG_OLEAN),
         (&FACET_OLEAN_SERVER, &CONFIG_OLEAN_SERVER),
@@ -296,6 +300,15 @@ static MAP: LeanLazy<Obj> = LeanLazy::new(|| {
     ] {
         m = insert(g(k), v.get().clone(), m);
     }
+    slean_version::if_ge_4_36! {
+        for (k, v) in [
+            (&FACET_ELAB_ARTS, &CONFIG_ELAB_ARTS),
+            (&FACET_IR_ARTS, &CONFIG_IR_ARTS),
+            (&FACET_META_EXPORT_INFO, &CONFIG_META_EXPORT_INFO),
+        ] {
+            m = insert(g(k), v.get().clone(), m);
+        }
+    }
     m
 });
 
@@ -315,6 +328,44 @@ fn insert(k: Obj, v: Obj, t: Obj) -> Obj {
 }
 
 /// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn format_meta_export_info_facet_config_lam_0() -> Closure {
+    slean_version::if_else_ge_4_36!({
+        {
+            lean_obj::import! {
+                pap fn p() -> Closure = "l_Lake_Module_metaExportInfoFacetConfig___lam__0___boxed" / 2;
+            }
+            p()
+        }
+    } else {
+        Closure::from_fn(2, |args| {
+            super::facet_lambdas::module_meta_export_info_format_lam_0(
+                args[0].unbox().unwrap_or(0) as u8,
+                &args[1],
+            )
+            .into_obj()
+        })
+    })
+}
+
+fn format_elab_arts_facet_config_lam_0() -> Closure {
+    slean_version::if_else_ge_4_36!({
+        {
+            lean_obj::import! {
+                pap fn p() -> Closure = "l_Lake_Module_elabArtsFacetConfig___lam__0___boxed" / 2;
+            }
+            p()
+        }
+    } else {
+        Closure::from_fn(2, |args| {
+            super::facet_lambdas::module_elab_arts_format_lam_0(
+                args[0].unbox().unwrap_or(0) as u8,
+                &args[1],
+            )
+            .into_obj()
+        })
+    })
+}
+
 fn format_q_lean_facet_config() -> Closure {
     super::format_query::file_path()
 }

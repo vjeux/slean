@@ -14,10 +14,13 @@ use lean_types::init::prelude::{
     Except, ExceptApi, PosRaw, PosRawApi, Syntax, SyntaxView, TSyntax, TSyntaxApi,
 };
 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-use lean_types::lean::doc_string::add::{
-    VersoDocResult, VersoDocResultApi, VersoDocstringMarkup, VersoDocstringMarkupApi,
-    VersoDocstringMarkupView, VersoDocstringView, VersoDocstringViewApi,
-};
+use lean_types::lean::doc_string::add::{VersoDocResult, VersoDocResultApi};
+slean_version::if_ge_4_36! {
+    use lean_types::lean::doc_string::add::{
+        VersoDocstringMarkup, VersoDocstringMarkupApi, VersoDocstringMarkupView,
+        VersoDocstringView, VersoDocstringViewApi,
+    };
+}
 use lean_types::lean::doc_string::deferred_check::DeferredCheck;
 use lean_types::lean::doc_string::extension::{Snippet, VersoDocString, VersoDocStringApi};
 use lean_types::lean::doc_string::parser::{BlockCtxt, BlockCtxtApi};
@@ -88,6 +91,7 @@ pub fn mk_verso_parse_message(
     )
 }
 
+slean_version::if_ge_4_36! {
 /// `VersoDocstringMarkup.stx m`: the syntax that covers the markup.
 pub fn verso_docstring_markup_stx(m: &VersoDocstringMarkup) -> Syntax {
     match m.view() {
@@ -111,6 +115,7 @@ pub fn verso_docstring_view_of(doc_comment: &TSyntax) -> VersoDocstringView {
     };
     VersoDocstringView::mk(ds::arg(doc_comment.raw(), 0), markup, ds::arg(&body, 1))
 }
+}
 
 /// `noSourceLocation what`: the report for a part of a comment without a source position.
 pub fn no_source_location(what: LString) -> MessageData {
@@ -125,6 +130,7 @@ fn range3(a: PosRaw, b: PosRaw, c: PosRaw) -> Range3 {
     Prod::new(a, Prod::new(b, c))
 }
 
+slean_version::if_ge_4_36! {
 /// `docCommentRange view`: the opening delimiter's, the markup's and the closing delimiter's
 /// canonical positions.
 pub fn doc_comment_range(view: &VersoDocstringView) -> Except<MessageData, Range3> {
@@ -138,6 +144,7 @@ pub fn doc_comment_range(view: &VersoDocstringView) -> Except<MessageData, Range
         return Except::error(no_source_location(ls("closing delimiter")));
     };
     Except::ok(range3(open_pos, start_pos, end_pos))
+}
 }
 
 /// `docStringRange docComment`: the canonical positions of a comment's opening delimiter, content
@@ -180,7 +187,7 @@ fn parser_module_context(
     let ctx = core.ctx();
     ParserModuleContext::mk(
         env,
-        lean_calls::lean::core_m::checked_options(ctx),
+        slean_core::rt::compat::core_ctx_checked_options(ctx),
         ctx.to_cold().curr_namespace().clone(),
         ctx.to_cold().open_decls().clone(),
     )
@@ -192,8 +199,19 @@ fn document_fn(block_context: BlockCtxt) -> Obj {
         let mut args = args.into_iter();
         let c = Value::from_obj(args.next().unwrap());
         let s = Value::from_obj(args.next().unwrap());
-        slean_parser::safe::doc_entries::document_fn(BlockCtxt::from_obj(caps[0].clone()), c, s)
-            .into_obj()
+        slean_version::if_else_ge_4_36!({
+            slean_parser::safe::doc_entries::document_fn(BlockCtxt::from_obj(caps[0].clone()), c, s)
+        } else {
+            {
+                use lean_types::lean::parser::types::{ParserContext, ParserState};
+                lean_obj::import! {
+                    fn doc_v435(bc: BlockCtxt, c: ParserContext, s: ParserState) -> ParserState =
+                        "l_Lean_Doc_Parser_document";
+                }
+                doc_v435(BlockCtxt::from_obj(caps[0].clone()), c, s)
+            }
+        })
+        .into_obj()
     })
     .into_obj()
 }
@@ -235,12 +253,26 @@ pub fn parse_verso_doc_string_at(
         end_pos.clone(),
     );
     let pmctx = parser_module_context(core, env.clone());
-    let block_ctxt = slean_parser::safe::doc_entries::block_ctxt_for_doc_string(
-        text.clone(),
-        open_pos,
-        start_pos.clone(),
-        end_pos,
-    );
+    let block_ctxt = slean_version::if_else_ge_4_36!({
+        slean_parser::safe::doc_entries::block_ctxt_for_doc_string(
+            text.clone(),
+            open_pos,
+            start_pos.clone(),
+            end_pos,
+        )
+    } else {
+        {
+            let _ = open_pos;
+            lean_obj::import! {
+                fn for_doc_v435(
+                    text: Obj,
+                    start_pos: PosRaw,
+                    end_pos: PosRaw,
+                ) -> BlockCtxt = "l_Lean_Doc_Parser_BlockCtxt_forDocString";
+            }
+            for_doc_v435(text.clone().into_obj(), start_pos.clone(), end_pos)
+        }
+    });
     let s = slean_parser::safe::entries::parser_state_set_pos(
         slean_parser::safe::entries2::mk_parser_state(text.source()),
         start_pos,
@@ -279,6 +311,7 @@ pub fn parse_verso_doc_string(core: &mut CoreM<'_>, doc_comment: &TSyntax) -> R<
     parse_verso_doc_string_at(core, &open_pos, rest.fst().clone(), rest.snd().clone())
 }
 
+slean_version::if_ge_4_36! {
 /// `reportVersoParseFailure view`: the parse errors of a docstring the parser recorded as a
 /// failure, logged at their positions.
 pub fn report_verso_parse_failure(core: &mut CoreM<'_>, view: &VersoDocstringView) -> R<()> {
@@ -292,6 +325,7 @@ pub fn report_verso_parse_failure(core: &mut CoreM<'_>, view: &VersoDocstringVie
     };
     let (open_pos, rest) = (range.fst().clone(), range.snd().clone());
     parse_verso_doc_string_at(core, &open_pos, rest.fst().clone(), rest.snd().clone()).map(drop)
+}
 }
 
 /// The `VersoDocResult` of no content.
@@ -407,20 +441,38 @@ pub fn verso_doc_string_of_text(
         return Ok(empty_result());
     }
     let doc = TSyntax::mk(pt::back(s.stx_stack()));
-    let blocks = lean_calls::lean::doc_string::syntax::get_verso_blocks(&doc);
+    let blocks = slean_version::if_else_ge_4_36!({
+        lean_calls::lean::doc_string::syntax::get_verso_blocks(&doc)
+    } else {
+        lean_calls::init::prelude::get_args(doc.raw()).into_obj()
+    });
     exec_verso_blocks(t, decl_name, &binders, blocks, LOption::some(file_map))
 }
 
 /// `Doc.Parser.documentFn` with the default block context `{}`.
 fn default_document_fn() -> Obj {
     use lean_types::lean::data::position::{Position, PositionApi};
-    document_fn(BlockCtxt::mk(
-        true,
-        false,
-        LOption::none(),
-        Position::mk(Nat::small(1), Nat::small(0)),
-        Nat::small(0),
-    ))
+    let bc = slean_version::if_else_ge_4_36!({
+        BlockCtxt::mk(
+            true,
+            false,
+            LOption::none(),
+            Position::mk(Nat::small(1), Nat::small(0)),
+            Nat::small(0),
+        )
+    } else {
+        {
+            use lean_types::{List, ListApi as _};
+            BlockCtxt::mk(
+                Nat::small(0),
+                LOption::none(),
+                List::nil(),
+                Position::mk(Nat::small(1), Nat::small(0)),
+                Nat::small(0),
+            )
+        }
+    });
+    document_fn(bc)
 }
 
 /// `versoDocString declName binders docComment`: the docstring elaborated as Verso, re-parsed from
@@ -447,7 +499,11 @@ pub fn verso_doc_string(
         else {
             return Ok(empty_result());
         };
-        let blocks = lean_calls::lean::doc_string::syntax::get_verso_blocks(&stx);
+        let blocks = slean_version::if_else_ge_4_36!({
+            lean_calls::lean::doc_string::syntax::get_verso_blocks(&stx)
+        } else {
+            lean_calls::init::prelude::get_args(stx.raw()).into_obj()
+        });
         let r = ds::doc_m_exec(t, decl_name, &binders, SuggestionMode::Interactive, |m| {
             ds::elab_blocks(m, blocks)
         })?;
@@ -458,18 +514,27 @@ pub fn verso_doc_string(
         ));
     }
     if lean_calls::init::prelude::is_of_kind(body, VERSO_COMMENT_BODY.get()) {
-        let view = verso_docstring_view_of(doc_comment);
-        return match view.markup().view() {
-            VersoDocstringMarkupView::ParseFailure { text } => {
-                let text = slean_data::vocab::syntax::get_atom_val(text);
-                verso_doc_string_of_text(t, decl_name, binders, text)
+        return slean_version::if_else_ge_4_36!({
+            {
+                let view = verso_docstring_view_of(doc_comment);
+                match view.markup().view() {
+                    VersoDocstringMarkupView::ParseFailure { text } => {
+                        let text = slean_data::vocab::syntax::get_atom_val(text);
+                        verso_doc_string_of_text(t, decl_name, binders, text)
+                    }
+                    VersoDocstringMarkupView::Document { doc } => {
+                        let blocks = lean_calls::lean::doc_string::syntax::get_verso_blocks(doc);
+                        exec_verso_blocks(t, decl_name, &binders, blocks, LOption::none())
+                    }
+                    VersoDocstringMarkupView::_Phantom(..) => unreachable!(),
+                }
             }
-            VersoDocstringMarkupView::Document { doc } => {
-                let blocks = lean_calls::lean::doc_string::syntax::get_verso_blocks(doc);
-                exec_verso_blocks(t, decl_name, &binders, blocks, LOption::none())
+        } else {
+            {
+                let blocks = lean_calls::init::prelude::get_args(&ds::arg(doc_comment.raw(), 1));
+                exec_verso_blocks(t, decl_name, &binders, blocks.into_obj(), LOption::none())
             }
-            VersoDocstringMarkupView::_Phantom(..) => unreachable!(),
-        };
+        });
     }
     let text = lean_calls::init::meta::defs::get_doc_string(doc_comment);
     verso_doc_string_of_text(t, decl_name, binders, text)
@@ -490,7 +555,11 @@ pub fn verso_mod_doc_string(
         .get()
         .map(ds::nat_succ);
     let level = level.unwrap_or_else(|| Nat::small(0));
-    let blocks = lean_calls::lean::doc_string::syntax::get_verso_blocks(doc);
+    let blocks = slean_version::if_else_ge_4_36!({
+        lean_calls::lean::doc_string::syntax::get_verso_blocks(doc)
+    } else {
+        lean_calls::init::prelude::get_args(doc.raw()).into_obj()
+    });
     ds::doc_m_exec_for_module(t, SuggestionMode::Interactive, |m| {
         ds::elab_mod_snippet(m, range, &blocks, level)
     })
@@ -707,13 +776,8 @@ static COMMENT_BODY: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
 
 /// `getDocStringText stx` in `TermElabM` (Lean.DocString.Extension): the comment body's text.
 pub fn get_doc_string_text_term(t: &mut TermM<'_>, stx: &TSyntax) -> R<LString> {
-    let body = lean_calls::init::prelude::get_arg(stx.raw(), &Nat::small(1));
-    if let SyntaxView::Node { kind, args, .. } = body.view() {
-        if *kind == *COMMENT_BODY.get() && args.len() == 2 {
-            if let SyntaxView::Atom { val, .. } = args.get(0).expect("two arguments").view() {
-                return Ok(val.clone());
-            }
-        }
+    if let Some(text) = slean_parser::safe::doc_extension::extract_doc_string_text(stx.raw()) {
+        return Ok(text);
     }
     use lean_types::lean::message::MessageDataApi as _;
     let msg = MessageData::compose(
@@ -801,7 +865,7 @@ pub fn add_markdown_doc_string_term(
     let doc_string = get_doc_string_text_term(t, doc_comment)?;
     let doc_string = lean_calls::init::data::string::extra::remove_leading_spaces(doc_string);
     term_modify_env(t, |env| {
-        lean_calls::lean::env_extension::insert(
+        slean_core::rt::compat::map_ext_insert(
             lean_calls::lean::doc_string::extension::DOC_STRING_EXT
                 .get()
                 .clone(),
@@ -820,20 +884,18 @@ fn add_deferred_check(
     c: DeferredCheck,
 ) -> lean_types::lean::environment::LeanEnvironment {
     use lean_types::init::prelude::NameApi as _;
-    use lean_types::lean::environment::{
-        EnvExtensionApi as _, PersistentEnvExtensionApi as _, WriteLog, WriteLogApi as _,
-    };
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     let ext = lean_calls::lean::doc_string::deferred_check::DEFERRED_CHECK_EXT
         .get()
         .clone();
     let mode = ext.to_env_extension().async_mode().clone();
-    lean_calls::lean::environment::add_entry(
+    slean_core::rt::compat::persistent_ext_add_entry(
         ext,
         env,
         c,
         &mode,
         lean_types::init::prelude::Name::anonymous(),
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }
 
@@ -856,7 +918,7 @@ pub fn add_verso_doc_string_core_term(
     }
     check_not_imported(t, &decl_name)?;
     term_modify_env(t, |env| {
-        let env = lean_calls::lean::env_extension::insert(
+        let env = slean_core::rt::compat::map_ext_insert(
             lean_calls::lean::doc_string::extension::VERSO_DOC_STRING_EXT
                 .get()
                 .clone(),
@@ -939,7 +1001,7 @@ pub fn remove_doc_string_core_term(
 ) -> R<()> {
     use lean_containers::tree_map::TreeMapExt as _;
     use lean_types::init::prelude::NameApi as _;
-    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _, WriteLog, WriteLogApi as _};
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     use slean_core::rt::CoreOps;
     let env = t.inner().inner().env();
     if lean_calls::lean::environment::get_module_idx_for_q(&env, &decl_name)
@@ -971,14 +1033,14 @@ pub fn remove_doc_string_core_term(
         let ext = lean_calls::lean::doc_string::extension::DOC_STRING_EXT
             .get()
             .clone();
-        lean_calls::lean::environment::persistent_env_extension_modify_state::<Obj, Obj, Obj>(
+        slean_core::rt::compat::persistent_ext_modify_state::<Obj, Obj, Obj>(
             lean_types::lean::environment::PersistentEnvExtension::from_obj(ext.into_obj()),
             env,
             f.into_obj(),
             &AsyncMode::main_only(),
             lean_types::init::prelude::Name::anonymous(),
             true,
-            WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     });
     Ok(())
@@ -1048,7 +1110,7 @@ pub fn add_inherited_doc_string_term(
     let is_private = |n: &Name| lean_calls::lean::private_name::is_private_name(n);
     let insert_inherit = |t: &mut TermM<'_>| {
         term_modify_env(t, |env| {
-            lean_calls::lean::env_extension::insert(
+            slean_core::rt::compat::map_ext_insert(
                 inherit_ext(),
                 env,
                 decl_name.clone(),
@@ -1069,7 +1131,7 @@ pub fn add_inherited_doc_string_term(
             Some(SumView::Inl { val: md }) => {
                 let md = md.clone();
                 term_modify_env(t, |env| {
-                    lean_calls::lean::env_extension::insert(
+                    slean_core::rt::compat::map_ext_insert(
                         lean_calls::lean::doc_string::extension::DOC_STRING_EXT
                             .get()
                             .clone(),
@@ -1083,7 +1145,7 @@ pub fn add_inherited_doc_string_term(
             Some(SumView::Inr { val: verso }) => {
                 let verso = verso.clone();
                 term_modify_env(t, |env| {
-                    lean_calls::lean::env_extension::insert(
+                    slean_core::rt::compat::map_ext_insert(
                         lean_calls::lean::doc_string::extension::VERSO_DOC_STRING_EXT
                             .get()
                             .clone(),

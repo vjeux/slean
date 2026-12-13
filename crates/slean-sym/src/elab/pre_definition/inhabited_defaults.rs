@@ -32,17 +32,30 @@ pub fn partial_fixpoint_eqn_info_default()
     use lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::{
         EqnInfo, EqnInfoApi as _,
     };
-    EqnInfo::mk(
-        Name::anonymous(),
-        List::nil(),
-        expr_default(),
-        expr_default(),
-        LArray::new(),
-        Name::anonymous(),
-        fixed_param_perms_default(),
-        LArray::new(),
-        lean_types::Option::none(),
-    )
+    slean_version::if_else_ge_4_36!({
+        EqnInfo::mk(
+            Name::anonymous(),
+            List::nil(),
+            expr_default(),
+            expr_default(),
+            LArray::new(),
+            Name::anonymous(),
+            fixed_param_perms_default(),
+            LArray::new(),
+            lean_types::Option::none(),
+        )
+    } else {
+        EqnInfo::mk(
+            Name::anonymous(),
+            List::nil(),
+            expr_default(),
+            expr_default(),
+            LArray::new(),
+            Name::anonymous(),
+            fixed_param_perms_default(),
+            LArray::new(),
+        )
+    })
 }
 
 /// `PartialFixpoint.instInhabitedEqnInfo`.

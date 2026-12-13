@@ -24,8 +24,6 @@ crate::name! {
     TRIPLE_INTRO = "Std.WP.Triple.intro",
     LE_OF_FORALL_LE = "Lean.Order.le_of_forall_le",
     LE_OF_IMP_TOP_LE = "Lean.Order.le_of_imp_top_le",
-    OF_PROP_LE = "Lean.Order.CompleteLattice.ofProp_le",
-    OF_PROP_MEET_LE = "Lean.Order.CompleteLattice.ofProp_meet_le",
     I_SUP_LE = "Lean.Order.iSup_le",
     TRUE_LE_OF_TOP_LE = "Lean.Order.true_le_of_top_le",
     TOP_LE_PROP = "Lean.Order.top_le_prop",
@@ -33,6 +31,19 @@ crate::name! {
     REL_REFL = "Lean.Order.PartialOrder.rel_refl",
     MEET_TOP_LE_OF_LE = "Lean.Order.meet_top_le_of_le",
     LE_FORALL = "Lean.Order.le_forall",
+}
+
+slean_version::if_ge_4_36! {
+    crate::name! {
+        OF_PROP_LE = "Lean.Order.CompleteLattice.ofProp_le",
+        OF_PROP_MEET_LE = "Lean.Order.CompleteLattice.ofProp_meet_le",
+    }
+}
+slean_version::if_lt_4_36! {
+    crate::name! {
+        OF_PROP_LE = "Lean.Order.ofProp_le",
+        OF_PROP_MEET_LE = "Lean.Order.ofProp_meet_le",
+    }
 }
 
 /// `mkBackwardRules`: the backward rules `solve` uses, built from their lemmas.

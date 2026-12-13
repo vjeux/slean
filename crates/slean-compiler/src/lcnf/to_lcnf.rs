@@ -2604,7 +2604,15 @@ pub fn visit_with_ptr_eq(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
         let args = LArray::from_vec(e.get_app_args());
         let ty = at(&args, 0);
         lift_meta(m, move |meta| {
-            lean_calls::lean::compiler::lcnf::with_ptr_eq::check_with_ptr_eq_type(meta, ty.clone())
+            let _ = (&meta, &ty);
+            slean_version::if_else_ge_4_36!({
+                lean_calls::lean::compiler::lcnf::with_ptr_eq::check_with_ptr_eq_type(
+                    meta,
+                    ty.clone(),
+                )
+            } else {
+                Ok(lean_obj::Obj::boxed(0))
+            })
         })?;
         let f = Expr::r#const(with_ptr_eq_unsafe(), us);
         crate::lcnf::to_lcnf::visit_core(m, slean_data::vocab::expr::mk_app_n(f, &args))

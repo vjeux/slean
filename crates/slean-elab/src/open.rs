@@ -336,7 +336,7 @@ fn get_linter_options<M: OpenDeclM>(m: &mut M) -> lean_types::lean::linter::init
     let opts = m.get_options();
     let ext = lean_calls::lean::linter::init::LINTER_SETS_EXT.get();
     let async_mode = ext.to_env_extension().async_mode().clone();
-    let state = lean_calls::lean::environment::get_state(
+    let state = slean_core::rt::compat::persistent_ext_get_state(
         lean_calls::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
             .get()
             .clone(),

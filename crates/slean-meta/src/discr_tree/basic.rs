@@ -87,9 +87,13 @@ fn key_beq(a: &Key, b: &Key) -> bool {
 
 /// `createNodes keys v i`: the chain of `keys[i:]` ending in the node holding `v`.
 fn create_nodes(keys: &LArray<Key>, v: &Obj, i: usize) -> Trie<Obj> {
-    let mut t = Trie::node(LArray::from_vec(vec![v.clone()]), LArray::new());
+    let mut t =
+        lean_types::compat::discr_trie_node(LArray::from_vec(vec![v.clone()]), LArray::new());
     for j in (i..keys.len()).rev() {
-        t = Trie::chain(keys.get(j).cloned().unwrap_or_else(|| unreachable!()), t);
+        t = lean_types::compat::discr_trie_chain(
+            keys.get(j).cloned().unwrap_or_else(|| unreachable!()),
+            t,
+        );
     }
     t
 }
@@ -201,8 +205,8 @@ fn take2(o: Obj) -> (Obj, Obj) {
 /// back), as compiled code reuses the matched constructor's memory (`reset`/`reuse`); a shared one
 /// is copied first (`make_mut`).
 fn insert_aux(beq: Beq<'_>, keys: &LArray<Key>, v: &Obj, i: usize, t: Trie<Obj>) -> Trie<Obj> {
-    use lean_types::lean::meta::discr_tree::types::TrieView;
-    let chain_key_matches = match t.view() {
+    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_node, discr_trie_view};
+    let chain_key_matches = match discr_trie_view(&t) {
         TrieView::Chain { key: k, .. } => Some(
             i < keys.len() && {
                 let ki = keys.get(i).unwrap_or_else(|| unreachable!());
@@ -229,9 +233,9 @@ fn insert_aux(beq: Beq<'_>, keys: &LArray<Key>, v: &Obj, i: usize, t: Trie<Obj>)
                 let ki = keys.get(i).cloned().unwrap_or_else(|| unreachable!());
                 let x = || Child::new(ki.clone(), create_nodes(keys, v, i + 1));
                 let arr = bin_insert_m(LArray::from_vec(vec![Child::new(k, c)]), &ki, |_| x(), x);
-                Trie::node(LArray::new(), arr)
+                discr_trie_node(LArray::new(), arr)
             } else {
-                Trie::node(
+                discr_trie_node(
                     LArray::from_vec(vec![v.clone()]),
                     LArray::from_vec(vec![Child::new(k, c)]),
                 )
@@ -462,18 +466,19 @@ pub mod exports {
 
     /// `instInhabitedTrie`: `⟨.node #[] #[]⟩` (a one-field class, so the object is the value).
     pub fn inst_inhabited_trie() -> lean_types::init::prelude::Inhabited<Trie<Obj>> {
-        use lean_types::lean::meta::discr_tree::types::TrieApi as _;
-        Value::from_obj(Trie::<Obj>::node(LArray::new(), LArray::new()).into_obj())
+        Value::from_obj(
+            lean_types::compat::discr_trie_node::<Obj>(LArray::new(), LArray::new()).into_obj(),
+        )
     }
     /// `Trie.format t` with the values' `ToFormat` dictionary (a one-field class: the
     /// function itself).
     fn trie_format(tofmt: &Obj, t: &Trie<Obj>) -> lean_types::init::data::format::basic::Format {
+        use lean_types::compat::{CompatTrieView as TrieView, discr_trie_view};
         use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi as _};
-        use lean_types::lean::meta::discr_tree::types::TrieView;
         let text = |s: &str| Format::text(lean_obj::LString::new(s));
         let group = |f: Format| Format::group(f, FlattenBehavior::AllOrNone);
         let paren = lean_calls::init::data::format::basic::paren;
-        match t.view() {
+        match discr_trie_view(t) {
             TrieView::Chain { key, child } => group(paren(Format::append(
                 Format::append(
                     Format::append(text("chain "), super::key_format(key)),

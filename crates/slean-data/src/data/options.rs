@@ -327,15 +327,14 @@ pub fn inst_monad_options_of_monad_lift(
     opts: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
 ) -> lean_types::lean::data::options::MonadOptions<lean_obj::Obj> {
     use lean_types::init::prelude::MonadLiftApi;
-    use lean_types::lean::data::options::{MonadOptions, MonadOptionsApi};
+    use lean_types::lean::data::options::MonadOptionsApi;
     let l = lean_obj::closure::Closure::cast_ref(lift.monad_lift());
-    MonadOptions::mk(
-        l.apply2(lean_obj::Obj::boxed(0), opts.get_options().clone()),
-        l.apply2(
-            lean_obj::Obj::boxed(0),
-            opts.get_options_unrestricted().clone(),
-        ),
-    )
+    let restricted = l.apply2(lean_obj::Obj::boxed(0), opts.get_options().clone());
+    let unrestricted = l.apply2(
+        lean_obj::Obj::boxed(0),
+        lean_types::compat::monad_options_get_unrestricted(&opts).clone(),
+    );
+    lean_types::compat::monad_options_mk(restricted, unrestricted)
 }
 
 lean_obj::import! {
@@ -449,10 +448,27 @@ pub mod to_string_inst {
     lean_obj::import! {
         pap fn lam_1_pap(f: Obj) -> Closure = "l_Lean_Options_instToString___lam__1" / 2;
         pap fn private_lam_0_pap() -> Closure = "l_Lean_Options_instToString___private__1___lam__0" / 3;
-        pap fn data_value_str_pap() -> Closure = "l_Lean_DataValue_str" / 1;
         pap fn name_to_string_pap() -> Closure = "l_Lean_Name_instToString___lam__0" / 1;
         pap fn to_string_prod_pap(a: Obj, b: Obj) -> Closure = "l_instToStringProd___redArg___lam__0" / 3;
         fn list_to_string(inst: Obj, xs: Obj) -> Obj = "l_List_toString___redArg";
+    }
+
+    fn data_value_str_pap() -> Closure {
+        slean_version::if_else_ge_4_36!({
+            {
+                lean_obj::import! {
+                    pap fn p() -> Closure = "l_Lean_DataValue_str" / 1;
+                }
+                p()
+            }
+        } else {
+            Closure::from_fn(1, |args| {
+                crate::data::kv_map::data_value_str(
+                    lean_types::lean::data::kv_map::DataValue::from_obj(args[0].clone()),
+                )
+                .into_obj()
+            })
+        })
     }
 
     static INST: LeanLazy<Obj> =

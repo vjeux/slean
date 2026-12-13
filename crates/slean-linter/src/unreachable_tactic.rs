@@ -139,7 +139,7 @@ pub fn run(m: &mut CommandM<'_>, inst: &Obj, stx: &Syntax) -> Result<(), Excepti
     let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION.get();
     let async_mode = ext.ext().to_env_extension().async_mode();
     let state: lean_types::lean::parser::extension::State =
-        lean_calls::lean::scoped_env_extension::get_state(
+        slean_core::rt::compat::scoped_ext_get_state(
             &lean_types::init::prelude::Inhabited::from_obj(inst.clone()),
             ext,
             env,

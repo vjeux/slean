@@ -163,7 +163,7 @@ pub fn mk_aux_lemma(
             &async_mode,
             Name::anonymous(),
             true,
-            lean_types::lean::environment::WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     });
     m.state().update(|ms| {

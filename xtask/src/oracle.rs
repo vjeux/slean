@@ -147,6 +147,9 @@ struct OracleArgs {
     /// ~/.cache/slean-oracle).
     #[arg(long)]
     work_dir: Option<PathBuf>,
+    /// Target Lean version (spec 036 FR5: e.g. `4.35.0` or `4.36.0`; default `4.36.0`).
+    #[arg(long)]
+    lean_version: Option<String>,
     /// The reference toolchain directory (default: elan's leanprover/lean4:v4.36.0).
     #[arg(long)]
     reference: Option<PathBuf>,
@@ -176,7 +179,10 @@ pub fn repo_root() -> PathBuf {
 /// Refuses a slean toolchain assembled under this repository's `target/` (by `cargo xtask
 /// slean`) whose lean-patches set is not the tree's (spec 031 FR16): its Lean would lack what
 /// the tree's Rust expects, and every affected test would fail for that reason alone.
-fn check_slean_toolchain(bin: &std::path::Path) -> Result<(), String> {
+fn check_slean_toolchain(
+    bin: &std::path::Path,
+    minor: slean_version::LeanMinor,
+) -> Result<(), String> {
     let Some(dir) = bin.parent().and_then(|b| b.parent()) else {
         return Ok(());
     };
@@ -185,7 +191,7 @@ fn check_slean_toolchain(bin: &std::path::Path) -> Result<(), String> {
     if !dir.starts_with(&target) || !dir.join("bin").join("lake").exists() {
         return Ok(());
     }
-    crate::lean_build::check_patch_record(&dir)?;
+    crate::lean_build::check_patch_record_for(&dir, minor)?;
     // spec 040 FR19: built by the last `cargo xtask slean`, which succeeded, from the tree's
     // sources.
     crate::util::check_build_stamp(&dir, &crate::util::source_key(&crate::util::repo_root())?)
@@ -337,6 +343,34 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if let Some(k) = &a.keep_outputs {
         std::fs::create_dir_all(k).map_err(|e| e.to_string())?;
     }
+    let minor = match a.lean_version.as_deref() {
+        Some(v) => slean_version::LeanMinor::parse(v)?,
+        None => slean_version::LeanMinor::V4_36,
+    };
+    if !minor.is_default() {
+        if a.corpus == "lean-tests" {
+            a.corpus = format!("lean-tests-{}", minor.minor_str());
+        } else if a.corpus == "lean-tests-smoke" {
+            a.corpus = format!("lean-tests-smoke-{}", minor.minor_str());
+        }
+        if a.reference.is_none() {
+            let home = std::env::var_os("HOME").unwrap_or_default();
+            let elan_tc = PathBuf::from(home).join(".elan/toolchains").join(format!(
+                "leanprover--lean4---v{}",
+                minor.default_version_str()
+            ));
+            a.reference = Some(elan_tc);
+            a.allow_other_reference = true;
+        }
+        if a.slean.is_none() && !a.reference_only {
+            let tc_lean = repo_root()
+                .join(format!("target/slean-toolchain-{}", minor.minor_str()))
+                .join("bin/lean");
+            if tc_lean.exists() {
+                a.slean = Some(tc_lean);
+            }
+        }
+    }
     let reference = Reference::locate(
         a.reference.as_deref(),
         a.allow_other_reference,
@@ -457,7 +491,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         Some(match a.slean.clone() {
             Some(p) => {
-                check_slean_toolchain(&p)?;
+                check_slean_toolchain(&p, minor)?;
                 p
             }
             None => build_slean()?,

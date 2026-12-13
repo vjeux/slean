@@ -973,8 +973,7 @@ use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_types::init::meta_types::NameGenerator;
 use lean_types::lean::core_m::{
-    Cache as CoreCache, Cold, Context as CoreContext, DeclNameGenerator, RecordedDeps,
-    State as CoreState,
+    Cache as CoreCache, Cold, Context as CoreContext, DeclNameGenerator, State as CoreState,
 };
 use lean_types::lean::environment::{AsyncConstantInfo, ModuleData};
 use lean_types::lean::meta::lazy_discr_tree::{
@@ -1037,15 +1036,23 @@ fn core_state(env: Environment, cache: CoreCache, ngen: NameGenerator) -> CoreSt
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
         )
     });
-    static RECORDED_DEPS: lean_obj::LeanLazy<RecordedDeps> = lean_obj::LeanLazy::new(|| {
-        RecordedDeps::mk(
-            LArray::new(),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
-            LArray::new(),
-            Nat::small(0),
-            Nat::small(0),
-            Nat::small(0),
-        )
+    let recorded_deps: Obj = slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
+            static RECORDED_DEPS: lean_obj::LeanLazy<RecordedDeps> = lean_obj::LeanLazy::new(|| {
+                RecordedDeps::mk(
+                    LArray::new(),
+                    lean_calls::lean::data::options::EMPTY.get().clone(),
+                    LArray::new(),
+                    Nat::small(0),
+                    Nat::small(0),
+                    Nat::small(0),
+                )
+            });
+            RECORDED_DEPS.get().clone().into_obj()
+        }
+    } else {
+        Obj::boxed(0)
     });
     static INFO_STATE: lean_obj::LeanLazy<InfoState> = lean_obj::LeanLazy::new(|| {
         InfoState::mk(
@@ -1055,14 +1062,14 @@ fn core_state(env: Environment, cache: CoreCache, ngen: NameGenerator) -> CoreSt
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
         )
     });
-    CoreState::mk(
+    lean_types::compat::core_state_mk(
         env,
         NEXT_MACRO_SCOPE.get().clone(),
         ngen,
         AUX_DECL_NGEN.get().clone(),
         TRACE_STATE.get().clone(),
         cache,
-        RECORDED_DEPS.get().clone(),
+        recorded_deps,
         lean_calls::lean::message::EMPTY.get().clone(),
         INFO_STATE.get().clone(),
         LArray::new(),
@@ -1227,11 +1234,7 @@ fn create_imported_environment_seq_go(
     let mut tree = tree;
     for i in start..stop {
         // `env.header.moduleNames[start]!` and `moduleData[start]!`: in range for the imports.
-        let mname = header
-            .module_names()
-            .get(i)
-            .cloned()
-            .unwrap_or_else(Name::anonymous);
+        let mname = lean_types::compat::env_header_module_name(&header, i);
         let Some(mdata) = header.module_data().get(i).cloned() else {
             index_oob()
         };
@@ -1259,11 +1262,7 @@ fn create_imported_environment_seq_slices(
     let mut tree = pre_empty();
     let mut computed = Vec::new();
     for i in start..stop {
-        let mname = header
-            .module_names()
-            .get(i)
-            .cloned()
-            .unwrap_or_else(Name::anonymous);
+        let mname = lean_types::compat::env_header_module_name(&header, i);
         let Some(mdata) = header.module_data().get(i).cloned() else {
             index_oob()
         };
@@ -1497,7 +1496,7 @@ pub fn create_tree_ctx(ctx: &CoreContext) -> CoreContext {
         lean_types::Option::none(),
         slean_data::data::name_map::basic::name_hash_set_empty(),
     );
-    CoreContext::mk(
+    lean_types::compat::core_ctx_mk(
         cold,
         Nat::small(0),
         ctx.r#ref().clone(),

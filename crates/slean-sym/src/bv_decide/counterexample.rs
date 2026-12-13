@@ -284,7 +284,21 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
     let (f, args) = crate::expr_match::safe::spine(var);
     let head = match f.view() {
         ExprView::Const { decl_name, .. } => {
-            crate::arith::norm::name_str(decl_name).unwrap_or_default()
+            fn name_str(n: &Name) -> Option<String> {
+                match n.view() {
+                    lean_types::init::prelude::NameView::Anonymous => Some(String::new()),
+                    lean_types::init::prelude::NameView::Str { pre, str } => {
+                        let p = name_str(pre)?;
+                        if p.is_empty() {
+                            Some(str.as_str().to_owned())
+                        } else {
+                            Some(format!("{p}.{}", str.as_str()))
+                        }
+                    }
+                    _ => None,
+                }
+            }
+            name_str(decl_name).unwrap_or_default()
         }
         _ => String::new(),
     };
@@ -338,6 +352,7 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
             return Ok((args[0].clone(), int_to_expr("ISize", &to_int(&w, &n))));
         }
     }
+    slean_version::if_ge_4_36! {
     if let ExprView::App { r#fn, arg } = var.view()
         && let ExprView::Const { decl_name, us } = r#fn.view()
     {
@@ -372,6 +387,8 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
             return Ok((arg.clone(), Expr::r#const(ctor, us.clone())));
         }
     }
+    }
+    let _ = m;
     Ok((var.clone(), bitvec_to_expr(&w, &n)))
 }
 
@@ -389,9 +406,11 @@ fn diagnose(m: &mut MetaM<'_>, cex: &CounterExample) -> Res<Diagnosis> {
         unused_relevant_hypotheses: HashSet::<Expr>::empty().into_obj(),
         derived_equations: Vec::new(),
     };
-    for fa in cex.function_atoms().iter() {
-        d.function_symbol_set = d.function_symbol_set.insert(fa.clone());
-        d.function_symbols.push(fa.clone());
+    slean_version::if_ge_4_36! {
+        for fa in cex.function_atoms().iter() {
+            d.function_symbol_set = d.function_symbol_set.insert(fa.clone());
+            d.function_symbols.push(fa.clone());
+        }
     }
     for eq in cex.equations().iter() {
         let (var, value) = transform_equation(m, eq.fst(), eq.snd())?;

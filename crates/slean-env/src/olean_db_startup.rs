@@ -87,7 +87,7 @@ pub fn init_fn_error_explanation_ext() -> Result<Obj, IoError> {
     use lean_types::lean::env_extension::{
         SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
     };
-    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         lean_name("errorExplanationExt"),
         error_explanation_ext_add_entry_pap().into_obj(),
         error_explanation_ext_add_imported_pap().into_obj(),
@@ -177,7 +177,7 @@ fn simple_descr(
     use lean_types::lean::env_extension::{
         SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
     };
-    SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         name,
         add_entry.into_obj(),
         add_imported.into_obj(),
@@ -422,7 +422,7 @@ pub fn init_fn_namespaces_ext() -> Result<Obj, IoError> {
         ),
         LString::new("namespacesExt"),
     );
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         name,
         namespaces_ext_mk_initial_pap(NamespaceState::empty().into_obj()).into_obj(),
         namespaces_ext_add_imported_pap(Obj::boxed(0), Obj::boxed(1)).into_obj(),
@@ -541,7 +541,7 @@ pub fn init_fn_class_extension() -> Result<Obj, IoError> {
     use lean_types::lean::env_extension::{
         SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
     };
-    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         lean_name("classExtension"),
         class_state_add_entry_pap().into_obj(),
         class_extension_add_imported_pap().into_obj(),
@@ -705,6 +705,30 @@ pub fn class_attr_erase(
 /// (`ref := decl_name%`).
 pub fn init_fn_univ_out_params_attr() -> Result<(), IoError> {
     let attr = UNIV_OUT_PARAMS_ATTR.get().clone();
+    let add_closure = slean_version::if_else_ge_4_36!({
+        univ_out_params_add_pap(Obj::boxed(0), Obj::boxed(0), attr.clone().into_obj())
+    } else {
+        lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+            vec![attr.clone().into_obj()],
+            3,
+            |m, caps, args| {
+                let mut args = args.into_iter();
+                let decl = args.next().expect("decl");
+                let stx = args.next().expect("stx");
+                let kind = args.next().expect("kind").unbox().unwrap_or(0) as u8;
+                univ_out_params_add(
+                    m,
+                    Obj::boxed(0),
+                    Obj::boxed(0),
+                    caps[0].clone(),
+                    decl,
+                    &stx,
+                    kind,
+                )
+                .map_err(lean_obj::Value::into_obj)
+            },
+        )
+    });
     register_attribute(
         slean_core::rt::names::hygienic_private_name(
             &["Lean", "Class"],
@@ -714,7 +738,7 @@ pub fn init_fn_univ_out_params_attr() -> Result<(), IoError> {
         ),
         attr.clone(),
         "universe output parameters for a type class",
-        univ_out_params_add_pap(Obj::boxed(0), Obj::boxed(0), attr.clone().into_obj()),
+        add_closure,
         class_attr_erase_pap(attr.into_obj()),
     )
 }
@@ -734,9 +758,7 @@ pub fn univ_out_params_add(
 ) -> CoreRes {
     use lean_calls::init::prelude::{get_arg, get_args, get_id, name_beq};
     use lean_types::lean::class::{ClassEntry, ClassEntryApi as _};
-    use lean_types::lean::environment::{
-        EnvExtensionApi as _, PersistentEnvExtensionApi as _, WriteLogApi as _,
-    };
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     use slean_core::rt::core_m::CoreOps as _;
     if kind != 0 {
@@ -809,7 +831,7 @@ pub fn univ_out_params_add(
             entry.into_obj(),
             &mode,
             Name::from_obj(async_decl),
-            lean_types::lean::environment::WriteLog::decl(decl),
+            lean_types::compat::write_log_decl(decl),
         )
     });
     Ok(Obj::boxed(0))

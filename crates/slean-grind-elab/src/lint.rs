@@ -89,8 +89,11 @@ pub(crate) fn ext_get_state(o: &Obj, env: LeanEnvironment) -> NameSet {
         )
         .into_obj(),
     );
-    let st =
-        lean_calls::lean::environment::get_state(inst, &e, env, &mode, Name::anonymous(), false);
+    let st = slean_version::if_else_ge_4_36!({
+        lean_calls::lean::environment::get_state(inst, &e, env, &mode, Name::anonymous(), false)
+    } else {
+        lean_calls::lean::environment::get_state(inst, &e, env, &mode, Name::anonymous()) // lean-calls: spec 036 FR4 (v4.35 5-arg arity)
+    });
     st.snd().clone()
 }
 
@@ -104,15 +107,21 @@ pub(crate) fn ext_add_entry_pub(o: &Obj, env: LeanEnvironment, n: Name) -> LeanE
     use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     let e = ext(o);
     let mode = e.to_env_extension().async_mode().clone();
-    use lean_types::lean::environment::WriteLogApi;
-    lean_calls::lean::environment::add_entry(
-        e,
-        env,
-        n,
-        &mode,
-        Name::anonymous(),
-        lean_types::lean::environment::WriteLog::missing(),
-    )
+    slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::environment::WriteLogApi;
+            lean_calls::lean::environment::add_entry(
+                e,
+                env,
+                n,
+                &mode,
+                Name::anonymous(),
+                lean_types::lean::environment::WriteLog::missing(),
+            )
+        }
+    } else {
+        lean_calls::lean::environment::add_entry(e, env, n, &mode, Name::anonymous()) // lean-calls: spec 036 FR4 (v4.35 5-arg arity)
+    })
 }
 
 pub(crate) fn name_set_contains(s: &NameSet, n: &Name) -> bool {
@@ -629,15 +638,11 @@ pub fn get_theorems(
             else {
                 continue;
             };
-            let mod_names = slean_env::environment::header(&env).module_names().clone();
-            let mod_name = match mod_idx
+            let header = slean_env::environment::header(&env);
+            let mod_name = mod_idx
                 .to_small()
-                .and_then(|i| mod_names.iter().nth(i).cloned())
-            {
-                Some(n) => n,
-                // `env.header.moduleNames[modIdx]!` out of range: the default name.
-                None => Name::anonymous(),
-            };
+                .map(|i| lean_types::compat::env_header_module_name(&header, i))
+                .unwrap_or_else(Name::anonymous);
             if prefixes
                 .iter()
                 .any(|pre| slean_data::data::name::is_prefix_of(pre, &mod_name))

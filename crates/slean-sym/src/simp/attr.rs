@@ -6,13 +6,11 @@
 //! lean-types handles, calling compiled Lean through lean-calls; its C entries are generated
 //! (`ports.txt`, `gen/exports.rs`).
 
-use crate::simp::theorems::{get_simp_theorem_names, mk_theorem_from_decl};
+use crate::simp::theorems::{get_simp_theorem_names_parts, mk_theorem_from_decl};
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::meta::sym::simp::theorems::{
-    DeclTheoremNamesApi, Theorem, TheoremApi, Theorems,
-};
+use lean_types::lean::meta::sym::simp::theorems::{Theorem, Theorems};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
@@ -48,18 +46,26 @@ pub fn add_sym_simp_decl(
     attr_kind: u8,
     validate: &lean_obj::closure::Closure,
 ) -> Res<()> {
-    let names = get_simp_theorem_names(m, decl_name)?;
-    for name in names.thms().iter() {
+    let (names, unfold_q) = get_simp_theorem_names_parts(m, decl_name)?;
+    for name in &names {
         validate
             .call(m, vec![name.clone().into_obj()])
             .map_err(Exception::from_obj)?;
         add_sym_simp_theorem(m, ext, name, attr_kind)?;
     }
-    if let Some(unfold) = names.unfold_q().get() {
+    if let Some(unfold) = unfold_q {
         validate
             .call(m, vec![unfold.clone().into_obj()])
             .map_err(Exception::from_obj)?;
-        let thm = mk_theorem_from_decl(m, unfold)?.with_fallback(true);
+        let thm = mk_theorem_from_decl(m, &unfold)?;
+        let thm = slean_version::if_else_ge_4_36!({
+            {
+                use lean_types::lean::meta::sym::simp::theorems::TheoremApi;
+                thm.with_fallback(true)
+            }
+        } else {
+            thm
+        });
         add_theorem(m, ext, thm, attr_kind)?;
     }
     Ok(())

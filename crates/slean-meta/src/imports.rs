@@ -12,12 +12,14 @@ pub use lean_types::lean::data::l_option::LOption as LeanLOption;
 pub use lean_types::lean::elab::term::term_elab_m::TermSavedState;
 pub use lean_types::lean::meta::basic::{
     AbstractMVarsResult, Config as MetaConfig, ConfigWithKey, Context as MetaContext,
-    SavedState as MetaSavedState, SynthInstanceCacheEntry, SynthInstanceCacheKey,
+    SavedState as MetaSavedState, SynthInstanceCacheKey,
 };
+slean_version::if_ge_4_36! {
+    pub use lean_types::lean::meta::basic::SynthInstanceCacheEntry;
+    pub use lean_types::lean::meta::synth_instance::SynthNormContext;
+}
 pub use lean_types::lean::meta::instances::InstanceEntry;
-pub use lean_types::lean::meta::synth_instance::{
-    PreprocessKind, PreprocessResult, SynthNormContext,
-};
+pub use lean_types::lean::meta::synth_instance::{PreprocessKind, PreprocessResult};
 
 pub type MetaResult<T> = Result<T, Exception>;
 
@@ -505,7 +507,14 @@ pub fn canon_instances_option() -> (Name, bool) {
 
 /// `debug.synthInstance.checkCacheHits`'s name and default.
 pub fn check_cache_hits_option() -> (Name, bool) {
-    core_lean::bool_option(lc::meta::synth_instance::CHECK_CACHE_HITS.get())
+    slean_version::if_else_ge_4_36!({
+        core_lean::bool_option(lc::meta::synth_instance::CHECK_CACHE_HITS.get())
+    } else {
+        (
+            slean_core::rt::names::name(&["debug", "synthInstance", "checkCacheHits"]),
+            false,
+        )
+    })
 }
 
 /// `Lean.useDiagnosticMsg`.

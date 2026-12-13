@@ -95,7 +95,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         ctx.cancel_tk_q().clone(),
         Value::from_obj(inherited),
     );
-    let core_ctx = lean_types::lean::core_m::Context::mk(
+    let core_ctx = lean_types::compat::core_ctx_mk(
         cold,
         ctx.curr_rec_depth().clone(),
         ctx.r#ref().clone(),
@@ -110,13 +110,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         info.lazy_assignment().clone(),
         lean_calls::lean::data::persistent_array::empty(),
     );
-    let core_state = lean_types::lean::core_m::State::mk(
-        env,
-        s.next_macro_scope().clone(),
-        s.ngen().clone(),
-        s.aux_decl_n_gen().clone(),
-        s.trace_state().clone(),
-        lean_types::lean::core_m::Cache::mk(phm_empty(), phm_empty()),
+    let recorded_deps: Obj = slean_version::if_else_ge_4_36!({
         lean_types::lean::core_m::RecordedDeps::mk(
             LArray::new(),
             lean_calls::lean::data::options::EMPTY.get().clone(),
@@ -124,7 +118,19 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
             Nat::small(0),
             Nat::small(0),
             Nat::small(0),
-        ),
+        )
+        .into_obj()
+    } else {
+        Obj::boxed(0)
+    });
+    let core_state = lean_types::compat::core_state_mk(
+        env,
+        s.next_macro_scope().clone(),
+        s.ngen().clone(),
+        s.aux_decl_n_gen().clone(),
+        s.trace_state().clone(),
+        lean_types::lean::core_m::Cache::mk(phm_empty(), phm_empty()),
+        recorded_deps,
         lean_calls::lean::message::EMPTY.get().clone(),
         core_info,
         s.snapshot_tasks().clone(),

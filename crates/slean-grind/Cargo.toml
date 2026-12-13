@@ -12,6 +12,7 @@ repository.workspace = true
 slean-grammar = { path = "../slean-grammar" }
 slean-parser = { path = "../slean-parser" }
 slean-pp = { path = "../slean-pp" }
+slean-version = { path = "../slean-version" }
 lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
 lean-glue = { path = "../lean-glue" }

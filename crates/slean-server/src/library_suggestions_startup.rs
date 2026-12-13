@@ -75,7 +75,7 @@ fn register_simple(
         SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
     };
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         ext_name,
         add_entry.into_obj(),
         add_imported.into_obj(),
@@ -275,8 +275,7 @@ fn add_entry(
     decl_name: &Name,
 ) -> lean_types::lean::environment::LeanEnvironment {
     use lean_types::lean::environment::{
-        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
-        WriteLogApi as _,
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
     };
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
     let mode = ext.to_env_extension().async_mode().clone();
@@ -286,7 +285,7 @@ fn add_entry(
         decl_name.clone().into_obj(),
         &mode,
         Name::anonymous(),
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }
 

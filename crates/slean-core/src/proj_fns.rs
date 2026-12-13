@@ -3,7 +3,7 @@
 //! wrappers and the derived `Repr` instances stay compiled (a closure over a port needs
 //! import!'s `pap` form).
 
-use lean_calls::lean::env_extension::{contains, find_q, insert};
+use lean_calls::lean::env_extension::find_q;
 use lean_calls::lean::environment::environment_find_q_;
 use lean_calls::lean::proj_fns::{
     AUX_PARENT_PROJ_INFO_EXT, INST_INHABITED_AUX_PARENT_PROJECTION_INFO_DEFAULT,
@@ -38,7 +38,7 @@ pub fn add_projection_fn_info(
     from_class: bool,
 ) -> LeanEnvironment {
     let info = ProjectionFunctionInfo::mk(ctor_name, num_params, i, from_class);
-    insert(
+    crate::rt::compat::map_ext_insert(
         PROJECTION_FN_INFO_EXT.get().clone(),
         env,
         proj_name,
@@ -72,7 +72,7 @@ pub fn is_projection_fn(env: LeanEnvironment, decl_name: Name) -> bool {
     let default = INST_INHABITED_PROJECTION_FUNCTION_INFO_DEFAULT
         .get()
         .clone();
-    contains(
+    crate::rt::compat::map_ext_contains(
         Inhabited::mk(default),
         ext,
         env,
@@ -103,7 +103,7 @@ pub fn add_aux_parent_projection_info(
     from_class: bool,
 ) -> LeanEnvironment {
     let info = AuxParentProjectionInfo::mk(num_params, from_class);
-    insert(
+    crate::rt::compat::map_ext_insert(
         AUX_PARENT_PROJ_INFO_EXT.get().clone(),
         env,
         proj_name,

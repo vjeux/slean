@@ -3,4 +3,6 @@
 
 pub mod basic;
 pub mod bitblast;
-pub mod cegar;
+slean_version::if_ge_4_36! {
+    pub mod cegar;
+}

@@ -58,7 +58,7 @@ pub fn init_fn_pass_manager_ext() -> Result<Obj, IoError> {
             .get()
             .clone(),
     );
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         PASS_MANAGER_EXT.get().clone(),
         mk_initial(initial.clone().into_obj()).into_obj(),
         add_imported_fn(List::<Obj>::nil().into_obj()).into_obj(),

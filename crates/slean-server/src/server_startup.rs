@@ -49,7 +49,7 @@ pub fn init_fn_module_registry() -> Result<Obj, IoError> {
     };
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
-    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         lean_obj::Shared::new(slean_data::data::options::private_name(
             "Lean.Widget.UserWidget",
             "Lean.Widget.moduleRegistry",
@@ -118,7 +118,7 @@ pub fn init_fn_panel_widgets_ext() -> Result<Obj, IoError> {
     use lean_types::lean::scoped_env_extension::{
         SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
     };
-    let descr = SimpleScopedEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         slean_data::data::options::private_name(
             "Lean.Widget.UserWidget",
             "Lean.Widget.panelWidgetsExt",
@@ -1233,9 +1233,7 @@ pub fn widget_module_add_body(
         slean_compiler_ir::compiler::init_attr::declare_builtin(m.inner_mut(), decl, value)?;
     } else {
         use lean_types::init::prelude::NameApi as _;
-        use lean_types::lean::environment::{
-            EnvExtensionApi as _, PersistentEnvExtensionApi as _, WriteLogApi as _,
-        };
+        use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
         let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(
             lean_calls::lean::widget::user_widget::MODULE_REGISTRY
                 .get()
@@ -1253,7 +1251,7 @@ pub fn widget_module_add_body(
             entry,
             &async_mode,
             lean_types::init::prelude::Name::anonymous(),
-            lean_types::lean::environment::WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         );
         slean_meta::imports::meta_modify_env(m, |_| env);
     }

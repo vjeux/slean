@@ -832,32 +832,48 @@ pub fn bv_mk_set_width(s: &mut SymM<'_>, old: &Expr, new: &Expr, target: &Expr) 
     crate::sym_m::share(s, app(c(BITVEC_SETWIDTH.get()), &[old, new, target]))
 }
 
-/// `BitVec.mkBEq lhs rhs wExpr`: `BEq.beq` through the linear-order package's instance.
+/// `BitVec.mkBEq lhs rhs wExpr`: `BEq.beq` through the linear-order package's instance (>= v4.36)
+/// or `instBEqOfDecidableEq (instDecidableEqBitVec w)` (<= v4.35).
 pub fn bv_mk_beq(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr, w: &Expr) -> Res<Expr> {
-    with_cached_bin_op(
-        d,
-        w,
-        BITVEC_INSTLINEARORDERPACKAGE.get(),
-        lhs,
-        rhs,
-        |d, w| {
-            let ty = mk_bit_vec_ty(w);
-            let inst = Expr::app(c(BITVEC_INSTLINEARORDERPACKAGE.get()), w.clone());
-            let inst = app(
-                cl(
-                    STD_LINEARORDERPACKAGE_TOLINEARPREORDERPACKAGE.get(),
-                    &[l0()],
-                ),
-                &[&ty, &inst],
-            );
-            let inst = app(
-                cl(STD_LINEARPREORDERPACKAGE_TOPREORDERPACKAGE.get(), &[l0()]),
-                &[&ty, &inst],
-            );
-            let inst = app(cl(STD_PREORDERPACKAGE_TOBEQ.get(), &[l0()]), &[&ty, &inst]);
-            share(d, app(cl(BEQ_BEQ.get(), &[l0()]), &[&ty, &inst]))
-        },
-    )
+    slean_version::if_else_ge_4_36!({
+        with_cached_bin_op(
+            d,
+            w,
+            BITVEC_INSTLINEARORDERPACKAGE.get(),
+            lhs,
+            rhs,
+            |d, w| {
+                let ty = mk_bit_vec_ty(w);
+                let inst = Expr::app(c(BITVEC_INSTLINEARORDERPACKAGE.get()), w.clone());
+                let inst = app(
+                    cl(
+                        STD_LINEARORDERPACKAGE_TOLINEARPREORDERPACKAGE.get(),
+                        &[l0()],
+                    ),
+                    &[&ty, &inst],
+                );
+                let inst = app(
+                    cl(STD_LINEARPREORDERPACKAGE_TOPREORDERPACKAGE.get(), &[l0()]),
+                    &[&ty, &inst],
+                );
+                let inst = app(cl(STD_PREORDERPACKAGE_TOBEQ.get(), &[l0()]), &[&ty, &inst]);
+                share(d, app(cl(BEQ_BEQ.get(), &[l0()]), &[&ty, &inst]))
+            },
+        )
+    } else {
+        {
+            static INST_DEC_EQ_BV: lean_obj::LeanLazy<Name> =
+                lean_obj::LeanLazy::new(|| Name::str(Name::anonymous(), lean_obj::LString::new("instDecidableEqBitVec")));
+            static INST_BEQ_OF_DEC_EQ: lean_obj::LeanLazy<Name> =
+                lean_obj::LeanLazy::new(|| Name::str(Name::anonymous(), lean_obj::LString::new("instBEqOfDecidableEq")));
+            with_cached_bin_op(d, w, INST_DEC_EQ_BV.get(), lhs, rhs, |d, w| {
+                let ty = mk_bit_vec_ty(w);
+                let inst_dec = Expr::app(c(INST_DEC_EQ_BV.get()), w.clone());
+                let inst = app(cl(INST_BEQ_OF_DEC_EQ.get(), &[l0()]), &[&ty, &inst_dec]);
+                share(d, app(cl(BEQ_BEQ.get(), &[l0()]), &[&ty, &inst]))
+            })
+        }
+    })
 }
 
 /// `BitVec.mkExtractLsb' wExpr startExpr lenExpr target`.

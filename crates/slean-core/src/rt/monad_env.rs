@@ -82,11 +82,7 @@ pub fn mk_unknown_identifier_message_core(
             let header = le::header(env);
             let i = idx.to_u64().map_or(usize::MAX, |i| i as usize);
             // `env.header.moduleNames[idx]!`
-            let m = header
-                .module_names()
-                .get(i)
-                .cloned()
-                .unwrap_or_else(Name::anonymous);
+            let m = lean_types::compat::env_header_module_name(&header, i);
             let mod_msg = slean_data::vocab::message::message_of_name(m);
             if crate::private_name::is_private_name(hint) {
                 comp(

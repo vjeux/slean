@@ -290,11 +290,15 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                 mark_meta_like(m, ind_name, &decl_name);
                 if num_ctors == 1 {
                     set_inline_attribute(m, &decl_name, 2)?;
-                } else if !lean_calls::lean::compiler::lcnf::util::is_runtime_builtin_type(ind_name)
-                {
-                    let impl_name =
-                        mk_ctor_idx_impl(m, ind_name, ind_cval.level_params(), &decl_type)?;
-                    set_implemented_by(m, &decl_name, &impl_name)?;
+                } else {
+                    slean_version::if_ge_4_36! {
+                        if !lean_calls::lean::compiler::lcnf::util::is_runtime_builtin_type(ind_name)
+                        {
+                            let impl_name =
+                                mk_ctor_idx_impl(m, ind_name, ind_cval.level_params(), &decl_type)?;
+                            set_implemented_by(m, &decl_name, &impl_name)?;
+                        }
+                    }
                 }
                 compile_decl(m, decl)?;
                 enable_realizations_for_const(m, &decl_name)

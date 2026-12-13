@@ -1,0 +1,8 @@
+# Multi-version C-ABI trampolines for slean-grind-elab (spec 036 FR2, FR4).
+<=4.35 Lean.Elab.Tactic.Grind.mkEvalTactic' = compat_entries::mk_eval_tactic_prime
+<=4.35 Lean.Elab.Tactic.Grind.mkEvalTactic = compat_entries::mk_eval_tactic
+<=4.35 _private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.addDSimpArgs = compat_entries::add_d_simp_args
+<=4.35 Lean.Elab.Tactic.grind = compat_entries::grind
+<=4.35 Lean.Elab.Tactic.evalGrindCore = compat_entries::eval_grind_core
+<=4.35 _private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.addExtraTheorems = compat_entries::add_extra_theorems
+<=4.35 _private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.mkSimpDefaultMethods = compat_entries::mk_simp_default_methods

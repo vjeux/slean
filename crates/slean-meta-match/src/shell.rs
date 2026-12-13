@@ -593,7 +593,7 @@ fn get_nat_option(opt: &lean_types::lean::data::options::Option<Nat>, opts: &Opt
 
 /// `{ fileName, fileMap := default } : Core.Context`, its other fields their defaults.
 fn core_context(file_name: LString) -> lean_types::lean::core_m::Context {
-    use lean_types::lean::core_m::{Cold, ColdApi, Context, ContextApi};
+    use lean_types::lean::core_m::{Cold, ColdApi};
     let options = opts_api::empty();
     let max_heartbeats = slean_env::core_m::get_max_heartbeats(&options);
     let option_flags = slean_env::core_m::option_flags_of_options(&options);
@@ -615,7 +615,7 @@ fn core_context(file_name: LString) -> lean_types::lean::core_m::Context {
         none(),
         Value::from_obj(lean_containers::hash_map::raw::empty(8)),
     );
-    Context::mk(
+    lean_types::compat::core_ctx_mk(
         cold,
         Nat::small(0),
         lean_types::init::prelude::Syntax::missing(),
@@ -630,9 +630,7 @@ fn core_state(
     env: lean_types::lean::environment::LeanEnvironment,
 ) -> lean_types::lean::core_m::State {
     use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
-    use lean_types::lean::core_m::{
-        DeclNameGenerator, DeclNameGeneratorApi, RecordedDeps, RecordedDepsApi, State, StateApi,
-    };
+    use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi};
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi};
     use lean_types::lean::util::trace::{TraceState, TraceStateApi};
     let next_macro_scope = lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
@@ -645,14 +643,22 @@ fn core_state(
     let aux_decl_ngen =
         DeclNameGenerator::mk(Name::anonymous(), Nat::small(1), lean_types::List::nil());
     let trace_state = TraceState::mk(0, lean_calls::lean::data::persistent_array::empty());
-    let recorded_deps = RecordedDeps::mk(
-        LArray::new(),
-        opts_api::empty(),
-        LArray::new(),
-        Nat::small(0),
-        Nat::small(0),
-        Nat::small(0),
-    );
+    let recorded_deps: lean_obj::Obj = slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi};
+            RecordedDeps::mk(
+                LArray::new(),
+                opts_api::empty(),
+                LArray::new(),
+                Nat::small(0),
+                Nat::small(0),
+                Nat::small(0),
+            )
+            .into_obj()
+        }
+    } else {
+        lean_obj::Obj::boxed(0)
+    });
     let info_state = InfoState::mk(
         true,
         Value::from_obj(
@@ -671,7 +677,7 @@ fn core_state(
         ),
         lean_calls::lean::data::persistent_array::empty(),
     );
-    State::mk(
+    lean_types::compat::core_state_mk(
         env,
         next_macro_scope,
         ngen,
@@ -789,7 +795,9 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
     } else {
         lean_calls::init::system::io::read_bin_file(&file_path(file_name.clone()))?
     };
-    let contents = sh::from_utf8_lossy(&bytes);
+    let contents = lean_obj::LString::new(&String::from_utf8_lossy(
+        lean_obj::LByteArray::cast_ref(bytes.as_obj()).as_slice(),
+    ));
     if opts.only_deps() {
         lean_calls::lean::elab::import::print_imports(contents, some(file_name))?;
         return Ok(0);
@@ -971,8 +979,6 @@ mod sh {
     lean_obj::import! {
         /// `Std.Internal.UV.System.osGetPid`
         pub fn os_get_pid() -> core::result::Result<u64, lean_types::init::system::io_error::Error> = "lean_uv_os_getpid";
-        /// `String.fromUTF8Lossy`
-        pub fn from_utf8_lossy(b0: &lean_types::ByteArray) -> lean_obj::LString = "l_String_fromUTF8Lossy";
     /// `_private.Lean.Shell.0.Lean.Internal.isDebug`
     #[slot]
     pub fn is_debug(x0: lean_obj::Obj) -> bool = "lean_internal_is_debug";

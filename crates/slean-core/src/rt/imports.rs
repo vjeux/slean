@@ -164,9 +164,49 @@ pub fn is_trace_class_enabled(ctx: &CoreContext, cls: Name) -> bool {
     slean_data::util::trace::check_trace_option(cold.inherited_trace_options(), cold.options(), cls)
 }
 
-/// `Lean.OptionFlags.ofOptions opts`.
+/// `Lean.OptionFlags.ofOptions opts` (>= v4.36); in <= v4.35 computes the exact same 10-bit flag
+/// mask directly from `opts` so `whnf` / `isDefEq` / `CoreM` see identical semantics (spec 036 FR4).
 pub fn option_flags_of_options(opts: &Options) -> u16 {
-    lc::core_m::of_options(opts)
+    slean_version::if_else_ge_4_36!({
+        lc::core_m::of_options(opts)
+    } else {
+        {
+            let flag = |parts: &[&str], def: bool, mask: u16| -> u16 {
+                if super::options::get_bool(opts, &super::names::name(parts), def) {
+                    mask
+                } else {
+                    0
+                }
+            };
+            flag(&["backward", "isDefEq", "respectTransparency"], true, 0x001)
+                | flag(
+                    &["backward", "isDefEq", "respectTransparency", "types"],
+                    true,
+                    0x002,
+                )
+                | flag(
+                    &[
+                        "backward",
+                        "isDefEq",
+                        "respectTransparency",
+                        "instanceSearchTypes",
+                    ],
+                    true,
+                    0x004,
+                )
+                | flag(&["backward", "isDefEq", "implicitBump"], true, 0x008)
+                | flag(&["backward", "whnf", "reducibleClassField"], true, 0x010)
+                | flag(&["backward", "isDefEq", "lazyProjDelta"], true, 0x020)
+                | flag(&["backward", "isDefEq", "lazyWhnfCore"], true, 0x040)
+                | flag(&["smartUnfolding"], true, 0x080)
+                | flag(
+                    &["backward", "isDefEq", "throwOnStuckAfterApp"],
+                    false,
+                    0x100,
+                )
+                | flag(&["diagnostics"], false, 0x200)
+        }
+    })
 }
 
 /// `Lean.Kernel.isDiagnosticsEnabled env`.
@@ -285,7 +325,12 @@ pub fn message_data_of_format(f: Format) -> MessageData {
     slean_data::vocab::message::message_of_format(f)
 }
 
-/// `Lean.Environment.setRecordingDeps env recording`.
+/// `Lean.Environment.setRecordingDeps env recording` (no-op in <= v4.35; spec 036 FR4).
 pub fn environment_set_recording_deps(env: Environment, recording: bool) -> Environment {
-    lc::environment::set_recording_deps(env, recording)
+    let _ = recording;
+    slean_version::if_else_ge_4_36!({
+        lc::environment::set_recording_deps(env, recording)
+    } else {
+        env
+    })
 }

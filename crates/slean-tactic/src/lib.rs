@@ -6,10 +6,13 @@
 #![forbid(unsafe_code)]
 
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/derived/mod.rs"]
 pub mod derived;
+slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-tactic.rs";);
 
 pub mod calls;
+pub mod compat_entries;
 pub mod doc_startup;
 pub mod elab;
 pub mod expr_util;
@@ -132,13 +135,17 @@ pub fn init_ports() {
 }
 
 pub mod deriving_startup;
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
+slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-tactic.rs";);
 pub mod options_startup;
 pub mod simp_attr_startup;
 pub mod tactic_util_startup;
 pub mod trace_startup;
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/constants.rs"]
 pub mod gen_constants;
+slean_version::abi_non_default_leaf_mod!(pub mod gen_constants = "constants/slean-tactic.rs";);
 pub mod pfix_monotone_startup;

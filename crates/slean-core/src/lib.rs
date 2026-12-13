@@ -20,8 +20,10 @@ pub mod selftest;
 pub mod rt;
 
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/derived/mod.rs"]
 pub mod derived;
+slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-core.rs";);
 
 pub mod aux_recursor;
 pub mod head_index;
@@ -33,8 +35,10 @@ pub mod runtime;
 pub mod startup;
 pub mod to_level;
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
+slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-core.rs";);
 
 /// Every port's exported symbols, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {

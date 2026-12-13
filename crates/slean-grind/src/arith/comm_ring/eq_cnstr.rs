@@ -33,6 +33,10 @@ use super::types::{
     modify_comm_ring_state, non_comm_ring_m_run, non_comm_semiring_m_run, poly_derivation_p,
     ring_m_run, semiring_m_run, with_check_coeff_dvd,
 };
+use crate::arith::comm_ring::ring_m::get_one;
+use crate::arith::comm_ring::types::{
+    CompatRingState as RingState, CompatSemiringState as SemiringState,
+};
 use crate::arith::util::gcd_ext;
 use crate::check_result::join;
 use crate::handles::{Res, core, meta, panic_m, report_issue, sym, trace, trace_goal};
@@ -54,7 +58,7 @@ use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-    DiseqCnstr, EqCnstr, EqCnstrProof, PolyDerivation, RingState, SemiringState,
+    DiseqCnstr, EqCnstr, EqCnstrProof, PolyDerivation,
 };
 use lean_types::lean::meta::tactic::grind::check_result::CheckResult;
 use lean_types::monad::{GoalM, NonCommRingM, NonCommSemiringM, RingM, SemiringM};
@@ -269,7 +273,8 @@ fn to_ring_expr_q(g: &mut GoalM<'_>, ring: &RingState, e: &Expr) -> Res<Option<R
 
 /// `toRingExpr? e` at `RingM`.
 fn ring_to_ring_expr_q(m: &mut RingM<'_>, e: &Expr) -> Res<Option<RingExpr>> {
-    let ring = get_comm_ring_state(m)?.to_ring_state().clone();
+    let ring =
+        crate::arith::comm_ring::types::comm_ring_state_to_ring(&get_comm_ring_state(m)?).clone();
     to_ring_expr_q(goal(m), &ring, e)
 }
 
@@ -583,11 +588,11 @@ pub fn add_to_queue(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
     if check_max_degree(goal(m), c.p())? {
         return Ok(());
     }
-    // In place: the queue (field 4) taken out of the ring state, not cloned.
+    // In place: the queue (field 4 in >= v4.36 CommRingState, field 11 in <= v4.35 CommRing).
     modify_comm_ring_state(m, move |s| {
         slean_core::rt::fields::modify_field(
             s,
-            4,
+            slean_version::if_else_ge_4_36!({ 4 } else { 11 }),
             |s| lean_obj::Value::as_obj(s.queue()),
             |q| {
                 let q = <lean_types::lean_std::data::tree_set::basic::TreeSet<EqCnstr> as lean_obj::Value>::from_obj(q);
@@ -681,6 +686,7 @@ pub fn to_monic(m: &mut RingM<'_>, c: EqCnstr) -> Res<EqCnstr> {
             return Ok(c.with_p(poly).with_h(h));
         }
     }
+    slean_version::if_ge_4_36! {
     if no_zero_divisors(m)? {
         let g = Int::of_nat(&cs::gcd_coeffs(c.p()));
         if g != int(1) {
@@ -689,6 +695,7 @@ pub fn to_monic(m: &mut RingM<'_>, c: EqCnstr) -> Res<EqCnstr> {
             let h = EqCnstrProof::div(g, c.clone());
             return Ok(c.with_p(poly).with_h(h));
         }
+    }
     }
     if k < zero() {
         let poly = cs::mul_const(&int(-1), c.p().clone());
@@ -904,11 +911,21 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
                 m!(mk_eq(meta(s.inner_mut()), a.clone(), b.clone())?)
             );
             let st = get_semiring_state(s)?;
-            let Some(sa) = to_semiring_expr_q(s.inner_mut(), &st, &a)? else {
+            let Some(sa) = to_semiring_expr_q(
+                s.inner_mut(),
+                crate::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
+                &a,
+            )?
+            else {
                 return Ok(());
             };
             let st = get_semiring_state(s)?;
-            let Some(sb) = to_semiring_expr_q(s.inner_mut(), &st, &b)? else {
+            let Some(sb) = to_semiring_expr_q(
+                s.inner_mut(),
+                crate::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
+                &b,
+            )?
+            else {
                 return Ok(());
             };
             let ga = crate::goal_types::get_generation(s.inner_mut(), &a)?;
@@ -1085,11 +1102,21 @@ pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) 
             m!(mk_not_eq(s.inner_mut(), &a, &b)?)
         );
         let st = get_semiring_state(s)?;
-        let Some(sa) = to_semiring_expr_q(s.inner_mut(), &st, &a)? else {
+        let Some(sa) = to_semiring_expr_q(
+            s.inner_mut(),
+            crate::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
+            &a,
+        )?
+        else {
             return Ok(());
         };
         let st = get_semiring_state(s)?;
-        let Some(sb) = to_semiring_expr_q(s.inner_mut(), &st, &b)? else {
+        let Some(sb) = to_semiring_expr_q(
+            s.inner_mut(),
+            crate::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
+            &b,
+        )?
+        else {
             return Ok(());
         };
         let ga = crate::goal_types::get_generation(s.inner_mut(), &a)?;
@@ -1126,11 +1153,21 @@ pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) 
         })
     } else {
         let st = get_semiring_state(s)?;
-        let Some(sa) = to_semiring_expr_q(s.inner_mut(), &st, &a)? else {
+        let Some(sa) = to_semiring_expr_q(
+            s.inner_mut(),
+            crate::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
+            &a,
+        )?
+        else {
             return Ok(());
         };
         let st = get_semiring_state(s)?;
-        let Some(sb) = to_semiring_expr_q(s.inner_mut(), &st, &b)? else {
+        let Some(sb) = to_semiring_expr_q(
+            s.inner_mut(),
+            crate::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
+            &b,
+        )?
+        else {
             return Ok(());
         };
         if poly_beq(&cs::to_poly(sa.clone()), &cs::to_poly(sb.clone())) {
@@ -1280,8 +1317,10 @@ pub fn propagate_eqs(m: &mut RingM<'_>) -> Res<bool> {
 /// The `go` loop of `propagateEqs`: variables first, then the reified terms; it stops at the
 /// step limit.
 fn propagate_eqs_go(m: &mut RingM<'_>, st: &mut PropState) -> Res<()> {
-    let vars =
-        PersistentArray::<Expr>::cast_ref(get_comm_ring_state(m)?.to_ring_state().vars()).clone();
+    let vars = PersistentArray::<Expr>::cast_ref(
+        crate::arith::comm_ring::types::comm_ring_state_vars(&get_comm_ring_state(m)?),
+    )
+    .clone();
     for i in 0..PersistentArrayExt::size(&vars) {
         let Some(a) = vars.get(i).cloned() else {
             break;

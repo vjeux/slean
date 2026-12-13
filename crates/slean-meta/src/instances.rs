@@ -499,7 +499,7 @@ pub fn instances_state(env: &lean_types::lean::environment::LeanEnvironment) -> 
         use lean_types::lean::environment::EnvExtensionApi as _;
         ext.ext().to_env_extension().async_mode().clone()
     };
-    lc::scoped_env_extension::get_state(
+    slean_core::rt::compat::scoped_ext_get_state(
         lc::meta::instances::INST_INHABITED_INSTANCES.get(),
         ext,
         env.clone(),
@@ -663,10 +663,7 @@ pub fn add_default_instance(m: &mut MetaM<'_>, decl_name: &Name, prio: Nat) -> M
             lean_obj::Value::into_obj(entry),
             &am,
             Name::anonymous(),
-            {
-                use lean_types::lean::environment::WriteLogApi;
-                lean_types::lean::environment::WriteLog::missing()
-            },
+            lean_types::compat::write_log_missing(),
         );
         crate::imports::meta_modify_env(m, |_| env);
         Ok(())

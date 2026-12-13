@@ -439,13 +439,13 @@ pub(crate) fn with_options<T>(
 ) -> T {
     use lean_types::lean::core_m::ContextApi as CoreContextApi;
     use slean_core::rt::CoreOps;
-    let recording = m.inner().inner().ctx().is_recording_deps();
+    let recording = lean_types::compat::core_ctx_is_recording_deps(m.inner().inner().ctx());
     let f: Box<
         dyn FnOnce(
             lean_types::lean::data::options::Options,
         ) -> lean_types::lean::data::options::Options,
     > = if recording {
-        Box::new(lean_calls::lean::core_m::report_violation)
+        Box::new(slean_core::rt::compat::report_violation)
     } else {
         Box::new(f)
     };
@@ -473,24 +473,41 @@ pub(crate) fn without_sorry_warning<T>(
 /// `{}`: the empty metavariable context (Lean/MetavarContext.lean, every field at its default).
 pub(crate) fn empty_mctx() -> lean_types::lean::metavar_context::MetavarContext {
     use lean_containers::phash_map::PersistentHashMapExt;
-    use lean_types::lean::metavar_context::{
-        MetavarContext, MetavarContextApi, SynthNormMemoSlot, SynthNormMemoSlotApi,
-    };
+    use lean_types::lean::metavar_context::{MetavarContext, MetavarContextApi};
     let zero = || lean_obj::Nat::from_u64(0);
-    MetavarContext::mk(
-        zero(),
-        zero(),
-        zero(),
-        zero(),
-        PersistentHashMapExt::empty(),
-        PersistentHashMapExt::empty(),
-        PersistentHashMapExt::empty(),
-        PersistentHashMapExt::empty(),
-        PersistentHashMapExt::empty(),
-        PersistentHashMapExt::empty(),
-        PersistentHashMapExt::empty(),
-        SynthNormMemoSlot::mk(lean_types::Option::none()),
-    )
+    slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::metavar_context::{SynthNormMemoSlot, SynthNormMemoSlotApi};
+            MetavarContext::mk(
+                zero(),
+                zero(),
+                zero(),
+                zero(),
+                PersistentHashMapExt::empty(),
+                PersistentHashMapExt::empty(),
+                PersistentHashMapExt::empty(),
+                PersistentHashMapExt::empty(),
+                PersistentHashMapExt::empty(),
+                PersistentHashMapExt::empty(),
+                PersistentHashMapExt::empty(),
+                SynthNormMemoSlot::mk(lean_types::Option::none()),
+            )
+        }
+    } else {
+        MetavarContext::mk(
+            zero(),
+            zero(),
+            zero(),
+            zero(),
+            PersistentHashMapExt::empty(),
+            PersistentHashMapExt::empty(),
+            PersistentHashMapExt::empty(),
+            PersistentHashMapExt::empty(),
+            PersistentHashMapExt::empty(),
+            PersistentHashMapExt::empty(),
+            PersistentHashMapExt::empty(),
+        )
+    })
 }
 
 /// `throwError msg` in `CommandElabM`: `throw (.error (← getRef) (← addMessageContext msg))`, its

@@ -23,6 +23,8 @@ use std::time::Duration;
 pub const URL: &str = "https://github.com/leanprover/lean4";
 /// Tag `v4.36.0`.
 pub const REV: &str = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
+/// Tag `v4.35.0` (spec 036 FR5 Layer 3 Milestone 1).
+pub const REV_4_35: &str = "eb6cafb7290e8bd5f2937522d8d804f58f02bafc";
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(1800);
 
@@ -57,6 +59,12 @@ const DIRS: &[&str] = &["doc/examples/compiler"];
 
 pub struct LeanTests;
 
+/// Lean v4.35.0's upstream test suite (spec 036 FR5 Layer 3 Milestone 1).
+pub struct LeanTestsV4_35;
+
+/// Every 15th test of Lean v4.35.0's upstream test suite.
+pub struct LeanTestsSmokeV4_35;
+
 /// A quick subset of [`LeanTests`] for porters: every 15th test in id order (about 300, from
 /// every directory), so that a check of a batch of ports takes minutes; the full suite stays the
 /// landing bar.
@@ -64,6 +72,32 @@ pub struct LeanTestsSmoke;
 
 /// Every `SMOKE_STRIDE`-th test is in the smoke subset.
 pub const SMOKE_STRIDE: usize = 15;
+
+fn prepare_smoke(base: &dyn Corpus, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
+    // The stride applies to the whole suite, before the user's filters.
+    let all = Options {
+        filter: vec![],
+        exclude: vec![],
+        ..opts.clone()
+    };
+    let mut p = base.prepare(ctx, &all)?;
+    p.items.sort_by(|a, b| a.id.cmp(&b.id));
+    let total = p.items.len();
+    p.items = p
+        .items
+        .into_iter()
+        .enumerate()
+        .filter(|(i, _)| i % SMOKE_STRIDE == 0)
+        .map(|(_, it)| it)
+        .filter(|it| opts.selects(&it.id))
+        .collect();
+    p.notes.push(format!(
+        "smoke subset: every {SMOKE_STRIDE}th of the suite's {total} tests ({} here); `{}` is the full suite",
+        p.items.len(),
+        base.name()
+    ));
+    Ok(p)
+}
 
 impl Corpus for LeanTestsSmoke {
     fn name(&self) -> &'static str {
@@ -75,28 +109,35 @@ impl Corpus for LeanTestsSmoke {
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
-        // The stride applies to the whole suite, before the user's filters.
-        let all = Options {
-            filter: vec![],
-            exclude: vec![],
-            ..opts.clone()
-        };
-        let mut p = LeanTests.prepare(ctx, &all)?;
-        p.items.sort_by(|a, b| a.id.cmp(&b.id));
-        let total = p.items.len();
-        p.items = p
-            .items
-            .into_iter()
-            .enumerate()
-            .filter(|(i, _)| i % SMOKE_STRIDE == 0)
-            .map(|(_, it)| it)
-            .filter(|it| opts.selects(&it.id))
-            .collect();
-        p.notes.push(format!(
-            "smoke subset: every {SMOKE_STRIDE}th of the suite's {total} tests ({} here); `lean-tests` is the full suite",
-            p.items.len()
-        ));
-        Ok(p)
+        prepare_smoke(&LeanTests, ctx, opts)
+    }
+}
+
+impl Corpus for LeanTestsSmokeV4_35 {
+    fn name(&self) -> &'static str {
+        "lean-tests-smoke-4.35"
+    }
+
+    fn description(&self) -> &'static str {
+        "every 15th test of Lean v4.35.0's test suite (spec 036 FR5 Layer 3)"
+    }
+
+    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
+        prepare_smoke(&LeanTestsV4_35, ctx, opts)
+    }
+}
+
+impl Corpus for LeanTestsV4_35 {
+    fn name(&self) -> &'static str {
+        "lean-tests-4.35"
+    }
+
+    fn description(&self) -> &'static str {
+        "Lean v4.35.0's own test suite, run by its own scripts (spec 036 FR5 Layer 3)"
+    }
+
+    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
+        prepare_rev(ctx, opts, "lean4-4.35", REV_4_35)
     }
 }
 
@@ -110,193 +151,196 @@ impl Corpus for LeanTests {
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
-        let root = ctx.work.join("src").join("lean4");
-        fetch::git_checkout(URL, REV, &root, &ctx.logs)?;
-        let mut items = vec![];
-        let mut notes = vec![];
-        let common = vec![
-            PathBuf::from("tests/util.sh"),
-            PathBuf::from("tests/with_env.sh.in"),
-        ];
-        let mut flaky_left_out = vec![];
-        let mut no_test = vec![];
-        let mut disabled: Vec<String> = vec![];
-        for (pile, ext, flaky) in PILES {
-            let dir = root.join(pile);
-            let mut names: Vec<String> = std::fs::read_dir(&dir)
-                .map_err(|e| format!("{}: {e}", dir.display()))?
-                .filter_map(|e| e.ok())
-                .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
-                .map(|e| e.file_name().to_string_lossy().to_string())
-                .collect();
-            names.sort();
-            let suffix = format!(".{ext}");
-            for name in &names {
-                if !name.ends_with(&suffix)
-                    || name.starts_with("run_test")
-                    || name.starts_with("run_bench")
-                {
-                    continue;
-                }
-                let id = format!("{pile}/{name}");
-                if flaky.contains(&name.as_str()) {
-                    flaky_left_out.push(id);
-                    continue;
-                }
-                if dir.join(format!("{name}.no_test")).exists() {
-                    no_test.push(id);
-                    continue;
-                }
-                if !opts.selects(&id) {
-                    continue;
-                }
-                // Inputs: the test, its companions (`<name>.*`), the pile's scripts and
-                // Lean files, and the common scripts.
-                let mut inputs = common.clone();
-                for other in &names {
-                    let companion = other.len() > name.len()
-                        && other.starts_with(name.as_str())
-                        && other.as_bytes()[name.len()] == b'.';
-                    if other == name || companion || other.starts_with("run_test") {
-                        inputs.push(Path::new(pile).join(other));
-                    }
-                }
-                let produced = Path::new(pile).join(format!("{name}.out.produced"));
-                let serial = dir.join(format!("{name}.serial")).exists();
-                // Names the test resolves through public DNS, which this machine's resolver
-                // does not answer for (it returns no PTR record for 8.8.8.8).
-                let hosts = if id == "tests/elab/async_dns.lean" {
-                    vec![("8.8.8.8".to_string(), "dns.google".to_string())]
-                } else {
-                    vec![]
-                };
-                items.push(Item {
-                    id,
-                    task: Task::Script(ScriptTask {
-                        kind: ScriptKind::Pile {
-                            pile: PathBuf::from(pile),
-                            file: name.clone(),
-                        },
-                        inputs,
-                        produced: Some(produced),
-                        timeout: TEST_TIMEOUT,
-                        hosts,
-                    }),
-                    cost: if pile.contains("bench") { 30.0 } else { 3.0 },
-                    serial,
-                });
+        prepare_rev(ctx, opts, "lean4", REV)
+    }
+}
+
+fn prepare_rev(ctx: &Ctx, opts: &Options, subdir: &str, rev: &str) -> Result<Prepared, String> {
+    let root = ctx.work.join("src").join(subdir);
+    fetch::git_checkout(URL, rev, &root, &ctx.logs)?;
+    let mut items = vec![];
+    let mut notes = vec![];
+    let common = vec![
+        PathBuf::from("tests/util.sh"),
+        PathBuf::from("tests/with_env.sh.in"),
+    ];
+    let mut flaky_left_out = vec![];
+    let mut no_test = vec![];
+    let mut disabled: Vec<String> = vec![];
+    for (pile, ext, flaky) in PILES {
+        let dir = root.join(pile);
+        let mut names: Vec<String> = std::fs::read_dir(&dir)
+            .map_err(|e| format!("{}: {e}", dir.display()))?
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        names.sort();
+        let suffix = format!(".{ext}");
+        for name in &names {
+            if !name.ends_with(&suffix)
+                || name.starts_with("run_test")
+                || name.starts_with("run_bench")
+            {
+                continue;
             }
-        }
-        let mut dirs: Vec<(PathBuf, bool)> =
-            DIRS.iter().map(|d| (PathBuf::from(d), false)).collect();
-        for (parent, left_out) in DIRS_OF_DIRS {
-            let mut subs: Vec<String> = std::fs::read_dir(root.join(parent))
-                .map_err(|e| e.to_string())?
-                .filter_map(|e| e.ok())
-                .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-                .map(|e| e.file_name().to_string_lossy().to_string())
-                .collect();
-            subs.sort();
-            for s in subs {
-                let id = format!("{parent}/{s}");
-                if left_out.contains(&s.as_str()) {
-                    flaky_left_out.push(id);
-                    continue;
-                }
-                dirs.push((Path::new(parent).join(s), false));
+            let id = format!("{pile}/{name}");
+            if flaky.contains(&name.as_str()) {
+                flaky_left_out.push(id);
+                continue;
             }
-        }
-        // Lake's tests.
-        for group in ["tests/lake/examples", "tests/lake/tests"] {
-            let mut subs: Vec<String> = std::fs::read_dir(root.join(group))
-                .map_err(|e| e.to_string())?
-                .filter_map(|e| e.ok())
-                .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-                .map(|e| e.file_name().to_string_lossy().to_string())
-                .collect();
-            subs.sort();
-            for s in subs {
-                let d = Path::new(group).join(&s);
-                if !root.join(&d).join("test.sh").is_file() {
-                    continue;
-                }
-                if ["lake-packages", "bootstrap", "toolchain", "online"]
-                    .iter()
-                    .any(|x| d.to_string_lossy().contains(x))
-                {
-                    flaky_left_out.push(d.to_string_lossy().to_string());
-                    continue;
-                }
-                let text = std::fs::read_to_string(root.join(&d).join("test.sh"))
-                    .map_err(|e| e.to_string())?;
-                if exits_first(&text) {
-                    disabled.push(d.to_string_lossy().to_string());
-                    continue;
-                }
-                dirs.push((d, true));
+            if dir.join(format!("{name}.no_test")).exists() {
+                no_test.push(id);
+                continue;
             }
-        }
-        for (d, lake) in dirs {
-            let id = d.to_string_lossy().to_string();
             if !opts.selects(&id) {
                 continue;
             }
-            let script = if lake { "test.sh" } else { "run_test.sh" };
-            if !root.join(&d).join(script).is_file() {
-                return Err(format!("{}: no {script}", root.join(&d).display()));
-            }
+            // Inputs: the test, its companions (`<name>.*`), the pile's scripts and
+            // Lean files, and the common scripts.
             let mut inputs = common.clone();
-            fetch::files_under(&root, &d, &[".lake", "lake-packages", "build"], &mut inputs)?;
-            if lake {
-                inputs.push(PathBuf::from("tests/lake/tests/common.sh"));
+            for other in &names {
+                let companion = other.len() > name.len()
+                    && other.starts_with(name.as_str())
+                    && other.as_bytes()[name.len()] == b'.';
+                if other == name || companion || other.starts_with("run_test") {
+                    inputs.push(Path::new(pile).join(other));
+                }
             }
+            let produced = Path::new(pile).join(format!("{name}.out.produced"));
+            let serial = dir.join(format!("{name}.serial")).exists();
+            // Names the test resolves through public DNS, which this machine's resolver
+            // does not answer for (it returns no PTR record for 8.8.8.8).
+            let hosts = if id == "tests/elab/async_dns.lean" {
+                vec![("8.8.8.8".to_string(), "dns.google".to_string())]
+            } else {
+                vec![]
+            };
             items.push(Item {
                 id,
                 task: Task::Script(ScriptTask {
-                    kind: if lake {
-                        ScriptKind::Lake { dir: d }
-                    } else {
-                        ScriptKind::Dir { dir: d }
+                    kind: ScriptKind::Pile {
+                        pile: PathBuf::from(pile),
+                        file: name.clone(),
                     },
                     inputs,
-                    produced: None,
+                    produced: Some(produced),
                     timeout: TEST_TIMEOUT,
-                    hosts: vec![],
+                    hosts,
                 }),
-                cost: 60.0,
-                serial: false,
+                cost: if pile.contains("bench") { 30.0 } else { 3.0 },
+                serial,
             });
         }
-        if !flaky_left_out.is_empty() {
-            notes.push(format!(
-                "left out as in Lean's tests/CMakeLists.txt: {}",
-                flaky_left_out.join(", ")
-            ));
+    }
+    let mut dirs: Vec<(PathBuf, bool)> = DIRS.iter().map(|d| (PathBuf::from(d), false)).collect();
+    for (parent, left_out) in DIRS_OF_DIRS {
+        let mut subs: Vec<String> = std::fs::read_dir(root.join(parent))
+            .map_err(|e| e.to_string())?
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        subs.sort();
+        for s in subs {
+            let id = format!("{parent}/{s}");
+            if left_out.contains(&s.as_str()) {
+                flaky_left_out.push(id);
+                continue;
+            }
+            dirs.push((Path::new(parent).join(s), false));
         }
-        if !no_test.is_empty() {
-            notes.push(format!(
-                "left out by their .no_test file: {}",
-                no_test.join(", ")
-            ));
+    }
+    // Lake's tests.
+    for group in ["tests/lake/examples", "tests/lake/tests"] {
+        let mut subs: Vec<String> = std::fs::read_dir(root.join(group))
+            .map_err(|e| e.to_string())?
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        subs.sort();
+        for s in subs {
+            let d = Path::new(group).join(&s);
+            if !root.join(&d).join("test.sh").is_file() {
+                continue;
+            }
+            if ["lake-packages", "bootstrap", "toolchain", "online"]
+                .iter()
+                .any(|x| d.to_string_lossy().contains(x))
+            {
+                flaky_left_out.push(d.to_string_lossy().to_string());
+                continue;
+            }
+            let text = std::fs::read_to_string(root.join(&d).join("test.sh"))
+                .map_err(|e| e.to_string())?;
+            if exits_first(&text) {
+                disabled.push(d.to_string_lossy().to_string());
+                continue;
+            }
+            dirs.push((d, true));
         }
-        if !disabled.is_empty() {
-            notes.push(format!(
+    }
+    for (d, lake) in dirs {
+        let id = d.to_string_lossy().to_string();
+        if !opts.selects(&id) {
+            continue;
+        }
+        let script = if lake { "test.sh" } else { "run_test.sh" };
+        if !root.join(&d).join(script).is_file() {
+            return Err(format!("{}: no {script}", root.join(&d).display()));
+        }
+        let mut inputs = common.clone();
+        fetch::files_under(&root, &d, &[".lake", "lake-packages", "build"], &mut inputs)?;
+        if lake {
+            inputs.push(PathBuf::from("tests/lake/tests/common.sh"));
+        }
+        items.push(Item {
+            id,
+            task: Task::Script(ScriptTask {
+                kind: if lake {
+                    ScriptKind::Lake { dir: d }
+                } else {
+                    ScriptKind::Dir { dir: d }
+                },
+                inputs,
+                produced: None,
+                timeout: TEST_TIMEOUT,
+                hosts: vec![],
+            }),
+            cost: 60.0,
+            serial: false,
+        });
+    }
+    if !flaky_left_out.is_empty() {
+        notes.push(format!(
+            "left out as in Lean's tests/CMakeLists.txt: {}",
+            flaky_left_out.join(", ")
+        ));
+    }
+    if !no_test.is_empty() {
+        notes.push(format!(
+            "left out by their .no_test file: {}",
+            no_test.join(", ")
+        ));
+    }
+    if !disabled.is_empty() {
+        notes.push(format!(
                 "left out because their test.sh exits before running anything (disabled upstream; they run no toolchain binary on either side): {}",
                 disabled.join(", ")
             ));
-        }
-        Ok(Prepared {
-            items,
-            script_tree: Some(ScriptTree {
-                toolchain_src: Some(root.join("src")),
-                src: root,
-                copy: vec!["tests", "doc", "script"],
-                // tests/elab/parsePrelude.lean reads ../../src/Init/Prelude.lean.
-                link: vec!["src"],
-            }),
-            notes,
-        })
     }
+    Ok(Prepared {
+        items,
+        script_tree: Some(ScriptTree {
+            toolchain_src: Some(root.join("src")),
+            src: root,
+            copy: vec!["tests", "doc", "script"],
+            // tests/elab/parsePrelude.lean reads ../../src/Init/Prelude.lean.
+            link: vec!["src"],
+        }),
+        notes,
+    })
 }
 
 /// Whether a test script exits before running anything: its first command (after the

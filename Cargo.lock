@@ -1020,6 +1020,7 @@ dependencies = [
  "slean-panic",
  "slean-record",
  "slean-term",
+ "slean-version",
 ]
 
 [[package]]
@@ -1050,6 +1051,7 @@ dependencies = [
  "slean-driver",
  "slean-kernel",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]
@@ -1071,6 +1073,7 @@ dependencies = [
  "slean-record",
  "slean-rt",
  "slean-rt-std",
+ "slean-version",
 ]
 
 [[package]]
@@ -1089,6 +1092,7 @@ dependencies = [
  "slean-meta",
  "slean-rt",
  "slean-rt-core",
+ "slean-version",
 ]
 
 [[package]]
@@ -1103,6 +1107,7 @@ dependencies = [
  "slean-leanobj",
  "slean-record",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]
@@ -1122,6 +1127,7 @@ dependencies = [
  "lean-types",
  "slean-leanobj",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]
@@ -1156,6 +1162,7 @@ dependencies = [
  "slean-parser",
  "slean-rt",
  "slean-rt-std",
+ "slean-version",
 ]
 
 [[package]]
@@ -1194,6 +1201,7 @@ dependencies = [
  "slean-rt",
  "slean-snapshot-client",
  "slean-term",
+ "slean-version",
 ]
 
 [[package]]
@@ -1214,6 +1222,7 @@ dependencies = [
  "slean-pp",
  "slean-rt",
  "slean-rt-std",
+ "slean-version",
 ]
 
 [[package]]
@@ -1233,6 +1242,7 @@ dependencies = [
  "slean-meta",
  "slean-meta-match",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]
@@ -1251,6 +1261,7 @@ dependencies = [
  "slean-meta",
  "slean-parser",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]
@@ -1268,6 +1279,7 @@ dependencies = [
  "slean-olean",
  "slean-record",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]
@@ -1314,6 +1326,7 @@ dependencies = [
  "slean-tactic",
  "slean-tactic-do",
  "slean-tactic-meta",
+ "slean-version",
 ]
 
 [[package]]
@@ -1328,6 +1341,7 @@ dependencies = [
  "slean-parser",
  "slean-pp",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]
@@ -1350,6 +1364,7 @@ dependencies = [
  "slean-pp",
  "slean-rt",
  "slean-sym",
+ "slean-version",
 ]
 
 [[package]]
@@ -1370,6 +1385,7 @@ dependencies = [
  "slean-rt",
  "slean-sym",
  "slean-tactic",
+ "slean-version",
 ]
 
 [[package]]
@@ -1459,6 +1475,7 @@ dependencies = [
  "slean-leanobj",
  "slean-rt",
  "slean-term",
+ "slean-version",
  "smallvec",
 ]
 
@@ -1490,6 +1507,7 @@ dependencies = [
  "slean-rt",
  "slean-rt-core",
  "slean-rt-std",
+ "slean-version",
 ]
 
 [[package]]
@@ -1515,6 +1533,7 @@ name = "slean-leanc"
 version = "0.0.0"
 dependencies = [
  "slean-build",
+ "slean-version",
 ]
 
 [[package]]
@@ -1569,6 +1588,7 @@ dependencies = [
  "slean-ndjson",
  "slean-panic",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]
@@ -1605,6 +1625,7 @@ dependencies = [
  "slean-leanobj",
  "slean-panic",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]
@@ -1634,6 +1655,7 @@ dependencies = [
  "slean-leanobj",
  "slean-meta",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]
@@ -1649,6 +1671,7 @@ dependencies = [
  "slean-env",
  "slean-leanobj",
  "slean-rt",
+ "slean-version",
  "smallvec",
 ]
 
@@ -1666,6 +1689,7 @@ dependencies = [
  "slean-leanobj",
  "slean-meta",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]
@@ -1706,6 +1730,7 @@ dependencies = [
  "slean-record",
  "slean-rt",
  "slean-term",
+ "slean-version",
 ]
 
 [[package]]
@@ -1742,6 +1767,7 @@ dependencies = [
  "slean-record",
  "slean-rt",
  "slean-rt-std",
+ "slean-version",
 ]
 
 [[package]]
@@ -1760,6 +1786,7 @@ dependencies = [
  "slean-meta",
  "slean-parser",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]
@@ -1788,6 +1815,7 @@ version = "0.0.0"
 dependencies = [
  "libc",
  "slean-rt-macros",
+ "slean-version",
 ]
 
 [[package]]
@@ -1814,6 +1842,7 @@ dependencies = [
  "lean-types",
  "slean-rt",
  "slean-rt-core",
+ "slean-version",
 ]
 
 [[package]]
@@ -1829,6 +1858,7 @@ dependencies = [
  "slean-leanobj",
  "slean-rt",
  "slean-sat",
+ "slean-version",
 ]
 
 [[package]]
@@ -1849,6 +1879,7 @@ dependencies = [
  "slean-meta",
  "slean-rt",
  "slean-tactic",
+ "slean-version",
 ]
 
 [[package]]
@@ -1865,6 +1896,7 @@ dependencies = [
  "slean-leanobj",
  "slean-meta",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]
@@ -1893,6 +1925,7 @@ dependencies = [
  "slean-rt",
  "slean-sat",
  "slean-sat-lean",
+ "slean-version",
 ]
 
 [[package]]
@@ -1914,6 +1947,7 @@ dependencies = [
  "slean-parser",
  "slean-rt",
  "slean-simp",
+ "slean-version",
 ]
 
 [[package]]
@@ -1934,6 +1968,7 @@ dependencies = [
  "slean-rt",
  "slean-sym",
  "slean-tactic",
+ "slean-version",
 ]
 
 [[package]]
@@ -1957,6 +1992,7 @@ dependencies = [
  "slean-simp",
  "slean-sym",
  "slean-tactic",
+ "slean-version",
 ]
 
 [[package]]

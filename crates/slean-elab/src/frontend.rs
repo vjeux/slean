@@ -699,27 +699,39 @@ pub fn run_frontend(
     )
     .opts()
     .clone();
-    // the accumulator taken by value, so that each push extends it in place
-    let collect = lean_obj::closure::Closure::from_fn_with(Vec::new(), 2, |_, args| {
-        let mut args = args.into_iter();
-        let mut acc = LArray::<Obj>::from_obj(args.next().expect("the accumulator"));
-        let s = args.next().expect("the snapshot");
-        let s = CommandParsedSnapshot::cast_ref(&s);
-        let r: CommandResultSnapshot = task_get(s.elab_snap().result_snap());
-        for t in r.code_quality_entry_tasks().iter() {
-            acc = acc.push(t.clone().into_obj());
+    let tasks: LArray<Obj> = slean_version::if_else_ge_4_36!({
+        {
+            // the accumulator taken by value, so that each push extends it in place
+            let collect = lean_obj::closure::Closure::from_fn_with(Vec::new(), 2, |_, args| {
+                let mut args = args.into_iter();
+                let mut acc = LArray::<Obj>::from_obj(args.next().expect("the accumulator"));
+                let s = args.next().expect("the snapshot");
+                let s = CommandParsedSnapshot::cast_ref(&s);
+                let r: CommandResultSnapshot = task_get(s.elab_snap().result_snap());
+                for t in r.code_quality_entry_tasks().iter() {
+                    acc = acc.push(t.clone().into_obj());
+                }
+                acc.into_obj()
+            });
+            // the fold cannot fail as `waitForFinalCmdState?` succeeded, so the header was processed
+            let tasks = crate::language::lean::main::fold_cmd_snaps_q(
+                snap.clone(),
+                LArray::<Obj>::new().into_obj(),
+                collect.into_obj(),
+            );
+            tasks
+                .get()
+                .map_or_else(LArray::<Obj>::new, |t| LArray::cast_ref(t).clone())
         }
-        acc.into_obj()
+    } else {
+        {
+            let mut acc = LArray::<Obj>::new();
+            for t in cmd_state.code_quality_entry_tasks().iter() {
+                acc = acc.push(t.clone().into_obj());
+            }
+            acc
+        }
     });
-    // the fold cannot fail as `waitForFinalCmdState?` succeeded, so the header was processed
-    let tasks = crate::language::lean::main::fold_cmd_snaps_q(
-        snap.clone(),
-        LArray::<Obj>::new().into_obj(),
-        collect.into_obj(),
-    );
-    let tasks = tasks
-        .get()
-        .map_or_else(LArray::<Obj>::new, |t| LArray::cast_ref(t).clone());
     for task in tasks.iter() {
         // `entries ++ task.get`, the entries taken by value so that they grow in place
         let f = lean_obj::closure::Closure::from_fn_with(vec![task.clone()], 1, |caps, args| {
@@ -741,7 +753,7 @@ pub fn run_frontend(
             &async_mode,
             Name::anonymous(),
             true,
-            lean_types::lean::environment::WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         );
     }
     // Saves `snapToSave` wrapped with the init-mod indices used on load, and the `.deps` helper.

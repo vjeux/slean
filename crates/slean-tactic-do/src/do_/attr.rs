@@ -829,7 +829,7 @@ fn scoped_ext_get_state<S: lean_obj::Value>(
         lean_obj::Value::from_obj(ext.clone());
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
     let env = c.env();
-    lean_calls::lean::scoped_env_extension::get_state(inst, &ext, env, &async_mode, false)
+    slean_core::rt::compat::scoped_ext_get_state(inst, &ext, env, &async_mode, false)
 }
 
 /// `getSpecSimpTheorems`: the simp set accumulated by the legacy `@[spec]` attribute.

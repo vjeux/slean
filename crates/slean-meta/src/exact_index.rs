@@ -261,7 +261,10 @@ pub fn for_import(
     let mut h = std::collections::hash_map::DefaultHasher::new();
     "slean exact index 2".hash(&mut h);
     header.is_module().hash(&mut h);
-    if !hash_obj(&mut h, header.module_names().as_obj()) {
+    if !hash_obj(
+        &mut h,
+        lean_types::compat::env_header_module_names(&header).as_obj(),
+    ) {
         return None;
     }
     if !hash_obj(&mut h, header.modules().as_obj()) {
@@ -720,7 +723,10 @@ pub fn slices_for_import(
     }
     max_rec_depth.to_u64().hash(&mut base);
     hash_file(&mut base, "/proc/self/exe")?;
-    let names: Vec<Name> = header.module_names().iter().cloned().collect();
+    let names: Vec<Name> = lean_types::compat::env_header_module_names(&header)
+        .iter()
+        .cloned()
+        .collect();
     let n = names.len();
     let mut by_name: std::collections::HashMap<Name, usize> =
         std::collections::HashMap::with_capacity(n);

@@ -65,13 +65,21 @@ impl DefeqError {
                 indent_expr(tgt)
             ),
             DefeqError::ShowSimple => m!(
-                "`show` tactic failed, pattern",
+                slean_version::if_else_ge_4_36!({
+                    "`show` tactic failed, pattern"
+                } else {
+                    "'show' tactic failed, pattern"
+                }),
                 indent_expr(p),
                 "\nis not definitionally equal to target",
                 indent_expr(tgt)
             ),
             DefeqError::ShowMany => m!(
-                "`show` tactic failed, no goals unify with the given pattern.\n\nIn the first goal, the pattern",
+                slean_version::if_else_ge_4_36!({
+                    "`show` tactic failed, no goals unify with the given pattern.\n\nIn the first goal, the pattern"
+                } else {
+                    "'show' tactic failed, no goals unify with the given pattern.\n\nIn the first goal, the pattern"
+                }),
                 indent_expr(p),
                 "\nis not definitionally equal to the target",
                 indent_expr(tgt),

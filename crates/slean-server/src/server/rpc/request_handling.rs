@@ -408,7 +408,7 @@ pub fn register_rpc_procedure(
         .to_env_extension()
         .async_mode()
         .clone();
-    if lean_calls::lean::env_extension::contains(
+    if slean_core::rt::compat::map_ext_contains(
         lean_calls::init::prelude::INST_INHABITED_NAME.get().clone(),
         ext,
         env,
@@ -527,7 +527,7 @@ pub fn register_rpc_procedure(
     slean_env::core_m_ops::compile_decl(m, decl, true)?;
     let ext = rh_calls::USER_RPC_PROCEDURES.get().clone();
     m.modify_env(|env| {
-        lean_calls::lean::env_extension::insert(ext, env, method, wrapped_name, false)
+        slean_core::rt::compat::map_ext_insert(ext, env, method, wrapped_name, false)
     });
     Ok(Obj::boxed(0))
 }

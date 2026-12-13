@@ -1225,7 +1225,7 @@ fn idbg_run_core(
         State, StateApi as _,
     };
     use lean_types::lean::data::options::OptionApi as _;
-    let state = State::mk(
+    let state = lean_types::compat::core_state_mk(
         env,
         lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -1241,9 +1241,14 @@ fn idbg_run_core(
         lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
             .get()
             .clone(),
-        lean_calls::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
-            .get()
-            .clone(),
+        slean_version::if_else_ge_4_36!({
+            lean_calls::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
+                .get()
+                .clone()
+                .into_obj()
+        } else {
+            Obj::boxed(0)
+        }),
         lean_calls::lean::message::EMPTY.get().clone(),
         lean_calls::lean::elab::info_tree::types::INST_INHABITED_INFO_STATE_DEFAULT
             .get()
@@ -1296,7 +1301,14 @@ fn idbg_run_core(
         LOption::none(),
         lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
     );
-    let ctx = Context::mk(cold, Nat::small(0), Syntax::missing(), flags, false, false);
+    let ctx = lean_types::compat::core_ctx_mk(
+        cold,
+        Nat::small(0),
+        Syntax::missing(),
+        flags,
+        false,
+        false,
+    );
     let r = Closure::cast_ref(x).apply3(ctx.into_obj(), st.as_obj().clone(), Obj::boxed(0));
     match lean_obj::closure::decode_est_out(r) {
         Ok(a) => Ok((a, State::from_obj(st.get()).env().clone())),

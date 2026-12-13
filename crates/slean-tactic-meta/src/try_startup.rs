@@ -38,7 +38,7 @@ pub fn init_fn_try_suggestion_extension() -> Result<Obj, IoError> {
     use lean_types::lean::scoped_env_extension::{
         SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
     };
-    let descr = SimpleScopedEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         slean_core::rt::names::name(&["Lean", "Elab", "Tactic", "Try", "trySuggestionExtension"]),
         try_suggestion_add_entry().into_obj(),
         lean_obj::LArray::<Obj>::from_vec(Vec::new()).into_obj(),

@@ -229,6 +229,7 @@ pub fn mk_bool_atom_wrapper(s: &mut SymM<'_>, e: &Expr) -> Res<Expr> {
     crate::sym_m::share(s, Expr::app(c(BITVEC_OF_BOOL.get()), e.clone()))
 }
 
+slean_version::if_ge_4_36! {
 /// `FunAtom.atomExpr funAtom`.
 pub fn fun_atom_atom_expr(
     s: &mut SymM<'_>,
@@ -239,6 +240,7 @@ pub fn fun_atom_atom_expr(
     } else {
         Ok(fa.fun_expr().clone())
     }
+}
 }
 
 // ----- C entries (the compiled signatures' argument forms)
@@ -258,12 +260,29 @@ pub fn entry_mk_bool_atom_wrapper(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     mk_bool_atom_wrapper(s, &e)
 }
 
+slean_version::if_ge_4_36! {
 /// `FunAtom.atomExpr funAtom`.
 pub fn entry_fun_atom_atom_expr(
     s: &mut SymM<'_>,
     fa: lean_types::lean::meta::tactic::bv_decide::reflect::basic::FunAtom,
 ) -> Res<Expr> {
     fun_atom_atom_expr(s, &fa)
+}
+}
+
+/// Version-neutral access to `SymM` inside `ReifyM` (`GrindM`-stacked in >= v4.36, `SymM`-stacked in <= v4.35).
+pub(crate) fn reify_sym<'b, 'a>(m: &'b mut ReifyM<'a>) -> &'b mut SymM<'a> {
+    slean_version::if_else_ge_4_36!({ m.inner_mut().inner_mut().inner_mut() } else { m.inner_mut() })
+}
+
+/// Version-neutral access to `MetaM` inside `ReifyM`.
+pub(crate) fn reify_meta<'b, 'a>(m: &'b mut ReifyM<'a>) -> &'b mut lean_types::monad::MetaM<'a> {
+    reify_sym(m).inner_mut()
+}
+
+/// Version-neutral access to `CoreM` inside `ReifyM`.
+pub(crate) fn reify_core<'b, 'a>(m: &'b mut ReifyM<'a>) -> &'b mut lean_types::monad::CoreM<'a> {
+    reify_meta(m).inner_mut()
 }
 
 // ----- ReifyM's atom table
@@ -321,10 +340,16 @@ pub fn lookup(m: &mut ReifyM<'_>, e: &Expr, width: &Nat, synthetic: bool) -> Res
     m.state().update(|s| {
         let atom = Atom::mk(width.clone(), n, synthetic);
         // `atoms` (a `Std.HashMap`, field 0) updated in place, not cloned.
-        slean_core::rt::fields::modify_field_as(s, 0, |s| s.atoms(), |a| a.insert(key, atom))
-            .with_atoms_assignment_expr_cache(lean_types::Option::none())
-            .with_atoms_assignment_map_cache(lean_types::Option::none())
-            .with_evals_at_cache(HashMap::empty())
+        let s =
+            slean_core::rt::fields::modify_field_as(s, 0, |s| s.atoms(), |a| a.insert(key, atom));
+        slean_version::if_else_ge_4_36!({
+            s.with_atoms_assignment_expr_cache(lean_types::Option::none())
+                .with_atoms_assignment_map_cache(lean_types::Option::none())
+                .with_evals_at_cache(HashMap::empty())
+        } else {
+            s.with_atoms_assignment_cache(lean_types::Option::none())
+                .with_evals_at_cache(HashMap::empty())
+        })
     });
     Ok(ident)
 }
@@ -347,8 +372,10 @@ type AssignmentMap =
 
 /// `ReifyM.atomsAssignmentMap`: atom number ↦ (width, expression, synthetic), cached.
 pub fn atoms_assignment_map(m: &mut ReifyM<'_>) -> AssignmentMap {
-    if let Some(cache) = m.with_state(|s| s.atoms_assignment_map_cache().get().cloned()) {
-        return cache;
+    slean_version::if_ge_4_36! {
+        if let Some(cache) = m.with_state(|s| s.atoms_assignment_map_cache().get().cloned()) {
+            return cache;
+        }
     }
     // updateAtomsAssignment: `HashMap.ofList` over `atoms.toList` (fold order).
     let pairs: Vec<(Nat, Nat, Expr, bool)> = m.with_state(|s| {
@@ -369,9 +396,11 @@ pub fn atoms_assignment_map(m: &mut ReifyM<'_>) -> AssignmentMap {
             lean_types::Prod::new(w, lean_types::Prod::new(e, lean_types::Boxed::new(syn))),
         );
     }
-    let map2 = map.clone();
-    m.state()
-        .update(|s| s.with_atoms_assignment_map_cache(lean_types::Option::some(map2)));
+    slean_version::if_ge_4_36! {
+        let map2 = map.clone();
+        m.state()
+            .update(|s| s.with_atoms_assignment_map_cache(lean_types::Option::some(map2)));
+    }
     map
 }
 
@@ -458,18 +487,30 @@ crate::name! {
 /// `({} : State)`: no atoms, no caches and an empty theory state.
 fn empty_state() -> lean_types::lean::meta::tactic::bv_decide::reflect::basic::State {
     use lean_containers::HashMapExt;
-    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
-        FunState, FunStateApi, State, StateApi, TheoryState, TheoryStateApi,
-    };
-    State::mk(
-        HashMapExt::empty(),
-        lean_types::Option::none(),
-        lean_types::Option::none(),
-        HashMapExt::empty(),
-        TheoryState::mk(FunState::mk(LArray::new(), LArray::new(), LArray::new())),
-    )
+    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{State, StateApi};
+    slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
+                FunState, FunStateApi, TheoryState, TheoryStateApi,
+            };
+            State::mk(
+                HashMapExt::empty(),
+                lean_types::Option::none(),
+                lean_types::Option::none(),
+                HashMapExt::empty(),
+                TheoryState::mk(FunState::mk(LArray::new(), LArray::new(), LArray::new())),
+            )
+        }
+    } else {
+        State::mk(
+            HashMapExt::empty(),
+            lean_types::Option::none(),
+            HashMapExt::empty(),
+        )
+    })
 }
 
+slean_version::if_ge_4_36! {
 /// `ReifyM.run x hypotheses cfg`: `x` over the hypotheses (their types shared) and the
 /// configuration, from the empty state.
 pub fn reify_m_run<R>(
@@ -489,6 +530,28 @@ pub fn reify_m_run<R>(
     let ctx = Context::mk(LArray::from_vec(hyps), cfg);
     let (r, _) = Layer::run(&ctx, empty_state(), g.reborrow(), |l| x(&mut l.reborrow()));
     r
+}
+}
+
+slean_version::if_lt_4_36! {
+/// `M.run x hypotheses` (<= v4.35, stacked directly on `SymM`).
+pub fn reify_m_run_sym<R>(
+    s: &mut SymM<'_>,
+    hypotheses: &LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>,
+    x: impl FnOnce(&mut ReifyM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_obj::monad::{Layer, MonadHandle};
+    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypApi;
+    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{Context, ContextApi};
+    let mut hyps = Vec::with_capacity(hypotheses.len());
+    for hyp in hypotheses.iter() {
+        let ty = crate::sym_m::share_common(s, hyp.r#type().clone())?;
+        hyps.push(hyp.clone().with_type(ty));
+    }
+    let ctx = Context::mk(LArray::from_vec(hyps));
+    let (r, _) = Layer::run(&ctx, empty_state(), s.reborrow(), |l| x(&mut l.reborrow()));
+    r
+}
 }
 
 /// `LemmaM.run x state`: `x` from `state`, and the lemmas it recorded.
@@ -510,7 +573,10 @@ pub fn lemma_m_run<R>(
 /// atom.
 pub fn atoms_assignment_expr(m: &mut ReifyM<'_>) -> Res<Expr> {
     use lean_types::lean::meta::tactic::bv_decide::reflect::basic::StateApi;
-    if let Some(c) = m.with_state(|s| s.atoms_assignment_expr_cache().get().cloned()) {
+    let cached = m.with_state(|s| {
+        slean_version::if_else_ge_4_36!({ s.atoms_assignment_expr_cache().get().cloned() } else { s.atoms_assignment_cache().get().cloned() })
+    });
+    if let Some(c) = cached {
         return Ok(c);
     }
     update_atoms_assignment(m)
@@ -525,7 +591,7 @@ fn update_atoms_assignment(m: &mut ReifyM<'_>) -> Res<Expr> {
         .collect();
     if atoms.is_empty() {
         return slean_meta::imports::throw_error_meta(
-            m.inner_mut().inner_mut().inner_mut().inner_mut(),
+            reify_meta(m),
             slean_core::rt::message::of_str(
                 "updateAtomsAssignment should only be called when there is an atom",
             ),
@@ -545,19 +611,21 @@ fn update_atoms_assignment(m: &mut ReifyM<'_>) -> Res<Expr> {
         )
         .into_obj()
     });
-    let e = lean_calls::lean::data::r_array::to_expr(
-        m.inner_mut().inner_mut().inner_mut().inner_mut(),
-        packed_type,
-        pack.into_obj(),
-        ras,
-    )?;
-    let e = crate::sym_m::share_common(m.inner_mut().inner_mut().inner_mut(), e)?;
+    let e =
+        lean_calls::lean::data::r_array::to_expr(reify_meta(m), packed_type, pack.into_obj(), ras)?;
+    let e = crate::sym_m::share_common(reify_sym(m), e)?;
     let cached = lean_types::Option::some(e.clone());
-    m.state()
-        .update(|s| s.with_atoms_assignment_expr_cache(cached));
+    m.state().update(|s| {
+        slean_version::if_else_ge_4_36!({
+            s.with_atoms_assignment_expr_cache(cached)
+        } else {
+            s.with_atoms_assignment_cache(cached)
+        })
+    });
     Ok(e)
 }
 
+slean_version::if_ge_4_36! {
 /// `ReifyM.run x hypotheses cfg`.
 pub fn entry_reify_m_run(
     g: &mut lean_types::monad::GrindM<'_>,
@@ -570,6 +638,7 @@ pub fn entry_reify_m_run(
             .call(m, Vec::new())
             .map_err(Exception::from_obj)
     })
+}
 }
 
 /// `LemmaM.run x state`.
@@ -919,6 +988,7 @@ pub(crate) fn with_bv_logical_cache(
     Ok(res)
 }
 
+slean_version::if_ge_4_36! {
 /// `ReifyM.modifyTheoryState f`.
 pub fn modify_theory_state(
     m: &mut ReifyM<'_>,
@@ -931,6 +1001,7 @@ pub fn modify_theory_state(
         let ts = f(s.theory_state().clone());
         s.with_theory_state(ts)
     });
+}
 }
 
 /// `ReifyM.getHyps`: the hypotheses being reflected.

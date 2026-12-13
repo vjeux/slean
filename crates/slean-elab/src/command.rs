@@ -757,7 +757,7 @@ pub fn inst_monad_options_command_elab_m() -> lean_types::lean::data::options::M
         .clone()
         .into_obj();
     let get = monad_paps::get_options(default).into_obj();
-    lean_types::lean::data::options::MonadOptions::mk(get.clone(), get)
+    lean_types::compat::monad_options_mk(get.clone(), get)
 }
 
 /// `instMonadOptionsCommandElabM`'s `getOptions := return (← get).scopes.head!.opts` (the

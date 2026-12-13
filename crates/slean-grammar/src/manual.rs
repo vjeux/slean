@@ -18,12 +18,32 @@ mod paps {
         pub pap fn skip_until_lam_2() -> lean_obj::closure::Closure = "l___private_Lean_Parser_Command_0__Lean_Parser_Command_skipUntil___lam__2___boxed" / 1;
         pub pap fn skip_until_ws_or_delim_lam_0() -> lean_obj::closure::Closure = "l___private_Lean_Parser_Command_0__Lean_Parser_Command_skipUntilWsOrDelim___lam__0___boxed" / 1;
         pub pap fn decl_id_lam_0(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_Command_declId___lam__0___boxed" / 2;
-        pub pap fn comment_body_fn() -> lean_obj::closure::Closure = "l_Lean_Parser_Command_commentBodyFn" / 2;
         pub pap fn verso_comment_body_fn() -> lean_obj::closure::Closure = "l_Lean_Parser_Command_versoCommentBodyFn" / 2;
         pub pap fn verso_comment_body_lam_0(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_Command_versoCommentBody___lam__0" / 2;
         pub pap fn take_until_fn(pred: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_takeUntilFn___boxed" / 3;
         pub pap fn take_while_fn(pred: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_takeWhileFn___boxed" / 3;
         pub pap fn andthen_fn(p: lean_obj::Obj, q: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_andthenFn" / 4;
+    }
+
+    pub fn comment_body_fn() -> lean_obj::closure::Closure {
+        slean_version::if_else_ge_4_36!({
+            {
+                lean_obj::import! {
+                    pap fn p() -> lean_obj::closure::Closure = "l_Lean_Parser_Command_commentBodyFn" / 2;
+                }
+                p()
+            }
+        } else {
+            lean_obj::closure::Closure::from_fn(2, |args| {
+                use lean_obj::Value as _;
+                use lean_types::lean::parser::types::{ParserContext, ParserState};
+                slean_parser::safe::term_comments::comment_body_fn(
+                    ParserContext::cast_ref(&args[0]),
+                    ParserState::from_obj(args[1].clone()),
+                )
+                .into_obj()
+            })
+        })
     }
 }
 
@@ -159,21 +179,52 @@ fn default_info() -> ParserInfo {
     )
 }
 
-/// `Lean.Parser.Command.commentBody`: `node `Lean.Parser.Command.commentBody { fn := commentBodyFn }`.
+/// `Lean.Parser.Command.commentBody`: `node `Lean.Parser.Command.commentBody { fn := commentBodyFn }`
+/// on >= v4.36; in <= v4.35 (`Lean/Parser/Term.lean`), bare `{ fn := rawFn (finishCommentBlock true 1) true }`.
 pub fn command_comment_body() -> Parser {
-    slean_parser::safe::entries::node(
-        name(&["Lean", "Parser", "Command", "commentBody"]),
-        Parser::mk(default_info(), paps::comment_body_fn().into_obj()),
-    )
+    slean_version::if_else_ge_4_36!({
+        slean_parser::safe::entries::node(
+            name(&["Lean", "Parser", "Command", "commentBody"]),
+            Parser::mk(default_info(), paps::comment_body_fn().into_obj()),
+        )
+    } else {
+        {
+            let f = lean_obj::closure::Closure::from_fn(2, |args| {
+                use lean_obj::Value as _;
+                use lean_types::lean::parser::types::{ParserContext, ParserState};
+                let inner = lean_obj::closure::Closure::from_fn(2, |ia| {
+                    slean_parser::safe::basic::finish_comment_block(
+                        true,
+                        1,
+                        ParserContext::cast_ref(&ia[0]),
+                        ParserState::from_obj(ia[1].clone()),
+                    )
+                    .into_obj()
+                });
+                slean_parser::safe::basic::raw_fn(
+                    &inner,
+                    true,
+                    ParserContext::cast_ref(&args[0]),
+                    ParserState::from_obj(args[1].clone()),
+                )
+                .into_obj()
+            });
+            Parser::mk(default_info(), f.into_obj())
+        }
+    })
 }
 
 /// `Lean.Parser.Command.versoCommentBody`: `node `Lean.Parser.Command.versoCommentBody { info, fn :=
 /// versoCommentBodyFn }`, where `info` is `Doc.Parser.documentInfo` collecting
 /// `Doc.parseFailureKind` too (compiled Lean's lambda over documentInfo's collectKinds).
 pub fn command_verso_comment_body() -> Parser {
-    let doc = lean_calls::lean::doc_string::parser::DOCUMENT_INFO
-        .get()
-        .clone();
+    let doc = slean_version::if_else_ge_4_36!({
+        lean_calls::lean::doc_string::parser::DOCUMENT_INFO
+            .get()
+            .clone()
+    } else {
+        slean_parser::safe::doc_parser_rest::document_info()
+    });
     let info = ParserInfo::mk(
         doc.collect_tokens().clone(),
         paps::verso_comment_body_lam_0(doc.collect_kinds().clone()).into_obj(),
@@ -225,11 +276,16 @@ pub mod aux_lams {
     ) -> lean_obj::Obj {
         use lean_obj::Value as _;
         let s = lean_obj::closure::Closure::from_obj(collect_kinds).apply1(x);
-        slean_parser::safe::entries::syntax_node_kind_set_insert(
-            lean_obj::Value::from_obj(s),
+        let parse_failure = slean_version::if_else_ge_4_36!({
             lean_calls::lean::doc_string::syntax::PARSE_FAILURE_KIND
                 .get()
-                .clone(),
+                .clone()
+        } else {
+            slean_core::rt::names::name(&["Lean", "Doc", "parseFailure"])
+        });
+        slean_parser::safe::entries::syntax_node_kind_set_insert(
+            lean_obj::Value::from_obj(s),
+            parse_failure,
         )
         .into_obj()
     }
@@ -245,4 +301,34 @@ pub fn skip_until(pred: Obj) -> Parser {
         paps::take_while_fn(paps::skip_until_lam_2().into_obj()).into_obj(),
     );
     slean_parser::safe::basic::parser_of(f)
+}
+
+slean_version::if_lt_4_36! {
+    /// `<= v4.35` `Lean.Parser.Command.docComment.parenthesizer`: delegate to v4.35's compiled
+    /// parenthesizer (bare-Atom `commentBody`, spec 036 FR4).
+    pub fn command_doc_comment_parenthesizer_v435(
+        m: &mut lean_types::monad::ParenthesizerM<'_>,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        lean_obj::import! {
+            fn f(
+                m: &mut lean_types::monad::ParenthesizerM<'_>,
+            ) -> Result<Obj, lean_types::lean::exception::Exception> =
+                "slean_lean_l_Lean_Parser_Command_docComment_parenthesizer"(m..4);
+        }
+        f(m).map(drop)
+    }
+
+    /// `<= v4.35` `Lean.Parser.Command.docComment.formatter`: delegate to v4.35's compiled
+    /// formatter (bare-Atom `commentBody`, spec 036 FR4).
+    pub fn command_doc_comment_formatter_v435(
+        m: &mut lean_types::monad::FormatterM<'_>,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        lean_obj::import! {
+            fn f(
+                m: &mut lean_types::monad::FormatterM<'_>,
+            ) -> Result<Obj, lean_types::lean::exception::Exception> =
+                "slean_lean_l_Lean_Parser_Command_docComment_formatter"(m..4);
+        }
+        f(m).map(drop)
+    }
 }

@@ -68,13 +68,13 @@ fn with_options_meta<T>(
 ) -> T {
     use lean_types::lean::core_m::ContextApi as _;
     use slean_core::rt::CoreOps;
-    let recording = m.inner().ctx().is_recording_deps();
+    let recording = lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx());
     let f: Box<
         dyn FnOnce(
             lean_types::lean::data::options::Options,
         ) -> lean_types::lean::data::options::Options,
     > = if recording {
-        Box::new(lean_calls::lean::core_m::report_violation)
+        Box::new(slean_core::rt::compat::report_violation)
     } else {
         Box::new(f)
     };

@@ -7,6 +7,10 @@
 //! `MonadRing`/`MonadSemiring` come from `MonadCommRing`/`MonadCommSemiring` where Lean derives
 //! them (`MonadRing.lean`'s and `MonadSemiring.lean`'s generic instances).
 
+use crate::arith::comm_ring::types::{
+    CompatCommRingStateApi as _, CompatRingStateApi as _, comm_ring_state_to_ring,
+    comm_ring_state_vars, comm_ring_state_with_to_ring,
+};
 use crate::arith::comm_ring::{non_comm, ring_m, semiring_m};
 use crate::handles::Res;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
@@ -15,9 +19,6 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::arith::types::{
     CommRing, CommRingApi as _, CommSemiring, CommSemiringApi as _, Ring, Semiring,
-};
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-    CommRingStateApi as _, RingStateApi as _,
 };
 use lean_types::monad::{GoalM, MetaM, NonCommRingM, NonCommSemiringM, RingM, SemiringM};
 use lean_types::prelude::*;
@@ -101,7 +102,7 @@ impl<'b, 'a> ArithM<'a> for RingArith<'b, 'a> {
     fn get_var(&mut self, x: &Nat) -> Res<Expr> {
         let s = ring_m::get_comm_ring_state(self.0)?;
         Ok(vars_get_bang(
-            <PersistentArray<Expr> as lean_obj::Value>::cast_ref(s.to_ring_state().vars()),
+            <PersistentArray<Expr> as lean_obj::Value>::cast_ref(comm_ring_state_vars(&s)),
             x,
         ))
     }
@@ -322,7 +323,7 @@ fn mark_ring_term(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
 
 /// `mkVarCore e` at `RingM` (`MonadRingState` from `MonadCommRingState`; `setTermRingId`).
 fn ring_mk_var_core(m: &mut RingM<'_>, e: &Expr) -> Res<Nat> {
-    let s = ring_m::get_comm_ring_state(m)?.to_ring_state().clone();
+    let s = comm_ring_state_to_ring(&ring_m::get_comm_ring_state(m)?).clone();
     if let Some(var) = find_var(s.var_map(), e) {
         return Ok(var);
     }
@@ -330,9 +331,9 @@ fn ring_mk_var_core(m: &mut RingM<'_>, e: &Expr) -> Res<Nat> {
         <PersistentArray<Expr> as lean_obj::Value>::cast_ref(s.vars()),
     ) as u64);
     super::types::modify_comm_ring_state(m, |cs| {
-        let rs = cs.to_ring_state().clone();
+        let rs = comm_ring_state_to_ring(&cs).clone();
         let (vars, var_map) = push_var(rs.vars(), rs.var_map(), e, &var);
-        cs.with_to_ring_state(rs.with_vars(vars).with_var_map(var_map))
+        comm_ring_state_with_to_ring(cs, rs.with_vars(vars).with_var_map(var_map))
     });
     ring_m::set_term_ring_id(m, e.clone())?;
     mark_ring_term(m.inner_mut(), e)?;
@@ -359,16 +360,25 @@ fn nc_ring_mk_var_core(m: &mut NonCommRingM<'_>, e: &Expr) -> Res<Nat> {
 
 /// `mkSVarCore e` at `SemiringM`.
 fn semiring_mk_s_var_core(m: &mut SemiringM<'_>, e: &Expr) -> Res<Nat> {
+    use super::types::{
+        comm_semiring_state_var_map, comm_semiring_state_vars,
+        comm_semiring_state_with_vars_and_map,
+    };
     let s = semiring_m::get_semiring_state(m)?;
-    if let Some(var) = find_var(s.var_map(), e) {
+    if let Some(var) = find_var(comm_semiring_state_var_map(&s), e) {
         return Ok(var);
     }
     let var = Nat::from_u64(PersistentArrayExt::size(
-        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(s.vars()),
+        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(comm_semiring_state_vars(&s)),
     ) as u64);
     super::types::modify_semiring_state(m, |ss| {
-        let (vars, var_map) = push_var(ss.vars(), ss.var_map(), e, &var);
-        ss.with_vars(vars).with_var_map(var_map)
+        let (vars, var_map) = push_var(
+            comm_semiring_state_vars(&ss),
+            comm_semiring_state_var_map(&ss),
+            e,
+            &var,
+        );
+        comm_semiring_state_with_vars_and_map(ss, vars, var_map)
     });
     semiring_m::set_term_semiring_id(m, e.clone())?;
     mark_ring_term(m.inner_mut(), e)?;

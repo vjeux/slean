@@ -70,7 +70,7 @@ pub fn init_fn_folder_ext() -> Result<Obj, IoError> {
     let nil = List::<Obj>::nil().into_obj();
     // `mkInitial := return ([], builtinFolders)`
     let initial = Prod::<Obj, Obj>::new(nil.clone(), builtin_folders());
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         FOLDER_EXT.get().clone(),
         mk_initial(initial.clone().into_obj()).into_obj(),
         add_imported_fn(builtin_folders(), nil).into_obj(),

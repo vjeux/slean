@@ -13,6 +13,9 @@ path = "src/lib.rs"
 name = "leanc"
 path = "src/main.rs"
 
+[dependencies]
+slean-version = { path = "../slean-version" }
+
 [dev-dependencies]
 # Its flag constants are the ones slean-build's Lake executable builds use.
 slean-build = { path = "../slean-build" }

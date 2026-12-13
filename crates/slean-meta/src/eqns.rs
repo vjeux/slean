@@ -391,7 +391,7 @@ use slean_core::rt::core_m::{CoreM, CoreOps as _, CoreResult};
 
 fn eqns_ext_state(env: &Environment) -> EqnsExtState {
     let ext = lc::meta::eqns::EQNS_EXT.get();
-    lc::environment::get_state_unsafe(
+    slean_core::rt::compat::env_ext_get_state_unsafe(
         lc::meta::eqns::INST_INHABITED_EQNS_EXT_STATE.get(),
         ext,
         env.clone(),
@@ -456,14 +456,14 @@ pub fn register_eqn_thms(core: &mut CoreM<'_>, decl_name: &Name, eq_thms: &[Name
     });
     let ext = lc::meta::eqns::EQNS_EXT.get().clone();
     core.modify_env(|env| {
-        lc::environment::env_extension_modify_state(
+        slean_core::rt::compat::env_ext_modify_state(
             ext.clone(),
             env,
             f.clone().into_obj(),
             ext.async_mode(),
             Name::anonymous(),
             true,
-            lean_types::lean::environment::WriteLog::unlogged(),
+            lean_types::compat::write_log_unlogged(),
         )
     });
 }
@@ -511,11 +511,10 @@ fn with_options_meta<T>(
     f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
     k: &dyn Fn(&mut MetaM<'_>) -> R<T>,
 ) -> R<T> {
-    use lean_types::lean::core_m::ContextApi as _;
-    if m.inner().ctx().is_recording_deps() {
+    if lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()) {
         return crate::synth_instance::with_options_unrestricted_meta(
             m,
-            lc::core_m::report_violation,
+            slean_core::rt::compat::report_violation,
             k,
         );
     }
@@ -599,7 +598,7 @@ pub fn save_eqn_affecting_options(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> 
     let name = decl_name.clone();
     let values = LArray::from_vec(non_defaults);
     crate::imports::meta_modify_env(m, |env| {
-        lc::env_extension::insert(ext, env, name, values, false)
+        slean_core::rt::compat::map_ext_insert(ext, env, name, values, false)
     });
     Ok(())
 }

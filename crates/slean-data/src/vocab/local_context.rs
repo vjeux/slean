@@ -379,6 +379,11 @@ pub fn mk_empty(_u: Obj) -> LocalContext {
 pub fn is_empty(l: &LocalContext) -> bool {
     map(l).is_empty()
 }
+/// `<= v4.35` owned C-ABI trampoline for `Lean.LocalContext.isEmpty` (spec 036 FR4).
+#[allow(dead_code)]
+pub(crate) fn is_empty_v435(l: LocalContext) -> bool {
+    is_empty(&l)
+}
 fn add(l: LocalContext, decl: LocalDecl, aux: Option<(FVarId, Name)>) -> LocalContext {
     let fid = fvar_id(&decl);
     // The fields are taken out of the context (in place when it is exclusive), so that the map
@@ -509,8 +514,7 @@ fn pop_tail_none(mut d: Decls) -> Decls {
         d = pop_parr(d);
     }
 }
-/// `LocalContext.erase l fvarId`.
-pub fn erase(l: LocalContext, fvar_id: &FVarId) -> LocalContext {
+pub(crate) fn erase_ref(l: LocalContext, fvar_id: &FVarId) -> LocalContext {
     let Some(decl) = map(&l).find(fvar_id).cloned() else {
         return l;
     };
@@ -524,6 +528,15 @@ pub fn erase(l: LocalContext, fvar_id: &FVarId) -> LocalContext {
         };
         (m, d, a)
     })
+}
+/// `LocalContext.erase l fvarId`.
+pub fn erase(l: LocalContext, fvar_id: &FVarId) -> LocalContext {
+    erase_ref(l, fvar_id)
+}
+/// `<= v4.35` owned C-ABI trampoline for `Lean.LocalContext.erase` (spec 036 FR4).
+#[allow(dead_code)]
+pub(crate) fn erase_v435(l: LocalContext, fvar_id: FVarId) -> LocalContext {
+    erase_ref(l, &fvar_id)
 }
 /// `LocalContext.pop l`: the last declaration removed.
 pub fn pop(l: LocalContext) -> LocalContext {
@@ -1059,7 +1072,7 @@ pub fn get_roundtripping_user_name_q(l: LocalContext, fvar_id_: FVarId) -> LOpti
 /// arguments (spec 003 FR13).
 pub fn lctx_replace_fvar_id(fvar_id_: FVarId, e: Expr, l: LocalContext) -> LocalContext {
     use lean_obj::closure::Closure;
-    let l = erase(l, &fvar_id_);
+    let l = erase_ref(l, &fvar_id_);
     let caps = vec![fvar_id_.into_obj(), e.into_obj()];
     let fd = Closure::from_fn_with(caps.clone(), 1, |c, a| {
         local_decl_replace_fvar_id(

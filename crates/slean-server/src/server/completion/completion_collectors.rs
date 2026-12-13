@@ -1516,7 +1516,7 @@ pub fn complete_namespaces(
     let ext = lean_calls::lean::namespace::NAMESPACES_EXT.get();
     let mode = ext.to_env_extension().async_mode().clone();
     let inh = lean_types::init::prelude::Inhabited::mk(SMap::empty());
-    let st = lean_calls::lean::environment::get_state(
+    let st = slean_core::rt::compat::persistent_ext_get_state(
         inh,
         ext,
         env.clone(),

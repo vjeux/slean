@@ -165,7 +165,7 @@ fn module_name(env: &LeanEnvironment, mod_idx: &Nat) -> Name {
     let header = slean_env::environment::header(env);
     mod_idx
         .to_small()
-        .and_then(|i| header.module_names().iter().nth(i).cloned())
+        .map(|i| lean_types::compat::env_header_module_name(&header, i))
         .unwrap_or_else(Name::anonymous)
 }
 

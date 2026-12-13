@@ -94,7 +94,11 @@ fn check_inst<'a, A: ArithM<'a>>(
     if !ok {
         use slean_core::rt::message::indent_expr;
         let msg = slean_core::m!(
-            "error while initializing arithmetic operators:\ninstance for `",
+            slean_version::if_else_ge_4_36!({
+                "error while initializing arithmetic operators:\ninstance for `"
+            } else {
+                "error while initializing `grind ring` operators:\ninstance for `"
+            }),
             decl_name.clone(),
             "` ",
             indent_expr(inst),
@@ -219,24 +223,39 @@ macro_rules! ring_fn {
     };
 }
 
-ring_fn!(
-    fn get_nat_smul_fn,
-    nat_s_mul_fn_q,
-    with_nat_s_mul_fn_q,
-    |d, r| {
-        let e = app(cl(NSMUL.get(), &[r.u()]), &[r.r#type(), r.semiring_inst()]);
-        mk_smul_fn(d, r.u(), r.r#type(), &nat_ty(), &e)?
+/// `getNatSMulFn` over the monad's `MonadRing`.
+pub fn get_nat_smul_fn<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
+    let r = d.get_ring()?;
+    slean_version::if_ge_4_36! {
+        if let Some(f) = r.nat_s_mul_fn_q().get() {
+            return Ok(f.clone());
+        }
     }
-);
-ring_fn!(
-    fn get_int_smul_fn,
-    int_s_mul_fn_q,
-    with_int_s_mul_fn_q,
-    |d, r| {
-        let e = app(cl(ZSMUL.get(), &[r.u()]), &[r.r#type(), r.ring_inst()]);
-        mk_smul_fn(d, r.u(), r.r#type(), &cl(INT.get(), &[]), &e)?
+    let e = app(cl(NSMUL.get(), &[r.u()]), &[r.r#type(), r.semiring_inst()]);
+    let f = mk_smul_fn(d, r.u(), r.r#type(), &nat_ty(), &e)?;
+    slean_version::if_ge_4_36! {
+        let f2 = f.clone();
+        d.modify_ring(move |s| s.with_nat_s_mul_fn_q(LOption::some(f2)))?;
     }
-);
+    Ok(f)
+}
+
+/// `getIntSMulFn` over the monad's `MonadRing`.
+pub fn get_int_smul_fn<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
+    let r = d.get_ring()?;
+    slean_version::if_ge_4_36! {
+        if let Some(f) = r.int_s_mul_fn_q().get() {
+            return Ok(f.clone());
+        }
+    }
+    let e = app(cl(ZSMUL.get(), &[r.u()]), &[r.r#type(), r.ring_inst()]);
+    let f = mk_smul_fn(d, r.u(), r.r#type(), &cl(INT.get(), &[]), &e)?;
+    slean_version::if_ge_4_36! {
+        let f2 = f.clone();
+        d.modify_ring(move |s| s.with_int_s_mul_fn_q(LOption::some(f2)))?;
+    }
+    Ok(f)
+}
 ring_fn!(fn get_add_fn, add_fn_q, with_add_fn_q, |d, r| {
     let ex = app(
         cl(INST_HADD.get(), &[r.u()]),
@@ -342,8 +361,10 @@ pub fn get_inv_fn<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
 pub fn get_div_fn<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
     let ring = d.get_comm_ring()?;
     let fi = field_inst(d, &ring)?;
-    if let Some(f) = ring.div_fn_q().get() {
-        return Ok(f.clone());
+    slean_version::if_ge_4_36! {
+        if let Some(f) = ring.div_fn_q().get() {
+            return Ok(f.clone());
+        }
     }
     let r = ring.to_ring();
     let ex = app(
@@ -354,8 +375,10 @@ pub fn get_div_fn<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
         ],
     );
     let f = mk_bin_homo_fn(d, r.r#type(), r.u(), HDIV.get(), HDIV_HDIV.get(), &ex)?;
-    let f2 = f.clone();
-    d.modify_comm_ring(move |s| s.with_div_fn_q(LOption::some(f2)))?;
+    slean_version::if_ge_4_36! {
+        let f2 = f.clone();
+        d.modify_comm_ring(move |s| s.with_div_fn_q(LOption::some(f2)))?;
+    }
     Ok(f)
 }
 
@@ -376,15 +399,22 @@ macro_rules! semiring_fn {
     };
 }
 
-semiring_fn!(
-    fn get_nat_smul_fn_p,
-    nat_s_mul_fn_q,
-    with_nat_s_mul_fn_q,
-    |d, r| {
-        let e = app(cl(NSMUL.get(), &[r.u()]), &[r.r#type(), r.semiring_inst()]);
-        mk_smul_fn(d, r.u(), r.r#type(), &nat_ty(), &e)?
+/// `getNatSMulFn'` over the monad's `MonadSemiring`.
+pub fn get_nat_smul_fn_p<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
+    let r = d.get_semiring()?;
+    slean_version::if_ge_4_36! {
+        if let Some(f) = r.nat_s_mul_fn_q().get() {
+            return Ok(f.clone());
+        }
     }
-);
+    let e = app(cl(NSMUL.get(), &[r.u()]), &[r.r#type(), r.semiring_inst()]);
+    let f = mk_smul_fn(d, r.u(), r.r#type(), &nat_ty(), &e)?;
+    slean_version::if_ge_4_36! {
+        let f2 = f.clone();
+        d.modify_semiring(move |s| s.with_nat_s_mul_fn_q(LOption::some(f2)))?;
+    }
+    Ok(f)
+}
 semiring_fn!(fn get_add_fn_p, add_fn_q, with_add_fn_q, |d, r| {
     let ex = app(
         cl(INST_HADD.get(), &[r.u()]),
@@ -652,7 +682,11 @@ pub mod dict {
         if !ok {
             use slean_core::rt::message::indent_expr;
             let msg = slean_core::m!(
-                "error while initializing arithmetic operators:\ninstance for `",
+                slean_version::if_else_ge_4_36!({
+                    "error while initializing arithmetic operators:\ninstance for `"
+                } else {
+                    "error while initializing `grind ring` operators:\ninstance for `"
+                }),
                 decl_name.clone(),
                 "` ",
                 indent_expr(inst),
@@ -849,8 +883,12 @@ pub mod dict {
             Kind::Ring => {
                 let r = Ring::cast_ref(s);
                 match f {
-                    F::NatSMul => r.nat_s_mul_fn_q().clone(),
-                    F::IntSMul => r.int_s_mul_fn_q().clone(),
+                    F::NatSMul => {
+                        slean_version::if_else_ge_4_36!({ r.nat_s_mul_fn_q().clone() } else { lean_types::Option::none() })
+                    }
+                    F::IntSMul => {
+                        slean_version::if_else_ge_4_36!({ r.int_s_mul_fn_q().clone() } else { lean_types::Option::none() })
+                    }
                     F::Add => r.add_fn_q().clone(),
                     F::Mul => r.mul_fn_q().clone(),
                     F::Sub => r.sub_fn_q().clone(),
@@ -865,14 +903,18 @@ pub mod dict {
                 let r = CommRing::cast_ref(s);
                 match f {
                     F::Inv => r.inv_fn_q().clone(),
-                    F::Div => r.div_fn_q().clone(),
+                    F::Div => {
+                        slean_version::if_else_ge_4_36!({ r.div_fn_q().clone() } else { lean_types::Option::none() })
+                    }
                     _ => unreachable!("a ring function of a commutative ring"),
                 }
             }
             Kind::Semiring => {
                 let r = Semiring::cast_ref(s);
                 match f {
-                    F::NatSMul => r.nat_s_mul_fn_q().clone(),
+                    F::NatSMul => {
+                        slean_version::if_else_ge_4_36!({ r.nat_s_mul_fn_q().clone() } else { lean_types::Option::none() })
+                    }
                     F::Add => r.add_fn_q().clone(),
                     F::Mul => r.mul_fn_q().clone(),
                     F::Pow => r.pow_fn_q().clone(),
@@ -898,8 +940,8 @@ pub mod dict {
                     Kind::Ring => {
                         let r = Ring::from_obj(s);
                         match f {
-                            F::NatSMul => r.with_nat_s_mul_fn_q(e),
-                            F::IntSMul => r.with_int_s_mul_fn_q(e),
+                            F::NatSMul => slean_version::if_else_ge_4_36!({ r.with_nat_s_mul_fn_q(e) } else { { let _ = e; r } }),
+                            F::IntSMul => slean_version::if_else_ge_4_36!({ r.with_int_s_mul_fn_q(e) } else { { let _ = e; r } }),
                             F::Add => r.with_add_fn_q(e),
                             F::Mul => r.with_mul_fn_q(e),
                             F::Sub => r.with_sub_fn_q(e),
@@ -915,7 +957,7 @@ pub mod dict {
                         let r = CommRing::from_obj(s);
                         match f {
                             F::Inv => r.with_inv_fn_q(e),
-                            F::Div => r.with_div_fn_q(e),
+                            F::Div => slean_version::if_else_ge_4_36!({ r.with_div_fn_q(e) } else { { let _ = e; r } }),
                             _ => unreachable!("a ring function of a commutative ring"),
                         }
                         .into_obj()
@@ -923,7 +965,7 @@ pub mod dict {
                     Kind::Semiring => {
                         let r = Semiring::from_obj(s);
                         match f {
-                            F::NatSMul => r.with_nat_s_mul_fn_q(e),
+                            F::NatSMul => slean_version::if_else_ge_4_36!({ r.with_nat_s_mul_fn_q(e) } else { { let _ = e; r } }),
                             F::Add => r.with_add_fn_q(e),
                             F::Mul => r.with_mul_fn_q(e),
                             F::Pow => r.with_pow_fn_q(e),

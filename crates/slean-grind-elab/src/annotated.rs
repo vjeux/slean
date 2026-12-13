@@ -20,10 +20,10 @@ pub fn is_grind_annotated_module(env: LeanEnvironment, mod_idx: &Nat) -> bool {
         env.clone(),
     );
     // `env.header.moduleNames[modIdx.toNat]!` (the default name when out of range)
-    let names = slean_env::environment::header(&env).module_names().clone();
+    let header = slean_env::environment::header(&env);
     let module_name = mod_idx
         .to_small()
-        .and_then(|i| names.iter().nth(i).cloned())
+        .map(|i| lean_types::compat::env_header_module_name(&header, i))
         .unwrap_or_else(Name::anonymous);
     crate::lint::name_set_contains(&state, &module_name)
 }

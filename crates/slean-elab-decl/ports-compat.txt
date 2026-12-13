@@ -1,0 +1,2 @@
+# Multi-version C-ABI trampolines for slean-elab-decl (spec 036 FR2, FR4).
+<=4.35 _private.Lean.Elab.Idbg.0.Lean.Idbg.sendMsg = compat_entries::idbg_send_msg

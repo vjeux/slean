@@ -1397,18 +1397,16 @@ pub mod entries {
 
     /// `addFunctionSummary env fid v`: `functionSummariesExt.addEntry env (fid, v)`.
     pub fn add_function_summary(env: LeanEnvironment, fid: Name, v: Value) -> LeanEnvironment {
-        use lean_types::lean::environment::{
-            EnvExtensionApi, PersistentEnvExtensionApi, WriteLogApi,
-        };
+        use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
         let ext = summaries_ext();
         let async_mode = ext.to_env_extension().async_mode().clone();
-        lean_calls::lean::environment::add_entry(
+        slean_core::rt::compat::persistent_ext_add_entry(
             ext,
             env,
             Prod::new(fid, v),
             &async_mode,
             Name::anonymous(),
-            lean_types::lean::environment::WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     }
 

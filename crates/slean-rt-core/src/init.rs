@@ -24,15 +24,18 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
     // SAFETY: once, at runtime initialization, before any Lean code runs.
     unsafe { crate::io::initialize_io() };
     crate::stack_overflow::initialize_stack_overflow();
-    // A binary built with `lean-lib` links Lean's CaDiCaL bindings (`src/runtime/cadical.cpp`),
-    // whose external class Lean's runtime registers at initialization.
-    #[cfg(feature = "lean-lib")]
-    {
-        unsafe extern "C-unwind" {
-            fn initialize_cadical();
+    // A binary built with `lean-lib` on Lean >= v4.36 links Lean's CaDiCaL bindings
+    // (`src/runtime/cadical.cpp`), whose external class Lean's runtime registers at initialization.
+    // Lean <= v4.35 has no in-process `libcadical` (spec 036 FR3).
+    slean_version::if_ge_4_36! {
+        #[cfg(feature = "lean-lib")]
+        {
+            unsafe extern "C-unwind" {
+                fn initialize_cadical();
+            }
+            // SAFETY: Lean's CaDiCaL bindings' initializer, once, as Lean's runtime calls it.
+            unsafe { initialize_cadical() };
         }
-        // SAFETY: Lean's CaDiCaL bindings' initializer, once, as Lean's runtime calls it.
-        unsafe { initialize_cadical() };
     }
 }
 
@@ -235,8 +238,8 @@ pub extern "C-unwind" fn lean_system_platform_emscripten(_: lean_obj_arg) -> u8 
     0
 }
 
-/// The commit of the Lean release slean is compatible with (Lean v4.36.0).
-pub const LEAN_GITHASH: &str = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
+/// The commit of the Lean release slean is compiled for (`slean_version::LEAN_GITHASH`).
+pub const LEAN_GITHASH: &str = slean_version::LEAN_GITHASH;
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_get_githash(_: lean_obj_arg) -> lean_obj_res {

@@ -327,7 +327,7 @@ pub fn init_fn_exported_axioms_ext() -> Result<
         lean_obj::LString::new("exportedAxiomsExt"),
     );
     let name = lean_obj::Shared::new(name).into_inner();
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         name,
         eae_mk_initial_pap(default.clone()).into_obj(),
         eae_add_imported_pap().into_obj(),

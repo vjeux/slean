@@ -2762,7 +2762,7 @@ pub fn handle_did_change_watched_files(
         .changes()
         .iter()
         .filter_map(|c| {
-            lean_calls::init::system::uri::file_uri_to_path_q(c.uri().clone())
+            slean_core::rt::compat::file_uri_to_path_q(c.uri())
                 .get()
                 .cloned()
                 .map(|path| (c.clone(), path))

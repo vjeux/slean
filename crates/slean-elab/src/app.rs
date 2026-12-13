@@ -3229,33 +3229,48 @@ pub fn type_matches_base_name(m: &mut MetaM<'_>, ty: Expr, base_name: &Name) -> 
 /// `addChoiceResolutionInfo choiceStx chosenAltIdx r`: a successful candidate records which
 /// alternative of the choice node it stems from (when info trees are enabled).
 pub fn add_choice_resolution_info(choice_stx: Syntax, chosen_alt_idx: Nat, r: Obj) -> Obj {
-    use lean_types::lean::core_m::{SavedStateApi as _, StateApi as _};
-    use lean_types::lean::elab::info_tree::types::{
-        ChoiceResolutionInfo, ChoiceResolutionInfoApi, Info, InfoApi, InfoStateApi, InfoTree,
-        InfoTreeApi,
-    };
-    use lean_types::lean::elab::term::term_elab_m::TermSavedStateApi;
-    use lean_types::lean::meta::basic::SavedStateApi as _;
-    let Some((e, s)) = term_result_ok(&r) else {
-        return r;
-    };
-    let meta = s.meta().clone();
-    let core = meta.core().clone();
-    let st = core.to_state().clone();
-    let info_state = st.info_state().clone();
-    if !info_state.enabled() {
-        return r;
-    }
-    let tree = InfoTree::node(
-        Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(choice_stx, chosen_alt_idx)),
-        lean_calls::lean::data::persistent_array::empty::<InfoTree>(),
-    );
-    let trees = lean_calls::lean::data::persistent_array::push(info_state.trees().clone(), tree);
-    let st = st.with_info_state(info_state.with_trees(trees));
-    let s = s.with_meta(meta.with_core(core.with_to_state(st)));
-    use lean_types::init::prelude::{Result as EResult, ResultApi};
-    EResult::<Exception, lean_types::lean::elab::term::term_elab_m::TermSavedState, Expr>::ok(e, s)
-        .into_obj()
+    let _ = (&choice_stx, &chosen_alt_idx);
+    slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::core_m::{SavedStateApi as _, StateApi as _};
+            use lean_types::lean::elab::info_tree::types::{
+                ChoiceResolutionInfo, ChoiceResolutionInfoApi, Info, InfoApi, InfoStateApi,
+                InfoTree, InfoTreeApi,
+            };
+            use lean_types::lean::elab::term::term_elab_m::TermSavedStateApi;
+            use lean_types::lean::meta::basic::SavedStateApi as _;
+            let Some((e, s)) = term_result_ok(&r) else {
+                return r;
+            };
+            let meta = s.meta().clone();
+            let core = meta.core().clone();
+            let st = core.to_state().clone();
+            let info_state = st.info_state().clone();
+            if !info_state.enabled() {
+                return r;
+            }
+            let tree = InfoTree::node(
+                Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(
+                    choice_stx,
+                    chosen_alt_idx,
+                )),
+                lean_calls::lean::data::persistent_array::empty::<InfoTree>(),
+            );
+            let trees =
+                lean_calls::lean::data::persistent_array::push(info_state.trees().clone(), tree);
+            let st = st.with_info_state(info_state.with_trees(trees));
+            let s = s.with_meta(meta.with_core(core.with_to_state(st)));
+            use lean_types::init::prelude::{Result as EResult, ResultApi};
+            EResult::<
+                Exception,
+                lean_types::lean::elab::term::term_elab_m::TermSavedState,
+                Expr,
+            >::ok(e, s)
+        }
+    } else {
+        r
+    })
+    .into_obj()
 }
 
 /// `elabExplicit`: `@f`: an identifier, projection or dotted identifier elaborated as an atom
@@ -3786,7 +3801,14 @@ fn ambiguous_candidate_info(
         );
         let kept: Vec<InfoTree> = all
             .iter()
-            .filter(|t| !matches!(t.view(), InfoTreeView::Node { i, .. } if matches!(i.view(), InfoView::OfChoiceResolutionInfo { .. })))
+            .filter(|t| {
+                let _ = t;
+                slean_version::if_else_ge_4_36!({
+                    !matches!(t.view(), InfoTreeView::Node { i, .. } if matches!(i.view(), InfoView::OfChoiceResolutionInfo { .. }))
+                } else {
+                    true
+                })
+            })
             .cloned()
             .collect();
         if kept.is_empty() {
@@ -6954,7 +6976,7 @@ fn get_suggestions(
         lean_calls::lean::environment::inst_inhabited_persistent_env_extension_state::<Entry, St>(
             lean_types::init::prelude::Inhabited::<St>::from_obj(St::empty().into_obj()),
         );
-    let st = lean_calls::lean::environment::get_state_unsafe(
+    let st = slean_core::rt::compat::env_ext_get_state_unsafe(
         &inst,
         ext.to_env_extension(),
         env.clone(),

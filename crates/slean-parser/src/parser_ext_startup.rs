@@ -55,7 +55,7 @@ pub fn init_fn_parser_extension() -> Result<Obj, IoError> {
     use lean_types::lean::scoped_env_extension::{
         ScopedEnvExtensionDescr, ScopedEnvExtensionDescrApi as _,
     };
-    let descr = ScopedEnvExtensionDescr::<Obj, Obj, Obj>::mk(
+    let descr = lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
         sh(slean_core::rt::names::name(&[
             "Lean",
             "Parser",

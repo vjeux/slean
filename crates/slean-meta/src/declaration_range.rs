@@ -117,7 +117,7 @@ pub fn add_declaration_ranges<M: DeclRangeM>(
             .clone()
             .into_obj(),
     );
-    if lean_calls::lean::env_extension::contains(
+    if slean_core::rt::compat::map_ext_contains(
         default,
         ext,
         env.clone(),
@@ -126,7 +126,7 @@ pub fn add_declaration_ranges<M: DeclRangeM>(
     ) {
         return;
     }
-    let env = lean_calls::lean::env_extension::insert(ext.clone(), env, decl_name, ranges, false);
+    let env = slean_core::rt::compat::map_ext_insert(ext.clone(), env, decl_name, ranges, false);
     m.decl_range_set_env(env);
 }
 

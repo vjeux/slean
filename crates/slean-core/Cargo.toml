@@ -15,6 +15,7 @@ lean-calls = { path = "../lean-calls" }
 slean-record = { path = "../slean-record" }
 # The derived instances' runtime (gen/derived, spec 002 FR17).
 slean-data = { path = "../slean-data" }
+slean-version = { path = "../slean-version" }
 
 [dev-dependencies]
 slean-rt = { path = "../slean-rt", features = ["abi"] }

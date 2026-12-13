@@ -1057,20 +1057,35 @@ pub mod exports {
             ArrowProp::True => ArrowPropResult::r#true(),
             ArrowProp::Undef => ArrowPropResult::undef(),
             ArrowProp::Bvar(i, n) => {
-                ArrowPropResult::bvar(Nat::from_u64(i as u64), Nat::from_u64(n as u64))
+                let _ = n;
+                slean_version::if_else_ge_4_36!({
+                    ArrowPropResult::bvar(Nat::from_u64(i as u64), Nat::from_u64(n as u64))
+                } else {
+                    ArrowPropResult::bvar(Nat::from_u64(i as u64))
+                })
             }
         }
     }
     fn of_lean_arrow(r: &ArrowPropResult) -> ArrowProp {
-        match r.view() {
-            ArrowPropResultView::False => ArrowProp::False,
-            ArrowPropResultView::True => ArrowProp::True,
-            ArrowPropResultView::Undef => ArrowProp::Undef,
-            ArrowPropResultView::Bvar { idx, num_args } => {
-                ArrowProp::Bvar(usize_of(idx), usize_of(num_args))
+        slean_version::if_else_ge_4_36!({
+            match r.view() {
+                ArrowPropResultView::False => ArrowProp::False,
+                ArrowPropResultView::True => ArrowProp::True,
+                ArrowPropResultView::Undef => ArrowProp::Undef,
+                ArrowPropResultView::Bvar { idx, num_args } => {
+                    ArrowProp::Bvar(usize_of(idx), usize_of(num_args))
+                }
+                _ => unreachable!(),
             }
-            _ => unreachable!(),
-        }
+        } else {
+            match r.view() {
+                ArrowPropResultView::False => ArrowProp::False,
+                ArrowPropResultView::True => ArrowProp::True,
+                ArrowPropResultView::Undef => ArrowProp::Undef,
+                ArrowPropResultView::Bvar { idx } => ArrowProp::Bvar(usize_of(idx), 0),
+                _ => unreachable!(),
+            }
+        })
     }
 
     pub fn throw_function_expected_obj(m: &mut MetaM<'_>, f: Expr) -> MetaResult<lean_obj::Obj> {

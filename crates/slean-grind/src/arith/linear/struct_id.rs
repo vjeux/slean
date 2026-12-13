@@ -8,12 +8,10 @@
 
 use super::linear_m::{get_prime, modify_struct_with, modify_with, run};
 use super::var::mk_var;
+use crate::arith::comm_ring::ring_m::get_comm_ring;
+use crate::arith::cutsat::util::is_cutsat_type;
 use crate::handles::{Res, config, meta, report_issue, sym, throw_error};
 use crate::meta_calls::is_def_eq_d;
-use lean_calls::lean::meta::sym::arith::insts::{
-    get_is_char_inst_q, mk_is_linear_order_inst_q, mk_is_partial_order_inst_q,
-    mk_is_preorder_inst_q, mk_lawful_order_lt_inst_q,
-};
 use lean_calls::lean::meta::sym::canon::sym_canon;
 use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
@@ -39,6 +37,13 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_core::m;
 use slean_core::rt::message::indent_expr;
+use slean_sym::arith::insts::{
+    entry_get_is_char_inst_q as get_is_char_inst_q,
+    entry_mk_is_linear_order_inst_q as mk_is_linear_order_inst_q,
+    entry_mk_is_partial_order_inst_q as mk_is_partial_order_inst_q,
+    entry_mk_is_preorder_inst_q as mk_is_preorder_inst_q,
+    entry_mk_lawful_order_lt_inst_q as mk_lawful_order_lt_inst_q,
+};
 use slean_sym::name;
 
 name! {

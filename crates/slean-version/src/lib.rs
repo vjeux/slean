@@ -169,6 +169,15 @@ pub const LEAN_MANUAL_ROOT: &str = match TARGET {
     LeanMinor::V4_37 => "https://lean-lang.org/doc/reference/4.37.0/",
 };
 
+/// The Lean git commit hash corresponding to [`TARGET`] (used by `lean_get_githash`).
+pub const LEAN_GITHASH: &str = match TARGET {
+    LeanMinor::V4_33 => "0000000000000000000000000000000000000000",
+    LeanMinor::V4_34 => "0000000000000000000000000000000000000000",
+    LeanMinor::V4_35 => "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
+    LeanMinor::V4_36 => "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+    LeanMinor::V4_37 => "0000000000000000000000000000000000000000",
+};
+
 /// `Lean.toolchain` gained the `"v"` prefix (`"leanprover/lean4:v4.36.0"`) in v4.36.0.
 pub const HAS_TOOLCHAIN_V_PREFIX: bool = LEAN_MINOR >= 36;
 
@@ -545,6 +554,56 @@ macro_rules! lean_calls_non_default_abi_mods {
         #[path = "../../../target/lean-abi/4.37/lean-calls/src/mod.rs"]
         mod generated;
         pub use generated::*;
+    };
+}
+
+/// Declare a non-default leaf generated module under `target/lean-abi/<minor>/$abi_rel`.
+/// Default `v4.36.0` expands to nothing so the crate keeps its literal `#[cfg(not(slean_non_default_abi))]`
+/// `#[path = "gen/..."]` declaration for `rustfmt` and `xtask` scanners.
+#[cfg(not(any(
+    feature = "lean_4_33",
+    feature = "lean_4_34",
+    feature = "lean_4_35",
+    feature = "lean_4_37"
+)))]
+#[macro_export]
+macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod $name:ident = $abi_rel:literal;) => {};
+}
+#[cfg(feature = "lean_4_33")]
+#[macro_export]
+macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod $name:ident = $abi_rel:literal;) => {
+        $vis mod $name {
+            include!(concat!("../../../target/lean-abi/4.33/", $abi_rel));
+        }
+    };
+}
+#[cfg(feature = "lean_4_34")]
+#[macro_export]
+macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod $name:ident = $abi_rel:literal;) => {
+        $vis mod $name {
+            include!(concat!("../../../target/lean-abi/4.34/", $abi_rel));
+        }
+    };
+}
+#[cfg(feature = "lean_4_35")]
+#[macro_export]
+macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod $name:ident = $abi_rel:literal;) => {
+        $vis mod $name {
+            include!(concat!("../../../target/lean-abi/4.35/", $abi_rel));
+        }
+    };
+}
+#[cfg(feature = "lean_4_37")]
+#[macro_export]
+macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod $name:ident = $abi_rel:literal;) => {
+        $vis mod $name {
+            include!(concat!("../../../target/lean-abi/4.37/", $abi_rel));
+        }
     };
 }
 

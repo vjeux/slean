@@ -1691,8 +1691,11 @@ fn push_unused_simp_args_info(
         CustomInfo, CustomInfoApi as _, Info, InfoApi as _,
     };
     // `Dynamic.mk`: the type's `TypeName` (its name) paired with the value.
-    let type_name =
-        Name::from_obj(crate::gen_constants::c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo());
+    let type_name = slean_version::if_else_ge_4_36!({
+        Name::from_obj(crate::gen_constants::c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo())
+    } else {
+        slean_core::rt::names::name(&["Lean", "Elab", "Tactic", "UnusedSimpArgsInfo"])
+    });
     let value = lean_types::Prod::new(type_name, mask).into_obj();
     let info = Info::of_custom_info(CustomInfo::mk(simp_stx, value));
     slean_elab::info_tree::main::push_info_leaf(m, info);

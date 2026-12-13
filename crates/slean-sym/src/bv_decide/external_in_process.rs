@@ -28,12 +28,10 @@
 //! answers a query from it when the recorded search time fits the query's timeout: the same
 //! verdict, model and proof bytes as solving (the solver is deterministic).
 
-use super::external::{sat_options_to_args, throw_sat_timeout};
+use super::external::throw_sat_timeout;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::meta::tactic::bv_decide::external::{
-    SatOptions, SolverResult, SolverResultApi,
-};
+use lean_types::lean::meta::tactic::bv_decide::external::{SolverResult, SolverResultApi};
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};
@@ -77,7 +75,7 @@ fn config() -> &'static Config {
 /// Whether in-process solving is switched on (one cached environment read): by
 /// default (not `SLEAN_SAT_INPROCESS=0`), or by `SLEAN_SAT_PORTFOLIO`, which solves in process.
 pub fn enabled() -> bool {
-    config().on
+    slean_version::if_else_ge_4_36!({ config().on } else { false })
 }
 
 /// Whether `solver` is the bundled `cadical`: `determineSolver`'s default, `IO.appPath`'s
@@ -291,7 +289,7 @@ pub fn sat_query(
     dimacs: Option<&[u8]>,
     proof_output: &str,
     timeout: &Nat,
-    options: &SatOptions,
+    args: &[String],
     external: &mut dyn FnMut(&mut CoreM<'_>, &str) -> Res<SolverResult>,
 ) -> Res<Option<SolverResult>> {
     // The problem in memory (spec 028 FR7), or the file `runExternal` wrote.
@@ -306,7 +304,7 @@ pub fn sat_query(
             Err(_) => return Ok(None),
         },
     };
-    let args = sat_options_to_args(options);
+    let args = args.to_vec();
     let budget_ms = timeout
         .to_u64()
         .and_then(|t| t.checked_mul(1000))
