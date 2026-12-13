@@ -8,12 +8,18 @@ repository.workspace = true
 
 [dependencies]
 lean-obj = { path = "../lean-obj" }
+# The runtime's internal panic (`lean_internal_panic`), for `Expr.mkData`'s and `Level.mkData`'s
+# out-of-range fields (computed.rs).
+slean-rt = { package = "slean-rt-core", path = "../slean-rt-core" }
 lean-glue = { path = "../lean-glue" }
 lean-derive = { path = "../lean-derive" }
 slean-version = { path = "../slean-version" }
 
 [dev-dependencies]
 slean-rt = { package = "slean-rt-core", path = "../slean-rt-core", features = ["abi"] }
+# slean-rt-std's C entries (big Nat arithmetic), which lean-obj's inline arithmetic calls; slean-rt's
+# `abi` sets slean-rt-std's (as lean-obj's and slean-compiler-ir's tests).
+slean-rt-full = { package = "slean-rt", path = "../slean-rt", features = ["abi"] }
 
 [features]
 # Lake's views (`lean_types::lake`), for slean-lake only: every other crate builds without them.

@@ -697,6 +697,7 @@ dependencies = [
  "lean-derive",
  "lean-glue",
  "lean-obj",
+ "slean-rt",
  "slean-rt-core",
  "slean-version",
 ]

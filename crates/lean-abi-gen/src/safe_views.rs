@@ -948,9 +948,13 @@ impl TypeDb {
                     if is_scalar(&computed_ty(place)) && ctors.iter().any(|k| k.fields.is_empty()) {
                         // A nullary constructor is a boxed scalar: Lean's accessor answers for it.
                         let sym = &c.computed_syms[i];
+                        let accessor = match native_computed(sym) {
+                            Some(f) => format!("crate::computed::{f}"),
+                            None => format!("lean_glue::overrides::{sym}"),
+                        };
                         let _ = writeln!(
                             impls,
-                            "    fn {ident}(&self) -> {t} {{\n        match self.obj().ctor() {{\n            Some(c) => {r},\n            None => lean_glue::overrides::{sym}(self.obj()),\n        }}\n    }}"
+                            "    fn {ident}(&self) -> {t} {{\n        match self.obj().ctor() {{\n            Some(c) => {r},\n            None => {accessor}(self.obj()),\n        }}\n    }}"
                         );
                     } else {
                         let _ = writeln!(
@@ -986,7 +990,16 @@ fn ctor_fn(name: &str, c: &CtorView, g: &[u32]) -> (String, String) {
         c.lean_name,
         params.join(", ")
     );
-    let body = if let Some(sym) = &c.override_sym {
+    let body = if let Some(f) = c.override_sym.as_deref().and_then(native_computed) {
+        // A computed-field type of a ported module: lean-types builds it with its data itself.
+        let args: Vec<&str> = c
+            .fields
+            .iter()
+            .filter(|f| !matches!(f.place, Field::Erased | Field::Void))
+            .map(|f| f.ident.as_str())
+            .collect();
+        format!("crate::computed::{f}({})", args.join(", "))
+    } else if let Some(sym) = &c.override_sym {
         // A computed-field type: Lean's `<ctor>._override` computes the cached data (glue).
         let args: Vec<String> = c
             .fields
@@ -1140,11 +1153,48 @@ fn computed_fty(place: &Field) -> Option<String> {
     }
 }
 
+/// spec 026 FR7: the computed-field constructors and boxed-constructor accessors of ported modules
+/// (`Lean.Expr`, `Lean.Level`) that lean-types builds itself (`lean_types::computed`), with the
+/// functions: no lean-glue import, no call into compiled code. Init's and Std's (`Name`, `BVExpr`)
+/// stay Lean's `_override`s.
+const NATIVE_COMPUTED: &[(&str, &str)] = &[
+    ("l_Lean_Expr_bvar___override", "expr_bvar"),
+    ("l_Lean_Expr_fvar___override", "expr_fvar"),
+    ("l_Lean_Expr_mvar___override", "expr_mvar"),
+    ("l_Lean_Expr_sort___override", "expr_sort"),
+    ("l_Lean_Expr_const___override", "expr_const"),
+    ("l_Lean_Expr_app___override", "expr_app"),
+    ("l_Lean_Expr_lam___override", "expr_lam"),
+    ("l_Lean_Expr_forallE___override", "expr_forall_e"),
+    ("l_Lean_Expr_letE___override", "expr_let_e"),
+    ("l_Lean_Expr_lit___override", "expr_lit"),
+    ("l_Lean_Expr_mdata___override", "expr_mdata"),
+    ("l_Lean_Expr_proj___override", "expr_proj"),
+    ("l_Lean_Level_zero___override", "level_zero"),
+    ("l_Lean_Level_succ___override", "level_succ"),
+    ("l_Lean_Level_max___override", "level_max"),
+    ("l_Lean_Level_imax___override", "level_imax"),
+    ("l_Lean_Level_param___override", "level_param"),
+    ("l_Lean_Level_mvar___override", "level_mvar"),
+    ("l_Lean_Level_data___override", "level_data_of_scalar"),
+];
+
+/// The `lean_types::computed` function that stands for the `_override` symbol `sym`, if any.
+pub fn native_computed(sym: &str) -> Option<&'static str> {
+    NATIVE_COMPUTED
+        .iter()
+        .find(|(s, _)| *s == sym)
+        .map(|(_, f)| *f)
+}
+
 /// The glue line of a computed-field constructor's `_override` (Obj-typed, for lean-glue).
 /// A nullary constructor's `_override` is a data global of the compiled code (set by its
 /// module's initializer), not a function: `(true, a global! item)` then.
 pub(crate) fn override_glue(c: &CtorView) -> Option<(bool, String)> {
     let sym = c.override_sym.as_ref()?;
+    if native_computed(sym).is_some() {
+        return None;
+    }
     let params: Vec<String> = c
         .fields
         .iter()
@@ -1214,6 +1264,9 @@ impl TypeDb {
                             (is_scalar(&computed_ty(place)), computed_fty(place))
                         {
                             let sym = &view.computed_syms[i];
+                            if native_computed(sym).is_some() {
+                                continue;
+                            }
                             out.push((
                                 false,
                                 format!("    /// `{sym}`: a computed field's accessor\n    pub fn {sym}(x: &lean_obj::Obj) -> {t} = \"{sym}\";\n"),

@@ -24,17 +24,18 @@ fn nullary_overrides_are_globals_and_the_others_functions() {
         "Name.anonymous is a global"
     );
     assert!(
-        find("l_Lean_Level_zero___override"),
-        "Level.zero is a global"
-    );
-    assert!(
         !find("l_Lean_Name_str___override"),
         "Name.str is a function"
     );
-    assert!(
-        !find("l_Lean_Level_succ___override"),
-        "Level.succ is a function"
-    );
+    // A ported module's computed-field constructors are lean-types' own: no glue at all.
+    let has = |sym: &str| lines.iter().any(|(_, l)| l.contains(&format!("\"{sym}\"")));
+    for sym in [
+        "l_Lean_Level_zero___override",
+        "l_Lean_Level_succ___override",
+    ] {
+        assert!(!has(sym), "{sym} is built in lean-types");
+        assert!(lean_abi_gen::safe_views::native_computed(sym).is_some());
+    }
 }
 
 /// spec 026 FR7: the computed fields of a type with boxed nullary constructors (Name.anonymous,
@@ -52,7 +53,10 @@ fn computed_fields_of_boxed_constructors_use_lean_accessors() {
     });
     let has = |sym: &str| lines.iter().any(|(_, l)| l.contains(&format!("\"{sym}\"")));
     assert!(has("l_Lean_Name_hash___override"));
-    assert!(has("l_Lean_Level_data___override"));
+    assert!(
+        !has("l_Lean_Level_data___override"),
+        "Level.zero's data is lean-types' own (spec 026 FR7)"
+    );
     assert!(!has("l_Lean_Expr_data___override"));
 }
 
