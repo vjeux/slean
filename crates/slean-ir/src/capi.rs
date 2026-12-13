@@ -713,38 +713,62 @@ pub unsafe extern "C-unwind" fn lean_eval_main(env: Obj, opts: Obj, args: Obj) -
     }
 }
 
-/// `runInit (env : @& Environment) (opts : @& Options) (decl initDecl : @& Name) : IO Unit`.
-///
-/// # Safety
-/// Called by Lean's compiled code with valid borrowed objects.
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_run_init(
-    env: Obj,
-    opts: Obj,
-    decl: Obj,
-    init_decl: Obj,
-    _world: Obj,
-) -> Obj {
-    // SAFETY: valid borrowed arguments (the C++ original has the same signature); the result is an
-    // owned IO result.
-    unsafe {
-        if use_cpp() {
-            type F = unsafe extern "C-unwind" fn(Obj, Obj, Obj, Obj, Obj) -> Obj;
-            return cpp_original::<F>("lean_run_init")(env, opts, decl, init_decl, _world);
-        }
-        let (dp, ip) = (decl as RawLean, init_decl as RawLean);
-        let (d, i) = (
-            lean_obj::ffi::borrow::<LObj>(&dp),
-            lean_obj::ffi::borrow::<LObj>(&ip),
-        );
-        match catch(|| (name_id(d), name_id(i))) {
-            Ok((decl, init_decl)) => {
-                with_lean_env(env, opts, |i| interp::run_init(i, decl, init_decl))
+/// `runInit (env : @& Environment) (opts : @& Options) (decl initDecl : @& Name) : IO Unit`, whose C
+/// entry point took a trailing unused world argument until v4.37 (spec 036 FR3): the function is
+/// written once, with or without it.
+macro_rules! lean_run_init {
+    ($($world:ident: $world_ty:ty)?) => {
+        /// `runInit (env : @& Environment) (opts : @& Options) (decl initDecl : @& Name) : IO Unit`.
+        ///
+        /// # Safety
+        /// Called by Lean's compiled code with valid borrowed objects.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C-unwind" fn lean_run_init(
+            env: Obj,
+            opts: Obj,
+            decl: Obj,
+            init_decl: Obj,
+            $($world: $world_ty,)?
+        ) -> Obj {
+            // SAFETY: valid borrowed arguments (Lean's C++ entry point's signature); the result is
+            // an owned IO result.
+            unsafe {
+                if use_cpp() {
+                    type F = unsafe extern "C-unwind" fn(Obj, Obj, Obj, Obj $(, $world_ty)?) -> Obj;
+                    return cpp_original::<F>("lean_run_init")(env, opts, decl, init_decl $(, $world)?);
+                }
+                let (dp, ip) = (decl as RawLean, init_decl as RawLean);
+                let (d, i) = (
+                    lean_obj::ffi::borrow::<LObj>(&dp),
+                    lean_obj::ffi::borrow::<LObj>(&ip),
+                );
+                match catch(|| (name_id(d), name_id(i))) {
+                    Ok((decl, init_decl)) => {
+                        with_lean_env(env, opts, |i| interp::run_init(i, decl, init_decl))
+                    }
+                    Err(msg) => abi::lean_io_result_mk_error(abi::lean_mk_io_user_error(
+                        abi::mk_string(&msg),
+                    )),
+                }
             }
-            Err(msg) => {
-                abi::lean_io_result_mk_error(abi::lean_mk_io_user_error(abi::mk_string(&msg)))
-            }
         }
+    };
+}
+
+slean_version::if_else_ge_4_37! {{
+    lean_run_init!();
+} else {
+    lean_run_init!(_world: Obj);
+}}
+
+slean_version::if_ge_4_37! {
+    /// `markNonNativeModule (mod : @& Name) : BaseIO Unit` (v4.37, spec 036 FR3): `runInitAttrs`
+    /// records that an imported module has no native code, so that C++'s interpreter skips native
+    /// symbol lookups for its declarations until the next library is loaded. A hint only, which
+    /// slean-ir does without: its native lookups cache their misses.
+    #[unsafe(no_mangle)]
+    pub extern "C-unwind" fn lean_mark_non_native_module(_module: Obj) -> Obj {
+        abi::lean_box(0)
     }
 }
 
@@ -796,4 +820,22 @@ pub fn entry_points() -> [*const (); 6] {
         crate::interp::slean_ir_throw as *const (),
         crate::jit::aot::slean_aot_resolve as *const (),
     ]
+}
+
+#[cfg(test)]
+mod version_abi_tests {
+    use super::*;
+
+    /// spec 036 FR3: `lean_run_init` takes a trailing world argument before v4.37 only, as the
+    /// target Lean's C++ entry point does, and v4.37's `lean_mark_non_native_module` (called by
+    /// `runInitAttrs`) is exported and returns `()`.
+    #[test]
+    fn run_init_entry_points_match_the_target_lean() {
+        slean_version::if_else_ge_4_37! {{
+            let _: unsafe extern "C-unwind" fn(Obj, Obj, Obj, Obj) -> Obj = lean_run_init;
+            assert_eq!(lean_mark_non_native_module(abi::lean_box(7)), abi::lean_box(0));
+        } else {
+            let _: unsafe extern "C-unwind" fn(Obj, Obj, Obj, Obj, Obj) -> Obj = lean_run_init;
+        }}
+    }
 }
