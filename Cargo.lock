@@ -997,6 +997,7 @@ dependencies = [
  "blake3",
  "serde",
  "serde_json",
+ "slean-db",
 ]
 
 [[package]]
@@ -1122,6 +1123,7 @@ dependencies = [
  "nix",
  "serde_json",
  "slean-build",
+ "slean-cdn",
  "slean-coverage",
  "slean-elab",
  "slean-env",

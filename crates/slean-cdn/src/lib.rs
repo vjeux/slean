@@ -9,6 +9,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod core;
+
 use serde::{Deserialize, Serialize};
 use std::io::Read;
 use std::path::{Path, PathBuf};

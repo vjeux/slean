@@ -110,6 +110,9 @@ fn ported_txt() -> &'static str {
 /// `ported.txt`.
 pub fn main(ported: &'static str) {
     let _ = PORTED.set(ported);
+    // spec 035 FR8: a release whose Lean core is a store writes it into lib/lean on its first run,
+    // before any tool reads it (perf-db; one `stat` once done).
+    slean_cdn::core::ensure_own();
     run_as_tool();
     slean_panic::install_hook();
     // `init!` steps compute some constants with the interpreter (spec 016 FR22); registered before

@@ -626,6 +626,21 @@ fn build(args: &Args) -> Result<(), String> {
             std::fs::copy(toolchain.join(r), stage.join(r)).map_err(|e| format!("{r}: {e}"))?;
         }
     }
+    // spec 035 FR8: Lean core as one value store, written back into lib/lean on first use.
+    let core = if args.has("core-store") {
+        let c = core_store(&stage)?;
+        eprintln!(
+            "release: Lean core: {} modules, {} files ({} MB) in {} ({} MB), checked byte for byte",
+            c.modules,
+            c.files,
+            c.bytes / 1_000_000,
+            slean_cdn::core::STORE,
+            c.store / 1_000_000
+        );
+        true
+    } else {
+        false
+    };
     let short = stamp["commit"].as_str().unwrap_or_default();
     let commit = git(
         &root,
@@ -656,6 +671,7 @@ fn build(args: &Args) -> Result<(), String> {
         "source": source,
         "clean": clean,
         "stock": stock_version,
+        "core_store": core,
     });
     std::fs::write(stage.join(MANIFEST), format!("{manifest:#}\n")).map_err(|e| e.to_string())?;
     check_tree(&stage)?;
@@ -911,6 +927,8 @@ fn check_tree(dir: &Path) -> Result<(), String> {
             ));
         }
     }
+    // A toolchain whose Lean core is a store (FR8) has its `.olean` files only once hydrated.
+    let core = dir.join("lib/lean").join(slean_cdn::core::STORE).is_file();
     for f in [
         "lib/lean/Init.olean",
         "lib/lean/Std.olean",
@@ -918,11 +936,98 @@ fn check_tree(dir: &Path) -> Result<(), String> {
         "LICENSE",
         MANIFEST,
     ] {
+        if core && f.ends_with(".olean") {
+            continue;
+        }
         if !dir.join(f).is_file() {
             return Err(format!("no {f} (spec 035 FR4)"));
         }
     }
     Ok(())
+}
+
+/// What [`core_store`] did.
+struct CoreStore {
+    modules: usize,
+    files: usize,
+    bytes: u64,
+    store: u64,
+}
+
+/// spec 035 FR8: replaces `stage`'s Lean core, the module files of `lib/lean` (`.olean`,
+/// `.olean.server`, `.olean.private`, `.ir.sig`, `.ir`), with one value-store database,
+/// `lib/lean/slean-core.slean`, which the first run writes back (`slean_cdn::core`). The store
+/// covers every module (each is a root), and is hydrated here and compared byte for byte with the
+/// files it replaces before any is removed; files that are not regions (`.ilean`, ...) stay.
+fn core_store(stage: &Path) -> Result<CoreStore, String> {
+    let lib = stage.join("lib/lean");
+    let mut files = Vec::new();
+    util::walk(&lib, &mut files);
+    let mut roots = Vec::new();
+    for f in &files {
+        let rel = f.strip_prefix(&lib).map_err(|e| e.to_string())?;
+        let s = rel.to_string_lossy();
+        if let Some(m) = s.strip_suffix(".olean") {
+            roots.push(slean_olean::closure::mod_name(&m.replace('/', ".")));
+        }
+    }
+    roots.sort();
+    let search = slean_olean::closure::SearchPath::new(vec![lib.clone()]);
+    let opts = slean_db::BuildOptions {
+        proofs: slean_db::ProofsMode::Omit,
+        values: true,
+        block_size: 0,
+    };
+    let built =
+        slean_db::build_with(&search, &roots, opts).map_err(|e| format!("Lean core store: {e}"))?;
+    let tmp = stage.with_extension("core.tmp");
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    let raw = tmp.join("core.sleandb");
+    std::fs::write(&raw, &built.main).map_err(|e| format!("{}: {e}", raw.display()))?;
+    drop(built);
+    let db = slean_db::Db::open(&raw).map_err(|e| format!("{}: {e}", raw.display()))?;
+    let packed = slean_db::compact::pack(&db).map_err(|e| format!("Lean core store: {e}"))?;
+    drop(db);
+    let store = lib.join(slean_cdn::core::STORE);
+    std::fs::write(&store, &packed).map_err(|e| format!("{}: {e}", store.display()))?;
+    // Hydrated from the packed file, as a user's first run will, and compared.
+    let out = tmp.join("lib");
+    let db = slean_db::Db::open(&store).map_err(|e| format!("{}: {e}", store.display()))?;
+    let enc = slean_db::values::of_db(&db)
+        .map_err(|e| e.to_string())?
+        .ok_or("Lean core store: no value store")?;
+    slean_db::values::decode(&enc)
+        .and_then(|d| d.hydrate(&out))
+        .map_err(|e| format!("Lean core store: {e}"))?;
+    let mut hydrated = Vec::new();
+    util::walk(&out, &mut hydrated);
+    let mut bytes = 0u64;
+    for h in &hydrated {
+        let rel = h.strip_prefix(&out).map_err(|e| e.to_string())?;
+        let orig = lib.join(rel);
+        let (a, b) = (std::fs::read(h), std::fs::read(&orig));
+        match (a, b) {
+            (Ok(a), Ok(b)) if a == b => bytes += a.len() as u64,
+            _ => {
+                return Err(format!(
+                    "Lean core store: {} does not hydrate to the toolchain's file (spec 035 FR8)",
+                    rel.display()
+                ));
+            }
+        }
+    }
+    for h in &hydrated {
+        let rel = h.strip_prefix(&out).map_err(|e| e.to_string())?;
+        std::fs::remove_file(lib.join(rel)).map_err(|e| format!("{}: {e}", rel.display()))?;
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
+    Ok(CoreStore {
+        modules: roots.len(),
+        files: hydrated.len(),
+        bytes,
+        store: packed.len() as u64,
+    })
 }
 
 /// spec 035 FR4: an ELF file's run paths and needed libraries. Returns notes, or an error for a
@@ -1473,6 +1578,22 @@ fn verify(args: &Args) -> Result<(), String> {
         smoke_hidden(&dest, &work)?
     };
     steps.extend(smoke_steps);
+    // spec 035 FR8: a Lean core shipped as a store was written into lib/lean by the first run,
+    // as the user's will be.
+    let lib = dest.join("lib/lean");
+    if lib.join(slean_cdn::core::STORE).is_file() {
+        if !lib.join(slean_cdn::core::MARKER).is_file() || !lib.join("Init.olean").is_file() {
+            return Err(format!(
+                "{}: the first run did not write the Lean core from {} (spec 035 FR8)",
+                lib.display(),
+                slean_cdn::core::STORE
+            ));
+        }
+        steps.push(format!(
+            "ok: Lean core written into lib/lean from {} by the first run",
+            slean_cdn::core::STORE
+        ));
+    }
     let record = serde_json::json!({
         "archive": name,
         "sha256": sha,
@@ -1954,7 +2075,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(raw.into_iter().skip(1), &flags)?;
     let known = |extra: &[&str]| args.check(&[&flags[..], extra].concat());
     match sub.as_str() {
-        "build" => known(&[]).and_then(|_| build(&args)),
+        "build" => known(&["core-store"]).and_then(|_| build(&args)),
         "verify" => known(&["keep", "no-hide"]).and_then(|_| verify(&args)),
         "publish" => known(&["draft", "finalize", "dry-run"]).and_then(|_| publish(&args)),
         "smoke" => known(&[]).and_then(|_| smoke_inner(&args)),

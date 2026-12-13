@@ -11,6 +11,8 @@ path = "src/lib.rs"
 
 [dependencies]
 slean-panic = { path = "../slean-panic" }
+# spec 035 FR8: the toolchain's Lean core, written into lib/lean from its store on first use.
+slean-cdn = { path = "../slean-cdn" }
 slean-frontend = { path = "../slean-frontend" }
 slean-grind = { path = "../slean-grind" }
 slean-export = { path = "../slean-export" }
