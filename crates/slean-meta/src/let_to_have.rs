@@ -704,7 +704,8 @@ impl L {
             ctor_type = body;
             last_field_ty = Some(dom);
         }
-        let last_field_ty = lc::expr::cleanup_annotations(last_field_ty.expect("a field"));
+        let last_field_ty =
+            crate::imports::expr_cleanup_annotations(last_field_ty.expect("a field"));
         Ok(res(e.update_proj(s.expr), Some(last_field_ty)))
     }
 
