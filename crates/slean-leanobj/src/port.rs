@@ -92,11 +92,38 @@ fn contains(set: &Set, module: &str) -> bool {
 #[cfg(not(slean_release))]
 #[inline]
 pub fn enabled(module: &str) -> bool {
-    static SET: OnceLock<Option<Set>> = OnceLock::new();
-    match SET.get_or_init(|| parse("SLEAN_RUST")) {
+    match switch() {
         None => true,
         Some(set) => contains(set, module),
     }
+}
+
+/// `SLEAN_RUST`, read once.
+#[cfg(not(slean_release))]
+fn switch() -> Option<&'static Set> {
+    static SET: OnceLock<Option<Set>> = OnceLock::new();
+    SET.get_or_init(|| parse("SLEAN_RUST")).as_ref()
+}
+
+/// Whether every port is in use: no `SLEAN_RUST`, or `all` with no exclusion. What a port may
+/// rely on that its compiled original does not know about needs it (spec 017 FR23's lazy imported
+/// states: an original, or a compiled copy of one in another module, reads an extension's slot
+/// without forcing its thunk).
+#[cfg(not(slean_release))]
+pub fn all_enabled() -> bool {
+    is_all(switch())
+}
+
+/// The release toolchain's [`all_enabled`]: every port in use.
+#[cfg(slean_release)]
+#[inline(always)]
+pub fn all_enabled() -> bool {
+    true
+}
+
+#[cfg_attr(slean_release, allow(dead_code))]
+fn is_all(set: Option<&Set>) -> bool {
+    matches!(set, None | Some(Set::All))
 }
 
 /// Every port is in use in the release toolchain (`--cfg slean_release`: `cargo xtask slean`'s
@@ -1764,7 +1791,7 @@ fn lean_from(h0: u64) -> u64 {
 
 #[cfg(test)]
 mod switch_tests {
-    use super::{Set, contains, parse_value};
+    use super::{Set, contains, is_all, parse_value};
 
     /// spec 002 FR21: an entry point's cached answer is the switch's, and stays it.
     #[test]
@@ -1801,5 +1828,17 @@ mod switch_tests {
         // A list naming no port still switches every port off.
         assert!(!contains(&parse_value("bogus"), "Lean.Environment"));
         assert!(contains(&parse_value("none,all"), "Lean.Environment"));
+    }
+
+    /// spec 002 FR21, spec 017 FR23: only an unset switch or `all` alone counts as every port in
+    /// use (the lazy imported states are off otherwise).
+    #[test]
+    fn port_switch_all_enabled() {
+        assert!(is_all(None));
+        assert!(is_all(Some(&parse_value("all"))));
+        assert!(is_all(Some(&parse_value("none,all"))));
+        assert!(!is_all(Some(&parse_value("all,-Lean.Environment"))));
+        assert!(!is_all(Some(&parse_value("Lean.Environment"))));
+        assert!(!is_all(Some(&parse_value("none"))));
     }
 }
