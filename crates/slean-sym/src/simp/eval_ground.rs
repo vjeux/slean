@@ -1484,7 +1484,13 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
         ("BitVec.smtUDiv", 3) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::smt_u_div)),
         ("BitVec.smtSDiv", 3) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::smt_s_div)),
         ("BitVec.abs", 2) => r!(bv_unary(d, cfg, &bvt(&x[0]), &x[1], bv::abs)),
-        ("BitVec.clz", 2) => r!(bv_unary(d, cfg, &bvt(&x[0]), &x[1], bv::clz)),
+        ("BitVec.clz", 2) => r!(bv_unary(
+            d,
+            cfg,
+            &bvt(&x[0]),
+            &x[1],
+            crate::d_simp::eval_ground::bv_clz
+        )),
         ("BitVec.cpop", 2) => r!(bv_unary(d, cfg, &bvt(&x[0]), &x[1], |n, a| bv::cpop(
             n.clone(),
             a
@@ -1681,6 +1687,8 @@ pub fn entry_eval_ground(d: &mut SimpM<'_>, config: &EvalStepConfig, e: Expr) ->
     eval_ground_core(d, config, e)
 }
 
+// spec 036 FR4: held on v4.37 with `evalGround` (ports-compat.txt).
+slean_version::if_lt_4_37! {
 /// `evalGroundCore._redArg e config` (private; the simproc `evalGround config` that compiled or
 /// interpreted code builds inline calls it, as in `post := Sym.Simp.evalGround >> rewrite`). The
 /// compiled form keeps only Sym's, Meta's and Core's slots: `evalGroundCore` reads no Simp
@@ -1710,6 +1718,7 @@ pub fn entry_eval_ground_core_red(
         eval_ground_core(d, config, Expr::from_obj(e))
     })
     .map(lean_obj::Value::into_obj)
+}
 }
 
 /// The dotted string of a name of string components (`None` with a numeric one).

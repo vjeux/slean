@@ -163,10 +163,7 @@ pub fn mk_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr> {
                 let id = lean_calls::lean::expr::mvar_id_bang(&main);
                 let p = lean_calls::lean::meta::tactic::intro::intros(m, id)?;
                 let mvar_id = p.snd().clone();
-                if !lean_calls::lean::elab::pre_definition::eqns_utils::try_u_refl(
-                    m,
-                    mvar_id.clone(),
-                )? {
+                if !slean_version::if_else_ge_4_37!({ lean_calls::lean::elab::pre_definition::eqns_utils::try_u_refl(m, mvar_id.clone(), LArray::new()) } else { lean_calls::lean::elab::pre_definition::eqns_utils::try_u_refl(m, mvar_id.clone()) })? {
                     let g =
                         lean_calls::lean::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?;
                     go_unfold(m, decl_name, &g)?;
@@ -322,7 +319,8 @@ fn go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
         move |_, _| Ok(c(of_str("step:\n"), of_goal(&g))),
         |m| {
             let step = |m: &mut MetaM<'_>, msg: &'static str| trace(m, cls(), || of_str(msg));
-            if eu::try_u_refl(m, mvar_id.clone())? {
+            if slean_version::if_else_ge_4_37!({ eu::try_u_refl(m, mvar_id.clone(), LArray::new()) } else { eu::try_u_refl(m, mvar_id.clone()) })?
+            {
                 return step(m, "tryURefl succeeded");
             }
             if eu::try_contradiction(m, mvar_id.clone())? {
@@ -506,9 +504,16 @@ fn eqn_info_find(
         .to_env_extension()
         .async_mode()
         .clone();
-    lean_calls::lean::env_extension::find_q(inst, &ext, env, n.clone(), &mode, 0)
-        .get()
-        .cloned()
+    lean_calls::lean::env_extension::find_q(
+        slean_version::if_else_ge_4_37!({ &inst } else { inst }),
+        &ext,
+        env,
+        n.clone(),
+        &mode,
+        0,
+    )
+    .get()
+    .cloned()
 }
 
 /// `getUnfoldFor? declName`: the unfold theorem of a structurally recursive definition.

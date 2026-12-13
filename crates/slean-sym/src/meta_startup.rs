@@ -38,6 +38,8 @@ pub fn init_fn_int_to_bit_vec_meta_simp_attr()
 // ---- Reserved-name actions: they live in a global ref (outside the environment), so they are
 // Rust closures, built `Shared`.
 
+// spec 036 FR4: Normalize.Enums is held on v4.37 with the rest of BVDecide (ports-compat.txt).
+slean_version::if_lt_4_37! {
 const MATCH_EQ_COND_SUFFIX: &str = "eq_cond_enumToBitVec";
 
 /// Normalize.Enums' predicate (`_lam_0`): a realized name of a supported suffix, a match
@@ -145,6 +147,7 @@ pub fn init_fn_bv_enums_reserved_name_action()
 
 lean_obj::import! {
     pap fn bv_enums_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_initFn___lam__0_00___x40_Lean_Meta_Tactic_BVDecide_Normalize_Enums_4181078009____hygCtx___hyg_2____boxed" / 2;
+}
 }
 
 /// `builtin_initialize … : Sym.Simp.SymSimpExtension ← Sym.Simp.registerSymSimpAttr attr descr`

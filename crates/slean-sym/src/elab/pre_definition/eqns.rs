@@ -155,9 +155,7 @@ pub fn remove_unused_eqn_hypotheses(
     let xs_arr = LArray::from_vec(xs.clone());
     let ty = lean_calls::lean::expr::instantiate_rev(&ty, &xs_arr);
     let value = lean_calls::lean::expr::instantiate_rev(&value, &xs_arr);
-    let empty = lean_calls::lean::util::collect_f_vars::DEFAULT
-        .get()
-        .clone();
+    let empty = slean_meta::imports::collect_fvars_state_default();
     let mut s = lean_calls::lean::util::collect_f_vars::collect_f_vars(
         lean_calls::lean::util::collect_f_vars::collect_f_vars(empty, ty.clone()),
         value.clone(),
@@ -669,9 +667,7 @@ pub fn save_eqn_collect_deps(
 ) -> Res<(FVarIdSet, Vec<FVarId>)> {
     use lean_containers::tree_set::TreeSetExt;
     use lean_types::lean::util::collect_f_vars::StateApi;
-    let empty = lean_calls::lean::util::collect_f_vars::DEFAULT
-        .get()
-        .clone();
+    let empty = slean_meta::imports::collect_fvars_state_default();
     let s = lean_calls::lean::util::collect_f_vars::collect_f_vars(empty, ty);
     let found: Vec<FVarId> = s.fvar_set().foldl(Vec::new(), |mut v, k| {
         v.push(k.clone());
@@ -758,9 +754,7 @@ fn save_eqn(m: &mut MetaM<'_>, g: &MVarId, out: &mut Vec<Expr>) -> Res<()> {
     use lean_types::lean::util::collect_f_vars::StateApi;
     let ty = with_context(m, g, |m| {
         let target = get_type_prime(m, g)?;
-        let empty = lean_calls::lean::util::collect_f_vars::DEFAULT
-            .get()
-            .clone();
+        let empty = slean_meta::imports::collect_fvars_state_default();
         let mut st = lean_calls::lean::util::collect_f_vars::collect_f_vars(empty, target.clone());
         let decls = lctx_decls(&m.lctx().clone());
         for decl in decls.iter().rev() {
@@ -865,9 +859,12 @@ pub fn entry_mk_eqn_types(
     mk_eqn_types(m, &decl_names, g)
 }
 
-// ------------------------------------------------------------------ the `realize…` drivers
-
 use lean_obj::Value as _;
+
+// spec 036 FR4: v4.37 rewrote Lean.Elab.PreDefinition.Eqns (no EqnTypes cache; realizeEqns): held there
+// (ports-compat.txt), so its compiled originals run.
+slean_version::if_lt_4_37! {
+// ------------------------------------------------------------------ the `realize…` drivers
 
 lean_obj::import! {
     /// `realizeEqnTypes key` (the ported entry's boxed form), as `realizeValue`'s action.
@@ -910,9 +907,11 @@ fn realize_eqn_pap(
 crate::name! {
     BACKWARD_EQNS_NONRECURSIVE = "backward.eqns.nonrecursive",
 }
+}
 
 /// `withEqnOptions declName x` (Lean's compiled wrapper) around the Rust action `x` over the Lean
 /// values `caps` (the closure's captures, spec 003 FR13).
+#[allow(dead_code)]
 fn with_eqn_options<T: lean_obj::Value>(
     m: &mut MetaM<'_>,
     decl_name: &Name,
@@ -952,6 +951,9 @@ pub(crate) fn mk_thm_or_unsafe_def(
     }
 }
 
+// spec 036 FR4: v4.37 rewrote Lean.Elab.PreDefinition.Eqns (no EqnTypes cache; realizeEqns): held there
+// (ports-compat.txt), so its compiled originals run.
+slean_version::if_lt_4_37! {
 fn compute_eqn_types(
     m: &mut MetaM<'_>,
     decl_name: &Name,
@@ -1457,5 +1459,6 @@ pub mod derived_entries {
     pub fn inst_hashable_eqn_types_key() -> lean_obj::Obj {
         hash_pap().into_obj()
     }
+}
 }
 }
