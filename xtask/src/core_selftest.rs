@@ -149,6 +149,10 @@ pub fn gate_selftests(lean: &Path) -> Result<(), String> {
     }
     let sysroot = std::env::var("LEAN_SYSROOT").map_err(|_| "set LEAN_SYSROOT")?;
     let lean = lean.canonicalize().map_err(|e| e.to_string())?;
+    // spec 004 FR2 (perf-sat, Dec 12, Phase 1B step 3): an all-Rust link has no compiled
+    // originals, so the differential runs against them are skipped, each one printed and counted.
+    let all_rust = all_rust_link(&lean);
+    let mut skipped = 0usize;
     // Every directory's runs (file and environment), at once: each is its own process (spec 004
     // FR2: the gate within 5 minutes; one after another they took 114 s).
     let mut jobs: Vec<(
@@ -171,6 +175,19 @@ pub fn gate_selftests(lean: &Path) -> Result<(), String> {
             let source =
                 std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
             for envs in file_runs(&source) {
+                let rel = f
+                    .strip_prefix(&root)
+                    .map(|p| p.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                if all_rust && needs_originals(&rel, &envs) {
+                    let label: Vec<String> = envs.iter().map(|(k, v)| format!("{k}={v}")).collect();
+                    println!(
+                        "{rel} [{}]: skipped (all-Rust link: needs the compiled originals)",
+                        label.join(" ")
+                    );
+                    skipped += 1;
+                    continue;
+                }
                 jobs.push((dir.clone(), f.clone(), envs));
             }
         }
@@ -237,7 +254,13 @@ pub fn gate_selftests(lean: &Path) -> Result<(), String> {
     }
     if failed.is_empty() {
         println!(
-            "landing gate: selftests passed ({})",
+            "landing gate: selftests passed ({} runs{}; {})",
+            jobs.len(),
+            if skipped > 0 {
+                format!(", {skipped} skipped: all-Rust link")
+            } else {
+                String::new()
+            },
             GATE_SELFTEST_DIRS.join(", ")
         );
         Ok(())
@@ -257,5 +280,72 @@ mod gate_tests {
             assert!(root.join(d).is_dir(), "{d}");
         }
         assert!(super::gate_selftests(std::path::Path::new("/nonexistent/lean")).is_err());
+    }
+}
+
+/// The selftest files that compare against Lean's compiled functions whatever their runs'
+/// variables (the abi skeleton: glue against the compiled originals).
+pub const NEEDS_ORIGINALS: &[&str] = &["crates/slean-core/tests/abi/skeleton.lean"];
+
+/// Whether a selftest run needs the compiled originals: a run with `SLEAN_RUST` other than `all`
+/// (its other side is the compiled original), or a file of [`NEEDS_ORIGINALS`].
+pub fn needs_originals(rel: &str, envs: &[(String, String)]) -> bool {
+    NEEDS_ORIGINALS.contains(&rel) || envs.iter().any(|(k, v)| k == "SLEAN_RUST" && v != "all")
+}
+
+/// Whether the toolchain of `lean` (`<toolchain>/bin/lean`) links all-Rust: its build stamp's
+/// `"link"` is `"all-rust"` (absent: the hybrid link, which carries the originals).
+pub fn all_rust_link(lean: &Path) -> bool {
+    lean.parent()
+        .and_then(|b| b.parent())
+        .and_then(|tc| std::fs::read_to_string(tc.join(crate::util::BUILD_STAMP)).ok())
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .is_some_and(|v| v["link"].as_str() == Some("all-rust"))
+}
+
+#[cfg(test)]
+mod all_rust_tests {
+    use super::*;
+
+    /// spec 004 FR2: on an all-Rust link the runs against compiled originals are skipped
+    /// (`SLEAN_RUST` other than `all`, the abi skeleton); the `all` runs and plain files are not
+    /// (positive control); the link is read from the build stamp, a missing field being hybrid.
+    #[test]
+    fn all_rust_links_skip_only_the_runs_against_originals() {
+        let e = |v: &str| vec![("SLEAN_RUST".to_string(), v.to_string())];
+        assert!(needs_originals(
+            "crates/slean-core/tests/lean/a.lean",
+            &e("none")
+        ));
+        assert!(needs_originals(
+            "crates/slean-core/tests/lean/a.lean",
+            &e("all,-X")
+        ));
+        assert!(needs_originals(
+            "crates/slean-core/tests/abi/skeleton.lean",
+            &[]
+        ));
+        assert!(!needs_originals(
+            "crates/slean-core/tests/lean/a.lean",
+            &e("all")
+        ));
+        assert!(!needs_originals("crates/slean-core/tests/lean/a.lean", &[]));
+        let d = std::env::temp_dir().join(format!("slean-link-stamp-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("bin")).unwrap();
+        let lean = d.join("bin/lean");
+        assert!(!all_rust_link(&lean));
+        std::fs::write(
+            d.join(crate::util::BUILD_STAMP),
+            r#"{"source":"x","link":"hybrid"}"#,
+        )
+        .unwrap();
+        assert!(!all_rust_link(&lean));
+        std::fs::write(
+            d.join(crate::util::BUILD_STAMP),
+            r#"{"source":"x","link":"all-rust"}"#,
+        )
+        .unwrap();
+        assert!(all_rust_link(&lean));
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

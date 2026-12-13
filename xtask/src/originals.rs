@@ -1003,6 +1003,7 @@ fn held_declarations(root: &Path) -> std::collections::BTreeSet<String> {
 /// holds word for word while an active line of the same file switches the same entry on (a merge's
 /// line union can bring such a copy back; tools reading held entries would count the port as off).
 /// A held line naming another Rust function for the declaration (an alternative draft) is not one.
+#[cfg(test)]
 fn held_copies_of_active_entries(text: &str) -> Vec<String> {
     let mut active = std::collections::BTreeSet::new();
     let mut held = Vec::new();
