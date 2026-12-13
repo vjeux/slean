@@ -93,19 +93,19 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
             }
             return Ok(c.t);
         }
-        self.infer_slow(e, env, sub, infer_only, slot)
+        self.infer_slow(e, n, env, sub, infer_only, slot)
     }
 
     #[inline(never)]
     fn infer_slow(
         &mut self,
         e: ExprId,
+        n: &ExprNode,
         env: EnvId,
         sub: Sub,
         infer_only: bool,
         slot: usize,
     ) -> R<V> {
-        let n = self.ex(e);
         let key = (e.0, env.0, sub.0);
         if let Some(&(t, tag)) = self.infer_memo[0].get(&key)
             && (tag == LevelsId::EMPTY || tag == self.uparams)
@@ -253,7 +253,7 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
                 let ls = self.subst_levels(sub, ls);
                 self.const_type(c, ls)
             }
-            ExprView::App(..) => self.infer_app(e, env, sub, infer_only),
+            ExprView::App(..) => self.infer_app(e, n, env, sub, infer_only),
             ExprView::Lam(_, t, b, _) => {
                 let d = self.eval(t, env, sub)?;
                 let mut body_ty = None;
@@ -340,9 +340,19 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
         }
     }
 
-    fn infer_app(&mut self, e: ExprId, env: EnvId, sub: Sub, infer_only: bool) -> R<V> {
+    fn infer_app(
+        &mut self,
+        e: ExprId,
+        n: &ExprNode,
+        env: EnvId,
+        sub: Sub,
+        infer_only: bool,
+    ) -> R<V> {
+        let _ = e;
         let mut args: smallvec::SmallVec<[ExprId; 16]> = smallvec::SmallVec::new();
-        let mut f = e;
+        // `n` is `e`'s node (an application): the walk reads only the nodes below it.
+        args.push(n.app_arg());
+        let mut f = n.app_fn();
         loop {
             let fnode = self.ex(f);
             if fnode.kind() != ExprKind::App {

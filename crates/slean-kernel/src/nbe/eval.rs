@@ -60,12 +60,12 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
                 return Ok(V(c.3));
             }
         }
-        self.eval_slow(e, env, sub)
+        self.eval_slow(e, n, env, sub)
     }
 
+    /// A miss of [`Vk::eval_node`]: `n` is the node of `e`, already read.
     #[inline(never)]
-    fn eval_slow(&mut self, e: ExprId, env: EnvId, sub: Sub) -> R<V> {
-        let n = self.ex(e);
+    fn eval_slow(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
         if env == EnvId::EMPTY
             && let Some(&v) = self.eval_memo.get(&(e.0, env.0, sub.0))
         {
@@ -77,7 +77,7 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
         stat!(self.eval_misses);
         stat!(self.misses_by_kind[(n.kind() as usize).min(15)]);
         self.guard()?;
-        let v = self.eval_miss(e, &n, env, sub)?;
+        let v = self.eval_miss(e, n, env, sub)?;
         if env == EnvId::EMPTY {
             self.eval_memo.insert((e.0, env.0, sub.0), v);
             let slot = (e.0 as usize) & (EVAL_CLOSED - 1);
@@ -128,8 +128,10 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
                 // Spines up to `SPINE` arguments in fixed arrays (no bookkeeping per push).
                 const SPINE: usize = 16;
                 let mut args = [ExprId(0); SPINE];
-                let mut k = 0;
-                let mut f = e;
+                // `n` is `e`'s node: the walk reads only the nodes below it.
+                args[0] = n.app_arg();
+                let mut k = 1;
+                let mut f = n.app_fn();
                 loop {
                     let fnode = self.ex(f);
                     if fnode.kind() != ExprKind::App {
