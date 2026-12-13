@@ -283,7 +283,9 @@ impl Check {
         Ok(())
     }
 
-    /// `withFVarId fvarId x`.
+    /// `withFVarId fvarId x`: `fvarId` joins `vars` for `x`, then leaves it (an undo trail: Lean's
+    /// set is persistent, and a copy of this one per binder made checking a chain of N `let`s
+    /// quadratic in time and memory, every enclosing binder's copy alive at once).
     fn with_fvar_id(
         &mut self,
         m: &mut CompilerM<'_>,
@@ -291,14 +293,16 @@ impl Check {
         x: impl FnOnce(&mut Self, &mut CompilerM<'_>) -> Res<()>,
     ) -> Res<()> {
         self.add_fvar_id(m, f)?;
-        let saved = self.vars.clone();
-        self.vars.insert(FKey(f.clone()));
+        let k = FKey(f.clone());
+        let added = self.vars.insert(k.clone());
         let r = x(self, m);
-        self.vars = saved;
+        if added {
+            self.vars.remove(&k);
+        }
         r
     }
 
-    /// `withJp fvarId x`.
+    /// `withJp fvarId x`: as [`Self::with_fvar_id`], for `jps`.
     fn with_jp(
         &mut self,
         m: &mut CompilerM<'_>,
@@ -306,10 +310,12 @@ impl Check {
         x: impl FnOnce(&mut Self, &mut CompilerM<'_>) -> Res<()>,
     ) -> Res<()> {
         self.add_fvar_id(m, f)?;
-        let saved = self.jps.clone();
-        self.jps.insert(FKey(f.clone()));
+        let k = FKey(f.clone());
+        let added = self.jps.insert(k.clone());
         let r = x(self, m);
-        self.jps = saved;
+        if added {
+            self.jps.remove(&k);
+        }
         r
     }
 
@@ -323,12 +329,15 @@ impl Check {
         for p in ps.iter() {
             self.add_fvar_id(m, p.fvar_id())?;
         }
-        let saved = self.vars.clone();
-        for p in ps.iter() {
-            self.vars.insert(FKey(p.fvar_id().clone()));
-        }
+        let added: Vec<FKey> = ps
+            .iter()
+            .map(|p| FKey(p.fvar_id().clone()))
+            .filter(|k| self.vars.insert(k.clone()))
+            .collect();
         let r = x(self, m);
-        self.vars = saved;
+        for k in &added {
+            self.vars.remove(k);
+        }
         r
     }
 

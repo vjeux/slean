@@ -39,24 +39,35 @@ impl Pull<'_> {
         r
     }
 
-    /// `withFVar fvarId x`.
+    /// `withFVar fvarId x`: `fvarId` joins `included` for `x`, then leaves it (an undo trail: Lean's
+    /// set is persistent, and a copy of this one per binder made a chain of N `let`s quadratic in
+    /// time and memory, every enclosing binder's copy alive at once).
     fn with_fvar<T>(
         &mut self,
         fvar: &lean_types::lean::expr::FVarId,
         f: impl FnOnce(&mut Self) -> T,
     ) -> T {
-        let mut s = self.included.clone();
-        s.insert(FKey(fvar.clone()));
-        self.with_included(s, f)
+        let k = FKey(fvar.clone());
+        let added = self.included.insert(k.clone());
+        let r = f(self);
+        if added {
+            self.included.remove(&k);
+        }
+        r
     }
 
-    /// `withParams ps x`.
+    /// `withParams ps x`: as [`Self::with_fvar`], for each parameter.
     fn with_params<T>(&mut self, ps: &LArray<Param>, f: impl FnOnce(&mut Self) -> T) -> T {
-        let mut s = self.included.clone();
-        for p in ps.iter() {
-            s.insert(FKey(p.fvar_id().clone()));
+        let added: Vec<FKey> = ps
+            .iter()
+            .map(|p| FKey(p.fvar_id().clone()))
+            .filter(|k| self.included.insert(k.clone()))
+            .collect();
+        let r = f(self);
+        for k in &added {
+            self.included.remove(k);
         }
-        self.with_included(s, f)
+        r
     }
 
     /// `withNewScope x`.
@@ -74,17 +85,24 @@ impl Pull<'_> {
         let c = self.with_new_scope(|s| x(s, m))?;
         let pulled: Vec<LetDecl> = self.to_pull[saved..].to_vec();
         // `go toPullSizeSaved (← read).included`: the pulled declarations depending on the scope's
-        // variables are attached here, in order; the rest stay pulled.
-        let mut included = self.included.clone();
+        // variables are attached here, in order; the rest stay pulled. Each attached one joins
+        // `included` for the ones after it, and leaves it after the loop (no copy of the set).
+        let mut added: Vec<FKey> = Vec::new();
         let mut attached: Vec<LetDecl> = Vec::new();
         let mut keep: Vec<LetDecl> = Vec::new();
         for d in pulled {
-            if let_depends_on(&d, &included) {
-                included.insert(FKey(d.fvar_id().clone()));
+            if let_depends_on(&d, &self.included) {
+                let k = FKey(d.fvar_id().clone());
+                if self.included.insert(k.clone()) {
+                    added.push(k);
+                }
                 attached.push(d);
             } else {
                 keep.push(d);
             }
+        }
+        for k in &added {
+            self.included.remove(k);
         }
         let c = attached.into_iter().rev().fold(c, |c, d| Code::r#let(d, c));
         self.to_pull.truncate(saved);

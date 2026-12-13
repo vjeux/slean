@@ -20,6 +20,7 @@ slean-compiler ports Lean's code generator (`Lean/Compiler/LCNF`, `Lean/Compiler
 - **FR2 — LCNF objects as views, sharing preserved.** Ported functions MUST read and build LCNF objects through lean-types views, and MUST keep Lean's sharing: where Lean returns an argument unchanged (`update…!`'s pointer-equality checks, `if ptrEq …`, `Array.mapM` on an empty array), the port returns the same object, so the object graphs that reach `.olean` files are the same. A literal constructor object that Lean's compiled code holds as a static closed term and that can reach saved data (a binder name's prefix such as `_x`) MUST be one object per site in the port too, shared by every call (`closed!`): `.olean` files share constructor objects by address, only strings and scalar arrays by contents.
 - **FR3 — Pass-internal state in Rust.** A pass's internal state MAY be plain Rust; it MUST NOT be stored where Lean code reads it, and what the pass computes from it MUST equal Lean's (iteration orders included: hash maps keyed as Lean's are iterated in Lean's order where the order is observable).
 - **FR4 — Swapped like any port.** Each ported declaration MUST be an `export!` entry (spec 016), so that `SLEAN_RUST` switches it off and `SLEAN_RUST_CHECK` compares it call by call with Lean's original; a batch's entries land in `ports.txt` only once its gate passes.
+- **FR5 — Scope sets cost what Lean's persistent sets cost.** A pass's (or the LCNF checker's) set of variables in scope MUST NOT be copied per binder: Lean's sets are persistent (an insert shares the rest), so a copy per `let` makes a chain of N bindings quadratic in time and memory, with every enclosing binder's copy alive at once. Such a set is extended in place and restored through an undo trail. A Lean map a pass updates MUST be unshared before the update (its structure's fields taken out first, as Lean's compiled code resets the structure), or every update copies it.
 
 ## Verification plan
 
@@ -29,6 +30,7 @@ slean-compiler ports Lean's code generator (`Lean/Compiler/LCNF`, `Lean/Compiler
 | FR2 | `xtask compiler-diff` (sharing shows in `.olean` bytes); slean-compiler-ir `var_jp_maps_collect_every_binding` (mkVarJPMaps's maps, join point bodies and case alternatives included); `oracle lean-tests` with the batch's modules in `--rust-check` while porting | integration |
 | FR3 | `xtask compiler-diff`; slean-tests `tests/lean/compiler/simp_inline_info_traces.lean` (FunDeclInfoMap.format, in `Std.HashMap.toList` order) | integration |
 | FR4 | `oracle lean-tests` with each batch's modules in `--rust-check` | integration |
+| FR5 | slean-tests `tests/lean/compiler/generated_data_heavy.lean` (a 4,000-entry list literal: 11.8 s and 4.8 GB before, 4.1 s and 0.5 GB after, the reference 3.9 s and 0.7 GB); lean-bench `core/generated-data-heavy` | integration |
 
 ## Decision log
 

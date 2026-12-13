@@ -87,26 +87,27 @@ fn with_key_ops<T>(f: impl FnOnce(&lean_containers::key::Instances<'_>) -> T) ->
     })
 }
 
-/// `ParamMap.insert pm k ps` (private, `@[inline]`): `{ pm with map := pm.map.insert k ps }`.
+/// `ParamMap.insert pm k ps` (private, `@[inline]`): `{ pm with map := pm.map.insert k ps }`. The
+/// fields leave the structure first, as Lean's compiled code resets it: a structure nothing else
+/// holds then leaves its map unique, and the insert updates it in place. Inserting into the map
+/// while the structure still held it copied the whole bucket array per insert, quadratic in an
+/// SCC's declarations (a 1,000-entry list literal makes 3,001 after `extractClosed`).
 pub fn param_map_insert(pm: ParamMap, k: Key, ps: LArray<Param>) -> ParamMap {
+    let (map, annotated) = (pm.map().as_obj().clone(), pm.annotated_borrows().clone());
+    drop(pm);
     let map = with_key_ops(|ops| {
-        lean_containers::hash_map::raw::insert(
-            ops,
-            pm.map().as_obj().clone(),
-            k.into_obj(),
-            ps.into_obj(),
-            true,
-        )
+        lean_containers::hash_map::raw::insert(ops, map, k.into_obj(), ps.into_obj(), true)
     });
-    pm.with_map(lean_obj::Lean::from_obj(map))
+    ParamMap::mk(lean_obj::Lean::from_obj(map), annotated)
 }
 
-/// `ParamMap.erase pm k` (private, `@[inline]`): `{ pm with map := pm.map.erase k }`.
+/// `ParamMap.erase pm k` (private, `@[inline]`): `{ pm with map := pm.map.erase k }`, in place as
+/// [`param_map_insert`] is.
 pub fn param_map_erase(pm: ParamMap, k: Key) -> ParamMap {
-    let map = with_key_ops(|ops| {
-        lean_containers::hash_map::raw::erase(ops, pm.map().as_obj().clone(), k.as_obj())
-    });
-    pm.with_map(lean_obj::Lean::from_obj(map))
+    let (map, annotated) = (pm.map().as_obj().clone(), pm.annotated_borrows().clone());
+    drop(pm);
+    let map = with_key_ops(|ops| lean_containers::hash_map::raw::erase(ops, map, k.as_obj()));
+    ParamMap::mk(lean_obj::Lean::from_obj(map), annotated)
 }
 
 /// `mkInitParamMap.initParams`.
