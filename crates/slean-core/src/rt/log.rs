@@ -79,7 +79,7 @@ pub fn core_log_message_at(
     let msg = msg.with_data(data);
     st.modify(|s| {
         let log = s.messages().clone();
-        s.with_messages(lean_calls::lean::message::add(msg, log))
+        s.with_messages(slean_data::vocab::message::add(msg, log))
     });
 }
 
@@ -184,7 +184,7 @@ impl<'a> LogM<'a> for lean_types::monad::CommandM<'a> {
         let msg = msg.with_data(data);
         self.state().update(|s| {
             let log = s.messages().clone();
-            s.with_messages(lean_calls::lean::message::add(msg, log))
+            s.with_messages(slean_data::vocab::message::add(msg, log))
         });
     }
 }
@@ -211,7 +211,7 @@ pub fn log_at<'a, H: LogM<'a>>(
     is_silent: bool,
 ) -> CoreResult<()> {
     if severity == MessageSeverity::Error
-        && lean_calls::lean::message::has_synthetic_sorry(msg.clone())
+        && slean_data::vocab::message::message_has_synthetic_sorry(msg.clone())
     {
         return Ok(());
     }
@@ -219,11 +219,7 @@ pub fn log_at<'a, H: LogM<'a>>(
     let severity = if severity == MessageSeverity::Warning && {
         use lean_types::lean::data::options::OptionApi;
         let o = lean_calls::lean::log::WARNING_AS_ERROR.get();
-        lean_calls::lean::data::options::option_get_bool(
-            opts,
-            o.name().clone(),
-            o.def_value().get(),
-        )
+        slean_data::data::options::option_get_bool(opts, o.name().clone(), o.def_value().get())
     } {
         MessageSeverity::Error
     } else {
@@ -248,10 +244,8 @@ pub fn log_at<'a, H: LogM<'a>>(
     )?;
     let m = BaseMessage::mk(
         file_name,
-        lean_calls::lean::data::position::to_position(file_map.clone(), &pos),
-        lean_types::Option::some(lean_calls::lean::data::position::to_position(
-            file_map, &end_pos,
-        )),
+        slean_data::data::position::to_position(file_map.clone(), &pos),
+        lean_types::Option::some(slean_data::data::position::to_position(file_map, &end_pos)),
         false,
         severity,
         is_silent,
@@ -329,15 +323,15 @@ pub fn log_exception<'a, H: LogM<'a>>(
                     let fmt = lean_types::init::data::format::basic::Format::text(s);
                     return Err(Exception::error(
                         r,
-                        lean_calls::lean::message::of_format(fmt),
+                        slean_data::vocab::message::message_of_format(fmt),
                     ));
                 }
             };
             let msg = MessageData::compose(
-                lean_calls::lean::message::string_to_message_data(LString::new(
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                     "internal exception: ",
                 )),
-                lean_calls::lean::message::of_name(name),
+                slean_data::vocab::message::message_of_name(name),
             );
             log_error(h, msg)
         }
@@ -357,13 +351,13 @@ pub fn log_lint<'a, H: LogM<'a>>(
     stx: &Syntax,
     msg: MessageData,
 ) -> CoreResult<()> {
-    use lean_calls::lean::message::{note, of_name, string_to_message_data};
-    let s = |t: &str| string_to_message_data(LString::new(t));
+    let s =
+        |t: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(t));
     // `.note m!"This linter can be disabled with `set_option {linterOption.name} false`"`
-    let disable = note(MessageData::compose(
+    let disable = slean_data::vocab::message::message_note(MessageData::compose(
         MessageData::compose(
             s("This linter can be disabled with `set_option "),
-            of_name(opt_name.clone()),
+            slean_data::vocab::message::message_of_name(opt_name.clone()),
         ),
         s(" false`"),
     ));

@@ -199,7 +199,7 @@ impl ExprUpdate for Expr {
         match self.view() {
             ExprView::App { r#fn, arg } if r#fn.ptr_eq(&f) && arg.ptr_eq(&a) => self.clone(),
             ExprView::App { .. } => Expr::app(f, a),
-            _ => lean_calls::lean::expr::update_app_bang_impl(self, f, a),
+            _ => slean_data::vocab::expr_odb::app_spine_entries::update_app_bang_impl(self, f, a),
         }
     }
     fn update_const(&self, us: List<Level>) -> Expr {
@@ -220,28 +220,30 @@ impl ExprUpdate for Expr {
                     Expr::r#const(decl_name.clone(), us)
                 }
             }
-            _ => lean_calls::lean::expr::update_const_bang_impl(self.clone(), us),
+            _ => {
+                slean_data::vocab::expr_odb::more_entries::update_const_bang_impl(self.clone(), us)
+            }
         }
     }
     fn update_sort(&self, u: Level) -> Expr {
         match self.view() {
             ExprView::Sort { u: old } if old.ptr_eq(&u) => self.clone(),
             ExprView::Sort { .. } => Expr::sort(u),
-            _ => lean_calls::lean::expr::update_sort_bang_impl(self, u),
+            _ => slean_data::vocab::expr_odb::more_entries::update_sort_bang_impl(self, u),
         }
     }
     fn update_mdata(&self, b: Expr) -> Expr {
         match self.view() {
             ExprView::Mdata { expr, .. } if expr.ptr_eq(&b) => self.clone(),
             ExprView::Mdata { data_0, .. } => Expr::mdata(data_0.clone(), b),
-            _ => lean_calls::lean::expr::update_m_data_bang_impl(self.clone(), b),
+            _ => slean_data::vocab::expr_odb::more_entries::update_mdata_bang_impl(self.clone(), b),
         }
     }
     fn update_proj(&self, b: Expr) -> Expr {
         match self.view() {
             ExprView::Proj { r#struct, .. } if r#struct.ptr_eq(&b) => self.clone(),
             ExprView::Proj { type_name, idx, .. } => Expr::proj(type_name.clone(), idx.clone(), b),
-            _ => lean_calls::lean::expr::update_proj_bang_impl(self.clone(), b),
+            _ => slean_data::vocab::expr_odb::more_entries::update_proj_bang_impl(self.clone(), b),
         }
     }
     fn update_forall(&self, d: Expr, b: Expr) -> Expr {
@@ -254,7 +256,7 @@ impl ExprUpdate for Expr {
                 binder_info,
                 ..
             } => Expr::forall_e(binder_name.clone(), d, b, binder_info),
-            _ => lean_calls::lean::expr::update_forall_e_bang(self.clone(), d, b),
+            _ => slean_data::vocab::expr3::update_forall_e_bang(self.clone(), d, b),
         }
     }
     fn update_lambda(&self, d: Expr, b: Expr) -> Expr {
@@ -267,7 +269,7 @@ impl ExprUpdate for Expr {
                 binder_info,
                 ..
             } => Expr::lam(binder_name.clone(), d, b, binder_info),
-            _ => lean_calls::lean::expr::update_lambda_e_bang(self.clone(), d, b),
+            _ => slean_data::vocab::expr3::update_lambda_e_bang(self.clone(), d, b),
         }
     }
     fn update_let(&self, t: Expr, v: Expr, b: Expr) -> Expr {
@@ -281,7 +283,7 @@ impl ExprUpdate for Expr {
             ExprView::LetE {
                 decl_name, nondep, ..
             } => Expr::let_e(decl_name.clone(), t, v, b, nondep),
-            _ => lean_calls::lean::expr::update_let_e_bang(self.clone(), t, v, b),
+            _ => slean_data::vocab::expr3::update_let_e_bang(self.clone(), t, v, b),
         }
     }
 }
@@ -295,12 +297,12 @@ pub trait LevelUpdate {
 
 impl LevelUpdate for Level {
     fn update_succ(&self, v: Level) -> Level {
-        lean_calls::lean::level::update_succ_bang_impl(self, v)
+        slean_data::vocab::level::update_succ_bang_impl(self, v)
     }
     fn update_max(&self, a: Level, b: Level) -> Level {
-        lean_calls::lean::level::update_max_bang_impl(self, a, b)
+        slean_data::vocab::level::update_max_bang_impl(self, a, b)
     }
     fn update_imax(&self, a: Level, b: Level) -> Level {
-        lean_calls::lean::level::update_i_max_bang_impl(self, a, b)
+        slean_data::vocab::level::update_imax_bang_impl(self, a, b)
     }
 }

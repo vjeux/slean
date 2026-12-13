@@ -20,7 +20,7 @@ lean_obj::export! {
 /// `Lean.EnvExtension.invalidExtMsg` read through lean-calls' generated `global!` (its global
 /// variable, never called).
 pub fn invalid_ext_msg(_u: lean_obj::Obj) -> lean_obj::LString {
-    lean_calls::lean::environment::INVALID_EXT_MSG.get().clone()
+    lean_calls::lean::environment::INVALID_EXT_MSG.get().clone() // lean-calls: the selftest runs the glue
 }
 
 /// spec 016 FR9: `SleanAbi.callsInferType : Expr → MetaM Expr`, Lean's `inferType` called through
@@ -29,7 +29,7 @@ pub fn calls_infer_type(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
 ) -> Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> {
-    lean_calls::lean::meta::basic::infer_type(m, e)
+    lean_calls::lean::meta::basic::infer_type(m, e) // lean-calls: the selftest runs the glue
 }
 
 /// spec 016 FR9: `SleanAbi.callsIsProp : Expr → MetaM Bool`, `Lean.Meta.isProp` through lean-calls
@@ -38,19 +38,19 @@ pub fn calls_is_prop(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
 ) -> Result<bool, lean_types::lean::exception::Exception> {
-    lean_calls::lean::meta::infer_type::is_prop(m, e)
+    lean_calls::lean::meta::infer_type::is_prop(m, e) // lean-calls: the selftest runs the glue
 }
 
 /// spec 016 FR9: `SleanAbi.callsHeadBeta : Expr → Expr`, the pure `Lean.Expr.headBeta` through
 /// lean-calls.
 pub fn calls_head_beta(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr {
-    lean_calls::lean::expr::head_beta(e)
+    lean_calls::lean::expr::head_beta(e) // lean-calls: the selftest runs the glue
 }
 
 /// spec 016 FR7, FR9: `SleanAbi.callsNatMkInstAdd : Unit → Expr`, the constant `Lean.Nat.mkInstAdd`
 /// read through lean-calls' generated `global!` (its global variable, never called).
 pub fn calls_nat_mk_inst_add(_u: lean_obj::Obj) -> lean_types::lean::expr::Expr {
-    lean_calls::lean::expr::NAT_MK_INST_ADD.get().clone()
+    lean_calls::lean::expr::NAT_MK_INST_ADD.get().clone() // lean-calls: the selftest runs the glue
 }
 
 // spec 016 FR13: C entries without an original (`export!`'s `native` form), called by the
@@ -91,23 +91,23 @@ pub fn registrations(_u: lean_obj::Obj) -> lean_obj::LString {
 /// `SleanAbi.hookHeadBetaB`'s Rust side: a hook whose entry borrows its argument while its
 /// original (an `@[export]` function) takes it owned.
 pub fn hook_head_beta_b(e: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr {
-    lean_calls::lean::expr::head_beta(e.clone())
+    lean_calls::lean::expr::head_beta(e.clone()) // lean-calls: the selftest runs the glue
 }
 
 /// The original of the selftest's hook (a lean-patch would export Lean's body under this name):
 /// `Expr.headBeta`.
 pub fn hook_original(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr {
-    lean_calls::lean::expr::head_beta(e)
+    lean_calls::lean::expr::head_beta(e) // lean-calls: the selftest runs the glue
 }
 
 /// `SleanAbi.hookHeadBeta`'s Rust side: `Expr.headBeta`, run when module `SleanAbi.Hook` is on.
 pub fn hook_head_beta(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr {
-    lean_calls::lean::expr::head_beta(e)
+    lean_calls::lean::expr::head_beta(e) // lean-calls: the selftest runs the glue
 }
 
 /// `SleanAbi.nativeHash`: `Expr.hash`, a UInt64 result (boxed by the boxed form).
 pub fn native_hash(e: &lean_types::lean::expr::Expr) -> u64 {
-    lean_calls::lean::expr::hash_ex(e.clone())
+    lean_calls::lean::expr::hash_ex(e.clone()) // lean-calls: the selftest runs the glue
 }
 
 /// `SleanAbi.nativeHashM`: `Expr.hash` in MetaM, a UInt64 inside the `EST.Out`.
@@ -115,7 +115,7 @@ pub fn native_hash_m(
     _m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
 ) -> Result<u64, lean_types::lean::exception::Exception> {
-    Ok(lean_calls::lean::expr::hash_ex(e))
+    Ok(lean_calls::lean::expr::hash_ex(e)) // lean-calls: the selftest runs the glue
 }
 
 /// `SleanAbi.nativeHalf`: a Float argument and result (boxed by the boxed form).
@@ -129,17 +129,17 @@ pub fn native_infer_type(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
 ) -> Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> {
-    lean_calls::lean::meta::basic::infer_type(m, e)
+    lean_calls::lean::meta::basic::infer_type(m, e) // lean-calls: the selftest runs the glue
 }
 
 /// `SleanAbi.nativeHeadBeta`: `Lean.Expr.headBeta` (through lean-calls).
 pub fn native_head_beta(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr {
-    lean_calls::lean::expr::head_beta(e)
+    lean_calls::lean::expr::head_beta(e) // lean-calls: the selftest runs the glue
 }
 
 /// `SleanAbi.nativeIsProp`: `Lean.Expr.isProp` (through lean-calls), on a borrowed argument.
 pub fn native_is_prop(e: &lean_types::lean::expr::Expr) -> bool {
-    lean_calls::lean::expr::is_prop(e)
+    lean_calls::lean::expr::is_prop(e) // lean-calls: the selftest runs the glue
 }
 
 /// The entry points, referenced from the binary so the linker keeps them.

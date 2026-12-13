@@ -40,7 +40,7 @@ fn env_of<'a, H: TraceM<'a>>(h: &H) -> LeanEnvironment {
 }
 
 fn str_msg(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `mkUnknownIdentifierMessageCore msg declHint`: `msg` with a note when `declHint` is a
@@ -68,7 +68,7 @@ pub fn mk_unknown_identifier_message_core(
             super::imports::local_context_empty(),
             lean_calls::lean::data::options::EMPTY.get().clone(),
         ),
-        lean_calls::lean::message::of_const_name(hint.clone(), false),
+        slean_data::vocab::message_format::of_const_name_port(hint.clone(), false),
     );
     let comp = MessageData::compose;
     let note = match le::get_module_idx_for_q(env, hint).get() {
@@ -87,8 +87,8 @@ pub fn mk_unknown_identifier_message_core(
                 .get(i)
                 .cloned()
                 .unwrap_or_else(Name::anonymous);
-            let mod_msg = lean_calls::lean::message::of_name(m);
-            if lean_calls::lean::private_name::is_private_name(hint) {
+            let mod_msg = slean_data::vocab::message::message_of_name(m);
+            if crate::private_name::is_private_name(hint) {
                 comp(
                     comp(
                         comp(
@@ -115,7 +115,7 @@ pub fn mk_unknown_identifier_message_core(
             }
         }
     };
-    comp(msg, lean_calls::lean::message::note(note))
+    comp(msg, slean_data::vocab::message::message_note(note))
 }
 
 /// `mkUnknownIdentifierMessage msg declHint` at the environment `env`: the core message, tagged
@@ -157,7 +157,7 @@ pub fn throw_unknown_constant_at_with<'a, H: TraceM<'a>, T>(
     let msg = MessageData::compose(
         MessageData::compose(
             str_msg("Unknown constant `"),
-            lean_calls::lean::message::of_const_name(n.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
         ),
         str_msg("`"),
     );
@@ -239,11 +239,7 @@ fn private_in_public_option(
     opts: &lean_types::lean::data::options::Options,
 ) -> bool {
     use lean_types::lean::data::options::OptionApi as _;
-    lean_calls::lean::data::options::option_get_bool(
-        opts.clone(),
-        o.name().clone(),
-        o.def_value().get(),
-    )
+    slean_data::data::options::option_get_bool(opts.clone(), o.name().clone(), o.def_value().get())
 }
 
 /// `checkPrivateInPublic id` (`src/Lean/ResolveName.lean`): a warning when `id` is a private
@@ -268,7 +264,7 @@ fn check_private_in_public_core<'a, H: TraceM<'a>>(
     id: &Name,
 ) -> CoreResult<()> {
     let env = env_of(h);
-    if !env.is_exporting() || !lean_calls::lean::private_name::is_private_name(id) {
+    if !env.is_exporting() || !crate::private_name::is_private_name(id) {
         return Ok(());
     }
     let opts = {
@@ -281,7 +277,7 @@ fn check_private_in_public_core<'a, H: TraceM<'a>>(
     let msg = MessageData::compose(
         MessageData::compose(
             str_msg("Private declaration `"),
-            lean_calls::lean::message::of_const_name(id.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(id.clone(), false),
         ),
         str_msg(
             "` accessed publicly; this is allowed only because the `backward.privateInPublic` \
@@ -300,7 +296,7 @@ fn check_private_in_public_core<'a, H: TraceM<'a>>(
 /// (after `checkPrivateInPublic`) whether its module, if imported, was imported without
 /// `import all` into a module.
 pub fn is_inaccessible_private_name<'a, H: TraceM<'a>>(h: &mut H, n: &Name) -> CoreResult<bool> {
-    if !lean_calls::lean::private_name::is_private_name(n) {
+    if !crate::private_name::is_private_name(n) {
         return Ok(false);
     }
     let env = env_of(h);
@@ -361,7 +357,7 @@ fn throw_not_kind_with<'a, H: TraceM<'a>, T>(
     let msg = MessageData::compose(
         MessageData::compose(
             str_msg("`"),
-            lean_calls::lean::message::of_const_name(n, false),
+            slean_data::vocab::message_format::of_const_name_port(n, false),
         ),
         str_msg(what),
     );
@@ -449,7 +445,7 @@ pub fn eval_const<'a, H: TraceM<'a>>(
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => throw_error(
             h,
-            lean_calls::lean::message::string_to_message_data(a0.clone()),
+            slean_data::vocab::message_format::string_to_message_data_port(a0.clone()),
         ),
         ExceptView::_Phantom(n, ..) => match n {},
     }

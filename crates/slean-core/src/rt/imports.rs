@@ -144,24 +144,24 @@ pub fn bool_option(o: &lean_types::lean::data::options::Option<Boxed<bool>>) -> 
 
 /// `Lean.Options.getBool opts name default`.
 pub fn options_get_bool(opts: &Options, name: &Name, default: bool) -> bool {
-    lc::data::options::options_get_bool(opts, name, default)
+    slean_data::data::options::get_bool(opts, name, default)
 }
 
 /// `Lean.Options.find? opts name`.
 pub fn options_find(opts: &Options, name: &Name) -> lean_types::Option<DataValue> {
-    lc::data::options::find_q(opts, name)
+    slean_data::data::options::find_q(opts, name)
 }
 
 /// `Lean.Options.setBool opts name v`.
 pub fn options_set_bool(opts: Options, name: Name, v: bool) -> Options {
-    lc::data::options::set_bool(opts, name, v)
+    slean_data::data::options::set_bool(opts, name, v)
 }
 
 /// `isTracingEnabledFor cls` in `CoreM`: `checkTraceOption` with the context's inherited trace
 /// options and the unrestricted options.
 pub fn is_trace_class_enabled(ctx: &CoreContext, cls: Name) -> bool {
     let cold = ctx.to_cold();
-    lc::util::trace::check_trace_option(cold.inherited_trace_options(), cold.options(), cls)
+    slean_data::util::trace::check_trace_option(cold.inherited_trace_options(), cold.options(), cls)
 }
 
 /// `Lean.OptionFlags.ofOptions opts`.
@@ -200,42 +200,42 @@ pub fn local_context_empty() -> LocalContext {
 
 /// `Lean.stringToMessageData s`.
 pub fn string_to_message_data(s: LString) -> MessageData {
-    lc::message::string_to_message_data(s)
+    slean_data::vocab::message_format::string_to_message_data_port(s)
 }
 
 /// `Lean.MessageData.ofExpr e`.
 pub fn message_data_of_expr(e: Expr) -> MessageData {
-    lc::message::of_expr(e)
+    slean_data::vocab::message_format::of_expr_port(e)
 }
 
 /// `Lean.MessageData.ofName n`.
 pub fn message_data_of_name(n: Name) -> MessageData {
-    lc::message::of_name(n)
+    slean_data::vocab::message::message_of_name(n)
 }
 
 /// `Lean.MessageData.ofLevel l`.
 pub fn message_data_of_level(l: Level) -> MessageData {
-    lc::message::of_level(l)
+    slean_data::vocab::message_format::of_level(l)
 }
 
 /// `Lean.MessageData.ofSyntax s`.
 pub fn message_data_of_syntax(s: Syntax) -> MessageData {
-    lc::message::of_syntax(s)
+    slean_data::vocab::message_format::of_syntax(s)
 }
 
 /// `Lean.MessageData.ofList msgs`.
 pub fn message_data_of_list(l: List<MessageData>) -> MessageData {
-    lc::message::of_list(l)
+    slean_data::vocab::message::message_of_list(l)
 }
 
 /// `Lean.indentExpr e`.
 pub fn indent_expr(e: Expr) -> MessageData {
-    lc::message::indent_expr(e)
+    slean_data::vocab::message_format::indent_expr_port(e)
 }
 
 /// `Lean.indentD msg`.
 pub fn indent_d(m: MessageData) -> MessageData {
-    lc::message::indent_d(m)
+    slean_data::vocab::message::indent_d(m)
 }
 
 /// `Lean.MessageData.arrayExpr.toMessageData es i acc`.
@@ -244,12 +244,12 @@ pub fn message_data_array_expr_to_message_data(
     i: Nat,
     acc: MessageData,
 ) -> MessageData {
-    lc::message::array_expr_to_message_data(es, i, acc)
+    slean_data::vocab::message::message_array_expr(es, i, acc)
 }
 
 /// `Lean.MessageData.toString msg` (an `IO String` that cannot fail).
 pub fn message_data_to_string(m: MessageData) -> LString {
-    lc::message::message_data_to_string(m)
+    slean_data::vocab::message_format::message_to_string(m)
 }
 
 /// `Lean.Exception.toMessageData e`.
@@ -282,7 +282,7 @@ pub fn persistent_array_empty<T: Value>() -> PersistentArray<T> {
 
 /// `Lean.MessageData.ofFormat f`.
 pub fn message_data_of_format(f: Format) -> MessageData {
-    lc::message::of_format(f)
+    slean_data::vocab::message::message_of_format(f)
 }
 
 /// `Lean.Environment.setRecordingDeps env recording`.

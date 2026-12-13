@@ -434,7 +434,7 @@ pub fn register_trace_classes(
     for (class, inherited) in classes {
         let parts: Vec<&str> = class.split('.').collect();
         let n = lean_obj::Shared::new(super::names::name(&parts)).into_inner();
-        lean_calls::lean::util::trace::register_trace_class(n, *inherited, r.clone())?;
+        slean_data::util::trace::register_trace_class(n, *inherited, r.clone())?;
     }
     Ok(lean_obj::Obj::boxed(0))
 }
