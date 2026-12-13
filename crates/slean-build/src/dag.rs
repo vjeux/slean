@@ -59,9 +59,14 @@ pub fn run(deps: &[Vec<usize>], priority: &[u64], jobs: usize, job: impl Fn(usiz
         left: n,
     });
     let cv = Condvar::new();
-    std::thread::scope(|s| {
+    // The workers are rayon's threads, which outlive the build: a warm daemon's builds reuse them
+    // instead of starting `jobs` threads each (spec 030 FR17: every exiting thread leaves its
+    // allocator heap behind, and with `available_parallelism` threads per build the daemon grew
+    // by megabytes a request). No job uses rayon itself, so workers waiting on `cv` never hold
+    // up work they wait for.
+    rayon::scope(|s| {
         for _ in 0..jobs.max(1) {
-            s.spawn(|| {
+            s.spawn(|_| {
                 loop {
                     let i = {
                         let mut st = state.lock().unwrap();
@@ -112,6 +117,27 @@ mod tests {
         let pos = |x| order.iter().position(|&y| y == x).unwrap();
         assert_eq!(order.len(), 4);
         assert!(pos(0) < pos(1) && pos(0) < pos(2) && pos(1) < pos(3) && pos(2) < pos(3));
+    }
+
+    /// spec 030 FR17: a second build runs on the first one's worker threads (none started per
+    /// build, so a warm daemon's memory does not grow with its builds' threads).
+    #[test]
+    fn builds_reuse_their_worker_threads() {
+        let deps: Vec<Vec<usize>> = vec![vec![]; 64];
+        let prio = vec![0; 64];
+        let threads = |_: ()| {
+            let ids = Mutex::new(std::collections::HashSet::new());
+            run(&deps, &prio, 4, |_| {
+                ids.lock().unwrap().insert(std::thread::current().id());
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            });
+            ids.into_inner().unwrap()
+        };
+        let (first, second) = (threads(()), threads(()));
+        assert!(
+            !first.is_disjoint(&second),
+            "the second build started threads of its own"
+        );
     }
 
     #[test]
