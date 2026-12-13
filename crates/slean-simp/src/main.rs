@@ -1324,45 +1324,23 @@ pub(crate) fn forall_meta_telescope_reducing(
     m: &mut MetaM<'_>,
     e: Expr,
 ) -> R<(Vec<Expr>, Vec<BinderInfo>, Expr)> {
-    if slean_leanobj::port::enabled("Lean.Meta.Basic") {
-        slean_meta::meta_telescope::forall_meta_telescope_reducing_aux(
-            m,
-            e,
-            true,
-            None,
-            lean_types::lean::metavar_context::MetavarKind::Natural,
-        )
-    } else {
-        let t = slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
-            m,
-            e,
-            lean_types::Option::from_option(None),
-            lean_types::lean::metavar_context::MetavarKind::from_repr(0),
-        )?;
-        Ok((
-            t.fst().iter().cloned().collect(),
-            t.snd().fst().iter().map(|b| b.get()).collect(),
-            t.snd().snd().clone(),
-        ))
-    }
+    slean_meta::meta_telescope::forall_meta_telescope_reducing_aux(
+        m,
+        e,
+        true,
+        None,
+        lean_types::lean::metavar_context::MetavarKind::Natural,
+    )
 }
 
 /// `pre e` / `post e` (`(← getMethods).pre e`): the ports directly (no round trip through the
 /// exported entries), unless `SLEAN_RUST` switches their module off.
 fn pre(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
-    if slean_leanobj::port::enabled("Lean.Meta.Tactic.Simp.Types") {
-        crate::types::pre(m, e)
-    } else {
-        crate::types::exports::pre(m, e)
-    }
+    crate::types::pre(m, e)
 }
 
 fn post(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
-    if slean_leanobj::port::enabled("Lean.Meta.Tactic.Simp.Types") {
-        crate::types::post(m, e)
-    } else {
-        crate::types::exports::post(m, e)
-    }
+    crate::types::post(m, e)
 }
 
 /// `simpLoop e`.

@@ -26,47 +26,27 @@ pub type MetaResult<T> = Result<T, Exception>;
 
 /// `Lean.Meta.whnf e` (`@[extern "lean_whnf"]`).
 pub fn whnf(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    if slean_leanobj::port::enabled("Lean.Meta.WHNF") {
-        crate::whnf::whnf_imp(m, e)
-    } else {
-        lc::meta::basic::whnf(m, e)
-    }
+    crate::whnf::whnf_imp(m, e)
 }
 
 /// `Lean.Meta.whnfR e`.
 pub fn whnf_r(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    if slean_leanobj::port::enabled("Lean.Meta.Basic") {
-        crate::meta_basic::exports::whnf_r(m, e)
-    } else {
-        crate::meta_basic::exports::whnf_r(m, e)
-    }
+    crate::meta_basic::exports::whnf_r(m, e)
 }
 
 /// `Lean.Meta.whnfD e`.
 pub fn whnf_d(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    if slean_leanobj::port::enabled("Lean.Meta.Basic") {
-        crate::meta_basic::exports::whnf_d(m, e)
-    } else {
-        crate::meta_basic::exports::whnf_d(m, e)
-    }
+    crate::meta_basic::exports::whnf_d(m, e)
 }
 
 /// `Lean.Meta.inferType e` (`@[extern "lean_infer_type"]`).
 pub fn infer_type(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    if slean_leanobj::port::enabled("Lean.Meta.InferType") {
-        crate::infer_type::infer_type_imp(m, e)
-    } else {
-        lc::meta::basic::infer_type(m, e)
-    }
+    crate::infer_type::infer_type_imp(m, e)
 }
 
 /// `Lean.Meta.isExprDefEq a b`.
 pub fn is_expr_def_eq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
-    if slean_leanobj::port::enabled("Lean.Meta.Basic") {
-        crate::meta_basic::is_expr_def_eq(m, a, b)
-    } else {
-        crate::meta_basic::exports::is_expr_def_eq(m, a, b)
-    }
+    crate::meta_basic::is_expr_def_eq(m, a, b)
 }
 
 /// `Lean.Meta.mkFreshLevelMVar`.
@@ -342,10 +322,7 @@ pub fn mk_lambda_fvars(
 
 /// `Lean.Meta.abstractMVars e levels`.
 pub fn abstract_mvars(m: &mut MetaM<'_>, e: Expr, levels: bool) -> MetaResult<AbstractMVarsResult> {
-    if slean_leanobj::port::enabled("Lean.Meta.AbstractMVars") {
-        return crate::abstract_mvars::abstract_mvars(m, e, levels);
-    }
-    crate::abstract_mvars::exports::abstract_mvars(m, e, levels)
+    crate::abstract_mvars::abstract_mvars(m, e, levels)
 }
 
 /// `Lean.Meta.openAbstractMVarsResult a`: the new metavariables, their binder infos, the value.
@@ -353,10 +330,7 @@ pub fn open_abstract_mvars_result(
     m: &mut MetaM<'_>,
     a: AbstractMVarsResult,
 ) -> MetaResult<Prod<LArray<Expr>, Prod<LArray<Boxed<BinderInfo>>, Expr>>> {
-    if slean_leanobj::port::enabled("Lean.Meta.AbstractMVars") {
-        return crate::abstract_mvars::open_abstract_mvars_result(m, &a);
-    }
-    crate::abstract_mvars::exports::open_abstract_mvars_result(m, a)
+    crate::abstract_mvars::open_abstract_mvars_result(m, &a)
 }
 
 /// `Lean.Meta.recordInstance declName`.

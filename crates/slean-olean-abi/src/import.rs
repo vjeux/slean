@@ -629,9 +629,6 @@ pub unsafe extern "C" fn slean_import_const_maps(
 ) -> Obj {
     // SAFETY: the function's contract.
     unsafe {
-        if !port_enabled("Lean.Environment") {
-            return lean_box(0);
-        }
         // `Except.ok maps` is `Option.some maps` (constructor 1, one field); an error is `none`.
         let r =
             slean_import_const_maps_checked(module_data, extra_const_names, public_data, leak_env);
@@ -696,10 +693,4 @@ pub unsafe extern "C" fn slean_import_const_maps_checked(
             }
         }
     }
-}
-
-/// Whether the Rust port of `module` is in use: always, since the port switch was deleted with the
-/// hybrid build (slean-leanobj's `port::enabled`).
-pub fn port_enabled(module: &str) -> bool {
-    slean_leanobj::port::enabled(module)
 }

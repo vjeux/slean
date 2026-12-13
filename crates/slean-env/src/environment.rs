@@ -3662,13 +3662,11 @@ impl RealizeParts {
 /// Whether the imported constants' context may keep its values in parts: only when no compiled
 /// code can read `realizeMapRef`. Lean's `realizeValue` is its only reader in the source, but its
 /// compiled code is copied into specializations elsewhere (`realizeConst`'s, `Eqns.mkEqns`'s,
-/// `FunInfo.getFunInfoAux`'s), which read the reference as Lean's map: they run when a port is
-/// switched off (`SLEAN_RUST` with an exclusion: `all,-Lean.Elab.Tactic.Ext` then crashed on an
-/// `ext` attribute) or cross-checked (`SLEAN_RUST_CHECK` runs the originals). So the parts are used
-/// only with every port on and none checked: always in the release toolchain, which reads no
-/// switch (spec 004 FR23).
+/// `FunInfo.getFunInfoAux`'s), which read the reference as Lean's map. Those copies ran only with
+/// a port switched off (`SLEAN_RUST`) or cross-checked (`SLEAN_RUST_CHECK`), both deleted with the
+/// hybrid build (PLAN Phase 1 #4, Dec 13): always.
 fn parts_allowed() -> bool {
-    slean_leanobj::port::every_port_on()
+    true
 }
 
 /// The class of the parts' external objects.

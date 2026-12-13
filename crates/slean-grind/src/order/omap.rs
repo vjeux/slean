@@ -41,10 +41,10 @@ fn node_eq(a: &Obj, b: &Obj) -> bool {
     a.ptr_eq(b) || (!a.is_scalar() && !b.is_scalar() && Nat::cast_ref(a) == Nat::cast_ref(b))
 }
 
-/// Whether the maps are in use: the ports reading them (`Order.Assert`, `Order.OrderM`) both are.
+/// Whether the maps are in use: always, since the ports reading them (`Order.Assert`,
+/// `Order.OrderM`) cannot be switched off (the port switch was deleted, PLAN Phase 1 #4).
 pub fn maps_in_use() -> bool {
-    slean_leanobj::port::enabled("Lean.Meta.Tactic.Grind.Order.Assert")
-        && slean_leanobj::port::enabled("Lean.Meta.Tactic.Grind.Order.OrderM")
+    true
 }
 
 /// The empty table entry (`{}`): a map when [`maps_in_use`], else `AssocList.nil`.

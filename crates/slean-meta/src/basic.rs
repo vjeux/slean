@@ -418,11 +418,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
     fn whnf(&mut self, e: Expr) -> MetaResult<Expr> {
         // The port directly (no round trip through the exported C entry and its owned
         // arguments), unless `SLEAN_RUST` switches the module off.
-        if slean_leanobj::port::enabled("Lean.Meta.WHNF") {
-            crate::whnf::whnf_imp(&mut self.reborrow(), e)
-        } else {
-            lean::whnf(self, e)
-        }
+        crate::whnf::whnf_imp(&mut self.reborrow(), e)
     }
     fn whnf_r(&mut self, e: Expr) -> MetaResult<Expr> {
         self.with_transparency(TRANSPARENCY_REDUCIBLE, |m| m.whnf(e))
@@ -431,11 +427,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         self.with_transparency(TransparencyMode::Default, |m| m.whnf(e))
     }
     fn infer_type(&mut self, e: Expr) -> MetaResult<Expr> {
-        if slean_leanobj::port::enabled("Lean.Meta.InferType") {
-            crate::infer_type::infer_type_imp(&mut self.reborrow(), e)
-        } else {
-            lean::infer_type(self, e)
-        }
+        crate::infer_type::infer_type_imp(&mut self.reborrow(), e)
     }
     fn is_def_eq(&mut self, a: Expr, b: Expr) -> MetaResult<bool> {
         crate::meta_basic::is_expr_def_eq(&mut self.reborrow(), a, b)

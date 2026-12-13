@@ -477,11 +477,7 @@ pub fn remove_unnecessary_casts(e: &Expr) -> Expr {
 /// `Simp.simp e` (`@[extern "lean_simp"]`): `simpImpl` directly (no round trip through the
 /// exported entry), unless `SLEAN_RUST` switches its module off.
 pub fn simp(m: &mut SimpM<'_>, e: Expr) -> R<SimpResult> {
-    if slean_leanobj::port::enabled("Lean.Meta.Tactic.Simp.Main") {
-        crate::main::simp_impl(m, e)
-    } else {
-        lc::meta::tactic::simp::types::simp(m, e)
-    }
+    crate::main::simp_impl(m, e)
 }
 
 /// `Simp.dsimp e` (`@[extern "lean_dsimp"]`).

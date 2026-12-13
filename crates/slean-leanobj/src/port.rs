@@ -1,203 +1,17 @@
-//! The plumbing of the Rust port's entry points (PORTING.md, "How a port plugs in"). Every
-//! ported module is always in use: the port switch (`SLEAN_RUST`), the registrations check
-//! (`SLEAN_BUILTIN_CHECK`) and the cross-check (`SLEAN_RUST_CHECK`) were switched off for good
-//! with the hybrid build (PLAN Phase 1 #4, Dec 13), so [`enabled`] is true and [`checked`] false
-//! in every build. Their entry-point branches go with the export glue's regeneration (IR), then
-//! the comparison machinery below (`plan`, `object`, `scalar`, `crate::crosscheck`).
+//! The plumbing of the Rust port's entry points (PORTING.md, "How a port plugs in"): every ported
+//! module is always in use (the port switch, `SLEAN_RUST`, and the cross-checks against the
+//! compiled originals, `SLEAN_RUST_CHECK` and `SLEAN_BUILTIN_CHECK`, were deleted with the hybrid
+//! build, PLAN Phase 1 #4, Dec 13).
 //!
 //! The compiled originals that stay linked (Init's, Std's and Lake's, whose compiled callers read
 //! the ported modules' globals) are still resolved by name: [`set_original_global`] shares a
-//! port's value with them (spec 002 FR22).
+//! port's value with them, and [`original`] and [`original_global`] reach them (spec 002 FR22).
 
-use crate::abi::{heartbeats, set_heartbeats};
-use crate::crosscheck::Shape;
 use slean_rt::lean::*;
 use std::ffi::{CString, c_char, c_void};
 use std::io::Write;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicU64, Ordering};
-
-/// Whether the port of `module` is in use: always, since the port switch was deleted (see the
-/// crate documentation). The export glue still asks it until its regeneration.
-#[inline(always)]
-pub fn enabled(_module: &str) -> bool {
-    true
-}
-
-/// [`enabled`] at an entry point's site: always true.
-#[inline(always)]
-pub fn enabled_at(_site: &std::sync::atomic::AtomicU8, _module: &str) -> bool {
-    true
-}
-
-/// [`enabled_at`] with a site of its own (one per expansion, so per entry point).
-#[doc(hidden)]
-#[macro_export]
-macro_rules! __port_enabled {
-    ($module:expr) => {{
-        static SITE: ::std::sync::atomic::AtomicU8 = ::std::sync::atomic::AtomicU8::new(0);
-        $crate::port::enabled_at(&SITE, $module)
-    }};
-}
-
-/// Which run of a compared call a thread is in (see [`plan`]).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Side {
-    /// The port's run.
-    Port,
-    /// The original's run.
-    Lean,
-}
-
-thread_local! {
-    static SIDE: std::cell::Cell<Option<Side>> = const { std::cell::Cell::new(None) };
-}
-
-/// What a checked entry point does with a call.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Plan {
-    /// Run both and compare.
-    Compare,
-    /// Run one side only: the call is nested in a compared call's run of that side.
-    Only(Side),
-    /// Run the original alone, nested calls included: an outermost call that is not sampled
-    /// ([`plan_for`]).
-    Skip,
-}
-
-/// The plan for a call of a checked entry point (spec 002 FR10): compared at the outermost
-/// level only. Nested in a compared call, the port's run uses the ports throughout and Lean's run
-/// the originals throughout, so each comparison is between the whole Rust path and the whole
-/// Lean path, and a call nested d deep costs two runs, not 2^d (parser combinators nest dozens
-/// deep).
-///
-/// The side is per thread, so a task one run starts (or a thread it wakes) runs outside it. While
-/// any thread's comparison runs, such a call runs the original alone, its nested calls included
-/// ([`Plan::Skip`]): compared, it would run both sides of the tasks it starts again, and work that
-/// starts tasks recursively (a snapshot tree's `cancelRec`, `forM`, `foldM`) would double at
-/// every level.
-pub fn plan() -> Plan {
-    match SIDE.with(|s| s.get()) {
-        Some(side) => Plan::Only(side),
-        None if COMPARING.load(Ordering::SeqCst) > 0 => Plan::Skip,
-        None => Plan::Compare,
-    }
-}
-
-/// Compared calls running now, on any thread (see [`plan`]).
-static COMPARING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-
-/// A compared call running, for its lifetime (unwinding included): calls outside any side wait
-/// their turn ([`plan`]).
-pub struct Comparing(());
-
-impl Comparing {
-    /// Marks a compared call running until the value drops.
-    pub fn begin() -> Comparing {
-        COMPARING.fetch_add(1, Ordering::SeqCst);
-        Comparing(())
-    }
-}
-
-impl Drop for Comparing {
-    fn drop(&mut self) {
-        COMPARING.fetch_sub(1, Ordering::SeqCst);
-    }
-}
-
-/// Whether call `n` (from 0) of a checked function is compared: the first `first` calls, then
-/// every `every`th (spec 002 FR12).
-pub fn sampled(n: u64, first: u64, every: u64) -> bool {
-    n < first || (every != 0 && (n - first) % every == 0)
-}
-
-/// `SLEAN_RUST_CHECK_SAMPLE`: `first,every` (default `100,100`), or `all` for every call.
-fn sample_rate() -> Option<(u64, u64)> {
-    static RATE: OnceLock<Option<(u64, u64)>> = OnceLock::new();
-    *RATE.get_or_init(|| {
-        let v = std::env::var("SLEAN_RUST_CHECK_SAMPLE").ok();
-        match v.as_deref().map(str::trim) {
-            Some("all") => None,
-            Some(v) => Some(
-                v.split_once(',')
-                    .and_then(|(a, b)| Some((a.trim().parse().ok()?, b.trim().parse().ok()?)))
-                    .unwrap_or((100, 100)),
-            ),
-            None => Some((100, 100)),
-        }
-    })
-}
-
-/// Calls of each checked function so far, by the address of its name.
-static SAMPLE_COUNTS: std::sync::Mutex<Option<crate::fx::FxHashMap<usize, u64>>> =
-    std::sync::Mutex::new(None);
-
-/// The plan for a call of checked `function`: [`plan`], and at the outermost level a comparison
-/// only for sampled calls (spec 002 FR12); the others run the original alone, nested calls
-/// included ([`Plan::Skip`]), as check mode returns the original's results anyway.
-pub fn plan_for(function: &str) -> Plan {
-    let p = plan();
-    if p != Plan::Compare {
-        return p;
-    }
-    let Some((first, every)) = sample_rate() else {
-        return Plan::Compare;
-    };
-    let n = {
-        let mut m = SAMPLE_COUNTS.lock().unwrap_or_else(|e| e.into_inner());
-        let c = m
-            .get_or_insert_with(crate::fx::FxHashMap::default)
-            .entry(function.as_ptr() as usize)
-            .or_insert(0);
-        *c += 1;
-        *c - 1
-    };
-    if sampled(n, first, every) {
-        Plan::Compare
-    } else {
-        Plan::Skip
-    }
-}
-
-/// Runs `f` as `side` of a compared call, restoring the previous side after (unwinding included).
-pub fn as_side<R>(side: Side, f: impl FnOnce() -> R) -> R {
-    struct Restore(Option<Side>);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            SIDE.with(|s| s.set(self.0));
-        }
-    }
-    let _restore = Restore(SIDE.with(|s| s.replace(Some(side))));
-    f()
-}
-
-/// Whether every port is in use and none is cross-checked, so no compiled original of a ported
-/// module runs: always, since the switch and the cross-check were deleted. Data that compiled
-/// code would misread may take a Rust representation (slean-env's realizeValue parts).
-#[inline(always)]
-pub fn every_port_on() -> bool {
-    true
-}
-
-/// Whether this build has check mode: no build has since Dec 13 (see the crate documentation).
-/// The export glue tests it before calling a comparison wrapper ([`object`],
-/// [`crate::crosscheck_m::monadic`] ...), so that no wrapper is instantiated per port.
-pub const CHECK_MODE: bool = false;
-
-/// Whether calls of `module`'s entry points are cross-checked: never (see [`CHECK_MODE`]).
-#[inline(always)]
-pub fn checked(_module: &str) -> bool {
-    false
-}
-
-/// Whether calls made now are compared (spec 002 FR13): once a command has begun elaborating, not
-/// while the header's imports and the initializers run (each test replays thousands of extension
-/// entries there), unless `SLEAN_RUST_CHECK_IMPORTS` is set.
-pub fn in_checked_phase() -> bool {
-    static IMPORTS: OnceLock<bool> = OnceLock::new();
-    *IMPORTS.get_or_init(|| std::env::var_os("SLEAN_RUST_CHECK_IMPORTS").is_some())
-        || slean_record::commands_started()
-}
+use std::sync::atomic::Ordering;
 
 unsafe extern "C" {
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
@@ -276,13 +90,6 @@ pub unsafe fn original<F: Copy>(symbol: &str) -> F {
     }
     // SAFETY: a found symbol is a function of type `F` (the caller's contract).
     unsafe { std::mem::transmute_copy::<*mut c_void, F>(&p) }
-}
-
-/// Whether the running executable has the function or variable `name` (its exact symbol): a
-/// registration's original, which check mode runs before comparing (spec 002 FR29), is missing
-/// from an all-Rust binary.
-pub fn linked(name: &str) -> bool {
-    !find_symbol(name.as_bytes()).is_null()
 }
 
 /// The function `name` of the running executable, by its exact symbol. Aborts when the binary
@@ -376,466 +183,6 @@ pub unsafe fn original_cached<F: Copy>(cell: &std::sync::atomic::AtomicUsize, sy
     }
 }
 
-/// Defines a ported entry point: the C function `$sym`, which runs `$body` (the port), forwards
-/// to the compiled original when `SLEAN_RUST` disables `$module` (the original's address is
-/// looked up once), and is cross-checked under `SLEAN_RUST_CHECK` ([`object`] comparing the full
-/// result for `-> O`, or the given `shape:` (`Shape::DiffFrom(env)` for an entry point that returns
-/// an updated environment, say), [`scalar`] for scalar results). `unchecked` instead of `owned [...]` runs
-/// the port alone even in check mode, for an entry point whose effect on shared state (an
-/// environment extension write logged in `declChangeLog`, say) must not happen twice. `owned` lists the arguments the function
-/// consumes (Lean's calling convention: every object argument not marked `@&`, as the generated
-/// C's `_boxed` wrapper shows by not releasing it).
-///
-/// ```ignore
-/// slean_leanobj::entry!(MODULE, "Lean.isAuxRecursor",
-///     fn l_Lean_isAuxRecursor(env: O, n: O) -> u8, owned [env, n], is_aux_recursor(env, n));
-/// ```
-#[macro_export]
-macro_rules! entry {
-    ($module:expr, $name:literal, fn $sym:ident($($a:ident : $t:ty),* $(,)?) -> $r:ty, unchecked, $body:expr $(,)?) => {
-        #[unsafe(no_mangle)]
-        #[allow(unused_unsafe)]
-        pub unsafe extern "C" fn $sym($($a: $t),*) -> $r {
-            static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-            type F = unsafe extern "C" fn($($t),*) -> $r;
-            if !$crate::__port_enabled!($module) {
-                // SAFETY: `F` is `$sym`'s C signature, under which `original_cached` finds its
-                // compiled original; the arguments are the caller's, passed on with the ownership
-                // that signature declares, and `$body` runs under the same contract.
-                return unsafe { $crate::port::original_cached::<F>(&ORIGINAL, stringify!($sym))($($a),*) };
-            }
-            unsafe { $body }
-        }
-    };
-    ($module:expr, $name:literal, fn $sym:ident($($a:ident : $t:ty),* $(,)?) -> O, owned [$($o:ident),* $(,)?], shape: $shape:expr, $body:expr $(,)?) => {
-        #[unsafe(no_mangle)]
-        #[allow(unused_unsafe)]
-        pub unsafe extern "C" fn $sym($($a: $t),*) -> *mut $crate::__lean::lean_object {
-            static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-            type F = unsafe extern "C" fn($($t),*) -> *mut $crate::__lean::lean_object;
-            // SAFETY: `F` is `$sym`'s C signature, under which `original_cached` finds its compiled
-            // original; the arguments are the caller's, passed on with the ownership that signature
-            // declares, and `$body` runs under the same contract.
-            let lean = move || unsafe { $crate::port::original_cached::<F>(&ORIGINAL, stringify!($sym))($($a),*) };
-            if !$crate::__port_enabled!($module) {
-                return lean();
-            }
-            $crate::port::object($module, $name, $shape, &[$($o),*], move || unsafe { $body }, lean)
-        }
-    };
-    ($module:expr, $name:literal, fn $sym:ident($($a:ident : $t:ty),* $(,)?) -> O, owned [$($o:ident),* $(,)?], $body:expr $(,)?) => {
-        #[unsafe(no_mangle)]
-        #[allow(unused_unsafe)]
-        pub unsafe extern "C" fn $sym($($a: $t),*) -> *mut $crate::__lean::lean_object {
-            static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-            type F = unsafe extern "C" fn($($t),*) -> *mut $crate::__lean::lean_object;
-            // SAFETY: `F` is `$sym`'s C signature, under which `original_cached` finds its compiled
-            // original; the arguments are the caller's, passed on with the ownership that signature
-            // declares, and `$body` runs under the same contract.
-            let lean = move || unsafe { $crate::port::original_cached::<F>(&ORIGINAL, stringify!($sym))($($a),*) };
-            if !$crate::__port_enabled!($module) {
-                return lean();
-            }
-            $crate::port::object($module, $name, $crate::crosscheck::Shape::Full, &[$($o),*], move || unsafe { $body }, lean)
-        }
-    };
-    ($module:expr, $name:literal, fn $sym:ident($($a:ident : $t:ty),* $(,)?) -> $r:ty, owned [$($o:ident),* $(,)?], $body:expr $(,)?) => {
-        #[unsafe(no_mangle)]
-        #[allow(unused_unsafe)]
-        pub unsafe extern "C" fn $sym($($a: $t),*) -> $r {
-            static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-            type F = unsafe extern "C" fn($($t),*) -> $r;
-            // SAFETY: `F` is `$sym`'s C signature, under which `original_cached` finds its compiled
-            // original; the arguments are the caller's, passed on with the ownership that signature
-            // declares, and `$body` runs under the same contract.
-            let lean = move || unsafe { $crate::port::original_cached::<F>(&ORIGINAL, stringify!($sym))($($a),*) };
-            if !$crate::__port_enabled!($module) {
-                return lean();
-            }
-            $crate::port::scalar($module, $name, &[$($o),*], move || unsafe { $body }, lean)
-        }
-    };
-}
-
-static CALLS: AtomicU64 = AtomicU64::new(0);
-
-// In check mode the port runs first and the original second, and only the original's effects may
-// show: while the port runs, its thread's `IO.getStdout`/`IO.getStderr` streams (where Lean's
-// panic messages go too) are this stream, which drops what is written and counts the writes. A
-// run that wrote (a panic, say) skips the heartbeat comparison, since the original's writes
-// allocate and the dropped ones do not.
-
-thread_local! {
-    static DROPPED_WRITES: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-}
-
-fn count_dropped_write() {
-    DROPPED_WRITES.with(|c| c.set(c.get() + 1));
-}
-
-unsafe extern "C" {
-    fn lean_get_set_stdout(h: *mut lean_object) -> *mut lean_object;
-    fn lean_get_set_stderr(h: *mut lean_object) -> *mut lean_object;
-}
-
-unsafe extern "C" fn null_flush(_w: *mut lean_object) -> *mut lean_object {
-    // SAFETY: Lean calls these `IO.FS.Stream` fields with their declared arguments (owned, with the
-    // world); each result is a boxed scalar or an empty byte array, and an owned argument is
-    // released once.
-    unsafe { lean_io_result_mk_ok(lean_box(0)) }
-}
-
-unsafe extern "C" fn null_read(n: *mut lean_object, _w: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        lean_dec(n);
-        lean_io_result_mk_ok(lean_mk_empty_byte_array(lean_box(0)))
-    }
-}
-
-unsafe extern "C" fn null_write(b: *mut lean_object, _w: *mut lean_object) -> *mut lean_object {
-    count_dropped_write();
-    // SAFETY: as for `null_flush`; the static empty string is persistent.
-    unsafe {
-        lean_dec(b);
-        lean_io_result_mk_ok(lean_box(0))
-    }
-}
-
-static EMPTY_STRING: crate::statics::StaticString<1> = crate::static_string!("");
-
-unsafe extern "C" fn null_get_line(_w: *mut lean_object) -> *mut lean_object {
-    // SAFETY: as for `null_flush`.
-    unsafe { lean_io_result_mk_ok(EMPTY_STRING.get()) }
-}
-
-unsafe extern "C" fn null_put_str(s: *mut lean_object, _w: *mut lean_object) -> *mut lean_object {
-    count_dropped_write();
-    unsafe {
-        lean_dec(s);
-        lean_io_result_mk_ok(lean_box(0))
-    }
-}
-
-unsafe extern "C" fn null_is_tty(_w: *mut lean_object) -> *mut lean_object {
-    // SAFETY: as for `null_flush`.
-    unsafe { lean_io_result_mk_ok(lean_box(0)) }
-}
-
-use crate::statics::{StaticClosure, StaticCtor, SyncPtr};
-static NULL_FLUSH: StaticClosure = StaticClosure::new(null_flush as *const c_void, 1);
-static NULL_READ: StaticClosure = StaticClosure::new(null_read as *const c_void, 2);
-static NULL_WRITE: StaticClosure = StaticClosure::new(null_write as *const c_void, 2);
-static NULL_GET_LINE: StaticClosure = StaticClosure::new(null_get_line as *const c_void, 1);
-static NULL_PUT_STR: StaticClosure = StaticClosure::new(null_put_str as *const c_void, 2);
-static NULL_IS_TTY: StaticClosure = StaticClosure::new(null_is_tty as *const c_void, 1);
-/// An `IO.FS.Stream` `{ flush, read, write, getLine, putStr, isTty }` that drops its output.
-static NULL_STREAM: StaticCtor<6, 0> = StaticCtor::new(
-    0,
-    [
-        SyncPtr::of(&NULL_FLUSH),
-        SyncPtr::of(&NULL_READ),
-        SyncPtr::of(&NULL_WRITE),
-        SyncPtr::of(&NULL_GET_LINE),
-        SyncPtr::of(&NULL_PUT_STR),
-        SyncPtr::of(&NULL_IS_TTY),
-    ],
-    [],
-);
-
-/// Runs `f` with this thread's standard output and error streams dropping what is written;
-/// returns its result and whether it wrote anything.
-fn silenced<T>(f: impl FnOnce() -> T) -> (T, bool) {
-    let w0 = DROPPED_WRITES.with(|c| c.get());
-    // SAFETY: the streams are owned objects; the null stream is static (persistent).
-    let (out, err) = unsafe {
-        (
-            lean_get_set_stdout(NULL_STREAM.get()),
-            lean_get_set_stderr(NULL_STREAM.get()),
-        )
-    };
-    let r = f();
-    unsafe {
-        lean_get_set_stdout(out);
-        lean_get_set_stderr(err);
-    }
-    (r, DROPPED_WRITES.with(|c| c.get()) != w0)
-}
-
-/// Modules whose code never runs under a heartbeat budget (Lake outside `Lake.DSL`, the server's
-/// IO-level code): their ports are written from the Lean source and need not allocate like the
-/// compiled code, so their cross-checks compare results and sharing, not heartbeats. Each such
-/// port registers its module with [`without_heartbeat_budget`], from its initializer.
-static UNBUDGETED: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
-
-/// Marks `module`'s code as never running under a heartbeat budget (see [`UNBUDGETED`]).
-pub fn without_heartbeat_budget(module: &'static str) {
-    let mut m = UNBUDGETED.lock().unwrap();
-    if !m.contains(&module) {
-        m.push(module);
-    }
-}
-
-/// Whether cross-checks of `module` compare heartbeats (see [`without_heartbeat_budget`]).
-pub fn compares_heartbeats(module: &str) -> bool {
-    crate::crosscheck::compares_heartbeats() && !UNBUDGETED.lock().unwrap().contains(&module)
-}
-
-/// Logs a mismatch to `SLEAN_RUST_CHECK_LOG` (or stderr).
-/// Mismatch lines logged per function before the rest are only counted: a port bug that
-/// mismatches on every call must not fill the disk (a parser port once wrote 16 GB in 8 minutes).
-const LOGGED_PER_FUNCTION: u64 = 100;
-
-/// Whether the `n`th (1-based) mismatch of a function is logged in full: the first
-/// [`LOGGED_PER_FUNCTION`]; after that a count line at each power of ten.
-fn logged_in_full(n: u64) -> Option<bool> {
-    if n <= LOGGED_PER_FUNCTION {
-        Some(true)
-    } else if n.is_power_of_two() || (n % 10 == 0 && n.to_string().trim_end_matches('0') == "1") {
-        Some(false)
-    } else {
-        None
-    }
-}
-
-pub fn log_mismatch(module: &str, function: &str, call: u64, expected: &str, actual: &str) {
-    static COUNTS: std::sync::Mutex<Option<std::collections::HashMap<String, u64>>> =
-        std::sync::Mutex::new(None);
-    let n = {
-        let mut counts = COUNTS.lock().unwrap_or_else(|e| e.into_inner());
-        let c = counts
-            .get_or_insert_with(Default::default)
-            .entry(function.to_string())
-            .or_insert(0);
-        *c += 1;
-        *c
-    };
-    let (expected, actual) = match logged_in_full(n) {
-        Some(true) => (expected.to_string(), actual.to_string()),
-        Some(false) => (
-            format!(
-                "{n} mismatches of this function so far; lines after the first {LOGGED_PER_FUNCTION} are counted, not logged"
-            ),
-            String::new(),
-        ),
-        None => return,
-    };
-    let (expected, actual) = (expected.as_str(), actual.as_str());
-    let esc = |s: &str| {
-        s.replace('\\', "\\\\")
-            .replace('"', "\\\"")
-            .replace('\n', "\\n")
-    };
-    let line = format!(
-        "{{\"module\": \"{}\", \"function\": \"{}\", \"call\": {call}, \"expected\": \"{}\", \"actual\": \"{}\", \"pid\": {}}}\n",
-        esc(module),
-        esc(function),
-        esc(expected),
-        esc(actual),
-        std::process::id()
-    );
-    match std::env::var_os("SLEAN_RUST_CHECK_LOG") {
-        Some(path) => {
-            if let Ok(mut f) = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(path)
-            {
-                let _ = f.write_all(line.as_bytes());
-            }
-        }
-        None => eprint!("slean: SLEAN_RUST_CHECK mismatch: {line}"),
-    }
-}
-
-fn digest(words: &[u64]) -> String {
-    // `SLEAN_RUST_CHECK_VERBOSE=1`: the whole serialization, for debugging a port.
-    if std::env::var_os("SLEAN_RUST_CHECK_VERBOSE").is_some() {
-        return words
-            .iter()
-            .map(|w| format!("{w:x}"))
-            .collect::<Vec<_>>()
-            .join(" ");
-    }
-    // FNV-1a over the serialization: mismatches are reported, not reconstructed.
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for w in words {
-        h = (h ^ w).wrapping_mul(0x0100_0000_01b3);
-    }
-    format!("{} words, digest {h:016x}", words.len())
-}
-
-/// One entry point of a ported module returning an object (owned); `owned` lists the arguments
-/// the entry point consumes. Unchecked, this is `rust()` on the caller's references. When the
-/// module is checked, runs `rust` (what it writes to stdout/stderr is dropped, so only the
-/// original's output shows) and releases its result, then runs `lean` (the original). Each run
-/// gets its own new reference to every owned argument, taken just before it, so both see the same
-/// reference counts; the caller's references are released after both. Compares results by `shape`,
-/// structurally (sharing too with `SLEAN_RUST_CHECK_SHARING=1`), and heartbeats only with
-/// `SLEAN_CHECK_HEARTBEATS=1`; logs any difference, and returns the original's result with the
-/// heartbeat count of the original alone.
-///
-/// When compared, heartbeats are compared only when the port's run wrote nothing (a panic message allocates on
-/// the original's side only). The first run pays for Lean closed terms initialized on first use
-/// (`lean_obj_once`) by code both runs call, so when the counts differ the port runs once more,
-/// warm, and that run is compared instead.
-pub fn object(
-    module: &str,
-    function: &str,
-    shape: Shape,
-    owned: &[*mut lean_object],
-    rust: impl Fn() -> *mut lean_object,
-    lean: impl FnOnce() -> *mut lean_object,
-) -> *mut lean_object {
-    if !checked(module) {
-        return rust();
-    }
-    match plan_for(function) {
-        Plan::Only(Side::Port) => return rust(),
-        Plan::Only(Side::Lean) => return lean(),
-        Plan::Skip => return as_side(Side::Lean, lean),
-        Plan::Compare => {}
-    }
-    let _comparing = Comparing::begin();
-    let call = CALLS.fetch_add(1, Ordering::Relaxed);
-    let h0 = heartbeats();
-    take_refs(owned);
-    let (r, wrote) = as_side(Side::Port, || silenced(&rust));
-    let h1 = heartbeats();
-    // SAFETY: owned results.
-    crate::crosscheck::begin_pair();
-    // Tasks each run made finish by timing: every task digests as running (spec 002 FR11).
-    // A Rust closure in the port's result: every closure of the pair by arity (spec 002 FR14).
-    use crate::crosscheck::PairClosures;
-    crate::crosscheck::pair_closure_mode(PairClosures::Start);
-    // SAFETY: `r` is the port's owned result, released here once digested.
-    let shape_r = crate::crosscheck::with_opaque_tasks(|| unsafe {
-        let ro = lean_obj::ffi::borrow::<lean_obj::Obj>(&r);
-        let mut s = shape.of(ro);
-        if crate::crosscheck::pair_closure_mode(PairClosures::Check) {
-            s = shape.of(ro);
-        }
-        lean_dec(r);
-        s
-    });
-    // Lean's run starts from the port's heartbeat count (see [`lean_from`]).
-    let h2 = lean_from(h0);
-    take_refs(owned);
-    let l = as_side(Side::Lean, lean);
-    let h3 = heartbeats();
-    crate::crosscheck::second_of_pair();
-    // SAFETY: `l` is Lean's owned result, alive until it is returned below.
-    let shape_l = crate::crosscheck::with_opaque_tasks(|| unsafe {
-        shape.of(lean_obj::ffi::borrow::<lean_obj::Obj>(&l))
-    });
-    crate::crosscheck::end_pair();
-    crate::crosscheck::pair_closure_mode(PairClosures::End);
-    if !crate::crosscheck::same_result(&shape_l, &shape_r) {
-        log_mismatch(module, function, call, &digest(&shape_l), &digest(&shape_r));
-    }
-    if h3 - h2 != h1 - h0 && !wrote && compares_heartbeats(module) {
-        // Warm: the closed terms the first run initialized exist now.
-        take_refs(owned);
-        let h4 = heartbeats();
-        let (r2, wrote2) = as_side(Side::Port, || silenced(&rust));
-        let h5 = heartbeats();
-        // SAFETY: `r2` is the port's owned result of the warm run, released once.
-        unsafe { lean_dec(r2) };
-        if h5 - h4 != h3 - h2 && !wrote2 {
-            log_mismatch(
-                module,
-                function,
-                call,
-                &format!("{} heartbeats", h3 - h2),
-                &format!("{} heartbeats", h5 - h4),
-            );
-        }
-    }
-    release_refs(owned);
-    set_heartbeats(h0 + (h3 - h2));
-    l
-}
-
-/// [`object`] for entry points returning a scalar: the port runs first, then the original, each
-/// on its own new references to the `owned` arguments.
-pub fn scalar<T: PartialEq + std::fmt::Debug>(
-    module: &str,
-    function: &str,
-    owned: &[*mut lean_object],
-    rust: impl Fn() -> T,
-    lean: impl FnOnce() -> T,
-) -> T {
-    if !checked(module) {
-        return rust();
-    }
-    match plan_for(function) {
-        Plan::Only(Side::Port) => return rust(),
-        Plan::Only(Side::Lean) => return lean(),
-        Plan::Skip => return as_side(Side::Lean, lean),
-        Plan::Compare => {}
-    }
-    let _comparing = Comparing::begin();
-    let call = CALLS.fetch_add(1, Ordering::Relaxed);
-    let h0 = heartbeats();
-    take_refs(owned);
-    let (r, wrote) = as_side(Side::Port, || silenced(&rust));
-    let h1 = heartbeats();
-    let hl = lean_from(h0);
-    take_refs(owned);
-    let l = as_side(Side::Lean, lean);
-    let h2 = heartbeats();
-    if l != r {
-        log_mismatch(module, function, call, &format!("{l:?}"), &format!("{r:?}"));
-    }
-    if h2 - hl != h1 - h0 && !wrote && compares_heartbeats(module) {
-        take_refs(owned);
-        let h3 = heartbeats();
-        let (_, wrote2) = as_side(Side::Port, || silenced(&rust));
-        let h4 = heartbeats();
-        if h4 - h3 != h2 - hl && !wrote2 {
-            log_mismatch(
-                module,
-                function,
-                call,
-                &format!("{} heartbeats", h2 - hl),
-                &format!("{} heartbeats", h4 - h3),
-            );
-        }
-    }
-    release_refs(owned);
-    set_heartbeats(h0 + (h2 - hl));
-    l
-}
-
-/// The heartbeats of one more run of the port, on new references to the owned arguments. The
-/// caller still holds its own references (call it before releasing them). A
-/// heartbeat difference is confirmed by it before it is logged: the first use of a shared
-/// closed term (a `lean_obj_once` of another module, say) allocates in whichever
-/// implementation runs first, so a first run of the port can pay what the original then finds
-/// done. The rerun's result and side effects are dropped; entry points with effects compare
-/// through `crosscheck_m`, which restores their state.
-pub fn warm_heartbeats(owned: &[*mut lean_object], run: impl FnOnce()) -> u64 {
-    take_refs(owned);
-    let h = heartbeats();
-    run();
-    heartbeats() - h
-}
-
-/// A new reference to each argument (for one run of a checked entry point).
-fn take_refs(owned: &[*mut lean_object]) {
-    for &a in owned {
-        // SAFETY: the caller holds a reference to each owned argument.
-        unsafe { lean_inc(a) };
-    }
-}
-
-/// Releases the caller's references once both runs consumed their own.
-fn release_refs(owned: &[*mut lean_object]) {
-    for &a in owned {
-        // SAFETY: the caller's reference, which the entry point consumes.
-        unsafe { lean_dec(a) };
-    }
-}
-
 /// The value of a ported module's global in the compiled Lean original (`slean_lean_<symbol>`,
 /// a `lean_object*` variable), for a disabled port, whose original initializer sets the
 /// original's globals rather than the port's. Aborts when the binary lacks it.
@@ -853,18 +200,13 @@ pub fn original_global(symbol: &str) -> *mut lean_object {
 /// `runtime_initialize_<M>` (once: the runtime module, the imports' runtime initializers, then
 /// `runtime`), `meta_initialize_<M>` (once: `meta`), and `initialize_<M>` (once: the imports'
 /// initializers, then the module's runtime and meta initializers). Each step stops at the first
-/// error, whose IO result it returns. When the port is disabled, each initializer runs the
-/// original's and then copies the original's values of the listed `globals` (the original
-/// initializer sets its own copies) into the port's. The runtime initializer first points each
-/// of the `aliases` (`SyncPtr` globals of static objects) at the original's object, so that
-/// objects built by the port and by the original share one identity, as in Lean, where there is
-/// one copy (sharing is visible in .olean files and in the cross-check).
-/// When `SLEAN_RUST_CHECK` covers the module, it also points the optional `local_aliases`
-/// (`static mut` `SyncPtr`s, each named with the original's local symbol of a closed term's
-/// object, `..._closed__N_value`) and `once_aliases` (`ObjOnce`s, each named with the original's
-/// `lean_obj_once` term, `..._closed__N`) at the original's objects, found in the executable's
-/// symbol table ([`local_symbols`]): check mode keeps the original's results, so ports must
-/// build with the same closed-term objects to compare equal.
+/// error, whose IO result it returns. The runtime initializer first points each of the `aliases`
+/// (`SyncPtr` globals of static objects) at the original's object, so that objects built by the
+/// port and by compiled code share one identity, as in Lean, where there is one copy (sharing is
+/// visible in .olean files); after the initializers ran, the listed `globals` are shared into
+/// the originals that stay linked ([`set_original_global`]). `local_aliases` and `once_aliases`
+/// (the closed-term objects the deleted cross-check adopted from the originals) are accepted and
+/// ignored until the glue stops passing them.
 ///
 /// ```ignore
 /// slean_leanobj::module_init! {
@@ -878,7 +220,7 @@ pub fn original_global(symbol: &str) -> *mut lean_object {
 /// ```
 /// `runtime` and `meta` return `None` on success or `Some(error IO result)`. Scalar globals the
 /// initializer sets (`uint8_t l_M_flag`, say) go in the optional `scalar_globals: [l_M_flag: u8];`
-/// after `globals`, copied and shared the same way.
+/// after `globals`, shared the same way.
 #[macro_export]
 macro_rules! module_init {
     // Without `phases`, the runtime initializer runs every import's runtime initializer and the
@@ -921,8 +263,7 @@ macro_rules! module_init {
         phases: runtime [$($rimp:ident),* $(,)?], meta [$($mimp:ident),* $(,)?];
         globals: [$($g:ident),* $(,)?];
         $(scalar_globals: [$($sg:ident: $st:ty),* $(,)?];)?
-        // Constants a port defines (export!'s `global`): set by the port's body when the module is
-        // on, copied from the original's when it is off (spec 016 FR13).
+        // Constants a port defines (export!'s `global`): set by the port's body (spec 016 FR13).
         $(ported_globals: [$($pg:ident),* $(,)?];)?
         aliases: [$($alias:ident),* $(,)?];
         $(local_aliases: [$($la:ident = $lsym:expr),* $(,)?];)?
@@ -957,66 +298,12 @@ macro_rules! module_init {
         }
 
         #[allow(unused_variables)]
-        unsafe fn __copy_globals() {
-            // SAFETY: called from the module's initializer before any reader runs; the statics are
-            // this module's own, and the original's globals are initialized (its initializer ran
-            // first). A static the original's initializer already set (its data symbol weak, the
-            // strong one ours: spec 002 DEC-8) keeps its value: only null (zero) ones are copied.
-            unsafe {
-                $(
-                    if $g.is_null() {
-                        $g = $crate::port::original_global(stringify!($g));
-                    }
-                )*
-                $($(
-                    if $sg == <$st as ::core::default::Default>::default() {
-                        $sg = *($crate::port::original_addr(stringify!($sg)) as *const $st);
-                    }
-                )*)?
-                $($(
-                    if $pg.is_null() {
-                        $pg = $crate::port::original_global(stringify!($pg));
-                    }
-                )*)?
-            }
-        }
-
-        #[allow(unused_variables)]
         // SAFETY: initialization runs once, before Lean code reads these aliases; each becomes the
         // address of the original's own global (`original_global`), which lives for the process.
         unsafe fn __alias_statics() {
             $(
                 unsafe { $alias = $crate::statics::SyncPtr($crate::port::original_global(stringify!($alias))) };
             )*
-        }
-
-        // Checked ports only: local statics and once terms adopt the original's objects.
-        #[allow(unused_variables, unused_mut)]
-        unsafe fn __alias_locals() {
-            let mut names: Vec<String> = Vec::new();
-            $($( names.push(String::from($lsym)); )*)?
-            $($(
-                let base: &str = $osym;
-                names.push(base.to_string());
-                names.push(format!("{base}_once"));
-                names.push(format!("_init_{base}"));
-            )*)?
-            if names.is_empty() {
-                return;
-            }
-            let addrs = $crate::port::local_symbols($module, &names);
-            let mut i = 0usize;
-            $($(
-                // SAFETY: initialization runs once, before Lean code reads these statics; `addrs`
-                // holds the original's local objects, found by name in the executable's symbol
-                // table, alive for the process, three consecutive addresses per adopted object.
-                unsafe { $la = $crate::statics::SyncPtr(addrs[i] as *const $crate::__lean::lean_object) };
-                i += 1;
-            )*)?
-            $($(
-                unsafe { $oa.adopt(addrs[i], addrs[i + 1], addrs[i + 2]) };
-                i += 3;
-            )*)?
         }
 
         #[allow(unused_variables)]
@@ -1038,28 +325,16 @@ macro_rules! module_init {
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $rt(builtin: u8) -> *mut $crate::__lean::lean_object {
             use $crate::__lean::*;
-            type Init = unsafe extern "C" fn(u8) -> *mut lean_object;
             let body: fn(u8) -> Option<*mut lean_object> = $runtime;
             // SAFETY: called once by Lean's module initialization with the `builtin` flag, as the
-            // compiled initializer it replaces; the originals called as `Init` have that C
-            // signature.
+            // compiled initializer it replaces.
             unsafe {
                 // Static objects the port shares with the original (one identity for both).
                 __alias_statics();
-                if !$crate::__port_enabled!($module) {
-                    let res = $crate::port::original::<Init>(stringify!($rt))(builtin);
-                    if !lean_io_result_is_error(res) {
-                        __copy_globals();
-                    }
-                    return res;
-                }
                 if __module_init::RUNTIME {
                     return lean_io_result_mk_ok(lean_box(0));
                 }
                 __module_init::RUNTIME = true;
-                if $crate::port::checked($module) {
-                    __alias_locals();
-                }
                 __module_init::lean_initialize_runtime_module();
                 $(
                     let res = __module_init::rt::$rimp(builtin);
@@ -1079,19 +354,10 @@ macro_rules! module_init {
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $meta(builtin: u8) -> *mut $crate::__lean::lean_object {
             use $crate::__lean::*;
-            type Init = unsafe extern "C" fn(u8) -> *mut lean_object;
             let body: fn(u8) -> Option<*mut lean_object> = $meta_body;
             // SAFETY: called once by Lean's module initialization with the `builtin` flag, as the
-            // compiled initializer it replaces; the originals called as `Init` have that C
-            // signature.
+            // compiled initializer it replaces.
             unsafe {
-                if !$crate::__port_enabled!($module) {
-                    let res = $crate::port::original::<Init>(stringify!($meta))(builtin);
-                    if !lean_io_result_is_error(res) {
-                        __copy_globals();
-                    }
-                    return res;
-                }
                 if __module_init::META {
                     return lean_io_result_mk_ok(lean_box(0));
                 }
@@ -1119,13 +385,6 @@ macro_rules! module_init {
             // compiled initializer it replaces; the originals called as `Init` have that C
             // signature.
             unsafe {
-                if !$crate::__port_enabled!($module) {
-                    let res = $crate::port::original::<Init>(stringify!($init))(builtin);
-                    if !lean_io_result_is_error(res) {
-                        __copy_globals();
-                    }
-                    return res;
-                }
                 if __module_init::INIT {
                     return lean_io_result_mk_ok(lean_box(0));
                 }
@@ -1151,8 +410,9 @@ macro_rules! module_init {
 }
 
 /// Copies a ported module's global into the compiled Lean original's (`slean_lean_<symbol>`,
-/// found by `lookup`), so that the original, which the cross-check and disabled entry points
-/// run, sees the state the port's initializer created (the same `IO.Ref`s, ...). Returns whether
+/// found by `lookup`), so that compiled code reading the original's global (Init's, Std's and
+/// Lake's, which stay linked) sees the state the port's initializer created (the same `IO.Ref`s,
+/// ...). Returns whether
 /// the original exists: the all-Rust binary links none, and then there is nothing to share
 /// (spec 040 FR36).
 fn share_global_with(
@@ -1500,155 +760,4 @@ mod share_globals_tests {
             None
         );
     }
-}
-
-#[cfg(test)]
-mod log_cap_tests {
-    /// spec 004 FR2: check mode logs the first mismatches of a function in full, then only
-    /// count lines at powers of two and ten, so a port that mismatches on every call cannot fill
-    /// the disk.
-    #[test]
-    fn mismatch_logging_is_capped_per_function() {
-        use super::logged_in_full;
-        assert_eq!(logged_in_full(1), Some(true));
-        assert_eq!(logged_in_full(100), Some(true));
-        assert_eq!(logged_in_full(101), None);
-        assert_eq!(logged_in_full(128), Some(false));
-        assert_eq!(logged_in_full(1000), Some(false));
-        assert_eq!(logged_in_full(1001), None);
-        let logged = (1..=1_000_000u64)
-            .filter(|n| logged_in_full(*n).is_some())
-            .count();
-        assert!(logged < 130, "{logged} lines for a million mismatches");
-    }
-}
-
-#[cfg(test)]
-mod plan_tests {
-    use super::{Comparing, Plan, Side, as_side, plan};
-    use std::sync::atomic::{AtomicU64, Ordering};
-
-    /// Held by the tests that read the plan: a comparison another test runs would make theirs a
-    /// skip.
-    static PLAN: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-    /// Two checked entry points structured as `object` is, calling each other `d` deep: each run
-    /// starts a task (a thread here) that calls the other entry point and waits for it. Returns
-    /// through `calls` the calls made.
-    fn tasked(d: u32, calls: &AtomicU64) {
-        calls.fetch_add(1, Ordering::SeqCst);
-        if d == 0 {
-            return;
-        }
-        let run = || std::thread::scope(|s| drop(s.spawn(|| tasked_other(d - 1, calls))));
-        match plan() {
-            Plan::Only(_) => run(),
-            Plan::Skip => as_side(Side::Lean, run),
-            Plan::Compare => {
-                let _comparing = Comparing::begin();
-                as_side(Side::Port, run);
-                as_side(Side::Lean, run);
-            }
-        }
-    }
-
-    fn tasked_other(d: u32, calls: &AtomicU64) {
-        tasked(d, calls)
-    }
-
-    /// spec 002 FR10: a task one run of a compared call starts runs outside that run's side; it
-    /// runs the original alone, so mutually recursive entry points that start tasks cost two runs
-    /// of the outermost call, not 2^depth.
-    #[test]
-    fn calls_in_tasks_of_a_compared_call_run_one_side() {
-        let _plan = PLAN.lock().unwrap_or_else(|e| e.into_inner());
-        let calls = AtomicU64::new(0);
-        tasked(12, &calls);
-        assert_eq!(calls.load(Ordering::SeqCst), 1 + 2 * 12);
-        assert_eq!(plan(), Plan::Compare, "nothing is compared any more");
-        let skipped = {
-            let _comparing = Comparing::begin();
-            std::thread::spawn(plan).join().unwrap()
-        };
-        assert_eq!(skipped, Plan::Skip);
-        assert_eq!(std::thread::spawn(plan).join().unwrap(), Plan::Compare);
-    }
-
-    /// A checked entry point nested `d` deep, structured as `object` is: compare at the outermost
-    /// level (one run of each side), run one side when nested. Returns the calls made.
-    fn nested(d: u32, calls: &mut u64) {
-        *calls += 1;
-        if d == 0 {
-            return;
-        }
-        match plan() {
-            Plan::Only(_) | Plan::Skip => nested(d - 1, calls),
-            Plan::Compare => {
-                as_side(Side::Port, || nested(d - 1, calls));
-                as_side(Side::Lean, || nested(d - 1, calls));
-            }
-        }
-    }
-
-    /// spec 002 FR10: nested checked calls run one side only, so checking costs two runs of the
-    /// outermost call, not 2^depth; the side is restored after each run, unwinding included.
-    /// spec 002 FR13: calls are compared once a command has begun, not while importing.
-    #[test]
-    fn check_mode_skips_the_imports() {
-        // The variable is unset in tests; no command has begun in this test binary yet.
-        assert!(!super::in_checked_phase());
-        slean_record::note_command_begin();
-        assert!(super::in_checked_phase());
-    }
-
-    /// spec 002 FR12: a checked function's first calls are compared, then every `every`th; the
-    /// count is per function, and the others run the original alone.
-    #[test]
-    fn check_mode_samples_calls_per_function() {
-        let _plan = PLAN.lock().unwrap_or_else(|e| e.into_inner());
-        assert!((0..100).all(|n| super::sampled(n, 100, 100)));
-        assert!(!(101..200).any(|n| super::sampled(n, 100, 100)));
-        assert!(super::sampled(100, 100, 100) && super::sampled(200, 100, 100));
-        assert!((0..1000).all(|n| super::sampled(n, 0, 1)), "every call");
-        let compared = |f: &str, calls: u64| {
-            (0..calls)
-                .filter(|_| super::plan_for(f) == Plan::Compare)
-                .count()
-        };
-        // Default rate (the variable is unset in tests): 100, then every 100th.
-        assert_eq!(compared("sampled_f", 250), 102);
-        assert_eq!(
-            compared("sampled_g", 50),
-            50,
-            "each function counts its own calls"
-        );
-        as_side(Side::Port, || {
-            assert_eq!(super::plan_for("sampled_f"), Plan::Only(Side::Port))
-        });
-    }
-
-    #[test]
-    fn nested_checked_calls_run_one_side() {
-        let _plan = PLAN.lock().unwrap_or_else(|e| e.into_inner());
-        let mut calls = 0;
-        nested(20, &mut calls);
-        assert_eq!(calls, 1 + 2 * 20);
-        assert_eq!(plan(), Plan::Compare);
-        as_side(Side::Port, || {
-            assert_eq!(plan(), Plan::Only(Side::Port));
-            as_side(Side::Lean, || assert_eq!(plan(), Plan::Only(Side::Lean)));
-            assert_eq!(plan(), Plan::Only(Side::Port));
-        });
-        let r = std::panic::catch_unwind(|| as_side(Side::Lean, || panic!("in a run")));
-        assert!(r.is_err());
-        assert_eq!(plan(), Plan::Compare);
-    }
-}
-
-/// spec 002 FR11: starts the original's run of a compared call at the port's starting heartbeat count `h0`, and
-/// returns it: both runs then see the same counter, so a result that records it (a write an
-/// environment logs, stamped with the count) does not differ by the port's run.
-fn lean_from(h0: u64) -> u64 {
-    set_heartbeats(h0);
-    h0
 }

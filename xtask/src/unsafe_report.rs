@@ -251,8 +251,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // `rotate_right` makes `ArrayMut::insert` one memmove (DiscrTree insertion at import).
     // +7 (Dec 12, coordinator's OK, frontend's review): `lean_obj::external`, Rust values owned
     // by external objects, one class per type, with the replacement a compactor writes in their
-    // place (spec 003 FR15).
-    ("lean-obj", 144),
+    // place (spec 003 FR15). -1 (Dec 13, frontend, PLAN Phase 1 #4): `closure::is_rust_closure`,
+    // check mode's recognizer of Rust closures, deleted with check mode.
+    ("lean-obj", 143),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
@@ -265,11 +266,12 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // and module-initializer call (`cpp::dynlib`, 8) and the call of Lean's C++ shell main
     // (`lean_main`, 1), C FFI.
     ("slean-frontend", 9),
-    // spec 003 DEC-4 (Dec 12, coordinator's decision): the swap/check runtime export!'s generated
-    // glue calls (port.rs: compiled originals called by address, local ELF symbols, module
-    // initializers and their static aliases; crosscheck_m.rs: check mode's run-both driver;
-    // statics.rs: static Lean objects in Rust memory), kept apart from lean-obj's object core.
-    ("slean-leanobj", 62),
+    // spec 003 DEC-4 (Dec 12, coordinator's decision): the runtime export!'s generated glue calls
+    // (port.rs: compiled originals called by address, local ELF symbols, module initializers and
+    // their static aliases; statics.rs: static Lean objects in Rust memory), kept apart from
+    // lean-obj's object core. 62 -> 21 (Dec 13, frontend, PLAN Phase 1 #4): check mode's
+    // run-both driver (crosscheck, crosscheck_m) and port.rs's comparisons deleted.
+    ("slean-leanobj", 21),
     // spec 003 DEC-4 (Dec 12, the coordinator's sweep): mimalloc as Rust's global allocator in
     // builds linking Lean's C runtime (the `GlobalAlloc` impl and its 3 calls).
     ("slean-cli", 4),

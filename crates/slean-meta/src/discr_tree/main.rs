@@ -183,39 +183,19 @@ pub(crate) fn is_offset(m: &mut MetaM<'_>, f_name: &Name, e: &Expr) -> MetaResul
 
 // The Meta core's ports directly, unless `SLEAN_RUST` switches their module off.
 fn is_type(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
-    if slean_leanobj::port::enabled("Lean.Meta.InferType") {
-        crate::infer_type::is_type(m, e)
-    } else {
-        crate::infer_type::exports::is_type(m, e.clone())
-    }
+    crate::infer_type::is_type(m, e)
 }
 
 fn is_proof(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
-    if slean_leanobj::port::enabled("Lean.Meta.InferType") {
-        crate::infer_type::is_proof(m, e)
-    } else {
-        crate::infer_type::exports::is_proof(m, e.clone())
-    }
+    crate::infer_type::is_proof(m, e)
 }
 
 fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    if slean_leanobj::port::enabled("Lean.Meta.WHNF") {
-        crate::whnf::whnf_core(m, e)
-    } else {
-        crate::whnf::exports::whnf_core(m, e)
-    }
+    crate::whnf::whnf_core(m, e)
 }
 
 fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
-    if slean_leanobj::port::enabled("Lean.Meta.WHNF") {
-        crate::whnf::unfold_definition_q(m, e, false)
-    } else {
-        Ok(
-            crate::whnf::exports::unfold_definition_q(m, e.clone(), false)?
-                .get()
-                .cloned(),
-        )
-    }
+    crate::whnf::unfold_definition_q(m, e, false)
 }
 
 /// `reduce e`: weak head normal form with reducible unfolding and strict eta.

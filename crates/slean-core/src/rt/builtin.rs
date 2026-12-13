@@ -2,8 +2,8 @@
 //! `#[builtin_term_elab]`, `#[builtin_tactic]`, `#[builtin_doc]` and the like) when a module's
 //! `init!` step reaches it, in place of the original's `_regBuiltin…` init entry.
 
-use lean_calls::lean::declaration_range::{BUILTIN_DECL_RANGES, add_builtin_declaration_ranges};
-use lean_calls::lean::doc_string::extension::{BUILTIN_DOC_STRINGS, add_builtin_doc_string};
+use lean_calls::lean::declaration_range::add_builtin_declaration_ranges;
+use lean_calls::lean::doc_string::extension::add_builtin_doc_string;
 use lean_calls::lean::keyed_decls_attribute::add_builtin;
 use lean_obj::builtin::{BuiltinData, BuiltinEntry, BuiltinPos, BuiltinTable};
 use lean_obj::{LString, Nat, Obj, Value};
@@ -99,16 +99,6 @@ fn shared<T: Value>(v: T) -> T {
     lean_obj::Shared::new(v).into_inner()
 }
 
-/// What the original registered at `decl` in the builtin `IO.Ref (NameMap _)` global `map`.
-fn registered(map: &Obj, decl: &Name) -> Option<Obj> {
-    let m = lean_obj::monad::LeanRef::<Obj>::new(map.clone())
-        .expect("a builtin IO.Ref")
-        .get();
-    let cmp =
-        |a: &Obj, b: &Obj| lean_containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b));
-    lean_containers::tree_map::raw::get_entry(&cmp, &m, decl.as_obj()).map(|(_, v)| v.clone())
-}
-
 /// A simproc key of the registry's form (lean-obj's `BuiltinData::SimprocDecl`) as a
 /// `DiscrTree.Key`.
 fn simproc_key(k: &str) -> lean_types::lean::meta::discr_tree::types::Key {
@@ -145,44 +135,9 @@ fn simproc_keys(keys: &[&str]) -> lean_obj::LArray<lean_types::lean::meta::discr
     ))
 }
 
-/// The keys the original registered for `decl` in a builtin simproc declarations ref
-/// (`BuiltinSimprocs`' or `BuiltinCbvSimprocs`' `keys` map, the structure's first field).
-fn registered_simproc_keys(decls_ref: &Obj, decl: &Name) -> Option<Obj> {
-    let s = lean_obj::monad::LeanRef::<Obj>::new(decls_ref.clone())
-        .expect("a builtin simproc declarations IO.Ref")
-        .get();
-    let keys = s
-        .ctor()
-        .expect("a BuiltinSimprocs structure")
-        .field(0)
-        .clone();
-    let ops = lean_containers::key::Static::<Name>::OPS;
-    lean_containers::hash_map::raw::find_entry(&ops, &keys, decl.as_obj()).map(|(_, v)| v.clone())
-}
-
-/// The propagators the original registered for the function symbol `key` (`builtinPropagatorsRef`'s
-/// `up` map when `up`, else its `down` map: `Std.HashMap Name (List Propagator)`).
-fn registered_propagators(up: bool, key: &Name) -> Option<Obj> {
-    let r = lean_calls::lean::meta::tactic::grind::propagator_attr::BUILTIN_PROPAGATORS_REF.get();
-    let s = lean_obj::monad::LeanRef::<Obj>::new(r.clone())
-        .expect("builtinPropagatorsRef: an IO.Ref")
-        .get();
-    let field = if up { 0 } else { 1 };
-    let map = s
-        .ctor()
-        .expect("a BuiltinPropagators structure")
-        .field(field)
-        .clone();
-    let ops = lean_containers::key::Static::<Name>::OPS;
-    lean_containers::hash_map::raw::find_entry(&ops, &map, key.as_obj()).map(|(_, v)| v.clone())
-}
-
-/// Performs the entry's registration (`Err`: the `IO.Error`). In check mode
-/// (`SLEAN_BUILTIN_CHECK`) a doc string or declaration ranges must equal what the original, run
-/// first, registered.
+/// Performs the entry's registration (`Err`: the `IO.Error`).
 pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
     let decl = shared(name(e.decl));
-    let checking = lean_obj::builtin::checking();
     let r = match &e.data {
         BuiltinData::Keyed {
             table: t,
@@ -200,11 +155,6 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
         }
         BuiltinData::DocString { doc } => {
             let doc = shared(LString::new(doc));
-            if checking {
-                let original = registered(BUILTIN_DOC_STRINGS.get(), &decl);
-                let ours = doc.clone().into_obj();
-                lean_obj::builtin::check(e.module, e.decl, "doc string", original.as_ref(), &ours);
-            }
             add_builtin_doc_string(decl, doc)
         }
         BuiltinData::DeclRange {
@@ -212,17 +162,8 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             selection: s,
         } => {
             let ranges = shared(DeclarationRanges::mk(range(*r), range(*s)));
-            if checking {
-                let original = registered(BUILTIN_DECL_RANGES.get(), &decl);
-                let ours = ranges.clone().into_obj();
-                let what = "declaration ranges";
-                lean_obj::builtin::check(e.module, e.decl, what, original.as_ref(), &ours);
-            }
             add_builtin_declaration_ranges(decl, ranges)
         }
-        // spec 016 FR44: under check mode the original registered first; a second declaration
-        // would throw ("already declared") and a second attribute would add the simproc twice,
-        // so the entry compares its keys and registers nothing.
         BuiltinData::SimprocDecl {
             dsimproc,
             keys,
@@ -231,18 +172,6 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
         } => {
             use lean_calls::lean::meta::tactic::simp::simproc as sp;
             let keys = simproc_keys(keys);
-            if checking {
-                let original = registered_simproc_keys(sp::BUILTIN_SIMPROC_DECLS_REF.get(), &decl);
-                let ours = keys.clone().into_obj();
-                lean_obj::builtin::check(
-                    e.module,
-                    e.decl,
-                    "simproc keys",
-                    original.as_ref(),
-                    &ours,
-                );
-                return Ok(());
-            }
             let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
             if *dsimproc {
                 sp::register_builtin_d_simproc(decl, keys, proc)
@@ -259,9 +188,6 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
         } => {
             use lean_calls::lean::meta::tactic::simp::simproc as sp;
             use lean_types::init::core::{Sum, SumApi as _};
-            if checking {
-                return Ok(());
-            }
             let f = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
             let proc = shared(if *dsimproc { Sum::inr(f) } else { Sum::inl(f) });
             if *seval {
@@ -273,14 +199,6 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
         BuiltinData::CbvSimprocDecl { keys, boxed, arity } => {
             use lean_calls::lean::meta::tactic::cbv::cbv_simproc as cbv;
             let keys = simproc_keys(keys);
-            if checking {
-                let decls = cbv::BUILTIN_CBV_SIMPROC_DECLS_REF.get();
-                let original = registered_simproc_keys(decls, &decl);
-                let ours = keys.clone().into_obj();
-                let what = "cbv simproc keys";
-                lean_obj::builtin::check(e.module, e.decl, what, original.as_ref(), &ours);
-                return Ok(());
-            }
             let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
             cbv::register_builtin_cbv_simproc(decl, keys, proc)
         }
@@ -289,9 +207,6 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             boxed,
             arity,
         } => {
-            if checking {
-                return Ok(());
-            }
             let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
             lean_calls::lean::meta::tactic::cbv::cbv_simproc::add_cbv_simproc_builtin_attr(
                 decl, *phase, proc,
@@ -306,16 +221,6 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             use lean_calls::lean::meta::tactic::grind::propagator_attr as pa;
             // Lean's key is the function symbol the propagator handles, not its own name.
             let key = shared(name(key));
-            if checking {
-                // The original registered first: its map (`BuiltinPropagators`' `up` or `down`)
-                // must hold the key.
-                let found = registered_propagators(*up, &key);
-                if found.is_none() {
-                    let what = "grind propagator key";
-                    lean_obj::builtin::check(e.module, e.decl, what, None, key.as_obj());
-                }
-                return Ok(());
-            }
             let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
             if *up {
                 pa::register_builtin_upward_propagator(key, proc)
@@ -332,9 +237,6 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             use lean_types::lean::parser::types::Parser;
             // The parser constant: its global, which the module's initializer set.
             let p = Parser::from_obj(lean_obj::builtin::decl_global(global));
-            // Registered in check mode too: a module's `init!` step runs the original's registration
-            // first only for the doc string and declaration-range kinds, not for an attribute's own
-            // registration (`Declare`), so nothing else adds the parser to its category.
             let cat = shared(name(category));
             let prio = lean_obj::Nat::from_u64(u64::from(*prio));
             if *leading {

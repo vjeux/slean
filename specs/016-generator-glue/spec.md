@@ -81,7 +81,7 @@ lean-abi-gen's `calls` half and xtask's export generation connect ported Rust fu
 | FR2 | `xtask abi-gen --check-init-order` | integration |
 | FR3 | `imports_run_in_header_order`; `meta_imports_run_in_the_comptime_initializer`; `imports_keep_order_when_filtered`; `unknown_import_initializer_is_an_error`; `xtask abi-gen --check-init-order` | unit, integration |
 | FR4 | `review: each change to calls::exports keeps the generated call on the skeleton's spelling` | review |
-| FR5 | `red_arg_keeps_only_its_cells` (lean-obj-macros: a `_redArg` entry's handle poisons the dropped slots); `placeholder_cells_are_skipped` (crates/slean-leanobj/tests/crosscheck_cells.rs, until frontend deletes the crosscheck machinery) | unit |
+| FR5 | `red_arg_keeps_only_its_cells` (lean-obj-macros: a `_redArg` entry's handle poisons the dropped slots) | unit |
 | FR6 | `oracle lean-tests` (twice: plain, and with `SLEAN_RUST_CHECK`) | integration |
 | FR7 | `xtask abi-selftest` (`invalidExtMsg` and `Nat.mkInstAdd`: object constants read through lean-calls' `global!`) | unit |
 | FR8 | `xtask abi-gen --check-init-order` (Lean.Elab.Import gains an import from lean-patches 0040) | integration |

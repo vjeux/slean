@@ -9,7 +9,7 @@
 //! that never initialize a module. The code performing a registration (slean-core's
 //! `rt::builtin::run`) is reached from the `init!` steps alone.
 
-use crate::{Obj, Value as _};
+use crate::Obj;
 use std::sync::OnceLock;
 
 /// What an entry registers: the kind of the `_regBuiltin…` init entry it replaces.
@@ -417,74 +417,9 @@ pub fn decl_global(global: &str) -> Obj {
     }
 }
 
-/// spec 002 FR19: whether registrations are checked against the originals': never since Dec 13,
-/// when the registrations check (`SLEAN_BUILTIN_CHECK`) went with the hybrid build (PLAN Phase 1
-/// #4). The export glue's check branch, which asks this, goes with its regeneration (IR).
-pub fn checking() -> bool {
-    false
-}
-
-/// Set once check mode found an original registration missing (an all-Rust binary).
-static CHECK_OFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Whether a registrations check that was asked for (`asked`) still runs: not once
-/// [`check_unavailable`] turned it off (spec 002 FR29).
-#[cfg_attr(not(test), allow(dead_code))]
-fn checking_with(asked: bool) -> bool {
-    asked && !CHECK_OFF.load(std::sync::atomic::Ordering::Relaxed)
-}
-
-/// spec 002 FR29: check mode met a registration whose original (`symbol`) the binary lacks, as
-/// an all-Rust binary lacks every one of Lean's: the check is turned off for the rest of the
-/// process, before any comparison against a registration the original never made, and the
-/// first time says so, where it used to abort the process at its first registration.
-pub fn check_unavailable(symbol: &str) {
-    if !CHECK_OFF.swap(true, std::sync::atomic::Ordering::Relaxed) {
-        eprintln!(
-            "slean: SLEAN_BUILTIN_CHECK is ignored: this binary has no Lean originals to compare registrations with ({symbol} is not linked); `cargo xtask slean --hybrid` builds one with them"
-        );
-    }
-}
-
-/// spec 002 FR19: checks that the entry's registered value (`ours`) is the original's (`original`,
-/// `None` when it registered none); a difference is reported and aborts.
-pub fn check(module: &str, decl: &str, what: &str, original: Option<&Obj>, ours: &Obj) {
-    let mut budget = usize::MAX;
-    let same = original.is_some_and(|o| crate::graph::eq(o, ours, &mut budget));
-    if !same {
-        let diff = match original {
-            None => "the original registered none".to_string(),
-            Some(o) if o.is_string() && ours.is_string() => {
-                let (a, b) = (
-                    crate::LString::cast_ref(o).as_str(),
-                    crate::LString::cast_ref(ours).as_str(),
-                );
-                format!("the original's {a:?}, this one {b:?}")
-            }
-            Some(o) => crate::graph::diff_path(o, ours, 32).unwrap_or_default(),
-        };
-        eprintln!(
-            "slean: {module}: the builtin {what} of {decl} differs from the original's: {diff}"
-        );
-        std::process::abort();
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// spec 002 FR29: once a registration's original is found missing, check mode is off for
-    /// the rest of the process, asked for or not.
-    #[test]
-    fn check_mode_turns_off_without_the_originals() {
-        assert!(checking_with(true) || CHECK_OFF.load(std::sync::atomic::Ordering::Relaxed));
-        assert!(!checking_with(false));
-        check_unavailable("l_no_such_regBuiltin_1");
-        assert!(!checking_with(true), "off once an original is missing");
-        check_unavailable("l_no_such_regBuiltin_2");
-        assert!(!checking_with(true));
-    }
 
     builtin_entry!(
         TEST_ENTRY = BuiltinEntry {

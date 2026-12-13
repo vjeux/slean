@@ -1,5 +1,5 @@
 //! Structural digests and comparisons of Lean object graphs, for slean-record's content versions
-//! (INCREMENTAL.md 6) and the cross-check: what an object is made of, not where it lives. A
+//! (INCREMENTAL.md 6): what an object is made of, not where it lives. A
 //! constructor is its tag, object fields and scalar bytes; arrays, scalar arrays and strings
 //! their contents; a scalar its value. Shared subobjects are walked once per call (memoized by
 //! address), so a DAG costs its size, not its paths. Closures, thunks and references have an
@@ -20,7 +20,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::Ordering;
 
 /// What an object is made of, borrowed from it ([`node`]): the safe reader of every object kind
-/// that structural comparisons walk (slean-leanobj's check mode digests results with it).
+/// that structural comparisons walk.
 pub enum Node<'a> {
     /// A boxed scalar: its raw word (`n << 1 | 1`).
     Scalar(usize),
@@ -199,8 +199,7 @@ impl Walk {
     }
 
     /// Digests closures by function pointer, arity and captured arguments, and thunks and
-    /// references by the value they hold, instead of giving up on them (the cross-check's
-    /// comparisons of results that carry closures).
+    /// references by the value they hold, instead of giving up on them.
     pub fn contents(mut self) -> Walk {
         self.contents = true;
         self
