@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 pub const USAGE: &str = "\
   repl bench --repl DIR --mathlib DIR [--reference-toolchain TC] [--candidate 'PROGRAM ARGS…']
              [--rounds N] [--pool K] [--workloads W,…] [--prover N] [--verify-batch]
-             [--problems FILE [--problems-n N]] [--json FILE] [--keep DIR]
+             [--problems FILE|DIR [--problems-n N] [--clients K]] [--json FILE] [--keep DIR]
       spec 034 FR6: the reference REPL (DIR's .lake/build/bin/repl, built with TC, default elan's
       v4.36.0) against the candidate (default `<repo>/target/slean-toolchain/bin/lean repl`) on
       sessions over the Mathlib project DIR (its LEAN_PATH from TC's `lake env`): `import
@@ -30,10 +30,13 @@ pub const USAGE: &str = "\
       keeps every import (about 2 GB more a request), slean imports once.
       --verify-batch: the prover files through the candidate's `verify-batch` too (spec 033),
       plain and --strict. --problems: the first N (default 50) problems of a DeepSeek-Prover-style
-      JSONL file (its miniF2F file: `header`, `formal_statement`) give the minif2f-commands
-      workloads (8 portfolio tactics on each, as commands on the header's environment) and
-      minif2f-search (each statement's proof state, then the portfolio: one tactic a request
-      against one batch a proof state). --keep: each workload's requests and best responses in DIR.";
+      JSONL file (its miniF2F file: `header`, `formal_statement`) or of a directory of Lean files
+      ending in their proof's `sorry` (PutnamBench's lean4/src) give the problems-commands
+      workloads (8 portfolio tactics on each, as commands on the header's environment;
+      sequential, pipelined, and with cheat checks), problems-search (each statement's proof
+      state, then the portfolio: one tactic a request against one batch a proof state), and
+      problems-clients (K workers at once, default 16: K reference processes against K clients of
+      one `slean repl --serve`, each a share of the attempts; peak PSS of all of them). --keep: each workload's requests and best responses in DIR.";
 
 /// The theorems of the `theorems` workloads: short goals across Mathlib's usual tactics.
 pub const THEOREMS: &[&str] = &[
@@ -632,6 +635,7 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
         .transpose()?
         .unwrap_or(6);
     let mut all = workloads(prover_n);
+    let mut problem_set: Option<(String, Vec<String>)> = None;
     if let Some(p) = a.value("problems") {
         let n: usize = a
             .value("problems-n")
@@ -646,6 +650,7 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
             ok.len()
         );
         all.extend(minif2f_workloads(&header, &statements, &ok));
+        problem_set = Some((header, statements));
     }
     for w in all {
         if only
@@ -761,9 +766,104 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
                 }
             }
         }
+        if w.name.ends_with("-checked") {
+            let (axioms, kernel, hidden) = cheat_summary(&cb.responses);
+            println!(
+                "{:<20} cheat checks: {axioms} with a non-standard axiom, {kernel} rejected by the kernel's replay, {hidden} on a hidden sorry",
+                ""
+            );
+            entry.insert(
+                "cheats".into(),
+                serde_json::json!({"axioms": axioms, "kernel": kernel, "hidden_sorry": hidden}),
+            );
+        }
         entry.insert("identical".into(), serde_json::json!(identical));
         entry.insert("requests".into(), serde_json::json!(w.requests.len()));
         report.insert(w.name.into(), serde_json::Value::Object(entry));
+    }
+    if let Some((header, statements)) = problem_set.as_ref().filter(|_| {
+        only.as_ref()
+            .is_none_or(|o| o.iter().any(|n| n == "problems-clients"))
+    }) {
+        // K workers at once, as harnesses run them: K reference processes against K clients of one
+        // `slean repl --serve`, in rounds alternating their order.
+        let k: usize = a
+            .value("clients")
+            .map(|r| r.parse().map_err(|_| "--clients K".to_string()))
+            .transpose()?
+            .unwrap_or(16);
+        let setup = format!("{{\"cmd\": {}}}", json_str(header));
+        let commands: Vec<String> = statements
+            .iter()
+            .flat_map(|s| {
+                PORTFOLIO.iter().map(move |t| {
+                    format!("{{\"cmd\": {}, \"env\": 0}}", json_str(&format!("{s} {t}")))
+                })
+            })
+            .collect();
+        let mut runs: [Vec<ClientsRun>; 2] = [vec![], vec![]];
+        for round in 0..rounds {
+            let order: [usize; 2] = if round % 2 == 0 { [0, 1] } else { [1, 0] };
+            for s in order {
+                let sock = std::env::temp_dir().join(format!(
+                    "slean-repl-bench-{}-{round}.sock",
+                    std::process::id()
+                ));
+                let server = (s == 1).then_some(sock.as_path());
+                runs[s].push(clients_run(
+                    &sides[s], k, &setup, &commands, &lean_path, &cwd, server,
+                )?);
+                let _ = std::fs::remove_file(&sock);
+            }
+        }
+        let best = |rs: &[ClientsRun]| -> ClientsRun {
+            rs.iter()
+                .min_by(|a, b| a.wall_s.total_cmp(&b.wall_s))
+                .cloned()
+                .unwrap_or_default()
+        };
+        let (rb, cb) = (best(&runs[0]), best(&runs[1]));
+        let as_values = |rs: &[String]| -> Vec<serde_json::Value> {
+            rs.iter()
+                .map(|r| {
+                    serde_json::from_str(r.trim()).unwrap_or(serde_json::Value::String(r.clone()))
+                })
+                .collect()
+        };
+        let (mut identical, mut total) = (0, 0);
+        for (r, c) in rb.responses.iter().zip(&cb.responses) {
+            let (r, c) = (as_values(r), as_values(c));
+            total += r.len().max(c.len());
+            identical += r.iter().zip(&c).filter(|(a, b)| a == b).count();
+        }
+        let mut entry = serde_json::Map::new();
+        for (s, b) in [(0, &rb), (1, &cb)] {
+            let walls: Vec<String> = runs[s].iter().map(|r| format!("{:.2}", r.wall_s)).collect();
+            println!(
+                "{:<20} {:>10} {k} workers: {:.2} s wall, {:.1} s cpu, peak {:.2} GB PSS  rounds: {}",
+                "problems-clients",
+                if s == 0 { "reference" } else { "slean served" },
+                b.wall_s,
+                b.cpu_s,
+                b.peak_pss_kb as f64 / 1024.0 / 1024.0,
+                walls.join(" ")
+            );
+            entry.insert(
+                sides[s].name.into(),
+                serde_json::json!({"wall_s": b.wall_s, "cpu_s": b.cpu_s, "peak_pss_kb": b.peak_pss_kb,
+                    "rounds_wall_s": runs[s].iter().map(|r| r.wall_s).collect::<Vec<_>>()}),
+            );
+        }
+        println!(
+            "{:<20} {:.1}x faster with {:.1}x less memory; responses identical: {identical}/{total}",
+            "",
+            rb.wall_s / cb.wall_s.max(1e-9),
+            rb.peak_pss_kb as f64 / (cb.peak_pss_kb.max(1)) as f64
+        );
+        entry.insert("workers".into(), serde_json::json!(k));
+        entry.insert("identical".into(), serde_json::json!(identical));
+        entry.insert("requests".into(), serde_json::json!(total));
+        report.insert("problems-clients".into(), serde_json::Value::Object(entry));
     }
     if a.has("verify-batch") {
         // spec 033: the prover workload's files through `slean verify-batch` (one warm process per
@@ -933,6 +1033,9 @@ pub const PORTFOLIO: &[&str] = &[
 /// `formal_statement` ending in `:= by`, as its miniF2F file has them): the header and preamble
 /// (with `maxHeartbeats 0` bounded to 200000, so that no attempt runs forever), and the statements.
 fn load_problems(path: &str, n: usize) -> Result<(String, Vec<String>), String> {
+    if Path::new(path).is_dir() {
+        return load_problem_files(path, n);
+    }
     let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
     let mut header = String::new();
     let mut statements = vec![];
@@ -953,6 +1056,41 @@ fn load_problems(path: &str, n: usize) -> Result<(String, Vec<String>), String> 
         statements.push(s.trim_end().to_string());
     }
     Ok((header, statements))
+}
+
+/// The first `n` problems (by file name) of a directory of Lean files, one problem each, each
+/// importing Mathlib alone and ending in its proof's `sorry` (PutnamBench's lean4/src): the
+/// shared header (`import Mathlib`, Aesop, and a heartbeat bound), and each file without its
+/// imports and up to its last `sorry`, ending in `by`.
+fn load_problem_files(dir: &str, n: usize) -> Result<(String, Vec<String>), String> {
+    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
+        .map_err(|e| format!("{dir}: {e}"))?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "lean"))
+        .collect();
+    files.sort();
+    let mut statements = vec![];
+    for p in files.iter().take(n) {
+        let text = std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
+        let body: String = text
+            .lines()
+            .filter(|l| !l.starts_with("import "))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let Some(end) = body.rfind("sorry") else {
+            continue;
+        };
+        let mut s = body[..end].trim().to_string();
+        if !s.ends_with("by") {
+            s.push_str(" by");
+        }
+        statements.push(s);
+    }
+    Ok((
+        "import Mathlib\nimport Aesop\n\nset_option maxHeartbeats 200000\n".to_string(),
+        statements,
+    ))
 }
 
 /// The miniF2F workloads: the header and preamble once (environment 0), then every portfolio
@@ -997,24 +1135,233 @@ fn minif2f_workloads(header: &str, statements: &[String], searchable: &[usize]) 
     }
     vec![
         Workload {
-            name: "minif2f-commands",
+            name: "problems-commands",
             requests: commands.clone(),
             candidate: None,
             pipelined_from: None,
         },
         Workload {
-            name: "minif2f-commands-pipelined",
-            requests: commands,
+            name: "problems-commands-pipelined",
+            requests: commands.clone(),
             candidate: None,
             pipelined_from: Some(1),
         },
+        // With slean's cheat checks (spec 034 FR10) on every attempt; compared without their
+        // `slean` key.
         Workload {
-            name: "minif2f-search",
+            name: "problems-commands-checked",
+            requests: commands.clone(),
+            candidate: Some(
+                commands
+                    .iter()
+                    .enumerate()
+                    .map(|(i, r)| {
+                        if i == 0 {
+                            r.clone()
+                        } else {
+                            format!(
+                                "{}, \"slean\": {{\"cheatCheck\": true}}}}",
+                                r.trim_end_matches('}')
+                            )
+                        }
+                    })
+                    .collect(),
+            ),
+            pipelined_from: Some(1),
+        },
+        Workload {
+            name: "problems-search",
             requests: search,
             candidate: Some(batches),
             pipelined_from: None,
         },
     ]
+}
+
+/// What the cheat checks of a run report (spec 034 FR10): attempts whose declarations use a
+/// non-standard axiom, that the kernel's replay rejects, and that rest on a hidden `sorry`.
+fn cheat_summary(responses: &[String]) -> (usize, usize, usize) {
+    let (mut axioms, mut kernel, mut hidden) = (0, 0, 0);
+    for r in responses {
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(r.trim()) else {
+            continue;
+        };
+        let Some(s) = v.get("slean") else { continue };
+        if s.get("axioms")
+            .and_then(|a| a.as_array())
+            .is_some_and(|a| !a.is_empty())
+        {
+            axioms += 1;
+        }
+        if s.get("kernel").is_some_and(|k| !k.is_null()) {
+            kernel += 1;
+        }
+        if s.get("hiddenSorry").and_then(|h| h.as_bool()) == Some(true) {
+            hidden += 1;
+        }
+    }
+    (axioms, kernel, hidden)
+}
+
+/// One run of K workers at once.
+#[derive(Clone, Default)]
+struct ClientsRun {
+    wall_s: f64,
+    cpu_s: f64,
+    peak_pss_kb: u64,
+    responses: Vec<Vec<String>>,
+}
+
+/// The PSS of every process of the user running `exe`, in KiB.
+fn pss_of_exe(exe: &Path) -> u64 {
+    let mut total = 0;
+    let Ok(d) = std::fs::read_dir("/proc") else {
+        return 0;
+    };
+    for e in d.flatten() {
+        let name = e.file_name();
+        let Some(pid) = name
+            .to_str()
+            .filter(|s| s.bytes().all(|b| b.is_ascii_digit()))
+        else {
+            continue;
+        };
+        if std::fs::read_link(format!("/proc/{pid}/exe"))
+            .ok()
+            .as_deref()
+            != Some(exe)
+        {
+            continue;
+        }
+        if let Ok(s) = std::fs::read_to_string(format!("/proc/{pid}/smaps_rollup")) {
+            total += s
+                .lines()
+                .find_map(|l| l.strip_prefix("Pss:"))
+                .and_then(|v| v.trim().trim_end_matches("kB").trim().parse::<u64>().ok())
+                .unwrap_or(0);
+        }
+    }
+    total
+}
+
+/// The process running `exe` with `--serve` and `sock` on its command line: its pid.
+fn server_pid(exe: &Path, sock: &Path) -> Option<u32> {
+    let want = sock.display().to_string();
+    std::fs::read_dir("/proc").ok()?.flatten().find_map(|e| {
+        let pid: u32 = e.file_name().to_str()?.parse().ok()?;
+        if std::fs::read_link(format!("/proc/{pid}/exe"))
+            .ok()
+            .as_deref()
+            != Some(exe)
+        {
+            return None;
+        }
+        let cmd = std::fs::read(format!("/proc/{pid}/cmdline")).ok()?;
+        let cmd = String::from_utf8_lossy(&cmd).replace('\0', " ");
+        (cmd.contains("--serve") && cmd.contains(&want)).then_some(pid)
+    })
+}
+
+/// A process's CPU time so far, in seconds (`/proc/PID/stat` utime + stime, in USER_HZ = 100).
+fn proc_cpu_s(pid: u32) -> f64 {
+    let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else {
+        return 0.0;
+    };
+    let Some((_, rest)) = stat.rsplit_once(')') else {
+        return 0.0;
+    };
+    let f: Vec<&str> = rest.split_whitespace().collect();
+    let tick = |i: usize| f.get(i).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
+    // `rest` starts at field 3: utime is field 14, stime field 15.
+    (tick(11) + tick(12)) / 100.0
+}
+
+/// K workers of `side` at once (`server`: as clients of one `slean repl --serve` there, which the
+/// first one starts), each a session with the header and its share of `commands` (round-robin),
+/// each waiting for every response as a harness's worker does: the wall time, the CPU time of
+/// the workers and of the server, the peak PSS of every process running `side`'s binary
+/// (sampled each half second), and each worker's responses.
+fn clients_run(
+    side: &Side,
+    k: usize,
+    header: &str,
+    commands: &[String],
+    lean_path: &str,
+    cwd: &Path,
+    server: Option<&Path>,
+) -> Result<ClientsRun, String> {
+    let exe = std::fs::canonicalize(&side.argv[0]).map_err(|e| format!("{}: {e}", side.argv[0]))?;
+    let worker_side = match server {
+        None => Side {
+            name: side.name,
+            argv: side.argv.clone(),
+            bin: side.bin.clone(),
+        },
+        Some(sock) => Side {
+            name: side.name,
+            argv: [
+                "env".to_string(),
+                format!("SLEAN_REPL_SERVER={}", sock.display()),
+            ]
+            .into_iter()
+            .chain(side.argv.iter().cloned())
+            .collect(),
+            bin: side.bin.clone(),
+        },
+    };
+    let shares: Vec<Vec<String>> = (0..k)
+        .map(|w| {
+            std::iter::once(header.to_string())
+                .chain(commands.iter().skip(w).step_by(k).cloned())
+                .collect()
+        })
+        .collect();
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let sampler = {
+        let (stop, exe) = (stop.clone(), exe.clone());
+        std::thread::spawn(move || {
+            let mut peak = 0;
+            while !stop.load(std::sync::atomic::Ordering::SeqCst) {
+                peak = peak.max(pss_of_exe(&exe));
+                std::thread::sleep(Duration::from_millis(500));
+            }
+            peak
+        })
+    };
+    let started = Instant::now();
+    let runs: Vec<Result<Run, String>> = std::thread::scope(|s| {
+        let handles: Vec<_> = shares
+            .iter()
+            .map(|reqs| s.spawn(|| run_session(&worker_side, reqs, None, lean_path, cwd)))
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| h.join().unwrap_or_else(|_| Err("a worker panicked".into())))
+            .collect()
+    });
+    let wall_s = started.elapsed().as_secs_f64();
+    let server_cpu = server
+        .and_then(|sock| server_pid(&exe, sock))
+        .map(|pid| {
+            let cpu = proc_cpu_s(pid);
+            let _ = Command::new("kill").arg(pid.to_string()).status();
+            cpu
+        })
+        .unwrap_or(0.0);
+    stop.store(true, std::sync::atomic::Ordering::SeqCst);
+    let peak_pss_kb = sampler.join().unwrap_or(0);
+    let mut out = ClientsRun {
+        wall_s,
+        cpu_s: server_cpu,
+        peak_pss_kb,
+        responses: vec![],
+    };
+    for r in runs {
+        let r = r?;
+        out.cpu_s += r.cpu_s;
+        out.responses.push(r.responses);
+    }
+    Ok(out)
 }
 
 /// The problems whose statement, left to `sorry` on the header's environment, gives exactly one

@@ -429,6 +429,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "prover",
         "problems",
         "problems-n",
+        "clients",
     ];
     let a = crate::util::Args::parse(args, &with_values)?;
     a.check(&[&with_values[..], &["verify-batch"]].concat())?;

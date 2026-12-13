@@ -1,7 +1,7 @@
 //! Pipelined requests for `slean repl` (spec 034 FR6): when a client sends several requests
 //! before reading the responses, the ones that depend on no earlier pending request (a command on
 //! no environment or on one already recorded, a tactic on a proof state already recorded) are
-//! checked in parallel on the task pool, while the responses are written, and the ids assigned,
+//! checked in parallel on the task pool (with cheat checks or not), while the responses are written, and the ids assigned,
 //! in input order, as sequential processing would. Any other request (pickles, batches, requests
 //! with extensions, input that does not parse, and commands or tactics that may act on the world:
 //! `#eval`, `run_cmd`, `IO`, …) waits until every earlier request is answered and runs alone, and
@@ -67,6 +67,12 @@ fn may_act(text: &str) -> bool {
 fn parallel_kind(input: &Input) -> bool {
     match input {
         Input::Command { cmd, .. } => !may_act(cmd),
+        // A command with cheat checks (spec 034 FR10) is as pure as one without.
+        Input::ExtCommand {
+            cmd,
+            limit_ms: None,
+            ..
+        } => !may_act(cmd),
         Input::ProofStep { tactic, .. } => !may_act(tactic),
         _ => false,
     }
@@ -104,7 +110,18 @@ fn try_start(
         outcome: Mutex::new(None),
     });
     match input {
-        Input::Command { opts, env, cmd } => {
+        Input::Command { .. } | Input::ExtCommand { .. } => {
+            let (opts, env, cmd, cheat) = match input {
+                Input::Command { opts, env, cmd } => (opts, env, cmd, false),
+                Input::ExtCommand {
+                    opts,
+                    env,
+                    cmd,
+                    cheat,
+                    ..
+                } => (opts, env, cmd, *cheat),
+                _ => return None,
+            };
             let snap = match env {
                 None => None,
                 Some(e) => Some(SharedCmdSnapshot::new(
@@ -120,7 +137,7 @@ fn try_start(
                         &opts,
                         &cmd,
                         None,
-                        false,
+                        cheat,
                     )))
                 },
                 job.clone(),
