@@ -4245,6 +4245,13 @@ pub fn mk_coe(
     )
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `applyAttributesCore declName attrs applicationTime?` (private): v4.37's compiled original.
+        fn apply_attributes_core_v437(m: &mut TermM<'_>, decl_name0: Name, attrs1: LArray<lean_types::lean::elab::attributes::Attribute>, application_time_q2: LOption<lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_applyAttributesCore"(decl_name0, attrs1, application_time_q2, m..6);
+    }
+}
+
 /// `applyAttributesCore declName attrs applicationTime?` (private in Lean): each attribute applied
 /// to `declName` (only those of the given application time, when one is given), with its info
 /// node, trace node and logged errors.
@@ -4256,6 +4263,11 @@ pub fn apply_attributes_core(
         lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>,
     >,
 ) -> TermResult<()> {
+    // Held on v4.37 (deprecated declarations and automation attributes are checked there): Rust
+    // callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        apply_attributes_core_v437(m, decl_name, attrs, application_time_q).map(|_| ())
+    } else {{
     use lean_obj::closure::Closure;
     use lean_types::monad::TermFamily;
     let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
@@ -4308,8 +4320,10 @@ pub fn apply_attributes_core(
     });
     profileit_term(m, "attribute application", &opts, x.into_obj(), anonymous)?;
     Ok(())
+    }})
 }
 
+slean_version::if_lt_4_37! {
 /// One attribute of `applyAttributesCore`: `withTraceNode`, `withRef attr.stx` and `withLogging`
 /// around the attribute's `add`.
 fn apply_attribute(
@@ -4375,7 +4389,9 @@ fn apply_attribute(
         "",
     )
 }
+}
 
+slean_version::if_lt_4_37! {
 /// The attribute implementation's `add`, under an info node when info trees are enabled.
 fn run_attribute(
     m: &mut TermM<'_>,
@@ -4455,6 +4471,7 @@ fn run_attribute(
             Ok(Info::of_command_info(ci))
         },
     )
+}
 }
 
 mod inlay_hint_paps {
