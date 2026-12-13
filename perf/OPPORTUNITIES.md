@@ -133,6 +133,7 @@ These change the generated IR and C, which must stay byte-identical to Lean's (s
 | Opportunity | Evidence | Constraint | Owner, when |
 |---|---|---|---|
 | Compare nested `let`s without copying join points (`leanprover/lean4#16547`) | claimed: exponential → linear on do-blocks whose join points differ only up to reducible definitions | changes the defeq algorithm, hence the ticks and which checks time out (spec 013 FR2): a fast mode (spec 001 FR8) | kernel perf, after the port |
+| `Expr` equality's per-node work (`slean_leanobj::expr_eq`, the port of `expr_eq_fn.cpp`): each node read through `ExprNode::of` pays the constructor's tag, size and scalar-bounds checks and a 12-entry kind table's bounds check, for both sides; `Expr.equal` of Meta's inferType-cache keys (`ExprConfigCacheKey`'s `BEq`) is 12% of lean-bench core/omega's instructions | measured Dec 13 (LTO profile of main dfde29a31, instructions:u): slean 10.9 G in `ExprEq<true>::apply` + 1.1 G in `levels_eq`/`level_eq` against stock's 8.3 G in `expr_eq_fn<true>::apply` on core/omega (the same comparisons: the cache and its keys are Lean's); its call overhead and level lists' shared tails are cut since a6b86b07e | none: the same results, counter and cache decisions (spec 013 FR4) | kernel perf |
 
 ## Imports, builds and the architecture
 
