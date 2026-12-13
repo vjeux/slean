@@ -7,7 +7,9 @@ use crate::util;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check [--base REV] | --counts | --crate NAME --tidy-uses
+pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check [--base REV] | --counts | --crate NAME --tidy-uses | --missing-deps [--crate NAME]
+      --missing-deps: per crate, the calls whose declaration a crate it does not depend on ports,
+      by that crate (`(cycle)`: it depends on this one), so the dependencies to add for --write.
       The crate's fully qualified calls `lean_calls::<module>::<fn>` whose Lean declaration (the
       lean-calls function's doc line) a ports.txt ports (an active line, not a generated
       constant's) are listed with the Rust function they would call: the crate's own ports as
@@ -175,6 +177,103 @@ pub fn callable_ports(
             Some((decl.clone(), format!("{base}::{p}")))
         })
         .collect()
+}
+
+/// Per crate (`only`, or every crate with a ports.txt or sources), the lean-calls calls whose
+/// declaration a crate it does not depend on ports, counted by that crate: the dependencies to add
+/// for `--write` to consider them. A crate that already depends on it (a cycle) is marked `true`.
+pub fn missing_deps(root: &Path, only: Option<&str>) -> Vec<(String, Vec<(String, usize, bool)>)> {
+    let all = all_port_paths(root);
+    let calls = lean_calls_decls(root);
+    let mut deps: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+    for e in std::fs::read_dir(root.join("crates"))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        if let Ok(t) = std::fs::read_to_string(e.path().join("Cargo.toml")) {
+            deps.insert(
+                e.file_name().to_string_lossy().to_string(),
+                workspace_deps(&t),
+            );
+        }
+    }
+    // Whether `a` depends on `b`, directly or not.
+    let reaches = |a: &str, b: &str| -> bool {
+        let mut seen = BTreeSet::new();
+        let mut todo = vec![a.to_string()];
+        while let Some(c) = todo.pop() {
+            for d in deps
+                .get(&c)
+                .map(|m| m.keys().cloned().collect::<Vec<_>>())
+                .unwrap_or_default()
+            {
+                if d == b {
+                    return true;
+                }
+                if seen.insert(d.clone()) {
+                    todo.push(d);
+                }
+            }
+        }
+        false
+    };
+    let mut out = vec![];
+    for krate in deps.keys() {
+        if only.is_some_and(|o| o != krate) {
+            continue;
+        }
+        let mut files = vec![];
+        util::walk(&root.join("crates").join(krate).join("src"), &mut files);
+        let sources: Vec<(PathBuf, String)> = files
+            .into_iter()
+            .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+            .filter(|f| !f.components().any(|c| c.as_os_str() == "gen"))
+            .filter_map(|f| std::fs::read_to_string(&f).ok().map(|t| (f, t)))
+            .collect();
+        let v = missing_deps_of(krate, &sources, &calls, &all, &deps, &reaches);
+        if !v.is_empty() {
+            out.push((krate.clone(), v));
+        }
+    }
+    out.sort_by_key(|(_, v)| {
+        std::cmp::Reverse(v.iter().filter(|x| !x.2).map(|x| x.1).sum::<usize>())
+    });
+    out
+}
+
+/// [`missing_deps`] for one crate's `sources`: its calls whose declaration a crate outside its
+/// dependencies (`deps`) ports, counted by that crate, with whether that crate depends on it.
+pub fn missing_deps_of(
+    krate: &str,
+    sources: &[(PathBuf, String)],
+    calls: &BTreeMap<String, String>,
+    all: &BTreeMap<String, (String, String)>,
+    deps: &BTreeMap<String, BTreeMap<String, String>>,
+    reaches: &dyn Fn(&str, &str) -> bool,
+) -> Vec<(String, usize, bool)> {
+    let kdeps = deps.get(krate).cloned().unwrap_or_default();
+    let foreign: BTreeMap<String, String> = all
+        .iter()
+        .filter(|(_, (c, _))| c != krate && !kdeps.contains_key(c))
+        .map(|(d, (c, p))| (d.clone(), format!("{c}::{p}")))
+        .collect();
+    let mut by: BTreeMap<String, usize> = BTreeMap::new();
+    for (f, text) in sources {
+        for r in rewrites_of(f, text, calls, &foreign, &|_| false) {
+            let c = r.to.split("::").next().unwrap_or_default().to_string();
+            *by.entry(c).or_default() += 1;
+        }
+    }
+    let mut v: Vec<(String, usize, bool)> = by
+        .into_iter()
+        .map(|(c, n)| {
+            let cycle = reaches(&c, krate);
+            (c, n, cycle)
+        })
+        .collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    v
 }
 
 /// One rewrite: the file, its 1-based line, the lean-calls path and the Rust path.
@@ -1354,6 +1453,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut counts = false;
     let mut tidy = false;
     let mut explain = false;
+    let mut missing = false;
     let mut base = "origin/main".to_string();
     let mut args = args;
     while let Some(a) = args.next() {
@@ -1366,12 +1466,23 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--counts" => counts = true,
             "--tidy-uses" => tidy = true,
             "--explain" => explain = true,
+            "--missing-deps" => missing = true,
             "--base" => base = args.next().ok_or("--base needs a revision")?,
             _ => return Err(format!("unknown argument {a}\n{USAGE}")),
         }
     }
     if check {
         return check_crossings(&util::repo_root(), &base);
+    }
+    if missing {
+        for (k, v) in missing_deps(&util::repo_root(), krate.as_deref()) {
+            let parts: Vec<String> = v
+                .iter()
+                .map(|(c, n, cycle)| format!("{c} {n}{}", if *cycle { " (cycle)" } else { "" }))
+                .collect();
+            println!("{k}: {}", parts.join(", "));
+        }
+        return Ok(());
     }
     if counts {
         let mut by: Vec<(String, usize)> = crossings(&util::repo_root()).into_iter().collect();
@@ -1802,6 +1913,48 @@ mod tests {
         let rs = rewrites_of(Path::new("a.rs"), scoped, &calls, &ports, &|_| false);
         let got: Vec<usize> = rs.iter().map(|r| r.line).collect();
         assert_eq!(got, [3], "only the call in the use's block");
+    }
+
+    /// spec 016 FR56: `--missing-deps` counts a crate's calls whose declaration a crate it does not
+    /// depend on ports, by that crate, and marks a crate that depends on it (a cycle); calls into
+    /// its dependencies are not counted.
+    #[test]
+    fn calls_into_crates_not_depended_on_are_counted() {
+        let calls: BTreeMap<String, String> = decls_of(
+            "lean::a",
+            "lean_obj::import! {\n    /// `Lean.A.f`\n    pub fn f(x: X) -> R = \"l_Lean_A_f\";\n    /// `Lean.A.g`\n    pub fn g(x: X) -> R = \"l_Lean_A_g\";\n    /// `Lean.A.h`\n    pub fn h(x: X) -> R = \"l_Lean_A_h\";\n}\n",
+        )
+        .into_iter()
+        .collect();
+        let all: BTreeMap<String, (String, String)> = [
+            ("Lean.A.f", "other", "a::f"),
+            ("Lean.A.g", "up", "a::g"),
+            ("Lean.A.h", "dep", "a::h"),
+        ]
+        .into_iter()
+        .map(|(d, c, p)| (d.to_string(), (c.to_string(), p.to_string())))
+        .collect();
+        let dep = |names: &[&str]| -> BTreeMap<String, String> {
+            names
+                .iter()
+                .map(|n| (n.to_string(), n.replace('-', "_")))
+                .collect()
+        };
+        let deps: BTreeMap<String, BTreeMap<String, String>> = [
+            ("me".to_string(), dep(&["dep"])),
+            ("up".to_string(), dep(&["me"])),
+            ("other".to_string(), dep(&[])),
+            ("dep".to_string(), dep(&[])),
+        ]
+        .into_iter()
+        .collect();
+        let reaches = |a: &str, b: &str| deps.get(a).is_some_and(|m| m.contains_key(b));
+        let src = "let x = lean_calls::lean::a::f(x);\nlet y = lean_calls::lean::a::f(y);\nlet z = lean_calls::lean::a::g(z);\nlet w = lean_calls::lean::a::h(w);\n";
+        let sources = vec![(PathBuf::from("x.rs"), src.to_string())];
+        assert_eq!(
+            missing_deps_of("me", &sources, &calls, &all, &deps, &reaches),
+            vec![("other".to_string(), 2, false), ("up".to_string(), 1, true)]
+        );
     }
 
     /// spec 016 FR54 (PLAN.md Phase 2): a lean-calls call of a declaration the crate ports is
