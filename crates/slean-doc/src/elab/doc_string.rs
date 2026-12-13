@@ -3902,6 +3902,7 @@ fn expanders_for(
     eval: impl FnOnce(&mut TermM<'_>, usize, LArray<Name>) -> R<LArray<Prod<Name, Obj>>>,
 ) -> R<LArray<Prod<Name, Obj>>> {
     if let Some(x) = try_realize(t, name)? {
+        check_deprecated_expander(t, name, &x)?;
         let names: LArray<Name> = name_map_get_or_empty(&scoped_state(ext, term_env(t)), &x);
         let builtins: LArray<Prod<Name, Obj>> =
             name_map_get_or_empty(&builtin_ref_get(builtins), &x);
@@ -3920,6 +3921,27 @@ fn expanders_for(
             None => LArray::new(),
         })
     }
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Linter.checkDeprecatedAt ref declName hint`: v4.37's compiled original.
+        fn check_deprecated_at_v437(m: &mut lean_types::monad::MetaM<'_>, ref0: &lean_types::init::prelude::Syntax, decl_name1: Name, hint2: lean_types::lean::linter::deprecated::DeprecationHint) -> core::result::Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_Linter_checkDeprecatedAt"(ref0, decl_name1, hint2, m..4);
+    }
+}
+
+/// v4.37's `Linter.checkDeprecatedAt name x` in the `*ExpandersForUnsafe` lookups, once the name
+/// resolves to the constant `x` (a deprecated role, code block, directive or command); nothing up
+/// to v4.36.
+fn check_deprecated_expander(t: &mut TermM<'_>, name: &TSyntax, x: &Name) -> R<()> {
+    slean_version::if_else_ge_4_37!({{
+        use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
+        check_deprecated_at_v437(t.inner_mut(), name.raw(), x.clone(), DeprecationHint::ident())
+            .map(|_| ())
+    }} else {{
+        let _ = (t, name, x);
+        Ok(())
+    }})
 }
 
 /// `roleExpandersForUnsafe roleName`.
@@ -3971,6 +3993,7 @@ pub fn command_expanders_for_unsafe(
     command_name: TSyntax,
 ) -> R<LArray<Prod<Name, Obj>>> {
     if let Some(x) = try_realize(t, &command_name)? {
+        check_deprecated_expander(t, &command_name, &x)?;
         let names: LArray<Name> =
             name_map_get_or_empty(&scoped_state(c::DOC_COMMAND_EXT.get(), term_env(t)), &x);
         let builtins: LArray<Prod<Name, Obj>> =
