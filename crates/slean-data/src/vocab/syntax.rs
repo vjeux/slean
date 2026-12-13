@@ -954,25 +954,24 @@ pub fn reprint(stx: Syntax) -> LOption<LString> {
     LOption::from_option(reprint_u(&stx).map(|s| LString::new(&s)))
 }
 type Stack = List<Prod<Syntax, Nat>>;
-/// `Syntax.findStack?.go`.
 /// `findStack?.go stack stx`, the stack one vector (outermost first) that a visited child is
 /// pushed onto and popped off again when nothing under it is accepted: whether `stx` or a node
 /// under it is accepted, the path then left in `stack`. Lean prepends to an immutable list; a copy
 /// of the vector per visited child made the search quadratic in the depth (2% of a command of
 /// 600 nested `let`s, whose unused variables linter asks this for each binding).
 fn find_stack_go(
-    visit: &Closure,
-    accept: &Closure,
+    visit: &mut dyn FnMut(&Syntax) -> bool,
+    accept: &mut dyn FnMut(&Syntax) -> bool,
     stack: &mut Vec<(Syntax, usize)>,
     stx: &Syntax,
 ) -> bool {
-    if accept.apply1(stx.clone().into_obj()).unbox() == Some(1) {
+    if accept(stx) {
         stack.push((stx.clone(), 0));
         return true;
     }
     for i in 0..num_args(stx) {
         let a = arg(stx, i);
-        if visit.apply1(a.clone().into_obj()).unbox() == Some(1) {
+        if visit(&a) {
             stack.push((stx.clone(), i));
             if find_stack_go(visit, accept, stack, &a) {
                 return true;
@@ -982,22 +981,34 @@ fn find_stack_go(
     }
     false
 }
-/// `Syntax.findStack? root visit accept`: the path to an accepted node, innermost first.
-pub fn find_stack_q(root: Syntax, visit: Obj, accept: Obj) -> LOption<Stack> {
-    let root = &root;
-    let (visit, accept) = (Closure::from_obj(visit), Closure::from_obj(accept));
-    if visit.apply1(root.clone().into_obj()).unbox() != Some(1) {
-        return LOption::none();
+/// `Syntax.findStack? root visit accept` with Rust predicates: the path to an accepted node,
+/// innermost first.
+pub fn find_stack_by(
+    root: &Syntax,
+    visit: &mut dyn FnMut(&Syntax) -> bool,
+    accept: &mut dyn FnMut(&Syntax) -> bool,
+) -> Option<Stack> {
+    if !visit(root) {
+        return None;
     }
     let mut st = Vec::new();
-    if !find_stack_go(&visit, &accept, &mut st, root) {
-        return LOption::none();
+    if !find_stack_go(visit, accept, &mut st, root) {
+        return None;
     }
-    LOption::some(List::from_vec(
+    Some(List::from_vec(
         st.into_iter()
             .rev()
             .map(|(s, i)| Prod::new(s, Nat::small(i)))
             .collect(),
+    ))
+}
+/// `Syntax.findStack? root visit accept`: the path to an accepted node, innermost first.
+pub fn find_stack_q(root: Syntax, visit: Obj, accept: Obj) -> LOption<Stack> {
+    let (visit, accept) = (Closure::from_obj(visit), Closure::from_obj(accept));
+    LOption::from_option(find_stack_by(
+        &root,
+        &mut |s: &Syntax| visit.apply1(s.clone().into_obj()).unbox() == Some(1),
+        &mut |s: &Syntax| accept.apply1(s.clone().into_obj()).unbox() == Some(1),
     ))
 }
 /// `chooseNiceTrailStop trail` (private): the position of the trailing text's first newline, else

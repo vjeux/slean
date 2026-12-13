@@ -247,10 +247,11 @@ fn collect_macro_expansions_q(
 /// default `preNode`), `none` for a hole or a context-free node (after its panic).
 /// Info nodes' ranges (`Info.range?`) for one `run`, by node: `collectMacroExpansions?` asks it of
 /// every node of every info tree, again for each declaration the linter checks, and computing a
-/// range walks to the syntax's last token. The trees stay alive for the whole run, so a node's
-/// address names it.
-type InfoRangeMemo =
-    std::cell::RefCell<slean_leanobj::fx::FxHashMap<usize, Option<(usize, usize)>>>;
+/// range walks to the syntax's last token. Keyed by node identity, each entry holding its node
+/// (`PtrMap`), so no address can be reused while the memo lives.
+type InfoRangeMemo = std::cell::RefCell<
+    lean_obj::PtrMap<lean_types::lean::elab::info_tree::types::Info, Option<(usize, usize)>>,
+>;
 
 fn collect_macro_expansions_go(
     range: &Range,
@@ -290,11 +291,10 @@ fn collect_macro_expansions_go(
                     return Some(Some(r));
                 }
                 // `i.contains range.start && i.contains (includeStop := true) range.stop`
-                let key = i.as_obj().addr();
-                let cached = memo.borrow().get(&key).copied();
+                let cached = memo.borrow().get(i).copied();
                 let info_range = cached.unwrap_or_else(|| {
                     let r = slean_elab::info_tree::util::range_q(i).get().map(range_pos);
-                    memo.borrow_mut().insert(key, r);
+                    memo.borrow_mut().insert(i.clone(), r);
                     r
                 });
                 let (range_start, range_stop) = range_pos(range);
@@ -761,48 +761,29 @@ fn get_range(stx: &Syntax) -> Option<Range> {
 /// of every node on the way to each declaration the linter checks, again for each declaration,
 /// and computing a range walks to the node's last token (Lean/Linter/UnusedVariables.lean
 /// recomputes them; a command of 600 `let`s and 300 `have`s spent most of its linting there).
-/// The command's syntax and the macro expansions' outputs stay alive for the whole run, so a
-/// node's address names it.
-#[derive(Clone, Default)]
-struct RangeMemo(
-    std::sync::Arc<std::sync::Mutex<slean_leanobj::fx::FxHashMap<usize, Option<(usize, usize)>>>>,
-);
+/// Keyed by node identity, each entry holding its node (`PtrMap`), so no address can be reused
+/// while the memo lives.
+#[derive(Default)]
+struct RangeMemo(std::cell::RefCell<lean_obj::PtrMap<Syntax, Option<(usize, usize)>>>);
 
 impl RangeMemo {
     fn get(&self, stx: &Syntax) -> Option<(usize, usize)> {
-        let key = stx.as_obj().addr();
-        if let Some(r) = self.0.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+        if let Some(r) = self.0.borrow().get(stx) {
             return *r;
         }
         let r = get_range(stx).map(|r| range_pos(&r));
-        self.0
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(key, r);
+        self.0.borrow_mut().insert(stx.clone(), r);
         r
     }
 }
 
-fn bool_obj(b: bool) -> Obj {
-    Obj::boxed(b as usize)
-}
-
-/// `root.findStack? visit accept`, with Rust predicates.
+/// `root.findStack? visit accept`, with Rust predicates (called directly, no closure objects).
 fn find_stack(
     root: &Syntax,
-    visit: impl Fn(&Syntax) -> bool + Send + Sync + 'static,
-    accept: impl Fn(&Syntax) -> bool + Send + Sync + 'static,
+    mut visit: impl FnMut(&Syntax) -> bool,
+    mut accept: impl FnMut(&Syntax) -> bool,
 ) -> Option<lean_types::List<lean_types::Prod<Syntax, Nat>>> {
-    use lean_obj::closure::Closure;
-    let v = Closure::from_fn_with(vec![], 1, move |_, a: Vec<Obj>| {
-        bool_obj(visit(&Syntax::from_obj(a[0].clone())))
-    });
-    let acc = Closure::from_fn_with(vec![], 1, move |_, a: Vec<Obj>| {
-        bool_obj(accept(&Syntax::from_obj(a[0].clone())))
-    });
-    slean_data::vocab::syntax::find_stack_q(root.clone(), v.into_obj(), acc.into_obj())
-        .get()
-        .cloned()
+    slean_data::vocab::syntax::find_stack_by(root, &mut visit, &mut accept)
 }
 
 /// `range₁.includes range₂`.
@@ -926,10 +907,9 @@ pub fn run(
             continue;
         }
         let rp = range_pos(&range);
-        let memo = range_memo.clone();
         let Some(stack) = find_stack(
             cmd_stx,
-            move |stx| memo.get(stx).is_some_and(|r| includes(r, rp)),
+            |stx| range_memo.get(stx).is_some_and(|r| includes(r, rp)),
             |stx| !matches!(stx.view(), SyntaxView::Node { args, .. } if args.iter().next().is_some()),
         ) else {
             continue;
@@ -962,13 +942,12 @@ pub fn run(
             };
             let hit = expansions.iter().any(|exp| {
                 let out = exp.output().clone();
-                let (visit_memo, accept_memo) = (range_memo.clone(), range_memo.clone());
                 let found = find_stack(
                     &out,
-                    move |stx| visit_memo.get(stx).is_some_and(|r| includes(r, rp)),
-                    move |stx| {
+                    |stx| range_memo.get(stx).is_some_and(|r| includes(r, rp)),
+                    |stx| {
                         matches!(stx.view(), SyntaxView::Ident { .. })
-                            && accept_memo.get(stx) == Some(rp)
+                            && range_memo.get(stx) == Some(rp)
                     },
                 );
                 match found.as_ref().map(|l| l.view()) {
