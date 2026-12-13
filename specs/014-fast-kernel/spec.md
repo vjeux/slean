@@ -51,7 +51,7 @@
 | FR12 | `theorem_values_come_from_their_source`; `a_theorem_value_without_a_source_is_declined`; `a_database_is_checked_with_its_proofs` | integration |
 | FR13 | `concurrent_ranges_match_one_pass`; `chunk_boundaries_do_not_matter`; `names_interned_by_parsers_do_not_matter` | unit |
 | FR14 | `a_ladder_of_beta_redexes_is_checked_in_linear_time`; `a_let_value_is_not_evaluated_for_a_comparison` | integration |
-| FR15 | `the_fast_kernel_checks_add_decl`; `the_fast_kernel_forgets_freed_regions`; `the_fast_kernel_declares_the_quotient_package`; `numerals_are_measured_as_lean_measures_them`; `suffixes_go_before_macro_scopes`; `oracle lean-tests --slean-env SLEAN_FAST_KERNEL_CHECK=1` (no disagreement logged) | integration |
+| FR15 | `the_fast_kernel_checks_add_decl`; `long_renderings_are_cut_at_a_character`; `the_fast_kernel_forgets_freed_regions`; `the_fast_kernel_declares_the_quotient_package`; `numerals_are_measured_as_lean_measures_them`; `suffixes_go_before_macro_scopes`; `oracle lean-tests --slean-env SLEAN_FAST_KERNEL_CHECK=1` (no disagreement logged) | integration |
 | FR16 | `reach_follows_imports_transitively`, `copies_must_be_one_theorem`, `the_copies_the_reference_checks_are_checked`, `a_reference_outside_the_imports_is_seen`, `a_literal_needs_init_prelude` (slean-leanchecker); `oracle lean-tests --filter pkg/leanchecker --slean-env SLEAN_KERNEL=nbe` (Lean's leanchecker tests: the hacked environments of AddFalse, AddFalseConstructor and ReplaceAxiom and the conflicting imports of PrivateConflictC replay with the reference's messages, the others are accepted by the fast kernel); leanchecker on Init, Std and Mathlib with SLEAN_KERNEL=nbe against the reference's outcomes (DEC-14) | unit, integration, corpus |
 
 ## Decision log

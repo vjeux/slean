@@ -413,10 +413,7 @@ impl<'a> Checker<'a> {
     pub fn pp(&self, e: ExprId) -> String {
         let mut s = String::new();
         self.pp_into(e, 12, &mut s);
-        if s.len() > 2000 {
-            s.truncate(2000);
-            s.push('…');
-        }
+        shorten(&mut s, 2000);
         s
     }
 
@@ -2234,5 +2231,37 @@ mod nat_size_tests {
         assert_eq!(nat_bytes(&(BigUint::from(1u32) << 64)), 16);
         assert_eq!(nat_bytes(&((BigUint::from(1u32) << 128) - 1u32)), 16);
         assert_eq!(nat_bytes(&(BigUint::from(1u32) << 128)), 24);
+    }
+}
+
+/// Cuts `s` to at most `max` bytes, at a character boundary, marking the cut with an ellipsis.
+fn shorten(s: &mut String, max: usize) {
+    if s.len() > max {
+        let mut cut = max;
+        while !s.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        s.truncate(cut);
+        s.push('…');
+    }
+}
+
+#[cfg(test)]
+mod shorten_tests {
+    use super::shorten;
+
+    /// spec 014 FR15: a long rendering in an error message is cut at a character, not inside one
+    /// (lean4 tests/elab/iterators.lean: a term with multi-byte names made `Checker::pp` panic,
+    /// so slean-kernel on `addDecl` declined where it rejects).
+    #[test]
+    fn long_renderings_are_cut_at_a_character() {
+        let mut s = "α".repeat(1500);
+        shorten(&mut s, 2000);
+        assert!(s.ends_with('…'));
+        assert!(s.len() <= 2000 + '…'.len_utf8());
+        assert!(s.trim_end_matches('…').chars().all(|c| c == 'α'));
+        let mut short = "ok".to_string();
+        shorten(&mut short, 2000);
+        assert_eq!(short, "ok");
     }
 }
