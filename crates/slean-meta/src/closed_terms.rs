@@ -11,14 +11,14 @@ use lean_obj::{LString, Nat};
 use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
 use lean_types::lean::expr::MVarIdApi as _;
 use lean_types::lean::meta::basic::{
-    Config, ConfigApi as _, ConfigWithKey, ConfigWithKeyApi as _, ProjReductionKind,
+    Config, ConfigWithKey, ConfigWithKeyApi as _, ProjReductionKind,
 };
 use slean_core::rt::views::*;
 
 /// `{ : Meta.Config }` with `transparency`, `iota` and `proj` given and every other field at its
 /// declared default (Lean/Meta/Basic.lean's `structure Config`).
 fn meta_config(transparency: TransparencyMode, iota: bool, proj: ProjReductionKind) -> Config {
-    Config::mk(
+    lean_types::compat::meta_config_mk(
         false, // foApprox
         false, // ctxApprox
         false, // quasiPatternApprox

@@ -112,9 +112,9 @@ pub fn init_fn_trace_classes() -> Result<Obj, IoError> {
 /// (own constant, spec 002 FR16): the other fields at `Meta.Config`'s defaults.
 pub fn synth_instance_config() -> lean_types::lean::meta::basic::Config {
     use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
-    use lean_types::lean::meta::basic::{Config, ConfigApi as _, ProjReductionKind};
+    use lean_types::lean::meta::basic::{Config, ProjReductionKind};
     static C: lean_obj::LeanLazy<Config> = lean_obj::LeanLazy::new(|| {
-        Config::mk(
+        lean_types::compat::meta_config_mk(
             true,  // foApprox
             true,  // ctxApprox
             false, // quasiPatternApprox

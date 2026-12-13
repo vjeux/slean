@@ -52,9 +52,7 @@
 >=4.37 Lean.Meta.reduceNat? = pending
 >=4.37 Lean.Meta.synthInstanceCore? = pending
 >=4.37 Lean.Meta.whnfImp = pending
->=4.37 Lean.Meta.withErasedFVars = pending
 >=4.37 Lean.Meta.withLocalInstancesImp = pending
->=4.37 _private.Lean.Meta.Basic.0.Lean.Meta.Config.toKey = pending
 >=4.37 _private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.CongrTheorems.1395845979._hygCtx._hyg.2 = pending
 >=4.37 _private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.CongrTheorems.1395845979._hygCtx._hyg.2 = pending
 >=4.37 _private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._@.Lean.Meta.CtorIdxHInj.3745005406._hygCtx._hyg.2 = pending
@@ -84,3 +82,21 @@
 >=4.37 _private.Lean.Meta.WHNF.0.Lean.Meta.toCtorWhenStructure = pending
 >=4.37 _private.Lean.Meta.WHNF.0.Lean.Meta.unfoldDefault = pending
 # ---- end of port-drift 4.37 ----
+# ---- elaborator core: v4.37 holds port-drift does not see (spec 036 FR2) ----
+# v4.37's `registerReservedNamePredicate` takes an `isCandidate` filter first: these initFns (held in port-drift's block) pass one, and their `_lam_0` is now that filter (`String → Bool`), so the v4.36 predicate ports, which abi-gen retargets across the hygiene hashes, are held too and the compiled originals register Lean's own predicates. These lines name v4.37's hashes.
+>=4.37 _private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.CongrTheorems.1460259042._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.CtorIdxHInj.3092447631._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Eqns.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Eqns.293013915._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Injective.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Injective.2160816523._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_0._@.Lean.Meta.MethodSpecs.1656109947._hygCtx._hyg.2 = pending
+# v4.37 logs each class's instance changes (`Instances.classChanges`) and keeps the instance names in a `DeclKeyedMap`: the instance extension's initFn is held (port-drift's block) with `addInstance`, `addInstanceEntry` and `Instances.eraseCore`, and so are the readers of the new map.
+>=4.37 Lean.Meta.isInstanceCore = pending
+>=4.37 Lean.Meta.getInstancePriority? = pending
+>=4.37 Lean.Meta.getInstanceAttrKind? = pending
+>=4.37 Lean.Meta.Instances.erase = pending
+# v4.37's inference cache is a `BudgetedCache` (`checkInferTypeCache`, held above), so type inference runs its compiled original there.
+>=4.37 Lean.Meta.inferTypeImp = pending
+>=4.37 _private.Lean.Meta.InferType.0.Lean.Meta.inferTypeImp.infer = pending
+# ---- elaborator core: re-ported for v4.37 ----
+>=4.37 _private.Lean.Meta.Basic.0.Lean.Meta.Config.toKey = basic_state::exports::config_to_key
+>=4.37 Lean.Meta.withErasedFVars = generic::with_erased_fvars
