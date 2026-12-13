@@ -501,7 +501,11 @@ fn other_shape(t: &Term) -> String {
 
 /// The generated file, the definitions left out with why, and the generated ones with their
 /// port entries.
-pub fn emit_pp_module(lib: &Path, module: &str) -> Result<crate::grammar_gen::Emitted, String> {
+pub fn emit_pp_module(
+    lib: &Path,
+    module: &str,
+    out_crate: &str,
+) -> Result<crate::grammar_gen::Emitted, String> {
     let md = read_module(lib, module)?;
     let borrowed: BTreeMap<String, Vec<bool>> =
         match lean_abi_gen::calls::module_ir(&[lib.to_path_buf()], module) {
@@ -521,6 +525,7 @@ pub fn emit_pp_module(lib: &Path, module: &str) -> Result<crate::grammar_gen::Em
     let calls = with_direct_calls(
         lean_calls_paths(&crate::util::repo_root().join("crates/lean-calls/src"))?,
         &crate::util::repo_root(),
+        out_crate,
     );
     // spec 002 FR19: a formatter or parenthesizer Lean registers as builtin (its `_regBuiltin`
     // init entry) carries its registry attribute, keyed by its parser's full name.
@@ -769,8 +774,59 @@ pub fn emit_pp_module(lib: &Path, module: &str) -> Result<crate::grammar_gen::Em
     out.push_str(&lits.hoist(&fns));
     out.push_str(&lits.hoist(&closures));
     out.push_str(&lits.statics());
-    Ok((out, left_out, emitted))
+    Ok((with_direct_module(out, out_crate), left_out, emitted))
 }
+
+/// `text` with slean-pp's direct formatters (`slean_pp::direct`) as `out_crate` reaches them:
+/// `crate::direct` in slean-pp, `slean_pp::direct` in a crate depending on it, else a local
+/// `direct` module registering nothing (slean-pp depends on that crate: its formatters and
+/// parenthesizers run as their closures).
+pub fn with_direct_module(text: String, out_crate: &str) -> String {
+    let deps = std::fs::read_to_string(
+        crate::util::repo_root()
+            .join("crates")
+            .join(out_crate)
+            .join("Cargo.toml"),
+    )
+    .map(|t| crate::direct_calls::workspace_deps(&t))
+    .unwrap_or_default();
+    direct_module_in(text, out_crate, deps.contains_key("slean-pp"))
+}
+
+/// [`with_direct_module`] given whether `out_crate` depends on slean-pp.
+pub fn direct_module_in(text: String, out_crate: &str, depends_on_pp: bool) -> String {
+    if out_crate == "slean-pp" {
+        text.replace("slean_pp::direct::", "crate::direct::")
+    } else if depends_on_pp {
+        text
+    } else {
+        text.replace("slean_pp::direct::", "direct::") + DIRECT_SHIM
+    }
+}
+
+/// The local stand-in for slean-pp's `direct` module (see [`with_direct_module`]).
+const DIRECT_SHIM: &str = "
+/// slean-pp's direct formatters, out of this crate's reach (slean-pp depends on it): every
+/// formatter and parenthesizer runs as its closure.
+mod direct {
+    use super::*;
+
+    pub type DirectFormatter = fn(&mut FormatterM<'_>) -> Result<(), Exception>;
+    pub type DirectParenthesizer = fn(&mut ParenthesizerM<'_>) -> Result<(), Exception>;
+
+    pub fn register_formatter(_: &Obj, _: DirectFormatter) {}
+
+    pub fn register_parenthesizer(_: &Obj, _: DirectParenthesizer) {}
+
+    pub fn formatter(_: &Obj) -> Option<DirectFormatter> {
+        None
+    }
+
+    pub fn parenthesizer(_: &Obj) -> Option<DirectParenthesizer> {
+        None
+    }
+}
+";
 
 /// The helpers of the hoisted closures (`PP_C*`), after the module's prelude.
 const STATIC_CLOSURES: &str = "
@@ -945,6 +1001,25 @@ fn str_literal_len(s: &str) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR1: a pretty-printer module reaches slean-pp's direct formatters as its crate can:
+    /// `crate::direct` in slean-pp, `slean_pp::direct` in a crate depending on it, else a local
+    /// module registering nothing.
+    #[test]
+    fn direct_formatters_follow_the_output_crate() {
+        let text = "fn f(x: slean_pp::direct::DirectFormatter) {}\n".to_string();
+        assert_eq!(
+            direct_module_in(text.clone(), "slean-pp", false),
+            "fn f(x: crate::direct::DirectFormatter) {}\n"
+        );
+        assert_eq!(direct_module_in(text.clone(), "slean-elab", true), text);
+        let shimmed = direct_module_in(text, "slean-parser", false);
+        assert!(
+            shimmed.starts_with("fn f(x: direct::DirectFormatter) {}\n"),
+            "{shimmed}"
+        );
+        assert!(shimmed.contains("mod direct {"), "{shimmed}");
+    }
 
     fn monadic(path: &str, monad: &str, borrowed: &[bool]) -> Callee {
         Callee {

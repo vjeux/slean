@@ -32,6 +32,9 @@ fn fclo(f: Box<dyn Fn(&mut FormatterM<'_>) -> Result<(), Exception>>) -> Obj {
 
 /// Runs the formatter `p`.
 fn frun(m: &mut FormatterM<'_>, p: &Obj) -> Result<(), Exception> {
+    if let Some(d) = slean_pp::direct::formatter(p) {
+        return d(m);
+    }
     Closure::from_obj(p.clone())
         .call(m, Vec::new())
         .map(drop)
@@ -48,10 +51,35 @@ fn pclo(f: Box<dyn Fn(&mut ParenthesizerM<'_>) -> Result<(), Exception>>) -> Obj
 
 /// Runs the parenthesizer `p`.
 fn prun(m: &mut ParenthesizerM<'_>, p: &Obj) -> Result<(), Exception> {
+    if let Some(d) = slean_pp::direct::parenthesizer(p) {
+        return d(m);
+    }
     Closure::from_obj(p.clone())
         .call(m, Vec::new())
         .map(drop)
         .map_err(Exception::from_obj)
+}
+
+/// A formatter that captures nothing, as the persistent static `PP_C*` holds it: built once and
+/// shared by every thread, like the closed term compiled Lean makes of it; registered with
+/// slean-pp's direct formatters, so that running it calls `f` without a closure application.
+fn fclo_static(f: slean_pp::direct::DirectFormatter) -> Obj {
+    let c = Closure::from_monadic_fn::<FormatterFamily>(0, move |m, _| {
+        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+    })
+    .into_obj();
+    slean_pp::direct::register_formatter(&c, f);
+    c
+}
+
+/// A parenthesizer that captures nothing, as `fclo_static`.
+fn pclo_static(f: slean_pp::direct::DirectParenthesizer) -> Obj {
+    let c = Closure::from_monadic_fn::<ParenthesizerFamily>(0, move |m, _| {
+        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+    })
+    .into_obj();
+    slean_pp::direct::register_parenthesizer(&c, f);
+    c
 }
 
 /// `Lean.Parser.Command.grindPattern.formatter`
@@ -61,7 +89,12 @@ fn prun(m: &mut ParenthesizerM<'_>, p: &Obj) -> Result<(), Exception> {
     lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:41"
 )]
 pub fn command_grind_pattern_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_formatter_entry(m, &name(&["Lean", "Parser", "Command", "grindPattern"]), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::with_antiquot_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_formatter(m, LString::new("grindPattern"), name(&["Lean", "Parser", "Command", "grindPattern"]), true, false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::leading_node_formatter_entry(m, name(&["Lean", "Parser", "Command", "grindPattern"]), &Nat::small(1024), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::term::term_attr_kind_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new("grind_pattern ")).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::optional_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new("[")).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::ident_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new("]")).map(drop)))).map(drop)))).map(drop)))).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::ident_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::term::darrow_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::sep_by1_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop))), LString::new(", "), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new(", ")).map(drop))), false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::optional_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| command_grind_pattern_cnstrs_formatter(m)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_formatter_entry(
+        m,
+        &PP_N0.get().clone(),
+        PP_C7.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.grindPatternCnstrs.formatter`
@@ -71,7 +104,12 @@ pub fn command_grind_pattern_formatter(m: &mut FormatterM<'_>) -> Result<(), Exc
     lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:35"
 )]
 pub fn command_grind_pattern_cnstrs_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_formatter_entry(m, &name(&["Lean", "Parser", "Command", "grindPatternCnstrs"]), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::with_antiquot_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_formatter(m, LString::new("grindPatternCnstrs"), name(&["Lean", "Parser", "Command", "grindPatternCnstrs"]), true, false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::leading_node_formatter_entry(m, name(&["Lean", "Parser", "Command", "grindPatternCnstrs"]), &Nat::small(1024), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new("where ")).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::many1_indent_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::lean_pp_line_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| command_grind_pattern_cnstr_formatter(m)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_formatter_entry(
+        m,
+        &PP_N1.get().clone(),
+        PP_C12.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.notValue.parenthesizer`
@@ -83,14 +121,59 @@ pub fn command_grind_pattern_cnstrs_formatter(m: &mut FormatterM<'_>) -> Result<
 pub fn command_grind_cnstr_not_value_parenthesizer(
     m: &mut ParenthesizerM<'_>,
 ) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "notValue"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, LString::new("notValue"), name(&["Lean", "Parser", "Command", "GrindCnstr", "notValue"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "notValue"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, LString::new("not_value "), false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(
+        m,
+        &PP_N2.get().clone(),
+        PP_C17.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.grindPatternCnstr.parenthesizer`
 pub fn command_grind_pattern_cnstr_parenthesizer(
     m: &mut ParenthesizerM<'_>,
 ) -> Result<(), Exception> {
-    slean_pp::paren_entries::orelse_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| command_grind_cnstr_is_value_parenthesizer(m))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::orelse_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| command_grind_cnstr_is_strict_value_parenthesizer(m))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::orelse_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| command_grind_cnstr_not_value_parenthesizer(m))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::orelse_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| command_grind_cnstr_not_strict_value_parenthesizer(m))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::orelse_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| command_grind_cnstr_is_ground_parenthesizer(m))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::orelse_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| command_grind_cnstr_size_lt_parenthesizer(m))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::orelse_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| command_grind_cnstr_depth_lt_parenthesizer(m))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::orelse_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| command_grind_cnstr_gen_lt_parenthesizer(m))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::orelse_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| command_grind_cnstr_max_insts_parenthesizer(m))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::orelse_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| command_grind_cnstr_guard_parenthesizer(m))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::orelse_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| command_grind_cnstr_check_parenthesizer(m))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::orelse_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| command_grind_cnstr_not_def_eq_parenthesizer(m))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| command_grind_cnstr_def_eq_parenthesizer(m)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_pp::parenthesizer::orelse_parenthesizer_with(
+        m,
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            command_grind_cnstr_is_value_parenthesizer(m)
+        },
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            slean_pp::parenthesizer::orelse_parenthesizer_with(
+                m,
+                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                    command_grind_cnstr_is_strict_value_parenthesizer(m)
+                },
+                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                    slean_pp::parenthesizer::orelse_parenthesizer_with(
+                        m,
+                        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                            command_grind_cnstr_not_value_parenthesizer(m)
+                        },
+                        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                            slean_pp::parenthesizer::orelse_parenthesizer_with(
+                                m,
+                                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                                    command_grind_cnstr_not_strict_value_parenthesizer(m)
+                                },
+                                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                                    slean_pp::parenthesizer::orelse_parenthesizer_with(
+                                        m,
+                                        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                                            command_grind_cnstr_is_ground_parenthesizer(m)
+                                        },
+                                        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                                            slean_pp::parenthesizer::orelse_parenthesizer_with(m, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_grind_cnstr_size_lt_parenthesizer(m) }, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { slean_pp::parenthesizer::orelse_parenthesizer_with(m, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_grind_cnstr_depth_lt_parenthesizer(m) }, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { slean_pp::parenthesizer::orelse_parenthesizer_with(m, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_grind_cnstr_gen_lt_parenthesizer(m) }, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { slean_pp::parenthesizer::orelse_parenthesizer_with(m, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_grind_cnstr_max_insts_parenthesizer(m) }, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { slean_pp::parenthesizer::orelse_parenthesizer_with(m, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_grind_cnstr_guard_parenthesizer(m) }, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { slean_pp::parenthesizer::orelse_parenthesizer_with(m, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_grind_cnstr_check_parenthesizer(m) }, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { slean_pp::parenthesizer::orelse_parenthesizer_with(m, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_grind_cnstr_not_def_eq_parenthesizer(m) }, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_grind_cnstr_def_eq_parenthesizer(m) }) }) }) }) }) }) })
+                                        },
+                                    )
+                                },
+                            )
+                        },
+                    )
+                },
+            )
+        },
+    )
 }
 
 /// `Lean.Parser.Command.GrindCnstr.genLt.parenthesizer`
@@ -102,7 +185,12 @@ pub fn command_grind_pattern_cnstr_parenthesizer(
 pub fn command_grind_cnstr_gen_lt_parenthesizer(
     m: &mut ParenthesizerM<'_>,
 ) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "genLt"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, LString::new("genLt"), name(&["Lean", "Parser", "Command", "GrindCnstr", "genLt"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "genLt"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, LString::new("gen"), false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(" < ")).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::num_lit_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(
+        m,
+        &PP_N3.get().clone(),
+        PP_C21.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.depthLt.formatter`
@@ -112,7 +200,12 @@ pub fn command_grind_cnstr_gen_lt_parenthesizer(
     lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:20"
 )]
 pub fn command_grind_cnstr_depth_lt_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_formatter_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "depthLt"]), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::with_antiquot_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_formatter(m, LString::new("depthLt"), name(&["Lean", "Parser", "Command", "GrindCnstr", "depthLt"]), true, false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::leading_node_formatter_entry(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "depthLt"]), &Nat::small(1024), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(m, LString::new("depth "), false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::ident_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new(" < ")).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::num_lit_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::optional_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_formatter_entry(
+        m,
+        &PP_N4.get().clone(),
+        PP_C26.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.maxInsts.parenthesizer`
@@ -124,12 +217,65 @@ pub fn command_grind_cnstr_depth_lt_formatter(m: &mut FormatterM<'_>) -> Result<
 pub fn command_grind_cnstr_max_insts_parenthesizer(
     m: &mut ParenthesizerM<'_>,
 ) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "maxInsts"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, LString::new("maxInsts"), name(&["Lean", "Parser", "Command", "GrindCnstr", "maxInsts"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "maxInsts"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, LString::new("max_insts"), false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(" < ")).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::num_lit_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(
+        m,
+        &PP_N5.get().clone(),
+        PP_C30.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.grindPatternCnstr.formatter`
 pub fn command_grind_pattern_cnstr_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    slean_pp::entries::orelse_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| command_grind_cnstr_is_value_formatter(m))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::orelse_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| command_grind_cnstr_is_strict_value_formatter(m))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::orelse_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| command_grind_cnstr_not_value_formatter(m))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::orelse_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| command_grind_cnstr_not_strict_value_formatter(m))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::orelse_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| command_grind_cnstr_is_ground_formatter(m))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::orelse_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| command_grind_cnstr_size_lt_formatter(m))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::orelse_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| command_grind_cnstr_depth_lt_formatter(m))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::orelse_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| command_grind_cnstr_gen_lt_formatter(m))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::orelse_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| command_grind_cnstr_max_insts_formatter(m))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::orelse_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| command_grind_cnstr_guard_formatter(m))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::orelse_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| command_grind_cnstr_check_formatter(m))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::orelse_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| command_grind_cnstr_not_def_eq_formatter(m))), fclo(Box::new(move |m: &mut FormatterM<'_>| command_grind_cnstr_def_eq_formatter(m)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_pp::formatter::orelse_formatter_with(
+        m,
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            command_grind_cnstr_is_value_formatter(m)
+        },
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            slean_pp::formatter::orelse_formatter_with(
+                m,
+                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                    command_grind_cnstr_is_strict_value_formatter(m)
+                },
+                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                    slean_pp::formatter::orelse_formatter_with(
+                        m,
+                        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                            command_grind_cnstr_not_value_formatter(m)
+                        },
+                        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                            slean_pp::formatter::orelse_formatter_with(
+                                m,
+                                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                                    command_grind_cnstr_not_strict_value_formatter(m)
+                                },
+                                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                                    slean_pp::formatter::orelse_formatter_with(
+                                        m,
+                                        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                                            command_grind_cnstr_is_ground_formatter(m)
+                                        },
+                                        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                                            slean_pp::formatter::orelse_formatter_with(
+                                                m,
+                                                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                                                    command_grind_cnstr_size_lt_formatter(m)
+                                                },
+                                                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                                                    slean_pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_grind_cnstr_depth_lt_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { slean_pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_grind_cnstr_gen_lt_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { slean_pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_grind_cnstr_max_insts_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { slean_pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_grind_cnstr_guard_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { slean_pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_grind_cnstr_check_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { slean_pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_grind_cnstr_not_def_eq_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_grind_cnstr_def_eq_formatter(m) }) }) }) }) }) })
+                                                },
+                                            )
+                                        },
+                                    )
+                                },
+                            )
+                        },
+                    )
+                },
+            )
+        },
+    )
 }
 
 /// `Lean.Parser.Command.GrindCnstr.isValue.parenthesizer`
@@ -141,7 +287,12 @@ pub fn command_grind_pattern_cnstr_formatter(m: &mut FormatterM<'_>) -> Result<(
 pub fn command_grind_cnstr_is_value_parenthesizer(
     m: &mut ParenthesizerM<'_>,
 ) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "isValue"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, LString::new("isValue"), name(&["Lean", "Parser", "Command", "GrindCnstr", "isValue"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "isValue"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, LString::new("is_value "), false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(
+        m,
+        &PP_N6.get().clone(),
+        PP_C34.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.check.parenthesizer`
@@ -153,7 +304,12 @@ pub fn command_grind_cnstr_is_value_parenthesizer(
 pub fn command_grind_cnstr_check_parenthesizer(
     m: &mut ParenthesizerM<'_>,
 ) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "check"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, LString::new("check"), name(&["Lean", "Parser", "Command", "GrindCnstr", "check"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "check"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, LString::new("check "), false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::check_col_ge_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(
+        m,
+        &PP_N7.get().clone(),
+        PP_C38.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.isGround.formatter`
@@ -165,68 +321,8 @@ pub fn command_grind_cnstr_check_parenthesizer(
 pub fn command_grind_cnstr_is_ground_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     slean_grammar::gen_pp::extra::with_cache_formatter_entry(
         m,
-        &name(&["Lean", "Parser", "Command", "GrindCnstr", "isGround"]),
-        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-            slean_pp::entries::with_antiquot_formatter(
-                m,
-                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
-                        m,
-                        LString::new("isGround"),
-                        name(&["Lean", "Parser", "Command", "GrindCnstr", "isGround"]),
-                        true,
-                        false,
-                    )
-                    .map(drop)
-                })),
-                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
-                        m,
-                        name(&["Lean", "Parser", "Command", "GrindCnstr", "isGround"]),
-                        &Nat::small(1024),
-                        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                            slean_pp::entries::andthen_formatter(
-                                m,
-                                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                    slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(
-                                        m,
-                                        LString::new("is_ground "),
-                                        false,
-                                    )
-                                    .map(drop)
-                                })),
-                                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                    slean_pp::entries::andthen_formatter(
-                                        m,
-                                        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                            slean_grammar::gen_pp::extra::ident_formatter(m)
-                                                .map(drop)
-                                        })),
-                                        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                            slean_grammar::gen_pp::extra::optional_formatter(
-                                                m,
-                                                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                                    slean_grammar::gen_pp::extra::symbol_formatter(
-                                                        m,
-                                                        LString::new(";"),
-                                                    )
-                                                    .map(drop)
-                                                })),
-                                            )
-                                            .map(drop)
-                                        })),
-                                    )
-                                    .map(drop)
-                                })),
-                            )
-                            .map(drop)
-                        })),
-                    )
-                    .map(drop)
-                })),
-            )
-            .map(drop)
-        })),
+        &PP_N8.get().clone(),
+        PP_C42.get().clone(),
     )
     .map(drop)
 }
@@ -242,68 +338,8 @@ pub fn command_grind_cnstr_not_strict_value_formatter(
 ) -> Result<(), Exception> {
     slean_grammar::gen_pp::extra::with_cache_formatter_entry(
         m,
-        &name(&["Lean", "Parser", "Command", "GrindCnstr", "notStrictValue"]),
-        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-            slean_pp::entries::with_antiquot_formatter(
-                m,
-                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
-                        m,
-                        LString::new("notStrictValue"),
-                        name(&["Lean", "Parser", "Command", "GrindCnstr", "notStrictValue"]),
-                        true,
-                        false,
-                    )
-                    .map(drop)
-                })),
-                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
-                        m,
-                        name(&["Lean", "Parser", "Command", "GrindCnstr", "notStrictValue"]),
-                        &Nat::small(1024),
-                        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                            slean_pp::entries::andthen_formatter(
-                                m,
-                                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                    slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(
-                                        m,
-                                        LString::new("not_strict_value "),
-                                        false,
-                                    )
-                                    .map(drop)
-                                })),
-                                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                    slean_pp::entries::andthen_formatter(
-                                        m,
-                                        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                            slean_grammar::gen_pp::extra::ident_formatter(m)
-                                                .map(drop)
-                                        })),
-                                        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                            slean_grammar::gen_pp::extra::optional_formatter(
-                                                m,
-                                                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                                    slean_grammar::gen_pp::extra::symbol_formatter(
-                                                        m,
-                                                        LString::new(";"),
-                                                    )
-                                                    .map(drop)
-                                                })),
-                                            )
-                                            .map(drop)
-                                        })),
-                                    )
-                                    .map(drop)
-                                })),
-                            )
-                            .map(drop)
-                        })),
-                    )
-                    .map(drop)
-                })),
-            )
-            .map(drop)
-        })),
+        &PP_N9.get().clone(),
+        PP_C46.get().clone(),
     )
     .map(drop)
 }
@@ -315,7 +351,12 @@ pub fn command_grind_cnstr_not_strict_value_formatter(
     lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:41"
 )]
 pub fn command_grind_pattern_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &name(&["Lean", "Parser", "Command", "grindPattern"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, LString::new("grindPattern"), name(&["Lean", "Parser", "Command", "grindPattern"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Command", "grindPattern"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::term::term_attr_kind_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new("grind_pattern ")).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new("[")).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new("]")).map(drop)))).map(drop)))).map(drop)))).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::term::darrow_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::sep_by1_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop))), LString::new(", "), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(", ")).map(drop))), false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| command_grind_pattern_cnstrs_parenthesizer(m)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(
+        m,
+        &PP_N0.get().clone(),
+        PP_C54.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.isValue.formatter`
@@ -327,68 +368,8 @@ pub fn command_grind_pattern_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result
 pub fn command_grind_cnstr_is_value_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     slean_grammar::gen_pp::extra::with_cache_formatter_entry(
         m,
-        &name(&["Lean", "Parser", "Command", "GrindCnstr", "isValue"]),
-        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-            slean_pp::entries::with_antiquot_formatter(
-                m,
-                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
-                        m,
-                        LString::new("isValue"),
-                        name(&["Lean", "Parser", "Command", "GrindCnstr", "isValue"]),
-                        true,
-                        false,
-                    )
-                    .map(drop)
-                })),
-                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
-                        m,
-                        name(&["Lean", "Parser", "Command", "GrindCnstr", "isValue"]),
-                        &Nat::small(1024),
-                        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                            slean_pp::entries::andthen_formatter(
-                                m,
-                                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                    slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(
-                                        m,
-                                        LString::new("is_value "),
-                                        false,
-                                    )
-                                    .map(drop)
-                                })),
-                                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                    slean_pp::entries::andthen_formatter(
-                                        m,
-                                        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                            slean_grammar::gen_pp::extra::ident_formatter(m)
-                                                .map(drop)
-                                        })),
-                                        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                            slean_grammar::gen_pp::extra::optional_formatter(
-                                                m,
-                                                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                                    slean_grammar::gen_pp::extra::symbol_formatter(
-                                                        m,
-                                                        LString::new(";"),
-                                                    )
-                                                    .map(drop)
-                                                })),
-                                            )
-                                            .map(drop)
-                                        })),
-                                    )
-                                    .map(drop)
-                                })),
-                            )
-                            .map(drop)
-                        })),
-                    )
-                    .map(drop)
-                })),
-            )
-            .map(drop)
-        })),
+        &PP_N6.get().clone(),
+        PP_C58.get().clone(),
     )
     .map(drop)
 }
@@ -400,7 +381,12 @@ pub fn command_grind_cnstr_is_value_formatter(m: &mut FormatterM<'_>) -> Result<
     lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:24"
 )]
 pub fn command_grind_cnstr_check_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_formatter_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "check"]), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::with_antiquot_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_formatter(m, LString::new("check"), name(&["Lean", "Parser", "Command", "GrindCnstr", "check"]), true, false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::leading_node_formatter_entry(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "check"]), &Nat::small(1024), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(m, LString::new("check "), false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::check_col_ge_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::optional_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_formatter_entry(
+        m,
+        &PP_N7.get().clone(),
+        PP_C62.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.isGround.parenthesizer`
@@ -412,7 +398,12 @@ pub fn command_grind_cnstr_check_formatter(m: &mut FormatterM<'_>) -> Result<(),
 pub fn command_grind_cnstr_is_ground_parenthesizer(
     m: &mut ParenthesizerM<'_>,
 ) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "isGround"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, LString::new("isGround"), name(&["Lean", "Parser", "Command", "GrindCnstr", "isGround"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "isGround"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, LString::new("is_ground "), false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(
+        m,
+        &PP_N8.get().clone(),
+        PP_C66.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.isStrictValue.formatter`
@@ -426,68 +417,8 @@ pub fn command_grind_cnstr_is_strict_value_formatter(
 ) -> Result<(), Exception> {
     slean_grammar::gen_pp::extra::with_cache_formatter_entry(
         m,
-        &name(&["Lean", "Parser", "Command", "GrindCnstr", "isStrictValue"]),
-        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-            slean_pp::entries::with_antiquot_formatter(
-                m,
-                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
-                        m,
-                        LString::new("isStrictValue"),
-                        name(&["Lean", "Parser", "Command", "GrindCnstr", "isStrictValue"]),
-                        true,
-                        false,
-                    )
-                    .map(drop)
-                })),
-                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
-                        m,
-                        name(&["Lean", "Parser", "Command", "GrindCnstr", "isStrictValue"]),
-                        &Nat::small(1024),
-                        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                            slean_pp::entries::andthen_formatter(
-                                m,
-                                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                    slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(
-                                        m,
-                                        LString::new("is_strict_value "),
-                                        false,
-                                    )
-                                    .map(drop)
-                                })),
-                                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                    slean_pp::entries::andthen_formatter(
-                                        m,
-                                        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                            slean_grammar::gen_pp::extra::ident_formatter(m)
-                                                .map(drop)
-                                        })),
-                                        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                            slean_grammar::gen_pp::extra::optional_formatter(
-                                                m,
-                                                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                                    slean_grammar::gen_pp::extra::symbol_formatter(
-                                                        m,
-                                                        LString::new(";"),
-                                                    )
-                                                    .map(drop)
-                                                })),
-                                            )
-                                            .map(drop)
-                                        })),
-                                    )
-                                    .map(drop)
-                                })),
-                            )
-                            .map(drop)
-                        })),
-                    )
-                    .map(drop)
-                })),
-            )
-            .map(drop)
-        })),
+        &PP_N10.get().clone(),
+        PP_C70.get().clone(),
     )
     .map(drop)
 }
@@ -499,7 +430,12 @@ pub fn command_grind_cnstr_is_strict_value_formatter(
     lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:143"
 )]
 pub fn command_init_grind_norm_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &name(&["Lean", "Parser", "Command", "initGrindNorm"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, LString::new("initGrindNorm"), name(&["Lean", "Parser", "Command", "initGrindNorm"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Command", "initGrindNorm"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new("init_grind_norm ")).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::many_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop)))).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new("| ")).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::many_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(
+        m,
+        &PP_N11.get().clone(),
+        PP_C75.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.notDefEq.formatter`
@@ -509,7 +445,12 @@ pub fn command_init_grind_norm_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resu
     lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:25"
 )]
 pub fn command_grind_cnstr_not_def_eq_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_formatter_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "notDefEq"]), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::with_antiquot_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_formatter(m, LString::new("notDefEq"), name(&["Lean", "Parser", "Command", "GrindCnstr", "notDefEq"]), true, false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::leading_node_formatter_entry(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "notDefEq"]), &Nat::small(1024), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::atomic_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::ident_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new(" =/= ")).map(drop)))).map(drop)))).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::check_col_ge_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::optional_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_formatter_entry(
+        m,
+        &PP_N12.get().clone(),
+        PP_C80.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.isStrictValue.parenthesizer`
@@ -521,7 +462,12 @@ pub fn command_grind_cnstr_not_def_eq_formatter(m: &mut FormatterM<'_>) -> Resul
 pub fn command_grind_cnstr_is_strict_value_parenthesizer(
     m: &mut ParenthesizerM<'_>,
 ) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "isStrictValue"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, LString::new("isStrictValue"), name(&["Lean", "Parser", "Command", "GrindCnstr", "isStrictValue"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "isStrictValue"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, LString::new("is_strict_value "), false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(
+        m,
+        &PP_N10.get().clone(),
+        PP_C84.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.initGrindNorm.formatter`
@@ -531,7 +477,12 @@ pub fn command_grind_cnstr_is_strict_value_parenthesizer(
     lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:143"
 )]
 pub fn command_init_grind_norm_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_formatter_entry(m, &name(&["Lean", "Parser", "Command", "initGrindNorm"]), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::with_antiquot_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_formatter(m, LString::new("initGrindNorm"), name(&["Lean", "Parser", "Command", "initGrindNorm"]), true, false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::leading_node_formatter_entry(m, name(&["Lean", "Parser", "Command", "initGrindNorm"]), &Nat::small(1024), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new("init_grind_norm ")).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::many_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::ident_formatter(m).map(drop)))).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new("| ")).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::many_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::ident_formatter(m).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_formatter_entry(
+        m,
+        &PP_N11.get().clone(),
+        PP_C89.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.guard.formatter`
@@ -541,7 +492,12 @@ pub fn command_init_grind_norm_formatter(m: &mut FormatterM<'_>) -> Result<(), E
     lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:23"
 )]
 pub fn command_grind_cnstr_guard_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_formatter_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "guard"]), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::with_antiquot_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_formatter(m, LString::new("guard"), name(&["Lean", "Parser", "Command", "GrindCnstr", "guard"]), true, false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::leading_node_formatter_entry(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "guard"]), &Nat::small(1024), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(m, LString::new("guard "), false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::check_col_ge_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::optional_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_formatter_entry(
+        m,
+        &PP_N13.get().clone(),
+        PP_C93.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.grindPatternCnstrs.parenthesizer`
@@ -553,7 +509,12 @@ pub fn command_grind_cnstr_guard_formatter(m: &mut FormatterM<'_>) -> Result<(),
 pub fn command_grind_pattern_cnstrs_parenthesizer(
     m: &mut ParenthesizerM<'_>,
 ) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &name(&["Lean", "Parser", "Command", "grindPatternCnstrs"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, LString::new("grindPatternCnstrs"), name(&["Lean", "Parser", "Command", "grindPatternCnstrs"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Command", "grindPatternCnstrs"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new("where ")).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::many1_indent_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::pp_line_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| command_grind_pattern_cnstr_parenthesizer(m)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(
+        m,
+        &PP_N1.get().clone(),
+        PP_C98.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.notValue.formatter`
@@ -565,68 +526,8 @@ pub fn command_grind_pattern_cnstrs_parenthesizer(
 pub fn command_grind_cnstr_not_value_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     slean_grammar::gen_pp::extra::with_cache_formatter_entry(
         m,
-        &name(&["Lean", "Parser", "Command", "GrindCnstr", "notValue"]),
-        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-            slean_pp::entries::with_antiquot_formatter(
-                m,
-                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
-                        m,
-                        LString::new("notValue"),
-                        name(&["Lean", "Parser", "Command", "GrindCnstr", "notValue"]),
-                        true,
-                        false,
-                    )
-                    .map(drop)
-                })),
-                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
-                        m,
-                        name(&["Lean", "Parser", "Command", "GrindCnstr", "notValue"]),
-                        &Nat::small(1024),
-                        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                            slean_pp::entries::andthen_formatter(
-                                m,
-                                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                    slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(
-                                        m,
-                                        LString::new("not_value "),
-                                        false,
-                                    )
-                                    .map(drop)
-                                })),
-                                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                    slean_pp::entries::andthen_formatter(
-                                        m,
-                                        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                            slean_grammar::gen_pp::extra::ident_formatter(m)
-                                                .map(drop)
-                                        })),
-                                        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                            slean_grammar::gen_pp::extra::optional_formatter(
-                                                m,
-                                                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                                                    slean_grammar::gen_pp::extra::symbol_formatter(
-                                                        m,
-                                                        LString::new(";"),
-                                                    )
-                                                    .map(drop)
-                                                })),
-                                            )
-                                            .map(drop)
-                                        })),
-                                    )
-                                    .map(drop)
-                                })),
-                            )
-                            .map(drop)
-                        })),
-                    )
-                    .map(drop)
-                })),
-            )
-            .map(drop)
-        })),
+        &PP_N2.get().clone(),
+        PP_C102.get().clone(),
     )
     .map(drop)
 }
@@ -640,7 +541,12 @@ pub fn command_grind_cnstr_not_value_formatter(m: &mut FormatterM<'_>) -> Result
 pub fn command_grind_cnstr_not_strict_value_parenthesizer(
     m: &mut ParenthesizerM<'_>,
 ) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "notStrictValue"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, LString::new("notStrictValue"), name(&["Lean", "Parser", "Command", "GrindCnstr", "notStrictValue"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "notStrictValue"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, LString::new("not_strict_value "), false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(
+        m,
+        &PP_N9.get().clone(),
+        PP_C106.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.guard.parenthesizer`
@@ -652,7 +558,12 @@ pub fn command_grind_cnstr_not_strict_value_parenthesizer(
 pub fn command_grind_cnstr_guard_parenthesizer(
     m: &mut ParenthesizerM<'_>,
 ) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "guard"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, LString::new("guard"), name(&["Lean", "Parser", "Command", "GrindCnstr", "guard"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "guard"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, LString::new("guard "), false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::check_col_ge_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(
+        m,
+        &PP_N13.get().clone(),
+        PP_C110.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.sizeLt.formatter`
@@ -662,7 +573,12 @@ pub fn command_grind_cnstr_guard_parenthesizer(
     lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:19"
 )]
 pub fn command_grind_cnstr_size_lt_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_formatter_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "sizeLt"]), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::with_antiquot_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_formatter(m, LString::new("sizeLt"), name(&["Lean", "Parser", "Command", "GrindCnstr", "sizeLt"]), true, false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::leading_node_formatter_entry(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "sizeLt"]), &Nat::small(1024), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(m, LString::new("size "), false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::ident_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new(" < ")).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::num_lit_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::optional_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_formatter_entry(
+        m,
+        &PP_N14.get().clone(),
+        PP_C114.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.defEq.parenthesizer`
@@ -674,7 +590,12 @@ pub fn command_grind_cnstr_size_lt_formatter(m: &mut FormatterM<'_>) -> Result<(
 pub fn command_grind_cnstr_def_eq_parenthesizer(
     m: &mut ParenthesizerM<'_>,
 ) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "defEq"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, LString::new("defEq"), name(&["Lean", "Parser", "Command", "GrindCnstr", "defEq"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "defEq"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::atomic_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(" =?= ")).map(drop)))).map(drop)))).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::check_col_ge_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(
+        m,
+        &PP_N15.get().clone(),
+        PP_C119.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.maxInsts.formatter`
@@ -684,7 +605,12 @@ pub fn command_grind_cnstr_def_eq_parenthesizer(
     lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:22"
 )]
 pub fn command_grind_cnstr_max_insts_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_formatter_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "maxInsts"]), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::with_antiquot_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_formatter(m, LString::new("maxInsts"), name(&["Lean", "Parser", "Command", "GrindCnstr", "maxInsts"]), true, false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::leading_node_formatter_entry(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "maxInsts"]), &Nat::small(1024), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(m, LString::new("max_insts"), false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new(" < ")).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::num_lit_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::optional_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_formatter_entry(
+        m,
+        &PP_N5.get().clone(),
+        PP_C123.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.depthLt.parenthesizer`
@@ -696,7 +622,12 @@ pub fn command_grind_cnstr_max_insts_formatter(m: &mut FormatterM<'_>) -> Result
 pub fn command_grind_cnstr_depth_lt_parenthesizer(
     m: &mut ParenthesizerM<'_>,
 ) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "depthLt"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, LString::new("depthLt"), name(&["Lean", "Parser", "Command", "GrindCnstr", "depthLt"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "depthLt"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, LString::new("depth "), false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(" < ")).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::num_lit_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(
+        m,
+        &PP_N4.get().clone(),
+        PP_C127.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.genLt.formatter`
@@ -706,7 +637,12 @@ pub fn command_grind_cnstr_depth_lt_parenthesizer(
     lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:21"
 )]
 pub fn command_grind_cnstr_gen_lt_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_formatter_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "genLt"]), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::with_antiquot_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_formatter(m, LString::new("genLt"), name(&["Lean", "Parser", "Command", "GrindCnstr", "genLt"]), true, false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::leading_node_formatter_entry(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "genLt"]), &Nat::small(1024), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(m, LString::new("gen"), false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new(" < ")).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::num_lit_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::optional_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_formatter_entry(
+        m,
+        &PP_N3.get().clone(),
+        PP_C131.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.notDefEq.parenthesizer`
@@ -718,7 +654,12 @@ pub fn command_grind_cnstr_gen_lt_formatter(m: &mut FormatterM<'_>) -> Result<()
 pub fn command_grind_cnstr_not_def_eq_parenthesizer(
     m: &mut ParenthesizerM<'_>,
 ) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "notDefEq"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, LString::new("notDefEq"), name(&["Lean", "Parser", "Command", "GrindCnstr", "notDefEq"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "notDefEq"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::atomic_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(" =/= ")).map(drop)))).map(drop)))).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::check_col_ge_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(
+        m,
+        &PP_N12.get().clone(),
+        PP_C136.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.defEq.formatter`
@@ -728,7 +669,12 @@ pub fn command_grind_cnstr_not_def_eq_parenthesizer(
     lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:26"
 )]
 pub fn command_grind_cnstr_def_eq_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_formatter_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "defEq"]), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::with_antiquot_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_formatter(m, LString::new("defEq"), name(&["Lean", "Parser", "Command", "GrindCnstr", "defEq"]), true, false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::leading_node_formatter_entry(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "defEq"]), &Nat::small(1024), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::atomic_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::ident_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new(" =?= ")).map(drop)))).map(drop)))).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::check_col_ge_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_pp::entries::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::optional_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| slean_grammar::gen_pp::extra::symbol_formatter(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_formatter_entry(
+        m,
+        &PP_N15.get().clone(),
+        PP_C141.get().clone(),
+    )
+    .map(drop)
 }
 
 /// `Lean.Parser.Command.GrindCnstr.sizeLt.parenthesizer`
@@ -740,5 +686,2147 @@ pub fn command_grind_cnstr_def_eq_formatter(m: &mut FormatterM<'_>) -> Result<()
 pub fn command_grind_cnstr_size_lt_parenthesizer(
     m: &mut ParenthesizerM<'_>,
 ) -> Result<(), Exception> {
-    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &name(&["Lean", "Parser", "Command", "GrindCnstr", "sizeLt"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, LString::new("sizeLt"), name(&["Lean", "Parser", "Command", "GrindCnstr", "sizeLt"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Command", "GrindCnstr", "sizeLt"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, LString::new("size "), false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(" < ")).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::paren_entries::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::num_lit_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| slean_grammar::gen_pp::extra::symbol_parenthesizer(m, LString::new(";")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
+    slean_grammar::gen_pp::extra::with_cache_parenthesizer_entry(
+        m,
+        &PP_N14.get().clone(),
+        PP_C145.get().clone(),
+    )
+    .map(drop)
 }
+
+fn pp_c0(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
+        m,
+        PP_S0.get().clone(),
+        PP_N0.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C0: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c0);
+
+fn pp_c1(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    command_grind_pattern_cnstrs_formatter(m)
+}
+
+static PP_C1: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c1);
+
+fn pp_c2(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)
+}
+
+static PP_C2: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c2);
+
+fn pp_c3(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::symbol_formatter(m, PP_S1.get().clone()).map(drop)
+}
+
+static PP_C3: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c3);
+
+fn pp_c4(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            slean_grammar::gen_pp::extra::symbol_formatter(m, PP_S2.get().clone()).map(drop)?;
+            slean_grammar::gen_pp::extra::ident_formatter(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::symbol_formatter(m, PP_S3.get().clone()).map(drop)
+    }
+}
+
+static PP_C4: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c4);
+
+fn pp_c5(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    {
+                        {
+                            slean_grammar::gen_pp::extra::optional_formatter(
+                                m,
+                                PP_C1.get().clone(),
+                            )
+                            .map(drop)?;
+                            slean_grammar::gen_pp::extra::sep_by1_formatter(
+                                m,
+                                PP_C2.get().clone(),
+                                PP_S1.get().clone(),
+                                PP_C3.get().clone(),
+                                false,
+                            )
+                            .map(drop)
+                        }?;
+                        slean_grammar::gen_pp::term::darrow_formatter(m).map(drop)
+                    }?;
+                    slean_grammar::gen_pp::extra::ident_formatter(m).map(drop)
+                }?;
+                slean_grammar::gen_pp::extra::optional_formatter(m, PP_C4.get().clone()).map(drop)
+            }?;
+            slean_grammar::gen_pp::extra::symbol_formatter(m, PP_S4.get().clone()).map(drop)
+        }?;
+        slean_grammar::gen_pp::term::term_attr_kind_formatter(m).map(drop)
+    }
+}
+
+static PP_C5: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c5);
+
+fn pp_c6(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
+        m,
+        PP_N0.get().clone(),
+        &Nat::small(1024),
+        PP_C5.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C6: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c6);
+
+fn pp_c7(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::entries::with_antiquot_formatter(m, PP_C0.get().clone(), PP_C6.get().clone())
+        .map(drop)
+}
+
+static PP_C7: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c7);
+
+fn pp_c8(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
+        m,
+        PP_S5.get().clone(),
+        PP_N1.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C8: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c8);
+
+fn pp_c9(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        command_grind_pattern_cnstr_formatter(m)?;
+        slean_grammar::gen_pp::extra::lean_pp_line_formatter(m).map(drop)
+    }
+}
+
+static PP_C9: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c9);
+
+fn pp_c10(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        slean_grammar::gen_pp::extra::many1_indent_formatter(m, PP_C9.get().clone()).map(drop)?;
+        slean_grammar::gen_pp::extra::symbol_formatter(m, PP_S6.get().clone()).map(drop)
+    }
+}
+
+static PP_C10: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c10);
+
+fn pp_c11(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
+        m,
+        PP_N1.get().clone(),
+        &Nat::small(1024),
+        PP_C10.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C11: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c11);
+
+fn pp_c12(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::entries::with_antiquot_formatter(m, PP_C8.get().clone(), PP_C11.get().clone())
+        .map(drop)
+}
+
+static PP_C12: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c12);
+
+fn pp_c13(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S7.get().clone(),
+        PP_N2.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C13: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c13);
+
+fn pp_c14(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S8.get().clone()).map(drop)
+}
+
+static PP_C14: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c14);
+
+fn pp_c15(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            slean_grammar::gen_pp::extra::optional_parenthesizer(m, PP_C14.get().clone())
+                .map(drop)?;
+            slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(
+            m,
+            PP_S9.get().clone(),
+            false,
+        )
+        .map(drop)
+    }
+}
+
+static PP_C15: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c15);
+
+fn pp_c16(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::leading_node_parenthesizer(
+        m,
+        PP_N2.get().clone(),
+        Nat::small(1024),
+        PP_C15.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C16: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c16);
+
+fn pp_c17(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::with_antiquot_parenthesizer(
+        m,
+        PP_C13.get().clone(),
+        PP_C16.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C17: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c17);
+
+fn pp_c18(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S10.get().clone(),
+        PP_N3.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C18: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c18);
+
+fn pp_c19(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                slean_grammar::gen_pp::extra::optional_parenthesizer(m, PP_C14.get().clone())
+                    .map(drop)?;
+                slean_grammar::gen_pp::extra::num_lit_parenthesizer(m).map(drop)
+            }?;
+            slean_grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S11.get().clone()).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(
+            m,
+            PP_S12.get().clone(),
+            false,
+        )
+        .map(drop)
+    }
+}
+
+static PP_C19: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c19);
+
+fn pp_c20(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::leading_node_parenthesizer(
+        m,
+        PP_N3.get().clone(),
+        Nat::small(1024),
+        PP_C19.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C20: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c20);
+
+fn pp_c21(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::with_antiquot_parenthesizer(
+        m,
+        PP_C18.get().clone(),
+        PP_C20.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C21: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c21);
+
+fn pp_c22(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
+        m,
+        PP_S13.get().clone(),
+        PP_N4.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C22: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c22);
+
+fn pp_c23(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::symbol_formatter(m, PP_S8.get().clone()).map(drop)
+}
+
+static PP_C23: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c23);
+
+fn pp_c24(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    slean_grammar::gen_pp::extra::optional_formatter(m, PP_C23.get().clone())
+                        .map(drop)?;
+                    slean_grammar::gen_pp::extra::num_lit_formatter(m).map(drop)
+                }?;
+                slean_grammar::gen_pp::extra::symbol_formatter(m, PP_S11.get().clone()).map(drop)
+            }?;
+            slean_grammar::gen_pp::extra::ident_formatter(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S14.get().clone(), false)
+            .map(drop)
+    }
+}
+
+static PP_C24: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c24);
+
+fn pp_c25(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
+        m,
+        PP_N4.get().clone(),
+        &Nat::small(1024),
+        PP_C24.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C25: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c25);
+
+fn pp_c26(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::entries::with_antiquot_formatter(m, PP_C22.get().clone(), PP_C25.get().clone())
+        .map(drop)
+}
+
+static PP_C26: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c26);
+
+fn pp_c27(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S15.get().clone(),
+        PP_N5.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C27: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c27);
+
+fn pp_c28(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                slean_grammar::gen_pp::extra::optional_parenthesizer(m, PP_C14.get().clone())
+                    .map(drop)?;
+                slean_grammar::gen_pp::extra::num_lit_parenthesizer(m).map(drop)
+            }?;
+            slean_grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S11.get().clone()).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(
+            m,
+            PP_S16.get().clone(),
+            false,
+        )
+        .map(drop)
+    }
+}
+
+static PP_C28: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c28);
+
+fn pp_c29(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::leading_node_parenthesizer(
+        m,
+        PP_N5.get().clone(),
+        Nat::small(1024),
+        PP_C28.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C29: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c29);
+
+fn pp_c30(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::with_antiquot_parenthesizer(
+        m,
+        PP_C27.get().clone(),
+        PP_C29.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C30: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c30);
+
+fn pp_c31(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S17.get().clone(),
+        PP_N6.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C31: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c31);
+
+fn pp_c32(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            slean_grammar::gen_pp::extra::optional_parenthesizer(m, PP_C14.get().clone())
+                .map(drop)?;
+            slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(
+            m,
+            PP_S18.get().clone(),
+            false,
+        )
+        .map(drop)
+    }
+}
+
+static PP_C32: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c32);
+
+fn pp_c33(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::leading_node_parenthesizer(
+        m,
+        PP_N6.get().clone(),
+        Nat::small(1024),
+        PP_C32.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C33: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c33);
+
+fn pp_c34(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::with_antiquot_parenthesizer(
+        m,
+        PP_C31.get().clone(),
+        PP_C33.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C34: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c34);
+
+fn pp_c35(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S19.get().clone(),
+        PP_N7.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C35: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c35);
+
+fn pp_c36(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                slean_grammar::gen_pp::extra::optional_parenthesizer(m, PP_C14.get().clone())
+                    .map(drop)?;
+                slean_grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)
+            }?;
+            slean_pp::paren_entries::check_col_ge_parenthesizer(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(
+            m,
+            PP_S20.get().clone(),
+            false,
+        )
+        .map(drop)
+    }
+}
+
+static PP_C36: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c36);
+
+fn pp_c37(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::leading_node_parenthesizer(
+        m,
+        PP_N7.get().clone(),
+        Nat::small(1024),
+        PP_C36.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C37: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c37);
+
+fn pp_c38(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::with_antiquot_parenthesizer(
+        m,
+        PP_C35.get().clone(),
+        PP_C37.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C38: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c38);
+
+fn pp_c39(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
+        m,
+        PP_S21.get().clone(),
+        PP_N8.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C39: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c39);
+
+fn pp_c40(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            slean_grammar::gen_pp::extra::optional_formatter(m, PP_C23.get().clone()).map(drop)?;
+            slean_grammar::gen_pp::extra::ident_formatter(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S22.get().clone(), false)
+            .map(drop)
+    }
+}
+
+static PP_C40: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c40);
+
+fn pp_c41(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
+        m,
+        PP_N8.get().clone(),
+        &Nat::small(1024),
+        PP_C40.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C41: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c41);
+
+fn pp_c42(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::entries::with_antiquot_formatter(m, PP_C39.get().clone(), PP_C41.get().clone())
+        .map(drop)
+}
+
+static PP_C42: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c42);
+
+fn pp_c43(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
+        m,
+        PP_S23.get().clone(),
+        PP_N9.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C43: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c43);
+
+fn pp_c44(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            slean_grammar::gen_pp::extra::optional_formatter(m, PP_C23.get().clone()).map(drop)?;
+            slean_grammar::gen_pp::extra::ident_formatter(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S24.get().clone(), false)
+            .map(drop)
+    }
+}
+
+static PP_C44: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c44);
+
+fn pp_c45(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
+        m,
+        PP_N9.get().clone(),
+        &Nat::small(1024),
+        PP_C44.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C45: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c45);
+
+fn pp_c46(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::entries::with_antiquot_formatter(m, PP_C43.get().clone(), PP_C45.get().clone())
+        .map(drop)
+}
+
+static PP_C46: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c46);
+
+fn pp_c47(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S0.get().clone(),
+        PP_N0.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C47: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c47);
+
+fn pp_c48(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    command_grind_pattern_cnstrs_parenthesizer(m)
+}
+
+static PP_C48: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c48);
+
+fn pp_c49(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)
+}
+
+static PP_C49: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c49);
+
+fn pp_c50(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S1.get().clone()).map(drop)
+}
+
+static PP_C50: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c50);
+
+fn pp_c51(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            slean_grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S2.get().clone()).map(drop)?;
+            slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S3.get().clone()).map(drop)
+    }
+}
+
+static PP_C51: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c51);
+
+fn pp_c52(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    {
+                        {
+                            slean_grammar::gen_pp::extra::optional_parenthesizer(
+                                m,
+                                PP_C48.get().clone(),
+                            )
+                            .map(drop)?;
+                            slean_grammar::gen_pp::extra::sep_by1_parenthesizer(
+                                m,
+                                PP_C49.get().clone(),
+                                PP_S1.get().clone(),
+                                PP_C50.get().clone(),
+                                false,
+                            )
+                            .map(drop)
+                        }?;
+                        slean_grammar::gen_pp::term::darrow_parenthesizer(m).map(drop)
+                    }?;
+                    slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop)
+                }?;
+                slean_grammar::gen_pp::extra::optional_parenthesizer(m, PP_C51.get().clone())
+                    .map(drop)
+            }?;
+            slean_grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S4.get().clone()).map(drop)
+        }?;
+        slean_grammar::gen_pp::term::term_attr_kind_parenthesizer(m).map(drop)
+    }
+}
+
+static PP_C52: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c52);
+
+fn pp_c53(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::leading_node_parenthesizer(
+        m,
+        PP_N0.get().clone(),
+        Nat::small(1024),
+        PP_C52.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C53: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c53);
+
+fn pp_c54(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::with_antiquot_parenthesizer(
+        m,
+        PP_C47.get().clone(),
+        PP_C53.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C54: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c54);
+
+fn pp_c55(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
+        m,
+        PP_S17.get().clone(),
+        PP_N6.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C55: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c55);
+
+fn pp_c56(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            slean_grammar::gen_pp::extra::optional_formatter(m, PP_C23.get().clone()).map(drop)?;
+            slean_grammar::gen_pp::extra::ident_formatter(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S18.get().clone(), false)
+            .map(drop)
+    }
+}
+
+static PP_C56: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c56);
+
+fn pp_c57(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
+        m,
+        PP_N6.get().clone(),
+        &Nat::small(1024),
+        PP_C56.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C57: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c57);
+
+fn pp_c58(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::entries::with_antiquot_formatter(m, PP_C55.get().clone(), PP_C57.get().clone())
+        .map(drop)
+}
+
+static PP_C58: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c58);
+
+fn pp_c59(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
+        m,
+        PP_S19.get().clone(),
+        PP_N7.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C59: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c59);
+
+fn pp_c60(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                slean_grammar::gen_pp::extra::optional_formatter(m, PP_C23.get().clone())
+                    .map(drop)?;
+                slean_grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0))
+                    .map(drop)
+            }?;
+            slean_pp::entries::check_col_ge_formatter(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S20.get().clone(), false)
+            .map(drop)
+    }
+}
+
+static PP_C60: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c60);
+
+fn pp_c61(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
+        m,
+        PP_N7.get().clone(),
+        &Nat::small(1024),
+        PP_C60.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C61: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c61);
+
+fn pp_c62(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::entries::with_antiquot_formatter(m, PP_C59.get().clone(), PP_C61.get().clone())
+        .map(drop)
+}
+
+static PP_C62: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c62);
+
+fn pp_c63(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S21.get().clone(),
+        PP_N8.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C63: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c63);
+
+fn pp_c64(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            slean_grammar::gen_pp::extra::optional_parenthesizer(m, PP_C14.get().clone())
+                .map(drop)?;
+            slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(
+            m,
+            PP_S22.get().clone(),
+            false,
+        )
+        .map(drop)
+    }
+}
+
+static PP_C64: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c64);
+
+fn pp_c65(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::leading_node_parenthesizer(
+        m,
+        PP_N8.get().clone(),
+        Nat::small(1024),
+        PP_C64.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C65: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c65);
+
+fn pp_c66(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::with_antiquot_parenthesizer(
+        m,
+        PP_C63.get().clone(),
+        PP_C65.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C66: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c66);
+
+fn pp_c67(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
+        m,
+        PP_S25.get().clone(),
+        PP_N10.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C67: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c67);
+
+fn pp_c68(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            slean_grammar::gen_pp::extra::optional_formatter(m, PP_C23.get().clone()).map(drop)?;
+            slean_grammar::gen_pp::extra::ident_formatter(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S26.get().clone(), false)
+            .map(drop)
+    }
+}
+
+static PP_C68: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c68);
+
+fn pp_c69(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
+        m,
+        PP_N10.get().clone(),
+        &Nat::small(1024),
+        PP_C68.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C69: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c69);
+
+fn pp_c70(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::entries::with_antiquot_formatter(m, PP_C67.get().clone(), PP_C69.get().clone())
+        .map(drop)
+}
+
+static PP_C70: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c70);
+
+fn pp_c71(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S27.get().clone(),
+        PP_N11.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C71: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c71);
+
+fn pp_c72(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop)
+}
+
+static PP_C72: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c72);
+
+fn pp_c73(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                slean_grammar::gen_pp::extra::many_parenthesizer(m, PP_C72.get().clone())
+                    .map(drop)?;
+                slean_grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S28.get().clone())
+                    .map(drop)
+            }?;
+            slean_grammar::gen_pp::extra::many_parenthesizer(m, PP_C72.get().clone()).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S29.get().clone()).map(drop)
+    }
+}
+
+static PP_C73: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c73);
+
+fn pp_c74(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::leading_node_parenthesizer(
+        m,
+        PP_N11.get().clone(),
+        Nat::small(1024),
+        PP_C73.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C74: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c74);
+
+fn pp_c75(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::with_antiquot_parenthesizer(
+        m,
+        PP_C71.get().clone(),
+        PP_C74.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C75: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c75);
+
+fn pp_c76(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
+        m,
+        PP_S30.get().clone(),
+        PP_N12.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C76: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c76);
+
+fn pp_c77(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        slean_grammar::gen_pp::extra::symbol_formatter(m, PP_S31.get().clone()).map(drop)?;
+        slean_grammar::gen_pp::extra::ident_formatter(m).map(drop)
+    }
+}
+
+static PP_C77: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c77);
+
+fn pp_c78(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                slean_grammar::gen_pp::extra::optional_formatter(m, PP_C23.get().clone())
+                    .map(drop)?;
+                slean_grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0))
+                    .map(drop)
+            }?;
+            slean_pp::entries::check_col_ge_formatter(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::atomic_formatter(m, PP_C77.get().clone()).map(drop)
+    }
+}
+
+static PP_C78: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c78);
+
+fn pp_c79(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
+        m,
+        PP_N12.get().clone(),
+        &Nat::small(1024),
+        PP_C78.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C79: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c79);
+
+fn pp_c80(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::entries::with_antiquot_formatter(m, PP_C76.get().clone(), PP_C79.get().clone())
+        .map(drop)
+}
+
+static PP_C80: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c80);
+
+fn pp_c81(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S25.get().clone(),
+        PP_N10.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C81: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c81);
+
+fn pp_c82(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            slean_grammar::gen_pp::extra::optional_parenthesizer(m, PP_C14.get().clone())
+                .map(drop)?;
+            slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(
+            m,
+            PP_S26.get().clone(),
+            false,
+        )
+        .map(drop)
+    }
+}
+
+static PP_C82: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c82);
+
+fn pp_c83(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::leading_node_parenthesizer(
+        m,
+        PP_N10.get().clone(),
+        Nat::small(1024),
+        PP_C82.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C83: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c83);
+
+fn pp_c84(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::with_antiquot_parenthesizer(
+        m,
+        PP_C81.get().clone(),
+        PP_C83.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C84: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c84);
+
+fn pp_c85(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
+        m,
+        PP_S27.get().clone(),
+        PP_N11.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C85: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c85);
+
+fn pp_c86(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::ident_formatter(m).map(drop)
+}
+
+static PP_C86: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c86);
+
+fn pp_c87(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                slean_grammar::gen_pp::extra::many_formatter(m, PP_C86.get().clone()).map(drop)?;
+                slean_grammar::gen_pp::extra::symbol_formatter(m, PP_S28.get().clone()).map(drop)
+            }?;
+            slean_grammar::gen_pp::extra::many_formatter(m, PP_C86.get().clone()).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::symbol_formatter(m, PP_S29.get().clone()).map(drop)
+    }
+}
+
+static PP_C87: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c87);
+
+fn pp_c88(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
+        m,
+        PP_N11.get().clone(),
+        &Nat::small(1024),
+        PP_C87.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C88: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c88);
+
+fn pp_c89(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::entries::with_antiquot_formatter(m, PP_C85.get().clone(), PP_C88.get().clone())
+        .map(drop)
+}
+
+static PP_C89: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c89);
+
+fn pp_c90(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
+        m,
+        PP_S32.get().clone(),
+        PP_N13.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C90: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c90);
+
+fn pp_c91(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                slean_grammar::gen_pp::extra::optional_formatter(m, PP_C23.get().clone())
+                    .map(drop)?;
+                slean_grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0))
+                    .map(drop)
+            }?;
+            slean_pp::entries::check_col_ge_formatter(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S33.get().clone(), false)
+            .map(drop)
+    }
+}
+
+static PP_C91: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c91);
+
+fn pp_c92(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
+        m,
+        PP_N13.get().clone(),
+        &Nat::small(1024),
+        PP_C91.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C92: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c92);
+
+fn pp_c93(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::entries::with_antiquot_formatter(m, PP_C90.get().clone(), PP_C92.get().clone())
+        .map(drop)
+}
+
+static PP_C93: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c93);
+
+fn pp_c94(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S5.get().clone(),
+        PP_N1.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C94: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c94);
+
+fn pp_c95(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        command_grind_pattern_cnstr_parenthesizer(m)?;
+        slean_grammar::gen_pp::extra::pp_line_parenthesizer(m).map(drop)
+    }
+}
+
+static PP_C95: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c95);
+
+fn pp_c96(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        slean_grammar::gen_pp::extra::many1_indent_parenthesizer(m, PP_C95.get().clone())
+            .map(drop)?;
+        slean_grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S6.get().clone()).map(drop)
+    }
+}
+
+static PP_C96: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c96);
+
+fn pp_c97(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::leading_node_parenthesizer(
+        m,
+        PP_N1.get().clone(),
+        Nat::small(1024),
+        PP_C96.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C97: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c97);
+
+fn pp_c98(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::with_antiquot_parenthesizer(
+        m,
+        PP_C94.get().clone(),
+        PP_C97.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C98: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c98);
+
+fn pp_c99(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
+        m,
+        PP_S7.get().clone(),
+        PP_N2.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C99: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c99);
+
+fn pp_c100(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            slean_grammar::gen_pp::extra::optional_formatter(m, PP_C23.get().clone()).map(drop)?;
+            slean_grammar::gen_pp::extra::ident_formatter(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S9.get().clone(), false)
+            .map(drop)
+    }
+}
+
+static PP_C100: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c100);
+
+fn pp_c101(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
+        m,
+        PP_N2.get().clone(),
+        &Nat::small(1024),
+        PP_C100.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C101: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c101);
+
+fn pp_c102(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::entries::with_antiquot_formatter(m, PP_C99.get().clone(), PP_C101.get().clone())
+        .map(drop)
+}
+
+static PP_C102: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c102);
+
+fn pp_c103(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S23.get().clone(),
+        PP_N9.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C103: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c103);
+
+fn pp_c104(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            slean_grammar::gen_pp::extra::optional_parenthesizer(m, PP_C14.get().clone())
+                .map(drop)?;
+            slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(
+            m,
+            PP_S24.get().clone(),
+            false,
+        )
+        .map(drop)
+    }
+}
+
+static PP_C104: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c104);
+
+fn pp_c105(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::leading_node_parenthesizer(
+        m,
+        PP_N9.get().clone(),
+        Nat::small(1024),
+        PP_C104.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C105: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c105);
+
+fn pp_c106(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::with_antiquot_parenthesizer(
+        m,
+        PP_C103.get().clone(),
+        PP_C105.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C106: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c106);
+
+fn pp_c107(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S32.get().clone(),
+        PP_N13.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C107: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c107);
+
+fn pp_c108(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                slean_grammar::gen_pp::extra::optional_parenthesizer(m, PP_C14.get().clone())
+                    .map(drop)?;
+                slean_grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)
+            }?;
+            slean_pp::paren_entries::check_col_ge_parenthesizer(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(
+            m,
+            PP_S33.get().clone(),
+            false,
+        )
+        .map(drop)
+    }
+}
+
+static PP_C108: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c108);
+
+fn pp_c109(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::leading_node_parenthesizer(
+        m,
+        PP_N13.get().clone(),
+        Nat::small(1024),
+        PP_C108.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C109: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c109);
+
+fn pp_c110(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::with_antiquot_parenthesizer(
+        m,
+        PP_C107.get().clone(),
+        PP_C109.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C110: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c110);
+
+fn pp_c111(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
+        m,
+        PP_S34.get().clone(),
+        PP_N14.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C111: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c111);
+
+fn pp_c112(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    slean_grammar::gen_pp::extra::optional_formatter(m, PP_C23.get().clone())
+                        .map(drop)?;
+                    slean_grammar::gen_pp::extra::num_lit_formatter(m).map(drop)
+                }?;
+                slean_grammar::gen_pp::extra::symbol_formatter(m, PP_S11.get().clone()).map(drop)
+            }?;
+            slean_grammar::gen_pp::extra::ident_formatter(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S35.get().clone(), false)
+            .map(drop)
+    }
+}
+
+static PP_C112: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c112);
+
+fn pp_c113(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
+        m,
+        PP_N14.get().clone(),
+        &Nat::small(1024),
+        PP_C112.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C113: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c113);
+
+fn pp_c114(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::entries::with_antiquot_formatter(m, PP_C111.get().clone(), PP_C113.get().clone())
+        .map(drop)
+}
+
+static PP_C114: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c114);
+
+fn pp_c115(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S36.get().clone(),
+        PP_N15.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C115: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c115);
+
+fn pp_c116(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        slean_grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S37.get().clone()).map(drop)?;
+        slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop)
+    }
+}
+
+static PP_C116: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c116);
+
+fn pp_c117(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                slean_grammar::gen_pp::extra::optional_parenthesizer(m, PP_C14.get().clone())
+                    .map(drop)?;
+                slean_grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)
+            }?;
+            slean_pp::paren_entries::check_col_ge_parenthesizer(m).map(drop)
+        }?;
+        slean_pp::paren_entries::atomic_parenthesizer(m, PP_C116.get().clone()).map(drop)
+    }
+}
+
+static PP_C117: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c117);
+
+fn pp_c118(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::leading_node_parenthesizer(
+        m,
+        PP_N15.get().clone(),
+        Nat::small(1024),
+        PP_C117.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C118: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c118);
+
+fn pp_c119(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::with_antiquot_parenthesizer(
+        m,
+        PP_C115.get().clone(),
+        PP_C118.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C119: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c119);
+
+fn pp_c120(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
+        m,
+        PP_S15.get().clone(),
+        PP_N5.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C120: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c120);
+
+fn pp_c121(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                slean_grammar::gen_pp::extra::optional_formatter(m, PP_C23.get().clone())
+                    .map(drop)?;
+                slean_grammar::gen_pp::extra::num_lit_formatter(m).map(drop)
+            }?;
+            slean_grammar::gen_pp::extra::symbol_formatter(m, PP_S11.get().clone()).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S16.get().clone(), false)
+            .map(drop)
+    }
+}
+
+static PP_C121: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c121);
+
+fn pp_c122(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
+        m,
+        PP_N5.get().clone(),
+        &Nat::small(1024),
+        PP_C121.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C122: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c122);
+
+fn pp_c123(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::entries::with_antiquot_formatter(m, PP_C120.get().clone(), PP_C122.get().clone())
+        .map(drop)
+}
+
+static PP_C123: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c123);
+
+fn pp_c124(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S13.get().clone(),
+        PP_N4.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C124: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c124);
+
+fn pp_c125(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    slean_grammar::gen_pp::extra::optional_parenthesizer(m, PP_C14.get().clone())
+                        .map(drop)?;
+                    slean_grammar::gen_pp::extra::num_lit_parenthesizer(m).map(drop)
+                }?;
+                slean_grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S11.get().clone())
+                    .map(drop)
+            }?;
+            slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(
+            m,
+            PP_S14.get().clone(),
+            false,
+        )
+        .map(drop)
+    }
+}
+
+static PP_C125: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c125);
+
+fn pp_c126(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::leading_node_parenthesizer(
+        m,
+        PP_N4.get().clone(),
+        Nat::small(1024),
+        PP_C125.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C126: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c126);
+
+fn pp_c127(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::with_antiquot_parenthesizer(
+        m,
+        PP_C124.get().clone(),
+        PP_C126.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C127: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c127);
+
+fn pp_c128(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
+        m,
+        PP_S10.get().clone(),
+        PP_N3.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C128: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c128);
+
+fn pp_c129(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                slean_grammar::gen_pp::extra::optional_formatter(m, PP_C23.get().clone())
+                    .map(drop)?;
+                slean_grammar::gen_pp::extra::num_lit_formatter(m).map(drop)
+            }?;
+            slean_grammar::gen_pp::extra::symbol_formatter(m, PP_S11.get().clone()).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S12.get().clone(), false)
+            .map(drop)
+    }
+}
+
+static PP_C129: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c129);
+
+fn pp_c130(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
+        m,
+        PP_N3.get().clone(),
+        &Nat::small(1024),
+        PP_C129.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C130: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c130);
+
+fn pp_c131(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::entries::with_antiquot_formatter(m, PP_C128.get().clone(), PP_C130.get().clone())
+        .map(drop)
+}
+
+static PP_C131: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c131);
+
+fn pp_c132(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S30.get().clone(),
+        PP_N12.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C132: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c132);
+
+fn pp_c133(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        slean_grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S31.get().clone()).map(drop)?;
+        slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop)
+    }
+}
+
+static PP_C133: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c133);
+
+fn pp_c134(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                slean_grammar::gen_pp::extra::optional_parenthesizer(m, PP_C14.get().clone())
+                    .map(drop)?;
+                slean_grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)
+            }?;
+            slean_pp::paren_entries::check_col_ge_parenthesizer(m).map(drop)
+        }?;
+        slean_pp::paren_entries::atomic_parenthesizer(m, PP_C133.get().clone()).map(drop)
+    }
+}
+
+static PP_C134: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c134);
+
+fn pp_c135(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::leading_node_parenthesizer(
+        m,
+        PP_N12.get().clone(),
+        Nat::small(1024),
+        PP_C134.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C135: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c135);
+
+fn pp_c136(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::with_antiquot_parenthesizer(
+        m,
+        PP_C132.get().clone(),
+        PP_C135.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C136: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c136);
+
+fn pp_c137(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_formatter(
+        m,
+        PP_S36.get().clone(),
+        PP_N15.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C137: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c137);
+
+fn pp_c138(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        slean_grammar::gen_pp::extra::symbol_formatter(m, PP_S37.get().clone()).map(drop)?;
+        slean_grammar::gen_pp::extra::ident_formatter(m).map(drop)
+    }
+}
+
+static PP_C138: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c138);
+
+fn pp_c139(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                slean_grammar::gen_pp::extra::optional_formatter(m, PP_C23.get().clone())
+                    .map(drop)?;
+                slean_grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0))
+                    .map(drop)
+            }?;
+            slean_pp::entries::check_col_ge_formatter(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::atomic_formatter(m, PP_C138.get().clone()).map(drop)
+    }
+}
+
+static PP_C139: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c139);
+
+fn pp_c140(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::leading_node_formatter_entry(
+        m,
+        PP_N15.get().clone(),
+        &Nat::small(1024),
+        PP_C139.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C140: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c140);
+
+fn pp_c141(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::entries::with_antiquot_formatter(m, PP_C137.get().clone(), PP_C140.get().clone())
+        .map(drop)
+}
+
+static PP_C141: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c141);
+
+fn pp_c142(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_grammar::gen_pp::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S34.get().clone(),
+        PP_N14.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C142: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c142);
+
+fn pp_c143(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    slean_grammar::gen_pp::extra::optional_parenthesizer(m, PP_C14.get().clone())
+                        .map(drop)?;
+                    slean_grammar::gen_pp::extra::num_lit_parenthesizer(m).map(drop)
+                }?;
+                slean_grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S11.get().clone())
+                    .map(drop)
+            }?;
+            slean_grammar::gen_pp::extra::ident_parenthesizer(m).map(drop)
+        }?;
+        slean_grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(
+            m,
+            PP_S35.get().clone(),
+            false,
+        )
+        .map(drop)
+    }
+}
+
+static PP_C143: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c143);
+
+fn pp_c144(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::leading_node_parenthesizer(
+        m,
+        PP_N14.get().clone(),
+        Nat::small(1024),
+        PP_C143.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C144: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c144);
+
+fn pp_c145(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::paren_entries::with_antiquot_parenthesizer(
+        m,
+        PP_C142.get().clone(),
+        PP_C144.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C145: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c145);
+
+static PP_N0: lean_obj::LeanLazyWith<&'static [&'static str], Name> =
+    lean_obj::LeanLazyWith::new(name, &["Lean", "Parser", "Command", "grindPattern"]);
+
+static PP_N1: lean_obj::LeanLazyWith<&'static [&'static str], Name> =
+    lean_obj::LeanLazyWith::new(name, &["Lean", "Parser", "Command", "grindPatternCnstrs"]);
+
+static PP_N2: lean_obj::LeanLazyWith<&'static [&'static str], Name> = lean_obj::LeanLazyWith::new(
+    name,
+    &["Lean", "Parser", "Command", "GrindCnstr", "notValue"],
+);
+
+static PP_N3: lean_obj::LeanLazyWith<&'static [&'static str], Name> =
+    lean_obj::LeanLazyWith::new(name, &["Lean", "Parser", "Command", "GrindCnstr", "genLt"]);
+
+static PP_N4: lean_obj::LeanLazyWith<&'static [&'static str], Name> = lean_obj::LeanLazyWith::new(
+    name,
+    &["Lean", "Parser", "Command", "GrindCnstr", "depthLt"],
+);
+
+static PP_N5: lean_obj::LeanLazyWith<&'static [&'static str], Name> = lean_obj::LeanLazyWith::new(
+    name,
+    &["Lean", "Parser", "Command", "GrindCnstr", "maxInsts"],
+);
+
+static PP_N6: lean_obj::LeanLazyWith<&'static [&'static str], Name> = lean_obj::LeanLazyWith::new(
+    name,
+    &["Lean", "Parser", "Command", "GrindCnstr", "isValue"],
+);
+
+static PP_N7: lean_obj::LeanLazyWith<&'static [&'static str], Name> =
+    lean_obj::LeanLazyWith::new(name, &["Lean", "Parser", "Command", "GrindCnstr", "check"]);
+
+static PP_N8: lean_obj::LeanLazyWith<&'static [&'static str], Name> = lean_obj::LeanLazyWith::new(
+    name,
+    &["Lean", "Parser", "Command", "GrindCnstr", "isGround"],
+);
+
+static PP_N9: lean_obj::LeanLazyWith<&'static [&'static str], Name> = lean_obj::LeanLazyWith::new(
+    name,
+    &["Lean", "Parser", "Command", "GrindCnstr", "notStrictValue"],
+);
+
+static PP_N10: lean_obj::LeanLazyWith<&'static [&'static str], Name> = lean_obj::LeanLazyWith::new(
+    name,
+    &["Lean", "Parser", "Command", "GrindCnstr", "isStrictValue"],
+);
+
+static PP_N11: lean_obj::LeanLazyWith<&'static [&'static str], Name> =
+    lean_obj::LeanLazyWith::new(name, &["Lean", "Parser", "Command", "initGrindNorm"]);
+
+static PP_N12: lean_obj::LeanLazyWith<&'static [&'static str], Name> = lean_obj::LeanLazyWith::new(
+    name,
+    &["Lean", "Parser", "Command", "GrindCnstr", "notDefEq"],
+);
+
+static PP_N13: lean_obj::LeanLazyWith<&'static [&'static str], Name> =
+    lean_obj::LeanLazyWith::new(name, &["Lean", "Parser", "Command", "GrindCnstr", "guard"]);
+
+static PP_N14: lean_obj::LeanLazyWith<&'static [&'static str], Name> =
+    lean_obj::LeanLazyWith::new(name, &["Lean", "Parser", "Command", "GrindCnstr", "sizeLt"]);
+
+static PP_N15: lean_obj::LeanLazyWith<&'static [&'static str], Name> =
+    lean_obj::LeanLazyWith::new(name, &["Lean", "Parser", "Command", "GrindCnstr", "defEq"]);
+
+static PP_S0: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "grindPattern");
+
+static PP_S1: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, ", ");
+
+static PP_S2: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "]");
+
+static PP_S3: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "[");
+
+static PP_S4: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "grind_pattern ");
+
+static PP_S5: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "grindPatternCnstrs");
+
+static PP_S6: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "where ");
+
+static PP_S7: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "notValue");
+
+static PP_S8: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, ";");
+
+static PP_S9: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "not_value ");
+
+static PP_S10: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "genLt");
+
+static PP_S11: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, " < ");
+
+static PP_S12: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "gen");
+
+static PP_S13: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "depthLt");
+
+static PP_S14: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "depth ");
+
+static PP_S15: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "maxInsts");
+
+static PP_S16: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "max_insts");
+
+static PP_S17: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "isValue");
+
+static PP_S18: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "is_value ");
+
+static PP_S19: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "check");
+
+static PP_S20: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "check ");
+
+static PP_S21: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "isGround");
+
+static PP_S22: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "is_ground ");
+
+static PP_S23: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "notStrictValue");
+
+static PP_S24: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "not_strict_value ");
+
+static PP_S25: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "isStrictValue");
+
+static PP_S26: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "is_strict_value ");
+
+static PP_S27: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "initGrindNorm");
+
+static PP_S28: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "| ");
+
+static PP_S29: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "init_grind_norm ");
+
+static PP_S30: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "notDefEq");
+
+static PP_S31: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, " =/= ");
+
+static PP_S32: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "guard");
+
+static PP_S33: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "guard ");
+
+static PP_S34: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "sizeLt");
+
+static PP_S35: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "size ");
+
+static PP_S36: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, "defEq");
+
+static PP_S37: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, " =?= ");

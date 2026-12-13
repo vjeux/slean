@@ -32,6 +32,9 @@ fn fclo(f: Box<dyn Fn(&mut FormatterM<'_>) -> Result<(), Exception>>) -> Obj {
 
 /// Runs the formatter `p`.
 fn frun(m: &mut FormatterM<'_>, p: &Obj) -> Result<(), Exception> {
+    if let Some(d) = direct::formatter(p) {
+        return d(m);
+    }
     Closure::from_obj(p.clone())
         .call(m, Vec::new())
         .map(drop)
@@ -48,10 +51,35 @@ fn pclo(f: Box<dyn Fn(&mut ParenthesizerM<'_>) -> Result<(), Exception>>) -> Obj
 
 /// Runs the parenthesizer `p`.
 fn prun(m: &mut ParenthesizerM<'_>, p: &Obj) -> Result<(), Exception> {
+    if let Some(d) = direct::parenthesizer(p) {
+        return d(m);
+    }
     Closure::from_obj(p.clone())
         .call(m, Vec::new())
         .map(drop)
         .map_err(Exception::from_obj)
+}
+
+/// A formatter that captures nothing, as the persistent static `PP_C*` holds it: built once and
+/// shared by every thread, like the closed term compiled Lean makes of it; registered with
+/// slean-pp's direct formatters, so that running it calls `f` without a closure application.
+fn fclo_static(f: direct::DirectFormatter) -> Obj {
+    let c = Closure::from_monadic_fn::<FormatterFamily>(0, move |m, _| {
+        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+    })
+    .into_obj();
+    direct::register_formatter(&c, f);
+    c
+}
+
+/// A parenthesizer that captures nothing, as `fclo_static`.
+fn pclo_static(f: direct::DirectParenthesizer) -> Obj {
+    let c = Closure::from_monadic_fn::<ParenthesizerFamily>(0, move |m, _| {
+        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+    })
+    .into_obj();
+    direct::register_parenthesizer(&c, f);
+    c
 }
 
 /// `Lean.Doc.Parser.withoutVersoSyntax.formatter`
@@ -66,24 +94,8 @@ pub fn lean_doc_parser_without_verso_syntax_formatter(
 pub fn lean_doc_parser_metadata_contents_formatter(
     m: &mut FormatterM<'_>,
 ) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::struct_inst_fields_formatter(
-        m,
-        fclo(Box::new(move |m: &mut FormatterM<'_>| {
-            lean_calls::lean::parser::extra::sep_by_indent_formatter(
-                m,
-                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                    lean_calls::lean::parser::term::basic::struct_inst_field_formatter(m).map(drop)
-                })),
-                &LString::new(", "),
-                fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                    lean_calls::lean::parser::extra::symbol_formatter(m, LString::new(", "))
-                        .map(drop)
-                })),
-            )
-            .map(drop)
-        })),
-    )
-    .map(drop)
+    lean_calls::lean::parser::term::basic::struct_inst_fields_formatter(m, PP_C2.get().clone())
+        .map(drop)
 }
 
 /// `Lean.Doc.Parser.withoutVersoSyntax.parenthesizer`
@@ -98,24 +110,85 @@ pub fn lean_doc_parser_without_verso_syntax_parenthesizer(
 pub fn lean_doc_parser_metadata_contents_parenthesizer(
     m: &mut ParenthesizerM<'_>,
 ) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::struct_inst_fields_parenthesizer(
+    lean_calls::lean::parser::term::basic::struct_inst_fields_parenthesizer(m, PP_C5.get().clone())
+        .map(drop)
+}
+
+fn pp_c0(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::term::basic::struct_inst_field_formatter(m).map(drop)
+}
+
+static PP_C0: lean_obj::LeanLazyWith<direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c0);
+
+fn pp_c1(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S0.get().clone()).map(drop)
+}
+
+static PP_C1: lean_obj::LeanLazyWith<direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c1);
+
+fn pp_c2(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::sep_by_indent_formatter(
         m,
-        pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
-            lean_calls::lean::parser::extra::sep_by_indent_parenthesizer(
-                m,
-                pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
-                    lean_calls::lean::parser::term::basic::struct_inst_field_parenthesizer(m)
-                        .map(drop)
-                })),
-                LString::new(", "),
-                pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
-                    lean_calls::lean::parser::extra::symbol_parenthesizer(m, LString::new(", "))
-                        .map(drop)
-                })),
-                true,
-            )
-            .map(drop)
-        })),
+        PP_C0.get().clone(),
+        &PP_S0.get().clone(),
+        PP_C1.get().clone(),
     )
     .map(drop)
+}
+
+static PP_C2: lean_obj::LeanLazyWith<direct::DirectFormatter, Obj> =
+    lean_obj::LeanLazyWith::new(fclo_static, pp_c2);
+
+fn pp_c3(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::term::basic::struct_inst_field_parenthesizer(m).map(drop)
+}
+
+static PP_C3: lean_obj::LeanLazyWith<direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c3);
+
+fn pp_c4(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S0.get().clone()).map(drop)
+}
+
+static PP_C4: lean_obj::LeanLazyWith<direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c4);
+
+fn pp_c5(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::sep_by_indent_parenthesizer(
+        m,
+        PP_C3.get().clone(),
+        PP_S0.get().clone(),
+        PP_C4.get().clone(),
+        true,
+    )
+    .map(drop)
+}
+
+static PP_C5: lean_obj::LeanLazyWith<direct::DirectParenthesizer, Obj> =
+    lean_obj::LeanLazyWith::new(pclo_static, pp_c5);
+
+static PP_S0: lean_obj::LeanLazyWith<&'static str, LString> =
+    lean_obj::LeanLazyWith::new(LString::new, ", ");
+
+/// slean-pp's direct formatters, out of this crate's reach (slean-pp depends on it): every
+/// formatter and parenthesizer runs as its closure.
+mod direct {
+    use super::*;
+
+    pub type DirectFormatter = fn(&mut FormatterM<'_>) -> Result<(), Exception>;
+    pub type DirectParenthesizer = fn(&mut ParenthesizerM<'_>) -> Result<(), Exception>;
+
+    pub fn register_formatter(_: &Obj, _: DirectFormatter) {}
+
+    pub fn register_parenthesizer(_: &Obj, _: DirectParenthesizer) {}
+
+    pub fn formatter(_: &Obj) -> Option<DirectFormatter> {
+        None
+    }
+
+    pub fn parenthesizer(_: &Obj) -> Option<DirectParenthesizer> {
+        None
+    }
 }

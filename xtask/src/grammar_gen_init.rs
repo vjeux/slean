@@ -471,12 +471,14 @@ fn funs(v: &Value, out: &mut BTreeSet<String>) {
 pub fn emit_init_module(
     lib: &Path,
     module: &str,
+    out_crate: &str,
 ) -> Result<(String, Vec<String>, Vec<(String, String)>), String> {
     let (a, init_fns) = read_init_fns(lib, module)?;
     let index = Index::load(lib, module)?;
     let calls = with_direct_calls(
         lean_calls_paths(&crate::util::repo_root().join("crates/lean-calls/src"))?,
         &crate::util::repo_root(),
+        out_crate,
     );
     let mut left_out = Vec::new();
     let mut fns: Vec<(String, String, Vec<(String, Vec<Value>)>)> = Vec::new();

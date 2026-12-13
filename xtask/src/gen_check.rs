@@ -131,14 +131,15 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             outputs: strs(&["crates/slean-rt-core/src/apply_gen.rs"]),
         },
     ];
-    // The files grammar-gen wrote that it regenerates as committed: slean-grammar's `--emit` and
-    // `--emit-pp` outputs. Its `--emit-init` outputs (callees resolved through lean-calls, which
-    // drops what slean-grammar now calls directly) and the other crates' (no crate-aware paths)
-    // don't regenerate yet: perf/OPPORTUNITIES.md, "grammar-gen regenerates every output".
+    // Every `--emit` and `--emit-pp` file grammar-gen wrote, in any crate (paths follow the output's
+    // crate). The `--emit-init` outputs don't regenerate as committed yet (their callees' arities come
+    // from lean-calls, which drops what is called directly): perf/OPPORTUNITIES.md, "grammar-gen
+    // regenerates every output".
     for (rel, flag, module) in grammar_outputs(root)
         .into_iter()
-        .filter(|(rel, flag, _)| rel.starts_with("crates/slean-grammar/") && flag != "--emit-init")
+        .filter(|(_, flag, _)| flag != "--emit-init")
     {
+        let krate = crate::grammar_gen::out_crate(Some(Path::new(&rel)));
         out.push(Generator {
             name: match flag.as_str() {
                 "--emit" => format!("grammar {module}"),
@@ -151,13 +152,17 @@ pub fn generators(root: &Path) -> Vec<Generator> {
                 "--out".into(),
                 rel.clone(),
             ],
-            inputs: strs(&[
-                "xtask/src/grammar_gen.rs",
-                "xtask/src/grammar_gen_pp.rs",
-                "xtask/src/grammar_gen_init.rs",
-                "lean-patches/",
-                "crates/slean-grammar/direct-calls.txt",
-            ]),
+            inputs: [
+                "xtask/src/grammar_gen.rs".to_string(),
+                "xtask/src/grammar_gen_pp.rs".to_string(),
+                "xtask/src/grammar_gen_init.rs".to_string(),
+                "lean-patches/".to_string(),
+                "crates/slean-grammar/direct-calls.txt".to_string(),
+                // The output crate's record and dependencies decide its direct paths.
+                format!("crates/{krate}/direct-calls.txt"),
+                format!("crates/{krate}/Cargo.toml"),
+            ]
+            .into(),
             outputs: vec![rel],
         });
     }

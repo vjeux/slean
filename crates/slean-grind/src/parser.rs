@@ -7,6 +7,8 @@
 
 use lean_obj::{LString, Nat};
 use lean_types::lean::parser::types::Parser;
+#[allow(unused_imports)]
+use lean_types::prelude::*;
 
 use slean_core::rt::names::name;
 

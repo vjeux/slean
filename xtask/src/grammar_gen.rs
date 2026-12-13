@@ -322,7 +322,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let lib = lib_or_toolchain(lib, std::env::var_os("LEAN_SYSROOT").map(PathBuf::from));
     if let (Some(m), true) = (emit_to.as_ref(), init) {
-        let (text, ports_lines, left_out) = crate::grammar_gen_init::emit_init_module(&lib, m)?;
+        let krate = out_crate(out.as_deref());
+        let (text, ports_lines, left_out) =
+            crate::grammar_gen_init::emit_init_module(&lib, m, &krate)?;
         let out = out.ok_or("--emit-init needs --out <file.rs>")?;
         std::fs::write(&out, text).map_err(|e| format!("{}: {e}", out.display()))?;
         let status = std::process::Command::new("rustfmt")
@@ -348,9 +350,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if let Some(m) = emit_to.as_ref() {
         let (text, left_out, emitted) = if pp {
-            crate::grammar_gen_pp::emit_pp_module(&lib, m)?
+            crate::grammar_gen_pp::emit_pp_module(&lib, m, &out_crate(out.as_deref()))?
         } else {
-            emit_module(&lib, m)?
+            emit_module(&lib, m, &out_crate(out.as_deref()))?
         };
         let out = out.ok_or("--emit needs --out <file.rs>")?;
         std::fs::write(&out, text).map_err(|e| format!("{}: {e}", out.display()))?;
@@ -954,20 +956,76 @@ pub fn lean_calls_paths(root: &Path) -> Result<BTreeMap<String, Callee>, String>
 }
 
 /// `calls` with slean-grammar's recorded direct calls (spec 016 FR54,
-/// crates/slean-grammar/direct-calls.txt): a function the record names is called by its Rust
-/// path, not through lean-calls. Statics keep their lean-calls path.
+/// crates/slean-grammar/direct-calls.txt) and `out_crate`'s own, for code generated into `out_crate`: a function the
+/// record names is called by its Rust path, not through lean-calls, when that path is `out_crate`'s
+/// own (as `crate::`) or one of its dependencies' (the record's paths are slean-grammar's: its
+/// `crate::` is slean-grammar); otherwise, and for statics, the lean-calls path stays.
 pub fn with_direct_calls(
     mut calls: BTreeMap<String, Callee>,
     root: &Path,
+    out_crate: &str,
 ) -> BTreeMap<String, Callee> {
+    let deps = std::fs::read_to_string(root.join("crates").join(out_crate).join("Cargo.toml"))
+        .map(|t| crate::direct_calls::workspace_deps(&t))
+        .unwrap_or_default();
+    let own = out_crate.replace('-', "_");
     for (decl, path) in crate::direct_calls::read_record(root, "slean-grammar") {
+        let Some(resolved) = path_for(&path, &own, &deps) else {
+            continue;
+        };
         if let Some(c) = calls.get_mut(&decl)
             && !c.is_static
         {
-            c.path = path;
+            c.path = resolved;
+        }
+    }
+    // The output crate's own record (`direct-calls --crate <it> --write --record`), whose paths are
+    // already its own: what its edited copy of this output calls directly, regenerated alike.
+    if out_crate != "slean-grammar" {
+        for (decl, path) in crate::direct_calls::read_record(root, out_crate) {
+            if let Some(c) = calls.get_mut(&decl)
+                && !c.is_static
+            {
+                c.path = path;
+            }
         }
     }
     calls
+}
+
+/// A path of slean-grammar's record as code in the crate `own` (its identifier) writes it, given
+/// that crate's workspace dependencies (directory to identifier): its own items as `crate::`,
+/// a dependency's by the dependency's name; `None` for a crate it does not depend on.
+pub fn path_for(path: &str, own: &str, deps: &BTreeMap<String, String>) -> Option<String> {
+    let (krate, rest) = path.split_once("::")?;
+    let krate = if krate == "crate" {
+        "slean_grammar"
+    } else {
+        krate
+    };
+    if krate == own {
+        Some(format!("crate::{rest}"))
+    } else if deps.values().any(|i| i == krate) {
+        Some(format!("{krate}::{rest}"))
+    } else {
+        None
+    }
+}
+
+/// The crate a generated file at `out` belongs to (`crates/<crate>/...`), slean-grammar by default.
+pub fn out_crate(out: Option<&Path>) -> String {
+    out.and_then(|p| {
+        let mut it = p
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().to_string());
+        while let Some(c) = it.next() {
+            if c == "crates" {
+                return it.next();
+            }
+        }
+        None
+    })
+    .unwrap_or_else(|| "slean-grammar".to_string())
 }
 
 /// The Rust name of a grammar definition of the generated module (its last component, snake
@@ -1101,7 +1159,7 @@ fn param_type(lean: &str) -> Option<&'static str> {
 pub type Emitted = (String, Vec<String>, Vec<(String, String)>);
 
 /// See [`Emitted`].
-pub fn emit_module(lib: &Path, module: &str) -> Result<Emitted, String> {
+pub fn emit_module(lib: &Path, module: &str, out_crate: &str) -> Result<Emitted, String> {
     let md = read_module(lib, module)?;
     // The parameters compiled Lean borrows (`@&`, from the module's IR): a port taking one gets
     // an entry taking it by reference.
@@ -1127,6 +1185,7 @@ pub fn emit_module(lib: &Path, module: &str) -> Result<Emitted, String> {
     let calls = with_direct_calls(
         lean_calls_paths(&crate::util::repo_root().join("crates/lean-calls/src"))?,
         &crate::util::repo_root(),
+        out_crate,
     );
     let parsers: Vec<(&Grammar, Vec<(String, String)>, Term)> = md
         .grammars
@@ -1352,6 +1411,47 @@ pub fn param_types(item: &str) -> Vec<String> {
 mod tests {
     use super::*;
 
+    /// spec 016 FR54: a path of slean-grammar's record is written as the output's crate reaches it:
+    /// its own items as `crate::`, slean-grammar's (the record's `crate::`) and a dependency's by
+    /// name, and not at all from a crate it does not depend on; the output's crate comes from `--out`.
+    #[test]
+    fn record_paths_follow_the_output_crate() {
+        let deps: BTreeMap<String, String> = [
+            ("slean-grammar", "slean_grammar"),
+            ("slean-parser", "slean_parser"),
+        ]
+        .into_iter()
+        .map(|(d, i)| (d.to_string(), i.to_string()))
+        .collect();
+        assert_eq!(
+            path_for("crate::extra::optional", "slean_grind", &deps).as_deref(),
+            Some("slean_grammar::extra::optional")
+        );
+        assert_eq!(
+            path_for("slean_parser::safe::entries::andthen", "slean_grind", &deps).as_deref(),
+            Some("slean_parser::safe::entries::andthen")
+        );
+        assert_eq!(
+            path_for(
+                "slean_parser::safe::entries::andthen",
+                "slean_parser",
+                &BTreeMap::new()
+            )
+            .as_deref(),
+            Some("crate::safe::entries::andthen")
+        );
+        assert_eq!(
+            path_for("slean_pp::direct::f", "slean_parser", &BTreeMap::new()),
+            None
+        );
+        assert_eq!(
+            out_crate(Some(Path::new("crates/slean-elab/src/term/gen_pp.rs"))),
+            "slean-elab"
+        );
+        assert_eq!(out_crate(Some(Path::new("/tmp/x.rs"))), "slean-grammar");
+        assert_eq!(out_crate(None), "slean-grammar");
+    }
+
     fn callee(path: &str, borrowed: &[bool]) -> Callee {
         Callee {
             path: path.into(),
@@ -1488,12 +1588,20 @@ mod tests {
     }
 }
 
-/// The copyright holder in the header of the Lean source `src/<file>.lean` of the Lean checkout
-/// (`Copyright (c) <year> <holder>. All rights reserved.`, any case); Microsoft Corporation (most of the
-/// parsers' files) when the source or its header can't be read.
+/// The copyright holder in the header of the Lean source `src/<file>.lean` of the Lean checkout, or
+/// else of the v4.36.0 toolchain (`$LEAN_SYSROOT/src/lean`, the same sources: a box without a Lean
+/// build, the lander's, regenerates the same header) (`Copyright (c) <year> <holder>. All rights
+/// reserved.`, any case); Microsoft Corporation (most of the parsers' files) when neither can be read.
 fn copyright_holder(file: &str) -> String {
-    let path = std::path::Path::new("target/lean4/src").join(format!("{file}.lean"));
-    let header = std::fs::read_to_string(path).unwrap_or_default();
+    let rel = format!("{file}.lean");
+    let mut candidates = vec![std::path::Path::new("target/lean4/src").join(&rel)];
+    if let Some(s) = std::env::var_os("LEAN_SYSROOT") {
+        candidates.push(std::path::PathBuf::from(s).join("src/lean").join(&rel));
+    }
+    let header = candidates
+        .iter()
+        .find_map(|p| std::fs::read_to_string(p).ok())
+        .unwrap_or_default();
     header
         .lines()
         .find_map(|l| l.trim().strip_prefix("Copyright (c) "))

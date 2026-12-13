@@ -7,7 +7,9 @@ use crate::util;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check [--base REV] | --counts | --crate NAME --tidy-uses | --missing-deps [--crate NAME]
+pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check [--base REV] | --counts | --crate NAME --tidy-uses | --missing-deps [--crate NAME] | --crate NAME --record-existing
+      --record-existing: records the calls of ports the crate already makes directly (for its
+      generators, as --write --record does for the calls it rewrites).
       --missing-deps: per crate, the calls whose declaration a crate it does not depend on ports,
       by that crate (`(cycle)`: it depends on this one), so the dependencies to add for --write.
       The crate's fully qualified calls `lean_calls::<module>::<fn>` whose Lean declaration (the
@@ -1000,6 +1002,31 @@ pub fn recorded_decls(root: &Path) -> BTreeSet<String> {
         .collect()
 }
 
+/// The paths `text` calls: each maximal `a::b::c` token followed by `(` or a turbofish `::<`.
+pub fn called_paths(text: &str) -> Vec<&str> {
+    let b = text.as_bytes();
+    let ident = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c == b':';
+    let mut out = vec![];
+    let mut i = 0;
+    while i < b.len() {
+        if !ident(b[i]) {
+            i += 1;
+            continue;
+        }
+        let s = i;
+        while i < b.len() && ident(b[i]) {
+            i += 1;
+        }
+        let mut tok = &text[s..i];
+        let called = b.get(i) == Some(&b'(') || (tok.ends_with("::") && b.get(i) == Some(&b'<'));
+        tok = tok.trim_end_matches(':');
+        if called && tok.contains("::") {
+            out.push(tok);
+        }
+    }
+    out
+}
+
 /// Writes `entries` merged into the crate's record, sorted.
 fn write_record(
     root: &Path,
@@ -1454,6 +1481,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut tidy = false;
     let mut explain = false;
     let mut missing = false;
+    let mut record_existing = false;
     let mut base = "origin/main".to_string();
     let mut args = args;
     while let Some(a) = args.next() {
@@ -1467,6 +1495,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--tidy-uses" => tidy = true,
             "--explain" => explain = true,
             "--missing-deps" => missing = true,
+            "--record-existing" => record_existing = true,
             "--base" => base = args.next().ok_or("--base needs a revision")?,
             _ => return Err(format!("unknown argument {a}\n{USAGE}")),
         }
@@ -1529,6 +1558,35 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .or_insert_with(|| generic_fns(&root.join("crates").join(&owner).join("src")));
         fns.get(name).copied().unwrap_or(false)
     };
+    if record_existing {
+        // The calls the crate's generated files (grammar-gen's, which read the record) already make
+        // directly, by an earlier `--write` without `--record`: each port path they call, as
+        // `callable_ports` writes it, recorded with its declaration. Hand-written files are left out:
+        // a recorded declaration keeps its lean-calls item.
+        let by_path: BTreeMap<&str, &str> = ports
+            .iter()
+            .map(|(d, p)| (p.as_str(), d.as_str()))
+            .collect();
+        let mut found = BTreeMap::new();
+        for f in files
+            .iter()
+            .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+            .filter(|f| !f.components().any(|c| c.as_os_str() == "gen"))
+        {
+            let text = std::fs::read_to_string(f).map_err(|e| e.to_string())?;
+            if crate::gen_check::grammar_output(&text).is_none() {
+                continue;
+            }
+            for path in called_paths(&text) {
+                if let Some(d) = by_path.get(path) {
+                    found.insert(d.to_string(), path.to_string());
+                }
+            }
+        }
+        let n = write_record(&root, &krate, found.into_iter())?;
+        println!("direct-calls: {n} declaration(s) in crates/{krate}/{RECORD}");
+        return Ok(());
+    }
     let mut all = vec![];
     for f in files
         .iter()
@@ -1913,6 +1971,14 @@ mod tests {
         let rs = rewrites_of(Path::new("a.rs"), scoped, &calls, &ports, &|_| false);
         let got: Vec<usize> = rs.iter().map(|r| r.line).collect();
         assert_eq!(got, [3], "only the call in the use's block");
+    }
+
+    /// spec 016 FR54: `--record-existing` finds the paths a file calls: each `a::b` token before
+    /// `(` or a turbofish; a single name, a `use` path and a type are not calls.
+    #[test]
+    fn called_paths_are_found() {
+        let src = "use g::h;\nlet x = a::b::c(1);\nlet y = d::e::<T>(2);\nlet z = f(3);\nlet t: m::N = n::k;\n";
+        assert_eq!(called_paths(src), vec!["a::b::c", "d::e"]);
     }
 
     /// spec 016 FR56: `--missing-deps` counts a crate's calls whose declaration a crate it does not

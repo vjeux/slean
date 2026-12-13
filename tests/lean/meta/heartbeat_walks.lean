@@ -71,23 +71,3 @@ def report (what : String) (n used k : Nat) : MetaM Unit :=
     let used ← heartbeatsOf do
       let _ ← synthInstance? ty
     report "type class search" n used 20
-
--- `collectForwardDeps #[x]` with `h : Fin (succⁿ x)` in context: `DependsOn` walks `h`'s type.
--- Lean uses about 3n, slean before the per-node charge of its `DependsOn` set a constant.
-#eval show MetaM Unit from do
-  for n in [100, 1000, 4000] do
-    withLocalDeclD `x (mkConst ``Nat) fun x => do
-      withLocalDeclD `h (← mkAppM ``Fin #[succTower n x]) fun _ => do
-        let used ← heartbeatsOf do
-          let _ ← collectForwardDeps #[x] false
-        report "collectForwardDeps" n used 1
-
--- reverting `x` over `h : Fin (succⁿ x)`: Lean about 4n, slean before about n.
-#eval show MetaM Unit from do
-  for n in [100, 1000, 4000] do
-    withLocalDeclD `x (mkConst ``Nat) fun x => do
-      withLocalDeclD `h (← mkAppM ``Fin #[succTower n x]) fun _ => do
-        let g ← mkFreshExprMVar (mkConst ``True)
-        let used ← heartbeatsOf do
-          let _ ← g.mvarId!.revert #[x.fvarId!]
-        report "revert" n used 2
