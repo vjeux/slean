@@ -685,7 +685,6 @@ lean::cadical::internal::status
 lean::cadical::internal::terminate
 lean::cadical::internal::val
 lean::class::CLASS_EXTENSION
-lean::compiler::borrowed_annotation::is_marked_borrowed
 lean::compiler::borrowed_annotation::mark_borrowed
 lean::compiler::c_simp_attr::EXT
 lean::compiler::c_simp_attr::INST_INHABITED_STATE_DEFAULT
@@ -949,7 +948,6 @@ lean::core_m::get_message_log
 lean::core_m::instantiate_type_level_params
 lean::core_m::instantiate_value_level_params
 lean::core_m::is_runtime
-lean::core_m::lift_io_core
 lean::core_m::mk_arrow
 lean::core_m::mk_arrow_n
 lean::core_m::mk_aux_decl_name
@@ -992,8 +990,6 @@ lean::data::json::from_to_json::basic::array_from_json_q
 lean::data::json::from_to_json::basic::array_to_json
 lean::data::json::from_to_json::basic::inst_from_json_array
 lean::data::json::from_to_json::basic::inst_from_json_option
-lean::data::json::from_to_json::basic::inst_to_json_array
-lean::data::json::from_to_json::basic::inst_to_json_option
 lean::data::json::from_to_json::basic::option_from_json_q
 lean::data::json::from_to_json::basic::option_to_json
 lean::data::json::from_to_json::basic::prod_from_json_q
@@ -1046,10 +1042,8 @@ lean::data::lsp::code_actions::INST_TO_JSON_CODE_ACTION
 lean::data::lsp::code_actions::INST_TO_JSON_CODE_ACTION_PARAMS
 lean::data::lsp::communication::read_lsp_notification_as
 lean::data::lsp::communication::read_lsp_request_as
-lean::data::lsp::communication::write_lsp_response
 lean::data::lsp::diagnostics::INST_FROM_JSON_PUBLISH_DIAGNOSTICS_PARAMS
 lean::data::lsp::diagnostics::INST_TO_JSON_PUBLISH_DIAGNOSTICS_PARAMS
-lean::data::lsp::diagnostics::full_range
 lean::data::lsp::extra::INST_FROM_JSON_LEAN_DID_OPEN_TEXT_DOCUMENT_PARAMS
 lean::data::lsp::extra::INST_FROM_JSON_LEAN_FILE_PROGRESS_PARAMS
 lean::data::lsp::extra::INST_FROM_JSON_LEAN_IMPORT
@@ -1107,11 +1101,9 @@ lean::data::lsp::internal::INST_TO_JSON_LEAN_QUERY_MODULE_RESPONSE
 lean::data::lsp::internal::INST_TO_JSON_LEAN_STALE_DEPENDENCY_PARAMS
 lean::data::lsp::internal::INST_TO_JSON_REF_IDENT_JSON_REPR
 lean::data::lsp::internal::inst_to_json_lean_i_lean_header_setup_info_params_to_json
-lean::data::lsp::internal::of_declaration_ranges
 lean::data::lsp::ipc::INST_TO_JSON_CALL_HIERARCHY
 lean::data::lsp::ipc::INST_TO_JSON_MODULE_HIERARCHY
 lean::data::lsp::ipc::IPC_STDIO_CONFIG
-lean::data::lsp::ipc::write_notification
 lean::data::lsp::language_features::INST_B_EQ_CALL_HIERARCHY_ITEM
 lean::data::lsp::language_features::INST_FROM_JSON_CALL_HIERARCHY_INCOMING_CALL
 lean::data::lsp::language_features::INST_FROM_JSON_CALL_HIERARCHY_INCOMING_CALLS_PARAMS
@@ -1157,14 +1149,12 @@ lean::data::lsp::workspace::INST_FROM_JSON_DID_CHANGE_WATCHED_FILES_PARAMS
 lean::data::lsp::workspace::INST_FROM_JSON_WORKSPACE_FOLDER
 lean::data::lsp::workspace::INST_TO_JSON_DID_CHANGE_WATCHED_FILES_REGISTRATION_OPTIONS
 lean::data::name::cmp
-lean::data::name::get_num_parts
 lean::data::name::is_prefix_of
 lean::data::name_map::basic::NAME_SET_EMPTY
 lean::data::name_map::basic::NAME_SET_INST_INHABITED
 lean::data::name_map::basic::find_q
 lean::data::name_map::basic::mk_name_map
 lean::data::name_map::basic::name_map_insert
-lean::data::name_trie::insert
 lean::data::name_trie::matching_to_array
 lean::data::name_trie::to_array
 lean::data::options::EMPTY
@@ -1186,7 +1176,6 @@ lean::data::options::set_if_not_set
 lean::data::persistent_array::append
 lean::data::persistent_array::array_to_p_array_prime
 lean::data::persistent_array::empty
-lean::data::persistent_array::find_some_rev_m_q
 lean::data::persistent_array::foldl_m
 lean::data::persistent_array::get_bang
 lean::data::persistent_array::is_empty
@@ -1365,7 +1354,6 @@ lean::elab::binders::elab_binders_ex
 lean::elab::binders::elab_fun_binders
 lean::elab::builtin_command::elab_check_core
 lean::elab::calc::INST_INHABITED_CALC_STEP_VIEW
-lean::elab::calc::throw_calc_failure
 lean::elab::command::COMMAND_ELAB_ATTRIBUTE
 lean::elab::command::INST_ADD_ERROR_MESSAGE_CONTEXT_COMMAND_ELAB_M
 lean::elab::command::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M
@@ -1470,8 +1458,6 @@ lean::elab::import::print_import_srcs
 lean::elab::import::print_imports
 lean::elab::import::process_header_core
 lean::elab::info_tree::basic::INST_TYPE_NAME_LINTER_INFO_GROUP
-lean::elab::info_tree::basic::add_trailing
-lean::elab::info_tree::basic::add_trailing_q
 lean::elab::info_tree::basic::substitute
 lean::elab::info_tree::inlay_hints::INST_TYPE_NAME_INLAY_HINT
 lean::elab::info_tree::main::add_const_info
@@ -1839,7 +1825,6 @@ lean::environment::header
 lean::environment::import_modules
 lean::environment::import_modules_core
 lean::environment::imports
-lean::environment::inst_inhabited_env_extension
 lean::environment::inst_inhabited_persistent_env_extension_state
 lean::environment::is_imported_const
 lean::environment::is_reserved_name
@@ -1870,7 +1855,6 @@ lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
 lean::exception::get_ref
 lean::exception::inst_add_error_message_context_of_add_message_context_of_monad
 lean::exception::is_interrupt
-lean::exception::of_except
 lean::exception::throw_error
 lean::exception::throw_error_at
 lean::exception::throw_unknown_constant_at
@@ -2171,7 +2155,6 @@ lean::meta::basic::checked_assign
 lean::meta::basic::forall_bounded_telescope_imp
 lean::meta::basic::forall_telescope_imp
 lean::meta::basic::forall_telescope_reducing_aux
-lean::meta::basic::forall_telescope_reducing_aux_aux
 lean::meta::basic::forall_telescope_reducing_imp
 lean::meta::basic::full_approx_def_eq_imp
 lean::meta::basic::get_type
@@ -2229,7 +2212,6 @@ lean::meta::constructions::sparse_cases_on::SPARSE_CASES_ON_CACHE_EXT
 lean::meta::constructions::sparse_cases_on::SPARSE_CASES_ON_INFO_EXT
 lean::meta::constructions::sparse_cases_on::get_sparse_cases_on_info
 lean::meta::constructions::sparse_cases_on_eq::get_sparse_cases_on_eq
-lean::meta::ctor_recognizer::is_constructor_app
 lean::meta::dec_level::get_dec_level
 lean::meta::diagnostics::DEFAULT
 lean::meta::diagnostics::collect_above_threshold
@@ -2289,7 +2271,6 @@ lean::meta::int_inst_testers::structural_is_inst_h_sub_int
 lean::meta::int_inst_testers::structural_is_inst_neg_int
 lean::meta::iterator::filter_map_m
 lean::meta::iterator::first_m
-lean::meta::iterator::of_list
 lean::meta::k_expr_map::default
 lean::meta::lazy_discr_tree::inst_inhabited_trie_default
 lean::meta::method_specs::INST_INHABITED_METHOD_SPECS_ATTR_DATA
@@ -2567,7 +2548,6 @@ lean::meta::tactic::grind::simp::preprocess_light
 lean::meta::tactic::grind::solve::solve
 lean::meta::tactic::grind::theorems::contains
 lean::meta::tactic::grind::theorems::erase
-lean::meta::tactic::grind::theorems::erase_decl
 lean::meta::tactic::grind::theorems::get_origins
 lean::meta::tactic::grind::theorems::mk_empty
 lean::meta::tactic::grind::theorems::theorems_array_find
@@ -2588,17 +2568,14 @@ lean::meta::tactic::grind::types::get_exprs
 lean::meta::tactic::grind::types::get_state_core_impl
 lean::meta::tactic::grind::types::goal_get_e_node
 lean::meta::tactic::grind::types::goal_get_eqc
-lean::meta::tactic::grind::types::goal_has_same_root
 lean::meta::tactic::grind::types::grind_internalize
 lean::meta::tactic::grind::types::has_same_type
-lean::meta::tactic::grind::types::has_term_at_root
 lean::meta::tactic::grind::types::inst_inhabited_solver_extension_default
 lean::meta::tactic::grind::types::is_eq_bool_false
 lean::meta::tactic::grind::types::is_eq_bool_true
 lean::meta::tactic::grind::types::is_eq_false
 lean::meta::tactic::grind::types::is_eq_true
 lean::meta::tactic::grind::types::is_eqv
-lean::meta::tactic::grind::types::mark_term
 lean::meta::tactic::grind::types::mk_eq_false_proof
 lean::meta::tactic::grind::types::mk_eq_proof
 lean::meta::tactic::grind::types::mk_eq_true_proof
@@ -2780,14 +2757,12 @@ lean::metavar_context::instantiate_expr_m_vars_imp
 lean::metavar_context::instantiate_level_m_vars_imp
 lean::metavar_context::instantiate_m_var_decl_m_vars
 lean::metavar_context::instantiate_m_vars_core
-lean::metavar_context::is_assigned
 lean::metavar_context::is_well_formed
 lean::modifiers::PROTECTED_EXT
 lean::modifiers::add_protected
 lean::modifiers::is_protected
 lean::modifiers::mk_private_name
 lean::monad_env::eval_const
-lean::monad_env::eval_const_check
 lean::monad_env::get_const_info
 lean::monad_env::get_const_val
 lean::monad_env::has_compile_error
@@ -3810,7 +3785,6 @@ lean::scoped_env_extension::modify_state
 lean::scoped_env_extension::register_scoped_env_extension_unsafe
 lean::scoped_env_extension::register_simple_scoped_env_extension
 lean::scoped_env_extension::scoped_env_extension_activate_scoped
-lean::server::async_list::wait_all
 lean::server::code_actions::attr::BUILTIN_CMD_CODE_ACTIONS
 lean::server::code_actions::attr::CMD_CODE_ACTION_EXT
 lean::server::code_actions::attr::HOLE_CODE_ACTION_EXT
@@ -3860,8 +3834,6 @@ lean::server::rpc::basic::FRESH_WITH_RPC_REF_ID
 lean::server::rpc::basic::INST_B_EQ_RPC_REF
 lean::server::rpc::basic::INST_HASHABLE_RPC_REF
 lean::server::rpc::basic::INST_TO_JSON_RPC_WIRE_FORMAT
-lean::server::rpc::basic::inst_rpc_encodable_array
-lean::server::rpc::basic::mk
 lean::server::rpc::request_handling::BUILTIN_RPC_PROCEDURES
 lean::server::rpc::request_handling::USER_RPC_PROCEDURES
 lean::server::snapshots::info_tree
@@ -3896,7 +3868,6 @@ lean::structure::INST_INHABITED_STRUCTURE_STATE_DEFAULT
 lean::structure::STRUCTURE_EXT
 lean::structure::STRUCTURE_RESOLUTION_EXT
 lean::structure::compute_structure_resolution_order
-lean::structure::get_all_parent_structures
 lean::structure::get_structure_resolution_order
 lean::structure::merge_structure_resolution_orders
 lean::structure::set_structure_parents
@@ -3937,7 +3908,6 @@ lean::util::diff::lines_to_string
 lean::util::find_expr::find_ext_impl_q
 lean::util::find_expr::find_impl_q
 lean::util::instantiate_level_params::instantiate_level_params
-lean::util::monad_backtrack::observing_q
 lean::util::path::OLEAN_ROOT_CACHE_REF
 lean::util::path::SEARCH_PATH_REF
 lean::util::path::find_all_with_ext
@@ -3979,11 +3949,8 @@ lean::util::trace::register_trace_class
 lean::widget::interactive_code::INST_RPC_ENCODABLE_SUBEXPR_INFO
 lean::widget::interactive_code::pp_expr_tagged
 lean::widget::interactive_diagnostic::INST_RPC_ENCODABLE_MSG_EMBED
-lean::widget::interactive_diagnostic::inst_rpc_encodable_diagnostic_with
 lean::widget::tagged_text::INST_MONAD_PRETTY_FORMAT_STATE_M_TAGGED_STATE
 lean::widget::tagged_text::from_json
-lean::widget::tagged_text::inst_rpc_encodable
-lean::widget::tagged_text::strip_tags
 lean::widget::user_widget::BUILTIN_MODULES_REF
 lean::widget::user_widget::INST_TO_JSON_GET_WIDGET_SOURCE_PARAMS
 lean::widget::user_widget::MODULE_REGISTRY

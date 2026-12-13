@@ -11,7 +11,6 @@ pub mod collect_m_vars;
 pub mod completion_name;
 pub mod congr_theorems;
 pub mod constructions;
-pub mod ctor_recognizer;
 pub mod dec_level;
 pub mod diagnostics;
 pub mod discr_tree;

@@ -7,7 +7,6 @@ pub mod diff;
 pub mod find_expr;
 pub mod instantiate_level_params;
 pub mod lean_options;
-pub mod monad_backtrack;
 pub mod path;
 pub mod pp_ext;
 pub mod profile;
