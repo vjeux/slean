@@ -1,17 +1,17 @@
 /-!
-spec 038 FR6: the opt-in proof-term cache (`SLEAN_PROOF_CACHE`) changes nothing a build prints.
-A child `lean` elaborates the same file without a cache, then storing into a fresh cache, then
-served from it, then from damaged entries (every byte of their checksummed part flipped in the
-middle), then from swapped entries (each key holding another theorem's well-formed entry, which
-the kernel rejects); every run prints what the run without a cache prints. Lean itself ignores
-the variable, so the reference prints `true` throughout.
+spec 038 FR6: the opt-in proof-term cache (`SLEAN_PROOF_CACHE`) changes nothing a build prints
+or writes to its `.olean`. A child `lean` elaborates the same file without a cache, then storing
+into a fresh cache, then served from it, then from damaged entries (a byte of their checksummed
+part flipped), then from swapped entries (each key holding another theorem's well-formed entry,
+which the kernel rejects); every run prints what the run without a cache prints and writes the
+same `.olean` bytes. Lean itself ignores the variable, so the reference prints `true` throughout.
 
 The child covers a tactic proof, a term proof, a proof that realizes an equation lemma, a proof
 naming an earlier theorem, a section variable and a universe, `decide`, `omega` (an auxiliary
 theorem), a `match` (an auxiliary definition: never cached), `sorry`, a proof that logs, a
-`where` (a lifted `let rec`), an unused `have` inside a tactic proof (the unused-variables
-linter warns inside the body: never cached) and an unused theorem argument (warned from the
-body's value on a hit too), with `linter.extra.unreachableTactic` on (a cached body has no
+`where` (a lifted `let rec`), an unused `have` in a tactic proof and in a term proof (there the
+unused-variables linter warns inside the body: never cached) and an unused theorem argument
+(warned from the body's value on a hit too), with `linter.extra.unreachableTactic` on (a cached body has no
 tactic info trees for it to read).
 -/
 
@@ -41,19 +41,25 @@ def child : String := "\n".intercalate [
   "theorem t14 (xs : List Nat) : (xs ++ []).length = xs.length := by",
   "  induction xs with",
   "  | nil => rfl",
-  "  | cons x xs ih => simp"
+  "  | cons x xs ih => simp",
+  "theorem t15 : True :=",
+  "  have h : 1 = 1 := rfl",
+  "  trivial"
 ] ++ "\n"
 
 def childFile : System.FilePath := "proof_cache_fr6_child.lean"
 def cacheDir : System.FilePath := "proof_cache_fr6.cache"
 
-def run (cache? : Option String) : IO String := do
+def oleanFile : System.FilePath := "proof_cache_fr6_child.olean"
+
+/-- What the child prints, and the `.olean` it writes. -/
+def run (cache? : Option String) : IO (String × ByteArray) := do
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
-    args := #[childFile.toString]
+    args := #["-o", oleanFile.toString, childFile.toString]
     env := #[("SLEAN_PROOF_CACHE", cache?), ("SLEAN_PROOF_CACHE_LOG", none)]
   }
-  return s!"{out.stdout}{out.stderr}exit code {out.exitCode}"
+  return (s!"{out.stdout}{out.stderr}exit code {out.exitCode}", ← IO.FS.readBinFile oleanFile)
 
 def entries : IO (Array System.FilePath) := do
   if !(← cacheDir.pathExists) then
@@ -67,24 +73,23 @@ def entries : IO (Array System.FilePath) := do
     IO.FS.removeDirAll cacheDir
   IO.FS.writeFile childFile child
   let plain ← run none
-  IO.println plain
-  let store ← run (some cacheDir.toString)
-  IO.println s!"storing run prints the same: {store == plain}"
-  let hit ← run (some cacheDir.toString)
-  IO.println s!"cached run prints the same: {hit == plain}"
+  IO.println plain.1
+  let report (what : String) (r : String × ByteArray) : IO Unit := do
+    IO.println s!"{what} run prints the same: {r.1 == plain.1}"
+    IO.println s!"{what} run writes the same .olean: {r.2.data == plain.2.data}"
+  report "storing" (← run (some cacheDir.toString))
+  report "cached" (← run (some cacheDir.toString))
   -- Damaged entries: a miss each (the checksum), then stored again.
   for e in ← entries do
     let b ← IO.FS.readBinFile e
     if b.size > 0 then
       let i := b.size - 1 - (b.size - 1) / 3
       IO.FS.writeBinFile e (b.set! i (b.get! i ^^^ 0xff))
-  let damaged ← run (some cacheDir.toString)
-  IO.println s!"damaged-entry run prints the same: {damaged == plain}"
+  report "damaged-entry" (← run (some cacheDir.toString))
   -- Swapped entries: well-formed, but each proves another theorem; the kernel rejects them.
   let es ← entries
   let contents ← es.mapM IO.FS.readBinFile
   for i in [0:es.size] do
     IO.FS.writeBinFile es[i]! contents[(i + 1) % es.size]!
-  let swapped ← run (some cacheDir.toString)
-  IO.println s!"swapped-entry run prints the same: {swapped == plain}"
+  report "swapped-entry" (← run (some cacheDir.toString))
   try IO.FS.removeDirAll cacheDir catch _ => pure ()

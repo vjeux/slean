@@ -49,6 +49,7 @@ pub fn precheck() -> bool {
 
 slean_core::static_name! {
     ELAB_ASYNC = "Elab.async";
+    ELAB_IN_SERVER = "Elab.inServer";
 }
 
 /// Whether to log each theorem's outcome (`SLEAN_PROOF_CACHE_LOG`).
@@ -926,6 +927,10 @@ pub fn probe(
         use slean_core::rt::CoreOps as _;
         let opts = m.inner_mut().inner_mut().options().clone();
         if !slean_data::data::options::get_bool(&opts, ELAB_ASYNC.get(), false) {
+            return None;
+        }
+        // In the language server a hit's missing info trees would show (hovers, references).
+        if slean_data::data::options::get_bool(&opts, ELAB_IN_SERVER.get(), false) {
             return None;
         }
     }
