@@ -211,7 +211,9 @@ fn compile(ctx: &Ctx, t: &ModuleTask, slean_side: bool) -> Result<Compiled, Stri
     } else {
         "reference-module"
     };
-    if let Some(c) = ctx.cache.get::<Compiled>(ns, &key) {
+    if let Some(c) = ctx.cache.get::<Compiled>(ns, &key)
+        && cacheable(slean_side, &c.exit)
+    {
         return Ok(c);
     }
     let dir = ctx.work.join("tmp").join("modules").join(&key[..16]);
@@ -249,10 +251,19 @@ fn compile(ctx: &Ctx, t: &ModuleTask, slean_side: bool) -> Result<Compiled, Stri
         usage: o.usage,
     };
     crate::fetch::remove_tree(&dir)?;
-    if c.exit != Exit::Timeout {
+    if cacheable(slean_side, &c.exit) {
         ctx.cache.put(ns, &key, &c)?;
     }
     Ok(c)
+}
+
+/// spec 040 FR47: whether a compile's result is kept (and reused): not a timeout, and on the
+/// reference side only a success. The module is one Lake compiled, so a reference that fails it
+/// again failed for its environment (Dec 13: Mathlib.ModelTheory.Arithmetic.Presburger.Semilinear.
+/// Basic exited 1 on a loaded box shared with other runs), and a kept failure would repeat on
+/// every later run.
+fn cacheable(slean_side: bool, exit: &Exit) -> bool {
+    *exit != Exit::Timeout && (slean_side || *exit == Exit::Code(0))
 }
 
 /// `--keep-outputs DIR`: a compilation's output files copied to `DIR/<module>/<side>/`, for a diff
@@ -375,6 +386,19 @@ pub fn check(ctx: &Ctx, item: &Item, t: &ModuleTask) -> Result<ItemResult, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR47: a reference failure is not kept (the next run compiles again), a slean
+    /// failure and any success are, a timeout never is (positive control: the reference's
+    /// success is kept).
+    #[test]
+    fn reference_failures_are_compiled_again() {
+        assert!(cacheable(false, &Exit::Code(0)));
+        assert!(!cacheable(false, &Exit::Code(1)));
+        assert!(cacheable(true, &Exit::Code(1)));
+        assert!(cacheable(true, &Exit::Code(0)));
+        assert!(!cacheable(true, &Exit::Timeout));
+        assert!(!cacheable(false, &Exit::Timeout));
+    }
 
     /// spec 040 FR22: `--keep-outputs` keeps each side's output files under
     /// `<dir>/<module>/<side>/`, named by output kind, skipping the ones not written.
