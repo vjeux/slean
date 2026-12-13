@@ -36,7 +36,9 @@ use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
 
 static UNIT: LeanLazy<Expr> = LeanLazy::new(|| mk_const(&["Unit"], vec![]));
 static UNIT_UNIT: LeanLazy<Expr> = LeanLazy::new(|| mk_const(&["Unit", "unit"], vec![]));
+slean_version::if_lt_4_37! {
 static ELAB_DO_STEP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "do", "step"]));
+}
 static ELAB_DO: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "do"]));
 
 /// `mkConst n us` of a dotted name.
@@ -519,9 +521,7 @@ pub fn add_reaching_defs_as_non_dep(
     let root_n = num_indices(root_ctx.clone());
     let tunnel_decls = find_from_user_names(child_ctx, tunneled_vars, &root_n);
     // We must also tunnel any variables that the tunneled vars depend on; hence the closure.
-    let mut st = lean_calls::lean::util::collect_f_vars::DEFAULT
-        .get()
-        .clone();
+    let mut st = slean_meta::imports::collect_fvars_state_default();
     for d in tunnel_decls.iter() {
         let t = slean_meta::basic::MetaOps::instantiate_mvars(m, decl_type(d));
         st = lean_calls::lean::util::collect_f_vars::collect_f_vars(st, t);
@@ -669,15 +669,28 @@ pub fn do_elem_cont_ensure_unit(m: &mut DoElabM<'_>, dec: DoElemCont) -> R<DoEle
     do_elem_cont_ensure_unit_at(m, dec, &r)
 }
 
+slean_version::if_lt_4_37! {
 /// `Option Expr` returned by a `DoOps.isPureApp?` closure.
 fn is_pure_app_q(ops: &DoOps, e: Expr) -> Option<Expr> {
     let r = LOption::<Expr>::from_obj(Closure::cast_ref(ops.is_pure_app_q()).apply1(e.into_obj()));
     r.get().cloned()
 }
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `DoElemCont.mkBindUnlessPure dec e`: v4.37's compiled original (its port is held there).
+        fn do_elem_cont_mk_bind_unless_pure_v437(m: &mut lean_types::monad::DoElabM<'_>, dec0: DoElemCont, e1: Expr) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Do_DoElemCont_mkBindUnlessPure"(dec0, e1, m..7);
+    }
+}
 
 /// `DoElemCont.mkBindUnlessPure dec e`: `e >>= fun x => dec.k`, contracting `e >>= pure` to `e`
 /// and `pure e >>= k` (for a duplicable `e : PUnit`) to `k` with `x := e` zeta-reduced.
 pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e: Expr) -> R<Expr> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        do_elem_cont_mk_bind_unless_pure_v437(m, dec, e)
+    } else {{
     let x = dec.result_name().clone();
     let k = dec.k().clone();
     let e_result_ty = dec.result_type().clone();
@@ -733,6 +746,7 @@ pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e:
             mk_bind_app(m, e_result_ty.clone(), k_result_ty.clone(), e.clone(), k)
         },
     )
+    }})
 }
 
 /// `DoElemCont.continueWithUnit dec`: `let dec.resultName : PUnit := PUnit.unit; dec.k`,
@@ -836,10 +850,10 @@ pub(crate) fn with_erased_proj_r(
         dm::meta(m),
         carried_ty.clone(),
     )?;
-    let d = lean_calls::lean::expr::cleanup_annotations(ty);
+    let d = slean_meta::imports::expr_cleanup_annotations(ty);
     let matched = match d.view() {
         ExprView::App { r#fn, arg } => {
-            let c = lean_calls::lean::expr::cleanup_annotations(r#fn.clone());
+            let c = slean_meta::imports::expr_cleanup_annotations(r#fn.clone());
             if lean_calls::lean::expr::is_const_of(&c, ERASED.get()) {
                 Some((c, arg.clone()))
             } else {
@@ -1960,6 +1974,13 @@ pub fn do_elem_cont_mk_unit(m: &mut DoElabM<'_>, k: Obj) -> R<DoElemCont> {
     Ok(DoElemCont::mk(r, unit, k, DoElemContKind::NonDuplicable))
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `elabDoElem stx cont catchExPostpone`: v4.37's compiled original (its port is held there).
+        fn elab_do_elem_v437(m: &mut lean_types::monad::DoElabM<'_>, stx0: TSyntax, cont1: DoElemCont, catch_ex_postpone2: bool) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Do_elabDoElem"(stx0, cont1, catch_ex_postpone2, m..7);
+    }
+}
+
 /// `elabDoElem stx cont catchExPostpone`: the `do` element `stx` followed by `cont`.
 pub fn elab_do_elem(
     m: &mut DoElabM<'_>,
@@ -1967,6 +1988,10 @@ pub fn elab_do_elem(
     cont: DoElemCont,
     catch_ex_postpone: bool,
 ) -> R<Expr> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        elab_do_elem_v437(m, stx, cont, catch_ex_postpone)
+    } else {{
     let raw = Syntax::from_obj(stx.clone().into_obj());
     let k = kind(&raw);
     {
@@ -1995,8 +2020,10 @@ pub fn elab_do_elem(
             k,
         )?,
     ))
+    }})
 }
 
+slean_version::if_lt_4_37! {
 /// The body of `elabDoElem` under its `profileitM`; `k` is the element's kind.
 fn elab_do_elem_core(
     m: &mut DoElabM<'_>,
@@ -2148,6 +2175,7 @@ fn elab_do_elem_core(
             })
         })
     })
+}
 }
 
 /// `elabDoElems1 doElems cont catchExPostpone`: the elements in sequence, then `cont`.
