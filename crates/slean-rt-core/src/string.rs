@@ -24,6 +24,9 @@ pub fn get_utf8_size(c: u8) -> usize {
 }
 
 /// Writes the UTF-8 encoding of `c` at `d`, returns the number of bytes (1..=4).
+///
+/// # Safety
+/// `d` points to 4 writable bytes.
 #[inline(always)]
 pub unsafe fn encode_utf8(c: u32, d: *mut u8) -> usize {
     unsafe {
@@ -49,12 +52,45 @@ pub unsafe fn encode_utf8(c: u32, d: *mut u8) -> usize {
     }
 }
 
+/// The UTF-8 encoding of `c` ([`encode_utf8`]'s bytes, any `u32` accepted), and its length.
+pub fn encode_utf8_array(c: u32) -> ([u8; 4], usize) {
+    if c < 0x80 {
+        ([c as u8, 0, 0, 0], 1)
+    } else if c < 0x800 {
+        (
+            [(0xc0 | (c >> 6)) as u8, (0x80 | (c & 0x3f)) as u8, 0, 0],
+            2,
+        )
+    } else if c < 0x10000 {
+        (
+            [
+                (0xe0 | (c >> 12)) as u8,
+                (0x80 | ((c >> 6) & 0x3f)) as u8,
+                (0x80 | (c & 0x3f)) as u8,
+                0,
+            ],
+            3,
+        )
+    } else {
+        (
+            [
+                (0xf0 | (c >> 18)) as u8,
+                (0x80 | ((c >> 12) & 0x3f)) as u8,
+                (0x80 | ((c >> 6) & 0x3f)) as u8,
+                (0x80 | (c & 0x3f)) as u8,
+            ],
+            4,
+        )
+    }
+}
+
 pub fn push_unicode_scalar(s: &mut Vec<u8>, c: u32) {
-    let mut buf = [0u8; 4];
-    let n = unsafe { encode_utf8(c, buf.as_mut_ptr()) };
+    let (buf, n) = encode_utf8_array(c);
     s.extend_from_slice(&buf[..n]);
 }
 
+/// # Safety
+/// `str` is a NUL-terminated byte string.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_utf8_strlen(str: *const c_char) -> usize {
     unsafe {
@@ -68,21 +104,21 @@ pub unsafe extern "C-unwind" fn lean_utf8_strlen(str: *const c_char) -> usize {
     }
 }
 
+/// # Safety
+/// `str` points to `sz` readable bytes.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_utf8_n_strlen(str: *const c_char, sz: usize) -> usize {
-    unsafe {
-        let p = str as *const u8;
-        let (mut r, mut i) = (0, 0);
-        while i < sz {
-            r += 1;
-            i += get_utf8_size(*p.add(i));
-        }
-        r
-    }
+    utf8_strlen(unsafe { core::slice::from_raw_parts(str as *const u8, sz) })
 }
 
+/// The number of UTF-8 scalars in `s`, by their first bytes (`utf8_strlen`).
 pub fn utf8_strlen(s: &[u8]) -> usize {
-    unsafe { lean_utf8_n_strlen(s.as_ptr() as *const c_char, s.len()) }
+    let (mut r, mut i) = (0, 0);
+    while i < s.len() {
+        r += 1;
+        i += get_utf8_size(s[i]);
+    }
+    r
 }
 
 /// Decodes the scalar at `i`, advancing `i`; an invalid byte decodes as itself (`next_utf8`).
@@ -162,12 +198,16 @@ pub fn validate_utf8(s: &[u8], pos: &mut usize, i: &mut usize) -> bool {
 // ---------------------------------------------------------------------------------------------
 // Construction
 
+/// # Safety
+/// `s` points to `sz` readable bytes of valid UTF-8 text with `len` scalars, and the runtime's
+/// allocator is set up.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_mk_string_unchecked(
     s: *const c_char,
     sz: usize,
     len: usize,
 ) -> lean_obj_res {
+    // SAFETY: the function's contract.
     unsafe {
         let rsz = sz + 1;
         let r = lean_alloc_string(rsz, rsz, len);
@@ -177,6 +217,8 @@ pub unsafe extern "C-unwind" fn lean_mk_string_unchecked(
     }
 }
 
+/// # Safety
+/// `s` is valid UTF-8 text with `len` scalars, and the runtime's allocator is set up.
 pub unsafe fn mk_string_unchecked(s: &[u8], len: usize) -> lean_obj_res {
     unsafe { lean_mk_string_unchecked(s.as_ptr() as *const c_char, s.len(), len) }
 }
@@ -199,9 +241,12 @@ fn mk_string_lossy_recover(s: &[u8], mut pos: usize, mut i: usize) -> lean_obj_r
         i += 1;
     }
     out.extend_from_slice(&s[start..pos]);
+    // SAFETY: `out` is valid UTF-8 (each invalid sequence was replaced by U+FFFD) of `i` scalars.
     unsafe { mk_string_unchecked(&out, i) }
 }
 
+/// # Safety
+/// The runtime's allocator is set up.
 pub unsafe fn mk_string_from_bytes(s: &[u8]) -> lean_obj_res {
     let (mut pos, mut i) = (0, 0);
     if validate_utf8(s, &mut pos, &mut i) {
@@ -211,10 +256,14 @@ pub unsafe fn mk_string_from_bytes(s: &[u8]) -> lean_obj_res {
     }
 }
 
+/// # Safety
+/// The runtime's allocator is set up.
 pub unsafe fn mk_string(s: &str) -> lean_obj_res {
     unsafe { mk_string_unchecked(s.as_bytes(), s.chars().count()) }
 }
 
+/// # Safety
+/// `s` points to `sz` readable bytes, and the runtime's allocator is set up.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_mk_string_from_bytes(
     s: *const c_char,
@@ -223,6 +272,8 @@ pub unsafe extern "C-unwind" fn lean_mk_string_from_bytes(
     unsafe { mk_string_from_bytes(core::slice::from_raw_parts(s as *const u8, sz)) }
 }
 
+/// # Safety
+/// `s` points to `sz` readable bytes of valid UTF-8 text, and the runtime's allocator is set up.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_mk_string_from_bytes_unchecked(
     s: *const c_char,
@@ -231,11 +282,15 @@ pub unsafe extern "C-unwind" fn lean_mk_string_from_bytes_unchecked(
     unsafe { lean_mk_string_unchecked(s, sz, lean_utf8_n_strlen(s, sz)) }
 }
 
+/// # Safety
+/// `s` is a NUL-terminated byte string, and the runtime's allocator is set up.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_mk_string(s: *const c_char) -> lean_obj_res {
     unsafe { lean_mk_string_from_bytes(s, libc::strlen(s)) }
 }
 
+/// # Safety
+/// `s` is a NUL-terminated ASCII string, and the runtime's allocator is set up.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_mk_ascii_string_unchecked(s: *const c_char) -> lean_obj_res {
     unsafe {
@@ -247,7 +302,9 @@ pub unsafe extern "C-unwind" fn lean_mk_ascii_string_unchecked(s: *const c_char)
 // ---------------------------------------------------------------------------------------------
 // Copying and appending
 
-fn check_string_linearity(s: b_lean_obj_arg) {
+/// # Safety
+/// `s` is a live string object.
+unsafe fn check_string_linearity(s: b_lean_obj_arg) {
     unsafe {
         if lean_string_is_marked_linear(s) && std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some()
         {
@@ -258,6 +315,8 @@ fn check_string_linearity(s: b_lean_obj_arg) {
     }
 }
 
+/// # Safety
+/// `s` is an owned string object (released here) and `cap` is at least its size.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_copy_string(s: lean_obj_arg, cap: usize) -> lean_obj_res {
     unsafe {
@@ -272,14 +331,18 @@ pub unsafe extern "C-unwind" fn lean_copy_string(s: lean_obj_arg, cap: usize) ->
     }
 }
 
+/// # Safety
+/// `s` is an owned string object (released here) and `cap` is at least its size.
 #[abi]
 #[inline(never)]
 pub unsafe extern "C-unwind" fn lean_copy_string_nonlinear(
     s: lean_obj_arg,
     cap: usize,
 ) -> lean_obj_res {
-    check_string_linearity(s);
-    unsafe { lean_copy_string(s, cap) }
+    unsafe {
+        check_string_linearity(s);
+        lean_copy_string(s, cap)
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -325,6 +388,8 @@ fn utf8_get_core(s: &[u8], i: usize, result: &mut u32) -> Option<usize> {
     None
 }
 
+/// # Safety
+/// `str` points to `size` readable bytes and `i` is below `size`.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_string_utf8_get_fast_cold(
     str: *const u8,
@@ -332,6 +397,7 @@ pub unsafe extern "C-unwind" fn lean_string_utf8_get_fast_cold(
     size: usize,
     _c: u8,
 ) -> u32 {
+    // SAFETY: the function's contract.
     unsafe {
         let b = core::slice::from_raw_parts(str, size);
         let mut r = 0;
@@ -343,6 +409,8 @@ pub unsafe extern "C-unwind" fn lean_string_utf8_get_fast_cold(
     }
 }
 
+/// # Safety
+/// The runtime's allocator is set up (the panic message is a string).
 unsafe fn utf8_get_panic() -> u32 {
     unsafe {
         lean_panic_fn(
@@ -353,6 +421,8 @@ unsafe fn utf8_get_panic() -> u32 {
     lean_char_default_value()
 }
 
+/// # Safety
+/// `s` is a live string object (borrowed); `i0` is any `Nat`.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_string_utf8_get_bang(
     s: b_lean_obj_arg,

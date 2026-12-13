@@ -14,10 +14,14 @@ use std::hash::{BuildHasherDefault, Hasher};
 
 const HEADER: usize = core::mem::size_of::<lean_object>();
 
+/// # Safety
+/// `o` is a live object whose bytes `from..to` lie inside it and stay unmodified for `'a`.
 unsafe fn bytes<'a>(o: *mut lean_object, from: usize, to: usize) -> &'a [u8] {
     unsafe { core::slice::from_raw_parts((o as *const u8).add(from), to - from) }
 }
 
+/// # Safety
+/// `o1` and `o2` are live heap objects (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_sharecommon_eq(o1: b_lean_obj_arg, o2: b_lean_obj_arg) -> u8 {
     unsafe {
@@ -39,6 +43,9 @@ pub unsafe extern "C-unwind" fn lean_sharecommon_eq(o1: b_lean_obj_arg, o2: b_le
 }
 
 /// GMP's `mpz_get_si`, truncated to `unsigned` as `mpz::hash` does.
+///
+/// # Safety
+/// `o` is a live big-number object.
 unsafe fn mpz_hash(o: *mut lean_object) -> u32 {
     unsafe {
         let lo = mpz_limbs(o).first().copied().unwrap_or(0);
@@ -51,6 +58,8 @@ unsafe fn mpz_hash(o: *mut lean_object) -> u32 {
     }
 }
 
+/// # Safety
+/// `o` is a live heap object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_sharecommon_hash(o: b_lean_obj_arg) -> u64 {
     unsafe {
@@ -66,6 +75,9 @@ pub unsafe extern "C-unwind" fn lean_sharecommon_hash(o: b_lean_obj_arg) -> u64 
 }
 
 /// Bytes of `o` after the header and its object fields (constructor scalars), and its byte size.
+///
+/// # Safety
+/// `o` is a live constructor object.
 unsafe fn ctor_scalars(o: *mut lean_object) -> (usize, usize) {
     unsafe {
         let sz = crate::object::lean_object_byte_size(o);
@@ -74,6 +86,8 @@ unsafe fn ctor_scalars(o: *mut lean_object) -> (usize, usize) {
     }
 }
 
+/// # Safety
+/// `a` is a live constructor object; the copy's object fields are left for the caller to set.
 unsafe fn copy_ctor_shell(a: *mut lean_object) -> *mut lean_object {
     unsafe {
         let (off, scalar_sz) = ctor_scalars(a);
@@ -93,6 +107,8 @@ unsafe fn copy_ctor_shell(a: *mut lean_object) -> *mut lean_object {
     }
 }
 
+/// # Safety
+/// `a` is a live scalar array object.
 unsafe fn copy_sarray(a: *mut lean_object) -> *mut lean_object {
     unsafe {
         let sz = lean_sarray_size(a);
@@ -103,6 +119,8 @@ unsafe fn copy_sarray(a: *mut lean_object) -> *mut lean_object {
     }
 }
 
+/// # Safety
+/// `a` is a live string object.
 unsafe fn copy_string(a: *mut lean_object) -> *mut lean_object {
     unsafe {
         let sz = lean_string_size(a);
@@ -112,6 +130,8 @@ unsafe fn copy_string(a: *mut lean_object) -> *mut lean_object {
     }
 }
 
+/// # Safety
+/// `a` is a live big-number object.
 unsafe fn copy_mpz(a: *mut lean_object) -> *mut lean_object {
     unsafe { crate::nat::alloc_mpz(&crate::nat::mpz_value(a)) }
 }
@@ -129,6 +149,9 @@ struct State {
 }
 
 impl State {
+    /// # Safety
+    /// `tc` is a live `ShareCommon.StateFactory` (borrowed; its fields 1 to 4 are the map and set
+    /// operations) and `s` an owned `ShareCommon.State` of it (the map and the set), released here.
     unsafe fn new(tc: b_lean_obj_arg, s: lean_obj_arg) -> State {
         unsafe {
             let st = State {
@@ -146,6 +169,8 @@ impl State {
         }
     }
 
+    /// # Safety
+    /// `a` is owned; the state's map and set move into the result.
     unsafe fn pack(&mut self, a: lean_obj_arg) -> lean_obj_res {
         unsafe {
             let inner = mk_pair(self.map, self.set);
@@ -155,6 +180,8 @@ impl State {
         }
     }
 
+    /// # Safety
+    /// `k` is a live object (borrowed), and the state's closures and map are live.
     unsafe fn map_find(&self, k: b_lean_obj_arg) -> lean_obj_res {
         unsafe {
             lean_inc(self.map_find);
@@ -164,6 +191,8 @@ impl State {
         }
     }
 
+    /// # Safety
+    /// `k` and `v` are owned, and the state's closures and map are live.
     unsafe fn map_insert(&mut self, k: lean_obj_arg, v: lean_obj_arg) {
         unsafe {
             lean_inc(self.map_insert);
@@ -171,6 +200,8 @@ impl State {
         }
     }
 
+    /// # Safety
+    /// `o` is a live object (borrowed), and the state's closures and set are live.
     unsafe fn set_find(&self, o: b_lean_obj_arg) -> lean_obj_res {
         unsafe {
             lean_inc(self.set_find);
@@ -180,6 +211,8 @@ impl State {
         }
     }
 
+    /// # Safety
+    /// `o` is owned, and the state's closures and set are live.
     unsafe fn set_insert(&mut self, o: lean_obj_arg) {
         unsafe {
             lean_inc(self.set_insert);
@@ -190,6 +223,7 @@ impl State {
 
 impl Drop for State {
     fn drop(&mut self) {
+        // SAFETY: the state owns its map and set (scalars once packed).
         unsafe {
             lean_dec(self.map);
             lean_dec(self.set);
@@ -197,6 +231,8 @@ impl Drop for State {
     }
 }
 
+/// # Safety
+/// The runtime's allocator is set up; `a` and `b` are owned and move into the pair.
 unsafe fn mk_pair(a: lean_obj_arg, b: lean_obj_arg) -> lean_obj_res {
     unsafe {
         let r = lean_alloc_ctor(0, 2, 0);
@@ -214,6 +250,9 @@ struct ShareCommonFn {
 
 impl ShareCommonFn {
     /// Pushes the shared version of `a` on `children` when known; otherwise schedules `a`.
+    ///
+    /// # Safety
+    /// `a` is a scalar or a live object (borrowed) reached from the argument being shared.
     unsafe fn push_child(&mut self, a: b_lean_obj_arg) -> bool {
         unsafe {
             if lean_is_scalar(a) {
@@ -241,6 +280,9 @@ impl ShareCommonFn {
         }
     }
 
+    /// # Safety
+    /// `a` is a live object reached from the argument being shared (borrowed) and `new_a` an owned
+    /// copy of it over shared children.
     unsafe fn save(&mut self, a: b_lean_obj_arg, mut new_a: lean_obj_arg) {
         unsafe {
             self.todo.pop();
@@ -263,6 +305,8 @@ impl ShareCommonFn {
         }
     }
 
+    /// # Safety
+    /// `a` is a live array object reached from the argument being shared (borrowed).
     unsafe fn visit_array(&mut self, a: b_lean_obj_arg) {
         unsafe {
             self.children.clear();
@@ -285,6 +329,8 @@ impl ShareCommonFn {
         }
     }
 
+    /// # Safety
+    /// `a` is a live constructor object reached from the argument being shared (borrowed).
     unsafe fn visit_ctor(&mut self, a: b_lean_obj_arg) {
         unsafe {
             self.children.clear();
@@ -307,6 +353,9 @@ impl ShareCommonFn {
         }
     }
 
+    /// # Safety
+    /// `a` is an owned scalar or object, released here; the result pairs its shared version with
+    /// the state.
     unsafe fn run(&mut self, a: lean_obj_arg) -> lean_obj_res {
         unsafe {
             if self.push_child(a) {
@@ -337,12 +386,17 @@ impl ShareCommonFn {
 }
 
 /// `def State.shareCommon {α} {σ : @& StateFactory} (s : State σ) (a : α) : α × State σ`
+///
+/// # Safety
+/// Lean's `ShareCommon.State.shareCommon` ABI: `tc` is a live `StateFactory` (borrowed), `s` an
+/// owned `State` of it and `a` an owned object.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_state_sharecommon(
     tc: b_lean_obj_arg,
     s: lean_obj_arg,
     a: lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: the function's contract.
     unsafe {
         let mut f = ShareCommonFn {
             state: State::new(tc, s),
@@ -389,12 +443,14 @@ struct Shared(*mut lean_object);
 
 impl std::hash::Hash for Shared {
     fn hash<H: Hasher>(&self, state: &mut H) {
+        // SAFETY: the set's elements are live objects (see `ShareCommonQuick`).
         state.write_u64(unsafe { lean_sharecommon_hash(self.0) });
     }
 }
 
 impl PartialEq for Shared {
     fn eq(&self, other: &Self) -> bool {
+        // SAFETY: as for `hash`.
         unsafe { lean_sharecommon_eq(self.0, other.0) != 0 }
     }
 }
@@ -403,6 +459,9 @@ impl Eq for Shared {}
 
 /// Takes a reference to a single-threaded object of the cache or the set; overflowing the count
 /// panics instead of wrapping into the sticky range.
+///
+/// # Safety
+/// `o` is a live single-threaded object of the cache or the set.
 #[inline(always)]
 unsafe fn inc_st(o: *mut lean_object) {
     unsafe {
@@ -423,6 +482,8 @@ pub struct ShareCommonQuick {
 }
 
 impl ShareCommonQuick {
+    /// # Safety
+    /// `a` is a live heap object reached from the argument being shared (borrowed).
     unsafe fn check_cache(&mut self, a: *mut lean_object) -> Option<*mut lean_object> {
         unsafe {
             if lean_is_exclusive(a) {
@@ -443,6 +504,9 @@ impl ShareCommonQuick {
         }
     }
 
+    /// # Safety
+    /// `a` is a live object reached from the argument being shared (borrowed) and `new_a` an owned
+    /// copy of it over shared children.
     unsafe fn save(&mut self, a: *mut lean_object, new_a: *mut lean_object) -> *mut lean_object {
         unsafe {
             let result = match self.set.get(&Shared(new_a)) {
@@ -465,6 +529,10 @@ impl ShareCommonQuick {
     }
 
     /// Scalar arrays, strings and big numbers: shared as they are.
+    ///
+    /// # Safety
+    /// `a` is a live scalar array, string or big number reached from the argument being shared
+    /// (borrowed); returns a new reference.
     unsafe fn visit_terminal(&mut self, a: *mut lean_object) -> *mut lean_object {
         unsafe {
             let a = match self.set.get(&Shared(a)) {
@@ -479,6 +547,8 @@ impl ShareCommonQuick {
         }
     }
 
+    /// # Safety
+    /// `a` is a live array object reached from the argument being shared (borrowed).
     unsafe fn visit_array(&mut self, a: *mut lean_object) -> *mut lean_object {
         unsafe {
             if let Some(r) = self.check_cache(a) {
@@ -494,6 +564,8 @@ impl ShareCommonQuick {
         }
     }
 
+    /// # Safety
+    /// `a` is a live constructor object reached from the argument being shared (borrowed).
     unsafe fn visit_ctor(&mut self, a: *mut lean_object) -> *mut lean_object {
         unsafe {
             if let Some(r) = self.check_cache(a) {
@@ -509,6 +581,10 @@ impl ShareCommonQuick {
     }
 
     /// The maximally shared version of `a` (borrowed); the result is owned.
+    ///
+    /// # Safety
+    /// `a` is a scalar or a live object (borrowed) that stays alive and unmodified while `self` is
+    /// used (the cache keys its sub-objects by address).
     pub unsafe fn visit(&mut self, a: *mut lean_object) -> *mut lean_object {
         unsafe {
             if lean_is_scalar(a) {
@@ -529,6 +605,9 @@ impl ShareCommonQuick {
 }
 
 /// `def ShareCommon.shareCommon' (a : @& α) : α := a`
+///
+/// # Safety
+/// Lean's `ShareCommon.shareCommon'` ABI: `a` is a scalar or a live object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_sharecommon_quick(a: b_lean_obj_arg) -> lean_obj_res {
     unsafe { ShareCommonQuick::default().visit(a) }
