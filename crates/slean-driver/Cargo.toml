@@ -62,7 +62,7 @@ slean-leanchecker-bin = { path = "../slean-leanchecker-bin" }
 slean-leanir = { path = "../slean-leanir" }
 slean-leanc = { path = "../slean-leanc" }
 # `slean verify-batch`: its workers write no core files when a checked file crashes them.
-nix = { version = "0.32", default-features = false, features = ["resource"] }
+nix = { version = "0.32", default-features = false, features = ["resource", "fs"] }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`): the runtime's C ABI, the `lean`

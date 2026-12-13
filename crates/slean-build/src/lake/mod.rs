@@ -13,4 +13,5 @@ pub mod native;
 pub mod offer;
 pub mod toml;
 pub mod trace;
+pub mod worker_pool;
 pub mod workspace;

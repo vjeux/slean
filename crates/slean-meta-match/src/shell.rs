@@ -724,6 +724,39 @@ pub fn write_file_atomically(
 
 /// `shellMain args opts` (`lean_shell_main`): `lean`'s main after option processing.
 pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResult<u32> {
+    match shell_main_steps(args, opts)? {
+        ShellEnd::Returned(code) => Ok(code),
+        ShellEnd::Ended(code) => {
+            if sh::has_address_sanitizer(unit()) {
+                Ok(code)
+            } else {
+                // When not using the address/leak sanitizer, we interrupt execution without
+                // garbage collecting. This is useful when profiling improvements to Lean startup
+                // time.
+                lean_calls::init::system::io::exit::<lean_types::Boxed<u32>>(code as u8)
+                    .map(|b| b.get())
+            }
+        }
+    }
+}
+
+/// spec 030 FR20: `shellMain` in a warm process (`slean --build-worker`): the exit code it ends
+/// the process with, returned instead, the process kept.
+pub fn shell_main_code(args: lean_types::List<LString>, opts: ShellOptions) -> IoResult<u32> {
+    shell_main_steps(args, opts).map(|e| match e {
+        ShellEnd::Returned(code) | ShellEnd::Ended(code) => code,
+    })
+}
+
+/// How `shellMain` ends: returning a code to `lean_main`, or past the frontend, where it ends the
+/// process with the code (`IO.Process.exit`).
+enum ShellEnd {
+    Returned(u32),
+    Ended(u32),
+}
+
+/// `shellMain`'s steps, up to its end.
+fn shell_main_steps(args: lean_types::List<LString>, opts: ShellOptions) -> IoResult<ShellEnd> {
     let lean_opts = slean_data::data::options::merge_by(
         merge_lam_0_pap().into_obj(),
         opts.lean_opts().clone(),
@@ -733,13 +766,13 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
     if opts.print_prefix() {
         let dir = slean_data::util::path::get_build_dir()?;
         println(dir.to_string().clone())?;
-        return Ok(0);
+        return Ok(ShellEnd::Returned(0));
     }
     if opts.print_lib_dir() {
         let dir = slean_data::util::path::get_build_dir()?;
         let lib = slean_data::util::path::get_lib_dir(dir)?;
         println(lib.to_string().clone())?;
-        return Ok(0);
+        return Ok(ShellEnd::Returned(0));
     }
     let max_memory = get_nat_option(sh::MAX_MEMORY.get(), opts.lean_opts());
     if max_memory != Nat::small(0) {
@@ -753,10 +786,11 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         ShellComponent::Frontend => {}
         ShellComponent::Watchdog => {
             let fwd = lean_types::List::from_vec(opts.forwarded_args().iter().cloned().collect());
-            return lean_calls::lean::server::watchdog::watchdog_main(fwd);
+            return lean_calls::lean::server::watchdog::watchdog_main(fwd).map(ShellEnd::Returned);
         }
         ShellComponent::Worker => {
-            return lean_calls::lean::server::file_worker::worker_main(opts.lean_opts().clone());
+            return lean_calls::lean::server::file_worker::worker_main(opts.lean_opts().clone())
+                .map(ShellEnd::Returned);
         }
     }
     if opts.only_deps() && opts.deps_json() {
@@ -766,7 +800,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
             LArray::from_vec(args.iter().cloned().collect())
         };
         lean_calls::lean::elab::parse_imports_fast::print_imports_json(fns)?;
-        return Ok(0);
+        return Ok(ShellEnd::Returned(0));
     }
     let all: Vec<LString> = args.iter().cloned().collect();
     let (file_name_q, rest): (Option<LString>, Vec<LString>) = match all.split_first() {
@@ -777,7 +811,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
     if !opts.run() && args.iter().next().is_some() {
         eprintln(LString::new("Expected exactly one file name"))?;
         display_help(true)?;
-        return Ok(1);
+        return Ok(ShellEnd::Returned(1));
     }
     let file_name = match &file_name_q {
         Some(f) => f.clone(),
@@ -785,7 +819,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         None => {
             eprintln(LString::new("Expected exactly one file name"))?;
             display_help(true)?;
-            return Ok(1);
+            return Ok(ShellEnd::Returned(1));
         }
     };
     let bytes = if opts.use_stdin() {
@@ -800,11 +834,11 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
     ));
     if opts.only_deps() {
         lean_calls::lean::elab::import::print_imports(contents, some(file_name))?;
-        return Ok(0);
+        return Ok(ShellEnd::Returned(0));
     }
     if opts.only_src_deps() {
         lean_calls::lean::elab::import::print_import_srcs(contents, some(file_name))?;
-        return Ok(0);
+        return Ok(ShellEnd::Returned(0));
     }
     // Quick and dirty `#lang` support
     let contents = match contents.as_str().strip_prefix("#lang") {
@@ -814,7 +848,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
                 .trim_matches(|c: char| c == ' ' || c == '\t' || c == '\r' || c == '\n');
             if lang_id != "lean4" {
                 eprintln(LString::new(&format!("unknown language '{lang_id}'\n")))?;
-                return Ok(1);
+                return Ok(ShellEnd::Returned(1));
             }
             // Remove up to `\n`
             LString::new(&rest[end_line_pos..])
@@ -865,7 +899,11 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
     )?;
     if let Some(env) = env_q.get() {
         if opts.run() {
-            return Ok(sh::run_main(env, opts.lean_opts(), &args));
+            return Ok(ShellEnd::Returned(sh::run_main(
+                env,
+                opts.lean_opts(),
+                &args,
+            )));
         }
         if let Some(c) = opts.c_file_name_q().get() {
             let (env, main_module_name, file_name) =
@@ -925,14 +963,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         }
     }
     lean_calls::lean::util::profile::display_cumulative_profiling_times();
-    let code = if env_q.get().is_some() { 0 } else { 1 };
-    if sh::has_address_sanitizer(unit()) {
-        Ok(code)
-    } else {
-        // When not using the address/leak sanitizer, we interrupt execution without garbage
-        // collecting. This is useful when profiling improvements to Lean startup time.
-        lean_calls::init::system::io::exit::<lean_types::Boxed<u32>>(code as u8).map(|b| b.get())
-    }
+    Ok(ShellEnd::Ended(if env_q.get().is_some() { 0 } else { 1 }))
 }
 
 /// Runs a compiled `IO` action (its closure applied to the world).

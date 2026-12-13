@@ -19,6 +19,7 @@
 
 #![forbid(unsafe_code)]
 
+mod build_worker;
 mod daemon;
 mod daemon_fast;
 mod export;
@@ -175,6 +176,14 @@ pub fn main(ported: &'static str) {
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
             std::process::exit(repl::main(&rest));
+        }
+        // The `lean` a build runs for each module, kept warm (spec 030 FR20).
+        Some("--build-worker") => {
+            let rest: Vec<String> = args[2..]
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect();
+            std::process::exit(build_worker::main(&rest));
         }
         // Many independent files checked in one warm process per header (spec 033).
         Some("verify-batch") => {

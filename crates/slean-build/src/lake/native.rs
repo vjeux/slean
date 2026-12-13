@@ -260,7 +260,7 @@ fn run_build(plan: &Plan, inv: &Invocation) -> i32 {
         dry_run: false,
         lake_output: true,
         lake_stderr: false,
-        runner: None,
+        runner: super::worker_pool::WorkerPool::from_env(),
     };
     let report = plan.build(&opts);
     crate::cli::lake_summary(plan, &opts, &report)
