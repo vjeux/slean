@@ -699,17 +699,26 @@ fn add_imported_eager(
     let mut s = io(closure(descr.mk_initial()).apply1(Obj::boxed(0)))?;
     let mut scoped = ScopedEntries::<Obj>::mk(SMap::empty());
     let of_olean = closure(descr.of_o_lean_entry());
+    let timing = std::env::var_os("SLEAN_IMPORT_EXT_TIMES").is_some();
+    let (mut t_of, mut t_add, mut n_global) = (0f64, 0f64, 0usize);
     for a in as_.iter() {
         for e in a.iter() {
             match e.view() {
                 EntryView::Global { a0 } => {
+                    let t0 = std::time::Instant::now();
                     let b = io(of_olean.apply4(
                         s.clone(),
                         a0.clone(),
                         ctx.clone().into_obj(),
                         Obj::boxed(0),
                     ))?;
+                    let t1 = std::time::Instant::now();
                     s = closure(descr.add_entry()).apply2(s, b);
+                    if timing {
+                        t_of += (t1 - t0).as_secs_f64() * 1000.0;
+                        t_add += t1.elapsed().as_secs_f64() * 1000.0;
+                        n_global += 1;
+                    }
                 }
                 EntryView::Scoped { a0: ns, a1 } => {
                     let b = io(of_olean.apply4(
@@ -723,6 +732,12 @@ fn add_imported_eager(
                 _ => unreachable!(),
             }
         }
+    }
+    if timing && t_of + t_add > 5.0 {
+        eprintln!(
+            "slean import: {}: {n_global} global entries, ofOLeanEntry {t_of:.1} ms, addEntry {t_add:.1} ms",
+            crate::module_data::name_string(descr.name())
+        );
     }
     let s = closure(descr.finalize_import()).apply1(s);
     let state = lean_types::compat::scoped_state_mk(
