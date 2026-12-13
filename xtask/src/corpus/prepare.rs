@@ -365,7 +365,19 @@ pub fn prepare(
     };
     run(&["env", "true"], "prepare-deps.log", &[], 3600)?;
     let mathlib_cache = needs_mathlib_cache(&ws);
+    let lean_toolchain = std::fs::read_to_string(ws.join("lean-toolchain"))
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
     if mathlib_cache {
+        // Mathlib's cache tool refuses a workspace whose lean-toolchain is not Mathlib's; both
+        // sides build with v4.36.0 whatever the file says, so it says so (FR12).
+        if lean_toolchain != super::manifest::TOOLCHAIN {
+            std::fs::write(
+                ws.join("lean-toolchain"),
+                format!("{}\n", super::manifest::TOOLCHAIN),
+            )
+            .map_err(|e| e.to_string())?;
+        }
         let dir = cache.join("mathlib-cache");
         run(
             &["exe", "cache", "get"],
@@ -391,9 +403,7 @@ pub fn prepare(
         dependencies: manifest_dependencies(&ws),
         mathlib_cache,
         removed,
-        lean_toolchain: std::fs::read_to_string(ws.join("lean-toolchain"))
-            .map(|s| s.trim().to_string())
-            .unwrap_or_default(),
+        lean_toolchain,
         mathlib_retargeted_from: retarget,
     };
     std::fs::write(&marker, serde_json::to_string(&(want, &p)).unwrap())
