@@ -307,7 +307,7 @@ unsafe fn os_alloc_segment() -> *mut Segment {
             0,
         );
         if p == libc::MAP_FAILED {
-            crate::object::internal_panic(b"out of memory");
+            crate::object::out_of_memory();
         }
         let start = p as usize;
         let aligned = (start + SEG_SIZE - 1) & !(SEG_SIZE - 1);
@@ -806,7 +806,7 @@ unsafe fn init_heap() -> *mut Heap {
             // from the C library: this allocator can be Rust's global allocator
             let h = libc::malloc(core::mem::size_of::<Heap>()) as *mut Heap;
             if h.is_null() {
-                crate::object::internal_panic(b"out of memory");
+                crate::object::out_of_memory();
             }
             h.write(Heap {
                 direct: [empty_page(); NBINS],
@@ -874,7 +874,7 @@ unsafe fn raw_alloc(sz: usize) -> *mut lean_object {
         } else {
             let p = libc::malloc(sz) as *mut lean_object;
             if p.is_null() {
-                crate::object::internal_panic(b"out of memory");
+                crate::object::out_of_memory();
             }
             #[cfg(feature = "memcheck")]
             crate::memcheck::on_alloc(p as *mut u8);
@@ -1008,8 +1008,10 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 alloc_block(l.size())
             } else {
                 let mut p = null_mut();
+                // spec 010 FR14: out of memory ends the process here, never through Rust's
+                // allocation error handler (whose report takes std's backtrace lock)
                 if libc::posix_memalign(&mut p, l.align().max(8), l.size()) != 0 {
-                    return null_mut();
+                    crate::object::out_of_memory();
                 }
                 #[cfg(feature = "memcheck")]
                 crate::memcheck::on_alloc(p as *mut u8);
@@ -1042,7 +1044,11 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 && !from_heap(new_size, l.align())
                 && l.align() <= 16
             {
-                return libc::realloc(p as *mut libc::c_void, new_size) as *mut u8;
+                let q = libc::realloc(p as *mut libc::c_void, new_size) as *mut u8;
+                if q.is_null() {
+                    crate::object::out_of_memory();
+                }
+                return q;
             }
             let n = core::alloc::Layout::from_size_align_unchecked(new_size, l.align());
             let q = self.alloc(n);

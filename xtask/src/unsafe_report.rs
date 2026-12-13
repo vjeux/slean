@@ -305,8 +305,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // (memcheck folds, task.rs atomics), -48 frontend (42 dead lean.h mirrors deleted, safe UTF-8
     // helpers, the DNS queue on the locked loop, `io_active` by reference, group lookups); +1
     // runtime (Dec 13, the coordinator's leak fix): the heap-abandoning thread-specific data key
-    // (spec 010 FR13).
-    ("slean-rt-core", 874),
+    // (spec 010 FR13); +1 runtime (Dec 13): out of memory written and ended without a lock (spec 010
+    // FR14).
+    ("slean-rt-core", 875),
     // spec 003 DEC-4 (Dec 12, olean/db's OK, frontend): the .olean reader, writer and import maps
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust
