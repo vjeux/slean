@@ -274,6 +274,24 @@ pub fn as_side<R>(side: Side, f: impl FnOnce() -> R) -> R {
     f()
 }
 
+/// Whether every port is in use and none is cross-checked: `SLEAN_RUST` unset (or `all` alone)
+/// and no `SLEAN_RUST_CHECK`, so no compiled original of a ported module runs. Data that compiled
+/// code would misread may then take a Rust representation (slean-env's realizeValue parts).
+#[cfg(not(slean_release))]
+pub fn every_port_on() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        matches!(parse("SLEAN_RUST"), None | Some(Set::All)) && parse("SLEAN_RUST_CHECK").is_none()
+    })
+}
+
+/// Every port is on and none is checked in the release toolchain (see the release [`enabled`]).
+#[cfg(slean_release)]
+#[inline(always)]
+pub fn every_port_on() -> bool {
+    true
+}
+
 /// Whether calls of `module`'s entry points are cross-checked (`SLEAN_RUST_CHECK`). `#[inline]`,
 /// as [`enabled`]: asked by every port entry point.
 #[cfg(not(slean_release))]
