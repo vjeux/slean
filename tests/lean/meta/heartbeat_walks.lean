@@ -118,3 +118,13 @@ set_option maxRecDepth 100000 in
       let used ← heartbeatsOf do
         let _ ← DiscrTree.mkPath t
       report "mkPath (per key)" keys.size used 8
+
+-- `getUnify` on the instance index for `Inhabited (List Nat)`, 100 calls: Lean about 41 per call,
+-- slean before its per-call charge about 7 (the bound is per call here).
+#eval show MetaM Unit from do
+  let idx ← getGlobalInstancesIndex
+  let g ← mkAppM ``Inhabited #[← mkAppM ``List #[mkConst ``Nat]]
+  let used ← heartbeatsOf do
+    for _ in [0:100] do
+      let _ ← idx.getUnify g
+  report "getUnify (per call)" 100 used 15

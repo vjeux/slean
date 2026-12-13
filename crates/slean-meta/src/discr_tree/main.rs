@@ -741,7 +741,14 @@ pub fn get_unify<V: Value>(m: &mut MetaM<'_>, d: &DiscrTree<V>, e: Expr) -> Meta
 }
 
 /// [`get_unify`]'s candidates as a vector, for Rust callers (type class resolution).
+///
+/// spec 001 FR5: a `getUnify` call allocates 26 to 58 small objects in Lean on the instance index
+/// (`Add Nat`, `Inhabited (List Nat)`, `HAdd Nat Nat ?`, `Decidable (a = a)`, `CoeT Bool b Nat`:
+/// the key, `getUnifyKeyArgs`'s arrays, the loop's todo and result arrays, its closures) and 6 or 7
+/// here, so each call charges 18 more, under Lean's counts; type class resolution calls it once
+/// per new goal.
 pub fn get_unify_vec<V: Value>(m: &mut MetaM<'_>, d: &DiscrTree<V>, e: Expr) -> MetaResult<Vec<V>> {
+    slean_leanobj::abi::add_heartbeats(18);
     m.with_reducible(|m| {
         let (k, e) = get_key(m, e, false, true)?;
         let mut result = Vec::new();
