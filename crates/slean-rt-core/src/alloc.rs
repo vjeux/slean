@@ -74,6 +74,11 @@ struct Page {
     /// The page is on its heap's `remote_pages` list.
     in_remote: AtomicBool,
     assigned: bool,
+    /// The page's memory was given back to the system (`MADV_DONTNEED`) while it was free; it
+    /// faults back in, zeroed, when the page is assigned again (owner thread only).
+    purged: bool,
+    /// When the page last became free ([`now_ms`]), for the purge delay (owner thread only).
+    free_since: u32,
     remote_next: *mut Page,
     start: *mut u8,
 }
@@ -90,6 +95,8 @@ struct Segment {
     heap_next: *mut Segment,
     /// The segment is on its heap's `segs_with_free` list.
     in_free_list: bool,
+    /// When the segment went to `SEGMENT_POOL` ([`now_ms`]; under the pool's lock).
+    pooled_since: u32,
     free_pages: *mut Page,
     pages: [Page; PAGES_PER_SEG],
 }
@@ -151,12 +158,29 @@ static EMPTY_PAGE: SyncCell<Page> = SyncCell(Page {
     in_full: AtomicBool::new(false),
     in_remote: AtomicBool::new(false),
     assigned: false,
+    purged: false,
+    free_since: 0,
     remote_next: null_mut(),
     start: null_mut(),
 });
 
 const fn empty_page() -> *mut Page {
     &EMPTY_PAGE.0 as *const Page as *mut Page
+}
+
+/// spec 010 FR18: how long a free page (or a pooled empty segment) keeps its memory before a sweep
+/// may give it back to the system. A daemon serving back-to-back requests (half a second each on
+/// 166 CPUs) reuses its heaps' free pages from one request to the next: purging them at every
+/// `collect` made each request fault them back in (722 ms instead of 500 ms); only memory that
+/// stays unused this long goes back, as mimalloc's purge delay does.
+pub const PURGE_DELAY_MS: u32 = 1000;
+
+/// Milliseconds of a monotonic clock since the first call (wrapping), for the purge delay.
+fn now_ms() -> u32 {
+    static BASE: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    BASE.get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_millis() as u32
 }
 
 static EMPTY_HEAP: SyncCell<Heap> = SyncCell(Heap {
@@ -378,6 +402,8 @@ unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
             } else {
                 (seg as *mut u8).add(i * PAGE_SIZE)
             };
+            // never touched: nothing of it is resident to give back
+            (*pg).purged = true;
             (*pg).next = free;
             free = pg;
         }
@@ -406,8 +432,9 @@ unsafe fn alloc_page(heap: *mut Heap, bin: usize) -> *mut Page {
         if seg.is_null() && (*heap).grown_since_sweep >= ((*heap).seg_count / 8).max(1) {
             // spec 010 FR16: before taking another segment, what the heap's pages got back (blocks
             // freed by other threads, which only its owner collects); a heap that grows sweeps
-            // once per eighth of its size, so sweeping stays a constant cost per segment
-            sweep_heap(heap);
+            // once per eighth of its size, so sweeping stays a constant cost per segment. A
+            // growing heap keeps its free pages' memory: it is about to use them.
+            sweep_heap(heap, Purge::No);
             seg = (*heap).segs_with_free;
         }
         if seg.is_null() {
@@ -428,6 +455,7 @@ unsafe fn alloc_page(heap: *mut Heap, bin: usize) -> *mut Page {
         (*pg).bin = bin as u16;
         (*pg).in_full.store(false, Ordering::Relaxed);
         (*pg).assigned = true;
+        (*pg).purged = false;
         (*pg).next = null_mut();
         (*pg).prev = null_mut();
         pg
@@ -440,6 +468,7 @@ unsafe fn free_page(heap: *mut Heap, pg: *mut Page) {
     unsafe {
         let seg = segment_of(pg as *mut u8);
         (*pg).assigned = false;
+        (*pg).free_since = now_ms();
         (*pg).free = null_mut();
         (*pg).bump = null_mut();
         (*pg).end = null_mut();
@@ -869,8 +898,9 @@ unsafe fn init_heap() -> *mut Heap {
         } else {
             (*adopted).tid = tid;
             for_each_segment(adopted, |seg| (*seg).owner.store(tid, Ordering::SeqCst));
-            // what other threads freed into it since it was abandoned
-            sweep_heap(adopted);
+            // what other threads freed into it since it was abandoned (its free pages' memory
+            // stays: this thread is about to allocate)
+            sweep_heap(adopted, Purge::No);
             adopted
         };
         TLS.with(|t| t.heap.set(heap));
@@ -926,14 +956,29 @@ pub unsafe fn fork_with_allocator() -> libc::pid_t {
 /// other threads freed into it (which only its thread collects, as it allocates), its empty pages,
 /// and its empty segments, which any thread's heap takes before mapping new ones. For threads that
 /// stay (a worker pool) between bursts of work whose results other threads free: without it, each
-/// such thread kept the memory of the heaviest work it had ever done. Does nothing on a thread
-/// that has not allocated.
-pub fn collect() {
+/// such thread kept the memory of the heaviest work it had ever done. The memory of its pages free
+/// for at least [`PURGE_DELAY_MS`], and of the pool's segments empty that long, goes back to the
+/// system (spec 010 FR18): a thread calls it when it goes idle. Returns whether free memory younger
+/// than that stays, for a later call (an idle worker collects again after the delay). Does nothing
+/// on a thread that has not allocated.
+pub fn collect() -> bool {
     let heap = TLS.with(|t| t.heap.get());
-    if heap != empty_heap() {
-        // SAFETY: I3: the calling thread's own live heap.
-        unsafe { sweep_heap(heap) };
+    if heap == empty_heap() {
+        return false;
     }
+    // SAFETY: I3: the calling thread's own live heap.
+    unsafe { sweep_heap(heap, Purge::Old) }
+}
+
+/// What a sweep gives back to the system (spec 010 FR18).
+#[derive(Clone, Copy, PartialEq)]
+enum Purge {
+    /// Nothing: a heap that grows, or a thread that adopts a heap, is about to use its pages.
+    No,
+    /// The pages free (and the pool's segments empty) for at least [`PURGE_DELAY_MS`].
+    Old,
+    /// Every free page: a thread that exits.
+    All,
 }
 
 /// Empty segments, every page free, that no heap holds (`sweep_heap` puts them here): `new_segment`
@@ -947,14 +992,50 @@ static SEGMENT_POOL: WordLock = WordLock::new(0);
 /// the blocks freed into it after they exited, on pages its new thread might never visit, so each
 /// heap grew to the heaviest work it had ever served (daemon builds on 166 CPUs, one thread per CPU
 /// per build, grew 7 MB per request).
-unsafe fn sweep_heap(heap: *mut Heap) {
+///
+/// spec 010 FR18: with `purge` (a thread going idle: `collect`, a thread's exit), the memory of
+/// the heap's free pages and of the pool's empty segments also goes back to the system
+/// (`MADV_DONTNEED`; it faults back in, zeroed, when a page is assigned again): with
+/// `Purge::Old`, only what stayed unused for [`PURGE_DELAY_MS`]. Without it the process kept the
+/// sum of its threads' peaks: an LSP file worker whose edits each ran on other threads held 142 MiB
+/// of free pages over a flat 170 MiB live heap. A growing heap never purges: it is about to use
+/// those pages, and a purge splits a segment's transparent huge pages. Returns whether free memory
+/// stays unpurged only because it is younger than the delay.
+unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
     // SAFETY: I2: this thread owns `heap` (it adopted it, is abandoning it, or is growing it), so
-    // its queues, its segment list, its segments' free page lists and its pages' owner fields are
-    // its own (I1: live segments). A page with no block handed out gets no remote free, so freeing
-    // it races with no other thread; a page on the heap's remote page stack stays assigned, since
-    // `drain_remote_pages` reads it later. A segment leaves its heap under the registry's lock,
-    // which `for_each_segment` reads `heap` under.
+    // its queues, segment list, segments' free page lists and pages' owner fields are its own (I1:
+    // live segments). A page with no block handed out gets no remote free, so freeing it races
+    // with no other thread; a page on the remote page stack stays assigned (`drain_remote_pages`
+    // reads it later). A segment leaves its heap under the registry's lock. A purged range holds
+    // no block handed out (a free page's blocks, or an empty segment past its header, where the
+    // page headers live); the pool's segments are no heap's, touched only under the pool's lock.
     unsafe {
+        let now = now_ms();
+        // whether memory free since `since` may go back
+        let old = |since: u32| match purge {
+            Purge::No => false,
+            Purge::Old => now.wrapping_sub(since) >= PURGE_DELAY_MS,
+            Purge::All => true,
+        };
+        let mut pending = false;
+        // the memory of `[start, end)` back to the system, from the first whole system page
+        let give_back = |start: usize, end: usize| {
+            let start = (start + 4095) & !4095;
+            #[cfg(target_os = "linux")]
+            if start < end {
+                libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_DONTNEED);
+            }
+            #[cfg(not(target_os = "linux"))]
+            let _ = (start, end);
+        };
+        // an empty segment's memory past its header, every page marked purged
+        let purge_segment = |seg: *mut Segment| {
+            let base = seg as usize;
+            give_back(base + SEG_HEADER, base + SEG_SIZE);
+            for i in 0..PAGES_PER_SEG {
+                (*seg).pages[i].purged = true;
+            }
+        };
         drain_remote_pages(heap);
         let segs = (*heap).segments;
         let mut seg = segs;
@@ -1001,7 +1082,11 @@ unsafe fn sweep_heap(heap: *mut Heap) {
                     let _registry = SEGMENTS.lock();
                     (*seg).heap = null_mut();
                 }
+                if purge == Purge::All {
+                    purge_segment(seg);
+                }
                 let mut head = SEGMENT_POOL.lock();
+                (*seg).pooled_since = now;
                 (*seg).next_free_seg = head.get() as *mut Segment;
                 head.set(seg as usize);
                 seg = next;
@@ -1010,6 +1095,27 @@ unsafe fn sweep_heap(heap: *mut Heap) {
             (*seg).heap_next = (*heap).segments;
             (*heap).segments = seg;
             (*heap).seg_count += 1;
+            if purge != Purge::No {
+                // the blocks of the pages free long enough (page 0's start after the segment
+                // header), one call per run of adjacent ones
+                let mut run: Option<usize> = None;
+                for i in 0..=PAGES_PER_SEG {
+                    let mut take = false;
+                    if i < PAGES_PER_SEG {
+                        let pg = (&raw mut (*seg).pages[i]) as *mut Page;
+                        if !(*pg).assigned && !(*pg).purged {
+                            take = old((*pg).free_since);
+                            pending |= !take;
+                        }
+                    }
+                    if take {
+                        (*seg).pages[i].purged = true;
+                        run.get_or_insert((*seg).pages[i].start as usize);
+                    } else if let Some(start) = run.take() {
+                        give_back(start, seg as usize + i * PAGE_SIZE);
+                    }
+                }
+            }
             if !(*seg).free_pages.is_null() {
                 (*seg).in_free_list = true;
                 (*seg).next_free_seg = (*heap).segs_with_free;
@@ -1019,14 +1125,31 @@ unsafe fn sweep_heap(heap: *mut Heap) {
             }
             seg = next;
         }
+        if purge != Purge::No {
+            // the pool's segments empty long enough (or put there by a sweep that purged nothing)
+            let head = SEGMENT_POOL.lock();
+            let mut seg = head.get() as *mut Segment;
+            while !seg.is_null() {
+                if (0..PAGES_PER_SEG).any(|i| !(*seg).pages[i].purged) {
+                    if old((*seg).pooled_since) {
+                        purge_segment(seg);
+                    } else {
+                        pending = true;
+                    }
+                }
+                seg = (*seg).next_free_seg;
+            }
+        }
+        pending
     }
 }
 
 unsafe fn abandon_heap(heap: *mut Heap) {
-    // SAFETY: I3: the exiting thread's own heap: swept while it still owns it, then its segments
-    // lose their owner and the heap goes on the abandoned list under that list's lock.
+    // SAFETY: I3: the exiting thread's own heap: swept while it still owns it (its free pages'
+    // memory given back: nothing allocates from it until a later thread adopts it), then its
+    // segments lose their owner and the heap goes on the abandoned list under that list's lock.
     unsafe {
-        sweep_heap(heap);
+        sweep_heap(heap, Purge::All);
         for_each_segment(heap, |seg| (*seg).owner.store(0, Ordering::SeqCst));
         (*heap).tid = 0;
         let mut head = ABANDONED.lock();

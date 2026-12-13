@@ -301,19 +301,24 @@ impl TaskManager {
             // spec 010 FR16: a worker idle for `COLLECT_AFTER` after running tasks gives back what its
             // heap no longer uses (blocks other threads freed into it, empty pages and segments),
             // once per idle spell: otherwise each worker kept the memory of the heaviest work it had
-            // ever done (a server or daemon with many workers grew with every request)
+            // ever done (a server or daemon with many workers grew with every request). spec 010
+            // FR18: what was freed too recently to go back to the system then goes back after the
+            // purge delay, if the worker is still idle.
             const COLLECT_AFTER: std::time::Duration = std::time::Duration::from_millis(100);
-            let mut ran_since_collect = false;
+            const PURGE_AFTER: std::time::Duration =
+                std::time::Duration::from_millis(crate::alloc::PURGE_DELAY_MS as u64 + 50);
+            // how long to stay idle before collecting (none: nothing to collect)
+            let mut collect_in: Option<std::time::Duration> = None;
             // and on `collect_all`: once per request, between tasks
             let mut collect_epoch = COLLECT_EPOCH.load(Ordering::Acquire);
             loop {
                 let epoch = COLLECT_EPOCH.load(Ordering::Acquire);
                 if epoch != collect_epoch {
                     collect_epoch = epoch;
-                    ran_since_collect = false;
                     lock.unlock();
-                    crate::alloc::collect();
+                    let pending = crate::alloc::collect();
                     lock.lock();
+                    collect_in = pending.then_some(PURGE_AFTER);
                     continue;
                 }
                 let st = self.st();
@@ -321,14 +326,12 @@ impl TaskManager {
                     if self.shutting_down.load(Ordering::Relaxed) {
                         break;
                     }
-                    if ran_since_collect {
-                        if lock.wait_timeout(&self.queue_cv, COLLECT_AFTER)
-                            && self.st().queues_size == 0
-                        {
-                            ran_since_collect = false;
+                    if let Some(after) = collect_in {
+                        if lock.wait_timeout(&self.queue_cv, after) && self.st().queues_size == 0 {
                             lock.unlock();
-                            crate::alloc::collect();
+                            let pending = crate::alloc::collect();
                             lock.lock();
+                            collect_in = pending.then_some(PURGE_AFTER);
                         }
                         continue;
                     }
@@ -346,7 +349,7 @@ impl TaskManager {
                 self.st().idle_std_workers -= 1;
                 self.run_task(&mut lock, t);
                 self.st().idle_std_workers += 1;
-                ran_since_collect = true;
+                collect_in = Some(COLLECT_AFTER);
                 crate::init::reset_heartbeat();
             }
             self.st().idle_std_workers -= 1;
