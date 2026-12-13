@@ -419,6 +419,22 @@ pub struct BuildOptions {
     pub lake_output: bool,
     /// Lake's `BuildConfig.out` is stderr (`lake setup-file`) rather than stdout (`lake build`).
     pub lake_stderr: bool,
+    /// What runs each module's `lean` (spec 030 FR20); `None`: a fresh process each time.
+    pub runner: Option<std::sync::Arc<dyn LeanRunner>>,
+}
+
+/// spec 030 FR20: what runs a module's `lean`. The module job hands it the toolchain's `lean`,
+/// Lake's arguments and the environment the job sets (`LEAN_PATH`, and `SLEAN_NATIVE_IMPORTS`
+/// when set), and reads back the process's output; the files are written by then. A runner that
+/// returns `None` declines, and the job starts `lean` itself. A runner that keeps `lean` warm must
+/// give what a fresh process gives: the same files, stdout, stderr and exit status.
+pub trait LeanRunner: Send + Sync + std::fmt::Debug {
+    fn run(
+        &self,
+        lean: &Path,
+        args: &[String],
+        env: &[(String, String)],
+    ) -> Option<std::io::Result<std::process::Output>>;
 }
 
 /// Writes Lake's monitor output to the stream `opts` names.
@@ -2289,7 +2305,7 @@ impl Plan {
         }
         let start = Instant::now();
         let mut fail_log = Vec::new();
-        let log = match self.run_lean(i, &info, done, lean_path, opts.lake_output, &mut fail_log) {
+        let log = match self.run_lean(i, &info, done, lean_path, opts, &mut fail_log) {
             Ok(log) => log,
             Err(e) => {
                 if opts.lake_output && !fail_log.is_empty() {
@@ -2595,9 +2611,10 @@ impl Plan {
         info: &ImportInfo,
         done: &[OnceLock<Done>],
         lean_path: &str,
-        quiet: bool,
+        opts: &BuildOptions,
         fail_log: &mut Vec<LogEntry>,
     ) -> Result<Vec<LogEntry>, String> {
+        let quiet = opts.lake_output;
         let m = &self.modules[i];
         let p = &self.ws.packages[m.pkg];
         let l = &p.config.lean_libs[m.lib];
@@ -2639,11 +2656,19 @@ impl Plan {
                 args.join(" ")
             ),
         }];
-        let out = std::process::Command::new(&self.toolchain.lean)
-            .args(&args)
-            .env("LEAN_PATH", lean_path)
-            .output()
-            .map_err(|e| format!("failed to execute '{}': {e}", self.toolchain.lean.display()))?;
+        let env = vec![("LEAN_PATH".to_string(), lean_path.to_string())];
+        let ran = opts
+            .runner
+            .as_ref()
+            .and_then(|r| r.run(&self.toolchain.lean, &args, &env));
+        let out = match ran {
+            Some(out) => out,
+            None => std::process::Command::new(&self.toolchain.lean)
+                .args(&args)
+                .envs(env.iter().map(|(k, v)| (k, v)))
+                .output(),
+        }
+        .map_err(|e| format!("failed to execute '{}': {e}", self.toolchain.lean.display()))?;
         let rel = m
             .lean_file
             .strip_prefix(&p.dir)

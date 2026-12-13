@@ -5,7 +5,7 @@
 //!
 //! Needs the reference Lean v4.36.0 toolchain: `LEAN_SYSROOT`, or `lean` and `lake` on `PATH`.
 
-use slean_build::lake::build::{BuildOptions, Plan, Toolchain};
+use slean_build::lake::build::{BuildOptions, LeanRunner, Plan, Toolchain};
 use slean_build::lake::workspace::Workspace;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -69,6 +69,15 @@ fn lake(tc: &Toolchain, dir: &Path, args: &[&str]) -> (bool, String) {
 }
 
 fn slean(tc: &Toolchain, dir: &Path, dry_run: bool) -> (usize, usize, Vec<String>) {
+    slean_with(tc, dir, dry_run, None)
+}
+
+fn slean_with(
+    tc: &Toolchain,
+    dir: &Path,
+    dry_run: bool,
+    runner: Option<std::sync::Arc<dyn LeanRunner>>,
+) -> (usize, usize, Vec<String>) {
     let ws = Workspace::load(dir, &tc.lake).unwrap();
     let plan = Plan::new(ws, tc.clone(), &[]).unwrap();
     let r = plan.build(&BuildOptions {
@@ -80,6 +89,7 @@ fn slean(tc: &Toolchain, dir: &Path, dry_run: bool) -> (usize, usize, Vec<String
         dry_run,
         lake_output: false,
         lake_stderr: false,
+        runner,
     });
     (
         r.up_to_date,
@@ -186,4 +196,65 @@ fn setup_file_matches_lake() {
         lake_setup(&["setup-file", "Foo/Meta.lean", "-"], Some(header))
     );
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A runner that records each `lean` run it is handed and runs it as a fresh process, or declines.
+#[derive(Debug)]
+struct Recorder {
+    decline: bool,
+    runs: std::sync::Mutex<Vec<(Vec<String>, Vec<(String, String)>)>>,
+}
+
+impl LeanRunner for Recorder {
+    fn run(
+        &self,
+        lean: &Path,
+        args: &[String],
+        env: &[(String, String)],
+    ) -> Option<std::io::Result<std::process::Output>> {
+        self.runs
+            .lock()
+            .unwrap()
+            .push((args.to_vec(), env.to_vec()));
+        if self.decline {
+            return None;
+        }
+        Some(
+            Command::new(lean)
+                .args(args)
+                .envs(env.iter().map(|(k, v)| (k, v)))
+                .output(),
+        )
+    }
+}
+
+/// spec 030 FR20: every module `lean` a build runs goes through the runner, with Lake's arguments
+/// and `LEAN_PATH`; when the runner declines, the build starts `lean` itself, with the same result.
+#[test]
+fn builds_run_lean_through_their_runner() {
+    let ws = fixture("runner");
+    let tc = toolchain(&ws);
+    for decline in [false, true] {
+        let _ = std::fs::remove_dir_all(ws.join(".lake"));
+        let _ = std::fs::remove_dir_all(ws.parent().unwrap().join("bar/.lake"));
+        let rec = std::sync::Arc::new(Recorder {
+            decline,
+            runs: Default::default(),
+        });
+        let runner: std::sync::Arc<dyn LeanRunner> = rec.clone();
+        assert_eq!(slean_with(&tc, &ws, false, Some(runner)), (0, 5, vec![]));
+        let runs = rec.runs.lock().unwrap();
+        assert_eq!(runs.len(), 5, "decline: {decline}");
+        for (args, env) in runs.iter() {
+            assert!(args.iter().any(|a| a.ends_with(".lean")), "{args:?}");
+            assert!(
+                args.windows(2)
+                    .any(|w| w[0] == "-o" && w[1].ends_with(".olean"))
+            );
+            assert!(args.contains(&"--setup".to_string()) && args.contains(&"--json".to_string()));
+            assert!(env.iter().any(|(k, _)| k == "LEAN_PATH"), "{env:?}");
+        }
+        assert_eq!(slean(&tc, &ws, true), (5, 0, vec![]), "decline: {decline}");
+    }
+    let _ = std::fs::remove_dir_all(ws.parent().unwrap());
 }
