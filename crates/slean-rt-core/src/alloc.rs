@@ -86,6 +86,8 @@ struct Segment {
     next_free_seg: *mut Segment,
     /// The next segment of the registry (`SEGMENTS`).
     registered_next: *mut Segment,
+    /// The next segment of its heap's list (`Heap::segments`; owner thread only).
+    heap_next: *mut Segment,
     /// The segment is on its heap's `segs_with_free` list.
     in_free_list: bool,
     free_pages: *mut Page,
@@ -106,6 +108,11 @@ struct Heap {
     remote_pages: AtomicPtr<Page>,
     tid: usize,
     abandoned_next: *mut Heap,
+    /// The heap's segments, through `Segment::heap_next` (owner thread only).
+    segments: *mut Segment,
+    /// How many segments the heap holds, and how many it took since it was last swept.
+    seg_count: usize,
+    grown_since_sweep: usize,
 }
 
 // The invariants the `unsafe` blocks of this file rely on, cited as I1-I5:
@@ -159,6 +166,9 @@ static EMPTY_HEAP: SyncCell<Heap> = SyncCell(Heap {
     remote_pages: AtomicPtr::new(null_mut()),
     tid: 0,
     abandoned_next: null_mut(),
+    segments: null_mut(),
+    seg_count: 0,
+    grown_since_sweep: 0,
 });
 
 const fn empty_heap() -> *mut Heap {
@@ -327,9 +337,34 @@ unsafe fn os_alloc_segment() -> *mut Segment {
 }
 
 unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
-    // SAFETY: I1, I2: a fresh zeroed segment for `heap`, this thread's: its header and page
-    // headers are set before the segment goes on the heap's list.
+    // SAFETY: I1, I2: an empty segment of the pool (every page free, on its free page list, no
+    // heap's: `sweep_heap` put it there under the pool's lock) or a fresh zeroed one, for `heap`,
+    // this thread's: its header and page headers are set before the segment goes on the heap's
+    // list.
     unsafe {
+        let pooled = {
+            let mut head = SEGMENT_POOL.lock();
+            let seg = head.get() as *mut Segment;
+            if !seg.is_null() {
+                head.set((*seg).next_free_seg as usize);
+            }
+            seg
+        };
+        if !pooled.is_null() {
+            (*pooled).owner.store((*heap).tid, Ordering::SeqCst);
+            // under the registry's lock, which `for_each_segment` reads `heap` under
+            {
+                let _registry = SEGMENTS.lock();
+                (*pooled).heap = heap;
+            }
+            (*pooled).in_free_list = true;
+            (*pooled).next_free_seg = (*heap).segs_with_free;
+            (*heap).segs_with_free = pooled;
+            (*pooled).heap_next = (*heap).segments;
+            (*heap).segments = pooled;
+            (*heap).seg_count += 1;
+            return pooled;
+        }
         let seg = os_alloc_segment();
         register_segment(seg as usize);
         // mmap'd memory is zeroed: all page fields start null/0/false.
@@ -350,6 +385,9 @@ unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
         (*seg).in_free_list = true;
         (*seg).next_free_seg = (*heap).segs_with_free;
         (*heap).segs_with_free = seg;
+        (*seg).heap_next = (*heap).segments;
+        (*heap).segments = seg;
+        (*heap).seg_count += 1;
         seg
     }
 }
@@ -365,8 +403,16 @@ unsafe fn alloc_page(heap: *mut Heap, bin: usize) -> *mut Page {
             seg = (*seg).next_free_seg;
             (*heap).segs_with_free = seg;
         }
+        if seg.is_null() && (*heap).grown_since_sweep >= ((*heap).seg_count / 8).max(1) {
+            // spec 010 FR16: before taking another segment, what the heap's pages got back (blocks
+            // freed by other threads, which only its owner collects); a heap that grows sweeps
+            // once per eighth of its size, so sweeping stays a constant cost per segment
+            sweep_heap(heap);
+            seg = (*heap).segs_with_free;
+        }
         if seg.is_null() {
             seg = new_segment(heap);
+            (*heap).grown_since_sweep += 1;
         }
         let pg = (*seg).free_pages;
         (*seg).free_pages = (*pg).next;
@@ -815,11 +861,16 @@ unsafe fn init_heap() -> *mut Heap {
                 remote_pages: AtomicPtr::new(null_mut()),
                 tid,
                 abandoned_next: null_mut(),
+                segments: null_mut(),
+                seg_count: 0,
+                grown_since_sweep: 0,
             });
             h
         } else {
             (*adopted).tid = tid;
             for_each_segment(adopted, |seg| (*seg).owner.store(tid, Ordering::SeqCst));
+            // what other threads freed into it since it was abandoned
+            sweep_heap(adopted);
             adopted
         };
         TLS.with(|t| t.heap.set(heap));
@@ -850,10 +901,111 @@ unsafe fn for_each_segment(heap: *mut Heap, mut f: impl FnMut(*mut Segment)) {
     }
 }
 
-unsafe fn abandon_heap(heap: *mut Heap) {
-    // SAFETY: I3: the exiting thread's own heap: its segments lose their owner, then the heap
-    // goes on the abandoned list under that list's lock.
+/// spec 010 FR16: gives back what the calling thread's heap holds and no longer uses: the blocks
+/// other threads freed into it (which only its thread collects, as it allocates), its empty pages,
+/// and its empty segments, which any thread's heap takes before mapping new ones. For threads that
+/// stay (a worker pool) between bursts of work whose results other threads free: without it, each
+/// such thread kept the memory of the heaviest work it had ever done. Does nothing on a thread
+/// that has not allocated.
+pub fn collect() {
+    let heap = TLS.with(|t| t.heap.get());
+    if heap != empty_heap() {
+        // SAFETY: I3: the calling thread's own live heap.
+        unsafe { sweep_heap(heap) };
+    }
+}
+
+/// Empty segments, every page free, that no heap holds (`sweep_heap` puts them here): `new_segment`
+/// takes them before mapping new ones. Linked through `next_free_seg`.
+static SEGMENT_POOL: WordLock = WordLock::new(0);
+
+/// spec 010 FR16: gives back what a heap's earlier threads left in it, on the thread that owns it
+/// (as it adopts the heap, and as it abandons it at exit): the blocks other threads freed into its
+/// pages are collected, its empty pages go back to their segments, and its empty segments to
+/// `SEGMENT_POOL`, for any heap's use. An adopted heap kept every page its earlier threads used and
+/// the blocks freed into it after they exited, on pages its new thread might never visit, so each
+/// heap grew to the heaviest work it had ever served (daemon builds on 166 CPUs, one thread per CPU
+/// per build, grew 7 MB per request).
+unsafe fn sweep_heap(heap: *mut Heap) {
+    // SAFETY: I2: this thread owns `heap` (it adopted it, is abandoning it, or is growing it), so
+    // its queues, its segment list, its segments' free page lists and its pages' owner fields are
+    // its own (I1: live segments). A page with no block handed out gets no remote free, so freeing
+    // it races with no other thread; a page on the heap's remote page stack stays assigned, since
+    // `drain_remote_pages` reads it later. A segment leaves its heap under the registry's lock,
+    // which `for_each_segment` reads `heap` under.
     unsafe {
+        drain_remote_pages(heap);
+        let segs = (*heap).segments;
+        let mut seg = segs;
+        while !seg.is_null() {
+            for i in 0..PAGES_PER_SEG {
+                let pg = (&raw mut (*seg).pages[i]) as *mut Page;
+                if !(*pg).assigned {
+                    continue;
+                }
+                collect_thread_free(pg);
+                if (*pg).used == 0 && !(*pg).in_remote.load(Ordering::SeqCst) {
+                    if (*pg).in_full.load(Ordering::Relaxed) {
+                        // a full page is in no queue
+                        (*pg).in_full.store(false, Ordering::Relaxed);
+                    } else {
+                        queue_remove(heap, pg);
+                    }
+                    free_page(heap, pg);
+                } else if (*pg).in_full.load(Ordering::Relaxed)
+                    && !(*pg).free.is_null()
+                    && !(*pg).in_remote.load(Ordering::SeqCst)
+                {
+                    // a full page that received frees goes back to its queue
+                    (*pg).in_full.store(false, Ordering::Relaxed);
+                    queue_push_back(heap, pg);
+                }
+            }
+            seg = (*seg).heap_next;
+        }
+        // The heap's segment lists, rebuilt without its empty segments.
+        (*heap).segs_with_free = null_mut();
+        (*heap).segments = null_mut();
+        (*heap).seg_count = 0;
+        (*heap).grown_since_sweep = 0;
+        let mut seg = segs;
+        while !seg.is_null() {
+            let next = (*seg).heap_next;
+            let pages = (&raw const (*seg).pages) as *const Page;
+            let empty = (0..PAGES_PER_SEG).all(|i| !(*pages.add(i)).assigned);
+            if empty {
+                (*seg).owner.store(0, Ordering::SeqCst);
+                (*seg).in_free_list = false;
+                {
+                    let _registry = SEGMENTS.lock();
+                    (*seg).heap = null_mut();
+                }
+                let mut head = SEGMENT_POOL.lock();
+                (*seg).next_free_seg = head.get() as *mut Segment;
+                head.set(seg as usize);
+                seg = next;
+                continue;
+            }
+            (*seg).heap_next = (*heap).segments;
+            (*heap).segments = seg;
+            (*heap).seg_count += 1;
+            if !(*seg).free_pages.is_null() {
+                (*seg).in_free_list = true;
+                (*seg).next_free_seg = (*heap).segs_with_free;
+                (*heap).segs_with_free = seg;
+            } else {
+                (*seg).in_free_list = false;
+            }
+            seg = next;
+        }
+    }
+}
+
+unsafe fn abandon_heap(heap: *mut Heap) {
+    // SAFETY: I3: the exiting thread's own heap: swept while it still owns it, then its segments
+    // lose their owner and the heap goes on the abandoned list under that list's lock.
+    unsafe {
+        sweep_heap(heap);
         for_each_segment(heap, |seg| (*seg).owner.store(0, Ordering::SeqCst));
         (*heap).tid = 0;
         let mut head = ABANDONED.lock();

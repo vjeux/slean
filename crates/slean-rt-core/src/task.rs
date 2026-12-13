@@ -97,6 +97,13 @@ impl<'a> Lock<'a> {
         let g = self.g.take().unwrap();
         self.g = Some(cv.wait(g).unwrap_or_else(|e| e.into_inner()));
     }
+    /// [`Lock::wait`] for at most `d`: whether it timed out.
+    fn wait_timeout(&mut self, cv: &Condvar, d: std::time::Duration) -> bool {
+        let g = self.g.take().unwrap();
+        let (g, r) = cv.wait_timeout(g, d).unwrap_or_else(|e| e.into_inner());
+        self.g = Some(g);
+        r.timed_out()
+    }
 }
 
 static TASK_MANAGER: AtomicPtr<TaskManager> = AtomicPtr::new(null_mut());
@@ -248,11 +255,28 @@ impl TaskManager {
         // it back, and `run_task` returns with it held); each `st()` borrow ends before them.
         unsafe {
             self.st().idle_std_workers += 1;
+            // spec 010 FR16: a worker idle for `COLLECT_AFTER` after running tasks gives back what its
+            // heap no longer uses (blocks other threads freed into it, empty pages and segments),
+            // once per idle spell: otherwise each worker kept the memory of the heaviest work it had
+            // ever done (a server or daemon with many workers grew with every request)
+            const COLLECT_AFTER: std::time::Duration = std::time::Duration::from_millis(100);
+            let mut ran_since_collect = false;
             loop {
                 let st = self.st();
                 if st.queues_size == 0 {
                     if self.shutting_down.load(Ordering::Relaxed) {
                         break;
+                    }
+                    if ran_since_collect {
+                        if lock.wait_timeout(&self.queue_cv, COLLECT_AFTER)
+                            && self.st().queues_size == 0
+                        {
+                            ran_since_collect = false;
+                            lock.unlock();
+                            crate::alloc::collect();
+                            lock.lock();
+                        }
+                        continue;
                     }
                     lock.wait(&self.queue_cv);
                     continue;
@@ -268,6 +292,7 @@ impl TaskManager {
                 self.st().idle_std_workers -= 1;
                 self.run_task(&mut lock, t);
                 self.st().idle_std_workers += 1;
+                ran_since_collect = true;
                 crate::init::reset_heartbeat();
             }
             self.st().idle_std_workers -= 1;
