@@ -110,7 +110,7 @@ pub fn expr_apply_symm(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
 /// `g.applySymm`: `g : a ~ b` to a goal `b ~ a`.
 pub fn mvar_apply_symm(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<MVarId> {
     let ty = get_type(m, g)?;
-    let tgt = lean_calls::lean::expr::cleanup_annotations(m.instantiate_mvars(ty));
+    let tgt = slean_meta::imports::expr_cleanup_annotations(m.instantiate_mvars(ty));
     let lems = get_symm_lems(m, &tgt)?;
     first_m(m, &lems, &tgt, |m, lem| {
         let c = calls::mk_const_with_fresh_mvar_levels(m, lem.clone())?;

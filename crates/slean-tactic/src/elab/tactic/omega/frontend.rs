@@ -189,7 +189,7 @@ fn prop_decidable(p: &Expr) -> Expr {
 /// `match_expr e with | f a₁ … aₙ => …`: the arguments when `e`, its annotations cleaned up at
 /// each application, is `f` applied to exactly `n` arguments.
 fn match_app(e: &Expr, f: &ConstName, n: usize) -> Option<Vec<Expr>> {
-    let mut e = lean_calls::lean::expr::cleanup_annotations(e.clone());
+    let mut e = slean_meta::imports::expr_cleanup_annotations(e.clone());
     let mut args = Vec::with_capacity(n);
     for _ in 0..n {
         let (fun, arg) = match e.view() {
@@ -197,7 +197,7 @@ fn match_app(e: &Expr, f: &ConstName, n: usize) -> Option<Vec<Expr>> {
             _ => return None,
         };
         args.push(arg);
-        e = lean_calls::lean::expr::cleanup_annotations(fun);
+        e = slean_meta::imports::expr_cleanup_annotations(fun);
     }
     match e.view() {
         ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, f.get()) => {

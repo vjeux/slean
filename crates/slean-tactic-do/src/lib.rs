@@ -17,23 +17,32 @@
 pub mod derived;
 slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-tactic-do.rs";);
 
-pub mod compat_entries;
-pub mod do_;
+// spec 036 FR4: every port is held on v4.37 (ports-compat.txt; Sym is held there too): the modules
+// below are left out of v4.37 builds.
+slean_version::if_lt_4_37! {
+    pub mod compat_entries;
+    pub mod do_;
+    pub mod vc_gen;
+}
+/// Name and constant helpers (`name!`, `cexpr!`): exported macros, so not behind a version macro.
 pub mod util;
-pub mod vc_gen;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
     exports::entry_points()
 }
 
-pub mod attr_startup;
+slean_version::if_lt_4_37! {
+    pub mod attr_startup;
+}
 #[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
 slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-tactic-do.rs";);
-pub mod options_startup;
-pub mod trace_startup;
+slean_version::if_lt_4_37! {
+    pub mod options_startup;
+    pub mod trace_startup;
+}
 
 #[cfg(not(slean_non_default_abi))]
 #[path = "gen/constants.rs"]
