@@ -84,7 +84,7 @@ pub fn determine_candidate_kind(
         .is_some_and(|c| c.trigger_kind() == SignatureHelpTriggerKind::Invoked);
     let is_retrigger = ctx_q.get().is_some_and(|c| c.is_retrigger());
     let line = |pos: &PosRaw| {
-        lean_calls::lean::data::position::to_position(text.clone(), pos)
+        slean_data::data::position::to_position(text.clone(), pos)
             .line()
             .clone()
     };

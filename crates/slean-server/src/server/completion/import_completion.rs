@@ -83,7 +83,7 @@ pub fn collect_available_imports_from_lake() -> Result<LOption<LArray<Name>>, Io
     let exit_code = io_calls::child_wait(&cfg, &lake_proc)?;
     match exit_code {
         0 => {
-            let parsed = lean_calls::lean::data::json::parser::parse(stdout.clone());
+            let parsed = slean_data::data::json_parse::parse(stdout.clone());
             let imports = match parsed.view() {
                 ExceptView::Ok { a0: j } => {
                     let r = lean_calls::lean::data::json::from_to_json::basic::array_from_json_q::<
@@ -377,7 +377,7 @@ pub fn compute_partial_import_completions(
             .filter(|n| !matches!(n.view(), lean_types::init::prelude::NameView::Anonymous))
             .collect();
     support::qsort(&mut completions, &mut |a, b| {
-        lean_calls::lean::data::name::quick_lt(a, b)
+        slean_data::data::name::quick_lt(a, b)
     });
     LArray::from_vec(completions)
 }
@@ -386,7 +386,7 @@ pub fn compute_partial_import_completions(
 /// the source search path's directories, in walk order.
 pub fn collect_available_imports_from_src_search_path() -> Result<LArray<Name>, IoError> {
     let mut mods: Vec<Name> = Vec::new();
-    for p in lean_calls::lean::util::path::get_src_search_path()?.iter() {
+    for p in slean_data::util::path::get_src_search_path()?.iter() {
         if !io_calls::is_dir(p) {
             continue;
         }

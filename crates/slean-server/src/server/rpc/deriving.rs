@@ -41,7 +41,7 @@ fn quot(m: &mut TermM<'_>) -> Quot {
 }
 
 fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn name_beq(a: &Name, b: &Name) -> bool {
@@ -170,22 +170,21 @@ pub fn derive_structure_instance(
 ) -> Result<TSyntax> {
     let env = m.inner().inner().with_state(|s| s.env().clone());
     let ind_name = ind_val.to_constant_val().name().clone();
-    let fields =
-        lean_calls::lean::structure::get_structure_fields_flattened(env, ind_name.clone(), false);
+    let fields = slean_env::structure::get_structure_fields_flattened(env, ind_name.clone(), false);
     let cls = name(&["Elab", "Deriving", "RpcEncodable"]);
     slean_core::rt::trace::trace(m, &cls, || {
         let ps = List::from_vec(
             params
                 .iter()
-                .map(|p| lean_calls::lean::message::of_expr(p.clone()))
+                .map(|p| slean_data::vocab::message_format::of_expr_port(p.clone()))
                 .collect(),
         );
         let msg = MessageData::compose(
             text("for structure "),
-            lean_calls::lean::message::of_name(ind_name.clone()),
+            slean_data::vocab::message::message_of_name(ind_name.clone()),
         );
         let msg = MessageData::compose(msg, text(" with params "));
-        MessageData::compose(msg, lean_calls::lean::message::of_list(ps))
+        MessageData::compose(msg, slean_data::vocab::message::message_of_list(ps))
     })?;
     let mut field_ids: Vec<Syntax> = Vec::new();
     let mut field_tys: Vec<Syntax> = Vec::new();
@@ -614,7 +613,7 @@ fn get_const_info_ctor(
             let msg = MessageData::compose(
                 MessageData::compose(
                     text("`"),
-                    lean_calls::lean::message::of_const_name(n.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
                 ),
                 text("` is not a constructor"),
             );
@@ -706,7 +705,7 @@ fn derive_inductive_ctor(
         _ => {
             let msg = MessageData::compose(
                 text("constructor name not a string: "),
-                lean_calls::lean::message::of_name(ctor_name.clone()),
+                slean_data::vocab::message::message_of_name(ctor_name.clone()),
             );
             return slean_elab::log::term_throw_error(m, msg);
         }
@@ -843,22 +842,22 @@ pub fn derive_inductive_instance(
         let ps = List::from_vec(
             params
                 .iter()
-                .map(|p| lean_calls::lean::message::of_expr(p.clone()))
+                .map(|p| slean_data::vocab::message_format::of_expr_port(p.clone()))
                 .collect(),
         );
         let msg = MessageData::compose(
             text("for inductive "),
-            lean_calls::lean::message::of_name(ind_name.clone()),
+            slean_data::vocab::message::message_of_name(ind_name.clone()),
         );
         let msg = MessageData::compose(msg, text(" with params "));
-        MessageData::compose(msg, lean_calls::lean::message::of_list(ps))
+        MessageData::compose(msg, slean_data::vocab::message::message_of_list(ps))
     })?;
     let mut ctors = Vec::new();
     let mut encodes = Vec::new();
     let mut decodes = Vec::new();
     for ctor_name in ind_val.ctors().iter() {
         let info = get_const_info_ctor(m, ctor_name)?;
-        let ctor_ty = lean_calls::lean::meta::basic::instantiate_forall(
+        let ctor_ty = slean_meta::basic_misc::exports::instantiate_forall(
             m.inner_mut(),
             info.to_constant_val().r#type().clone(),
             &params,
@@ -1235,7 +1234,7 @@ fn derive_instance_body(
 ) -> Result<TSyntax> {
     let mut types = Vec::new();
     for p in params.iter() {
-        if lean_calls::lean::meta::infer_type::is_type(m.inner_mut(), p.clone())? {
+        if slean_meta::infer_type::exports::is_type(m.inner_mut(), p.clone())? {
             types.push(p.clone());
         }
     }
@@ -1248,7 +1247,7 @@ fn derive_instance_body(
     }
     let enc_inst_binders = LArray::from_vec(enc_inst_binders);
     let env = m.inner().inner().with_state(|s| s.env().clone());
-    if lean_calls::lean::structure::is_structure(env, type_name.clone()) {
+    if slean_env::structure::is_structure(env, type_name.clone()) {
         derive_structure_instance(m, ind_val.clone(), params, &enc_inst_binders)
     } else {
         derive_inductive_instance(m, ind_val.clone(), params, &enc_inst_binders)
@@ -1282,7 +1281,7 @@ pub fn derive_instance(
             let msg = MessageData::compose(
                 MessageData::compose(
                     text("`"),
-                    lean_calls::lean::message::of_const_name(type_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(type_name.clone(), false),
                 ),
                 text("` is not an inductive type"),
             );
@@ -1292,7 +1291,7 @@ pub fn derive_instance(
             let msg = MessageData::compose(
                 MessageData::compose(
                     text("Unknown constant `"),
-                    lean_calls::lean::message::of_const_name(type_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(type_name.clone(), false),
                 ),
                 text("`"),
             );
@@ -1332,7 +1331,7 @@ pub fn derive_instance(
             .map_err(Value::into_obj)
         });
     let cmd: TSyntax = lean_calls::lean::elab::command::lift_term_elab_m(m, action.into_obj())?;
-    lean_calls::lean::elab::command::elab_command(m, Syntax::from_obj(cmd.into_obj()))?;
+    slean_elab::command::elab_command(m, Syntax::from_obj(cmd.into_obj()))?;
     Ok(true)
 }
 

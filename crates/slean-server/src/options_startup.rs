@@ -23,7 +23,7 @@ fn mk_ref(v: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::init::system::i
 /// `inherited := false`, `ref := decl_name%` (the `initFn`'s own name).
 pub fn init_fn_trace_class_mepo() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
-    lean_calls::lean::util::trace::register_trace_class(
+    slean_data::util::trace::register_trace_class(
         slean_core::rt::names::name(&["mepo"]),
         false,
         slean_core::rt::names::hygienic_private_name(

@@ -359,7 +359,7 @@ pub fn import_data_erase_imports_of(
 
 /// `(n : RequestID)` for a natural number (`.num (JsonNumber.fromNat n)`).
 fn request_id_of_nat(n: Nat) -> RequestID {
-    RequestID::num(lean_calls::lean::data::json::basic::from_nat(n))
+    RequestID::num(slean_data::data::json::from_nat(n))
 }
 
 /// `Lean.Server.Watchdog.ServerRequestData.trackOutboundRequest data sourceUri localID`: a fresh
@@ -470,7 +470,7 @@ fn log_message(ctx: &ServerContext, m: lean_types::lean::server::watchdog::LogMs
 /// `Lean.Server.Watchdog.readMessage` (ServerM): the next client message, logged.
 pub fn read_message(ctx: &ServerContext) -> Result<Message, IoError> {
     use lean_types::lean::server::watchdog::{LogMsg, LogMsgApi as _};
-    let msg = lean_calls::lean::data::lsp::communication::read_lsp_message(ctx.h_in().clone())?;
+    let msg = slean_data::data::stream_io::read_lsp_message(ctx.h_in().clone())?;
     log_message(
         ctx,
         LogMsg::deserialized(
@@ -491,7 +491,7 @@ pub fn write_message(msg: Message, ctx: &ServerContext) -> Result<Obj, IoError> 
             msg.clone(),
         ),
     );
-    lean_calls::lean::data::lsp::communication::write_lsp_message(ctx.h_out().clone(), msg)
+    slean_data::data::stream_io::write_lsp_message(ctx.h_out().clone(), msg)
 }
 
 /// `{ id, code, message : ResponseError Unit }` as a message.
@@ -583,7 +583,7 @@ pub fn erase_file_worker(uri: LString, ctx: &ServerContext) -> Result<Obj, IoErr
         r.modify(|rd| {
             let refs = rd.references().clone();
             let rd = rd.with_references(references_empty());
-            let rd = rd.with_references(lean_calls::lean::server::references::remove_worker_refs(
+            let rd = rd.with_references(crate::server::references::references_remove_worker_refs(
                 refs, &module,
             ));
             let (p, rest): (Vec<_>, Vec<_>) = rd
@@ -681,7 +681,7 @@ pub fn handle_i_lean_header_setup_info(
     let module = fw.doc().r#mod().clone();
     let uri = fw.doc().uri().clone();
     modify_references_io_with(ctx, |refs| {
-        lean_calls::lean::server::references::update_worker_setup_info(
+        crate::server::references::references_update_worker_setup_info(
             refs,
             module,
             uri,
@@ -702,7 +702,7 @@ pub fn handle_ilean_info_update(
     let module = fw.doc().r#mod().clone();
     let uri = fw.doc().uri().clone();
     modify_references_io_with(ctx, |refs| {
-        lean_calls::lean::server::references::update_worker_refs(
+        crate::server::references::references_update_worker_refs(
             refs,
             module,
             uri,
@@ -727,7 +727,7 @@ pub fn handle_ilean_info_final(
         let rd = r.get();
         let refs = rd.references().clone();
         let rd = rd.with_references(references_empty());
-        let refs = lean_calls::lean::server::references::finalize_worker_refs(
+        let refs = crate::server::references::references_finalize_worker_refs(
             refs,
             module,
             uri.clone(),
@@ -819,9 +819,9 @@ pub fn module_query_match_fast_compare(m1: &ModuleQueryMatch, m2: &ModuleQueryMa
 /// the other's is better.
 pub fn module_query_match_compare(m1: &ModuleQueryMatch, m2: &ModuleQueryMatch) -> LOrdering {
     let (d1, d2) = (m1.decl(), m2.decl());
-    if lean_calls::lean::data::name::is_suffix_of(d2, d1) {
+    if slean_data::data::name::is_suffix_of(d2, d1) {
         LOrdering::Lt
-    } else if lean_calls::lean::data::name::is_suffix_of(d1, d2) {
+    } else if slean_data::data::name::is_suffix_of(d1, d2) {
         LOrdering::Gt
     } else {
         module_query_match_fast_compare(m1, m2)
@@ -848,7 +848,7 @@ pub fn match_against_query_q(query: &LeanModuleQuery, decl: Name) -> LOption<Mod
                 if exceptions.iter().any(|e| *e == decl) {
                     continue;
                 }
-                if !lean_calls::lean::data::name::is_prefix_of(namespace, &decl) {
+                if !slean_data::data::name::is_prefix_of(namespace, &decl) {
                     continue;
                 }
                 let namespaced = lean_calls::init::meta::defs::replace_prefix(
@@ -894,7 +894,7 @@ pub fn match_against_query_match_decl_q(
             decl_as_string,
         ));
     }
-    match lean_calls::lean::data::fuzzy_matching::fuzzy_match_score_with_threshold_q(
+    match slean_data::data::fuzzy_matching::fuzzy_match_score_with_threshold_q(
         query.identifier(),
         identifier,
         0.2,
@@ -959,7 +959,7 @@ pub fn find_definitions(
     let module = fw.doc().r#mod().clone();
     let references = get_references(ctx)?;
     let mut definitions = Vec::new();
-    for ident in lean_calls::lean::server::references::references_find_at(
+    for ident in crate::server::references::references_find_at(
         references.clone(),
         &module,
         p.position(),
@@ -968,7 +968,7 @@ pub fn find_definitions(
     .iter()
     {
         if let Some(info) =
-            lean_calls::lean::server::references::definition_of_q(references.clone(), ident.clone())
+            crate::server::references::references_definition_of_q(references.clone(), ident.clone())
                 .get()
         {
             definitions.push(info.location().clone());
@@ -984,7 +984,7 @@ fn from_json_with(inst: &FromJson<Obj>, j: Json) -> Except<LString, Obj> {
 
 /// The message a serialized JSON-RPC message parses to.
 fn parse_message(s: LString) -> Result<Message, LString> {
-    let j = match lean_calls::lean::data::json::parser::parse(s).view() {
+    let j = match slean_data::data::json_parse::parse(s).view() {
         ExceptView::Ok { a0 } => a0.clone(),
         ExceptView::Error { a0 } => return Err(a0.clone()),
         _ => unreachable!(),
@@ -1086,7 +1086,7 @@ pub fn bend_location_links(
                 crate::support::name_to_string(ident.decl()),
             );
             let Some(info) =
-                lean_calls::lean::server::references::definition_of_q(refs.clone(), ident)
+                crate::server::references::references_definition_of_q(refs.clone(), ident)
                     .get()
                     .cloned()
             else {
@@ -1216,10 +1216,7 @@ pub fn write_serialized_message(msg: LString, ctx: &ServerContext) -> Result<Obj
             msg.clone(),
         ),
     );
-    lean_calls::lean::data::lsp::communication::write_serialized_lsp_message(
-        ctx.h_out().clone(),
-        &msg,
-    )
+    slean_data::data::stream_io::write_serialized_lsp_message(ctx.h_out().clone(), &msg)
 }
 
 /// `Lean.Server.Watchdog.forwardMessages fw` (ServerM): a task forwarding the worker's messages
@@ -1257,9 +1254,9 @@ pub fn forward_messages(
 pub fn forward_messages_loop(fw: FileWorker, ctx: &ServerContext) -> Result<WorkerEvent, IoError> {
     let mut pending: PendingMap = TreeMap::empty();
     loop {
-        let msg = match lean_calls::lean::data::lsp::communication::read_lsp_message_as_string(
-            file_worker_stdout(fw.clone()),
-        ) {
+        let msg = match slean_data::data::stream_io::read_lsp_message_as_string(file_worker_stdout(
+            fw.clone(),
+        )) {
             Ok(m) => m,
             Err(_) => {
                 let exit_code = file_worker_wait_for_proc(fw.clone())?;
@@ -1273,7 +1270,7 @@ pub fn forward_messages_loop(fw: FileWorker, ctx: &ServerContext) -> Result<Work
             }
         };
         let meta_data =
-            match lean_calls::lean::data::json_rpc::parse_message_meta_data(msg.clone()).view() {
+            match slean_data::data::json_rpc::parse_message_meta_data(msg.clone()).view() {
                 ExceptView::Ok { a0 } => a0.clone(),
                 _ => continue,
             };
@@ -1448,11 +1445,7 @@ pub fn emit_server_request_response(
     if atomically(fw.state(), |s| s.get().get()) != WorkerState::Running {
         return Ok(Obj::boxed(0));
     }
-    let _ = lean_calls::lean::data::lsp::communication::write_lsp_response(
-        to_json,
-        file_worker_stdin(fw),
-        r,
-    );
+    let _ = slean_data::data::stream_io::write_lsp_response(to_json, file_worker_stdin(fw), r);
     Ok(Obj::boxed(0))
 }
 
@@ -1464,10 +1457,7 @@ pub fn emit_server_request_response_error(
     if atomically(fw.state(), |s| s.get().get()) != WorkerState::Running {
         return Ok(Obj::boxed(0));
     }
-    let _ = lean_calls::lean::data::lsp::communication::write_lsp_response_error(
-        file_worker_stdin(fw),
-        r,
-    );
+    let _ = slean_data::data::stream_io::write_lsp_response_error(file_worker_stdin(fw), r);
     Ok(Obj::boxed(0))
 }
 
@@ -1676,10 +1666,7 @@ pub fn start_file_worker(m: DocumentMeta, ctx: &ServerContext) -> Result<Obj, Io
         LString::new("initialize"),
         to_structured_q(init_json),
     );
-    lean_calls::lean::data::lsp::communication::write_lsp_message(
-        file_worker_stdin(fw.clone()),
-        init,
-    )?;
+    slean_data::data::stream_io::write_lsp_message(file_worker_stdin(fw.clone()), init)?;
     let item = lean_types::lean::data::lsp::basic::TextDocumentItem::mk(
         m.uri().clone(),
         LString::new("lean"),
@@ -1697,7 +1684,7 @@ pub fn start_file_worker(m: DocumentMeta, ctx: &ServerContext) -> Result<Obj, Io
             .into_obj(),
         did_open.into_obj(),
     );
-    lean_calls::lean::data::lsp::communication::write_lsp_message(
+    slean_data::data::stream_io::write_lsp_message(
         file_worker_stdin(fw.clone()),
         notification_message(LString::new("textDocument/didOpen"), did_open_json),
     )?;
@@ -1705,7 +1692,7 @@ pub fn start_file_worker(m: DocumentMeta, ctx: &ServerContext) -> Result<Obj, Io
     let req_queue =
         request_data_mutex_get_request_queue(ctx.request_data().clone(), m.uri().clone());
     for (_, msg) in queue_entries(&req_queue) {
-        if lean_calls::lean::data::lsp::communication::write_lsp_message(
+        if slean_data::data::stream_io::write_lsp_message(
             file_worker_stdin(fw.clone()),
             request_message(&msg),
         )
@@ -1754,7 +1741,7 @@ pub fn terminate_file_worker(uri: LString, ctx: &ServerContext) -> Result<Obj, I
     // The client closed stdout: the worker is still terminated.
     let _ = r;
     // A worker crashing during termination counts as terminated.
-    let _ = lean_calls::lean::data::lsp::communication::write_lsp_message(
+    let _ = slean_data::data::stream_io::write_lsp_message(
         file_worker_stdin(fw),
         Message::notification(LString::new("exit"), LOption::none()),
     );
@@ -1767,7 +1754,7 @@ pub fn try_write_message(uri: LString, msg: Message, ctx: &ServerContext) -> Res
     let Some(fw) = get_file_worker_q(&uri, ctx)?.get().cloned() else {
         return Ok(Obj::boxed(0));
     };
-    if let Some(req) = lean_calls::lean::data::json_rpc::request_of_message_q(msg.clone()).get() {
+    if let Some(req) = slean_data::data::json_rpc::request_of_message_q(msg.clone()).get() {
         request_data_mutex_enqueue(ctx.request_data().clone(), uri.clone(), req.clone());
     }
     match get_worker_state(fw.clone(), ctx)? {
@@ -1785,11 +1772,8 @@ pub fn try_write_message(uri: LString, msg: Message, ctx: &ServerContext) -> Res
             }
         }
         WorkerState::Running => {
-            if lean_calls::lean::data::lsp::communication::write_lsp_message(
-                file_worker_stdin(fw.clone()),
-                msg,
-            )
-            .is_err()
+            if slean_data::data::stream_io::write_lsp_message(file_worker_stdin(fw.clone()), msg)
+                .is_err()
             {
                 set_worker_state(fw, WorkerState::CannotWrite, ctx)?;
             }
@@ -1845,7 +1829,7 @@ pub fn handle_reference(
     };
     let references = ctx.references().clone();
     let mut result = Vec::new();
-    for ident in lean_calls::lean::server::references::references_find_at(
+    for ident in crate::server::references::references_find_at(
         references.clone(),
         &module,
         tdpp.position(),
@@ -1853,7 +1837,7 @@ pub fn handle_reference(
     )
     .iter()
     {
-        let ident_refs = lean_calls::lean::server::references::referring_to(
+        let ident_refs = crate::server::references::references_referring_to(
             references.clone(),
             ident.clone(),
             p.context(),
@@ -1905,7 +1889,7 @@ fn user_label(n: &Name) -> LString {
 /// `Lean.Server.Watchdog.callHierarchyItemOf? refs ident`: the call hierarchy item of the
 /// identifier's definition (its parent declaration for a local).
 pub fn call_hierarchy_item_of_q(refs: References, ident: RefIdent) -> LOption<CallHierarchyItem> {
-    let Some(info) = lean_calls::lean::server::references::definition_of_q(refs, ident.clone())
+    let Some(info) = crate::server::references::references_definition_of_q(refs, ident.clone())
         .get()
         .cloned()
     else {
@@ -1971,7 +1955,7 @@ pub fn handle_prepare_call_hierarchy(
         return Ok(lean_obj::LArray::new());
     };
     let references = ctx.references().clone();
-    let idents = lean_calls::lean::server::references::references_find_at(
+    let idents = crate::server::references::references_find_at(
         references.clone(),
         &module,
         tdpp.position(),
@@ -2043,7 +2027,7 @@ pub fn handle_module_hierarchy_imported_by(
 ) -> Result<lean_obj::LArray<LeanImport>, IoError> {
     let module = lean_calls::init::meta::defs::string_to_name(p.module().name().clone());
     let imported_by =
-        lean_calls::lean::server::references::imported_by(ctx.references().clone(), &module);
+        crate::server::references::references_imported_by(ctx.references().clone(), &module);
     let imported_by = sort_module_imports(imported_by);
     Ok(lean_obj::LArray::from_vec(
         imported_by.iter().map(lean_import_of).collect(),
@@ -2064,14 +2048,12 @@ pub fn handle_prepare_rename(
     else {
         return Ok(LOption::none());
     };
-    Ok(
-        lean_calls::lean::server::references::references_find_range_q(
-            ctx.references().clone(),
-            &module,
-            tdpp.position(),
-            true,
-        ),
-    )
+    Ok(crate::server::references::references_find_range_q(
+        ctx.references().clone(),
+        &module,
+        tdpp.position(),
+        true,
+    ))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2085,7 +2067,7 @@ pub fn handle_did_open(
     let doc = p.to_did_open_text_document_params().text_document();
     let module = crate::server::utils::module_from_document_uri(doc.uri().clone())?;
     // LSP refers to characters by (line, column): converting CRLF to LF keeps both.
-    let text = lean_calls::lean::data::position::to_file_map(
+    let text = slean_data::data::position::string_to_file_map(
         lean_calls::init::data::string::extra::crlf_to_lf(doc.text()),
     );
     let mode = p
@@ -2347,10 +2329,7 @@ pub fn handle_notification(
                     .clone()
                     .into_obj(),
             )?;
-            lean_calls::lean::server::watchdog::handle_did_change_watched_files(
-                &Value::from_obj(p),
-                ctx,
-            )
+            crate::server::watchdog::handle_did_change_watched_files(&Value::from_obj(p), ctx)
         }
         "$/cancelRequest" => {
             let p = parse(
@@ -2575,12 +2554,7 @@ pub fn main_loop(
                             .into_obj(),
                         params.clone().into_obj(),
                     );
-                    lean_calls::lean::server::watchdog::handle_request(
-                        id.clone(),
-                        method.clone(),
-                        j,
-                        ctx,
-                    )?;
+                    crate::server::watchdog::handle_request(id.clone(), method.clone(), j, ctx)?;
                     client_task = run_client_task(ctx)?;
                 }
                 lean_types::lean::data::json_rpc::MessageView::Response { id, result } => {
@@ -2716,7 +2690,7 @@ pub fn handle_workspace_symbol(
             .cloned()
             .unwrap_or(ident);
         let ident = crate::support::name_to_string(&ident);
-        match lean_calls::lean::data::fuzzy_matching::fuzzy_match_score_with_threshold_q(
+        match slean_data::data::fuzzy_matching::fuzzy_match_score_with_threshold_q(
             query.get(),
             &ident,
             0.2,
@@ -2847,7 +2821,7 @@ pub fn handle_did_change_watched_files(
                 });
                 continue;
             }
-            let in_search_path = lean_calls::lean::util::path::search_module_name_of_file_name(
+            let in_search_path = slean_data::util::path::search_module_name_of_file_name(
                 path.clone(),
                 &olean_search_path,
             )?
@@ -2907,7 +2881,7 @@ pub fn start_loading_references(
                     .expect("searchPathRef is an IO.Ref")
                     .get(),
                 );
-            for path in lean_calls::lean::util::path::find_all_with_ext(
+            for path in slean_data::util::path::find_all_with_ext(
                 &olean_search_path,
                 LString::new("ilean"),
             )?
@@ -2963,7 +2937,7 @@ fn request_id_string(id: &RequestID) -> String {
     use lean_types::lean::data::json_rpc::RequestIDView;
     match id.view() {
         RequestIDView::Str { s } => format!("\"{}\"", s.as_str()),
-        RequestIDView::Num { n } => lean_calls::lean::data::json::basic::to_string(n.clone())
+        RequestIDView::Num { n } => slean_data::data::json::to_string(n.clone())
             .as_str()
             .to_string(),
         _ => "null".to_string(),
@@ -3354,8 +3328,7 @@ pub fn init_and_run_watchdog(
         .initialization_options_q()
         .get()
         .and_then(|o| o.log_cfg_q().get().cloned());
-    let log_cfg =
-        lean_calls::lean::server::logging::of_lsp_log_config(LOption::from_option(log_cfg_q))?;
+    let log_cfg = crate::server::logging::of_lsp_log_config(LOption::from_option(log_cfg_q))?;
     let log_chan = if log_cfg.is_enabled() {
         LOption::some(channel_new(LOption::some(Nat::small(1024))))
     } else {
@@ -3457,7 +3430,7 @@ pub fn init_and_run_watchdog_aux(ctx: &ServerContext) -> Result<Obj, IoError> {
     }
     loop {
         // VS Code sometimes closes the stream instead of sending `exit`: as if it had.
-        let msg = lean_calls::lean::data::lsp::communication::read_lsp_message(ctx.h_in().clone())
+        let msg = slean_data::data::stream_io::read_lsp_message(ctx.h_in().clone())
             .unwrap_or_else(|_| Message::notification(LString::new("exit"), LOption::none()));
         match msg.view() {
             lean_types::lean::data::json_rpc::MessageView::Notification { method, params_q }
@@ -3558,11 +3531,11 @@ pub fn run_message_logging_task(
                 };
                 let pending_map =
                     lean_types::lean_std::data::hash_map::basic::HashMap::from_obj(pending.clone());
-                lean_calls::lean::server::logging::write_log_entry(
+                crate::server::logging::write_log_entry(
                     log_data.cfg(),
                     &pending_map,
                     &log_file,
-                    direction as u8,
+                    lean_types::lean::data::json_rpc::MessageDirection::from_repr(direction as u8),
                     msg.clone(),
                 )?;
                 match msg.view() {
@@ -3880,9 +3853,10 @@ pub mod hashed {
         p: CallHierarchyIncomingCallsParams,
         ctx: &ReferenceRequestContext,
     ) -> Result<LArray<CallHierarchyIncomingCall>, IoError> {
-        let Some(item_data) = lean_calls::lean::server::watchdog::from_item_q(p.item().clone())
-            .get()
-            .cloned()
+        let Some(item_data) =
+            crate::server::watchdog::call_hierarchy_item_data_from_item_q(p.item().clone())
+                .get()
+                .cloned()
         else {
             return Ok(LArray::new());
         };
@@ -3892,7 +3866,7 @@ pub mod hashed {
             wd_name_to_string(item_data.name()),
         );
         let ident_refs =
-            lean_calls::lean::server::references::referring_to(references, ident, false);
+            crate::server::references::references_referring_to(references, ident, false);
         let mut incoming = Vec::with_capacity(ident_refs.len());
         for r in ident_refs.iter() {
             let location: &LspLocation = r.location();
@@ -3914,10 +3888,10 @@ pub mod hashed {
                     .get()
                     .cloned()
                     .unwrap_or_else(|| parent_decl_name.clone());
-            let data = lean_calls::lean::server::watchdog::to_json(CallHierarchyItemData::mk(
-                r.module().clone(),
-                parent_decl_name,
-            ));
+            let data =
+                crate::derived::lean_server_watchdog_inst_to_json_call_hierarchy_item_data_to_json(
+                    CallHierarchyItemData::mk(r.module().clone(), parent_decl_name),
+                );
             let from = CallHierarchyItem::mk(
                 wd_name_to_string(&label),
                 SymbolKind::Constant,
@@ -3950,14 +3924,15 @@ pub mod hashed {
         p: CallHierarchyOutgoingCallsParams,
         ctx: &ReferenceRequestContext,
     ) -> Result<LArray<CallHierarchyOutgoingCall>, IoError> {
-        let Some(item_data) = lean_calls::lean::server::watchdog::from_item_q(p.item().clone())
-            .get()
-            .cloned()
+        let Some(item_data) =
+            crate::server::watchdog::call_hierarchy_item_data_from_item_q(p.item().clone())
+                .get()
+                .cloned()
         else {
             return Ok(LArray::new());
         };
         let references = ctx.references().clone();
-        let Some(m) = lean_calls::lean::server::references::get_module_refs_q(
+        let Some(m) = crate::server::references::references_get_module_refs_q(
             references.clone(),
             item_data.module(),
         )
@@ -3978,7 +3953,7 @@ pub mod hashed {
                 .usages()
                 .iter()
                 .filter(
-                    |u| match lean_calls::lean::data::lsp::internal::parent_decl_q(u).get() {
+                    |u| match slean_data::data::lsp::ref_location_parent_decl_q(u).get() {
                         None => false,
                         Some(pd) => lean_calls::init::prelude::name_beq(
                             item_data.name(),
@@ -3986,17 +3961,16 @@ pub mod hashed {
                         ),
                     },
                 )
-                .map(|u| lean_calls::lean::data::lsp::internal::location_range(u))
+                .map(|u| slean_data::data::lsp::ref_location_range(u))
                 .collect();
             if outgoing.is_empty() {
                 continue;
             }
-            let Some(item) = lean_calls::lean::server::watchdog::call_hierarchy_item_of_q(
-                references.clone(),
-                ident,
-            )
-            .get()
-            .cloned() else {
+            let Some(item) =
+                crate::server::watchdog::call_hierarchy_item_of_q(references.clone(), ident)
+                    .get()
+                    .cloned()
+            else {
                 continue;
             };
             // Local definitions are not outgoing calls.
@@ -4090,7 +4064,7 @@ pub mod hashed {
         };
         let module = lean_calls::init::meta::defs::string_to_name(p.module().name().clone());
         let direct: LArray<ModuleImport> =
-            match lean_calls::lean::server::references::get_direct_imports_q(
+            match crate::server::references::references_get_direct_imports_q(
                 ctx.references(),
                 &module,
             )
@@ -4118,7 +4092,7 @@ pub mod hashed {
         let collapsed: Vec<ModuleImport> = values
             .iter()
             .map(|g| {
-                let r = lean_calls::lean::server::references::collapse_identical_imports_q(g);
+                let r = crate::server::references::module_import_collapse_identical_imports_q(g);
                 match r.get() {
                     Some(i) => i.clone(),
                     None => option_get_panic(
@@ -4129,8 +4103,7 @@ pub mod hashed {
                 }
             })
             .collect();
-        let sorted =
-            lean_calls::lean::server::watchdog::sort_module_imports(LArray::from_vec(collapsed));
+        let sorted = crate::server::watchdog::sort_module_imports(LArray::from_vec(collapsed));
         let out: Vec<LeanImport> = sorted
             .iter()
             .map(|i| {
@@ -4183,7 +4156,7 @@ pub mod hashed {
         };
         let mut refs = hm_empty();
         let rp = ReferenceParams::mk(p.to_text_document_position_params().clone(), true);
-        for loc in lean_calls::lean::server::watchdog::handle_reference(&rp, ctx)?.iter() {
+        for loc in crate::server::watchdog::handle_reference(&rp, ctx)?.iter() {
             let uri = loc.uri().clone().into_obj();
             let map: TreeMap<Position, Position> = match hm_get(&ops, &refs, &uri) {
                 Some(m) => Value::from_obj(m),

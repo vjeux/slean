@@ -184,7 +184,7 @@ struct Captured {
 fn constants_of(m: &mut lean_types::monad::MetaM<'_>, e: Expr, out: &mut Vec<Name>) {
     let e = m.instantiate_mvars(e);
     out.extend(
-        lean_calls::lean::util::fold_consts::get_used_constants(e)
+        slean_data::util::fold_consts::get_used_constants(e)
             .iter()
             .cloned(),
     );
@@ -192,7 +192,7 @@ fn constants_of(m: &mut lean_types::monad::MetaM<'_>, e: Expr, out: &mut Vec<Nam
 
 /// `ppGoal g` as text.
 fn pp_goal(m: &mut lean_types::monad::MetaM<'_>, g: &MVarId) -> String {
-    match lean_calls::lean::meta::pp_goal::pp_goal(m, g) {
+    match slean_meta::pp_goal::exports::pp_goal(m, g) {
         Ok(f) => format_to_string(f).as_str().to_string(),
         Err(e) => format!("<goal could not be printed: {}>", exception_text(e)),
     }
@@ -200,11 +200,9 @@ fn pp_goal(m: &mut lean_types::monad::MetaM<'_>, g: &MVarId) -> String {
 
 /// An exception's message as text.
 fn exception_text(e: lean_types::lean::exception::Exception) -> String {
-    lean_calls::lean::message::message_data_to_string(lean_calls::lean::exception::to_message_data(
-        e,
-    ))
-    .as_str()
-    .to_string()
+    slean_data::vocab::message_format::message_to_string(slean_env::exception::to_message_data(e))
+        .as_str()
+        .to_string()
 }
 
 /// Captures the proof state at an LSP position of the document (spec 032 FR2): the tactic goals
@@ -267,7 +265,7 @@ pub fn capture(
 
     // The environment the command started from, to elaborate candidates without the
     // declaration being proved (spec 032 FR8).
-    let cmd = lean_calls::lean::language::lean::util::find_cmd_parsed_snap(
+    let cmd = slean_elab::language::lean::util::find_cmd_parsed_snap(
         core.init_snap().clone(),
         text.clone(),
         pos,
@@ -291,10 +289,10 @@ pub fn capture(
                         Some(t) => m.instantiate_mvars(t.get().clone()),
                         None => m.infer_type(expr.get().clone()).map_err(Value::into_obj)?,
                     };
-                    let g = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+                    let g = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
                         m,
                         LOption::some(t),
-                        SYNTHETIC_OPAQUE,
+                        lean_types::lean::metavar_context::MetavarKind::from_repr(SYNTHETIC_OPAQUE),
                         Name::anonymous(),
                     )
                     .map_err(Value::into_obj)?;
@@ -430,7 +428,7 @@ fn term_sorry_at(
     deadline: Option<Instant>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Option<(ContextInfo, LocalContext, Target)>, CaptureError> {
-    let data = lean_calls::lean::language::lean::util::find_cmd_data_at_pos(
+    let data = slean_elab::language::lean::util::find_cmd_data_at_pos(
         core.init_snap().clone(),
         text.clone(),
         pos.clone(),
@@ -464,8 +462,7 @@ fn term_sorry_at(
         };
         Obj::boxed(usize::from(hit))
     });
-    let found =
-        lean_calls::lean::elab::info_tree::util::smallest_info_q(p.into_obj(), pair.snd().clone());
+    let found = slean_elab::info_tree::util::smallest_info_q(p.into_obj(), pair.snd().clone());
     let Some(found) = found.get() else {
         return Ok(None);
     };
@@ -614,11 +611,24 @@ fn kernel_check(
     let r = m.with_lctx(
         lctx,
         |m| -> Result<_, lean_types::lean::exception::Exception> {
-            let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
-                m, &xs, target, false, true, true, IMPLICIT,
+            let ty = slean_meta::binding::exports::mk_forall_fvars(
+                m,
+                &xs,
+                target,
+                false,
+                true,
+                true,
+                lean_types::lean::expr::BinderInfo::from_repr(IMPLICIT),
             )?;
-            let val = lean_calls::lean::meta::basic::mk_lambda_f_vars(
-                m, &xs, proof, false, true, false, true, IMPLICIT,
+            let val = slean_meta::binding::exports::mk_lambda_fvars(
+                m,
+                &xs,
+                proof,
+                false,
+                true,
+                false,
+                true,
+                lean_types::lean::expr::BinderInfo::from_repr(IMPLICIT),
             )?;
             Ok((m.instantiate_mvars(ty), m.instantiate_mvars(val)))
         },
@@ -636,8 +646,8 @@ fn kernel_check(
             .clone()
             .into_obj(),
     );
-    let s = lean_calls::lean::util::collect_level_params::collect_level_params(s0, ty.clone());
-    let s = lean_calls::lean::util::collect_level_params::collect_level_params(s, val.clone());
+    let s = slean_data::util::collect_level_params::collect_level_params(s0, ty.clone());
+    let s = slean_data::util::collect_level_params::collect_level_params(s, val.clone());
 
     let level_params = List::from_vec(s.params().iter().cloned().collect());
     let n = CHECK_COUNTER.fetch_add(1, Ordering::Relaxed);
@@ -647,7 +657,7 @@ fn kernel_check(
     );
     // A proposition is checked as a theorem; a data hole (`def f : Nat → Nat := sorry`) as an
     // opaque definition, the kernel refusing a theorem whose type is not a proposition.
-    let is_prop = lean_calls::lean::meta::infer_type::is_prop(m, ty.clone()).unwrap_or(true);
+    let is_prop = slean_meta::infer_type::exports::is_prop(m, ty.clone()).unwrap_or(true);
     let decl = if is_prop {
         Declaration::thm_decl(TheoremVal::mk(
             ConstantVal::mk(name.clone(), level_params, ty),
@@ -788,7 +798,7 @@ fn recursive_reference(
     let decl = m.get_mvar_decl(g)?;
     for d in crate::support::lctx_decls(decl.lctx()) {
         if lean_calls::lean::local_context::is_aux_decl(&d)
-            && lean_calls::lean::expr::contains_f_var(
+            && slean_data::vocab::expr2::contains_fvar(
                 proof,
                 &lean_calls::lean::local_context::fvar_id(&d),
             )
@@ -833,7 +843,7 @@ pub fn run_candidate(
         .to_cold()
         .clone()
         .with_file_name(LString::new("<candidate>"))
-        .with_file_map(lean_calls::lean::data::position::of_string(LString::new(
+        .with_file_map(slean_data::data::position::of_string(LString::new(
             wrapped.as_deref().unwrap_or(candidate),
         )))
         .with_max_heartbeats(max_hb.clone());
@@ -867,7 +877,7 @@ pub fn run_candidate(
         let all = goals.clone();
         let remaining = slean_tactic::elab::tactic::basic::run(tm, &main, |tac| {
             tac.state().set(TacticState::mk(all));
-            lean_calls::lean::elab::tactic::basic::eval_tactic(tac, stx.get().clone())?;
+            slean_tactic::elab::tactic::basic::exports::eval_tactic_export(tac, stx.get().clone())?;
             Ok(())
         })
         .map_err(Value::into_obj)?;
@@ -875,10 +885,8 @@ pub fn run_candidate(
         if remaining.is_nil() {
             // The end of a tactic block: pending elaboration problems are solved now, as
             // `Term.runTactic` does (`synthesizeSyntheticMVars (postpone := .no)`).
-            lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(
-                tm, false,
-            )
-            .map_err(Value::into_obj)?;
+            slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(tm, false)
+                .map_err(Value::into_obj)?;
             s.proof_done = true;
             let m = tm.inner_mut();
             let env = m.env();
@@ -899,7 +907,7 @@ pub fn run_candidate(
                     s.not_closed = Some("the proof has unassigned metavariables".into());
                     break;
                 }
-                let consts = lean_calls::lean::util::fold_consts::get_used_constants(proof.clone());
+                let consts = slean_data::util::fold_consts::get_used_constants(proof.clone());
                 if consts.iter().any(|c| *c == sorry_ax) {
                     s.not_closed = Some("the proof uses `sorry`".into());
                     break;
@@ -990,7 +998,7 @@ pub fn run_candidate(
     let (meta_state, term_state) = (states.snd().fst().clone(), states.snd().snd().clone());
 
     let log = core_state.messages().clone();
-    for msg in lean_calls::lean::message::to_array(&log).iter() {
+    for msg in slean_data::vocab::message::to_array(&log).iter() {
         use lean_types::lean::data::position::PositionApi as _;
         use lean_types::lean::message::{BaseMessageApi as _, MessageSeverity};
         let severity = match msg.severity() {
@@ -1010,7 +1018,7 @@ pub fn run_candidate(
             severity,
             line,
             column,
-            text: lean_calls::lean::message::message_data_to_string(msg.data().clone())
+            text: slean_data::vocab::message_format::message_to_string(msg.data().clone())
                 .as_str()
                 .to_string(),
         });

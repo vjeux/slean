@@ -239,7 +239,7 @@ pub fn wrap_rpc_procedure(
             let v = match decoded.view() {
                 ExceptView::Ok { a0 } => a0.clone(),
                 ExceptView::Error { a0: e } => {
-                    let c = lean_calls::lean::data::json::printer::compress(j.clone());
+                    let c = slean_data::data::json::compress(j.clone());
                     return Err(RequestError::mk(
                         ErrorCode::InvalidParams,
                         LString::new(&format!(
@@ -336,7 +336,7 @@ pub fn eval_rpc_procedure_unsafe(
     opts: &lean_types::lean::data::options::Options,
     proc_name: Name,
 ) -> Except<LString, lean_types::lean::server::rpc::request_handling::RpcProcedure> {
-    Except::from_obj(lean_calls::lean::environment::eval_const_check(
+    Except::from_obj(slean_env::environment::eval_const_check(
         env,
         opts,
         support::name(&["Lean", "Server", "RpcProcedure"]),
@@ -378,12 +378,13 @@ pub fn register_rpc_procedure(
     };
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     use slean_core::rt::core_m::CoreOps as _;
-    let text = |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
+    let text =
+        |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let env = m.env();
     let err_msg = MessageData::compose(
         MessageData::compose(
             text("Failed to register RPC call handler for '"),
-            lean_calls::lean::message::of_name(method.clone()),
+            slean_data::vocab::message::message_of_name(method.clone()),
         ),
         text("'"),
     );
@@ -475,7 +476,7 @@ pub fn register_rpc_procedure(
                 ],
             );
             let r = (|| {
-                let c = lean_calls::lean::elab::term::term_elab_m::elab_term(
+                let c = slean_elab::term::term_elab_m::elab_term(
                     m,
                     stx,
                     LOption::some(pt.clone()),
@@ -519,12 +520,12 @@ pub fn register_rpc_procedure(
     ));
     // `addDecl decl; modifyEnv (markMeta · wrappedName); compileDecl decl`: the wrapper is `meta`
     // before it is compiled (it accesses `wrapRpcProcedure`, which a module imports as `meta`).
-    lean_calls::lean::add_decl::lean_add_decl(m, decl.clone(), false)?;
+    slean_env::add_decl::add_decl(m, decl.clone(), false)?;
     {
         let n = wrapped_name.clone();
-        m.modify_env(|env| lean_calls::lean::compiler::meta_attr::mark_meta(env, n));
+        m.modify_env(|env| slean_compiler_ir::compiler::meta_attr::mark_meta(env, n));
     }
-    lean_calls::lean::core_m::compile_decl(m, decl, true)?;
+    slean_env::core_m_ops::compile_decl(m, decl, true)?;
     let ext = rh_calls::USER_RPC_PROCEDURES.get().clone();
     m.modify_env(|env| {
         lean_calls::lean::env_extension::insert(ext, env, method, wrapped_name, false)

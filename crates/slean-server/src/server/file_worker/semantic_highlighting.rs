@@ -674,7 +674,7 @@ pub mod verso {
     /// `collectVersoTokens.codeLine line value`: the line's range, without its final newline.
     pub(crate) fn verso_code_line(line: &Syntax, value: &LString) -> Option<Syntax> {
         use lean_types::lean::syntax::{Range, RangeApi};
-        let r = lean_calls::lean::syntax::syntax_get_range_q(line, false)
+        let r = slean_data::vocab::syntax::get_range_q(line, false)
             .get()
             .cloned()?;
         let pos = r.start().clone();
@@ -684,7 +684,7 @@ pub mod verso {
         } else {
             tail
         };
-        Some(lean_calls::lean::syntax::of_range(
+        Some(slean_data::vocab::syntax::of_range(
             Range::mk(pos, tail),
             true,
         ))
@@ -1122,8 +1122,8 @@ pub fn dbg_show_tokens(
                     Nat::small(0),
                     Nat::small(0),
                 );
-                let json = lean_calls::lean::data::json::printer::pretty(
-                    lean_calls::lean::data::lsp::language_features::inst_to_json_semantic_token_type_to_json(tok.r#type() as u8),
+                let json = slean_data::data::json::pretty(
+                    slean_data::derived::lean_lsp_inst_to_json_semantic_token_type_to_json(lean_types::lean::data::lsp::language_features::SemanticTokenType::from_repr(tok.r#type() as u8)),
                     &Nat::small(80),
                 );
                 format!("({}, ({}, ({}, ({}, {}))))", c1, c2, stx.as_str(), json.as_str(), tok.priority())

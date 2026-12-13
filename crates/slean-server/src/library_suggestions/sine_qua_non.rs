@@ -320,7 +320,7 @@ fn pair_msg(
         ),
         b,
     );
-    lean_calls::lean::message::paren(inner)
+    slean_data::vocab::message::message_paren(inner)
 }
 
 fn float_msg(x: f64) -> slean_core::rt::message::MessageData {

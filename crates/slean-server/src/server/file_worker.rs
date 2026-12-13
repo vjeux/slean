@@ -43,10 +43,7 @@ pub fn output_message_of_msg(msg: Message) -> OutputMessage {
         .get()
         .clone();
     let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(msg.clone().into_obj()));
-    OutputMessage::mk(
-        LOption::some(msg),
-        lean_calls::lean::data::json::printer::compress(j),
-    )
+    OutputMessage::mk(LOption::some(msg), slean_data::data::json::compress(j))
 }
 
 type PartialHandlers = TreeMap<LString, PartialHandlerInfo>;
@@ -264,9 +261,7 @@ pub fn handle_rpc_connect(
     st: &StRef<Obj, WorkerState>,
 ) -> Result<u64, IoError> {
     let wire_format = lean_types::lean::server::rpc::basic::RpcWireFormat::from_repr(
-        lean_calls::lean::data::lsp::capabilities::rpc_wire_format(
-            ctx.init_params().capabilities(),
-        ),
+        (slean_data::data::lsp::rpc_wire_format(ctx.init_params().capabilities()) as u8),
     );
     let pr = crate::server::file_worker::utils::rpc_session_new(wire_format)?;
     let (new_id, new_sesh) = pr.view();
@@ -333,20 +328,15 @@ pub fn handle_rpc_release(
     let field = crate::server::rpc::basic::rpc_wire_format_ref_field_name(wire_format);
     for r in p.refs().iter() {
         // `ref.getObjVal? wireFormat.refFieldName >>= fromJson?` (a `USize`).
-        let parsed =
-            match lean_calls::lean::data::json::basic::get_obj_val_q(r.clone(), &field).view() {
-                ExceptView::Ok { a0 } => {
-                    match lean_calls::lean::data::json::from_to_json::basic::u_size_from_json_q(
-                        a0.clone(),
-                    )
-                    .view()
-                    {
-                        ExceptView::Ok { a0 } => Some(a0.get()),
-                        _ => None,
-                    }
+        let parsed = match slean_data::data::json::get_obj_val_q(r.clone(), &field).view() {
+            ExceptView::Ok { a0 } => {
+                match slean_data::data::json_from_to::usize_from_json_q(a0.clone()).view() {
+                    ExceptView::Ok { a0 } => Some(a0.get()),
+                    _ => None,
                 }
-                _ => None,
-            };
+            }
+            _ => None,
+        };
         let Some(id) = parsed else {
             let to_json = lean_calls::lean::server::rpc::basic::INST_TO_JSON_RPC_WIRE_FORMAT
                 .get()
@@ -357,8 +347,8 @@ pub fn handle_rpc_release(
             );
             let msg = format!(
                 "malformed RPC ref (wire format {}): {}",
-                lean_calls::lean::data::json::printer::compress(wf).as_str(),
-                lean_calls::lean::data::json::printer::compress(r.clone()).as_str()
+                slean_data::data::json::compress(wf).as_str(),
+                slean_data::data::json::compress(r.clone()).as_str()
             );
             lean_calls::init::system::io::stream_put_str_ln(
                 ctx.h_log().clone(),
@@ -494,7 +484,7 @@ pub fn handle_stale_dependency(
         Range::mk(pos(0, 0), pos(1, 0)),
         LOption::some(Range::mk(
             pos(0, 0),
-            lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(text.clone(), &end),
+            slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), &end),
         )),
         LOption::some(lean_types::Boxed::new(DiagnosticSeverity::Information)),
         LOption::none(),
@@ -619,7 +609,7 @@ pub fn main_loop(
     let r = state_ref(st);
     loop {
         let mut s = r.get();
-        let msg = lean_calls::lean::data::lsp::communication::read_lsp_message(h_in.clone())?;
+        let msg = slean_data::data::stream_io::read_lsp_message(h_in.clone())?;
         let mut pending = s.pending_requests().clone();
         for (id, req) in s.pending_requests().foldl(Vec::new(), |mut v, k, p| {
             v.push((k.clone(), p.clone()));
@@ -709,7 +699,7 @@ fn request_id_to_string(id: &RequestID) -> LString {
     use lean_types::lean::data::json_rpc::RequestIDView;
     match id.view() {
         RequestIDView::Str { s } => LString::new(&format!("\"{}\"", s.as_str())),
-        RequestIDView::Num { n } => lean_calls::lean::data::json::basic::to_string(n.clone()),
+        RequestIDView::Num { n } => slean_data::data::json::to_string(n.clone()),
         _ => LString::new("null"),
     }
 }
@@ -731,13 +721,8 @@ pub fn mk_ilean_info_notification(
     m: DocumentMeta,
     trees: &lean_obj::LArray<InfoTree>,
 ) -> Notification<LeanIleanInfoParams> {
-    let refs = lean_calls::lean::server::references::find_module_refs(
-        m.text().clone(),
-        trees,
-        true,
-        false,
-    );
-    let r = lean_calls::lean::server::references::to_lsp_module_refs(refs);
+    let refs = crate::server::references::find_module_refs(m.text().clone(), trees, true, false);
+    let r = crate::server::references::module_refs_to_lsp_module_refs(refs);
     let (references, decls) = r.view();
     let param = LeanIleanInfoParams::mk(m.version().clone(), references.clone(), decls.clone());
     Notification::mk(method, param)
@@ -826,9 +811,7 @@ pub fn publish_diagnostics(
     doc: lean_types::lean::server::file_worker::utils::EditableDocumentCore,
 ) -> Obj {
     let supports_incremental =
-        lean_calls::lean::data::lsp::capabilities::incremental_diagnostic_support(
-            ctx.init_params().capabilities(),
-        );
+        slean_data::data::lsp::incremental_diagnostic_support(ctx.init_params().capabilities());
     let ctx_s = Shared::new(ctx);
     let write = crate::support::closure_fn(2, move |args| {
         let notif = Notification::<
@@ -869,7 +852,7 @@ pub fn send_server_request(
             fresh = Some(i.clone());
             i.add(&lean_obj::Int::from_i64(1))
         });
-    let id = RequestID::num(lean_calls::lean::data::json::basic::from_int(
+    let id = RequestID::num(slean_data::data::json::from_int(
         fresh.expect("set by modify"),
     ));
     let response_task =
@@ -1154,7 +1137,7 @@ fn report_handle_node(
 ) {
     let element = node.element();
     let diagnostics = element.diagnostics();
-    if lean_calls::lean::message::has_unreported(diagnostics.msg_log()) {
+    if slean_data::vocab::message::has_unreported(diagnostics.msg_log()) {
         let type_name =
             lean_calls::lean::server::file_worker::INST_TYPE_NAME_MEMORIZED_INTERACTIVE_DIAGNOSTICS
                 .get()
@@ -1182,11 +1165,11 @@ fn report_handle_node(
                 >,
             >::from_obj(m),
             None => {
-                let mut msgs: Vec<_> = lean_calls::lean::message::to_array(diagnostics.msg_log())
+                let mut msgs: Vec<_> = slean_data::vocab::message::to_array(diagnostics.msg_log())
                     .iter()
                     .cloned()
                     .collect();
-                if !lean_calls::lean::data::lsp::capabilities::silent_diagnostic_support(
+                if !slean_data::data::lsp::silent_diagnostic_support(
                     ctx.init_params().capabilities(),
                 ) {
                     msgs.retain(|m| !m.is_silent());
@@ -1472,7 +1455,7 @@ fn import_completions(
     available_imports: &lean_obj::LArray<lean_types::init::prelude::Name>,
 ) {
     let meta = st.doc().to_editable_document_core().meta().clone();
-    let completions = lean_calls::lean::server::completion::import_completion::find(
+    let completions = crate::server::completion::import_completion::find(
         meta.uri().clone(),
         params.to_text_document_position_params().position().clone(),
         meta.text(),
@@ -1506,7 +1489,8 @@ pub fn handle_import_completion_request(
         None => {
             let act = crate::support::closure_fn(1, move |_| {
                 let r: Result<AvailableImportsCache, IoError> = (|| {
-                    let available = lean_calls::lean::server::completion::import_completion::collect_available_imports()?;
+                    let available =
+                        crate::server::completion::import_completion::collect_available_imports()?;
                     let last = lean_calls::init::system::io::mono_ms_now();
                     import_completions(ctx.get(), s.get(), id.get(), params.get(), &available);
                     Ok(AvailableImportsCache::mk(available, last))
@@ -1531,7 +1515,7 @@ pub fn handle_import_completion_request(
                     let mut available = cache.available_imports().clone();
                     let now = lean_calls::init::system::io::mono_ms_now();
                     if now.clone().sub(cache.last_request_timestamp_ms()) >= Nat::small(10000) {
-                        available = lean_calls::lean::server::completion::import_completion::collect_available_imports()?;
+                        available = crate::server::completion::import_completion::collect_available_imports()?;
                     }
                     import_completions(ctx.get(), s.get(), id.get(), params.get(), &available);
                     Ok(AvailableImportsCache::mk(available, now))
@@ -1590,7 +1574,11 @@ pub fn handle_stateful_pre_request_special_cases(
             )?;
             let p = lean_types::lean::data::lsp::language_features::CompletionParams::from_obj(p);
             let text = s.doc().to_editable_document_core().meta().text().clone();
-            if !lean_calls::lean::server::completion::import_completion::is_import_completion_request(&text, &header_stx(&s), p.clone()) {
+            if !crate::server::completion::import_completion::is_import_completion_request(
+                &text,
+                &header_stx(&s),
+                p.clone(),
+            ) {
                 return Ok(false);
             }
             let task = handle_import_completion_request(id.clone(), p, ctx, st)?;
@@ -1668,7 +1656,7 @@ use lean_types::lean::data::lsp::code_actions::{CodeAction, CodeActionParams};
 use lean_types::lean::server::requests::{RequestContext, RequestError};
 
 fn serialized(j: Json, is_complete: bool) -> SerializedLspResponse {
-    let s = lean_calls::lean::data::json::printer::compress(j.clone());
+    let s = slean_data::data::json::compress(j.clone());
     SerializedLspResponse::mk(LOption::some(j), s, is_complete)
 }
 
@@ -1894,17 +1882,15 @@ pub fn handle_post_request_special_cases(
                     LString::new("source.organizeImports"),
                 ));
                 let response = to_json_actions(v);
-                let s = lean_calls::lean::data::json::printer::compress(response.clone());
+                let s = slean_data::data::json::compress(response.clone());
                 return Ok(r
                     .clone()
                     .with_response_q(LOption::some(response))
                     .with_serialized(s));
             }
             let text = doc.to_editable_document_core().meta().text().clone();
-            let requested_range = lean_calls::lean::data::lsp::utf16::lsp_range_to_utf8_range(
-                &text,
-                params.range().clone(),
-            );
+            let requested_range =
+                slean_data::data::lsp_utf16::lsp_range_to_utf8_range(&text, params.range().clone());
             let pr = ui::wait_unknown_identifier_ranges(doc.clone(), requested_range.clone());
             let (ranges, any_unknown) = pr.view();
             if ranges.is_empty() {
@@ -1932,7 +1918,7 @@ pub fn handle_post_request_special_cases(
             let mut v: Vec<CodeAction> = code_actions.iter().cloned().collect();
             v.extend(extra.iter().cloned());
             let response = to_json_actions(v);
-            let s = lean_calls::lean::data::json::printer::compress(response.clone());
+            let s = slean_data::data::json::compress(response.clone());
             Ok(r.clone()
                 .with_response_q(LOption::some(response))
                 .with_serialized(s))
@@ -2185,7 +2171,7 @@ pub fn init_and_run_worker_write_error_diag(
         Range::mk(pos(0, 0), pos(1, 0)),
         LOption::some(Range::mk(
             pos(0, 0),
-            lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(text, &end),
+            slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(text, &end),
         )),
         LOption::some(lean_types::Boxed::new(DiagnosticSeverity::Error)),
         LOption::none(),
@@ -2209,7 +2195,7 @@ pub fn init_and_run_worker_write_error_diag(
             .clone()
             .into_obj(),
     );
-    lean_calls::lean::data::lsp::communication::write_lsp_message(o, msg)
+    slean_data::data::stream_io::write_lsp_message(o, msg)
 }
 
 /// `Lean.Server.FileWorker.initAndRunWorker i o e opts` (IO): the worker for the opened
@@ -2254,7 +2240,7 @@ pub fn init_and_run_worker(
         item.uri().clone(),
         crate::server::utils::module_from_document_uri(item.uri().clone())?,
         item.version().clone(),
-        lean_calls::lean::data::position::to_file_map(
+        slean_data::data::position::string_to_file_map(
             lean_calls::init::data::string::extra::crlf_to_lf(item.text()),
         ),
         param
@@ -2438,7 +2424,7 @@ pub fn initialize_worker_mk_lsp_output_channel(
                 return Obj::boxed(0);
             }
         }
-        let _ = lean_calls::lean::data::lsp::communication::write_serialized_lsp_message(
+        let _ = slean_data::data::stream_io::write_serialized_lsp_message(
             o.get().clone(),
             m.serialized(),
         );
@@ -2650,7 +2636,7 @@ pub mod setup {
             traces,
             true,
         );
-        let meta_snap_inst = lean_calls::lean::language::basic::inst_inhabited_snapshot_task(
+        let meta_snap_inst = slean_elab::derived::lean_language_inst_inhabited_snapshot_task(
             lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_LEAF
                 .get()
                 .clone(),
@@ -2673,7 +2659,7 @@ pub mod setup {
     }
 
     fn send(chan_out: &Channel<OutputMessage>, m: Message) {
-        let msg = lean_calls::lean::server::file_worker::of_msg(m);
+        let msg = crate::server::file_worker::output_message_of_msg(m);
         let _ = channel_sync_send(channel_sync(chan_out), msg);
     }
 
@@ -2683,12 +2669,14 @@ pub mod setup {
         doc: &DocumentMeta,
         diags: Vec<DiagnosticWith<LString>>,
     ) {
-        let n = lean_calls::lean::server::utils::mk_publish_diagnostics_notification(
+        let n = crate::server::utils::mk_publish_diagnostics_notification(
             doc.clone(),
             LArray::from_vec(diags),
             LOption::none(),
         );
-        let j = lean_calls::lean::data::lsp::diagnostics::inst_to_json_publish_diagnostics_params_to_json(n.param().clone());
+        let j = slean_data::derived::lean_lsp_inst_to_json_publish_diagnostics_params_to_json(
+            n.param().clone(),
+        );
         send(chan_out, notification_message(n.method().clone(), j));
     }
 
@@ -2724,7 +2712,7 @@ pub mod setup {
                 lean_calls::lean::language::basic::EMPTY.get().clone(),
             )));
         }
-        let header = lean_calls::lean::elab::import::to_module_header(stx.clone());
+        let header = slean_elab::import::header_to_module_header(stx.clone());
         // The setup's stderr lines, as progress diagnostics visible anywhere in the file.
         let (doc2, chan2) = (
             lean_obj::Shared::new(doc.clone()),
@@ -2737,7 +2725,7 @@ pub mod setup {
             let end = lean_types::init::prelude::PosRaw::mk(Nat::small(
                 text_source(&text).as_str().len(),
             ));
-            let end_pos = lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(text, &end);
+            let end_pos = slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(text, &end);
             let zero = Position::mk(Nat::small(0), Nat::small(0));
             let d = DiagnosticWith::mk(
                 Range::mk(zero.clone(), Position::mk(Nat::small(1), Nat::small(0))),
@@ -2756,7 +2744,7 @@ pub mod setup {
             est_out(Ok(Obj::boxed(0)))
         });
         let file_setup_result: FileSetupResult =
-            lean_calls::lean::server::file_worker::setup_file::setup_file(
+            crate::server::file_worker::setup_file::setup_file(
                 doc.clone(),
                 header.clone(),
                 handle_stderr.into_obj(),
@@ -2765,8 +2753,8 @@ pub mod setup {
             file_setup_result.view(),
             FileSetupResultView::ImportsOutOfDate | FileSetupResultView::Error { .. }
         );
-        let imports = lean_calls::lean::server::references::collect_imports(stx);
-        let n = lean_calls::lean::server::file_worker::mk_ilean_header_setup_info_notification(
+        let imports = crate::server::references::collect_imports(stx);
+        let n = crate::server::file_worker::mk_ilean_header_setup_info_notification(
             &doc,
             imports,
             is_setup_error,
@@ -2780,14 +2768,11 @@ pub mod setup {
                 let msg = LString::new(
                     "Imports are out of date and must be rebuilt; use the \"Restart File\" command in your editor.",
                 );
-                let d = lean_calls::lean::language::basic::diagnostics_of_header_error(msg, ctx);
+                let d = slean_elab::language::basic::diagnostics_of_header_error(msg, ctx);
                 return Ok(Except::error(header_error(d)));
             }
             FileSetupResultView::Error { msg } => {
-                let d = lean_calls::lean::language::basic::diagnostics_of_header_error(
-                    msg.clone(),
-                    ctx,
-                );
+                let d = slean_elab::language::basic::diagnostics_of_header_error(msg.clone(), ctx);
                 return Ok(Except::error(header_error(d)));
             }
             FileSetupResultView::NoLakefile => ModuleSetup::mk(
@@ -2805,7 +2790,7 @@ pub mod setup {
         };
         // File options override the command line's.
         let keep_file = crate::support::closure_fn(3, |args| args.into_iter().nth(2).unwrap());
-        let opts = lean_calls::lean::data::options::merge_by(
+        let opts = slean_data::data::options::merge_by(
             keep_file.into_obj(),
             cmdline_opts,
             lean_options_to_options(setup.options().clone()),

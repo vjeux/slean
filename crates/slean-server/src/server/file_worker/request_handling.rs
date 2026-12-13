@@ -27,7 +27,7 @@ fn arg(s: &Syntax, i: usize) -> Syntax {
 }
 
 fn num_parts(id: &Syntax) -> Nat {
-    lean_calls::lean::data::name::get_num_parts(&p::get_id(id))
+    slean_data::data::name::get_num_parts(&p::get_id(id))
 }
 
 /// `handleFoldingRange.isImport stx`: a module header or an `open`.
@@ -46,8 +46,8 @@ fn add_range_rs(
     st: &mut Vec<FoldingRange>,
 ) {
     if let (Some(start), Some(stop)) = (start.get(), stop.get()) {
-        let start = lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(text.clone(), start);
-        let stop = lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(text.clone(), stop);
+        let start = slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), start);
+        let stop = slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), stop);
         if start.line() != stop.line() {
             st.push(FoldingRange::mk(
                 start.line().clone(),
@@ -561,7 +561,7 @@ pub mod handlers {
         include_stop: bool,
         filter: Obj,
     ) -> Result<LOption<InfoWithCtx>, IoError> {
-        let act: Obj = lean_calls::lean::elab::info_tree::util::hoverable_info_at_m_q(
+        let act: Obj = slean_elab::info_tree::util::hoverable_info_at_m_q(
             lean_calls::init::system::io::inst_monad_eio(),
             t,
             hover_pos,
@@ -599,19 +599,19 @@ pub mod handlers {
                     let mut out = Vec::new();
                     for r in rs.iter() {
                         let keep = match r.snd().info().view() {
-                        InfoView::OfTermInfo { i: child_ti } => {
-                            match lean_calls::lean::server::go_to::is_instance_projection_info_for(
-                                m,
-                                kind,
-                                ti.get().clone(),
-                                child_ti.clone(),
-                            ) {
-                                Ok(b) => !b,
-                                Err(e) => return Err(e.into_obj()),
+                            InfoView::OfTermInfo { i: child_ti } => {
+                                match crate::server::go_to::is_instance_projection_info_for(
+                                    m,
+                                    lean_types::lean::server::go_to::GoToKind::from_repr(kind),
+                                    ti.get().clone(),
+                                    child_ti.clone(),
+                                ) {
+                                    Ok(b) => !b,
+                                    Err(e) => return Err(e.into_obj()),
+                                }
                             }
-                        }
-                        _ => true,
-                    };
+                            _ => true,
+                        };
                         if keep {
                             out.push(r.clone());
                         }
@@ -619,13 +619,9 @@ pub mod handlers {
                     Ok(List::from_vec(out).into_obj())
                 },
             );
-            let lctx = lean_calls::lean::elab::info_tree::util::lctx(&info);
+            let lctx = slean_elab::info_tree::util::lctx(&info);
             let r: Result<Obj, IoError> =
-                lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(
-                    ctx,
-                    lctx,
-                    act.into_obj(),
-                );
+                slean_elab::info_tree::main::context_info_run_meta_m(ctx, lctx, act.into_obj());
             est_out(r.map_err(Value::into_obj))
         })
         .into_obj()
@@ -800,7 +796,7 @@ pub mod handlers {
     /// after a command counts as part of it).
     pub fn find_completion_cmd_data_at_pos(doc: EditableDocument, pos: PosRaw) -> Obj {
         let core = doc.to_editable_document_core();
-        lean_calls::lean::language::lean::util::find_cmd_data_at_pos(
+        slean_elab::language::lean::util::find_cmd_data_at_pos(
             core.init_snap().clone(),
             core.meta().text().clone(),
             pos,
@@ -836,7 +832,7 @@ pub mod handlers {
                 return Ok(ResolvableCompletionList::mk(true, LArray::new()).into_obj());
             };
             let meta = doc.get().to_editable_document_core().meta().clone();
-            let r = lean_calls::lean::server::completion::find_q(
+            let r = crate::server::completion::exports::find_q(
                 meta.uri().clone(),
                 p.get()
                     .to_text_document_position_params()
@@ -890,15 +886,15 @@ pub mod handlers {
             let Some(cd) = cmd_data.get() else {
                 return Ok(item.get().clone().into_obj());
             };
-            let r = lean_calls::lean::server::completion::completion_resolution::resolve_completion_item_q(
-            text.get().clone(),
-            pos.get().clone(),
-            cd.fst().clone(),
-            cd.snd().clone(),
-            item.get().clone(),
-            id.get().clone(),
-            c_pos.get(),
-        );
+            let r = crate::server::completion::completion_resolution::resolve_completion_item_q(
+                text.get().clone(),
+                pos.get().clone(),
+                cd.fst().clone(),
+                cd.snd().clone(),
+                item.get().clone(),
+                id.get().clone(),
+                c_pos.get(),
+            );
             lift_io(r).map(Value::into_obj)
         });
         requests::request_m_map_task_costly(task, cont, rc)
@@ -928,10 +924,10 @@ pub mod handlers {
 
     /// `handleHover.mkHover s r`.
     pub(crate) fn mk_hover(text: &FileMap, s: &LString, r: SyntaxRange) -> Hover {
-        let s = lean_calls::lean::server::file_worker::example_hover::rewrite_examples(s);
+        let s = crate::server::file_worker::example_hover::hover_rewrite_examples(s);
         Hover::mk(
             MarkupContent::mk(MarkupKind::Markdown, s),
-            LOption::some(lean_calls::lean::server::utils::to_lsp_range(
+            LOption::some(crate::server::utils::syntax_range_to_lsp_range(
                 text.clone(),
                 r,
             )),
@@ -949,7 +945,7 @@ pub mod handlers {
         // `snap.stx.findStack? (·.getRange?.any (·.contains hoverPos))`
         let visit = crate::support::closure_fn(1, move |args| {
             let stx = Syntax::from_obj(support::arg1(args));
-            let r = match lean_calls::lean::syntax::syntax_get_range_q(&stx, false).get() {
+            let r = match slean_data::vocab::syntax::get_range_q(&stx, false).get() {
                 Some(range) => range_contains(range, hp.get(), false),
                 None => false,
             };
@@ -966,7 +962,7 @@ pub mod handlers {
             support::of_bool(!has_args)
         })
         .into_obj();
-        let stack = lean_calls::lean::syntax::find_stack_q(snapshot_stx(snap), visit, accept);
+        let stack = slean_data::vocab::syntax::find_stack_q(snapshot_stx(snap), visit, accept);
         let env = snapshot_env(snap);
         let mut stx_doc: Option<(LString, SyntaxRange)> = None;
         if let Some(stack) = stack.get() {
@@ -978,7 +974,7 @@ pub mod handlers {
                 };
                 let doc_str = lift_io(find_doc_string_q(env.clone(), kind.clone(), true))?;
                 if let Some(d) = doc_str.get() {
-                    let range = lean_calls::lean::syntax::syntax_get_range_q(stx, false)
+                    let range = slean_data::vocab::syntax::get_range_q(stx, false)
                         .get()
                         .cloned()
                         .unwrap_or_else(|| {
@@ -1004,17 +1000,15 @@ pub mod handlers {
         if let Some(result) = result.get() {
             let ctx = result.ctx().clone();
             let info = result.info().clone();
-            if let Some(range) = lean_calls::lean::elab::info_tree::util::range_q(&info).get() {
+            if let Some(range) = slean_elab::info_tree::util::range_q(&info).get() {
                 let more_specific = match &stx_doc {
                     None => true,
                     Some((_, stx_range)) => {
-                        lean_calls::lean::syntax::includes(stx_range, range, false, false)
+                        slean_data::vocab::syntax::range_includes(stx_range, range, false, false)
                     }
                 };
                 if more_specific {
-                    let fmt = lift_io(lean_calls::lean::elab::info_tree::util::fmt_hover_q(
-                        ctx, info,
-                    ))?;
+                    let fmt = lift_io(slean_elab::info_tree::util::fmt_hover_q(ctx, info))?;
                     if let Some(hover_fmt) = fmt.get() {
                         let s = format_to_string(hover_fmt.fmt_().clone());
                         return Ok(LOption::some(mk_hover(text, &s, range.clone())));
@@ -1058,9 +1052,9 @@ pub mod handlers {
                 return Ok(LArray::<Obj>::new().into_obj());
             };
             let meta = doc2.get().to_editable_document_core().meta().clone();
-            let r = lean_calls::lean::server::go_to::location_links_of_info(
+            let r = crate::server::go_to::location_links_of_info(
                 meta,
-                kind,
+                lean_types::lean::server::go_to::GoToKind::from_repr(kind),
                 info.clone(),
                 LOption::some(snapshot_info_tree(snap.clone())),
             );
@@ -1079,7 +1073,7 @@ pub mod handlers {
         let text = core.meta().text().clone();
         let position = p.to_text_document_position_params().position().clone();
         let hover_pos = utf16::lsp_pos_to_utf8_pos(&text, position.clone());
-        let task = lean_calls::lean::language::lean::util::lean_find_info_tree_at_pos(
+        let task = slean_elab::language::lean::util::find_info_tree_at_pos(
             core.init_snap().clone(),
             text.clone(),
             hover_pos.clone(),
@@ -1116,8 +1110,7 @@ pub mod handlers {
         position: &LspPosition,
     ) -> Result<LOption<InteractiveTermGoal>, RequestError> {
         use lean_types::lean::elab::info_tree::types::{InfoView, TermInfoApi};
-        let r =
-            lean_calls::lean::elab::info_tree::util::term_goal_at_q(info_tree, hover_pos.clone());
+        let r = slean_elab::info_tree::util::term_goal_at_q(info_tree, hover_pos.clone());
         let Some(r) = r.get() else {
             return Ok(LOption::none());
         };
@@ -1126,7 +1119,7 @@ pub mod handlers {
             return Ok(LOption::none());
         };
         let ti = ti.clone();
-        let lctx = lean_calls::lean::elab::info_tree::util::lctx(&i);
+        let lctx = slean_elab::info_tree::util::lctx(&i);
         let ti2 = Shared::new(ti.clone());
         let ty_act =
             crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
@@ -1148,7 +1141,7 @@ pub mod handlers {
             ),
         )?;
         let lctx2 = if ti.is_binder() {
-            lean_calls::lean::local_context::pop(lctx)
+            slean_data::vocab::local_context::pop(lctx)
         } else {
             lctx
         };
@@ -1156,16 +1149,13 @@ pub mod handlers {
         let goal_act =
             crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
                 let r = (|| -> Result<InteractiveGoal, Exception> {
-                    let mv = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+                    let mv = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
                         m,
                         LOption::some(ty.get().clone()),
-                        0,
+                        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
                         Name::from_obj(Obj::boxed(0)),
                     )?;
-                    lean_calls::lean::widget::interactive_goal::goal_to_interactive(
-                        m,
-                        mvar_id_bang(&mv),
-                    )
+                    crate::widget::interactive_goal::goal_to_interactive(m, mvar_id_bang(&mv))
                 })();
                 r.map(Value::into_obj).map_err(Value::into_obj)
             });
@@ -1176,8 +1166,8 @@ pub mod handlers {
                 goal_act.into_obj(),
             ),
         )?;
-        let range = match lean_calls::lean::elab::info_tree::util::range_q(&i).get() {
-            Some(r) => lean_calls::lean::server::utils::to_lsp_range(text.clone(), r.clone()),
+        let range = match slean_elab::info_tree::util::range_q(&i).get() {
+            Some(r) => crate::server::utils::syntax_range_to_lsp_range(text.clone(), r.clone()),
             None => LspRange::mk(position.clone(), position.clone()),
         };
         let term = lean_calls::lean::server::rpc::basic::mk(ti);
@@ -1211,7 +1201,11 @@ pub mod handlers {
                     let v = match a0.get() {
                         None => LOption::<PlainTermGoal>::none(),
                         Some(goal) => {
-                            let s = format_to_string(lean_calls::lean::widget::interactive_goal::interactive_term_goal_pretty(goal.clone()));
+                            let s = format_to_string(
+                                crate::widget::interactive_goal::interactive_term_goal_pretty(
+                                    goal.clone(),
+                                ),
+                            );
                             LOption::some(PlainTermGoal::mk(s, goal.range().clone()))
                         }
                     };
@@ -1237,7 +1231,7 @@ pub mod handlers {
             &text,
             p.to_text_document_position_params().position().clone(),
         );
-        let task = lean_calls::lean::language::lean::util::find_cmd_data_at_pos(
+        let task = slean_elab::language::lean::util::find_cmd_data_at_pos(
             core.init_snap().clone(),
             text.clone(),
             requested_pos.clone(),
@@ -1271,7 +1265,7 @@ pub mod handlers {
         use crate::server::server_task as st;
         let core = doc.to_editable_document_core();
         let text = core.meta().text().clone();
-        let parsed = lean_calls::lean::language::lean::util::find_cmd_parsed_snap(
+        let parsed = slean_elab::language::lean::util::find_cmd_parsed_snap(
             core.init_snap().clone(),
             text.clone(),
             hover_pos.clone(),
@@ -1295,7 +1289,7 @@ pub mod handlers {
                 let snap: SnapshotTask<SnapshotTree> = Value::from_obj(snap);
                 find_goals_fold_step(snap, old_goals, text.get(), hover_pos.get()).into_obj()
             });
-            let t: Task<Obj> = lean_calls::lean::language::lean::util::fold_snaps(
+            let t: Task<Obj> = slean_elab::language::lean::util::snapshot_tree_fold_snaps(
                 tree,
                 List::<Obj>::nil().into_obj(),
                 fold.into_obj(),
@@ -1336,7 +1330,7 @@ pub mod handlers {
         };
         let snap_range = SyntaxRange::mk(pos.clone(), trailing_pos.clone());
         let has_no_trailing_whitespace = tail_pos.byte_idx() == trailing_pos.byte_idx();
-        if !lean_calls::lean::language::lean::util::range_contains_hover_pos(
+        if !slean_elab::language::lean::util::file_map_range_contains_hover_pos(
             text,
             &snap_range,
             hover_pos,
@@ -1359,14 +1353,14 @@ pub mod handlers {
                 )
                 .into_obj();
             };
-            let goals = lean_calls::lean::elab::info_tree::util::goals_at_q(
+            let goals = slean_elab::info_tree::util::goals_at_q(
                 text.get().clone(),
                 info_tree.clone(),
                 hover_pos.get().clone(),
             );
             let optimal_snap_range = SyntaxRange::mk(pos.get().clone(), tail_pos.get().clone());
             let is_optimal_goal_set =
-                lean_calls::lean::language::lean::util::range_contains_hover_pos(
+                slean_elab::language::lean::util::file_map_range_contains_hover_pos(
                     text.get(),
                     &optimal_snap_range,
                     hover_pos.get(),
@@ -1437,10 +1431,7 @@ pub mod handlers {
                 };
                 let mut out = Vec::new();
                 for g in mvars.iter() {
-                    match lean_calls::lean::widget::interactive_goal::goal_to_interactive(
-                        m,
-                        g.clone(),
-                    ) {
+                    match crate::widget::interactive_goal::goal_to_interactive(m, g.clone()) {
                         Ok(ig) => out.push(ig),
                         Err(e) => return Err(e.into_obj()),
                     }
@@ -1459,7 +1450,7 @@ pub mod handlers {
                 let r = lean_obj::except::try_catch(
                     m,
                     |m| {
-                        lean_calls::lean::widget::diff::diff_interactive_goals(
+                        crate::widget::diff::diff_interactive_goals(
                             m,
                             use_after,
                             ti3.get().clone(),
@@ -1508,9 +1499,9 @@ pub mod handlers {
         let goal_strs: Vec<LString> = goals
             .iter()
             .map(|g| {
-                format_to_string(
-                    lean_calls::lean::widget::interactive_goal::interactive_goal_pretty(g.clone()),
-                )
+                format_to_string(crate::widget::interactive_goal::interactive_goal_pretty(
+                    g.clone(),
+                ))
             })
             .collect();
         let blocks: Vec<String> = goal_strs
@@ -1580,11 +1571,11 @@ pub mod handlers {
             if lean_calls::init::prelude::matches_null(arg1.clone(), &Nat::small(1)) {
                 let i = lean_calls::init::prelude::get_arg(stx, &Nat::small(0));
                 let e = lean_calls::init::prelude::get_arg(&arg1, &Nat::small(0));
-                if let Some(range) = lean_calls::lean::syntax::syntax_get_range_q(&i, false).get() {
+                if let Some(range) = slean_data::vocab::syntax::get_range_q(&i, false).get() {
                     if range_contains(range, pos, false) {
                         let r = match do_range {
                             Some(r) => r,
-                            None => lean_calls::lean::server::utils::to_lsp_range(
+                            None => crate::server::utils::syntax_range_to_lsp_range(
                                 text.clone(),
                                 range.clone(),
                             ),
@@ -1598,11 +1589,11 @@ pub mod handlers {
             // `` `(do%$i $elems) ``
             let i = lean_calls::init::prelude::get_arg(stx, &Nat::small(0));
             let elems = lean_calls::init::prelude::get_arg(stx, &Nat::small(1));
-            let range = match lean_calls::lean::syntax::syntax_get_range_q(&i, false).get() {
+            let range = match slean_data::vocab::syntax::get_range_q(&i, false).get() {
                 Some(r) => r.clone(),
                 None => option_get_panic(default_range()),
             };
-            let r = lean_calls::lean::server::utils::to_lsp_range(text.clone(), range);
+            let r = crate::server::utils::syntax_range_to_lsp_range(text.clone(), range);
             return highlight_return_q(text, pos, Some(r), &elems);
         }
         // `stx.getArgs.findSome? (highlightReturn? doRange?)`
@@ -1621,17 +1612,17 @@ pub mod handlers {
             .iter()
             .map(|s| snapshot_info_tree(s.clone()))
             .collect();
-        let refs0 = lean_calls::lean::server::references::find_module_refs(
+        let refs0 = crate::server::references::find_module_refs(
             text.clone(),
             &LArray::from_vec(trees),
             true,
             false,
         );
-        let r = lean_calls::lean::server::references::to_lsp_module_refs(refs0);
+        let r = crate::server::references::module_refs_to_lsp_module_refs(refs0);
         let refs = r.fst().clone();
         let mut ranges: Vec<LspRange> = Vec::new();
         let idents =
-            lean_calls::lean::server::references::module_refs_find_at(refs.clone(), position, true);
+            crate::server::references::lsp_module_refs_find_at(refs.clone(), position, true);
         let ord = lean_calls::lean::data::lsp::internal::INST_ORD_REF_IDENT
             .get()
             .clone()
@@ -1715,12 +1706,10 @@ pub mod handlers {
                     entry.stx.clone(),
                     end_stx.clone(),
                 ]));
-                get_bang(lean_calls::lean::syntax::syntax_get_range_q(&n, false))
+                get_bang(slean_data::vocab::syntax::get_range_q(&n, false))
             }
             None => {
-                let r = get_bang(lean_calls::lean::syntax::syntax_get_range_q(
-                    &entry.stx, false,
-                ));
+                let r = get_bang(slean_data::vocab::syntax::get_range_q(&entry.stx, false));
                 // `text.source.rawEndPos`: the byte size.
                 let end = PosRaw::from_obj(Nat::small(text.source().as_bytes().len()).into_obj());
                 r.with_stop(end)
@@ -1737,7 +1726,7 @@ pub mod handlers {
         } else {
             lean_calls::init::data::to_string::name::to_string(name, true)
         };
-        let selection_range = lean_calls::lean::syntax::syntax_get_range_q(&entry.selection, false)
+        let selection_range = slean_data::vocab::syntax::get_range_q(&entry.selection, false)
             .get()
             .cloned()
             .unwrap_or_else(|| range.clone());
@@ -1745,8 +1734,8 @@ pub mod handlers {
             label,
             LOption::none(),
             SymbolKind::Namespace,
-            lean_calls::lean::server::utils::to_lsp_range(text.clone(), range),
-            lean_calls::lean::server::utils::to_lsp_range(text.clone(), selection_range),
+            crate::server::utils::syntax_range_to_lsp_range(text.clone(), range),
+            crate::server::utils::syntax_range_to_lsp_range(text.clone(), selection_range),
             LOption::some(LArray::from_vec(syms)),
         ));
         let mut out = entry.prev_siblings.clone();
@@ -1845,7 +1834,7 @@ pub mod handlers {
                     if is_none(&inner) || matches_null(inner, &Nat::small(2)) {
                         let id = arg(&a1, 0);
                         Some(
-                            lean_calls::lean::data::name::get_num_parts(
+                            slean_data::data::name::get_num_parts(
                                 &lean_calls::init::prelude::get_id(&id),
                             )
                             .to_u64()
@@ -1866,21 +1855,20 @@ pub mod handlers {
             if !is_of_kind(stx.clone(), DS_DECLARATION.get()) {
                 continue;
             }
-            if let Some(stx_range) = lean_calls::lean::syntax::syntax_get_range_q(stx, false).get()
-            {
+            if let Some(stx_range) = slean_data::vocab::syntax::get_range_q(stx, false).get() {
                 let (name, selection) = decl_name_and_selection(stx);
                 if let Some(sel_range) =
-                    lean_calls::lean::syntax::syntax_get_range_q(&selection, false).get()
+                    slean_data::vocab::syntax::get_range_q(&selection, false).get()
                 {
                     syms.push(DocumentSymbol::mk(DocumentSymbolAux::mk(
                         name,
                         LOption::none(),
                         SymbolKind::Method,
-                        lean_calls::lean::server::utils::to_lsp_range(
+                        crate::server::utils::syntax_range_to_lsp_range(
                             text.clone(),
                             stx_range.clone(),
                         ),
-                        lean_calls::lean::server::utils::to_lsp_range(
+                        crate::server::utils::syntax_range_to_lsp_range(
                             text.clone(),
                             sel_range.clone(),
                         ),
@@ -1989,7 +1977,7 @@ pub mod handlers {
             Some(match id {
                 Some(id) => (id_to_string(&id), id),
                 None => {
-                    let r = lean_calls::lean::syntax::reprint(sig.clone());
+                    let r = slean_data::vocab::syntax::reprint(sig.clone());
                     let s = r.get().map(|s| s.as_str().to_string()).unwrap_or_default();
                     (LString::new(&format!("instance {}", s)), sig)
                 }
@@ -2015,7 +2003,7 @@ pub mod handlers {
 
     /// `n.componentsRev`.
     pub(crate) fn components_rev(n: &Name) -> Vec<Name> {
-        lean_calls::lean::data::name::components_rev(n.clone())
+        slean_data::data::name::components_rev(n.clone())
             .iter()
             .cloned()
             .collect()

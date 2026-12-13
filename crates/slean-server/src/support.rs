@@ -116,7 +116,7 @@ pub fn save_command_context_info(
 
 /// `stringToMessageData s`.
 pub fn msg(s: &str) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `toString n` of a name (`Name.toString n`, escaped).

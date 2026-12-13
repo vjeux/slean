@@ -416,7 +416,7 @@ pub mod popups {
                 for child in v.children().iter() {
                     let child: WithRpcRef<lean_types::lean::message::MessageData> =
                         Value::from_obj(child.clone().into_obj());
-                    let m = lean_calls::lean::widget::interactive_diagnostic::msg_to_interactive(
+                    let m = crate::widget::interactive_diagnostic::msg_to_interactive(
                         child.val().clone(),
                         true,
                         indent.clone(),
@@ -486,8 +486,8 @@ pub mod popups {
                 _ => unreachable!(),
             }
         }
-        let text = lean_calls::lean::widget::tagged_text::strip_tags(rewrite(tt, to_text));
-        lean_calls::lean::server::file_worker::widget_requests::kmp_search(query.clone(), text)
+        let text = crate::widget::tagged_text::strip_tags(rewrite(tt, to_text));
+        crate::server::file_worker::widget_requests::kmp_search(query.clone(), text)
     }
 
     /// `highlightTaggedText.go tt` in `StateM TaggedTextHighlightState`, over erased tags: `text`
@@ -500,7 +500,7 @@ pub mod popups {
     ) -> (TT<Obj>, TaggedTextHighlightState) {
         match tt.view() {
             WTaggedTextView::Text { a0 } => {
-                let r = lean_calls::lean::server::file_worker::widget_requests::advance_tagged_text_highlight_state(
+                let r = crate::server::file_worker::widget_requests::advance_tagged_text_highlight_state(
                 a0.clone(),
                 highlighted.clone(),
                 s,
@@ -724,18 +724,18 @@ pub mod popups {
                     Some(c) => LOption::some(c.clone()),
                     None => LOption::none(),
                 };
-                let fmt =
-                    lean_calls::lean::message::format_aux(nctx.clone(), ctx_opt, trace_msg.clone());
+                let fmt = slean_data::vocab::message_format::format_aux(
+                    nctx.clone(),
+                    ctx_opt,
+                    trace_msg.clone(),
+                );
                 let s = lean_calls::init::data::format::basic::pretty(
                     fmt,
                     &Nat::small(120),
                     indent.clone(),
                     Nat::small(0),
                 );
-                if lean_calls::lean::server::file_worker::widget_requests::contains(
-                    query.clone(),
-                    s,
-                ) {
+                if crate::server::file_worker::widget_requests::widget_contains(query.clone(), s) {
                     return (
                         MessageData::trace(
                             data.clone().with_collapsed(false),
@@ -850,7 +850,11 @@ pub mod popups {
                         }
                         let mut msgs = Vec::with_capacity(unfolded.len());
                         for (m, _) in unfolded {
-                            msgs.push(lean_calls::lean::widget::interactive_diagnostic::msg_to_interactive(m, true, indent.clone())?);
+                            msgs.push(crate::widget::interactive_diagnostic::msg_to_interactive(
+                                m,
+                                true,
+                                indent.clone(),
+                            )?);
                         }
                         let mut out = Vec::with_capacity(msgs.len());
                         for m in &msgs {

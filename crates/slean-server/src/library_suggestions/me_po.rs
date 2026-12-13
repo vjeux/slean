@@ -203,7 +203,7 @@ fn mepo_core(
                         ),
                         float_msg(*s),
                     );
-                    lean_calls::lean::message::paren(inner)
+                    slean_data::vocab::message::message_paren(inner)
                 })
                 .collect();
             let msg = MessageData::compose(

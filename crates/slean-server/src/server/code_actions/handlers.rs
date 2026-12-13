@@ -42,12 +42,12 @@ pub fn eval_code_action_provider(m: &mut CoreM<'_>, decl_name: &Name) -> CoreRes
     let opts = m.options().clone();
     let type_name = crate::support::name(&["Lean", "Server", "CodeActionProvider"]);
     let r: lean_types::init::prelude::Except<LString, Obj> = Value::from_obj(
-        lean_calls::lean::environment::eval_const_check(env, &opts, type_name, decl_name.clone()),
+        slean_env::environment::eval_const_check(env, &opts, type_name, decl_name.clone()),
     );
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => {
-            let msg = lean_calls::lean::message::of_format(
+            let msg = slean_data::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::text(a0.clone()),
             );
             let r = m.ref_();
@@ -66,7 +66,7 @@ fn utf8_pos(
     use lean_types::lean::server::file_worker::utils::EditableDocumentCoreApi as _;
     use lean_types::lean::server::utils::DocumentMetaApi as _;
     let text = rc.doc().to_editable_document_core().meta().text().clone();
-    lean_calls::lean::data::lsp::utf16::lsp_pos_to_utf8_pos(&text, pos)
+    slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, pos)
 }
 
 /// `fun s => s.endPos ≥ pos`.
@@ -290,7 +290,7 @@ use lean_types::lean::data::json::basic::Json;
 /// `instToJsonCodeActionResolveData.toJson x`: the derived instance, which stays compiled
 /// (derived instances come from lean-derive, never hand ports: PORTING.md).
 pub fn code_action_resolve_data_to_json(x: &CodeActionResolveData) -> Json {
-    lean_calls::lean::server::code_actions::basic::to_json(x.clone())
+    crate::derived::lean_server_inst_to_json_code_action_resolve_data_to_json(x.clone())
 }
 
 /// The compiled entries.

@@ -152,7 +152,7 @@ pub fn setup_file(
     let cmd_str = parts.join(" ");
     match result.exit_code() {
         0 => {
-            let parsed = lean_calls::lean::data::json::parser::parse(result.stdout().clone());
+            let parsed = slean_data::data::json_parse::parse(result.stdout().clone());
             let setup = match parsed.view() {
                 ExceptView::Ok { a0: j } => {
                     match setup_calls::inst_from_json_module_setup_from_json(j.clone()).view() {

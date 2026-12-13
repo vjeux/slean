@@ -11,7 +11,7 @@ use lean_types::init::system::io_error::Error as IoError;
 pub fn init_fn_rpc_encodable_deriving() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     let s = |p: &[&str]| lean_obj::Shared::new(slean_core::rt::names::name(p)).into_inner();
-    lean_calls::lean::elab::deriving::basic::register_deriving_handler(
+    slean_tactic::elab::deriving::basic::exports::register_deriving_handler(
         s(&["Lean", "Server", "RpcEncodable"]),
         lean_obj::Shared::new(rpc_encodable_derive_instance().into_obj()).into_inner(),
     )?;
@@ -64,7 +64,7 @@ pub fn init_fn_module_registry() -> Result<Obj, IoError> {
         false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(1));
-    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+    slean_env::env_extension::register_simple_persistent_env_extension(
         &inhabited,
         lean_obj::Shared::new(descr).into_inner(),
     )
@@ -131,7 +131,7 @@ pub fn init_fn_panel_widgets_ext() -> Result<Obj, IoError> {
         false,
         lean_types::Option::none(),
     );
-    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension(
+    slean_env::scoped_env_extension::register_simple_scoped_env_extension(
         lean_obj::Shared::new(descr).into_inner(),
     )
 }
@@ -497,11 +497,11 @@ pub fn server_rpc_method_attr_add(
     kind: u8,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
     let decl = lean_types::init::prelude::Name::from_obj(decl);
-    lean_calls::lean::attributes::ensure_attr_decl_is_meta(
+    slean_env::attributes::ensure_attr_decl_is_meta(
         m,
         lean_types::init::prelude::Name::from_obj(attr),
         decl.clone(),
-        kind,
+        lean_types::lean::attributes::AttributeKind::from_repr(kind),
     )?;
     crate::server::rpc::request_handling::register_rpc_procedure(m, decl)
 }
@@ -1105,7 +1105,7 @@ fn mk_widget_module_attr(leaf: Obj, builtin: bool, name: Obj) -> Result<Obj, IoE
         sh(erase.into_obj()),
     ))
     .into_inner();
-    lean_calls::lean::attributes::register_builtin_attribute(attr.clone())?;
+    slean_env::attributes::register_builtin_attribute(attr.clone())?;
     Ok(attr.into_obj())
 }
 
@@ -1172,8 +1172,10 @@ pub fn widget_module_add_body(
     let (lean, widget) = (str_(&lean), str_(&widget));
     let decl = lean_types::init::prelude::Name::from_obj(decl);
     let attr = lean_types::init::prelude::Name::from_obj(name);
-    let sm = |x: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(x));
-    lean_calls::lean::attributes::ensure_no_args(
+    let sm = |x: &str| {
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(x))
+    };
+    slean_env::attributes::ensure_no_args(
         m.inner_mut(),
         lean_types::init::prelude::Syntax::from_obj(stx),
     )?;
@@ -1211,7 +1213,7 @@ pub fn widget_module_add_body(
                 sm(
                     "A widget module with the same hash (JS source code) was already registered at ",
                 ),
-                lean_calls::lean::message::of_const_name(p.fst().clone(), full_names),
+                slean_data::vocab::message_format::of_const_name_port(p.fst().clone(), full_names),
             ),
             sm("."),
         );
@@ -1225,10 +1227,10 @@ pub fn widget_module_add_body(
                 slean_core::rt::names::name(&[&lean, &widget, "addBuiltinModule"]),
                 lean_types::List::nil(),
             ),
-            lean_calls::lean::to_expr::name_to_expr_aux(decl.clone()),
+            slean_data::vocab::to_expr::name_to_expr_aux(decl.clone()),
             h,
         );
-        lean_calls::lean::compiler::init_attr::declare_builtin(m.inner_mut(), decl, value)?;
+        slean_compiler_ir::compiler::init_attr::declare_builtin(m.inner_mut(), decl, value)?;
     } else {
         use lean_types::init::prelude::NameApi as _;
         use lean_types::lean::environment::{
@@ -1245,7 +1247,7 @@ pub fn widget_module_add_body(
             lean_types::Prod::<lean_types::init::prelude::Name, Expr>::new(decl, e).into_obj(),
         )
         .into_obj();
-        let env = lean_calls::lean::environment::add_entry(
+        let env = slean_env::environment::add_entry(
             ext,
             env,
             entry,

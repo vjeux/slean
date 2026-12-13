@@ -262,8 +262,11 @@ impl M {
 
     /// `getDecl n`.
     pub fn get_decl(&self, n: &Name) -> R<Decl> {
-        match lean_calls::lean::compiler::ir::compiler_m::find_env_decl(self.env.clone(), n.clone())
-            .get()
+        match slean_compiler_ir::compiler::ir::compiler_m::find_env_decl(
+            self.env.clone(),
+            n.clone(),
+        )
+        .get()
         {
             Some(d) => Ok(d.clone()),
             None => Err(format!("unknown declaration {}", name_str(n))),
@@ -730,7 +733,7 @@ impl M {
     /// `toCName n`: the export name, else `_lean_main` for `main`, else the symbol stem.
     pub fn to_c_name(&self, n: &Name) -> R<String> {
         use lean_types::init::prelude::NameView;
-        match lean_calls::lean::compiler::export_attr::get_export_name_for_q(
+        match slean_compiler_ir::compiler::export_attr::get_export_name_for_q(
             self.env.clone(),
             n.clone(),
         )
@@ -746,7 +749,7 @@ impl M {
                 if *n == Name::str(Name::anonymous(), LString::new("main")) {
                     Ok(lean_main_fn().as_str().to_owned())
                 } else {
-                    Ok(lean_calls::lean::compiler::mod_pkg_ext::get_symbol_stem(
+                    Ok(slean_compiler_ir::compiler::mod_pkg_ext::get_symbol_stem(
                         self.env.clone(),
                         n.clone(),
                     )
@@ -760,7 +763,7 @@ impl M {
     /// `toCInitName n`: `_init_` and the export name or the symbol stem.
     pub fn to_c_init_name(&self, n: &Name) -> R<String> {
         use lean_types::init::prelude::NameView;
-        match lean_calls::lean::compiler::export_attr::get_export_name_for_q(
+        match slean_compiler_ir::compiler::export_attr::get_export_name_for_q(
             self.env.clone(),
             n.clone(),
         )
@@ -774,7 +777,7 @@ impl M {
             },
             None => Ok(format!(
                 "_init_{}",
-                lean_calls::lean::compiler::mod_pkg_ext::get_symbol_stem(
+                slean_compiler_ir::compiler::mod_pkg_ext::get_symbol_stem(
                     self.env.clone(),
                     n.clone()
                 )
@@ -938,25 +941,29 @@ impl M {
         is_external: bool,
     ) -> R<LLVMValue> {
         let c = self.llvmctx;
-        let ps = lean_calls::lean::compiler::ir::basic::params(decl);
+        let ps = slean_compiler_ir::compiler::ir::basic::decl_params(decl);
         let env = self.get_env();
-        let dname = lean_calls::lean::compiler::ir::basic::name(decl);
+        let dname = slean_compiler_ir::compiler::ir::basic::decl_name(decl);
         let global = if ps.is_empty() {
-            let retty =
-                self.to_llvm_type(&lean_calls::lean::compiler::ir::basic::result_type(decl))?;
+            let retty = self.to_llvm_type(
+                &slean_compiler_ir::compiler::ir::basic::decl_result_type(decl),
+            )?;
             let global = get_or_add_global(c, m, &LString::new(cpp_base_name), retty);
             if !is_external {
                 llvm::set_initializer(c, global, llvm::get_undef(c, retty));
             }
             global
         } else {
-            let retty =
-                self.to_llvm_type(&lean_calls::lean::compiler::ir::basic::result_type(decl))?;
+            let retty = self.to_llvm_type(
+                &slean_compiler_ir::compiler::ir::basic::decl_result_type(decl),
+            )?;
             let mut argtys = Vec::new();
             for p in ps.iter() {
                 // An extern's erased arguments are not passed.
-                if !lean_calls::lean::compiler::extern_attr::is_extern_c(env.clone(), dname.clone())
-                    || !lean_calls::lean::compiler::ir::basic::is_erased(p.ty())
+                if !slean_compiler_ir::compiler::extern_attr::is_extern_c(
+                    env.clone(),
+                    dname.clone(),
+                ) || !slean_compiler_ir::compiler::ir::basic::ir_type_is_erased(p.ty())
                 {
                     argtys.push(self.to_llvm_type(p.ty())?);
                 }
@@ -970,7 +977,7 @@ impl M {
             get_or_add_function(c, m, &LString::new(cpp_base_name), fnty)
         };
         if ps.is_empty() {
-            if lean_calls::lean::compiler::closed_term_cache::is_closed_term_name(
+            if slean_compiler_ir::compiler::closed_term_cache::is_closed_term_name(
                 env.clone(),
                 &dname,
             ) {
@@ -987,16 +994,17 @@ impl M {
 
     /// `emitFnDecl decl isExternal`.
     pub fn emit_fn_decl(&self, decl: &Decl, is_external: bool) -> R<()> {
-        let cpp_base_name = self.to_c_name(&lean_calls::lean::compiler::ir::basic::name(decl))?;
+        let cpp_base_name =
+            self.to_c_name(&slean_compiler_ir::compiler::ir::basic::decl_name(decl))?;
         self.emit_fn_decl_aux(self.get_llvm_module(), decl, &cpp_base_name, is_external)?;
         Ok(())
     }
 
     /// `emitExternDeclAux decl cNameStr`.
     pub fn emit_extern_decl_aux(&self, decl: &Decl, c_name_str: &str) -> R<()> {
-        let ext_c = lean_calls::lean::compiler::extern_attr::is_extern_c(
+        let ext_c = slean_compiler_ir::compiler::extern_attr::is_extern_c(
             self.get_env(),
-            lean_calls::lean::compiler::ir::basic::name(decl),
+            slean_compiler_ir::compiler::ir::basic::decl_name(decl),
         );
         self.emit_fn_decl_aux(self.get_llvm_module(), decl, c_name_str, ext_c)?;
         Ok(())
@@ -1007,20 +1015,20 @@ impl M {
     pub fn emit_fn_decls(&self) -> R<()> {
         use lean_containers::TreeSetExt as _;
         let env = self.get_env();
-        let decls = lean_calls::lean::compiler::ir::compiler_m::get_decls(env.clone());
+        let decls = slean_compiler_ir::compiler::ir::compiler_m::get_decls(env.clone());
         let cmp = |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b);
         let mod_decls = decls.iter().fold(
             lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::empty(),
-            |s, d| s.insert(cmp, lean_calls::lean::compiler::ir::basic::name(d)),
+            |s, d| s.insert(cmp, slean_compiler_ir::compiler::ir::basic::decl_name(d)),
         );
         let used = slean_compiler_ir::compiler::ir::emit_util::collect_used_decls(&env, decls);
         let c_backend = Name::str(Name::anonymous(), LString::new("c"));
         for n in used.iter() {
             let decl = self.get_decl(n)?;
-            match lean_calls::lean::compiler::extern_attr::get_extern_name_for(
+            match slean_compiler_ir::compiler::extern_attr::get_extern_name_for(
                 env.clone(),
                 &c_backend,
-                lean_calls::lean::compiler::ir::basic::name(&decl),
+                slean_compiler_ir::compiler::ir::basic::decl_name(&decl),
             )
             .get()
             {
@@ -1159,7 +1167,7 @@ impl M {
 
     /// `emitNumLit builder t v`.
     pub fn emit_num_lit(&self, builder: LLVMBuilder, t: &IRType, v: &Nat) -> R<LLVMValue> {
-        if lean_calls::lean::compiler::ir::basic::is_obj(t) {
+        if slean_compiler_ir::compiler::ir::basic::ir_type_is_obj(t) {
             if v.to_u64().is_some_and(|x| x < (1u64 << 32)) {
                 Ok(self.call_lean_unsigned_to_nat_fn(builder, v, ""))
             } else {
@@ -1240,7 +1248,7 @@ impl M {
         let mut args = Vec::new();
         let mut arg_tys = Vec::new();
         for (p, y) in ps.iter().zip(ys.iter()) {
-            if !lean_calls::lean::compiler::ir::basic::is_erased(p.ty()) {
+            if !slean_compiler_ir::compiler::ir::basic::ir_type_is_erased(p.ty()) {
                 let (_yty, yv) = self.emit_arg_val(builder, y, "")?;
                 arg_tys.push(self.to_llvm_type(p.ty())?);
                 args.push(yv);
@@ -1278,7 +1286,7 @@ impl M {
         use lean_types::init::prelude::NameView;
         use lean_types::lean::compiler::extern_attr::ExternEntryView;
         let c_backend = Name::str(Name::anonymous(), LString::new("c"));
-        match lean_calls::lean::compiler::extern_attr::get_extern_entry_for(ext_data, &c_backend)
+        match slean_compiler_ir::compiler::extern_attr::get_extern_entry_for(ext_data, &c_backend)
             .get()
             .map(|e| e.view())
         {
@@ -1309,10 +1317,11 @@ impl M {
     /// `getFunIdTy f`: the function type of `f`'s declaration.
     pub fn get_fun_id_ty(&self, f: &Name) -> R<LLVMType> {
         let decl = self.get_decl(f)?;
-        let retty =
-            self.to_llvm_type(&lean_calls::lean::compiler::ir::basic::result_type(&decl))?;
+        let retty = self.to_llvm_type(
+            &slean_compiler_ir::compiler::ir::basic::decl_result_type(&decl),
+        )?;
         let mut argtys = Vec::new();
-        for p in lean_calls::lean::compiler::ir::basic::params(&decl).iter() {
+        for p in slean_compiler_ir::compiler::ir::basic::decl_params(&decl).iter() {
             argtys.push(self.to_llvm_type(p.ty())?);
         }
         Ok(llvm::function_type(
@@ -1328,9 +1337,10 @@ impl M {
     pub fn get_or_add_fun_id_value(&self, builder: LLVMBuilder, f: &Name) -> R<LLVMValue> {
         let decl = self.get_decl(f)?;
         let fcname = self.to_c_name(f)?;
-        let retty =
-            self.to_llvm_type(&lean_calls::lean::compiler::ir::basic::result_type(&decl))?;
-        let params = lean_calls::lean::compiler::ir::basic::params(&decl);
+        let retty = self.to_llvm_type(
+            &slean_compiler_ir::compiler::ir::basic::decl_result_type(&decl),
+        )?;
+        let params = slean_compiler_ir::compiler::ir::basic::decl_params(&decl);
         if params.is_empty() {
             let gslot = get_or_add_global(
                 self.llvmctx,
@@ -1370,7 +1380,7 @@ impl M {
     ) -> R<()> {
         let decl = self.get_decl(f)?;
         let fv = self.get_or_add_fun_id_value(builder, f)?;
-        let arity = lean_calls::lean::compiler::ir::basic::params(&decl).len();
+        let arity = slean_compiler_ir::compiler::ir::basic::decl_params(&decl).len();
         let (_zty, zslot) = self.emit_lhs_slot_(z)?;
         let zval = self.call_lean_alloc_closure_fn(
             builder,
@@ -1922,10 +1932,10 @@ impl M {
                     f = b.clone();
                 }
                 _ => {
-                    if lean_calls::lean::compiler::ir::basic::is_terminal(&f) {
+                    if slean_compiler_ir::compiler::ir::basic::fn_body_is_terminal(&f) {
                         return Ok(());
                     }
-                    f = lean_calls::lean::compiler::ir::basic::fn_body_body(&f);
+                    f = slean_compiler_ir::compiler::ir::basic::fn_body_body(&f);
                 }
             }
         }
@@ -1933,7 +1943,7 @@ impl M {
 
     /// `emitTag builder x xType`: an object's tag, or a scalar's value.
     pub fn emit_tag(&self, builder: LLVMBuilder, x: &VarId, x_type: &IRType) -> R<LLVMValue> {
-        if lean_calls::lean::compiler::ir::basic::is_obj(x_type) {
+        if slean_compiler_ir::compiler::ir::basic::ir_type_is_obj(x_type) {
             let xval = self.emit_lhs_val(builder, x, "")?;
             Ok(self.call_lean_obj_tag(builder, xval, ""))
         } else if is_scalar(x_type) {
@@ -2132,7 +2142,7 @@ impl M {
 pub fn ensure_has_default_prime(alts: LArray<Alt>) -> LArray<Alt> {
     if alts
         .iter()
-        .any(|a| lean_calls::lean::compiler::ir::basic::is_default(a))
+        .any(|a| slean_compiler_ir::compiler::ir::basic::alt_is_default(a))
     {
         return alts;
     }
@@ -2394,9 +2404,9 @@ impl M {
         let jp_map = mk_jp_params_map(d);
         let saved_jp_map = std::mem::replace(&mut self.jp_map, jp_map);
         let r = (|| -> R<()> {
-            if lean_calls::lean::compiler::init_attr::has_init_attr(
+            if slean_compiler_ir::compiler::init_attr::has_init_attr(
                 env.clone(),
-                lean_calls::lean::compiler::ir::basic::name(d),
+                slean_compiler_ir::compiler::ir::basic::decl_name(d),
             ) {
                 return Ok(());
             }
@@ -2419,7 +2429,7 @@ impl M {
             let retty = self.to_llvm_type(t)?;
             let needs_packed_args = xs.len() > closure_max_args()
                 && lean_calls::lean::compiler::lcnf::types::is_boxed_name(
-                    &lean_calls::lean::compiler::ir::basic::name(d),
+                    &slean_compiler_ir::compiler::ir::basic::decl_name(d),
                 );
             let mut argtys = Vec::new();
             if needs_packed_args {
@@ -2467,7 +2477,7 @@ impl M {
     /// `emitFns mod builder`: the module's declarations, in order.
     pub fn emit_fns(&mut self, m: LLVMModule, builder: LLVMBuilder) -> R<()> {
         let decls: Vec<Decl> =
-            lean_calls::lean::compiler::ir::compiler_m::get_decls(self.get_env())
+            slean_compiler_ir::compiler::ir::compiler_m::get_decls(self.get_env())
                 .iter()
                 .cloned()
                 .collect();
@@ -2529,10 +2539,10 @@ fn mk_jp_params_map(d: &Decl) -> HashMap<u64, LArray<Param>> {
                     return;
                 }
                 _ => {
-                    if lean_calls::lean::compiler::ir::basic::is_terminal(&b) {
+                    if slean_compiler_ir::compiler::ir::basic::fn_body_is_terminal(&b) {
                         return;
                     }
-                    b = lean_calls::lean::compiler::ir::basic::fn_body_body(&b);
+                    b = slean_compiler_ir::compiler::ir::basic::fn_body_body(&b);
                 }
             }
         }
@@ -2556,10 +2566,10 @@ impl M {
     ) -> R<()> {
         let c = self.llvmctx;
         let env = self.get_env();
-        let dname = lean_calls::lean::compiler::ir::basic::name(d);
+        let dname = slean_compiler_ir::compiler::ir::basic::decl_name(d);
         let dn = name_str(&dname);
-        let result_type = lean_calls::lean::compiler::ir::basic::result_type(d);
-        if lean_calls::lean::compiler::init_attr::is_io_unit_init_fn(env.clone(), dname.clone()) {
+        let result_type = slean_compiler_ir::compiler::ir::basic::decl_result_type(d);
+        if slean_compiler_ir::compiler::init_attr::is_io_unit_init_fn(env.clone(), dname.clone()) {
             let world = self.call_lean_io_mk_world(builder);
             let resv = self.call_io_decl_init_fn(builder, &self.to_c_name(&dname)?, world);
             let err = self.call_lean_io_result_is_error(builder, resv, "is_error");
@@ -2572,8 +2582,8 @@ impl M {
                     Ok(ShouldForwardControlFlow::No)
                 },
             )?;
-        } else if lean_calls::lean::compiler::ir::basic::params(d).is_empty() {
-            match lean_calls::lean::compiler::init_attr::get_init_fn_name_for_q(
+        } else if slean_compiler_ir::compiler::ir::basic::decl_params(d).is_empty() {
+            match slean_compiler_ir::compiler::init_attr::get_init_fn_name_for_q(
                 env.clone(),
                 dname.clone(),
             )
@@ -2593,7 +2603,7 @@ impl M {
                     let rest_bb =
                         self.builder_append_basic_block(builder, &format!("post_{dn}_init"));
                     let check_builtin =
-                        lean_calls::lean::compiler::init_attr::get_builtin_init_fn_name_for_q(
+                        slean_compiler_ir::compiler::init_attr::get_builtin_init_fn_name_for_q(
                             env.clone(),
                             dname.clone(),
                         )
@@ -2650,7 +2660,7 @@ impl M {
                         self.to_llvm_type(&result_type)?,
                     );
                     llvm::build_store(c, builder, dval, dslot);
-                    if lean_calls::lean::compiler::ir::basic::is_obj(&result_type) {
+                    if slean_compiler_ir::compiler::ir::basic::ir_type_is_obj(&result_type) {
                         self.call_lean_mark_persistent_fn(builder, dval);
                     }
                 }
@@ -2671,10 +2681,10 @@ impl M {
     ) -> LLVMValue {
         // `IRPhases.all`.
         let fn_name =
-            lean_calls::lean::compiler::name_mangling::mk_module_initialization_function_name(
+            slean_compiler_ir::compiler::name_mangling::mk_module_initialization_function_name(
                 mod_name.clone(),
                 pkg,
-                2,
+                lean_types::lean::setup::IRPhases::from_repr(2),
             );
         self.call_runtime(
             builder,
@@ -2693,7 +2703,8 @@ impl M {
         let c = self.llvmctx;
         let env = self.get_env();
         let mod_name = self.get_mod_name();
-        let pkg = lean_calls::lean::compiler::mod_pkg_ext::get_module_package_q(env.clone());
+        let pkg =
+            slean_compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_q(env.clone());
         let init_fn_ty = llvm::function_type(
             c,
             self.void_ptr(),
@@ -2701,17 +2712,17 @@ impl M {
             false,
         );
         let init_fn_name =
-            lean_calls::lean::compiler::name_mangling::mk_module_initialization_function_name(
+            slean_compiler_ir::compiler::name_mangling::mk_module_initialization_function_name(
                 mod_name.clone(),
                 &pkg,
-                2,
+                lean_types::lean::setup::IRPhases::from_repr(2),
             );
         let init_fn = get_or_add_function(c, m, &init_fn_name, init_fn_ty);
         llvm::set_dll_storage_class(c, init_fn, DLL_STORAGE_CLASS_EXPORT);
         let entry_bb = llvm::append_basic_block_in_context(c, init_fn, &LString::new("entry"));
         llvm::position_builder_at_end(Obj::boxed(0), builder, entry_bb);
         let ginit_ty = llvm::i1_type(c);
-        let mangled = lean_calls::lean::compiler::name_mangling::name_mangle(
+        let mangled = slean_compiler_ir::compiler::name_mangling::name_mangle(
             mod_name.clone(),
             LString::new("l_"),
         );
@@ -2742,8 +2753,10 @@ impl M {
                 return Err("(internal) import without module index".to_string());
             };
             let pkg =
-                lean_calls::lean::compiler::mod_pkg_ext::get_module_package_by_idx_q(&env, &idx);
-            let mm = lean_calls::lean::compiler::name_mangling::name_mangle(
+                slean_compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
+                    &env, &idx,
+                );
+            let mm = slean_compiler_ir::compiler::name_mangling::name_mangle(
                 module.clone(),
                 LString::new("l_"),
             );
@@ -2771,7 +2784,7 @@ impl M {
             )?;
             self.call_lean_dec_ref(builder, res);
         }
-        let decls: Vec<Decl> = lean_calls::lean::compiler::ir::compiler_m::get_decls(env.clone())
+        let decls: Vec<Decl> = slean_compiler_ir::compiler::ir::compiler_m::get_decls(env.clone())
             .iter()
             .cloned()
             .collect();
@@ -3010,7 +3023,8 @@ impl M {
         self.call_lean_set_panic_messages(builder, llvm::const_false(c));
         let world = self.call_lean_io_mk_world(builder);
         let mod_name = self.get_mod_name();
-        let pkg = lean_calls::lean::compiler::mod_pkg_ext::get_module_package_q(env.clone());
+        let pkg =
+            slean_compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_q(env.clone());
         let resv = self.call_mod_init_fn(
             builder,
             &mod_name,
@@ -3117,7 +3131,7 @@ impl M {
             ),
         };
         let ret_ty =
-            lean_calls::lean::expr::get_forall_body(&lean_calls::lean::declaration::r_type(&ci));
+            slean_data::vocab::expr::get_forall_body(&lean_calls::lean::declaration::r_type(&ci));
         let ret_ty = lean_calls::lean::expr::app_arg_bang(&ret_ty);
         self.call_lean_finalize_task_manager(builder);
         let resv = llvm::build_load2(c, builder, resty, res, LString::new("resv"));
@@ -3163,9 +3177,9 @@ impl M {
     /// `hasMainFn`: the module defines `main`.
     pub fn has_main_fn(&self) -> bool {
         let main_name = Name::str(Name::anonymous(), LString::new("main"));
-        lean_calls::lean::compiler::ir::compiler_m::get_decls(self.get_env())
+        slean_compiler_ir::compiler::ir::compiler_m::get_decls(self.get_env())
             .iter()
-            .any(|d| lean_calls::lean::compiler::ir::basic::name(d) == main_name)
+            .any(|d| slean_compiler_ir::compiler::ir::basic::decl_name(d) == main_name)
     }
 
     /// `emitMainFnIfNeeded mod builder`.
@@ -3192,8 +3206,7 @@ type IoError = lean_types::init::system::io_error::Error;
 /// `getLeanHBcPath`: `<lib dir>/lean.h.bc`.
 pub fn get_lean_h_bc_path() -> Result<lean_types::init::system::file_path::FilePath, IoError> {
     use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
-    let lib =
-        lean_calls::lean::util::path::get_lib_dir(lean_calls::lean::util::path::get_build_dir()?)?;
+    let lib = slean_data::util::path::get_lib_dir(slean_data::util::path::get_build_dir()?)?;
     Ok(lean_calls::init::system::file_path::join(
         lib,
         FilePath::mk(LString::new("lean.h.bc")),

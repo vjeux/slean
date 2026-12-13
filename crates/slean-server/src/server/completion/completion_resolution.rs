@@ -89,7 +89,7 @@ pub fn completion_item_resolve(
         let detail = match type_q {
             Some(ty) => {
                 let s = consume_implicit_prefix_with(m, ty, &mut |m, t| {
-                    let f = lean_calls::lean::meta::basic::pp_expr(m, t)?;
+                    let f = slean_meta::basic_misc::exports::pp_expr(m, t)?;
                     Ok(format_calls::pretty(
                         f,
                         &Nat::small(120),

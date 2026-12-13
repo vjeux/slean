@@ -360,7 +360,7 @@ fn lift_io_error(m: &mut CoreM<'_>, e: IoError) -> Exception {
     use lean_types::lean::exception::ExceptionApi as _;
     let s = lean_calls::init::system::io_error::to_string(e);
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    let msg = lean_calls::lean::message::of_format(Format::text(s));
+    let msg = slean_data::vocab::message::message_of_format(Format::text(s));
     Exception::error(m.ctx().r#ref().clone(), msg)
 }
 
@@ -397,7 +397,7 @@ fn add_entry(m: &mut CoreM<'_>, ext: &Obj, entry: Obj) {
 fn get_sorry_dep_is_some(m: &mut CoreM<'_>, decl: &Name) -> bool {
     use lean_types::lean::core_m::StateApi as _;
     let env = m.with_state(|s| s.env().clone());
-    lean_calls::lean::compiler::ir::compiler_m::get_sorry_dep(env, decl.clone())
+    slean_compiler_ir::compiler::ir::compiler_m::get_sorry_dep(env, decl.clone())
         .get()
         .is_some()
 }

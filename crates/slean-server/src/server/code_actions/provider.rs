@@ -209,7 +209,7 @@ pub fn find_info_tree_q(
             if let Some(c) = &ctx {
                 let stx = info_calls::info_stx(i);
                 if let Some(range) =
-                    lean_calls::lean::syntax::syntax_get_range_q(&stx, canonical_only).get()
+                    slean_data::vocab::syntax::get_range_q(&stx, canonical_only).get()
                 {
                     if kind(&stx) == *kind_name
                         && byte_idx(range.start()) == byte_idx(tgt_range.start())
@@ -255,14 +255,9 @@ fn params_range(params: &CodeActionParams, rc: &RequestContext) -> (u64, u64) {
     use lean_types::lean::server::file_worker::utils::EditableDocumentCoreApi as _;
     use lean_types::lean::server::utils::DocumentMetaApi as _;
     let text = rc.doc().to_editable_document_core().meta().text().clone();
-    let start = lean_calls::lean::data::lsp::utf16::lsp_pos_to_utf8_pos(
-        &text,
-        params.range().start().clone(),
-    );
-    let end = lean_calls::lean::data::lsp::utf16::lsp_pos_to_utf8_pos(
-        &text,
-        params.range().end().clone(),
-    );
+    let start =
+        slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, params.range().start().clone());
+    let end = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, params.range().end().clone());
     (
         byte_idx(&start).to_u64().unwrap_or(u64::MAX),
         byte_idx(&end).to_u64().unwrap_or(u64::MAX),
@@ -330,7 +325,7 @@ pub fn hole_code_action_provider(
         }
         result.push(Prod::new(ctx, i.clone())).into_obj()
     });
-    let tree = lean_calls::lean::server::snapshots::info_tree(snap.clone());
+    let tree = crate::server::snapshots::snapshot_info_tree(snap.clone());
     let holes: lean_obj::LArray<Prod<ContextInfo, TermInfo>> =
         lean_calls::lean::elab::info_tree::util::fold_info(
             f.into_obj(),
@@ -368,7 +363,7 @@ fn persistent_ext_state<A: Value, B: Value, S: Value>(
     default: S,
 ) -> S {
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    let env = lean_calls::lean::server::snapshots::env(snap);
+    let env = crate::server::snapshots::snapshot_env(snap);
     let mode = ext.to_env_extension().async_mode().clone();
     let inh = lean_types::init::prelude::Inhabited::mk(default);
     lean_calls::lean::environment::get_state(inh, ext, env, &mode, Name::anonymous(), false)
@@ -402,7 +397,7 @@ pub fn cmd_code_action_provider(
         }
         result.push(Prod::new(ctx, node.clone())).into_obj()
     });
-    let tree = lean_calls::lean::server::snapshots::info_tree(snap.clone());
+    let tree = crate::server::snapshots::snapshot_info_tree(snap.clone());
     let cmds: lean_obj::LArray<Prod<ContextInfo, InfoTree>> =
         lean_calls::lean::elab::info_tree::util::fold_info_tree(
             lean_obj::LArray::new(),

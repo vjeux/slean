@@ -189,15 +189,15 @@ pub fn provider_attr_add_l(
         let expected = slean_data::vocab::expr::mk_const(provider, lean_types::List::nil());
         let msg = slean_core::m!(
             "Cannot add attribute `[",
-            lean_calls::lean::message::of_name(attr.clone()),
+            slean_data::vocab::message::message_of_name(attr.clone()),
             "]`: Declaration `",
-            lean_calls::lean::message::of_const_name(decl.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(decl.clone(), false),
             "` has type",
-            lean_calls::lean::message::indent_expr(decl_type),
+            slean_data::vocab::message_format::indent_expr_port(decl_type),
             "\nbut `[",
-            lean_calls::lean::message::of_name(attr),
+            slean_data::vocab::message::message_of_name(attr),
             "]` can only be added to declarations of type",
-            lean_calls::lean::message::indent_expr(expected)
+            slean_data::vocab::message_format::indent_expr_port(expected)
         );
         return slean_core::rt::monad_env::throw_error(m, msg);
     }

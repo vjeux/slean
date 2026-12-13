@@ -418,7 +418,7 @@ pub fn get_widgets_response_debug_json(
             .into_iter()
             .map(|(k, v)| Prod::new(LString::new(k), v))
             .collect();
-        lean_calls::lean::data::json::basic::mk_obj(&lean_types::List::from_vec(l))
+        slean_data::data::json::mk_obj(&lean_types::List::from_vec(l))
     };
     let widgets: Vec<Json> = r
         .widgets()
@@ -929,14 +929,12 @@ fn to_json_array(inst: Obj) -> ToJson<Obj> {
 
 /// `FromJson (TaggedText α)` at the element instance `inst`.
 fn from_json_tagged_text(inst: Obj) -> Obj {
-    lean_calls::lean::widget::tagged_text::inst_from_json_tagged_text::<Obj>(Value::from_obj(inst))
-        .into_obj()
+    crate::derived::lean_widget_inst_from_json_tagged_text::<Obj>(Value::from_obj(inst)).into_obj()
 }
 
 /// `ToJson (TaggedText α)` at the element instance `inst`.
 fn to_json_tagged_text(inst: Obj) -> Obj {
-    lean_calls::lean::widget::tagged_text::inst_to_json_tagged_text::<Obj>(Value::from_obj(inst))
-        .into_obj()
+    crate::derived::lean_widget_inst_to_json_tagged_text::<Obj>(Value::from_obj(inst)).into_obj()
 }
 
 static LAZY_TRACE_CHILDREN: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
@@ -1335,10 +1333,8 @@ fn diagnostic_from_json() -> FromJson<Obj> {
             .into_obj(),
     );
     Value::from_obj(
-        lean_calls::lean::data::lsp::diagnostics::inst_from_json_diagnostic_with::<Obj>(
-            Value::from_obj(tt),
-        )
-        .into_obj(),
+        slean_data::derived::lean_lsp_inst_from_json_diagnostic_with::<Obj>(Value::from_obj(tt))
+            .into_obj(),
     )
 }
 
@@ -1351,10 +1347,8 @@ fn diagnostic_to_json() -> ToJson<Obj> {
             .into_obj(),
     );
     Value::from_obj(
-        lean_calls::lean::data::lsp::diagnostics::inst_to_json_diagnostic_with::<Obj>(
-            Value::from_obj(tt),
-        )
-        .into_obj(),
+        slean_data::derived::lean_lsp_inst_to_json_diagnostic_with::<Obj>(Value::from_obj(tt))
+            .into_obj(),
     )
 }
 
@@ -1752,7 +1746,7 @@ fn process_inlay_hints_(s: &mut St, child: &Child) -> R<()> {
 /// document and position.
 fn process_generic_request_(s: &mut St, child: &Child) -> R<()> {
     use lean_types::init::prelude::ExceptView;
-    let parsed = lean_calls::lean::data::json::parser::parse(s.params().clone());
+    let parsed = slean_data::data::json_parse::parse(s.params().clone());
     let ExceptView::Ok { a0: params } = parsed.view() else {
         return Err(user_error(format!(
             "failed to parse {}",
@@ -1765,22 +1759,15 @@ fn process_generic_request_(s: &mut St, child: &Child) -> R<()> {
             .clone(),
         &text_document(s),
     );
-    let params = lean_calls::lean::data::json::basic::set_obj_val_bang(
-        params.clone(),
-        LString::new("textDocument"),
-        td,
-    );
+    let params =
+        slean_data::data::json::set_obj_val_bang(params.clone(), LString::new("textDocument"), td);
     let pos = to_json_inst(
         &lean_calls::lean::data::lsp::basic_aux::INST_TO_JSON_POSITION
             .get()
             .clone(),
         s.pos(),
     );
-    let params = lean_calls::lean::data::json::basic::set_obj_val_bang(
-        params,
-        LString::new("position"),
-        pos,
-    );
+    let params = slean_data::data::json::set_obj_val_bang(params, LString::new("position"), pos);
     let method = s.method().as_str().to_string();
     log_response_(
         s,
@@ -2323,7 +2310,7 @@ pub mod consts {
 
     /// `j.getObjValAs? α k`: `fromJson? (← j.getObjVal? k)` with `α`'s `FromJson` instance.
     fn get_obj_val_as(inst: Obj, j: &Json, k: &str) -> Result<Obj, Obj> {
-        let v = lean_calls::lean::data::json::basic::get_obj_val_q(j.clone(), &LString::new(k));
+        let v = slean_data::data::json::get_obj_val_q(j.clone(), &LString::new(k));
         let v = match v.view() {
             ExceptView::Error { a0 } => return Err(a0.clone().into_obj()),
             ExceptView::Ok { a0 } => a0.clone(),
@@ -2358,7 +2345,7 @@ pub mod consts {
                 LString::new("__rpcref"),
                 j,
             )]);
-            lean_calls::lean::data::json::basic::mk_obj(&fields).into_obj()
+            slean_data::data::json::mk_obj(&fields).into_obj()
         })
         .into_obj()
     }
@@ -2413,15 +2400,13 @@ pub mod consts {
                     &j,
                     "javascriptHash",
                 )?;
-                let props = match lean_calls::lean::data::json::basic::get_obj_val_q(
-                    j.clone(),
-                    &LString::new("props"),
-                )
-                .view()
-                {
-                    ExceptView::Error { a0 } => return Err(a0.clone().into_obj()),
-                    ExceptView::Ok { a0 } => a0.clone(),
-                };
+                let props =
+                    match slean_data::data::json::get_obj_val_q(j.clone(), &LString::new("props"))
+                        .view()
+                    {
+                        ExceptView::Error { a0 } => return Err(a0.clone().into_obj()),
+                        ExceptView::Ok { a0 } => a0.clone(),
+                    };
                 let range_inst =
                     fj::inst_from_json_option::<lean_types::lean::data::lsp::basic_aux::Range>(
                         lean_calls::lean::data::lsp::basic_aux::INST_FROM_JSON_RANGE

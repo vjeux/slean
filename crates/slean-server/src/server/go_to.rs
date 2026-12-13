@@ -53,7 +53,7 @@ type MResult<T> = Result<T, Exception>;
 /// `MonadLift IO CoreM` (`liftIOCore`): an IO error becomes `Exception.error ref (toString e)`.
 fn lift_io<T>(m: &MetaM<'_>, r: Result<T, IoError>) -> MResult<T> {
     r.map_err(|e| {
-        let msg = lean_calls::lean::message::of_format(Format::text(
+        let msg = slean_data::vocab::message::message_of_format(Format::text(
             lean_calls::init::system::io_error::to_string(e),
         ));
         Exception::error(m.inner().ctx().r#ref().clone(), msg)
@@ -167,7 +167,7 @@ pub fn get_instance_projection_arg_reduce_to_projection_q(
     {
         return Ok(LOption::some(Prod::new(e.clone(), proj_info.clone())));
     }
-    match lean_calls::lean::meta::whnf::unfold_definition_q(m, e, false)?.get() {
+    match slean_meta::whnf::exports::unfold_definition_q(m, e, false)?.get() {
         Some(e) => get_instance_projection_arg_reduce_to_projection_q(m, e.clone()),
         None => Ok(LOption::none()),
     }
@@ -517,8 +517,7 @@ pub fn location_links_from_instance_projection_extract_instances(
 ) -> MResult<LArray<Name>> {
     match e.view() {
         ExprView::Const { decl_name, .. } => {
-            if !lean_calls::lean::meta::instances::is_instance(m.inner_mut().core_mut(), decl_name)?
-            {
+            if !slean_meta::instances::exports::is_instance(m.inner_mut().core_mut(), decl_name)? {
                 return Ok(LArray::new());
             }
             Ok(LArray::from_vec(vec![decl_name.clone()]))

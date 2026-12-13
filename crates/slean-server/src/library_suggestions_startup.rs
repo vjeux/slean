@@ -157,12 +157,12 @@ pub fn init_fn_library_suggestions_ext() -> Result<Obj, IoError> {
 /// `initFn`.
 pub fn init_fn_library_suggestions_attr() -> Result<Obj, IoError> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_env::attributes::register_tag_attribute(
         name(&["library_suggestions"]),
         lean_obj::Shared::new(LString::new("library suggestions selector")).into_inner(),
         attr_validate_pap().into_obj(),
         name(&["Lean", "LibrarySuggestions", "librarySuggestionsAttr"]),
-        0,
+        lean_types::lean::attributes::AttributeApplicationTime::from_repr(0),
         AsyncMode::main_only(),
         false,
     )
@@ -254,7 +254,7 @@ pub fn attr_validate(m: &mut CoreM<'_>, decl_name: Obj) -> CoreResult<Obj> {
     if !lean_calls::lean::expr::eqv(&slean_data::vocab::declaration::ci_type(&info), &selector) {
         let msg = slean_core::m!(
             "declaration '",
-            lean_calls::lean::message::of_name(decl_name.clone()),
+            slean_data::vocab::message::message_of_name(decl_name.clone()),
             "' must have type `Selector`"
         );
         return slean_core::rt::monad_env::throw_error(m, msg);
@@ -279,7 +279,7 @@ fn add_entry(
     };
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
     let mode = ext.to_env_extension().async_mode().clone();
-    lean_calls::lean::environment::add_entry(
+    slean_env::environment::add_entry(
         ext,
         env,
         decl_name.clone().into_obj(),

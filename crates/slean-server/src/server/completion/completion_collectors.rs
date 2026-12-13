@@ -245,7 +245,7 @@ pub fn is_dot_completion_method(
     m.forall_telescope_reducing(ty, false, false, |m, xs, _| {
         for x in xs {
             let fvar_id = lean_calls::lean::expr::fvar_id_bang(x);
-            let decl = lean_calls::lean::meta::basic::f_var_id_get_decl(m, fvar_id)?;
+            let decl = slean_meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id)?;
             let ty = lean_calls::lean::expr::consume_m_data(
                 &lean_calls::lean::local_context::r_type(&decl),
             );
@@ -266,7 +266,7 @@ fn is_dot_id_completion_method_visit(
     let t0 = ty.clone();
     let ty = lean_obj::except::try_catch(
         m,
-        |m| lean_calls::lean::meta::whnf::whnf_core_unfolding_annotations(m, ty),
+        |m| slean_meta::whnf::exports::whnf_core_unfolding_annotations(m, ty),
         |_, _| Ok(t0),
     )?;
     if matches!(ty.view(), ExprView::ForallE { .. }) {
@@ -434,7 +434,7 @@ pub fn tactic_completion(
         let uri = LString::cast_ref(&kaps[0]);
         let pos = Position::cast_ref(&kaps[1]);
         let completion_info_pos = lean_obj::Nat::cast_ref(&kaps[2]);
-        let docs = lean_calls::lean::elab::tactic::doc::all_tactic_docs(m, false)
+        let docs = slean_tactic::elab::tactic::doc::exports::all_tactic_docs(m, false)
             .map_err(lean_obj::Value::into_obj)?;
         let items: Vec<ResolvableCompletionItem> = docs
             .iter()
@@ -730,11 +730,8 @@ pub fn field_id_completion(
             .map(name_string)
             .unwrap_or_else(|| LString::new(""));
         let env = meta(m).env();
-        let field_names = lean_calls::lean::structure::get_structure_fields_flattened(
-            env,
-            struct_name.clone(),
-            false,
-        );
+        let field_names =
+            slean_env::structure::get_structure_fields_flattened(env, struct_name.clone(), false);
         for field_name in field_names.iter() {
             let NameView::Str { str: field, .. } = field_name.view() else {
                 continue;
@@ -834,7 +831,7 @@ fn for_eligible_decls_with_cancellation(
             v
         });
     for (name, c) in locals {
-        if !lean_calls::lean::meta::completion_name::allow_completion(env.clone(), name.clone()) {
+        if !slean_meta::completion_name::exports::allow_completion(env.clone(), name.clone()) {
             continue;
         }
         // The declaration and its name are the lazy fields' captures (spec 003 FR13).
@@ -901,7 +898,7 @@ pub fn id_completion_core(
         id = truncate(&id, delta.to_u64().map_or(usize::MAX, |d| d as usize));
         dangling_dot = false;
     }
-    if lean_calls::lean::data::name::is_atomic(&id) {
+    if slean_data::data::name::is_atomic(&id) {
         use lean_containers::PersistentArrayExt as _;
         use lean_types::lean::local_context::LocalContextApi as _;
         let lctx = meta(m).ctx().lctx().clone();
@@ -950,7 +947,7 @@ pub fn id_completion_core(
     ));
     tri!(check_cancelled(m));
     let match_alias = |ns: &Name, alias: &Name| -> bool {
-        if lean_calls::lean::data::name::is_prefix_of(ns, alias) {
+        if slean_data::data::name::is_prefix_of(ns, alias) {
             let alias =
                 lean_calls::init::meta::defs::replace_prefix(alias.clone(), ns, &Name::anonymous());
             match_atomic(&id, &alias, dangling_dot)
@@ -963,7 +960,7 @@ pub fn id_completion_core(
     let mk_simple = |n: &Name| {
         Name::str(
             Name::anonymous(),
-            lean_calls::lean::data::name::get_string_bang(n),
+            slean_data::data::name::get_string_bang(n),
         )
     };
     let add_alias =
@@ -985,7 +982,7 @@ pub fn id_completion_core(
             PersistentHashMap, PersistentHashMapApi as _,
         };
         use lean_types::lean::data::s_map::SMapApi as _;
-        let st = lean_calls::lean::resolve_name::get_alias_state(env.clone());
+        let st = slean_env::resolve_name::get_alias_state(env.clone());
         let mut v =
             lean_containers::hash_map::raw::fold(st.map1().as_obj(), Vec::new(), |mut v, k, d| {
                 v.push((Name::from_obj(k.clone()), Value::from_obj(d.clone())));
@@ -1059,7 +1056,7 @@ fn simple_label(c: &ConstantInfo) -> Name {
     let n = lean_calls::lean::declaration::name(c);
     Name::str(
         Name::anonymous(),
-        lean_calls::lean::data::name::get_string_bang(&n),
+        slean_data::data::name::get_string_bang(&n),
     )
 }
 
@@ -1242,7 +1239,7 @@ fn trailing_dot_completion<T>(
         }
         let text_edit = if !supports {
             None
-        } else if let Some(r) = lean_calls::lean::syntax::syntax_get_range_q(stx, false).get() {
+        } else if let Some(r) = slean_data::vocab::syntax::get_range_q(stx, false).get() {
             let stop = if trailing_dot {
                 lean_types::init::prelude::PosRaw::mk(
                     r.stop().byte_idx().add(&lean_obj::Nat::small(1)),
@@ -1251,11 +1248,8 @@ fn trailing_dot_completion<T>(
                 r.stop().clone()
             };
             let range = LspRange::mk(
-                lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(
-                    file_map.clone(),
-                    r.start(),
-                ),
-                lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(file_map.clone(), &stop),
+                slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(file_map.clone(), r.start()),
+                slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(file_map.clone(), &stop),
             );
             Some(InsertReplaceEdit::mk(
                 name_str.clone(),
@@ -1316,9 +1310,9 @@ pub fn option_completion(
             let uri = LString::cast_ref(&kaps[3]);
             let pos = Position::cast_ref(&kaps[4]);
             let completion_info_pos = lean_obj::Nat::cast_ref(&kaps[5]);
-            let decls = lean_calls::lean::data::options::get_option_decls().map_err(|e| {
+            let decls = slean_data::data::options::get_option_decls().map_err(|e| {
                 // `liftM` from IO into MetaM: `Exception.error ref (toString e)`.
-                let msg = lean_calls::lean::message::of_format(
+                let msg = slean_data::vocab::message::message_of_format(
                     lean_types::init::data::format::basic::Format::text(
                         lean_calls::init::system::io_error::to_string(e),
                     ),
@@ -1346,7 +1340,7 @@ pub fn option_completion(
                 ctx2,
                 |name, decl, text_edit| {
                     // `opts.get name decl.defValue`: the stored value, else the default.
-                    let val = lean_calls::lean::data::options::find_q(&opts, name)
+                    let val = slean_data::data::options::find_q(&opts, name)
                         .get()
                         .cloned()
                         .unwrap_or_else(|| decl.def_value().clone());
@@ -1407,7 +1401,7 @@ pub fn error_name_completion(
             let completion_info_pos = lean_obj::Nat::cast_ref(&kaps[5]);
             // `getErrorExplanations`: the extension's entries sorted by name string.
             let explanations =
-                lean_calls::lean::error_explanation::get_error_explanations_raw(meta_env(m));
+                slean_env::error_explanation::get_error_explanations_raw(meta_env(m));
             let entries: Vec<(Name, ErrorExplanation)> = explanations
                 .iter()
                 .map(|p| (p.fst().clone(), p.snd().clone()))
@@ -1420,7 +1414,7 @@ pub fn error_name_completion(
                 |name, explan, text_edit| {
                     let doc = MarkupContent::mk(
                         MarkupKind::Markdown,
-                        lean_calls::lean::error_explanation::summary_with_severity(explan),
+                        slean_env::error_explanation::summary_with_severity(explan),
                     );
                     let tags = explan
                         .metadata()

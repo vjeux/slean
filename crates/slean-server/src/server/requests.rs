@@ -788,10 +788,8 @@ pub fn chain_lsp_request_handler(
                     let m = method_s.get().as_str().to_string();
                     let response = match ok.response_q().get() {
                         Some(r) => r.clone(),
-                        None => match lean_calls::lean::data::json::parser::parse(
-                            ok.serialized().clone(),
-                        )
-                        .view()
+                        None => match slean_data::data::json_parse::parse(ok.serialized().clone())
+                            .view()
                         {
                             ExceptView::Ok { a0 } => a0.clone(),
                             ExceptView::Error { a0: e } => {
@@ -1324,7 +1322,7 @@ pub fn chain_stateful_lsp_request_handler(
                 let r = SerializedLspResponse::cast_ref(r).clone();
                 let response = match r.response_q().get() {
                     Some(response) => response.clone(),
-                    None => match lean_calls::lean::data::json::parser::parse(r.serialized().clone()).view() {
+                    None => match slean_data::data::json_parse::parse(r.serialized().clone()).view() {
                         ExceptView::Ok { a0 } => a0.clone(),
                         _ => {
                             return Err(request_error_internal_error(LString::new(

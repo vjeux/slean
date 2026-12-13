@@ -269,11 +269,8 @@ fn compute_imported_relevant_constants(
         }
         let chunk = LArray::from_vec(names[lo..hi].to_vec());
         // `Core.wrapAsync visitChunk none`, then `EIO.asTask (act chunk)`.
-        let act = lean_calls::lean::core_m::wrap_async(
-            c,
-            visit_chunk.clone().into_obj(),
-            LOption::none(),
-        )?;
+        let act =
+            slean_env::core_m_ops::wrap_async(c, visit_chunk.clone().into_obj(), LOption::none())?;
         let applied = Closure::from_obj(act).apply1(chunk.into_obj());
         tasks.push(lean_calls::init::system::io::eio_as_task::<Exception, Obj>(
             applied,

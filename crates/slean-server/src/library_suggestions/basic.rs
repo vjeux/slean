@@ -263,8 +263,7 @@ fn visit(
                 return Ok(acc);
             }
             bucket.push(c.clone());
-            if lean_calls::lean::reducibility_attrs::is_instance_reducible_core(m.env(), c.clone())
-            {
+            if slean_env::reducibility_attrs::is_instance_reducible_core(m.env(), c.clone()) {
                 Ok(acc)
             } else {
                 f(m, c, acc)
@@ -461,7 +460,7 @@ pub fn pp_selector(
     g: &lean_types::lean::expr::MVarId,
     c: Config,
 ) -> R<LArray<Suggestion>> {
-    let fmt = lean_calls::lean::meta::pp_goal::pp_goal(m, g)?;
+    let fmt = slean_meta::pp_goal::exports::pp_goal(m, g)?;
     // `toString` of a `Format`: `Format.pretty f defWidth`.
     let s = lean_calls::init::data::format::basic::pretty(
         fmt,
@@ -679,7 +678,7 @@ pub(super) fn simple_ext_state(
         .async_mode()
         .clone();
     let inh = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(0));
-    lean_calls::lean::env_extension::get_state(
+    slean_env::env_extension::simple_get_state(
         inh,
         ext,
         env.clone(),
@@ -741,12 +740,12 @@ pub fn is_denied_premise(
     if name_beq(&name, &slean_data::vocab::closed::mk_name("sorryAx")) {
         return true;
     }
-    if lean_calls::lean::data::name::is_internal_detail(name.clone())
+    if slean_data::data::name::is_internal_detail(name.clone())
         && !(allow_private && lean_calls::lean::private_name::is_private_name(&name))
     {
         return true;
     }
-    if lean_calls::lean::reducibility_attrs::is_instance_reducible_core(env.clone(), name.clone()) {
+    if slean_env::reducibility_attrs::is_instance_reducible_core(env.clone(), name.clone()) {
         return true;
     }
     if lean_calls::lean::linter::deprecated::is_deprecated(env.clone(), name.clone()) {
@@ -785,7 +784,7 @@ pub fn is_denied_premise(
         return true;
     };
     let ty = lean_calls::lean::declaration::r_type(&ci);
-    let head = slean_data::vocab::expr::get_app_fn(&lean_calls::lean::expr::get_forall_body(&ty));
+    let head = slean_data::vocab::expr::get_app_fn(&slean_data::vocab::expr::get_forall_body(&ty));
     if let ExprView::Const { decl_name, .. } = head.view() {
         let prefixes = lean_types::List::<Name>::from_obj(simple_ext_state(
             lean_calls::lean::library_suggestions::basic::TYPE_PREFIX_DENY_LIST_EXT.get(),
@@ -793,7 +792,7 @@ pub fn is_denied_premise(
         ));
         if prefixes
             .iter()
-            .any(|p| lean_calls::lean::data::name::is_prefix_of(p, decl_name))
+            .any(|p| slean_data::data::name::is_prefix_of(p, decl_name))
         {
             return true;
         }
@@ -910,7 +909,7 @@ pub fn get_selector_impl(m: &mut MetaM<'_>) -> R<lean_types::Option<Closure>> {
     };
     // `try evalConstCheck Selector ``Selector declName catch _ => return none`.
     let opts = m.options().clone();
-    let r = lean_calls::lean::environment::eval_const_check(
+    let r = slean_env::environment::eval_const_check(
         env,
         &opts,
         slean_data::vocab::closed::mk_name("Lean.LibrarySuggestions.Selector"),
@@ -982,7 +981,7 @@ pub fn eval_suggestions(
             msg = MessageData::compose(msg, of_str("  "));
             msg = MessageData::compose(
                 msg,
-                lean_calls::lean::message::of_const_name(s.name().clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(s.name().clone(), false),
             );
             if !all_scores_one {
                 // `m!" (score: {s.score})"`.
@@ -1164,7 +1163,7 @@ pub fn elab_set_library_suggestions(
         vec![q.atom("def"), decl_id, sig, val, null()],
     );
     let decl = q.node(cmd("declaration"), vec![modifiers, def]);
-    lean_calls::lean::elab::command::elab_command(m, decl)?;
+    slean_elab::command::elab_command(m, decl)?;
     Ok(())
 }
 

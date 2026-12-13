@@ -121,7 +121,7 @@ pub fn of_hash(m: &mut CoreM<'_>, hash: u64, props: Obj) -> Result<WidgetInstanc
     let Some(id) = id else {
         let msg = format!("No widget module with hash {hash} registered");
         // `throwError s!"…"`: the string as `MessageData.ofFormat (text s)`, with its context.
-        let md = lean_calls::lean::message::of_format(
+        let md = slean_data::vocab::message::message_of_format(
             lean_types::init::data::format::basic::Format::text(LString::new(&msg)),
         );
         let r = slean_meta_ref(m);
@@ -175,15 +175,10 @@ pub fn widget_infos_at_q(text: FileMap, t: InfoTree, hover_line: Nat) -> List<Us
             let InfoView::OfUserWidgetInfo { i: wi } = i.view() else {
                 return None;
             };
-            let pos = lean_calls::lean::elab::info_tree::util::pos_q(&i)
-                .get()
-                .cloned()?;
-            let tail_pos = lean_calls::lean::elab::info_tree::util::tail_pos_q(&i)
-                .get()
-                .cloned()?;
-            let l1 = lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(text2.clone(), &pos);
-            let l2 =
-                lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(text2.clone(), &tail_pos);
+            let pos = slean_elab::info_tree::util::pos_q(&i).get().cloned()?;
+            let tail_pos = slean_elab::info_tree::util::tail_pos_q(&i).get().cloned()?;
+            let l1 = slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(text2.clone(), &pos);
+            let l2 = slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(text2.clone(), &tail_pos);
             if l1.line() <= hover_line && hover_line <= l2.line() {
                 Some(wi.clone())
             } else {
@@ -218,7 +213,7 @@ pub fn get_widget_source(
     use lean_types::lean::server::utils::DocumentMetaApi as _;
     let doc = rc.doc().clone();
     let text = doc.to_editable_document_core().meta().text().clone();
-    let pos = lean_calls::lean::data::lsp::utf16::lsp_pos_to_utf8_pos(&text, args.pos().clone());
+    let pos = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, args.pos().clone());
     let not_found_err = move || {
         requests::request_error_invalid_params(LString::new(&format!(
             "No widget module with hash {hash} registered"
@@ -231,7 +226,7 @@ pub fn get_widget_source(
     let p = crate::support::closure_fn(1, move |mut a| {
         let s = Snapshot::from_obj(a.remove(0));
         let r = crate::server::snapshots::snapshot_end_pos(&s).byte_idx() >= pos.get().byte_idx()
-            || module_registry_state(lean_calls::lean::server::snapshots::env(&s))
+            || module_registry_state(crate::server::snapshots::snapshot_env(&s))
                 .contains(cmp_hash, &Boxed::new(hash));
         Obj::boxed(r as usize)
     })
@@ -241,7 +236,7 @@ pub fn get_widget_source(
         let rc = RequestContext::from_obj(a.pop().expect("the request context"));
         let snap = Snapshot::from_obj(a.pop().expect("the snapshot"));
         let r = (|| {
-            let reg = module_registry_state(lean_calls::lean::server::snapshots::env(&snap));
+            let reg = module_registry_state(crate::server::snapshots::snapshot_env(&snap));
             let Some(entry) = reg.get(cmp_hash, &Boxed::new(hash)).cloned() else {
                 return Err(not_found_err());
             };
@@ -291,13 +286,13 @@ pub fn eval_user_widget_definition(
         LString::new("UserWidgetDefinition"),
     );
     let r: lean_types::init::prelude::Except<LString, UserWidgetDefinition> = Value::from_obj(
-        lean_calls::lean::environment::eval_const_check(env, &opts, type_name, id.clone()),
+        slean_env::environment::eval_const_check(env, &opts, type_name, id.clone()),
     );
     match r.view() {
         lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
         lean_types::init::prelude::ExceptView::Error { a0 } => {
             // `throwError` in `MetaM`: `addMessageContextFull`.
-            let msg = lean_calls::lean::message::of_format(
+            let msg = slean_data::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::text(a0.clone()),
             );
             let r = m.inner().ref_();
@@ -350,8 +345,8 @@ pub fn get_widgets(
     use lean_types::lean::widget::user_widget::{GetWidgetsResponse, PanelWidgetInstance};
     let doc = rc.doc().clone();
     let filemap = doc.to_editable_document_core().meta().text().clone();
-    let utf8 = lean_calls::lean::data::lsp::utf16::lsp_pos_to_utf8_pos(&filemap, pos.clone());
-    let task = lean_calls::lean::language::lean::util::lean_find_info_tree_at_pos(
+    let utf8 = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(&filemap, pos.clone());
+    let task = slean_elab::language::lean::util::find_info_tree_at_pos(
         doc.to_editable_document_core().init_snap().clone(),
         filemap.clone(),
         utf8,
@@ -405,11 +400,11 @@ pub fn get_widgets(
                         widget_infos_at_q(filemap.clone(), info_tree.clone(), line.clone()).iter()
                     {
                         let name = user_widget_name_q(m, &env, wi.to_widget_instance().id())?;
-                        let range = lean_calls::lean::syntax::syntax_get_range_q(wi.stx(), false)
+                        let range = slean_data::vocab::syntax::get_range_q(wi.stx(), false)
                             .get()
                             .cloned()
                             .map(|r| {
-                                lean_calls::lean::server::utils::to_lsp_range(filemap.clone(), r)
+                                crate::server::utils::syntax_range_to_lsp_range(filemap.clone(), r)
                             });
                         out.push(PanelWidgetInstance::mk(
                             wi.to_widget_instance().clone(),
@@ -426,11 +421,7 @@ pub fn get_widgets(
             // `ContextInfo.runMetaM … : IO _` lifted into `RequestM`: an IO error becomes a request
             // error.
             let r: Result<Obj, IoError> =
-                lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(
-                    ctx,
-                    lctx,
-                    act.into_obj(),
-                );
+                slean_elab::info_tree::main::context_info_run_meta_m(ctx, lctx, act.into_obj());
             est_out(r.map_err(|e| requests::request_error_of_io_error(e).into_obj()))
         });
     requests::request_m_map_task_costly(task, f.into_obj(), rc)
@@ -712,7 +703,7 @@ pub fn eval_user_widget_definition_unsafe(
                 .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)));
             let env = lean_types::lean::environment::LeanEnvironment::from_obj(c[3].clone());
             let opts = lean_types::lean::data::options::Options::from_obj(opts);
-            let r = lean_calls::lean::environment::eval_const_check(
+            let r = slean_env::environment::eval_const_check(
                 env,
                 &opts,
                 ty,

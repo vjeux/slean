@@ -59,7 +59,7 @@ pub fn collect_open_namespaces(
     let mut ns = current_namespace.clone();
     while !matches!(ns.view(), lean_types::init::prelude::NameView::Anonymous) {
         out.push(OpenNamespace::all_except(ns.clone(), LArray::new()));
-        ns = lean_calls::lean::data::name::get_prefix(&ns);
+        ns = slean_data::data::name::get_prefix(&ns);
     }
     for d in open_decls.iter() {
         out.push(match d.view() {
@@ -156,7 +156,7 @@ fn dot_insertion(
                 lean_types::init::prelude::PosRaw::cast_ref(&caps[2]).clone(),
             ),
         );
-        let new_text = lean_calls::lean::data::name::get_string_bang(&decl);
+        let new_text = slean_data::data::name::get_string_bang(&decl);
         let edit = TextEdit::mk(
             range,
             new_text,
@@ -312,7 +312,7 @@ pub fn compute_queries(
     use lean_types::lean::server::completion::completion_utils::ContextualizedCompletionInfoApi as _;
     let core = doc.to_editable_document_core();
     let text = core.meta().text().clone();
-    let found = lean_calls::lean::language::lean::util::find_cmd_data_at_pos(
+    let found = slean_elab::language::lean::util::find_cmd_data_at_pos(
         core.init_snap().clone(),
         text.clone(),
         requested_pos.clone(),
@@ -322,7 +322,7 @@ pub fn compute_queries(
         return Ok(Vec::new());
     };
     let (stx, info_tree) = (found.fst().clone(), found.snd().clone());
-    let partitions = lean_calls::lean::server::completion::completion_info_selection::find_prioritized_completion_partitions_at(
+    let partitions = crate::server::completion::completion_info_selection::find_prioritized_completion_partitions_at(
         text,
         requested_pos.clone(),
         stx,
@@ -425,7 +425,12 @@ fn fold_infos_in_range(
     init: lean_obj::Obj,
     f: lean_obj::Obj,
 ) -> lean_types::Task<lean_obj::Obj> {
-    lean_calls::lean::language::lean::util::fold_infos_in_range(tree, requested_range, init, f)
+    slean_elab::language::lean::util::snapshot_tree_fold_infos_in_range(
+        tree,
+        requested_range,
+        init,
+        f,
+    )
 }
 
 /// `toSnapshotTree doc.initSnap` (a `HeaderParsedSnapshot`).
@@ -452,7 +457,7 @@ fn add_auto_implicit_usage(
     let InfoView::OfTermInfo { i: ti } = i.view() else {
         return acc;
     };
-    let Some(r) = lean_calls::lean::syntax::syntax_get_range_q(ti.to_elab_info().stx(), true)
+    let Some(r) = slean_data::vocab::syntax::get_range_q(ti.to_elab_info().stx(), true)
         .get()
         .cloned()
     else {
@@ -494,10 +499,10 @@ fn unknown_identifier_range(
         let n = Name::from_obj(a.remove(0));
         lean_obj::Obj::boxed((n == *Name::cast_ref(&caps[0])) as usize)
     });
-    if !lean_calls::lean::message::has_tag(p.into_obj(), msg.data().clone()) {
+    if !slean_data::vocab::message::has_tag(p.into_obj(), msg.data().clone()) {
         return None;
     }
-    let start = lean_calls::lean::data::position::of_position(text, msg.pos().clone());
+    let start = slean_data::data::position::of_position(text, msg.pos().clone());
     let end_pos = msg
         .end_pos()
         .get()
@@ -505,7 +510,7 @@ fn unknown_identifier_range(
         .unwrap_or_else(|| msg.pos().clone());
     Some(Range::mk(
         start,
-        lean_calls::lean::data::position::of_position(text, end_pos),
+        slean_data::data::position::of_position(text, end_pos),
     ))
 }
 
@@ -519,7 +524,7 @@ pub fn wait_unknown_identifier_ranges(
     use lean_types::lean::message::MessageLogApi as _;
     let core = doc.to_editable_document_core();
     let text = core.meta().text().clone();
-    let found = lean_calls::lean::language::lean::util::find_cmd_parsed_snap(
+    let found = slean_elab::language::lean::util::find_cmd_parsed_snap(
         core.init_snap().clone(),
         text.clone(),
         requested_range.start().clone(),
@@ -528,7 +533,7 @@ pub fn wait_unknown_identifier_ranges(
         return (Vec::new(), false);
     };
     let tree = to_snapshot_tree_elab(parsed_snap.elab_snap().clone().into_obj());
-    let msg_log = lean_calls::lean::language::lean::util::collect_messages_in_range(
+    let msg_log = slean_elab::language::lean::util::snapshot_tree_collect_messages_in_range(
         tree.clone(),
         requested_range.clone(),
     )
@@ -536,7 +541,7 @@ pub fn wait_unknown_identifier_ranges(
     .clone();
     let mut ranges = msg_log.unreported().foldl(Vec::new(), |mut v, msg| {
         if let Some(r) = unknown_identifier_range(&text, msg) {
-            if lean_calls::lean::syntax::overlaps(&r, requested_range, true, true) {
+            if slean_data::vocab::syntax::range_overlaps(&r, requested_range, true, true) {
                 v.push(r);
             }
         }
@@ -568,7 +573,7 @@ pub fn wait_all_unknown_identifier_message_ranges(doc: &EditableDocument) -> Vec
     let core = doc.to_editable_document_core();
     let text = core.meta().text().clone();
     let tree = to_snapshot_tree_header(core.init_snap().clone().into_obj());
-    let snaps = lean_calls::lean::language::basic::get_all(tree);
+    let snaps = slean_elab::language::basic::get_all(tree);
     // `snaps.map (·.diagnostics.msgLog) |>.foldl (· ++ ·) {}`.
     let mut ranges = Vec::new();
     for snap in snaps.iter() {
@@ -599,7 +604,7 @@ pub fn wait_all_unknown_identifier_message_ranges(doc: &EditableDocument) -> Vec
             let ctx = ContextInfo::from_obj(a.remove(0));
             add_auto_implicit_usage(&ctx, &i, acc).into_obj()
         });
-        let tree = lean_calls::lean::server::snapshots::info_tree(snap.clone());
+        let tree = crate::server::snapshots::snapshot_info_tree(snap.clone());
         let usages: RangeSet = lean_calls::lean::elab::info_tree::util::fold_info(
             f.into_obj(),
             RangeSet::empty(),
@@ -621,7 +626,7 @@ pub fn mk_import_text(ctx: &ContextInfo, module: &Name) -> String {
     );
     if let Some(parent_decl) = ctx.parent_decl_q().get() {
         let env = ctx.to_command_context_info().env().clone();
-        if lean_calls::lean::compiler::meta_attr::is_marked_meta(env, parent_decl.clone()) {
+        if slean_compiler_ir::compiler::meta_attr::is_marked_meta(env, parent_decl.clone()) {
             text = format!("meta {text}");
             if !lean_calls::lean::private_name::is_private_name(parent_decl) {
                 text = format!("public {text}");
@@ -731,10 +736,10 @@ fn workspace_edit(
 ) -> lean_types::lean::data::lsp::basic::WorkspaceEdit {
     use lean_types::lean::data::lsp::basic::TextDocumentEdit;
     let tde = TextDocumentEdit::mk(
-        lean_calls::lean::server::file_worker::utils::versioned_identifier(doc.clone()),
+        crate::server::file_worker::utils::editable_document_versioned_identifier(doc.clone()),
         LArray::from_vec(edits),
     );
-    lean_calls::lean::data::lsp::basic::of_text_document_edit(tde)
+    slean_data::data::lsp::workspace_edit_of_text_document_edit(tde)
 }
 
 fn code_action(

@@ -44,7 +44,7 @@ pub fn import_info_of_import(i: lean_types::lean::setup::Import) -> ImportInfo {
 
 /// `Lean.Server.collectImports headerStx`: the header's imports, without `Init`.
 pub fn collect_imports(header_stx: lean_types::init::prelude::TSyntax) -> LArray<ImportInfo> {
-    let imports = lean_calls::lean::elab::import::header_to_imports(header_stx, false);
+    let imports = slean_elab::import::header_to_imports(header_stx, false);
     LArray::from_vec(imports.iter().cloned().map(import_info_of_import).collect())
 }
 
@@ -266,25 +266,24 @@ use lean_types::lean::server::references::Ilean;
 /// `Lean.Server.Ilean.load path` (IO): the parsed .ilean file.
 pub fn ilean_load(path: &lean_types::init::system::file_path::FilePath) -> Result<Ilean, IoError> {
     let content = lean_calls::init::system::io::read_file(path)?;
-    let parsed: Result<Ilean, LString> =
-        match lean_calls::lean::data::json::parser::parse(content).view() {
-            ExceptView::Ok { a0: j } => {
-                let inst = lean_calls::lean::server::references::INST_FROM_JSON_ILEAN
-                    .get()
-                    .clone();
-                match Except::<LString, Obj>::from_obj(
-                    Closure::from_obj(inst.into_obj()).apply1(j.clone().into_obj()),
-                )
-                .view()
-                {
-                    ExceptView::Ok { a0 } => Ok(Ilean::cast_ref(a0).clone()),
-                    ExceptView::Error { a0 } => Err(a0.clone()),
-                    _ => unreachable!(),
-                }
+    let parsed: Result<Ilean, LString> = match slean_data::data::json_parse::parse(content).view() {
+        ExceptView::Ok { a0: j } => {
+            let inst = lean_calls::lean::server::references::INST_FROM_JSON_ILEAN
+                .get()
+                .clone();
+            match Except::<LString, Obj>::from_obj(
+                Closure::from_obj(inst.into_obj()).apply1(j.clone().into_obj()),
+            )
+            .view()
+            {
+                ExceptView::Ok { a0 } => Ok(Ilean::cast_ref(a0).clone()),
+                ExceptView::Error { a0 } => Err(a0.clone()),
+                _ => unreachable!(),
             }
-            ExceptView::Error { a0 } => Err(a0.clone()),
-            _ => unreachable!(),
-        };
+        }
+        ExceptView::Error { a0 } => Err(a0.clone()),
+        _ => unreachable!(),
+    };
     parsed.map_err(|msg| {
         IoError::user_error(LString::new(&format!(
             "Failed to load ilean at {}: {}",
@@ -357,13 +356,12 @@ pub fn visit_post(
 ) {
     match t.view() {
         InfoTreeView::Context { i, t } => {
-            let ctx = lean_calls::lean::elab::info_tree::basic::merge_into_outer_q(i.clone(), ctx);
+            let ctx = slean_elab::info_tree::basic::merge_into_outer_q(i.clone(), ctx);
             visit_post(ctx, t, post);
         }
         InfoTreeView::Node { i, children } => match ctx.get() {
             Some(c) => {
-                let child_ctx =
-                    lean_calls::lean::elab::info_tree::basic::update_context_q(ctx.clone(), i);
+                let child_ctx = slean_elab::info_tree::basic::update_context_q(ctx.clone(), i);
                 children.foldl((), |(), child| visit_post(child_ctx.clone(), child, post));
                 post(c, i);
             }
@@ -395,13 +393,10 @@ pub fn find_references(text: FileMap, trees: &LArray<InfoTree>) -> LArray<Refere
                 return;
             };
             let (ident, is_binder) = r.view();
-            let Some(range) = lean_calls::lean::elab::info_tree::util::range_q(info)
-                .get()
-                .cloned()
-            else {
+            let Some(range) = slean_elab::info_tree::util::range_q(info).get().cloned() else {
                 return;
             };
-            let stx = lean_calls::lean::elab::info_tree::basic::info_stx(info);
+            let stx = slean_elab::info_tree::basic::info_stx(info);
             // Only original syntax: canonical syntax is not a reference.
             if matches!(
                 lean_calls::init::prelude::get_head_info(&stx).view(),
@@ -431,11 +426,9 @@ pub fn find_module_refs(
     allow_simultaneous_binder_use: bool,
 ) -> ModuleRefs {
     let refs = find_references(text, trees);
-    let refs = lean_calls::lean::server::references::combine_idents(trees, &refs);
-    let mut refs = lean_calls::lean::server::references::dedup_references(
-        &refs,
-        allow_simultaneous_binder_use,
-    );
+    let refs = crate::server::references::combine::combine_idents(trees, &refs);
+    let mut refs =
+        crate::server::references::combine::dedup_references(&refs, allow_simultaneous_binder_use);
     if !local_vars {
         refs = LArray::from_vec(
             refs.iter()
@@ -929,8 +922,8 @@ pub fn parent_decl_of_decls_q(ds: &Decls, name: LString) -> LOption<ParentDecl> 
     match ds.get(cmp_str, &name) {
         Some(d) => LOption::some(ParentDecl::mk(
             name,
-            lean_calls::lean::data::lsp::internal::decl_info_range(d),
-            lean_calls::lean::data::lsp::internal::selection_range(d),
+            slean_data::data::lsp::decl_info_range(d),
+            slean_data::data::lsp::decl_info_selection_range(d),
         )),
         None => LOption::none(),
     }
@@ -942,7 +935,7 @@ fn document_ref_info(
     loc: &RefLocation,
     decls: &Decls,
 ) -> DocumentRefInfo {
-    let parent_decl = match lean_calls::lean::data::lsp::internal::parent_decl_q(loc).get() {
+    let parent_decl = match slean_data::data::lsp::ref_location_parent_decl_q(loc).get() {
         Some(p) => parent_decl_of_decls_q(decls, p.clone()),
         None => LOption::none(),
     };

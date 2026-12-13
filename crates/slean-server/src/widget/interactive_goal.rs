@@ -258,7 +258,7 @@ pub(crate) fn with_goal_ctx<R>(
         // `throwError "unknown goal {goal.name}"`.
         let msg = lean_types::lean::message::MessageData::compose(
             support::msg("unknown goal "),
-            lean_calls::lean::message::of_name(goal.name().clone()),
+            slean_data::vocab::message::message_of_name(goal.name().clone()),
         );
         return throw_error(m, msg);
     };
@@ -473,7 +473,7 @@ pub fn with_goal_ctx_generic(
         let d = Dict::of(&c[0]);
         let goal = lean_types::lean::expr::MVarId::cast_ref(&c[4]);
         let mctx = MetavarContext::from_obj(mctx);
-        match lean_calls::lean::metavar_context::find_decl_q(&mctx, goal)
+        match slean_data::vocab::metavar_context::find_decl_q(&mctx, goal)
             .get()
             .cloned()
         {
@@ -510,7 +510,7 @@ pub fn with_goal_ctx_generic(
                     );
                     let x = lean_obj::closure::Closure::cast_ref(&c[2])
                         .apply2(lctx.clone().into_obj(), mvar_decl.clone().into_obj());
-                    lean_calls::lean::meta::basic::with_l_ctx(
+                    slean_meta::generic::with_lctx(
                         Value::from_obj(c[1].clone()),
                         Value::from_obj(c[0].clone()),
                         lctx,
@@ -522,12 +522,12 @@ pub fn with_goal_ctx_generic(
             None => {
                 use lean_types::lean::message::{MessageData, MessageDataApi as _};
                 let msg = MessageData::compose(
-                    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                        "unknown goal ",
-                    )),
-                    lean_calls::lean::message::of_name(goal.name().clone()),
+                    slean_data::vocab::message_format::string_to_message_data_port(
+                        lean_obj::LString::new("unknown goal "),
+                    ),
+                    slean_data::vocab::message::message_of_name(goal.name().clone()),
                 );
-                lean_calls::lean::exception::throw_error(
+                slean_env::exception::throw_error(
                     Value::from_obj(c[0].clone()),
                     Value::from_obj(c[2].clone()),
                     msg,

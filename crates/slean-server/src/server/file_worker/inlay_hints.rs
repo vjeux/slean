@@ -24,7 +24,7 @@ pub fn inlay_hint_link_location_to_lsp_location(
     };
     Ok(LOption::some(Location::mk(
         uri,
-        lean_calls::lean::data::lsp::utf16::utf8_range_to_lsp_range(text, l.range().clone()),
+        slean_data::data::lsp_utf16::utf8_range_to_lsp_range(text, l.range().clone()),
     )))
 }
 
@@ -87,7 +87,7 @@ pub fn inlay_hint_kind_to_lsp_inlay_hint_kind(k: ih::InlayHintKind) -> lf::Inlay
 /// `Lean.Elab.InlayHintTextEdit.toLspTextEdit text e`.
 pub fn inlay_hint_text_edit_to_lsp_text_edit(text: FileMap, e: ih::InlayHintTextEdit) -> TextEdit {
     TextEdit::mk(
-        lean_calls::lean::data::lsp::utf16::utf8_range_to_lsp_range(text, e.range().clone()),
+        slean_data::data::lsp_utf16::utf8_range_to_lsp_range(text, e.range().clone()),
         e.new_text().clone(),
         LOption::none(),
         LOption::none(),
@@ -99,8 +99,7 @@ pub fn inlay_hint_info_to_lsp_inlay_hint(
     text: FileMap,
     i: ih::InlayHintInfo,
 ) -> Result<lf::InlayHint, IoError> {
-    let position =
-        lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(text.clone(), i.position());
+    let position = slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), i.position());
     let label = inlay_hint_label_to_lsp_inlay_hint_label(text.clone(), i.label().clone())?;
     let kind = match i.kind_q().get() {
         Some(k) => LOption::some(Boxed::new(inlay_hint_kind_to_lsp_inlay_hint_kind(k.get()))),
@@ -131,7 +130,8 @@ pub fn apply_edit_to_hint_q(
     range: SyntaxRange,
     new_text: &LString,
 ) -> LOption<ih::InlayHintInfo> {
-    let overlaps = |r: &SyntaxRange| lean_calls::lean::syntax::overlaps(&range, r, true, false);
+    let overlaps =
+        |r: &SyntaxRange| slean_data::vocab::syntax::range_overlaps(&range, r, true, false);
     let is_label_loc_affected = match ihi.label().view() {
         ih::InlayHintLabelView::Name { .. } => false,
         ih::InlayHintLabelView::Parts { p } => p.iter().any(|part| {
@@ -142,7 +142,7 @@ pub fn apply_edit_to_hint_q(
         _ => unreachable!(),
     };
     // Insertion edit ranges may be empty: the stop is always included.
-    let invalidated = lean_calls::lean::syntax::contains(&range, ihi.position(), true)
+    let invalidated = slean_data::vocab::syntax::range_contains(&range, ihi.position(), true)
         || ihi.text_edits().iter().any(|e| overlaps(e.range()))
         || is_label_loc_affected;
     if invalidated {
@@ -151,8 +151,9 @@ pub fn apply_edit_to_hint_q(
     let new_size = lean_calls::init::prelude::bsize(&lean_calls::init::prelude::to_raw_substring(
         new_text.clone(),
     ));
-    let byte_offset =
-        Int::of_nat(&new_size).sub(&Int::of_nat(&lean_calls::lean::syntax::bsize(&range)));
+    let byte_offset = Int::of_nat(&new_size).sub(&Int::of_nat(
+        &slean_data::vocab::syntax::range_bsize(&range),
+    ));
     let shift = |p: &PosRaw| -> PosRaw {
         if range.stop().byte_idx() < p.byte_idx() {
             PosRaw::mk(Int::of_nat(p.byte_idx()).add(&byte_offset).to_nat())
@@ -252,7 +253,9 @@ pub mod hints {
         let delay = nat_to_u32_wrapping(&edit_delay_ms);
         let cmd_snaps = rc.doc().to_editable_document_core().cmd_snaps().clone();
         let cancel_tks =
-            lean_calls::lean::server::request_cancellation::cancellation_tasks(rc.cancel_tk());
+            crate::server::request_cancellation::request_cancellation_token_cancellation_tasks(
+                rc.cancel_tk(),
+            );
         let r: Prod<List<Snapshot>, Prod<Obj, lean_types::Boxed<bool>>> = Value::from_obj(
             crate::server::async_list::get_finished_prefix_with_consistent_latency(
                 Value::from_obj(cmd_snaps.into_obj()),
@@ -261,7 +264,9 @@ pub mod hints {
             ),
         );
         let (snaps, is_complete) = (r.fst().clone(), r.snd().snd().get());
-        if lean_calls::lean::server::request_cancellation::was_cancelled(rc.cancel_tk()) {
+        if crate::server::request_cancellation::request_cancellation_token_was_cancelled(
+            rc.cancel_tk(),
+        ) {
             let lsp = to_lsp_inlay_hints(&text, &vec_of(s.old_inlay_hints()))?;
             let r = LspResponse::mk(lsp, false);
             return Ok(Prod::new(r, s));
@@ -323,10 +328,9 @@ pub mod hints {
                 let InfoView::OfCustomInfo { i: ci_custom } = i.view() else {
                     return est_out(Ok(Obj::boxed(0)));
                 };
-                let Some(ih) =
-                    lean_calls::lean::elab::info_tree::inlay_hints::of_custom_info_q(ci_custom)
-                        .get()
-                        .cloned()
+                let Some(ih) = slean_elab::info_tree::inlay_hints::of_custom_info_q(ci_custom)
+                    .get()
+                    .cloned()
                 else {
                     return est_out(Ok(Obj::boxed(0)));
                 };
@@ -335,12 +339,9 @@ pub mod hints {
                 let act = crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(
                     0,
                     move |m, _| {
-                        lean_calls::lean::elab::info_tree::inlay_hints::resolve_deferred(
-                            m,
-                            ih2.get().clone(),
-                        )
-                        .map(Value::into_obj)
-                        .map_err(Value::into_obj)
+                        slean_elab::info_tree::inlay_hints::resolve_deferred(m, ih2.get().clone())
+                            .map(Value::into_obj)
+                            .map_err(Value::into_obj)
                     },
                 );
                 let r: Result<InlayHint0, IoError> =
@@ -382,7 +383,7 @@ pub mod hints {
         let mut out = Vec::with_capacity(xs.len());
         for ihi in xs {
             out.push(lift_io(
-                lean_calls::lean::server::file_worker::inlay_hints::to_lsp_inlay_hint(
+                crate::server::file_worker::inlay_hints::inlay_hint_info_to_lsp_inlay_hint(
                     text.clone(),
                     ihi.clone(),
                 ),
@@ -431,7 +432,7 @@ pub mod hints {
                     return Ok(LArray::new());
                 };
                 let change_range = utf16::lsp_range_to_utf8_range(&text, change_range.clone());
-                match lean_calls::lean::server::file_worker::inlay_hints::apply_edit_to_hint_q(
+                match crate::server::file_worker::inlay_hints::apply_edit_to_hint_q(
                     doc.r#mod(),
                     ihi.clone(),
                     change_range,

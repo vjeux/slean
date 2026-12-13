@@ -242,8 +242,7 @@ pub fn find_closest_info_with_local_context_at_q(
 
 /// `stx.findStack? (·.getRange?.any (·.contains hoverPos (includeStop := true)))`.
 fn find_stack(root: &Syntax, hover: u64) -> Option<Vec<(Syntax, usize)>> {
-    let visit = |stx: &Syntax| match lean_calls::lean::syntax::syntax_get_range_q(stx, false).get()
-    {
+    let visit = |stx: &Syntax| match slean_data::vocab::syntax::get_range_q(stx, false).get() {
         Some(r) => range_contains(idx(r.start()), idx(r.stop()), hover, true),
         None => false,
     };
@@ -740,7 +739,7 @@ pub fn find_synthetic_field_completion_q(
         return None;
     };
     let type_name = type_name.clone();
-    if !lean_calls::lean::structure::is_structure(
+    if !slean_env::structure::is_structure(
         ctx.to_command_context_info().env().clone(),
         type_name.clone(),
     ) {

@@ -306,7 +306,7 @@ fn meta<'a, 'b>(t: &'b mut TacticM<'a>) -> &'b mut MetaM<'a> {
 
 /// `MessageData` of a string literal (the coercion `.ofFormat (.text s)`).
 fn msg_of_str(s: &str) -> MessageData {
-    lean_calls::lean::message::of_format(Format::text(LString::new(s)))
+    slean_data::vocab::message::message_of_format(Format::text(LString::new(s)))
 }
 
 /// `log msg` (severity `error`) in a monad over `MetaM` (`TacticM`, `TermElabM`): `logAt` at the
@@ -401,7 +401,7 @@ fn resolve_tac_snap(t: &mut TacticM<'_>, elab: &str, line: usize, col: usize) ->
         return unreachable_at(elab, line, col);
     };
     let log = lean_calls::lean::core_m::get_message_log(core(t))?;
-    let diagnostics: Diagnostics = lean_calls::lean::language::basic::of_message_log(log);
+    let diagnostics: Diagnostics = slean_elab::language::basic::of_message_log(log);
     let snap = Snapshot::mk(
         LString::new(&decl(elab)),
         diagnostics,
@@ -439,11 +439,11 @@ fn log_async(core: &mut CoreM<'_>, act: Obj, cancel_tk: CancelToken) -> TResult<
     let none = LOption::none();
     let task = SnapshotTask::mk(
         none.clone(),
-        lean_calls::lean::language::basic::default_reporting_range(&none),
+        slean_elab::language::basic::default_reporting_range(&none),
         LOption::some(cancel_tk),
         t,
     );
-    lean_calls::lean::core_m::log_snapshot_task(core, task).map(drop)
+    slean_env::core_m_ops::log_snapshot_task(core, task).map(drop)
 }
 
 /// `wait_for_cancel_once`: on first use, sends "blocked", blocks until cancelled and eprints
@@ -536,7 +536,7 @@ pub fn elab_wait_for_unblock_async(t: &mut TacticM<'_>, stx: Syntax) -> TResult<
         })();
         r.map(|()| Obj::boxed(0)).map_err(Value::into_obj)
     });
-    let act = lean_calls::lean::elab::term::term_elab_m::wrap_async_as_snapshot(
+    let act = slean_elab::term::term_elab_m::wrap_async_as_snapshot(
         t.inner_mut(),
         body.into_obj(),
         LOption::some(cancel_tk.clone()),
@@ -599,7 +599,7 @@ pub fn elab_wait_for_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) -> TRes
         return Ok(Obj::boxed(0));
     }
     let cancel_tk = tk::new();
-    let act = lean_calls::lean::elab::term::term_elab_m::wrap_async_as_snapshot(
+    let act = slean_elab::term::term_elab_m::wrap_async_as_snapshot(
         t.inner_mut(),
         cancel_once_body(prom, None).into_obj(),
         LOption::some(cancel_tk.clone()),
@@ -626,7 +626,7 @@ pub fn elab_wait_for_main_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) ->
     let Some(cancel_tk) = core(t).ctx().to_cold().cancel_tk_q().get().cloned() else {
         return unreachable_at(ELAB, 177, 60);
     };
-    let act = lean_calls::lean::elab::term::term_elab_m::wrap_async_as_snapshot(
+    let act = slean_elab::term::term_elab_m::wrap_async_as_snapshot(
         t.inner_mut(),
         cancel_once_body(prom, Some(cancel_tk.clone())).into_obj(),
         LOption::none(),
@@ -690,7 +690,7 @@ pub fn elab_wait_for_cancel_once_command(c: &mut CommandM<'_>, stx: Syntax) -> T
                     r.map(|()| Obj::boxed(0)).map_err(Value::into_obj)
                 },
             );
-            let act = lean_calls::lean::core_m::wrap_async_as_snapshot(
+            let act = slean_env::core_m_ops::wrap_async_as_snapshot(
                 core,
                 task_body.into_obj(),
                 LOption::none(),

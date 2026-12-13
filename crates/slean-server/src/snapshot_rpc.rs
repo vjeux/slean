@@ -71,13 +71,13 @@ fn available_threads() -> usize {
 
 /// `params` as a `serde_json` value (through its compact text).
 fn to_serde(j: Json) -> Result<JsonValue, String> {
-    let s = lean_calls::lean::data::json::printer::compress(j);
+    let s = slean_data::data::json::compress(j);
     serde_json::from_str(s.as_str()).map_err(|e| format!("malformed parameters: {e}"))
 }
 
 /// A `serde_json` value as Lean's `Json`.
 fn to_lean_json(v: &JsonValue) -> Json {
-    match lean_calls::lean::data::json::parser::parse(LString::new(&v.to_string())).view() {
+    match slean_data::data::json_parse::parse(LString::new(&v.to_string())).view() {
         ExceptView::Ok { a0 } => a0.clone(),
         _ => unreachable!("serde_json writes valid JSON"),
     }
@@ -86,7 +86,7 @@ fn to_lean_json(v: &JsonValue) -> Json {
 /// A complete response carrying `v`.
 fn response(v: &JsonValue) -> SerializedLspResponse {
     let j = to_lean_json(v);
-    let s = lean_calls::lean::data::json::printer::compress(j.clone());
+    let s = slean_data::data::json::compress(j.clone());
     SerializedLspResponse::mk(LOption::some(j), s, true)
 }
 

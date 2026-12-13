@@ -35,9 +35,9 @@ fn attribute_kind_term(m: &mut TermM<'_>, attr: &Syntax) -> R<u8> {
         // `throwErrorAt ref msg` with the macro's `ref`, the current one (so `withRef` keeps it).
         let r = ctx.r#ref().clone();
         let mm = m.inner_mut();
-        let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-            "Scoped attributes must be used inside namespaces",
-        ));
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(
+            lean_obj::LString::new("Scoped attributes must be used inside namespaces"),
+        );
         let msg = mm.add_message_context(msg)?;
         return Err(Exception::error(r, msg));
     }
@@ -226,14 +226,14 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
     }
     let h = wi.javascript_hash();
     let base = lean_calls::init::prelude::name_append(wi.id().clone(), qn(&["_instance"]));
-    let name = lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut().inner_mut(), base)?;
+    let name = slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), base)?;
     let wi_expr = m.inner_mut().instantiate_mvars(wi_expr);
     if lean_calls::lean::expr::has_m_var(&wi_expr) {
         let msg = MessageData::compose(
-            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+            slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
                 "failed to compile expression, it contains metavariables",
             )),
-            lean_calls::lean::message::indent_expr(wi_expr.clone()),
+            slean_data::vocab::message_format::indent_expr_port(wi_expr.clone()),
         );
         return slean_elab::log::term_throw_error(m, msg);
     }
@@ -254,7 +254,7 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
             DefinitionSafety::Safe,
             List::cons(name.clone(), List::nil()),
         );
-        lean_calls::lean::add_decl::add_and_compile(
+        slean_env::add_decl::add_and_compile(
             m.inner_mut().inner_mut(),
             Declaration::defn_decl(dval),
             true,
