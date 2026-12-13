@@ -493,7 +493,6 @@ Lean.Server.FileWorker.SignatureHelp.CandidateKind.prio = server::file_worker::s
 _private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.SignatureHelp.lineCommentPosition? = server::file_worker::signature_help::line_comment_position_q
 _private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.SignatureHelp.isPositionInLineComment = server::file_worker::signature_help::is_position_in_line_comment
 _private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.SignatureHelp.findSignatureHelp?.determineCandidateKind = server::file_worker::signature_help::determine_candidate_kind
-# draft (batch off until the landing gate; its glue does not type-check yet, spec 016 FR27: the IR borrows the Message; the function takes it owned): _private.Lean.Server.Logging.0.Lean.Server.Logging.messageId? = server::logging::message_id_q
 _private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.isImport = server::file_worker::request_handling::handle_folding_range_is_import
 _private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRange = server::file_worker::request_handling::handle_folding_range_add_range
 _private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRangeFromSyntax = server::file_worker::request_handling::handle_folding_range_add_range_from_syntax

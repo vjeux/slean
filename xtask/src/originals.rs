@@ -999,6 +999,52 @@ fn held_declarations(root: &Path) -> std::collections::BTreeSet<String> {
     out
 }
 
+/// The entries of one ports.txt that a `# pending (…)`, `# compiled (…)` or `# draft (…)` line
+/// holds word for word while an active line of the same file switches the same entry on (a merge's
+/// line union can bring such a copy back; tools reading held entries would count the port as off).
+/// A held line naming another Rust function for the declaration (an alternative draft) is not one.
+fn held_copies_of_active_entries(text: &str) -> Vec<String> {
+    let mut active = std::collections::BTreeSet::new();
+    let mut held = Vec::new();
+    for l in text.lines() {
+        if l.starts_with("# pending") || l.starts_with("# compiled") || l.starts_with("# draft") {
+            if let Some((_, e)) = l.split_once("): ")
+                && e.contains(" = ")
+            {
+                held.push(e.trim().to_string());
+            }
+        } else if !l.starts_with('#') && l.contains(" = ") {
+            active.insert(l.trim().to_string());
+        }
+    }
+    held.into_iter().filter(|e| active.contains(e)).collect()
+}
+
+#[cfg(test)]
+mod held_copy_tests {
+    /// spec 040 FR28: no crate's ports.txt holds (pending, compiled or draft) an entry, word for
+    /// word, that the same file switches on; perf-ports' `--all-held` listed five such copies
+    /// (Dec 12). A held alternative for a declaration (another Rust function) is allowed.
+    #[test]
+    fn no_ports_txt_holds_a_declaration_it_switches_on() {
+        let sample = "Lean.A = a::f\n# pending (why): Lean.A = a::f\n# pending (why): Lean.B = a::g\nLean.C = gen::c\n# draft (why): Lean.C = hand::c\n";
+        assert_eq!(
+            super::held_copies_of_active_entries(sample),
+            ["Lean.A = a::f"]
+        );
+        let crates = crate::util::repo_root().join("crates");
+        let mut bad = Vec::new();
+        for d in std::fs::read_dir(&crates).unwrap().flatten() {
+            if let Ok(t) = std::fs::read_to_string(d.path().join("ports.txt")) {
+                for n in super::held_copies_of_active_entries(&t) {
+                    bad.push(format!("{}: {n}", d.file_name().to_string_lossy()));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "held copies of active entries: {bad:?}");
+    }
+}
+
 #[cfg(test)]
 mod forward_state_tests {
     /// spec 040 FR28: a forward's declaration comes from its line's comment, and its base
