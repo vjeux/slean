@@ -629,6 +629,14 @@ pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
                         let (id, l, r) = (solver_id.clone(), lhs.clone(), rhs.clone());
                         solvers_new_eq(g, &id, l, r)?;
                     }
+                    ToProcessElementView::SolverDiseq {
+                        solver_id,
+                        lhs,
+                        rhs,
+                    } => {
+                        let (id, l, r) = (solver_id.clone(), lhs.clone(), rhs.clone());
+                        solvers_new_diseq(g, &id, l, r)?;
+                    }
                     _ => return Ok(()),
                 }
             }
