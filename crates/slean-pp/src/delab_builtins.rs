@@ -3052,19 +3052,65 @@ fn unresolve_name_global_avoiding_locals_q(
 ) -> Result<lean_types::Option<Name>, Exception> {
     use lean_types::lean::core_m::ColdApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
-    let objs = {
+    let (env, lctx, opts, ns, open_decls) = {
         let cold = m.inner().inner().ctx().to_cold();
-        [
-            crate::delab_basic::env(m).into_obj(),
-            m.inner().ctx().lctx().clone().into_obj(),
-            cold.options().clone().into_obj(),
-            cold.curr_namespace().clone().into_obj(),
-            cold.open_decls().clone().into_obj(),
-        ]
+        (
+            crate::delab_basic::env(m),
+            m.inner().ctx().lctx().clone(),
+            cold.options().clone(),
+            cold.curr_namespace().clone(),
+            cold.open_decls().clone(),
+        )
     };
+    let objs = [
+        env.clone().into_obj(),
+        lctx.clone().into_obj(),
+        opts.clone().into_obj(),
+        ns.clone().into_obj(),
+        open_decls.clone().into_obj(),
+    ];
     crate::delab_memo::unresolve(objs, &n.clone(), full_names, || {
-        unresolve_name_global_avoiding_locals_q_uncached(m, n, full_names)
+        match crate::unresolve::unresolve_avoiding_locals(
+            &env,
+            &opts,
+            &ns,
+            &open_decls,
+            &lctx,
+            &n,
+            full_names,
+        ) {
+            Some(answer) => {
+                if unresolve_check() {
+                    let expected =
+                        unresolve_name_global_avoiding_locals_q_uncached(m, n.clone(), full_names)?;
+                    let show = |a: &lean_types::Option<Name>| {
+                        a.get().map(|a| {
+                            lean_calls::init::data::to_string::name::to_string(a.clone(), true)
+                                .as_str()
+                                .to_owned()
+                        })
+                    };
+                    let name = lean_calls::init::data::to_string::name::to_string(n.clone(), true);
+                    assert!(
+                        show(&answer) == show(&expected),
+                        "SLEAN_PP_UNRESOLVE_CHECK: {} (fullNames {full_names}): {:?} vs {:?}",
+                        name.as_str(),
+                        show(&answer),
+                        show(&expected),
+                    );
+                }
+                Ok(answer)
+            }
+            None => unresolve_name_global_avoiding_locals_q_uncached(m, n, full_names),
+        }
     })
+}
+
+/// `SLEAN_PP_UNRESOLVE_CHECK` set: each answer of [`crate::unresolve`] is checked against the one
+/// `MetaM` computes (a panic on a difference).
+fn unresolve_check() -> bool {
+    static CHECK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *CHECK.get_or_init(|| std::env::var_os("SLEAN_PP_UNRESOLVE_CHECK").is_some())
 }
 
 fn unresolve_name_global_avoiding_locals_q_uncached(
