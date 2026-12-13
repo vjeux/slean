@@ -5,4 +5,8 @@
 >=4.37 _private.Lean.Linter.CoreInternal.0.Lean.Linter.initFn._@.Lean.Linter.CoreInternal.1031680685._hygCtx._hyg.2 = pending
 >=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.areTypesReduciblyDefEq = pending
 >=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
 # ---- end of port-drift 4.37 ----

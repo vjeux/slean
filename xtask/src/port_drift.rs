@@ -99,12 +99,19 @@ impl Toolchain {
     }
 
     /// The declaration `name` stands for: itself when it has a range, else the nearest prefix
-    /// that has one (`f._lam_0`, `f._redArg`, `f.match_1`, `f._at_.g.spec_1` → `f`).
-    fn locate<'a>(&self, name: &'a str) -> Option<&'a str> {
-        let mut n = name;
+    /// that has one (`f._lam_0`, `f._redArg`, `f.match_1`, `f._at_.g.spec_1` → `f`). A hygienic
+    /// name keeps its macro scope at the end (`initFn._lam_0._@.M.123._hygCtx._hyg.2` →
+    /// `initFn._@.M.123._hygCtx._hyg.2`): the prefixes are taken before it.
+    fn locate(&self, name: &str) -> Option<String> {
+        let (base, scope) = name.find("._@.").map_or((name, ""), |i| name.split_at(i));
+        let mut n = base;
         loop {
-            if self.decls.contains_key(n) {
-                return Some(n);
+            let candidate = format!("{n}{scope}");
+            if self.decls.contains_key(&candidate) {
+                return Some(candidate);
+            }
+            if !scope.is_empty() && self.decls.contains_key(n) {
+                return Some(n.to_owned());
             }
             n = &n[..n.rfind('.')?];
         }
@@ -262,7 +269,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             ..Counts::default()
         };
         // The located declarations of the crate's entries, each with the entries it stands for.
-        let mut roots: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        let mut roots: BTreeMap<String, Vec<&str>> = BTreeMap::new();
         for d in decls {
             match b.locate(d) {
                 Some(r) => roots.entry(r).or_default().push(d),
@@ -271,17 +278,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         c.decls = roots.len();
         for (r, entries) in &roots {
-            let (module, ((bl0, _), (bl1, _))) = &b.decls[*r];
+            let r = r.as_str();
+            let (module, ((bl0, _), (bl1, _))) = &b.decls[r];
             let Some(btext) = b.text(r, &mut bfiles) else {
                 c.unlocated += 1;
                 continue;
             };
-            let Some(ttext) = t.decls.get(*r).and_then(|_| t.text(r, &mut tfiles)) else {
+            let Some(ttext) = t.decls.get(r).and_then(|_| t.text(r, &mut tfiles)) else {
                 // A renamed initFn (a new hygiene hash): abi-gen maps its ports onto the target's
                 // initFn of the same global, so compare with that one's source.
                 let renamed = b
                     .init_global
-                    .get(*r)
+                    .get(r)
                     .and_then(|g| t.init_fn.get(g))
                     .or_else(|| {
                         // An `IO Unit` initFn: by its module and position.
@@ -331,7 +339,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                         .filter(|e| !unexported.contains(**e))
                         .map(|e| e.to_string()),
                 );
-                let (tmodule, ((tl0, _), (tl1, _))) = &t.decls[*r];
+                let (tmodule, ((tl0, _), (tl1, _))) = &t.decls[r];
                 details.push_str(&format!(
                     "- {krate}: `{r}` ({module}:{bl0}-{bl1} → {tmodule}:{tl0}-{tl1}), {} entries\n",
                     entries.len()
