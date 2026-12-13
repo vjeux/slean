@@ -100,7 +100,7 @@ fn panic_at<T>(m: &mut MetaM<'_>, decl: &str, line: usize, col: usize, msg: &str
 
 /// `e.containsFVar fvarId`.
 fn contains_fvar(e: &Expr, fvar: &FVarId) -> bool {
-    lean_calls::lean::expr::contains_f_var(e, fvar)
+    slean_data::vocab::expr2::contains_fvar(e, fvar)
 }
 
 /// `e.isFVarOf fvarId`.
@@ -220,7 +220,7 @@ fn with_erased_fvars<R>(
 ) -> MetaResult<R> {
     use lean_types::lean::metavar_context::LocalInstanceApi;
     let lctx = fvar_ids.iter().fold(m.lctx().clone(), |lctx, f| {
-        lean_calls::lean::local_context::erase(lctx, f)
+        slean_data::vocab::local_context::erase(lctx, f)
     });
     let insts: Vec<_> = m
         .local_instances()
@@ -530,7 +530,7 @@ fn fold_and_collect_core(
                 }
                 // Overridden later by a type that is itself a match and the inferred alt types.
                 let dummy_goal = TRUE_CONST.get().clone();
-                lean_calls::lean::core_m::mk_arrow(m.inner_mut(), abst, dummy_goal)
+                slean_env::core_m_ops::mk_arrow(m.inner_mut(), abst, dummy_goal)
                     .map(Value::into_obj)
             });
             let r = shared_is_rec_call(is_rec_call);
@@ -640,8 +640,12 @@ fn fold_and_collect_core(
                     let val = slean_meta::imports::expr_instantiate_level_params(&val, &lps, us);
                     let mut rev = args.clone();
                     rev.reverse();
-                    let e2 =
-                        lean_calls::lean::expr::beta_rev(val, &LArray::from_vec(rev), false, false);
+                    let e2 = slean_data::vocab::expr2::beta_rev(
+                        val,
+                        &LArray::from_vec(rev),
+                        false,
+                        false,
+                    );
                     return fold_and_collect(m, ihs, old_ih, new_ih, is_rec_call, &e2);
                 }
             }
@@ -1065,7 +1069,7 @@ pub fn rw_let_with(m: &mut MetaM<'_>, h: &Expr, e: &Expr) -> MetaResult<SimpResu
         let v = lean_calls::lean::expr::let_value_bang(e);
         m!(
             "rwLetWith failed:",
-            lean_calls::lean::message::inline_expr(e.clone(), Nat::small(30)),
+            slean_data::vocab::message_inline::inline_expr(e.clone(), Nat::small(30)),
             "not a let expression or `",
             h,
             "` is not definitionally equal to `",
@@ -1250,7 +1254,7 @@ fn build_induction_body_core(
                 })
             },
         )?;
-        let not_c = lean_calls::lean::expr::mk_not(c2.clone());
+        let not_c = slean_data::vocab::expr3::mk_not(c2.clone());
         let f2 = m.with_local_decl(N_H.get().clone(), BinderInfo::Default, not_c, |m, h| {
             m2_branch(m, st, |m, st| {
                 let f2 = with_rewritten_motive_arg(
@@ -1295,7 +1299,7 @@ fn build_induction_body_core(
                 })
             },
         )?;
-        let not_c = lean_calls::lean::expr::mk_not(c2.clone());
+        let not_c = slean_data::vocab::expr3::mk_not(c2.clone());
         let f2 = m.with_local_decl(N_H.get().clone(), BinderInfo::Default, not_c, |m, h| {
             m2_branch(m, st, |m, st| {
                 let f =
@@ -1389,8 +1393,7 @@ fn build_induction_body_core(
                 .is_some_and(|r| is_fvar_of(r, old_ih))
         {
             let e_type = lm::basic::get_type(m, new_ih.clone())?;
-            let motive_body =
-                lean_calls::lean::core_m::mk_arrow(m.inner_mut(), e_type, goal.clone())?;
+            let motive_body = slean_env::core_m_ops::mk_arrow(m.inner_mut(), e_type, goal.clone())?;
             let (mask, abs_motive_body) = mk_lambda_fvars_masked(m, &discrs, &motive_body)?;
             let (te, tc, r) = (to_erase.to_vec(), to_clear.to_vec(), is_rec_call.clone());
             let ds = discrs.clone();
@@ -1511,10 +1514,7 @@ fn build_induction_body_core(
             with_rewritten_motive_arg(m, st, goal, &|_, g| Ok(rw_m_data(g)), |m, st, goal2| {
                 recurse(m, st, &goal2, &inner)
             })?;
-        return Ok(lean_calls::lean::expr::update_m_data_bang_impl(
-            e.clone(),
-            b,
-        ));
+        return Ok(slean_data::vocab::expr_odb::more_entries::update_mdata_bang_impl(e.clone(), b));
     }
 
     if let ExprView::LetE {
@@ -1666,7 +1666,7 @@ fn env_find(m: &MetaM<'_>, n: &Name) -> Option<ConstantInfo> {
 }
 
 fn of_const_name(n: &Name) -> MessageData {
-    lean_calls::lean::message::of_const_name(n.clone(), false)
+    slean_data::vocab::message_format::of_const_name_port(n.clone(), false)
 }
 
 /// `getConstInfoDefn n`.
@@ -1752,8 +1752,7 @@ fn add_thm_decl(
     use lean_types::lean::declaration::{ConstantVal, TheoremVal};
     let cv = ConstantVal::mk(name.clone(), level_params, ty);
     let tv = TheoremVal::mk(cv, value, List::cons(name.clone(), List::nil()));
-    lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), Declaration::thm_decl(tv), false)
-        .map(|_| ())
+    slean_env::add_decl::add_decl(m.inner_mut(), Declaration::thm_decl(tv), false).map(|_| ())
 }
 
 /// The level parameters of `funUs` that `eTyp` mentions, in order, and their mask.
@@ -1763,7 +1762,7 @@ fn used_level_params(fun_us: &List<Name>, e_typ: &Expr) -> (Vec<bool>, List<Name
         .get()
         .default()
         .clone();
-    let s = lean_calls::lean::util::collect_level_params::collect_level_params(s0, e_typ.clone());
+    let s = slean_data::util::collect_level_params::collect_level_params(s0, e_typ.clone());
     let params: Vec<Name> = s.params().iter().cloned().collect();
     let fun_us: Vec<Name> = fun_us.iter().cloned().collect();
     let mask: Vec<bool> = fun_us
@@ -2303,12 +2302,10 @@ pub fn clean_packed_args(
                 let xs = &args[..num_fixed];
                 let packed_arg = args[num_fixed].clone();
                 let extra_args = &args[num_fixed + 1..];
-                let Some(r) = lean_calls::lean::meta::args_packer::args_packer_unpack(
-                    &packer,
-                    packed_arg.clone(),
-                )
-                .get()
-                .cloned() else {
+                let Some(r) = slean_meta::args_packer::exports::unpack(&packer, packed_arg.clone())
+                    .get()
+                    .cloned()
+                else {
                     return throw(m, m!("Unexpected packedArg:", indent_expr(&packed_arg)));
                 };
                 let fun_idx = slean_tactic::calls::nat_to_usize(r.fst());
@@ -2446,11 +2443,8 @@ fn unpack_mutual_induction_do_realize(
                 forall_telescope(m, ty, |m, xs, _concl| {
                     let alts = &xs[..xs.len().saturating_sub(1)];
                     let value = alts.iter().fold(value, |a, x| Expr::app(a, x.clone()));
-                    let value = lean_calls::lean::meta::args_packer::args_packer_curry(
-                        m,
-                        ei2.args_packer(),
-                        value,
-                    )?;
+                    let value =
+                        slean_meta::args_packer::exports::curry(m, ei2.args_packer(), value)?;
                     let value = mk_lambda_fvars(m, alts, value)?;
                     let value = mk_lambda_fvars(m, &motives, value)?;
                     let value = mk_lambda_fvars(m, &params, value)?;
@@ -2467,11 +2461,10 @@ fn unpack_mutual_induction_do_realize(
             )
         })?;
         let ty = m.infer_type(value.clone())?;
-        let ty = lean_calls::lean::meta::injective::elim_opt_param(m.inner_mut(), ty)?;
+        let ty = slean_meta::injective::exports::elim_opt_param(m.inner_mut(), ty)?;
         let ty = slean_tactic::calls::let_to_have(m, ty)?;
         add_thm_decl(m, induct_name, us.clone(), ty, value)?;
-        if lean_calls::lean::meta::args_packer::num_funcs(eqn_info.args_packer()).to_small()
-            == Some(1)
+        if slean_meta::args_packer::exports::num_funcs(eqn_info.args_packer()).to_small() == Some(1)
         {
             let first = eqn_info
                 .decl_names()
@@ -2600,7 +2593,7 @@ fn fixed_param_perm_forall_telescope<R: 'static>(
         *c2.borrow_mut() = Some(r);
         Ok(Obj::boxed(0))
     });
-    let _: Obj = lean_calls::lean::elab::pre_definition::fixed_params::forall_telescope_impl(
+    let _: Obj = slean_elab::pre_definition::fixed_params::perm_forall_telescope_impl(
         m,
         perm.clone(),
         ty.clone(),
@@ -2707,13 +2700,13 @@ fn derive_induction_structural_body(
     let info0 = &infos[0];
     let info0_name = info0.to_constant_val().name().clone();
     // The body of an arbitrary of the functions (they are the same up to the final projections).
-    let body = lean_calls::lean::elab::pre_definition::fixed_params::instantiate_lambda(
+    let body = slean_elab::pre_definition::fixed_params::perm_instantiate_lambda(
         m,
         perm(0),
         info0.value().clone(),
         larray(xs),
     )?;
-    let body = lean_calls::lean::expr::eta(body);
+    let body = slean_data::vocab::expr3::eta(body);
     lambda_telescope(m, body, |m, ys, body| {
         // The body is (brecOn …).2.2.1 extra1 extra2 etc; the projection is ignored here.
         let f2 = body.get_app_fn().clone();
@@ -2767,7 +2760,7 @@ fn derive_induction_structural_body(
         // has a similar structure).
         let rec_info = get_const_info_rec(
             m,
-            &lean_calls::lean::declaration::mk_rec_name(ind_name.clone()),
+            &slean_data::vocab::declaration::mk_rec_name(ind_name.clone()),
         )?;
         let np = slean_tactic::calls::nat_to_usize(rec_info.num_params());
         let nm = slean_tactic::calls::nat_to_usize(rec_info.num_motives());
@@ -2819,7 +2812,7 @@ fn derive_induction_structural_body(
             }
         };
         let group = IndGroupInst::mk(
-            lean_calls::lean::elab::pre_definition::structural::ind_group_info::of_inductive_val(
+            slean_elab::pre_definition::structural::ind_group_info::of_inductive_val(
                 ind_info.clone(),
             ),
             ind_levels.clone(),
@@ -2861,7 +2854,7 @@ fn derive_induction_structural_body(
             let Some(eqn_info): Option<StructuralEqnInfo> = found else {
                 return throw(m, m!("`", &info_name, "` missing eqnInfo"));
             };
-            let value = lean_calls::lean::elab::pre_definition::fixed_params::instantiate_lambda(
+            let value = slean_elab::pre_definition::fixed_params::perm_instantiate_lambda(
                 m,
                 perm(fun_idx),
                 info.value().clone(),
@@ -2882,21 +2875,20 @@ fn derive_induction_structural_body(
                     eqn_info.rec_arg_pos().clone(),
                 )
             })?;
-            let r =
-                lean_calls::lean::elab::pre_definition::structural::find_rec_arg::args_in_group(
-                    m,
-                    group.clone(),
-                    larray(xs),
-                    value,
-                    &LArray::from_vec(vec![rec_arg_info2]),
-                )?;
+            let r = slean_elab::pre_definition::structural::find_rec_arg::args_in_group(
+                m,
+                group.clone(),
+                larray(xs),
+                value,
+                &LArray::from_vec(vec![rec_arg_info2]),
+            )?;
             if r.len() != 1 {
                 return throw(m, m!("Structural.argsInGroup did not return a recArgInfo"));
             }
             rec_arg_infos.push(r.get(0).cloned().expect("one recArgInfo"));
         }
         let num_type_formers = slean_tactic::calls::nat_to_usize(
-            &lean_calls::lean::declaration::num_type_formers(&ind_info),
+            &slean_data::vocab::declaration::num_type_formers(&ind_info),
         );
         let positions = positions_group_and_sort(
             m,
@@ -2904,7 +2896,7 @@ fn derive_induction_structural_body(
             &(0..num_type_formers).collect::<Vec<_>>(),
         );
         // The types of the motive arguments (brecOn argument order).
-        let brec0 = lean_calls::lean::elab::pre_definition::structural::ind_group_info::brec_on(
+        let brec0 = slean_elab::pre_definition::structural::ind_group_info::ind_group_inst_brec_on(
             &group,
             Level::zero(),
             &Nat::small(0),
@@ -2933,13 +2925,12 @@ fn derive_induction_structural_body(
             // The types of the induction motives (natural argument order) of each function.
             let mut motive_types = Vec::new();
             for (fun_idx, info) in infos.iter().enumerate() {
-                let fun_type =
-                    lean_calls::lean::elab::pre_definition::fixed_params::instantiate_forall(
-                        m,
-                        perm(fun_idx),
-                        info.to_constant_val().r#type().clone(),
-                        larray(xs),
-                    )?;
+                let fun_type = slean_elab::pre_definition::fixed_params::perm_instantiate_forall(
+                    m,
+                    perm(fun_idx),
+                    info.to_constant_val().r#type().clone(),
+                    larray(xs),
+                )?;
                 let n = perm(fun_idx).len().saturating_sub(xs.len());
                 let mt = forall_bounded_telescope(m, fun_type, Some(n), |m, ys, r_type| {
                     let sort0 = Expr::sort(Level::zero());
@@ -3026,7 +3017,7 @@ fn derive_induction_structural_body(
                         } else {
                             ys.to_vec()
                         };
-                        let r = lean_calls::lean::elab::pre_definition::structural::rec_arg_info::pick_indices_major(
+                        let r = slean_sym::elab::pre_definition::structural::rec_arg_info::entry_pick_indices_major(
                             rec_arg_info.clone(),
                             larray(&ys),
                         );
@@ -3183,21 +3174,21 @@ fn derive_induction_structural_body(
                         infos.iter().zip(rec_arg_infos.iter()).enumerate()
                     {
                         // The `ys` from the type (the user's variable names), the value's arity.
-                        let v = lean_calls::lean::elab::pre_definition::fixed_params::instantiate_lambda(
+                        let v = slean_elab::pre_definition::fixed_params::perm_instantiate_lambda(
                             m,
                             perm(idx),
                             info.value().clone(),
                             larray(xs),
                         )?;
                         let arity = lambda_telescope(m, v, |_, ys, _| Ok(ys.len()))?;
-                        let t = lean_calls::lean::elab::pre_definition::fixed_params::instantiate_forall(
+                        let t = slean_elab::pre_definition::fixed_params::perm_instantiate_forall(
                             m,
                             perm(idx),
                             info.to_constant_val().r#type().clone(),
                             larray(xs),
                         )?;
                         let e = forall_bounded_telescope(m, t, Some(arity), |m, ys, _| {
-                            let r = lean_calls::lean::elab::pre_definition::structural::rec_arg_info::pick_indices_major(
+                            let r = slean_sym::elab::pre_definition::structural::rec_arg_info::entry_pick_indices_major(
                                 rec_arg_info.clone(),
                                 larray(ys),
                             );
@@ -3226,7 +3217,7 @@ fn derive_induction_structural_body(
                                     "invalid positions",
                                 );
                             };
-                            let e = lean_calls::lean::elab::pre_definition::structural::ind_group_info::brec_on(
+                            let e = slean_elab::pre_definition::structural::ind_group_info::ind_group_inst_brec_on(
                                 &group,
                                 Level::zero(),
                                 &Nat::small(ind_idx),
@@ -3307,8 +3298,7 @@ pub fn refined_arguments(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Vec<bool>> {
         Ok(mask)
     })?;
     let mut mask = mask;
-    let rev_deps =
-        lean_calls::lean::elab::pre_definition::fixed_params::get_param_rev_deps(m, e.clone())?;
+    let rev_deps = slean_elab::pre_definition::fixed_params::get_param_rev_deps(m, e.clone())?;
     if rev_deps.len() != mask.len() {
         let _: MetaResult<()> = panic_at(
             m,
@@ -3468,7 +3458,7 @@ fn derive_cases_do_realize(
                         "Type of `",
                         &unfold_eqn_name,
                         "` not an equality:",
-                        lean_calls::lean::message::inline_expr_trailing(
+                        slean_data::vocab::message_inline::inline_expr_trailing(
                             body.clone(),
                             Nat::small(30)
                         )
@@ -3655,7 +3645,7 @@ pub fn derive_induction(m: &mut MetaM<'_>, unfolding: bool, name: &Name) -> Meta
                         Rc::new(move |m| unpack_mutual_induction(m, unfolding, &ei)),
                         // The FunIndInfo of the first induction principle, set in its realization.
                         Rc::new(move |m| {
-                            if lean_calls::lean::meta::args_packer::num_funcs(ei2.args_packer())
+                            if slean_meta::args_packer::exports::num_funcs(ei2.args_packer())
                                 .to_small()
                                 == Some(1)
                             {
@@ -3748,7 +3738,7 @@ pub fn is_fun_induct_name(
     };
     match s.as_str() {
         "induct" | "induct_unfolding" => {
-            if !lean_calls::lean::environment::is_safe_definition(env.clone(), p.clone()) {
+            if !slean_env::environment::is_safe_definition(env.clone(), p.clone()) {
                 return false;
             }
             if wf().is_some() {
@@ -3757,7 +3747,7 @@ pub fn is_fun_induct_name(
             structural().is_some()
         }
         "mutual_induct" | "mutual_induct_unfolding" => {
-            if !lean_calls::lean::environment::is_safe_definition(env.clone(), p.clone()) {
+            if !slean_env::environment::is_safe_definition(env.clone(), p.clone()) {
                 return false;
             }
             if let Some(eqn_info) = wf() {
@@ -3792,7 +3782,7 @@ pub fn is_fun_cases_name(
     };
     match s.as_str() {
         "fun_cases" | "fun_cases_unfolding" => {
-            lean_calls::lean::environment::is_safe_definition(env.clone(), p.clone())
+            slean_env::environment::is_safe_definition(env.clone(), p.clone())
         }
         _ => false,
     }

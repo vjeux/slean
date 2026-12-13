@@ -145,7 +145,7 @@ pub fn try_unfold(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         return Ok(rfl());
     };
     let result = simproc_try_catch(d, e, |d, e| {
-        lean_calls::lean::meta::sym::simp::rewrite::theorem_rewrite(
+        slean_sym::simp::rewrite::entry_theorem_rewrite(
             d,
             thm.clone(),
             e.clone(),
@@ -281,7 +281,7 @@ pub fn fold_lit(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     let LiteralView::NatVal { val } = a0.view() else {
         return Ok(rfl());
     };
-    let new = share(sym(d), lean_calls::lean::expr::mk_nat_lit(val.clone()))?;
+    let new = share(sym(d), slean_data::vocab::expr::mk_nat_lit(val.clone()))?;
     trace(d, TRACE_REDUCE.get(), || m!("foldLit: ", e, " ==> ", &new))?;
     let h = slean_sym::infer_type::mk_eq_refl(sym(d), e.clone())?;
     Ok(SResult::step(new, h, false, false))
@@ -293,7 +293,7 @@ pub fn zeta_reduce(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         return Ok(rfl());
     };
     let new =
-        lean_calls::lean::meta::whnf::expand_let(body, LArray::from_vec(vec![value.clone()]), true);
+        slean_meta::whnf::exports::expand_let(body, LArray::from_vec(vec![value.clone()]), true);
     let new = share(sym(d), new)?;
     trace(d, TRACE_REDUCE.get(), || step_msg("zeta:", e, &new))?;
     let h = slean_sym::infer_type::mk_eq_refl(sym(d), new.clone())?;
@@ -512,10 +512,8 @@ pub fn handle_proj(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                             if !slean_sym::sym_m::is_def_eq_i(sym(d), strct.clone(), e2.clone())? {
                                 return Ok(SResult::rfl(true, cd));
                             }
-                            let hcongr = lean_calls::lean::meta::congr_theorems::mk_h_congr(
-                                meta(d),
-                                congr_fun,
-                            )?;
+                            let hcongr =
+                                slean_meta::congr_theorems::exports::mk_hcongr(meta(d), congr_fun)?;
                             use lean_types::lean::meta::congr_theorems::CongrTheoremApi;
                             let new_proof = Expr::app(
                                 Expr::app(
@@ -614,7 +612,7 @@ pub fn handle_const(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         lvls,
         false,
     )?;
-    let f_body = lean_calls::lean::meta::sym::sym_m::unfold_reducible(meta(d), f_body)?;
+    let f_body = slean_sym::sym_m::entry_unfold_reducible(meta(d), f_body)?;
     let e_new = share(sym(d), f_body)?;
     trace(d, TRACE_UNFOLD.get(), || {
         m!(
@@ -777,7 +775,7 @@ pub fn cbv_entry(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<SResult> {
             let simprocs = get_cbv_simprocs(m.inner_mut())?;
             let config = simp_config(max_steps(m));
             let methods = mk_cbv_methods(&simprocs);
-            let e = lean_calls::lean::meta::sym::sym_m::unfold_reducible(m, e.clone())?;
+            let e = slean_sym::sym_m::entry_unfold_reducible(m, e.clone())?;
             sym_m_run(m, move |s| {
                 without_share_common_checks(s, |s| {
                     let e = slean_sym::sym_m::share_common(s, e.clone())?;
@@ -836,7 +834,7 @@ pub fn cbv_goal_core(s: &mut SymM<'_>, mvar_id: &MVarId) -> Res<Option<MVarId>> 
             )?;
             if let ResultView::Step { e_prime, proof, .. } = result.view() {
                 let (t2, proof) = (e_prime.clone(), proof.clone());
-                if lean_calls::lean::expr::is_true(t2.clone()) {
+                if slean_data::vocab::expr2::is_true(t2.clone()) {
                     let pf = slean_meta::app_builder::mk_of_eq_true(s.inner_mut(), proof)?;
                     slean_tactic::calls::assign(s.inner_mut(), &mvar_id_new, pf);
                     return Ok(None);
@@ -902,7 +900,7 @@ pub fn cbv_hyp(
                 ))
             },
             |m| {
-                let ty = lean_calls::lean::meta::sym::sym_m::unfold_reducible(m, ty.clone())?;
+                let ty = slean_sym::sym_m::entry_unfold_reducible(m, ty.clone())?;
                 sym_m_run(m, move |s| {
                     without_share_common_checks(s, |s| {
                         let ty = slean_sym::sym_m::share_common(s, ty.clone())?;
@@ -917,7 +915,7 @@ pub fn cbv_hyp(
             ResultView::Rfl { .. } => Ok(Some(mvar_id.clone())),
             ResultView::Step { e_prime, proof, .. } => {
                 let (t2, proof) = (e_prime.clone(), proof.clone());
-                if lean_calls::lean::expr::is_false(t2.clone()) {
+                if slean_data::vocab::expr2::is_false(t2.clone()) {
                     let goal_ty = slean_tactic::meta::tactic::util::get_type(m, mvar_id)?;
                     let h = slean_meta::app_builder::mk_eq_mp(
                         m,

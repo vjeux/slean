@@ -35,7 +35,7 @@ pub fn elab_cbv_simproc_pattern(m: &mut MetaM<'_>, stx: &Syntax) -> Res<Expr> {
     let stx = stx.clone();
     let go = Closure::from_monadic_fn_local::<TermFamily>(0, move |t, _| {
         (|| -> Res<Expr> {
-            let pattern = lean_calls::lean::elab::term::term_elab_m::elab_term(
+            let pattern = slean_elab::term::term_elab_m::elab_term(
                 t,
                 stx.clone(),
                 lean_types::Option::none(),
@@ -43,8 +43,11 @@ pub fn elab_cbv_simproc_pattern(m: &mut MetaM<'_>, stx: &Syntax) -> Res<Expr> {
                 true,
             )?;
             // `postpone := .yes`
-            let _ =
-                lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(t, 0, false)?;
+            let _ = slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
+                t,
+                lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(0),
+                false,
+            )?;
             Ok(pattern)
         })()
         .map(Value::into_obj)
@@ -71,7 +74,7 @@ pub fn mk_simproc_pattern_from_expr(
     e: Expr,
 ) -> Res<lean_types::lean::meta::sym::pattern::Pattern> {
     use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
-    let result = lean_calls::lean::meta::abstract_m_vars::abstract_m_vars(m, e, true)?;
+    let result = slean_meta::abstract_mvars::exports::abstract_mvars(m, e, true)?;
     let forall_expr = slean_meta::imports::lambda_telescope_imp(
         m,
         result.expr().clone(),
@@ -82,21 +85,21 @@ pub fn mk_simproc_pattern_from_expr(
         None,
         false,
         |m, args, body| {
-            lean_calls::lean::meta::basic::mk_forall_f_vars(
+            slean_meta::binding::exports::mk_forall_fvars(
                 m,
                 &LArray::from_vec(args.to_vec()),
                 body,
                 false,
                 true,
                 true,
-                1, // `.implicit`
+                lean_types::lean::expr::BinderInfo::from_repr(1), // `.implicit`
             )
         },
     )?;
-    let term = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let term = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m,
         lean_types::Option::some(forall_expr),
-        0, // `.natural`
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0), // `.natural`
         Name::anonymous(),
     )?;
     let level_params = lean_types::List::from_vec(result.param_names().iter().cloned().collect());
@@ -110,7 +113,7 @@ pub fn elab_cbv_simproc_keys(
 ) -> Res<LArray<lean_types::lean::meta::discr_tree::types::Key>> {
     let pattern = elab_cbv_simproc_pattern(m, stx)?;
     let sym_pattern = mk_simproc_pattern_from_expr(m, pattern)?;
-    Ok(lean_calls::lean::meta::sym::simp::discr_tree::mk_discr_tree_keys(sym_pattern))
+    Ok(slean_sym::simp::discr_tree::mk_discr_tree_keys(sym_pattern))
 }
 
 /// `checkCbvSimprocType declName`: `declName` must have type `Sym.Simp.Simproc`.
@@ -128,7 +131,7 @@ pub fn check_cbv_simproc_type(c: &mut CoreM<'_>, decl_name: &Name) -> Res<()> {
     }
     let msg = slean_core::m!(
         "Unexpected type for cbv simproc pattern: Expected `",
-        lean_calls::lean::message::of_const_name(N_SIMPROC.get().clone(), false),
+        slean_data::vocab::message_format::of_const_name_port(N_SIMPROC.get().clone(), false),
         "`, but `",
         slean_core::rt::message::of_name(decl_name),
         "` has type",
@@ -146,11 +149,10 @@ pub fn command_elab_cbv_simproc_pattern(m: &mut CommandM<'_>, stx: &Syntax) -> R
     let decl_name = slean_tactic::syntax::arg(stx, 3).clone();
     let x = Closure::from_monadic_fn_local::<TermFamily>(0, move |t, _| {
         (|| -> Res<()> {
-            let decl_name =
-                lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
-                    t.inner_mut().inner_mut(),
-                    decl_name.clone(),
-                )?;
+            let decl_name = slean_meta::reserved_name_action::realize_global_const_no_overload(
+                t.inner_mut().inner_mut(),
+                decl_name.clone(),
+            )?;
             check_cbv_simproc_type(t.inner_mut().inner_mut(), &decl_name)?;
             let keys = elab_cbv_simproc_keys(t.inner_mut(), &pattern)?;
             crate::meta::tactic::cbv::cbv_simproc::register_cbv_simproc(
@@ -162,7 +164,7 @@ pub fn command_elab_cbv_simproc_pattern(m: &mut CommandM<'_>, stx: &Syntax) -> R
         .map(|()| Obj::boxed(0))
         .map_err(Value::into_obj)
     });
-    let _: Obj = lean_calls::lean::elab::command::lift_term_elab_m(m, x.into_obj())?;
+    let _: Obj = slean_elab::command::lift_term_elab_m(m, x.into_obj())?;
     Ok(())
 }
 
@@ -205,11 +207,10 @@ pub fn command_elab_cbv_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: &Synt
     let decl_name = slean_tactic::syntax::arg(stx, 3).clone();
     let x = Closure::from_monadic_fn_local::<TermFamily>(0, move |t, _| {
         (|| -> Res<()> {
-            let decl_name =
-                lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
-                    t.inner_mut().inner_mut(),
-                    decl_name.clone(),
-                )?;
+            let decl_name = slean_meta::reserved_name_action::realize_global_const_no_overload(
+                t.inner_mut().inner_mut(),
+                decl_name.clone(),
+            )?;
             check_cbv_simproc_type(t.inner_mut().inner_mut(), &decl_name)?;
             let keys = elab_cbv_simproc_keys(t.inner_mut(), &pattern)?;
             let val = Expr::app(
@@ -226,7 +227,7 @@ pub fn command_elab_cbv_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: &Synt
                 Expr::r#const(decl_name.clone(), lean_types::List::nil()),
             );
             let core = t.inner_mut().inner_mut();
-            let init_decl_name = lean_calls::lean::core_m::mk_fresh_user_name(
+            let init_decl_name = slean_env::core_m_ops::mk_fresh_user_name(
                 core,
                 Name::str(decl_name, lean_obj::LString::new("declare")),
             )?;
@@ -236,7 +237,7 @@ pub fn command_elab_cbv_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: &Synt
         .map(|()| Obj::boxed(0))
         .map_err(Value::into_obj)
     });
-    let _: Obj = lean_calls::lean::elab::command::lift_term_elab_m(m, x.into_obj())?;
+    let _: Obj = slean_elab::command::lift_term_elab_m(m, x.into_obj())?;
     Ok(())
 }
 

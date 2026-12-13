@@ -20,7 +20,7 @@ type R<T> = Result<T, Exception>;
 type IoResult = Result<Obj, lean_types::init::system::io_error::Error>;
 
 fn s(t: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(t))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 fn cat(parts: Vec<MessageData>) -> MessageData {
@@ -35,11 +35,11 @@ fn name(parts: &[&str]) -> Name {
 }
 
 fn of_name(n: &Name) -> MessageData {
-    lean_calls::lean::message::of_name(n.clone())
+    slean_data::vocab::message::message_of_name(n.clone())
 }
 
 fn of_const_name(n: &Name) -> MessageData {
-    lean_calls::lean::message::of_const_name(n.clone(), false)
+    slean_data::vocab::message_format::of_const_name_port(n.clone(), false)
 }
 
 fn env(c: &CoreM<'_>) -> LeanEnvironment {
@@ -312,7 +312,7 @@ fn tactic_alt_add(c: &mut CoreM<'_>, decl: Name, stx: Syntax, kind: AttributeKin
                 s("` is not a tactic (it is in the categor"),
                 s(suffix),
                 s(" "),
-                lean_calls::lean::message::and_list(List::from_vec(cat_names)),
+                slean_data::vocab::message::message_and_list(List::from_vec(cat_names)),
                 s(")"),
             ]),
         );
@@ -395,7 +395,7 @@ fn tactic_tag_add(c: &mut CoreM<'_>, decl: Name, stx: Syntax, kind: AttributeKin
             let all = doc::enumerate_entries::all_tags_in(env(c));
             let tick = |n: &Name| cat(vec![s("`"), of_name(n), s("`")]);
             let join = |ns: &[Name]| {
-                lean_calls::lean::message::join_sep(
+                slean_data::vocab::message::message_join_sep(
                     List::from_vec(ns.iter().map(tick).collect()),
                     s(", "),
                 )
@@ -511,7 +511,7 @@ fn tactic_name_add(c: &mut CoreM<'_>, decl: Name, stx: Syntax, kind: AttributeKi
                 s("The tactic `"),
                 of_const_name(&decl),
                 s("` already has the custom name `"),
-                lean_calls::lean::message::string_to_message_data(n),
+                slean_data::vocab::message_format::string_to_message_data_port(n),
                 s("`"),
             ]),
         );
@@ -621,7 +621,9 @@ fn tactic_docs_on_tactics(c: &mut CoreM<'_>, cat_name: &Name, decl_name: &Name) 
                 s("`"),
                 of_const_name(decl_name),
                 s("` is not a tactic, but it was assigned a tactic name `"),
-                lean_calls::lean::message::string_to_message_data(LString::from_obj(n)),
+                slean_data::vocab::message_format::string_to_message_data_port(LString::from_obj(
+                    n,
+                )),
                 s("`"),
             ]),
         );
@@ -642,5 +644,5 @@ pub fn init_fn_tactic_docs_on_tactics() -> Result<(), lean_types::init::system::
     });
     let hook =
         lean_types::lean::parser::extension::ParserAttributeHook::from_obj(post_add.into_obj());
-    lean_calls::lean::parser::extension::register_parser_attribute_hook(hook).map(|_| ())
+    slean_parser::safe::extension::alias_entries::register_parser_attribute_hook(hook).map(|_| ())
 }

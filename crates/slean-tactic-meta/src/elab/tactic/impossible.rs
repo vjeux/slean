@@ -33,7 +33,7 @@ pub fn mk_impossible_neg_type(
 ) -> Res<Prod<Expr, LArray<Name>>> {
     m.with_mvar_context(main_goal, |m| {
         use lean_types::lean::metavar_context::MetavarDeclApi as _;
-        let dummy = lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
+        let dummy = slean_tactic::meta::tactic::util::exports::mk_fresh_expr_synthetic_opaque_mvar(
             m,
             goal_type,
             Name::anonymous(),
@@ -41,15 +41,11 @@ pub fn mk_impossible_neg_type(
         let ExprView::Mvar { mvar_id } = dummy.view() else {
             unreachable!("mkFreshExprSyntheticOpaqueMVar: a metavariable")
         };
-        let reverted = lean_calls::lean::meta::tactic::revert::revert_all(m, mvar_id.clone())?;
-        let reverted_type = lean_calls::lean::meta::tactic::util::get_type(m, reverted)?;
+        let reverted = slean_tactic::meta::tactic::revert::exports::revert_all(m, mvar_id.clone())?;
+        let reverted_type = slean_tactic::meta::tactic::util::exports::get_type(m, reverted)?;
         let true_c = Expr::r#const(N_TRUE.get().clone(), List::nil());
-        let r = lean_calls::lean::meta::closure::mk_value_type_closure(
-            m,
-            reverted_type,
-            true_c,
-            false,
-        )?;
+        let r =
+            slean_meta::closure::exports::mk_value_type_closure(m, reverted_type, true_c, false)?;
         let r_type_levels = if levels {
             let mut ls = Vec::new();
             for _ in r.level_params().iter() {
@@ -59,30 +55,28 @@ pub fn mk_impossible_neg_type(
         } else {
             r.level_args().clone()
         };
-        let r_type =
-            lean_calls::lean::util::instantiate_level_params::instantiate_level_params_array(
-                r.r#type(),
-                r.level_params().clone(),
-                r_type_levels,
-            );
+        let r_type = slean_meta::level_params::exports::instantiate_level_params_array(
+            r.r#type(),
+            r.level_params().clone(),
+            r_type_levels,
+        );
         let n = r.expr_args().iter().count();
         let neg_type =
             m.forall_telescope_reducing_aux(r_type, Some(n), false, false, |m, ms, rev_body| {
-                let neg_body = if lean_calls::lean::meta::infer_type::is_prop(m, rev_body.clone())?
-                {
-                    lean_calls::lean::expr::mk_not(rev_body)
+                let neg_body = if slean_meta::infer_type::exports::is_prop(m, rev_body.clone())? {
+                    slean_data::vocab::expr3::mk_not(rev_body)
                 } else {
                     let false_c = Expr::r#const(N_FALSE.get().clone(), List::nil());
-                    lean_calls::lean::core_m::mk_arrow(m.inner_mut(), rev_body, false_c)?
+                    slean_env::core_m_ops::mk_arrow(m.inner_mut(), rev_body, false_c)?
                 };
-                lean_calls::lean::meta::basic::mk_forall_f_vars(
+                slean_meta::binding::exports::mk_forall_fvars(
                     m,
                     &LArray::from_vec(ms.to_vec()),
                     neg_body,
                     false,
                     true,
                     true,
-                    1,
+                    lean_types::lean::expr::BinderInfo::from_repr(1),
                 )
             })?;
         let mut names = Vec::new();
@@ -91,7 +85,7 @@ pub fn mk_impossible_neg_type(
                 names.push(N_X.get().clone());
                 continue;
             };
-            let decl = lean_calls::lean::meta::basic::m_var_id_get_decl(m, mvar_id.clone())?;
+            let decl = slean_meta::meta_basic::exports::mvar_id_get_decl(m, mvar_id.clone())?;
             let n = decl.user_name().clone();
             names.push(
                 if matches!(n.view(), lean_types::init::prelude::NameView::Anonymous) {
@@ -214,8 +208,7 @@ pub fn eval_impossible(
                     r.value.clone(),
                     List::cons(aux_name.clone(), List::nil()),
                 ));
-                lean_calls::lean::add_decl::lean_add_decl(meta(t).inner_mut(), decl, false)
-                    .map(drop)
+                slean_env::add_decl::add_decl(meta(t).inner_mut(), decl, false).map(drop)
             },
         )
     })();

@@ -107,12 +107,14 @@ pub fn ext_theorems_erase(
     use lean_types::lean::meta::tactic::ext::ExtTheorems;
     use slean_tactic::generic::Monad;
     let m = Monad(monad.clone());
-    if lean_calls::lean::meta::tactic::ext::contains(&d, decl_name.clone()) {
-        return m.pure(lean_calls::lean::meta::tactic::ext::erase_core(d, decl_name).into_obj());
+    if crate::meta::tactic::ext::exports::ext_theorems_contains(&d, decl_name.clone()) {
+        return m.pure(
+            crate::meta::tactic::ext::exports::ext_theorems_erase_core(d, decl_name).into_obj(),
+        );
     }
     let msg = slean_core::m!(
         "Cannot erase `[ext]` attribute from `",
-        lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+        slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
         "`: It does not have this attribute"
     );
     let thrown = lean_calls::lean::exception::throw_error::<Obj>(monad.clone(), error, msg);
@@ -120,8 +122,10 @@ pub fn ext_theorems_erase(
     m.bind_with(thrown, caps, |c, _| {
         let m = Monad(lean_types::init::prelude::Monad::from_obj(c[0].clone()));
         let d = ExtTheorems::from_obj(c[1].clone());
-        let erased =
-            lean_calls::lean::meta::tactic::ext::erase_core(d, Name::cast_ref(&c[2]).clone());
+        let erased = crate::meta::tactic::ext::exports::ext_theorems_erase_core(
+            d,
+            Name::cast_ref(&c[2]).clone(),
+        );
         m.pure(erased.into_obj())
     })
 }

@@ -24,7 +24,7 @@ pub fn init_fn_auto_try_trace_class()
         938150806,
         2,
     );
-    lean_calls::lean::util::trace::register_trace_class(
+    slean_data::util::trace::register_trace_class(
         lean_obj::Shared::new(slean_core::rt::names::name(&["autoTry"])).into_inner(),
         false,
         r,

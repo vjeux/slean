@@ -22,7 +22,7 @@ use lean_calls::lean::meta::tactic::cbv::theorems_lookup as orig;
 /// `Theorems.insertMany thms toInsert`.
 pub fn theorems_insert_many(thms: Theorems, to_insert: &[Theorem]) -> Theorems {
     to_insert.iter().fold(thms, |thms, t| {
-        lean_calls::lean::meta::sym::simp::theorems::insert(thms, t.clone())
+        slean_sym::simp::theorems::theorems_insert(thms, t.clone())
     })
 }
 
@@ -66,7 +66,7 @@ pub fn get_eqn_theorems(m: &mut MetaM<'_>, fn_name: &Name) -> MetaResult<Theorem
     if let Some(thms) = eqns.find(fn_name) {
         return Ok(thms.clone());
     }
-    let Some(eqn_names) = lean_calls::lean::meta::eqns::get_eqns_for_q(m, fn_name.clone())?
+    let Some(eqn_names) = slean_meta::eqns::exports::get_eqns_for_q(m, fn_name.clone())?
         .get()
         .cloned()
     else {
@@ -95,7 +95,7 @@ pub fn get_unfold_theorem(m: &mut MetaM<'_>, fn_name: &Name) -> MetaResult<Optio
         return Ok(Some(thm.clone()));
     }
     let Some(unfold_eqn) =
-        lean_calls::lean::meta::eqns::get_unfold_eqn_for_q(m, fn_name.clone(), true)?
+        slean_meta::eqns::exports::get_unfold_eqn_for_q(m, fn_name.clone(), true)?
             .get()
             .cloned()
     else {

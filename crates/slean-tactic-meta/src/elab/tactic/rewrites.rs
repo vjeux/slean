@@ -112,7 +112,7 @@ pub fn eval_exact(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         }
         s
     };
-    lean_calls::lean::util::heartbeats::report_out_of_heartbeats(
+    slean_data::util::heartbeats::report_out_of_heartbeats(
         meta(t).inner_mut(),
         N_FIND_REWRITES.get().clone(),
         &tk,
@@ -180,7 +180,7 @@ fn at_local(
     tk: &Syntax,
     forbidden: &NameSet,
 ) -> TacticResult<()> {
-    let Some(a) = lean_calls::lean::meta::basic::f_var_id_find_decl_q(meta(t), f.clone())?
+    let Some(a) = slean_meta::meta_basic::exports::fvar_id_find_decl_q(meta(t), f.clone())?
         .get()
         .cloned()
     else {
@@ -189,18 +189,18 @@ fn at_local(
     if a.is_implementation_detail() {
         return Ok(());
     }
-    let ty = lean_calls::lean::meta::basic::get_type(meta(t), f.clone())?;
+    let ty = slean_meta::meta_basic::exports::fvar_id_get_type(meta(t), f.clone())?;
     let target = meta(t).instantiate_mvars(ty);
     let hs = hyps(meta(t), std::slice::from_ref(f))?;
     let results = find(t, hs, module_ref, goal, &target, forbidden, false)?;
-    lean_calls::lean::util::heartbeats::report_out_of_heartbeats(
+    slean_data::util::heartbeats::report_out_of_heartbeats(
         meta(t).inner_mut(),
         N_REWRITES.get().clone(),
         tk,
         &Nat::small(90),
     )?;
     if results.is_empty() {
-        let user_name = lean_calls::lean::meta::basic::get_user_name(meta(t), f.clone())?;
+        let user_name = slean_meta::meta_basic::exports::fvar_id_get_user_name(meta(t), f.clone())?;
         return slean_tactic::meta::tactic::util::throw_error(
             meta(t),
             m!(
@@ -226,7 +226,7 @@ fn at_local(
     }
     if let Some(r) = results.first() {
         meta(t).set_mctx(r.mctx().clone());
-        let replace_result = lean_calls::lean::meta::tactic::replace::replace_local_decl(
+        let replace_result = slean_tactic::meta::tactic::replace::exports::replace_local_decl(
             meta(t),
             goal.clone(),
             f.clone(),
@@ -254,7 +254,7 @@ fn at_target(
     let target = meta(t).instantiate_mvars(ty);
     let hs = hyps(meta(t), &[])?;
     let results = find(t, hs, module_ref, goal, &target, forbidden, true)?;
-    lean_calls::lean::util::heartbeats::report_out_of_heartbeats(
+    slean_data::util::heartbeats::report_out_of_heartbeats(
         meta(t).inner_mut(),
         N_REWRITES.get().clone(),
         tk,
@@ -270,7 +270,7 @@ fn at_target(
     if let Some(r) = results.first() {
         meta(t).set_mctx(r.mctx().clone());
         state = t.save_state()?;
-        let g = lean_calls::lean::meta::tactic::replace::replace_target_eq(
+        let g = slean_tactic::meta::tactic::replace::exports::replace_target_eq(
             meta(t),
             goal.clone(),
             r.result().e_new().clone(),
@@ -297,7 +297,7 @@ fn at_target(
         let _: lean_obj::Obj = lean_calls::lean::elab::tactic::basic::eval_tactic(t, try_rfl)?;
     }
     for r in results {
-        lean_calls::lean::meta::tactic::rewrites::add_suggestion(
+        slean_tactic::meta::tactic::rewrites::exports::add_suggestion(
             t,
             tk.clone(),
             r,

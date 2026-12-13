@@ -32,11 +32,8 @@ pub fn is_independent_of(m: &mut MetaM<'_>, l: &[MVarId], g: &MVarId) -> MetaRes
         }
         // Finally, whether `g` appears in the type of any of the goals `L`.
         for g2 in l {
-            let deps = lean_calls::lean::meta::collect_m_vars::m_var_id_get_m_var_dependencies(
-                m,
-                g2.clone(),
-                false,
-            )?;
+            let deps =
+                slean_meta::collect_mvars::exports::get_mvar_dependencies(m, g2.clone(), false)?;
             if deps.contains(g) {
                 return Ok(false);
             }

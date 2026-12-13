@@ -161,10 +161,10 @@ pub fn with_cbv_opaque_guard<R>(
                 return Closure::from_obj(f.clone()).call(c, vec![cfg.into_obj(), info.into_obj()]);
             }
             None if !prev_at_matcher => {
-                lean_calls::lean::meta::get_unfoldable_const::can_unfold_default(c, &cfg, &info)
+                slean_meta::get_unfoldable_const::exports::can_unfold_default(c, &cfg, &info)
             }
             None => {
-                lean_calls::lean::meta::get_unfoldable_const::can_unfold_at_matcher(c, &cfg, &info)
+                slean_meta::get_unfoldable_const::exports::can_unfold_at_matcher(c, &cfg, &info)
             }
         };
         r.map(|b| Boxed::new(b).into_obj())
@@ -522,7 +522,7 @@ fn get_bounded_app_fn(e: &Expr, n: usize) -> Expr {
 
 /// `e.replaceFn n`.
 fn replace_fn(e: &Expr, n: &lean_types::init::prelude::Name) -> Expr {
-    lean_calls::lean::expr::replace_fn(e.clone(), n.clone())
+    slean_data::vocab::expr3::replace_fn(e.clone(), n.clone())
 }
 
 /// `simpIteCbv e`: `ite`, also evaluating `Decidable.decide` when the condition does not reduce to
@@ -633,7 +633,7 @@ pub fn simp_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
 
 /// `share (f.betaRev #[h])`.
 fn beta_share(d: &mut SimpM<'_>, f: &Expr, h: Expr) -> Res<Expr> {
-    let e = lean_calls::lean::expr::beta_rev(f.clone(), &LArray::from_vec(vec![h]), false, false);
+    let e = slean_data::vocab::expr2::beta_rev(f.clone(), &LArray::from_vec(vec![h]), false, false);
     share(sym(d), e)
 }
 
@@ -1022,7 +1022,7 @@ pub fn simp_d_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                                         EQ_MPR_PROP.get().clone(),
                                         &[cb.clone(), c3b.clone(), h.clone(), bv0.clone()],
                                     );
-                                    let a_body = lean_calls::lean::expr::beta_rev(
+                                    let a_body = slean_data::vocab::expr2::beta_rev(
                                         ab.clone(),
                                         &LArray::from_vec(vec![ha]),
                                         false,
@@ -1041,7 +1041,7 @@ pub fn simp_d_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                                         EQ_MPR_NOT.get().clone(),
                                         &[cb.clone(), c3b.clone(), h.clone(), bv0],
                                     );
-                                    let b_body = lean_calls::lean::expr::beta_rev(
+                                    let b_body = slean_data::vocab::expr2::beta_rev(
                                         bb.clone(),
                                         &LArray::from_vec(vec![hb]),
                                         false,
@@ -1051,7 +1051,7 @@ pub fn simp_d_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                                         sym(d),
                                         Expr::lam(
                                             slean_sym::names::make("h"),
-                                            lean_calls::lean::expr::mk_not(c3b.clone()),
+                                            slean_data::vocab::expr3::mk_not(c3b.clone()),
                                             b_body,
                                             BinderInfo::Default,
                                         ),
@@ -1454,7 +1454,7 @@ pub fn theorems_rewrite_discharge_none(
     thms: &lean_types::lean::meta::sym::simp::theorems::Theorems,
     e: &Expr,
 ) -> Res<SResult> {
-    lean_calls::lean::meta::sym::simp::rewrite::theorems_rewrite(
+    slean_sym::simp::rewrite::entry_theorems_rewrite(
         d,
         thms,
         discharge_none_pap().into_obj(),

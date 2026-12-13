@@ -179,7 +179,7 @@ pub fn init_fn_fun_ind_reserved_names()
             return Ok(false);
         };
         let (p, s) = (p.clone(), s.as_str().to_string());
-        if !lean_calls::lean::environment::is_safe_definition(env, p.clone()) {
+        if !slean_env::environment::is_safe_definition(env, p.clone()) {
             return Ok(false);
         }
         if induct {
@@ -236,7 +236,7 @@ pub fn cbv_opaque_attr_add(
     ) {
         let msg = slean_core::m!(
             "`@[cbv_opaque]` cannot be applied to a `@[reducible]` declaration: `",
-            lean_calls::lean::message::of_const_name(name, false),
+            slean_data::vocab::message_format::of_const_name_port(name, false),
             "` is reducible, so it is unfolded before `cbv` runs"
         );
         let r = slean_core::rt::core_m::CoreOps::ref_(c);
@@ -358,7 +358,7 @@ pub fn cbv_eval_attr_erase(
             c,
             slean_core::m!(
                 "`",
-                lean_calls::lean::message::of_const_name(name, false),
+                slean_data::vocab::message_format::of_const_name_port(name, false),
                 "` does not have the `[cbv_eval]` attribute"
             ),
         )?,
@@ -546,7 +546,7 @@ pub fn init_fn_cbv_simproc_decl_ext()
         )
         .into_obj()
     };
-    lean_calls::lean::environment::register_persistent_env_extension_unsafe(
+    slean_env::environment::register_persistent_env_extension_unsafe(
         &lean_types::init::prelude::Inhabited::mk(lean_obj::Shared::new(default).into_inner()),
         lean_obj::Shared::new(descr).into_inner(),
     )
@@ -680,7 +680,7 @@ fn add_builtin_cbv_simproc(
     .into_iter()
     .fold(f, lean_types::lean::expr::Expr::app);
     run_meta(c, |m| {
-        let init_decl_name = lean_calls::lean::core_m::mk_fresh_user_name(
+        let init_decl_name = slean_env::core_m_ops::mk_fresh_user_name(
             m.inner_mut(),
             Name::str(decl.clone(), lean_obj::LString::new("declare")),
         )?;

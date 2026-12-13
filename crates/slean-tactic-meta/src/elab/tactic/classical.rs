@@ -48,17 +48,17 @@ fn classical_tactic<R>(t: &mut TacticM<'_>, k: impl FnOnce(&mut TacticM<'_>) -> 
         )
     };
     slean_meta::imports::meta_modify_env(t.inner_mut().inner_mut(), |env| {
-        lean_calls::lean::scoped_env_extension::scoped_env_extension_push_scope(ext(), env)
+        slean_env::scoped_env_extension::push_scope(ext(), env)
     });
-    lean_calls::lean::meta::instances::add_instance(
+    slean_meta::instances::exports::add_instance(
         t.inner_mut().inner_mut(),
         N_PROP_DECIDABLE.get().clone(),
-        lean_types::lean::attributes::AttributeKind::Local as u8,
+        lean_types::lean::attributes::AttributeKind::Local,
         Nat::small(10),
     )?;
     let r = k(t);
     slean_meta::imports::meta_modify_env(t.inner_mut().inner_mut(), |env| {
-        lean_calls::lean::scoped_env_extension::scoped_env_extension_pop_scope(ext(), env)
+        slean_env::scoped_env_extension::pop_scope(ext(), env)
     });
     r
 }
@@ -80,9 +80,9 @@ fn modify_instance_scope(menv: &lean_types::lean::environment::MonadEnv<Obj>, pu
         );
         let env = LeanEnvironment::from_obj(args.pop().expect("one argument"));
         let env = if push {
-            lean_calls::lean::scoped_env_extension::scoped_env_extension_push_scope(ext, env)
+            slean_env::scoped_env_extension::push_scope(ext, env)
         } else {
-            lean_calls::lean::scoped_env_extension::scoped_env_extension_pop_scope(ext, env)
+            slean_env::scoped_env_extension::pop_scope(ext, env)
         };
         env.into_obj()
     });
@@ -111,7 +111,7 @@ pub fn classical(
             lean_calls::lean::meta::instances::add_instance(
                 meta,
                 N_PROP_DECIDABLE.get().clone(),
-                lean_types::lean::attributes::AttributeKind::Local as u8,
+                lean_types::lean::attributes::AttributeKind::Local as u8 as u8,
                 Nat::small(10),
             )
             .map_err(|e| e.into_obj())

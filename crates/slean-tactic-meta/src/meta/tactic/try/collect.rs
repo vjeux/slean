@@ -129,7 +129,7 @@ fn is_eligible(m: &mut MetaM<'_>, st: &St, decl_name: &Name) -> MetaResult<bool>
     }
     if get_config(st).name() {
         let ns = m.inner().ctx().to_cold().curr_namespace().clone();
-        return Ok(lean_calls::lean::data::name::is_prefix_of(&ns, decl_name));
+        return Ok(slean_data::data::name::is_prefix_of(&ns, decl_name));
     }
     Ok(false)
 }
@@ -146,7 +146,7 @@ fn is_e_match_theorem(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<bool> {
 /// `saveEqnCandidate declName`.
 fn save_eqn_candidate(m: &mut MetaM<'_>, st: &mut St, decl_name: &Name) -> MetaResult<()> {
     if is_eligible(m, st, decl_name)? {
-        let Some(eqns) = lean_calls::lean::meta::eqns::get_eqns_for_q(m, decl_name.clone())?
+        let Some(eqns) = slean_meta::eqns::exports::get_eqns_for_q(m, decl_name.clone())?
             .get()
             .cloned()
         else {
@@ -173,7 +173,7 @@ pub fn get_eq_def_decl_q(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Opti
     lean_obj::except::try_catch(
         m,
         |m| {
-            let r = lean_calls::lean::reserved_name_action::realize_global_const_no_overload_core(
+            let r = slean_meta::reserved_name_action::realize_global_const_no_overload_core(
                 m.inner_mut(),
                 decl_name.clone(),
             )?;
@@ -269,7 +269,7 @@ fn visit_app(
 
 /// `checkInductive localDecl`.
 fn check_inductive(m: &mut MetaM<'_>, st: &mut St, local_decl: &LocalDecl) -> MetaResult<()> {
-    let ty = lean_calls::lean::meta::basic::whnf_d(m, local_decl.type_().clone())?;
+    let ty = slean_meta::meta_basic::exports::whnf_d(m, local_decl.type_().clone())?;
     // `getAppFn`, for both `T` and `T α β ...`.
     let ExprView::Const { decl_name, .. } = ty.get_app_fn().view() else {
         return Ok(());

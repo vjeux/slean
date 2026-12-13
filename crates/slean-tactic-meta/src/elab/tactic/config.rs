@@ -100,7 +100,7 @@ fn throw<T>(
 }
 
 fn of_const_name(n: &Name) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::of_const_name(n.clone(), false)
+    slean_data::vocab::message_format::of_const_name_port(n.clone(), false)
 }
 
 /// `expandFieldName structName fieldName`: the field's access through the structure's parents
@@ -113,14 +113,14 @@ pub fn expand_field_name(
     use lean_types::lean::structure::StructureFieldInfoApi as _;
     use slean_core::rt::core_m::CoreOps as _;
     let env = m.inner().env();
-    if !lean_calls::lean::structure::is_structure(env.clone(), struct_name.clone()) {
+    if !slean_env::structure::is_structure(env.clone(), struct_name.clone()) {
         return throw(
             m,
             slean_core::m!("`", of_const_name(&struct_name), "` is not a structure"),
         );
     }
     let Some(base_struct_name) =
-        lean_calls::lean::structure::find_field_q(env.clone(), struct_name.clone(), &field_name)
+        slean_env::structure::find_field_q(env.clone(), struct_name.clone(), &field_name)
             .get()
             .cloned()
     else {
@@ -130,12 +130,12 @@ pub fn expand_field_name(
                 "Structure `",
                 of_const_name(&struct_name),
                 "` does not have a field named `",
-                lean_calls::lean::message::of_name(field_name),
+                slean_data::vocab::message::message_of_name(field_name),
                 "`"
             ),
         );
     };
-    let Some(path) = lean_calls::lean::structure::get_path_to_base_structure_q(
+    let Some(path) = slean_env::structure::get_path_to_base_structure_q(
         env.clone(),
         &base_struct_name,
         struct_name,
@@ -146,18 +146,18 @@ pub fn expand_field_name(
             m,
             slean_core::m!(
                 "Internal error: Failed to access field `",
-                lean_calls::lean::message::of_name(field_name),
+                slean_data::vocab::message::message_of_name(field_name),
                 "` in parent structure"
             ),
         );
     };
     let prefix = path.iter().fold(Name::anonymous(), |acc, s| {
         let simple =
-            lean_calls::init::prelude::mk_simple(lean_calls::lean::data::name::get_string_bang(s));
+            lean_calls::init::prelude::mk_simple(slean_data::data::name::get_string_bang(s));
         lean_calls::init::prelude::name_append_core(&acc, simple)
     });
     let field = lean_calls::init::prelude::name_append(prefix, field_name.clone());
-    let info = lean_calls::lean::structure::get_field_info_q(env, base_struct_name, field_name);
+    let info = slean_env::structure::get_field_info_q(env, base_struct_name, field_name);
     let info = info
         .get()
         .cloned()
@@ -188,7 +188,7 @@ pub fn expand_field(
                         m,
                         slean_core::m!(
                             "Field `",
-                            lean_calls::lean::message::of_name(field1.clone()),
+                            slean_data::vocab::message::message_of_name(field1.clone()),
                             "` of structure `",
                             of_const_name(&struct_name),
                             "` is not a structure"
@@ -196,7 +196,7 @@ pub fn expand_field(
                     )
                 };
             let info = slean_core::rt::monad_env::get_const_info(m, proj_fn)?;
-            let body = lean_calls::lean::expr::get_forall_body(
+            let body = slean_data::vocab::expr::get_forall_body(
                 &lean_calls::lean::declaration::r_type(&info),
             );
             let lean_types::lean::expr::ExprView::Const {
@@ -207,7 +207,7 @@ pub fn expand_field(
                 return not_structure(m);
             };
             let struct_name2 = struct_name2.clone();
-            if !lean_calls::lean::structure::is_structure(m.inner().env(), struct_name2.clone()) {
+            if !slean_env::structure::is_structure(m.inner().env(), struct_name2.clone()) {
                 return not_structure(m);
             }
             let simple = lean_calls::init::prelude::mk_simple(str.clone());
@@ -448,7 +448,7 @@ fn elab_config_item(
         if !slean_tactic::calls::expr_eqv(&body, &bool_ty) {
             let msg = slean_core::m!(
                 "Option is not boolean-valued, so `(",
-                lean_calls::lean::message::of_name(option.clone()),
+                slean_data::vocab::message::message_of_name(option.clone()),
                 " := ...)` syntax must be used"
             );
             return slean_tactic::elab::tactic::basic::throw_error_at_term(t, item.r#ref(), msg);
@@ -487,7 +487,7 @@ fn elab_config_item(
     } else {
         value
     };
-    if lean_calls::lean::data::name_map::basic::name_set_contains(&st.seen_fields, &path) {
+    if slean_data::data::name_map::basic::name_set_contains(&st.seen_fields, &path) {
         st.flush(t, struct_name);
     }
     // `(Parser.Term.structInstField| $(mkCIdentFrom item.option path (canonical := true)):ident
@@ -506,7 +506,7 @@ fn elab_config_item(
     st.fields
         .push(q.node_of(K_STRUCT_INST_FIELD.get(), vec![lval, rest]));
     st.seen_fields =
-        lean_calls::lean::data::name_map::basic::name_set_insert(st.seen_fields.clone(), path);
+        slean_data::data::name_map::basic::name_set_insert(st.seen_fields.clone(), path);
     Ok(())
 }
 
@@ -563,8 +563,8 @@ fn elab_config_body(
     for item in items.iter() {
         let saved = st.clone();
         if let Err(ex) = elab_config_item(t, struct_name, item, &mut st) {
-            if lean_calls::lean::exception::is_interrupt(&ex)
-                || lean_calls::lean::core_m::is_runtime(ex.clone())
+            if slean_env::exception::is_interrupt(&ex)
+                || slean_env::core_m::is_runtime(ex.clone())
                 || !recover
             {
                 return Err(ex);

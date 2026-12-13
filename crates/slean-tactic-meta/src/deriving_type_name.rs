@@ -176,10 +176,10 @@ pub fn derive_type_name_instance(
         let cinfo = get_const_info(m, decl_name)?;
         if !lean_calls::lean::declaration::level_params(&cinfo).is_nil() {
             let msg = MessageData::compose(
-                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
-                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                    " has universe level parameters",
-                )),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
+                slean_data::vocab::message_format::string_to_message_data_port(
+                    lean_obj::LString::new(" has universe level parameters"),
+                ),
             );
             return slean_elab::command::throw_error(m, msg);
         }
@@ -187,7 +187,7 @@ pub fn derive_type_name_instance(
         // `warn.classDefReducibility false })`
         let scopes = m.with_state(|s| s.scopes().clone());
         if let Some(h) = scopes.iter().next().cloned() {
-            let opts = lean_calls::lean::data::options::set_bool(
+            let opts = slean_data::data::options::set_bool(
                 h.opts().clone(),
                 name(&["warn", "classDefReducibility"]),
                 false,

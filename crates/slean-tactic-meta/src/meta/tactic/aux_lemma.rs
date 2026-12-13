@@ -104,8 +104,8 @@ pub fn mk_aux_lemma(
     let aux_name = slean_meta_match::ind_pred_below::mk_aux_decl_name(m, &kind)?;
     let all = List::from_vec(vec![aux_name.clone()]);
     let cval = ConstantVal::mk(aux_name.clone(), level_params.clone(), ty.clone());
-    let decl = if lean_calls::lean::environment::has_unsafe(env.clone(), &ty)
-        || lean_calls::lean::environment::has_unsafe(env.clone(), &value)
+    let decl = if slean_env::environment::has_unsafe(env.clone(), &ty)
+        || slean_env::environment::has_unsafe(env.clone(), &value)
     {
         Declaration::defn_decl(DefinitionVal::mk(
             cval,
@@ -117,7 +117,7 @@ pub fn mk_aux_lemma(
     } else {
         Declaration::thm_decl(TheoremVal::mk(cval, value, all))
     };
-    lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, force_expose)?;
+    slean_env::add_decl::add_decl(m.inner_mut(), decl, force_expose)?;
     if defeq {
         // `defeqAttr.setTag auxName` (MetaM's `modifyEnv`: the Meta cache reset).
         let attr = lean_calls::lean::def_eq_attrib::DEFEQ_ATTR.get().clone();
@@ -127,7 +127,7 @@ pub fn mk_aux_lemma(
         });
     }
     if infer_rfl {
-        lean_calls::lean::def_eq_attrib::infer_def_eq_attr(m, aux_name.clone())?;
+        slean_meta::def_eq_attrib::infer_def_eq_attr(m, aux_name.clone())?;
     }
     // `modifyEnv fun env => auxLemmasExt.modifyState env fun ⟨lemmas⟩ => ⟨lemmas.insert key …⟩`
     // (`MonadEnv MetaM`: the core and `MetaM` caches reset). The extension may apply the

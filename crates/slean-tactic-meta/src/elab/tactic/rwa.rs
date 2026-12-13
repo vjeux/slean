@@ -102,7 +102,7 @@ fn log_unnecessary_rwa(
             lean_types::Option::none(),
             DiffGranularity::None,
         );
-        let hint = lean_calls::lean::meta::hint::hint(
+        let hint = slean_meta::hint::exports::message_data_hint(
             meta(t).inner_mut(),
             slean_core::rt::message::of_str("Use `rw` instead of `rwa`:"),
             &LArray::from_vec(vec![suggestion]),
@@ -197,7 +197,7 @@ fn close_using_fvar(t: &mut TacticM<'_>, fvar_id: &FVarId) -> TacticResult<()> {
             fvar_type.clone(),
             target.clone(),
         )? {
-            let expected = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+            let expected = slean_meta::check::exports::mk_has_type_but_is_expected_msg(
                 meta(t),
                 fvar_type,
                 target,
@@ -258,12 +258,12 @@ pub fn eval_rwa(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     eval_rwa_core(
         t,
         stx,
-        |t| lean_calls::lean::elab::tactic::basic::eval_tactic(t, rewrite).map(drop),
+        |t| slean_tactic::elab::tactic::basic::exports::eval_tactic_export(t, rewrite).map(drop),
         &replacement,
         |t, ()| {
             let i = info(&t.inner().inner().inner().ref_());
             let tac = node(&i, ASSUMPTION.get(), vec![atom(&i, "assumption")]);
-            lean_calls::lean::elab::tactic::basic::eval_tactic(t, tac).map(drop)
+            slean_tactic::elab::tactic::basic::exports::eval_tactic_export(t, tac).map(drop)
         },
     )
 }

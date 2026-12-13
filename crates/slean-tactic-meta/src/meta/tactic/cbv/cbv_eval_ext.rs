@@ -45,7 +45,7 @@ fn empty_theorems() -> Theorems {
 
 /// `thms.insert thm`.
 fn theorems_insert(thms: Theorems, thm: &Theorem) -> Theorems {
-    lean_calls::lean::meta::sym::simp::theorems::insert(thms, thm.clone())
+    slean_sym::simp::theorems::theorems_insert(thms, thm.clone())
 }
 
 /// `Theorem.declName thm`: the head constant of the theorem's expression.
@@ -110,7 +110,7 @@ pub fn mk_cbv_theorem_from_const(
             let app = slean_meta::imports::mk_app_n(val.clone(), &LArray::from_vec(xs.to_vec()));
             let symm = calls::mk_eq_symm(m, app)?;
             let inv_val = calls::mk_lambda_fvars(m, xs, symm)?;
-            thm_decl_name = lean_calls::lean::meta::tactic::aux_lemma::mk_aux_lemma(
+            thm_decl_name = crate::meta::tactic::aux_lemma::exports::mk_aux_lemma(
                 m,
                 level_params.clone(),
                 inv_type,

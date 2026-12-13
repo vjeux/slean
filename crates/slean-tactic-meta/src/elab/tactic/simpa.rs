@@ -96,7 +96,7 @@ fn log_unnecessary_simpa(
             lean_types::Option::none(),
             DiffGranularity::None,
         );
-        let hint = lean_calls::lean::meta::hint::hint(
+        let hint = slean_meta::hint::exports::message_data_hint(
             meta(t).inner_mut(),
             slean_core::rt::message::of_str("Use `simp` instead of `simpa`:"),
             &LArray::from_vec(vec![suggestion]),
@@ -343,7 +343,7 @@ fn with_simp_diagnostics(
         let x = x.borrow_mut().take().expect("run once");
         x(t).map(|d| d.into_obj()).map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::tactic::simp::with_simp_diagnostics(t, k.into_obj()).map(drop)
+    slean_tactic::elab::tactic::simp::exports::with_simp_diagnostics(t, k.into_obj()).map(drop)
 }
 
 /// `{} : Simp.Stats`.
@@ -365,7 +365,7 @@ fn simp_goal(
     fvar_ids_to_simp: Vec<FVarId>,
     stats: Stats,
 ) -> TacticResult<(Option<(Vec<FVarId>, MVarId)>, Stats)> {
-    let r = lean_calls::lean::meta::tactic::simp::main::simp_goal(
+    let r = slean_simp::main::exports::simp_goal(
         m,
         g.clone(),
         ctx.clone(),
@@ -417,11 +417,11 @@ fn eval_simpa_body(
     );
     let stats = {
         let r = slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
-            lean_calls::lean::elab::tactic::simp::mk_simp_context(
+            slean_tactic::elab::tactic::simp::exports::mk_simp_context(
                 t,
                 &simp_stx,
                 false,
-                0,
+                lean_types::lean::elab::tactic::simp::SimpKind::from_repr(0),
                 false,
                 get_simp_theorems_pap().into_obj(),
             )
@@ -430,12 +430,12 @@ fn eval_simpa_body(
         let simprocs = r.simprocs().clone();
         let discharge_wrapper = r.discharge_wrapper().clone();
         let ctx = if s.unfold.is_some() {
-            lean_calls::lean::meta::tactic::simp::types::set_auto_unfold(ctx)
+            slean_simp::types::exports::context_set_auto_unfold(ctx)
         } else {
             ctx
         };
         // TODO in Lean: have `simpa` fail if it doesn't use `simp`.
-        let ctx = lean_calls::lean::meta::tactic::simp::types::set_fail_if_unchanged(ctx, false);
+        let ctx = slean_simp::types::exports::context_set_fail_if_unchanged(ctx, false);
         let s2 = s.clone();
         let initial_state2 = initial_state.clone();
         discharge_wrapper_with(t, &discharge_wrapper, move |t, discharge| {
@@ -458,7 +458,7 @@ fn eval_simpa_body(
             .using_arg
             .as_ref()
             .map(|u| lean_calls::init::meta::defs::unset_trailing(u.clone()));
-        let simp_only = lean_calls::lean::elab::tactic::simp::mk_simp_only(
+        let simp_only = slean_tactic::elab::tactic::simp::exports::mk_simp_only(
             meta(t),
             lean_calls::init::meta::defs::unset_trailing(simp_stx.clone()),
             stats.used_theorems(),
@@ -618,7 +618,7 @@ fn simpa_discharged(
         s.tk.clone(),
         s.using_tk.clone().unwrap_or_else(syntax::missing),
     ]));
-    let mk_info = lean_calls::lean::elab::tactic::basic::mk_initial_tactic_info(t, info_stx)?;
+    let mk_info = slean_tactic::elab::tactic::basic::exports::mk_initial_tactic_info(t, info_stx)?;
     let main = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
     let (r, stats) = simp_goal(
         meta(t),
@@ -686,19 +686,19 @@ fn simpa_discharged(
             match r {
                 Some((xs, g1)) => {
                     let h = xs.first().cloned().unwrap_or(h);
-                    let name = lean_calls::lean::core_m::mk_fresh_user_name(meta(t).inner_mut(), N_H.get().clone())?;
+                    let name = slean_env::core_m_ops::mk_fresh_user_name(meta(t).inner_mut(), N_H.get().clone())?;
                     let g1 = slean_tactic::meta::tactic::rename::rename(meta(t), &g1, &h, name.clone())?;
                     let g1b = g1.clone();
                     t.with_mvar_context_tactic(&g1b, |t| {
                         let g_type = slean_tactic::meta::tactic::util::get_type(meta(t), &g1)?;
-                        let h = lean_calls::lean::elab::term::term_elab_m::elab_term(
+                        let h = slean_elab::term::term_elab_m::elab_term(
                             t.inner_mut(),
                             lean_calls::init::meta::defs::lean_mk_ident(name.clone()).raw().clone(),
                             lean_types::Option::some(g_type.clone()),
                             true,
                             true,
                         )?;
-                        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(
+                        slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(
                             t.inner_mut(),
                             false,
                         )?;
@@ -734,8 +734,8 @@ fn simpa_discharged(
                             )
                             .map(drop);
                         }
-                        let mvars = lean_calls::lean::meta::collect_m_vars::get_m_vars(meta(t), e.clone())?;
-                        let old = lean_calls::lean::elab::tactic::elab_term::filter_old_m_vars(
+                        let mvars = slean_meta::collect_mvars::exports::get_mvars(meta(t), e.clone())?;
+                        let old = slean_tactic::elab::tactic::elab_term::exports::filter_old_mvars(
                             meta(t),
                             &mvars,
                             &mvar_counter_saved,
@@ -743,7 +743,7 @@ fn simpa_discharged(
                         let old: Vec<MVarId> = old.iter().cloned().collect();
                         slean_tactic::elab::tactic::elab_term::log_unassigned_and_abort(t, &old)?;
                         slean_tactic::elab::tactic::basic::push_goal(t, g1.clone());
-                        lean_calls::lean::elab::tactic::basic::close_main_goal(t, N_SIMPA.get().clone(), h, false)
+                        slean_tactic::elab::tactic::basic::exports::close_main_goal(t, N_SIMPA.get().clone(), h, false)
                             .map(drop)
                     })?;
                 }
@@ -753,7 +753,7 @@ fn simpa_discharged(
                         if let ExprView::Fvar { fvar_id } = e.view() {
                             let lctx = meta(t).lctx();
                             if let Some(name) =
-                                lean_calls::lean::local_context::get_roundtripping_user_name_q(lctx.clone(), fvar_id.clone())
+                                slean_data::vocab::local_context::get_roundtripping_user_name_q(lctx.clone(), fvar_id.clone())
                                     .get()
                                     .cloned()
                             {
@@ -773,7 +773,7 @@ fn simpa_discharged(
             slean_tactic::calls::assign(meta(t), &g, g_copy);
             Ok(stats)
         } else if let Some(ldecl) =
-            lean_calls::lean::local_context::find_from_user_name_q(&meta(t).lctx(), N_THIS.get()).get().cloned()
+            slean_data::vocab::local_context::find_from_user_name_q(&meta(t).lctx(), N_THIS.get()).get().cloned()
         {
             let fv = slean_meta::basic::LocalDeclExt::fvar_id(&ldecl).clone();
             let (r, stats) = simp_goal(meta(t), &g, ctx, simprocs, discharge, false, vec![fv], stats.clone())?;

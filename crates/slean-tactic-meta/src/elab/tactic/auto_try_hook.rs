@@ -49,7 +49,7 @@ fn get_bool(opts: &Options, n: &Name) -> bool {
 
 fn text(s: &str) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    lean_calls::lean::message::of_format(Format::text(LString::new(s)))
+    slean_data::vocab::message::message_of_format(Format::text(LString::new(s)))
 }
 
 fn compose(a: MessageData, b: MessageData) -> MessageData {
@@ -88,11 +88,7 @@ fn cmd_tracing_enabled(m: &mut CommandM<'_>, cls: &Name) -> bool {
     )
     .expect("inheritedTraceOptions is a reference")
     .get();
-    lean_calls::lean::util::trace::check_trace_option(
-        &Value::from_obj(inherited),
-        &opts,
-        cls.clone(),
-    )
+    slean_data::util::trace::check_trace_option(&Value::from_obj(inherited), &opts, cls.clone())
 }
 
 /// `trace[autoTry] msg` at `CommandElabM`.
@@ -181,7 +177,7 @@ fn lift_io<T>(
             use lean_types::init::data::format::basic::{Format, FormatApi as _};
             Err(Exception::error(
                 r,
-                lean_calls::lean::message::of_format(Format::text(s)),
+                slean_data::vocab::message::message_of_format(Format::text(s)),
             ))
         }
     }
@@ -319,7 +315,8 @@ fn run_meta_m_in_scope<T: Value + 'static>(
         let new_msgs = new_state.messages().clone();
         let new_traces = new_state.trace_state().traces().clone();
         m.state().update(|s| {
-            let msgs = lean_calls::lean::message::append(s.messages().clone(), new_msgs);
+            let msgs =
+                slean_data::vocab::message::message_log_append(s.messages().clone(), new_msgs);
             let ts = s.trace_state().clone();
             let traces =
                 lean_calls::lean::data::persistent_array::append(ts.traces().clone(), &new_traces);
@@ -337,7 +334,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
 fn has_non_unsolved_goal_error(m: &mut CommandM<'_>, stx: &Syntax) -> R<bool> {
     use lean_types::lean::elab::command::StateApi as _;
     use lean_types::lean::message::BaseMessageApi as _;
-    let Some(range) = lean_calls::lean::syntax::syntax_get_range_q(stx, false)
+    let Some(range) = slean_data::vocab::syntax::get_range_q(stx, false)
         .get()
         .cloned()
     else {
@@ -412,7 +409,7 @@ fn collect_trigger_points(
     }
     if on_unsolved || on_empty {
         let fm = file_map(m);
-        let Some(cmd_range) = lean_calls::lean::syntax::syntax_get_range_q(cmd, true)
+        let Some(cmd_range) = slean_data::vocab::syntax::get_range_q(cmd, true)
             .get()
             .cloned()
         else {
@@ -428,7 +425,7 @@ fn collect_trigger_points(
             };
             let msg_range = Range::mk(
                 lean_calls::lean::data::position::of_position(&fm, msg.pos().clone()),
-                lean_calls::lean::data::position::of_position(&fm, end_pos),
+                slean_data::data::position::of_position(&fm, end_pos),
             );
             if !range_includes(&cmd_range, &msg_range) {
                 continue;
@@ -517,7 +514,7 @@ fn trace_raised<'a>(
     slean_core::rt::trace::trace(m, AUTO_TRY.get(), move || {
         compose(
             text(&format!("{what} raised: ")),
-            lean_calls::lean::exception::to_message_data(e),
+            slean_env::exception::to_message_data(e),
         )
     })
 }
@@ -525,7 +522,7 @@ fn trace_raised<'a>(
 /// The goal's declaration's local context, when the goal is declared in `mctx`.
 fn goal_lctx(mctx: &MetavarContext, goal: &MVarId) -> Option<LocalContext> {
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
-    lean_calls::lean::metavar_context::find_decl_q(mctx, goal)
+    slean_data::vocab::metavar_context::find_decl_q(mctx, goal)
         .get()
         .map(|d| d.lctx().clone())
 }
@@ -676,7 +673,7 @@ fn emit_append_suggestions(
         );
         let edit_text = LString::new(&format!("{}{}", sep.as_str(), clean_text.as_str()));
         if show_edits {
-            let pos = lean_calls::lean::data::position::to_position(fm.clone(), insert_pos);
+            let pos = slean_data::data::position::to_position(fm.clone(), insert_pos);
             // `pos.line - cmdLine + 1` (natural subtraction)
             let d_line = pos.line().sub(cmd_line).add(&Nat::from_u64(1));
             let rep = lean_calls::init::data::repr::string_quote(edit_text.clone());
@@ -707,7 +704,7 @@ fn emit_append_suggestions(
             lean_types::Option::none(),
             lean_types::Option::none(),
             lean_types::Option::none(),
-            lean_types::Option::some(lean_calls::lean::message::of_syntax(tac.clone())),
+            lean_types::Option::some(slean_data::vocab::message_format::of_syntax(tac.clone())),
             lean_types::Option::some(title.into_obj()),
         ));
     }
@@ -826,7 +823,7 @@ fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     let fm = file_map(m);
     let cmd_line = {
         let p = get_pos_q(stx).unwrap_or_else(|| PosRaw::mk(Nat::from_u64(0)));
-        lean_calls::lean::data::position::to_position(fm.clone(), &p)
+        slean_data::data::position::to_position(fm.clone(), &p)
             .line()
             .clone()
     };
@@ -897,7 +894,7 @@ pub fn auto_try_hook() -> Linter {
 
 /// `builtin_initialize addLinter autoTryHook`: its `initFn`.
 pub fn init_fn_add_linter() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::elab::command::add_linter(auto_try_hook()).map(drop)
+    slean_elab::command::add_linter(auto_try_hook()).map(drop)
 }
 
 /// Entries for the generated exports (`ports.txt`).

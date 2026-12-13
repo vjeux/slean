@@ -55,8 +55,8 @@ pub fn compute_append_sep(tactic_seq: &Syntax, file_map: &FileMap) -> LString {
     let Some(body_end) = get_tail_pos_q(tactic_seq) else {
         return LString::new(" ");
     };
-    let start_pos = lean_calls::lean::data::position::to_position(file_map.clone(), &body_start);
-    let end_pos = lean_calls::lean::data::position::to_position(file_map.clone(), &body_end);
+    let start_pos = slean_data::data::position::to_position(file_map.clone(), &body_start);
+    let end_pos = slean_data::data::position::to_position(file_map.clone(), &body_end);
     if start_pos.line() == end_pos.line() {
         return LString::new("; ");
     }
@@ -173,10 +173,10 @@ fn seq_body_and_insert_pos_q(stx: &Syntax, range: &Range) -> Option<(Syntax, Pos
 
 /// `findTacticSeqBody.walkAndFind stx`: down the nodes whose range contains `range`.
 fn walk_and_find(stx: &Syntax, range: &Range) -> Option<(Syntax, PosRaw)> {
-    let r = lean_calls::lean::syntax::syntax_get_range_q(stx, false)
+    let r = slean_data::vocab::syntax::get_range_q(stx, false)
         .get()
         .cloned()?;
-    if !lean_calls::lean::syntax::includes(&r, range, false, false) {
+    if !slean_data::vocab::syntax::range_includes(&r, range, false, false) {
         return None;
     }
     for child in syntax::args(stx).iter() {
@@ -208,11 +208,7 @@ pub fn single_goal_at_insert_pos(tree: &InfoTree, file_map: &FileMap, c: &Candid
         TriggerKindView::UnsolvedGoal { insert_pos, .. } => insert_pos.clone(),
         _ => get_pos_q(c.r#ref()).unwrap_or_else(|| PosRaw::mk(Nat::small(0))),
     };
-    let rs = lean_calls::lean::elab::info_tree::util::goals_at_q(
-        file_map.clone(),
-        tree.clone(),
-        hover_pos,
-    );
+    let rs = slean_elab::info_tree::util::goals_at_q(file_map.clone(), tree.clone(), hover_pos);
     let rs: Vec<_> = rs.iter().cloned().collect();
     let [r] = rs.as_slice() else {
         return false;

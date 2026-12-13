@@ -63,10 +63,10 @@ pub fn simp_or(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             if is_true_expr(sym(d), &a2)? {
                 let t = get_true_expr(sym(d))?;
                 let f =
-                    lean_calls::lean::expr::replace_fn(e.clone(), OR_EQ_TRUE_LEFT.get().clone());
+                    slean_data::vocab::expr3::replace_fn(e.clone(), OR_EQ_TRUE_LEFT.get().clone());
                 Ok(SResult::step(t, Expr::app(f, ha), true, false))
             } else if is_false_expr(sym(d), &a2)? {
-                let f = lean_calls::lean::expr::replace_fn(e.clone(), OR_EQ_RIGHT.get().clone());
+                let f = slean_data::vocab::expr3::replace_fn(e.clone(), OR_EQ_RIGHT.get().clone());
                 Ok(SResult::step(b.clone(), Expr::app(f, ha), false, false))
             } else {
                 Ok(rfl())
@@ -107,11 +107,13 @@ pub fn simp_and(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             let (a2, ha) = (e_prime.clone(), proof.clone());
             if is_false_expr(sym(d), &a2)? {
                 let f = get_false_expr(sym(d))?;
-                let g =
-                    lean_calls::lean::expr::replace_fn(e.clone(), AND_EQ_FALSE_LEFT.get().clone());
+                let g = slean_data::vocab::expr3::replace_fn(
+                    e.clone(),
+                    AND_EQ_FALSE_LEFT.get().clone(),
+                );
                 Ok(SResult::step(f, Expr::app(g, ha), true, false))
             } else if is_true_expr(sym(d), &a2)? {
-                let g = lean_calls::lean::expr::replace_fn(e.clone(), AND_EQ_LEFT.get().clone());
+                let g = slean_data::vocab::expr3::replace_fn(e.clone(), AND_EQ_LEFT.get().clone());
                 Ok(SResult::step(b.clone(), Expr::app(g, ha), false, false))
             } else {
                 Ok(rfl())

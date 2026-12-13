@@ -38,9 +38,13 @@ pub fn run_tactic(
                 .map(|()| Obj::boxed(0))
                 .map_err(Value::into_obj)
             });
-            lean_calls::lean::elab::tactic::basic::run(t, mvar_id.clone(), tac.into_obj())
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
+            slean_tactic::elab::tactic::basic::exports::tactic_run(
+                t,
+                mvar_id.clone(),
+                tac.into_obj(),
+            )
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
         });
         // `withSynthesize` (`postpone := .no`)
         lean_calls::lean::elab::synthetic_m_vars::with_synthesize_imp::<List<MVarId>>(

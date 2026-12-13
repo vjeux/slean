@@ -83,7 +83,7 @@ pub fn add_suggestion(
 ) -> CoreResult<()> {
     let hint_suggestion =
         HintSuggestion::mk(s, orig_span, lean_types::Option::none(), diff_granularity);
-    let suggs = lean_calls::lean::meta::hint::mk_suggestions_message(
+    let suggs = slean_meta::hint::exports::mk_suggestions_message(
         c,
         &LArray::from_vec(vec![hint_suggestion]),
         r#ref.clone(),
@@ -133,7 +133,7 @@ pub fn add_suggestions(
             )
         })
         .collect();
-    let suggs = lean_calls::lean::meta::hint::mk_suggestions_message(
+    let suggs = slean_meta::hint::exports::mk_suggestions_message(
         c,
         &LArray::from_vec(hint_suggestions),
         r#ref.clone(),
@@ -235,7 +235,7 @@ fn with_options_ctx(
     let ctx = c.ctx().clone();
     let opts = ctx.to_cold().options().clone();
     let options = if ctx.is_recording_deps() {
-        lean_calls::lean::core_m::report_violation(opts)
+        slean_env::globals::core_report_violation(opts)
     } else {
         f(opts)
     };
@@ -259,7 +259,7 @@ fn set_false(
     name: lean_types::init::prelude::Name,
 ) -> impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options
 {
-    move |o| lean_calls::lean::data::options::set_bool(o, name, false)
+    move |o| slean_data::data::options::set_bool(o, name, false)
 }
 
 /// `delabToRefinableSyntax e`: `e` delaborated for `refine` (anonymous metavariables as `?_`).
@@ -286,7 +286,7 @@ pub(crate) fn with_exposed_names<R>(
     k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
 ) -> MetaResult<R> {
     use slean_meta::basic::MetaOps;
-    let lctx = lean_calls::lean::meta::tactic::expose_names::get_l_ctx_with_exposed_names(m)?;
+    let lctx = slean_tactic::meta::tactic::expose_names::exports::get_lctx_with_exposed_names(m)?;
     let insts = m.local_instances().clone();
     m.with_new_mctx_depth(false, |m| m.with_local_context(lctx, insts, k))
 }
@@ -383,7 +383,7 @@ fn add_exact_suggestion_core(
 ) -> TacticResult<Sum<Suggestion, MessageData>> {
     let ctx = with_options_ctx(core(meta(t)), set_false(PP_MVARS.get().clone()));
     t.with_core_ctx_tactic(&ctx, |t| {
-        let mvars = lean_calls::lean::meta::collect_m_vars::get_m_vars(meta(t), e.clone())?;
+        let mvars = slean_meta::collect_mvars::exports::get_mvars(meta(t), e.clone())?;
         let has_mvars = !mvars.is_empty();
         let (suggestion, message_data) = mk_exact_suggestion_syntax(meta(t), e, has_mvars)?;
         let Some(check_state) = check_state else {
@@ -728,10 +728,12 @@ pub fn add_rewrite_suggestion(
             .iter()
             .map(|(e, symm)| m!(if *symm { "← " } else { "" }, to_message_data(e)))
             .collect();
-        let rules_msg = lean_calls::lean::message::sbracket(lean_calls::lean::message::join_sep(
-            lean_types::List::from_vec(parts),
-            slean_core::rt::message::of_str(", "),
-        ));
+        let rules_msg = slean_data::vocab::message::message_sbracket(
+            slean_data::vocab::message::message_join_sep(
+                lean_types::List::from_vec(parts),
+                slean_core::rt::message::of_str(", "),
+            ),
+        );
         let tac_msg = match loc_q {
             Some(loc) => m!(
                 "rw ",
@@ -1003,15 +1005,14 @@ pub fn try_this_provider(
             return result.into_obj();
         };
         let tti = TryThisInfo::from_obj(v);
-        let Some(stx_range) = lean_calls::lean::syntax::syntax_get_range_q(i.stx(), false)
+        let Some(stx_range) = slean_data::vocab::syntax::get_range_q(i.stx(), false)
             .get()
             .cloned()
         else {
             return result.into_obj();
         };
         let text = lean_types::lean::data::position::FileMap::cast_ref(&caps[0]).clone();
-        let stx_range =
-            lean_calls::lean::data::lsp::utf16::utf8_range_to_lsp_range(text, stx_range);
+        let stx_range = slean_data::data::lsp_utf16::utf8_range_to_lsp_range(text, stx_range);
         let params_range = LspRange::cast_ref(&caps[2]);
         if !(stx_range.start().line() <= params_range.end().line()) {
             return result.into_obj();
@@ -1022,7 +1023,7 @@ pub fn try_this_provider(
         let vid =
             lean_types::lean::data::lsp::basic::VersionedTextDocumentIdentifier::cast_ref(&caps[1])
                 .clone();
-        let edit = lean_calls::lean::data::lsp::basic::of_text_edit(vid, tti.edit().clone());
+        let edit = slean_data::data::lsp::workspace_edit_of_text_edit(vid, tti.edit().clone());
         let eager = CodeAction::mk(
             WorkDoneProgressParams::mk(lean_types::Option::none()),
             PartialResultParams::mk(lean_types::Option::none()),

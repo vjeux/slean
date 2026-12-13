@@ -103,7 +103,7 @@ pub fn lift_io_core<T>(
 ) -> CoreResult<T> {
     use lean_types::lean::core_m::ContextApi as _;
     r.map_err(|e| {
-        let msg = lean_calls::lean::message::of_format(
+        let msg = slean_data::vocab::message::message_of_format(
             lean_types::init::data::format::basic::Format::text(
                 lean_calls::init::system::io_error::to_string(e),
             ),

@@ -48,7 +48,7 @@ pub fn init_fn_try_suggestion_extension() -> Result<Obj, IoError> {
         false,
         lean_types::Option::none(),
     );
-    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension(
+    slean_env::scoped_env_extension::register_simple_scoped_env_extension(
         lean_obj::Shared::new(descr).into_inner(),
     )
 }

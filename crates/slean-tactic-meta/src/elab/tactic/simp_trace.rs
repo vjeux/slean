@@ -98,7 +98,7 @@ pub fn mk_simp_call_stx(
     used_simps: &UsedSimps,
 ) -> MetaResult<TSyntax> {
     let stx = lean_calls::init::meta::defs::unset_trailing(stx.clone());
-    lean_calls::lean::elab::tactic::simp::mk_simp_only(m, stx, used_simps)
+    slean_tactic::elab::tactic::simp::exports::mk_simp_only(m, stx, used_simps)
         .map(|s| TSyntax::from_obj(lean_obj::Value::into_obj(s)))
 }
 
@@ -121,7 +121,7 @@ pub fn dsimp_location_prime(
         _ => slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
             let g = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
             let fvar_ids: Vec<FVarId> =
-                lean_calls::lean::meta::tactic::util::get_nondep_prop_hyps(meta(t), g)?
+                slean_tactic::meta::tactic::util::exports::get_nondep_prop_hyps(meta(t), g)?
                     .iter()
                     .cloned()
                     .collect();
@@ -139,7 +139,7 @@ fn dsimp_location_prime_go(
     simplify_target: bool,
 ) -> TacticResult<Stats> {
     let mvar_id = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
-    let r = lean_calls::lean::meta::tactic::simp::main::dsimp_goal(
+    let r = slean_simp::main::exports::dsimp_goal(
         meta(t),
         mvar_id,
         ctx.clone(),
@@ -354,7 +354,11 @@ fn eval_simp_trace_body(
     let Some(s) = match_simp_trace(stx) else {
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     };
-    let config = lean_calls::lean::elab::tactic::simp::elab_simp_config(t, s.cfg.clone(), 0)?;
+    let config = slean_tactic::elab::tactic::simp::exports::elab_simp_config(
+        t,
+        s.cfg.clone(),
+        lean_types::lean::elab::tactic::simp::SimpKind::from_repr(0),
+    )?;
     let args_array = args_with_suggestions(t, &config, "simp", &s.args)?;
     let mk = |t: &mut TacticM<'_>, cfg: &Syntax| {
         let i = info(&meta(t).inner().ref_());
@@ -381,26 +385,26 @@ fn eval_simp_trace_body(
         lean_obj::Value::into_obj(s.cfg.clone()),
     ));
     let stx_for_suggestion = mk(t, filtered_cfg.raw());
-    let r = lean_calls::lean::elab::tactic::simp::mk_simp_context(
+    let r = slean_tactic::elab::tactic::simp::exports::mk_simp_context(
         t,
         &stx_for_execution,
         false,
-        0,
+        lean_types::lean::elab::tactic::simp::SimpKind::from_repr(0),
         false,
         lean_obj::Value::into_obj(get_simp_theorems_pap()),
     )?;
     let ctx = if s.bang.is_some() {
-        lean_calls::lean::meta::tactic::simp::types::set_auto_unfold(r.ctx().clone())
+        slean_simp::types::exports::context_set_auto_unfold(r.ctx().clone())
     } else {
         r.ctx().clone()
     };
     let simprocs = r.simprocs().clone();
     let loc = match &s.loc {
-        Some(l) => lean_calls::lean::elab::tactic::location::expand_location(l),
+        Some(l) => slean_tactic::elab::tactic::location::exports::expand_location(l),
         None => Location::targets(LArray::new(), true),
     };
     let stats = discharge_wrapper_with(t, r.discharge_wrapper(), move |t, discharge| {
-        lean_calls::lean::elab::tactic::simp::simp_location(t, ctx, simprocs, discharge, loc)
+        slean_tactic::elab::tactic::simp::exports::simp_location(t, ctx, simprocs, discharge, loc)
     })?;
     let stx = mk_simp_call_stx(meta(t), &stx_for_suggestion, stats.used_theorems())?;
     add_suggestion_at(t, &s.tk, &stx)?;
@@ -482,7 +486,11 @@ fn eval_simp_all_trace_body(
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     };
     // `SimpKind.simpAll` = 1.
-    let config = lean_calls::lean::elab::tactic::simp::elab_simp_config(t, s.cfg.clone(), 1)?;
+    let config = slean_tactic::elab::tactic::simp::exports::elab_simp_config(
+        t,
+        s.cfg.clone(),
+        lean_types::lean::elab::tactic::simp::SimpKind::from_repr(1),
+    )?;
     let args_array = args_with_suggestions(t, &config, "simp_all", &s.args)?;
     let mk = |t: &mut TacticM<'_>, cfg: &Syntax| {
         let i = info(&meta(t).inner().ref_());
@@ -513,16 +521,16 @@ fn eval_simp_all_trace_body(
         lean_obj::Value::into_obj(s.cfg.clone()),
     ));
     let stx_for_suggestion = mk(t, filtered_cfg.raw());
-    let r = lean_calls::lean::elab::tactic::simp::mk_simp_context(
+    let r = slean_tactic::elab::tactic::simp::exports::mk_simp_context(
         t,
         &stx_for_execution,
         true,
-        1,
+        lean_types::lean::elab::tactic::simp::SimpKind::from_repr(1),
         true,
         lean_obj::Value::into_obj(get_simp_theorems_pap()),
     )?;
     let ctx = if s.bang.is_some() {
-        lean_calls::lean::meta::tactic::simp::types::set_auto_unfold(r.ctx().clone())
+        slean_simp::types::exports::context_set_auto_unfold(r.ctx().clone())
     } else {
         r.ctx().clone()
     };
@@ -620,22 +628,22 @@ fn eval_dsimp_trace_body(
         ],
     );
     let r = slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
-        lean_calls::lean::elab::tactic::simp::mk_simp_context(
+        slean_tactic::elab::tactic::simp::exports::mk_simp_context(
             t,
             &stx,
             false,
-            2,
+            lean_types::lean::elab::tactic::simp::SimpKind::from_repr(2),
             false,
             lean_obj::Value::into_obj(get_simp_theorems_pap()),
         )
     })?;
     let ctx = if s.bang.is_some() {
-        lean_calls::lean::meta::tactic::simp::types::set_auto_unfold(r.ctx().clone())
+        slean_simp::types::exports::context_set_auto_unfold(r.ctx().clone())
     } else {
         r.ctx().clone()
     };
     let loc = match &s.loc {
-        Some(l) => lean_calls::lean::elab::tactic::location::expand_location(l),
+        Some(l) => slean_tactic::elab::tactic::location::exports::expand_location(l),
         None => Location::targets(LArray::new(), true),
     };
     let stats = dsimp_location_prime(t, &ctx, r.simprocs(), &loc)?;
@@ -680,7 +688,7 @@ fn with_simp_diagnostics(
             x(t).map(|d| d.into_obj()).map_err(|e| e.into_obj())
         },
     );
-    lean_calls::lean::elab::tactic::simp::with_simp_diagnostics(t, k.into_obj()).map(drop)
+    slean_tactic::elab::tactic::simp::exports::with_simp_diagnostics(t, k.into_obj()).map(drop)
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.

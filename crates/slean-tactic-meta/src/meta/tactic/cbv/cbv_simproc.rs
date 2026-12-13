@@ -129,7 +129,7 @@ pub fn register_builtin_cbv_simproc(
 
 /// `CbvSimprocDecl.lt d₁ d₂`: by `Name.quickLt` of the declarations' names.
 pub fn cbv_simproc_decl_lt(d1: &CbvSimprocDecl, d2: &CbvSimprocDecl) -> bool {
-    lean_calls::lean::data::name::quick_lt(d1.decl_name(), d2.decl_name())
+    slean_data::data::name::quick_lt(d1.decl_name(), d2.decl_name())
 }
 
 /// `as.binSearch k lt` (Init/Data/Array/BinSearch.lean), over the whole array.
@@ -531,14 +531,14 @@ fn add_cbv_simproc_attr_core(
     use lean_types::lean::environment::ContextApi as _;
     let ctx = lean_types::lean::environment::Context::mk(
         c.env(),
-        lean_calls::lean::core_m::checked_options(c.ctx()),
+        slean_env::core_m_ops::checked_options(c.ctx()),
     );
     let r = get_cbv_simproc_from_decl(&decl_name, &ctx);
     let proc = crate::helpers::lift_io_core(c, r)?;
     let Some(keys) = get_cbv_simproc_decl_keys_q(c, &decl_name)? else {
         let msg = m!(
             "Invalid `[cbv_simproc]` attribute: `",
-            lean_calls::lean::message::of_const_name(decl_name, false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name, false),
             "` is not a cbv simproc"
         );
         return crate::helpers::throw_error_core(c, msg);
@@ -578,11 +578,11 @@ pub mod exports {
         stx: &Syntax,
         attr_kind: lean_types::lean::attributes::AttributeKind,
     ) -> CoreResult<()> {
-        lean_calls::lean::attributes::ensure_attr_decl_is_meta(
+        slean_env::attributes::ensure_attr_decl_is_meta(
             c,
             N_CBV_SIMPROC_ATTR.get().clone(),
             decl_name.clone(),
-            attr_kind as u8,
+            lean_types::lean::attributes::AttributeKind::from_repr(attr_kind as u8),
         )?;
         let phase = super::parse_cbv_simproc_phase(&slean_tactic::syntax::arg(stx, 1));
         super::add_cbv_simproc_attr_core(c, decl_name, attr_kind, phase)

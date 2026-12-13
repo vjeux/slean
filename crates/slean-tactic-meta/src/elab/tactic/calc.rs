@@ -41,14 +41,14 @@ fn elab_calc_body(
     target: &Expr,
     tag: &Name,
 ) -> TacticResult<Expr> {
-    let r = lean_calls::lean::elab::calc::elab_calc_steps(term, steps)?;
+    let r = slean_elab::calc::elab_calc_steps(term, steps)?;
     let (val, val_type) = (r.fst().clone(), r.snd().clone());
     let m = term.inner_mut();
     if m.is_def_eq(val_type.clone(), target.clone())? {
         // Immediately the right type, no need for further processing.
         return Ok(val);
     }
-    let Some(rel) = lean_calls::lean::elab::calc::get_calc_relation_q(m, &val_type)?
+    let Some(rel) = slean_elab::calc::get_calc_relation_q(m, &val_type)?
         .get()
         .cloned()
     else {
@@ -62,7 +62,7 @@ fn elab_calc_body(
         );
     };
     let (lhs, rhs) = (rel.snd().fst().clone(), rel.snd().snd().clone());
-    if let Some(trel) = lean_calls::lean::elab::calc::get_calc_relation_q(m, target)?
+    if let Some(trel) = slean_elab::calc::get_calc_relation_q(m, target)?
         .get()
         .cloned()
     {
@@ -89,7 +89,7 @@ fn elab_calc_body(
             let r = lean_obj::except::try_catch(
                 m,
                 |m| {
-                    let r = lean_calls::lean::elab::calc::mk_calc_trans(
+                    let r = slean_elab::calc::mk_calc_trans(
                         m,
                         val.clone(),
                         &val_type,
@@ -110,7 +110,7 @@ fn elab_calc_body(
         }
     }
     // Calc extension failed, so let's go back and mimic the `calc` expression.
-    lean_calls::lean::elab::term::term_elab_m::ensure_has_type_with_error_msgs(
+    slean_elab::term::term_elab_m::ensure_has_type_with_error_msgs(
         term,
         lean_types::Option::some(target.clone()),
         val,
@@ -147,7 +147,7 @@ pub fn eval_calc(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             move |t, target, tag| {
                 let steps_stx = steps.clone();
                 with_tactic_info_context_expr(t, steps.clone(), move |t| {
-                    let steps = lean_calls::lean::elab::calc::mk_calc_step_views(
+                    let steps = slean_elab::calc::mk_calc_step_views(
                         t.inner_mut(),
                         TSyntax::from_obj(steps_stx.into_obj()),
                     )?;

@@ -128,7 +128,7 @@ fn is_accessible(m: &mut MetaM<'_>, fvar_id: &FVarId) -> MetaResult<bool> {
     // Shadowed?
     let lctx = m.lctx();
     let Some(local_decl2) =
-        lean_calls::lean::local_context::find_from_user_name_q(&lctx, &user_name)
+        slean_data::vocab::local_context::find_from_user_name_q(&lctx, &user_name)
             .get()
             .cloned()
     else {
@@ -148,7 +148,7 @@ fn is_expr_accessible(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
             .clone()
             .into_obj(),
     );
-    let s = lean_calls::lean::util::collect_f_vars::collect_f_vars(s0, e);
+    let s = slean_data::util::collect_fvars::collect_fvars(s0, e);
     for fvar_id in s.fvar_ids().iter() {
         if !is_accessible(m, fvar_id)? {
             return Ok(false);
@@ -611,7 +611,7 @@ fn config_has_suggestions_or_locals(config: &TSyntax) -> bool {
 
 /// `getEvalFns kind`: the `try?` handlers registered for `kind`.
 fn get_eval_fns(c: &mut CoreM<'_>, kind: &Name) -> List<AttributeEntry<lean_obj::Obj>> {
-    lean_calls::lean::keyed_decls_attribute::get_entries(
+    slean_env::keyed_decls_attribute::get_entries(
         orig::TRY_TACTIC_ELAB_ATTRIBUTE.get(),
         c.env(),
         kind,
@@ -798,7 +798,7 @@ fn mk_chain_result(
             .iter()
             .map(slean_core::rt::message::of_name)
             .collect();
-        let kinds = lean_calls::lean::message::of_list(List::from_vec(kinds));
+        let kinds = slean_data::vocab::message::message_of_list(List::from_vec(kinds));
         add_trace(meta(t), TRY_DEBUG_CHAIN.get(), m!("kinds: ", kinds, ""))?;
     }
     let kinds = get_kinds_solved_all(&tacss2);
@@ -1069,22 +1069,22 @@ fn eval_suggest_simp_trace(
         };
         with_original_heartbeats(t, ctx, |t| {
             let tac = simp_trace_to_simp(t, tac)?;
-            let r = lean_calls::lean::elab::tactic::simp::mk_simp_context(
+            let r = slean_tactic::elab::tactic::simp::exports::mk_simp_context(
                 t,
                 raw(&tac),
                 false,
-                0,
+                lean_types::lean::elab::tactic::simp::SimpKind::from_repr(0),
                 false,
                 lean_obj::Value::into_obj(super::simp_trace::get_simp_theorems_pap()),
             )?;
             let loc = match &loc {
-                Some(l) => lean_calls::lean::elab::tactic::location::expand_location(l),
+                Some(l) => slean_tactic::elab::tactic::location::exports::expand_location(l),
                 None => {
                     use lean_types::lean::elab::tactic::location::{Location, LocationApi as _};
                     Location::targets(LArray::new(), true)
                 }
             };
-            let stats = lean_calls::lean::elab::tactic::simp::simp_location(
+            let stats = slean_tactic::elab::tactic::simp::exports::simp_location(
                 t,
                 r.ctx().clone(),
                 r.simprocs().clone(),
@@ -1161,8 +1161,11 @@ fn eval_suggest_simp_all_trace(
             let has_suggestions_or_locals =
                 config_has_suggestions_or_locals(&tsyntax(config_stx.clone()));
             // `SimpKind.simpAll` = 1.
-            let config =
-                lean_calls::lean::elab::tactic::simp::elab_simp_config(t, config_stx.clone(), 1)?;
+            let config = slean_tactic::elab::tactic::simp::exports::elab_simp_config(
+                t,
+                config_stx.clone(),
+                lean_types::lean::elab::tactic::simp::SimpKind::from_repr(1),
+            )?;
             let suggestions = {
                 use lean_types::init::meta_types::SimpConfigApi;
                 use lean_types::lean::elab::tactic::simp::SimpConfigWithOptionsApi;
@@ -1191,11 +1194,11 @@ fn eval_suggest_simp_all_trace(
             } else {
                 raw(tac).clone()
             };
-            let r = lean_calls::lean::elab::tactic::simp::mk_simp_context(
+            let r = slean_tactic::elab::tactic::simp::exports::mk_simp_context(
                 t,
                 &tac_for_exec,
                 true,
-                1,
+                lean_types::lean::elab::tactic::simp::SimpKind::from_repr(1),
                 true,
                 lean_obj::Value::into_obj(super::simp_trace::get_simp_theorems_pap()),
             )?;
@@ -1286,7 +1289,7 @@ pub fn eval_suggest_exact(t: &mut TacticM<'_>) -> TacticResult<TSyntax> {
             1,
             |m, args| {
                 let goals = List::<lean_types::lean::expr::MVarId>::from_obj(args[0].clone());
-                lean_calls::lean::meta::tactic::library_search::solve_by_elim(
+                slean_tactic::meta::tactic::library_search::discharger_exports::solve_by_elim(
                     m,
                     List::nil(),
                     false,
@@ -1302,7 +1305,7 @@ pub fn eval_suggest_exact(t: &mut TacticM<'_>) -> TacticResult<TSyntax> {
         let allow_failure = lean_obj::closure::Closure::from_monadic_fn::<
             lean_types::monad::MetaFamily,
         >(1, |_, _| Ok(lean_obj::Obj::boxed(0)));
-        let r = lean_calls::lean::meta::tactic::library_search::library_search(
+        let r = slean_tactic::meta::tactic::library_search::exports::library_search(
             meta(t),
             mvar_id.clone(),
             lean_obj::Value::into_obj(tactic),
@@ -1316,7 +1319,7 @@ pub fn eval_suggest_exact(t: &mut TacticM<'_>) -> TacticResult<TSyntax> {
         }
         let proof =
             slean_meta::basic::MetaOps::instantiate_mvars(meta(t), Expr::mvar(mvar_id.clone()));
-        let proof = lean_calls::lean::expr::head_beta(proof);
+        let proof = slean_data::vocab::expr2::head_beta(proof);
         let tac = if is_expr_accessible(meta(t), &proof)? {
             let stx = lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
                 meta(t),
@@ -2189,7 +2192,7 @@ fn mk_fun_ind_stx(
     cont: &TSyntax,
 ) -> MetaResult<TSyntax> {
     let f = lean_calls::lean::expr::const_name_bang(&lean_calls::lean::expr::get_app_fn(expr));
-    if lean_calls::lean::data::name_map::basic::name_set_contains(uniques, &f) {
+    if slean_data::data::name_map::basic::name_set_contains(uniques, &f) {
         let id = to_ident(m, &f)?;
         let i = ref_info(m.inner());
         return Ok(fun_induction_stx(&i, id, cont));
@@ -2349,7 +2352,7 @@ fn expand_user_tactic(
     let (tac, goal) = (tac.clone(), goal.clone());
     let body = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |t, _| {
         (|| -> MetaResult<LArray<TSyntax>> {
-            let initial_state = lean_calls::lean::elab::term::term_elab_m::save_state(t)?;
+            let initial_state = slean_elab::term::term_elab_m::save_state(t)?;
             let trees_of = |t: &mut lean_types::monad::TermM<'_>| {
                 t.inner().inner().get_state().info_state().trees().clone()
             };
@@ -2363,7 +2366,7 @@ fn expand_user_tactic(
                         lean_calls::lean::elab::tactic::basic::eval_tactic(t, raw(&tac).clone())
                             .map_err(Value::into_obj)
                     });
-                    lean_calls::lean::elab::tactic::basic::run(t, goal.clone(), k.into_obj()).map(drop)
+                    slean_tactic::elab::tactic::basic::exports::tactic_run(t, goal.clone(), k.into_obj()).map(drop)
                 })?;
                 let trees = trees_of(t);
                 let env = slean_core::rt::core_m::CoreOps::env(t.inner().inner());
@@ -2383,7 +2386,7 @@ fn expand_user_tactic(
                                     }
                                     SuggestionTextView::String { a0 } => {
                                         if let lean_types::init::prelude::ExceptView::Ok { a0: stx } =
-                                            lean_calls::lean::parser::extension::run_parser_category(
+                                            slean_parser::safe::extension::ext_entries3::run_parser_category(
                                                 env.clone(),
                                                 N_TACTIC_CAT.get().clone(),
                                                 a0.clone(),
@@ -2414,7 +2417,7 @@ fn expand_user_tactic(
                 Err(e) if lean_obj::except::LeanException::is_interrupt(&e) => return Err(e),
                 Err(_) => Vec::new(),
             };
-            lean_calls::lean::elab::term::term_elab_m::restore(t, initial_state, false)?;
+            slean_elab::term::term_elab_m::saved_state_restore(t, initial_state, false)?;
             let mut out = vec![tac.clone()];
             out.extend(result);
             Ok(LArray::from_vec(out))
@@ -2512,7 +2515,7 @@ fn mk_try_eval_suggest_stx_unsafe(
                     "try_suggestion generator ",
                     slean_core::rt::message::of_name(entry.name()),
                     " failed: ",
-                    lean_calls::lean::exception::to_message_data(e),
+                    slean_env::exception::to_message_data(e),
                     ""
                 );
                 slean_core::rt::log::log_warning(m, msg)?;
