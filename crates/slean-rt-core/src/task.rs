@@ -108,6 +108,23 @@ impl<'a> Lock<'a> {
 
 static TASK_MANAGER: AtomicPtr<TaskManager> = AtomicPtr::new(null_mut());
 
+/// Bumped by [`collect_all`]: each standard worker that sees a new value collects its heap.
+static COLLECT_EPOCH: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+
+/// spec 010 FR16: gives back what the heaps of the calling thread and of every standard task manager
+/// worker no longer use (`alloc::collect`): this thread at once, each idle worker as it wakes, and
+/// each busy one between its tasks. For a long-lived process between requests (the Lake daemon
+/// after a reply): its workers collect by themselves only after 100 ms without tasks, which
+/// back-to-back requests may never give them.
+pub fn collect_all() {
+    crate::alloc::collect();
+    COLLECT_EPOCH.fetch_add(1, Ordering::AcqRel);
+    if let Some(m) = tm() {
+        let _lock = Lock::new(&m.mutex);
+        m.queue_cv.notify_all();
+    }
+}
+
 #[inline(always)]
 fn tm() -> Option<&'static TaskManager> {
     let p = TASK_MANAGER.load(Ordering::Acquire);
@@ -261,7 +278,18 @@ impl TaskManager {
             // ever done (a server or daemon with many workers grew with every request)
             const COLLECT_AFTER: std::time::Duration = std::time::Duration::from_millis(100);
             let mut ran_since_collect = false;
+            // and on `collect_all`: once per request, between tasks
+            let mut collect_epoch = COLLECT_EPOCH.load(Ordering::Acquire);
             loop {
+                let epoch = COLLECT_EPOCH.load(Ordering::Acquire);
+                if epoch != collect_epoch {
+                    collect_epoch = epoch;
+                    ran_since_collect = false;
+                    lock.unlock();
+                    crate::alloc::collect();
+                    lock.lock();
+                    continue;
+                }
                 let st = self.st();
                 if st.queues_size == 0 {
                     if self.shutting_down.load(Ordering::Relaxed) {
