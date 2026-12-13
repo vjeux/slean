@@ -57,7 +57,8 @@ pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
         return Ok(true);
     }
     let constants = lean_calls::lean::environment::constants(env.clone());
-    let Some(info) = constants.find(decl_name).cloned() else {
+    let Some(info) = lean_containers::const_map::ConstMapExt::find(&constants, decl_name).cloned()
+    else {
         return Ok(false);
     };
     if !lean_calls::lean::declaration::has_value(&info, true) {
