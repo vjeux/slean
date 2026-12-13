@@ -8,7 +8,6 @@ use crate::support;
 use crate::widget::tagged_text::{pretty_tagged, strip_tags};
 use lean_calls::lean::data::persistent_array as pa_calls;
 use lean_calls::lean::data::position as position_calls;
-use lean_calls::lean::expr as expr_calls;
 use lean_calls::lean::pretty_printer as pp_calls;
 use lean_calls::lean::pretty_printer::delaborator::options as pp_options;
 use lean_containers::tree_map::raw as tree_raw;
@@ -114,7 +113,7 @@ pub fn pp_expr_tagged(
         } else {
             e
         };
-        return Ok(TaggedText::text(expr_calls::dbg_to_string(&e)));
+        return Ok(TaggedText::text(slean_leanobj::print::dbg_to_string(&e)));
     }
     let empty_opts = TreeMap::from_obj(tree_raw::empty());
     let fwi = pp_calls::pp_expr_with_infos(m, e, empty_opts, delab)?;

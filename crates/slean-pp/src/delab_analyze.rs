@@ -571,8 +571,8 @@ fn inspect_out_params(m: &mut MetaM<'_>, st: &mut AState, arg: &Expr, mvar: &Exp
         if slean_data::vocab::expr2::is_out_param(&fd) {
             try_unify(m, st, get_bang(&args, i), get_bang(&mvars, i))?;
         }
-        f_type = lean_calls::lean::expr::instantiate1(&fb, &get_bang(&args, i));
-        m_type = lean_calls::lean::expr::instantiate1(&mb, &get_bang(&mvars, i));
+        f_type = slean_leanobj::instantiate::instantiate1(&fb, &get_bang(&args, i));
+        m_type = slean_leanobj::instantiate::instantiate1(&mb, &get_bang(&mvars, i));
         i += 1;
     }
 }
@@ -734,7 +734,7 @@ fn with_binding_body(
     m.with_local_decl(Name::anonymous(), bi, dom, |m, fvar| {
         k(
             m,
-            &cx.descend(lean_calls::lean::expr::instantiate1(&body, &fvar), 1),
+            &cx.descend(slean_leanobj::instantiate::instantiate1(&body, &fvar), 1),
         )
     })
 }
@@ -880,7 +880,7 @@ fn analyze_let(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
     m.with_let_decl(n, t, v, nondep, 0, |m, fvar| {
         analyze(
             m,
-            &cx.descend(lean_calls::lean::expr::instantiate1(&b, &fvar), 2),
+            &cx.descend(slean_leanobj::instantiate::instantiate1(&b, &fvar), 2),
             st,
             false,
         )

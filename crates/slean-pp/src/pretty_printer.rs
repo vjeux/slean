@@ -254,8 +254,8 @@ pub fn pp_signature(
         let ty = slean_data::vocab::declaration::ci_type(&decl);
         let s = format!(
             "{} : {}",
-            lean_calls::lean::expr::dbg_to_string(&e).as_str(),
-            lean_calls::lean::expr::dbg_to_string(&ty).as_str()
+            slean_leanobj::print::dbg_to_string(&e).as_str(),
+            slean_leanobj::print::dbg_to_string(&ty).as_str()
         );
         return Ok(FormatWithInfos::mk(
             Format::text(lean_obj::LString::new(&s)),

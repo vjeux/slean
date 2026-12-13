@@ -1158,7 +1158,7 @@ fn of_hashable(h: u64) -> u64 {
 }
 
 fn string_hash(s: &str) -> u64 {
-    lean_calls::init::prelude::hash(&LString::new(s))
+    slean_rt_std::string::hash(&LString::new(s))
 }
 
 /// `recFetchPreSetup.traceOptions opts caption`: each option's `-D<name>=<value>` hashed as a

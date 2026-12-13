@@ -714,10 +714,10 @@ fn fixed_indices_to_params_go(
             };
             next.push(slean_meta::meta_basic::exports::whnf_d(
                 m,
-                lean_calls::lean::expr::instantiate1(&b, &param_new),
+                slean_leanobj::instantiate::instantiate1(&b, &param_new),
             )?);
         }
-        let ty = lean_calls::lean::expr::instantiate1(&body, &param_new);
+        let ty = slean_leanobj::instantiate::instantiate1(&body, &param_new);
         fixed_indices_to_params_go(m, masks, mask, i + 1, ty, LList::from_vec(next))
     })
 }
@@ -3785,7 +3785,7 @@ fn acc_level(
                 Ok(())
             }
             LevelView::Mvar { a0 } => {
-                if lean_calls::lean::level::level_beq(u, r) {
+                if slean_leanobj::level::level_eq(u, r) {
                     if r_offset < 0 {
                         let n = Nat::from_u64(r_offset.unsigned_abs());
                         return Err(slean_core::m!(

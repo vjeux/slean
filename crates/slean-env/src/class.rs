@@ -117,7 +117,7 @@ fn check_out_param(
             let fvar = slean_data::vocab::expr::mk_fvar(fvar_id.clone());
             out_fvars.push(fvar_id);
             out_params.push(i);
-            lean_calls::lean::expr::instantiate1(&b, &fvar)
+            slean_leanobj::instantiate::instantiate1(&b, &fvar)
         };
         if slean_data::vocab::expr2::is_out_param(&d) {
             ty = add(&mut out_fvars, &mut out_params);

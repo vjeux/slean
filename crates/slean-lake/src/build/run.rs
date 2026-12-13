@@ -801,7 +801,7 @@ pub fn mk_build_context(ws: Obj, cfg: Obj, jobs: Obj, cancel_tk_q: LOption<Cance
     let githash = crate::config::env::lean_githash(ctor_field(&ws, 0));
     let hash = crate::build::trace::mix(
         crate::build::trace::NIL,
-        lean_calls::init::prelude::hash(&githash),
+        slean_rt_std::string::hash(&githash),
     );
     let caption = format!(
         "Lean {}, commit {}",

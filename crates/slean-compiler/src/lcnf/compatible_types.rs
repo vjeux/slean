@@ -159,8 +159,8 @@ pub fn compatible_types_full(
                 compatible_types_full(
                     m,
                     lctx,
-                    &lean_calls::lean::expr::instantiate1(&b1, &x),
-                    &lean_calls::lean::expr::instantiate1(&b2, &x),
+                    &slean_leanobj::instantiate::instantiate1(&b1, &x),
+                    &slean_leanobj::instantiate::instantiate1(&b2, &x),
                 )
             })
         }

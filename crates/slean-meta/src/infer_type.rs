@@ -4,7 +4,6 @@
 
 use crate::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode, expr_array};
 use crate::imports::{self as lean, MetaResult};
-use lean_calls::lean as lc;
 use lean_containers::PersistentHashMapExt;
 use lean_types::lean::meta::basic::ExprConfigCacheKey;
 use slean_core::m;
@@ -58,7 +57,8 @@ struct StructKey(Expr, usize);
 impl PartialEq for StructKey {
     fn eq(&self, o: &Self) -> bool {
         self.1 == o.1
-            && (self.0.as_obj().addr() == o.0.as_obj().addr() || lc::expr::equal(&self.0, &o.0))
+            && (self.0.as_obj().addr() == o.0.as_obj().addr()
+                || slean_leanobj::expr_eq::expr_equal(&self.0, &o.0))
     }
 }
 impl Eq for StructKey {}
@@ -117,7 +117,7 @@ impl BetaRev<'_> {
                 .args
                 .get(self.stop - (vidx - offset) - 1)
                 .expect("index in range");
-            lc::expr::lift_loose_b_vars(a, &Nat::small(0), &Nat::small(offset))
+            slean_leanobj::loose_bvars::lift(a, &Nat::small(0), &Nat::small(offset))
         } else {
             Expr::bvar(Nat::small(vidx - n))
         }
@@ -337,7 +337,7 @@ fn infer_proj_type(
         match ctor_type.view() {
             ExprView::ForallE { body, .. } => {
                 ctor_type = if body.loose_bvar_range() > 0 {
-                    lc::expr::instantiate1(
+                    slean_leanobj::instantiate::instantiate1(
                         body,
                         &Expr::proj(struct_name.clone(), Nat::small(i), e.clone()),
                     )
@@ -902,7 +902,10 @@ fn tftl_go(m: &mut MetaM<'_>, ty: Expr, xs: Vec<Expr>) -> MetaResult<Option<Leve
             body,
             binder_info,
         } => {
-            let d = lc::expr::instantiate_rev(binder_type, &LArray::from_vec(xs.clone()));
+            let d = slean_leanobj::instantiate::instantiate_rev(
+                binder_type,
+                &LArray::from_vec(xs.clone()),
+            );
             let id = m.mk_fresh_fvar_id();
             let lctx = lean::local_context_mk_local_decl(
                 m.lctx().clone(),
@@ -920,7 +923,7 @@ fn tftl_go(m: &mut MetaM<'_>, ty: Expr, xs: Vec<Expr>) -> MetaResult<Option<Leve
             })
         }
         _ => {
-            let t = lc::expr::instantiate_rev(&ty, &LArray::from_vec(xs));
+            let t = slean_leanobj::instantiate::instantiate_rev(&ty, &LArray::from_vec(xs));
             let t = m.whnf_d(t)?;
             match t.view() {
                 ExprView::Sort { u } => Ok(Some(u.clone())),

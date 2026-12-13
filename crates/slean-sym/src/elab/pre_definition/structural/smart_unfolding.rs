@@ -80,7 +80,7 @@ fn visit(m: &mut MetaM<'_>, decl_name: &Name, rec_arg_pos: &Nat, e: &Expr) -> Re
                     m,
                     decl_name,
                     rec_arg_pos,
-                    &lean_calls::lean::expr::instantiate1(&b, &x),
+                    &slean_leanobj::instantiate::instantiate1(&b, &x),
                 )?;
                 slean_meta::binding::exports::mk_let_fvars(
                     m,

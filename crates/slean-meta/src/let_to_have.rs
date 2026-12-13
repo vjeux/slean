@@ -9,7 +9,6 @@
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
 use crate::transform::ExprStructEq;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use lean_types::init::meta_types::TransparencyMode;
 use slean_core::m;
@@ -298,7 +297,7 @@ impl L {
                         m, f.expr, a.expr,
                     ));
                 }
-                let ty = lc::expr::instantiate1(body, &a.expr);
+                let ty = slean_leanobj::instantiate::instantiate1(body, &a.expr);
                 Ok(res(e.update_app(f.expr, a.expr), Some(ty)))
             }
             _ => thrown(crate::infer_type::exports::throw_function_expected_obj(
@@ -364,7 +363,7 @@ impl L {
                     binder_info,
                 } => {
                     let xs = LArray::from_vec(fvars.clone());
-                    let t0 = lc::expr::instantiate_rev(binder_type, &xs);
+                    let t0 = slean_leanobj::instantiate::instantiate_rev(binder_type, &xs);
                     let t = m.with_local_context(lctx.clone(), LArray::new(), |m| {
                         self.visit_type(m, ctx, &t0)
                     })?;
@@ -384,7 +383,7 @@ impl L {
                 }
                 _ => {
                     let xs = LArray::from_vec(fvars.clone());
-                    let b0 = lc::expr::instantiate_rev(&cur, &xs);
+                    let b0 = slean_leanobj::instantiate::instantiate_rev(&cur, &xs);
                     return m.with_local_context(lctx, LArray::new(), |m| {
                         let e2 = self.visit(m, ctx, &b0)?;
                         self.finalize_forall(m, ctx, &fvars, &doms, e2)
@@ -442,7 +441,7 @@ impl L {
                     body,
                     binder_info,
                 } => {
-                    let t0 = lc::expr::instantiate_rev(binder_type, &xs);
+                    let t0 = slean_leanobj::instantiate::instantiate_rev(binder_type, &xs);
                     let t = m.with_local_context(lctx.clone(), LArray::new(), |m| {
                         self.visit_type(m, &in_ctx_ctx, &t0)
                     })?;
@@ -466,8 +465,8 @@ impl L {
                     body,
                     nondep,
                 } => {
-                    let t0 = lc::expr::instantiate_rev(r#type, &xs);
-                    let v0 = lc::expr::instantiate_rev(value, &xs);
+                    let t0 = slean_leanobj::instantiate::instantiate_rev(r#type, &xs);
+                    let v0 = slean_leanobj::instantiate::instantiate_rev(value, &xs);
                     let t = m.with_local_context(lctx.clone(), LArray::new(), |m| {
                         self.visit_type(m, &in_ctx_ctx, &t0)
                     })?;
@@ -517,7 +516,7 @@ impl L {
                     cur = b;
                 }
                 _ => {
-                    let b0 = lc::expr::instantiate_rev(&cur, &xs);
+                    let b0 = slean_leanobj::instantiate::instantiate_rev(&cur, &xs);
                     return m.with_local_context(lctx, LArray::new(), |m| {
                         let body = self.visit(m, &in_ctx_ctx, &b0)?;
                         self.finalize_lambda_let(m, &fvars, body)
@@ -549,8 +548,10 @@ impl L {
         })?;
         let xs = LArray::from_vec(fvars.to_vec());
         let mut r = res(
-            lc::expr::r_abstract(&body.expr, &xs),
-            body.ty.as_ref().map(|t| lc::expr::r_abstract(t, &xs)),
+            slean_leanobj::abstract_::abstract_(&body.expr, &xs),
+            body.ty
+                .as_ref()
+                .map(|t| slean_leanobj::abstract_::abstract_(t, &xs)),
         );
         for i in (0..fvars.len()).rev() {
             let id = fvars[i].fvar_id().clone();
@@ -567,7 +568,7 @@ impl L {
                     bi,
                     ..
                 } => {
-                    let t = lc::expr::abstract_range(r#type, &Nat::small(i), &xs);
+                    let t = slean_leanobj::abstract_::abstract_range(r#type, &Nat::small(i), &xs);
                     r = res(
                         Expr::lam(user_name.clone(), t.clone(), r.expr, bi),
                         r.ty.map(|ty| Expr::forall_e(user_name.clone(), t, ty, bi)),
@@ -591,16 +592,20 @@ impl L {
                             false
                         }
                     };
-                    let t = lc::expr::abstract_range(r#type, &Nat::small(i), &xs);
-                    let v = lc::expr::abstract_range(value, &Nat::small(i), &xs);
+                    let t = slean_leanobj::abstract_::abstract_range(r#type, &Nat::small(i), &xs);
+                    let v = slean_leanobj::abstract_::abstract_range(value, &Nat::small(i), &xs);
                     let (n, t2, v2) = (user_name.clone(), t.clone(), v.clone());
                     r = res(
                         Expr::let_e(user_name.clone(), t, v, r.expr, nondep),
                         r.ty.map(|ty| {
-                            if lc::expr::has_loose_b_var(&ty, &Nat::small(0)) {
+                            if slean_leanobj::loose_bvars::has_loose_bvar_at(&ty, &Nat::small(0)) {
                                 Expr::let_e(n, t2, v2, ty, nondep)
                             } else {
-                                lc::expr::lower_loose_b_vars(&ty, &Nat::small(1), &Nat::small(1))
+                                slean_leanobj::loose_bvars::lower(
+                                    &ty,
+                                    &Nat::small(1),
+                                    &Nat::small(1),
+                                )
                             }
                         }),
                     );
@@ -690,7 +695,7 @@ impl L {
         let mut last_field_ty: Option<Expr> = None;
         for i in 0..=idx {
             if !ctor_type.is_forall() {
-                ctor_type = m.whnf(lc::expr::instantiate_rev_range(
+                ctor_type = m.whnf(slean_leanobj::instantiate::instantiate_rev_range(
                     &ctor_type,
                     &Nat::small(j),
                     &Nat::small(i),
@@ -704,7 +709,7 @@ impl L {
             else {
                 return failed(m);
             };
-            let dom = lc::expr::instantiate_rev_range(
+            let dom = slean_leanobj::instantiate::instantiate_rev_range(
                 binder_type,
                 &Nat::small(j),
                 &Nat::small(i),

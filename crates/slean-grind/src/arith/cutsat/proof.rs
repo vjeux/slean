@@ -18,7 +18,6 @@ use super::util::{
 use crate::handles::{Res, meta, panic_m, throw_error, trace};
 use crate::meta_calls::mk_eq_refl;
 use lean_calls::init::data::int::linear as poly_ops;
-use lean_calls::lean::expr::r_abstract;
 use lean_containers::key::Instances;
 use lean_containers::{HashMapExt, PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{Int, LArray, LString, Nat, Value};
@@ -1296,7 +1295,7 @@ fn le_to_expr_proof(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                     lhs,
                     slean_data::vocab::expr3::mk_int_lit(&Int::from_i64(0)),
                 );
-                let body = r_abstract(
+                let body = slean_leanobj::abstract_::abstract_(
                     &h_false,
                     &LArray::from_vec(vec![Expr::fvar(dec_var.clone())]),
                 );
@@ -1572,7 +1571,10 @@ fn cooper_to_expr_proof(m: &mut PM<'_>, s: CooperSplit) -> Res<Expr> {
                 let (fvar_id, c) = (p.fst().clone(), p.snd().clone());
                 let ty = Expr::app(pred.clone(), nat_to_expr(&k.sub(&Nat::small(1))));
                 let h = unsat_to_expr_proof_core(m, c)?;
-                let body = r_abstract(&h, &LArray::from_vec(vec![Expr::fvar(fvar_id)]));
+                let body = slean_leanobj::abstract_::abstract_(
+                    &h,
+                    &LArray::from_vec(vec![Expr::fvar(fvar_id)]),
+                );
                 let h_not = Expr::lam(H.get().clone(), ty, body, BinderInfo::Default);
                 result = Expr::app(result, h_not);
                 k = k.sub(&Nat::small(1));
@@ -1986,7 +1988,7 @@ fn mk_context(
             ))
         },
     );
-    let h = r_abstract(&h, &LArray::from_vec(vec![ctx_var.clone()]));
+    let h = slean_leanobj::abstract_::abstract_(&h, &LArray::from_vec(vec![ctx_var.clone()]));
     if h.loose_bvar_range() > 0 {
         let ctx_val = to_context_expr_core(meta(goal(m)), &vars, &cnst0(C_INT.get()))?;
         Ok(Expr::let_e(
@@ -2059,7 +2061,7 @@ fn mk_ring_context(m: &mut PM<'_>, h: Expr) -> Res<Expr> {
         |p| slean_sym::arith::to_expr::of_poly(svr::poly_rename_vars(RingPoly::cast_ref(p), &r)),
     );
     let rc = m.ctx().ring_ctx().clone();
-    let h = r_abstract(&h, &LArray::from_vec(vec![rc]));
+    let h = slean_leanobj::abstract_::abstract_(&h, &LArray::from_vec(vec![rc]));
     if h.loose_bvar_range() > 0 {
         let ctx_val = to_context_expr_core(meta(goal(m)), &vars, &cnst0(C_INT.get()))?;
         Ok(Expr::let_e(

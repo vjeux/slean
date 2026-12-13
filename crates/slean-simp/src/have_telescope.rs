@@ -81,11 +81,11 @@ fn eq_refl(u: &Level, ty: Expr, e: Expr) -> Expr {
 }
 
 fn lower1(e: &Expr) -> Expr {
-    lc::expr::lower_loose_b_vars(e, &Nat::small(1), &Nat::small(1))
+    slean_leanobj::loose_bvars::lower(e, &Nat::small(1), &Nat::small(1))
 }
 
 fn abstract_xs(e: &Expr, xs: &[Expr]) -> Expr {
-    lc::expr::r_abstract(e, &LArray::from_vec(xs.to_vec()))
+    slean_leanobj::abstract_::abstract_(e, &LArray::from_vec(xs.to_vec()))
 }
 
 /// `MonadSimp.simp e` for `SimpM`.

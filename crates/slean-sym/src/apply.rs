@@ -7,7 +7,6 @@
 
 use crate::pattern::pattern_unify_q;
 use crate::sym_m::lean_panic;
-use lean_calls::lean::expr::{instantiate_rev, instantiate_rev_range};
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::exception::Exception;
@@ -40,7 +39,7 @@ pub fn mk_result_pos(pattern: &Pattern) -> Vec<usize> {
         })
         .collect();
     let aux_l = LArray::from_vec(aux_vars.clone());
-    let body = instantiate_rev(pattern.pattern(), &aux_l);
+    let body = slean_leanobj::instantiate::instantiate_rev(pattern.pattern(), &aux_l);
     for id in collect_fvar_ids(&body) {
         if let NameView::Num { pre, i } = id.name().view()
             && pre == AUX_PREFIX.get()
@@ -55,7 +54,14 @@ pub fn mk_result_pos(pattern: &Pattern) -> Vec<usize> {
         .var_types()
         .iter()
         .enumerate()
-        .map(|(i, t)| instantiate_rev_range(t, &Nat::small(0), &Nat::small(i), &aux_l))
+        .map(|(i, t)| {
+            slean_leanobj::instantiate::instantiate_rev_range(
+                t,
+                &Nat::small(0),
+                &Nat::small(i),
+                &aux_l,
+            )
+        })
         .collect();
     let mut deps = Vec::new();
     let mut non_deps = Vec::new();

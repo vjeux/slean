@@ -17,7 +17,6 @@ use crate::simp::simp_m::{
     result_with_context_dependent, simp, sym,
 };
 use crate::sym_m::{is_def_eq_i, lean_panic, share, throw_error};
-use lean_calls::lean::expr::instantiate_rev;
 use lean_calls::lean::meta::tactic::simp::types::remove_unnecessary_casts;
 use lean_obj::{LArray, Nat};
 use lean_types::Boxed;
@@ -746,8 +745,10 @@ fn mk_non_rfl_result(
             CongrArgKind::Fixed | CongrArgKind::Cast => subst.push(arg),
             CongrArgKind::SubsingletonInst => {
                 subst.push(arg.clone());
-                let cls_new =
-                    instantiate_rev(&binding_domain_bang(&ty), &LArray::from_vec(subst.clone()));
+                let cls_new = slean_leanobj::instantiate::instantiate_rev(
+                    &binding_domain_bang(&ty),
+                    &LArray::from_vec(subst.clone()),
+                );
                 let arg_ty = infer_type(sym(d), arg.clone())?;
                 let inst_new = if is_def_eq_i(sym(d), arg_ty, cls_new.clone())? {
                     arg
@@ -804,7 +805,7 @@ fn mk_non_rfl_result(
     let Some([_, _, rhs]) = app_of(&fty, &targs, EQ.get(), 3) else {
         return unreachable_simp(d, "simpUsingCongrThm", 418, 34);
     };
-    let rhs = instantiate_rev(rhs, &LArray::from_vec(subst));
+    let rhs = slean_leanobj::instantiate::instantiate_rev(rhs, &LArray::from_vec(subst));
     let has_cast = arg_kinds.iter().any(|k| k.get() == CongrArgKind::Cast);
     let rhs = if has_cast {
         remove_unnecessary_casts(meta(d), rhs)?

@@ -1163,7 +1163,7 @@ pub mod entries {
                 }
             }
         }
-        let shown = lean_calls::lean::expr::dbg_to_string(e);
+        let shown = slean_leanobj::print::dbg_to_string(e);
         crate::panic_at(
             LitValue::nat(Nat::small(0)),
             "Lean.Compiler.LCNF.LitValue.impureTypeScalarNumLit",

@@ -611,7 +611,7 @@ fn canon_lambda_loop(s: &mut SymM<'_>, it: bool, fvars: Vec<Expr>, e: &Expr) -> 
             body,
             binder_info,
         } => {
-            let d = lean_calls::lean::expr::instantiate_rev(
+            let d = slean_leanobj::instantiate::instantiate_rev(
                 binder_type,
                 &LArray::from_vec(fvars.clone()),
             );
@@ -625,7 +625,7 @@ fn canon_lambda_loop(s: &mut SymM<'_>, it: bool, fvars: Vec<Expr>, e: &Expr) -> 
         }
         _ => {
             let xs = LArray::from_vec(fvars);
-            let b = lean_calls::lean::expr::instantiate_rev(e, &xs);
+            let b = slean_leanobj::instantiate::instantiate_rev(e, &xs);
             let b = canon(s, it, &b)?;
             crate::simp::lambda::mk_lambda_fvars(meta(s), &xs, b)
         }
@@ -641,7 +641,7 @@ fn canon_forall(s: &mut SymM<'_>, it: bool, fvars: Vec<Expr>, e: &Expr) -> Res<E
             body,
             binder_info,
         } => {
-            let d = lean_calls::lean::expr::instantiate_rev(
+            let d = slean_leanobj::instantiate::instantiate_rev(
                 binder_type,
                 &LArray::from_vec(fvars.clone()),
             );
@@ -655,7 +655,7 @@ fn canon_forall(s: &mut SymM<'_>, it: bool, fvars: Vec<Expr>, e: &Expr) -> Res<E
         }
         _ => {
             let xs = LArray::from_vec(fvars);
-            let b = lean_calls::lean::expr::instantiate_rev(e, &xs);
+            let b = slean_leanobj::instantiate::instantiate_rev(e, &xs);
             let b = canon_inside_type(s, it, &b)?;
             crate::simp::lambda::mk_forall_fvars(meta(s), &xs, b)
         }
@@ -673,9 +673,9 @@ fn canon_let(s: &mut SymM<'_>, it: bool, fvars: Vec<Expr>, e: &Expr) -> Res<Expr
             nondep,
         } => {
             let subst = LArray::from_vec(fvars.clone());
-            let t = lean_calls::lean::expr::instantiate_rev(r#type, &subst);
+            let t = slean_leanobj::instantiate::instantiate_rev(r#type, &subst);
             let t = canon_inside_type(s, it, &t)?;
-            let v = lean_calls::lean::expr::instantiate_rev(value, &subst);
+            let v = slean_leanobj::instantiate::instantiate_rev(value, &subst);
             let v = canon(s, it, &v)?;
             let b = body.clone();
             crate::sym_m::with_let_decl_sym(s, decl_name.clone(), t, v, nondep, |s, x| {
@@ -686,7 +686,7 @@ fn canon_let(s: &mut SymM<'_>, it: bool, fvars: Vec<Expr>, e: &Expr) -> Res<Expr
         }
         _ => {
             let xs = LArray::from_vec(fvars);
-            let b = lean_calls::lean::expr::instantiate_rev(e, &xs);
+            let b = slean_leanobj::instantiate::instantiate_rev(e, &xs);
             let b = canon(s, it, &b)?;
             slean_meta::binding::exports::mk_let_fvars(
                 meta(s),

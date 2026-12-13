@@ -77,7 +77,7 @@ fn binding_name(e: &Expr) -> Name {
 }
 
 fn instantiate1(body: &Expr, x: &Expr) -> Expr {
-    lc::expr::instantiate1(body, x)
+    slean_leanobj::instantiate::instantiate1(body, x)
 }
 
 fn beta(f: &Expr, args: &[Expr]) -> Expr {
@@ -169,7 +169,7 @@ fn panic_expr(decl: &str, line: usize, col: usize, msg: &str) -> Expr {
 }
 
 fn is_arrow(e: &Expr) -> bool {
-    matches!(e.view(), ExprView::ForallE { body, .. } if !lc::expr::has_loose_b_var(body, &Nat::small(0)))
+    matches!(e.view(), ExprView::ForallE { body, .. } if !slean_leanobj::loose_bvars::has_loose_bvar_at(body, &Nat::small(0)))
 }
 
 /// `ArgsPacker.Unary`.

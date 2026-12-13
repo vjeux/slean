@@ -22,7 +22,6 @@ use crate::simp::simp_m::{
     simp, sym, with_fresh_transient_cache, with_local_decl_s,
 };
 use crate::sym_m::{get_true_expr, is_false_expr, is_true_expr, share_common};
-use lean_calls::lean::expr::has_loose_b_var;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
@@ -762,7 +761,7 @@ fn forall_go(
         body,
         binder_info,
     } = e.view()
-        && has_loose_b_var(body, &Nat::small(0))
+        && slean_leanobj::loose_bvars::has_loose_bvar_at(body, &Nat::small(0))
     {
         let (n, b) = (binder_name.clone(), body.clone());
         let dom = close(d, &xs, binder_type)?;

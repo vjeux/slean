@@ -198,7 +198,7 @@ fn visit(
                 binder_info,
                 binder_type.clone(),
                 |m, x| {
-                    let b = lean_calls::lean::expr::instantiate1(&body, &x);
+                    let b = slean_leanobj::instantiate::instantiate1(&body, &x);
                     visit(m, st, f, b, r, false)
                 },
             )
@@ -221,7 +221,7 @@ fn visit(
                 nondep,
                 0,
                 |m, x| {
-                    let b = lean_calls::lean::expr::instantiate1(&body, &x);
+                    let b = slean_leanobj::instantiate::instantiate1(&body, &x);
                     visit(m, st, f, b, r2, false)
                 },
             )

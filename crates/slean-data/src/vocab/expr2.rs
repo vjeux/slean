@@ -3,7 +3,6 @@
 //! abstraction are the runtime's (`lean_expr_instantiate*`, `lean_expr_abstract*`).
 
 use super::closed;
-use lean_calls::lean::expr as calls;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, Nat, Obj, Value};
 use lean_types::expr_data::ExprDataApi;
@@ -75,12 +74,12 @@ fn explicit_domain(e: &Expr, bvar_idx: &Nat, consider_range: bool) -> bool {
             binder_info,
             ..
         } => {
-            (calls::has_loose_b_var(binder_type, bvar_idx)
+            (slean_leanobj::loose_bvars::has_loose_bvar_at(binder_type, bvar_idx)
                 && (binder_info == BinderInfo::Default
                     || explicit_domain(body, &nat(0), consider_range)))
                 || explicit_domain(body, &bvar_idx.add(&nat(1)), consider_range)
         }
-        _ => consider_range && calls::has_loose_b_var(e, bvar_idx),
+        _ => consider_range && slean_leanobj::loose_bvars::has_loose_bvar_at(e, bvar_idx),
     }
 }
 /// `Expr.inferImplicit e numParams considerRange`.
@@ -169,8 +168,8 @@ pub fn update_binder_names(e: Expr, names: List<LOption<Name>>) -> Expr {
 }
 /// `Expr.replaceFVar e fvar v`: `(e.abstract #[fvar]).instantiate1 v`.
 pub fn replace_fvar(e: &Expr, fvar: Expr, v: &Expr) -> Expr {
-    let a = calls::r_abstract(e, &LArray::from_vec(vec![fvar]));
-    calls::instantiate1(&a, v)
+    let a = slean_leanobj::abstract_::abstract_(e, &LArray::from_vec(vec![fvar]));
+    slean_leanobj::instantiate::instantiate1(&a, v)
 }
 /// `Expr.replaceFVarId e fvarId v`.
 pub fn replace_fvar_id(e: &Expr, f: FVarId, v: &Expr) -> Expr {
@@ -178,7 +177,7 @@ pub fn replace_fvar_id(e: &Expr, f: FVarId, v: &Expr) -> Expr {
 }
 /// `Expr.replaceFVars e fvars vs`.
 pub fn replace_fvars(e: &Expr, fvars: &LArray<Expr>, vs: &LArray<Expr>) -> Expr {
-    calls::instantiate_rev(&calls::r_abstract(e, fvars), vs)
+    slean_leanobj::instantiate::instantiate_rev(&slean_leanobj::abstract_::abstract_(e, fvars), vs)
 }
 /// `Expr.isAtomic e`.
 pub fn is_atomic(e: &Expr) -> bool {
@@ -202,7 +201,7 @@ pub fn mk_dec_is_false(p: Expr, h: Expr) -> Expr {
 }
 /// `ExprStructEq.beq a b`: `Expr.equal`.
 pub fn expr_struct_eq_beq(a: &ExprStructEq, b: &ExprStructEq) -> bool {
-    calls::equal(Expr::cast_ref(a.as_obj()), Expr::cast_ref(b.as_obj()))
+    slean_leanobj::expr_eq::expr_equal(Expr::cast_ref(a.as_obj()), Expr::cast_ref(b.as_obj()))
 }
 /// `ExprStructEq.hash e`.
 pub fn expr_struct_eq_hash(e: &ExprStructEq) -> u64 {
@@ -249,7 +248,12 @@ fn beta_rev_u(f: &Expr, rev_args: &LArray<Expr>, use_zeta: bool, preserve_mdata:
     }
     let done = |e: &Expr, i: usize| {
         let n = sz - i;
-        let inst = calls::instantiate_range(e, &nat(n as u64), &nat(sz as u64), rev_args);
+        let inst = slean_leanobj::instantiate::instantiate_range(
+            e,
+            &nat(n as u64),
+            &nat(sz as u64),
+            rev_args,
+        );
         mk_app_rev_range_u(inst, 0, n, rev_args).expect("in range")
     };
     let mut e = f.clone();
@@ -261,11 +265,11 @@ fn beta_rev_u(f: &Expr, rev_args: &LArray<Expr>, use_zeta: bool, preserve_mdata:
                     i += 1;
                     body.clone()
                 } else {
-                    return calls::instantiate(body, rev_args);
+                    return slean_leanobj::instantiate::instantiate_all(body, rev_args);
                 }
             }
             ExprView::LetE { value, body, .. } if use_zeta && i < sz => {
-                calls::instantiate1(body, value)
+                slean_leanobj::instantiate::instantiate1(body, value)
             }
             ExprView::Mdata { expr, .. } if !preserve_mdata => expr.clone(),
             _ => return done(&e, i),

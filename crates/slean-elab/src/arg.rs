@@ -122,7 +122,7 @@ fn arg_to_string(a: &Arg) -> LString {
                 Nat::from_u64(0),
             )
         }
-        ArgView::Expr { val } => lean_calls::lean::expr::dbg_to_string(val),
+        ArgView::Expr { val } => slean_leanobj::print::dbg_to_string(val),
         _ => unreachable!("Arg has two constructors"),
     }
 }

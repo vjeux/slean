@@ -320,11 +320,11 @@ pub fn mk_until_pattern(
     use lean_types::lean::data::assoc_list::{AssocList, AssocListApi};
     use lean_types::lean::meta::sym::pattern::{Pattern, PatternApi};
     let xs_arr = lean_obj::LArray::from_vec(xs.to_vec());
-    let pattern = lean_calls::lean::expr::r_abstract(e, &xs_arr);
+    let pattern = slean_leanobj::abstract_::abstract_(e, &xs_arr);
     let mut var_types = Vec::with_capacity(xs.len());
     for (i, x) in xs.iter().enumerate() {
         let ty = m.infer_type(x.clone())?;
-        var_types.push(lean_calls::lean::expr::abstract_range(
+        var_types.push(slean_leanobj::abstract_::abstract_range(
             &ty,
             &lean_obj::Nat::small(i),
             &xs_arr,

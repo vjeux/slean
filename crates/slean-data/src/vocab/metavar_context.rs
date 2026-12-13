@@ -1462,7 +1462,7 @@ pub mod generic3 {
         inst_mctx: MonadMCtx<Obj>,
         m: MVarId,
     ) -> Obj {
-        let q = lean_calls::lean::metavar_context::get_delayed_m_var_assignment_q::<Obj>(
+        let q = crate::vocab::metavar_context::get_delayed_mvar_assignment_q(
             inst_monad.clone(),
             inst_mctx.clone(),
             m.clone(),

@@ -278,12 +278,12 @@ pub(crate) fn mk_forall_params(
         .map(|p| Expr::fvar(p.fvar_id().clone()))
         .collect();
     let n = Nat::from_u64(xs.len() as u64);
-    let mut b = lean_calls::lean::expr::abstract_range(&ty, &n, &xs);
+    let mut b = slean_leanobj::abstract_::abstract_range(&ty, &n, &xs);
     let ps: Vec<Param> = params.iter().cloned().collect();
     for (i, p) in ps.iter().enumerate().rev() {
         let name = crate::lcnf::compiler_m_ports::entries::get_binder_name(m, p.fvar_id().clone())?;
         let t = crate::lcnf::compiler_m_ports::entries::get_type(m, p.fvar_id().clone())?;
-        let t = lean_calls::lean::expr::abstract_range(&t, &Nat::from_u64(i as u64), &xs);
+        let t = slean_leanobj::abstract_::abstract_range(&t, &Nat::from_u64(i as u64), &xs);
         b = Expr::forall_e(name, t, b, BinderInfo::Default);
     }
     Ok(b)

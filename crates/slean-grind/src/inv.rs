@@ -245,7 +245,7 @@ pub fn check_ptr_eq_implies_struct_eq(g: &mut GoalM<'_>) -> Res<()> {
             let (e1, e2) = (&exprs[i], &exprs[j]);
             check(!e1.ptr_eq(e2), D, 106, 6, "!isSameExpr e₁ e₂\n      ");
             check(
-                !lean_calls::lean::expr::equal(e1, e2),
+                !slean_leanobj::expr_eq::expr_equal(e1, e2),
                 D,
                 108,
                 6,

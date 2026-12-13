@@ -150,7 +150,9 @@ pub fn instantiate_forall(m: &mut CoreM<'_>, ty: &Expr, ps: &[Expr]) -> Result<E
     for p in ps {
         let t = head_beta(&ty);
         match t.view() {
-            ExprView::ForallE { body, .. } => ty = lean_calls::lean::expr::instantiate1(body, p),
+            ExprView::ForallE { body, .. } => {
+                ty = slean_leanobj::instantiate::instantiate1(body, p)
+            }
             _ => {
                 let msg = slean_data::vocab::message_format::string_to_message_data_port(
                     LString::new("invalid instantiateForall, too many parameters"),
@@ -469,7 +471,8 @@ fn is_prop_former_type_go(m: &mut MetaM<'_>, ty: Expr, xs: Vec<Expr>) -> R<bool>
         binder_info,
     } = ty.view()
     {
-        let d = lean_calls::lean::expr::instantiate_rev(binder_type, &LArray::from_vec(xs.clone()));
+        let d =
+            slean_leanobj::instantiate::instantiate_rev(binder_type, &LArray::from_vec(xs.clone()));
         let caps = vec![
             LArray::from_vec(xs.clone()).into_obj(),
             body.clone().into_obj(),
@@ -482,7 +485,7 @@ fn is_prop_former_type_go(m: &mut MetaM<'_>, ty: Expr, xs: Vec<Expr>) -> R<bool>
         })?;
         return Ok(r.as_obj().unbox() == Some(1));
     }
-    let ty = lean_calls::lean::expr::instantiate_rev(&ty, &LArray::from_vec(xs));
+    let ty = slean_leanobj::instantiate::instantiate_rev(&ty, &LArray::from_vec(xs));
     let ty = slean_meta::meta_basic::exports::whnf_d(m, ty)?;
     if is_sort_zero(&ty) {
         return Ok(true);
@@ -514,7 +517,7 @@ fn whnf_eta(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
 }
 
 fn abstract_(e: &Expr, xs: &[Expr]) -> Expr {
-    lean_calls::lean::expr::r_abstract(e, &LArray::from_vec(xs.to_vec()))
+    slean_leanobj::abstract_::abstract_(e, &LArray::from_vec(xs.to_vec()))
 }
 
 /// `toLCNFType.go type`.
@@ -536,7 +539,7 @@ fn to_lcnf_type_go(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
             let caps = vec![n.clone().into_obj(), d.clone().into_obj(), b.into_obj()];
             with_local_decl(m, n, binder_info, d, caps, move |m, c, x| {
                 let d = to_lcnf_type_go(m, Expr::from_obj(c[1].clone()))?;
-                let b = lean_calls::lean::expr::instantiate1(Expr::cast_ref(&c[2]), &x);
+                let b = slean_leanobj::instantiate::instantiate1(Expr::cast_ref(&c[2]), &x);
                 let b = to_lcnf_type_go(m, b)?;
                 if is_erased(&b) {
                     Ok(b)
@@ -578,8 +581,10 @@ fn visit_forall(m: &mut MetaM<'_>, e: Expr, xs: Vec<Expr>) -> R<Expr> {
             body,
             binder_info,
         } => {
-            let d =
-                lean_calls::lean::expr::instantiate_rev(binder_type, &LArray::from_vec(xs.clone()));
+            let d = slean_leanobj::instantiate::instantiate_rev(
+                binder_type,
+                &LArray::from_vec(xs.clone()),
+            );
             let (n, b) = (binder_name.clone(), body.clone());
             let caps = vec![
                 n.clone().into_obj(),
@@ -610,7 +615,7 @@ fn visit_forall(m: &mut MetaM<'_>, e: Expr, xs: Vec<Expr>) -> R<Expr> {
         _ => {
             let e = to_lcnf_type_go(
                 m,
-                lean_calls::lean::expr::instantiate_rev(&e, &LArray::from_vec(xs.clone())),
+                slean_leanobj::instantiate::instantiate_rev(&e, &LArray::from_vec(xs.clone())),
             )?;
             Ok(abstract_(&e, &xs))
         }

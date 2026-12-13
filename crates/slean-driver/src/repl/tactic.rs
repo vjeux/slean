@@ -281,8 +281,8 @@ pub fn proof_status(p: &ProofSnapshot) -> Result<String, String> {
             if !m.is_def_eq(pft.clone(), expected.clone())? {
                 return Ok(format!(
                     "Error: proof has type {} but root goal has type {}",
-                    lean_calls::lean::expr::dbg_to_string(&pft).as_str(),
-                    lean_calls::lean::expr::dbg_to_string(&expected).as_str()
+                    slean_leanobj::print::dbg_to_string(&pft).as_str(),
+                    slean_leanobj::print::dbg_to_string(&expected).as_str()
                 ));
             }
             let pf = abstract_all_lambda_fvars(m, pf)?;

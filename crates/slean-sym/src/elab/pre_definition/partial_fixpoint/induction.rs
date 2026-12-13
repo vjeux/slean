@@ -124,7 +124,7 @@ pub fn ccpo_prod_projs(n: &Nat, inst: &Expr) -> LArray<Expr> {
         let last = insts.last().cloned().expect("non-empty");
         let Some(a) = slean_meta::expr_match::safe::app_args(&last, INST_CCPO_PPROD.get(), 4)
         else {
-            let s = lean_calls::lean::expr::dbg_to_string(&last)
+            let s = slean_leanobj::print::dbg_to_string(&last)
                 .as_str()
                 .to_string();
             crate::sym_m::lean_panic(&format!(
@@ -644,7 +644,7 @@ pub fn is_option_fixpoint(
     let Some(a) =
         crate::expr_match::safe::app_of(&h, &xs, LEAN_ORDER_FIX.get(), 4).map(|a| a.to_vec())
     else {
-        let s = lean_calls::lean::expr::dbg_to_string(&value);
+        let s = slean_leanobj::print::dbg_to_string(&value);
         crate::sym_m::lean_panic(&format!(
             "PANIC at {IS_OPTION_FIXPOINT} Lean.Elab.PreDefinition.PartialFixpoint.Induction:433:48: isOptionFixpoint: unexpected value {}",
             s.as_str()

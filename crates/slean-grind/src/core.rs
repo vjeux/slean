@@ -1028,8 +1028,8 @@ pub fn propagate_unit_const_funs(
             inh_inst,
         );
         let val = crate::simp::preprocess_light(g, dv)?;
-        let lhs = lean_calls::lean::expr::instantiate1(&b1, &val);
-        let rhs = lean_calls::lean::expr::instantiate1(&b2, &val);
+        let lhs = slean_leanobj::instantiate::instantiate1(&b1, &val);
+        let rhs = slean_leanobj::instantiate::instantiate1(&b2, &val);
         let h = mk_eq_proof(g, l1[0].clone(), l2[0].clone())?;
         let cf = slean_meta::app_builder::exports::mk_congr_fun(meta(g), h, val)?;
         let eq = mk_eq(meta(g), lhs, rhs)?;

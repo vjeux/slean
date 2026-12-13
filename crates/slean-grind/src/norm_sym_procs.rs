@@ -793,11 +793,11 @@ fn simp_forall_or(
         BinderInfo::Default,
         alpha.clone(),
         |m, a| {
-            let t = lean_calls::lean::expr::instantiate1(&beta_raw, &a);
+            let t = slean_leanobj::instantiate::instantiate1(&beta_raw, &a);
             crate::meta_calls::get_level(m, t)
         },
     )?;
-    let lifted = lean_calls::lean::expr::lift_loose_b_vars(&p_raw, &Nat::small(0), &Nat::small(1));
+    let lifted = slean_leanobj::loose_bvars::lift(&p_raw, &Nat::small(0), &Nat::small(1));
     let lifted = slean_sym::sym_m::share(sym(d), lifted)?;
     let body = if quantified_left {
         mk_or_s(d, q_raw, lifted)?

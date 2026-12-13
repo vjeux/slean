@@ -643,7 +643,7 @@ fn lambda_telescope_dsimp_go<T>(
             let d = st::dsimp(m, binder_type.clone())?;
             let (n, b, bi) = (binder_name.clone(), body.clone(), binder_info);
             with_local_decl(m, n, bi, d, move |m, x| {
-                let b = lc::expr::instantiate1(&b, &x);
+                let b = slean_leanobj::instantiate::instantiate1(&b, &x);
                 let mut xs = xs;
                 xs.push(x);
                 lambda_telescope_dsimp_go(m, xs, b, k)
@@ -865,7 +865,7 @@ pub fn simp_forall(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
                             [prop, motive, p2.clone(), p1.clone(), h1.clone(), a.clone()]
                                 .into_iter()
                                 .fold(substr, Expr::app);
-                        let q = lc::expr::instantiate1(&body, &h1_substr_a);
+                        let q = slean_leanobj::instantiate::instantiate1(&body, &h1_substr_a);
                         let rb = st::simp(m, q)?;
                         let pr = st::result_get_proof(m.meta_m(), &rb)?;
                         let xs = LArray::from_vec(vec![a.clone()]);
@@ -915,7 +915,7 @@ pub fn simp_forall(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
         let domain = st::dsimp(m, domain)?;
         with_local_decl(m, name, bi, domain, |m, x| {
             with_new_lemmas(m, std::slice::from_ref(&x), |m| {
-                let b = lc::expr::instantiate1(&body, &x);
+                let b = slean_leanobj::instantiate::instantiate1(&body, &x);
                 let rb = st::simp(m, b)?;
                 let xs = LArray::from_vec(vec![x.clone()]);
                 let e_new = slean_meta::binding::exports::mk_forall_fvars(

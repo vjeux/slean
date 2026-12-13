@@ -993,7 +993,7 @@ fn whnf_delayed_assigned_q(m: &mut MetaM<'_>, f2: &Expr, e: &Expr) -> MetaResult
     if new_val.has_expr_mvar() {
         return Ok(None);
     }
-    let new_val = lc::expr::r_abstract(&new_val, &fvars);
+    let new_val = slean_leanobj::abstract_::abstract_(&new_val, &fvars);
     let result =
         lean::expr_instantiate_rev_range(&new_val, 0, fvars.len(), &LArray::from_vec(args.clone()));
     Ok(Some(lean::mk_app_range(
@@ -1017,14 +1017,17 @@ pub fn expand_let(e: &Expr, vs: Vec<Expr>, zeta_have: bool) -> Expr {
         } = e.view()
         {
             if !nondep || zeta_have {
-                let v = lc::expr::instantiate_rev(value, &LArray::from_vec(vs.clone()));
+                let v = slean_leanobj::instantiate::instantiate_rev(
+                    value,
+                    &LArray::from_vec(vs.clone()),
+                );
                 vs.push(v);
                 let b = body.clone();
                 e = b;
                 continue;
             }
         }
-        return lc::expr::instantiate_rev(&e, &LArray::from_vec(vs));
+        return slean_leanobj::instantiate::instantiate_rev(&e, &LArray::from_vec(vs));
     }
 }
 
@@ -1211,7 +1214,7 @@ fn su_go(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
                     v,
                     nondep,
                     0,
-                    |m, x| match su_go(m, &lc::expr::instantiate1(&body, &x))? {
+                    |m, x| match su_go(m, &slean_leanobj::instantiate::instantiate1(&body, &x))? {
                         Some(b) => crate::binding::exports::mk_let_fvars(
                             m,
                             &expr_array(&[x]),

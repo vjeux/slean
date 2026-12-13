@@ -107,7 +107,10 @@ impl Abstracter<'_> {
 pub fn kabstract(m: &mut MetaM<'_>, e: &Expr, p: &Expr, occs: &Occurrences) -> MetaResult<Expr> {
     let e = m.instantiate_mvars(e.clone());
     if p.is_fvar() && matches!(occs.view(), OccurrencesView::All) {
-        return Ok(lc::expr::r_abstract(&e, &LArray::from_vec(vec![p.clone()])));
+        return Ok(slean_leanobj::abstract_::abstract_(
+            &e,
+            &LArray::from_vec(vec![p.clone()]),
+        ));
     }
     let mut a = Abstracter {
         p,

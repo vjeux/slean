@@ -554,7 +554,7 @@ fn apply_args(
     let mut explicit_idxs = Vec::new();
     for k in 0..xs.len() {
         if !matches!(f_type.view(), ExprView::ForallE { .. }) {
-            let inst = lean_calls::lean::expr::instantiate_rev_range(
+            let inst = slean_leanobj::instantiate::instantiate_rev_range(
                 &f_type,
                 &Nat::small(j),
                 &Nat::small(k),

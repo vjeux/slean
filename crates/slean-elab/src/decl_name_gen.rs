@@ -345,7 +345,7 @@ fn winnow_visit_core(
             let mut e2 = winnow_visit(m, cache, &f)?;
             for (i, arg) in args.iter().enumerate() {
                 if !matches!(fty.view(), ExprView::ForallE { .. }) {
-                    let inst = lean_calls::lean::expr::instantiate_rev_range(
+                    let inst = slean_leanobj::instantiate::instantiate_rev_range(
                         &fty,
                         &lean_obj::Nat::from_u64(j),
                         &lean_obj::Nat::from_u64(i as u64),
@@ -392,7 +392,11 @@ fn winnow_visit_core(
                 } else {
                     winnow_visit(m, cache, &ty)?
                 };
-                let b = winnow_visit(m, cache, &lean_calls::lean::expr::instantiate1(&body, &arg))?;
+                let b = winnow_visit(
+                    m,
+                    cache,
+                    &slean_leanobj::instantiate::instantiate1(&body, &arg),
+                )?;
                 Ok(slean_data::vocab::expr::mk_forall(
                     n,
                     lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
@@ -421,11 +425,15 @@ fn winnow_visit_core(
             );
             let (ctx, arg) = crate::port_util::local_decl_ctx(m, n, bi as u8, ty, 0)?;
             m.with_ctx(&ctx, |m| {
-                winnow_visit(m, cache, &lean_calls::lean::expr::instantiate1(&body, &arg))
+                winnow_visit(
+                    m,
+                    cache,
+                    &slean_leanobj::instantiate::instantiate1(&body, &arg),
+                )
             })
         }
         ExprView::LetE { value, body, .. } => {
-            let b = lean_calls::lean::expr::instantiate1(body, value);
+            let b = slean_leanobj::instantiate::instantiate1(body, value);
             winnow_visit(m, cache, &b)
         }
         ExprView::Sort { u } => {

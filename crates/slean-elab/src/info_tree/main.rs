@@ -666,11 +666,7 @@ pub fn partial_context_info_format(ctx: PartialContextInfo) -> Format {
             // `toString autoImplicits.toList`: `[e₁, e₂]` (`Expr.dbgToString`)
             let items: Vec<String> = auto_implicits
                 .iter()
-                .map(|e| {
-                    lean_calls::lean::expr::dbg_to_string(e)
-                        .as_str()
-                        .to_string()
-                })
+                .map(|e| slean_leanobj::print::dbg_to_string(e).as_str().to_string())
                 .collect();
             ftext(&format!("autoImplicits[#[{}]]", items.join(", ")))
         }
@@ -992,7 +988,7 @@ pub fn completion_info_format(
             None => ftext("none"),
             Some(e) => fapp(
                 ftext("some "),
-                ftext(lean_calls::lean::expr::dbg_to_string(e).as_str()),
+                ftext(slean_leanobj::print::dbg_to_string(e).as_str()),
             ),
         }
     };

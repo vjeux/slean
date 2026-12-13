@@ -46,7 +46,7 @@ fn head_beta(e: &Expr) -> Expr {
 }
 
 fn instantiate1(e: &Expr, v: &Expr) -> Expr {
-    lean_calls::lean::expr::instantiate1(e, v)
+    slean_leanobj::instantiate::instantiate1(e, v)
 }
 
 /// `toMonoType`.

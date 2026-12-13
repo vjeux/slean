@@ -305,7 +305,10 @@ fn on_wp_app_body(
         let (x, body, val0) = (x.clone(), body.clone(), val.clone());
         let rev_args = get_app_rev_args(e);
         return with_let_decl_shared(v, n, ty.clone(), val.clone(), |v, shared, fv, leave| {
-            let e2 = beta_rev(lean_calls::lean::expr::instantiate1(&body, &fv), &rev_args);
+            let e2 = beta_rev(
+                slean_leanobj::instantiate::instantiate1(&body, &fv),
+                &rev_args,
+            );
             let info = crate::do_::vc_gen::split::get_split_info_q(meta(v), &e2)?;
             let jp = shared && basic::is_jp(&x) && v.ctx().config().view().jp;
             match info {
@@ -1015,7 +1018,7 @@ fn jump_site_core(
             }
             let prf = slean_meta::app_builder::exports::mk_and_intro_n(m, List::from_vec(refls))?;
             let mut phi =
-                lean_calls::lean::expr::r_abstract(&phi, &LArray::from_vec(new_locals.clone()));
+                slean_leanobj::abstract_::abstract_(&phi, &LArray::from_vec(new_locals.clone()));
             let mut prf = prf;
             let mut locals = new_locals.clone();
             for decl in new_local_decls.iter().rev() {
@@ -1024,14 +1027,14 @@ fn jump_site_core(
                 match decl.value.clone() {
                     Some(val) => {
                         let ty = m.instantiate_mvars(decl.ty.clone());
-                        let ty = lean_calls::lean::expr::r_abstract(&ty, &locals_arr);
+                        let ty = slean_leanobj::abstract_::abstract_(&ty, &locals_arr);
                         let val = m.instantiate_mvars(val);
-                        let val = lean_calls::lean::expr::r_abstract(&val, &locals_arr);
+                        let val = slean_leanobj::abstract_::abstract_(&val, &locals_arr);
                         phi = Expr::let_e(decl.user_name.clone(), ty, val, phi, decl.nondep);
                     }
                     None => {
                         let ty0 = m.instantiate_mvars(decl.ty.clone());
-                        let ty = lean_calls::lean::expr::r_abstract(&ty0, &locals_arr);
+                        let ty = slean_leanobj::abstract_::abstract_(&ty0, &locals_arr);
                         trace(m, TRACE_VCGEN.get(), || {
                             m!(
                                 decl.ty.clone(),

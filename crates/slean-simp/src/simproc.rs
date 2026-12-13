@@ -943,7 +943,7 @@ pub fn get_simproc_from_decl_impl(
     user_error(format!(
         "Simproc `{}` has an unexpected type: Expected `Simproc` or `DSimproc`, but found `{}`",
         user_name_string(decl_name),
-        lc::expr::dbg_to_string(&ty).as_str()
+        slean_leanobj::print::dbg_to_string(&ty).as_str()
     ))
 }
 

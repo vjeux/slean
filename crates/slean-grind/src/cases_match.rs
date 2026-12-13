@@ -48,7 +48,7 @@ pub fn is_match_cond_candidate(e: &Expr) -> bool {
             if let Some([_, lhs, _, _]) = app_of(&head, &args, HEQ.get(), 4) {
                 return lhs.loose_bvar_range() == 0 && go(b);
             }
-            lean_calls::lean::expr::has_loose_b_var(b, &Nat::small(0)) && go(b)
+            slean_leanobj::loose_bvars::has_loose_bvar_at(b, &Nat::small(0)) && go(b)
         } else {
             matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == FALSE.get())
         }

@@ -10,7 +10,6 @@ use crate::widget::interactive_code::subexpr_info_with_diff_tag;
 use crate::widget::interactive_goal::sanitize_names;
 use lean_calls::init::data::list::basic as list_calls;
 use lean_calls::init::prelude as prelude_calls;
-use lean_calls::lean::expr as expr_calls;
 use lean_containers::tree_map::raw as tree_raw;
 use lean_obj::except::try_catch;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -313,8 +312,8 @@ pub fn expr_diff_core_pi_diff(
                 return m.with_local_decl(n0.clone(), i0, d0.clone(), |m, x| {
                     expr_diff_core(
                         m,
-                        SubExpr::mk(expr_calls::instantiate1(&b0, &x), bp),
-                        SubExpr::mk(expr_calls::instantiate1(&b1, &x), ap),
+                        SubExpr::mk(slean_leanobj::instantiate::instantiate1(&b0, &x), bp),
+                        SubExpr::mk(slean_leanobj::instantiate::instantiate1(&b1, &x), ap),
                     )
                 });
             } else {
@@ -358,7 +357,8 @@ pub fn expr_diff_core_pi_diff(
                         n.clone(),
                     )?);
                 }
-                let body = expr_calls::instantiate_rev(&body0, &LArray::from_vec(fvars));
+                let body =
+                    slean_leanobj::instantiate::instantiate_rev(&body0, &LArray::from_vec(fvars));
                 expr_diff_core(
                     m,
                     SubExpr::mk(

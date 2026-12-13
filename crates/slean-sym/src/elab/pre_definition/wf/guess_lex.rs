@@ -1603,7 +1603,7 @@ impl<T> RecApps<'_, T> {
                 );
                 self.r#loop(m, param, &d)?;
                 m.with_local_decl(n, bi, d, |m, x| {
-                    let b = lean_calls::lean::expr::instantiate1(&b, &x);
+                    let b = slean_leanobj::instantiate::instantiate1(&b, &x);
                     self.r#loop(m, param, &b)
                 })
             }
@@ -1624,7 +1624,7 @@ impl<T> RecApps<'_, T> {
                 self.r#loop(m, param, &t)?;
                 self.r#loop(m, param, &v)?;
                 m.with_let_decl(n, t, v, nd, 0, |m, x| {
-                    let b = lean_calls::lean::expr::instantiate1(&b, &x);
+                    let b = slean_leanobj::instantiate::instantiate1(&b, &x);
                     self.r#loop(m, param, &b)
                 })
             }

@@ -678,13 +678,13 @@ fn expose_diff_visit_core(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Ex
                 |m, arg| {
                     let (ba2, bb2) = expose_diff_visit(
                         m,
-                        lc::expr::instantiate1(&ba, &arg),
-                        lc::expr::instantiate1(&bb, &arg),
+                        slean_leanobj::instantiate::instantiate1(&ba, &arg),
+                        slean_leanobj::instantiate::instantiate1(&bb, &arg),
                     )?;
                     let xs = lean_obj::LArray::new().push(arg);
                     Ok((
-                        Expr::forall_e(na, ta, lc::expr::r_abstract(&ba2, &xs), bia),
-                        Expr::forall_e(nb, tb, lc::expr::r_abstract(&bb2, &xs), bib),
+                        Expr::forall_e(na, ta, slean_leanobj::abstract_::abstract_(&ba2, &xs), bia),
+                        Expr::forall_e(nb, tb, slean_leanobj::abstract_::abstract_(&bb2, &xs), bib),
                     ))
                 },
             )
@@ -727,13 +727,13 @@ fn expose_diff_visit_core(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Ex
                 |m, arg| {
                     let (ba2, bb2) = expose_diff_visit(
                         m,
-                        lc::expr::instantiate1(&ba, &arg),
-                        lc::expr::instantiate1(&bb, &arg),
+                        slean_leanobj::instantiate::instantiate1(&ba, &arg),
+                        slean_leanobj::instantiate::instantiate1(&bb, &arg),
                     )?;
                     let xs = lean_obj::LArray::new().push(arg);
                     Ok((
-                        Expr::lam(na, ta, lc::expr::r_abstract(&ba2, &xs), bia),
-                        Expr::lam(nb, tb, lc::expr::r_abstract(&bb2, &xs), bib),
+                        Expr::lam(na, ta, slean_leanobj::abstract_::abstract_(&ba2, &xs), bia),
+                        Expr::lam(nb, tb, slean_leanobj::abstract_::abstract_(&bb2, &xs), bib),
                     ))
                 },
             )
@@ -792,8 +792,8 @@ fn expose_diff_app(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Expr, Exp
             } => (body.clone(), binder_info),
             _ => return Ok((a, b)),
         };
-        a_fn_type = lc::expr::instantiate1(&abody, &as_[i]);
-        b_fn_type = lc::expr::instantiate1(&bbody, &bs[i]);
+        a_fn_type = slean_leanobj::instantiate::instantiate1(&abody, &as_[i]);
+        b_fn_type = slean_leanobj::instantiate::instantiate1(&bbody, &bs[i]);
         if !m.is_def_eq(as_[i].clone(), bs[i].clone())? {
             let explicit = |bi: lean_types::lean::expr::BinderInfo| {
                 matches!(bi, lean_types::lean::expr::BinderInfo::Default)

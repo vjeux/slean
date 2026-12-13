@@ -7,7 +7,6 @@
 
 use crate::goal_types::{goal_get_enode_q, goal_get_generation};
 use crate::handles::{Res, trace_goal};
-use lean_calls::lean::expr::expr_lt;
 use lean_containers::Key;
 use lean_containers::key::KeyOps;
 use lean_containers::{HashMapExt, PersistentArrayExt, PersistentHashSetExt};
@@ -100,10 +99,14 @@ pub fn split_info_source(s: &SplitInfo) -> SplitSource {
 pub fn split_info_lt(a: &SplitInfo, b: &SplitInfo) -> bool {
     match (a.view(), b.view()) {
         (SplitInfoView::Default { e: e1, .. }, SplitInfoView::Default { e: e2, .. }) => {
-            expr_lt(e1, e2)
+            slean_leanobj::expr_lt::lt(e1, e2)
         }
-        (SplitInfoView::Imp { e: e1, .. }, SplitInfoView::Imp { e: e2, .. }) => expr_lt(e1, e2),
-        (SplitInfoView::Arg { eq: q1, .. }, SplitInfoView::Arg { eq: q2, .. }) => expr_lt(q1, q2),
+        (SplitInfoView::Imp { e: e1, .. }, SplitInfoView::Imp { e: e2, .. }) => {
+            slean_leanobj::expr_lt::lt(e1, e2)
+        }
+        (SplitInfoView::Arg { eq: q1, .. }, SplitInfoView::Arg { eq: q2, .. }) => {
+            slean_leanobj::expr_lt::lt(q1, q2)
+        }
         (SplitInfoView::Default { .. }, _) | (SplitInfoView::Imp { .. }, _) => true,
         _ => false,
     }
@@ -245,9 +248,9 @@ fn gen_lt(goal: &Goal, a: &Expr, b: &Expr) -> std::cmp::Ordering {
     if g1 != g2 {
         return g1.cmp(&g2);
     }
-    if expr_lt(a, b) {
+    if slean_leanobj::expr_lt::lt(a, b) {
         std::cmp::Ordering::Less
-    } else if expr_lt(b, a) {
+    } else if slean_leanobj::expr_lt::lt(b, a) {
         std::cmp::Ordering::Greater
     } else {
         std::cmp::Ordering::Equal

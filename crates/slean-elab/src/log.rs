@@ -779,9 +779,7 @@ pub fn term_ensure_non_ambiguous(
                 .map(|c| {
                     let e =
                         lean_types::lean::expr::Expr::r#const(c.clone(), lean_types::List::nil());
-                    lean_calls::lean::expr::dbg_to_string(&e)
-                        .as_str()
-                        .to_string()
+                    slean_leanobj::print::dbg_to_string(&e).as_str().to_string()
                 })
                 .collect();
             let s = format!(

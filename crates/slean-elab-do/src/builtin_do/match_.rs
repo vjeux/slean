@@ -249,7 +249,7 @@ pub fn elab_patterns(
             lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
         )?);
         patterns.push(pattern.clone());
-        match_type = lean_calls::lean::expr::instantiate1(&body, &pattern);
+        match_type = slean_leanobj::instantiate::instantiate1(&body, &pattern);
     }
     Ok(larray(patterns))
 }
@@ -1213,7 +1213,7 @@ fn mk_dep_match_motive(m: &mut TermM<'_>, discrs: &LArray<Discr>, body: Expr) ->
         let discr_type = if earlier.is_empty() {
             discr_type
         } else {
-            lean_calls::lean::expr::abstract_range(
+            slean_leanobj::abstract_::abstract_range(
                 &discr_type,
                 &Nat::from_u64(earlier.len() as u64),
                 &earlier,

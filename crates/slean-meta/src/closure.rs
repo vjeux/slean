@@ -402,7 +402,7 @@ pub fn mk_binding(is_lambda: bool, decls: &[LocalDecl], b: &Expr) -> Expr {
             .map(|d| slean_data::vocab::local_context::to_expr(d.clone()))
             .collect(),
     );
-    let mut b = lc::expr::r_abstract(b, &xs);
+    let mut b = slean_leanobj::abstract_::abstract_(b, &xs);
     for i in (0..decls.len()).rev() {
         match decls[i].view() {
             LocalDeclView::Cdecl {
@@ -411,7 +411,7 @@ pub fn mk_binding(is_lambda: bool, decls: &[LocalDecl], b: &Expr) -> Expr {
                 bi,
                 ..
             } => {
-                let ty = lc::expr::abstract_range(r#type, &Nat::small(i), &xs);
+                let ty = slean_leanobj::abstract_::abstract_range(r#type, &Nat::small(i), &xs);
                 b = if is_lambda {
                     Expr::lam(user_name.clone(), ty, b, bi)
                 } else {
@@ -425,12 +425,12 @@ pub fn mk_binding(is_lambda: bool, decls: &[LocalDecl], b: &Expr) -> Expr {
                 nondep,
                 ..
             } => {
-                if lc::expr::has_loose_b_var(&b, &Nat::small(0)) {
-                    let ty = lc::expr::abstract_range(r#type, &Nat::small(i), &xs);
-                    let val = lc::expr::abstract_range(value, &Nat::small(i), &xs);
+                if slean_leanobj::loose_bvars::has_loose_bvar_at(&b, &Nat::small(0)) {
+                    let ty = slean_leanobj::abstract_::abstract_range(r#type, &Nat::small(i), &xs);
+                    let val = slean_leanobj::abstract_::abstract_range(value, &Nat::small(i), &xs);
                     b = Expr::let_e(user_name.clone(), ty, val, b, nondep);
                 } else {
-                    b = lc::expr::lower_loose_b_vars(&b, &Nat::small(1), &Nat::small(1));
+                    b = slean_leanobj::loose_bvars::lower(&b, &Nat::small(1), &Nat::small(1));
                 }
             }
             _ => unreachable!("LocalDecl: a constructor"),

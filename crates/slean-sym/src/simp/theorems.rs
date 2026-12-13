@@ -10,7 +10,6 @@
 use crate::expr_match::safe::{app_of, spine};
 use crate::name;
 use crate::pattern::{mk_pattern_from_decl_with_key, mk_pattern_from_expr_with_key};
-use lean_calls::lean::expr::has_loose_b_var;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::prelude::Name;
@@ -282,7 +281,10 @@ fn mk_rhs_var_mask(num_vars: usize, rhs: &Expr) -> Nat {
     let mut mask = Nat::small(0);
     for i in (0..num_vars).rev() {
         mask = mask.mul(&Nat::small(2));
-        if has_loose_b_var(rhs, &Nat::from_u64((num_vars - 1 - i) as u64)) {
+        if slean_leanobj::loose_bvars::has_loose_bvar_at(
+            rhs,
+            &Nat::from_u64((num_vars - 1 - i) as u64),
+        ) {
             mask = mask.add(&Nat::small(1));
         }
     }

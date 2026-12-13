@@ -1073,7 +1073,7 @@ fn ineq_core(m: &mut LinearProofM<'_>, c2: &IneqCnstr) -> Res<Expr> {
             };
             let d = crate::arith::linear::var::poly_denote_expr(lin(m), c1.p())?;
             let z = lm::get_zero(lin(m))?;
-            let body = lean_calls::lean::expr::r_abstract(
+            let body = slean_leanobj::abstract_::abstract_(
                 &h_false,
                 &lean_obj::LArray::from_vec(vec![Expr::fvar(fvar_id)]),
             );
@@ -1382,7 +1382,7 @@ pub(crate) fn mk_let_of_map(
             v
         });
     let fvars: lean_obj::LArray<Expr> = entries.iter().map(|(_, x)| x.clone()).collect();
-    let mut e = lean_calls::lean::expr::r_abstract(&e, &fvars);
+    let mut e = slean_leanobj::abstract_::abstract_(&e, &fvars);
     let mut i = entries.len();
     for (p, _) in entries.iter().rev() {
         let n = lean_calls::init::meta::defs::append_index_after(var_prefix.clone(), Nat::small(i));
@@ -1478,7 +1478,7 @@ fn mk_context(m: &mut LinearProofM<'_>, h: Expr) -> Res<Expr> {
         ))
     });
     let c = ctx(m);
-    let h = lean_calls::lean::expr::r_abstract(&h, &lean_obj::LArray::from_vec(vec![c]));
+    let h = slean_leanobj::abstract_::abstract_(&h, &lean_obj::LArray::from_vec(vec![c]));
     if h.loose_bvar_range() > 0 {
         let s = lm::get_struct(lin(m))?;
         let ctx_type = Expr::app(
@@ -1571,7 +1571,7 @@ fn mk_ring_context(m: &mut LinearProofM<'_>, h: Expr) -> Res<Expr> {
         .collect();
     let h = slean_data::vocab::expr2::replace_fvars(&h, &var_fvars, &var_ids);
     let rc = ring_ctx(m);
-    let h = lean_calls::lean::expr::r_abstract(&h, &lean_obj::LArray::from_vec(vec![rc]));
+    let h = slean_leanobj::abstract_::abstract_(&h, &lean_obj::LArray::from_vec(vec![rc]));
     if h.loose_bvar_range() > 0 {
         let ctx_type = Expr::app(
             Expr::r#const(RARRAY.get().clone(), List::from_vec(vec![s.u().clone()])),

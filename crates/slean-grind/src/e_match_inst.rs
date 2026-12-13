@@ -421,7 +421,7 @@ fn check_def_eq(
 ) -> Res<bool> {
     let lhs = get_lhs(meta(g), args, lhs)?;
     let rhs_expr =
-        lean_calls::lean::expr::instantiate_rev(rhs.expr(), &LArray::from_vec(args.to_vec()));
+        slean_leanobj::instantiate::instantiate_rev(rhs.expr(), &LArray::from_vec(args.to_vec()));
     let rhs_expr = slean_meta::level_params::exports::instantiate_level_params(
         &rhs_expr,
         level_params.clone(),
@@ -645,7 +645,7 @@ pub fn collect_guards(
             EMatchTheoremConstraintView::Guard { e } => (e.clone(), false),
             _ => continue,
         };
-        let e = lean_calls::lean::expr::instantiate_rev(&e, &subst);
+        let e = slean_leanobj::instantiate::instantiate_rev(&e, &subst);
         let e = slean_meta::level_params::exports::instantiate_level_params(
             &e,
             lps.clone(),

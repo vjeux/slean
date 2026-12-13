@@ -170,8 +170,10 @@ fn mk_new_params_go(
             binder_type, body, ..
         } = ty.view()
         {
-            let d =
-                lean_calls::lean::expr::instantiate_rev(binder_type, &LArray::from_vec(xs.clone()));
+            let d = slean_leanobj::instantiate::instantiate_rev(
+                binder_type,
+                &LArray::from_vec(xs.clone()),
+            );
             let borrowed = slean_compiler_ir::compiler::borrowed_annotation::is_marked_borrowed(&d);
             let p = crate::lcnf::compiler_m_ports::entries::mk_aux_param(
                 m,
@@ -185,7 +187,7 @@ fn mk_new_params_go(
             ty = b;
             continue;
         }
-        let t = lean_calls::lean::expr::instantiate_rev(&ty, &LArray::from_vec(xs.clone()));
+        let t = slean_leanobj::instantiate::instantiate_rev(&ty, &LArray::from_vec(xs.clone()));
         let t2 = slean_data::vocab::expr2::head_beta(t.clone());
         if !lean_containers::key::Key::key_eq(&t2, &t) {
             ty = t2;

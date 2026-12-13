@@ -333,7 +333,7 @@ pub fn erase_unused_vars_from_pattern(p: &Pattern) -> Pattern {
         .collect();
     let kept_fvars: Vec<Expr> = kept.iter().map(|i| fvars[*i].clone()).collect();
     let new_pattern = calls::abstract_(
-        &lean_calls::lean::expr::instantiate_rev(pattern, &LArray::from_vec(fvars.clone())),
+        &slean_leanobj::instantiate::instantiate_rev(pattern, &LArray::from_vec(fvars.clone())),
         &kept_fvars,
     );
     let new_var_types: Vec<Expr> = kept
@@ -341,7 +341,7 @@ pub fn erase_unused_vars_from_pattern(p: &Pattern) -> Pattern {
         .enumerate()
         .map(|(k, i)| {
             calls::abstract_(
-                &lean_calls::lean::expr::instantiate_rev(
+                &slean_leanobj::instantiate::instantiate_rev(
                     &var_types[*i],
                     &LArray::from_vec(fvars[..*i].to_vec()),
                 ),
@@ -548,11 +548,8 @@ fn eta_expand_eq_pattern(pattern: &Pattern, eq_ty: &Expr) -> (Pattern, usize) {
     }
     let extra_domains = collect_domains(eq_ty, Vec::new());
     let k = extra_domains.len();
-    let lifted = lean_calls::lean::expr::lift_loose_b_vars(
-        pattern.pattern(),
-        &Nat::small(0),
-        &Nat::small(k),
-    );
+    let lifted =
+        slean_leanobj::loose_bvars::lift(pattern.pattern(), &Nat::small(0), &Nat::small(k));
     let new_bvars: Vec<Expr> = (0..k).map(|i| Expr::bvar(Nat::small(k - 1 - i))).collect();
     let new_pattern_expr = mk_app_n(lifted, &new_bvars);
     let mut var_types: Vec<Expr> = pattern.var_types().iter().cloned().collect();

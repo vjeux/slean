@@ -1117,12 +1117,12 @@ fn expand_code_decls(decls: &[CodeDecl], body: &LetValue) -> lean_types::lean::e
     // `go i subst`
     let mut subst: Vec<Expr> = Vec::with_capacity(values.len());
     for (i, v) in values.iter().enumerate() {
-        let v = lean_calls::lean::expr::abstract_range(v, &Nat::from_u64(i as u64), &xs);
-        let v = lean_calls::lean::expr::instantiate_rev(&v, &LArray::from_vec(subst.clone()));
+        let v = slean_leanobj::abstract_::abstract_range(v, &Nat::from_u64(i as u64), &xs);
+        let v = slean_leanobj::instantiate::instantiate_rev(&v, &LArray::from_vec(subst.clone()));
         subst.push(v);
     }
-    let b = lean_calls::lean::expr::r_abstract(&let_value_to_expr(pu, body.clone()), &xs);
-    lean_calls::lean::expr::instantiate_rev(&b, &LArray::from_vec(subst))
+    let b = slean_leanobj::abstract_::abstract_(&let_value_to_expr(pu, body.clone()), &xs);
+    slean_leanobj::instantiate::instantiate_rev(&b, &LArray::from_vec(subst))
 }
 
 /// `mkKey params decls body`: the specialization's key (the expanded body abstracted over

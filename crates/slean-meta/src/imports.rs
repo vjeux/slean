@@ -194,7 +194,7 @@ pub fn instantiate_rev_range_slice(e: &Expr, begin: usize, end: usize, subst: &[
     if begin <= end && end <= subst.len() {
         slean_leanobj::instantiate::instantiate_core(e, &subst[begin..end], true)
     } else {
-        lc::expr::instantiate_rev_range(
+        slean_leanobj::instantiate::instantiate_rev_range(
             e,
             &Nat::small(begin),
             &Nat::small(end),
@@ -210,7 +210,7 @@ pub fn expr_cleanup_annotations(e: Expr) -> Expr {
 
 /// `Lean.Expr.instantiateRev e subst`.
 pub fn expr_instantiate_rev(e: &Expr, subst: &LArray<Expr>) -> Expr {
-    lc::expr::instantiate_rev(e, subst)
+    slean_leanobj::instantiate::instantiate_rev(e, subst)
 }
 
 /// `Lean.Expr.betaRev f revArgs useZeta preserveMData`.
@@ -220,7 +220,7 @@ pub fn expr_beta_rev(f: Expr, rev: &LArray<Expr>, use_zeta: bool, preserve_mdata
 
 /// `Lean.Expr.hasLooseBVar e i`.
 pub fn expr_has_loose_bvar(e: &Expr, i: usize) -> bool {
-    lc::expr::has_loose_b_var(e, &Nat::small(i))
+    slean_leanobj::loose_bvars::has_loose_bvar_at(e, &Nat::small(i))
 }
 
 /// `Lean.Expr.containsFVar e id`.
@@ -235,7 +235,7 @@ pub fn mk_app_n(f: Expr, args: &LArray<Expr>) -> Expr {
 
 /// `Lean.Expr.dbgToString e`.
 pub fn expr_dbg_to_string(e: &Expr) -> LString {
-    lc::expr::dbg_to_string(e)
+    slean_leanobj::print::dbg_to_string(e)
 }
 
 /// `Lean.Meta.mkFreshExprMVar type? kind userName`.

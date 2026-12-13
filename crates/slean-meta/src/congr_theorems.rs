@@ -320,7 +320,7 @@ fn mk_proof(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Expr> {
         let ty1c = ty1.clone();
         m.forall_telescope_reducing_aux(ty1c, Some(1), true, false, |m, b, motive| {
             let b = b[0].clone();
-            let ty2 = lc::expr::instantiate1(&binding_body(&ty1), &a);
+            let ty2 = slean_leanobj::instantiate::instantiate1(&binding_body(&ty1), &a);
             let (bn, bd) = match motive.view() {
                 ExprView::ForallE {
                     binder_name,
@@ -533,7 +533,7 @@ fn mk_congr_simp_proof_go(
         }
         CongrArgKind::Eq => {
             let refl = crate::app_builder::mk_eq_refl(m, lhs.clone())?;
-            let type_sub = lc::expr::instantiate(
+            let type_sub = slean_leanobj::instantiate::instantiate_all(
                 &binding_body(&binding_body(&ty)),
                 &LArray::from_vec(vec![refl, lhs.clone()]),
             );
@@ -547,8 +547,10 @@ fn mk_congr_simp_proof_go(
             })
         }
         CongrArgKind::SubsingletonInst => {
-            let type_sub =
-                lc::expr::instantiate(&binding_body(&ty), &LArray::from_vec(vec![lhs.clone()]));
+            let type_sub = slean_leanobj::instantiate::instantiate_all(
+                &binding_body(&ty),
+                &LArray::from_vec(vec![lhs.clone()]),
+            );
             with_next(m, &ty, |m, rhs, ty| {
                 let motive = lambda_fvars(m, vec![rhs.clone()], ty)?;
                 let proof_sub = mk_congr_simp_proof_go(m, i + 1, type_sub, kinds)?;

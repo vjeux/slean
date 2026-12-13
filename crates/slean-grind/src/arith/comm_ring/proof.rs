@@ -701,7 +701,7 @@ fn mk_let_of_map(
             v
         });
     let fvars: LArray<Expr> = entries.iter().map(|(_, x)| x.clone()).collect();
-    let mut e = lean_calls::lean::expr::r_abstract(&e, &fvars);
+    let mut e = slean_leanobj::abstract_::abstract_(&e, &fvars);
     let mut i = entries.len();
     for (p, _) in entries.iter().rev() {
         let n = lean_calls::init::meta::defs::append_index_after(var_prefix.clone(), Nat::small(i));
@@ -755,7 +755,7 @@ pub fn mk_context(pm: &mut PM<'_>, h: &Expr) -> Res<Expr> {
         |e| of_ring_expr(expr_rename_vars(RingExpr::cast_ref(e), &r)),
     );
     let ctx = pm.ctx().ctx().clone();
-    let h = lean_calls::lean::expr::r_abstract(&h, &LArray::from_vec(vec![ctx]));
+    let h = slean_leanobj::abstract_::abstract_(&h, &LArray::from_vec(vec![ctx]));
     if h.loose_bvar_range() > 0 {
         let ring = get_comm_ring(ring_of(pm))?;
         let r = ring.to_ring();
@@ -818,7 +818,7 @@ pub fn mk_semiring_context(pm: &mut PM<'_>, h: Expr) -> Res<Expr> {
         &cnst0(EXPR.get()),
         |e| of_ring_expr(expr_rename_vars(RingExpr::cast_ref(e), &r)),
     );
-    let h = lean_calls::lean::expr::r_abstract(&h, &LArray::from_vec(vec![sctx]));
+    let h = slean_leanobj::abstract_::abstract_(&h, &LArray::from_vec(vec![sctx]));
     if h.loose_bvar_range() > 0 {
         let s = semiring.to_semiring();
         let ctx_type = Expr::app(cnst(RARRAY.get(), s.u()), s.r#type().clone());

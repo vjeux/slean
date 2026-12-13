@@ -1195,7 +1195,7 @@ pub fn with_binding_body_prime<B, T>(
     let fvar = Expr::fvar(fvar_id);
     with_new_decl(m, lctx, fvar, dom, |m, fvar| {
         let b = v(m, fvar.clone())?;
-        let body = lean_calls::lean::expr::instantiate1(&body, &fvar);
+        let body = slean_leanobj::instantiate::instantiate1(&body, &fvar);
         descend(m, body, 1, |m| x(m, b))
     })
 }
@@ -1264,7 +1264,7 @@ pub fn with_let_body<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R
     );
     let fvar = Expr::fvar(fvar_id);
     with_new_decl(m, lctx, fvar, t, |m, fvar| {
-        let b = lean_calls::lean::expr::instantiate1(&b, &fvar);
+        let b = slean_leanobj::instantiate::instantiate1(&b, &fvar);
         descend(m, b, 2, x)
     })
 }
@@ -1412,7 +1412,7 @@ pub fn delab_core<T>(
     let cls = name(&["PrettyPrinter", "delab", "input"]);
     let e2 = e.clone();
     slean_core::rt::trace::trace(m, &cls, move || {
-        slean_core::rt::message::of_format(Format::text(lean_calls::lean::expr::dbg_to_string(&e2)))
+        slean_core::rt::message::of_format(Format::text(slean_leanobj::print::dbg_to_string(&e2)))
     })?;
     let mut opts = slean_env::core_m_ops::checked_options(m.inner().ctx());
     let proofs = name(&["pp", "proofs"]);

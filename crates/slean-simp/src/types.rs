@@ -989,7 +989,7 @@ pub fn try_auto_congr_theorem_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<SimpRes
             K::Cast => subst.push(arg.clone()),
             K::SubsingletonInst => {
                 subst.push(arg.clone());
-                let cls_new = lc::expr::instantiate_rev(
+                let cls_new = slean_leanobj::instantiate::instantiate_rev(
                     &slean_data::vocab::expr::binding_domain_bang(&ty),
                     &LArray::from_vec(subst.clone()),
                 );
@@ -1038,7 +1038,7 @@ pub fn try_auto_congr_theorem_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<SimpRes
             }
         }
     }
-    let inst = lc::expr::instantiate_rev(&ty, &LArray::from_vec(subst));
+    let inst = slean_leanobj::instantiate::instantiate_rev(&ty, &LArray::from_vec(subst));
     let Some(eq) = slean_data::util::recognizers::eq_q(&inst).get().cloned() else {
         unreachable!("tryAutoCongrTheorem?: an equality")
     };

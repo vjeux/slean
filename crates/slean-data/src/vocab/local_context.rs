@@ -794,14 +794,13 @@ pub fn mk_binding(
     used_let_only: bool,
     generalize_nondep_let: bool,
 ) -> Expr {
-    use lean_calls::lean::expr as ex;
     let n = xs.len();
-    let mut b = ex::abstract_range(b, &Nat::from_u64(n as u64), xs);
+    let mut b = slean_leanobj::abstract_::abstract_range(b, &Nat::from_u64(n as u64), xs);
     for i in (0..n).rev() {
         let x = xs.get(i).expect("in range");
         let i_nat = Nat::from_u64(i as u64);
         let handle_cdecl = |name: &Name, ty: &Expr, bi: BinderInfo, b: Expr| -> Expr {
-            let ty = ex::abstract_range(ty, &i_nat, xs);
+            let ty = slean_leanobj::abstract_::abstract_range(ty, &i_nat, xs);
             if is_lambda {
                 Expr::lam(name.clone(), ty, b, bi)
             } else {
@@ -825,12 +824,14 @@ pub fn mk_binding(
             }) => {
                 if nondep && generalize_nondep_let {
                     handle_cdecl(user_name, r#type, BinderInfo::Default, b)
-                } else if !used_let_only || ex::has_loose_b_var(&b, &Nat::from_u64(0)) {
-                    let ty = ex::abstract_range(r#type, &i_nat, xs);
-                    let val = ex::abstract_range(value, &i_nat, xs);
+                } else if !used_let_only
+                    || slean_leanobj::loose_bvars::has_loose_bvar_at(&b, &Nat::from_u64(0))
+                {
+                    let ty = slean_leanobj::abstract_::abstract_range(r#type, &i_nat, xs);
+                    let val = slean_leanobj::abstract_::abstract_range(value, &i_nat, xs);
                     Expr::let_e(user_name.clone(), ty, val, b, nondep)
                 } else {
-                    ex::lower_loose_b_vars(&b, &Nat::from_u64(1), &Nat::from_u64(1))
+                    slean_leanobj::loose_bvars::lower(&b, &Nat::from_u64(1), &Nat::from_u64(1))
                 }
             }
             _ => {

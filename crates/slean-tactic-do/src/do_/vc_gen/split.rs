@@ -706,7 +706,7 @@ pub fn split_with(
                 &masked_discrs,
             )?;
             let on_motive = |_: &mut MetaM<'_>, xs: &[Expr], _: &Expr| -> MetaResult<Expr> {
-                Ok(lean_calls::lean::expr::instantiate_rev(
+                Ok(slean_leanobj::instantiate::instantiate_rev(
                     &abs_motive_body,
                     &LArray::from_vec(masked(xs)),
                 ))

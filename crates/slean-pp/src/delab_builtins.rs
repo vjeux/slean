@@ -1780,7 +1780,12 @@ fn get_param_kinds_core(
     let mut fn_type = m.infer_type(f.clone())?;
     let mut j = 0usize;
     let rev = |e: &Expr, a: usize, b: usize| {
-        lean_calls::lean::expr::instantiate_rev_range(e, &Nat::small(a), &Nat::small(b), args_arr)
+        slean_leanobj::instantiate::instantiate_rev_range(
+            e,
+            &Nat::small(a),
+            &Nat::small(b),
+            args_arr,
+        )
     };
     for i in 0..args.len() {
         if !matches!(fn_type.view(), ExprView::ForallE { .. }) {
@@ -2030,7 +2035,7 @@ pub fn delab_let_e(m: &mut DelabM<'_>) -> RS {
     let stx_v = descend(m, v.clone(), 1, delab)?;
     let n2 = n.clone();
     let (stx_n, stx_b) = with_let_decl(m, n, t.clone(), v, nondep, move |m, fvar| {
-        let b = lean_calls::lean::expr::instantiate1(&b, &fvar);
+        let b = slean_leanobj::instantiate::instantiate1(&b, &fvar);
         let id = mk_annotated_ident(m, n2, fvar)?;
         let body = descend(m, b, 2, delab)?;
         Ok((id, body))
@@ -2861,7 +2866,7 @@ pub fn delab_do_elems(m: &mut DelabM<'_>) -> Result<Vec<Syntax>, Exception> {
         let stx_v = descend(m, v.clone(), 1, delab)?;
         let n2 = n.clone();
         return with_let_decl(m, n, t, v, nondep, move |m, fvar| {
-            let b = lean_calls::lean::expr::instantiate1(&b, &fvar);
+            let b = slean_leanobj::instantiate::instantiate1(&b, &fvar);
             descend(m, b, 2, move |m| {
                 let info = ref_info(m);
                 let decl = do_let_decl(&info, n2, stx_t.raw().clone(), stx_v.raw().clone());
@@ -4009,7 +4014,7 @@ fn instantiate_struct_default_value_fn_q(
                 return none();
             }
         }
-        val = lean_calls::lean::expr::instantiate1(&b, param);
+        val = slean_leanobj::instantiate::instantiate1(&b, param);
     }
     // `go? {} val`
     let mut used = lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::empty();
@@ -4033,7 +4038,7 @@ fn instantiate_struct_default_value_fn_q(
                     return none();
                 }
                 used = used.insert(lean_containers::name::quick_cmp, n);
-                val = lean_calls::lean::expr::instantiate1(&b, &v);
+                val = slean_leanobj::instantiate::instantiate1(&b, &v);
             }
             _ => {
                 // `let_expr id _ a := e | return some (usedFields, e)`
@@ -4590,9 +4595,9 @@ fn process_spine(
     );
     let used = slean_data::vocab::local_context::uses_user_name(m.lctx(), &n);
     m.with_local_decl(n.clone(), bi, t.clone(), |m, fvar| {
-        let b1 = lean_calls::lean::expr::instantiate1(&b, &fvar);
+        let b1 = slean_leanobj::instantiate::instantiate1(&b, &fvar);
         let (opts, b2) = process_spine(m, opts, b1, pos.mul(&Nat::small(4)).add(&Nat::small(1)))?;
-        let b2 = lean_calls::lean::expr::r_abstract(&b2, &LArray::from_vec(vec![fvar.clone()]));
+        let b2 = slean_leanobj::abstract_::abstract_(&b2, &LArray::from_vec(vec![fvar.clone()]));
         let insert_at = |o: OptionsPerPos, k: Name| {
             crate::delab_consts::options_per_pos_insert_at(
                 o,

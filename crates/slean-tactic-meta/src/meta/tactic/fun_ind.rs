@@ -551,7 +551,7 @@ fn fold_and_collect_core(
                         discrs[i].clone(),
                         occurrences_all(),
                     )?;
-                    abst = lean_calls::lean::expr::instantiate1(&a, &motive_arg);
+                    abst = slean_leanobj::instantiate::instantiate1(&a, &motive_arg);
                 }
                 // Overridden later by a type that is itself a match and the inferred alt types.
                 let dummy_goal = TRUE_CONST.get().clone();
@@ -712,7 +712,7 @@ fn fold_and_collect_core(
                     ihs,
                     |m, y| mk_lambda_fvars_with(m, std::slice::from_ref(&x), y, true),
                     |m, ihs| {
-                        let b = lean_calls::lean::expr::instantiate1(body, &x);
+                        let b = slean_leanobj::instantiate::instantiate1(body, &x);
                         let body2 = fold(m, ihs, &b)?;
                         mk_lambda_fvars(m, std::slice::from_ref(&x), body2)
                     },
@@ -732,7 +732,7 @@ fn fold_and_collect_core(
                     ihs,
                     |m, y| mk_lambda_fvars_with(m, std::slice::from_ref(&x), y, true),
                     |m, ihs| {
-                        let b = lean_calls::lean::expr::instantiate1(body, &x);
+                        let b = slean_leanobj::instantiate::instantiate1(body, &x);
                         let body2 = fold(m, ihs, &b)?;
                         mk_forall_fvars(m, std::slice::from_ref(&x), body2)
                     },
@@ -754,7 +754,7 @@ fn fold_and_collect_core(
                     ihs,
                     |m, y| mk_let_fvars(m, std::slice::from_ref(&x), y, true, false),
                     |m, ihs| {
-                        let b = lean_calls::lean::expr::instantiate1(body, &x);
+                        let b = slean_leanobj::instantiate::instantiate1(body, &x);
                         let b2 = fold(m, ihs, &b)?;
                         mk_let_fvars(m, std::slice::from_ref(&x), b2, true, false)
                     },
@@ -1105,7 +1105,9 @@ pub fn in_prod_lambda_last_arg(
 pub fn rw_let_with(m: &mut MetaM<'_>, h: &Expr, e: &Expr) -> MetaResult<SimpResult> {
     if let ExprView::LetE { value, body, .. } = e.view() {
         if m.is_def_eq(value.clone(), h.clone())? {
-            return Ok(simp_result(lean_calls::lean::expr::instantiate1(body, h)));
+            return Ok(simp_result(slean_leanobj::instantiate::instantiate1(
+                body, h,
+            )));
         }
     }
     trace(m, TRACE_FUN_IND.get(), || {
@@ -1586,7 +1588,7 @@ fn build_induction_body_core(
                     goal,
                     &|m, g| rw_let_with(m, &x, g),
                     |m, st, goal2| {
-                        let b = lean_calls::lean::expr::instantiate1(body, &x);
+                        let b = slean_leanobj::instantiate::instantiate1(body, &x);
                         recurse(m, st, &goal2, &b)
                     },
                 )?;
@@ -1612,7 +1614,7 @@ fn build_induction_body_core(
                         goal.clone(),
                         &larray(std::slice::from_ref(&x)),
                     )?;
-                    let b = lean_calls::lean::expr::instantiate1(body, &x);
+                    let b = slean_leanobj::instantiate::instantiate1(body, &x);
                     let b2 = recurse(m, st, &goal2, &b)?;
                     mk_lambda_fvars(m, std::slice::from_ref(&x), b2)
                 })

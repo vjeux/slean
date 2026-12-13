@@ -176,8 +176,8 @@ fn to_beta_app_go(
     {
         let (n, b) = (decl_name.clone(), body.clone());
         let xs_l = LArray::from_vec(xs.clone());
-        let t = lean_calls::lean::expr::instantiate_rev(r#type, &xs_l);
-        let v = lean_calls::lean::expr::instantiate_rev(value, &xs_l);
+        let t = slean_leanobj::instantiate::instantiate_rev(r#type, &xs_l);
+        let v = slean_leanobj::instantiate::instantiate_rev(value, &xs_l);
         return with_local_decl_sym(s, n.clone(), BinderInfo::Default, t.clone(), |s, x| {
             let fvar_ids = collect_fvar_ids_at(&v, &fvar_id_to_pos);
             let var_pos: Vec<usize> = fvar_ids

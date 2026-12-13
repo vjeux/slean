@@ -431,7 +431,7 @@ pub fn mk_projections(
                                     .fold(Expr::r#const(proj_name, lvls), |f, a| Expr::app(f, a.clone())),
                                 self_,
                             );
-                            Ok(lc::expr::instantiate1(&slean_data::vocab::expr::binding_body_bang(&ct), &proj))
+                            Ok(slean_leanobj::instantiate::instantiate1(&slean_data::vocab::expr::binding_body_bang(&ct), &proj))
                         };
                         ctor_type = if is_private {
                             crate::imports::without_exporting(m, body)?

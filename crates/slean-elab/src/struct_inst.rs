@@ -4620,7 +4620,7 @@ fn instantiate_default_value_fn_q(
             return Ok(None);
         };
         let b = body.clone();
-        val = lean_calls::lean::expr::instantiate1(&b, param);
+        val = slean_leanobj::instantiate::instantiate1(&b, param);
     }
     // `go? {} val`
     let mut used = lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::empty();
@@ -4644,7 +4644,7 @@ fn instantiate_default_value_fn_q(
                 return Ok(None);
             }
             used = used.insert(lean_containers::name::quick_cmp, n);
-            val = lean_calls::lean::expr::instantiate1(&b, &v);
+            val = slean_leanobj::instantiate::instantiate1(&b, &v);
             continue;
         }
         // `let_expr id _ a := e | return some (usedFields, e)`

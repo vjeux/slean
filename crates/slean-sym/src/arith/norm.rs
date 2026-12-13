@@ -1556,7 +1556,7 @@ pub fn compact_vars(
             .unwrap_or_else(|| Expr::bvar(Nat::small(0)))
     };
     qsort(&mut used, |i, j| {
-        lean_calls::lean::expr::expr_lt(&get(i), &get(j))
+        slean_leanobj::expr_lt::lt(&get(i), &get(j))
     });
     let f = lean_calls::lean::meta::tactic::grind::var_rename::mk_var_rename(&LArray::from_vec(
         used.clone(),

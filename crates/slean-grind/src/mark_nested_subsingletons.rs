@@ -12,7 +12,6 @@
 use crate::handles::Res;
 use crate::meta_calls::infer_type;
 use crate::meta_calls::is_prop;
-use lean_calls::lean::expr::instantiate_rev;
 use lean_calls::lean::meta::infer_type::is_prop_quick;
 use lean_containers::HashMapExt;
 use lean_obj::LArray;
@@ -335,7 +334,10 @@ fn visit_binders(m: &mut MetaM<'_>, cache: &mut Cache, root: &Expr, lam: bool) -
         };
         match binder {
             Some((n, d, b, bi)) => {
-                let d = instantiate_rev(&d, &LArray::from_vec(fvars.clone()));
+                let d = slean_leanobj::instantiate::instantiate_rev(
+                    &d,
+                    &LArray::from_vec(fvars.clone()),
+                );
                 let d2 = visit(m, cache, &d)?;
                 let modified = modified || !d.ptr_eq(&d2);
                 m.with_local_decl(n, bi, d2, |m, x| {
@@ -345,7 +347,7 @@ fn visit_binders(m: &mut MetaM<'_>, cache: &mut Cache, root: &Expr, lam: bool) -
             }
             None => {
                 let xs = LArray::from_vec(fvars);
-                let e = instantiate_rev(&e, &xs);
+                let e = slean_leanobj::instantiate::instantiate_rev(&e, &xs);
                 let e2 = visit(m, cache, &e)?;
                 if modified || !e.ptr_eq(&e2) {
                     if lam {

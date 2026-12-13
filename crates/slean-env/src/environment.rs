@@ -3317,8 +3317,8 @@ pub fn commit_const(
     if !slean_leanobj::expr_eq::expr_eqv(sig.r#type(), val.r#type()) {
         return Err(commit_error(format!(
             "AddConstAsyncResult.commitConst: constant has type {} but expected {}",
-            lean_calls::lean::expr::dbg_to_string(val.r#type()).as_str(),
-            lean_calls::lean::expr::dbg_to_string(sig.r#type()).as_str()
+            slean_leanobj::print::dbg_to_string(val.r#type()).as_str(),
+            slean_leanobj::print::dbg_to_string(sig.r#type()).as_str()
         )));
     }
     let exported = match exported_info_q.get() {

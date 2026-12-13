@@ -8,7 +8,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::LArray;
 use lean_types::expr_data::ExprDataApi as _;
 use lean_types::lean::metavar_context::MetavarDeclApi as _;
@@ -40,7 +39,7 @@ fn instantiate_rev(e: &Expr, fvars: &[Expr]) -> Expr {
     if fvars.is_empty() {
         return e.clone();
     }
-    lc::expr::instantiate_rev(e, &LArray::from_vec(fvars.to_vec()))
+    slean_leanobj::instantiate::instantiate_rev(e, &LArray::from_vec(fvars.to_vec()))
 }
 
 fn visit(m: &mut MetaM<'_>, cache: &mut Cache, f: &mut Callback<'_>, e: &Expr) -> R<()> {

@@ -135,7 +135,7 @@ impl KeyOps for SplitInfoOps {
 
 /// `mkCandidate a b i` (private): the split on `a.arg = b.arg` (smaller argument first).
 fn mk_candidate(g: &mut GoalM<'_>, a: &ArgInfo, b: &ArgInfo, i: usize) -> Res<SplitInfo> {
-    let (lhs, rhs) = if lean_calls::lean::expr::expr_lt(&a.arg, &b.arg) {
+    let (lhs, rhs) = if slean_leanobj::expr_lt::lt(&a.arg, &b.arg) {
         (a.arg.clone(), b.arg.clone())
     } else {
         (b.arg.clone(), a.arg.clone())

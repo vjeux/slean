@@ -2500,7 +2500,7 @@ fn struct_default_go(
                             lean_containers::name::quick_cmp,
                             Name::cast_ref(&caps[4]).clone(),
                         );
-                    let b = lean_calls::lean::expr::instantiate1(
+                    let b = slean_leanobj::instantiate::instantiate1(
                         Expr::cast_ref(&caps[5]),
                         Expr::cast_ref(&caps[6]),
                     );
@@ -2593,7 +2593,7 @@ pub fn instantiate_struct_default_value_fn_q(
                             return Ok(lean_types::Option::<Expr>::none().into_obj());
                         }
                     }
-                    val = lean_calls::lean::expr::instantiate1(&b, param);
+                    val = slean_leanobj::instantiate::instantiate1(&b, param);
                 }
                 Ok(lean_types::Option::some(val).into_obj())
             });
@@ -3137,9 +3137,9 @@ fn fe_visit_binder(ctx: &FeCtx, forall: bool, fvars: lean_obj::LArray<Expr>, e: 
         _ => None,
     };
     let Some((n, d, b, bi)) = parts else {
-        return fe_visit(ctx, lean_calls::lean::expr::instantiate_rev(&e, &fvars));
+        return fe_visit(ctx, slean_leanobj::instantiate::instantiate_rev(&e, &fvars));
     };
-    let d = lean_calls::lean::expr::instantiate_rev(&d, &fvars);
+    let d = slean_leanobj::instantiate::instantiate_rev(&d, &fvars);
     let first = fe_visit(ctx, d.clone());
     let k = Closure::from_fn_with(
         vec![
@@ -3199,10 +3199,10 @@ fn fe_visit_let(ctx: &FeCtx, fvars: lean_obj::LArray<Expr>, e: Expr) -> Obj {
         ..
     } = e.view()
     else {
-        return fe_visit(ctx, lean_calls::lean::expr::instantiate_rev(&e, &fvars));
+        return fe_visit(ctx, slean_leanobj::instantiate::instantiate_rev(&e, &fvars));
     };
-    let d = lean_calls::lean::expr::instantiate_rev(r#type, &fvars);
-    let v = lean_calls::lean::expr::instantiate_rev(value, &fvars);
+    let d = slean_leanobj::instantiate::instantiate_rev(r#type, &fvars);
+    let v = slean_leanobj::instantiate::instantiate_rev(value, &fvars);
     let first = fe_visit(ctx, d.clone());
     let k = Closure::from_fn_with(
         vec![
@@ -3322,13 +3322,13 @@ pub fn view_aux(
 /// `viewAux k fvars (coords[i:]) e`.
 fn vs_aux(ctx: &VsCtx, k: Obj, fvars: lean_obj::LArray<Expr>, i: usize, e: Expr) -> Obj {
     let Some(head) = vs_coord(ctx, i) else {
-        let e = lean_calls::lean::expr::instantiate_rev(&e, &fvars);
+        let e = slean_leanobj::instantiate::instantiate_rev(&e, &fvars);
         return Closure::cast_ref(&k).apply(vec![fvars.into_obj(), e.into_obj()]);
     };
     if head.to_small() == Some(3) {
         // `let y ← inferType (e.instantiateRev fvars)`, then the type's own coordinates with
         // `fun otherFvars => k (fvars ++ otherFvars)`.
-        let e = lean_calls::lean::expr::instantiate_rev(&e, &fvars);
+        let e = slean_leanobj::instantiate::instantiate_rev(&e, &fvars);
         let infer = meta_action(vec![e.into_obj()], |m, caps| {
             m.infer_type(Expr::cast_ref(&caps[0]).clone())
                 .map(Value::into_obj)
@@ -3440,7 +3440,7 @@ fn vs_coord_aux(
                 binder_info,
             },
         ) => {
-            let y = lean_calls::lean::expr::instantiate_rev(binder_type, &fvars);
+            let y = slean_leanobj::instantiate::instantiate_rev(binder_type, &fvars);
             under(body, &|cont| {
                 with_local_decl(
                     vs_ctl(ctx).clone(),
@@ -3465,8 +3465,8 @@ fn vs_coord_aux(
                 ..
             },
         ) => {
-            let y = lean_calls::lean::expr::instantiate_rev(r#type, &fvars);
-            let a = lean_calls::lean::expr::instantiate_rev(value, &fvars);
+            let y = slean_leanobj::instantiate::instantiate_rev(r#type, &fvars);
+            let a = slean_leanobj::instantiate::instantiate_rev(value, &fvars);
             under(body, &|cont| {
                 with_let_decl(
                     vs_ctl(ctx).clone(),

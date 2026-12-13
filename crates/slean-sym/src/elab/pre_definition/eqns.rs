@@ -92,7 +92,9 @@ pub fn expand(progress: bool, e: &Expr) -> (bool, Expr) {
     let mut e = e.clone();
     loop {
         let next = match e.view() {
-            ExprView::LetE { value, body, .. } => lean_calls::lean::expr::instantiate1(body, value),
+            ExprView::LetE { value, body, .. } => {
+                slean_leanobj::instantiate::instantiate1(body, value)
+            }
             ExprView::Mdata { expr, .. } => expr.clone(),
             _ => return (progress, e),
         };
@@ -143,7 +145,7 @@ pub fn remove_unused_eqn_hypotheses(
             body.clone(),
             binder_info.clone(),
         );
-        let d = lean_calls::lean::expr::instantiate_rev(&d, &LArray::from_vec(xs.clone()));
+        let d = slean_leanobj::instantiate::instantiate_rev(&d, &LArray::from_vec(xs.clone()));
         let fvar_id = crate::elab::pre_definition::util::core_mk_fresh_fvar_id(m);
         ty = slean_data::vocab::expr::binding_body_bang(&ty);
         xs.push(Expr::fvar(fvar_id.clone()));
@@ -151,8 +153,8 @@ pub fn remove_unused_eqn_hypotheses(
         value = b;
     }
     let xs_arr = LArray::from_vec(xs.clone());
-    let ty = lean_calls::lean::expr::instantiate_rev(&ty, &xs_arr);
-    let value = lean_calls::lean::expr::instantiate_rev(&value, &xs_arr);
+    let ty = slean_leanobj::instantiate::instantiate_rev(&ty, &xs_arr);
+    let value = slean_leanobj::instantiate::instantiate_rev(&value, &xs_arr);
     let empty = lean_calls::lean::util::collect_f_vars::DEFAULT
         .get()
         .clone();

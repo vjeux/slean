@@ -7,7 +7,6 @@ use lean_calls::init::data::format::basic as format_calls;
 use lean_calls::lean::attributes as attr_calls;
 use lean_calls::lean::declaration as decl_calls;
 use lean_calls::lean::elab::info_tree::main as info_main;
-use lean_calls::lean::expr as expr_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Shared, Value};
 use lean_types::Option as LOption;
@@ -43,7 +42,11 @@ fn consume_implicit_prefix_with<R>(
         } if c == BinderInfo::Implicit => {
             let (n, d, b) = (n.clone(), d.clone(), b.clone());
             m.with_local_decl(n, c, d, |m, arg| {
-                consume_implicit_prefix_with(m, expr_calls::instantiate1(&b, &arg), k)
+                consume_implicit_prefix_with(
+                    m,
+                    slean_leanobj::instantiate::instantiate1(&b, &arg),
+                    k,
+                )
             })
         }
         _ => k(m, e),

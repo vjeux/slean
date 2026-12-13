@@ -227,13 +227,9 @@ pub fn eta_reduce_implicit(e: Expr) -> Expr {
     let b2 = eta_reduce_implicit(body.clone());
     if let ExprView::App { r#fn, arg } = b2.view()
         && matches!(arg.view(), ExprView::Bvar { de_bruijn_index } if *de_bruijn_index == Nat::from_u64(0))
-        && !lean_calls::lean::expr::has_loose_b_var(r#fn, &Nat::from_u64(0))
+        && !slean_leanobj::loose_bvars::has_loose_bvar_at(r#fn, &Nat::from_u64(0))
     {
-        return lean_calls::lean::expr::lower_loose_b_vars(
-            r#fn,
-            &Nat::from_u64(1),
-            &Nat::from_u64(1),
-        );
+        return slean_leanobj::loose_bvars::lower(r#fn, &Nat::from_u64(1), &Nat::from_u64(1));
     }
     let d = binder_type.clone();
     e.update_lambda(d, b2)
@@ -777,7 +773,7 @@ pub fn mk_proof_over_app_go(
             ExprView::ForallE {
                 binder_type, body, ..
             } => {
-                let t = lean_calls::lean::expr::instantiate_rev(
+                let t = slean_leanobj::instantiate::instantiate_rev(
                     binder_type,
                     &LArray::from_vec(vars.clone()),
                 );
@@ -959,12 +955,12 @@ pub fn visit_let(m: &mut ToLcnfM<'_>, e: Expr, xs: LArray<Expr>) -> Res<Arg> {
             ..
         } = e.view()
         else {
-            let e = lean_calls::lean::expr::instantiate_rev(&e, &xs);
+            let e = slean_leanobj::instantiate::instantiate_rev(&e, &xs);
             return crate::lcnf::to_lcnf::visit(m, e);
         };
         let (binder_name, body) = (decl_name.clone(), body.clone());
-        let ty = lean_calls::lean::expr::instantiate_rev(r#type, &xs);
-        let value = lean_calls::lean::expr::instantiate_rev(value, &xs);
+        let ty = slean_leanobj::instantiate::instantiate_rev(r#type, &xs);
+        let value = slean_leanobj::instantiate::instantiate_rev(value, &xs);
         if is_prop(m, &ty)? || is_type_former_type(m, ty.clone())? {
             xs = xs.push(value);
         } else {
@@ -1792,7 +1788,7 @@ pub fn visit_bounded_lambda_go(
             break;
         };
         let (binder_name, body) = (binder_name.clone(), body.clone());
-        let ty = lean_calls::lean::expr::instantiate_rev(binder_type, &xs);
+        let ty = slean_leanobj::instantiate::instantiate_rev(binder_type, &xs);
         let borrow = slean_compiler_ir::compiler::borrowed_annotation::is_marked_borrowed(&ty);
         let p = mk_param(m, binder_name, ty, borrow)?;
         xs = xs.push(Expr::fvar(p.fvar_id().clone()));
@@ -1802,7 +1798,7 @@ pub fn visit_bounded_lambda_go(
     }
     Ok(lean_types::Prod::new(
         ps,
-        lean_calls::lean::expr::instantiate_rev(&e, &xs),
+        slean_leanobj::instantiate::instantiate_rev(&e, &xs),
     ))
 }
 
@@ -1846,7 +1842,7 @@ pub fn visit_lambda_go(
             break;
         };
         let (binder_name, body) = (binder_name.clone(), body.clone());
-        let ty = lean_calls::lean::expr::instantiate_rev(binder_type, &xs);
+        let ty = slean_leanobj::instantiate::instantiate_rev(binder_type, &xs);
         let forall = e_type.as_ref().and_then(|t| match t.view() {
             ExprView::ForallE {
                 binder_type, body, ..
@@ -1874,9 +1870,9 @@ pub fn visit_lambda_go(
         ps = ps.push(p);
         e = body;
     }
-    let body = lean_calls::lean::expr::instantiate_rev(&e, &xs);
+    let body = slean_leanobj::instantiate::instantiate_rev(&e, &xs);
     let e_type = match e_type {
-        Some(t) => lean_types::Option::some(lean_calls::lean::expr::instantiate_rev(&t, &xs)),
+        Some(t) => lean_types::Option::some(slean_leanobj::instantiate::instantiate_rev(&t, &xs)),
         None => lean_types::Option::none(),
     };
     Ok(lean_types::Prod::new(
@@ -2627,7 +2623,7 @@ pub fn expand_no_confusion_major(m: &mut ToLcnfM<'_>, major: Expr, num_fields: N
         } = major.view()
         {
             let proof = mk_lc_proof(binder_type.clone());
-            let next = lean_calls::lean::expr::instantiate1(body, &proof);
+            let next = slean_leanobj::instantiate::instantiate1(body, &proof);
             major = next;
             n = n.sub(&Nat::small(1));
         } else {

@@ -673,8 +673,8 @@ fn is_def_eq_binding_aux(
         match next {
             Some((n, d1, d2, b1, b2)) => {
                 let subst = LArray::from_vec(fvars.clone());
-                let d1 = lc::expr::instantiate_rev(&d1, &subst);
-                let d2 = lc::expr::instantiate_rev(&d2, &subst);
+                let d1 = slean_leanobj::instantiate::instantiate_rev(&d1, &subst);
+                let d2 = slean_leanobj::instantiate::instantiate_rev(&d2, &subst);
                 let id = m.mk_fresh_fvar_id();
                 lctx = lean::local_context_mk_local_decl(
                     lctx,
@@ -691,8 +691,8 @@ fn is_def_eq_binding_aux(
             }
             None => {
                 let subst = LArray::from_vec(fvars.clone());
-                let e1 = lc::expr::instantiate_rev(&e1, &subst);
-                let e2 = lc::expr::instantiate_rev(&e2, &subst);
+                let e1 = slean_leanobj::instantiate::instantiate_rev(&e1, &subst);
+                let e2 = slean_leanobj::instantiate::instantiate_rev(&e2, &subst);
                 let ctx = slean_core::rt::core_m::copy_of(m.context()).with_lctx(lctx);
                 return m.with_meta_ctx(&ctx, |m| {
                     let mut k = |m: &mut MetaM<'_>| def_eq(m, e1.clone(), e2.clone());
@@ -1089,7 +1089,8 @@ struct StructEq(Expr);
 
 impl PartialEq for StructEq {
     fn eq(&self, o: &Self) -> bool {
-        self.0.as_obj().addr() == o.0.as_obj().addr() || lc::expr::equal(&self.0, &o.0)
+        self.0.as_obj().addr() == o.0.as_obj().addr()
+            || slean_leanobj::expr_eq::expr_equal(&self.0, &o.0)
     }
 }
 impl Eq for StructEq {}

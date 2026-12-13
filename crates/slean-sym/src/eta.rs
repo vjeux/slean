@@ -9,13 +9,12 @@ use lean_obj::Nat;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::prelude::*;
 
-use lean_calls::lean::expr::{
-    has_loose_b_var as has_loose_bvar, lower_loose_b_vars as lower_loose_bvars,
-};
-
 /// `hasLooseBVarsInRange e n`: a loose bound variable with index below `n`.
 pub fn has_loose_bvars_in_range(e: &Expr, n: usize) -> bool {
-    e.loose_bvar_range() > 0 && (0..n).rev().any(|i| has_loose_bvar(e, &Nat::small(i)))
+    e.loose_bvar_range() > 0
+        && (0..n)
+            .rev()
+            .any(|i| slean_leanobj::loose_bvars::has_loose_bvar_at(e, &Nat::small(i)))
 }
 
 /// `etaReduceAux body n i default`: `f` when `body` is `f (.bvar (n-1)) ... (.bvar 0)` (after
@@ -27,7 +26,7 @@ fn eta_reduce_aux(mut body: &Expr, n: usize, mut i: usize, default: &Expr) -> Ex
             return if has_loose_bvars_in_range(body, n) {
                 default.clone()
             } else {
-                lower_loose_bvars(body, &Nat::small(n), &Nat::small(n))
+                slean_leanobj::loose_bvars::lower(body, &Nat::small(n), &Nat::small(n))
             };
         }
         // `.app f (.bvar j)` with `j == i`.

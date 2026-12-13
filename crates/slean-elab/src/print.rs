@@ -1146,7 +1146,7 @@ fn instantiate_struct_default_value(
         let ExprView::Lam { body, .. } = val.view() else {
             return Ok(None);
         };
-        val = lean_calls::lean::expr::instantiate1(body, param);
+        val = slean_leanobj::instantiate::instantiate1(body, param);
     }
     loop {
         match val.view() {
@@ -1166,7 +1166,7 @@ fn instantiate_struct_default_value(
                 if !m.inner_mut().is_def_eq(vt, binder_type.clone())? {
                     return Ok(None);
                 }
-                val = lean_calls::lean::expr::instantiate1(body, &v);
+                val = slean_leanobj::instantiate::instantiate1(body, &v);
             }
             _ => {
                 let id = crate::quot::name(&["id"]);

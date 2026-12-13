@@ -1912,10 +1912,7 @@ pub fn add_pure_trace(
 /// caption is the `#[a, b]` form.
 pub(crate) fn add_pure_strings_trace(m: &mut JobM<'_>, args: &[String], caption: &str) {
     let hash = args.iter().fold(trace::NIL, |acc, s| {
-        let h = trace::hash_mix(
-            trace::NIL,
-            lean_calls::init::prelude::hash(&LString::new(s)),
-        );
+        let h = trace::hash_mix(trace::NIL, slean_rt_std::string::hash(&LString::new(s)));
         trace::hash_mix(acc, h)
     });
     let caption = format!("{caption}: #[{}]", args.join(", "));
@@ -2262,7 +2259,7 @@ fn macosx_deployment_target(m: &JobM<'_>) -> Option<String> {
 
 /// `addPureTrace ver caption` of a string: `Hash.ofHashable` (`String.hash` mixed into nil).
 fn add_pure_string_trace(m: &mut JobM<'_>, s: &str, caption: &str) {
-    let hash = trace::hash_mix(1723, lean_calls::init::prelude::hash(&LString::new(s)));
+    let hash = trace::hash_mix(1723, slean_rt_std::string::hash(&LString::new(s)));
     m.add_trace(trace::of_hash(
         hash,
         LString::new(&format!("{caption}: {s}")),

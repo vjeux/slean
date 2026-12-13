@@ -3534,7 +3534,7 @@ pub fn lean(
             let env = ds::get_env(m);
             use lean_types::lean::environment::EnvExtensionApi as _;
             let env = if ext.log_writes() {
-                lean_calls::lean::environment::panic_unlogged_write(ext.clone(), &env)
+                slean_env::environment::panic_unlogged_write(ext.clone(), &env)
             } else {
                 env
             };

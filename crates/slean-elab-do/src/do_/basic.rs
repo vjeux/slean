@@ -896,7 +896,7 @@ pub(crate) fn with_erased_proj_r(
         slean_elab::info_tree::main::push_info_leaf(m, Info::of_f_var_alias_info(alias));
         let body = k(m)?;
         let abs = abstract_m(m, body, &LArray::new().push(xv))?;
-        Ok(lean_calls::lean::expr::instantiate1(&abs, &out_val2))
+        Ok(slean_leanobj::instantiate::instantiate1(&abs, &out_val2))
     })
 }
 

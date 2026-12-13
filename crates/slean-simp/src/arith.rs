@@ -640,7 +640,7 @@ pub mod nat {
         } else {
             let c2 = nlc::poly_cnstr_to_expr(c2);
             let r = linear_cnstr_to_arith(&atoms, &c2);
-            if !lc::expr::eqv(&r, &lhs) {
+            if !slean_leanobj::expr_eq::expr_eqv(&r, &lhs) {
                 let p = app_n(
                     konst(N_NL_CNSTR_EQ_OF_TO_NORM_POLY_EQ.get()),
                     &[
@@ -1381,7 +1381,7 @@ pub mod int {
                     {
                         let r =
                             slean_data::vocab::expr3::mk_int_eq(atom(&atoms, x), atom(&atoms, y));
-                        if lc::expr::eqv(&r, &e) {
+                        if slean_leanobj::expr_eq::expr_eqv(&r, &e) {
                             return Ok(None);
                         }
                         let h = app_n(
@@ -1401,7 +1401,7 @@ pub mod int {
                         let nk = k.neg();
                         let r =
                             slean_data::vocab::expr3::mk_int_eq(atom(&atoms, x), int_to_expr(&nk));
-                        if lc::expr::eqv(&r, &e) {
+                        if slean_leanobj::expr_eq::expr_eqv(&r, &e) {
                             return Ok(None);
                         }
                         let h = app_n(

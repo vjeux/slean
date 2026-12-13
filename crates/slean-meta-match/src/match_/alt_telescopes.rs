@@ -105,7 +105,7 @@ pub fn forall_alt_vars_telescope_go<T>(
         let (n, b) = (n.clone(), b.clone());
         let d = unfold_named_pattern(m, d)?;
         with_local_decl_d(m, n, d.clone(), |m, y| {
-            let type_new = lean_calls::lean::expr::instantiate1(&b, &y);
+            let type_new = slean_leanobj::instantiate::instantiate1(&b, &y);
             if let Some((_, lhs, rhs)) = slean_meta::match_util::match_eq_q(m, &d)?
                 && is_fvar(&lhs)
                 && ys.contains(&lhs)
@@ -249,7 +249,7 @@ pub fn forall_alt_telescope_go<T>(
             );
         };
         with_local_decl_d(m, n, d, |m, eq| {
-            let type_new = lean_calls::lean::expr::instantiate1(&b, &eq);
+            let type_new = slean_leanobj::instantiate::instantiate1(&b, &eq);
             let mut eqs = eqs;
             eqs.push(eq);
             let mut args = args;

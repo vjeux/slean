@@ -7,7 +7,6 @@
 
 use crate::handles::Res;
 use crate::meta_calls::get_level;
-use lean_calls::lean::expr::{has_loose_b_var, instantiate1};
 use lean_obj::{LArray, Nat};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
@@ -38,7 +37,7 @@ fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
 fn has_dep_binder(e: &Expr) -> bool {
     let mut e = e;
     while let ExprView::ForallE { body, .. } = e.view() {
-        if has_loose_b_var(body, &Nat::small(0)) {
+        if slean_leanobj::loose_bvars::has_loose_bvar_at(body, &Nat::small(0)) {
             return true;
         }
         e = body;
@@ -116,7 +115,7 @@ fn go(m: &mut MetaM<'_>, t: &Expr) -> Res<GoResult> {
     if rest.loose_bvar_range() > 0 {
         let t = t.clone();
         m.with_local_decl(n, bi, p.clone(), |m, x| {
-            let rest = instantiate1(&rest, &x);
+            let rest = slean_leanobj::instantiate::instantiate1(&rest, &x);
             let Some((a, b, h, _)) = go(m, &rest)? else {
                 return Ok(None);
             };

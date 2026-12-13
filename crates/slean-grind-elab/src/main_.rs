@@ -1543,7 +1543,7 @@ pub fn elab_grind_pattern_elab_cnstr_rhs(
     let e = slean_data::vocab::expr3::eta(e);
     let r = slean_meta::abstract_mvars::exports::abstract_mvars(m.inner_mut(), e, true)?;
     let num_mvars = Nat::small(r.mvars().len());
-    let rhs = lean_calls::lean::expr::r_abstract(r.expr(), xs);
+    let rhs = slean_leanobj::abstract_::abstract_(r.expr(), xs);
     Ok(CnstrRHS::mk(r.param_names().clone(), num_mvars, rhs))
 }
 
@@ -1578,7 +1578,7 @@ pub fn elab_grind_pattern_elab_prop(
             ),
         );
     }
-    Ok(lean_calls::lean::expr::r_abstract(&e, xs))
+    Ok(slean_leanobj::abstract_::abstract_(&e, xs))
 }
 
 /// `elabGrindPattern.elabNotDefEq xs lhs rhs`.
@@ -1787,7 +1787,7 @@ fn elab_grind_pattern_go_term(
                     slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_using_default(m)?;
                     let p = m.inner_mut().instantiate_mvars(p);
                     let p = slean_grind::emt_collect::preprocess_pattern(m.inner_mut(), p, true)?;
-                    patterns.push(lean_calls::lean::expr::r_abstract(&p, &xs));
+                    patterns.push(slean_leanobj::abstract_::abstract_(&p, &xs));
                 }
                 let cnstrs = elab_grind_pattern_elab_cnstrs(m, &xs, cnstrs.as_ref())?;
                 slean_grind::e_match_theorem::extension_add_e_match_theorem(

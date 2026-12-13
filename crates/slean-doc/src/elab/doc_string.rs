@@ -899,7 +899,7 @@ pub fn doc_m_exec_build_context(
                                     false,
                                 )
                             })?;
-                            ty = lean_calls::lean::expr::instantiate1(&body, &fve);
+                            ty = slean_leanobj::instantiate::instantiate1(&body, &fve);
                             x = None;
                             continue;
                         }
@@ -908,7 +908,7 @@ pub fn doc_m_exec_build_context(
                         if bi == lean_types::lean::expr::BinderInfo::InstImplicit {
                             lctx =
                                 lc::mk_local_decl(lctx, fv.clone(), y.clone(), bty.clone(), 0, 0);
-                            ty = lean_calls::lean::expr::instantiate1(&body, &Expr::fvar(fv));
+                            ty = slean_leanobj::instantiate::instantiate1(&body, &Expr::fvar(fv));
                             x = None;
                             continue;
                         }
@@ -916,7 +916,7 @@ pub fn doc_m_exec_build_context(
                     None => {}
                 }
                 lctx = lc::mk_local_decl(lctx, fv.clone(), y, bty, 0, 0);
-                ty = lean_calls::lean::expr::instantiate1(&body, &Expr::fvar(fv));
+                ty = slean_leanobj::instantiate::instantiate1(&body, &Expr::fvar(fv));
             }
             ExprView::Mdata { expr: e, .. } => {
                 ty = e.clone();

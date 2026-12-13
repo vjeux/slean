@@ -94,7 +94,7 @@ pub fn process_param_let(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
             ),
             Expr::bvar(Nat::small(0)),
         );
-        let b2 = lean_calls::lean::expr::instantiate1(&b, &wf);
+        let b2 = slean_leanobj::instantiate::instantiate1(&b, &wf);
         let e2 = slean_data::vocab::expr3::update_let_e_bang(e.clone(), t, v2, b2);
         return process_param_let(m, &e2);
     }

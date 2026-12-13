@@ -59,7 +59,7 @@ pub fn format_raw_term(ctx: &PPContext, stx: TSyntax) -> Format {
     )
 }
 fn expr_text(e: &Expr) -> Format {
-    Format::text(lean_calls::lean::expr::dbg_to_string(e))
+    Format::text(slean_leanobj::print::dbg_to_string(e))
 }
 /// `formatRawGoal mvarId`: `goal ?m`.
 pub fn format_raw_goal(mvar_id: MVarId) -> Format {

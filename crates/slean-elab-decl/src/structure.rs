@@ -1503,7 +1503,7 @@ pub fn mk_flat_ctor_expr(
         )?;
         let ty = replace(m, ty)?;
         let body =
-            lean_calls::lean::expr::r_abstract(&val, &LArray::from_vec(vec![fi.fvar().clone()]));
+            slean_leanobj::abstract_::abstract_(&val, &LArray::from_vec(vec![fi.fvar().clone()]));
         val = slean_data::vocab::expr::mk_lambda(
             lean_calls::init::prelude::erase_macro_scopes(
                 &slean_data::vocab::local_context::user_name(&decl),
@@ -1754,8 +1754,8 @@ fn add_default(
             parent_fvar_ids.clone(),
         )?;
         let val2 =
-            lean_calls::lean::expr::r_abstract(&value, &LArray::from_vec(vec![fi.fvar().clone()]));
-        if lean_calls::lean::expr::has_loose_b_var(&val2, &lean_obj::Nat::from_u64(0)) {
+            slean_leanobj::abstract_::abstract_(&value, &LArray::from_vec(vec![fi.fvar().clone()]));
+        if slean_leanobj::loose_bvars::has_loose_bvar_at(&val2, &lean_obj::Nat::from_u64(0)) {
             value = slean_data::vocab::expr::mk_lambda(
                 slean_data::vocab::local_context::user_name(&decl),
                 lean_types::lean::expr::BinderInfo::Default,
@@ -2184,7 +2184,7 @@ fn instantiate_struct_default_value_fn_q(
         if !slean_meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), pty, t)? {
             return Ok(None);
         }
-        val = lean_calls::lean::expr::instantiate1(&b, param);
+        val = slean_leanobj::instantiate::instantiate1(&b, param);
     }
     let _ = cinfo;
     loop {
@@ -2203,7 +2203,7 @@ fn instantiate_struct_default_value_fn_q(
                 if !slean_meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), vty, d)? {
                     return Ok(None);
                 }
-                val = lean_calls::lean::expr::instantiate1(&b, &v);
+                val = slean_leanobj::instantiate::instantiate1(&b, &v);
             }
             _ => {
                 if slean_data::vocab::expr::is_app_of_arity(

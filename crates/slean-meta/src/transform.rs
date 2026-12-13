@@ -9,7 +9,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::expr::BinderInfo;
 use slean_core::rt::core_m::{CoreM, CoreOps, CoreResult};
@@ -30,7 +29,8 @@ pub struct ExprStructEq(pub Expr);
 
 impl PartialEq for ExprStructEq {
     fn eq(&self, o: &Self) -> bool {
-        self.0.as_obj().addr() == o.0.as_obj().addr() || lc::expr::equal(&self.0, &o.0)
+        self.0.as_obj().addr() == o.0.as_obj().addr()
+            || slean_leanobj::expr_eq::expr_equal(&self.0, &o.0)
     }
 }
 impl Eq for ExprStructEq {}
@@ -252,7 +252,10 @@ impl MetaT<'_, '_> {
                 binder_info,
             } => {
                 let xs = LArray::from_vec(fvars.clone());
-                let d = self.visit(m, &lc::expr::instantiate_rev(binder_type, &xs))?;
+                let d = self.visit(
+                    m,
+                    &slean_leanobj::instantiate::instantiate_rev(binder_type, &xs),
+                )?;
                 let body = body.clone();
                 m.with_local_decl(binder_name.clone(), binder_info, d, |m, x| {
                     fvars.push(x);
@@ -261,7 +264,7 @@ impl MetaT<'_, '_> {
             }
             _ => {
                 let xs = LArray::from_vec(fvars);
-                let b = self.visit(m, &lc::expr::instantiate_rev(e, &xs))?;
+                let b = self.visit(m, &slean_leanobj::instantiate::instantiate_rev(e, &xs))?;
                 let r = crate::imports::mk_lambda_fvars(
                     m,
                     &xs,
@@ -291,7 +294,10 @@ impl MetaT<'_, '_> {
                 binder_info,
             } => {
                 let xs = LArray::from_vec(fvars.clone());
-                let d = self.visit(m, &lc::expr::instantiate_rev(binder_type, &xs))?;
+                let d = self.visit(
+                    m,
+                    &slean_leanobj::instantiate::instantiate_rev(binder_type, &xs),
+                )?;
                 let body = body.clone();
                 m.with_local_decl(binder_name.clone(), binder_info, d, |m, x| {
                     fvars.push(x);
@@ -300,7 +306,7 @@ impl MetaT<'_, '_> {
             }
             _ => {
                 let xs = LArray::from_vec(fvars);
-                let b = self.visit(m, &lc::expr::instantiate_rev(e, &xs))?;
+                let b = self.visit(m, &slean_leanobj::instantiate::instantiate_rev(e, &xs))?;
                 let r = crate::imports::mk_forall_fvars(
                     m,
                     &xs,
@@ -325,8 +331,8 @@ impl MetaT<'_, '_> {
                 nondep,
             } => {
                 let xs = LArray::from_vec(fvars.clone());
-                let t = self.visit(m, &lc::expr::instantiate_rev(r#type, &xs))?;
-                let v = self.visit(m, &lc::expr::instantiate_rev(value, &xs))?;
+                let t = self.visit(m, &slean_leanobj::instantiate::instantiate_rev(r#type, &xs))?;
+                let v = self.visit(m, &slean_leanobj::instantiate::instantiate_rev(value, &xs))?;
                 let body = body.clone();
                 m.with_let_decl(decl_name.clone(), t, v, nondep, 0, |m, x| {
                     fvars.push(x);
@@ -335,7 +341,7 @@ impl MetaT<'_, '_> {
             }
             _ => {
                 let xs = LArray::from_vec(fvars);
-                let b = self.visit(m, &lc::expr::instantiate_rev(e, &xs))?;
+                let b = self.visit(m, &slean_leanobj::instantiate::instantiate_rev(e, &xs))?;
                 let r = crate::imports::mk_lambda_fvars(
                     m,
                     &xs,

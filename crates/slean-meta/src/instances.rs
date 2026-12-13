@@ -263,7 +263,7 @@ fn has_unused_non_inst_binders(e: &Expr) -> bool {
                 body, binder_info, ..
             } => {
                 if binder_info != BinderInfo::InstImplicit
-                    && !lc::expr::has_loose_b_var(body, &Nat::small(0))
+                    && !slean_leanobj::loose_bvars::has_loose_bvar_at(body, &Nat::small(0))
                 {
                     return true;
                 }

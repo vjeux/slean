@@ -188,9 +188,9 @@ pub fn to_ac_expr(
     let pre = to_pre_expr(m, op, &root, &mut vars)?;
     // `insertionSort Expr.lt`: stable.
     vars.sort_by(|a, b| {
-        if lean_calls::lean::expr::expr_lt(a, b) {
+        if slean_leanobj::expr_lt::lt(a, b) {
             std::cmp::Ordering::Less
-        } else if lean_calls::lean::expr::expr_lt(b, a) {
+        } else if slean_leanobj::expr_lt::lt(b, a) {
             std::cmp::Ordering::Greater
         } else {
             std::cmp::Ordering::Equal

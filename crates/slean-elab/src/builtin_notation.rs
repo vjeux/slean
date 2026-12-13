@@ -1134,7 +1134,7 @@ fn elab_subst_mk_motive(
                     lean_types::monad::TermFamily,
                 >(1, move |m, args| {
                     let h = Expr::from_obj(args[0].clone());
-                    let body = lean_calls::lean::expr::instantiate1(&t2, &x2);
+                    let body = slean_leanobj::instantiate::instantiate1(&t2, &x2);
                     slean_meta::binding::exports::mk_lambda_fvars(
                         m.inner_mut(),
                         &LArray::from_vec(vec![x2.clone(), h]),
@@ -1341,7 +1341,7 @@ pub fn elab_subst(
         heq = slean_meta::app_builder::exports::mk_eq_symm(m.inner_mut(), heq)?;
         std::mem::swap(&mut lhs, &mut rhs);
     }
-    let h_expected_type = lean_calls::lean::expr::instantiate1(&expected_abst, &lhs);
+    let h_expected_type = slean_leanobj::instantiate::instantiate1(&expected_abst, &lhs);
     let (hs2, het, lhs2, rhs2, heq2, alpha2) = (
         h_stx.clone(),
         h_expected_type.clone(),
@@ -1381,7 +1381,7 @@ pub fn elab_subst(
                     if !has_loose(&h_type_abst) {
                         return Err(ex);
                     }
-                    let h_type_new = lean_calls::lean::expr::instantiate1(&h_type_abst, &lhs2);
+                    let h_type_new = slean_leanobj::instantiate::instantiate1(&h_type_abst, &lhs2);
                     if !slean_meta::meta_basic::exports::is_expr_def_eq(
                         m.inner_mut(),
                         het.clone(),

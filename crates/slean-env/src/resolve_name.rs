@@ -1509,7 +1509,7 @@ pub mod consts {
                 let items: Vec<String> = cs
                     .iter()
                     .map(|c| {
-                        lean_calls::lean::expr::dbg_to_string(&mk_const0(c))
+                        slean_leanobj::print::dbg_to_string(&mk_const0(c))
                             .as_str()
                             .to_string()
                     })

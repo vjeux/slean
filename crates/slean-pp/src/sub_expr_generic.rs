@@ -313,7 +313,7 @@ fn with_binding_body_prime_o(
                 let caps = vec![c[1].clone(), c[2].clone(), fvar, c[4].clone()];
                 bind(&c[0], vb, caps, |c, b| {
                     let e = Expr::from_obj(c[1].clone());
-                    let body = lean_calls::lean::expr::instantiate1(
+                    let body = slean_leanobj::instantiate::instantiate1(
                         &slean_data::vocab::expr::binding_body_bang(&e),
                         Expr::cast_ref(&c[2]),
                     );
@@ -451,7 +451,7 @@ fn with_let_body_o(inhabited: Obj, monad: Obj, reader: Obj, wr: Obj, control: Ob
                     1,
                     |c, mut args| {
                         let fvar = args.remove(0);
-                        let b = lean_calls::lean::expr::instantiate1(
+                        let b = slean_leanobj::instantiate::instantiate1(
                             Expr::cast_ref(&c[1]),
                             Expr::cast_ref(&fvar),
                         );

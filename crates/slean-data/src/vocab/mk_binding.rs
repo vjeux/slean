@@ -15,9 +15,6 @@ use super::local_context::{
 use super::metavar_context::add_expr_mvar_decl;
 use crate::data::persistent_array as pa;
 use lean_calls::init::prelude::lean_add_macro_scope;
-use lean_calls::lean::expr::{
-    abstract_range, equal, has_loose_b_var, lift_loose_b_vars, lower_loose_b_vars,
-};
 use lean_containers::name::quick_cmp;
 use lean_containers::{PersistentHashMapExt, TreeSetExt};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -73,8 +70,11 @@ pub(super) enum Bucket {
 impl StructCache {
     pub(super) fn find(&self, e: &Expr) -> Option<Expr> {
         match self.0.get(&expr_hash(e))? {
-            Bucket::One(k, v) => equal(k, e).then(|| v.clone()),
-            Bucket::Many(b) => b.iter().find(|(k, _)| equal(k, e)).map(|(_, v)| v.clone()),
+            Bucket::One(k, v) => slean_leanobj::expr_eq::expr_equal(k, e).then(|| v.clone()),
+            Bucket::Many(b) => b
+                .iter()
+                .find(|(k, _)| slean_leanobj::expr_eq::expr_equal(k, e))
+                .map(|(_, v)| v.clone()),
         }
     }
     pub(super) fn insert(&mut self, e: Expr, v: Expr) {
@@ -85,8 +85,11 @@ impl StructCache {
                 self.1 += 1;
             }
             Entry::Occupied(mut slot) => match slot.get_mut() {
-                Bucket::One(k, val) if equal(k, &e) => *val = v,
-                Bucket::Many(b) => match b.iter_mut().find(|(k, _)| equal(k, &e)) {
+                Bucket::One(k, val) if slean_leanobj::expr_eq::expr_equal(k, &e) => *val = v,
+                Bucket::Many(b) => match b
+                    .iter_mut()
+                    .find(|(k, _)| slean_leanobj::expr_eq::expr_equal(k, &e))
+                {
                     Some(entry) => entry.1 = v,
                     None => {
                         b.push((e, v));
@@ -112,7 +115,8 @@ impl lean_containers::key::KeyOps for ExprStructEqOps {
         expr_hash(Expr::cast_ref(k))
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        a.addr() == b.addr() || equal(Expr::cast_ref(a), Expr::cast_ref(b))
+        a.addr() == b.addr()
+            || slean_leanobj::expr_eq::expr_equal(Expr::cast_ref(a), Expr::cast_ref(b))
     }
 }
 /// The cache `visit` reads: Rust's inside a `withFreshCache` scope the machine opened, or the
@@ -602,7 +606,7 @@ impl Mk<'_> {
         e: &Expr,
     ) -> R<Expr> {
         let e = self.elim(xs, e)?;
-        Ok(abstract_range(&e, &nat(i), arr))
+        Ok(slean_leanobj::abstract_::abstract_range(&e, &nat(i), arr))
     }
     fn mk_aux_mvar_type(
         &mut self,
@@ -645,14 +649,17 @@ impl Mk<'_> {
                         value,
                         ..
                     } => {
-                        if !used_let_only || has_loose_b_var(&e, &nat(0)) {
+                        if !used_let_only
+                            || slean_leanobj::loose_bvars::has_loose_bvar_at(&e, &nat(0))
+                        {
                             let ty = head_beta(r#type.clone());
                             let ty = self.abstract_range_aux_arr(xs, &arr, i, &ty)?;
                             let v = self.abstract_range_aux_arr(xs, &arr, i, value)?;
                             let e2 = Expr::let_e(user_name.clone(), ty.clone(), v, e, false);
                             match kind {
                                 MetavarKind::SyntheticOpaque => {
-                                    let e3 = lift_loose_b_vars(&e2, &nat(0), &nat(1));
+                                    let e3 =
+                                        slean_leanobj::loose_bvars::lift(&e2, &nat(0), &nat(1));
                                     Expr::forall_e(user_name.clone(), ty, e3, BinderInfo::Default)
                                 }
                                 _ => e2,
@@ -664,7 +671,7 @@ impl Mk<'_> {
                                     let ty = self.abstract_range_aux_arr(xs, &arr, i, &ty)?;
                                     Expr::forall_e(user_name.clone(), ty, e, BinderInfo::Default)
                                 }
-                                _ => lower_loose_b_vars(&e, &nat(1), &nat(1)),
+                                _ => slean_leanobj::loose_bvars::lower(&e, &nat(1), &nat(1)),
                             }
                         }
                     }
@@ -825,7 +832,7 @@ impl Mk<'_> {
         e: &Expr,
     ) -> R<Expr> {
         let e = self.elim_mvar_deps(xs, e)?;
-        Ok(abstract_range(&e, &nat(i), arr))
+        Ok(slean_leanobj::abstract_::abstract_range(&e, &nat(i), arr))
     }
     #[allow(clippy::too_many_arguments)]
     fn mk_binding(
@@ -847,7 +854,8 @@ impl Mk<'_> {
                 let decl = get_fvar(lctx, x);
                 let cdecl =
                     |this: &mut Self, e: Expr, n: &Name, ty: &Expr, bi: BinderInfo| -> R<Expr> {
-                        if !used_only || has_loose_b_var(&e, &nat(0)) {
+                        if !used_only || slean_leanobj::loose_bvars::has_loose_bvar_at(&e, &nat(0))
+                        {
                             let ty = head_beta(ty.clone());
                             let ty = this.abstract_range_arr(xs, &arr, i, &ty)?;
                             Ok(if is_lambda {
@@ -856,7 +864,7 @@ impl Mk<'_> {
                                 Expr::forall_e(n.clone(), ty, e, bi)
                             })
                         } else {
-                            Ok(lower_loose_b_vars(&e, &nat(1), &nat(1)))
+                            Ok(slean_leanobj::loose_bvars::lower(&e, &nat(1), &nat(1)))
                         }
                     };
                 e = match decl.view() {
@@ -875,12 +883,14 @@ impl Mk<'_> {
                     } => {
                         if generalize_nondep_let && nondep {
                             cdecl(self, e, user_name, r#type, BinderInfo::Default)?
-                        } else if !used_let_only || has_loose_b_var(&e, &nat(0)) {
+                        } else if !used_let_only
+                            || slean_leanobj::loose_bvars::has_loose_bvar_at(&e, &nat(0))
+                        {
                             let ty = self.abstract_range_arr(xs, &arr, i, r#type)?;
                             let v = self.abstract_range_arr(xs, &arr, i, value)?;
                             Expr::let_e(user_name.clone(), ty, v, e, nondep)
                         } else {
-                            lower_loose_b_vars(&e, &nat(1), &nat(1))
+                            slean_leanobj::loose_bvars::lower(&e, &nat(1), &nat(1))
                         }
                     }
                     _ => e,
@@ -969,9 +979,9 @@ fn mk_lambda_prime(x: Name, bi: BinderInfo, t: Expr, b: Expr, eta_reduce: bool) 
     if eta_reduce
         && let ExprView::App { r#fn, arg } = b.view()
         && matches!(arg.view(), ExprView::Bvar { de_bruijn_index } if de_bruijn_index.is_zero())
-        && !has_loose_b_var(r#fn, &nat(0))
+        && !slean_leanobj::loose_bvars::has_loose_bvar_at(r#fn, &nat(0))
     {
-        return lower_loose_b_vars(r#fn, &nat(1), &nat(1));
+        return slean_leanobj::loose_bvars::lower(r#fn, &nat(1), &nat(1));
     }
     Expr::lam(x, t, b, bi)
 }

@@ -253,7 +253,7 @@ pub fn mk_ematch_eq_theorem_core(
             })?;
         }
         let xs_arr = LArray::from_vec(xs.to_vec());
-        let pats = split_while_forbidden(&lean_calls::lean::expr::r_abstract(&pat, &xs_arr));
+        let pats = split_while_forbidden(&slean_leanobj::abstract_::abstract_(&pat, &xs_arr));
         Ok((Nat::from_u64(xs.len() as u64), List::from_vec(pats)))
     })?;
     let kind = if use_lhs {
@@ -303,7 +303,7 @@ pub fn mk_ematch_eq_bwd_theorem_core(
         let pat = mk_eq_bwd_pattern(us, a[0].clone(), a[1].clone(), a[2].clone());
         let pat = crate::emt_collect::preprocess_pattern(m, pat, true)?;
         let xs_arr = LArray::from_vec(xs.to_vec());
-        let pat = lean_calls::lean::expr::r_abstract(&pat, &xs_arr);
+        let pat = slean_leanobj::abstract_::abstract_(&pat, &xs_arr);
         Ok((Nat::from_u64(xs.len() as u64), List::from_vec(vec![pat])))
     })?;
     crate::emt_core::mk_ematch_theorem_core(

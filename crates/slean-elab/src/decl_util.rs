@@ -181,8 +181,8 @@ pub fn forall_telescope_compatible_aux(
                 throw(m, vec![text("Parameter `"), ident(&n1), text("` "), msg])?;
             }
             m.with_local_decl(n1, c1, d1, |m, x| {
-                let t1 = lean_calls::lean::expr::instantiate1(&b1, &x);
-                let t2 = lean_calls::lean::expr::instantiate1(&b2, &x);
+                let t1 = slean_leanobj::instantiate::instantiate1(&b1, &x);
+                let t2 = slean_leanobj::instantiate::instantiate1(&b2, &x);
                 forall_telescope_compatible_aux(m, k, &i1, t1, t2, xs.push(x))
             })
         }

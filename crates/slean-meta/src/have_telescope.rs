@@ -7,7 +7,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::local_context::LocalDecl;
 use slean_core::rt::views::*;
@@ -160,8 +159,8 @@ pub fn get_have_telescope_info(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<HaveTe
             let type_back_deps = back_deps(r#type, num_haves);
             let value_back_deps = back_deps(value, num_haves);
             let xs = LArray::from_vec(fvars.clone());
-            let t = lc::expr::instantiate_rev(r#type, &xs);
-            let v = lc::expr::instantiate_rev(value, &xs);
+            let t = slean_leanobj::instantiate::instantiate_rev(r#type, &xs);
+            let v = slean_leanobj::instantiate::instantiate_rev(value, &xs);
             let level = m.with_lctx(lctx.clone(), |m| crate::infer_type::get_level(m, &t))?;
             let fvar_id = m.mk_fresh_fvar_id();
             let decl = LocalDecl::ldecl(
@@ -189,7 +188,7 @@ pub fn get_have_telescope_info(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<HaveTe
         let body_deps = back_deps(&e, num_haves);
         return m.with_lctx(lctx, |m| {
             let xs = LArray::from_vec(fvars.clone());
-            let body = lc::expr::instantiate_rev(&e, &xs);
+            let body = slean_leanobj::instantiate::instantiate_rev(&e, &xs);
             let body_type = m.infer_type(body.clone())?;
             let level = crate::infer_type::get_level(m, &body_type)?;
             let mut fvar_set = FxHashSet::default();
@@ -401,8 +400,8 @@ pub mod exports {
                 let type_back_deps = back_deps_lean(r#type, num_haves);
                 let value_back_deps = back_deps_lean(value, num_haves);
                 let xs = LArray::from_vec(fvars.clone());
-                let t = lc::expr::instantiate_rev(r#type, &xs);
-                let v = lc::expr::instantiate_rev(value, &xs);
+                let t = slean_leanobj::instantiate::instantiate_rev(r#type, &xs);
+                let v = slean_leanobj::instantiate::instantiate_rev(value, &xs);
                 let level = m.with_lctx(lctx.clone(), |m| crate::infer_type::get_level(m, &t))?;
                 let fvar_id = m.mk_fresh_fvar_id();
                 let decl = LocalDecl::ldecl(
@@ -430,7 +429,7 @@ pub mod exports {
             let body_deps = back_deps_lean(&e, num_haves);
             return m.with_lctx(lctx, |m| {
                 let xs = LArray::from_vec(fvars.clone());
-                let body = lc::expr::instantiate_rev(&e, &xs);
+                let body = slean_leanobj::instantiate::instantiate_rev(&e, &xs);
                 let body_type = m.infer_type(body.clone())?;
                 let level = crate::infer_type::get_level(m, &body_type)?;
                 let mut fvar_set = FxHashSet::default();

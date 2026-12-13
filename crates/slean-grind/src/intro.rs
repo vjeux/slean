@@ -355,7 +355,7 @@ fn intro_next_step(
                             Expr::r#const(EQ_MPR_PROP.get().clone(), lean_types::List::nil()),
                             [p.clone(), r.expr().clone(), he.clone(), fvar.clone()],
                         );
-                        let q2 = lean_calls::lean::expr::instantiate1(&q_base, &mpr);
+                        let q2 = slean_leanobj::instantiate::instantiate1(&q_base, &mpr);
                         let u = crate::meta_calls::get_level(meta(g), q2.clone())?;
                         let mvar_new = fresh(g, q2)?;
                         let (p2, re) = (p.clone(), r.expr().clone());
@@ -372,7 +372,7 @@ fn intro_next_step(
                     let q = if is_arrow {
                         q_base.clone()
                     } else {
-                        lean_calls::lean::expr::instantiate1(&q_base, &fvar)
+                        slean_leanobj::instantiate::instantiate1(&q_base, &fvar)
                     };
                     let mvar_new = fresh(g, q)?;
                     close_with_lambda(g, &mvar_id, &mvar_new, &fvar, |h| h)?

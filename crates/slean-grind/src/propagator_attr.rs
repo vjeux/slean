@@ -169,9 +169,7 @@ fn resolve_global_const_no_overload(
         .iter()
         .map(|c| {
             let e = slean_data::vocab::expr::mk_const(c.clone(), lean_types::List::nil());
-            lean_calls::lean::expr::dbg_to_string(&e)
-                .as_str()
-                .to_owned()
+            slean_leanobj::print::dbg_to_string(&e).as_str().to_owned()
         })
         .collect();
     let msg = format!(

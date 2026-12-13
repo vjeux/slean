@@ -524,7 +524,7 @@ pub mod lazy_lambdas {
     pub fn expr_lam_1(tn: Obj, e: Obj, ctx_q: Obj) -> Obj {
         let e = Expr::from_obj(e);
         let msg = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
-            None => text_with_no_infos(lean_calls::lean::expr::dbg_to_string(&e)),
+            None => text_with_no_infos(slean_leanobj::print::dbg_to_string(&e)),
             Some(c) => of_format_with_infos(lean_calls::lean::util::pp_ext::pp_expr_with_infos(
                 c.clone(),
                 e,

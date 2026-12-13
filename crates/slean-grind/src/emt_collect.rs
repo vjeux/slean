@@ -92,7 +92,7 @@ fn is_support(k: &PatternArgKind) -> bool {
 }
 
 fn abstract_xs(e: &Expr, xs: &LArray<Expr>) -> Expr {
-    lean_calls::lean::expr::r_abstract(e, xs)
+    slean_leanobj::abstract_::abstract_(e, xs)
 }
 
 fn has_loose_bvars(e: &Expr) -> bool {

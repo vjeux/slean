@@ -2589,7 +2589,7 @@ pub fn elab_implicit_lambda_loop(
             1,
             move |m, caps, args| {
                 let fvar = Expr::from_obj(args[0].clone());
-                let ty = lean_calls::lean::expr::instantiate1(Expr::cast_ref(&caps[0]), &fvar);
+                let ty = slean_leanobj::instantiate::instantiate1(Expr::cast_ref(&caps[0]), &fvar);
                 elab_implicit_lambda_loop(
                     m,
                     Syntax::from_obj(caps[1].clone()),
@@ -3759,7 +3759,7 @@ fn for_each_expr_with_exposed_level_mvars_visit(
                 vec![body.clone().into_obj(), e.clone().into_obj(), f.clone()],
                 1,
                 |m, caps, args| {
-                    let b = lean_calls::lean::expr::instantiate1(
+                    let b = slean_leanobj::instantiate::instantiate1(
                         Expr::cast_ref(&caps[0]),
                         &Expr::from_obj(args[0].clone()),
                     );
@@ -3798,7 +3798,7 @@ fn for_each_expr_with_exposed_level_mvars_visit(
                 vec![body.clone().into_obj(), e.clone().into_obj(), f.clone()],
                 1,
                 |m, caps, args| {
-                    let b = lean_calls::lean::expr::instantiate1(
+                    let b = slean_leanobj::instantiate::instantiate1(
                         Expr::cast_ref(&caps[0]),
                         &Expr::from_obj(args[0].clone()),
                     );

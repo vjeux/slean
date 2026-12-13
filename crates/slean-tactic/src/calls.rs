@@ -4,7 +4,6 @@
 
 use lean_calls::init::meta::defs as init_meta_defs;
 use lean_calls::init::prelude as init_prelude;
-use lean_calls::lean::expr as expr_calls;
 use lean_calls::lean::local_context as lctx_calls;
 use lean_calls::lean::meta::basic as meta_basic;
 use lean_obj::closure::Closure;
@@ -36,17 +35,17 @@ pub fn expr_eqv(a: &Expr, b: &Expr) -> bool {
 
 /// `Expr.equal a b` (binder names and annotations count).
 pub fn expr_equal(a: &Expr, b: &Expr) -> bool {
-    expr_calls::equal(a, b)
+    slean_leanobj::expr_eq::expr_equal(a, b)
 }
 
 /// `e.instantiate1 subst`.
 pub fn instantiate1(e: &Expr, subst: &Expr) -> Expr {
-    expr_calls::instantiate1(e, subst)
+    slean_leanobj::instantiate::instantiate1(e, subst)
 }
 
 /// `e.abstract xs` (`abstractRange xs.size xs`).
 pub fn abstract_(e: &Expr, xs: &[Expr]) -> Expr {
-    expr_calls::abstract_range(e, &Nat::small(xs.len()), &larray(xs))
+    slean_leanobj::abstract_::abstract_range(e, &Nat::small(xs.len()), &larray(xs))
 }
 
 /// `lctx.contains fvarId`.
@@ -286,7 +285,12 @@ pub fn cleanup_annotations(e: Expr) -> Expr {
 
 /// `e.instantiateRevRange beginIdx endIdx subst`.
 pub fn instantiate_rev_range(e: &Expr, begin: usize, end: usize, subst: &[Expr]) -> Expr {
-    expr_calls::instantiate_rev_range(e, &Nat::small(begin), &Nat::small(end), &larray(subst))
+    slean_leanobj::instantiate::instantiate_rev_range(
+        e,
+        &Nat::small(begin),
+        &Nat::small(end),
+        &larray(subst),
+    )
 }
 
 /// `e.replaceFVarId fvarId v`.
@@ -1221,7 +1225,7 @@ pub fn occurs_check(m: &mut MetaM<'_>, mvar_id: &MVarId, e: &Expr) -> MetaResult
 
 /// `e.hasLooseBVar i`.
 pub fn has_loose_bvar(e: &Expr, i: usize) -> bool {
-    lean_calls::lean::expr::has_loose_b_var(e, &Nat::small(i))
+    slean_leanobj::loose_bvars::has_loose_bvar_at(e, &Nat::small(i))
 }
 
 /// `forallMetaTelescope e` (natural metavariables).

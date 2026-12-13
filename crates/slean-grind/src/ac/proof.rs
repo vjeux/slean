@@ -1027,7 +1027,7 @@ fn mk_context(m: &mut ACProofM<'_>, h: Expr) -> Res<Expr> {
         },
     );
     let ctx = m.ctx().ctx().clone();
-    let h = lean_calls::lean::expr::r_abstract(&h, &lean_obj::LArray::from_vec(vec![ctx]));
+    let h = slean_leanobj::abstract_::abstract_(&h, &lean_obj::LArray::from_vec(vec![ctx]));
     if h.loose_bvar_range() > 0 {
         let us = List::from_vec(vec![s.u().clone()]);
         let ctx_type = Expr::app(

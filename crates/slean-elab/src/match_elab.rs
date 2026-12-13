@@ -445,7 +445,7 @@ pub fn elab_discrs_with_match_type(
                 if has_loose_bvars(&b) {
                     is_dep = true;
                 }
-                match_type = lean_calls::lean::expr::instantiate1(&b, &discr);
+                match_type = slean_leanobj::instantiate::instantiate1(&b, &discr);
                 discrs.push(Discr::mk(discr, LOption::none()));
             }
             _ => {
@@ -1567,7 +1567,7 @@ fn unpack_core(
                 d,
                 kind,
                 move |m, pattern_var| {
-                    let b = lean_calls::lean::expr::instantiate1(&b, &pattern_var);
+                    let b = slean_leanobj::instantiate::instantiate1(&b, &pattern_var);
                     unpack_core(m, b, pattern_vars.push(pattern_var), k)
                 },
             )
@@ -2793,7 +2793,7 @@ pub fn elab_patterns(
                     }
                 }
             };
-            match_type = lean_calls::lean::expr::instantiate1(&b, &pattern);
+            match_type = slean_leanobj::instantiate::instantiate1(&b, &pattern);
             patterns.push(pattern);
         }
         Ok(PatternResult::ok(Prod::new(
@@ -3342,7 +3342,7 @@ fn save_pattern_info_go(m: &mut TermM<'_>, p: Expr, inaccessible: bool) -> Resul
             with_local_decl_t(m, n, bi, d, 0, |m, x| {
                 let body = save_pattern_info_go(
                     m,
-                    lean_calls::lean::expr::instantiate1(&b, &x),
+                    slean_leanobj::instantiate::instantiate1(&b, &x),
                     inaccessible,
                 )?;
                 slean_meta::binding::exports::mk_forall_fvars(
@@ -3367,7 +3367,7 @@ fn save_pattern_info_go(m: &mut TermM<'_>, p: Expr, inaccessible: bool) -> Resul
             with_local_decl_t(m, n, bi, d, 0, |m, x| {
                 let body = save_pattern_info_go(
                     m,
-                    lean_calls::lean::expr::instantiate1(&b, &x),
+                    slean_leanobj::instantiate::instantiate1(&b, &x),
                     inaccessible,
                 )?;
                 slean_meta::binding::exports::mk_lambda_fvars(
@@ -3395,7 +3395,7 @@ fn save_pattern_info_go(m: &mut TermM<'_>, p: Expr, inaccessible: bool) -> Resul
             with_let_decl_t(m, n, t, v, nd, |m, x| {
                 let e = save_pattern_info_go(
                     m,
-                    lean_calls::lean::expr::instantiate1(&b, &x),
+                    slean_leanobj::instantiate::instantiate1(&b, &x),
                     inaccessible,
                 )?;
                 slean_meta::binding::exports::mk_let_fvars(

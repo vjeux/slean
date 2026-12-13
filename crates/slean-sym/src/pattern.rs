@@ -293,7 +293,7 @@ fn try_approx_self_max(s: &mut SymM<'_>, u: &mut Unify<'_>, l: &Level, v: &Level
     let Some(uidx) = is_uvar_q(&u_name) else {
         return Ok(false);
     };
-    if level_beq(v, &v2) {
+    if slean_leanobj::level::level_eq(v, &v2) {
         assign_level(s, u, uidx, v)
     } else {
         Ok(false)
@@ -361,9 +361,9 @@ fn process_level_go(s: &mut SymM<'_>, u: &mut Unify<'_>, l: &Level, v: &Level) -
         (LevelView::Zero, LevelView::Imax { a1: v2, .. }) => process_level_go(s, u, &zero(), v2),
         (LevelView::Imax { a1: l2, .. }, LevelView::Zero) => process_level_go(s, u, l2, &zero()),
         (LevelView::Max { a0: l1, a1: l2 }, LevelView::Max { a0: v1, a1: v2 }) => {
-            if level_beq(l2, v1) {
+            if slean_leanobj::level::level_eq(l2, v1) {
                 process_level_go(s, u, l1, v2)
-            } else if level_beq(l1, v2) {
+            } else if slean_leanobj::level::level_eq(l1, v2) {
                 process_level_go(s, u, l2, v1)
             } else {
                 Ok(process_level_go(s, u, l1, v1)? && process_level_go(s, u, l2, v2)?)
@@ -375,7 +375,7 @@ fn process_level_go(s: &mut SymM<'_>, u: &mut Unify<'_>, l: &Level, v: &Level) -
         (LevelView::Param { a0: u_name }, _) => {
             if let Some(uidx) = is_uvar_q(u_name) {
                 assign_level(s, u, uidx, v)
-            } else if level_beq(l, v) {
+            } else if slean_leanobj::level::level_eq(l, v) {
                 Ok(true)
             } else if matches!(v.view(), LevelView::Mvar { .. }) && u.unify {
                 u.u_pending.push((l.clone(), v.clone()));
@@ -809,7 +809,7 @@ pub fn is_level_def_eq_s(m: &mut MetaM<'_>, u: &Level, v: &Level) -> Res<bool> {
     let try_normalize_first = |m: &mut MetaM<'_>, k: &dyn Fn(&mut MetaM<'_>) -> Res<bool>| {
         let u2 = subst_assigned_mvars_and_normalize(m, u);
         let v2 = subst_assigned_mvars_and_normalize(m, v);
-        if !level_beq(&u2, u) || !level_beq(&v2, v) {
+        if !slean_leanobj::level::level_eq(&u2, u) || !level_beq(&v2, v) {
             is_level_def_eq_s(m, &u2, &v2)
         } else {
             k(m)
@@ -832,9 +832,9 @@ pub fn is_level_def_eq_s(m: &mut MetaM<'_>, u: &Level, v: &Level) -> Res<bool> {
         (LevelView::Zero, LevelView::Imax { a1: v2, .. }) => is_level_def_eq_s(m, &zero(), v2),
         (LevelView::Imax { a1: u2, .. }, LevelView::Zero) => is_level_def_eq_s(m, u2, &zero()),
         (LevelView::Max { a0: u1, a1: u2 }, LevelView::Max { a0: v1, a1: v2 }) => {
-            if level_beq(u2, v1) {
+            if slean_leanobj::level::level_eq(u2, v1) {
                 is_level_def_eq_s(m, u1, v2)
-            } else if level_beq(u1, v2) {
+            } else if slean_leanobj::level::level_eq(u1, v2) {
                 is_level_def_eq_s(m, u2, v1)
             } else {
                 let (u1, u2, v1, v2) = (u1.clone(), u2.clone(), v1.clone(), v2.clone());

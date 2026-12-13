@@ -153,7 +153,7 @@ fn update_alts(
                 Ok((mk_lambda_fvars(m, &ys, alt)?, refined))
             })
         })?;
-        type_new = lean_calls::lean::expr::instantiate1(&b, &alt);
+        type_new = slean_leanobj::instantiate::instantiate1(&b, &alt);
         alts[i] = alt;
         refined = refined2;
         i += 1;
@@ -289,7 +289,7 @@ pub fn refine_through(m: &mut MetaM<'_>, ma: &MatcherApp, e: &Expr) -> R<Vec<Exp
                 &discrs[i],
                 &lean_types::init::meta_types::Occurrences::all(),
             )?;
-            e_abst = lean_calls::lean::expr::instantiate1(&e_type_abst, &motive_arg);
+            e_abst = slean_leanobj::instantiate::instantiate1(&e_type_abst, &motive_arg);
         }
         let e_eq = mk_eq(m, e_abst.clone(), e_abst)?;
         let matcher_levels = match ma.to_matcher_info().u_elim_pos_q().get() {

@@ -3,7 +3,6 @@
 //! (Lean/Util/LakePath.lean).
 
 use crate::vocab::expr2::cleanup_annotations;
-use lean_calls::lean::expr::{expr_lt, has_loose_b_var};
 use lean_containers::HashMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -59,9 +58,9 @@ fn sort<T>(v: &mut [T], lt: &mut impl FnMut(&T, &T) -> bool, lo: usize, hi: usiz
 pub fn sort_exprs(es: LArray<Expr>, lt: bool) -> Prod<LArray<Expr>, HashMap<Nat, Nat>> {
     let mut v: Vec<(Expr, usize)> = es.iter().cloned().zip(0..).collect();
     if lt {
-        lean_qsort(&mut v, &mut |a, b| expr_lt(&a.0, &b.0));
+        lean_qsort(&mut v, &mut |a, b| slean_leanobj::expr_lt::lt(&a.0, &b.0));
     } else {
-        lean_qsort(&mut v, &mut |a, b| expr_lt(&b.0, &a.0));
+        lean_qsort(&mut v, &mut |a, b| slean_leanobj::expr_lt::lt(&b.0, &a.0));
     }
     let perm = v
         .iter()
@@ -97,7 +96,7 @@ pub fn has_unused_forall_binders_where(p: Obj, e: Expr) -> bool {
                     )
                     .unbox()
                     == Some(1)
-                    && !has_loose_b_var(body, &zero);
+                    && !slean_leanobj::loose_bvars::has_loose_bvar_at(body, &zero);
                 if hit {
                     return true;
                 }

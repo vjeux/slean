@@ -191,7 +191,7 @@ fn default_expr() -> Expr {
 
 /// `toString e` (`Expr.dbgToString`).
 fn dbg(e: &Expr) -> String {
-    lc::expr::dbg_to_string(e).as_str().to_string()
+    slean_leanobj::print::dbg_to_string(e).as_str().to_string()
 }
 
 /// `mkPProdFst t e`.

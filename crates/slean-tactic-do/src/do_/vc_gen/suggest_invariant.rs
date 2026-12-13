@@ -383,7 +383,7 @@ pub fn revert_fvars_in_type_except(
         &calls::cleanup_annotations(ty.clone()),
     )));
     let xs_arr = LArray::from_vec(xs.clone());
-    let mut e = lean_calls::lean::expr::r_abstract(e, &xs_arr);
+    let mut e = slean_leanobj::abstract_::abstract_(e, &xs_arr);
     for i in (0..xs.len()).rev() {
         let x = &xs[i];
         let decl = slean_data::vocab::local_context::get_fvar_bang(lctx.clone(), x);
@@ -396,7 +396,7 @@ pub fn revert_fvars_in_type_except(
                 ..
             } => {
                 let t = calls::head_beta(r#type.clone());
-                let t = lean_calls::lean::expr::abstract_range(&t, &ni, &xs_arr);
+                let t = slean_leanobj::abstract_::abstract_range(&t, &ni, &xs_arr);
                 let u = calls::get_level(m, t.clone())?;
                 e = mk_app_n(
                     Expr::r#const(
@@ -419,7 +419,7 @@ pub fn revert_fvars_in_type_except(
             } => {
                 if nondep {
                     let t = calls::head_beta(r#type.clone());
-                    let t = lean_calls::lean::expr::abstract_range(&t, &ni, &xs_arr);
+                    let t = slean_leanobj::abstract_::abstract_range(&t, &ni, &xs_arr);
                     let u = calls::get_level(m, t.clone())?;
                     e = mk_app_n(
                         Expr::r#const(
@@ -437,17 +437,13 @@ pub fn revert_fvars_in_type_except(
                             ),
                         ],
                     );
-                } else if lean_calls::lean::expr::has_loose_b_var(&e, &Nat::small(0)) {
+                } else if slean_leanobj::loose_bvars::has_loose_bvar_at(&e, &Nat::small(0)) {
                     let t = calls::head_beta(r#type.clone());
-                    let t = lean_calls::lean::expr::abstract_range(&t, &ni, &xs_arr);
-                    let v = lean_calls::lean::expr::abstract_range(value, &ni, &xs_arr);
+                    let t = slean_leanobj::abstract_::abstract_range(&t, &ni, &xs_arr);
+                    let v = slean_leanobj::abstract_::abstract_range(value, &ni, &xs_arr);
                     e = Expr::let_e(user_name.clone(), t, v, e, false);
                 } else {
-                    e = lean_calls::lean::expr::lower_loose_b_vars(
-                        &e,
-                        &Nat::small(1),
-                        &Nat::small(1),
-                    );
+                    e = slean_leanobj::loose_bvars::lower(&e, &Nat::small(1), &Nat::small(1));
                 }
             }
             _ => unreachable!(),

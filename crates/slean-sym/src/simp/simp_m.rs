@@ -379,7 +379,7 @@ pub fn lambda_telescope<R>(
         binder_info,
     } = cur.view()
     {
-        let dom = lean_calls::lean::expr::instantiate_rev(
+        let dom = slean_leanobj::instantiate::instantiate_rev(
             binder_type,
             &lean_obj::LArray::from_vec(fvars.clone()),
         );
@@ -396,8 +396,10 @@ pub fn lambda_telescope<R>(
         let b = body.clone();
         cur = b;
     }
-    let body =
-        lean_calls::lean::expr::instantiate_rev(&cur, &lean_obj::LArray::from_vec(fvars.clone()));
+    let body = slean_leanobj::instantiate::instantiate_rev(
+        &cur,
+        &lean_obj::LArray::from_vec(fvars.clone()),
+    );
     let ctx = m.ctx().clone().with_lctx(lctx);
     with_meta_ctx(d, &ctx, |d| {
         with_new_local_instances(d, &fvars.clone(), 0, |d| k(d, fvars, body))

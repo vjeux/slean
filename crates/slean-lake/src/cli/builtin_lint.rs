@@ -1010,7 +1010,7 @@ impl lean_obj::Kind for StrKey {
 
 impl lean_obj::HashEq for StrKey {
     fn lean_hash(o: &Obj) -> u64 {
-        lean_calls::init::prelude::hash(LString::cast_ref(o))
+        slean_rt_std::string::hash(LString::cast_ref(o))
     }
     fn lean_beq(a: &Obj, b: &Obj) -> bool {
         LString::cast_ref(a).as_str() == LString::cast_ref(b).as_str()

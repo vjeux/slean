@@ -12,7 +12,6 @@ use crate::meta_calls::infer_type;
 use crate::meta_calls::mk_eq_refl;
 use crate::meta_calls::{get_level, is_prop};
 use lean_calls::init::meta::defs::append_index_after;
-use lean_calls::lean::expr::instantiate1;
 use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, preprocess};
 use lean_containers::PersistentArrayExt;
 use lean_obj::{LArray, Nat, Value};
@@ -96,7 +95,7 @@ pub fn propagate_forall_prop_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let e2 = e.clone();
     trace_goal(g, CLS_FORALL.get(), |_| Ok(m!("isEqTrue, ", e2.clone())))?;
     let h1 = crate::goal_types::mk_eq_true_proof(g, p.clone())?;
-    let qh1 = instantiate1(
+    let qh1 = slean_leanobj::instantiate::instantiate1(
         &q,
         &slean_meta::app_builder::exports::mk_of_eq_true_core_e(p.clone(), h1.clone()),
     );
@@ -636,7 +635,7 @@ pub fn simp_forall(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<SSt
             ));
         }
     } else if is_const_named(&d, SP_TRUE.get()) {
-        let p_true = instantiate1(&b, &c(SP_TRUE_INTRO.get()));
+        let p_true = slean_leanobj::instantiate::instantiate1(&b, &c(SP_TRUE_INTRO.get()));
         if is_prop(mt, p_true.clone())? {
             let p = Expr::lam(var_name.clone(), d.clone(), b.clone(), info.clone());
             return Ok(sp_done(p_true, Expr::app(c(SP_FORALL_TRUE.get()), p)));
@@ -708,13 +707,10 @@ pub fn simp_forall(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<SSt
                     var_name.clone(),
                     BinderInfo::Default,
                     alpha.clone(),
-                    move |m, a| get_level(m, instantiate1(&br, &a)),
+                    move |m, a| get_level(m, slean_leanobj::instantiate::instantiate1(&br, &a)),
                 )?;
-                let lifted = lean_calls::lean::expr::lift_loose_b_vars(
-                    &p_raw,
-                    &Nat::small(0),
-                    &Nat::small(1),
-                );
+                let lifted =
+                    slean_leanobj::loose_bvars::lift(&p_raw, &Nat::small(0), &Nat::small(1));
                 let body = if forall_on_left {
                     sp_or(q_raw, lifted)
                 } else {

@@ -28,7 +28,8 @@ impl KeyOps for ExprStructEqOps {
         lean_types::expr_data::ExprDataApi::hash(Expr::cast_ref(k))
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        a.addr() == b.addr() || lc::expr::equal(Expr::cast_ref(a), Expr::cast_ref(b))
+        a.addr() == b.addr()
+            || slean_leanobj::expr_eq::expr_equal(Expr::cast_ref(a), Expr::cast_ref(b))
     }
 }
 
@@ -120,7 +121,10 @@ impl SimpT<'_, '_> {
                 binder_info,
             } => {
                 let xs = LArray::from_vec(fvars.clone());
-                let d = self.visit(m, &lc::expr::instantiate_rev(binder_type, &xs))?;
+                let d = self.visit(
+                    m,
+                    &slean_leanobj::instantiate::instantiate_rev(binder_type, &xs),
+                )?;
                 let body = body.clone();
                 crate::main::with_local_decl(m, binder_name.clone(), binder_info, d, |m, x| {
                     fvars.push(x);
@@ -129,7 +133,7 @@ impl SimpT<'_, '_> {
             }
             _ => {
                 let xs = LArray::from_vec(fvars);
-                let b = self.visit(m, &lc::expr::instantiate_rev(e, &xs))?;
+                let b = self.visit(m, &slean_leanobj::instantiate::instantiate_rev(e, &xs))?;
                 let r = slean_meta::imports::mk_lambda_fvars(
                     m.meta_m(),
                     &xs,
@@ -155,7 +159,10 @@ impl SimpT<'_, '_> {
                 binder_info,
             } => {
                 let xs = LArray::from_vec(fvars.clone());
-                let d = self.visit(m, &lc::expr::instantiate_rev(binder_type, &xs))?;
+                let d = self.visit(
+                    m,
+                    &slean_leanobj::instantiate::instantiate_rev(binder_type, &xs),
+                )?;
                 let body = body.clone();
                 crate::main::with_local_decl(m, binder_name.clone(), binder_info, d, |m, x| {
                     fvars.push(x);
@@ -164,7 +171,7 @@ impl SimpT<'_, '_> {
             }
             _ => {
                 let xs = LArray::from_vec(fvars);
-                let b = self.visit(m, &lc::expr::instantiate_rev(e, &xs))?;
+                let b = self.visit(m, &slean_leanobj::instantiate::instantiate_rev(e, &xs))?;
                 let r = slean_meta::imports::mk_forall_fvars(
                     m.meta_m(),
                     &xs,
@@ -190,8 +197,8 @@ impl SimpT<'_, '_> {
                 nondep,
             } => {
                 let xs = LArray::from_vec(fvars.clone());
-                let t = self.visit(m, &lc::expr::instantiate_rev(r#type, &xs))?;
-                let v = self.visit(m, &lc::expr::instantiate_rev(value, &xs))?;
+                let t = self.visit(m, &slean_leanobj::instantiate::instantiate_rev(r#type, &xs))?;
+                let v = self.visit(m, &slean_leanobj::instantiate::instantiate_rev(value, &xs))?;
                 let body = body.clone();
                 crate::main::with_let_decl(m, decl_name.clone(), t, v, nondep, |m, x| {
                     fvars.push(x);
@@ -200,7 +207,7 @@ impl SimpT<'_, '_> {
             }
             _ => {
                 let xs = LArray::from_vec(fvars);
-                let b = self.visit(m, &lc::expr::instantiate_rev(e, &xs))?;
+                let b = self.visit(m, &slean_leanobj::instantiate::instantiate_rev(e, &xs))?;
                 // `mkLetFVars (usedLetOnly := usedLetOnly) (generalizeNondepLet := false)`.
                 let r = slean_meta::imports::mk_lambda_fvars(
                     m.meta_m(),
@@ -319,7 +326,7 @@ fn dsimp_reduce(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
     if e_new.is_fvar() {
         e_new = crate::main::reduce_fvar(m, e_new)?;
     }
-    if !lc::expr::eqv(&e_new, e) {
+    if !slean_leanobj::expr_eq::expr_eqv(&e_new, e) {
         Ok(Step::Visit(e_new))
     } else {
         Ok(Step::Done(e.clone()))

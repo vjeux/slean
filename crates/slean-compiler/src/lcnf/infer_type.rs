@@ -104,12 +104,12 @@ pub fn mk_forall_fvars(
     ty: Expr,
 ) -> Res<Expr> {
     let xs_arr = LArray::from_vec(xs.to_vec());
-    let mut b = lean_calls::lean::expr::r_abstract(&ty, &xs_arr);
+    let mut b = slean_leanobj::abstract_::abstract_(&ty, &xs_arr);
     for i in (0..xs.len()).rev() {
         let fv = fvar_id_of(&xs[i]);
         let n = get_binder_name(m, lctx, &fv)?;
         let t = get_type(m, lctx, &fv)?;
-        let t = lean_calls::lean::expr::abstract_range(&t, &Nat::from_u64(i as u64), &xs_arr);
+        let t = slean_leanobj::abstract_::abstract_range(&t, &Nat::from_u64(i as u64), &xs_arr);
         b = Expr::forall_e(n, t, b, BinderInfo::Default);
     }
     Ok(b)
@@ -294,7 +294,7 @@ pub fn infer_app_type(m: &mut CompilerM<'_>, lctx: &LocalContext, e: &Expr) -> R
     let args = slean_data::vocab::expr::get_app_args(e.clone());
     let n = args.len();
     let range = |t: &Expr, b: usize, en: usize| {
-        lean_calls::lean::expr::instantiate_rev_range(
+        slean_leanobj::instantiate::instantiate_rev_range(
             t,
             &Nat::from_u64(b as u64),
             &Nat::from_u64(en as u64),
@@ -402,7 +402,7 @@ pub fn infer_proj_type(
         match next {
             Some(body) => {
                 ctor_type = if slean_data::vocab::expr::has_loose_bvars(&body) {
-                    lean_calls::lean::expr::instantiate1(&body, &any_expr())
+                    slean_leanobj::instantiate::instantiate1(&body, &any_expr())
                 } else {
                     body
                 };
@@ -453,8 +453,10 @@ fn infer_forall_go(
         binder_info,
     } = e.view()
     {
-        let d =
-            lean_calls::lean::expr::instantiate_rev(binder_type, &LArray::from_vec(fvars.clone()));
+        let d = slean_leanobj::instantiate::instantiate_rev(
+            binder_type,
+            &LArray::from_vec(fvars.clone()),
+        );
         let body = body.clone();
         return with_local_decl(
             m,
@@ -469,7 +471,7 @@ fn infer_forall_go(
             },
         );
     }
-    let e = lean_calls::lean::expr::instantiate_rev(&e, &LArray::from_vec(fvars.clone()));
+    let e = slean_leanobj::instantiate::instantiate_rev(&e, &LArray::from_vec(fvars.clone()));
     let Some(mut u) = get_level_q(m, lctx, &e)? else {
         return Ok(erased_expr());
     };
@@ -502,7 +504,7 @@ fn infer_lambda_go(
             body,
             binder_info,
         } => {
-            let d = lean_calls::lean::expr::instantiate_rev(
+            let d = slean_leanobj::instantiate::instantiate_rev(
                 binder_type,
                 &LArray::from_vec(all.clone()),
             );
@@ -527,7 +529,8 @@ fn infer_lambda_go(
             body,
             ..
         } => {
-            let t = lean_calls::lean::expr::instantiate_rev(r#type, &LArray::from_vec(all.clone()));
+            let t =
+                slean_leanobj::instantiate::instantiate_rev(r#type, &LArray::from_vec(all.clone()));
             let body = body.clone();
             with_local_decl(
                 m,
@@ -543,7 +546,7 @@ fn infer_lambda_go(
             )
         }
         _ => {
-            let e2 = lean_calls::lean::expr::instantiate_rev(&e, &LArray::from_vec(all));
+            let e2 = slean_leanobj::instantiate::instantiate_rev(&e, &LArray::from_vec(all));
             let ty = infer_type_in(m, lctx, &e2)?;
             mk_forall_fvars(m, lctx, &fvars, ty)
         }

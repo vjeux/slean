@@ -122,7 +122,7 @@ pub fn get_unused_forall_instance_binder_idxs_where_go(
         } => {
             if binder_info == BinderInfo::InstImplicit
                 && p(binder_type)
-                && !lean_calls::lean::expr::has_loose_b_var(body, &Nat::small(0))
+                && !slean_leanobj::loose_bvars::has_loose_bvar_at(body, &Nat::small(0))
             {
                 acc.push(current.clone());
             }
@@ -332,14 +332,14 @@ fn collect_go(
                 })
             } else {
                 let sorry = slean_meta::sorry::mk_sorry(m, binder_type.clone(), false)?;
-                let e = lean_calls::lean::expr::instantiate1(body, &sorry);
+                let e = slean_leanobj::instantiate::instantiate1(body, &sorry);
                 collect_go(m, p, e, idx + 1, fvars, set)
             }
         }
         ExprView::LetE { r#type, body, .. } => {
             collect_fvars_outside_of_proofs(m, r#type, set)?;
             let sorry = slean_meta::sorry::mk_sorry(m, r#type.clone(), false)?;
-            let e = lean_calls::lean::expr::instantiate1(body, &sorry);
+            let e = slean_leanobj::instantiate::instantiate1(body, &sorry);
             collect_go(m, p, e, idx, fvars, set)
         }
         _ => {

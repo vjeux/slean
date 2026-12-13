@@ -11,7 +11,6 @@ use crate::widget::tagged_text::{pretty_tagged, strip_tags};
 use lean_calls::init::data::format::basic as format_calls;
 use lean_calls::init::dynamic as dynamic_calls;
 use lean_calls::lean::elab::info_tree::main as info_main;
-use lean_calls::lean::expr as expr_calls;
 use lean_calls::lean::linter::deprecated as deprecated_calls;
 use lean_calls::lean::linter::unused_variables as unused_calls;
 use lean_calls::lean::message as message_calls;
@@ -181,7 +180,9 @@ fn msg_to_interactive_aux_go(
             // `"goal " ++ format (mkMVar mvarId)`.
             None => Format::append(
                 text("goal "),
-                Format::text(expr_calls::dbg_to_string(&Expr::mvar(mvar_id.clone()))),
+                Format::text(slean_leanobj::print::dbg_to_string(&Expr::mvar(
+                    mvar_id.clone(),
+                ))),
             ),
             Some(ctx) => {
                 let e = EmbedFmt::goal(

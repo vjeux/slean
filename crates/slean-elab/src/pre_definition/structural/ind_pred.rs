@@ -377,7 +377,7 @@ fn ind_pred_loop(
                     env,
                     st,
                     ctx,
-                    lean_calls::lean::expr::instantiate1(&b, &x),
+                    slean_leanobj::instantiate::instantiate1(&b, &x),
                 )?;
                 slean_meta::binding::exports::mk_lambda_fvars(
                     m,
@@ -405,7 +405,7 @@ fn ind_pred_loop(
                     env,
                     st,
                     ctx,
-                    lean_calls::lean::expr::instantiate1(&b, &x),
+                    slean_leanobj::instantiate::instantiate1(&b, &x),
                 )?;
                 slean_meta::binding::exports::mk_forall_fvars(
                     m,
@@ -435,7 +435,7 @@ fn ind_pred_loop(
                     env,
                     st,
                     ctx,
-                    lean_calls::lean::expr::instantiate1(&b, &x),
+                    slean_leanobj::instantiate::instantiate1(&b, &x),
                 )?;
                 slean_meta::binding::exports::mk_let_fvars(
                     m,

@@ -84,7 +84,7 @@ fn annotate_eqn_type_conds(
     };
     let (ctx, x) = meta_m(m).with_local_decl(n, bi, d, |mm, x| Ok((mm.ctx().clone(), x)))?;
     with_meta_ctx_m(m, &ctx, |m| {
-        let inner = lean_calls::lean::expr::instantiate1(&b, &x);
+        let inner = slean_leanobj::instantiate::instantiate1(&b, &x);
         let r = annotate_eqn_type_conds(m, inner, k)?;
         slean_meta::binding::exports::mk_forall_fvars(
             meta_m(m),
@@ -412,9 +412,9 @@ pub fn assign_unassigned_level_mvars(
     }
     candidates.sort_by(|(c1, cs1), (c2, cs2)| {
         if cs1.len() == cs2.len() {
-            if lean_calls::lean::expr::quick_lt(c1, c2) {
+            if slean_leanobj::expr_lt::quick_lt(c1, c2) {
                 std::cmp::Ordering::Less
-            } else if lean_calls::lean::expr::quick_lt(c2, c1) {
+            } else if slean_leanobj::expr_lt::quick_lt(c2, c1) {
                 std::cmp::Ordering::Greater
             } else {
                 std::cmp::Ordering::Equal

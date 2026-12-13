@@ -886,7 +886,7 @@ pub fn instantiate_range_args(
         e.clone()
     } else {
         let subst: LArray<Expr> = args.iter().map(arg_expr).collect();
-        lean_calls::lean::expr::instantiate_range(e, begin_idx, end_idx, &subst)
+        slean_leanobj::instantiate::instantiate_range(e, begin_idx, end_idx, &subst)
     }
 }
 
@@ -902,7 +902,7 @@ pub fn instantiate_rev_range_args(
         e.clone()
     } else {
         let subst: LArray<Expr> = args.iter().map(arg_expr).collect();
-        lean_calls::lean::expr::instantiate_rev_range(e, begin_idx, end_idx, &subst)
+        slean_leanobj::instantiate::instantiate_rev_range(e, begin_idx, end_idx, &subst)
     }
 }
 

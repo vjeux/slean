@@ -235,9 +235,7 @@ pub fn panic_at(module: &str, decl: &str, line: usize, col: usize, msg: &str) {
 
 /// `toString e` for an expression (`Expr.dbgToString`).
 pub fn expr_to_string(e: &Expr) -> String {
-    lean_calls::lean::expr::dbg_to_string(e)
-        .as_str()
-        .to_string()
+    slean_leanobj::print::dbg_to_string(e).as_str().to_string()
 }
 
 /// `withLocalDeclD n ty k`.

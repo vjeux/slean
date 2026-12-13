@@ -877,7 +877,7 @@ pub fn is_next_out_param_of_local_instance_and_result(m: &mut ElabAppArgsM<'_>) 
             m.meta_m_mut().mk_fresh_fvar_id()
         };
         let x = slean_data::vocab::expr::mk_fvar(id);
-        let t = lean_calls::lean::expr::instantiate1(&r#type, &x);
+        let t = slean_leanobj::instantiate::instantiate1(&r#type, &x);
         is_out_param_of_local_instance(m.inner_mut().inner_mut(), &x, t)
     } else {
         Ok(false)
@@ -2432,7 +2432,7 @@ pub fn consume_implicits(
                 stx.clone(),
             )?;
             e = slean_data::vocab::expr::mk_app(e, mvar.clone());
-            e_type = lean_calls::lean::expr::instantiate1(&b, &mvar);
+            e_type = slean_leanobj::instantiate::instantiate1(&b, &mvar);
         } else if bi == BinderInfo::InstImplicit {
             let mvar = crate::term::term_elab_m::mk_inst_mvar(m, d, LOption::none())?;
             let r = slean_data::vocab::expr::mk_app(e, mvar.clone());
@@ -2443,13 +2443,13 @@ pub fn consume_implicits(
                 r.clone(),
             )?;
             e = r;
-            e_type = lean_calls::lean::expr::instantiate1(&b, &mvar);
+            e_type = slean_leanobj::instantiate::instantiate1(&b, &mvar);
         } else if let Some(def_val) = slean_data::vocab::expr2::get_opt_param_default_q(&d)
             .get()
             .cloned()
         {
             e = slean_data::vocab::expr::mk_app(e, def_val.clone());
-            e_type = lean_calls::lean::expr::instantiate1(&b, &def_val);
+            e_type = slean_leanobj::instantiate::instantiate1(&b, &def_val);
         } else {
             return Ok(lean_types::Prod::new(e, e_type));
         }
@@ -4762,7 +4762,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     if !ok {
                         return throw_insufficient(m, &et0);
                     }
-                    expected_type = lean_calls::lean::expr::instantiate1(&b, x);
+                    expected_type = slean_leanobj::instantiate::instantiate1(&b, x);
                 }
                 trace(m, &cls, &|| {
                     MessageData::compose(

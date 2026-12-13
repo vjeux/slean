@@ -4,7 +4,6 @@
 
 use super::closed;
 use crate::data::kv_map;
-use lean_calls::lean::expr as calls;
 use lean_obj::{Int, LeanLazy, Nat, Value};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::{Name, Syntax};
@@ -141,9 +140,9 @@ fn eta_u(e: &Expr) -> Expr {
             let b2 = eta_u(body);
             if let ExprView::App { r#fn, arg } = b2.view() {
                 if matches!(arg.view(), ExprView::Bvar { de_bruijn_index } if de_bruijn_index.is_zero())
-                    && !calls::has_loose_b_var(r#fn, &nat(0))
+                    && !slean_leanobj::loose_bvars::has_loose_bvar_at(r#fn, &nat(0))
                 {
-                    return calls::lower_loose_b_vars(r#fn, &nat(1), &nat(1));
+                    return slean_leanobj::loose_bvars::lower(r#fn, &nat(1), &nat(1));
                 }
             }
             update_lambda(e, binder_info, binder_type.clone(), b2)

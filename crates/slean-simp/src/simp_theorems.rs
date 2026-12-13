@@ -347,7 +347,7 @@ pub fn with_simp_global_config<T>(
 }
 
 fn instantiate1(e: &Expr, x: &Expr) -> Expr {
-    lc::expr::instantiate1(e, x)
+    slean_leanobj::instantiate::instantiate1(e, x)
 }
 
 /// `isPerm s t`.
@@ -449,7 +449,7 @@ fn is_perm(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> R<bool> {
             let (b1, b2) = (b1.clone(), b2.clone());
             is_perm(m, &b1, &b2)
         }
-        _ => Ok(lc::expr::eqv(s, t)),
+        _ => Ok(slean_leanobj::expr_eq::expr_eqv(s, t)),
     }
 }
 
@@ -472,7 +472,7 @@ fn check_bad_rewrite(m: &mut MetaM<'_>, lhs: &Expr, rhs: &Expr) -> R<()> {
     let lhs = with_simp_global_config(m, |m| {
         slean_meta::discr_tree::main::reduce_dt(m, lhs.clone(), true)
     })?;
-    if lc::expr::eqv(&lhs, rhs) && matches!(lhs.view(), ExprView::Fvar { .. }) {
+    if slean_leanobj::expr_eq::expr_eqv(&lhs, rhs) && matches!(lhs.view(), ExprView::Fvar { .. }) {
         let eq = slean_meta::app_builder::mk_eq(m, lhs.clone(), rhs.clone())?;
         return throw_error(
             m,

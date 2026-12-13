@@ -504,7 +504,7 @@ fn get_cbv_simproc_from_decl(
         crate::helpers::name_to_string(&lean_calls::lean::private_name::private_to_user_name(
             decl_name.clone()
         )),
-        lean_calls::lean::expr::dbg_to_string(&ty).as_str()
+        slean_leanobj::print::dbg_to_string(&ty).as_str()
     ))
 }
 

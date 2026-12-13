@@ -412,7 +412,7 @@ pub fn check_local_instance_parameters(m: &mut TermM<'_>, r#type: Expr) -> TermR
         return Ok(());
     };
     if binder_info != BinderInfo::InstImplicit
-        && !lean_calls::lean::expr::has_loose_b_var(body, &Nat::from_u64(0))
+        && !slean_leanobj::loose_bvars::has_loose_bvar_at(body, &Nat::from_u64(0))
     {
         let msg = MessageData::compose(
             MessageData::compose(
@@ -429,7 +429,7 @@ pub fn check_local_instance_parameters(m: &mut TermM<'_>, r#type: Expr) -> TermR
     let b = body.clone();
     let k = Closure::from_monadic_fn_local::<TermFamily>(1, move |m, args| {
         let x = Expr::cast_ref(&args[0]);
-        let t = lean_calls::lean::expr::instantiate1(&b, x);
+        let t = slean_leanobj::instantiate::instantiate1(&b, x);
         check_local_instance_parameters(m, t)
             .map(|()| Obj::boxed(0))
             .map_err(|e| e.into_obj())
@@ -640,7 +640,7 @@ pub fn fun_binders_propagate_expected_type(
         } => {
             let d = slean_data::vocab::expr2::cleanup_annotations(binder_type.clone());
             slean_meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), fvar_type, d)?;
-            let b = lean_calls::lean::expr::instantiate1(body, fvar);
+            let b = slean_leanobj::instantiate::instantiate1(body, fvar);
             Ok(s.with_expected_type_q(LOption::some(b)))
         }
         _ => Ok(s.with_expected_type_q(LOption::none())),
@@ -1042,7 +1042,7 @@ fn let_elab_body(
             v,
             Occurrences::all(),
         )?;
-        let motive = lean_calls::lean::expr::instantiate1(&motive_body, x);
+        let motive = slean_leanobj::instantiate::instantiate1(&motive_body, x);
         if config.nondep()
             && !slean_meta::check::exports::is_type_correct(m.inner_mut(), motive.clone())?
         {
@@ -1090,7 +1090,7 @@ fn let_decl_body(
                 body,
                 &LArray::from_vec(vec![x]),
             )?;
-            Ok(lean_calls::lean::expr::instantiate1(&a, val))
+            Ok(slean_leanobj::instantiate::instantiate1(&a, val))
         } else {
             slean_meta::binding::exports::mk_let_fvars(
                 m.inner_mut(),
@@ -1121,7 +1121,7 @@ fn let_decl_body(
                 let a = slean_meta::binding::exports::abstract_m(m.inner_mut(), body, &xs)?;
                 let refl_val =
                     slean_meta::app_builder::exports::mk_eq_refl(m.inner_mut(), val2.clone())?;
-                lean_calls::lean::expr::instantiate_rev(
+                slean_leanobj::instantiate::instantiate_rev(
                     &a,
                     &LArray::from_vec(vec![val2.clone(), refl_val]),
                 )

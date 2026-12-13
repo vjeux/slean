@@ -1760,7 +1760,7 @@ pub mod cache {
                             Name::anonymous(),
                         )?;
                     }
-                    let next = lc::expr::instantiate1(body, &args[i]);
+                    let next = slean_leanobj::instantiate::instantiate1(body, &args[i]);
                     t = next;
                 }
             }
@@ -2139,7 +2139,8 @@ pub mod cache {
             if st.bail {
                 return Ok(());
             }
-            let abstracted = lc::expr::r_abstract(&ty, &LArray::from_vec(st.idx2fvar.clone()));
+            let abstracted =
+                slean_leanobj::abstract_::abstract_(&ty, &LArray::from_vec(st.idx2fvar.clone()));
             st.fvar_set = std::mem::replace(&mut st.fvar_set, PersistentHashSetExt::empty())
                 .insert(id.clone());
             st.types.push(abstracted);
@@ -2231,11 +2232,11 @@ pub mod cache {
             .iter()
             .map(|li| {
                 li.clone()
-                    .with_fvar(lc::expr::r_abstract(li.fvar(), &idx2fvar))
+                    .with_fvar(slean_leanobj::abstract_::abstract_(li.fvar(), &idx2fvar))
             })
             .collect();
         Ok(lean_types::Option::some(SynthNormContext::mk(
-            lc::expr::r_abstract(&cache_key_type, &idx2fvar),
+            slean_leanobj::abstract_::abstract_(&cache_key_type, &idx2fvar),
             LArray::from_vec(canon),
             LArray::from_vec(st.types),
             idx2fvar,
@@ -2306,7 +2307,7 @@ pub mod cache {
             )?;
             let value = lean_types::Option::from_option(value.get().map(|r| {
                 r.clone()
-                    .with_expr(lc::expr::r_abstract(r.expr(), c.idx2fvar()))
+                    .with_expr(slean_leanobj::abstract_::abstract_(r.expr(), c.idx2fvar()))
             }));
             if !value.get().is_some_and(|r| r.expr().has_fvar()) {
                 let persist = closed(&value);

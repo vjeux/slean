@@ -115,7 +115,7 @@ pub fn to_string_port(h: u64) -> LString {
 
 /// `Hash.ofHashable s` for a string: `mix nil (hash s)` (`lean_string_hash`).
 fn string_hash(s: &LString) -> u64 {
-    mix(NIL, lean_calls::init::prelude::hash(s))
+    mix(NIL, slean_rt_std::string::hash(s))
 }
 
 /// `Lake.Hash.ofString`.

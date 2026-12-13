@@ -1401,7 +1401,7 @@ pub fn is_eqn_thm_hypothesis(e: &Expr) -> bool {
             } => {
                 (slean_data::util::recognizers::is_eq(d)
                     || slean_data::util::recognizers::is_heq(d)
-                    || lc::expr::has_loose_b_var(b, &Nat::small(0)))
+                    || slean_leanobj::loose_bvars::has_loose_bvar_at(b, &Nat::small(0)))
                     && go(b)
             }
             _ => slean_data::vocab::expr2::is_false(e.clone()),

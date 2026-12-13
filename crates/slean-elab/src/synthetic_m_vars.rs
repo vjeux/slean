@@ -1679,7 +1679,7 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
                 .expect("nonempty");
             slean_core::rt::trace::add_trace(m, &cls, msg)
         };
-        let dbg = lean_calls::lean::expr::dbg_to_string(&mv);
+        let dbg = slean_leanobj::print::dbg_to_string(&mv);
         trace_eq(
             m,
             vec![

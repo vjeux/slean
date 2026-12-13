@@ -77,7 +77,7 @@ fn with_empty_infos(f: Format) -> lean_types::lean::util::pp_ext::FormatWithInfo
 /// `ppFnsRef`'s `ppExprWithInfos := fun _ e => return format (toString e)`.
 pub fn init_fn_pp_fns_ref_lam_0(_ctx: &Obj, e: &Obj) -> Obj {
     let e = <lean_types::lean::expr::Expr as Value>::cast_ref(e);
-    let f = Format::text(lean_calls::lean::expr::dbg_to_string(e));
+    let f = Format::text(slean_leanobj::print::dbg_to_string(e));
     lean_obj::closure::est_out(Ok(with_empty_infos(f).into_obj()))
 }
 

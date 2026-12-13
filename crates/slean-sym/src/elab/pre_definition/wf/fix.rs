@@ -269,7 +269,8 @@ impl Rec<'_> {
                 let d = self.r#loop(m, f, binder_type)?;
                 let (n, b) = (binder_name.clone(), body.clone());
                 m.with_local_decl(n, binder_info, d, |m, x| {
-                    let b2 = self.r#loop(m, f, &lean_calls::lean::expr::instantiate1(&b, &x))?;
+                    let b2 =
+                        self.r#loop(m, f, &slean_leanobj::instantiate::instantiate1(&b, &x))?;
                     mk_lambda_fvars(m, &[x], b2)
                 })
             }
@@ -282,7 +283,8 @@ impl Rec<'_> {
                 let d = self.r#loop(m, f, binder_type)?;
                 let (n, b) = (binder_name.clone(), body.clone());
                 m.with_local_decl(n, binder_info, d, |m, x| {
-                    let b2 = self.r#loop(m, f, &lean_calls::lean::expr::instantiate1(&b, &x))?;
+                    let b2 =
+                        self.r#loop(m, f, &slean_leanobj::instantiate::instantiate1(&b, &x))?;
                     mk_forall_fvars(m, &[x], b2)
                 })
             }
@@ -297,7 +299,8 @@ impl Rec<'_> {
                 let v = self.r#loop(m, f, value)?;
                 let (n, b) = (decl_name.clone(), body.clone());
                 m.with_let_decl(n, t, v, nondep, 0, |m, x| {
-                    let b2 = self.r#loop(m, f, &lean_calls::lean::expr::instantiate1(&b, &x))?;
+                    let b2 =
+                        self.r#loop(m, f, &slean_leanobj::instantiate::instantiate1(&b, &x))?;
                     slean_meta::binding::exports::mk_let_fvars(
                         m,
                         &LArray::from_vec(vec![x]),

@@ -69,7 +69,7 @@ pub fn instantiate_forall_aux(
     for p in &ps[i.min(ps.len())..] {
         let w = m.whnf(e)?;
         match w.view() {
-            ExprView::ForallE { body, .. } => e = lean_calls::lean::expr::instantiate1(body, p),
+            ExprView::ForallE { body, .. } => e = slean_leanobj::instantiate::instantiate1(body, p),
             _ => {
                 return crate::imports::throw_error_meta(
                     m,
@@ -92,7 +92,7 @@ pub fn instantiate_lambda_aux(
     for p in &ps[i.min(ps.len())..] {
         let w = m.whnf(e)?;
         match w.view() {
-            ExprView::Lam { body, .. } => e = lean_calls::lean::expr::instantiate1(body, p),
+            ExprView::Lam { body, .. } => e = slean_leanobj::instantiate::instantiate1(body, p),
             _ => {
                 return crate::imports::throw_error_meta(
                     m,
@@ -320,7 +320,7 @@ pub fn replace_fvars_m(
     vs: &lean_obj::LArray<Expr>,
 ) -> MetaResult<Expr> {
     let a = crate::binding::exports::abstract_m(m, e, fvars)?;
-    Ok(lean_calls::lean::expr::instantiate_rev(&a, vs))
+    Ok(slean_leanobj::instantiate::instantiate_rev(&a, vs))
 }
 
 /// `getPPContext`: the environment, the metavariable and local contexts, Core's unrestricted
@@ -864,7 +864,7 @@ pub mod exports {
     pub fn inst_beq_expr_config_cache_key_lam(a: &Obj, b: &Obj) -> u8 {
         use lean_types::lean::meta::basic::ExprConfigCacheKey as K;
         let (a, b) = (K::cast_ref(a).view(), K::cast_ref(b).view());
-        (lean_calls::lean::expr::equal(a.expr, b.expr) && a.config_key == b.config_key) as u8
+        (slean_leanobj::expr_eq::expr_equal(a.expr, b.expr) && a.config_key == b.config_key) as u8
     }
 
     /// `instBEqExprConfigCacheKey`: `⟨beq⟩`, the closure of the function above.

@@ -7,7 +7,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::meta_types::{Occurrences, OccurrencesApi as _};
@@ -40,7 +39,7 @@ fn update_types(
     for entry in entries.iter_mut().skip(i) {
         let abst = crate::kabstract::kabstract(m, &entry.ty, e, &Occurrences::all())?;
         if slean_data::vocab::expr::has_loose_bvars(&abst) {
-            entry.ty = lc::expr::instantiate1(&abst, e_new);
+            entry.ty = slean_leanobj::instantiate::instantiate1(&abst, e_new);
             entry.modified = true;
         }
     }

@@ -89,7 +89,7 @@ fn mk_app_discr_eqs_go(
             let t = infer_type(m, heq)?;
             if is_def_eq(m, &t, &d)? {
                 e = Expr::app(e, heq.clone());
-                ty = lean_calls::lean::expr::instantiate1(&b, heq);
+                ty = slean_leanobj::instantiate::instantiate1(&b, heq);
                 i += 1;
                 continue 'outer;
             }

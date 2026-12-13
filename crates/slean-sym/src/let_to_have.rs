@@ -14,7 +14,6 @@ use crate::alpha_share_builder::{
 use crate::expr_ptr::is_same_expr;
 use crate::replace_s::replace_s;
 use crate::sym_m::{lean_panic, share, share_common, throw_error, with_meta_ctx_sym};
-use lean_calls::lean::expr::instantiate1;
 use lean_containers::TreeSetExt;
 use lean_containers::name::quick_cmp;
 use lean_obj::{LArray, Nat};
@@ -523,7 +522,7 @@ fn check_fun(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr, expected: &Expr
                 false,
                 |s, ctx, st, x| {
                     let body = if slean_data::vocab::expr::has_loose_bvars(&body) {
-                        share(s, instantiate1(&body, &x))?
+                        share(s, slean_leanobj::instantiate::instantiate1(&body, &x))?
                     } else {
                         body
                     };
@@ -571,7 +570,7 @@ fn infer_type_o(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr) -> Res<Expr>
             let body = body.clone();
             if slean_data::vocab::expr::has_loose_bvars(&body) {
                 let af = subst_env(s, ctx, st, a)?;
-                share(s, instantiate1(&body, &af))?
+                share(s, slean_leanobj::instantiate::instantiate1(&body, &af))?
             } else {
                 body
             }

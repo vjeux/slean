@@ -556,7 +556,7 @@ pub fn elab_do_let_or_reassign(
                 )?;
                 if config.zeta() {
                     let abs = abstract_m(m, body, &LArray::new().push(x))?;
-                    Ok(lean_calls::lean::expr::instantiate1(&abs, &val))
+                    Ok(slean_leanobj::instantiate::instantiate1(&abs, &val))
                 } else {
                     mk_let_fvars(m, &LArray::new().push(x), body, config.used_only(), false)
                 }
@@ -578,7 +578,7 @@ pub fn elab_do_let_or_reassign(
                         let abs = abstract_m(m, body, &LArray::new().push(x.clone()).push(h_p))?;
                         let refl_val =
                             slean_meta::app_builder::exports::mk_eq_refl(dm::meta(m), val.clone())?;
-                        Ok(lean_calls::lean::expr::instantiate_rev(
+                        Ok(slean_leanobj::instantiate::instantiate_rev(
                             &abs,
                             &LArray::new().push(val.clone()).push(refl_val),
                         ))

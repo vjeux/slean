@@ -116,7 +116,7 @@ pub fn is_forall_motive(m: &mut MetaM<'_>, matcher_app: &MatcherApp) -> Res<Opti
             if xs.len() == n && matches!(t.view(), lean_types::lean::expr::ExprView::ForallE { .. })
             {
                 let body = slean_data::vocab::expr::binding_body_bang(&t);
-                if !lean_calls::lean::expr::has_loose_b_var(&body, &lean_obj::Nat::small(0)) {
+                if !slean_leanobj::loose_bvars::has_loose_bvar_at(&body, &lean_obj::Nat::small(0)) {
                     return Ok(Some(mk_lambda_fvars(m, xs, body)?));
                 }
             }
@@ -841,7 +841,6 @@ pub fn entry_mk_unfold_proof(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId
 pub mod simprocs {
     use super::*;
     use crate::elab::pre_definition::structural::b_rec_on::lambda_telescope;
-    use lean_calls::lean::expr::has_loose_b_var;
     use lean_types::lean::expr::{BinderInfo, ExprView};
     use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, Step};
     use lean_types::monad::MetaSimpM;
@@ -892,13 +891,13 @@ pub mod simprocs {
         if !matches!(b2.view(), ExprView::App { .. }) {
             return Ok(scontinue());
         }
-        if has_loose_b_var(&b2, &lean_obj::Nat::small(0)) {
+        if slean_leanobj::loose_bvars::has_loose_bvar_at(&b2, &lean_obj::Nat::small(0)) {
             return Ok(scontinue());
         }
         if slean_data::vocab::expr::app_arg_bang(&b2) != Expr::bvar(lean_obj::Nat::small(1)) {
             return Ok(scontinue());
         }
-        if has_loose_b_var(
+        if slean_leanobj::loose_bvars::has_loose_bvar_at(
             &slean_data::vocab::expr::app_fn_bang(&b2),
             &lean_obj::Nat::small(1),
         ) {

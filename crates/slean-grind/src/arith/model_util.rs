@@ -169,7 +169,7 @@ pub fn finalize_model(
         if g1 != g2 {
             g1 < g2
         } else {
-            lean_calls::lean::expr::expr_lt(&a.0, &b.0)
+            slean_leanobj::expr_lt::lt(&a.0, &b.0)
         }
     });
     Ok(r.into_iter().map(|(e, v)| Prod::new(e, v)).collect())

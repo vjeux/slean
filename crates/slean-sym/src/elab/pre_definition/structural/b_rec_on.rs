@@ -543,7 +543,7 @@ fn replace_loop(
                     ctx,
                     cache,
                     below,
-                    &lean_calls::lean::expr::instantiate1(&b, &x),
+                    &slean_leanobj::instantiate::instantiate1(&b, &x),
                 )?;
                 mk_lambda_fvars(m, &[x], b2)
             })
@@ -562,7 +562,7 @@ fn replace_loop(
                     ctx,
                     cache,
                     below,
-                    &lean_calls::lean::expr::instantiate1(&b, &x),
+                    &slean_leanobj::instantiate::instantiate1(&b, &x),
                 )?;
                 mk_forall_fvars(m, &[x], b2)
             })
@@ -584,7 +584,7 @@ fn replace_loop(
                     ctx,
                     cache,
                     below,
-                    &lean_calls::lean::expr::instantiate1(&b, &x),
+                    &slean_leanobj::instantiate::instantiate1(&b, &x),
                 )?;
                 slean_meta::binding::exports::mk_let_fvars(
                     m,

@@ -4,7 +4,6 @@
 
 use lean_calls::init::prelude::panic_core;
 use lean_calls::init::util::mk_panic_message_with_decl;
-use lean_calls::lean::expr::instantiate1;
 use lean_calls::lean::head_index::DEFAULT;
 use lean_obj::{HashEq, LString, Lean, Nat, Value};
 use lean_types::Option as LOption;
@@ -143,7 +142,9 @@ pub fn to_head_index_slow(e: Expr) -> HeadIndex {
             ExprView::ForallE { .. } => return HeadIndex::forall_e(),
             ExprView::Lit { a0 } => return HeadIndex::lit(a0.clone()),
             ExprView::App { r#fn, .. } => r#fn.clone(),
-            ExprView::LetE { value, body, .. } => instantiate1(body, value),
+            ExprView::LetE { value, body, .. } => {
+                slean_leanobj::instantiate::instantiate1(body, value)
+            }
             ExprView::Mdata { expr, .. } => expr.clone(),
             ExprView::Bvar { .. } => {
                 let msg = mk_panic_message_with_decl(
