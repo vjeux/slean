@@ -881,28 +881,21 @@ fn core_store(stage: &Path) -> Result<CoreStore, String> {
     }
     roots.sort();
     let search = slean_olean::closure::SearchPath::new(vec![lib.clone()]);
-    let opts = slean_db::BuildOptions {
-        proofs: slean_db::ProofsMode::Omit,
-        values: true,
-        block_size: 0,
-    };
-    let built =
-        slean_db::build_with(&search, &roots, opts).map_err(|e| format!("Lean core store: {e}"))?;
+    // The value store on its own (`values::to_file`): all a first run reads, without a database's
+    // interface tier (spec 018 FR14).
+    let closure = slean_olean::closure::open_closure(&search, &roots)
+        .map_err(|e| format!("Lean core store: {e}"))?;
+    let enc = slean_db::values::encode(&closure).map_err(|e| format!("Lean core store: {e}"))?;
+    drop(closure);
+    let packed = slean_db::values::to_file(enc).map_err(|e| format!("Lean core store: {e}"))?;
     let tmp = stage.with_extension("core.tmp");
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    let raw = tmp.join("core.sleandb");
-    std::fs::write(&raw, &built.main).map_err(|e| format!("{}: {e}", raw.display()))?;
-    drop(built);
-    let db = slean_db::Db::open(&raw).map_err(|e| format!("{}: {e}", raw.display()))?;
-    let packed = slean_db::compact::pack(&db).map_err(|e| format!("Lean core store: {e}"))?;
-    drop(db);
     let store = lib.join(slean_cdn::core::STORE);
     std::fs::write(&store, &packed).map_err(|e| format!("{}: {e}", store.display()))?;
-    // Hydrated from the packed file, as a user's first run will, and compared.
+    // Hydrated from the file, as a user's first run will, and compared.
     let out = tmp.join("lib");
-    let db = slean_db::Db::open(&store).map_err(|e| format!("{}: {e}", store.display()))?;
-    let enc = slean_db::values::of_db(&db)
+    let enc = slean_db::values::of_file(&std::fs::read(&store).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?
         .ok_or("Lean core store: no value store")?;
     slean_db::values::decode(&enc)

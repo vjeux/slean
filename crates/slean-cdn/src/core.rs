@@ -1,6 +1,6 @@
 //! A toolchain's Lean core as a store (spec 035 FR8): the release carries `lib/lean`'s module
-//! files (`.olean`, `.olean.server`, `.olean.private`, `.ir.sig`, `.ir`) as one value-store
-//! database, `lib/lean/slean-core.slean`, and the first run writes them back into `lib/lean`,
+//! files (`.olean`, `.olean.server`, `.olean.private`, `.ir.sig`, `.ir`) as one value-store file
+//! (`values::to_file`), `lib/lean/slean-core.slean`, and the first run writes them back into `lib/lean`,
 //! byte-identical to the files the store was made from (spec 018 FR13).
 
 use std::path::{Path, PathBuf};
@@ -57,10 +57,12 @@ pub fn hydrate(lib_lean: &Path) -> Result<bool, String> {
         .build()
         .map_err(|e| e.to_string())?;
     let r = pool.install(|| -> Result<(), String> {
-        let db = slean_db::Db::open(&store).map_err(|e| format!("{}: {e}", store.display()))?;
-        let enc = slean_db::values::of_db(&db)
+        // A store file (`values::to_file`), or a whole database: its value store alone is read.
+        let bytes = std::fs::read(&store).map_err(|e| format!("{}: {e}", store.display()))?;
+        let enc = slean_db::values::of_file(&bytes)
             .map_err(|e| format!("{}: {e}", store.display()))?
             .ok_or_else(|| format!("{}: no value store", store.display()))?;
+        drop(bytes);
         let dec =
             slean_db::values::decode(&enc).map_err(|e| format!("{}: {e}", store.display()))?;
         drop(enc);
