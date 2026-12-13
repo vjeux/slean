@@ -512,6 +512,8 @@ pub fn inductive_syntax_to_view(
             m.inner_mut().inner_mut(),
             arg(&decl, 6),
         )?;
+        // `monotonicity_by` arrived in v4.35 (Lean/Elab/Inductive.lean).
+        slean_version::if_ge_4_35! {
         let monotonicity_q = match lean_calls::init::prelude::get_optional_q(&arg(&decl, 7))
             .get()
             .cloned()
@@ -536,6 +538,7 @@ pub fn inductive_syntax_to_view(
                 lean_types::Option::some(lean_types::init::prelude::TSyntax::mk(t))
             }
         };
+        }
         if is_token(&arg(&arg(&decl, 3), 0), ":=") {
             let tk = arg(&decl, 3);
             term::with_ref(m, &arg(&decl, 0), move |m| {
@@ -552,25 +555,46 @@ pub fn inductive_syntax_to_view(
                 Ok(())
             })?;
         }
-        Ok(InductiveView::mk(
-            decl.clone(),
-            decl_id,
-            modifiers,
-            is_class,
-            true,
-            true,
-            name,
-            decl_name,
-            level_names,
-            binders,
-            type_q,
-            LArray::from_vec(ctors),
-            LArray::from_vec(computed_fields),
-            classes,
-            doc_string_q,
-            is_coinductive,
-            monotonicity_q,
-        ))
+        Ok(slean_version::if_else_ge_4_35!({
+            InductiveView::mk(
+                decl.clone(),
+                decl_id,
+                modifiers,
+                is_class,
+                true,
+                true,
+                name,
+                decl_name,
+                level_names,
+                binders,
+                type_q,
+                LArray::from_vec(ctors),
+                LArray::from_vec(computed_fields),
+                classes,
+                doc_string_q,
+                is_coinductive,
+                monotonicity_q,
+            )
+        } else {
+            InductiveView::mk(
+                decl.clone(),
+                decl_id,
+                modifiers,
+                is_class,
+                true,
+                true,
+                name,
+                decl_name,
+                level_names,
+                binders,
+                type_q,
+                LArray::from_vec(ctors),
+                LArray::from_vec(computed_fields),
+                classes,
+                doc_string_q,
+                is_coinductive,
+            )
+        }))
     })
 }
 
