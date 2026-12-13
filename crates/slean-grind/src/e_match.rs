@@ -194,11 +194,9 @@ pub fn gen_pattern_info_assign_q(
 /// class, else definitionally at instances transparency); with universe metavariables, by
 /// `isDefEq` alone without assigning them (`withoutModifyingMCtx`).
 ///
-/// Upstream's lean4#16989 (after v4.36.0): when the two classes have distinct interpreted roots
-/// (e.g. two numerals), the terms denote distinct values and `isDefEq` is skipped; it would return
-/// `false`. The skip applies only when no trace option is set (`Options.hasTrace`), so that a
-/// traced run shows the same `isDefEq` trace nodes as v4.36.0 (heartbeat counts are spec 001
-/// DEC-4's).
+/// `isDefEq` runs even on two distinct interpreted values (upstream's lean4#16989 skips it after
+/// v4.36.0): it draws fresh names on some (`1 =?= -6` draws three), and the names a proof draws
+/// shift the auxiliary names the compiler gives its definition (spec 001 FR3).
 pub fn match_ground_pattern(g: &mut GoalM<'_>, p_arg: Expr, e_arg: Expr) -> Res<bool> {
     use lean_types::init::meta_types::TransparencyMode;
     use slean_meta::basic::MetaOps;
@@ -219,33 +217,9 @@ pub fn match_ground_pattern(g: &mut GoalM<'_>, p_arg: Expr, e_arg: Expr) -> Res<
     if crate::goal_types::is_eqv(g, &p_arg, &e_arg)? {
         return Ok(true);
     }
-    if !has_trace_options(g) && has_interpreted_root(g, &p_arg)? && has_interpreted_root(g, &e_arg)?
-    {
-        return Ok(false);
-    }
     crate::handles::meta(g).with_transparency(TransparencyMode::Instances, |m| {
         crate::meta_calls::is_def_eq(m, p_arg, e_arg)
     })
-}
-
-/// `matchGroundPattern.hasInterpretedRoot e` (lean4#16989): whether `e`'s class has an interpreted
-/// root.
-fn has_interpreted_root(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
-    use lean_types::lean::meta::tactic::grind::types::ENodeApi as _;
-    Ok(crate::goal_types::get_root_enode_q(g, e)?
-        .get()
-        .is_some_and(|root| root.interpreted()))
-}
-
-/// `opts.hasTrace`: whether any `trace.*` option was ever set in the current options.
-fn has_trace_options(g: &mut GoalM<'_>) -> bool {
-    use lean_types::lean::data::options::OptionsApi as _;
-    crate::handles::meta(g)
-        .inner()
-        .ctx()
-        .to_cold()
-        .options()
-        .has_trace()
 }
 
 /// `matchArg? c pArg eArg` (private): the pattern argument matched against the term, assigned,

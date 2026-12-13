@@ -1,6 +1,7 @@
-/-! E-matching ground numeral patterns against other numerals: `matchGroundPattern` skips `isDefEq`
-when both classes have distinct interpreted roots (upstream's lean4#16989), except when a trace
-option is set, where `isDefEq` runs as in v4.36.0 and its trace nodes stay the same. -/
+/-! E-matching ground numeral patterns against other numerals: `matchGroundPattern` runs `isDefEq`
+as Lean v4.36.0 does, also where both classes have distinct interpreted roots (upstream's
+lean4#16989 skips it after v4.36.0; the draws it would skip are in
+grind_ground_numerals_fresh_names.lean), and a traced run shows the same trace nodes. -/
 
 -- spec 001 FR1: slean's output is Lean v4.36.0's.
 
@@ -19,7 +20,7 @@ example (f : Int → Int) (h : ∀ v, 3 ≤ v → f v = 7) (x : Int) (hx : 5 ≤
 example (g : Nat → Nat) (h : ∀ n, g (n + 2) = g n + 1) : g 6 = g 0 + 3 := by
   grind
 
--- With a trace option set, `isDefEq` runs on distinct numerals as in v4.36.0.
+-- A traced run shows `isDefEq` on distinct numerals as v4.36.0 does.
 set_option trace.Meta.isDefEq true in
 set_option linter.unusedVariables false in
 example (f : Int → Int → Int) (c x : Int) (hb : ∀ v : Int, 1 ≤ v → v < 3 → f c v = 0)
