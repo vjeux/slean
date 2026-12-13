@@ -23,18 +23,31 @@ const PRIO_MAX: usize = 8;
 
 /// Serves sessions on `path` until the process is stopped.
 pub fn serve(path: &Path) -> Result<(), Uncaught> {
-    // A socket left by a server that is gone.
-    if UnixStream::connect(path).is_err() {
-        let _ = std::fs::remove_file(path);
+    let err =
+        |e: &dyn std::fmt::Display| Uncaught(format!("slean repl --serve {}: {e}", path.display()));
+    // One server a socket: the one holding SOCKET.lock, for its whole life. Clients that find no
+    // server start one each; all but one of them leave here.
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(path.with_extension("lock"))
+        .map_err(|e| err(&e))?;
+    match lock.try_lock() {
+        Ok(()) => {}
+        Err(std::fs::TryLockError::WouldBlock) => return Ok(()),
+        Err(std::fs::TryLockError::Error(e)) => return Err(err(&e)),
     }
-    let listener = UnixListener::bind(path)
-        .map_err(|e| Uncaught(format!("slean repl --serve {}: {e}", path.display())))?;
+    // A socket file now is one a server that is gone left.
+    let _ = std::fs::remove_file(path);
+    let listener = UnixListener::bind(path).map_err(|e| err(&e))?;
     for conn in listener.incoming() {
         match conn {
             Ok(stream) => spawn_session(stream),
             Err(e) => eprintln!("slean repl --serve: {e}"),
         }
     }
+    drop(lock);
     Ok(())
 }
 

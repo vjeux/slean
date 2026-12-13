@@ -95,12 +95,23 @@ fn connect_or_start(sock: &std::path::Path) -> Result<std::os::unix::net::UnixSt
         return Ok(s);
     }
     let exe = std::env::current_exe().map_err(|e| format!("slean repl: {e}"))?;
-    Command::new(exe)
-        .args(["repl", "--serve"])
+    // The server's own messages (a crash report) go to SOCKET.log: it outlives this client.
+    let log = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(sock.with_extension("log"))
+        .map_err(|e| format!("slean repl: {}.log: {e}", sock.display()))?;
+    let mut cmd = Command::new(exe);
+    if std::env::var_os("SLEAN_JIT").is_none() {
+        // Many sessions compiling hot code at once crash the JIT's unwind-frame registration
+        // (reported to perf-jit, Dec 12); the server runs interpreted unless SLEAN_JIT says.
+        cmd.env("SLEAN_JIT", "0");
+    }
+    cmd.args(["repl", "--serve"])
         .arg(sock)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(log)
         .spawn()
         .map_err(|e| {
             format!(

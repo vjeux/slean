@@ -336,6 +336,10 @@ struct Run {
     /// Each request's time to its response (sequential workloads).
     latencies: Vec<f64>,
     exit: String,
+    /// The request at which the session ended early (its process exited or stopped answering).
+    ended_at: Option<usize>,
+    /// The end of the process's stderr.
+    stderr_tail: String,
 }
 
 /// Spawns `side` on `lean_path` and drives it through `w`; its responses and usage.
@@ -347,6 +351,13 @@ fn run_session(
     cwd: &Path,
 ) -> Result<Run, String> {
     let started = Instant::now();
+    static SESSIONS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let err_path = std::env::temp_dir().join(format!(
+        "slean-repl-bench-{}-{}.err",
+        std::process::id(),
+        SESSIONS.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+    ));
+    let err_file = std::fs::File::create(&err_path).map_err(|e| e.to_string())?;
     let mut child = Command::new(&side.argv[0])
         .args(&side.argv[1..])
         .current_dir(cwd)
@@ -355,7 +366,7 @@ fn run_session(
         .env("LEAN_BACKTRACE", "0")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(err_file)
         .spawn()
         .map_err(|e| format!("{}: {e}", side.argv[0]))?;
     let mut stdin = child.stdin.take().ok_or("no stdin")?;
@@ -392,6 +403,8 @@ fn run_session(
     };
     let n = requests.len();
     let mut k = 0;
+    // The request the session ended at (the process exited or stopped answering), if it did.
+    let mut ended_at: Option<usize> = None;
     while k < n {
         if pipelined_from.is_some_and(|from| k >= from) {
             let mut all = String::new();
@@ -399,24 +412,27 @@ fn run_session(
                 all.push_str(r);
                 all.push_str("\n\n");
             }
-            stdin
-                .write_all(all.as_bytes())
-                .and_then(|()| stdin.flush())
-                .map_err(|e| format!("{}: writing requests: {e}", side.name))?;
-            for _ in k..n {
-                responses.push(
-                    rx.recv_timeout(timeout)
-                        .map_err(|_| format!("{}: no response to request {}", side.name, k + 1))?,
-                );
+            let _ = stdin.write_all(all.as_bytes()).and_then(|()| stdin.flush());
+            for j in k..n {
+                match rx.recv_timeout(timeout) {
+                    Ok(r) => responses.push(r),
+                    Err(_) => {
+                        ended_at = Some(j);
+                        break;
+                    }
+                }
             }
             break;
         }
         let sent_at = Instant::now();
-        send(&mut stdin, &requests[k])?;
-        responses.push(
-            rx.recv_timeout(timeout)
-                .map_err(|_| format!("{}: no response to request {}", side.name, k + 1))?,
-        );
+        let answer = send(&mut stdin, &requests[k])
+            .ok()
+            .and_then(|()| rx.recv_timeout(timeout).ok());
+        let Some(answer) = answer else {
+            ended_at = Some(k);
+            break;
+        };
+        responses.push(answer);
         latencies.push(sent_at.elapsed().as_secs_f64());
         if k == 0 {
             import_s = started.elapsed().as_secs_f64();
@@ -425,10 +441,19 @@ fn run_session(
     }
     let wall_s = started.elapsed().as_secs_f64();
     drop(stdin);
+    if ended_at.is_some() {
+        // A process that stopped answering is stopped; one that exited is reaped.
+        let _ = child.kill();
+    }
     use wait4::Wait4 as _;
     let r = child.wait4().map_err(|e| format!("wait4: {e}"))?;
     let _ = reader.join();
+    let err = std::fs::read(&err_path).unwrap_or_default();
+    let _ = std::fs::remove_file(&err_path);
+    let tail = String::from_utf8_lossy(&err[err.len().saturating_sub(400)..]).to_string();
     Ok(Run {
+        ended_at,
+        stderr_tail: tail,
         import_s,
         rest_s: wall_s - import_s,
         wall_s,
@@ -644,13 +669,62 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
             .unwrap_or(50);
         let (header, statements) = load_problems(p, n)?;
         let ok = searchable(&sides[0], &header, &statements, &lean_path, &cwd)?;
+        let limit_ms: u64 = a
+            .value("search-limit-ms")
+            .map(|r| r.parse().map_err(|_| "--search-limit-ms MS".to_string()))
+            .transpose()?
+            .unwrap_or(60000);
+        let excluded = if only
+            .as_ref()
+            .is_none_or(|o| o.iter().any(|n| n == "problems-search"))
+        {
+            unbounded_attempts(
+                &sides[1],
+                &header,
+                &statements,
+                &ok,
+                &lean_path,
+                &cwd,
+                limit_ms,
+            )?
+        } else {
+            Default::default()
+        };
         println!(
-            "problems: {} from {p}, {} with a proof state to search from",
+            "problems: {} from {p}, {} with a proof state to search from; {} of their attempts left out of the search (not done in {limit_ms} ms on the candidate, left out on both sides)",
             statements.len(),
-            ok.len()
+            ok.len(),
+            excluded.len()
         );
-        all.extend(minif2f_workloads(&header, &statements, &ok));
+        for (ps, t) in &excluded {
+            println!(
+                "  left out: {} on {}",
+                PORTFOLIO[*t],
+                statements[ok[*ps]]
+                    .lines()
+                    .next()
+                    .unwrap_or("")
+                    .chars()
+                    .take(80)
+                    .collect::<String>()
+            );
+        }
+        all.extend(minif2f_workloads(&header, &statements, &ok, &excluded));
         problem_set = Some((header, statements));
+    }
+    if let Some(dir) = a.value("dump") {
+        // The workloads' requests, without running them.
+        std::fs::create_dir_all(dir).map_err(|e| format!("{dir}: {e}"))?;
+        for w in &all {
+            let p = Path::new(dir).join(format!("{}.in", w.name));
+            std::fs::write(&p, w.requests.join("\n\n") + "\n\n").map_err(|e| e.to_string())?;
+            if let Some(c) = &w.candidate {
+                let p = Path::new(dir).join(format!("{}.candidate.in", w.name));
+                std::fs::write(&p, c.join("\n\n") + "\n\n").map_err(|e| e.to_string())?;
+            }
+        }
+        println!("repl bench: workloads written to {dir}");
+        return Ok(());
     }
     for w in all {
         if only
@@ -676,13 +750,41 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
                 )?);
             }
         }
+        // The fastest complete round (a round that ended early only when none is complete).
         let best = |rs: &[Run]| -> Run {
             rs.iter()
-                .min_by(|a, b| a.wall_s.total_cmp(&b.wall_s))
+                .min_by(|a, b| {
+                    (a.ended_at.is_some(), a.wall_s)
+                        .partial_cmp(&(b.ended_at.is_some(), b.wall_s))
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
                 .cloned()
                 .unwrap_or_default()
         };
         let (rb, cb) = (best(&runs[0]), best(&runs[1]));
+        for (s, b) in [(0, &rb), (1, &cb)] {
+            if let Some(k) = b.ended_at {
+                let reqs = match (s, &w.candidate) {
+                    (1, Some(c)) => c,
+                    _ => &w.requests,
+                };
+                println!(
+                    "{:<20} {:>10} ENDED at request {} of {} (exit {}): {}\n{:<20} stderr: {}",
+                    w.name,
+                    sides[s].name,
+                    k + 1,
+                    reqs.len(),
+                    b.exit,
+                    reqs.get(k)
+                        .map_or("", |r| r.as_str())
+                        .chars()
+                        .take(160)
+                        .collect::<String>(),
+                    "",
+                    b.stderr_tail.trim().replace('\n', " | ")
+                );
+            }
+        }
         if let Some(dir) = a.value("keep") {
             std::fs::create_dir_all(dir).map_err(|e| format!("{dir}: {e}"))?;
             for (s, b) in [(0, &rb), (1, &cb)] {
@@ -805,20 +907,37 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
         for round in 0..rounds {
             let order: [usize; 2] = if round % 2 == 0 { [0, 1] } else { [1, 0] };
             for s in order {
-                let sock = std::env::temp_dir().join(format!(
-                    "slean-repl-bench-{}-{round}.sock",
-                    std::process::id()
-                ));
+                // `--server SOCKET`: a server started beforehand (under a debugger, say), kept.
+                let sock = match a.value("server") {
+                    Some(s) => PathBuf::from(s),
+                    None => std::env::temp_dir().join(format!(
+                        "slean-repl-bench-{}-{round}.sock",
+                        std::process::id()
+                    )),
+                };
                 let server = (s == 1).then_some(sock.as_path());
                 runs[s].push(clients_run(
-                    &sides[s], k, &setup, &commands, &lean_path, &cwd, server,
+                    &sides[s],
+                    k,
+                    &setup,
+                    &commands,
+                    &lean_path,
+                    &cwd,
+                    server,
+                    a.value("server").is_none(),
                 )?);
-                let _ = std::fs::remove_file(&sock);
+                if a.value("server").is_none() {
+                    let _ = std::fs::remove_file(&sock);
+                }
             }
         }
         let best = |rs: &[ClientsRun]| -> ClientsRun {
             rs.iter()
-                .min_by(|a, b| a.wall_s.total_cmp(&b.wall_s))
+                .min_by(|a, b| {
+                    (!a.ended.is_empty(), a.wall_s)
+                        .partial_cmp(&(!b.ended.is_empty(), b.wall_s))
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
                 .cloned()
                 .unwrap_or_default()
         };
@@ -837,6 +956,16 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
             identical += r.iter().zip(&c).filter(|(a, b)| a == b).count();
         }
         let mut entry = serde_json::Map::new();
+        for (s, rs) in runs.iter().enumerate() {
+            for (round, r) in rs.iter().enumerate() {
+                for e in &r.ended {
+                    println!(
+                        "{:<20} {:>10} round {round} ENDED: {e}",
+                        "problems-clients", sides[s].name
+                    );
+                }
+            }
+        }
         for (s, b) in [(0, &rb), (1, &cb)] {
             let walls: Vec<String> = runs[s].iter().map(|r| format!("{:.2}", r.wall_s)).collect();
             println!(
@@ -1098,7 +1227,12 @@ fn load_problem_files(dir: &str, n: usize) -> Result<(String, Vec<String>), Stri
 /// problem's statement left to `sorry` (its proof state), then the portfolio from each proof
 /// state, one tactic a request on the reference and one batch a proof state on slean.
 /// `searchable`: the problems whose statement gives exactly one `sorry`.
-fn minif2f_workloads(header: &str, statements: &[String], searchable: &[usize]) -> Vec<Workload> {
+fn minif2f_workloads(
+    header: &str,
+    statements: &[String],
+    searchable: &[usize],
+    excluded: &std::collections::BTreeSet<(usize, usize)>,
+) -> Vec<Workload> {
     let setup = format!("{{\"cmd\": {}}}", json_str(header));
     let mut commands = vec![setup.clone()];
     for s in statements {
@@ -1118,7 +1252,16 @@ fn minif2f_workloads(header: &str, statements: &[String], searchable: &[usize]) 
     }
     let mut batches = search.clone();
     for ps in 0..searchable.len() {
-        for t in PORTFOLIO {
+        let tactics: Vec<&str> = PORTFOLIO
+            .iter()
+            .enumerate()
+            .filter(|(t, _)| !excluded.contains(&(ps, *t)))
+            .map(|(_, t)| *t)
+            .collect();
+        if tactics.is_empty() {
+            continue;
+        }
+        for t in &tactics {
             search.push(format!(
                 "{{\"tactic\": {}, \"proofState\": {ps}}}",
                 json_str(t)
@@ -1126,7 +1269,7 @@ fn minif2f_workloads(header: &str, statements: &[String], searchable: &[usize]) 
         }
         batches.push(format!(
             "{{\"proofState\": {ps}, \"slean\": {{\"tactics\": [{}]}}}}",
-            PORTFOLIO
+            tactics
                 .iter()
                 .map(|t| json_str(t))
                 .collect::<Vec<_>>()
@@ -1210,6 +1353,8 @@ struct ClientsRun {
     cpu_s: f64,
     peak_pss_kb: u64,
     responses: Vec<Vec<String>>,
+    /// The workers whose session ended early, and how.
+    ended: Vec<String>,
 }
 
 /// The PSS of every process of the user running `exe`, in KiB.
@@ -1289,8 +1434,15 @@ fn clients_run(
     lean_path: &str,
     cwd: &Path,
     server: Option<&Path>,
+    stop_server: bool,
 ) -> Result<ClientsRun, String> {
-    let exe = std::fs::canonicalize(&side.argv[0]).map_err(|e| format!("{}: {e}", side.argv[0]))?;
+    // The binary itself, after `env` and its `VAR=value` settings if the command starts with them.
+    let bin = side
+        .argv
+        .iter()
+        .find(|a| *a != "env" && !a.contains('='))
+        .ok_or("no program")?;
+    let exe = std::fs::canonicalize(bin).map_err(|e| format!("{bin}: {e}"))?;
     let worker_side = match server {
         None => Side {
             name: side.name,
@@ -1344,7 +1496,9 @@ fn clients_run(
         .and_then(|sock| server_pid(&exe, sock))
         .map(|pid| {
             let cpu = proc_cpu_s(pid);
-            let _ = Command::new("kill").arg(pid.to_string()).status();
+            if stop_server {
+                let _ = Command::new("kill").arg(pid.to_string()).status();
+            }
             cpu
         })
         .unwrap_or(0.0);
@@ -1355,10 +1509,19 @@ fn clients_run(
         cpu_s: server_cpu,
         peak_pss_kb,
         responses: vec![],
+        ended: vec![],
     };
-    for r in runs {
+    for (w, r) in runs.into_iter().enumerate() {
         let r = r?;
         out.cpu_s += r.cpu_s;
+        if let Some(k) = r.ended_at {
+            out.ended.push(format!(
+                "worker {w} ended at its request {} (exit {}): {}",
+                k + 1,
+                r.exit,
+                r.stderr_tail.trim().replace('\n', " | ")
+            ));
+        }
         out.responses.push(r.responses);
     }
     Ok(out)
@@ -1403,4 +1566,67 @@ fn searchable(
         })
         .map(|(k, _)| k)
         .collect())
+}
+
+/// The search's attempts that do not finish: a tactic can run on for ever from a proof state
+/// (`aesop` proves miniF2F's mathd_numbertheory_483 in 8 s as a command, but runs past 4
+/// minutes from its proof state in the reference REPL's tactic mode), and the reference has no
+/// time limit. The candidate, which has time limits (spec 034 FR9), runs every
+/// proof state's portfolio with `timeoutMs`; the (proof state, tactic) pairs it stops are left
+/// out of the search on both sides.
+fn unbounded_attempts(
+    side: &Side,
+    header: &str,
+    statements: &[String],
+    searchable: &[usize],
+    lean_path: &str,
+    cwd: &Path,
+    limit_ms: u64,
+) -> Result<std::collections::BTreeSet<(usize, usize)>, String> {
+    let mut reqs = vec![format!("{{\"cmd\": {}}}", json_str(header))];
+    for &k in searchable {
+        reqs.push(format!(
+            "{{\"cmd\": {}, \"env\": 0}}",
+            json_str(&format!("{} sorry", statements[k]))
+        ));
+    }
+    let batch = PORTFOLIO
+        .iter()
+        .map(|t| json_str(t))
+        .collect::<Vec<_>>()
+        .join(", ");
+    for ps in 0..searchable.len() {
+        reqs.push(format!(
+            "{{\"proofState\": {ps}, \"slean\": {{\"tactics\": [{batch}], \"timeoutMs\": {limit_ms}}}}}"
+        ));
+    }
+    let run = run_session(side, &reqs, Some(1), lean_path, cwd)?;
+    if let Some(k) = run.ended_at {
+        return Err(format!(
+            "screening the search: the candidate ended at request {}: {}",
+            k + 1,
+            run.stderr_tail
+        ));
+    }
+    let mut out = std::collections::BTreeSet::new();
+    for (ps, r) in run.responses.iter().skip(1 + searchable.len()).enumerate() {
+        let v: serde_json::Value = serde_json::from_str(r.trim()).unwrap_or_default();
+        let results = v
+            .get("slean")
+            .and_then(|s| s.get("results"))
+            .and_then(|r| r.as_array())
+            .cloned()
+            .unwrap_or_default();
+        for (t, res) in results.iter().enumerate() {
+            if res
+                .get("slean")
+                .and_then(|s| s.get("timeout"))
+                .and_then(|b| b.as_bool())
+                == Some(true)
+            {
+                out.insert((ps, t));
+            }
+        }
+    }
+    Ok(out)
 }

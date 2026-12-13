@@ -430,6 +430,9 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "problems",
         "problems-n",
         "clients",
+        "dump",
+        "search-limit-ms",
+        "server",
     ];
     let a = crate::util::Args::parse(args, &with_values)?;
     a.check(&[&with_values[..], &["verify-batch"]].concat())?;
@@ -1307,5 +1310,77 @@ fn served_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>, S
     let rows = run_suite(sides, "served", &inputs, out, timeout_s, &env);
     let _ = server.kill();
     let _ = server.wait();
-    rows
+    let mut rows = rows?;
+    rows.push(served_race(cs, cc, &dir)?);
+    Ok(rows)
+}
+
+/// spec 034 FR6: 8 clients started at once with no server at their socket each start one; one
+/// serves them all (the others leave: `SOCKET.lock`), and every client gets its answer.
+fn served_race(side: &Side, cmd: &[String], dir: &Path) -> Result<Row, String> {
+    use std::io::Write as _;
+    let sock = dir.join("race.sock");
+    let _ = std::fs::remove_file(&sock);
+    let bin = side.toolchain.join("bin");
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let outputs: Vec<Result<String, String>> = std::thread::scope(|s| {
+        let hs: Vec<_> = (0..8)
+            .map(|_| {
+                s.spawn(|| -> Result<String, String> {
+                    let mut child = std::process::Command::new(&cmd[0])
+                        .args(&cmd[1..])
+                        .current_dir(dir)
+                        .env("PATH", &path)
+                        .env("SLEAN_REPL_SERVER", &sock)
+                        .stdin(std::process::Stdio::piped())
+                        .stdout(std::process::Stdio::piped())
+                        .stderr(std::process::Stdio::null())
+                        .spawn()
+                        .map_err(|e| e.to_string())?;
+                    child
+                        .stdin
+                        .take()
+                        .ok_or("no stdin")?
+                        .write_all(b"{\"cmd\": \"theorem t : 1 = 1 := rfl\"}\n\n")
+                        .map_err(|e| e.to_string())?;
+                    let o = child.wait_with_output().map_err(|e| e.to_string())?;
+                    Ok(String::from_utf8_lossy(&o.stdout).to_string())
+                })
+            })
+            .collect();
+        hs.into_iter()
+            .map(|h| h.join().unwrap_or_else(|_| Err("panicked".into())))
+            .collect()
+    });
+    // The servers left serving this socket.
+    let want = sock.display().to_string();
+    let servers: Vec<u32> = std::fs::read_dir("/proc")
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .filter_map(|e| {
+            let pid: u32 = e.file_name().to_str()?.parse().ok()?;
+            let c = std::fs::read(format!("/proc/{pid}/cmdline")).ok()?;
+            let c = String::from_utf8_lossy(&c).replace('\0', " ");
+            (c.contains("--serve") && c.contains(&want)).then_some(pid)
+        })
+        .collect();
+    for p in &servers {
+        let _ = std::process::Command::new("kill")
+            .arg(p.to_string())
+            .status();
+    }
+    let all_answered = outputs
+        .iter()
+        .all(|o| o.as_ref().is_ok_and(|s| s.trim() == "{\"env\": 0}"));
+    Ok(Row {
+        suite: "served".into(),
+        test: format!("race-8-clients-{}-servers", servers.len()),
+        identical: all_answered && servers.len() == 1,
+        reference_as_expected: None,
+        exits: [String::new(), String::new()],
+    })
 }
