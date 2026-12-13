@@ -30,10 +30,14 @@ pub fn parse(text: &str) -> BTreeMap<(String, String), String> {
     out
 }
 
-/// Whether an item's difference involves heartbeats or a timeout.
+/// Whether an item's difference involves heartbeats or a timeout (the elaborator's
+/// `(deterministic) timeout` or the kernel's `(kernel) deterministic timeout`).
 pub fn involves_heartbeats(detail: &str) -> bool {
     let d = detail.to_lowercase();
-    d.contains("heartbeat") || d.contains("deterministic) timeout") || d.contains("maxheartbeats")
+    d.contains("heartbeat")
+        || d.contains("deterministic) timeout")
+        || d.contains("(kernel) deterministic timeout")
+        || d.contains("maxheartbeats")
 }
 
 /// Applies the list to a corpus's results; notes name listed items that pass.
@@ -113,6 +117,10 @@ mod tests {
             result("tests/elab/c.lean", Status::Pass, ""),
             result("tests/elab/d.lean", Status::Fail, "heartbeats differ"),
         ];
+        // The kernel's timeout, asserted by a test's #guard_msgs, involves heartbeats too.
+        assert!(involves_heartbeats(
+            "+error: Docstring on `#guard_msgs` does not match generated message:\n+- error: (kernel) deterministic timeout"
+        ));
         let mut notes = vec![];
         apply(&list, "lean-tests", &mut rs, &mut notes);
         assert_eq!(rs[0].status, Status::Declined);
