@@ -2973,10 +2973,6 @@ lean_obj::import! {
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_getBoolLit___boxed" / 6;
     pap fn mk_bool_lit_pap() -> lean_obj::closure::Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_mkBoolLit___boxed" / 7;
-    pap fn get_char_lit_pap() -> lean_obj::closure::Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit___boxed" / 6;
-    pap fn mk_char_lit_pap() -> lean_obj::closure::Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_mkCharLit___boxed" / 7;
     pap fn uint8_match_pap() -> lean_obj::closure::Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt8___lam__0___boxed" / 1;
     pap fn uint8_ctor_pap() -> lean_obj::closure::Closure =
@@ -3001,6 +2997,23 @@ fn literal_of(get: lean_obj::closure::Closure, mk: lean_obj::closure::Closure) -
     Literal::<Obj>::mk(get.into_obj(), mk.into_obj()).into_obj()
 }
 
+/// `getCharLit`/`mkCharLit` arrived in v4.36 (spec 036 FR4).
+fn char_literal_instance() -> Obj {
+    slean_version::if_else_ge_4_36!({
+        {
+            lean_obj::import! {
+                pap fn get_char_lit_pap() -> lean_obj::closure::Closure =
+                    "l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit___boxed" / 6;
+                pap fn mk_char_lit_pap() -> lean_obj::closure::Closure =
+                    "l_Lean_Compiler_LCNF_Simp_ConstantFold_mkCharLit___boxed" / 7;
+            }
+            literal_of(get_char_lit_pap(), mk_char_lit_pap())
+        }
+    } else {
+        Obj::boxed(0)
+    })
+}
+
 /// The instances, built once (spec 002 FR16): Nat, String, Bool, Char, UInt8, UInt16, UInt32, UInt64.
 static LITERAL_INSTANCES: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
     use lean_obj::Value as _;
@@ -3008,7 +3021,7 @@ static LITERAL_INSTANCES: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
         literal_of(get_nat_lit_pap(), mk_nat_lit_pap()),
         literal_of(get_string_lit_pap(), mk_string_lit_pap()),
         literal_of(get_bool_lit_pap(), mk_bool_lit_pap()),
-        literal_of(get_char_lit_pap(), mk_char_lit_pap()),
+        char_literal_instance(),
         mk_uint_instance(uint8_match_pap().into_obj(), uint8_ctor_pap().into_obj()),
         mk_uint_instance(uint16_match_pap().into_obj(), uint16_ctor_pap().into_obj()),
         mk_uint_instance(uint32_match_pap().into_obj(), uint32_ctor_pap().into_obj()),

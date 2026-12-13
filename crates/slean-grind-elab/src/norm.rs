@@ -165,10 +165,9 @@ fn norm(
                             });
                             r?;
                         }
-                        Ok(r1)
-                    } else {
-                        Ok(r1)
+                        return report(m, true, &e1, &e2);
                     }
+                    Ok(r1)
                 }
             }
         }
