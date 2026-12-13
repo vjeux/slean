@@ -7,7 +7,7 @@ use crate::compiler::ir::basic::{
     alt_body_ref, ctor_info_is_ref, decl_name_ref, decl_params_ref, ir_type_beq, ir_type_is_obj,
     ir_type_is_scalar, jp_idx, var_idx,
 };
-use crate::compiler::ir::compiler_m::find_env_decl_prime_ref;
+use crate::compiler::ir::compiler_m::find_env_decl_ref;
 use crate::compiler::ir::format::{format_ir_type, pretty};
 use lean_calls::lean::runtime::{MAX_CTOR_SCALARS_SIZE, MAX_CTOR_TAG, USIZE_SIZE};
 use lean_obj::{LArray, Nat, Obj};
@@ -27,7 +27,7 @@ type Res<T> = Result<T, Exception>;
 /// (StateRefT CheckerState CompilerM)`); the local context is scoped by the callers.
 struct Checker<'d> {
     current_decl: &'d Decl,
-    decls: &'d LArray<Decl>,
+    decls: &'d DeclIndex<'d>,
     found_vars: FxHashSet<Idx>,
     found_jps: FxHashSet<Idx>,
 }
@@ -86,7 +86,11 @@ impl Checker<'_> {
 
     /// `Lean.IR.Checker.getDecl`.
     fn get_decl(&self, m: &mut CoreM<'_>, c: &lean_types::init::prelude::Name) -> Res<Decl> {
-        match m.with_env_ref(|env| find_env_decl_prime_ref(env, c, self.decls)) {
+        let found = match self.decls.find(c) {
+            Some(d) => Some(d.clone()),
+            None => m.with_env_ref(|env| find_env_decl_ref(env, c)),
+        };
+        match found {
             Some(d) => Ok(d),
             None => self.throw_checker_error(
                 m,
@@ -518,8 +522,55 @@ impl Scope {
     }
 }
 
+/// The declarations being checked, by name, for `getDecl`'s `findEnvDecl' env c decls`: the first
+/// declaration named `c` (`decls.find? (·.name == c)`), found without a walk of `decls` per call.
+/// A mutual block of thousands of declarations (a big table's closed terms, extracted by
+/// `extractClosed`) made the walks quadratic.
+struct DeclIndex<'d> {
+    decls: &'d LArray<Decl>,
+    by_name: FxHashMap<NameKey, usize>,
+}
+
+/// A name as a map key: `Name.hash` and `==`.
+struct NameKey(lean_types::init::prelude::Name);
+
+impl PartialEq for NameKey {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+impl Eq for NameKey {}
+
+impl std::hash::Hash for NameKey {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        h.write_u64(lean_types::init::prelude::NameApi::hash(&self.0));
+    }
+}
+
+impl<'d> DeclIndex<'d> {
+    fn new(decls: &'d LArray<Decl>) -> Self {
+        let mut by_name = FxHashMap::default();
+        for (i, d) in decls.iter().enumerate() {
+            by_name
+                .entry(NameKey(decl_name_ref(d).clone()))
+                .or_insert(i);
+        }
+        DeclIndex { decls, by_name }
+    }
+
+    fn find(&self, c: &lean_types::init::prelude::Name) -> Option<&'d Decl> {
+        let i = *self.by_name.get(&NameKey(c.clone()))?;
+        self.decls.get(i)
+    }
+}
+
 /// `Lean.IR.checkDecl`: checks `decl`, whose callees may be among `decls`.
 pub fn check_decl(m: &mut CoreM<'_>, decls: &LArray<Decl>, decl: &Decl) -> Res<Obj> {
+    check_decl_in(m, &DeclIndex::new(decls), decl)
+}
+
+fn check_decl_in(m: &mut CoreM<'_>, decls: &DeclIndex<'_>, decl: &Decl) -> Res<Obj> {
     let mut c = Checker {
         current_decl: decl,
         decls,
@@ -535,10 +586,11 @@ pub fn check_decl_entry(m: &mut CoreM<'_>, decls: LArray<Decl>, decl: Decl) -> R
     check_decl(m, &decls, &decl)
 }
 
-/// `Lean.IR.checkDecls`.
+/// `Lean.IR.checkDecls`: one name index for all of them.
 pub fn check_decls(m: &mut CoreM<'_>, decls: LArray<Decl>) -> Res<Obj> {
+    let index = DeclIndex::new(&decls);
     for d in decls.iter() {
-        check_decl(m, &decls, d)?;
+        check_decl_in(m, &index, d)?;
     }
     Ok(Obj::boxed(0))
 }
