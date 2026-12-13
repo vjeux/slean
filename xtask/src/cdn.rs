@@ -114,6 +114,9 @@ fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
 /// every other file Lake wrote for it (spec 037 DEC-4).
 const STORE_EXTS: [&str; 5] = ["olean", "olean.server", "olean.private", "ir", "ir.sig"];
 
+/// Native code Lake builds: never part of the Lake files (spec 037 DEC-4, spec 003 FR14).
+const NATIVE: [&str; 6] = ["c.o", "c.o.export", "c.o.noexport", "o", "so", "dylib"];
+
 /// The Lake files of `modules` in the built workspace `ws` (spec 037 DEC-4): (path in the archive,
 /// file), sorted. A module is found in the package whose `lib/lean` holds its `.olean`; one that
 /// no package holds (the toolchain's `Init`, `Lean`, ...) has none.
@@ -163,6 +166,14 @@ fn lake_files(ws: &Path, modules: &[String]) -> Result<Vec<(String, PathBuf)>, S
                     continue;
                 };
                 if sub == "lib/lean" && STORE_EXTS.contains(&ext) {
+                    continue;
+                }
+                // Native code (a precompiled module's `.c.o.export`, its hash and trace) is never
+                // shipped: Lake compiles it again from the `.c` (spec 003 FR14).
+                if NATIVE
+                    .iter()
+                    .any(|n| ext == *n || ext.starts_with(&format!("{n}.")))
+                {
                     continue;
                 }
                 let inner = if dir.is_empty() {
@@ -505,7 +516,13 @@ mod tests {
         ] {
             file(&format!(".lake/build/lib/lean/A/B.{ext}"));
         }
-        for ext in ["c", "c.hash", "setup.json"] {
+        for ext in [
+            "c",
+            "c.hash",
+            "setup.json",
+            "c.o.export",
+            "c.o.export.trace",
+        ] {
             file(&format!(".lake/build/ir/A/B.{ext}"));
         }
         file(".lake/build/lib/lean/A/BC.trace");
