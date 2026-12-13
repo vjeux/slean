@@ -62,3 +62,6 @@
 >=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.tok = pending
 >=4.37 _private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview = pending
 # ---- end of port-drift 4.37 ----
+# perf-elab-kernel: redone for v4.37 (the imported constants folded in their tries' order, `map₁.foldl`)
+>=4.37 _private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants = library_suggestions::symbol_frequency::imported_relevant_constants
+>=4.37 Lean.LibrarySuggestions.random = library_suggestions::basic::random
