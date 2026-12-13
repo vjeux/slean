@@ -584,6 +584,8 @@ fn parse_decimal_simple(digits: &[u8]) -> Vec<u64> {
 // ---------------------------------------------------------------------------------------------
 // MPZ objects
 
+/// # Safety
+/// `o` is a live big-number object that outlives `'a`.
 #[inline(always)]
 pub unsafe fn mpz_limbs<'a>(o: *mut lean_object) -> &'a [u64] {
     unsafe {
@@ -592,11 +594,15 @@ pub unsafe fn mpz_limbs<'a>(o: *mut lean_object) -> &'a [u64] {
     }
 }
 
+/// # Safety
+/// `o` is a live big-number object.
 #[inline(always)]
 pub unsafe fn mpz_is_neg(o: *mut lean_object) -> bool {
     unsafe { (*(o as *mut mpz_object)).m_size < 0 }
 }
 
+/// # Safety
+/// `o` is a live big-number object.
 pub unsafe fn mpz_value(o: *mut lean_object) -> Big {
     unsafe {
         Big {
@@ -613,6 +619,10 @@ pub unsafe fn mpz_value(o: *mut lean_object) -> Big {
 /// unifies a heap bignum with an .olean one; sharing, and the heartbeats of code that compares
 /// shared terms, depend on it (Lean's `ShareCommon.shareCommon'` of a declaration with a big
 /// literal: tests/elab/trivial_uint.lean).
+///
+/// # Safety
+/// `o` is a fresh object of at least `MPZ_HEADER` bytes being initialized, which nothing else
+/// references yet.
 #[inline(always)]
 unsafe fn set_heap_mpz_header(o: *mut lean_object) {
     unsafe {
@@ -623,6 +633,9 @@ unsafe fn set_heap_mpz_header(o: *mut lean_object) {
 
 /// Allocates an MPZ object for a nonzero value with limbs inline. Counts one heartbeat, like
 /// Lean's `alloc_mpz` (one small-object allocation; GMP's limb allocation does not count).
+///
+/// # Safety
+/// The runtime's allocator is set up, and `b` is not zero (a zero is a scalar).
 pub unsafe fn alloc_mpz(b: &Big) -> lean_obj_res {
     unsafe {
         let n = b.mag.len();
@@ -643,6 +656,8 @@ pub unsafe fn alloc_mpz(b: &Big) -> lean_obj_res {
     }
 }
 
+/// # Safety
+/// `o` came from `alloc_mpz`, is referenced no more and was not freed before.
 pub unsafe fn free_mpz(o: *mut lean_object) {
     unsafe {
         let sz = MPZ_HEADER + 8 * (*(o as *mut mpz_object)).m_alloc as usize;
@@ -654,6 +669,8 @@ pub unsafe fn free_mpz(o: *mut lean_object) {
     }
 }
 
+/// # Safety
+/// The runtime's allocator is set up.
 pub unsafe fn big_to_nat(b: &Big) -> lean_obj_res {
     unsafe {
         if b.mag.len() <= 1 && b.mag.first().copied().unwrap_or(0) as usize <= LEAN_MAX_SMALL_NAT {
@@ -664,6 +681,8 @@ pub unsafe fn big_to_nat(b: &Big) -> lean_obj_res {
     }
 }
 
+/// # Safety
+/// The runtime's allocator is set up.
 pub unsafe fn big_to_int(b: &Big) -> lean_obj_res {
     unsafe {
         if b.mag.len() <= 1 {
@@ -678,6 +697,9 @@ pub unsafe fn big_to_int(b: &Big) -> lean_obj_res {
 }
 
 /// The value of a `Nat` (scalar or big).
+///
+/// # Safety
+/// `o` is a scalar or a live big-number object (a `Nat`, borrowed).
 pub unsafe fn nat_value(o: b_lean_obj_arg) -> Big {
     unsafe {
         if lean_is_scalar(o) {
@@ -689,6 +711,9 @@ pub unsafe fn nat_value(o: b_lean_obj_arg) -> Big {
 }
 
 /// The value of an `Int` (scalar or big).
+///
+/// # Safety
+/// `o` is a scalar or a live big-number object (an `Int`, borrowed).
 pub unsafe fn int_value(o: b_lean_obj_arg) -> Big {
     unsafe {
         if lean_is_scalar(o) {
@@ -699,6 +724,8 @@ pub unsafe fn int_value(o: b_lean_obj_arg) -> Big {
     }
 }
 
+/// # Safety
+/// `n` is a live big-number object (borrowed).
 pub unsafe fn nat_to_usize_or_oom(n: b_lean_obj_arg) -> usize {
     unsafe {
         let l = mpz_limbs(n);
@@ -710,6 +737,9 @@ pub unsafe fn nat_to_usize_or_oom(n: b_lean_obj_arg) -> usize {
 }
 
 /// Converts a `Nat` to `size_t`, consuming it; panics (out of memory) if it does not fit.
+///
+/// # Safety
+/// `n` is an owned `Nat`, released here.
 pub unsafe fn lean_nat_to_size_t(n: lean_obj_arg) -> usize {
     unsafe {
         if lean_is_scalar(n) {
@@ -742,6 +772,9 @@ fn parse_u64_decimal(s: &[u8]) -> Option<u64> {
 
 /// A `Nat` literal from its decimal digits (compiled code's big literals): one below 2^64 directly
 /// (Lean #16015's fast path), longer ones through the big-number parser.
+///
+/// # Safety
+/// `n` is a NUL-terminated string of decimal digits, and the runtime's allocator is set up.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_cstr_to_nat(n: *const c_char) -> lean_obj_res {
     unsafe {
@@ -859,11 +892,16 @@ fn lin_comb(x: &[u64], y: &[u64], p: i128, q: i128) -> Vec<u64> {
 // ---------------------------------------------------------------------------------------------
 // Int
 
+/// # Safety
+/// `n` is a NUL-terminated decimal string (with an optional `-`), and the runtime's allocator is
+/// set up.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_cstr_to_int(n: *const c_char) -> lean_obj_res {
     unsafe { big_to_int(&parse_decimal(core::ffi::CStr::from_ptr(n).to_bytes())) }
 }
 
+/// # Safety
+/// The runtime's allocator is set up.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_big_int_to_int(n: i32) -> lean_obj_res {
     unsafe { alloc_mpz(&Big::from_i64(n as i64)) }
@@ -1181,6 +1219,7 @@ mod tests {
     /// spec 010 FR2: Lean's Nat and Int results and bignum sizes.
     #[test]
     fn heap_mpz_sizes_like_lean() {
+        // SAFETY: fresh MPZ objects from `alloc_mpz`, read while live and freed once at the end.
         unsafe {
             let a = alloc_mpz(&big("18446744073709551616"));
             let b = alloc_mpz(&big("18446744073709551616"));
