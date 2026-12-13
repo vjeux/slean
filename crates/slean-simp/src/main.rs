@@ -1348,6 +1348,16 @@ pub fn simp_loop(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
     m.with_inc_rec_depth(|m| simp_loop_body(m, e))
 }
 
+/// spec 001 FR5: the heartbeats of a subterm `simp` visits beyond the objects the Rust walk allocates
+/// itself. Lean's `simpLoop`/`visit` allocate per visit (the `Simp.Step`/`Result` objects, the
+/// monadic frames, the cache insert, `congrArgs`' arrays); the Rust walk allocates far less, so a
+/// doomed `simp` ran several times longer than Lean before `maxHeartbeats` stopped it. Measured per
+/// visited subterm without simp lemmas (stock vs slean before this charge): see
+/// tests/lean/simp/heartbeat_simp.lean. A visit charges 30 and a cache hit 5, under
+/// Lean's count in every shape measured.
+const SIMP_VISIT_HEARTBEATS: u64 = 30;
+const SIMP_HIT_HEARTBEATS: u64 = 5;
+
 fn simp_loop_body(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
     use lean_types::lean::meta::tactic::simp::types::StepView as V;
     let cfg = m.simp_ctx().config().clone();
@@ -1357,9 +1367,11 @@ fn simp_loop_body(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
             Cache::cast_ref(s.cache()).find(e).cloned()
         });
         if let Some(r) = hit {
+            slean_leanobj::abi::add_heartbeats(SIMP_HIT_HEARTBEATS);
             return Ok(r);
         }
     }
+    slean_leanobj::abi::add_heartbeats(SIMP_VISIT_HEARTBEATS);
     let num_steps = m.with_simp_state(|s| s.num_steps().clone());
     if num_steps > *cfg.max_steps() {
         return slean_meta::imports::throw_error_meta(

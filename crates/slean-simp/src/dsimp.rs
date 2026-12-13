@@ -36,6 +36,13 @@ impl KeyOps for ExprStructEqOps {
 /// The `pre`/`post` dsimprocs of [`transform_with_cache`].
 type SimpFn<'f> = dyn FnMut(&mut SimpM<'_>, &Expr) -> R<Step> + 'f;
 
+/// spec 001 FR5: the heartbeats of a subterm `dsimp` visits beyond what the Rust walk allocates
+/// itself (Lean's `transformWithCache` at `SimpM` allocates per visit: monadic frames, the `DStep`s,
+/// `withApp`'s arrays). Measured in tests/lean/simp/heartbeat_simp.lean; a visit charges 36 and
+/// a cache hit 4, under Lean's count in every shape measured.
+const DSIMP_VISIT_HEARTBEATS: u64 = 36;
+const DSIMP_HIT_HEARTBEATS: u64 = 4;
+
 /// `Meta.transformWithCache` at `SimpM` (`skipConstInApp` off).
 struct SimpT<'a, 'f> {
     pre: &'a mut SimpFn<'f>,
@@ -52,8 +59,10 @@ impl SimpT<'_, '_> {
         if let Some((_, v)) =
             lean_containers::hash_map::raw::find_entry(&ExprStructEqOps, &self.cache, e.as_obj())
         {
+            slean_leanobj::abi::add_heartbeats(DSIMP_HIT_HEARTBEATS);
             return Ok(Expr::cast_ref(v).clone());
         }
+        slean_leanobj::abi::add_heartbeats(DSIMP_VISIT_HEARTBEATS);
         let r = m.with_inc_rec_depth(|m| {
             slean_core::rt::core_m::CoreOps::check_system(m.meta_m().inner_mut(), "transform")?;
             match (self.pre)(m, e)? {
