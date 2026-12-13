@@ -1,7 +1,6 @@
 //! Port of `Lean.Compiler.ModPkgExt` (`src/Lean/Compiler/ModPkgExt.lean`): the package of each
-//! module, and the symbol stem of a compiled constant. The monad-generic extension
-//! (`registerModuleEnvExtension`, `ModuleEnvExtension.getStateByIdx?`), the extension's
-//! registration stay Lean's.
+//! module, and the symbol stem of a compiled constant, with the per-module extension
+//! (`registerModuleEnvExtension`, `ModuleEnvExtension.getStateByIdx?`) and its registration.
 
 use lean_calls::lean::compiler::mod_pkg_ext::MOD_PKG_EXT;
 use lean_obj::{LString, Nat, Obj, Value};
@@ -23,19 +22,33 @@ fn none_inhabited() -> Inhabited<Obj> {
     Inhabited::mk(LOption::<LString>::none().into_obj())
 }
 
-/// `Lean.Environment.getModulePackageByIdx?`: `modPkgExt.getStateByIdx? env idx |>.join`.
-pub fn environment_get_module_package_by_idx_q(
+/// `Lean.ModuleEnvExtension.getStateByIdx? ext env idx`: `(ext.getModuleEntries env idx)[0]?`, the
+/// one value module `idx` stored.
+pub fn module_env_extension_get_state_by_idx_q(
+    inst: Inhabited<Obj>,
+    ext: &Obj,
     env: &LeanEnvironment,
     idx: &Nat,
-) -> LOption<LString> {
+) -> LOption<Obj> {
     let es = slean_env::environment::get_module_entries(
-        none_inhabited(),
-        ext(),
+        inst,
+        Ext::cast_ref(ext),
         env,
         idx,
         OLeanLevel::Exported,
     );
     match es.get(0) {
+        Some(s) => LOption::some(s.clone()),
+        None => LOption::none(),
+    }
+}
+/// `Lean.Environment.getModulePackageByIdx?`: `modPkgExt.getStateByIdx? env idx |>.join`.
+pub fn environment_get_module_package_by_idx_q(
+    env: &LeanEnvironment,
+    idx: &Nat,
+) -> LOption<LString> {
+    match module_env_extension_get_state_by_idx_q(none_inhabited(), ext().as_obj(), env, idx).get()
+    {
         Some(s) => LOption::<LString>::cast_ref(s).clone(),
         None => LOption::none(),
     }

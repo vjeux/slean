@@ -239,10 +239,7 @@ pub const COVERAGE_MAX: usize = 40;
 /// (a change can't be held for main's breakage) until their owners fix them; remove a line with
 /// its fix (compiler-ir, Dec 12: rust-lld leaves lean_nat_big_* and lean_io_eprintln undefined,
 /// since slean-rt-core's `abi` dev-dependency feature doesn't carry them).
-pub const UNIT_TESTS_UNLINKED: &[(&str, &str)] = &[(
-    "slean-compiler-ir",
-    "lean_io_eprintln undefined (an extern in slean-rt-core/io.rs; slean-rt-core's test-stubs dev-dependency feature provides it); compiler-ir",
-)];
+pub const UNIT_TESTS_UNLINKED: &[(&str, &str)] = &[];
 
 /// spec 004 FR2: the unit tests of the touched crates (`cargo test -p … --lib`; xtask with its own
 /// profile).

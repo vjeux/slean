@@ -98,6 +98,7 @@ _private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_1._@.Lean.Com
 _private.Lean.Compiler.Main.0.Lean.Compiler.initFn._@.Lean.Compiler.Main.509999922._hygCtx._hyg.2 = compiler::main_startup::init_fn
 # Lean.Compiler.ModPkgExt:
 Lean.Environment.getModulePackageByIdx? = compiler::mod_pkg_ext::environment_get_module_package_by_idx_q
+Lean.ModuleEnvExtension.getStateByIdx? = compiler::mod_pkg_ext::module_env_extension_get_state_by_idx_q
 Lean.Environment.getModulePackage? = compiler::mod_pkg_ext::environment_get_module_package_q
 Lean.Environment.setModulePackage = compiler::mod_pkg_ext::environment_set_module_package
 Lean.getSymbolStem = compiler::mod_pkg_ext::get_symbol_stem
@@ -360,6 +361,7 @@ _private.Lean.Compiler.IR.Meta.0.Lean.IR.initFn._@.Lean.Compiler.IR.Meta.3167601
 Lean.IR.isTailCallTo = compiler::ir::emit_util::is_tail_call_to
 Lean.IR.usesModuleFrom = compiler::ir::emit_util::uses_module_from
 Lean.IR.collectUsedDecls = compiler::ir::emit_util::collect_used_decls
+Lean.IR.mkVarJPMaps = compiler::ir::emit_util::mk_var_jp_maps
 Lean.IR.compile = compiler::ir_root::compile
 _private.Lean.Compiler.IR.0.Lean.IR.initFn._@.Lean.Compiler.IR.640659120._hygCtx._hyg.2 = compiler::ir_root::init_fn
 # Lean.Compiler.NameDemangling:
@@ -642,11 +644,8 @@ Lean.LLVM.Linkage.linkerPrivateWeak = compiler::ir::llvm_bindings::linkage_linke
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.CollectUsedDecls.collectDeclLoop
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.CollectUsedDecls.collectFnBody
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.CollectUsedDecls.collectInitDecl
-# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.mkVarJPMaps
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.CSimp.replaceConstant
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.registerInitAttr
-# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.ModuleEnvExtension.getStateByIdx?
-# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.ModuleEnvExtension.getStateByIdx?._redArg
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.ModuleEnvExtension.instInhabited._redArg
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.getResultType
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.isExpensiveConstantValueBoxing

@@ -1035,6 +1035,7 @@ dependencies = [
  "slean-env",
  "slean-leanobj",
  "slean-rt",
+ "slean-rt-core",
 ]
 
 [[package]]

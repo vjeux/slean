@@ -1,19 +1,22 @@
 //! Port of `Lean.Compiler.IR.EmitUtil` (`src/Lean/Compiler/IR/EmitUtil.lean`): helpers of the IR
-//! backends. `mkVarJPMaps` (its `Std.HashMap`s keyed by `VarId`) stays Lean's.
+//! backends.
 
 use crate::compiler::init_attr::get_init_fn_name_for_q;
 use crate::compiler::ir::basic::{
     alt_body_ref, decl_name_ref, fn_body_body_ref, fn_body_is_terminal, var_id_beq,
 };
 use lean_containers::TreeSetExt;
+use lean_containers::hash_map::HashMapExt;
 use lean_containers::name::quick_cmp;
 use lean_obj::LArray;
+use lean_types::Prod;
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::ir::basic::{
-    ArgView, Decl, DeclView, ExprView, FnBody, FnBodyView,
+    ArgView, Decl, DeclView, ExprView, FnBody, FnBodyView, IRType, JoinPointId, Param, VarId,
 };
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::setup::IRPhases;
+use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, OptionApi};
@@ -120,4 +123,146 @@ pub fn collect_used_decls(env: &LeanEnvironment, decls: List<Decl>) -> LArray<Na
         collect(&mut s, decl_name_ref(d));
     }
     LArray::from_vec(s.order)
+}
+
+/// `Lean.IR.VarTypeMap`: each variable's and parameter's type.
+type VarTypeMap = HashMap<VarId, IRType>;
+/// `Lean.IR.JPParamsMap`: each join point's parameters.
+type JPParamsMap = HashMap<JoinPointId, LArray<Param>>;
+
+/// `Lean.IR.CollectMaps.collectParams ps`: each parameter's type, in order.
+fn collect_maps_params(ps: &LArray<Param>, vs: VarTypeMap) -> VarTypeMap {
+    ps.iter()
+        .fold(vs, |vs, p| vs.insert(p.x().clone(), p.ty().clone()))
+}
+
+/// `Lean.IR.CollectMaps.collectFnBody b`. Lean composes each binding's collector after its
+/// continuation's (`collectVar x t ∘ collectFnBody b`): the continuation is collected first. The
+/// spine is walked once and its bindings applied innermost first, so the maps are built by the
+/// same inserts in the same order (and a long body needs no deep recursion).
+fn collect_maps_fn_body(
+    b: &FnBody,
+    mut vs: VarTypeMap,
+    mut js: JPParamsMap,
+) -> (VarTypeMap, JPParamsMap) {
+    enum Pending<'a> {
+        Var(&'a VarId, &'a IRType),
+        Jp(&'a JoinPointId, &'a LArray<Param>, &'a FnBody),
+    }
+    let mut pending = Vec::new();
+    let mut cur = b;
+    loop {
+        match cur.view() {
+            FnBodyView::Vdecl { x, ty, b: k, .. } => {
+                pending.push(Pending::Var(x, ty));
+                cur = k;
+            }
+            FnBodyView::Jdecl { j, xs, v, b: k } => {
+                pending.push(Pending::Jp(j, xs, v));
+                cur = k;
+            }
+            FnBodyView::Case { cs, .. } => {
+                for alt in cs.iter() {
+                    (vs, js) = collect_maps_fn_body(alt_body_ref(alt), vs, js);
+                }
+                break;
+            }
+            _ if fn_body_is_terminal(cur) => break,
+            _ => cur = fn_body_body_ref(cur),
+        }
+    }
+    while let Some(p) = pending.pop() {
+        match p {
+            Pending::Var(x, t) => vs = vs.insert(x.clone(), t.clone()),
+            // `collectJP j xs ∘ collectParams xs ∘ collectFnBody v`.
+            Pending::Jp(j, xs, v) => {
+                (vs, js) = collect_maps_fn_body(v, vs, js);
+                vs = collect_maps_params(xs, vs);
+                js = js.insert(j.clone(), xs.clone());
+            }
+        }
+    }
+    (vs, js)
+}
+
+/// `Lean.IR.mkVarJPMaps d`: the type of each variable and parameter of `d`, and the parameters of
+/// each join point (`CollectMaps.collectDecl d ({}, {})`: the body first, then the parameters).
+pub fn mk_var_jp_maps(d: Decl) -> Prod<VarTypeMap, JPParamsMap> {
+    let (mut vs, mut js) = (VarTypeMap::empty(), JPParamsMap::empty());
+    if let DeclView::Fdecl { xs, body, .. } = d.view() {
+        (vs, js) = collect_maps_fn_body(body, vs, js);
+        vs = collect_maps_params(xs, vs);
+    }
+    Prod::new(vs, js)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mk_var_jp_maps;
+    use lean_containers::hash_map::HashMapExt;
+    use lean_obj::{LArray, Nat};
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::compiler::ir::basic::{
+        Alt, AltApi, Arg, ArgApi, CtorInfo, CtorInfoApi, Decl, DeclApi, DeclInfo, DeclInfoApi,
+        Expr, ExprApi, FnBody, FnBodyApi, IRType, IRTypeApi, IRTypeView, JoinPointId,
+        JoinPointIdApi, Param, ParamApi, VarId, VarIdApi,
+    };
+    use lean_types::{Option as LOption, OptionApi, ProdApi};
+
+    /// `Name.anonymous` (`lean_box(0)`), built without Init's compiled `Name.anonymous`, which a unit
+    /// test binary doesn't link.
+    fn anon() -> Name {
+        Name::from_obj(lean_obj::Obj::boxed(0))
+    }
+
+    fn v(i: u64) -> VarId {
+        VarId::mk(Nat::from_u64(i))
+    }
+
+    fn call() -> Expr {
+        Expr::fap(anon(), LArray::from_vec(vec![]))
+    }
+
+    /// spec 019 FR2: `mkVarJPMaps` records the type of every parameter and `let` variable and the
+    /// parameters of every join point, inside join point bodies and case alternatives too.
+    #[test]
+    fn var_jp_maps_collect_every_binding() {
+        let j = JoinPointId::mk(Nat::from_u64(1));
+        let jp_params = LArray::from_vec(vec![Param::mk(v(2), false, IRType::uint32())]);
+        let jp_body = FnBody::vdecl(v(3), IRType::object(), call(), FnBody::ret(Arg::var(v(3))));
+        let n = || Nat::from_u64(0);
+        let alt = Alt::ctor(
+            CtorInfo::mk(anon(), n(), n(), n(), n()),
+            FnBody::vdecl(
+                v(4),
+                IRType::uint64(),
+                call(),
+                FnBody::jmp(j.clone(), LArray::from_vec(vec![Arg::var(v(4))])),
+            ),
+        );
+        let alts = LArray::from_vec(vec![alt, Alt::default(FnBody::ret(Arg::var(v(1))))]);
+        let case = FnBody::case(anon(), v(1), IRType::uint8(), alts);
+        let body = FnBody::vdecl(
+            v(1),
+            IRType::uint8(),
+            call(),
+            FnBody::jdecl(j.clone(), jp_params, jp_body, case),
+        );
+        let info = DeclInfo::mk(LOption::none(), Nat::from_u64(1), Nat::from_u64(4));
+        let params = LArray::from_vec(vec![Param::mk(v(0), false, IRType::object())]);
+        let d = Decl::fdecl(anon(), params, IRType::object(), body, info);
+        let maps = mk_var_jp_maps(d);
+        let (vs, js) = (maps.fst(), maps.snd());
+        assert_eq!(vs.size(), 5);
+        let ty = |i| vs.get(&v(i)).map(|t| t.view());
+        assert!(matches!(ty(0), Some(IRTypeView::Object)));
+        assert!(matches!(ty(1), Some(IRTypeView::Uint8)));
+        assert!(matches!(ty(2), Some(IRTypeView::Uint32)));
+        assert!(matches!(ty(3), Some(IRTypeView::Object)));
+        assert!(matches!(ty(4), Some(IRTypeView::Uint64)));
+        assert_eq!(js.size(), 1);
+        let xs = js.get(&j).expect("the join point's parameters");
+        assert_eq!(xs.len(), 1);
+        assert_eq!(xs.get(0).map(|p| p.x().idx()), Some(&Nat::from_u64(2)));
+    }
 }

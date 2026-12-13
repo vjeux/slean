@@ -25,3 +25,11 @@ slean-data = { path = "../slean-data" }
 slean-leanobj = { path = "../slean-leanobj" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
+
+[dev-dependencies]
+# The runtime's C ABI with its stand-ins for the Init functions it calls, so the unit-test binary
+# links without Lean's libraries (as slean-lake's does).
+slean-rt-core = { path = "../slean-rt-core", features = ["abi", "test-stubs"] }
+# slean-rt-std's C entries (big-number arithmetic), which lean-obj's inline arithmetic calls:
+# slean-rt's `abi` sets slean-rt-std's.
+slean-rt = { path = "../slean-rt", features = ["abi"] }
