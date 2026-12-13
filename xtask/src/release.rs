@@ -547,7 +547,8 @@ fn build(args: &Args) -> Result<(), String> {
             std::fs::copy(toolchain.join(r), stage.join(r)).map_err(|e| format!("{r}: {e}"))?;
         }
     }
-    // spec 035 FR8: Lean core as one value store, written back into lib/lean on first use.
+    // spec 035 FR8, spec 038 FR2: Lean core as one value store, `lib/lean/.store.slean`, which `lean`
+    // reads in place (its regions mapped from the machine-local cache): no `.olean` in lib/lean.
     let core = if args.has("core-store") {
         let c = core_store(&stage)?;
         eprintln!(
@@ -555,7 +556,7 @@ fn build(args: &Args) -> Result<(), String> {
             c.modules,
             c.files,
             c.bytes / 1_000_000,
-            slean_cdn::core::STORE,
+            slean_db::native::STORE_FILE,
             c.store / 1_000_000
         );
         true
@@ -917,8 +918,11 @@ fn check_tree(dir: &Path) -> Result<(), String> {
             ));
         }
     }
-    // A toolchain whose Lean core is a store (FR8) has its `.olean` files only once hydrated.
-    let core = dir.join("lib/lean").join(slean_cdn::core::STORE).is_file();
+    // A toolchain whose Lean core is a store (FR8; spec 038 FR2) has no `.olean` files for it: the
+    // store (or, before spec 038, a store hydrated on first use) stands for them.
+    let lib = dir.join("lib/lean");
+    let core = lib.join(slean_db::native::STORE_FILE).is_file()
+        || lib.join(slean_cdn::core::STORE).is_file();
     for f in [
         "lib/lean/Init.olean",
         "lib/lean/Std.olean",
@@ -973,7 +977,7 @@ fn core_store(stage: &Path) -> Result<CoreStore, String> {
     let tmp = stage.with_extension("core.tmp");
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    let store = lib.join(slean_cdn::core::STORE);
+    let store = lib.join(slean_db::native::STORE_FILE);
     std::fs::write(&store, &packed).map_err(|e| format!("{}: {e}", store.display()))?;
     // Hydrated from the file, as a user's first run will, and compared.
     let out = tmp.join("lib");
@@ -1562,10 +1566,39 @@ fn verify(args: &Args) -> Result<(), String> {
         smoke_hidden(&dest, &work)?
     };
     steps.extend(smoke_steps);
-    // spec 035 FR8: a Lean core shipped as a store was written into lib/lean by the first run,
-    // as the user's will be.
+    // spec 035 FR8, spec 038 FR2: a Lean core shipped as `lib/lean/.store.slean` is read in place:
+    // after the smoke's runs, lib/lean still holds no `.olean` (its regions went to the run's own
+    // region cache, under its HOME). A store of the previous name (spec 035 FR8 before spec 038)
+    // was written into lib/lean by the first run instead.
     let lib = dest.join("lib/lean");
-    if lib.join(slean_cdn::core::STORE).is_file() {
+    if lib.join(slean_db::native::STORE_FILE).is_file() {
+        let mut files = Vec::new();
+        util::walk(&lib, &mut files);
+        let oleans: Vec<_> = files
+            .iter()
+            .filter(|f| {
+                f.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
+                    n.ends_with(".olean")
+                        || n.ends_with(".olean.server")
+                        || n.ends_with(".olean.private")
+                })
+            })
+            .collect();
+        if let Some(f) = oleans.first() {
+            return Err(format!(
+                "{}: {} .olean files in lib/lean after the first runs, {} among them: the Lean core \
+                 is read from {} in place (spec 038 FR2)",
+                lib.display(),
+                oleans.len(),
+                f.display(),
+                slean_db::native::STORE_FILE
+            ));
+        }
+        steps.push(format!(
+            "ok: no .olean in lib/lean after the runs: the Lean core is read from {} (spec 038 FR2)",
+            slean_db::native::STORE_FILE
+        ));
+    } else if lib.join(slean_cdn::core::STORE).is_file() {
         if !lib.join(slean_cdn::core::MARKER).is_file() || !lib.join("Init.olean").is_file() {
             return Err(format!(
                 "{}: the first run did not write the Lean core from {} (spec 035 FR8)",
