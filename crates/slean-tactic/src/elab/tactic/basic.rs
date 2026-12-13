@@ -741,8 +741,8 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 move |_, _| Ok(slean_data::vocab::message_format::of_syntax(stx_msg)),
                 |t| {
                     let term_ctx = t.inner().ctx().clone();
-                    // v4.33/v4.34 check deprecated syntax unconditionally (spec 036).
-                    if slean_version::if_else_ge_4_35!({ term_ctx.check_deprecated() } else { true })
+                    // v4.33 checks deprecated syntax unconditionally (spec 036).
+                    if slean_version::if_else_ge_4_34!({ term_ctx.check_deprecated() } else { true })
                     {
                         let env = meta(t).env();
                         slean_elab::deprecated_syntax::check_deprecated_syntax_with(

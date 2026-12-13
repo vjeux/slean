@@ -47,9 +47,9 @@ fn go(
     };
     let (f, a) = (f.clone(), a.clone());
     let fr = go(d, args_info, i - 1, &f)?;
-    // `Config.instances` exists from v4.35 (DSimp is held on v4.33/v4.34, spec 036).
+    // `Config.instances` exists from v4.34 (DSimp is held on v4.33, spec 036).
     let simp_in_instances =
-        slean_version::if_else_ge_4_35!({ get_config(d)?.instances() } else { false });
+        slean_version::if_else_ge_4_34!({ get_config(d)?.instances() } else { false });
     let skip = match args_info {
         Some(ai) => match ai.get(i - 1) {
             Some(info) => info.is_proof() || (info.is_instance() && !simp_in_instances),

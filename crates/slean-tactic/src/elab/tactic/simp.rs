@@ -1018,8 +1018,8 @@ fn elab_simp_arg(
                         elab_decl_to_unfold_or_theorem(meta(t), index_config, &id, e, post, inv, kind)
                     }
                     ResolveSimpIdResultView::Simproc { decl_name } => {
-                        // v4.33/v4.34 accept `←` on a simproc or an extension (spec 036).
-                        if inv && slean_version::if_else_ge_4_35!({ true } else { false }) {
+                        // v4.33 accepts `←` on a simproc or an extension (spec 036).
+                        if inv && slean_version::if_else_ge_4_34!({ true } else { false }) {
                             let msg = slean_core::m!(
                                 "Invalid `←` modifier: `",
                                 slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
@@ -1030,7 +1030,7 @@ fn elab_simp_arg(
                         Ok(ElabSimpArgResult::add_simproc(decl_name.clone(), post))
                     }
                     ResolveSimpIdResultView::Ext { ext1_q, ext2_q, .. } => {
-                        if inv && slean_version::if_else_ge_4_35!({ true } else { false }) {
+                        if inv && slean_version::if_else_ge_4_34!({ true } else { false }) {
                             let msg = slean_core::rt::message::of_str("Invalid `←` modifier: Cannot be used on a simp extension");
                             return crate::calls::throw_error_at(meta(t), &syntax::arg(&arg, 1), msg);
                         }

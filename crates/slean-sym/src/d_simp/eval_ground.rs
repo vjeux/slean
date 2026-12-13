@@ -235,10 +235,10 @@ pub(crate) enum Val {
 
 /// The low `bits` bits of `n` (`UIntN.ofNat`).
 
-/// `BitVec.ofNatClamp w n`: `n` capped at `2^w - 1` (v4.35+'s compiled function; v4.33/v4.34 have no
+/// `BitVec.ofNatClamp w n`: `n` capped at `2^w - 1` (v4.34+'s compiled function; v4.33 has no
 /// `BitVec.ofNatClamp`, and DSimp is held there, spec 036).
 pub(crate) fn of_nat_clamp_compat(w: &Nat, a: &Nat) -> lean_types::init::prelude::BitVec {
-    slean_version::if_else_ge_4_35!({ bva::of_nat_clamp(w, a) } else {{
+    slean_version::if_else_ge_4_34!({ bva::of_nat_clamp(w, a) } else {{
         let cap = Nat::small(1).shiftl(w).sub(&Nat::small(1));
         let v = if a < &cap { a.clone() } else { cap };
         lean_obj::Value::from_obj(lean_obj::Value::into_obj(v))

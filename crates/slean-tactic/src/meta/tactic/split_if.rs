@@ -596,16 +596,16 @@ static N_NOT_NOT_INTRO: LeanStatic<Name> = LeanStatic::new();
 
 fn init_discharge_names() {
     N_ITE_EQ_LEFT.set(names::simple(
-        slean_version::if_else_ge_4_35!({ "ite_eq_left" } else { "if_pos" }),
+        slean_version::if_else_ge_4_34!({ "ite_eq_left" } else { "if_pos" }),
     ));
     N_ITE_EQ_RIGHT.set(names::simple(
-        slean_version::if_else_ge_4_35!({ "ite_eq_right" } else { "if_neg" }),
+        slean_version::if_else_ge_4_34!({ "ite_eq_right" } else { "if_neg" }),
     ));
     N_DITE_EQ_LEFT.set(names::simple(
-        slean_version::if_else_ge_4_35!({ "dite_eq_left" } else { "dif_pos" }),
+        slean_version::if_else_ge_4_34!({ "dite_eq_left" } else { "dif_pos" }),
     ));
     N_DITE_EQ_RIGHT.set(names::simple(
-        slean_version::if_else_ge_4_35!({ "dite_eq_right" } else { "dif_neg" }),
+        slean_version::if_else_ge_4_34!({ "dite_eq_right" } else { "dif_neg" }),
     ));
     N_TRUE_BOOL.set(dotted(&["Bool", "true"]));
     N_OF_DECIDE_EQ_TRUE.set(names::simple("of_decide_eq_true"));
@@ -1147,7 +1147,7 @@ pub fn reduce_ite_prime(
     if let Some(h) = discharge(m, num_indices, use_decide, c.clone())? {
         let h = app_n(
             cnst(
-                &[slean_version::if_else_ge_4_35!({ "ite_eq_left" } else { "if_pos" })],
+                &[slean_version::if_else_ge_4_34!({ "ite_eq_left" } else { "if_pos" })],
                 &us,
             ),
             &[c, i, &h, alpha, tb, eb],
@@ -1157,7 +1157,7 @@ pub fn reduce_ite_prime(
     if let Some(h) = discharge(m, num_indices, use_decide, mk_not(c))? {
         let h = app_n(
             cnst(
-                &[slean_version::if_else_ge_4_35!({ "ite_eq_right" } else { "if_neg" })],
+                &[slean_version::if_else_ge_4_34!({ "ite_eq_right" } else { "if_neg" })],
                 &us,
             ),
             &[c, i, &h, alpha, tb, eb],
@@ -1205,7 +1205,7 @@ pub fn reduce_d_ite_prime(
         let e2 = slean_data::vocab::expr2::head_beta(Expr::app(tb.clone(), h.clone()));
         let h = app_n(
             cnst(
-                &[slean_version::if_else_ge_4_35!({ "dite_eq_left" } else { "dif_pos" })],
+                &[slean_version::if_else_ge_4_34!({ "dite_eq_left" } else { "dif_pos" })],
                 &us,
             ),
             &[c, i, &h, alpha, tb, eb],
@@ -1216,7 +1216,7 @@ pub fn reduce_d_ite_prime(
         let e2 = slean_data::vocab::expr2::head_beta(Expr::app(eb.clone(), h.clone()));
         let h = app_n(
             cnst(
-                &[slean_version::if_else_ge_4_35!({ "dite_eq_right" } else { "dif_neg" })],
+                &[slean_version::if_else_ge_4_34!({ "dite_eq_right" } else { "dif_neg" })],
                 &us,
             ),
             &[c, i, &h, alpha, tb, eb],
