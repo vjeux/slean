@@ -15,5 +15,4 @@ pub mod profiler_server;
 pub mod rec_depth;
 pub mod safe_exponentiation;
 pub mod share_common;
-pub mod sorry;
 pub mod trace;
