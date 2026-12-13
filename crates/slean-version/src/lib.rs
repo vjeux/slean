@@ -186,6 +186,14 @@ pub const LEAN_RELEASE_STR: &str = match TARGET {
     _ => LEAN_VERSION_STR,
 };
 
+/// `Lean.version.specialDesc` of the Lean slean targets (`LEAN_SPECIAL_VERSION_DESC`): `"rc2"` for
+/// v4.37 until v4.37.0 is out, else empty. `Lean.versionString` appends it after a `-`, so `lean
+/// --version`, `lake --version` and everything printing the version read `4.37.0-rc2` as stock does.
+pub const LEAN_SPECIAL_DESC: &str = match TARGET {
+    LeanMinor::V4_37 => "rc2",
+    _ => "",
+};
+
 /// `Lean.toolchain` gained the `"v"` prefix (`"leanprover/lean4:v4.36.0"`) in v4.36.0.
 pub const HAS_TOOLCHAIN_V_PREFIX: bool = LEAN_MINOR >= 36;
 
@@ -671,6 +679,18 @@ macro_rules! abi_leaf_mod {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 036 FR3: the release string is the version with its special description after a `-`, as
+    /// `Lean.versionString` builds it (`4.37.0-rc2` for v4.37).
+    #[test]
+    fn release_string_is_the_version_and_its_special_desc() {
+        let expected = if LEAN_SPECIAL_DESC.is_empty() {
+            LEAN_VERSION_STR.to_string()
+        } else {
+            format!("{LEAN_VERSION_STR}-{LEAN_SPECIAL_DESC}")
+        };
+        assert_eq!(LEAN_RELEASE_STR, expected);
+    }
 
     /// spec 036 FR1: version parser accepts minor, patch, `v`-prefixed, feature, and elan forms.
     #[test]

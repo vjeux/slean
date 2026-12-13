@@ -1161,7 +1161,7 @@ pub const LEAN_VERSION_MAJOR: usize = slean_version::LEAN_MAJOR;
 pub const LEAN_VERSION_MINOR: usize = slean_version::LEAN_MINOR;
 pub const LEAN_VERSION_PATCH: usize = slean_version::LEAN_PATCH;
 pub const LEAN_VERSION_IS_RELEASE: u8 = 1;
-pub const LEAN_SPECIAL_VERSION_DESC: &str = "";
+pub const LEAN_SPECIAL_VERSION_DESC: &str = slean_version::LEAN_SPECIAL_DESC;
 pub const LEAN_MANUAL_ROOT: &str = slean_version::LEAN_MANUAL_ROOT;
 #[cfg(all(target_arch = "x86_64", target_os = "linux"))]
 pub const LEAN_PLATFORM_TARGET: &str = "x86_64-unknown-linux-gnu";
