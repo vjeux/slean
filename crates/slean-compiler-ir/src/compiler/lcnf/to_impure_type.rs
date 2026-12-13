@@ -301,7 +301,7 @@ pub fn to_impure_type(m: &mut CoreM<'_>, t: &Expr) -> Res<Expr> {
             let f = lean_calls::lean::expr::get_app_fn(t);
             match f.view() {
                 ExprView::Const { decl_name, .. } => {
-                    let args = lean_calls::lean::expr::get_app_args(t.clone());
+                    let args = slean_data::vocab::expr::get_app_args(t.clone());
                     to_impure_type_visit_app(m, &decl_name.clone(), &args)
                 }
                 _ => Ok(unreachable_expr(139, 29)),

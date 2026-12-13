@@ -277,8 +277,7 @@ pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
         false,
         init_fn_filter_export(0).into_obj(),
     );
-    lean_calls::lean::attributes::register_parametric_attribute(crate::shared(r#impl))
-        .map(Value::into_obj)
+    slean_env::attributes::register_parametric_attribute(crate::shared(r#impl)).map(Value::into_obj)
 }
 
 /// `externAttr`'s `getParam := fun _ stx => syntaxToExternAttrData stx` (`initFn._lam_0`).

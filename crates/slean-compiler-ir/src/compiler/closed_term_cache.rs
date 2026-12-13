@@ -36,7 +36,7 @@ fn state(env: LeanEnvironment) -> ClosedTermCache {
 pub fn cache_closed_term_name(env: LeanEnvironment, e: Expr, n: Name) -> LeanEnvironment {
     let x = ext();
     let env = if x.log_writes() {
-        lean_calls::lean::environment::panic_unlogged_write(x.clone(), &env)
+        slean_env::environment::panic_unlogged_write(x.clone(), &env)
     } else {
         env
     };

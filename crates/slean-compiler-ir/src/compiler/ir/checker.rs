@@ -55,7 +55,7 @@ impl Checker<'_> {
         let decl_name = decl_name_ref(self.current_decl).clone();
         let msg = slean_core::m!(
             "failed to compile definition, compiler IR check failed at `",
-            lean_calls::lean::message::of_const_name(decl_name, false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name, false),
             "`. Error: ",
             msg.to_string()
         );

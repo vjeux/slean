@@ -59,7 +59,7 @@ pub fn init_fn_lam_0(m: &mut CoreM<'_>, decl_name: Obj) -> Result<Obj, Exception
             if val.is_rec() {
                 let msg = slean_core::m!(
                     "Cannot add attribute `[unbox]` to `",
-                    lean_calls::lean::message::of_const_name(decl_name, false),
+                    slean_data::vocab::message_format::of_const_name_port(decl_name, false),
                     "`: Recursive inductive datatypes are not supported"
                 );
                 crate::throw_error(m, msg)
@@ -70,7 +70,7 @@ pub fn init_fn_lam_0(m: &mut CoreM<'_>, decl_name: Obj) -> Result<Obj, Exception
         _ => {
             let msg = slean_core::m!(
                 "Cannot add attribute `[unbox]` to `",
-                lean_calls::lean::message::of_const_name(decl_name, false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name, false),
                 "`: `[unbox]` can only be added to inductive types"
             );
             crate::throw_error(m, msg)

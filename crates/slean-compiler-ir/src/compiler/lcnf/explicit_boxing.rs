@@ -752,11 +752,7 @@ pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Er
         654907530,
         2,
     );
-    lean_calls::lean::util::trace::register_trace_class(
-        COMPILER_EXPLICIT_BOXING.get().clone(),
-        true,
-        r,
-    )
+    slean_data::util::trace::register_trace_class(COMPILER_EXPLICIT_BOXING.get().clone(), true, r)
 }
 
 /// `def explicitBoxing : Pass where phase := .impure; phaseOut := .impure; name :=

@@ -129,7 +129,7 @@ pub fn init_fn_lam_1(m: &mut CoreM<'_>, decl_name: Obj, stx: Obj) -> Result<Obj,
     use lean_types::{ListApi as _, OptionApi as _};
     let decl_name = Name::from_obj(decl_name);
     let decl = get_const_info(m, decl_name.clone())?;
-    let fn_name_stx = lean_calls::lean::attributes::get_ident(m, Syntax::from_obj(stx))?;
+    let fn_name_stx = slean_env::attributes::get_ident(m, Syntax::from_obj(stx))?;
     // IR is (currently) exported always, so access to private decls is fine here.
     let fn_name = without_exporting(m, |m| {
         let fn_name =
@@ -152,7 +152,7 @@ pub fn init_fn_lam_1(m: &mut CoreM<'_>, decl_name: Obj, stx: Obj) -> Result<Obj,
                 "` has ",
                 n_fn.to_string(),
                 " universe level parameter(s), but `",
-                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                 "` has ",
                 n_decl.to_string()
             );
@@ -174,11 +174,11 @@ pub fn init_fn_lam_1(m: &mut CoreM<'_>, decl_name: Obj, stx: Obj) -> Result<Obj,
                 "`: `",
                 fn_name.clone(),
                 "` has type",
-                lean_calls::lean::message::indent_expr(fn_type),
+                slean_data::vocab::message_format::indent_expr_port(fn_type),
                 "\nbut `",
-                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                 "` has type",
-                lean_calls::lean::message::indent_expr(decl_type)
+                slean_data::vocab::message_format::indent_expr_port(decl_type)
             );
             return crate::throw_error(m, msg);
         }

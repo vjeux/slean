@@ -218,10 +218,8 @@ pub fn register_init_attr_unsafe_lam_0(
     let decl_type = lean_calls::lean::declaration::to_constant_val(&decl)
         .r#type()
         .clone();
-    let ident = lean_calls::lean::attributes::get_ident_q(
-        m,
-        lean_types::init::prelude::Syntax::from_obj(stx),
-    )?;
+    let ident =
+        slean_env::attributes::get_ident_q(m, lean_types::init::prelude::Syntax::from_obj(stx))?;
     match ident.get().cloned() {
         Some(init_fn_stx) => {
             let init_fn_name =
@@ -449,7 +447,7 @@ pub fn declare_builtin(
                 Ok(())
             }
             ExceptView::Error { a0: msg } => {
-                let msg = lean_calls::lean::message::of_format(Format::text(msg.clone()));
+                let msg = slean_data::vocab::message::message_of_format(Format::text(msg.clone()));
                 Err(Exception::error(m.ref_(), msg))
             }
         }
@@ -490,10 +488,10 @@ pub fn run_init_attr_for_mod(
     // `[init]` declarations can have global side effects: each module's run at most once.
     let inits = lean_obj::monad::LeanRef::<TreeSet<Name>>::new(INTERPRETED_MOD_INITS.get().clone())
         .expect("interpretedModInits: an IO.Ref");
-    if lean_calls::lean::data::name_map::basic::name_set_contains(&inits.get(), &module) {
+    if slean_data::data::name_map::basic::name_set_contains(&inits.get(), &module) {
         return Ok(());
     }
-    inits.modify(|s| lean_calls::lean::data::name_map::basic::name_set_insert(s, module.clone()));
+    inits.modify(|s| slean_data::data::name_map::basic::name_set_insert(s, module.clone()));
     // `regularInitAttr.ext.getModuleEntries env modIdx`, then its `.ir` entries not among them.
     let ext = PersistentEnvExtension::<Prod<Name, Name>, Prod<Name, Name>, Obj>::cast_ref(
         REGULAR_INIT_ATTR.get().ext().as_obj(),

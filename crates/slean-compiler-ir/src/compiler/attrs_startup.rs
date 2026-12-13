@@ -23,7 +23,7 @@ fn name(parts: &[&str]) -> Name {
 
 /// `stringToMessageData s` (an `m!` literal's piece).
 fn smd(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// The messages composed left to right (`m!` interpolation).
@@ -37,7 +37,7 @@ fn cat(parts: Vec<MessageData>) -> MessageData {
 /// A natural number interpolated in `m!` (`MessageData.ofFormat (.text (toString n))`).
 fn nat_msg(n: usize) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    lean_calls::lean::message::of_format(Format::text(LString::new(&n.to_string())))
+    slean_data::vocab::message::message_of_format(Format::text(LString::new(&n.to_string())))
 }
 
 /// `n - 1` for a positive `n`, interpolated in `m!` (a decimal decrement for a big `n`).
@@ -66,7 +66,7 @@ fn pred_text(n: &Nat) -> MessageData {
             }
         }
     };
-    lean_calls::lean::message::of_format(Format::text(LString::new(&s)))
+    slean_data::vocab::message::message_of_format(Format::text(LString::new(&s)))
 }
 
 lean_obj::import! {
@@ -177,7 +177,7 @@ pub fn init_fn_specialize_attr()
         false,
         specialize_filter_export_pap(Obj::boxed(0)).into_obj(),
     );
-    lean_calls::lean::attributes::register_parametric_attribute(crate::shared(r#impl))
+    slean_env::attributes::register_parametric_attribute(crate::shared(r#impl))
 }
 
 /// `specializeAttr`'s `afterSet` (`initFn._lam_0`): the default, `fun _ _ => pure ()`.
@@ -303,7 +303,10 @@ fn spec_args_body(
                         smd("Invalid argument index `"),
                         idx_msg,
                         smd("`: `"),
-                        lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(
+                            decl_name.clone(),
+                            false,
+                        ),
                         smd("` has only "),
                         nat_msg(arg_names.len()),
                         smd(" arguments"),
@@ -319,7 +322,7 @@ fn spec_args_body(
                         smd("Invalid specialization argument index `"),
                         nat_msg(idx + 1),
                         smd("`: The argument at this index (`"),
-                        lean_calls::lean::message::of_name(arg_names[idx].clone()),
+                        slean_data::vocab::message::message_of_name(arg_names[idx].clone()),
                         smd("`) has already been specified as a specialization candidate"),
                     ]),
                 )?;
@@ -335,7 +338,7 @@ fn spec_args_body(
                             arg,
                             cat(vec![
                                 smd("Invalid specialization argument name `"),
-                                lean_calls::lean::message::of_name(arg_name.clone()),
+                                slean_data::vocab::message::message_of_name(arg_name.clone()),
                                 smd(
                                     "`: It has already been specified as a specialization candidate",
                                 ),
@@ -350,9 +353,12 @@ fn spec_args_body(
                         arg,
                         cat(vec![
                             smd("Invalid specialization argument name `"),
-                            lean_calls::lean::message::of_name(arg_name),
+                            slean_data::vocab::message::message_of_name(arg_name),
                             smd("`: `"),
-                            lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                            slean_data::vocab::message_format::of_const_name_port(
+                                decl_name.clone(),
+                                false,
+                            ),
                             smd("` does not have an argument with this name"),
                         ]),
                     )?;
@@ -481,7 +487,7 @@ pub fn inline_attrs_validate(
                 m,
                 cat(vec![
                     smd("invalid `[macro_inline]` attribute, `"),
-                    lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                     smd("` must be an exposed definition"),
                 ]),
             );
@@ -491,7 +497,7 @@ pub fn inline_attrs_validate(
                 m,
                 cat(vec![
                     smd("Cannot add `[macro_inline]` attribute to `"),
-                    lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                     smd(
                         "`: This attribute does not support this kind of declaration; only non-recursive definitions are supported",
                     ),

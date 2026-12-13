@@ -9,12 +9,12 @@ slean_core::static_name! {
 
 /// `Lean.markBorrowed`: `mkAnnotation `borrowed e`.
 pub fn mark_borrowed(e: Expr) -> Expr {
-    lean_calls::lean::expr::mk_annotation(BORROWED.get().clone(), e)
+    slean_data::vocab::expr3::mk_annotation(BORROWED.get().clone(), e)
 }
 
 /// `Lean.isMarkedBorrowed`: `annotation? `borrowed e |>.isSome`.
 pub fn is_marked_borrowed(e: &Expr) -> bool {
-    lean_calls::lean::expr::annotation_q(BORROWED.get(), e)
+    slean_data::vocab::expr3::annotation_q(BORROWED.get(), e)
         .get()
         .is_some()
 }

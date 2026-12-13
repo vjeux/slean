@@ -146,7 +146,7 @@ pub fn init_fn_lam_0(
 pub fn init_fn_lam_1(m: &mut lean_types::monad::CoreM<'_>, attr: Obj, _decl: &Obj) -> Res<Obj> {
     let msg = slean_core::m!(
         "Attribute `[",
-        lean_calls::lean::message::of_name(Name::from_obj(attr)),
+        slean_data::vocab::message::message_of_name(Name::from_obj(attr)),
         "]` cannot be erased"
     );
     crate::throw_error(m, msg)
@@ -191,10 +191,8 @@ pub fn init_fn() -> Result<(), lean_types::init::system::io_error::Error> {
         init_fn_add(attr.clone().into_obj()).into_obj(),
         init_fn_erase(attr.into_obj()).into_obj(),
     );
-    lean_calls::lean::attributes::register_builtin_attribute(
-        lean_obj::Shared::new(imp).into_inner(),
-    )
-    .map(|_| ())
+    slean_env::attributes::register_builtin_attribute(lean_obj::Shared::new(imp).into_inner())
+        .map(|_| ())
 }
 
 lean_obj::import! {
@@ -247,7 +245,7 @@ pub fn ext_init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
         lean_types::Option::none(),
     );
     let descr = lean_obj::Shared::new(descr).into_inner();
-    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension(descr)
+    slean_env::scoped_env_extension::register_simple_scoped_env_extension(descr)
 }
 
 lean_obj::import! {

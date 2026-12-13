@@ -1708,7 +1708,7 @@ impl Emit {
                 |(e, m)| e.emit_decl(m, &decl),
                 |(_, m), err| {
                     let msg = slean_core::m!(
-                        lean_calls::lean::exception::to_message_data(err),
+                        slean_env::exception::to_message_data(err),
                         "\ncompiling:\n",
                         decl_name(&decl).clone()
                     );
@@ -1840,7 +1840,7 @@ impl Emit {
         let lean_init_fn_q = if phases == IRPhases::Comptime {
             None
         } else if uses_module_from(&env, LEAN.get())
-            && !lean_calls::lean::data::name::is_prefix_of(LEAN.get(), &self.mod_name)
+            && !slean_data::data::name::is_prefix_of(LEAN.get(), &self.mod_name)
         {
             Some("lean_initialize")
         } else {

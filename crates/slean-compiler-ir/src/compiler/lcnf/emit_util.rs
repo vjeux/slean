@@ -158,6 +158,6 @@ pub fn uses_module_from(env: &LeanEnvironment, module_prefix: &Name) -> bool {
         .iter()
         .any(|m| {
             m.ir_phases() != IRPhases::Comptime
-                && lean_calls::lean::data::name::is_prefix_of(module_prefix, m.to_import().module())
+                && slean_data::data::name::is_prefix_of(module_prefix, m.to_import().module())
         })
 }

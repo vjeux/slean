@@ -139,9 +139,5 @@ pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Er
         3167601923,
         2,
     );
-    lean_calls::lean::util::trace::register_trace_class(
-        COMPILER_IR_INFER_META.get().clone(),
-        false,
-        r,
-    )
+    slean_data::util::trace::register_trace_class(COMPILER_IR_INFER_META.get().clone(), false, r)
 }

@@ -124,7 +124,7 @@ pub fn init_fn() -> Result<ParametricAttribute<Name>, IoError> {
 /// `initFn`'s `getParam`: the attribute's identifier, a valid C++ name.
 pub fn init_fn_lam_0(m: &mut CoreM<'_>, _decl: &Obj, stx: Obj) -> Result<Obj, Exception> {
     let export_name =
-        lean_calls::lean::attributes::get_id(m, lean_types::init::prelude::Syntax::from_obj(stx))?;
+        slean_env::attributes::get_id(m, lean_types::init::prelude::Syntax::from_obj(stx))?;
     if !is_valid_cpp_name(&export_name) {
         let msg = slean_core::m!(
             "Invalid `export` function name: `",
