@@ -123,20 +123,18 @@ fn import_env(setup: &ModuleSetup, mod_name: &Name, opts: &Options) -> IoResult<
     let s = lean_calls::init::system::st::r_ref_get_(&st);
     let s = crate::exts::set_ir_phases_runtime(s, mod_name);
     // `isModule := level != .private`, so true at the exported level.
-    lc::environment::finalize_import(
+    slean_env::module_data::finalize_import(
         &s,
         imports,
         opts.clone(),
         0,
         true,
         false,
-        OLEAN_EXPORTED,
+        lean_types::lean::environment::OLeanLevel::Exported,
         true,
         true,
     )
 }
-
-const OLEAN_EXPORTED: u8 = 0;
 
 pub(crate) fn run(
     setup: ModuleSetup,
@@ -272,24 +270,14 @@ pub(crate) fn core_run<R>(
         ),
     );
     let flags = slean_env::core_m::option_flags_of_options(opts);
-    let ctx = slean_version::if_else_ge_4_36!({
-        Context::mk(
-            cold,
-            Nat::from_u64(0),
-            lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
-            flags,
-            false,
-            false,
-        )
-    } else {
-        Context::mk(
-            cold,
-            Nat::from_u64(0),
-            lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
-            (flags & slean_core::rt::core_m::OPTION_FLAG_DIAG) != 0,
-            false,
-        )
-    });
+    let ctx: Context = lean_types::compat::core_ctx_mk(
+        cold,
+        Nat::from_u64(0),
+        lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
+        flags,
+        false,
+        false,
+    );
     let state = crate::exts::core_state_of_env(env);
     let (r, s) = Layer::run(&ctx, state, Io::new(), |m| {
         use lean_obj::monad::MonadHandle as _;
