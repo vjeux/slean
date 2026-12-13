@@ -46,7 +46,7 @@ fn trace(m: &mut MetaM<'_>, msg: impl FnOnce() -> MessageData) -> R<()> {
 }
 
 fn opt(m: &MetaM<'_>, name: &Name) -> bool {
-    slean_core::rt::options::get_bool(m.options(), name, true)
+    slean_data::data::options::get_bool(m.options(), name, true)
 }
 
 fn usize_of(n: &Nat) -> usize {

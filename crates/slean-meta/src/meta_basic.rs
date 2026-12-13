@@ -290,6 +290,19 @@ pub fn lctx_find<'l>(
     lctx.fvar_id_to_decl().find(id)
 }
 
+/// `lctx.contains fvarId`, read in place.
+pub fn lctx_contains(lctx: &lean_types::lean::local_context::LocalContext, id: &FVarId) -> bool {
+    lctx_find(lctx, id).is_some()
+}
+
+/// `lctx.containsFVar e`, read in place (a non-variable `e` keeps the compiled `fvarId!` panic).
+pub fn lctx_contains_fvar(lctx: &lean_types::lean::local_context::LocalContext, e: &Expr) -> bool {
+    match e.view() {
+        ExprView::Fvar { fvar_id } => lctx_contains(lctx, fvar_id),
+        _ => lean_calls::lean::local_context::contains_f_var(lctx, e),
+    }
+}
+
 /// `FVarId.findDecl? fvarId`: `(← getLCtx).find? fvarId`, read in place (the compiled accessor
 /// takes the context and the id owned and builds an `Option`).
 pub fn fvar_id_find_decl_q(m: &MetaM<'_>, id: &FVarId) -> Option<LocalDecl> {

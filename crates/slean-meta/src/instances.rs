@@ -126,7 +126,7 @@ pub fn compute_synth_order(
             let check = {
                 let opt = lc::meta::instances::CHECK_SYNTH_ORDER.get();
                 let opts = m.options().clone();
-                slean_core::rt::imports::options_get_bool(&opts, opt.name(), opt.def_value().get())
+                slean_data::data::options::get_bool(&opts, opt.name(), opt.def_value().get())
             };
             let mut synthed: Vec<usize> = Vec::new();
             let mut to_synth: Vec<usize> = (0..arg_mvars.len())
@@ -416,7 +416,7 @@ pub fn add_instance(
     if status == 1 {
         // `.semireducible`.
         if matches!(cinfo.view(), ConstantInfoView::DefnInfo { .. }) {
-            if slean_core::rt::options::get_bool(
+            if slean_data::data::options::get_bool(
                 m.options(),
                 O_WARN_CLASS_DEF_REDUCIBILITY.get(),
                 true,

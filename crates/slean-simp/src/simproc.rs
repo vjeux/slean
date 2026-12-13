@@ -293,7 +293,7 @@ fn simprocs_enabled(m: &mut SimpM<'_>) -> bool {
     use lean_types::lean::data::options::OptionApi as _;
     let opt = lc::meta::tactic::simp::simproc::SIMPROCS.get();
     let opts = m.meta_m().options().clone();
-    slean_core::rt::imports::options_get_bool(&opts, opt.name(), opt.def_value().get())
+    slean_data::data::options::get_bool(&opts, opt.name(), opt.def_value().get())
 }
 
 /// `userPreSimprocs s e`.

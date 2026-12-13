@@ -6,6 +6,7 @@ use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
 use lean_calls::lean as lc;
 use lean_obj::Nat;
+use lean_types::expr_data::ExprDataApi as _;
 use slean_core::rt::views::*;
 
 /// `ACLt.ReduceMode`.
@@ -51,7 +52,7 @@ struct Ac {
 impl Ac {
     /// `reduce e`.
     fn reduce(&self, m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        if lc::expr::has_loose_b_vars(&e) {
+        if e.loose_bvar_range() > 0 {
             return Ok(e);
         }
         match self.mode {
@@ -68,7 +69,7 @@ impl Ac {
 
     /// `lt a b`.
     fn lt(&self, m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<bool> {
-        if lc::expr::eqv(a, b) {
+        if <Expr as lean_types::derive::BEq>::beq(a, b) {
             return Ok(false);
         }
         if let ExprView::Mdata { expr, .. } = a.view() {
@@ -108,7 +109,7 @@ impl Ac {
         num_args: usize,
     ) -> MetaResult<Vec<bool>> {
         use lean_types::lean::meta::basic::{FunInfoApi as _, ParamInfoApi as _};
-        if lc::expr::has_loose_b_vars(f) {
+        if f.loose_bvar_range() > 0 {
             return Ok(Vec::new());
         }
         let info =

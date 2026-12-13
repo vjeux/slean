@@ -212,10 +212,6 @@ lean_obj::import! {
     pub fn l_Lean_Meta_Grind_SplitInfo_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Grind_SplitInfo_hash";
     /// `Lean.Meta.Grind.SplitInfo.beq`
     pub fn l_Lean_Meta_Grind_SplitInfo_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Grind_SplitInfo_beq";
-    /// `Lean.Meta.instHashableOrigin._lam_0`
-    pub fn l_Lean_Meta_instHashableOrigin___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_instHashableOrigin___lam__0";
-    /// `Lean.Meta.instBEqOrigin._lam_0`
-    pub fn l_Lean_Meta_instBEqOrigin___lam__0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_instBEqOrigin___lam__0";
     /// `Lean.Meta.Sym.instHashableAlphaKey._private_1`
     pub fn l_Lean_Meta_Sym_instHashableAlphaKey___private__1(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Sym_instHashableAlphaKey___private__1";
     /// `Lean.Meta.Sym.instBEqAlphaKey._private_1`

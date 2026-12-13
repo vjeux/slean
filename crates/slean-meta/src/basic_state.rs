@@ -178,7 +178,7 @@ pub fn mk_expr_config_cache_key(m: &MetaM<'_>, expr: Expr) -> ExprConfigCacheKey
 /// `mkDefEqCacheKey lhs rhs`: the pair ordered by `Expr.quickLt`.
 pub fn mk_def_eq_cache_key(m: &MetaM<'_>, lhs: Expr, rhs: Expr) -> DefEqCacheKey {
     let key = config_key(m);
-    if lean_calls::lean::expr::quick_lt(&lhs, &rhs) {
+    if slean_leanobj::expr_lt::lt_entry(&lhs, &rhs, true) {
         DefEqCacheKey::mk(lhs, rhs, key)
     } else {
         DefEqCacheKey::mk(rhs, lhs, key)
@@ -201,7 +201,7 @@ use lean_types::lean::meta::basic::SavedState;
 
 /// `saveState`: `{ core := ← Core.saveState, meta := ← get }`.
 pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<SavedState> {
-    let core = lean_calls::lean::core_m::save_state(m.core_mut())?;
+    let core = slean_env::core_m_ops::save_state(m.core_mut())?;
     let meta = m.with_state(|s: &State| s.clone());
     Ok(SavedState::mk(core, meta))
 }

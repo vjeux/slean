@@ -157,12 +157,35 @@ fn arrow_q(e: &Expr) -> Option<(Expr, Expr)> {
         .map(|p| (p.fst().clone(), p.snd().clone()))
 }
 
-fn is_app_of(e: &Expr, n: &Name) -> bool {
-    lc::expr::is_app_of(e, n)
+/// `e.isAppOf n`, read in place.
+pub fn is_app_of(e: &Expr, n: &Name) -> bool {
+    let mut f = e;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+    }
+    matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
 
-fn is_app_of_arity(e: &Expr, n: &Name, k: usize) -> bool {
-    lc::expr::is_app_of_arity(e, n, Nat::small(k))
+/// `e.isAppOfArity n k`, read in place.
+pub fn is_app_of_arity(e: &Expr, n: &Name, k: usize) -> bool {
+    let mut f = e;
+    for _ in 0..k {
+        let ExprView::App { r#fn, .. } = f.view() else {
+            return false;
+        };
+        f = r#fn;
+    }
+    matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == n)
+}
+
+/// `e.isRawNatLit`.
+pub fn is_raw_nat_lit(e: &Expr) -> bool {
+    matches!(e.view(), ExprView::Lit { a0 } if matches!(a0.view(), lean_types::lean::expr::LiteralView::NatVal { .. }))
+}
+
+/// `e.isStringLit`.
+pub fn is_string_lit(e: &Expr) -> bool {
+    matches!(e.view(), ExprView::Lit { a0 } if matches!(a0.view(), lean_types::lean::expr::LiteralView::StrVal { .. }))
 }
 
 fn app_arg(e: &Expr) -> Expr {
@@ -642,12 +665,7 @@ fn mk_app_m_final(
 }
 
 fn instantiate_rev_range(e: &Expr, begin: usize, args: &[Expr]) -> Expr {
-    lc::expr::instantiate_rev_range(
-        e,
-        &Nat::small(begin),
-        &Nat::small(args.len()),
-        &LArray::from_vec(args.to_vec()),
-    )
+    crate::imports::instantiate_rev_range_slice(e, begin, args.len(), args)
 }
 
 fn mvar_id_of(e: &Expr) -> MVarId {

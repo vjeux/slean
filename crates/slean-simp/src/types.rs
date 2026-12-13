@@ -561,9 +561,9 @@ fn mk_congr_fun_prime(m: &mut MetaM<'_>, e: &Expr, r: &SimpResult, a: Expr) -> R
         None => Ok(mk_result(e2, None, true)),
         Some(hf) => {
             let alpha = m.infer_type(a.clone())?;
-            let u = lc::meta::infer_type::get_level(m, alpha.clone())?;
+            let u = slean_meta::infer_type::get_level(m, &alpha)?;
             let te = m.infer_type(e.clone())?;
-            let v = lc::meta::infer_type::get_level(m, te)?;
+            let v = slean_meta::infer_type::get_level(m, &te)?;
             let f = lc::expr::app_fn_bang(e);
             let tf = m.infer_type(f.clone())?;
             let tf = m.whnf_d(tf)?;
@@ -599,9 +599,9 @@ fn mk_congr_fun_prime(m: &mut MetaM<'_>, e: &Expr, r: &SimpResult, a: Expr) -> R
 /// `mkCongrPrefix declName e`.
 fn mk_congr_prefix(m: &mut MetaM<'_>, decl_name: &Name, e: &Expr) -> R<Expr> {
     let alpha = m.infer_type(lc::expr::app_arg_bang(e))?;
-    let u = lc::meta::infer_type::get_level(m, alpha.clone())?;
+    let u = slean_meta::infer_type::get_level(m, &alpha)?;
     let beta = m.infer_type(e.clone())?;
-    let v = lc::meta::infer_type::get_level(m, beta.clone())?;
+    let v = slean_meta::infer_type::get_level(m, &beta)?;
     Ok(app_n(mk_const2(decl_name, u, v), vec![alpha, beta]))
 }
 
@@ -1274,7 +1274,7 @@ pub fn mk_context(
     let config = update_arith(m.inner_mut(), config);
     let (name, default) =
         slean_core::rt::imports::bool_option(lc::meta::tactic::simp::types::INSTANCES.get());
-    let config = if slean_core::rt::options::get_bool(m.inner().options(), &name, default) {
+    let config = if slean_data::data::options::get_bool(m.inner().options(), &name, default) {
         config.with_instances(true)
     } else {
         config

@@ -42,23 +42,35 @@ pub(crate) fn trace_debug(m: &mut SimpM<'_>, msg: impl FnOnce() -> MessageData) 
 
 /// `e.getArg! i`: the `i`-th argument of the application spine (`getArg!` defaults `n` to
 /// `e.getAppNumArgs`).
+/// `e.getArg! i`, read in place (an index past the arguments keeps the compiled panic).
 fn get_arg(e: &Expr, i: usize) -> Expr {
     let n = e.get_app_num_args();
+    if i < n {
+        let mut f = e;
+        for _ in 0..(n - i - 1) {
+            if let ExprView::App { r#fn, .. } = f.view() {
+                f = r#fn;
+            }
+        }
+        if let ExprView::App { arg, .. } = f.view() {
+            return arg.clone();
+        }
+    }
     lc::expr::get_arg_bang(e, &Nat::small(i), &Nat::small(n))
 }
 
 /// `isOfNatNatLit e`.
 pub fn is_of_nat_nat_lit(e: &Expr) -> bool {
-    lc::expr::is_app_of(e, N_OF_NAT.get())
-        && e.get_app_num_args() >= 3
-        && lc::expr::is_raw_nat_lit(&get_arg(e, 1))
+    use slean_meta::app_builder::{is_app_of, is_raw_nat_lit};
+    is_app_of(e, N_OF_NAT.get()) && e.get_app_num_args() >= 3 && is_raw_nat_lit(&get_arg(e, 1))
 }
 
 /// `isOfScientificLit e`.
 pub fn is_of_scientific_lit(e: &Expr) -> bool {
-    lc::expr::is_app_of_arity(e, N_OF_SCIENTIFIC.get(), Nat::small(5))
-        && lc::expr::is_raw_nat_lit(&get_arg(e, 4))
-        && lc::expr::is_raw_nat_lit(&get_arg(e, 2))
+    use slean_meta::app_builder::{is_app_of_arity, is_raw_nat_lit};
+    is_app_of_arity(e, N_OF_SCIENTIFIC.get(), 5)
+        && is_raw_nat_lit(&get_arg(e, 4))
+        && is_raw_nat_lit(&get_arg(e, 2))
 }
 
 /// `isCharLit e`.
@@ -204,7 +216,7 @@ pub(crate) fn option_bool(
     opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
 ) -> bool {
     use lean_types::lean::data::options::OptionApi as _;
-    slean_core::rt::imports::options_get_bool(opts, opt.name(), opt.def_value().get())
+    slean_data::data::options::get_bool(opts, opt.name(), opt.def_value().get())
 }
 
 fn origin_decl(n: Name) -> lean_types::lean::meta::tactic::simp::simp_theorems::Origin {

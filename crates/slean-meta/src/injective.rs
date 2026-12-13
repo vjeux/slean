@@ -566,7 +566,7 @@ pub fn mk_injective_theorems(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     let has_prop_intro = lc::environment::contains(m.env(), N_EQ_PROP_INTRO.get().clone(), true);
     let (gen_name, gen_default) =
         slean_core::rt::imports::bool_option(lc::meta::injective::GEN_INJECTIVITY.get());
-    let gen_inj = slean_core::rt::imports::options_get_bool(m.options(), &gen_name, gen_default);
+    let gen_inj = slean_data::data::options::get_bool(m.options(), &gen_name, gen_default);
     if !(has_prop_intro && gen_inj && !is_ind_pred) {
         return Ok(());
     }

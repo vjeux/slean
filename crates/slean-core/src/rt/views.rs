@@ -192,29 +192,97 @@ pub trait ExprUpdate {
 }
 
 impl ExprUpdate for Expr {
+    // Each follows its compiled `Expr.update…!` (`updateApp!Impl` and friends, Lean/Expr.lean),
+    // read in place: the same object when the parts are pointer-equal, else the constructor's
+    // `___override` (the computed `data`); another constructor keeps the compiled panic.
     fn update_app(&self, f: Expr, a: Expr) -> Expr {
-        lean_calls::lean::expr::update_app_bang_impl(self, f, a)
+        match self.view() {
+            ExprView::App { r#fn, arg } if r#fn.ptr_eq(&f) && arg.ptr_eq(&a) => self.clone(),
+            ExprView::App { .. } => Expr::app(f, a),
+            _ => lean_calls::lean::expr::update_app_bang_impl(self, f, a),
+        }
     }
     fn update_const(&self, us: List<Level>) -> Expr {
-        lean_calls::lean::expr::update_const_bang_impl(self.clone(), us)
+        match self.view() {
+            ExprView::Const { decl_name, us: old } => {
+                // `ptrEqList`: the same length, each level pointer-equal.
+                let (mut a, mut b) = (old.iter(), us.iter());
+                let same = loop {
+                    match (a.next(), b.next()) {
+                        (None, None) => break true,
+                        (Some(x), Some(y)) if x.ptr_eq(y) => {}
+                        _ => break false,
+                    }
+                };
+                if same {
+                    self.clone()
+                } else {
+                    Expr::r#const(decl_name.clone(), us)
+                }
+            }
+            _ => lean_calls::lean::expr::update_const_bang_impl(self.clone(), us),
+        }
     }
     fn update_sort(&self, u: Level) -> Expr {
-        lean_calls::lean::expr::update_sort_bang_impl(self, u)
+        match self.view() {
+            ExprView::Sort { u: old } if old.ptr_eq(&u) => self.clone(),
+            ExprView::Sort { .. } => Expr::sort(u),
+            _ => lean_calls::lean::expr::update_sort_bang_impl(self, u),
+        }
     }
     fn update_mdata(&self, b: Expr) -> Expr {
-        lean_calls::lean::expr::update_m_data_bang_impl(self.clone(), b)
+        match self.view() {
+            ExprView::Mdata { expr, .. } if expr.ptr_eq(&b) => self.clone(),
+            ExprView::Mdata { data_0, .. } => Expr::mdata(data_0.clone(), b),
+            _ => lean_calls::lean::expr::update_m_data_bang_impl(self.clone(), b),
+        }
     }
     fn update_proj(&self, b: Expr) -> Expr {
-        lean_calls::lean::expr::update_proj_bang_impl(self.clone(), b)
+        match self.view() {
+            ExprView::Proj { r#struct, .. } if r#struct.ptr_eq(&b) => self.clone(),
+            ExprView::Proj { type_name, idx, .. } => Expr::proj(type_name.clone(), idx.clone(), b),
+            _ => lean_calls::lean::expr::update_proj_bang_impl(self.clone(), b),
+        }
     }
     fn update_forall(&self, d: Expr, b: Expr) -> Expr {
-        lean_calls::lean::expr::update_forall_e_bang(self.clone(), d, b)
+        match self.view() {
+            ExprView::ForallE {
+                binder_type, body, ..
+            } if binder_type.ptr_eq(&d) && body.ptr_eq(&b) => self.clone(),
+            ExprView::ForallE {
+                binder_name,
+                binder_info,
+                ..
+            } => Expr::forall_e(binder_name.clone(), d, b, binder_info),
+            _ => lean_calls::lean::expr::update_forall_e_bang(self.clone(), d, b),
+        }
     }
     fn update_lambda(&self, d: Expr, b: Expr) -> Expr {
-        lean_calls::lean::expr::update_lambda_e_bang(self.clone(), d, b)
+        match self.view() {
+            ExprView::Lam {
+                binder_type, body, ..
+            } if binder_type.ptr_eq(&d) && body.ptr_eq(&b) => self.clone(),
+            ExprView::Lam {
+                binder_name,
+                binder_info,
+                ..
+            } => Expr::lam(binder_name.clone(), d, b, binder_info),
+            _ => lean_calls::lean::expr::update_lambda_e_bang(self.clone(), d, b),
+        }
     }
     fn update_let(&self, t: Expr, v: Expr, b: Expr) -> Expr {
-        lean_calls::lean::expr::update_let_e_bang(self.clone(), t, v, b)
+        match self.view() {
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } if r#type.ptr_eq(&t) && value.ptr_eq(&v) && body.ptr_eq(&b) => self.clone(),
+            ExprView::LetE {
+                decl_name, nondep, ..
+            } => Expr::let_e(decl_name.clone(), t, v, b, nondep),
+            _ => lean_calls::lean::expr::update_let_e_bang(self.clone(), t, v, b),
+        }
     }
 }
 

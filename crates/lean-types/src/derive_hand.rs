@@ -1313,3 +1313,54 @@ impl Hashable for crate::lean::meta::basic::DefEqCacheKey {
         )
     }
 }
+/// `Origin.key` (Lean/Meta/Tactic/Simp/SimpTheorems.lean).
+fn origin_key(o: &crate::lean::meta::tactic::simp::simp_theorems::Origin) -> &Name {
+    use crate::lean::expr::FVarIdApi as _;
+    use crate::lean::meta::tactic::simp::simp_theorems::OriginView;
+    match o.view() {
+        OriginView::Decl { decl_name, .. } => decl_name,
+        OriginView::Fvar { fvar_id } => fvar_id.name(),
+        OriginView::Stx { id, .. } => id,
+        OriginView::Other { name } => name,
+        OriginView::_Phantom(n, _) => match n {},
+    }
+}
+/// `instance : BEq Origin` (Lean/Meta/Tactic/Simp/SimpTheorems.lean): declarations by name and
+/// direction (`thm` is not `← thm`), never equal to another kind; the others by `key`.
+impl BEq for crate::lean::meta::tactic::simp::simp_theorems::Origin {
+    fn beq(&self, other: &Self) -> bool {
+        use crate::lean::meta::tactic::simp::simp_theorems::OriginView;
+        match (self.view(), other.view()) {
+            (
+                OriginView::Decl {
+                    decl_name: n1,
+                    inv: i1,
+                    ..
+                },
+                OriginView::Decl {
+                    decl_name: n2,
+                    inv: i2,
+                    ..
+                },
+            ) => BEq::beq(n1, n2) && i1 == i2,
+            (OriginView::Decl { .. }, _) | (_, OriginView::Decl { .. }) => false,
+            _ => BEq::beq(origin_key(self), origin_key(other)),
+        }
+    }
+}
+/// `instance : Hashable Origin` (Lean/Meta/Tactic/Simp/SimpTheorems.lean).
+impl Hashable for crate::lean::meta::tactic::simp::simp_theorems::Origin {
+    fn hash(&self) -> u64 {
+        use crate::derive::mix_hash;
+        use crate::lean::meta::tactic::simp::simp_theorems::OriginView;
+        match self.view() {
+            OriginView::Decl {
+                decl_name,
+                inv: true,
+                ..
+            } => mix_hash(Hashable::hash(decl_name), 11),
+            OriginView::Decl { decl_name, .. } => mix_hash(Hashable::hash(decl_name), 13),
+            _ => Hashable::hash(origin_key(self)),
+        }
+    }
+}

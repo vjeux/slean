@@ -558,7 +558,7 @@ fn run_realization(
 fn stderr_as_messages(opts: &lean_types::lean::data::options::Options) -> bool {
     use lean_types::lean::data::options::OptionApi as _;
     let o = lc::core_m::STDERR_AS_MESSAGES.get();
-    slean_core::rt::options::get_bool(opts, o.name(), o.def_value().get())
+    slean_data::data::options::get_bool(opts, o.name(), o.def_value().get())
 }
 
 /// The compiled entries.

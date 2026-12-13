@@ -533,8 +533,8 @@ pub fn add_pp_explicit_to_expose_diff(
     use lean_types::lean::core_m::StateApi as _;
     use slean_core::rt::core_m::CoreOps as _;
     let opts = m.inner().options().clone();
-    if slean_core::rt::options::get_bool(&opts, N_PP_ALL.get(), false)
-        || slean_core::rt::options::get_bool(&opts, N_PP_EXPLICIT.get(), false)
+    if slean_data::data::options::get_bool(&opts, N_PP_ALL.get(), false)
+        || slean_data::data::options::get_bool(&opts, N_PP_EXPLICIT.get(), false)
     {
         return Ok((a, b));
     }

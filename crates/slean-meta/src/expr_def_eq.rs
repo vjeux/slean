@@ -437,10 +437,11 @@ fn is_def_eq_nat(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> MetaResult<LBool> {
 
 /// `isDefEqStringLit s t`.
 fn is_def_eq_string_lit(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> MetaResult<LBool> {
-    if lc::expr::is_string_lit(s) && lc::expr::is_app_of(t, N_STRING_OF_LIST.get()) {
+    use crate::app_builder::{is_app_of, is_string_lit};
+    if is_string_lit(s) && is_app_of(t, N_STRING_OF_LIST.get()) {
         let s2 = crate::whnf::to_ctor_if_lit(m, s.clone())?;
         to_lbool(def_eq(m, s2, t.clone()))
-    } else if lc::expr::is_app_of(s, N_STRING_OF_LIST.get()) && lc::expr::is_string_lit(t) {
+    } else if is_app_of(s, N_STRING_OF_LIST.get()) && is_string_lit(t) {
         let t2 = crate::whnf::to_ctor_if_lit(m, t.clone())?;
         to_lbool(def_eq(m, s.clone(), t2))
     } else {
@@ -1118,7 +1119,7 @@ impl Checker<'_> {
     }
 
     fn check_fvar(&mut self, m: &mut MetaM<'_>, fvar: &Expr) -> CheckResult<Expr> {
-        if lc::local_context::contains_f_var(self.ctx.mvar_decl.lctx(), fvar) {
+        if crate::meta_basic::lctx_contains_fvar(self.ctx.mvar_decl.lctx(), fvar) {
             return Ok(fvar.clone());
         }
         let found = lc::local_context::find_f_var_q(m.lctx().clone(), fvar)
@@ -1197,7 +1198,7 @@ impl Checker<'_> {
         let decls = local_decls(mvar_decl.lctx());
         for d in decls {
             let fid = d.fvar_id().clone();
-            if lc::local_context::contains(self.ctx.mvar_decl.lctx(), &fid) {
+            if crate::meta_basic::lctx_contains(self.ctx.mvar_decl.lctx(), &fid) {
                 continue;
             }
             if self.ctx.fvars.iter().any(|x| x.fvar_id() == &fid) {
@@ -1622,7 +1623,7 @@ fn quick_visit(
         | ExprView::Const { .. }
         | ExprView::Lit { .. } => true,
         ExprView::Fvar { fvar_id } => {
-            if lc::local_context::contains(mvar_decl.lctx(), fvar_id) {
+            if crate::meta_basic::lctx_contains(mvar_decl.lctx(), fvar_id) {
                 return true;
             }
             if let Some(d) = crate::meta_basic::lctx_find(&lctx, fvar_id) {
@@ -1797,7 +1798,7 @@ pub fn check_assignment(
     let mvar_decl = crate::meta_basic::mvar_id_get_decl(m, id)?;
     let has_ctx_locals = fvars
         .iter()
-        .any(|f| lc::local_context::contains_f_var(mvar_decl.lctx(), f));
+        .any(|f| crate::meta_basic::lctx_contains_fvar(mvar_decl.lctx(), f));
     let lctx = m.lctx().clone();
     let quick = m.with_mctx_ref(|mctx| {
         check_assignment_quick(has_ctx_locals, mctx, &lctx, &mvar_decl, id, fvars, v)
@@ -2036,7 +2037,7 @@ fn const_approx_go(
             };
             if args_prefix
                 .iter()
-                .any(|a| lc::local_context::contains_f_var(mvar_decl.lctx(), a))
+                .any(|a| crate::meta_basic::lctx_contains_fvar(mvar_decl.lctx(), a))
             {
                 if lc::meta::check::is_type_correct(m, v_new.clone())?
                     && check_types_and_assign(m, mvar, &v_new)?
@@ -2079,7 +2080,7 @@ fn process_assignment(m: &mut MetaM<'_>, mvar_app: &Expr, v: &Expr) -> MetaResul
                         ExprView::Fvar { fvar_id } => {
                             if args[..i].iter().any(|p| p == &arg) {
                                 return use_fo_approx(m, &args, i);
-                            } else if lc::local_context::contains(mvar_decl.lctx(), fvar_id)
+                            } else if crate::meta_basic::lctx_contains(mvar_decl.lctx(), fvar_id)
                                 && !cfg.quasi_pattern_approx()
                             {
                                 return use_fo_approx(m, &args, i);
@@ -2105,7 +2106,7 @@ fn process_assignment(m: &mut MetaM<'_>, mvar_app: &Expr, v: &Expr) -> MetaResul
                             };
                             if args
                                 .iter()
-                                .any(|a| lc::local_context::contains_f_var(mvar_decl.lctx(), a))
+                                .any(|a| crate::meta_basic::lctx_contains_fvar(mvar_decl.lctx(), a))
                             {
                                 if lc::meta::check::is_type_correct(m, v.clone())? {
                                     return check_types_and_assign(m, &mvar, &v);
@@ -2431,7 +2432,7 @@ fn packed_instance_of_q(
             return Ok(None);
         };
         let e2 = crate::whnf::whnf_core(m, e2)?;
-        if lc::expr::is_app_of(&e2, decl_name) {
+        if crate::app_builder::is_app_of(&e2, decl_name) {
             return Ok(Some(e2));
         }
         let Some(name) = const_name(e2.get_app_fn()).cloned() else {
@@ -3275,7 +3276,7 @@ fn mk_def_eq_cache_key(
     rhs: Expr,
 ) -> lean_types::lean::meta::basic::DefEqCacheKey {
     let key = m.context().keyed_config().key();
-    if lc::expr::quick_lt(&lhs, &rhs) {
+    if slean_leanobj::expr_lt::lt_entry(&lhs, &rhs, true) {
         lean_types::lean::meta::basic::DefEqCacheKey::mk(lhs, rhs, key)
     } else {
         lean_types::lean::meta::basic::DefEqCacheKey::mk(rhs, lhs, key)
@@ -3300,7 +3301,7 @@ pub fn is_expr_def_eq_aux_impl(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResul
             m,
             C_IS_DEF_EQ.get(),
             |m| {
-                let print = slean_core::rt::imports::options_get_bool(
+                let print = slean_data::data::options::get_bool(
                     m.options(),
                     N_PRINT_TRANSPARENCY.get(),
                     false,

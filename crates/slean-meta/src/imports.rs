@@ -111,12 +111,12 @@ pub fn metavar_context_get_expr_assignment_core_q(
     mctx: &MetavarContext,
     id: &MVarId,
 ) -> lean_types::Option<Expr> {
-    lc::metavar_context::get_expr_assignment_core_q(mctx, id)
+    slean_data::vocab::metavar_context::get_expr_assignment_core_q(mctx, id)
 }
 
 /// `Lean.MetavarContext.incDepth mctx allowLevelAssignments`.
 pub fn metavar_context_inc_depth(mctx: MetavarContext, allow: bool) -> MetavarContext {
-    lc::metavar_context::inc_depth(mctx, allow)
+    slean_data::vocab::metavar_context::inc_depth(mctx, allow)
 }
 
 /// `Lean.MetavarContext.getLevelDepth mctx id`.
@@ -196,7 +196,23 @@ pub fn expr_instantiate_rev_range(
     end: usize,
     subst: &LArray<Expr>,
 ) -> Expr {
-    lc::expr::instantiate_rev_range(e, &Nat::small(begin), &Nat::small(end), subst)
+    instantiate_rev_range_slice(e, begin, end, subst.as_slice())
+}
+
+/// `e.instantiateRevRange begin end subst` over a slice: slean-leanobj's instantiation, which
+/// the extern `lean_expr_instantiate_rev_range` runs, called in place (no array, no `Nat`s); an
+/// invalid range takes the extern and its panic.
+pub fn instantiate_rev_range_slice(e: &Expr, begin: usize, end: usize, subst: &[Expr]) -> Expr {
+    if begin <= end && end <= subst.len() {
+        slean_leanobj::instantiate::instantiate_core(e, &subst[begin..end], true)
+    } else {
+        lc::expr::instantiate_rev_range(
+            e,
+            &Nat::small(begin),
+            &Nat::small(end),
+            &LArray::from_vec(subst.to_vec()),
+        )
+    }
 }
 
 /// `Lean.Expr.cleanupAnnotations e`.
@@ -382,7 +398,7 @@ pub fn record_option_access(
     name: Name,
     value: &lean_types::Option<DataValue>,
 ) -> MetaResult<()> {
-    lc::core_m::record_option_access(c, name, value).map(drop)
+    slean_env::core_m_ops::record_option_access(c, name, value).map(drop)
 }
 
 /// `recordExtGenAccess ext`.
@@ -390,12 +406,12 @@ pub fn record_ext_gen_access(
     c: &mut CoreM<'_>,
     ext: lean_types::lean::environment::EnvExtension<Obj>,
 ) -> MetaResult<()> {
-    lc::core_m::record_ext_gen_access(c, ext).map(drop)
+    slean_env::core_m_ops::record_ext_gen_access(c, ext).map(drop)
 }
 
 /// `Lean.Environment.trackedGen env`.
 pub fn environment_tracked_gen(env: &Environment) -> Nat {
-    lc::environment::tracked_gen(env)
+    slean_env::environment::tracked_gen(env)
 }
 
 /// `Lean.Environment.markRecordingStart env`.

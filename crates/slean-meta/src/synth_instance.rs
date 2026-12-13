@@ -1374,7 +1374,7 @@ fn check_hit(
     run_search: &dyn Fn(&mut MetaM<'_>) -> MetaResult<Option<AbstractMVarsResult>>,
 ) -> MetaResult<()> {
     let (name, default) = lean::check_cache_hits_option();
-    if !slean_core::rt::options::get_bool(m.options(), &name, default) {
+    if !slean_data::data::options::get_bool(m.options(), &name, default) {
         return Ok(());
     }
     let heartbeats = core_lean::get_num_heartbeats();

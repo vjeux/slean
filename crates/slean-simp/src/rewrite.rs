@@ -62,7 +62,7 @@ fn option_bool(
 ) -> bool {
     use lean_types::lean::data::options::OptionApi as _;
     let opts = m.meta_m().options().clone();
-    slean_core::rt::imports::options_get_bool(&opts, opt.name(), opt.def_value().get())
+    slean_data::data::options::get_bool(&opts, opt.name(), opt.def_value().get())
 }
 
 /// `DischargeResult`.
@@ -620,7 +620,7 @@ fn rewrite_using_index_q(
     let use_backward = option_bool(m, lc::def_eq_attrib::USE_BACKWARD.get());
     for (thm, num_extra_args) in candidates {
         m.meta_m().check_system("simp")?;
-        if lc::meta::tactic::simp::rewrite::in_erased_set(erased, &thm) {
+        if exports::in_erased_set(erased, &thm) {
             continue;
         }
         if rfl_only && !(thm.rfl() || (use_backward && thm.backward_rfl())) {
@@ -710,7 +710,7 @@ fn rewrite_no_index_q(
     let use_backward = option_bool(m, lc::def_eq_attrib::USE_BACKWARD.get());
     for thm in candidates {
         m.meta_m().check_system("simp")?;
-        if lc::meta::tactic::simp::rewrite::in_erased_set(erased, &thm)
+        if exports::in_erased_set(erased, &thm)
             || (rfl_only && !(thm.rfl() || (use_backward && thm.backward_rfl())))
         {
             continue;
@@ -1452,7 +1452,7 @@ pub fn discharge_rfl(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
             trace(m, C_DISCHARGE.get(), |_| {
                 m!("Discharging with rfl: ", body.clone())
             })?;
-            let u = lc::meta::infer_type::get_level(m.meta_m(), t.clone())?;
+            let u = slean_meta::infer_type::get_level(m.meta_m(), &t)?;
             let proof = Expr::app(
                 Expr::app(
                     Expr::r#const(N_RFL.get().clone(), List::cons(u, List::nil())),
@@ -1649,7 +1649,7 @@ pub fn mk_default_methods(
     use slean_core::rt::core_m::CoreOps as _;
     let (name, default) =
         slean_core::rt::imports::bool_option(lc::meta::tactic::simp::simproc::SIMPROCS.get());
-    if slean_core::rt::options::get_bool(m.options(), &name, default) {
+    if slean_data::data::options::get_bool(m.options(), &name, default) {
         let s = crate::simproc::exports::get_simprocs(m)?;
         Ok(mk_default_methods_core(LArray::new().push(s)))
     } else {

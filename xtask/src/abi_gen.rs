@@ -4465,6 +4465,7 @@ fn derived_hash_eq(
         "Lean.Meta.InfoCacheKey",
         "Lean.Meta.DefEqCacheKey",
         "Lean.Meta.DiscrTree.Key",
+        "Lean.Meta.Origin",
     ];
     let mut glue = String::new();
     let mut decls_of: std::collections::BTreeMap<String, rustc_hash::FxHashMap<String, Decl>> =

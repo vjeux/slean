@@ -199,7 +199,7 @@ pub fn get_unfoldable_const_no_ex_q(
             None
         }),
         ConstantInfoView::AxiomInfo { .. } => {
-            lc::meta::basic::record_unfold_axiom(m, n.clone())?;
+            crate::basic_state::record_unfold_axiom(m, n.clone());
             Ok(None)
         }
         _ => Ok(None),

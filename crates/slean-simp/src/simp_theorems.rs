@@ -153,7 +153,7 @@ fn option_bool(
     use lean_types::lean::data::options::OptionApi as _;
     {
         use lean_types::BoxedApi as _;
-        slean_core::rt::imports::options_get_bool(opts, opt.name(), opt.def_value().get())
+        slean_data::data::options::get_bool(opts, opt.name(), opt.def_value().get())
     }
 }
 

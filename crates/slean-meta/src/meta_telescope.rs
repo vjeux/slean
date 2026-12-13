@@ -17,12 +17,7 @@ type Telescope = (Vec<Expr>, Vec<BinderInfo>, Expr);
 
 /// `type.instantiateRevRange j mvars.size mvars`.
 fn instantiate_rev_range(e: &Expr, j: usize, mvars: &[Expr]) -> Expr {
-    lean_calls::lean::expr::instantiate_rev_range(
-        e,
-        &Nat::small(j),
-        &Nat::small(mvars.len()),
-        &LArray::from_vec(mvars.to_vec()),
-    )
+    crate::imports::instantiate_rev_range_slice(e, j, mvars.len(), mvars)
 }
 
 fn is_eq_some(max: Option<&Nat>, n: usize) -> bool {

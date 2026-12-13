@@ -350,7 +350,7 @@ pub fn coerce_monad_lift_q(m: &mut MetaM<'_>, e: &Expr, expected_type: &Expr) ->
         use lean_types::lean::data::options::OptionApi as _;
         let opt = lc::meta::coe::AUTO_LIFT.get();
         let opts = m.options().clone();
-        slean_core::rt::imports::options_get_bool(&opts, opt.name(), opt.def_value().get())
+        slean_data::data::options::get_bool(&opts, opt.name(), opt.def_value().get())
     };
     if !auto_lift {
         return Ok(None);

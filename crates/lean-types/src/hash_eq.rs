@@ -368,4 +368,5 @@ native_hash_eq! {
     crate::lean::meta::basic::kinds::InfoCacheKey => crate::lean::meta::basic::InfoCacheKey,
     crate::lean::meta::basic::kinds::DefEqCacheKey => crate::lean::meta::basic::DefEqCacheKey,
     crate::lean::meta::discr_tree::types::kinds::Key => crate::lean::meta::discr_tree::types::Key,
+    crate::lean::meta::tactic::simp::simp_theorems::kinds::Origin => crate::lean::meta::tactic::simp::simp_theorems::Origin,
 }
