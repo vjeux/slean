@@ -583,7 +583,6 @@ fn held_with_rust_callers(
             }
         }
     }
-    let pred = format!(">={} ", target.minor_str());
     let crates = std::fs::read_dir(root.join("crates")).map_err(|e| e.to_string())?;
     let mut names: Vec<String> = crates
         .flatten()
@@ -600,10 +599,14 @@ fn held_with_rust_callers(
         ) else {
             continue;
         };
-        let held: BTreeSet<&str> = compat
-            .lines()
-            .filter_map(|l| l.trim().strip_prefix(&pred))
-            .filter_map(|l| l.strip_suffix(" = pending"))
+        // abi-gen's reading (a later line for a declaration wins: a hand `>=4.37 X = path` after the
+        // block's `>=4.37 X = pending` redoes the port).
+        let compat_map =
+            crate::abi_gen::parse_ports_compat(&compat, &dir.join("ports-compat.txt"), target)?;
+        let held: BTreeSet<&str> = compat_map
+            .iter()
+            .filter(|(_, v)| v.as_str() == "pending")
+            .map(|(k, _)| k.as_str())
             .collect();
         for l in ports.lines() {
             let l = l.trim();
