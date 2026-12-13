@@ -1,8 +1,9 @@
 //! Port of Lake's `Lake.CLI.Translate.Toml` (`src/lake/Lake/CLI/Translate/Toml.lean`): a
-//! declarative Lake configuration as a TOML table. The `ToToml`, `ToToml?`, `EncodeField`,
-//! `InsertField` and `SmartInsert` instances, the functions generic over them
-//! (`encodeSingleton?`, `Pattern.toToml?`, `PatternDescr.toToml?`) and the `toToml` functions
-//! `gen_toml_encoders%` generates stay the original's. Lake code is not under a heartbeat budget.
+//! declarative Lake configuration as a TOML table. The `toToml` functions `gen_toml_encoders%`
+//! generates are generated (`gen/encoders.rs`, spec 016 FR50); the instances they read by symbol
+//! are the compiled closures (at the end of this file), and the functions generic over those
+//! instances run as their `_redArg` forms, translated from their IR (spec 016 FR53). Lake code is
+//! not under a heartbeat budget.
 //!
 //! A TOML `Value` is `string` (0), `integer` (1), `float` (2), `boolean` (3), `dateTime` (4),
 //! `array` (5) or `table'` (6), each with its reference syntax (`Syntax.missing` here) first; a
@@ -402,6 +403,116 @@ pub mod lams {
                 Name::from_obj(k),
                 string(crate::config::lean_config::backend_to_string(b)),
             )
+        }
+    }
+}
+
+// ----- The instances the generated `toToml` functions (`gen/encoders.rs`) read by symbol. Each is
+// its compiled closure: over the instance's function, its lambda (translated from its IR, spec
+// 016 FR53) or, for `instToToml?Pattern`, `Pattern.toToml?`'s `_redArg` form with the instance
+// argument (what the compiled closure, over the declaration with its erased type arguments fixed,
+// calls).
+
+lean_obj::import! {
+    pap fn beq_file_path_lam() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Toml_0__Lake_instBEqFilePath__lake___lam__0___boxed" / 2;
+    pap fn encode_facets_pap() -> lean_obj::closure::Closure = "l_Lake_encodeFacets" / 1;
+    pap fn to_toml_partial_build_key_lam() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Toml_0__Lake_instToTomlPartialBuildKey___lam__0" / 1;
+    pap fn str_pat_descr_to_toml_pap() -> lean_obj::closure::Closure = "l_Lake_StrPatDescr_toToml" / 1;
+    pap fn path_pat_descr_to_toml_q_pap() -> lean_obj::closure::Closure = "l_Lake_PathPatDescr_toToml_x3f" / 1;
+    pap fn pattern_to_toml_q_pap(inst: Obj) -> lean_obj::closure::Closure = "l_Lake_Pattern_toToml_x3f___redArg" / 2;
+}
+
+/// `instBEqFilePath_lake` (the local `BEq FilePath`: `a.normalize == b.normalize`).
+pub fn inst_beq_file_path() -> Obj {
+    beq_file_path_lam().into_obj()
+}
+
+/// `instEncodeFieldLeanLibConfigMkStr1ArrayName n`, the `defaultFacets` field's encoder:
+/// `⟨encodeFacets⟩`.
+pub fn inst_encode_field_lean_lib_config_default_facets(_n: &Name) -> Obj {
+    encode_facets_pap().into_obj()
+}
+
+/// `instEncodeFieldOfToToml` (`encodeField := toToml`): the `ToToml` instance itself.
+pub fn inst_encode_field_of_to_toml(_name: &Name, inst: &Obj) -> Obj {
+    inst.clone()
+}
+
+/// `instToTomlPartialBuildKey` (`toToml k := k.toString`).
+pub fn inst_to_toml_partial_build_key() -> Obj {
+    to_toml_partial_build_key_lam().into_obj()
+}
+
+/// `instToTomlStrPatDescr` (`⟨StrPatDescr.toToml⟩`).
+pub fn inst_to_toml_str_pat_descr() -> Obj {
+    str_pat_descr_to_toml_pap().into_obj()
+}
+
+/// `instToTomlTarget` (`⟨(·.key.toString)⟩`): the compiler's closure is
+/// `instToTomlPartialBuildKey`'s.
+pub fn inst_to_toml_target() -> Obj {
+    inst_to_toml_partial_build_key()
+}
+
+/// `instToToml?PathPatDescr` (`⟨PathPatDescr.toToml?⟩`).
+pub fn inst_to_toml_q_path_pat_descr() -> Obj {
+    path_pat_descr_to_toml_q_pap().into_obj()
+}
+
+/// `Lake.instToToml?Pattern` (`⟨Pattern.toToml?⟩`), over the `ToToml? β` instance.
+pub fn inst_to_toml_q_pattern(inst: Obj) -> Obj {
+    pattern_to_toml_q_pap(inst).into_obj()
+}
+
+/// `Lake.Pattern.toToml? p`, over the leaves' `ToToml? β` instance `inst` (a closure): the
+/// description's encoding (an anonymous pattern), none (`default`), `"*"` (`star`) or
+/// `{preset = name}` (`str_pattern_to_toml`'s, generic; `PatternDescr.toToml?` with it).
+pub fn pattern_to_toml_q(inst: Obj, p: Obj) -> lean_types::Option<Obj> {
+    use lean_types::containers::OptionApi;
+    lean_types::Option::from_option(pattern_to_toml(&inst, &p))
+}
+
+/// [`pattern_to_toml_q`] as an `Option`.
+fn pattern_to_toml(inst: &Obj, p: &Obj) -> Option<Obj> {
+    use lean_types::containers::OptionApi;
+    let c = p.ctor().expect("a Pattern");
+    let n = Name::cast_ref(c.field(1));
+    if n.as_obj().unbox() == Some(0) {
+        return lean_types::Option::<Obj>::cast_ref(c.field(2))
+            .get()
+            .and_then(|d| pattern_descr_to_toml(inst, d));
+    }
+    if *n == crate::dsl::quote::name("default") {
+        return None;
+    }
+    if *n == crate::dsl::quote::name("star") {
+        return Some(string(LString::new("*")));
+    }
+    Some(table(insert(empty(), "preset", name_value(n.clone()))))
+}
+
+/// `toToml?` of an array of patterns (`encodeArray?`).
+fn pattern_array_to_toml(inst: &Obj, xs: &Obj) -> Option<Obj> {
+    let vs: Option<Vec<Obj>> = LArray::<Obj>::cast_ref(xs)
+        .iter()
+        .map(|p| pattern_to_toml(inst, p))
+        .collect();
+    vs.map(array)
+}
+
+/// `Lake.PatternDescr.toToml? p` over the leaves' instance: `{not = …}`, `{all = […]}`,
+/// `{any = […]}`, or the leaf's own encoding.
+fn pattern_descr_to_toml(inst: &Obj, p: &Obj) -> Option<Obj> {
+    use lean_types::containers::OptionApi;
+    let c = p.ctor().expect("a PatternDescr");
+    match c.tag() {
+        0 => singleton("not", pattern_to_toml(inst, c.field(0))),
+        1 => singleton("all", pattern_array_to_toml(inst, c.field(0))),
+        2 => singleton("any", pattern_array_to_toml(inst, c.field(0))),
+        _ => {
+            let leaf =
+                lean_obj::closure::Closure::from_obj(inst.clone()).apply1(c.field(0).clone());
+            lean_types::Option::<Obj>::from_obj(leaf).get().cloned()
         }
     }
 }

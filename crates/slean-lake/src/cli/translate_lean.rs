@@ -1,10 +1,11 @@
 //! Port of Lake's `Lake.CLI.Translate.Lean` (`src/lake/Lake/CLI/Translate/Lean.lean`): a
 //! declarative Lake configuration as `lakefile.lean` syntax. Every quotation here runs under
 //! `Unhygienic.run` with no reference, so its syntax has no source info and its identifiers no
-//! macro scopes. The `ToLean`, `ToLean?` and `AddDeclField` instances, the functions generic over
-//! them (`quoteArray?`, `quoteSingleton?`, the `addDeclField*` helpers, `Pattern.toLean?`,
-//! `PatternDescr.toLean?`) and the `mkDeclFields` functions `gen_lean_encoders%` generates stay
-//! the original's. Lake code is not under a heartbeat budget.
+//! macro scopes. The `mkDeclFields` functions `gen_lean_encoders%` generates are generated
+//! (`gen/encoders.rs`, spec 016 FR50); the `ToLean` and `ToLean?` instances they read by symbol
+//! are the compiled closures (at the end of this file), and the functions generic over those
+//! instances run as their `_redArg` forms, translated from their IR (spec 016 FR53). Lake code is
+//! not under a heartbeat budget.
 
 #![forbid(unsafe_code)]
 
@@ -871,6 +872,141 @@ fn package_config_mk_decl_fields(cfg: Obj, fs: LArray<TSyntax>) -> LArray<TSynta
         cfg,
         fs,
     )
+}
+
+// ----- The instances the generated `mkDeclFields` (`gen/encoders.rs`) read by symbol. Each is
+// its compiled closure: over the instance's function, its lambda (translated from its IR, spec
+// 016 FR53) or, for the instances over `Pattern.toLean?` and `PatternDescr.toLean?`, their
+// `_redArg` forms with the instance argument (what the compiled closure, over the declaration
+// with its erased type arguments fixed, calls).
+
+lean_obj::import! {
+    pap fn beq_file_path_lam() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_instBEqFilePath__lake___lam__0___boxed" / 2;
+    pap fn to_lean_array_lam_0(inst: Obj) -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_instToLeanArrayMkStr1___redArg___lam__0" / 2;
+    pap fn to_lean_array_lam_1(f: Obj) -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_instToLeanArrayMkStr1___redArg___lam__1" / 2;
+    pap fn backend_to_lean_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_Backend_toLean___boxed" / 1;
+    pap fn to_lean_bool_lam() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_instToLeanBoolMkStr1___lam__0___boxed" / 1;
+    pap fn build_type_to_lean_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_BuildType_toLean___boxed" / 1;
+    pap fn to_lean_file_path_lam() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_instToLeanFilePathMkStr1___lam__0" / 1;
+    pap fn glob_to_lean_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_Glob_toLean" / 1;
+    pap fn quote_lean_option_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_quoteLeanOption" / 1;
+    pap fn lean_ver_to_lean_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_LeanVer_toLean" / 1;
+    pap fn partial_build_key_to_lean_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_PartialBuildKey_toLean" / 1;
+    pap fn str_pat_descr_to_lean_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_StrPatDescr_toLean" / 1;
+    pap fn to_lean_target_lam() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_instToLeanTargetMkStr1___redArg___lam__0" / 1;
+    pap fn to_lean_q_of_to_lean_lam(inst: Obj) -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_instToLean_x3fOfToLeanMkStr1___redArg___lam__0" / 2;
+    pap fn path_pat_descr_to_lean_q_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_PathPatDescr_toLean_x3f" / 1;
+    pap fn pattern_descr_to_lean_q_pap(inst: Obj) -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_PatternDescr_toLean_x3f___redArg" / 2;
+    pap fn pattern_to_lean_q_pap(inst: Obj) -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_Pattern_toLean_x3f___redArg" / 2;
+}
+
+/// `instBEqFilePath_lake` (the local `BEq FilePath`: `a.normalize == b.normalize`).
+pub fn inst_beq_file_path() -> Obj {
+    beq_file_path_lam().into_obj()
+}
+
+/// `instToLeanArrayMkStr1` (`toLean xs := `(#[$(xs.map toLean),*])`), over the element's.
+pub fn inst_to_lean_array(inst: Obj) -> Obj {
+    to_lean_array_lam_1(to_lean_array_lam_0(inst).into_obj()).into_obj()
+}
+
+/// `instToLeanBackendMkStr1` (`⟨Backend.toLean⟩`).
+pub fn inst_to_lean_backend() -> Obj {
+    backend_to_lean_pap().into_obj()
+}
+
+/// `instToLeanBoolMkStr1` (`mkIdent` of `true` or `false`).
+pub fn inst_to_lean_bool() -> Obj {
+    to_lean_bool_lam().into_obj()
+}
+
+/// `instToLeanBuildTypeMkStr1` (`⟨BuildType.toLean⟩`).
+pub fn inst_to_lean_build_type() -> Obj {
+    build_type_to_lean_pap().into_obj()
+}
+
+/// `instToLeanFilePathMkStr1` (`toLean path.toString`).
+pub fn inst_to_lean_file_path() -> Obj {
+    to_lean_file_path_lam().into_obj()
+}
+
+/// `instToLeanGlobMkStr1` (`⟨Glob.toLean⟩`).
+pub fn inst_to_lean_glob() -> Obj {
+    glob_to_lean_pap().into_obj()
+}
+
+/// `instToLeanLeanOptionMkStr1` (`⟨quoteLeanOption⟩`).
+pub fn inst_to_lean_lean_option() -> Obj {
+    quote_lean_option_pap().into_obj()
+}
+
+/// `instToLeanLeanVerMkStr1` (`⟨LeanVer.toLean⟩`).
+pub fn inst_to_lean_lean_ver() -> Obj {
+    lean_ver_to_lean_pap().into_obj()
+}
+
+/// `instToLeanOfQuote` (`toLean := quote`): the `Quote` instance itself.
+pub fn inst_to_lean_of_quote(_k: &Name, inst: &lean_types::init::meta::defs::Quote<Obj>) -> Obj {
+    inst.as_obj().clone()
+}
+
+/// `instToLeanPartialBuildKeyMkStr1` (`⟨PartialBuildKey.toLean⟩`).
+pub fn inst_to_lean_partial_build_key() -> Obj {
+    partial_build_key_to_lean_pap().into_obj()
+}
+
+/// `instToLeanStrPatDescrMkStr1` (`⟨StrPatDescr.toLean⟩`).
+pub fn inst_to_lean_str_pat_descr() -> Obj {
+    str_pat_descr_to_lean_pap().into_obj()
+}
+
+/// `instToLeanTargetMkStr1` (`⟨(·.key.toLean)⟩`).
+pub fn inst_to_lean_target() -> Obj {
+    to_lean_target_lam().into_obj()
+}
+
+/// `instToLean?OfToLeanMkStr1` (`toLean? a := some (toLean a)`), over the `ToLean` instance.
+pub fn inst_to_lean_q_of_to_lean(inst: Obj) -> Obj {
+    to_lean_q_of_to_lean_lam(inst).into_obj()
+}
+
+/// `instToLean?PathPatDescr` (`⟨PathPatDescr.toLean?⟩`).
+pub fn inst_to_lean_q_path_pat_descr() -> Obj {
+    path_pat_descr_to_lean_q_pap().into_obj()
+}
+
+/// `instToLean?PatternDescr` (`⟨PatternDescr.toLean?⟩`), over the `ToLean? β` instance.
+pub fn inst_to_lean_q_pattern_descr(inst: Obj) -> Obj {
+    pattern_descr_to_lean_q_pap(inst).into_obj()
+}
+
+/// `instToLean?PatternOfPatternDescr` (`⟨Pattern.toLean?⟩`), over the description's instance.
+pub fn inst_to_lean_q_pattern_of_pattern_descr(inst: Obj) -> Obj {
+    pattern_to_lean_q_pap(inst).into_obj()
+}
+
+/// `_private.Lake.CLI.Translate.Lean.0.Lake.Pattern.toLean? p`, over the description's
+/// `ToLean?` instance `inst` (a closure): the description's encoding (an anonymous pattern), none
+/// (`default`), or `.name` for a named pattern (`str_pattern_to_lean`'s, generic).
+pub fn pattern_to_lean_q(inst: Obj, p: Obj) -> lean_types::Option<TSyntax> {
+    use lean_types::containers::OptionApi;
+    let c = p.ctor().expect("a Pattern");
+    let n = Name::cast_ref(c.field(1));
+    if n.as_obj().unbox() == Some(0) {
+        return match lean_types::Option::<Obj>::cast_ref(c.field(2)).get() {
+            Some(d) => lean_types::Option::from_obj(
+                lean_obj::closure::Closure::from_obj(inst).apply1(d.clone()),
+            ),
+            None => lean_types::Option::none(),
+        };
+    }
+    if *n == name("default") {
+        return lean_types::Option::none();
+    }
+    lean_types::Option::some(ts(node(
+        "Lean.Parser.Term.dotIdent",
+        vec![atom("."), mk_ident(n.clone())],
+    )))
 }
 
 #[cfg(test)]

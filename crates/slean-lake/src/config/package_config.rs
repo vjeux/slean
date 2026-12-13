@@ -256,3 +256,113 @@ config_proj_fn! {
     /// `Lake.PackageConfig.versionTags._proj._redArg`: the field's `ConfigProj` (`configuration`).
     version_tags_proj_red_arg: version_tags_get = "l_Lake_PackageConfig_versionTags___proj___redArg___lam__0___boxed", version_tags_set = "l_Lake_PackageConfig_versionTags___proj___redArg___lam__1", version_tags_modify = "l_Lake_PackageConfig_versionTags___proj___redArg___lam__2", version_tags_default = "l_Lake_PackageConfig_versionTags___proj___redArg___lam__3___boxed";
 }
+
+/// Each field's `instConfigField` (and the parents' `instConfigParent`), of the structure's
+/// parameters (the package's key and original names, unused): the projection's `ConfigProj`, the
+/// closed term the compiled instance returns. The compiler shares one closed term between fields
+/// of equal projections, so some instances name another field's (`moreServerArgs` returns
+/// `moreGlobalServerArgs`'s, `testRunner` `testDriver`'s, `buildArchive?` `buildArchive`'s).
+macro_rules! package_inst_config_field {
+    ($($(#[$doc:meta])* $f:ident = $proj:ident;)*) => {
+        $(
+            $(#[$doc])*
+            pub fn $f(_p: &Name, _n: &Name) -> Obj {
+                $proj()
+            }
+        )*
+    };
+}
+
+package_inst_config_field! {
+    /// `Lake.PackageConfig.allowImportAll.instConfigField`.
+    allow_import_all_inst_config_field = allow_import_all_proj_red_arg;
+    /// `Lake.PackageConfig.binDir.instConfigField`.
+    bin_dir_inst_config_field = bin_dir_proj_red_arg;
+    /// `Lake.PackageConfig.bootstrap.instConfigField`.
+    bootstrap_inst_config_field = bootstrap_proj_red_arg;
+    /// `Lake.PackageConfig.buildArchive.instConfigField`.
+    build_archive_inst_config_field = build_archive_proj_red_arg;
+    /// `Lake.PackageConfig.buildArchive?.instConfigField`.
+    build_archive_q_inst_config_field = build_archive_proj_red_arg;
+    /// `Lake.PackageConfig.buildDir.instConfigField`.
+    build_dir_inst_config_field = build_dir_proj_red_arg;
+    /// `Lake.PackageConfig.builtinLint.instConfigField`.
+    builtin_lint_inst_config_field = builtin_lint_q_proj_red_arg;
+    /// `Lake.PackageConfig.builtinLint?.instConfigField`.
+    builtin_lint_q_inst_config_field = builtin_lint_q_proj_red_arg;
+    /// `Lake.PackageConfig.checks.instConfigField`.
+    checks_inst_config_field = checks_proj_red_arg;
+    /// `Lake.PackageConfig.description.instConfigField`.
+    description_inst_config_field = description_proj_red_arg;
+    /// `Lake.PackageConfig.enableArtifactCache.instConfigField`.
+    enable_artifact_cache_inst_config_field = enable_artifact_cache_q_proj_red_arg;
+    /// `Lake.PackageConfig.enableArtifactCache?.instConfigField`.
+    enable_artifact_cache_q_inst_config_field = enable_artifact_cache_q_proj_red_arg;
+    /// `Lake.PackageConfig.extraDepTargets.instConfigField`.
+    extra_dep_targets_inst_config_field = extra_dep_targets_proj_red_arg;
+    /// `Lake.PackageConfig.fixedToolchain.instConfigField`.
+    fixed_toolchain_inst_config_field = fixed_toolchain_proj_red_arg;
+    /// `Lake.PackageConfig.homepage.instConfigField`.
+    homepage_inst_config_field = homepage_proj_red_arg;
+    /// `Lake.PackageConfig.irDir.instConfigField`.
+    ir_dir_inst_config_field = ir_dir_proj_red_arg;
+    /// `Lake.PackageConfig.keywords.instConfigField`.
+    keywords_inst_config_field = keywords_proj_red_arg;
+    /// `Lake.PackageConfig.leanLibDir.instConfigField`.
+    lean_lib_dir_inst_config_field = lean_lib_dir_proj_red_arg;
+    /// `Lake.PackageConfig.libPrefixOnWindows.instConfigField`.
+    lib_prefix_on_windows_inst_config_field = lib_prefix_on_windows_proj_red_arg;
+    /// `Lake.PackageConfig.license.instConfigField`.
+    license_inst_config_field = license_proj_red_arg;
+    /// `Lake.PackageConfig.licenseFiles.instConfigField`.
+    license_files_inst_config_field = license_files_proj_red_arg;
+    /// `Lake.PackageConfig.lintDriver.instConfigField`.
+    lint_driver_inst_config_field = lint_driver_proj_red_arg;
+    /// `Lake.PackageConfig.lintDriverArgs.instConfigField`.
+    lint_driver_args_inst_config_field = lint_driver_args_proj_red_arg;
+    /// `Lake.PackageConfig.moreGlobalServerArgs.instConfigField`.
+    more_global_server_args_inst_config_field = more_global_server_args_proj_red_arg;
+    /// `Lake.PackageConfig.moreServerArgs.instConfigField`.
+    more_server_args_inst_config_field = more_global_server_args_proj_red_arg;
+    /// `Lake.PackageConfig.nativeLibDir.instConfigField`.
+    native_lib_dir_inst_config_field = native_lib_dir_proj_red_arg;
+    /// `Lake.PackageConfig.precompileModules.instConfigField`.
+    precompile_modules_inst_config_field = precompile_modules_proj_red_arg;
+    /// `Lake.PackageConfig.preferReleaseBuild.instConfigField`.
+    prefer_release_build_inst_config_field = prefer_release_build_proj_red_arg;
+    /// `Lake.PackageConfig.readmeFile.instConfigField`.
+    readme_file_inst_config_field = readme_file_proj_red_arg;
+    /// `Lake.PackageConfig.releaseRepo.instConfigField`.
+    release_repo_inst_config_field = release_repo_proj_red_arg;
+    /// `Lake.PackageConfig.releaseRepo?.instConfigField`.
+    release_repo_q_inst_config_field = release_repo_proj_red_arg;
+    /// `Lake.PackageConfig.reservoir.instConfigField`.
+    reservoir_inst_config_field = reservoir_proj_red_arg;
+    /// `Lake.PackageConfig.restoreAllArtifacts.instConfigField`.
+    restore_all_artifacts_inst_config_field = restore_all_artifacts_q_proj_red_arg;
+    /// `Lake.PackageConfig.restoreAllArtifacts?.instConfigField`.
+    restore_all_artifacts_q_inst_config_field = restore_all_artifacts_q_proj_red_arg;
+    /// `Lake.PackageConfig.srcDir.instConfigField`.
+    src_dir_inst_config_field = src_dir_proj_red_arg;
+    /// `Lake.PackageConfig.testDriver.instConfigField`.
+    test_driver_inst_config_field = test_driver_proj_red_arg;
+    /// `Lake.PackageConfig.testDriverArgs.instConfigField`.
+    test_driver_args_inst_config_field = test_driver_args_proj_red_arg;
+    /// `Lake.PackageConfig.testRunner.instConfigField`.
+    test_runner_inst_config_field = test_driver_proj_red_arg;
+    /// `Lake.PackageConfig.version.instConfigField`.
+    version_inst_config_field = version_proj_red_arg;
+    /// `Lake.PackageConfig.toLeanConfig.instConfigParent`.
+    to_lean_config_inst_config_parent = to_lean_config_proj_red_arg;
+    /// `Lake.PackageConfig.toWorkspaceConfig.instConfigParent`.
+    to_workspace_config_inst_config_parent = to_workspace_config_proj_red_arg;
+}
+
+/// `Lake.PackageConfig.instEmptyCollection p n` (`{}`): every field's default. Its compiled
+/// closed term is `instInhabitedPackageConfig.default`'s value: the parent `LeanConfig`'s `{}` is
+/// `LeanConfig`'s `Inhabited` default, and the other fields' closed terms are equal.
+pub fn inst_empty_collection(_p: &Name, _n: &Name) -> lean_types::init::core::EmptyCollection<Obj> {
+    lean_types::init::core::EmptyCollection::from_obj(
+        crate::derived::lake_inst_inhabited_package_config_default_red_arg(),
+    )
+}

@@ -3631,16 +3631,8 @@ Lake.Target.repr._redArg = build::target_basic::target_repr_red_arg
 # unreferenced (oracle refscan 54671572: no reference outside Lake.Reservoir's own On or replaced declarations): Lake.RegistrySrc.isGit
 
 # Lake.Load.Toml (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lake.Load.Toml --all at 54671572).
-# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.decodeFieldCore
-# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.decodeTableValue
-# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeFieldLeanLibConfigMkStr1
-# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeFieldLeanLibConfigMkStr1_1
 # unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeFieldOfDecodeTomlOfConfigField
-# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeFieldPackageConfigMkStr1
-# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeTomlOption
 # unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeTomlPatternDescrOfIsPattern
-# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeTomlPatternOfIsPattern
-# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeTomlTarget
 # unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.Pattern.decodeToml
 # unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.PatternDescr.decodeToml
 # unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): _private.Lake.Load.Toml.0.Lake.decodeTomlConfig
@@ -3689,42 +3681,18 @@ Lake.DSL.toResultExpr = dsl::ver_lit::to_result_expr
 Lake.DSL.toExprIO = dsl::meta::to_expr_io
 Lake.DSL.dummyDir = dsl::config::dummy_dir
 Lake.DSL.dummyGetConfig? = dsl::config::dummy_get_config_q
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Toml.0.Lake.instEncodeFieldOfToToml
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Toml.0.Lake.instInsertFieldOfSmartInsertOfConfigField
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Toml.0.Lake.instInsertFieldOfEncodeFieldOfBEqOfConfigField
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): Lake.Pattern.toToml?
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): Lake.PatternDescr.toToml?
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): Lake.instToToml?Pattern
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): Lake.instToToml?PatternDescr
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Toml.0.Lake.instToTomlStrPatDescr
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Toml.0.Lake.instToToml?PathPatDescr
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Toml.0.Lake.instEncodeFieldLeanLibConfigMkStr1ArrayName
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Toml.0.Lake.instToTomlBuildKey
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Toml.0.Lake.instToTomlPartialBuildKey
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Toml.0.Lake.instToTomlTarget
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): Lake.genToToml
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLeanOfQuote
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLeanFilePathMkStr1
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBoolMkStr1
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLean?OfToLeanMkStr1
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLean?Array
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instAddDeclFieldOfToLean?OfConfigField
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instAddDeclFieldOfToLeanMkStr1OfConfigFieldArray
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instAddDeclFieldOfToLeanMkStr1OfBEqOfConfigField
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instAddDeclFieldOfToLeanMkStr1OfConfigFieldOption
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBuildTypeMkStr1
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBackendMkStr1
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLeanLeanOptionValueMkStr1
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLeanLeanOptionMkStr1
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLeanLeanVerMkStr1
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLeanGlobMkStr1
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLean?PatternOfPatternDescr
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLean?PatternDescr
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLeanStrPatDescrMkStr1
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLean?PathPatDescr
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLeanPartialBuildKeyMkStr1
-# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Translate.Lean.0.Lake.instToLeanTargetMkStr1
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Shake.0.Lake.Shake.Bitset.instInsertNatBitset
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Shake.0.Lake.Shake.Bitset.instSingletonNatBitset
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Shake.0.Lake.Shake.Bitset.instInterBitset
@@ -4081,9 +4049,6 @@ Lake.registerOrderedTagAttribute._lam_8 = util::ordered_tag_attribute::rota_lam_
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Shake.0.Lake.Shake.parseHeader
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Shake.0.Lake.Shake.decodeHeader
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Shake.0.Lake.Shake.visitModule
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.Pattern.toToml?._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PatternDescr.toToml?._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instToToml?Pattern._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instToToml?PatternDescr._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Translate.Toml.0.Lake.Toml.Table.insertField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Translate.Toml.0.Lake.encodeSingleton?
@@ -4132,35 +4097,22 @@ Lake.registerOrderedTagAttribute._lam_8 = util::ordered_tag_attribute::rota_lam_
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.BuildType.relWithDebInfo.elim._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.BuildType.release.elim._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.Config.LeanConfig.0.Lake.Backend.instToString
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.allowImportAll.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.allowImportAll.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.defaultFacets.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.defaultFacets.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.extraDepTargets.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.extraDepTargets.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.globs.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.globs.instConfigField._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.instConfigFields
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.instConfigFields._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.instEmptyCollection
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.libName.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.libName.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.libPrefixOnWindows.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.libPrefixOnWindows.instConfigField._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.name
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.name._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.nativeFacets.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.nativeFacets.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.needs.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.needs.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.precompileLibrary.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.precompileLibrary.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.precompileModules.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.precompileModules.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.roots.instConfigField
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.srcDir.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.srcDir.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.toLeanConfig.instConfigParent
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.toLeanConfig.instConfigParent._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.OutFormat.ctorElim._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.OutFormat.json.elim._redArg
@@ -4172,91 +4124,48 @@ Lake.registerOrderedTagAttribute._lam_8 = util::ordered_tag_attribute::rota_lam_
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.OpaquePostUpdateHook.instCoeMk
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.OpaquePostUpdateHook.instInhabitedOfPostUpdateHook
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.OpaquePostUpdateHook.instInhabitedOfPostUpdateHook._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.allowImportAll.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.allowImportAll.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.binDir.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.binDir.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.bootstrap.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.bootstrap.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.buildArchive.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.buildArchive.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.buildArchive?.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.buildArchive?.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.buildDir.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.buildDir.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.builtinLint.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.builtinLint.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.builtinLint?.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.builtinLint?.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.checks.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.checks.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.description.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.description.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.enableArtifactCache.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.enableArtifactCache.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.enableArtifactCache?.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.enableArtifactCache?.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.extraDepTargets.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.extraDepTargets.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.fixedToolchain.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.fixedToolchain.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.homepage.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.homepage.instConfigField._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.instConfigFields
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.instConfigFields._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.instEmptyCollection
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.instEmptyCollection._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.irDir.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.irDir.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.keywords.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.keywords.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.leanLibDir.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.leanLibDir.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.libPrefixOnWindows.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.libPrefixOnWindows.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.license.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.license.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.licenseFiles.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.licenseFiles.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.lintDriver.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.lintDriver.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.lintDriverArgs.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.lintDriverArgs.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.moreGlobalServerArgs.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.moreGlobalServerArgs.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.moreServerArgs.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.moreServerArgs.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.nativeLibDir.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.nativeLibDir.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.precompileModules.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.precompileModules.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.preferReleaseBuild.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.preferReleaseBuild.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.readmeFile.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.readmeFile.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.releaseRepo.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.releaseRepo.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.releaseRepo?.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.releaseRepo?.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.reservoir.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.reservoir.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.restoreAllArtifacts.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.restoreAllArtifacts.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.restoreAllArtifacts?.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.restoreAllArtifacts?.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.srcDir.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.srcDir.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.testDriver.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.testDriver.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.testDriverArgs.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.testDriverArgs.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.testRunner.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.testRunner.instConfigField._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.toLeanConfig.instConfigParent
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.toLeanConfig.instConfigParent._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.toWorkspaceConfig.instConfigParent
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.toWorkspaceConfig.instConfigParent._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.version.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.version.instConfigField._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.versionTags.instConfigField
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.versionTags.instConfigField._redArg
@@ -4333,8 +4242,6 @@ Lake.registerOrderedTagAttribute._lam_8 = util::ordered_tag_attribute::rota_lam_
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanExeConfig.instDecodeToml
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanLibConfig.instDecodeToml
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PackageConfig.instDecodeToml
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.Pattern.decodeToml._redArg
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PatternDescr.decodeToml._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.decodeFieldCore._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.decodeTableValue._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instDecodeFieldLeanLibConfigMkStr1._redArg
@@ -4471,7 +4378,6 @@ Lake.registerOrderedTagAttribute._lam_8 = util::ordered_tag_attribute::rota_lam_
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.Util.Version.0.Lake.parseSpecialDescr
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.Util.Version.0.Lake.runVerParse
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.Util.Version.0.Lake.SemVerCore.parseM
-# unreferenced (oracle refscan 9a1b3704: no reference in slean or Mathlib's compiled code): Lake.decodeVersionTags
 
 Lake.RegistrySrc.toJson = reservoir::registry_src_to_json
 Lake.RegistrySrc.fromJson? = reservoir::registry_src_from_json_q
@@ -4510,6 +4416,17 @@ Lake.instInhabitedInitTemplate = gen_constants::c_l_lake_instinhabitedinittempla
 _private.Lake.CLI.Main.0.Lake.CliStateM.runLogIO._redArg._boxed_const_1 = gen_constants::c_l_private_lake_cli_main_0_lake_clistatem_runlogio_redarg_boxed_const_1
 _private.Lake.CLI.Main.0.Lake.lake.script.run._boxed_const_1 = gen_constants::c_l_private_lake_cli_main_0_lake_lake_script_run_boxed_const_1
 Lake.noConfigFileCode = gen_constants::c_l_lake_noconfigfilecode
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanFilePathMkStr1._lam_0 = gen_constants::d_l_private_lake_cli_translate_lean_0_lake_insttoleanfilepathmkstr1_lam_0
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBoolMkStr1._lam_0 = gen_constants::d_l_private_lake_cli_translate_lean_0_lake_insttoleanboolmkstr1_lam_0
+_private.Lake.CLI.Translate.Lean.0.Lake.instBEqFilePath_lake._lam_0 = gen_constants::d_l_private_lake_cli_translate_lean_0_lake_instbeqfilepath_lake_lam_0
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1._redArg._lam_0 = gen_constants::d_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_0
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanTargetMkStr1._redArg._lam_0 = gen_constants::d_l_private_lake_cli_translate_lean_0_lake_insttoleantargetmkstr1_redarg_lam_0
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1._redArg._lam_1 = gen_constants::d_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLean?OfToLeanMkStr1._redArg._lam_0 = gen_constants::d_l_private_lake_cli_translate_lean_0_lake_insttolean_x3foftoleanmkstr1_redarg_lam_0
+_private.Lake.CLI.Translate.Lean.0.Lake.PatternDescr.toLean?._redArg = gen_constants::d_l_private_lake_cli_translate_lean_0_lake_patterndescr_tolean_x3f_redarg
+_private.Lake.CLI.Translate.Lean.0.Lake.quoteArray?._redArg = gen_constants::d_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg
+_private.Lake.CLI.Translate.Lean.0.Lake.quoteArray?._redArg._lam_1 = gen_constants::d_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg_lam_1
+_private.Lake.CLI.Translate.Lean.0.Lake.quoteArray?._redArg._lam_0 = gen_constants::d_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg_lam_0
 Lake.instSmartInsertBackend = gen_constants::c_l_lake_instsmartinsertbackend
 Lake.instToTomlArrayLeanOption = gen_constants::c_l_lake_insttotomlarrayleanoption
 Lake.instToTomlBackend = gen_constants::c_l_lake_insttotomlbackend
@@ -4518,8 +4435,38 @@ Lake.instToTomlDependency = gen_constants::c_l_lake_insttotomldependency
 Lake.instToTomlGlob = gen_constants::c_l_lake_insttotomlglob
 Lake.instToTomlLeanOptionValue = gen_constants::c_l_lake_insttotomlleanoptionvalue
 Lake.instToTomlLeanVer = gen_constants::c_l_lake_insttotomlleanver
+Lake.instToTomlDependency._lam_0 = gen_constants::d_l_lake_insttotomldependency_lam_0
+Lake.instToTomlGlob._lam_0 = gen_constants::d_l_lake_insttotomlglob_lam_0
+Lake.instToTomlLeanVer._lam_0 = gen_constants::d_l_lake_insttotomlleanver_lam_0
+_private.Lake.CLI.Translate.Toml.0.Lake.instBEqFilePath_lake._lam_0 = gen_constants::d_l_private_lake_cli_translate_toml_0_lake_instbeqfilepath_lake_lam_0
+_private.Lake.CLI.Translate.Toml.0.Lake.instToTomlPartialBuildKey._lam_0 = gen_constants::d_l_private_lake_cli_translate_toml_0_lake_insttotomlpartialbuildkey_lam_0
 Lake.instInhabitedEnv = gen_constants::c_l_lake_instinhabitedenv
 Lake.instInhabitedEnv.default = gen_constants::c_l_lake_instinhabitedenv_default
+Lake.InputDirConfig.instConfigInfo = gen_constants::c_l_lake_inputdirconfig_instconfiginfo
+Lake.InputFileConfig.instConfigInfo = gen_constants::c_l_lake_inputfileconfig_instconfiginfo
+Lake.InputDirConfig._fields = gen_constants::c_l_lake_inputdirconfig_fields
+Lake.InputFileConfig._fields = gen_constants::c_l_lake_inputfileconfig_fields
+Lake.InputFileConfig.instConfigInfo._lam_0 = gen_constants::d_l_lake_inputfileconfig_instconfiginfo_lam_0
+Lake.InputDirConfig.filter._proj._redArg._lam_3 = gen_constants::d_l_lake_inputdirconfig_filter_proj_redarg_lam_3
+Lake.InputDirConfig.path._proj._lam_3 = gen_constants::d_l_lake_inputdirconfig_path_proj_lam_3
+Lake.InputFileConfig.path._proj._lam_2 = gen_constants::d_l_lake_inputfileconfig_path_proj_lam_2
+Lake.InputDirConfig.text._proj._redArg._lam_1 = gen_constants::d_l_lake_inputdirconfig_text_proj_redarg_lam_1
+Lake.InputFileConfig.path._proj._lam_3 = gen_constants::d_l_lake_inputfileconfig_path_proj_lam_3
+Lake.InputFileConfig.text._proj._redArg._lam_3 = gen_constants::d_l_lake_inputfileconfig_text_proj_redarg_lam_3
+Lake.InputDirConfig.path._proj._lam_0 = gen_constants::d_l_lake_inputdirconfig_path_proj_lam_0
+Lake.InputFileConfig.text._proj._redArg._lam_2 = gen_constants::d_l_lake_inputfileconfig_text_proj_redarg_lam_2
+Lake.InputDirConfig.text._proj._redArg._lam_0 = gen_constants::d_l_lake_inputdirconfig_text_proj_redarg_lam_0
+Lake.InputFileConfig.path._proj._lam_0 = gen_constants::d_l_lake_inputfileconfig_path_proj_lam_0
+Lake.InputDirConfig.filter._proj._redArg._lam_1 = gen_constants::d_l_lake_inputdirconfig_filter_proj_redarg_lam_1
+Lake.InputFileConfig.text._proj._redArg._lam_1 = gen_constants::d_l_lake_inputfileconfig_text_proj_redarg_lam_1
+Lake.InputDirConfig.filter._proj._redArg._lam_0 = gen_constants::d_l_lake_inputdirconfig_filter_proj_redarg_lam_0
+Lake.InputFileConfig.text._proj._redArg._lam_0 = gen_constants::d_l_lake_inputfileconfig_text_proj_redarg_lam_0
+Lake.InputFileConfig.path._proj._lam_1 = gen_constants::d_l_lake_inputfileconfig_path_proj_lam_1
+Lake.InputDirConfig.text._proj._redArg._lam_2 = gen_constants::d_l_lake_inputdirconfig_text_proj_redarg_lam_2
+Lake.InputDirConfig.path._proj._lam_2 = gen_constants::d_l_lake_inputdirconfig_path_proj_lam_2
+Lake.InputDirConfig.filter._proj._redArg._lam_2 = gen_constants::d_l_lake_inputdirconfig_filter_proj_redarg_lam_2
+Lake.InputDirConfig.text._proj._redArg._lam_3 = gen_constants::d_l_lake_inputdirconfig_text_proj_redarg_lam_3
+Lake.InputDirConfig.path._proj._lam_1 = gen_constants::d_l_lake_inputdirconfig_path_proj_lam_1
 Lake.instInhabitedLakeInstall = gen_constants::c_l_lake_instinhabitedlakeinstall
 Lake.instInhabitedLakeInstall.default = gen_constants::c_l_lake_instinhabitedlakeinstall_default
 Lake.instInhabitedLeanInstall = gen_constants::c_l_lake_instinhabitedleaninstall
@@ -4529,10 +4476,14 @@ Lake.instInhabitedConfigLang = gen_constants::c_l_lake_instinhabitedconfiglang
 Lake.Backend.instInhabited = gen_constants::c_l_lake_backend_instinhabited
 Lake.LeanExeConfig.instConfigInfo = gen_constants::c_l_lake_leanexeconfig_instconfiginfo
 Lake.LeanExeConfig._fields = gen_constants::c_l_lake_leanexeconfig_fields
+Lake.LeanExeConfig.instConfigInfo._lam_0 = gen_constants::d_l_lake_leanexeconfig_instconfiginfo_lam_0
 Lake.configDecl = gen_constants::c_l_lake_configdecl
 Lake.configField = gen_constants::c_l_lake_configfield
+_private.Lake.Config.Opaque.0.Lake.OpaqueWorkspace.nonemptyType = gen_constants::c_l_private_lake_config_opaque_0_lake_opaqueworkspace_nonemptytype
 Lake.instInhabitedPackage = gen_constants::c_l_lake_instinhabitedpackage
 Lake.instInhabitedPackage.default = gen_constants::c_l_lake_instinhabitedpackage_default
+_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.instInhabitedPackage.default.spec_1 = gen_constants::d_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_instinhabitedpackage_default_spec_1
+Std.DTreeMap.Internal.Impl.insert._at_.Lake.instInhabitedPackage.default.spec_0._redArg = gen_constants::d_l_std_dtreemap_internal_impl_insert_at_00lake_instinhabitedpackage_default_spec_0_redarg
 Lake.PackageConfig.bootstrap._proj._redArg._lam_0 = gen_constants::d_l_lake_packageconfig_bootstrap_proj_redarg_lam_0
 Lake.PackageConfig.srcDir._proj._redArg._lam_0 = gen_constants::d_l_lake_packageconfig_srcdir_proj_redarg_lam_0
 Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_3 = gen_constants::d_l_lake_packageconfig_enableartifactcache_x3f_proj_redarg_lam_3
@@ -4663,6 +4614,17 @@ Lake.instInhabitedScript = gen_constants::c_l_lake_instinhabitedscript
 Lake.instInhabitedScript.default = gen_constants::c_l_lake_instinhabitedscript_default
 Lake.instTypeNameScriptFn = gen_constants::c_l_lake_insttypenamescriptfn
 Lake.instTypeNameScriptFn.unsafe_1 = gen_constants::c_l_lake_insttypenamescriptfn_unsafe_1
+Lake.WorkspaceConfig.packagesDir._proj = gen_constants::c_l_lake_workspaceconfig_packagesdir_proj
+Lake.WorkspaceConfig.packagesDir.instConfigField = gen_constants::c_l_lake_workspaceconfig_packagesdir_instconfigfield
+# pending (generated constants, off until their landing gate): Lake.WorkspaceConfig._fields = gen_constants::c_l_lake_workspaceconfig_fields
+# pending (generated constants, off until their landing gate): Lake.WorkspaceConfig.instConfigFields = gen_constants::c_l_lake_workspaceconfig_instconfigfields
+# pending (generated constants, off until their landing gate): Lake.WorkspaceConfig.instConfigInfo = gen_constants::c_l_lake_workspaceconfig_instconfiginfo
+# pending (generated constants, off until their landing gate): Lake.WorkspaceConfig.instEmptyCollection = gen_constants::c_l_lake_workspaceconfig_instemptycollection
+Lake.WorkspaceConfig.instConfigInfo._lam_0 = gen_constants::d_l_lake_workspaceconfig_instconfiginfo_lam_0
+Lake.WorkspaceConfig.packagesDir._proj._lam_0 = gen_constants::d_l_lake_workspaceconfig_packagesdir_proj_lam_0
+Lake.WorkspaceConfig.packagesDir._proj._lam_1 = gen_constants::d_l_lake_workspaceconfig_packagesdir_proj_lam_1
+Lake.WorkspaceConfig.packagesDir._proj._lam_2 = gen_constants::d_l_lake_workspaceconfig_packagesdir_proj_lam_2
+Lake.WorkspaceConfig.packagesDir._proj._lam_3 = gen_constants::d_l_lake_workspaceconfig_packagesdir_proj_lam_3
 Lake.DSL.instCoeInputDirCommandCommand = gen_constants::c_l_lake_dsl_instcoeinputdircommandcommand
 Lake.DSL.instCoeInputFileCommandCommand = gen_constants::c_l_lake_dsl_instcoeinputfilecommandcommand
 Lake.DSL.instCoeLeanExeCommandCommand = gen_constants::c_l_lake_dsl_instcoeleanexecommandcommand
@@ -4686,14 +4648,40 @@ _private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo = gen_const
 _private.Lake.Load.Toml.0.Lake.LakeConfig.instConfigTomlInfo = gen_constants::c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo
 _private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo = gen_constants::c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo
 _private.Lake.Load.Toml.0.Lake.WorkspaceConfig.instConfigTomlInfo = gen_constants::c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo
+Lake.instDecodeTomlOption._redArg._lam_0 = gen_constants::d_l_lake_instdecodetomloption_redarg_lam_0
+Lake.instDecodeTomlTarget._redArg._lam_0 = gen_constants::d_l_lake_instdecodetomltarget_redarg_lam_0
+Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0 = gen_constants::d_l_lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0
+Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0._lam_0 = gen_constants::d_l_lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_lam_0
+Lake.PatternDescr.matches._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_2 = gen_constants::d_l_lake_patterndescr_matches_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_2
+_private.Init.Data.Array.Basic.0.Array.anyMUnsafe.any._at_.Lake.PatternDescr.matches._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_2.spec_6 = gen_constants::d_l_private_init_data_array_basic_0_array_anymunsafe_any_at_00lake_patterndescr_matches_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_2_spec_6
+_private.Init.Data.Array.Basic.0.Array.anyMUnsafe.any._at_.Lake.PatternDescr.matches._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_2.spec_5 = gen_constants::d_l_private_init_data_array_basic_0_array_anymunsafe_any_at_00lake_patterndescr_matches_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_2_spec_5
+Lake.Toml.decodeKeyval._at_.Lake.LeanOption.decodeToml.spec_1 = gen_constants::d_l_lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_1
+Lake.Toml.decodeKeyval._at_.Lake.LeanOption.decodeToml.spec_0._lam_0 = gen_constants::d_l_lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_lam_0
+_private.Init.Data.Array.Basic.0.Array.mapFinIdxMUnsafe.map._at_.Lake.Toml.decodeKeyval._at_.Lake.LeanOption.decodeToml.spec_0.spec_0._redArg = gen_constants::d_l_private_init_data_array_basic_0_array_mapfinidxmunsafe_map_at_00lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_spec_0_redarg
+Lake.PatternDescr.decodeToml._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_1 = gen_constants::d_l_lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1
+Lake.Toml.decodeKeyval._at_.Lake.PatternDescr.decodeToml._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_1.spec_3 = gen_constants::d_l_lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_3
+Lake.Toml.decodeKeyval._at_.Lake.PatternDescr.decodeToml._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_1.spec_2 = gen_constants::d_l_lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2
+Lake.Toml.decodeArray._at_.Lake.Toml.decodeKeyval._at_.Lake.PatternDescr.decodeToml._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_1.spec_2.spec_3 = gen_constants::d_l_lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3
+Lake.Toml.decodeArray._at_.Lake.Toml.decodeKeyval._at_.Lake.PatternDescr.decodeToml._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_1.spec_2.spec_3._lam_0 = gen_constants::d_l_lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_lam_0
+_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.Toml.decodeArray._at_.Lake.Toml.decodeKeyval._at_.Lake.PatternDescr.decodeToml._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_1.spec_2.spec_3.spec_5 = gen_constants::d_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_spec_5
+_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.Toml.decodeArray._at_.Lake.Toml.decodeKeyval._at_.Lake.PatternDescr.decodeToml._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_1.spec_2.spec_3.spec_5._lam_1 = gen_constants::d_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_spec_5_lam_1
+_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.Toml.decodeArray._at_.Lake.Toml.decodeKeyval._at_.Lake.PatternDescr.decodeToml._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_1.spec_2.spec_3.spec_5._lam_0 = gen_constants::d_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_spec_5_lam_0
+Lake.instDecodeTomlPatternOfIsPattern._redArg._lam_0 = gen_constants::d_l_lake_instdecodetomlpatternofispattern_redarg_lam_0
+Lake.Pattern.decodeToml._redArg = gen_constants::d_l_lake_pattern_decodetoml_redarg
+Lake.Pattern.decodeToml._redArg._lam_0 = gen_constants::d_l_lake_pattern_decodetoml_redarg_lam_0
+Lake.PatternDescr.decodeToml._redArg = gen_constants::d_l_lake_patterndescr_decodetoml_redarg
+Lake.PatternDescr.decodeToml._redArg._lam_0 = gen_constants::d_l_lake_patterndescr_decodetoml_redarg_lam_0
 Lake.Toml.key.formatter._closed_0._boxed_const_1 = gen_constants::c_l_lake_toml_key_formatter_closed_0_boxed_const_1
 Lake.Toml.stdTable.formatter._closed_0._boxed_const_1 = gen_constants::c_l_lake_toml_stdtable_formatter_closed_0_boxed_const_1
 Lake.Toml.stdTable.formatter._closed_5._boxed_const_1 = gen_constants::c_l_lake_toml_stdtable_formatter_closed_5_boxed_const_1
 _private.Lake.Toml.Grammar.0.Lake.Toml.keyvalCore.formatter._closed_0._boxed_const_1 = gen_constants::c_l_private_lake_toml_grammar_0_lake_toml_keyvalcore_formatter_closed_0_boxed_const_1
 Lake.binder = gen_constants::c_l_lake_binder
+Lake.familyDef = gen_constants::c_l_lake_familydef
 Lake.instInhabitedVerbosity = gen_constants::c_l_lake_instinhabitedverbosity
 Lake.MainM.tryCatchError._redArg._boxed_const_1 = gen_constants::c_l_lake_mainm_trycatcherror_redarg_boxed_const_1
 Lake.MainM.failure._redArg._boxed_const_1 = gen_constants::c_l_lake_mainm_failure_redarg_boxed_const_1
+Lake.hydrateOpaqueTypeCmd = gen_constants::c_l_lake_hydrateopaquetypecmd
+Lake.nonemptyTypeCmd = gen_constants::c_l_lake_nonemptytypecmd
 Lake.instInhabitedOrderedTagAttribute = gen_constants::c_l_lake_instinhabitedorderedtagattribute
 Lake.instInhabitedOrderedTagAttribute.default = gen_constants::c_l_lake_instinhabitedorderedtagattribute_default
 Lake.registerOrderedTagAttribute._auto_1 = gen_constants::c_l_lake_registerorderedtagattribute_auto_1
@@ -4885,6 +4873,10 @@ Lake.instOrdVerbosity.ord = derived::lake_inst_ord_verbosity_ord
 Lake.instOrdVerbosity = derived::lake_inst_ord_verbosity
 Lake.instReprVerbosity.repr = derived::lake_inst_repr_verbosity_repr
 Lake.instReprVerbosity = derived::lake_inst_repr_verbosity
+# pending (init! would interpret): Lake.instInhabitedWorkspaceConfig = derived::lake_inst_inhabited_workspace_config
+# pending (init! would interpret): Lake.instInhabitedWorkspaceConfig.default = derived::lake_inst_inhabited_workspace_config_default
+Lake.instReprWorkspaceConfig.repr = derived::lake_inst_repr_workspace_config_repr
+# pending (init! would interpret): Lake.instReprWorkspaceConfig = derived::lake_inst_repr_workspace_config
 _private.Lake.Build.Module.0.Lake.instInhabitedModuleDeps = derived::_private_lake_build_module_0_lake_inst_inhabited_module_deps
 Lake.instInhabitedModuleDeps.default = derived::lake_inst_inhabited_module_deps_default
 _private.Lake.Build.Module.0.Lake.instReprModuleDeps.repr = derived::_private_lake_build_module_0_lake_inst_repr_module_deps_repr
@@ -4921,6 +4913,9 @@ _private.Lake.Toml.Elab.Expression.0.Lake.Toml.instInhabitedElabState = derived:
 Lake.Toml.instInhabitedElabState.default = derived::lake_toml_inst_inhabited_elab_state_default
 _private.Lake.Toml.Elab.Expression.0.Lake.Toml.instInhabitedKeyTy = derived::_private_lake_toml_elab_expression_0_lake_toml_inst_inhabited_key_ty
 Lake.Toml.instInhabitedKeyTy.default = derived::lake_toml_inst_inhabited_key_ty_default
+Lake.instInhabitedExternLibConfig = derived::lake_inst_inhabited_extern_lib_config
+Lake.instInhabitedExternLibConfig.default = derived::lake_inst_inhabited_extern_lib_config_default
+Lake.instInhabitedExternLibConfig.default._redArg._lam_0 = derived::lake_inst_inhabited_extern_lib_config_default_red_arg_lam_0
 Lake.instInhabitedFacetConfig = derived::lake_inst_inhabited_facet_config
 Lake.instInhabitedFacetConfig.default = derived::lake_inst_inhabited_facet_config_default
 Lake.instInhabitedFacetConfig.default._redArg._lam_1 = derived::lake_inst_inhabited_facet_config_default_red_arg_lam_1
@@ -5189,6 +5184,8 @@ Lake.instReprArtifactDescr.repr._redArg = derived::lake_inst_repr_artifact_descr
 _private.Lake.Config.Cache.0.Lake.CacheService.TransferKind.ofNat = derived::_private_lake_config_cache_0_lake_cache_service_transfer_kind_of_nat
 _private.Lake.Config.Cache.0.Lake.CacheService.instDecidableEqTransferKind = derived::_private_lake_config_cache_0_lake_cache_service_inst_decidable_eq_transfer_kind
 Lake.instReprDynlib.repr._redArg = derived::lake_inst_repr_dynlib_repr_red_arg
+Lake.instInhabitedExternLibConfig._redArg = derived::lake_inst_inhabited_extern_lib_config_red_arg
+Lake.instInhabitedExternLibConfig.default._redArg = derived::lake_inst_inhabited_extern_lib_config_default_red_arg
 Lake.instInhabitedFacetConfig._redArg = derived::lake_inst_inhabited_facet_config_red_arg
 Lake.instInhabitedFacetConfig.default._redArg = derived::lake_inst_inhabited_facet_config_default_red_arg
 Lake.instDecidableEqGlob = derived::lake_inst_decidable_eq_glob
@@ -5210,6 +5207,7 @@ Lake.instInhabitedPackageConfig._redArg = derived::lake_inst_inhabited_package_c
 Lake.instInhabitedPackageConfig.default._redArg = derived::lake_inst_inhabited_package_config_default_red_arg
 Lake.instInhabitedTargetConfig._redArg = derived::lake_inst_inhabited_target_config_red_arg
 Lake.instInhabitedTargetConfig.default._redArg = derived::lake_inst_inhabited_target_config_default_red_arg
+Lake.instReprWorkspaceConfig.repr._redArg = derived::lake_inst_repr_workspace_config_repr_red_arg
 _private.Lake.Load.Lean.Elab.0.Lake.instFromJsonConfigTrace = derived::_private_lake_load_lean_elab_0_lake_inst_from_json_config_trace
 _private.Lake.Load.Lean.Elab.0.Lake.instFromJsonConfigTrace.fromJson = derived::_private_lake_load_lean_elab_0_lake_inst_from_json_config_trace_from_json
 _private.Lake.Load.Lean.Elab.0.Lake.instToJsonConfigTrace = derived::_private_lake_load_lean_elab_0_lake_inst_to_json_config_trace
@@ -5315,3 +5313,130 @@ _private.Lake.CLI.Build.0.Lake.resolveDefaultPackageTarget = cli::build::resolve
 _private.Lake.CLI.Build.0.Lake.resolvePackageTarget = cli::build::resolve_package_target
 _private.Lake.Load.Manifest.0.Lake.Manifest.getPackages = load::manifest::manifest_get_packages
 _private.Lake.Build.Module.0.Lake.ModulePreSetup.postponeCompile = build::module_imports::presetup_postpone_compile
+
+# Lake modules whose compiled code holds only their initializers (umbrella modules and
+# declaration-only ones) and whose initializers the binary calls: swapped whole, so the all-Rust
+# link needs none of Lake's compiled code for them (the umbrella modules nothing calls, such as
+# Lake.All, need no port) (Lake 100% all-Rust, perf-sat in IR's crate at IR's and the coordinator's request).
+Lake.Build.Job = module
+Lake.Build.Target = module
+Lake.Config.LakefileConfig = module
+Lake.DSL = module
+Lake.Toml.Data = module
+Lake.Toml.Elab = module
+Lake.Build.Topological = module
+Lake.Check.Util = module
+Lake.Config.ExternLibConfig = module
+Lake.Config.InputFileConfig = module
+Lake.Config.Opaque = module
+Lake.Config.WorkspaceConfig = module
+Lake.DSL.Attributes = module
+Lake.Util.Family = module
+Lake.Util.OpaqueType = module
+
+# What the generated TOML decoders and encoders call by symbol in the configurations' ported
+# modules (each field's instance, the empty configurations): the all-Rust link without Lake's
+# compiled code needs them in Rust (Lake 100% all-Rust, perf-sat).
+Lake.PackageConfig.allowImportAll.instConfigField = config::package_config::allow_import_all_inst_config_field
+Lake.PackageConfig.binDir.instConfigField = config::package_config::bin_dir_inst_config_field
+Lake.PackageConfig.bootstrap.instConfigField = config::package_config::bootstrap_inst_config_field
+Lake.PackageConfig.buildArchive.instConfigField = config::package_config::build_archive_inst_config_field
+Lake.PackageConfig.buildArchive?.instConfigField = config::package_config::build_archive_q_inst_config_field
+Lake.PackageConfig.buildDir.instConfigField = config::package_config::build_dir_inst_config_field
+Lake.PackageConfig.builtinLint.instConfigField = config::package_config::builtin_lint_inst_config_field
+Lake.PackageConfig.builtinLint?.instConfigField = config::package_config::builtin_lint_q_inst_config_field
+Lake.PackageConfig.checks.instConfigField = config::package_config::checks_inst_config_field
+Lake.PackageConfig.description.instConfigField = config::package_config::description_inst_config_field
+Lake.PackageConfig.enableArtifactCache.instConfigField = config::package_config::enable_artifact_cache_inst_config_field
+Lake.PackageConfig.enableArtifactCache?.instConfigField = config::package_config::enable_artifact_cache_q_inst_config_field
+Lake.PackageConfig.extraDepTargets.instConfigField = config::package_config::extra_dep_targets_inst_config_field
+Lake.PackageConfig.fixedToolchain.instConfigField = config::package_config::fixed_toolchain_inst_config_field
+Lake.PackageConfig.homepage.instConfigField = config::package_config::homepage_inst_config_field
+Lake.PackageConfig.irDir.instConfigField = config::package_config::ir_dir_inst_config_field
+Lake.PackageConfig.keywords.instConfigField = config::package_config::keywords_inst_config_field
+Lake.PackageConfig.leanLibDir.instConfigField = config::package_config::lean_lib_dir_inst_config_field
+Lake.PackageConfig.libPrefixOnWindows.instConfigField = config::package_config::lib_prefix_on_windows_inst_config_field
+Lake.PackageConfig.license.instConfigField = config::package_config::license_inst_config_field
+Lake.PackageConfig.licenseFiles.instConfigField = config::package_config::license_files_inst_config_field
+Lake.PackageConfig.lintDriver.instConfigField = config::package_config::lint_driver_inst_config_field
+Lake.PackageConfig.lintDriverArgs.instConfigField = config::package_config::lint_driver_args_inst_config_field
+Lake.PackageConfig.moreGlobalServerArgs.instConfigField = config::package_config::more_global_server_args_inst_config_field
+Lake.PackageConfig.moreServerArgs.instConfigField = config::package_config::more_server_args_inst_config_field
+Lake.PackageConfig.nativeLibDir.instConfigField = config::package_config::native_lib_dir_inst_config_field
+Lake.PackageConfig.precompileModules.instConfigField = config::package_config::precompile_modules_inst_config_field
+Lake.PackageConfig.preferReleaseBuild.instConfigField = config::package_config::prefer_release_build_inst_config_field
+Lake.PackageConfig.readmeFile.instConfigField = config::package_config::readme_file_inst_config_field
+Lake.PackageConfig.releaseRepo.instConfigField = config::package_config::release_repo_inst_config_field
+Lake.PackageConfig.releaseRepo?.instConfigField = config::package_config::release_repo_q_inst_config_field
+Lake.PackageConfig.reservoir.instConfigField = config::package_config::reservoir_inst_config_field
+Lake.PackageConfig.restoreAllArtifacts.instConfigField = config::package_config::restore_all_artifacts_inst_config_field
+Lake.PackageConfig.restoreAllArtifacts?.instConfigField = config::package_config::restore_all_artifacts_q_inst_config_field
+Lake.PackageConfig.srcDir.instConfigField = config::package_config::src_dir_inst_config_field
+Lake.PackageConfig.testDriver.instConfigField = config::package_config::test_driver_inst_config_field
+Lake.PackageConfig.testDriverArgs.instConfigField = config::package_config::test_driver_args_inst_config_field
+Lake.PackageConfig.testRunner.instConfigField = config::package_config::test_runner_inst_config_field
+Lake.PackageConfig.version.instConfigField = config::package_config::version_inst_config_field
+Lake.PackageConfig.toLeanConfig.instConfigParent = config::package_config::to_lean_config_inst_config_parent
+Lake.PackageConfig.toWorkspaceConfig.instConfigParent = config::package_config::to_workspace_config_inst_config_parent
+Lake.LeanLibConfig.allowImportAll.instConfigField = config::lean_lib_config::allow_import_all_inst_config_field
+Lake.LeanLibConfig.defaultFacets.instConfigField = config::lean_lib_config::default_facets_inst_config_field
+Lake.LeanLibConfig.extraDepTargets.instConfigField = config::lean_lib_config::extra_dep_targets_inst_config_field
+Lake.LeanLibConfig.globs.instConfigField = config::lean_lib_config::globs_inst_config_field
+Lake.LeanLibConfig.libName.instConfigField = config::lean_lib_config::lib_name_inst_config_field
+Lake.LeanLibConfig.libPrefixOnWindows.instConfigField = config::lean_lib_config::lib_prefix_on_windows_inst_config_field
+Lake.LeanLibConfig.needs.instConfigField = config::lean_lib_config::needs_inst_config_field
+Lake.LeanLibConfig.precompileLibrary.instConfigField = config::lean_lib_config::precompile_library_inst_config_field
+Lake.LeanLibConfig.precompileModules.instConfigField = config::lean_lib_config::precompile_modules_inst_config_field
+Lake.LeanLibConfig.srcDir.instConfigField = config::lean_lib_config::src_dir_inst_config_field
+Lake.LeanLibConfig.toLeanConfig.instConfigParent = config::lean_lib_config::to_lean_config_inst_config_parent
+Lake.LeanLibConfig.roots.instConfigField = config::lean_lib_config::roots_inst_config_field
+Lake.PackageConfig.instEmptyCollection = config::package_config::inst_empty_collection
+Lake.LeanLibConfig.instEmptyCollection = config::lean_lib_config::inst_empty_collection
+Lake.decodeFieldCore = load::toml::decode_field_core
+Lake.decodeTableValue = load::toml::decode_table_value
+Lake.instDecodeTomlOption = load::toml::inst_decode_toml_option
+Lake.instDecodeTomlTarget = load::toml::inst_decode_toml_target
+Lake.instDecodeTomlPatternOfIsPattern = load::toml::inst_decode_toml_pattern_of_is_pattern
+Lake.decodeVersionTags = load::toml::decode_version_tags
+Lake.instDecodeFieldPackageConfigMkStr1 = load::toml::inst_decode_field_package_config_version_tags
+Lake.instDecodeFieldLeanLibConfigMkStr1 = load::toml::inst_decode_field_lean_lib_config_default_facets
+Lake.instDecodeFieldLeanLibConfigMkStr1_1 = load::toml::inst_decode_field_lean_lib_config_roots
+_private.Lake.CLI.Translate.Lean.0.Lake.instBEqFilePath_lake = cli::translate_lean::inst_beq_file_path
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1 = cli::translate_lean::inst_to_lean_array
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBackendMkStr1 = cli::translate_lean::inst_to_lean_backend
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBoolMkStr1 = cli::translate_lean::inst_to_lean_bool
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBuildTypeMkStr1 = cli::translate_lean::inst_to_lean_build_type
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanFilePathMkStr1 = cli::translate_lean::inst_to_lean_file_path
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanGlobMkStr1 = cli::translate_lean::inst_to_lean_glob
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanLeanOptionMkStr1 = cli::translate_lean::inst_to_lean_lean_option
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanLeanVerMkStr1 = cli::translate_lean::inst_to_lean_lean_ver
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanOfQuote = cli::translate_lean::inst_to_lean_of_quote
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanPartialBuildKeyMkStr1 = cli::translate_lean::inst_to_lean_partial_build_key
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanStrPatDescrMkStr1 = cli::translate_lean::inst_to_lean_str_pat_descr
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanTargetMkStr1 = cli::translate_lean::inst_to_lean_target
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLean?OfToLeanMkStr1 = cli::translate_lean::inst_to_lean_q_of_to_lean
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLean?PathPatDescr = cli::translate_lean::inst_to_lean_q_path_pat_descr
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLean?PatternDescr = cli::translate_lean::inst_to_lean_q_pattern_descr
+_private.Lake.CLI.Translate.Lean.0.Lake.instToLean?PatternOfPatternDescr = cli::translate_lean::inst_to_lean_q_pattern_of_pattern_descr
+_private.Lake.CLI.Translate.Toml.0.Lake.instBEqFilePath_lake = cli::translate_toml::inst_beq_file_path
+_private.Lake.CLI.Translate.Toml.0.Lake.instEncodeFieldLeanLibConfigMkStr1ArrayName = cli::translate_toml::inst_encode_field_lean_lib_config_default_facets
+_private.Lake.CLI.Translate.Toml.0.Lake.instEncodeFieldOfToToml = cli::translate_toml::inst_encode_field_of_to_toml
+_private.Lake.CLI.Translate.Toml.0.Lake.instToTomlPartialBuildKey = cli::translate_toml::inst_to_toml_partial_build_key
+_private.Lake.CLI.Translate.Toml.0.Lake.instToTomlStrPatDescr = cli::translate_toml::inst_to_toml_str_pat_descr
+_private.Lake.CLI.Translate.Toml.0.Lake.instToTomlTarget = cli::translate_toml::inst_to_toml_target
+_private.Lake.CLI.Translate.Toml.0.Lake.instToToml?PathPatDescr = cli::translate_toml::inst_to_toml_q_path_pat_descr
+Lake.instToToml?Pattern = cli::translate_toml::inst_to_toml_q_pattern
+Lake.InputDirConfig.filter._proj._redArg = config::input_file_config::dir_filter_proj_red_arg
+Lake.InputDirConfig.text._proj._redArg = config::input_file_config::dir_text_proj_red_arg
+Lake.InputDirConfig.path._proj = config::input_file_config::dir_path_proj
+Lake.InputDirConfig.filter.instConfigField = config::input_file_config::dir_filter_inst_config_field
+Lake.InputDirConfig.text.instConfigField = config::input_file_config::dir_text_inst_config_field
+Lake.InputDirConfig.path.instConfigField = config::input_file_config::dir_path_inst_config_field
+Lake.InputDirConfig.instEmptyCollection = config::input_file_config::dir_inst_empty_collection
+Lake.InputFileConfig.text._proj._redArg = config::input_file_config::file_text_proj_red_arg
+Lake.InputFileConfig.path._proj = config::input_file_config::file_path_proj
+Lake.InputFileConfig.text.instConfigField = config::input_file_config::file_text_inst_config_field
+Lake.InputFileConfig.path.instConfigField = config::input_file_config::file_path_inst_config_field
+Lake.InputFileConfig.instEmptyCollection = config::input_file_config::file_inst_empty_collection
+Lake.Pattern.toToml? = cli::translate_toml::pattern_to_toml_q
+_private.Lake.CLI.Translate.Lean.0.Lake.Pattern.toLean? = cli::translate_lean::pattern_to_lean_q

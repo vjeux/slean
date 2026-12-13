@@ -12,3 +12,19 @@ Lean.PostprocessTraces.StoredTraces	l_Lean_throwError___at___00Lean_throwErrorAt
 # perf-sat's post-flip forward audit (by compiler-ir, Dec 12): Lake/Config/Glob, compiled until Lake is ported, calls it
 # (Lake globs over a directory); the all-Rust link has no other provider.
 Lean.Util.Path	l_Lean_forEachModuleInDir___redArg
+# perf-sat (Lake 100% all-Rust, Dec 13): compiler-made functions of ported Lake modules that slean-lake's
+# Rust (the generated TOML decoders and encoders, lean-calls) calls by symbol and that the all-Rust
+# link, without Lake's compiled code, leaves unresolved.
+Lake.Load.Toml	l_Lake_instDecodeTomlOption___redArg___lam__0
+Lake.Load.Toml	l_Lake_instDecodeTomlTarget___redArg___lam__0
+Lake.CLI.Translate.Toml	l_Lake_instToTomlDependency___lam__0
+Lake.CLI.Translate.Toml	l_Lake_instToTomlGlob___lam__0
+Lake.CLI.Translate.Toml	l_Lake_instToTomlLeanVer___lam__0
+Lake.Config.LeanExeConfig	l_Lake_LeanExeConfig_instConfigInfo___lam__0
+Lake.Config.Package	l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lake_instInhabitedPackage_default_spec__1
+Lake.Config.InputFileConfig	l_Lake_InputFileConfig_instConfigInfo___lam__0
+Lake.Config.WorkspaceConfig	l_Lake_WorkspaceConfig_instConfigInfo___lam__0
+Lake.Config.WorkspaceConfig	l_Lake_WorkspaceConfig_packagesDir___proj___lam__0
+Lake.Config.WorkspaceConfig	l_Lake_WorkspaceConfig_packagesDir___proj___lam__1
+Lake.Config.WorkspaceConfig	l_Lake_WorkspaceConfig_packagesDir___proj___lam__2
+Lake.Config.WorkspaceConfig	l_Lake_WorkspaceConfig_packagesDir___proj___lam__3

@@ -13,6 +13,7 @@ pub mod dynlib;
 pub mod env;
 pub mod facet_config;
 pub mod glob;
+pub mod input_file_config;
 pub mod install_path;
 pub mod kinds;
 pub mod lake_config;

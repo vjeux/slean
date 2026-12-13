@@ -1710,3 +1710,129 @@ pub fn inst_decode_toml_dependency() -> Obj {
 pub fn inst_decode_toml_cache_service_kind() -> Obj {
     decoder(cache_service_kind_decode_toml_o)
 }
+
+// ----- What the generated configuration decoders (`gen/decoders.rs`, the generated constants'
+// `ConfigTomlInfo`s) call by symbol: the field decoder, the instances it is built from.
+
+lean_obj::import! {
+    /// `Lake.decodeFieldCore` as a closure (its boxed form): the universe-erased `α` and `σ`, the
+    /// field's name, decoder and `ConfigField` fixed.
+    pap fn decode_field_core_pap(a: Obj, s: Obj, name: Obj, decode: Obj, field: Obj) -> lean_obj::closure::Closure = "l_Lake_decodeFieldCore___boxed" / 9;
+    /// `Lake.decodeFacets kind` as a closure.
+    pap fn decode_facets_pap(kind: Obj) -> lean_obj::closure::Closure = "l_Lake_decodeFacets" / 3;
+    /// `Lake.decodeVersionTags` as a closure.
+    pap fn decode_version_tags_pap() -> lean_obj::closure::Closure = "l_Lake_decodeVersionTags" / 2;
+    /// `Lake.decodeRoots n` as a closure.
+    pap fn decode_roots_pap(n: Obj) -> lean_obj::closure::Closure = "l_Lake_decodeRoots" / 5;
+    /// `instDecodeTomlOption`'s decoder, `(some <$> decodeToml ·)`, over the element's instance.
+    pap fn decode_toml_option_lam(inst: Obj) -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlOption___redArg___lam__0" / 3;
+    /// `instDecodeTomlTarget`'s decoder, `(Target.mk <$> PartialBuildKey.decodeToml ·)`.
+    pap fn decode_toml_target_lam() -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlTarget___redArg___lam__0" / 2;
+    /// `instDecodeTomlPatternOfIsPattern`'s decoder, `Pattern.decodeToml`, over its instances.
+    pap fn decode_toml_pattern_lam(is_pattern: Obj, decode: Obj) -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlPatternOfIsPattern___redArg___lam__0" / 4;
+    /// `Lake.Pattern.decodeToml (presets := presets) v`, as `decodeVersionTags` inlines it (the
+    /// compiler's specialization at `PathPatDescr.decodeToml`'s).
+    fn pattern_decode_toml_spec(v: Obj, presets: Obj, es: Obj) -> Obj = "l_Lake_Pattern_decodeToml___at___00Lake_Toml_decodeKeyval___at___00Lake_PathPatDescr_decodeToml_spec__0_spec__0";
+}
+
+/// `Lake.decodeFieldCore name decode t val cfg` (`DecodeM σ`): `decode val`, then on success the
+/// configuration with the field set to its value (`field.set`), on failure the configuration
+/// unchanged (the errors kept).
+pub fn decode_field_core(
+    _name: &Name,
+    decode: Obj,
+    field: Obj,
+    _t: &Obj,
+    val: Obj,
+    cfg: Obj,
+    es: Es,
+) -> Res<Obj> {
+    let r = lean_obj::closure::Closure::from_obj(decode).apply2(val, es.into_obj());
+    res(match bind(r) {
+        Ok((a, es)) => {
+            let set = lean_obj::closure::Closure::from_obj(field_of(&field, 1));
+            ok(set.apply2(a, cfg), es)
+        }
+        Err(e) => ok(cfg, errors_of(&e)),
+    })
+}
+
+/// Field `i` of a constructor object, retained.
+fn field_of(o: &Obj, i: usize) -> Obj {
+    field(o, i).clone()
+}
+
+/// `Lake.decodeTableValue decode v` (`EDecodeM α`): `ensureDecode <| decode (← v.decodeTable)`.
+pub fn decode_table_value(decode: Obj, v: Obj, es: Es) -> Res<Obj> {
+    res(match bind(decode_table(v, es.into_obj())) {
+        Ok((t, es)) => {
+            let r = lean_obj::closure::Closure::from_obj(decode).apply2(t, es);
+            let (a, es) = bind(r).expect("a `DecodeM` computation never fails");
+            ensure(a, es)
+        }
+        Err(e) => e,
+    })
+}
+
+/// `Lake.instDecodeTomlOption` (`⟨(some <$> decodeToml ·)⟩`): the decoder closed over the
+/// element's.
+pub fn inst_decode_toml_option(inst: Obj) -> Obj {
+    decode_toml_option_lam(inst).into_obj()
+}
+
+/// `Lake.instDecodeTomlTarget` (`⟨(Target.mk <$> PartialBuildKey.decodeToml ·)⟩`).
+pub fn inst_decode_toml_target() -> Obj {
+    decode_toml_target_lam().into_obj()
+}
+
+/// `Lake.instDecodeTomlPatternOfIsPattern` (`⟨Pattern.decodeToml⟩`): the decoder closed over the
+/// `IsPattern` and element instances.
+pub fn inst_decode_toml_pattern_of_is_pattern(is_pattern: Obj, decode: Obj) -> Obj {
+    decode_toml_pattern_lam(is_pattern, decode).into_obj()
+}
+
+/// `Lake.decodeVersionTags v`: `Pattern.decodeToml (presets := versionTagPresets) v`.
+pub fn decode_version_tags(v: Obj, es: Es) -> Res<Obj> {
+    res(pattern_decode_toml_spec(
+        v,
+        crate::config::pattern::version_tag_presets(),
+        es.into_obj(),
+    ))
+}
+
+/// `Lake.instDecodeFieldPackageConfigMkStr1 p n`, the `versionTags` field's decoder:
+/// `decodeFieldCore `versionTags decodeVersionTags`, built once.
+pub fn inst_decode_field_package_config_version_tags(_p: &Name, _n: &Name) -> Obj {
+    static DECODE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+        decode_field_core_pap(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            name_lit("versionTags"),
+            decode_version_tags_pap().into_obj(),
+            crate::config::package_config::version_tags_proj_red_arg(),
+        )
+        .into_obj()
+    });
+    DECODE.get().clone()
+}
+
+/// `Lake.instDecodeFieldLeanLibConfigMkStr1 n`, the `defaultFacets` field's decoder:
+/// `decodeFieldCore `defaultFacets (decodeFacets LeanLib.facetKind)`, built once.
+pub fn inst_decode_field_lean_lib_config_default_facets(_n: &Name) -> Obj {
+    static DECODE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+        decode_field_core_pap(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            name_lit("defaultFacets"),
+            decode_facets_pap(name_lit("lean_lib")).into_obj(),
+            crate::config::lean_lib_config::default_facets_proj(),
+        )
+        .into_obj()
+    });
+    DECODE.get().clone()
+}
+
+/// `Lake.instDecodeFieldLeanLibConfigMkStr1_1 n`, the `roots` field's decoder: `⟨decodeRoots⟩`.
+pub fn inst_decode_field_lean_lib_config_roots(n: Name) -> Obj {
+    decode_roots_pap(n.into_obj()).into_obj()
+}

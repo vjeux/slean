@@ -224,3 +224,57 @@ pub mod lean_lib_config_lams {
         LArray::from_vec(vec![crate::build::facet_names::lean_lib_lean_arts_facet()]).into_obj()
     }
 }
+
+/// Each field's `instConfigField` (and `toLeanConfig.instConfigParent`), of the library's name:
+/// the projection's `ConfigProj`, the closed term the compiled instance returns (`roots`'s
+/// default closes over the name, so its instance builds it).
+macro_rules! lib_inst_config_field {
+    ($($(#[$doc:meta])* $f:ident = $proj:ident;)*) => {
+        $(
+            $(#[$doc])*
+            pub fn $f(_name: &Name) -> Obj {
+                $proj()
+            }
+        )*
+    };
+}
+
+lib_inst_config_field! {
+    /// `Lake.LeanLibConfig.allowImportAll.instConfigField`.
+    allow_import_all_inst_config_field = allow_import_all_proj;
+    /// `Lake.LeanLibConfig.defaultFacets.instConfigField`.
+    default_facets_inst_config_field = default_facets_proj;
+    /// `Lake.LeanLibConfig.extraDepTargets.instConfigField`.
+    extra_dep_targets_inst_config_field = extra_dep_targets_proj;
+    /// `Lake.LeanLibConfig.globs.instConfigField`.
+    globs_inst_config_field = globs_proj;
+    /// `Lake.LeanLibConfig.libName.instConfigField`.
+    lib_name_inst_config_field = lib_name_proj;
+    /// `Lake.LeanLibConfig.libPrefixOnWindows.instConfigField`.
+    lib_prefix_on_windows_inst_config_field = lib_prefix_on_windows_proj;
+    /// `Lake.LeanLibConfig.needs.instConfigField`.
+    needs_inst_config_field = needs_proj;
+    /// `Lake.LeanLibConfig.precompileLibrary.instConfigField`.
+    precompile_library_inst_config_field = precompile_library_proj;
+    /// `Lake.LeanLibConfig.precompileModules.instConfigField`.
+    precompile_modules_inst_config_field = precompile_modules_proj;
+    /// `Lake.LeanLibConfig.srcDir.instConfigField`.
+    src_dir_inst_config_field = src_dir_proj;
+    /// `Lake.LeanLibConfig.toLeanConfig.instConfigParent`.
+    to_lean_config_inst_config_parent = to_lean_config_proj;
+}
+
+/// `Lake.LeanLibConfig.roots.instConfigField name`: [`roots_proj`].
+pub fn roots_inst_config_field(name: Name) -> Obj {
+    roots_proj(name)
+}
+
+/// `Lake.LeanLibConfig.instEmptyCollection name` (`{}`): every field's default, the library's
+/// `roots` `#[name]` and `globs` `#[.one name]`. The compiled code builds
+/// `instInhabitedLeanLibConfig.default name`'s value: the parent `LeanConfig`'s `{}` is
+/// `LeanConfig`'s `Inhabited` default, and the other fields' values are equal.
+pub fn inst_empty_collection(name: Name) -> lean_types::init::core::EmptyCollection<Obj> {
+    lean_types::init::core::EmptyCollection::from_obj(
+        crate::derived::lake_inst_inhabited_lean_lib_config_default(name),
+    )
+}
