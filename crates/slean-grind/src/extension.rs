@@ -179,7 +179,7 @@ pub fn mk_extension(name: Name) -> Result<Obj, lean_types::init::system::io_erro
     use lean_types::lean::scoped_env_extension::{
         SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
     };
-    let descr = SimpleScopedEnvExtensionDescr::<Entry, ExtensionState>::mk(
+    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Entry, ExtensionState>(
         name,
         add_entry_closure().into_obj(),
         empty_extension_state(),

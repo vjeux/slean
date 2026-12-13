@@ -637,7 +637,7 @@ pub mod lazy_lams {
     /// | .ok fmt => return .ofFormatWithInfos fmt | .error ex => return m!"[Error pretty printing:
     /// {ex}]"`.
     pub fn of_format_with_infos_m_lam_0(fmt: Obj, ctx: Obj) -> Obj {
-        match lean_calls::lean::meta::basic::run_meta_m::<FormatWithInfos>(
+        match slean_core::rt::compat::pp_context_run_meta_m::<FormatWithInfos>(
             PPContext::from_obj(ctx),
             fmt,
         ) {
@@ -670,7 +670,7 @@ pub mod lazy_lams {
     /// m!"[Error pretty printing signature: {ex}]{Format.line}{c}"`.
     pub fn signature_lam_0(c: Obj, ctx: Obj) -> Obj {
         let x = pp_signature_pap(c.clone());
-        match lean_calls::lean::meta::basic::run_meta_m::<FormatWithInfos>(
+        match slean_core::rt::compat::pp_context_run_meta_m::<FormatWithInfos>(
             PPContext::from_obj(ctx),
             x.into_obj(),
         ) {

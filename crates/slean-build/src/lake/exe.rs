@@ -23,13 +23,24 @@ pub const LEANC_INTERNAL_FLAGS: &str = "--sysroot ROOT -nostdinc -isystem ROOT/i
 
 /// `getLinkerFlags' (linkStatic := true)`.
 #[cfg(not(target_os = "macos"))]
-pub const LEANC_STATIC_LINKER_FLAGS: &str = "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
+pub const LEANC_STATIC_LINKER_FLAGS: &str = slean_version::if_else_ge_4_36!({
+    "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
      -Wl,--start-group -lInit -lleanrt -Wl,--end-group -lcadical -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
      -lLake -lLeanExport -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
-     -Wl,--gc-sections -lm -ldl -pthread";
+     -Wl,--gc-sections -lm -ldl -pthread"
+} else {
+    "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
+     -Wl,--start-group -lInit -lleanrt -Wl,--end-group -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
+     -lLake -lLeanExport -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
+     -Wl,--gc-sections -lm -ldl -pthread"
+});
 /// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
 #[cfg(target_os = "macos")]
-pub const LEANC_STATIC_LINKER_FLAGS: &str = "-lleancpp -lInit -lStd -lLean -lleanrt -lcadical -lc++ -lLake -lLeanExport -lgmp -luv -lssl -lcrypto -Wl,-dead_strip";
+pub const LEANC_STATIC_LINKER_FLAGS: &str = slean_version::if_else_ge_4_36!({
+    "-lleancpp -lInit -lStd -lLean -lleanrt -lcadical -lc++ -lLake -lLeanExport -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
+} else {
+    "-lleancpp -lInit -lStd -lLean -lleanrt -lc++ -lLake -lLeanExport -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
+});
 
 /// `getInternalLinkerFlags`: the flags for the linker bundled with the toolchain.
 #[cfg(not(target_os = "macos"))]

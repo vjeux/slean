@@ -7,8 +7,10 @@
 #![forbid(unsafe_code)]
 
 pub mod bitblast;
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
+slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-sat-lean.rs";);
 pub mod lrat;
 
 /// The C entries of the replacements: a reference from code the binary runs keeps them linked.

@@ -486,7 +486,7 @@ pub fn register_reserved_name_predicate(
 /// `addAlias env a e`: `aliasExtension.addEntry env (a, e)` (its async mode, no declaration, no
 /// write log).
 pub fn add_alias(env: LeanEnvironment, a: Name, e: Name) -> LeanEnvironment {
-    use lean_types::lean::environment::{WriteLog, WriteLogApi};
+    let _ = ();
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ALIAS_EXTENSION.get());
     let mode = ext.to_env_extension().async_mode().clone();
     crate::environment::add_entry(
@@ -495,7 +495,7 @@ pub fn add_alias(env: LeanEnvironment, a: Name, e: Name) -> LeanEnvironment {
         lean_types::Prod::new(a, e).into_obj(),
         &mode,
         Name::anonymous(),
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }
 
@@ -2859,7 +2859,7 @@ pub fn init_fn_alias_extension() -> Result<Obj, lean_types::init::system::io_err
     use lean_types::{OptionApi as _, init::prelude::InhabitedApi as _};
     let name = lean_obj::Shared::new(slean_core::rt::names::name(&["Lean", "aliasExtension"]))
         .into_inner();
-    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         name,
         alias_add_entry_pap().into_obj(),
         alias_add_imported_pap().into_obj(),

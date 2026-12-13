@@ -1368,11 +1368,15 @@ fn core_ctx_with_options(
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use slean_core::rt::core_m::CoreOps;
     let ctx = core.ctx();
-    let options = if ctx.is_recording_deps() {
-        slean_env::globals::core_report_violation(ctx.to_cold().options().clone())
+    let options = slean_version::if_else_ge_4_36!({
+        if ctx.is_recording_deps() {
+            slean_env::globals::core_report_violation(ctx.to_cold().options().clone())
+        } else {
+            opts
+        }
     } else {
         opts
-    };
+    });
     let flags = slean_core::rt::imports::option_flags_of_options(&options);
     let diag = flags & slean_core::rt::core_m::OPTION_FLAG_DIAG != 0;
     if slean_core::rt::imports::kernel_is_diagnostics_enabled(&core.env()) != diag {
@@ -1386,9 +1390,10 @@ fn core_ctx_with_options(
         .clone()
         .with_options(options)
         .with_max_rec_depth(Nat::small(max_rec_depth));
-    slean_core::rt::core_m::copy_of(ctx)
-        .with_to_cold(cold)
-        .with_option_flags(flags)
+    lean_types::compat::core_ctx_with_option_flags(
+        slean_core::rt::core_m::copy_of(ctx).with_to_cold(cold),
+        flags,
+    )
 }
 
 /// `delabCore e optionsPerPos delab`: runs `delab` on `e` (after the `pp.proofs`,

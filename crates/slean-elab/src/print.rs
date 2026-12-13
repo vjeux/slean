@@ -853,10 +853,7 @@ pub fn mk_rule_msg(
                 of_expr(&lhs),
                 indent_d(MessageData::compose(s("==> "), of_expr(&rhs))),
             );
-            let recording = {
-                use lean_types::lean::core_m::ContextApi as _;
-                meta.inner().ctx().is_recording_deps()
-            };
+            let recording = lean_types::compat::core_ctx_is_recording_deps(meta.inner().ctx());
             let pp_proofs = name(&["pp", "proofs"]);
             slean_meta::synth_instance::with_options_unrestricted_meta(
                 meta,

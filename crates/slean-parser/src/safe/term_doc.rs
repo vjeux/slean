@@ -113,27 +113,25 @@ pub fn add_recommended_spelling(
     use lean_calls::lean::parser::term::doc::{
         RECOMMENDED_SPELLING_BY_NAME_EXT, RECOMMENDED_SPELLING_EXT,
     };
-    use lean_types::lean::environment::{
-        EnvExtensionApi as _, PersistentEnvExtensionApi as _, WriteLog,
-    };
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     let ext = RECOMMENDED_SPELLING_EXT.get().clone();
     let mode = ext.to_env_extension().async_mode().clone();
-    let env = lean_calls::lean::environment::add_entry(
+    let env = slean_core::rt::compat::persistent_ext_add_entry(
         ext,
         env,
         rec.clone(),
         &mode,
         Name::anonymous(),
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     );
     let ext = RECOMMENDED_SPELLING_BY_NAME_EXT.get().clone();
     let mode = ext.to_env_extension().async_mode().clone();
-    lean_calls::lean::environment::add_entry(
+    slean_core::rt::compat::persistent_ext_add_entry(
         ext,
         env,
         lean_types::Prod::new(rec, names),
         &mode,
         Name::anonymous(),
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }

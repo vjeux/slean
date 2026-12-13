@@ -1416,7 +1416,7 @@ pub fn ext_attr_erase(
     );
     let env = slean_core::rt::core_m::CoreOps::env(c);
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
-    let s = lean_calls::lean::scoped_env_extension::get_state(
+    let s = slean_core::rt::compat::scoped_ext_get_state(
         lean_calls::lean::meta::tactic::ext::INST_INHABITED_EXT_THEOREMS.get(),
         &ext,
         env,

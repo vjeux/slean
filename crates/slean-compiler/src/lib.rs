@@ -7,8 +7,10 @@
 #![forbid(unsafe_code)]
 
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/derived/mod.rs"]
 pub mod derived;
+slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-compiler.rs";);
 
 pub mod lcnf {
     pub mod alpha_eqv;
@@ -101,11 +103,14 @@ pub mod to_ir;
 pub mod to_ir_type;
 
 pub mod aux_decl_cache_startup;
+pub mod compat_entries;
 pub mod config_options_startup;
 pub mod constant_fold_startup;
 pub mod elim_dead_branches_startup;
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
+slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-compiler.rs";);
 pub mod lcnf_trace_startup;
 pub mod main_startup;
 pub mod mono_types_startup;
@@ -145,5 +150,7 @@ pub(crate) fn panic_at<T: lean_obj::Value>(
     )
 }
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/constants.rs"]
 pub mod gen_constants;
+slean_version::abi_non_default_leaf_mod!(pub mod gen_constants = "constants/slean-compiler.rs";);

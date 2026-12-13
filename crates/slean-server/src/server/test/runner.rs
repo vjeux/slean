@@ -467,7 +467,7 @@ pub fn get_widgets_response_debug_json(
 /// relative to its deepest `/src/{Init,Lean,Std}/` or `/tests/misc_dir/` component.
 pub fn patch_uri(s: LString) -> Result<LString, IoError> {
     let patterns = ["/src/Init/", "/src/Lean/", "/src/Std/", "/tests/misc_dir/"];
-    let Some(path) = lean_calls::init::system::uri::file_uri_to_path_q(s.clone())
+    let Some(path) = slean_core::rt::compat::file_uri_to_path_q(&s)
         .get()
         .cloned()
     else {

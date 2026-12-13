@@ -292,7 +292,7 @@ pub fn eval_check(
                 m!("`", of_name(&tactic_name), "` failed"),
             );
         }
-        lean_calls::lean::meta::tactic::grind::types::process_to_do(g)?;
+        slean_grind::core::process_to_do(g)?;
         if !slean_grind::handles::config(g).verbose() {
             return Ok(());
         }

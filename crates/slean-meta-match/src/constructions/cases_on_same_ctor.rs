@@ -81,9 +81,7 @@ pub fn set_tag(
     decl: &Name,
 ) -> R<()> {
     use lean_types::lean::attributes::{AttributeImplApi, AttributeImplCoreApi, TagAttributeApi};
-    use lean_types::lean::environment::{
-        EnvExtensionApi, PersistentEnvExtensionApi, WriteLog, WriteLogApi,
-    };
+    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     let env = m.env().clone();
     let attr_name = attr.attr().to_attribute_impl_core().name().clone();
     if slean_env::environment::get_module_idx_for_q(&env, decl)
@@ -128,7 +126,14 @@ pub fn set_tag(
     }
     let d = decl.clone();
     modify_env(m, |env| {
-        lean_calls::lean::environment::add_entry(ext, env, d.clone(), &mode, d, WriteLog::missing())
+        slean_core::rt::compat::persistent_ext_add_entry(
+            ext,
+            env,
+            d.clone(),
+            &mode,
+            d,
+            lean_types::compat::write_log_missing(),
+        )
     });
     Ok(())
 }

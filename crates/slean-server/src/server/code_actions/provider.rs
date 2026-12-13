@@ -371,7 +371,7 @@ fn persistent_ext_state<A: Value, B: Value, S: Value>(
     let env = crate::server::snapshots::snapshot_env(snap);
     let mode = ext.to_env_extension().async_mode().clone();
     let inh = lean_types::init::prelude::Inhabited::mk(default);
-    lean_calls::lean::environment::get_state(inh, ext, env, &mode, Name::anonymous(), false)
+    slean_core::rt::compat::persistent_ext_get_state(inh, ext, env, &mode, Name::anonymous(), false)
 }
 
 /// `cmdCodeActionProvider params snap`.

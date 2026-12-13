@@ -113,7 +113,7 @@ pub fn init_fn_vcgen_spec_ext() -> Result<Obj, IoError> {
 /// `logWrites := false`.
 pub fn init_fn_spec_invariant_attr() -> Result<Obj, IoError> {
     use lean_types::lean::environment::AsyncModeApi as _;
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_core::rt::compat::register_tag_attribute(
         shared_name(&["spec_invariant_type"]),
         shared_string("marks a type as an invariant type for the `mvcgen` tactic"),
         Shared::new(imports::spec_invariant_validate().into_obj()).into_inner(),

@@ -11,12 +11,13 @@ use lean_calls::lean::environment as env;
 use lean_containers::{PersistentArrayExt, SMapExt, TreeSetExt, name::quick_cmp};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::compat::{CompatWriteLog, write_log_decl, write_log_missing, write_log_unlogged};
 use lean_types::containers::ListView;
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::attributes::AttributeKind;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::s_map::SMap;
-use lean_types::lean::environment::{AsyncMode, LeanEnvironment, OLeanEntries, WriteLog};
+use lean_types::lean::environment::{AsyncMode, LeanEnvironment, OLeanEntries};
 use lean_types::lean::scoped_env_extension::{
     Entry, EntryView, ScopedEntries, ScopedEnvExtension, ScopedEnvExtensionDescr, State, StateStack,
 };
@@ -42,22 +43,34 @@ fn take_field<T: Value, F: Value>(x: T, i: usize) -> (T, F) {
 
 /// `Descr.tracksScopes`: scope changes are recorded like content changes.
 pub fn tracks_scopes(descr: &Descr) -> bool {
-    descr.track_gen() || descr.log_writes()
+    let _ = descr;
+    slean_version::if_else_ge_4_36!({
+        descr.track_gen() || descr.log_writes()
+    } else {
+        false
+    })
 }
 
 fn note(descr: &Descr, s: State<Obj>, b: &Obj) -> State<Obj> {
-    if !tracks_scopes(descr) {
-        return s;
-    }
-    let s = s.with_scope_changed(true);
-    match descr.entry_decl_q().get() {
-        Some(decl) => {
-            let (s, decls): (State<Obj>, LArray<Name>) = take_field(s, 2);
-            let decls = decls.push(Name::from_obj(closure(decl).apply1(b.clone())));
-            s.with_scope_changed_decls(decls)
+    let _ = (descr, b);
+    slean_version::if_else_ge_4_36!({
+        {
+            if !tracks_scopes(descr) {
+                return s;
+            }
+            let s = s.with_scope_changed(true);
+            match descr.entry_decl_q().get() {
+                Some(decl) => {
+                    let (s, decls): (State<Obj>, LArray<Name>) = take_field(s, 2);
+                    let decls = decls.push(Name::from_obj(closure(decl).apply1(b.clone())));
+                    s.with_scope_changed_decls(decls)
+                }
+                None => s,
+            }
         }
-        None => s,
-    }
+    } else {
+        s
+    })
 }
 
 /// `Descr.noteScopeChange descr s b`: marks `s` changed and records `b`'s declaration.
@@ -184,7 +197,7 @@ fn modify_scopes(
     f: impl Fn(Stack) -> Stack + 'static,
 ) -> LeanEnvironment {
     let record = changed && tracks_scopes(ext.descr());
-    if record && ext.descr().log_writes() {
+    if record && slean_version::if_else_ge_4_36!({ ext.descr().log_writes() } else { false }) {
         for d in changed_decls {
             env = crate::environment::log_decl_change(env, d.clone());
         }
@@ -209,20 +222,30 @@ fn modify_scopes(
         &AsyncMode::local(),
         Name::anonymous(),
         record,
-        WriteLog::unlogged(),
+        lean_types::compat::write_log_unlogged(),
     )
 }
 
 /// `ext.ext.getState (asyncMode := .local) env`.
 fn local_state(ext: &Ext, env: &LeanEnvironment) -> Stack {
-    env::get_state(
-        Inhabited::mk(default_stack()),
-        ext.ext(),
-        env.clone(),
-        &AsyncMode::local(),
-        Name::anonymous(),
-        false,
-    )
+    slean_version::if_else_ge_4_36!({
+        env::get_state(
+            Inhabited::mk(default_stack()),
+            ext.ext(),
+            env.clone(),
+            &AsyncMode::local(),
+            Name::anonymous(),
+            false,
+        )
+    } else {
+        env::get_state( // lean-calls: spec 036 FR4 (v4.35 5-arg arity)
+            Inhabited::mk(default_stack()),
+            ext.ext(),
+            env.clone(),
+            &AsyncMode::local(),
+            Name::anonymous(),
+        )
+    })
 }
 
 /// The derived `Inhabited (StateStack α β σ)` value.
@@ -243,11 +266,13 @@ pub fn push_scope(ext: Ext, env: LeanEnvironment) -> LeanEnvironment {
             let stack = match stack.view() {
                 ListView::Nil => stack,
                 ListView::Cons { head, .. } => {
-                    let top = head
-                        .clone()
-                        .with_delimits_local(true)
-                        .with_scope_changed(false)
-                        .with_scope_changed_decls(LArray::new());
+                    let top = head.clone().with_delimits_local(true);
+                    let top = slean_version::if_else_ge_4_36!({
+                        top.with_scope_changed(false)
+                            .with_scope_changed_decls(LArray::new())
+                    } else {
+                        top
+                    });
                     List::cons(top, stack)
                 }
             };
@@ -265,13 +290,17 @@ pub fn pop_scope(ext: Ext, env: LeanEnvironment) -> LeanEnvironment {
     let ListView::Cons { .. } = tail.view() else {
         return env;
     };
-    let (changed, decls) = (
-        top.scope_changed(),
-        top.scope_changed_decls()
-            .iter()
-            .cloned()
-            .collect::<Vec<_>>(),
-    );
+    let (changed, decls): (bool, Vec<Name>) = slean_version::if_else_ge_4_36!({
+        (
+            top.scope_changed(),
+            top.scope_changed_decls()
+                .iter()
+                .cloned()
+                .collect::<Vec<_>>(),
+        )
+    } else {
+        (false, Vec::new())
+    });
     let rest = tail.clone();
     drop(s);
     modify_scopes(
@@ -304,20 +333,30 @@ pub fn set_delimits_local(ext: Ext, env: LeanEnvironment, depth: Nat) -> LeanEnv
 }
 
 /// `ScopedEnvExtension.writeLog ext b`.
-fn write_log(ext: &Ext, b: &Obj) -> WriteLog {
-    WriteLog::decl(match ext.descr().entry_decl_q().get() {
-        Some(decl) => Name::from_obj(closure(decl).apply1(b.clone())),
-        None => Name::anonymous(),
+fn write_log(ext: &Ext, b: &Obj) -> CompatWriteLog {
+    let _ = (ext, b);
+    slean_version::if_else_ge_4_36!({
+        write_log_decl(match ext.descr().entry_decl_q().get() {
+            Some(decl) => Name::from_obj(closure(decl).apply1(b.clone())),
+            None => Name::anonymous(),
+        })
+    } else {
+        write_log_missing()
     })
 }
 
 /// The extension's own async mode (`ext.toEnvExtension.asyncMode`, `addEntry`'s default).
 fn add_entry_core(ext: Ext, env: LeanEnvironment, entry: Entry<Obj>, b: &Obj) -> LeanEnvironment {
     let log = write_log(&ext, b);
+    let _ = &log;
     let pext = ext.ext().clone();
     drop(ext);
     let mode = pext.to_env_extension().async_mode().clone();
-    env::add_entry(pext, env, entry, &mode, Name::anonymous(), log)
+    slean_version::if_else_ge_4_36!({
+        env::add_entry(pext, env, entry, &mode, Name::anonymous(), log)
+    } else {
+        env::add_entry(pext, env, entry, &mode, Name::anonymous()) // lean-calls: spec 036 FR4 (v4.35 5-arg arity)
+    })
 }
 
 /// `ScopedEnvExtension.addEntry ext env b`: a global entry.
@@ -363,6 +402,7 @@ pub fn add_local_entry(ext: Ext, env: LeanEnvironment, b: Obj) -> LeanEnvironmen
         s.with_state_stack(stack_modify(&descr, stack, &b))
             .into_obj()
     });
+    let _ = &log;
     // `PersistentEnvExtension.modifyState`'s defaults: `bumpGen := true`.
     crate::environment::persistent_modify_state(
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(pext)),
@@ -471,13 +511,17 @@ pub fn activate_scoped(ext: Ext, env: LeanEnvironment, ns: Name) -> LeanEnvironm
         ),
         None => top.with_active_scopes(active),
     };
-    let decls: Vec<Name> = match (&bs, descr.entry_decl_q().get()) {
-        (Some(bs), Some(decl)) => bs.foldl(Vec::new(), |mut ds, b| {
-            ds.push(Name::from_obj(closure(decl).apply1(b.clone())));
-            ds
-        }),
-        _ => Vec::new(),
-    };
+    let decls: Vec<Name> = slean_version::if_else_ge_4_36!({
+        match (&bs, descr.entry_decl_q().get()) {
+            (Some(bs), Some(decl)) => bs.foldl(Vec::new(), |mut ds, b| {
+                ds.push(Name::from_obj(closure(decl).apply1(b.clone())));
+                ds
+            }),
+            _ => Vec::new(),
+        }
+    } else {
+        Vec::new()
+    });
     let op = scope_op("activateScoped", ns_key);
     modify_scopes(ext, env, bs.is_some(), &decls, op, move |s| {
         s.with_state_stack(List::cons(top.clone(), stack.clone()))
@@ -505,16 +549,22 @@ pub fn modify_state(ext: Ext, env: LeanEnvironment, f: Obj) -> LeanEnvironment {
             ListView::Cons { head, tail } => {
                 let (top, rest) = (head.clone(), tail.clone());
                 drop(stack);
-                let changed = top.scope_changed() || tracks;
+                let _ = tracks;
                 let (top, state): (State<Obj>, Obj) = take_field(top, 0);
                 let state = if lazy {
                     crate::lazy_import::force_scoped(state)
                 } else {
                     state
                 };
-                let top = top
-                    .with_state(closure(f).apply1(state))
-                    .with_scope_changed(changed);
+                let top = top.with_state(closure(f).apply1(state));
+                let top = slean_version::if_else_ge_4_36!({
+                    {
+                        let changed = tracks || top.scope_changed();
+                        top.with_scope_changed(changed)
+                    }
+                } else {
+                    top
+                });
                 List::cons(top, rest)
             }
             ListView::Nil => stack,
@@ -530,7 +580,7 @@ pub fn modify_state(ext: Ext, env: LeanEnvironment, f: Obj) -> LeanEnvironment {
         &mode,
         Name::anonymous(),
         true,
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }
 
@@ -613,13 +663,21 @@ pub fn add_imported_fn(
                 );
             }
         }
-        let state = State::<Obj>::mk(
-            lazy,
-            lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
-            true,
-            false,
-            LArray::new(),
-        );
+        let state = slean_version::if_else_ge_4_36!({
+            State::<Obj>::mk(
+                lazy,
+                lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+                true,
+                false,
+                LArray::new(),
+            )
+        } else {
+            State::<Obj>::mk(
+                lazy,
+                lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+                true,
+            )
+        });
         return Ok(StateStack::mk(
             List::cons(state, List::nil()),
             scoped,
@@ -667,7 +725,7 @@ fn add_imported_eager(
         }
     }
     let s = closure(descr.finalize_import()).apply1(s);
-    let state = State::<Obj>::mk(
+    let state = lean_types::compat::scoped_state_mk(
         s,
         lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
         true,
@@ -695,7 +753,7 @@ pub fn mk_initial(descr: Descr) -> Result<Stack, ScopedIoError> {
         Closure::cast_ref(descr.mk_initial()).apply1(Obj::boxed(0)),
     )
     .map_err(ScopedIoError::from_obj)?;
-    let scope = State::<Obj>::mk(
+    let scope = lean_types::compat::scoped_state_mk(
         st,
         lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
         true,
@@ -753,19 +811,25 @@ lean_obj::import! {
 pub fn register_scoped_env_extension_unsafe(descr: Descr) -> Result<Ext, ScopedIoError> {
     use lean_types::lean::environment::{
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
-        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi,
     };
-    if descr.log_writes() && descr.entry_decl_q().get().is_none() {
-        use lean_types::init::system::io_error::ErrorApi as _;
-        let n = lean_calls::init::data::to_string::name::to_string(descr.name().clone(), true);
-        return Err(ScopedIoError::user_error(lean_obj::LString::new(&format!(
-            "scoped environment extension `{}` with `logWrites` must set `entryDecl?`",
-            n.as_str()
-        ))));
+    slean_version::if_ge_4_36! {
+        if descr.log_writes() && descr.entry_decl_q().get().is_none() {
+            use lean_types::init::system::io_error::ErrorApi as _;
+            let n = lean_calls::init::data::to_string::name::to_string(descr.name().clone(), true);
+            return Err(ScopedIoError::user_error(lean_obj::LString::new(&format!(
+                "scoped environment extension `{}` with `logWrites` must set `entryDecl?`",
+                n.as_str()
+            ))));
+        }
     }
     let d = || descr.clone().into_obj();
     let b = || Obj::boxed(0);
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let (track_gen, log_writes) = slean_version::if_else_ge_4_36!({
+        (descr.track_gen(), descr.log_writes())
+    } else {
+        (false, false)
+    });
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         descr.name().clone(),
         scoped_mk_initial_pap(b(), b(), b(), d()).into_obj(),
         scoped_add_imported_fn_pap(b(), b(), b(), d()).into_obj(),
@@ -774,8 +838,8 @@ pub fn register_scoped_env_extension_unsafe(descr: Descr) -> Result<Ext, ScopedI
         rseu_stats_lam_pap().into_obj(),
         AsyncMode::from_obj(Obj::boxed(2)),
         LOption::none(),
-        descr.track_gen(),
-        descr.log_writes(),
+        track_gen,
+        log_writes,
     );
     let pd = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(
         core,
@@ -830,10 +894,17 @@ lean_obj::import! {
 pub fn register_simple_scoped_env_extension(
     descr: lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescr<Obj, Obj>,
 ) -> Result<Obj, ScopedIoError> {
-    use lean_types::lean::scoped_env_extension::{
-        ScopedEnvExtensionDescrApi, SimpleScopedEnvExtensionDescrApi,
-    };
-    let d = Descr::mk(
+    use lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescrApi;
+    let (track_gen, log_writes, entry_decl_q) = slean_version::if_else_ge_4_36!({
+        (
+            descr.track_gen(),
+            descr.log_writes(),
+            descr.entry_decl_q().clone(),
+        )
+    } else {
+        (false, false, LOption::none())
+    });
+    let d = lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
         descr.name().clone(),
         rsse_mk_initial_lam_pap(descr.initial().clone()).into_obj(),
         rsse_of_olean_entry_lam_pap().into_obj(),
@@ -841,9 +912,9 @@ pub fn register_simple_scoped_env_extension(
         descr.add_entry().clone(),
         descr.finalize_import().clone(),
         descr.export_entry_q().clone(),
-        descr.track_gen(),
-        descr.log_writes(),
-        descr.entry_decl_q().clone(),
+        track_gen,
+        log_writes,
+        entry_decl_q,
     );
     let ext = register_scoped_env_extension_unsafe(d)?;
     // Pure by construction (`ofOLeanEntry` returns its entry, `mkInitial` the initial state):
@@ -907,11 +978,10 @@ pub fn ied_lam_3(_env: &Obj, e: Obj) -> Obj {
 /// `ScopedEnvExtension.instInhabitedDescr` (given the entry's default, `Inhabited α`): the default
 /// name, initial state and imported entry, `addEntry := fun s _ => s`, and the fields' defaults.
 pub fn inst_inhabited_descr(d: Obj) -> Descr {
-    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionDescrApi;
     let err = lean_calls::init::system::io_error::INST_INHABITED_ERROR
         .get()
         .clone();
-    Descr::mk(
+    lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
         Name::anonymous(),
         ied_eio_default_pap(Obj::boxed(0), Obj::boxed(0), err.into_obj()).into_obj(),
         ied_lam_0_pap().into_obj(),

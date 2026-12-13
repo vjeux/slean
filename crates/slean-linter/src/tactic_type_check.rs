@@ -92,11 +92,10 @@ fn with_options_meta<T>(
     f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
     k: &dyn Fn(&mut MetaM<'_>) -> R<T>,
 ) -> R<T> {
-    use lean_types::lean::core_m::ContextApi as _;
-    if m.inner().ctx().is_recording_deps() {
+    if lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()) {
         return slean_meta::synth_instance::with_options_unrestricted_meta(
             m,
-            lean_calls::lean::core_m::report_violation,
+            slean_core::rt::compat::report_violation,
             k,
         );
     }

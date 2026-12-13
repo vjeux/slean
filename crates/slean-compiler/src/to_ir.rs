@@ -74,11 +74,23 @@ impl Builder {
 
     /// `Lean.IR.ToIR.bindJoinPoint`.
     fn bind_join_point(&mut self, fvar_id: &FVarId) -> ir::JoinPointId {
-        let jp = ir::JoinPointId::mk(Nat::from_u64(self.next_jp_id));
+        let id = slean_version::if_else_ge_4_36!({
+            {
+                let n = self.next_jp_id;
+                self.next_jp_id += 1;
+                n
+            }
+        } else {
+            {
+                let n = self.next_var_id;
+                self.next_var_id += 1;
+                n
+            }
+        });
+        let jp = ir::JoinPointId::mk(Nat::from_u64(id));
         self.join_points
             .entry(fvar_id.clone())
             .or_insert_with(|| jp.clone());
-        self.next_jp_id += 1;
         jp
     }
 
@@ -429,7 +441,7 @@ fn lower_decl(m: &mut CoreM<'_>, b: &mut Builder, d: &Decl) -> Res<Option<ir::De
                 params,
                 result_type,
                 body,
-                ir::DeclInfo::mk(LOption::none(), max_jp, max_var),
+                lean_types::compat::ir_decl_info_mk(LOption::none(), max_jp, max_var),
             )))
         }
         DeclValueView::Extern { extern_attr_data } => {

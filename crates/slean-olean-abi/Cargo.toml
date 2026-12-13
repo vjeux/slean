@@ -18,6 +18,7 @@ slean-olean = { path = "../slean-olean" }
 lean-obj = { path = "../lean-obj" }
 # API only: allocation goes through whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
+slean-version = { path = "../slean-version" }
 libc = "0.2"
 rustc-hash = "2"
 # spec 017 FR22: the validation record's seals (HMAC-SHA256).

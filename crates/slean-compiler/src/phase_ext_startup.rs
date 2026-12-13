@@ -318,7 +318,7 @@ fn mk_ext(phase: Phase, name: Name, decl: bool) -> Result<Obj, IoError> {
     });
     let stats = stats_fn_pap(Obj::boxed(purity), Obj::boxed(0));
     let replay = replay_fn_pap(Obj::boxed(0), Obj::boxed(code as usize));
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         name,
         mk_initial.into_obj(),
         add_imported.into_obj(),

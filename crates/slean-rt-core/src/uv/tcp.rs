@@ -865,6 +865,10 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_nodelay(socket: b_lean_obj_arg) -> l
     }
 }
 
+/// `lean_uv_tcp_keepalive` `enable` parameter type: `int32_t` in <= v4.35, `uint8_t` in >= v4.36
+/// (spec 036 FR3).
+type KeepAliveEnable = slean_version::if_else_ge_4_36!({ u8 } else { i32 });
+
 /// `Std.Internal.UV.TCP.Socket.keepAlive (socket : @& Socket) (enable : Int8) (delay : UInt32) : IO Unit`
 ///
 /// # Safety
@@ -872,13 +876,13 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_nodelay(socket: b_lean_obj_arg) -> l
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_tcp_keepalive(
     socket: b_lean_obj_arg,
-    enable: u8,
+    enable: KeepAliveEnable,
     delay: u32,
 ) -> lean_obj_res {
     unsafe {
         let r = {
             let _g = Guard::new();
-            stream::keepalive(obj_of(socket) as *mut Tcp, enable as i8 != 0, delay)
+            stream::keepalive(obj_of(socket) as *mut Tcp, enable != 0, delay)
         };
         if r < 0 {
             return io_result_mk_uv_error(r);

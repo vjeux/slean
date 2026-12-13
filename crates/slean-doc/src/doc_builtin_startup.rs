@@ -21,7 +21,7 @@ fn sh<T: lean_obj::Value>(v: T) -> T {
 pub fn init_fn_lean_output_ext() -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::environment::register_env_extension::<Obj>(
+    slean_core::rt::compat::register_env_extension::<Obj>(
         sh(lean_output_ext_mk_initial(Obj::boxed(1)).into_obj()),
         lean_types::Option::none(),
         AsyncMode::local(),
@@ -56,7 +56,7 @@ pub fn init_fn_handler_ext() -> Result<Obj, IoError> {
         SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
     };
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         sh(slean_core::rt::names::name(&[
             "Lean",
             "Doc",
@@ -195,9 +195,7 @@ pub fn deferred_doc_check_attr_add(
 ) -> Result<Obj, Exception> {
     use lean_types::ProdApi as _;
     use lean_types::init::prelude::NameApi as _;
-    use lean_types::lean::environment::{
-        EnvExtensionApi as _, PersistentEnvExtensionApi as _, WriteLogApi as _,
-    };
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use slean_core::rt::core_m::CoreOps;
     let key = attr_key(
         m,
@@ -215,13 +213,13 @@ pub fn deferred_doc_check_attr_add(
     let async_mode = ext.to_env_extension().async_mode().clone();
     let entry = lean_types::Prod::<Name, Obj>::new(key, decl).into_obj();
     m.modify_env(|env| {
-        lean_calls::lean::environment::add_entry(
+        slean_core::rt::compat::persistent_ext_add_entry(
             ext,
             env,
             entry,
             &async_mode,
             Name::anonymous(),
-            lean_types::lean::environment::WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     });
     Ok(Obj::boxed(0))

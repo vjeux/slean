@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-version = { path = "../slean-version" }
 # spec 002 FR19: the builtin registry's runner, which the generated init! steps call.
 slean-core = { path = "../slean-core" }
 lean-obj = { path = "../lean-obj" }

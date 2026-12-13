@@ -417,8 +417,8 @@ pub struct State {
 impl State {
     /// `{ env }`: the state's defaults over an environment.
     pub fn new(env: LeanEnvironment, indirect_mod_uses: Obj) -> State {
-        let mod_names = slean_env::environment::header(&env)
-            .module_names()
+        let header = slean_env::environment::header(&env);
+        let mod_names = lean_types::compat::env_header_module_names(&header)
             .iter()
             .cloned()
             .collect();
@@ -1892,11 +1892,18 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
     let new_state = rc.field(0).clone();
     let full = lean_obj::Shared::new(Obj::new_ctor(0, [imported, new_state.clone()], 0).finish());
     let f = lean_obj::closure::Closure::from_fn(1, move |_| full.get().clone());
-    let env = if unlogged {
-        slean_env::environment::panic_unlogged_write(env_ext.clone(), &env)
+    let env = slean_version::if_else_ge_4_36!({
+        if unlogged {
+            slean_env::environment::panic_unlogged_write(env_ext.clone(), &env)
+        } else {
+            env
+        }
     } else {
-        env
-    };
+        {
+            let _ = unlogged;
+            env
+        }
+    });
     // `AsyncMode.sync`
     let sync = lean_types::lean::environment::AsyncMode::from_obj(Obj::boxed(0));
     let env = slean_env::environment::modify_state_core(

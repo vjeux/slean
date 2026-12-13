@@ -1,0 +1,4 @@
+# Multi-version C-ABI trampolines for slean-data (spec 036 FR2, FR4).
+# Read ONLY by `cargo xtask abi-gen --exports --lean-version <V>` when V != 4.36.
+<=4.35 Lean.LocalContext.isEmpty = vocab::local_context::is_empty_v435
+<=4.35 Lean.LocalContext.erase = vocab::local_context::erase_v435

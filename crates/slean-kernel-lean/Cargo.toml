@@ -20,6 +20,7 @@ slean-env = { path = "../slean-env" }
 slean-kernel = { path = "../slean-kernel" }
 slean-term = { path = "../slean-term" }
 num-bigint = "0.5"
+slean-version = { path = "../slean-version" }
 
 [dev-dependencies]
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).

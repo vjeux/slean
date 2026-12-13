@@ -169,7 +169,7 @@ fn le(e: &Expr, f: &Name, n: usize) -> Option<Vec<Expr>> {
 
 /// The `SymM` layer of a `ReifyM` handle.
 fn sym<'b, 'a>(m: &'b mut ReifyM<'a>) -> &'b mut SymM<'a> {
-    m.inner_mut().inner_mut().inner_mut()
+    super::basic::reify_sym(m)
 }
 
 fn share(m: &mut ReifyM<'_>, e: Expr) -> Res<Expr> {
@@ -250,11 +250,11 @@ fn evals_at_atoms(m: &mut ReifyM<'_>, original: &Expr, proof: &Obj) -> Res<Optio
     }
     let p = run_proof(m, proof)?;
     let entry = opt(p.clone());
-    // In place: the cache (a `Std.HashMap`, field 3) taken out of the exclusive state.
+    // In place: the cache (a `Std.HashMap`, field 3 on >= v4.36, field 2 on <= v4.35) taken out of the exclusive state.
     m.state().update(|s| {
         slean_core::rt::fields::modify_field_as(
             s,
-            3,
+            slean_version::if_else_ge_4_36!({ 3 } else { 2 }),
             |s| s.evals_at_cache(),
             |c| c.insert(key, entry),
         )
@@ -904,10 +904,14 @@ pub fn register_atom(
     let sub_atoms: Vec<Expr> = if synthetic || super::basic::is_atom(m.inner_mut(), e) {
         Vec::new()
     } else {
-        match crate::bv_decide::reflect::reify::entry_check_fun_atom(m, e.clone())?.get() {
-            Some(subs) => subs.iter().cloned().collect(),
-            None => Vec::new(),
-        }
+        slean_version::if_else_ge_4_36!({
+            match crate::bv_decide::reflect::reify::entry_check_fun_atom(m, e.clone())?.get() {
+                Some(subs) => subs.iter().cloned().collect(),
+                None => Vec::new(),
+            }
+        } else {
+            Vec::new()
+        })
     };
     let ident = lookup(m.inner_mut(), e, width, synthetic)?;
     let expr = share(
@@ -2208,10 +2212,7 @@ use lean_types::lean::message::MessageData;
 /// `checkFunAtom.unwrapBoolAtom e`: the argument of a `BitVec.ofBool` wrapper, and whether there
 /// was one.
 fn unwrap_bool_atom(m: &mut ReifyM<'_>, e: &Expr) -> (Expr, bool) {
-    let e2 = slean_meta::offset::instantiate_mvars_if_mvar_app(
-        m.inner_mut().inner_mut().inner_mut().inner_mut(),
-        e,
-    );
+    let e2 = slean_meta::offset::instantiate_mvars_if_mvar_app(super::basic::reify_meta(m), e);
     let e2 = slean_data::vocab::expr2::cleanup_annotations(e2);
     if let ExprView::App { arg, .. } = e2.view() {
         // `e.appFnCleanup`: the function of the (cleaned-up) application itself.
@@ -2333,12 +2334,7 @@ fn get_function_pattern(m: &mut ReifyM<'_>, fun_atom: &Expr, mask: &[bool]) -> R
                 lean_types::lean::expr::BinderInfo::Implicit,
             )
         };
-        with_local_decls_dnd(
-            m.inner_mut().inner_mut().inner_mut().inner_mut(),
-            &decls,
-            &mut Vec::new(),
-            &mut k,
-        )?
+        with_local_decls_dnd(super::basic::reify_meta(m), &decls, &mut Vec::new(), &mut k)?
     };
     share(m, pattern)
 }
@@ -2347,6 +2343,20 @@ fn get_function_pattern(m: &mut ReifyM<'_>, fun_atom: &Expr, mask: &[bool]) -> R
 /// a function atom (its pattern and congruence mask kept for the CEGAR UF solver); its masked
 /// arguments, to reify as atoms themselves.
 pub fn check_fun_atom(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>> {
+    slean_version::if_else_ge_4_36!({
+        {
+            check_fun_atom_ge_4_36(m, e)
+        }
+    } else {
+        {
+            let _ = (m, e);
+            Ok(None)
+        }
+    })
+}
+
+slean_version::if_ge_4_36! {
+fn check_fun_atom_ge_4_36(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>> {
     use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
         ContextApi, FunAtom, FunAtomApi, FunStateApi, TheoryStateApi,
     };
@@ -2451,6 +2461,7 @@ pub fn check_fun_atom(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>> {
             .map(|(a, _)| a.clone())
             .collect(),
     ))
+}
 }
 
 /// `checkFunAtom e`.

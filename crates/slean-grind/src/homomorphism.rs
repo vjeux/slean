@@ -132,6 +132,10 @@ fn simp_meta<'b, 'a>(d: &'b mut SimpM<'a>) -> &'b mut lean_types::monad::MetaM<'
 
 /// `andMaskSimproc e` (private): `x &&& c` with `c` a mask of ones (and zeros) as `%`/`/`/`*`.
 pub fn and_mask_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    slean_version::if_lt_4_36! {
+        let _ = (d, e);
+        return Ok(rfl());
+    }
     let Some(args) = app_of(&e, HAND_HAND.get(), 6) else {
         return Ok(rfl());
     };
@@ -957,10 +961,11 @@ pub fn add_homo_attr(
     if fallback {
         homo_validate(m, &decl_name, attr_kind)?;
         let thm = slean_sym::simp::theorems::entry_mk_theorem_from_decl(m, decl_name)?;
+        let thm = slean_version::if_else_ge_4_36!({ thm.with_fallback(true) } else { thm });
         crate::handles::scoped_env_extension_add(
             m,
             lean_calls::lean::meta::tactic::grind::homo::HOMO_EXT.get(),
-            thm.with_fallback(true).into_obj(),
+            thm.into_obj(),
             attr_kind,
         )?;
         return Ok(());
@@ -1008,8 +1013,38 @@ lean_obj::import! {
     pap fn sym_eval_ground(config: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_evalGround___boxed" / 12;
     pap fn sym_theorems_rewrite(thms: Obj, d: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_Theorems_rewrite___boxed" / 13;
     pap fn sym_discharge_none() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_dischargeNone___boxed" / 11;
-    pap fn and_mask_simproc_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_andMaskSimproc___boxed" / 11;
-    pap fn mul_large_coeff_simproc_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_mulLargeCoeffSimproc___boxed" / 11;
+}
+
+fn and_mask_simproc_pap() -> lean_obj::closure::Closure {
+    slean_version::if_else_ge_4_36!({
+        {
+            lean_obj::import! {
+                pap fn p() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_andMaskSimproc___boxed" / 11;
+            }
+            p()
+        }
+    } else {
+        lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(1, |d, mut args| {
+            let e = Expr::from_obj(args.pop().expect("expr"));
+            and_mask_simproc(d, e).map(Value::into_obj).map_err(Value::into_obj)
+        })
+    })
+}
+
+fn mul_large_coeff_simproc_pap() -> lean_obj::closure::Closure {
+    slean_version::if_else_ge_4_36!({
+        {
+            lean_obj::import! {
+                pap fn p() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_mulLargeCoeffSimproc___boxed" / 11;
+            }
+            p()
+        }
+    } else {
+        lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(1, |d, mut args| {
+            let e = Expr::from_obj(args.pop().expect("expr"));
+            mul_large_coeff_simproc(d, e).map(Value::into_obj).map_err(Value::into_obj)
+        })
+    })
 }
 
 /// `mkRewriter`'s `_lam_0`: `evalGround { bitVecOfNat := false } <|> thms.rewrite <|>
@@ -1058,7 +1093,11 @@ fn mk_rewriter(g: &mut GoalM<'_>) -> Res<Obj> {
     use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi as _};
     let goal = crate::handles::get_goal(g);
     let thms = get_thms(g)?;
-    let config = EvalStepConfig::mk(Nat::from_u64(255), false);
+    let config = slean_version::if_else_ge_4_36!({
+        EvalStepConfig::mk(Nat::from_u64(255), false)
+    } else {
+        EvalStepConfig::mk(Nat::from_u64(255))
+    });
     Ok(mk_rewriter_lam_0_pap(
         goal.into_obj(),
         Obj::boxed(0),

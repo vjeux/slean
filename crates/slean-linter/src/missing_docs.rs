@@ -27,12 +27,36 @@ fn cmd_kind(k: &str) -> Name {
 /// "unexpected doc string{indentD stx}"`.
 fn get_doc_string_text(m: &mut CommandM<'_>, stx: Syntax) -> Result<LString, Exception> {
     let body = lean_calls::init::prelude::get_arg(&stx, &lean_obj::Nat::small(1));
-    if let SyntaxView::Node { kind, args, .. } = body.view()
-        && *kind == cmd_kind("commentBody")
-        && args.len() == 2
-        && let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view())
-    {
-        return Ok(val.clone());
+    slean_version::if_ge_4_36! {
+        if let SyntaxView::Node { kind, args, .. } = body.view()
+            && *kind == cmd_kind("commentBody")
+            && args.len() == 2
+            && let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view())
+        {
+            return Ok(val.clone());
+        }
+    }
+    slean_version::if_lt_4_36! {
+        match body.view() {
+            SyntaxView::Atom { val, .. } => {
+                let s = val.as_str();
+                return Ok(LString::new(s.get(..s.len().saturating_sub(2)).unwrap_or(s)));
+            }
+            SyntaxView::Node { kind, args, .. } if *kind == cmd_kind("versoCommentBody") => {
+                if let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view()) {
+                    let s = val.as_str();
+                    return Ok(LString::new(s.get(..s.len().saturating_sub(2)).unwrap_or(s)));
+                }
+            }
+            SyntaxView::Node { kind, args, .. }
+                if *kind == cmd_kind("commentBody") && args.len() == 2 =>
+            {
+                if let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view()) {
+                    return Ok(val.clone());
+                }
+            }
+            _ => {}
+        }
     }
     let msg = MessageData::compose(
         slean_data::vocab::message_format::string_to_message_data_port(LString::new(
@@ -1090,7 +1114,7 @@ pub fn add_handler(
     h: Obj,
 ) -> lean_types::lean::environment::LeanEnvironment {
     use lean_types::lean::environment::{
-        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
     };
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(MISSING_DOCS_EXT.get().clone());
     let mode = ext.to_env_extension().async_mode().clone();
@@ -1106,6 +1130,6 @@ pub fn add_handler(
         lean_obj::Value::into_obj(entry),
         &mode,
         lean_types::init::prelude::Name::anonymous(),
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }

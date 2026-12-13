@@ -526,7 +526,7 @@ pub fn register_structure(
         info.into_obj(),
         &mode,
         Name::anonymous(),
-        lean_types::lean::environment::WriteLog::decl(name),
+        lean_types::compat::write_log_decl(name),
     )
 }
 
@@ -861,7 +861,7 @@ pub mod set_parents {
         let env_ext = pext.to_env_extension().clone();
         let add_entry = pext.add_entry_fn().clone();
         let mode = env_ext.async_mode().clone();
-        let log = env_ext.log_writes();
+        let log = slean_version::if_else_ge_4_36!({ env_ext.log_writes() } else { false });
         let env = h.trace_core().with_state(|s| s.env().clone());
         let st = crate::environment::persistent_get_state(
             Inhabited::<Obj>::from_obj(INH_STATE.get().clone()),
@@ -939,7 +939,7 @@ pub mod set_parents {
             let env_ext = pext.to_env_extension().clone();
             let add_entry = pext.add_entry_fn().clone();
             let mode = env_ext.async_mode().clone();
-            let log = env_ext.log_writes();
+            let log = lean_types::compat::env_ext_log_writes(&env_ext);
             let st = crate::environment::persistent_get_state(
                 Inhabited::<Obj>::from_obj(inh),
                 pext,

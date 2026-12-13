@@ -60,14 +60,16 @@ pub fn reset_def_eq_perm_caches(m: &mut MetaM<'_>) {
 
 /// `resetSynthInstanceCache`: the environment's cached synthesis results go, then the cache's.
 pub fn reset_synth_instance_cache(m: &mut MetaM<'_>) {
-    use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::environment::LeanEnvironmentApi as _;
-    m.inner_mut().state().update(|s| {
-        let env = lean_types::lean::core_m::StateApi::env(&s)
-            .clone()
-            .with_synth_cache_raw_q(lean_types::Option::none());
-        s.with_env(env)
-    });
+    slean_version::if_ge_4_36! {
+        use lean_types::lean::core_m::StateApi as _;
+        use lean_types::lean::environment::LeanEnvironmentApi as _;
+        m.inner_mut().state().update(|s| {
+            let env = lean_types::lean::core_m::StateApi::env(&s)
+                .clone()
+                .with_synth_cache_raw_q(lean_types::Option::none());
+            s.with_env(env)
+        });
+    }
     modify_cache(m, |c| {
         c.with_synth_instance(Value::from_obj(empty_phash_map()))
     });
@@ -208,17 +210,21 @@ pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<SavedState> {
 
 /// `SynthInstanceCache.rollBack c env`: each key keeps the entries whose recorded dependencies
 /// (tracked generation, change-log position, constant generation) do not exceed `env`'s; a key
-/// left with none is erased, and an unchanged key is not rewritten.
-pub fn synth_instance_cache_roll_back(
-    c: PersistentHashMap<
+slean_version::if_ge_4_36! {
+    /// `SynthInstanceCache.rollBack c env`: entries whose recorded stamps are past `env`'s
+    /// (`baseTrackedGen > env.trackedGen`, `baseChangeLogPos > env.declChangeLog.size`, or
+    /// `baseConstGen > env.constGen`) dropped from `c`. The buckets are filtered in place: a key
+    /// left with none is erased, and an unchanged key is not rewritten.
+    pub fn synth_instance_cache_roll_back(
+        c: PersistentHashMap<
+            lean_types::lean::meta::basic::SynthInstanceCacheKey,
+            lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
+        >,
+        env: &lean_types::lean::environment::LeanEnvironment,
+    ) -> PersistentHashMap<
         lean_types::lean::meta::basic::SynthInstanceCacheKey,
         lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
-    >,
-    env: &lean_types::lean::environment::LeanEnvironment,
-) -> PersistentHashMap<
-    lean_types::lean::meta::basic::SynthInstanceCacheKey,
-    lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
-> {
+    > {
     use lean_types::lean::core_m::RecordedDepsApi as _;
     use lean_types::lean::environment::{DeclChangeLogApi as _, LeanEnvironmentApi as _};
     use lean_types::lean::meta::basic::SynthInstanceCacheEntryApi as _;
@@ -242,50 +248,69 @@ pub fn synth_instance_cache_roll_back(
         }
     })
 }
+}
 
 /// `SavedState.restore b`: the core state, then the metavariable context, zeta-delta set and
 /// postponed constraints. The cache stays, except type class resolution's: taken back from `b`
 /// when the restored environment is newer, rolled back when the environment's stamps went back.
 pub fn saved_state_restore(m: &mut MetaM<'_>, b: &SavedState) -> MetaResult<()> {
-    use lean_types::lean::core_m::SavedStateApi as CoreSavedStateApi;
-    use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::environment::{DeclChangeLogApi as _, LeanEnvironmentApi as _};
-    let env = m.env();
-    let restored =
-        lean_types::lean::core_m::StateApi::env(CoreSavedStateApi::to_state(b.core())).clone();
-    let stamps_rolled_back = slean_env::environment::tracked_gen(&env)
-        != slean_env::environment::tracked_gen(&restored)
-        || env.decl_change_log().size() != restored.decl_change_log().size()
-        || env.const_gen() != restored.const_gen();
-    slean_env::core_m_ops::saved_state_restore(m.core_mut(), b.core())?;
-    let recording = env.recording_const_gen().clone();
-    m.core_mut().state().update(|s| {
-        let e = slean_env::environment::raise_recording_const_gen(
-            lean_types::lean::core_m::StateApi::env(&s).clone(),
-            recording,
-        );
-        s.with_env(e)
-    });
-    let bm = b.meta().clone();
-    let newer = restored.const_gen() > env.const_gen();
-    m.state().update(|s: State| {
-        let cache = if newer {
-            s.cache()
-                .clone()
-                .with_synth_instance(bm.cache().synth_instance().clone())
-        } else if stamps_rolled_back {
-            let rolled =
-                synth_instance_cache_roll_back(s.cache().synth_instance().clone(), &restored);
-            s.cache().clone().with_synth_instance(rolled)
-        } else {
-            s.cache().clone()
-        };
-        s.with_mctx(bm.mctx().clone())
-            .with_zeta_delta_f_var_ids(bm.zeta_delta_f_var_ids().clone())
-            .with_postponed(bm.postponed().clone())
-            .with_cache(cache)
-    });
-    Ok(())
+    slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::core_m::SavedStateApi as CoreSavedStateApi;
+            use lean_types::lean::core_m::StateApi as _;
+            use lean_types::lean::environment::{DeclChangeLogApi as _, LeanEnvironmentApi as _};
+            let env = m.env();
+            let restored =
+                lean_types::lean::core_m::StateApi::env(CoreSavedStateApi::to_state(b.core()))
+                    .clone();
+            let stamps_rolled_back = slean_env::environment::tracked_gen(&env)
+                != slean_env::environment::tracked_gen(&restored)
+                || env.decl_change_log().size() != restored.decl_change_log().size()
+                || env.const_gen() != restored.const_gen();
+            slean_env::core_m_ops::saved_state_restore(m.core_mut(), b.core())?;
+            let recording = env.recording_const_gen().clone();
+            m.core_mut().state().update(|s| {
+                let e = slean_env::environment::raise_recording_const_gen(
+                    lean_types::lean::core_m::StateApi::env(&s).clone(),
+                    recording,
+                );
+                s.with_env(e)
+            });
+            let bm = b.meta().clone();
+            let newer = restored.const_gen() > env.const_gen();
+            m.state().update(|s: State| {
+                let cache = if newer {
+                    s.cache()
+                        .clone()
+                        .with_synth_instance(bm.cache().synth_instance().clone())
+                } else if stamps_rolled_back {
+                    let rolled = synth_instance_cache_roll_back(
+                        s.cache().synth_instance().clone(),
+                        &restored,
+                    );
+                    s.cache().clone().with_synth_instance(rolled)
+                } else {
+                    s.cache().clone()
+                };
+                s.with_mctx(bm.mctx().clone())
+                    .with_zeta_delta_f_var_ids(bm.zeta_delta_f_var_ids().clone())
+                    .with_postponed(bm.postponed().clone())
+                    .with_cache(cache)
+            });
+            Ok(())
+        }
+    } else {
+        {
+            slean_env::core_m_ops::saved_state_restore(m.core_mut(), b.core())?;
+            let bm = b.meta().clone();
+            m.state().update(|s: State| {
+                s.with_mctx(bm.mctx().clone())
+                    .with_zeta_delta_f_var_ids(bm.zeta_delta_f_var_ids().clone())
+                    .with_postponed(bm.postponed().clone())
+            });
+            Ok(())
+        }
+    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -348,7 +373,7 @@ pub fn with_restore_or_save_full(
     let (a, core) = match reusable {
         Some((val, state)) => {
             use lean_types::init::prelude::InhabitedApi as _;
-            if m.inner().ctx().is_recording_deps() {
+            if lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()) {
                 let _: Nat = lean_calls::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
                     lean_obj::LString::new(
@@ -402,17 +427,19 @@ pub mod exports {
         Ok(lean_types::Prod::new(a, s))
     }
 
-    pub fn synth_instance_cache_roll_back(
-        c: PersistentHashMap<
+    slean_version::if_ge_4_36! {
+        pub fn synth_instance_cache_roll_back(
+            c: PersistentHashMap<
+                lean_types::lean::meta::basic::SynthInstanceCacheKey,
+                lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
+            >,
+            env: lean_types::lean::environment::LeanEnvironment,
+        ) -> PersistentHashMap<
             lean_types::lean::meta::basic::SynthInstanceCacheKey,
             lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
-        >,
-        env: lean_types::lean::environment::LeanEnvironment,
-    ) -> PersistentHashMap<
-        lean_types::lean::meta::basic::SynthInstanceCacheKey,
-        lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
-    > {
-        super::synth_instance_cache_roll_back(c, &env)
+        > {
+            super::synth_instance_cache_roll_back(c, &env)
+        }
     }
 
     pub fn record_synth_pending_failure(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<()> {

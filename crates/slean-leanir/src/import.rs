@@ -274,14 +274,25 @@ pub(crate) fn core_run<R>(
             ),
         ),
     );
-    let ctx = Context::mk(
-        cold,
-        Nat::from_u64(0),
-        lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
-        slean_env::core_m::option_flags_of_options(opts),
-        false,
-        false,
-    );
+    let flags = slean_env::core_m::option_flags_of_options(opts);
+    let ctx = slean_version::if_else_ge_4_36!({
+        Context::mk(
+            cold,
+            Nat::from_u64(0),
+            lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
+            flags,
+            false,
+            false,
+        )
+    } else {
+        Context::mk(
+            cold,
+            Nat::from_u64(0),
+            lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
+            (flags & slean_core::rt::core_m::OPTION_FLAG_DIAG) != 0,
+            false,
+        )
+    });
     let state = crate::exts::core_state_of_env(env);
     let (r, s) = Layer::run(&ctx, state, Io::new(), |m| {
         use lean_obj::monad::MonadHandle as _;

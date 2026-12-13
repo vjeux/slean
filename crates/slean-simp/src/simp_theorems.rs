@@ -1553,7 +1553,7 @@ pub fn simp_extension_state(
         SimpTheorems,
     >::cast_ref(ext);
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
-    lc::scoped_env_extension::get_state(
+    slean_core::rt::compat::scoped_ext_get_state(
         lc::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS.get(),
         ext,
         env,
@@ -1684,7 +1684,7 @@ pub mod exports {
             lc::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
                 .get()
                 .clone();
-        let descr = SimpleScopedEnvExtensionDescr::<lean_obj::Obj, SimpTheorems>::mk(
+        let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<lean_obj::Obj, SimpTheorems>(
             name,
             add_simp_entry_pap().into_obj(),
             initial,

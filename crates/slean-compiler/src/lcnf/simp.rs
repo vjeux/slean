@@ -830,26 +830,34 @@ struct DiscrSaved {
 impl Discr {
     /// `findCtor?`.
     fn find_ctor(&self, m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<CtorInfo>> {
-        if let Some(info) = self.discr_ctor_map.get(&FKey(f.clone())) {
-            return Ok(Some(info.clone()));
+        slean_version::if_ge_4_36! {
+            if let Some(info) = self.discr_ctor_map.get(&FKey(f.clone())) {
+                return Ok(Some(info.clone()));
+            }
         }
-        let Some(decl) = find_let_decl(m, f)? else {
-            return Ok(None);
-        };
-        Ok(match decl.value().view() {
-            LetValueView::Lit { value } => match value.view() {
-                lean_types::lean::compiler::lcnf::basic::LitValueView::Nat { val } => {
-                    Some(CtorInfo::NatVal(val.clone()))
+        if let Some(decl) = find_let_decl(m, f)? {
+            match decl.value().view() {
+                LetValueView::Lit { value } => match value.view() {
+                    lean_types::lean::compiler::lcnf::basic::LitValueView::Nat { val } => {
+                        return Ok(Some(CtorInfo::NatVal(val.clone())));
+                    }
+                    _ => {}
+                },
+                LetValueView::Const {
+                    decl_name, args, ..
+                } => {
+                    return Ok(find_ctor_val(m, decl_name).map(|val| CtorInfo::Ctor {
+                        val,
+                        args: args.clone(),
+                    }));
                 }
-                _ => None,
-            },
-            LetValueView::Const {
-                decl_name, args, ..
-            } => find_ctor_val(m, decl_name).map(|val| CtorInfo::Ctor {
-                val,
-                args: args.clone(),
-            }),
-            _ => None,
+                _ => {}
+            }
+        }
+        slean_version::if_else_ge_4_36!({
+            Ok(None)
+        } else {
+            Ok(self.discr_ctor_map.get(&FKey(f.clone())).cloned())
         })
     }
 

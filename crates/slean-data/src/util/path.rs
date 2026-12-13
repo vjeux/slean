@@ -426,13 +426,15 @@ fn search_path_ref() -> lean_obj::monad::LeanRef<lean_obj::Obj> {
         .expect("searchPathRef: an IO.Ref")
 }
 
-fn olean_root_cache_ref() -> lean_obj::monad::LeanRef<lean_obj::Obj> {
-    lean_obj::monad::LeanRef::new(
-        lean_calls::lean::util::path::OLEAN_ROOT_CACHE_REF
-            .get()
-            .clone(),
-    )
-    .expect("oleanRootCacheRef: an IO.Ref")
+slean_version::if_ge_4_36! {
+    fn olean_root_cache_ref() -> lean_obj::monad::LeanRef<lean_obj::Obj> {
+        lean_obj::monad::LeanRef::new(
+            lean_calls::lean::util::path::OLEAN_ROOT_CACHE_REF
+                .get()
+                .clone(),
+        )
+        .expect("oleanRootCacheRef: an IO.Ref")
+    }
 }
 
 /// `getLibDir leanSysroot`: `<sysroot>/lib/lean` (`<sysroot>/../stage1/lib/lean` for a stage0
@@ -464,6 +466,7 @@ pub fn init_search_path_internal() -> Result<lean_obj::Obj, IoError> {
     init_search_path(get_build_dir()?, List::nil())
 }
 
+#[allow(dead_code)]
 fn search_path_eq(a: &List<FilePath>, b: &List<FilePath>) -> bool {
     let (mut a, mut b) = (a.iter(), b.iter());
     loop {
@@ -478,23 +481,8 @@ fn search_path_eq(a: &List<FilePath>, b: &List<FilePath>) -> bool {
 /// `findOLean mod`: through the root-package cache (`oleanRootCacheRef`), valid while the search
 /// path is the one it was resolved against.
 pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
-    use lean_types::{Prod, ProdApi};
-    type Cache = List<Prod<Name, FilePath>>;
     let sp = List::<FilePath>::from_obj(search_path_ref().get());
-    let pkg = get_root(&m);
-    let cached = Prod::<List<FilePath>, Cache>::from_obj(olean_root_cache_ref().get());
-    let cache: Cache = if search_path_eq(cached.fst(), &sp) {
-        cached.snd().clone()
-    } else {
-        List::nil()
-    };
     let ext = LString::new("olean");
-    if let Some(e) = cache
-        .iter()
-        .find(|e| lean_calls::init::prelude::name_beq(e.fst(), &pkg))
-    {
-        return Ok(mod_to_file_path(e.snd(), m, &ext));
-    }
     // spec 038 FR1: a package whose root module is only a `.slean` file (unless `SLEAN_OLEAN=1`).
     let slean = || {
         std::env::var_os("SLEAN_OLEAN")
@@ -502,25 +490,61 @@ pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
             .then(|| find_root(&sp, "slean", &m))
             .flatten()
     };
-    match find_root(&sp, "olean", &m).or_else(slean) {
-        Some(root) => {
-            let entry = Prod::new(pkg, root.clone());
-            let cache = List::cons(entry, cache);
-            olean_root_cache_ref().set(Prod::new(sp, cache).into_obj());
-            Ok(mod_to_file_path(&root, m, &ext))
-        }
-        None => {
-            let pkg = root_string(&m);
-            let entries: Vec<String> = sp
+    slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::{Prod, ProdApi};
+            type Cache = List<Prod<Name, FilePath>>;
+            let pkg = get_root(&m);
+            let cached = Prod::<List<FilePath>, Cache>::from_obj(olean_root_cache_ref().get());
+            let cache: Cache = if search_path_eq(cached.fst(), &sp) {
+                cached.snd().clone()
+            } else {
+                List::nil()
+            };
+            if let Some(e) = cache
                 .iter()
-                .map(|p| p.to_string().as_str().to_owned())
-                .collect();
-            Err(IoError::user_error(LString::new(&format!(
-                "unknown module prefix '{pkg}'\n\nNo directory '{pkg}' or file '{pkg}.olean' in the search path entries:\n{}",
-                entries.join("\n")
-            ))))
+                .find(|e| lean_calls::init::prelude::name_beq(e.fst(), &pkg))
+            {
+                return Ok(mod_to_file_path(e.snd(), m, &ext));
+            }
+            match find_root(&sp, "olean", &m).or_else(slean) {
+                Some(root) => {
+                    let entry = Prod::new(pkg, root.clone());
+                    let cache = List::cons(entry, cache);
+                    olean_root_cache_ref().set(Prod::new(sp, cache).into_obj());
+                    Ok(mod_to_file_path(&root, m, &ext))
+                }
+                None => {
+                    let pkg = root_string(&m);
+                    let entries: Vec<String> = sp
+                        .iter()
+                        .map(|p| p.to_string().as_str().to_owned())
+                        .collect();
+                    Err(IoError::user_error(LString::new(&format!(
+                        "unknown module prefix '{pkg}'\n\nNo directory '{pkg}' or file '{pkg}.olean' in the search path entries:\n{}",
+                        entries.join("\n")
+                    ))))
+                }
+            }
         }
-    }
+    } else {
+        {
+            match find_root(&sp, "olean", &m).or_else(slean) {
+                Some(root) => Ok(mod_to_file_path(&root, m, &ext)),
+                None => {
+                    let pkg = root_string(&m);
+                    let entries: Vec<String> = sp
+                        .iter()
+                        .map(|p| p.to_string().as_str().to_owned())
+                        .collect();
+                    Err(IoError::user_error(LString::new(&format!(
+                        "unknown module prefix '{pkg}'\n\nNo directory '{pkg}' or file '{pkg}.olean' in the search path entries:\n{}",
+                        entries.join("\n")
+                    ))))
+                }
+            }
+        }
+    })
 }
 
 /// What lists the modules a search-path directory's store (`<dir>/.store.slean`) holds, set by

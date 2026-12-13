@@ -535,6 +535,7 @@ pub fn get_norm_theorems(
         .get()
         .clone();
     let mut thms = st::get_theorems(m.inner_mut(), &ext)?;
+    let env = m.inner_mut().with_state(|s| s.env().clone());
     for n in [
         UNFOLD_GE.get(),
         UNFOLD_GT.get(),
@@ -542,7 +543,9 @@ pub fn get_norm_theorems(
         UNFOLD_BOOL_XOR.get(),
         UNFOLD_NE.get(),
     ] {
-        thms = st::add_decl_to_unfold(m, thms, n.clone())?;
+        if lean_calls::lean::environment::contains(env.clone(), n.clone(), false) {
+            thms = st::add_decl_to_unfold(m, thms, n.clone())?;
+        }
     }
     Ok(thms)
 }

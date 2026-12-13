@@ -507,6 +507,119 @@ fn reached_closed_terms(
     reached
 }
 
+/// All-Rust `SkeletonParts` derived purely from a module's `.ir`, `FileEnv` import order,
+/// `lean.h` inline set, and `init_schedule` — no stage-1 Lean C `.o` objects needed
+/// (used for non-default `--lean-version` builds; spec 036 FR2).
+pub(crate) fn skeleton_parts_from_ir(
+    ir: &slean_ir::load::ModuleIr,
+    env: &slean_ir::fileenv::FileEnv,
+    skip: &BTreeSet<String>,
+    import_order: &[(String, bool)],
+    lean_h_inline: &rustc_hash::FxHashSet<String>,
+    schedule: &[lean_abi_gen::calls::Step],
+) -> SkeletonParts {
+    use slean_ir::interp::Env as _;
+    let mut decls: BTreeMap<String, &Decl> = ir
+        .decls
+        .iter()
+        .map(|d| (d.name().mangle("l_"), d))
+        .collect();
+    for d in &ir.decls {
+        if let Some(s) = env.export_name(d.name()) {
+            decls.insert(s, d);
+        }
+    }
+    let mut extern_boxed = vec![];
+    for d in &ir.decls {
+        let Decl::Extern { name, ext, .. } = d else {
+            continue;
+        };
+        let boxed = format!("{}___boxed", env.symbol_stem(name));
+        if skip.contains(&boxed) {
+            continue;
+        }
+        let Some(c) = ext.iter().find_map(|e| match e {
+            slean_ir::types::ExternEntry::Standard(_, c) => Some(c.clone()),
+            _ => None,
+        }) else {
+            continue;
+        };
+        if lean_h_inline.contains(&c) {
+            continue;
+        }
+        let ps: Option<Vec<(&'static str, bool)>> = d
+            .params()
+            .iter()
+            .map(|p| {
+                if p.ty == slean_ir::types::IrType::Void || p.ty == slean_ir::types::IrType::Erased
+                {
+                    Some(("void", false))
+                } else {
+                    rust_type(&p.ty).map(|t| (t, p.borrow))
+                }
+            })
+            .collect();
+        if let (Some(ps), Some(r)) = (ps, rust_type(d.result_type())) {
+            let comment = format!("{name} (boxed, over its extern symbol)");
+            extern_boxed.push((boxed, c, ps, r, comment));
+        }
+    }
+    let mut globals = vec![];
+    let mut scalars: Vec<(String, &str)> = vec![];
+    let mut seen_globals: BTreeSet<String> = BTreeSet::new();
+    let mut add_global = |sym: String| {
+        if skip.contains(&sym) || !seen_globals.insert(sym.clone()) {
+            return;
+        }
+        let scalar = decls
+            .get(&sym)
+            .and_then(|d| rust_type(d.result_type()))
+            .filter(|t| *t != "O");
+        match scalar {
+            Some(t) => scalars.push((sym, t)),
+            None => globals.push(sym),
+        }
+    };
+    let c_sym = |n: &slean_ir::name::Name| env.export_name(n).unwrap_or_else(|| env.symbol_stem(n));
+    for step in schedule {
+        match step {
+            lean_abi_gen::calls::Step::Init(e) if e.init_fn.is_some() => {
+                add_global(c_sym(&e.decl));
+            }
+            lean_abi_gen::calls::Step::Constant { name, .. } => {
+                add_global(c_sym(name));
+            }
+            _ => {}
+        }
+    }
+    let mut imports = Vec::new();
+    let mut phase_runtime = Vec::new();
+    let mut phase_meta = Vec::new();
+    for (m, meta) in import_order {
+        if !imports.contains(m) {
+            imports.push(m.clone());
+        }
+        if *meta {
+            if !phase_meta.contains(m) {
+                phase_meta.push(m.clone());
+            }
+        } else if !phase_runtime.contains(m) {
+            phase_runtime.push(m.clone());
+        }
+    }
+    SkeletonParts {
+        fns: vec![],
+        extern_boxed,
+        aliases: vec![],
+        globals,
+        scalars,
+        todo: vec![],
+        imports,
+        phase_runtime,
+        phase_meta,
+    }
+}
+
 pub(crate) fn skeleton_parts(
     module: &str,
     ir: &slean_ir::load::ModuleIr,

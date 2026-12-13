@@ -556,7 +556,7 @@ pub(crate) fn with_saved_context_r<T>(
         .clone()
         .with_options(options)
         .with_open_decls(saved_ctx.open_decls().clone());
-    let core = core.with_to_cold(cold).with_option_flags(flags);
+    let core = lean_types::compat::core_ctx_with_option_flags(core.with_to_cold(cold), flags);
     let level_names = saved_ctx.level_names().clone();
     m.with_ctx(&term_ctx, |m| {
         with_core_ctx(m, &core, |m| with_level_names_r(m, level_names, x))
@@ -6839,7 +6839,7 @@ pub fn with_restore_or_save_full<A: Clone>(
         let (a, core_saved) = match &reusable {
             Some((val, state)) => {
                 use lean_types::init::prelude::InhabitedApi as _;
-                if m.inner().inner().ctx().is_recording_deps() {
+                if lean_types::compat::core_ctx_is_recording_deps(m.inner().inner().ctx()) {
                     let _: lean_obj::Nat = lean_calls::init::prelude::panic_core(
                         &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
                         LString::new(

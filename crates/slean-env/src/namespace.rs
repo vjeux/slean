@@ -89,6 +89,6 @@ pub fn register_namespace(env: LeanEnvironment, n: Name) -> LeanEnvironment {
         n.into_obj(),
         &mode,
         Name::anonymous(),
-        <lean_types::lean::environment::WriteLog as lean_types::lean::environment::WriteLogApi>::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }

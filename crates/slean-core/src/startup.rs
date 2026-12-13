@@ -33,11 +33,19 @@ fn private_lean_name(module: &str, last: &str) -> Name {
 /// `mkTagDeclarationExtension name asyncMode logWrites`, its name shared (spec 002 FR26: an
 /// `initFn` stores what it registers in global tables).
 fn tag_ext(name: Name, async_mode: AsyncMode, log_writes: bool) -> Result<Obj, IoError> {
-    lean_calls::lean::env_extension::mk_tag_declaration_extension(
-        Shared::new(name).into_inner(),
-        Shared::new(async_mode).into_inner(),
-        log_writes,
-    )
+    let _ = log_writes;
+    slean_version::if_else_ge_4_36!({
+        lean_calls::lean::env_extension::mk_tag_declaration_extension(
+            Shared::new(name).into_inner(),
+            Shared::new(async_mode).into_inner(),
+            log_writes,
+        )
+    } else {
+        lean_calls::lean::env_extension::mk_tag_declaration_extension( // lean-calls: spec 036 FR4 (v4.35 2-arg arity)
+            Shared::new(name).into_inner(),
+            Shared::new(async_mode).into_inner(),
+        )
+    })
 }
 
 /// `mkMapDeclarationExtension name asyncMode logWrites exportEntriesFn`.
@@ -47,12 +55,21 @@ fn map_ext(
     log_writes: bool,
     export_entries_fn: Closure,
 ) -> Result<Obj, IoError> {
-    lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
-        Shared::new(name).into_inner(),
-        Shared::new(async_mode).into_inner(),
-        log_writes,
-        Shared::new(export_entries_fn.into_obj()).into_inner(),
-    )
+    let _ = log_writes;
+    slean_version::if_else_ge_4_36!({
+        lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
+            Shared::new(name).into_inner(),
+            Shared::new(async_mode).into_inner(),
+            log_writes,
+            Shared::new(export_entries_fn.into_obj()).into_inner(),
+        )
+    } else {
+        lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>( // lean-calls: spec 036 FR4 (v4.35 3-arg arity)
+            Shared::new(name).into_inner(),
+            Shared::new(async_mode).into_inner(),
+            Shared::new(export_entries_fn.into_obj()).into_inner(),
+        )
+    })
     .map(lean_obj::Value::into_obj)
 }
 

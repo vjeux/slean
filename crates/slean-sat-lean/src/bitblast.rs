@@ -316,12 +316,17 @@ pub fn enabled() -> bool {
     *ON.get_or_init(|| std::env::var_os("SLEAN_SAT_BITBLAST").is_none_or(|v| v != "0"))
 }
 
+/// `verifyBVExpr` certificate parameter: owned `LString` in >= v4.36, borrowed `&LString` in
+/// <= v4.35 (spec 036 FR4).
+type CertArg<'a> = slean_version::if_else_ge_4_36!({ LString } else { &'a LString });
+
 /// `Reflect.verifyBVExpr bv cert`: `verifyCert (AIG.toCNF bv.bitblast.relabelNat) cert`.
 /// `relabelNat` only renames the atoms, which `toCNF` never reads (its variables are node
 /// indices), so the flat AIG's CNF is the one `verifyCert` gets.
-pub fn verify_bv_expr(bv: BVLogicalExpr, cert: LString) -> bool {
+pub fn verify_bv_expr(bv: BVLogicalExpr, cert: CertArg<'_>) -> bool {
+    let cert_ref: &LString = slean_version::if_else_ge_4_36!({ &cert } else { cert });
     if enabled()
-        && let Some(v) = verify_flat(&bv, &cert)
+        && let Some(v) = verify_flat(&bv, cert_ref)
     {
         return v;
     }

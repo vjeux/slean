@@ -1159,7 +1159,7 @@ pub fn finalize_import(
         regions.extend(m.ir_parts().iter().map(|p| p.snd().clone()));
     }
     let header = |regions: LArray<CompactedRegion>| {
-        EnvironmentHeader::mk(
+        lean_types::compat::env_header_mk(
             trust_level,
             Name::anonymous(),
             is_module,
@@ -1174,7 +1174,7 @@ pub fn finalize_import(
     };
     let ext_gens = crate::environment::ensure_gens_array_size_port(LArray::new());
     let base = |constants, exts: LArray<Obj>, ir_exts: LArray<Obj>, regions| {
-        KernelEnvironment::mk(
+        lean_types::compat::kernel_env_mk(
             constants,
             !imports.is_empty(),
             Diagnostics::mk(PersistentHashMap::<Name, Nat>::empty().into_obj(), false),
@@ -1461,7 +1461,7 @@ pub fn finalize_persistent_extensions_loop(
     i: lean_obj::Nat,
     env: LeanEnvironment,
 ) -> Result<LeanEnvironment, IoError> {
-    use lean_types::lean::environment::{ContextApi, WriteLog, WriteLogApi};
+    use lean_types::lean::environment::ContextApi;
     let mut env = env;
     let mut i = i.to_u64().map_or(usize::MAX, |i| i as usize);
     let init_attr = Name::str(
@@ -1562,7 +1562,7 @@ pub fn finalize_persistent_extensions_loop(
             env,
             slot,
             &AsyncMode::sync(),
-            WriteLog::unlogged(),
+            lean_types::compat::write_log_unlogged(),
         );
         if descr.name() == &init_attr {
             // `[init]` attributes run once `regularInitAttr`'s entries are set, before later

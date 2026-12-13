@@ -86,8 +86,7 @@ fn throw_attr_must_be_global<T>(c: &mut CoreM<'_>, attr: &Name, kind: AttributeK
 /// declaration, `.missing` log), at `modifyEnv`.
 fn add_entry(c: &mut CoreM<'_>, ext: &Obj, entry: Obj) {
     use lean_types::lean::environment::{
-        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
-        WriteLogApi as _,
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
     };
     use slean_core::rt::core_m::CoreOps as _;
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext.clone());
@@ -99,7 +98,7 @@ fn add_entry(c: &mut CoreM<'_>, ext: &Obj, entry: Obj) {
             entry,
             &mode,
             Name::anonymous(),
-            WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     });
 }

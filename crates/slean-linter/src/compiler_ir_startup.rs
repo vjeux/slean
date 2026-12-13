@@ -56,7 +56,7 @@ pub fn init_fn_missing_docs_ext() -> Result<Obj, IoError> {
         PersistentEnvExtensionDescrCoreApi as _,
     };
     let r = crate::missing_docs::BUILTIN_HANDLERS_REF.get().clone();
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         slean_core::rt::names::name(&["Lean", "Linter", "MissingDocs", "missingDocsExt"]),
         md_mk_initial(r.clone()).into_obj(),
         md_add_imported(r).into_obj(),

@@ -86,7 +86,7 @@ pub fn set_deprecated_module(
     env: lean_types::lean::environment::LeanEnvironment,
 ) -> lean_types::lean::environment::LeanEnvironment {
     use lean_obj::Value;
-    use lean_types::lean::environment::{EnvExtension, EnvExtensionApi, WriteLog, WriteLogApi};
+    use lean_types::lean::environment::{EnvExtension, EnvExtensionApi};
     let ext = lean_calls::lean::deprecated_module::DEPRECATED_MODULE_EXT.get();
     // a `ModuleEnvExtension` is its `EnvExtension` first
     let e = EnvExtension::<lean_obj::Obj>::cast_ref(
@@ -103,6 +103,6 @@ pub fn set_deprecated_module(
         &mode,
         lean_types::init::prelude::Name::anonymous(),
         true,
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }

@@ -368,56 +368,108 @@ static NORM_CONFIG: lean_obj::LeanLazy<lean_types::init::grind::config::Config> 
         use lean_types::init::grind::config::{Config, ConfigApi};
         let n = |x: u64| lean_obj::Nat::from_u64(x);
         // `Init/Grind/Config.lean`'s defaults, in field order.
-        Config::mk(
-            false,                      // trace
-            false,                      // markInstances
-            false,                      // lax
-            false,                      // suggestions
-            false,                      // locals
-            n(9),                       // splits
-            n(5),                       // ematch
-            n(8),                       // gen
-            n(8),                       // genLocal
-            n(1000),                    // instances
-            true,                       // matchEqs
-            true,                       // splitMatch
-            true,                       // splitIte
-            false,                      // splitIndPred
-            false,                      // splitImp
-            n(1000),                    // canonHeartbeats
-            true,                       // ext
-            false,                      // extAll
-            true,                       // etaStruct
-            true,                       // funext
-            true,                       // lookahead
-            true,                       // verbose
-            true,                       // clean
-            false,                      // qlia
-            true,                       // mbtc
-            true,                       // zetaDelta
-            true,                       // zeta
-            false,                      // distrib
-            true,                       // ring
-            n(100000),                  // ringSteps
-            n(1024),                    // ringMaxDegree
-            true,                       // linarith
-            true,                       // lia
-            n(10000),                   // liaSteps
-            true,                       // hom
-            true,                       // ac
-            n(1000),                    // acSteps
-            n(1 << 20),                 // exp
-            true,                       // abstractProof
-            true,                       // inj
-            true,                       // order
-            n(10),                      // min
-            n(50),                      // detailed
-            true,                       // useSorry
-            false,                      // revert
-            true,                       // funCC
-            true,                       // reducible
-            lean_types::Option::none(), // maxSuggestions
-        )
+        slean_version::if_else_ge_4_36!({
+            Config::mk(
+                false,                      // trace
+                false,                      // markInstances
+                false,                      // lax
+                false,                      // suggestions
+                false,                      // locals
+                n(9),                       // splits
+                n(5),                       // ematch
+                n(8),                       // gen
+                n(8),                       // genLocal
+                n(1000),                    // instances
+                true,                       // matchEqs
+                true,                       // splitMatch
+                true,                       // splitIte
+                false,                      // splitIndPred
+                false,                      // splitImp
+                n(1000),                    // canonHeartbeats
+                true,                       // ext
+                false,                      // extAll
+                true,                       // etaStruct
+                true,                       // funext
+                true,                       // lookahead
+                true,                       // verbose
+                true,                       // clean
+                false,                      // qlia
+                true,                       // mbtc
+                true,                       // zetaDelta
+                true,                       // zeta
+                false,                      // distrib
+                true,                       // ring
+                n(100000),                  // ringSteps
+                n(1024),                    // ringMaxDegree
+                true,                       // linarith
+                true,                       // lia
+                n(10000),                   // liaSteps
+                true,                       // hom
+                true,                       // ac
+                n(1000),                    // acSteps
+                n(1 << 20),                 // exp
+                true,                       // abstractProof
+                true,                       // inj
+                true,                       // order
+                n(10),                      // min
+                n(50),                      // detailed
+                true,                       // useSorry
+                false,                      // revert
+                true,                       // funCC
+                true,                       // reducible
+                lean_types::Option::none(), // maxSuggestions
+            )
+        } else {
+            Config::mk(
+                false,                      // trace
+                false,                      // markInstances
+                false,                      // lax
+                false,                      // suggestions
+                false,                      // locals
+                n(9),                       // splits
+                n(5),                       // ematch
+                n(8),                       // gen
+                n(8),                       // genLocal
+                n(1000),                    // instances
+                true,                       // matchEqs
+                true,                       // splitMatch
+                true,                       // splitIte
+                false,                      // splitIndPred
+                false,                      // splitImp
+                n(1000),                    // canonHeartbeats
+                true,                       // ext
+                false,                      // extAll
+                true,                       // etaStruct
+                true,                       // funext
+                true,                       // lookahead
+                true,                       // verbose
+                true,                       // clean
+                false,                      // qlia
+                true,                       // mbtc
+                true,                       // zetaDelta
+                true,                       // zeta
+                true,                       // ring
+                n(100000),                  // ringSteps
+                n(1024),                    // ringMaxDegree
+                true,                       // linarith
+                true,                       // lia
+                n(10000),                   // liaSteps
+                true,                       // hom
+                true,                       // ac
+                n(1000),                    // acSteps
+                n(1 << 20),                 // exp
+                true,                       // abstractProof
+                true,                       // inj
+                true,                       // order
+                n(10),                      // min
+                n(50),                      // detailed
+                true,                       // useSorry
+                false,                      // revert
+                true,                       // funCC
+                true,                       // reducible
+                lean_types::Option::none(), // maxSuggestions
+            )
+        })
     });
 
 /// `normConfig` (private): `{}`, the default `Grind.Config`, built once.
@@ -446,7 +498,7 @@ fn symbol_prio_state(
             .clone(),
     );
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
-    lean_calls::lean::scoped_env_extension::get_state(
+    slean_core::rt::compat::scoped_ext_get_state(
         lean_calls::lean::meta::tactic::grind::extension::INST_INHABITED_SYMBOL_PRIORITIES.get(),
         &ext,
         slean_core::rt::core_m::CoreOps::env(m),
@@ -724,7 +776,7 @@ pub fn extension_get_e_match_theorems_for_namespace(
     );
     let inst = lean_types::init::prelude::Inhabited::from_obj(default.into_obj());
     let stack: StateStack<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj> =
-        lean_calls::lean::environment::get_state(
+        slean_core::rt::compat::persistent_ext_get_state(
             inst,
             &pext,
             slean_core::rt::core_m::CoreOps::env(m),

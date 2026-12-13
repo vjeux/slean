@@ -136,7 +136,7 @@ pub fn arg_view_of(stx: &Syntax) -> Option<ArgView> {
 pub fn link_target_view_of(stx: &Syntax) -> Option<LinkTargetView> {
     if of_kind(stx, &pk(&["LinkTarget", "url"])) {
         let u = arg(stx, 1);
-        if !of_kind(&u, dsyn::VERSO_LINK_URL_KIND.get()) {
+        if !of_kind(&u, &super::doc_syntax::verso_link_url_kind()) {
             return None;
         }
         Some(LinkTargetView::url(
@@ -147,7 +147,7 @@ pub fn link_target_view_of(stx: &Syntax) -> Option<LinkTargetView> {
         ))
     } else if of_kind(stx, &pk(&["LinkTarget", "ref"])) {
         let n = arg(stx, 1);
-        if !of_kind(&n, dsyn::VERSO_REF_KIND.get()) {
+        if !of_kind(&n, &super::doc_syntax::verso_ref_kind()) {
             return None;
         }
         Some(LinkTargetView::r#ref(
@@ -167,7 +167,7 @@ pub fn text_view_of(stx: &Syntax) -> Option<TextView> {
         return None;
     }
     let s = arg(stx, 0);
-    of_kind(&s, dsyn::VERSO_TEXT_KIND.get()).then(|| TextView::mk(ts(stx.clone()), ts(s)))
+    of_kind(&s, &super::doc_syntax::verso_text_kind()).then(|| TextView::mk(ts(stx.clone()), ts(s)))
 }
 
 fn delimited(
@@ -213,7 +213,7 @@ pub fn code_view_of(stx: &Syntax) -> Option<CodeView> {
         return None;
     }
     let s = arg(stx, 1);
-    if !of_kind(&s, dsyn::VERSO_CODE_KIND.get()) {
+    if !of_kind(&s, &super::doc_syntax::verso_code_kind()) {
         return None;
     }
     let c = arg(stx, 2);
@@ -265,7 +265,7 @@ pub fn image_view_of(stx: &Syntax) -> Option<ImageView> {
         return None;
     }
     let alt = arg(stx, 1);
-    if !of_kind(&alt, dsyn::VERSO_IMAGE_ALT_KIND.get()) {
+    if !of_kind(&alt, &super::doc_syntax::verso_image_alt_kind()) {
         return None;
     }
     let target = link_target_view_of(&arg(stx, 3))?;
@@ -284,7 +284,7 @@ pub fn footnote_view_of(stx: &Syntax) -> Option<FootnoteView> {
         return None;
     }
     let n = arg(stx, 1);
-    if !of_kind(&n, dsyn::VERSO_REF_KIND.get()) {
+    if !of_kind(&n, &super::doc_syntax::verso_ref_kind()) {
         return None;
     }
     Some(FootnoteView::mk(
@@ -515,7 +515,7 @@ pub fn code_block_view_of(stx: &Syntax) -> Option<CodeBlockView> {
         return None;
     };
     let s = arg(stx, 2);
-    if !of_kind(&s, dsyn::VERSO_CODE_BLOCK_KIND.get()) {
+    if !of_kind(&s, &super::doc_syntax::verso_code_block_kind()) {
         return None;
     }
     let close = arg(stx, 3);
@@ -608,11 +608,11 @@ pub fn link_ref_view_of(stx: &Syntax) -> Option<LinkRefView> {
         return None;
     }
     let n = arg(stx, 1);
-    if !of_kind(&n, dsyn::VERSO_REF_KIND.get()) {
+    if !of_kind(&n, &super::doc_syntax::verso_ref_kind()) {
         return None;
     }
     let url = arg(stx, 3);
-    if !of_kind(&url, dsyn::VERSO_LINK_REF_URL_KIND.get()) {
+    if !of_kind(&url, &super::doc_syntax::verso_link_ref_url_kind()) {
         return None;
     }
     Some(LinkRefView::mk(
@@ -630,7 +630,7 @@ pub fn footnote_ref_view_of(stx: &Syntax) -> Option<FootnoteRefView> {
         return None;
     }
     let n = arg(stx, 1);
-    if !of_kind(&n, dsyn::VERSO_REF_KIND.get()) {
+    if !of_kind(&n, &super::doc_syntax::verso_ref_kind()) {
         return None;
     }
     Some(FootnoteRefView::mk(
@@ -688,7 +688,7 @@ fn from_ref(src: &Syntax, canonical: bool) -> SourceInfo {
 /// `mkVersoTextFrom src value canonical`.
 pub fn mk_verso_text_from(src: &Syntax, value: &str, canonical: bool) -> Syntax {
     lit(
-        dsyn::VERSO_TEXT_KIND.get().clone(),
+        super::doc_syntax::verso_text_kind(),
         ls(&escape_verso_text(value)),
         from_ref(src, canonical),
     )
@@ -697,7 +697,7 @@ pub fn mk_verso_text_from(src: &Syntax, value: &str, canonical: bool) -> Syntax 
 /// `mkVersoRefNameFrom src value canonical`.
 pub fn mk_verso_ref_name_from(src: &Syntax, value: &LString, canonical: bool) -> Syntax {
     lit(
-        dsyn::VERSO_REF_KIND.get().clone(),
+        super::doc_syntax::verso_ref_kind(),
         value.clone(),
         from_ref(src, canonical),
     )
@@ -707,7 +707,7 @@ pub fn mk_verso_ref_name_from(src: &Syntax, value: &LString, canonical: bool) ->
 pub fn mk_verso_link_url_from(src: &Syntax, value: &LString, canonical: bool) -> Syntax {
     let v = crate::safe::doc_syntax::entries::escape_verso_link_url(value);
     lit(
-        dsyn::VERSO_LINK_URL_KIND.get().clone(),
+        super::doc_syntax::verso_link_url_kind(),
         v,
         from_ref(src, canonical),
     )
@@ -717,7 +717,7 @@ pub fn mk_verso_link_url_from(src: &Syntax, value: &LString, canonical: bool) ->
 pub fn mk_verso_image_alt_from(src: &Syntax, value: &LString, canonical: bool) -> Syntax {
     let v = crate::safe::doc_syntax::entries::escape_verso_image_alt(value);
     lit(
-        dsyn::VERSO_IMAGE_ALT_KIND.get().clone(),
+        super::doc_syntax::verso_image_alt_kind(),
         v,
         from_ref(src, canonical),
     )
@@ -726,7 +726,7 @@ pub fn mk_verso_image_alt_from(src: &Syntax, value: &LString, canonical: bool) -
 /// `mkVersoLinkRefUrlFrom src value canonical`.
 pub fn mk_verso_link_ref_url_from(src: &Syntax, value: &LString, canonical: bool) -> Syntax {
     lit(
-        dsyn::VERSO_LINK_REF_URL_KIND.get().clone(),
+        super::doc_syntax::verso_link_ref_url_kind(),
         value.clone(),
         from_ref(src, canonical),
     )
@@ -734,7 +734,7 @@ pub fn mk_verso_link_ref_url_from(src: &Syntax, value: &LString, canonical: bool
 
 /// `codeLinesFrom info value` (private): one code-line literal per line, each keeping its newline.
 pub fn code_lines_from(info: &SourceInfo, value: &str) -> Vec<Syntax> {
-    let kind = dsyn::VERSO_CODE_LINE_KIND.get().clone();
+    let kind = super::doc_syntax::verso_code_line_kind();
     let mut lines = Vec::new();
     let mut line = String::new();
     for c in value.chars() {
@@ -758,7 +758,7 @@ fn code_node(src: &Syntax, value: &str, canonical: bool, kind: Name) -> Syntax {
 
 /// `mkVersoCodeFrom src value canonical`.
 pub fn mk_verso_code_from(src: &Syntax, value: &str, canonical: bool) -> Syntax {
-    code_node(src, value, canonical, dsyn::VERSO_CODE_KIND.get().clone())
+    code_node(src, value, canonical, super::doc_syntax::verso_code_kind())
 }
 
 /// `mkVersoCodeBlockFrom src value canonical`.
@@ -767,7 +767,7 @@ pub fn mk_verso_code_block_from(src: &Syntax, value: &str, canonical: bool) -> S
         src,
         value,
         canonical,
-        dsyn::VERSO_CODE_BLOCK_KIND.get().clone(),
+        super::doc_syntax::verso_code_block_kind(),
     )
 }
 
@@ -1230,18 +1230,35 @@ pub mod getters {
     /// `VersoInline.view stx`: its view, `default` when it is malformed.
     pub fn verso_inline_view(stx: TSyntax) -> InlineView {
         super::inline_view_of(stx.raw()).unwrap_or_else(|| {
-            lean_calls::lean::doc_string::view::INST_INHABITED_INLINE_VIEW_DEFAULT
-                .get()
-                .clone()
+            slean_version::if_else_ge_4_36!({
+                lean_calls::lean::doc_string::view::INST_INHABITED_INLINE_VIEW_DEFAULT
+                    .get()
+                    .clone()
+            } else {
+                {
+                    use lean_types::init::prelude::SyntaxApi as _;
+                    let m = TSyntax::mk(Syntax::missing());
+                    InlineView::text(TextView::mk(m.clone(), m))
+                }
+            })
         })
     }
 
     /// `VersoBlock.view stx`: its view, `default` when it is malformed.
     pub fn verso_block_view(stx: TSyntax) -> BlockView {
         super::block_view_of(stx.raw()).unwrap_or_else(|| {
-            lean_calls::lean::doc_string::view::INST_INHABITED_BLOCK_VIEW_DEFAULT
-                .get()
-                .clone()
+            slean_version::if_else_ge_4_36!({
+                lean_calls::lean::doc_string::view::INST_INHABITED_BLOCK_VIEW_DEFAULT
+                    .get()
+                    .clone()
+            } else {
+                {
+                    use lean_obj::Value as _;
+                    use lean_types::init::prelude::SyntaxApi as _;
+                    let m = TSyntax::mk(Syntax::missing());
+                    BlockView::para(ParaView::mk(m.clone(), m.into_obj()))
+                }
+            })
         })
     }
 }

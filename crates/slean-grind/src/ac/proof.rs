@@ -1164,7 +1164,7 @@ pub fn to_context_expr(m: &mut ACM<'_>, vars: &lean_obj::LArray<Expr>) -> Res<Ex
         s.r#type().clone(),
     );
     let first = v[0].clone();
-    slean_sym::arith::norm::mk_context(crate::handles::meta(m.inner_mut()), &ty, &first, &v)
+    slean_sym::arith::to_expr::mk_context(crate::handles::meta(m.inner_mut()), &ty, &first, &v)
 }
 
 /// `toContextExpr`'s C entry signature.

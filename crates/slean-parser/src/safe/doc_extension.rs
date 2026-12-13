@@ -142,6 +142,11 @@ pub mod rest {
 
     /// `addBuiltinDocString declName docString`.
     pub fn add_builtin_doc_string(decl_name: Name, doc_string: LString) -> Result<(), IoError> {
+        let doc_string = slean_version::if_else_ge_4_36!({
+            doc_string
+        } else {
+            lean_calls::init::data::string::extra::remove_leading_spaces(doc_string)
+        });
         io_ref(c::BUILTIN_DOC_STRINGS.get()).modify(|m| {
             lean_containers::tree_map::raw::insert(
                 &name_cmp,
@@ -431,10 +436,14 @@ pub mod rest {
     ) -> LeanEnvironment {
         let ext = module_doc_ext();
         let am = async_mode_of(&ext);
-        slean_env::environment::add_entry(ext, env, doc.into_obj(), &am, Name::anonymous(), {
-            use lean_types::lean::environment::WriteLogApi;
-            lean_types::lean::environment::WriteLog::missing()
-        })
+        slean_env::environment::add_entry(
+            ext,
+            env,
+            doc.into_obj(),
+            &am,
+            Name::anonymous(),
+            lean_types::compat::write_log_missing(),
+        )
     }
 
     /// `getMainModuleDoc env`.
@@ -624,10 +633,7 @@ pub mod rest {
                 snippet.into_obj(),
                 &am,
                 Name::anonymous(),
-                {
-                    use lean_types::lean::environment::WriteLogApi;
-                    lean_types::lean::environment::WriteLog::missing()
-                },
+                lean_types::compat::write_log_missing(),
             ))
         } else {
             let n = super::terminal_nesting(&docs)
@@ -657,6 +663,71 @@ fn is_comment_body(n: &Name) -> bool {
     parts == ["commentBody", "Command", "Parser", "Lean"]
 }
 
+fn is_verso_comment_body(n: &Name) -> bool {
+    use lean_types::init::prelude::NameView;
+    let mut parts = Vec::new();
+    let mut n = n;
+    while !matches!(n.view(), NameView::Anonymous) {
+        let next = match n.view() {
+            NameView::Str { pre, str } => {
+                parts.push(str.as_str());
+                pre
+            }
+            _ => return false,
+        };
+        n = next;
+    }
+    parts == ["versoCommentBody", "Command", "Parser", "Lean"]
+}
+
+/// Version-aware extraction of a doc comment's text (`Lean.getDocStringText`):
+/// - `>= v4.36`: `commentBody #[.atom _ text, _]` -> `text`
+/// - `<= v4.35`: `.atom _ val` (or `versoCommentBody #[.atom _ val, ..]`) -> `val` with trailing `"-/"` stripped.
+pub fn extract_doc_string_text(raw: &Syntax) -> Option<LString> {
+    use lean_types::init::prelude::SyntaxView;
+    let body = lean_calls::init::prelude::get_arg(raw, &Nat::from_u64(1));
+    slean_version::if_else_ge_4_36!({
+        if let SyntaxView::Node { kind, args, .. } = body.view()
+            && is_comment_body(kind)
+            && args.len() == 2
+            && let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view())
+        {
+            Some(val.clone())
+        } else {
+            None
+        }
+    } else {
+        match body.view() {
+            SyntaxView::Atom { val, .. } => {
+                let s = val.as_str();
+                let end = s.len().saturating_sub(2);
+                Some(LString::new(s.get(..end).unwrap_or(s)))
+            }
+            SyntaxView::Node { kind, args, .. } if is_verso_comment_body(kind) => {
+                if let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view()) {
+                    let s = val.as_str();
+                    let end = s.len().saturating_sub(2);
+                    Some(LString::new(s.get(..end).unwrap_or(s)))
+                } else {
+                    None
+                }
+            }
+            SyntaxView::Node { kind, args, .. }
+                if is_comment_body(kind)
+                    && args.len() == 2
+                    && matches!(args.get(0).map(|a| a.view()), Some(SyntaxView::Atom { .. })) =>
+            {
+                if let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view()) {
+                    Some(val.clone())
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        }
+    })
+}
+
 /// `getDocStringText stx` (live from Lean.DocString.Add's compiled code; from build, Dec 10): the
 /// text of a Markdown doc comment's body (`commentBody #[.atom _ text, _]`), else
 /// `throwErrorAt stx "unexpected doc string{indentD stx}"`.
@@ -666,15 +737,8 @@ pub fn get_doc_string_text(
     stx: TSyntax,
 ) -> lean_obj::Obj {
     use lean_obj::{Obj, Value};
-    use lean_types::init::prelude::SyntaxView;
     let raw = Syntax::from_obj(stx.into_obj());
-    let body = lean_calls::init::prelude::get_arg(&raw, &Nat::from_u64(1));
-    if let SyntaxView::Node { kind, args, .. } = body.view()
-        && is_comment_body(kind)
-        && args.len() == 2
-        && let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view())
-    {
-        let text: LString = val.clone();
+    if let Some(text) = extract_doc_string_text(&raw) {
         let pure =
             lean_obj::closure::Closure::cast_ref(inst_monad.to_applicative().to_pure().pure());
         return pure.apply2(Obj::boxed(0), text.into_obj());
@@ -706,7 +770,7 @@ pub mod writers {
     use lean_types::lean::doc_string::extension::VersoDocString;
     use lean_types::lean::env_extension::{MapDeclarationExtension, MapDeclarationExtensionApi};
     use lean_types::lean::environment::{
-        AsyncMode, AsyncModeApi, LeanEnvironment, MonadEnv, MonadEnvApi, WriteLog, WriteLogApi,
+        AsyncMode, AsyncModeApi, LeanEnvironment, MonadEnv, MonadEnvApi,
     };
     use lean_types::lean::exception::MonadError;
     use lean_types::lean::message::{MessageData, MessageDataApi};
@@ -757,7 +821,7 @@ pub mod writers {
         val: T,
         allow_overwrite: bool,
     ) -> Obj {
-        lean_calls::lean::env_extension::insert(
+        slean_core::rt::compat::map_ext_insert(
             ext.clone(),
             LeanEnvironment::from_obj(env),
             decl.clone(),
@@ -804,7 +868,7 @@ pub mod writers {
             &AsyncMode::main_only(),
             Name::anonymous(),
             true,
-            WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     }
 

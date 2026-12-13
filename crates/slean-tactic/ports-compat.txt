@@ -1,0 +1,6 @@
+# Multi-version C-ABI trampolines for slean-tactic (spec 036 FR2, FR4).
+# Read ONLY by `cargo xtask abi-gen --exports --lean-version <V>` when V != 4.36.
+<=4.35 Lean.Elab.Tactic.BVDecide.BVCheck.bvCheck = compat_entries::bv_check
+<=4.35 Lean.Elab.Tactic.evalChoiceAux = compat_entries::eval_choice_aux
+<=4.35 Lean.Elab.Tactic.evalChoice = compat_entries::eval_choice
+<=4.35 _private.Lean.Meta.Tactic.Apply.0.Lean.Meta.throwApplyError = compat_entries::throw_apply_error

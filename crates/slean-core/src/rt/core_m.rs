@@ -77,7 +77,7 @@ impl<'a> CoreOps<'a> for CoreM<'a> {
     }
 
     fn is_diagnostics_enabled(&self) -> bool {
-        self.ctx().option_flags() & OPTION_FLAG_DIAG != 0
+        lean_types::compat::core_ctx_is_diag(self.ctx())
     }
 
     fn modify_env(&mut self, f: impl FnOnce(Environment) -> Environment) {
@@ -156,7 +156,7 @@ impl<'a> CoreOps<'a> for CoreM<'a> {
             .clone()
             .with_options(options)
             .with_max_rec_depth(Nat::small(max_rec_depth));
-        let ctx = ctx.with_to_cold(cold).with_option_flags(flags);
+        let ctx = lean_types::compat::core_ctx_with_cold_and_diag(ctx, cold, diag, flags);
         self.with_ctx(&ctx, k)
     }
 }

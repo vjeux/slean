@@ -131,7 +131,7 @@ pub fn all_recommended_spellings(
         RecommendedSpelling,
         Arr,
     >(dflt());
-    let st = lean_calls::lean::environment::get_state_unsafe(
+    let st = slean_core::rt::compat::env_ext_get_state_unsafe(
         &inst,
         ext.to_env_extension(),
         env.clone(),
@@ -139,7 +139,7 @@ pub fn all_recommended_spellings(
         <Name as lean_types::init::prelude::NameApi>::anonymous(),
         false,
     );
-    let s = lean_calls::lean::environment::get_state(
+    let s = slean_core::rt::compat::persistent_ext_get_state(
         dflt(),
         ext,
         env.clone(),

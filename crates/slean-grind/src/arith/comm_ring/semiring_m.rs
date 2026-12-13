@@ -8,6 +8,7 @@
 //! export!.
 
 use super::ring_m::{get_prime, modify_with};
+use super::types::{CompatCommSemiringState as SemiringState, state_get_semiring as get_semiring};
 use crate::handles::{Res, report_issue, sym, throw_error};
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{Nat, Value};
@@ -16,7 +17,6 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::arith::types::{CommRing, CommSemiring};
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState;
 use lean_types::monad::{GoalM, SemiringM};
 use lean_types::prelude::*;
 use slean_core::m;
@@ -148,7 +148,6 @@ pub fn entry_modify_comm_ring(m: &mut SemiringM<'_>, f: lean_obj::Obj) -> Res<()
 /// `SemiringM.modifySemiringState`'s C entry signature (`f` a Lean function; the update is
 /// `State.modifySemiring`, Rust in `types`).
 pub fn entry_modify_semiring_state(m: &mut SemiringM<'_>, f: lean_obj::Obj) -> Res<()> {
-    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState;
     crate::arith::comm_ring::types::modify_semiring_state(m, move |s| {
         SemiringState::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(s.into_obj()))
     });
@@ -163,7 +162,6 @@ fn denote_as_ring_expr_go(
     e: &lean_types::init::grind::ring::comm_solver::Expr,
 ) -> Res<Expr> {
     use lean_types::init::grind::ring::comm_solver::ExprView as RExpr;
-    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringStateApi;
     match e.view() {
         RExpr::Num { k } => {
             slean_sym::arith::denote_expr::denote_num(&mut super::arith_insts::SemiringArith(m), k)
@@ -178,7 +176,7 @@ fn denote_as_ring_expr_go(
             )?;
             let s = get_semiring_state(m)?;
             let vars = lean_types::lean::data::persistent_array::PersistentArray::<Expr>::cast_ref(
-                s.vars(),
+                crate::arith::comm_ring::types::comm_semiring_state_vars(&s),
             );
             // `vars[x]!`: `default` (with Lean's out-of-bounds panic) past the end.
             let v = match i

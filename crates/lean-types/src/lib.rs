@@ -12,6 +12,7 @@
 // derives (spec 002 FR20), more than the default limit of 128 allows.
 #![recursion_limit = "512"]
 
+pub mod compat;
 pub mod computed;
 pub mod containers;
 pub mod derive;

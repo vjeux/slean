@@ -12,7 +12,7 @@ use lean_types::lean::data::options::{
 };
 use lean_types::lean::environment::{
     EnvExtensionApi as _, LeanEnvironment, MonadEnv, MonadEnvApi as _, PersistentEnvExtension,
-    PersistentEnvExtensionApi as _, WriteLog, WriteLogApi as _,
+    PersistentEnvExtensionApi as _,
 };
 use lean_types::prelude::*;
 
@@ -51,7 +51,7 @@ fn add_linter_set_entry(
         entry,
         &mode,
         Name::anonymous(),
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }
 

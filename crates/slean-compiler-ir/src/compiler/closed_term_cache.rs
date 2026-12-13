@@ -35,11 +35,15 @@ fn state(env: LeanEnvironment) -> ClosedTermCache {
 /// `Lean.cacheClosedTermName`: records that the closed term `e` is the constant `n`.
 pub fn cache_closed_term_name(env: LeanEnvironment, e: Expr, n: Name) -> LeanEnvironment {
     let x = ext();
-    let env = if x.log_writes() {
-        slean_env::environment::panic_unlogged_write(x.clone(), &env)
+    let env = slean_version::if_else_ge_4_36!({
+        if x.log_writes() {
+            slean_env::environment::panic_unlogged_write(x.clone(), &env)
+        } else {
+            env
+        }
     } else {
         env
-    };
+    });
     let f = cache_closed_term_name_modify(e.into_obj(), n.into_obj());
     slean_env::environment::modify_state_core(
         x.clone(),

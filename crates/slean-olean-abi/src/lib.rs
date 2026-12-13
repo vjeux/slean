@@ -42,4 +42,4 @@ pub const ALIGN: usize = 1 << 16;
 pub const FLAGS: u8 = 1;
 
 /// Lean's short version string, written into headers (`get_short_version_string`).
-pub const LEAN_SHORT_VERSION: &str = "4.36.0";
+pub const LEAN_SHORT_VERSION: &str = slean_version::LEAN_VERSION_STR;

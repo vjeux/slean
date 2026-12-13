@@ -527,7 +527,7 @@ pub fn update_env_attributes_impl(
         ext.clone(),
         env,
         s.into_obj(),
-        lean_types::lean::environment::WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     ))
 }
 
@@ -615,7 +615,7 @@ pub fn enum_set_value(
     if let Some(why) = refusal {
         let msg = format!(
             "Internal error calling `{}.setValue` for `{}`: {why}",
-            name_str(ee.name()),
+            name_str(&lean_types::compat::env_ext_name(&ee)),
             name_str(&decl)
         );
         return LExcept::error(lean_obj::LString::new(&msg));
@@ -627,7 +627,7 @@ pub fn enum_set_value(
         entry,
         &mode,
         decl,
-        lean_types::lean::environment::WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     );
     LExcept::ok(env)
 }
@@ -672,7 +672,7 @@ pub fn set_param_from_ext(
         entry,
         &mode,
         Name::anonymous(),
-        lean_types::lean::environment::WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     );
     LExcept::ok(env)
 }
@@ -904,9 +904,7 @@ pub fn tag_attribute_set_tag_entry(
     env: LeanEnvironment,
     decl: &Name,
 ) -> LeanEnvironment {
-    use lean_types::lean::environment::{
-        EnvExtensionApi, PersistentEnvExtensionApi, WriteLog, WriteLogApi,
-    };
+    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(
         attr.ext().clone().into_obj(),
     );
@@ -917,7 +915,7 @@ pub fn tag_attribute_set_tag_entry(
         decl.clone().into_obj(),
         &mode,
         decl.clone(),
-        WriteLog::decl(decl.clone()),
+        lean_types::compat::write_log_decl(decl.clone()),
     )
 }
 
@@ -1035,9 +1033,7 @@ pub fn rta_add_lam(
 ) -> CoreResult<Obj> {
     use lean_containers::PersistentHashMapExt;
     use lean_types::lean::core_m::{Cache, CacheApi, StateApi};
-    use lean_types::lean::environment::{
-        EnvExtensionApi, PersistentEnvExtensionApi, WriteLog, WriteLogApi,
-    };
+    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     let (name, decl) = (Name::from_obj(name), Name::from_obj(decl));
     ensure_no_args(m, lean_types::init::prelude::Syntax::from_obj(stx))?;
     if kind != 0 {
@@ -1067,7 +1063,7 @@ pub fn rta_add_lam(
             entry.clone(),
             &mode,
             decl.clone(),
-            WriteLog::decl(decl.clone()),
+            lean_types::compat::write_log_decl(decl.clone()),
         );
         s.with_env(env).with_cache(Cache::mk(
             lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
@@ -1118,7 +1114,7 @@ pub fn register_tag_attribute(
         PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi,
     };
     let empty = || TagSet::empty().into_obj();
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         r#ref.clone(),
         rta_mk_initial_lam_pap(empty()).into_obj(),
         rta_add_imported_lam_pap(empty()).into_obj(),
@@ -1283,7 +1279,7 @@ pub fn register_parametric_attribute_ext(
         PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi,
     };
     let empty = || RPAE_EMPTY_STATE.get().clone();
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         r#ref,
         rpae_mk_initial_lam_pap(empty()).into_obj(),
         rpae_add_imported_lam_pap(empty()).into_obj(),
@@ -1321,9 +1317,7 @@ pub fn rpafe_add_lam(
     use lean_containers::PersistentHashMapExt;
     use lean_types::lean::attributes::{AttributeImplCore, AttributeImplCoreApi};
     use lean_types::lean::core_m::{Cache, CacheApi, StateApi};
-    use lean_types::lean::environment::{
-        EnvExtensionApi, PersistentEnvExtensionApi, WriteLog, WriteLogApi,
-    };
+    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     use lean_types::lean::exception::Exception;
     let name = AttributeImplCore::cast_ref(&core).name().clone();
     let decl = Name::from_obj(decl);
@@ -1353,7 +1347,7 @@ pub fn rpafe_add_lam(
             entry.clone(),
             &mode,
             decl.clone(),
-            WriteLog::decl(decl.clone()),
+            lean_types::compat::write_log_decl(decl.clone()),
         );
         s.with_env(e).with_cache(empty_cache())
     });
@@ -1542,9 +1536,7 @@ pub fn rea_add_lam(
 ) -> CoreResult<Obj> {
     use lean_containers::PersistentHashMapExt;
     use lean_types::lean::core_m::{Cache, CacheApi, StateApi};
-    use lean_types::lean::environment::{
-        EnvExtensionApi, PersistentEnvExtensionApi, WriteLog, WriteLogApi,
-    };
+    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     use lean_types::lean::exception::Exception;
     let (name, decl) = (Name::from_obj(name), Name::from_obj(decl));
     ensure_no_args(m, lean_types::init::prelude::Syntax::from_obj(stx))?;
@@ -1568,7 +1560,7 @@ pub fn rea_add_lam(
             entry.clone(),
             &mode,
             decl.clone(),
-            WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         );
         s.with_env(e).with_cache(Cache::mk(
             lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
@@ -1617,7 +1609,7 @@ pub fn register_enum_attributes(
         PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi,
     };
     let empty = || ParamMap::empty().into_obj();
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         r#ref.clone(),
         rta_mk_initial_lam_pap(empty()).into_obj(),
         rea_add_imported_lam_pap(empty()).into_obj(),
@@ -1781,9 +1773,7 @@ pub fn register_attribute_of_builder(
         AttributeExtensionOLeanEntry, AttributeExtensionOLeanEntryApi, AttributeImplApi,
         AttributeImplCoreApi,
     };
-    use lean_types::lean::environment::{
-        EnvExtensionApi, PersistentEnvExtensionApi, WriteLog, WriteLogApi,
-    };
+    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     let entry = AttributeExtensionOLeanEntry::mk(builder_id, r#ref, args);
     let attr = mk_attribute_impl_of_entry(entry.clone())?;
     let name = attr.to_attribute_impl_core().name().clone();
@@ -1807,7 +1797,7 @@ pub fn register_attribute_of_builder(
         lean_types::Prod::<Obj, Obj>::new(entry.into_obj(), attr.into_obj()).into_obj(),
         &mode,
         Name::anonymous(),
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     ))
 }
 

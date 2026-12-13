@@ -1,0 +1,4 @@
+# Multi-version C-ABI trampolines for slean-tactic-do (spec 036 FR2, FR4).
+<=4.35 _private.Lean.Elab.Tactic.Do.ConjunctivePre.0.Lean.Elab.Tactic.VCGen.SpecAttr.isConjunctiveIn = compat_entries::is_conjunctive_in
+<=4.35 _private.Lean.Elab.Tactic.VCGen.RuleConstruction.0.Lean.Elab.Tactic.VCGen.mkSpecBackwardProof = compat_entries::mk_spec_backward_proof
+<=4.35 Lean.Elab.Tactic.VCGen.tryMkBackwardRuleFromSpec = compat_entries::try_mk_backward_rule_from_spec

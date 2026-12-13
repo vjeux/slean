@@ -436,7 +436,7 @@ pub fn init_fn_deprecated_arg_ext() -> Result<Obj, IoError> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
     let empty = Obj::boxed(1); // `{}`: `Std.TreeMap`'s leaf.
-    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         lean_obj::Shared::new(slean_core::rt::names::name(&[
             "Lean",
             "Elab",
@@ -729,7 +729,7 @@ pub fn init_fn_assert_exists_ext() -> Result<Obj, IoError> {
     };
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
-    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         lean_obj::Shared::new(slean_core::rt::names::name(&[
             "Lean",
             "Elab",

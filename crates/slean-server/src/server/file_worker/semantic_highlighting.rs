@@ -481,6 +481,7 @@ pub fn collect_syntax_based_semantic_tokens(
             body.clone(),
             &support::name(&["Lean", "Parser", "Command", "versoCommentBody"]),
         ) {
+            let text_for_v35 = text.clone();
             let text = Shared::new(text);
             let get_tokens = crate::support::closure_fn(1, move |a| {
                 collect_syntax_based_semantic_tokens(
@@ -645,7 +646,9 @@ pub mod verso {
     // `collectVersoTokens` (meta-match's share of SemanticHighlighting.lean).
 
     pub(crate) use lean_types::lean::data::lsp::language_features::SemanticTokenType as Stt;
-    pub(crate) use lean_types::lean::doc_string::view as dv;
+    slean_version::if_ge_4_36! {
+        pub(crate) use lean_types::lean::doc_string::view as dv;
+    }
     pub(crate) use lean_types::lean::server::file_worker::semantic_highlighting::{
         LeanSemanticToken, LeanSemanticTokenApi,
     };
@@ -696,6 +699,11 @@ pub mod verso {
         ))
     }
 
+    slean_version::if_lt_4_36! {
+        pub(crate) fn verso_go(_st: &mut VersoTokens, _stx: &Syntax) {}
+    }
+
+    slean_version::if_ge_4_36! {
     /// `collectVersoTokens.goArg arg`.
     pub(crate) fn verso_go_arg(st: &mut VersoTokens, arg: &Syntax) {
         use dv::{ArgViewApi, ArgViewView};
@@ -976,6 +984,7 @@ pub mod verso {
             }
         }
     }
+    }
 
     // The compiled entries of `collectVersoTokens` and its helpers (`StateM (Array LeanSemanticToken)`).
 
@@ -1032,6 +1041,7 @@ pub mod verso {
         }
     }
 
+    slean_version::if_ge_4_36! {
     /// `collectVersoTokens.goArg arg`.
     pub fn go_arg(arg: TSyntax, s: LArray<LeanSemanticToken>) -> Obj {
         verso_entry(None, s, |st| verso_go_arg(st, arg.raw()))
@@ -1078,6 +1088,7 @@ pub mod verso {
     pub fn go_desc(get_tokens: Obj, item: dv::DescItemView, s: LArray<LeanSemanticToken>) -> Obj {
         let get_tokens = Closure::from_obj(get_tokens);
         verso_entry(Some(&get_tokens), s, |st| verso_go_desc(st, &item))
+    }
     }
 }
 

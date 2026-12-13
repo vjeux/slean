@@ -2930,13 +2930,13 @@ pub fn register_folder_entry(
         .clone();
     let async_mode = ext.to_env_extension().async_mode().clone();
     m.modify_env(|env| {
-        lean_calls::lean::environment::add_entry(
+        slean_core::rt::compat::persistent_ext_add_entry(
             ext,
             env,
             entry,
             &async_mode,
             Name::anonymous(),
-            lean_types::lean::environment::WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     });
     Ok(())

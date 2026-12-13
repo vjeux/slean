@@ -415,8 +415,12 @@ pub fn norm_nat_module_diseq(m: &mut OfNatModuleM<'_>, a: Expr, b: Expr) -> Res<
         return Ok(());
     }
     let ns = get_nat_struct(m)?;
-    let ctx =
-        slean_sym::arith::norm::mk_context(meta(m.inner_mut()), ns.r#type(), ns.zero(), &st.vars)?;
+    let ctx = slean_sym::arith::to_expr::mk_context(
+        meta(m.inner_mut()),
+        ns.r#type(),
+        ns.zero(),
+        &st.vars,
+    )?;
     let heq = apps(
         mk_const(EQ_NORM_N.get(), &ns),
         [

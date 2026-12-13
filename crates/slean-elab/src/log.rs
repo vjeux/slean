@@ -319,7 +319,7 @@ pub fn add_declaration_ranges<M: EnvFileMapM>(
         return;
     }
     let env =
-        lean_calls::lean::env_extension::insert(ext.clone(), m.env(), decl_name, ranges, false);
+        slean_core::rt::compat::map_ext_insert(ext.clone(), m.env(), decl_name, ranges, false);
     m.set_env(env);
 }
 
@@ -809,8 +809,7 @@ pub fn term_record_indirect_mod_use(
     decl_name: Name,
 ) -> Result<(), Exception> {
     use lean_types::lean::environment::{
-        AsyncModeApi, EnvExtensionApi, PersistentEnvExtension, PersistentEnvExtensionApi, WriteLog,
-        WriteLogApi,
+        AsyncModeApi, EnvExtensionApi, PersistentEnvExtension, PersistentEnvExtensionApi,
     };
     use lean_types::lean::extra_mod_uses::{IndirectModUse, IndirectModUseApi};
     let env = m.trace_core().with_state(|s| s.env().clone());
@@ -851,13 +850,13 @@ pub fn term_record_indirect_mod_use(
         lean_obj::Value::from_obj(ext.clone());
     let async_mode = ext.to_env_extension().async_mode().clone();
     slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
-        lean_calls::lean::environment::add_entry(
+        slean_core::rt::compat::persistent_ext_add_entry(
             ext,
             env,
             entry,
             &async_mode,
             Name::anonymous(),
-            WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     });
     Ok(())
@@ -1078,7 +1077,7 @@ pub fn linter_options_of(
     use lean_types::lean::linter::init::{LinterOptions, LinterOptionsApi};
     let ext = lean_calls::lean::linter::init::LINTER_SETS_EXT.get();
     let async_mode = ext.to_env_extension().async_mode().clone();
-    let st = lean_calls::lean::environment::get_state(
+    let st = slean_core::rt::compat::persistent_ext_get_state(
         lean_calls::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
             .get()
             .clone(),

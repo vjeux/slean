@@ -54,13 +54,6 @@ lean_obj::import! {
         "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__5_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed" / 2;
     pap fn rce_add_imported_pap(init: Obj) -> Closure =
         "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__6_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed" / 4;
-    // reducibilityExtraExt (3383261721)
-    pap fn rxe_entry_decl_pap() -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2____boxed" / 1;
-    pap fn rxe_export_entry_pap() -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2____boxed" / 2;
-    pap fn rxe_add_entry_pap() -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__2_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2_" / 2;
     // `finalizeImport := fun d => d.switch`: `SMap.switch` itself (its `_redArg`, which the
     // compiled code specializes)
     pap fn rxe_switch_pap() -> Closure = "l_Lean_SMap_switch___redArg" / 1;
@@ -69,6 +62,30 @@ lean_obj::import! {
         "l___private_Lean_ReducibilityAttrs_0__Lean_addAttr___boxed" / 7;
     pap fn attr_erase_pap(attr: Obj) -> Closure =
         "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_562565324____hygCtx___hyg_2____boxed" / 5;
+}
+
+slean_version::if_ge_4_36! {
+    lean_obj::import! {
+        // reducibilityExtraExt (3383261721)
+        pap fn rxe_entry_decl_pap() -> Closure =
+            "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2____boxed" / 1;
+        pap fn rxe_export_entry_pap() -> Closure =
+            "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2____boxed" / 2;
+        pap fn rxe_add_entry_pap() -> Closure =
+            "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__2_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2_" / 2;
+    }
+}
+slean_version::if_lt_4_36! {
+    lean_obj::import! {
+        // reducibilityExtraExt (v4.35: no `entryDecl?`, so `_lam_0` is exportEntry and `_lam_1` is addEntry)
+        pap fn rxe_export_entry_pap() -> Closure =
+            "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_3557922905____hygCtx___hyg_2____boxed" / 2;
+        pap fn rxe_add_entry_pap() -> Closure =
+            "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_3557922905____hygCtx___hyg_2_" / 2;
+    }
+    fn rxe_entry_decl_pap() -> Closure {
+        Closure::from_fn(1, |args| rxe_entry_decl_l(&args[0]))
+    }
 }
 
 // ----- reducibilityCoreExt -----
@@ -88,7 +105,7 @@ pub fn init_fn_reducibility_core_ext() -> Result<Obj, IoError> {
         PersistentEnvExtensionDescrCoreApi as _,
     };
     let init = CORE_EMPTY.get().clone();
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         name(&["reducibilityCore"]),
         shared(rce_mk_initial_pap(init.clone())).into_obj(),
         shared(rce_add_imported_pap(init.clone())).into_obj(),
@@ -202,7 +219,7 @@ pub fn init_fn_reducibility_extra_ext() -> Result<Obj, IoError> {
     use lean_types::lean::scoped_env_extension::{
         SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
     };
-    let descr = SimpleScopedEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         name(&["reducibilityExtra"]),
         shared(rxe_add_entry_pap()).into_obj(),
         shared(SMap::<Name, Obj>::empty().into_obj()),

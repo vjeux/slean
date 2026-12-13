@@ -16,6 +16,7 @@ slean-compiler-ir = { path = "../slean-compiler-ir" }
 slean-doc = { path = "../slean-doc" }
 slean-linter = { path = "../slean-linter" }
 slean-meta = { path = "../slean-meta" }
+slean-version = { path = "../slean-version" }
 slean-data = { path = "../slean-data" }
 slean-panic = { path = "../slean-panic" }
 slean-build = { path = "../slean-build" }
@@ -60,6 +61,11 @@ memcheck = ["slean-runtime", "slean-rt/memcheck", "slean-ir/memcheck"]
 # memcheck with AddressSanitizer (`cargo xtask slean --asan`): quarantined blocks are poisoned in ASan's
 # shadow memory too.
 asan = ["memcheck", "slean-rt/asan"]
+lean_4_33 = ["slean-rt/lean_4_33"]
+lean_4_34 = ["slean-rt/lean_4_34"]
+lean_4_35 = ["slean-rt/lean_4_35"]
+lean_4_36 = ["slean-rt/lean_4_36"]
+lean_4_37 = ["slean-rt/lean_4_37"]
 
 [dev-dependencies]
 # The runtime's C ABI, so tests can build Lean objects (as lean-types' tests do).

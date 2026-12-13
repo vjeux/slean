@@ -8,7 +8,7 @@ use lean_calls::lean::aux_recursor::{
     AUX_REC_EXT, BELOW_SUFFIX, BREC_ON_SUFFIX, CASES_ON_SUFFIX, DEFAULT, NO_CONFUSION_EXT,
     REC_ON_SUFFIX, SPARSE_CASES_ON_EXT,
 };
-use lean_calls::lean::env_extension::{contains, find_q, insert, is_tagged, tag};
+use lean_calls::lean::env_extension::{find_q, is_tagged, tag};
 use lean_obj::{LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, Name, NameView};
 use lean_types::lean::aux_recursor::{NoConfusionInfo, NoConfusionInfoView};
@@ -153,13 +153,13 @@ fn no_confusion_async_mode(ext: &MapDeclarationExtension<NoConfusionInfo>) -> &A
 
 /// `markNoConfusion env n info := noConfusionExt.insert env n info`
 pub fn mark_no_confusion(env: LeanEnvironment, n: Name, info: NoConfusionInfo) -> LeanEnvironment {
-    insert(NO_CONFUSION_EXT.get().clone(), env, n, info, false)
+    crate::rt::compat::map_ext_insert(NO_CONFUSION_EXT.get().clone(), env, n, info, false)
 }
 
 /// `isNoConfusion env n := noConfusionExt.contains env n`
 pub fn is_no_confusion(env: LeanEnvironment, n: Name) -> bool {
     let ext = NO_CONFUSION_EXT.get();
-    contains(
+    crate::rt::compat::map_ext_contains(
         Inhabited::mk(DEFAULT.get().clone()),
         ext,
         env,

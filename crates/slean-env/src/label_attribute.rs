@@ -72,7 +72,7 @@ pub fn mk_label_ext_lam_2(s: &Obj) -> Obj {
 
 /// `mkLabelExt name`: a simple scoped extension tracking an array of names.
 pub fn mk_label_ext(name: Name) -> Result<Obj, IoError> {
-    let descr = SimpleScopedEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         name,
         mk_label_ext_lam_1_pap().into_obj(),
         LArray::<Obj>::new().into_obj(),

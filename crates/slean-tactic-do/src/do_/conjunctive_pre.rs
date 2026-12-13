@@ -102,6 +102,13 @@ pub fn occurs_mvar(mvar_ids: &[MVarId], e: &Expr) -> bool {
 /// `conjunctiveArgs? env c`: the arity of a conjunctive head and the positions of its
 /// conjunctive arguments.
 pub fn conjunctive_args_q(env: &LeanEnvironment, c: &Name) -> Option<(usize, Vec<usize>)> {
+    conjunctive_args_opt_env_q(Some(env), c)
+}
+
+pub fn conjunctive_args_opt_env_q(
+    env: Option<&LeanEnvironment>,
+    c: &Name,
+) -> Option<(usize, Vec<usize>)> {
     let table: [(&Name, usize, &[usize]); 12] = [
         (MEET.get(), 4, &[2, 3]),
         (AND.get(), 2, &[0, 1]),
@@ -122,6 +129,7 @@ pub fn conjunctive_args_q(env: &LeanEnvironment, c: &Name) -> Option<(usize, Vec
             return Some((*arity, conj.to_vec()));
         }
     }
+    let env = env?;
     let info = lean_calls::lean::meta::r#match::matcher_info::get_matcher_info_core_q(
         env.clone(),
         c.clone(),
@@ -144,36 +152,42 @@ fn nat_usize(n: &Nat) -> usize {
 /// `isConjunctiveIn env qs e`: whether every occurrence of `qs` in `e` lies in a conjunctive
 /// context.
 pub fn is_conjunctive_in(env: &LeanEnvironment, qs: &[MVarId], e: &Expr) -> bool {
+    is_conjunctive_in_opt_env(Some(env), qs, e)
+}
+
+pub fn is_conjunctive_in_opt_env(env: Option<&LeanEnvironment>, qs: &[MVarId], e: &Expr) -> bool {
     if !occurs_mvar(qs, e) {
         return true;
     }
     match e.view() {
-        ExprView::Mdata { expr, .. } => is_conjunctive_in(env, qs, expr),
+        ExprView::Mdata { expr, .. } => is_conjunctive_in_opt_env(env, qs, expr),
         ExprView::Lam {
             binder_type, body, ..
         }
         | ExprView::ForallE {
             binder_type, body, ..
-        } => !occurs_mvar(qs, binder_type) && is_conjunctive_in(env, qs, body),
+        } => !occurs_mvar(qs, binder_type) && is_conjunctive_in_opt_env(env, qs, body),
         _ => {
             let args = crate::util::get_app_args(e);
             match crate::util::get_app_fn(e).view() {
                 ExprView::Mvar { mvar_id } => {
                     qs.iter().any(|m| m == mvar_id) && args.iter().all(|a| !occurs_mvar(qs, a))
                 }
-                ExprView::Const { decl_name, .. } => match conjunctive_args_q(env, decl_name) {
-                    Some((arity, conj)) => {
-                        arity <= args.len()
-                            && (0..args.len()).all(|i| {
-                                if conj.contains(&i) {
-                                    is_conjunctive_in(env, qs, &args[i])
-                                } else {
-                                    !occurs_mvar(qs, &args[i])
-                                }
-                            })
+                ExprView::Const { decl_name, .. } => {
+                    match conjunctive_args_opt_env_q(env, decl_name) {
+                        Some((arity, conj)) => {
+                            arity <= args.len()
+                                && (0..args.len()).all(|i| {
+                                    if conj.contains(&i) {
+                                        is_conjunctive_in_opt_env(env, qs, &args[i])
+                                    } else {
+                                        !occurs_mvar(qs, &args[i])
+                                    }
+                                })
+                        }
+                        None => false,
                     }
-                    None => false,
-                },
+                }
                 _ => false,
             }
         }

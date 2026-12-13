@@ -41,23 +41,41 @@ slean_sym::name! {
 
 /// `({} : BVDecideConfig)`.
 fn default_bv_decide_config() -> BVDecideConfig {
-    BVDecideConfig::mk(
-        lean_obj::Nat::small(10),
-        true,
-        true,
-        false,
-        true,
-        true,
-        true,
-        true,
-        true,
-        false,
-        lean_obj::Nat::small(100_000),
-        false,
-        SolverMode::Proof,
-        false,
-        lean_obj::Nat::small(64),
-    )
+    slean_version::if_else_ge_4_36!({
+        BVDecideConfig::mk(
+            lean_obj::Nat::small(10),
+            true,
+            true,
+            false,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false,
+            lean_obj::Nat::small(100_000),
+            false,
+            SolverMode::Proof,
+            false,
+            lean_obj::Nat::small(64),
+        )
+    } else {
+        BVDecideConfig::mk(
+            lean_obj::Nat::small(10),
+            true,
+            true,
+            false,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false,
+            lean_obj::Nat::small(100_000),
+            false,
+            SolverMode::Proof,
+        )
+    })
 }
 
 /// `elabBVDecideConfig cfg goal elaborator`: the configuration elaborated as a tactic would, with
@@ -516,6 +534,7 @@ fn quote_null(info: &lean_types::init::prelude::SourceInfo, args: Vec<Syntax>) -
     quote_node(info, lean_calls::init::prelude::NULL_KIND.get(), args)
 }
 
+slean_version::if_ge_4_36! {
 /// The `have` step of a lemma `bv_decide` used (`evalBvTrace`'s `trace.lemmas.mapM` body):
 /// `have : $lemmaStx` (the statement delaborated), or `have : $lemmaStx := by $proofStx` when the
 /// lemma has a `grind` proof, built as the compiled quotations build them. The second's binder is
@@ -604,6 +623,7 @@ fn bv_trace_have(
         ],
     ))
 }
+}
 
 /// `withHaves final`: the haves and `final` as `grindStep`s of a `grindSeq` quotation, the steps
 /// separated as `SepArray.ofElems ""` separates them (empty null nodes), as the compiled quotation
@@ -661,7 +681,6 @@ fn bv_trace_with_haves(
     lean_src = "Lean/Elab/Tactic/Grind/BVDecide.lean:41"
 )]
 pub fn eval_bv_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
-    use lean_types::lean::elab::tactic::bv_decide::{TraceActionView, TraceResultApi};
     use lean_types::lean::meta::tactic::grind::types::GoalApi;
     let Some((cfg_stx, types_stx)) = (stx_is_of_kind(&stx, K_BV_TRACE.get()))
         .then(|| cfg_and_types(&stx))
@@ -696,26 +715,44 @@ pub fn eval_bv_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             ctx,
         )
     })?;
-    let lemmas = trace.lemmas().clone();
-    let haves = crate::runtime::with_mvar_context(t, g.mvar_id(), |t| {
-        let m = crate::runtime::meta(t);
-        lemmas
-            .iter()
-            .map(|lemma| bv_trace_have(m, lemma))
-            .collect::<Res<Vec<Syntax>>>()
-    })?;
     let r = crate::runtime::core_ctx(t).r#ref().clone();
     let quote = |kind: &Name, atom: &str, path: Option<&lean_obj::LString>| {
         bv_quote(&r, kind, atom, cfg_stx.clone(), types_stx.clone(), path)
     };
-    let step = match trace.action().view() {
-        TraceActionView::Normalize => quote(K_BV_NORMALIZE.get(), "bv_normalize", None),
-        TraceActionView::Check { path } => {
-            quote(K_BV_CHECK.get(), "bv_check", Some(path.to_string()))
+    let (haves, step) = slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::elab::tactic::bv_decide::{TraceActionView, TraceResultApi};
+            let lemmas = trace.lemmas().clone();
+            let haves = crate::runtime::with_mvar_context(t, g.mvar_id(), |t| {
+                let m = crate::runtime::meta(t);
+                lemmas
+                    .iter()
+                    .map(|lemma| bv_trace_have(m, lemma))
+                    .collect::<Res<Vec<Syntax>>>()
+            })?;
+            let step = match trace.action().view() {
+                TraceActionView::Normalize => quote(K_BV_NORMALIZE.get(), "bv_normalize", None),
+                TraceActionView::Check { path } => {
+                    quote(K_BV_CHECK.get(), "bv_check", Some(path.to_string()))
+                }
+                TraceActionView::Decide => quote(K_BV_DECIDE.get(), "bv_decide", None),
+                TraceActionView::_Phantom(n, _) => match n {},
+            };
+            (haves, step)
         }
-        TraceActionView::Decide => quote(K_BV_DECIDE.get(), "bv_decide", None),
-        TraceActionView::_Phantom(n, _) => match n {},
-    };
+    } else {
+        {
+            use lean_types::lean::elab::tactic::bv_decide::TraceResultView;
+            let step = match trace.view() {
+                TraceResultView::Normalize => quote(K_BV_NORMALIZE.get(), "bv_normalize", None),
+                TraceResultView::Check { path } => {
+                    quote(K_BV_CHECK.get(), "bv_check", Some(path.to_string()))
+                }
+                TraceResultView::_Phantom(n, _) => match n {},
+            };
+            (Vec::new(), step)
+        }
+    });
     let seq = bv_trace_with_haves(crate::runtime::meta(t), &haves, step);
     add_try_this(core(t), tk, K_GRIND_SEQ.get().clone(), seq.into_obj(), r)?;
     replace_main_goal(t, List::nil())

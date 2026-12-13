@@ -78,7 +78,7 @@ pub fn init_fn_deprecated_syntax_ext() -> Result<Obj, lean_types::init::system::
         add_imported(empty(), LArray::<LArray<Obj>>::cast_ref(&entries))
     });
     let to_array_fn = Closure::from_fn(1, |mut args| to_array(args.pop().expect("one argument")));
-    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         slean_data::data::options::name("Lean.Elab.deprecatedSyntaxExt"),
         add_entry_fn.into_obj(),
         add_imported_fn.into_obj(),

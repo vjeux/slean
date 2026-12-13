@@ -27,6 +27,6 @@ pub fn get_sym_d_simp_variant_q(
     );
     let inh = lean_types::init::prelude::Inhabited::mk(VariantMap::empty());
     let mode = ext.ext().to_env_extension().async_mode().clone();
-    let map = lean_calls::lean::scoped_env_extension::get_state(&inh, &ext, env, &mode, false);
+    let map = slean_core::rt::compat::scoped_ext_get_state(&inh, &ext, env, &mode, false);
     lean_types::Option::from_option(map.get(name).cloned())
 }

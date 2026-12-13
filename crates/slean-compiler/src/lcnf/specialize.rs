@@ -807,7 +807,7 @@ impl Spec {
                         // `modifyEnv fun env => specExtension.addEntry env entry` (`addEntry`'s
                         // defaults: the extension's async mode, no async declaration, no log).
                         use lean_types::lean::environment::{
-                            EnvExtensionApi, PersistentEnvExtensionApi, WriteLogApi,
+                            EnvExtensionApi, PersistentEnvExtensionApi,
                         };
                         let ext = <lean_types::lean::environment::PersistentEnvExtension<
                             lean_obj::Obj,
@@ -819,13 +819,13 @@ impl Spec {
                         .clone();
                         let async_mode = ext.to_env_extension().async_mode().clone();
                         m.inner_mut().modify_env(|env| {
-                            lean_calls::lean::environment::add_entry(
+                            slean_core::rt::compat::persistent_ext_add_entry(
                                 ext,
                                 env,
                                 entry,
                                 &async_mode,
                                 Name::anonymous(),
-                                lean_types::lean::environment::WriteLog::missing(),
+                                lean_types::compat::write_log_missing(),
                             )
                         });
                     }
@@ -1041,7 +1041,7 @@ pub fn cache_spec(
             entry,
             &mode,
             Name::anonymous(),
-            lean_types::lean::environment::WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     });
 }
@@ -1272,7 +1272,7 @@ pub mod spec_cache_ext_startup {
                     Name::str(p, LString::new(s))
                 })
         };
-        let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+        let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
             name,
             add_entry_fn.into_obj(),
             add_imported_fn.into_obj(),

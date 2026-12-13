@@ -169,7 +169,7 @@ fn decl_ext() -> lean_types::lean::environment::PersistentEnvExtension<
 fn decl_ext_state(env: lean_types::lean::environment::LeanEnvironment) -> CbvSimprocDeclExtState {
     let ext = decl_ext();
     let mode = ext.to_env_extension().async_mode().clone();
-    lean_calls::lean::environment::get_state(
+    slean_core::rt::compat::persistent_ext_get_state(
         orig::INST_INHABITED_CBV_SIMPROC_DECL_EXT_STATE
             .get()
             .clone(),
@@ -277,7 +277,7 @@ pub fn register_cbv_simproc(c: &mut CoreM<'_>, decl_name: &Name, keys: Keys) -> 
             &mode,
             crate::ext::anonymous(),
             true,
-            lean_types::lean::environment::WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     });
     Ok(())

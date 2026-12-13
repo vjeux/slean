@@ -7,6 +7,9 @@
 //! are [`PpArith`]'s, for the generic `denoteExpr`. Safe code over lean-types handles; entries
 //! from export!.
 
+use super::types::{
+    CompatCommRingState as CommRingState, CompatCommRingStateApi as CommRingStateApi,
+};
 use crate::handles::Res;
 use lean_containers::PersistentArrayExt;
 use lean_obj::{LArray, Nat, Obj};
@@ -17,7 +20,7 @@ use lean_types::lean::exception::{Exception, ExceptionApi};
 use lean_types::lean::message::{MessageData, MessageDataApi, TraceData, TraceDataApi};
 use lean_types::lean::meta::sym::arith::types::CommRing as SymCommRing;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-    CommRingState, CommRingStateApi, DiseqCnstr, EqCnstr, State, StateApi,
+    DiseqCnstr, EqCnstr, State, StateApi,
 };
 use lean_types::lean::meta::tactic::grind::types::Goal;
 use lean_types::monad::MetaM;
@@ -150,7 +153,15 @@ pub fn pp_q(
     let mut msgs = Vec::new();
     let s = get_state_core(m, goal)?;
     for i in 0..s.rings().len() {
-        let Some(ring) = rings.get(i).cloned() else {
+        let ring = match rings.get(i).cloned() {
+            Some(r) => Some(r),
+            None => slean_version::if_else_ge_4_36!({
+                None
+            } else {
+                crate::main_result::get_last_rings_v435().get(i).cloned()
+            }),
+        };
+        let Some(ring) = ring else {
             return slean_meta::synth_instance::throw_error(
                 m,
                 m!(
@@ -299,10 +310,9 @@ impl<'b, 'a> slean_sym::arith::monad::ArithM<'a> for PpArith<'b, 'a> {
         slean_sym::arith::monad::no_instance(self.meta, "MonadCommSemiring PP.M")
     }
     fn get_var(&mut self, x: &Nat) -> Res<lean_types::lean::expr::Expr> {
-        use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingStateApi as _;
         let st = ring_info_state(&self.info);
         let vars = <PersistentArray<lean_types::lean::expr::Expr> as lean_obj::Value>::cast_ref(
-            st.to_ring_state().vars(),
+            crate::arith::comm_ring::types::comm_ring_state_vars(&st),
         );
         Ok(match x.to_small().and_then(|i| vars.get(i)) {
             Some(v) => v.clone(),

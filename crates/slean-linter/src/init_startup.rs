@@ -167,7 +167,7 @@ pub fn init_fn_linter_sets_ext() -> Result<
         PersistentEnvExtensionDescrCoreApi as _,
     };
     let r = crate::init::BUILTIN_LINTER_SETS_REF.get().clone();
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         slean_core::rt::names::name(&["Lean", "Linter", "linterSetsExt"]),
         linter_sets_mk_initial_pap(r.clone()).into_obj(),
         linter_sets_add_imported_pap(r).into_obj(),

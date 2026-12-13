@@ -10,10 +10,13 @@
 #![forbid(unsafe_code)]
 
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/derived/mod.rs"]
 pub mod derived;
+slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-elab-decl.rs";);
 
 pub mod coinductive;
+pub mod compat_entries;
 pub mod computed_fields;
 pub mod idbg;
 pub mod inductive;
@@ -28,8 +31,10 @@ pub(crate) mod util;
 pub mod util_commands;
 
 pub mod attr_startup;
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
+slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-elab-decl.rs";);
 pub mod options_startup;
 pub mod trace_startup;
 
@@ -40,5 +45,7 @@ pub fn entry_points() -> Vec<*const ()> {
     v
 }
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/constants.rs"]
 pub mod gen_constants;
+slean_version::abi_non_default_leaf_mod!(pub mod gen_constants = "constants/slean-elab-decl.rs";);

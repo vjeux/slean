@@ -71,8 +71,7 @@ pub fn empty_trace_state(traces: Obj) -> Obj {
 pub(crate) fn core_state(env: Obj) -> Obj {
     use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
     use lean_types::lean::core_m::{
-        Cache, CacheApi as _, DeclNameGenerator, DeclNameGeneratorApi as _, RecordedDeps,
-        RecordedDepsApi as _, State, StateApi as _,
+        Cache, CacheApi as _, DeclNameGenerator, DeclNameGeneratorApi as _, State, StateApi as _,
     };
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
     let next_macro_scope = lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
@@ -90,16 +89,6 @@ pub(crate) fn core_state(env: Obj) -> Obj {
         Value::from_obj(phash_map_empty()),
         Value::from_obj(phash_map_empty()),
     );
-    let nat0 = || Nat::from_u64(0);
-    // `{ options := #[], base := {}, extGens := #[], … := 0 }`
-    let recorded_deps = RecordedDeps::mk(
-        LArray::new(),
-        lean_calls::lean::data::options::EMPTY.get().clone(),
-        LArray::new(),
-        nat0(),
-        nat0(),
-        nat0(),
-    );
     let messages = lean_calls::lean::message::EMPTY.get().clone();
     // `{ enabled := true, assignment := {}, lazyAssignment := {}, trees := {} }`
     let info_state = InfoState::mk(
@@ -108,19 +97,46 @@ pub(crate) fn core_state(env: Obj) -> Obj {
         Value::from_obj(phash_map_empty()),
         Value::from_obj(parray_empty()),
     );
-    State::mk(
-        Value::from_obj(env),
-        next_macro_scope,
-        ngen,
-        aux_ngen,
-        Value::from_obj(trace_state),
-        cache,
-        recorded_deps,
-        messages,
-        info_state,
-        LArray::new(),
-    )
-    .into_obj()
+    slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
+            let nat0 = || Nat::from_u64(0);
+            let recorded_deps = RecordedDeps::mk(
+                LArray::new(),
+                lean_calls::lean::data::options::EMPTY.get().clone(),
+                LArray::new(),
+                nat0(),
+                nat0(),
+                nat0(),
+            );
+            State::mk(
+                Value::from_obj(env),
+                next_macro_scope,
+                ngen,
+                aux_ngen,
+                Value::from_obj(trace_state),
+                cache,
+                recorded_deps,
+                messages,
+                info_state,
+                LArray::new(),
+            )
+            .into_obj()
+        }
+    } else {
+        State::mk(
+            Value::from_obj(env),
+            next_macro_scope,
+            ngen,
+            aux_ngen,
+            Value::from_obj(trace_state),
+            cache,
+            messages,
+            info_state,
+            LArray::new(),
+        )
+        .into_obj()
+    })
 }
 
 /// `{fileName, fileMap}`: the `Core.Context` of an input, every other field its default.
@@ -160,19 +176,34 @@ pub(crate) fn core_context(file_name: Obj, file_map: Obj) -> Obj {
     )
     .finish();
     // `currRecDepth := 0`, `ref := .missing`, the option flags, no suppressed errors or recording.
-    Obj::new_ctor(
-        0,
-        [
-            cold,
-            Nat::from_u64(0).into_obj(),
-            quote_missing().into_obj(),
-        ],
-        4,
-    )
-    .u16(0, flags)
-    .u8(2, 0)
-    .u8(3, 0)
-    .finish()
+    slean_version::if_else_ge_4_36!({
+        Obj::new_ctor(
+            0,
+            [
+                cold,
+                Nat::from_u64(0).into_obj(),
+                quote_missing().into_obj(),
+            ],
+            4,
+        )
+        .u16(0, flags)
+        .u8(2, 0)
+        .u8(3, 0)
+        .finish()
+    } else {
+        Obj::new_ctor(
+            0,
+            [
+                cold,
+                Nat::from_u64(0).into_obj(),
+                quote_missing().into_obj(),
+            ],
+            2,
+        )
+        .u8(0, ((flags & 512) != 0) as u8)
+        .u8(1, 0)
+        .finish()
+    })
 }
 
 /// `Lake.Toml.loadToml ictx`: the TOML table of the input, or the messages of its parse or
@@ -264,7 +295,10 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
     match lean_obj::closure::decode_est_out(r) {
         Ok(t) => {
             let st = ref_get(&sref);
-            let messages = MessageLog::cast_ref(field(&st, 7)).clone();
+            let messages = {
+                use lean_types::lean::core_m::{State, StateApi as _};
+                State::cast_ref(&st).messages().clone()
+            };
             if slean_data::vocab::message::has_errors(&messages) {
                 Err(messages)
             } else {

@@ -64,7 +64,7 @@ pub fn init_fn_postponed_compile_decls_ext() -> Result<Obj, IoError> {
         replay_filter().into_obj(),
         add_entry_fn().into_obj(),
     );
-    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         POSTPONED_COMPILE_DECLS_EXT.get().clone(),
         add_entry_fn().into_obj(),
         add_imported_fn().into_obj(),

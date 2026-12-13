@@ -27,7 +27,7 @@ fn register(
         PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
         PersistentEnvExtensionDescrCoreApi as _,
     };
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         slean_core::rt::names::name(name),
         mk_initial.into_obj(),
         add_imported.into_obj(),

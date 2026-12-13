@@ -10,9 +10,10 @@ use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
 use lean_calls::lean as lc;
 use lean_containers::PersistentHashMapExt;
+use lean_types::compat::{CompatTrieView as TrieView, discr_trie_view};
 use lean_types::lean::expr::LiteralView;
 use lean_types::lean::meta::basic::ParamInfo;
-use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie, TrieView};
+use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie};
 use slean_core::rt::views::*;
 
 slean_core::static_name! {
@@ -493,7 +494,7 @@ pub(crate) fn app_rev_args(e: &Expr) -> Vec<Expr> {
 }
 
 fn node_values<V: Value>(c: &Trie<V>) -> Vec<V> {
-    match c.view() {
+    match discr_trie_view(c) {
         TrieView::Node { vs, .. } => vs.iter().cloned().collect(),
         _ => Vec::new(),
     }
@@ -560,7 +561,7 @@ fn get_match_loop<V: Value>(
     c: &Trie<V>,
     result: &mut Vec<V>,
 ) -> MetaResult<()> {
-    match c.view() {
+    match discr_trie_view(c) {
         TrieView::Chain { key, child } => {
             let Some((e, todo)) = todo.pop() else {
                 return Ok(());
@@ -703,7 +704,7 @@ pub fn get_match_key_root_for(m: &mut MetaM<'_>, e: Expr) -> MetaResult<(Key, us
 /// `getAllValuesForKey d k result`.
 fn get_all_values_for_key<V: Value>(d: &DiscrTree<V>, k: &Key, result: &mut Vec<V>) {
     fn go<V: Value>(trie: &Trie<V>, result: &mut Vec<V>) {
-        match trie.view() {
+        match discr_trie_view(trie) {
             TrieView::Chain { child, .. } => go(child, result),
             TrieView::Node { vs, children } => {
                 result.extend(vs.iter().cloned());
@@ -783,7 +784,7 @@ fn process<V: Value>(
     result: &mut Vec<V>,
 ) -> MetaResult<()> {
     if skip > 0 {
-        return match c.view() {
+        return match discr_trie_view(c) {
             TrieView::Chain { key, child } => {
                 process(m, skip - 1 + key_arity(key), todo, child, result)
             }
@@ -803,13 +804,13 @@ fn process<V: Value>(
         };
     }
     let Some((e, todo)) = todo.pop() else {
-        if let TrieView::Node { vs, .. } = c.view() {
+        if let TrieView::Node { vs, .. } = discr_trie_view(c) {
             result.extend(vs.iter().cloned());
         }
         return Ok(());
     };
     // `c.nodeChildren`: a chain's one child, or a node's children.
-    match c.view() {
+    match discr_trie_view(c) {
         TrieView::Chain { key, child } => {
             let (k, e) = get_key(m, e, false, false)?;
             if is_star(&k) {

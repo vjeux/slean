@@ -473,10 +473,7 @@ pub fn pp_context_run_core_m(
     use lean_containers::PersistentHashMapExt as _;
     use lean_containers::persistent_array::PersistentArrayExt as _;
     use lean_obj::Value as _;
-    use lean_types::lean::core_m::{
-        CacheApi as _, ColdApi as _, ContextApi as _, DeclNameGeneratorApi as _,
-        RecordedDepsApi as _, StateApi as _,
-    };
+    use lean_types::lean::core_m::{CacheApi as _, ColdApi as _, DeclNameGeneratorApi as _};
     use lean_types::lean::data::pp_context::PPContextApi as _;
     let opts = pp.opts().clone();
     let (rec_name, rec_default) = slean_core::rt::imports::max_rec_depth_option();
@@ -506,7 +503,7 @@ pub fn pp_context_run_core_m(
         lean_types::Option::none(),
         inherited,
     );
-    let ctx = lean_types::lean::core_m::Context::mk(
+    let ctx = lean_types::compat::core_ctx_mk(
         cold,
         lean_obj::Nat::small(0),
         lean_types::init::prelude::Syntax::missing(),
@@ -516,7 +513,23 @@ pub fn pp_context_run_core_m(
     );
     let empty_cache_map =
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
-    let st = lean_types::lean::core_m::State::mk(
+    let recorded_deps = slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
+            RecordedDeps::mk(
+                lean_obj::LArray::new(),
+                lean_calls::lean::data::options::EMPTY.get().clone(),
+                lean_obj::LArray::new(),
+                lean_obj::Nat::small(0),
+                lean_obj::Nat::small(0),
+                lean_obj::Nat::small(0),
+            )
+            .into_obj()
+        }
+    } else {
+        lean_obj::Obj::boxed(0)
+    });
+    let st = lean_types::compat::core_state_mk(
         pp.env().clone(),
         lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -535,14 +548,7 @@ pub fn pp_context_run_core_m(
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
         ),
         lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
-        lean_types::lean::core_m::RecordedDeps::mk(
-            lean_obj::LArray::new(),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
-            lean_obj::LArray::new(),
-            lean_obj::Nat::small(0),
-            lean_obj::Nat::small(0),
-            lean_obj::Nat::small(0),
-        ),
+        recorded_deps,
         lean_calls::lean::message::EMPTY.get().clone(),
         <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
             true,

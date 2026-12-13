@@ -268,16 +268,13 @@ pub(crate) fn with_options_t<T>(
     x: impl FnOnce(&mut TermM<'_>) -> T,
 ) -> T {
     use slean_core::rt::CoreOps;
-    let recording = {
-        use lean_types::lean::core_m::ContextApi as CoreContextApi;
-        m.inner().inner().ctx().is_recording_deps()
-    };
+    let recording = lean_types::compat::core_ctx_is_recording_deps(m.inner().inner().ctx());
     let f: Box<
         dyn FnOnce(
             lean_types::lean::data::options::Options,
         ) -> lean_types::lean::data::options::Options,
     > = if recording {
-        Box::new(lean_calls::lean::core_m::report_violation)
+        Box::new(slean_core::rt::compat::report_violation)
     } else {
         Box::new(f)
     };

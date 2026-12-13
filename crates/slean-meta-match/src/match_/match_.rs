@@ -2110,7 +2110,7 @@ pub fn mk_matcher_aux_definition(
                 }
                 if !is_splitter {
                     use lean_calls::lean::meta::r#match::r#match as mm;
-                    use lean_types::lean::environment::{EnvExtensionApi, WriteLog, WriteLogApi};
+                    use lean_types::lean::environment::EnvExtensionApi;
                     // The key and the name are the closure's captures (spec 003 FR13): an
                     // asynchronous extension may run the update on another thread.
                     let caps = vec![key.clone().into_obj(), name.clone().into_obj()];
@@ -2139,7 +2139,7 @@ pub fn mk_matcher_aux_definition(
                             &mode,
                             crate::names::anonymous(),
                             true,
-                            WriteLog::missing(),
+                            lean_types::compat::write_log_missing(),
                         )
                     });
                     let (n, mi) = (name.clone(), mi.clone());

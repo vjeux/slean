@@ -223,16 +223,37 @@ pub fn result_has_failed(r: &GrindResult) -> bool {
     r.failure_q().get().is_some()
 }
 
+slean_version::if_lt_4_36! {
+    std::thread_local! {
+        static LAST_RINGS_V435: std::cell::RefCell<
+            lean_obj::LArray<lean_types::lean::meta::sym::arith::types::CommRing>,
+        > = std::cell::RefCell::new(lean_obj::LArray::new());
+    }
+
+    pub(crate) fn set_last_rings_v435(
+        rings: lean_obj::LArray<lean_types::lean::meta::sym::arith::types::CommRing>,
+    ) {
+        LAST_RINGS_V435.with(|cell| *cell.borrow_mut() = rings);
+    }
+
+    pub(crate) fn get_last_rings_v435()
+        -> lean_obj::LArray<lean_types::lean::meta::sym::arith::types::CommRing>
+    {
+        LAST_RINGS_V435.with(|cell| cell.borrow().clone())
+    }
+}
+
 /// `Result.toMessageData result`: the failed goal, and in verbose mode the issues and the
 /// diagnostics, separated by newlines.
 pub fn result_to_message_data(m: &mut MetaM<'_>, result: &GrindResult) -> Res<MessageData> {
     let mut msgs = Vec::new();
     if let Some(goal) = result.failure_q().get() {
+        let rings = slean_version::if_else_ge_4_36!({ result.rings().clone() } else { get_last_rings_v435() });
         msgs.push(crate::pp::goal_to_message_data(
             m,
             goal,
             result.config(),
-            result.rings(),
+            &rings,
         )?);
     }
     if result.config().verbose() {

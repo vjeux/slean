@@ -9,8 +9,10 @@
 #![allow(non_upper_case_globals)]
 
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/derived/mod.rs"]
 pub mod derived;
+slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-grind.rs";);
 pub mod ematch_theorem_startup;
 pub mod grind_ac_order_startup;
 pub mod grind_arith_startup;
@@ -37,6 +39,7 @@ pub mod cases_match;
 pub mod cast_like;
 pub mod check_result;
 pub mod collect_params;
+pub mod compat_entries;
 pub mod congr;
 pub mod core;
 pub mod ctor;
@@ -90,7 +93,9 @@ pub mod match_cond;
 pub mod match_discr_only;
 pub mod mbtc;
 pub mod methods;
-pub mod norm_sym;
+slean_version::if_ge_4_36! {
+    pub mod norm_sym;
+}
 pub mod norm_sym_procs;
 pub mod normalize_pattern;
 pub mod normalizer;
@@ -124,8 +129,10 @@ pub mod util;
 pub mod var_rename;
 pub mod var_rename_insts;
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
+slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-grind.rs";);
 pub mod grind_trace_startup;
 pub mod options_startup;
 
@@ -140,5 +147,7 @@ pub fn port_status() -> Vec<(&'static str, usize, usize)> {
     Vec::new()
 }
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/constants.rs"]
 pub mod gen_constants;
+slean_version::abi_non_default_leaf_mod!(pub mod gen_constants = "constants/slean-grind.rs";);

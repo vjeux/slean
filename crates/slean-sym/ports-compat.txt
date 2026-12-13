@@ -1,0 +1,13 @@
+# Multi-version C-ABI trampolines for slean-sym (spec 036 FR2, FR4).
+# Read ONLY by `cargo xtask abi-gen --exports --lean-version <V>` when V != 4.36.
+<=4.35 Lean.Meta.Sym.DSimp.zetaDelta = compat_entries::d_simp_zeta_delta
+<=4.35 Lean.Meta.Sym.Simp.getSimpTheoremNames = compat_entries::get_simp_theorem_names
+<=4.35 Lean.Meta.Tactic.BVDecide.reconstructCounterExample = compat_entries::reconstruct_counter_example
+<=4.35 Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize = compat_entries::bv_normalize
+<=4.35 Lean.Meta.Tactic.BVDecide.Normalize.PreProcessContext.new = compat_entries::pre_process_context_new
+<=4.35 Lean.Meta.Tactic.BVDecide.lratChecker = compat_entries::lrat_checker
+<=4.35 Lean.Meta.Tactic.BVDecide.lratBitblaster = compat_entries::lrat_bitblaster
+<=4.35 Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.bitVecAtom = compat_entries::bit_vec_atom
+<=4.35 Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.boolAtom = compat_entries::logical_bool_atom
+<=4.35 Lean.Meta.Tactic.BVDecide.ReifiedBVPred.boolAtom = compat_entries::pred_bool_atom
+<=4.35 _private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.goBvLit = compat_entries::go_bv_lit

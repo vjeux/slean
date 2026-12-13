@@ -127,7 +127,7 @@ fn register_ext(
         PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
         PersistentEnvExtensionDescrCoreApi as _,
     };
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         name(&["Lean", "CodeAction", ext_name]),
         mk_initial.into_obj(),
         add_imported.into_obj(),
@@ -377,8 +377,7 @@ fn import_context(m: &mut CoreM<'_>) -> lean_types::lean::environment::Context {
 /// `modifyEnv (ext.addEntry · entry)` (`asyncDecl := .anonymous`, `log := .missing`).
 fn add_entry(m: &mut CoreM<'_>, ext: &Obj, entry: Obj) {
     use lean_types::lean::environment::{
-        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
-        WriteLogApi as _,
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
     };
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext).clone();
     let mode = ext.to_env_extension().async_mode().clone();
@@ -389,7 +388,7 @@ fn add_entry(m: &mut CoreM<'_>, ext: &Obj, entry: Obj) {
             entry,
             &mode,
             Name::anonymous(),
-            WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     });
 }

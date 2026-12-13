@@ -7,7 +7,7 @@ use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi, InductiveValApi};
 use lean_types::lean::environment::{
-    EnvExtensionApi, EnvironmentHeaderApi as _, LeanEnvironmentApi as _, WriteLog, WriteLogApi,
+    EnvExtensionApi, EnvironmentHeaderApi as _, LeanEnvironmentApi as _,
 };
 use lean_types::lean::expr::BinderInfo;
 use lean_types::lean::level::Level;
@@ -227,7 +227,7 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
                 &mode,
                 crate::names::anonymous(),
                 true,
-                WriteLog::unlogged(),
+                lean_types::compat::write_log_unlogged(),
             )
         });
     }
@@ -245,7 +245,7 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
     let dn = decl_name.clone();
     modify_env(m, |env| {
         use lean_calls::lean::meta::constructions::sparse_cases_on as sc;
-        lean_calls::lean::env_extension::insert(
+        slean_core::rt::compat::map_ext_insert(
             sc::SPARSE_CASES_ON_INFO_EXT.get().clone(),
             env,
             dn,

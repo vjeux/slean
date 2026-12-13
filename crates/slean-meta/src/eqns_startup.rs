@@ -95,7 +95,7 @@ pub fn init_fn_eqn_options_ext_lam_0(env: Obj, s: &Obj) -> Obj {
 pub fn init_fn_eqn_options_ext() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
+    slean_core::rt::compat::mk_map_declaration_extension::<Obj>(
         lean_obj::Shared::new(slean_data::data::options::name("Lean.Meta.eqnOptionsExt"))
             .into_inner(),
         AsyncMode::local(),
@@ -124,7 +124,7 @@ pub fn init_fn_eqns_ext() -> Result<Obj, IoError> {
         >::empty()
         .into_obj(),
     );
-    lean_calls::lean::environment::register_env_extension::<Obj>(
+    slean_core::rt::compat::register_env_extension::<Obj>(
         lean_obj::Shared::new(eqns_ext_mk_initial(empty.into_obj()).into_obj()).into_inner(),
         <lean_types::Option<Obj> as lean_types::OptionApi<Obj>>::none(),
         AsyncMode::local(),

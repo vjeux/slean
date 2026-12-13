@@ -113,7 +113,7 @@ fn module_doc_ext(
         SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
     };
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         sh(name),
         sh(add_entry.into_obj()),
         sh(add_imported.into_obj()),

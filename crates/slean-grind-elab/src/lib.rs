@@ -6,8 +6,10 @@
 #![forbid(unsafe_code)]
 
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/derived/mod.rs"]
 pub mod derived;
+slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-grind-elab.rs";);
 
 pub mod anchor;
 pub mod annotated;
@@ -15,6 +17,7 @@ pub mod basic;
 pub mod builtin_tactic;
 pub mod bv_decide;
 pub mod cbv;
+pub mod compat_entries;
 pub mod config;
 pub mod config_item;
 pub mod d_simp;
@@ -41,13 +44,17 @@ pub mod sym;
 pub mod trace;
 pub mod with_grind_tactic_m;
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
+slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-grind-elab.rs";);
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
     exports::entry_points()
 }
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/constants.rs"]
 pub mod gen_constants;
+slean_version::abi_non_default_leaf_mod!(pub mod gen_constants = "constants/slean-grind-elab.rs";);
