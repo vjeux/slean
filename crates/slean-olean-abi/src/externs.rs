@@ -358,6 +358,41 @@ pub unsafe extern "C" fn lean_compacted_region_read(
     }
 }
 
+/// spec 038 FR1: `CompactedRegion.read`, the region given as its file's bytes (`bytes`, a
+/// `ByteArray`: a part of a `.slean` decoded in memory) rather than read from `fname`, which only
+/// names it ([`read_bytes_with`]: nothing touches the disk).
+///
+/// # Safety
+/// `fname` a live string, `bytes` a live `ByteArray` and `deps` a live `Array CompactedRegion`
+/// (all borrowed); the world token unused.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_compacted_region_read_bytes(
+    fname: b_lean_obj_arg,
+    bytes: b_lean_obj_arg,
+    deps: b_lean_obj_arg,
+    _world: lean_obj_arg,
+) -> lean_obj_res {
+    // SAFETY: the function's contract (`bytes` holds `lean_sarray_size` bytes).
+    unsafe {
+        let path = str_of(fname);
+        let deps = dep_regions(deps);
+        let b = std::slice::from_raw_parts(lean_sarray_cptr(bytes), lean_sarray_size(bytes));
+        match crate::reader::read_bytes_with(&path, b, deps, crate::validate::Policy::DATA) {
+            Ok(l) => {
+                let pair = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(pair, 0, l.root);
+                lean_ctor_set(
+                    pair,
+                    1,
+                    mk_compacted_region(fname, l.root, l.buffer, l.base_addr, l.size, l.is_mmap),
+                );
+                lean_io_result_mk_ok(pair)
+            }
+            Err(m) => io_error(&m),
+        }
+    }
+}
+
 /// `Lean.CompactedRegion.free region : IO Unit`.
 ///
 /// # Safety

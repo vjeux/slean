@@ -73,6 +73,7 @@ mod rt;
 mod rust_bisect;
 mod scoreboard;
 mod slean_format;
+mod slean_native;
 mod snapshot;
 mod specs;
 mod stall;
@@ -117,6 +118,7 @@ fn usage() -> String {
         release::USAGE,
         cdn::USAGE,
         slean_format::USAGE,
+        slean_native::USAGE,
         remaining::USAGE,
         builtin_attrs::USAGE,
         stall::USAGE,
@@ -274,6 +276,7 @@ fn main() {
         Some("release") => release::run(args),
         Some("cdn") => cdn::run(args),
         Some("slean-format-check") => slean_format::run(args),
+        Some("slean-native-check") => slean_native::run(args),
         Some(task) => Err(format!("unknown task: {task}\n\n{}", usage())),
     };
     if let Err(e) = result {

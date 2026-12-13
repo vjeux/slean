@@ -195,7 +195,12 @@ fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
     sp.iter()
         .find(|p| {
             let d = join(p.to_string().as_str(), &pkg);
-            is_dir(&fp(&d)) || path_exists(&fp(&add_extension(&d, ext)))
+            is_dir(&fp(&d))
+                || path_exists(&fp(&add_extension(&d, ext)))
+                || (ext == "slean"
+                    && STORE_ROOT_HOOK
+                        .get()
+                        .is_some_and(|f| f(p.to_string().as_str(), &pkg)))
         })
         .cloned()
 }
@@ -250,6 +255,16 @@ pub fn find_lean(sp: List<FilePath>, m: Name) -> Result<FilePath, IoError> {
         entries.join("\n")
     ))))
 }
+/// spec 038 FR1: whether a search-path directory's store (`<dir>/.store.slean`) holds modules of a
+/// root package, set by the driver (slean-env's `native_slean::install_store_hook`): `findOLean`
+/// resolves the package there when no directory or `.olean` of it exists.
+static STORE_ROOT_HOOK: std::sync::OnceLock<fn(&str, &str) -> bool> = std::sync::OnceLock::new();
+
+/// Sets what tells whether a directory's store holds a root package (the first call wins).
+pub fn set_store_root_hook(f: fn(&str, &str) -> bool) {
+    let _ = STORE_ROOT_HOOK.set(f);
+}
+
 /// What gives the directory [`add_search_path_from_env`] puts after every other entry (spec 018
 /// FR13: the module files hydrated from the value store of the database `SLEAN_DB` names), set by
 /// the driver (slean-env's `db_import::install_search_path_hook`) before Lean's initializers run.
@@ -377,6 +392,14 @@ fn is_stage0(_u: lean_obj::Obj) -> bool {
     false
 }
 
+/// The search path's directories, as `searchPathRef` holds them now.
+pub fn search_path_dirs() -> Vec<String> {
+    List::<FilePath>::from_obj(search_path_ref().get())
+        .iter()
+        .map(|p| p.to_string().as_str().to_owned())
+        .collect()
+}
+
 fn search_path_ref() -> lean_obj::monad::LeanRef<lean_obj::Obj> {
     lean_obj::monad::LeanRef::new(lean_calls::lean::util::path::SEARCH_PATH_REF.get().clone())
         .expect("searchPathRef: an IO.Ref")
@@ -451,7 +474,14 @@ pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
     {
         return Ok(mod_to_file_path(e.snd(), m, &ext));
     }
-    match find_root(&sp, "olean", &m) {
+    // spec 038 FR1: a package whose root module is only a `.slean` file (unless `SLEAN_OLEAN=1`).
+    let slean = || {
+        std::env::var_os("SLEAN_OLEAN")
+            .is_none_or(|v| v != "1")
+            .then(|| find_root(&sp, "slean", &m))
+            .flatten()
+    };
+    match find_root(&sp, "olean", &m).or_else(slean) {
         Some(root) => {
             let entry = Prod::new(pkg, root.clone());
             let cache = List::cons(entry, cache);
