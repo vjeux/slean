@@ -246,6 +246,13 @@ pub trait Env: Send + Sync {
     fn start_interpreter(&self) -> bool {
         true
     }
+    /// Runs `f`, the run of a fresh interpreter on this environment (`with_interpreter`), under
+    /// `time_task t("interpretation", opts, fn)`: with the profiler on, its time counts in that
+    /// category, not the enclosing one (spec 015 FR20). `decl` is the function run.
+    fn time_interpretation(&self, decl: Option<FnId>, f: &mut dyn FnMut()) {
+        let _ = decl;
+        f()
+    }
     /// Whether `main` has type `IO UInt32` (or `List String → IO UInt32`).
     fn main_returns_uint32(&self) -> bool;
     /// The identity of this environment: the two values its stub closures store (see
@@ -381,16 +388,16 @@ mod reuse_tests {
     fn top_level_calls_on_one_environment_share_an_interpreter() {
         let made = Arc::new(AtomicUsize::new(0));
         let env = |i| Arc::new(Numbered(i, made.clone())) as Arc<dyn Env>;
-        let a = with_interpreter(env(1), |i| i as *const Interp as usize);
-        let b = with_interpreter(env(1), |i| i as *const Interp as usize);
+        let a = with_interpreter(env(1), None, |i| i as *const Interp as usize);
+        let b = with_interpreter(env(1), None, |i| i as *const Interp as usize);
         assert_eq!((a, made.load(SeqCst)), (b, 1));
-        with_interpreter(env(2), |_| ());
+        with_interpreter(env(2), None, |_| ());
         assert_eq!(made.load(SeqCst), 2);
-        with_interpreter(env(1), |_| ());
+        with_interpreter(env(1), None, |_| ());
         assert_eq!(made.load(SeqCst), 3);
-        with_interpreter(env(1), |outer| {
-            with_interpreter(env(1), |inner| assert!(std::ptr::eq(outer, inner)));
-            with_interpreter(env(2), |inner| assert!(!std::ptr::eq(outer, inner)));
+        with_interpreter(env(1), None, |outer| {
+            with_interpreter(env(1), None, |inner| assert!(std::ptr::eq(outer, inner)));
+            with_interpreter(env(2), None, |inner| assert!(!std::ptr::eq(outer, inner)));
         });
         assert_eq!(made.load(SeqCst), 4);
     }
@@ -404,13 +411,13 @@ mod reuse_tests {
     fn compiled_code_calls_back_into_the_active_interpreter() {
         let made = Arc::new(AtomicUsize::new(0));
         let env = |i| Arc::new(Numbered(i, made.clone())) as Arc<dyn Env>;
-        with_interpreter(env(11), |outer| {
+        with_interpreter(env(11), None, |outer| {
             let before = made.load(SeqCst);
-            with_active_interpreter(env(12), |inner| assert!(std::ptr::eq(outer, inner)));
+            with_active_interpreter(env(12), None, |inner| assert!(std::ptr::eq(outer, inner)));
             assert_eq!(made.load(SeqCst), before, "no interpreter made for env 12");
         });
         let before = made.load(SeqCst);
-        with_active_interpreter(env(13), |_| ());
+        with_active_interpreter(env(13), None, |_| ());
         assert_eq!(
             made.load(SeqCst),
             before + 1,
@@ -634,8 +641,12 @@ impl Drop for Restore {
 /// environment, its decoded code and constant cache (`m_constant_cache`) included: importing runs
 /// each module's interpreted `[init]` declarations as separate top-level calls on one
 /// environment, and C++'s fresh interpreter per call decoded and evaluated them again each time.
-pub fn with_interpreter<R>(env: Arc<dyn Env>, f: impl FnOnce(&Interp) -> R) -> R {
-    enter(env, false, f)
+pub fn with_interpreter<R>(
+    env: Arc<dyn Env>,
+    decl: Option<FnId>,
+    f: impl FnOnce(&Interp) -> R,
+) -> R {
+    enter(env, false, decl, f)
 }
 
 /// Runs `f` on the interpreter active on this thread, whatever its environment, or else as
@@ -645,12 +656,23 @@ pub fn with_interpreter<R>(env: Arc<dyn Env>, f: impl FnOnce(&Interp) -> R) -> R
 /// compiled in may be another session's, in use on another thread (its objects' reference counts
 /// are not atomic: 16 REPL sessions of one server corrupted the heap), or an older environment
 /// of this session, which got a fresh interpreter at every call.
-pub fn with_active_interpreter<R>(env: Arc<dyn Env>, f: impl FnOnce(&Interp) -> R) -> R {
-    enter(env, true, f)
+pub fn with_active_interpreter<R>(
+    env: Arc<dyn Env>,
+    decl: Option<FnId>,
+    f: impl FnOnce(&Interp) -> R,
+) -> R {
+    enter(env, true, decl, f)
 }
 
-/// [`with_interpreter`], or with `any_active` [`with_active_interpreter`].
-fn enter<R>(env: Arc<dyn Env>, any_active: bool, f: impl FnOnce(&Interp) -> R) -> R {
+/// [`with_interpreter`], or with `any_active` [`with_active_interpreter`]. `decl` is the function
+/// run, for the profiler's "interpretation of `decl` took ..." (C++'s `with_interpreter(env, opts,
+/// fn, ...)`).
+fn enter<R>(
+    env: Arc<dyn Env>,
+    any_active: bool,
+    decl: Option<FnId>,
+    f: impl FnOnce(&Interp) -> R,
+) -> R {
     let cur = CURRENT.with(|c| c.get());
     if !cur.is_null() {
         // SAFETY: CURRENT points to an interpreter alive further up this thread's stack.
@@ -658,26 +680,46 @@ fn enter<R>(env: Arc<dyn Env>, any_active: bool, f: impl FnOnce(&Interp) -> R) -
         if any_active || active.env.identity() == env.identity() {
             return f(active);
         }
-        let interp = Interp::new(env);
-        let _restore = Restore(CURRENT.with(|c| c.replace(&interp)));
-        return f(&interp);
+        return fresh(env, decl, |env| {
+            let interp = Interp::new(env);
+            let _restore = Restore(CURRENT.with(|c| c.replace(&interp)));
+            f(&interp)
+        });
     }
-    let id = env.identity();
-    // Out of the cell while `f` runs; another environment's interpreter is dropped now.
-    let cached = CACHED
-        .with(|c| c.borrow_mut().take())
-        .filter(|i| i.env.identity() == id)
-        .unwrap_or_else(|| Box::new(Interp::new(env.owned().unwrap_or(env))));
-    let r = {
-        let _restore = Restore(CURRENT.with(|c| c.replace(&*cached)));
-        f(&cached)
-    };
-    // Not kept when `f` unwinds: its frames may be half-popped.
-    CACHED.with(|c| **c.borrow_mut() = Some(cached));
-    if !CACHED_FINALIZER.with(|r| r.replace(true)) {
-        abi::register_thread_finalizer(drop_cached, std::ptr::null_mut());
-    }
-    r
+    fresh(env, decl, |env| {
+        let id = env.identity();
+        // Out of the cell while `f` runs; another environment's interpreter is dropped now.
+        let cached = CACHED
+            .with(|c| c.borrow_mut().take())
+            .filter(|i| i.env.identity() == id)
+            .unwrap_or_else(|| Box::new(Interp::new(env.owned().unwrap_or(env))));
+        let r = {
+            let _restore = Restore(CURRENT.with(|c| c.replace(&*cached)));
+            f(&cached)
+        };
+        // Not kept when `f` unwinds: its frames may be half-popped.
+        CACHED.with(|c| **c.borrow_mut() = Some(cached));
+        if !CACHED_FINALIZER.with(|r| r.replace(true)) {
+            abi::register_thread_finalizer(drop_cached, std::ptr::null_mut());
+        }
+        r
+    })
+}
+
+/// The `else` branch of C++'s `with_interpreter`, which runs a fresh interpreter (here also the
+/// thread's cached top-level one) under `time_task t("interpretation", opts, fn)`: `run` under
+/// the environment's [`Env::time_interpretation`].
+fn fresh<R>(env: Arc<dyn Env>, decl: Option<FnId>, run: impl FnOnce(Arc<dyn Env>) -> R) -> R {
+    let timer = env.clone();
+    let mut run = Some((run, env));
+    let mut out = None;
+    timer.time_interpretation(decl, &mut || {
+        let (run, env) = run
+            .take()
+            .expect("time_interpretation runs its function once");
+        out = Some(run(env));
+    });
+    out.expect("time_interpretation runs its function")
 }
 
 fn approx_sp() -> usize {
@@ -1837,7 +1879,10 @@ unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
         if !cur.is_null() && (*cur).env.identity() == (a as usize, b as usize) {
             return run(&*cur);
         }
-        with_interpreter(env_from_closure(a, b), run)
+        // C++'s `with_interpreter(env, opts, decl_fun_id(decl), ...)`.
+        let env = env_from_closure(a, b);
+        let decl = env.stub_code(d).id;
+        with_interpreter(env, Some(decl), run)
     }
 }
 

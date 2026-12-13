@@ -460,12 +460,47 @@ impl Env for LeanEnv {
         self.name_query(ir_compiler_m::get_sorry_dep, f)
     }
 
-    fn start_interpreter(&self) -> bool {
+    fn time_interpretation(&self, decl: Option<FnId>, f: &mut dyn FnMut()) {
         use lean_calls::lean::util::profile;
-        // `time_task t("interpretation", opts, fn)` in `with_interpreter`.
-        if profile::get_profiler(self.opts().clone()) {
-            profile::get_secs(self.opts().clone());
+        // `time_task t("interpretation", opts, fn)` in `with_interpreter`: nothing to time with the
+        // profiler off.
+        if !profile::get_profiler(self.opts().clone()) {
+            return f();
         }
+        /// The `Unit → α` closure `profileit` applies once: its fixed argument boxes the address
+        /// of `f` below.
+        unsafe extern "C-unwind" fn run(slot: Obj, _unit: Obj) -> Obj {
+            // SAFETY: `slot` boxes the address of the `&mut dyn FnMut()` below, alive while
+            // `lean_profileit` runs, which applies this closure once before it returns; both
+            // arguments are scalars (nothing to release).
+            let f = unsafe { &mut *(abi::lean_unbox(slot) as *mut &mut dyn FnMut()) };
+            f();
+            abi::lean_box(0)
+        }
+        let mut f: &mut dyn FnMut() = f;
+        // SAFETY: a closure of arity 2 with one fixed scalar argument (the address of `f`, which
+        // outlives the call: user-space addresses fit a box); `lean_profileit` borrows the fresh
+        // category and this environment's options and takes the closure and `decl` owned; its
+        // result is the closure's, a scalar.
+        unsafe {
+            let clo = abi::lean_alloc_closure(run as *const () as *mut std::ffi::c_void, 2, 1);
+            abi::lean_closure_set(
+                clo,
+                0,
+                abi::lean_box(&mut f as *mut &mut dyn FnMut() as usize),
+            );
+            let category = abi::mk_string("interpretation");
+            let decl = match decl {
+                Some(d) => into_raw(name_obj(d)) as Obj,
+                None => abi::lean_box(0),
+            };
+            let r = abi::lean_profileit(category, self.opts as Obj, clo, decl);
+            abi::lean_dec(r);
+            abi::lean_dec(category);
+        }
+    }
+
+    fn start_interpreter(&self) -> bool {
         // The interpreter's constructor: `opts.get_bool(interpreter.prefer_native, true)`.
         static PREFER: OnceLock<FnId> = OnceLock::new();
         let prefer = name_obj(
@@ -569,9 +604,9 @@ fn init() {
 
 /// `with_interpreter` on a Lean environment: reuse this thread's interpreter if it runs on the
 /// same environment and options.
-fn with_lean_env<R>(env: Obj, opts: Obj, f: impl FnOnce(&Interp) -> R) -> R {
+fn with_lean_env<R>(env: Obj, opts: Obj, decl: FnId, f: impl FnOnce(&Interp) -> R) -> R {
     init();
-    with_interpreter(make_lean_env(env, opts), f)
+    with_interpreter(make_lean_env(env, opts), Some(decl), f)
 }
 
 /// `Name.str .anonymous s` built as C++'s `name(char const *)` does: `ir_interpreter.cpp` builds
@@ -580,20 +615,20 @@ fn cpp_name(s: &str) -> LName {
     lprelude::mk_str(Value::from_obj(LObj::boxed(0)), LString::new(s))
 }
 
-/// `evalConstCore (α) (env : @& Environment) (opts : @& Options) (constName : @& Name) :
-/// Except String α`.
+/// `evalConstCore (Î±) (env : @& Environment) (opts : @& Options) (constName : @& Name) :
+/// Except String Î±`.
 ///
 /// # Safety
 /// Called by Lean's compiled code with valid borrowed objects.
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_eval_const(env: Obj, opts: Obj, c: Obj) -> Obj {
     // SAFETY: valid borrowed arguments (Lean's C++ entry point's signature); the result is an
-    // owned `Except String α` holding the value `run_boxed` returned.
+    // owned `Except String Î±` holding the value `run_boxed` returned.
     unsafe {
         let cp = c as RawLean;
         let c = lean_obj::ffi::borrow::<LObj>(&cp);
         let r = catch(|| name_id(c))
-            .and_then(|f| with_lean_env(env, opts, |i| i.catch(|| run_boxed(i, f, &mut []))));
+            .and_then(|f| with_lean_env(env, opts, f, |i| i.catch(|| run_boxed(i, f, &mut []))));
         match r {
             Ok(v) => {
                 let o = abi::lean_alloc_ctor(1, 1, 0);
@@ -626,7 +661,7 @@ unsafe fn run_main(i: &Interp, args: Obj) -> u32 {
     unsafe {
         let mut call_args = Vec::new();
         if code.params.len() == 2 {
-            // `List String → IO _`
+            // `List String â IO _`
             abi::lean_inc(args);
             call_args.push(args);
         }
@@ -668,7 +703,8 @@ pub unsafe extern "C-unwind" fn lean_eval_main(env: Obj, opts: Obj, args: Obj) -
         init();
         // `run_main(env, opts, args)` passes `name("main")` to `with_interpreter`.
         let n = cpp_name("main");
-        let r = with_lean_env(env, opts, |i| i.catch(|| run_main(i, args)));
+        let main = intern(&Name::from_dotted("main"));
+        let r = with_lean_env(env, opts, main, |i| i.catch(|| run_main(i, args)));
         drop(n);
         match r {
             Ok(code) => code,
@@ -702,7 +738,7 @@ pub unsafe extern "C-unwind" fn lean_run_init(
         );
         match catch(|| (name_id(d), name_id(i))) {
             Ok((decl, init_decl)) => {
-                with_lean_env(env, opts, |i| interp::run_init(i, decl, init_decl))
+                with_lean_env(env, opts, decl, |i| interp::run_init(i, decl, init_decl))
             }
             Err(msg) => {
                 abi::lean_io_result_mk_error(abi::lean_mk_io_user_error(abi::mk_string(&msg)))

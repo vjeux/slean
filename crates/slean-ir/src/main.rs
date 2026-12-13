@@ -140,6 +140,8 @@ fn run(args: &[String]) -> Result<u32, String> {
         None
     };
     let main_args = args[1..].to_vec();
+    // `run_main` passes `name("main")` to `with_interpreter`.
+    let main_id = slean_ir::code::intern(&slean_ir::name::Name::from_dotted("main"));
     let r = std::thread::Builder::new()
         .stack_size(stack_size())
         .spawn(move || {
@@ -151,7 +153,7 @@ fn run(args: &[String]) -> Result<u32, String> {
                 if let Some(sym) = &init_sym {
                     run_module_init(sym);
                 }
-                interp::with_interpreter(env, |i| i.run_main(&main_args))
+                interp::with_interpreter(env, Some(main_id), |i| i.run_main(&main_args))
             });
             // SAFETY: as above, at the end of the thread's Lean code.
             unsafe { abi::lean_finalize_thread() };

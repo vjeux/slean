@@ -296,7 +296,7 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     ("slean-db", 4),
     // spec 003 DEC-4 (Dec 12, perf-jit's OK): the IR interpreter's and JIT's object handling and
     // native calls (SAFETY.md tier 1: JIT/AOT execution).
-    ("slean-ir", 85),
+    ("slean-ir", 87),
     // spec 003 DEC-4 (Dec 12, runtime's OK): image mapping and relocation (tier 1: region mapping).
     ("slean-image", 12),
     // spec 003 DEC-4 (Dec 12, perf-rt and frontend): the runtime core (SAFETY.md tier 1: object

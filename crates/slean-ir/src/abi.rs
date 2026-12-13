@@ -109,6 +109,8 @@ runtime_fns! {
     lean_io_result_show_error(r: Obj);
     lean_mk_io_user_error(s: Obj) -> Obj;
     lean_compacted_region_read(fname: Obj, deps: Obj, w: Obj) -> Obj;
+    // `profileit` (library/time_task.cpp): `category` and `opts` borrowed, `f` and `decl` owned.
+    lean_profileit(category: Obj, opts: Obj, f: Obj, decl: Obj) -> Obj;
 }
 
 static FNS: OnceLock<Fns> = OnceLock::new();
