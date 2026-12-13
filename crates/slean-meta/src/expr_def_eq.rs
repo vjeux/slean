@@ -1367,6 +1367,31 @@ pub(crate) fn local_decls(lctx: &LocalContext) -> Vec<LocalDecl> {
     out
 }
 
+/// `DependsOn.State.visited`: the expressions the walk met, by address, each kept alive until the
+/// walk ends. The walk instantiates metavariable-headed applications (fresh terms, freed when their
+/// visit returns) and reads assignments that `instantiateMVars` may replace in the metavariable
+/// context; an address in a bare set could then be reused by a later, different term, which the
+/// walk would skip as visited and miss its free variables (Lean's `ExprSet` compares
+/// structurally). `subst` decided a goal did not depend on its equation that way and built a
+/// non-dependent motive the kernel rejected (spec 001 FR1, tests/lean/tactic/subst_dep_elim.lean).
+#[derive(Default)]
+struct Visited {
+    addrs: FxHashSet<usize>,
+    keep: Vec<Expr>,
+}
+
+impl Visited {
+    /// Whether `e` is new (and, if so, records it).
+    fn insert(&mut self, e: &Expr) -> bool {
+        if self.addrs.insert(e.as_obj().addr()) {
+            self.keep.push(e.clone());
+            true
+        } else {
+            false
+        }
+    }
+}
+
 /// `findLocalDeclDependsOn localDecl (toErase.contains ·)` (with `generalizeNondepLet := true`:
 /// the value of a nondependent `let` is not visited).
 pub(crate) fn find_local_decl_depends_on(
@@ -1374,7 +1399,7 @@ pub(crate) fn find_local_decl_depends_on(
     d: &LocalDecl,
     to_erase: &[FVarId],
 ) -> MetaResult<bool> {
-    let mut visited: FxHashSet<usize> = FxHashSet::default();
+    let mut visited = Visited::default();
     if depends_on_main(m, d.type_(), to_erase, &mut visited)? {
         return Ok(true);
     }
@@ -1386,12 +1411,7 @@ pub(crate) fn find_local_decl_depends_on(
 
 /// `dependsOn e fvarId` (`exprDependsOn`: `findExprDependsOn e (fvarId == ·)`).
 pub fn expr_depends_on(m: &mut MetaM<'_>, e: &Expr, fvar_id: &FVarId) -> MetaResult<bool> {
-    depends_on_main(
-        m,
-        e,
-        std::slice::from_ref(fvar_id),
-        &mut FxHashSet::default(),
-    )
+    depends_on_main(m, e, std::slice::from_ref(fvar_id), &mut Visited::default())
 }
 
 /// `DependsOn.main pf (fun _ => false) e` with `pf := (toErase.contains ·)`; instantiating
@@ -1401,7 +1421,7 @@ fn depends_on_main(
     m: &mut MetaM<'_>,
     e: &Expr,
     to_erase: &[FVarId],
-    visited: &mut FxHashSet<usize>,
+    visited: &mut Visited,
 ) -> MetaResult<bool> {
     if !e.has_fvar() && !e.has_mvar() {
         return Ok(false);
@@ -1413,12 +1433,12 @@ fn depends_on_visit(
     m: &mut MetaM<'_>,
     e: &Expr,
     to_erase: &[FVarId],
-    visited: &mut FxHashSet<usize>,
+    visited: &mut Visited,
 ) -> MetaResult<bool> {
     if !e.has_mvar() && !e.has_fvar() {
         return Ok(false);
     }
-    if !visited.insert(e.as_obj().addr()) {
+    if !visited.insert(e) {
         return Ok(false);
     }
     depends_on_visit_main(m, e, to_erase, visited)
@@ -1428,7 +1448,7 @@ fn depends_on_visit_app(
     m: &mut MetaM<'_>,
     e: &Expr,
     to_erase: &[FVarId],
-    visited: &mut FxHashSet<usize>,
+    visited: &mut Visited,
 ) -> MetaResult<bool> {
     match e.view() {
         ExprView::App { r#fn, arg } => Ok(depends_on_visit_app(m, r#fn, to_erase, visited)?
@@ -1441,7 +1461,7 @@ fn depends_on_visit_main(
     m: &mut MetaM<'_>,
     e: &Expr,
     to_erase: &[FVarId],
-    visited: &mut FxHashSet<usize>,
+    visited: &mut Visited,
 ) -> MetaResult<bool> {
     match e.view() {
         ExprView::Proj { r#struct, .. } => depends_on_visit(m, r#struct, to_erase, visited),
