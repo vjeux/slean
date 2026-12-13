@@ -4,6 +4,23 @@
 <=4.35 Lean.Elab.Tactic.evalChoiceAux = compat_entries::eval_choice_aux
 <=4.35 Lean.Elab.Tactic.evalChoice = compat_entries::eval_choice
 <=4.35 _private.Lean.Meta.Tactic.Apply.0.Lean.Meta.throwApplyError = compat_entries::throw_apply_error
+# tactics: bv_decide's frontend (Lean.Elab.Tactic.BVDecide.*): v4.37 reworked it with the BVDecide core (Normalize.Hyp,
+# TacticContext, the Grind config it builds); every port held there, the module left out of v4.37 builds.
+>=4.37 Lean.Elab.Tactic.BVDecide.ensureBvDecide = pending
+>=4.37 Lean.Elab.Tactic.BVDecide.BVCheck.getSrcDir = pending
+>=4.37 Lean.Elab.Tactic.BVDecide.BVCheck.mkContext = pending
+>=4.37 Lean.Elab.Tactic.BVDecide.evalBvDecide = pending
+>=4.37 Lean.Elab.Tactic.BVDecide.evalBVNormalize = pending
+>=4.37 Lean.Elab.Tactic.BVDecide.evalBvCheckTactic = pending
+>=4.37 Lean.Elab.Tactic.BVDecide.BVTrace.getLratFileName = pending
+>=4.37 Lean.Elab.Tactic.BVDecide.BVTrace.mkContext = pending
+>=4.37 Lean.Elab.Tactic.BVDecide.BVTrace.evalBvTrace = pending
+>=4.37 Lean.Elab.Tactic.BVDecide.evalBvTraceTactic = pending
+
+# tactics: v4.37 flipped a borrow in these ports' C signatures: held there.
+>=4.37 _private.Lean.Elab.Deriving.BEq.0.Lean.Elab.Deriving.BEq.mkBEqEnumCmd = pending
+>=4.37 _private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.isGenDiseq = pending
+
 # ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
 >=4.37 Lean.Elab.Deriving.Hashable.mkHashableHandler = pending
 >=4.37 Lean.Elab.Deriving.Repr.mkReprInstanceHandler = pending

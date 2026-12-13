@@ -138,11 +138,12 @@ fn int_ty() -> Expr {
 }
 
 fn nat_q(e: &Expr) -> Option<Nat> {
-    lean_calls::lean::expr::nat_q(e.clone()).get().cloned()
+    // `Expr.nat?`/`Expr.int?` borrow their argument from v4.37 (spec 036 FR4).
+    slean_version::if_else_ge_4_37!({ lean_calls::lean::expr::nat_q(e) } else { lean_calls::lean::expr::nat_q(e.clone()) }).get().cloned()
 }
 
 fn int_q(e: &Expr) -> Option<Int> {
-    lean_calls::lean::expr::int_q(e.clone()).get().cloned()
+    slean_version::if_else_ge_4_37!({ lean_calls::lean::expr::int_q(e) } else { lean_calls::lean::expr::int_q(e.clone()) }).get().cloned()
 }
 
 /// `toExpr (i : Int)`.

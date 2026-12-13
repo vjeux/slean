@@ -1239,19 +1239,16 @@ fn elab_simp_args_to_zeta_delta_set(
     stx: &Syntax,
     ctx: &SimpContext,
 ) -> TacticResult<lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>> {
-    use crate::runtime::TacticCtxOps as _;
     use lean_containers::TreeSetExt as _;
     use lean_types::init::meta_types::SimpConfigApi as _;
     use lean_types::lean::elab::tactic::simp::ResolveSimpIdResultView;
-    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     use lean_types::lean::expr::ExprView;
     let empty = lean_types::lean_std::data::tree_set::basic::TreeSet::<FVarId>::empty();
     if ctx.config().zeta_delta() {
         return Ok(empty);
     }
     // `Term.withoutCheckDeprecated`: deprecated constants are not reported in this first pass.
-    let term_ctx = t.inner().ctx().clone().with_check_deprecated(false);
-    t.with_term_ctx_tactic(&term_ctx, |t| {
+    crate::elab::tactic::basic::without_check_deprecated_tactic(t, |t| {
         let mut s = empty;
         let sep_args = lean_calls::init::meta::defs::get_sep_args(&syntax::arg(stx, 1));
         for arg in sep_args.iter() {
@@ -1291,6 +1288,7 @@ pub fn elab_simp_locals(
     thms: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
     kind: SimpKind,
 ) -> MetaResult<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> {
+    #[allow(unused_imports)]
     use lean_types::lean::data::s_map::SMapApi as _;
     use lean_types::lean::declaration::ConstantInfoView;
     use slean_core::rt::core_m::CoreOps as _;
@@ -1696,10 +1694,16 @@ fn push_unused_simp_args_info(
         CustomInfo, CustomInfoApi as _, Info, InfoApi as _,
     };
     // `Dynamic.mk`: the type's `TypeName` (its name) paired with the value.
-    let type_name = slean_version::if_else_ge_4_36!({
-        Name::from_obj(crate::gen_constants::c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo())
-    } else {
+    // v4.37's constants module does not close over this instance (spec 036 FR4): its name, as
+    // before v4.36.
+    let type_name = slean_version::if_else_ge_4_37!({
         slean_core::rt::names::name(&["Lean", "Elab", "Tactic", "UnusedSimpArgsInfo"])
+    } else {
+        slean_version::if_else_ge_4_36!({
+            Name::from_obj(crate::gen_constants::c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo())
+        } else {
+            slean_core::rt::names::name(&["Lean", "Elab", "Tactic", "UnusedSimpArgsInfo"])
+        })
     });
     let value = lean_types::Prod::new(type_name, mask).into_obj();
     let info = Info::of_custom_info(CustomInfo::mk(simp_stx, value));

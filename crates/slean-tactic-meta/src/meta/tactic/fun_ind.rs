@@ -3293,9 +3293,17 @@ fn map_decl_find<T: Value>(
         .to_env_extension()
         .async_mode()
         .clone();
-    lean_calls::lean::env_extension::find_q(inst, ext, env, n.clone(), &mode, 0)
-        .get()
-        .cloned()
+    // `EnvExtension.find?` borrows its `Inhabited` instance from v4.37 (spec 036 FR4).
+    lean_calls::lean::env_extension::find_q(
+        slean_version::if_else_ge_4_37!({ &inst } else { inst }),
+        ext,
+        env,
+        n.clone(),
+        &mode,
+        0,
+    )
+    .get()
+    .cloned()
 }
 
 /// `refinedArguments e`: for `fun x y z => body`, the parameters that are scrutinees of a `match`

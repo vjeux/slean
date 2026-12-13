@@ -73,7 +73,7 @@ pub fn partial_fixpoint_monotone_add(
     _stx: &Obj,
     kind: u8,
 ) -> Result<Obj, Exception> {
-    use lean_calls::lean::expr::{app_fn_cleanup, cleanup_annotations, is_const_of};
+    use lean_calls::lean::expr::is_const_of;
     use lean_types::OptionApi as _;
     use lean_types::ProdApi as _;
     use lean_types::lean::expr::ExprView;
@@ -100,7 +100,7 @@ pub fn partial_fixpoint_monotone_add(
                 lean_obj::LString::new("monotone"),
             )
         };
-        let mut e = cleanup_annotations(target);
+        let mut e = crate::calls::cleanup_annotations(target);
         let mut f = None;
         let mut ok = true;
         for i in 0..5 {
@@ -111,7 +111,8 @@ pub fn partial_fixpoint_monotone_add(
             if i == 0 {
                 f = Some(arg.clone());
             }
-            e = app_fn_cleanup(e);
+            // `Expr.appFn!'` borrows its argument from v4.37 (spec 036 FR4).
+            e = slean_version::if_else_ge_4_37!({ lean_calls::lean::expr::app_fn_cleanup(&e) } else { lean_calls::lean::expr::app_fn_cleanup(e) });
         }
         if !ok || !is_const_of(&e, &monotone) {
             return partial_fixpoint_monotone_not_monotone(mm, lean.clone(), Obj::boxed(0))

@@ -272,7 +272,8 @@ pub fn head_beta(e: Expr) -> Expr {
 
 /// `e.cleanupAnnotations`.
 pub fn cleanup_annotations(e: Expr) -> Expr {
-    expr_calls::cleanup_annotations(e)
+    // `Expr.cleanupAnnotations` borrows its argument from v4.37 (spec 036 FR4).
+    slean_version::if_else_ge_4_37!({ expr_calls::cleanup_annotations(&e) } else { expr_calls::cleanup_annotations(e) })
 }
 
 /// `e.instantiateRevRange beginIdx endIdx subst`.
