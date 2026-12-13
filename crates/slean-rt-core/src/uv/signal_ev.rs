@@ -81,6 +81,10 @@ fn table_unlock() {
 }
 
 /// Blocks all signals in this thread and takes the table lock; returns the previous mask.
+///
+/// # Safety
+/// Paired with `unlock_and_unblock` of the returned mask on the same thread, which must not hold
+/// the table lock already (it is not reentrant).
 unsafe fn block_and_lock() -> libc::sigset_t {
     unsafe {
         let mut all: libc::sigset_t = core::mem::zeroed();
@@ -92,6 +96,8 @@ unsafe fn block_and_lock() -> libc::sigset_t {
     }
 }
 
+/// # Safety
+/// This thread holds the table lock from the `block_and_lock` that returned `saved`.
 unsafe fn unlock_and_unblock(saved: &libc::sigset_t) {
     table_unlock();
     unsafe {
@@ -99,12 +105,18 @@ unsafe fn unlock_and_unblock(saved: &libc::sigset_t) {
     }
 }
 
+/// # Safety
+/// The caller holds the table lock (signals blocked, or in the signal handler) and takes one borrow
+/// at a time.
 #[allow(static_mut_refs)]
 unsafe fn table() -> &'static mut Table {
     unsafe { &mut *(&raw mut TABLE) }
 }
 
 /// The first watcher of `signum` (non-one-shot watchers sort first).
+///
+/// # Safety
+/// The caller holds the table lock.
 unsafe fn first_handle(signum: c_int) -> Option<Entry> {
     unsafe {
         table().entries[..table().len]
@@ -115,6 +127,9 @@ unsafe fn first_handle(signum: c_int) -> Option<Entry> {
 }
 
 extern "C" fn signal_handler(signum: c_int) {
+    // SAFETY: a signal handler: it saves and restores errno and takes the table lock, which the
+    // threads that modify the table hold only with every signal blocked (so the code this handler
+    // interrupts never holds it); the handles it writes for are live while registered.
     unsafe {
         let saved_errno = *crate::os::errno_location();
         table_lock();
@@ -139,6 +154,8 @@ extern "C" fn signal_handler(signum: c_int) {
     }
 }
 
+/// # Safety
+/// The caller holds the table lock, with signals blocked.
 unsafe fn register_handler(signum: c_int, oneshot: bool) -> c_int {
     unsafe {
         let mut sa: libc::sigaction = core::mem::zeroed();
@@ -152,6 +169,8 @@ unsafe fn register_handler(signum: c_int, oneshot: bool) -> c_int {
     }
 }
 
+/// # Safety
+/// The caller holds the table lock, with signals blocked.
 unsafe fn unregister_handler(signum: c_int) {
     unsafe {
         let mut sa: libc::sigaction = core::mem::zeroed();
@@ -171,6 +190,9 @@ struct LoopSignals {
 
 static mut LOOP_SIGNALS: Option<Box<LoopSignals>> = None;
 
+/// # Safety
+/// `lp` is the global loop, locked by the caller (which serializes the initialization of
+/// `LOOP_SIGNALS`).
 #[allow(static_mut_refs)]
 unsafe fn loop_once_init(lp: &mut Loop) -> Result<c_int, c_int> {
     unsafe {
@@ -198,6 +220,9 @@ unsafe fn loop_once_init(lp: &mut Loop) -> Result<c_int, c_int> {
 }
 
 /// `uv_signal_init`
+///
+/// # Safety
+/// `s` is a live `Signal` handle, not started, and `lp` the global loop, locked by the caller.
 pub unsafe fn signal_init(lp: &mut Loop, s: *mut Signal) -> c_int {
     unsafe {
         match loop_once_init(lp) {
@@ -211,6 +236,10 @@ pub unsafe fn signal_init(lp: &mut Loop, s: *mut Signal) -> c_int {
 }
 
 /// `uv_signal_start` / `uv_signal_start_oneshot`
+///
+/// # Safety
+/// `s` is an initialized `Signal` handle that stays at its address until it is stopped and closed,
+/// and `lp` the global loop, locked by the caller.
 pub unsafe fn signal_start(
     lp: &mut Loop,
     s: *mut Signal,
@@ -218,6 +247,7 @@ pub unsafe fn signal_start(
     signum: c_int,
     oneshot: bool,
 ) -> c_int {
+    // SAFETY: the function's contract.
     unsafe {
         if signum == 0 {
             return UV_EINVAL;
@@ -263,6 +293,9 @@ pub unsafe fn signal_start(
 }
 
 /// `uv_signal_stop`
+///
+/// # Safety
+/// `s` is an initialized `Signal` handle, and `lp` the global loop, locked by the caller.
 pub unsafe fn signal_stop(lp: &mut Loop, s: *mut Signal) {
     unsafe {
         if (*s).signum == 0 {
@@ -290,6 +323,9 @@ pub unsafe fn signal_stop(lp: &mut Loop, s: *mut Signal) {
 
 /// Whether a closing signal handle has no signal left in the pipe (else it stays in the closing
 /// queue so that they are delivered).
+///
+/// # Safety
+/// `h` is a live `Signal` handle.
 pub unsafe fn finish_close_ready(_lp: &mut Loop, h: *mut Handle) -> bool {
     unsafe {
         let s = h as *mut Signal;
@@ -297,6 +333,9 @@ pub unsafe fn finish_close_ready(_lp: &mut Loop, h: *mut Handle) -> bool {
     }
 }
 
+/// # Safety
+/// Called by the loop, with its lock held, for the signal pipe's watcher; the messages name live
+/// handles (a closing handle stays until its signals are dispatched).
 unsafe fn signal_event(w: *mut IoWatcher, _events: u32) {
     unsafe {
         let lp = &mut *super::event_loop::loop_ptr();

@@ -173,6 +173,8 @@ pub struct Loop {
     pub block_sigprof: bool,
 }
 
+// SAFETY: the loop is used only under the event-loop lock (`event_loop.rs`), on whichever thread holds
+// it; its pointers name handles and watchers that live until they are closed or unregistered.
 unsafe impl Send for Loop {}
 
 /// `uv__hrtime(UV_CLOCK_FAST)` in milliseconds: on Linux `CLOCK_MONOTONIC_COARSE` when it has
@@ -188,6 +190,7 @@ fn now_ms() -> u64 {
                 tv_sec: 0,
                 tv_nsec: 0,
             };
+            // SAFETY: `t` is writable.
             if unsafe { libc::clock_getres(libc::CLOCK_MONOTONIC_COARSE, &mut t) } == 0
                 && t.tv_nsec <= 1_000_000
             {
@@ -203,6 +206,7 @@ fn now_ms() -> u64 {
         tv_sec: 0,
         tv_nsec: 0,
     };
+    // SAFETY: `t` is writable.
     if unsafe { libc::clock_gettime(id, &mut t) } != 0 {
         std::process::abort();
     }
@@ -224,6 +228,8 @@ const fn kevent_of(fd: c_int, filter: i16, flags: u16) -> libc::kevent {
 
 impl Loop {
     pub fn new() -> Loop {
+        // SAFETY: descriptor-creating calls; the async watcher is boxed, so it stays at its address
+        // while registered.
         unsafe {
             // The poller and the async wakeup: epoll and an eventfd (one descriptor both
             // written and watched) on Linux; kqueue and a non-blocking pipe on Darwin (libuv's
@@ -276,6 +282,8 @@ impl Loop {
     // -----------------------------------------------------------------------------------------
     // Handles
 
+    /// # Safety
+    /// `h` is a live handle of this loop.
     pub unsafe fn handle_start(&mut self, h: *mut Handle) {
         unsafe {
             if (*h).flags & ACTIVE != 0 {
@@ -288,6 +296,8 @@ impl Loop {
         }
     }
 
+    /// # Safety
+    /// `h` is a live handle of this loop.
     pub unsafe fn handle_stop(&mut self, h: *mut Handle) {
         unsafe {
             if (*h).flags & ACTIVE == 0 {
@@ -301,6 +311,9 @@ impl Loop {
     }
 
     /// `uv_ref`
+    ///
+    /// # Safety
+    /// `h` is a live handle of this loop.
     pub unsafe fn handle_ref(&mut self, h: *mut Handle) {
         unsafe {
             if (*h).flags & REF != 0 {
@@ -317,6 +330,9 @@ impl Loop {
     }
 
     /// `uv_unref`
+    ///
+    /// # Safety
+    /// `h` is a live handle of this loop.
     pub unsafe fn handle_unref(&mut self, h: *mut Handle) {
         unsafe {
             if (*h).flags & REF == 0 {
@@ -342,12 +358,17 @@ impl Loop {
 
     /// `uv_close`: the kind-specific part (`close_kind`) runs now, the callback in the closing
     /// phase of the loop.
+    ///
+    /// # Safety
+    /// `h` is a live handle of this loop, not closing, that stays at its address until its close
+    /// callback ran.
     pub unsafe fn close(
         &mut self,
         h: *mut Handle,
         cb: Option<CloseCb>,
         close_kind: impl FnOnce(&mut Loop),
     ) {
+        // SAFETY: the function's contract.
         unsafe {
             (*h).flags |= CLOSING;
             (*h).close_cb = cb;
@@ -356,6 +377,9 @@ impl Loop {
         }
     }
 
+    /// # Safety
+    /// `h` is a live handle of this loop, not queued already, that stays at its address until the
+    /// closing phase ran it.
     pub unsafe fn make_close_pending(&mut self, h: *mut Handle) {
         unsafe {
             (*h).next_closing = self.closing;
@@ -363,6 +387,8 @@ impl Loop {
         }
     }
 
+    /// # Safety
+    /// The queued handles are live (see `make_close_pending`).
     unsafe fn run_closing_handles(&mut self) {
         unsafe {
             let mut p = self.closing;
@@ -399,6 +425,8 @@ impl Loop {
     // -----------------------------------------------------------------------------------------
     // Timers
 
+    /// # Safety
+    /// `t` is a live timer handle that stays at its address until it is stopped or closed.
     pub unsafe fn timer_start(
         &mut self,
         t: *mut Timer,
@@ -406,6 +434,7 @@ impl Loop {
         timeout: u64,
         repeat: u64,
     ) -> c_int {
+        // SAFETY: the function's contract.
         unsafe {
             if (*t).handle.is_closing() {
                 return super::UV_EINVAL;
@@ -422,6 +451,8 @@ impl Loop {
         }
     }
 
+    /// # Safety
+    /// `t` is a live timer handle.
     pub unsafe fn timer_stop(&mut self, t: *mut Timer) {
         unsafe {
             if (*t).handle.is_active() {
@@ -431,6 +462,8 @@ impl Loop {
         }
     }
 
+    /// # Safety
+    /// `t` is a live timer handle.
     unsafe fn timer_again(&mut self, t: *mut Timer) {
         unsafe {
             if let Some(cb) = (*t).cb {
@@ -451,6 +484,8 @@ impl Loop {
         }
     }
 
+    /// # Safety
+    /// The started timers are live (see `timer_start`).
     unsafe fn run_timers(&mut self) {
         unsafe {
             let mut ready = Vec::new();
@@ -477,6 +512,8 @@ impl Loop {
     // -----------------------------------------------------------------------------------------
     // Async wakeups
 
+    /// # Safety
+    /// `a` is a live async handle that stays at its address for the loop's life.
     pub unsafe fn async_init(&mut self, a: *mut Async, cb: Option<unsafe fn(*mut Async)>) {
         unsafe {
             (*a).cb = cb;
@@ -487,6 +524,9 @@ impl Loop {
     }
 
     /// `uv_async_send`: may be called from any thread without the loop lock.
+    ///
+    /// # Safety
+    /// `fd` is a loop's async descriptor (`async_fd`).
     pub unsafe fn async_send_fd(fd: c_int) {
         let one: u64 = 1;
         unsafe {
@@ -502,6 +542,10 @@ impl Loop {
     // IO watchers
 
     /// Registers `w` for `w.events` (or updates / removes the registration when they change).
+    ///
+    /// # Safety
+    /// `w` is a live watcher whose fd is open; while it has events it stays at its address (the
+    /// loop keeps a pointer to it).
     pub unsafe fn io_update(&mut self, w: *mut IoWatcher) {
         unsafe {
             let fd = (*w).fd;
@@ -566,6 +610,10 @@ impl Loop {
     }
 
     /// `uv__io_start`
+    ///
+    /// # Safety
+    /// `w` is a live watcher whose fd is open; while it has events it stays at its address (the
+    /// loop keeps a pointer to it).
     pub unsafe fn io_start(&mut self, w: *mut IoWatcher, events: u32) {
         unsafe {
             (*w).events |= events;
@@ -574,6 +622,9 @@ impl Loop {
     }
 
     /// `uv__io_stop`
+    ///
+    /// # Safety
+    /// `w` is a live watcher.
     pub unsafe fn io_stop(&mut self, w: *mut IoWatcher, events: u32) {
         unsafe {
             if (*w).fd == -1 {
@@ -584,11 +635,15 @@ impl Loop {
         }
     }
 
-    pub fn io_active(&self, w: *const IoWatcher, events: u32) -> bool {
-        unsafe { (*w).events & events != 0 }
+    pub fn io_active(&self, w: &IoWatcher, events: u32) -> bool {
+        w.events & events != 0
     }
 
     /// `uv__io_feed`: runs the watcher's callback in the next pending phase.
+    ///
+    /// # Safety
+    /// `w` is a live watcher that stays at its address until its pending callback ran or
+    /// `io_close`.
     pub unsafe fn io_feed(&mut self, w: *mut IoWatcher) {
         unsafe {
             if !(*w).pending {
@@ -599,6 +654,9 @@ impl Loop {
     }
 
     /// `uv__io_close`: stops watching `w` entirely (before its fd is closed).
+    ///
+    /// # Safety
+    /// `w` is a live watcher.
     pub unsafe fn io_close(&mut self, w: *mut IoWatcher) {
         unsafe {
             if (*w).fd == -1 {
@@ -613,6 +671,8 @@ impl Loop {
         }
     }
 
+    /// # Safety
+    /// The pending watchers are live (see `io_feed`).
     unsafe fn run_pending(&mut self) {
         unsafe {
             let batch: Vec<*mut IoWatcher> = self.pending.drain(..).collect();
@@ -627,6 +687,8 @@ impl Loop {
         }
     }
 
+    /// # Safety
+    /// The registered watchers are live (see `io_update`).
     unsafe fn io_poll(&mut self, timeout: c_int) {
         unsafe {
             let mut sigset: libc::sigset_t = core::mem::zeroed();
@@ -710,6 +772,10 @@ impl Loop {
     }
 
     /// `uv_run(loop, UV_RUN_ONCE)`
+    ///
+    /// # Safety
+    /// The caller holds the event-loop lock, and the loop's handles and watchers are live (see
+    /// `timer_start`, `io_update`, `io_feed` and `make_close_pending`).
     pub unsafe fn run_once(&mut self) -> bool {
         unsafe {
             let mut r = self.alive();
@@ -755,6 +821,9 @@ impl Default for Loop {
 }
 
 /// The async eventfd became readable: drain it and run the async callbacks that were sent.
+///
+/// # Safety
+/// Called by the loop for its async watcher, with the event-loop lock held.
 unsafe fn async_io(w: *mut IoWatcher, _events: u32) {
     unsafe {
         let mut buf = [0u8; 8];

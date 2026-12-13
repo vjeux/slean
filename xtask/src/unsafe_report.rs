@@ -304,9 +304,10 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     // files): alloc.rs's memcheck branches folded into their free paths, its stress tests'
     // allocate-fill and check-free pairs behind two helpers; -4 task.rs: the manager pointer
     // and the shutdown flag atomics (both were read without the lock).
-    // -46 (Dec 12, spec 003 DEC-4, frontend): 42 unused lean.h mirrors deleted; utf8_strlen and
-    // push_unicode_scalar safe; the DNS work queue takes the loop it registers on.
-    ("slean-rt-core", 875),
+    // -48 (Dec 12, spec 003 DEC-4, frontend): 42 unused lean.h mirrors deleted; utf8_strlen and
+    // push_unicode_scalar safe; the DNS work queue takes the loop it registers on; `io_active`
+    // takes a reference; one block per group lookup.
+    ("slean-rt-core", 873),
     // +1 (Dec 12, coordinator's OK: AlreadyImported for Rust callers).
     // +1 (Dec 12, coordinator's OK: spec 017 FR22's object starts of a dependency validated in an earlier process, walked on demand).
     ("slean-olean-abi", 60),

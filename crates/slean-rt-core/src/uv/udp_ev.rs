@@ -80,12 +80,16 @@ impl Default for Udp {
     }
 }
 
+/// # Safety
+/// `w` is the `io` field of a live `Udp`.
 #[inline]
 unsafe fn udp_of(w: *mut IoWatcher) -> *mut Udp {
     unsafe { (w as *mut u8).sub(offset_of!(Udp, io)) as *mut Udp }
 }
 
-fn lp() -> &'static mut Loop {
+/// # Safety
+/// The caller holds the event-loop lock, and no other borrow of the loop is used while this one is.
+unsafe fn lp() -> &'static mut Loop {
     unsafe { &mut *super::event_loop::loop_ptr() }
 }
 
@@ -98,6 +102,9 @@ fn addr_len(family: c_int) -> Option<libc::socklen_t> {
 }
 
 /// `uv__udp_bind`; `reuse` is `UV_UDP_REUSEADDR` (`SO_REUSEADDR` on Linux).
+///
+/// # Safety
+/// `u` is a live `Udp` and `addr` a socket address of `len` bytes.
 pub unsafe fn bind(
     u: *mut Udp,
     addr: *const libc::sockaddr,
@@ -147,6 +154,9 @@ pub unsafe fn bind(
 }
 
 /// `uv__udp_maybe_deferred_bind`: an unbound socket is bound to the wildcard address.
+///
+/// # Safety
+/// `u` is a live `Udp`.
 unsafe fn maybe_deferred_bind(u: *mut Udp, family: c_int, reuse: bool) -> c_int {
     unsafe {
         if (*u).io.fd != -1 {
@@ -163,6 +173,9 @@ unsafe fn maybe_deferred_bind(u: *mut Udp, family: c_int, reuse: bool) -> c_int 
 }
 
 /// `uv_udp_connect` (with an address)
+///
+/// # Safety
+/// `u` is a live `Udp` and `addr` a socket address of its family's size.
 pub unsafe fn connect(u: *mut Udp, addr: *const libc::sockaddr) -> c_int {
     unsafe {
         let Some(len) = addr_len((*addr).sa_family as c_int) else {
@@ -191,12 +204,18 @@ pub unsafe fn connect(u: *mut Udp, addr: *const libc::sockaddr) -> c_int {
 }
 
 /// `uv_udp_send`: `bufs` must stay valid until the callback.
+///
+/// # Safety
+/// `req` stays at its address and `bufs` (pointer and length pairs) stay readable until the
+/// request's callback ran, `u` is a live `Udp` at a stable address until closed, and `addr` (if
+/// any) is a socket address of its family's size; the caller holds the event-loop lock.
 pub unsafe fn send(
     req: *mut UdpSend,
     u: *mut Udp,
     bufs: Vec<(*const u8, usize)>,
     addr: Option<*const libc::sockaddr>,
 ) -> c_int {
+    // SAFETY: the function's contract.
     unsafe {
         let addrlen = match addr {
             Some(a) => {
@@ -256,6 +275,9 @@ pub unsafe fn send(
     }
 }
 
+/// # Safety
+/// `u` is a live `Udp` whose queued requests are live with readable buffers; the caller holds the
+/// event-loop lock.
 unsafe fn sendmsg(u: *mut Udp) {
     unsafe {
         if (*u).write_queue.is_empty() {
@@ -336,6 +358,8 @@ unsafe fn sendmsg(u: *mut Udp) {
     }
 }
 
+/// # Safety
+/// `u` is a live `Udp` whose completed requests are live; the caller holds the event-loop lock.
 unsafe fn run_completed(u: *mut Udp) {
     unsafe {
         (*u).flags |= PROCESSING;
@@ -360,6 +384,9 @@ unsafe fn run_completed(u: *mut Udp) {
     }
 }
 
+/// # Safety
+/// `u` is a live `Udp` whose `alloc_cb` returns writable buffers of the length it reports; the
+/// caller holds the event-loop lock.
 unsafe fn recvmsg(u: *mut Udp) {
     unsafe {
         let mut count = 32;
@@ -412,6 +439,8 @@ unsafe fn recvmsg(u: *mut Udp) {
     }
 }
 
+/// # Safety
+/// Called by the loop, with its lock held, for a `Udp`'s watcher.
 unsafe fn udp_io(w: *mut IoWatcher, events: u32) {
     unsafe {
         let u = udp_of(w);
@@ -426,6 +455,10 @@ unsafe fn udp_io(w: *mut IoWatcher, events: u32) {
 }
 
 /// `uv_udp_recv_start`
+///
+/// # Safety
+/// `u` is a live `Udp` at a stable address until closed, whose `alloc_cb` returns writable buffers
+/// of the length it reports; the caller holds the event-loop lock.
 pub unsafe fn recv_start(u: *mut Udp, alloc_cb: AllocCb, recv_cb: RecvCb) -> c_int {
     unsafe {
         let l = lp();
@@ -445,6 +478,9 @@ pub unsafe fn recv_start(u: *mut Udp, alloc_cb: AllocCb, recv_cb: RecvCb) -> c_i
 }
 
 /// `uv_udp_recv_stop`
+///
+/// # Safety
+/// `u` is a live `Udp`; the caller holds the event-loop lock.
 pub unsafe fn recv_stop(u: *mut Udp) {
     unsafe {
         let l = lp();
@@ -458,6 +494,9 @@ pub unsafe fn recv_stop(u: *mut Udp) {
 }
 
 /// The kind-specific part of `uv_close` (`uv__udp_close`).
+///
+/// # Safety
+/// `u` is a live `Udp` of the loop `l`, whose lock the caller holds.
 pub unsafe fn close(l: &mut Loop, u: *mut Udp) {
     unsafe {
         l.io_close(&mut (*u).io);
@@ -470,6 +509,9 @@ pub unsafe fn close(l: &mut Loop, u: *mut Udp) {
 }
 
 /// `uv__udp_finish_close`: queued sends complete with `ECANCELED`.
+///
+/// # Safety
+/// `u` is a closing `Udp` whose requests are live; the caller holds the event-loop lock.
 pub unsafe fn finish_close(u: *mut Udp) {
     unsafe {
         while let Some(r) = (*u).write_queue.pop_front() {
@@ -482,6 +524,8 @@ pub unsafe fn finish_close(u: *mut Udp) {
     }
 }
 
+/// # Safety
+/// `u` is a live `Udp`.
 unsafe fn sockpeername(u: *mut Udp, peer: bool) -> Result<libc::sockaddr_storage, c_int> {
     unsafe {
         if (*u).handle.is_closing() || (*u).io.fd == -1 {
@@ -502,14 +546,20 @@ unsafe fn sockpeername(u: *mut Udp, peer: bool) -> Result<libc::sockaddr_storage
     }
 }
 
+/// # Safety
+/// `u` is a live `Udp`.
 pub unsafe fn getsockname(u: *mut Udp) -> Result<libc::sockaddr_storage, c_int> {
     unsafe { sockpeername(u, false) }
 }
 
+/// # Safety
+/// `u` is a live `Udp`.
 pub unsafe fn getpeername(u: *mut Udp) -> Result<libc::sockaddr_storage, c_int> {
     unsafe { sockpeername(u, true) }
 }
 
+/// # Safety
+/// `fd` is an open socket descriptor.
 unsafe fn setsockopt_int(fd: c_int, level: c_int, name: c_int, v: c_int) -> c_int {
     unsafe {
         if libc::setsockopt(fd, level, name, &v as *const c_int as *const c_void, 4) != 0 {
@@ -520,6 +570,9 @@ unsafe fn setsockopt_int(fd: c_int, level: c_int, name: c_int, v: c_int) -> c_in
 }
 
 /// `uv__setsockopt_maybe_char`: an IPv4 or IPv6 option by the socket's family, 0..=255.
+///
+/// # Safety
+/// `u` is a live `Udp`.
 unsafe fn setsockopt_v46(u: *mut Udp, opt4: c_int, opt6: c_int, val: c_int) -> c_int {
     unsafe {
         if !(0..=255).contains(&val) {
@@ -533,6 +586,8 @@ unsafe fn setsockopt_v46(u: *mut Udp, opt4: c_int, opt6: c_int, val: c_int) -> c
     }
 }
 
+/// # Safety
+/// `u` is a live `Udp`.
 pub unsafe fn set_broadcast(u: *mut Udp, on: bool) -> c_int {
     unsafe {
         setsockopt_int(
@@ -544,6 +599,8 @@ pub unsafe fn set_broadcast(u: *mut Udp, on: bool) -> c_int {
     }
 }
 
+/// # Safety
+/// `u` is a live `Udp`.
 pub unsafe fn set_ttl(u: *mut Udp, ttl: c_int) -> c_int {
     unsafe {
         if !(1..=255).contains(&ttl) {
@@ -553,28 +610,34 @@ pub unsafe fn set_ttl(u: *mut Udp, ttl: c_int) -> c_int {
     }
 }
 
+/// # Safety
+/// `u` is a live `Udp`.
 pub unsafe fn set_multicast_ttl(u: *mut Udp, ttl: c_int) -> c_int {
     unsafe { setsockopt_v46(u, libc::IP_MULTICAST_TTL, libc::IPV6_MULTICAST_HOPS, ttl) }
 }
 
+/// # Safety
+/// `u` is a live `Udp`.
 pub unsafe fn set_multicast_loop(u: *mut Udp, on: c_int) -> c_int {
     unsafe { setsockopt_v46(u, libc::IP_MULTICAST_LOOP, libc::IPV6_MULTICAST_LOOP, on) }
 }
 
 /// `uv_ip6_addr`'s scope id of `interface` (`fe80::1%eth0`), 0 without a zone.
-unsafe fn ip6_scope_id(interface: &[u8]) -> u32 {
-    unsafe {
-        match interface.iter().position(|&c| c == b'%') {
-            Some(p) => {
-                let zone = std::ffi::CString::new(&interface[p + 1..]).unwrap_or_default();
-                libc::if_nametoindex(zone.as_ptr())
-            }
-            None => 0,
+fn ip6_scope_id(interface: &[u8]) -> u32 {
+    match interface.iter().position(|&c| c == b'%') {
+        Some(p) => {
+            let zone = std::ffi::CString::new(&interface[p + 1..]).unwrap_or_default();
+            // SAFETY: `zone` is NUL-terminated.
+            unsafe { libc::if_nametoindex(zone.as_ptr()) }
         }
+        None => 0,
     }
 }
 
 /// `uv_udp_set_multicast_interface`
+///
+/// # Safety
+/// `u` is a live `Udp`.
 pub unsafe fn set_multicast_interface(u: *mut Udp, interface: &[u8]) -> c_int {
     unsafe {
         if let Ok(a4) = super::inet::uv_inet_pton4(interface) {
@@ -609,6 +672,9 @@ pub unsafe fn set_multicast_interface(u: *mut Udp, interface: &[u8]) -> c_int {
 }
 
 /// `uv_udp_set_membership` (0 leave, 1 join)
+///
+/// # Safety
+/// `u` is a live `Udp`.
 pub unsafe fn set_membership(
     u: *mut Udp,
     multicast: &[u8],

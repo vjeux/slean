@@ -6,7 +6,9 @@ use super::{UV_E2BIG, UV_EINVAL, UV_ENOENT, uv_errno};
 use core::ffi::{CStr, c_char, c_int};
 use std::sync::Mutex;
 
-fn cstr_bytes(p: *const c_char) -> Vec<u8> {
+/// # Safety
+/// `p` is null or a NUL-terminated string.
+unsafe fn cstr_bytes(p: *const c_char) -> Vec<u8> {
     if p.is_null() {
         Vec::new()
     } else {
@@ -14,9 +16,19 @@ fn cstr_bytes(p: *const c_char) -> Vec<u8> {
     }
 }
 
+/// The bytes of a C string buffer up to its first NUL (all of it without one).
+fn bytes_until_nul(s: &[c_char]) -> Vec<u8> {
+    s.iter()
+        .take_while(|&&c| c != 0)
+        .map(|&c| c as u8)
+        .collect()
+}
+
 /// `uv__slurp`: up to `len - 1` bytes of a file.
 #[cfg(target_os = "linux")]
 fn slurp(path: &CStr, len: usize) -> Result<Vec<u8>, c_int> {
+    // SAFETY: `path` is NUL-terminated, `buf` has `len - 1` writable bytes, and `fd` is closed
+    // once.
     unsafe {
         let fd = libc::open(path.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC);
         if fd < 0 {
@@ -42,12 +54,14 @@ fn slurp(path: &CStr, len: usize) -> Result<Vec<u8>, c_int> {
 /// `uv_cwd`: without a trailing slash (except for `/`).
 pub fn cwd() -> Result<Vec<u8>, c_int> {
     let mut buf = vec![0u8; libc::PATH_MAX as usize + 1];
+    // SAFETY: `buf` holds `buf.len()` writable bytes, which `getcwd` NUL-terminates on success.
     unsafe {
         if libc::getcwd(buf.as_mut_ptr() as *mut c_char, buf.len()).is_null() {
             return Err(uv_errno());
         }
     }
-    let mut s = cstr_bytes(buf.as_ptr() as *const c_char);
+    let n = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    let mut s = buf[..n].to_vec();
     if s.len() > 1 && s.last() == Some(&b'/') {
         s.pop();
     }
@@ -55,6 +69,7 @@ pub fn cwd() -> Result<Vec<u8>, c_int> {
 }
 
 pub fn chdir(dir: &CStr) -> Result<(), c_int> {
+    // SAFETY: `dir` is NUL-terminated.
     if unsafe { libc::chdir(dir.as_ptr()) } != 0 {
         Err(uv_errno())
     } else {
@@ -64,15 +79,21 @@ pub fn chdir(dir: &CStr) -> Result<(), c_int> {
 
 /// `uv_os_getenv`
 pub fn getenv(name: &CStr) -> Result<Vec<u8>, c_int> {
-    let v = unsafe { libc::getenv(name.as_ptr()) };
-    if v.is_null() {
-        Err(UV_ENOENT)
-    } else {
-        Ok(cstr_bytes(v))
+    // SAFETY: `name` is NUL-terminated, and `getenv`'s result is null or a NUL-terminated string,
+    // copied at once. Like libuv's, the environment functions here take no lock against a
+    // concurrent `setenv` (Lean's `IO.getEnv` / `IO.setEnv` have the same contract).
+    unsafe {
+        let v = libc::getenv(name.as_ptr());
+        if v.is_null() {
+            Err(UV_ENOENT)
+        } else {
+            Ok(cstr_bytes(v))
+        }
     }
 }
 
 pub fn setenv(name: &CStr, value: &CStr) -> Result<(), c_int> {
+    // SAFETY: `name` and `value` are NUL-terminated (on concurrency, see `getenv`).
     if unsafe { libc::setenv(name.as_ptr(), value.as_ptr(), 1) } != 0 {
         Err(uv_errno())
     } else {
@@ -81,6 +102,7 @@ pub fn setenv(name: &CStr, value: &CStr) -> Result<(), c_int> {
 }
 
 pub fn unsetenv(name: &CStr) -> Result<(), c_int> {
+    // SAFETY: `name` is NUL-terminated (on concurrency, see `getenv`).
     if unsafe { libc::unsetenv(name.as_ptr()) } != 0 {
         Err(uv_errno())
     } else {
@@ -95,6 +117,8 @@ unsafe extern "C" {
 /// `uv_os_environ`: `NAME=value` entries, skipping those without `=`.
 pub fn environ_items() -> Vec<(Vec<u8>, Vec<u8>)> {
     let mut out = Vec::new();
+    // SAFETY: `environ` is a null-terminated array of NUL-terminated strings, read without change
+    // (on concurrency, see `getenv`).
     unsafe {
         let mut p = environ;
         while !p.is_null() && !(*p).is_null() {
@@ -123,35 +147,39 @@ fn getpwuid(uid: libc::uid_t) -> Result<Passwd, c_int> {
         let mut buf = vec![0 as c_char; bufsize];
         let mut pw: libc::passwd = crate::os::zeroed();
         let mut result: *mut libc::passwd = core::ptr::null_mut();
-        let r = loop {
-            let r =
-                unsafe { libc::getpwuid_r(uid, &mut pw, buf.as_mut_ptr(), bufsize, &mut result) };
-            if r != libc::EINTR {
-                break r;
+        // SAFETY: `pw`, `buf` (`bufsize` bytes) and `result` are writable for the call; on success
+        // the entry's strings are NUL-terminated in `buf`, copied while it lives.
+        unsafe {
+            let r = loop {
+                let r = libc::getpwuid_r(uid, &mut pw, buf.as_mut_ptr(), bufsize, &mut result);
+                if r != libc::EINTR {
+                    break r;
+                }
+            };
+            if r == libc::ERANGE {
+                bufsize *= 2;
+                continue;
             }
-        };
-        if r == libc::ERANGE {
-            bufsize *= 2;
-            continue;
+            if r != 0 {
+                return Err(-r);
+            }
+            if result.is_null() {
+                return Err(UV_ENOENT);
+            }
+            return Ok(Passwd {
+                username: cstr_bytes(pw.pw_name),
+                uid: pw.pw_uid as u64,
+                gid: pw.pw_gid as u64,
+                shell: cstr_bytes(pw.pw_shell),
+                homedir: cstr_bytes(pw.pw_dir),
+            });
         }
-        if r != 0 {
-            return Err(-r);
-        }
-        if result.is_null() {
-            return Err(UV_ENOENT);
-        }
-        return Ok(Passwd {
-            username: cstr_bytes(pw.pw_name),
-            uid: pw.pw_uid as u64,
-            gid: pw.pw_gid as u64,
-            shell: cstr_bytes(pw.pw_shell),
-            homedir: cstr_bytes(pw.pw_dir),
-        });
     }
 }
 
 /// `uv_os_get_passwd`: the effective user.
 pub fn get_passwd() -> Result<Passwd, c_int> {
+    // SAFETY: `geteuid` has no preconditions.
     getpwuid(unsafe { libc::geteuid() })
 }
 
@@ -168,36 +196,38 @@ pub fn get_group(gid: libc::gid_t) -> Result<Group, c_int> {
         let mut buf = vec![0 as c_char; bufsize];
         let mut gr: libc::group = crate::os::zeroed();
         let mut result: *mut libc::group = core::ptr::null_mut();
-        let r = loop {
-            let r =
-                unsafe { libc::getgrgid_r(gid, &mut gr, buf.as_mut_ptr(), bufsize, &mut result) };
-            if r != libc::EINTR {
-                break r;
-            }
-        };
-        if r == libc::ERANGE {
-            bufsize *= 2;
-            continue;
-        }
-        if r != 0 {
-            return Err(-r);
-        }
-        if result.is_null() {
-            return Err(UV_ENOENT);
-        }
-        let mut members = Vec::new();
+        // SAFETY: `gr`, `buf` (`bufsize` bytes) and `result` are writable for the call; on success
+        // the entry's name and its null-terminated member array are NUL-terminated strings in
+        // `buf`, copied while it lives.
         unsafe {
+            let r = loop {
+                let r = libc::getgrgid_r(gid, &mut gr, buf.as_mut_ptr(), bufsize, &mut result);
+                if r != libc::EINTR {
+                    break r;
+                }
+            };
+            if r == libc::ERANGE {
+                bufsize *= 2;
+                continue;
+            }
+            if r != 0 {
+                return Err(-r);
+            }
+            if result.is_null() {
+                return Err(UV_ENOENT);
+            }
+            let mut members = Vec::new();
             let mut m = gr.gr_mem;
             while !(*m).is_null() {
                 members.push(cstr_bytes(*m));
                 m = m.add(1);
             }
+            return Ok(Group {
+                name: cstr_bytes(gr.gr_name),
+                gid: gr.gr_gid as u64,
+                members,
+            });
         }
-        return Ok(Group {
-            name: cstr_bytes(gr.gr_name),
-            gid: gr.gr_gid as u64,
-            members,
-        });
     }
 }
 
@@ -229,16 +259,18 @@ pub fn gethostname() -> Result<Vec<u8>, c_int> {
     #[cfg(target_os = "macos")]
     const SIZE: usize = 256 + 1;
     let mut buf = [0 as c_char; SIZE];
+    // SAFETY: `buf` holds `buf.len()` writable bytes.
     if unsafe { libc::gethostname(buf.as_mut_ptr(), buf.len()) } != 0 {
         return Err(uv_errno());
     }
     let n = buf.len();
     buf[n - 1] = 0;
-    Ok(cstr_bytes(buf.as_ptr()))
+    Ok(bytes_until_nul(&buf))
 }
 
 /// `uv_os_getpriority`
 pub fn getpriority(pid: i32) -> Result<i32, c_int> {
+    // SAFETY: `errno` is this thread's; `getpriority` takes no pointers.
     unsafe {
         *crate::os::errno_location() = 0;
         let r = libc::getpriority(libc::PRIO_PROCESS, pid as libc::id_t);
@@ -254,6 +286,7 @@ pub fn setpriority(pid: i32, priority: i32) -> Result<(), c_int> {
     if !(-20..=19).contains(&priority) {
         return Err(UV_EINVAL);
     }
+    // SAFETY: `setpriority` takes no pointers.
     if unsafe { libc::setpriority(libc::PRIO_PROCESS, pid as libc::id_t, priority) } != 0 {
         return Err(uv_errno());
     }
@@ -270,11 +303,12 @@ pub struct Uname {
 /// `uv_os_uname`: fields longer than libuv's 256-byte buffers fail with `UV_E2BIG`.
 pub fn uname() -> Result<Uname, c_int> {
     let mut u: libc::utsname = crate::os::zeroed();
+    // SAFETY: `u` is writable.
     if unsafe { libc::uname(&mut u) } == -1 {
         return Err(uv_errno());
     }
     let f = |s: &[c_char]| -> Result<Vec<u8>, c_int> {
-        let b = cstr_bytes(s.as_ptr());
+        let b = bytes_until_nul(s);
         if b.len() >= 256 { Err(UV_E2BIG) } else { Ok(b) }
     };
     Ok(Uname {
@@ -291,6 +325,7 @@ pub fn hrtime() -> u64 {
         tv_sec: 0,
         tv_nsec: 0,
     };
+    // SAFETY: `t` is writable.
     if unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut t) } != 0 {
         std::process::abort();
     }
@@ -319,6 +354,7 @@ pub fn uptime() -> Result<f64, c_int> {
         tv_sec: 0,
         tv_nsec: 0,
     };
+    // SAFETY: `t` is writable.
     if unsafe { libc::clock_gettime(clock, &mut t) } != 0 {
         return Err(uv_errno());
     }
@@ -328,6 +364,7 @@ pub fn uptime() -> Result<f64, c_int> {
 /// `uv_getrusage`
 pub fn getrusage() -> Result<libc::rusage, c_int> {
     let mut u: libc::rusage = crate::os::zeroed();
+    // SAFETY: `u` is writable.
     if unsafe { libc::getrusage(libc::RUSAGE_SELF, &mut u) } != 0 {
         return Err(uv_errno());
     }
@@ -348,6 +385,7 @@ pub fn exepath() -> Result<Vec<u8>, c_int> {
     #[cfg(target_os = "linux")]
     {
         let mut buf = vec![0u8; libc::PATH_MAX as usize];
+        // SAFETY: the path is NUL-terminated and `buf` has `buf.len() - 1` writable bytes.
         let n = unsafe {
             libc::readlink(
                 c"/proc/self/exe".as_ptr(),
@@ -486,6 +524,7 @@ fn read_proc_meminfo(what: &str) -> u64 {
 #[cfg(target_os = "linux")]
 fn sysinfo() -> Option<libc::sysinfo> {
     let mut info: libc::sysinfo = crate::os::zeroed();
+    // SAFETY: `info` is writable.
     (unsafe { libc::sysinfo(&mut info) } == 0).then_some(info)
 }
 
@@ -569,6 +608,7 @@ fn cgroup_memory_limits(buf: &str) -> (u64, u64) {
         high = read_uint64("/sys/fs/cgroup/memory/memory.soft_limit_in_bytes");
         max = read_uint64("/sys/fs/cgroup/memory/memory.limit_in_bytes");
     }
+    // SAFETY: `sysconf` takes no pointers.
     let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as u64;
     let cgroup1_max = (i64::MAX as u64) & !(page - 1);
     if high == cgroup1_max {
@@ -753,6 +793,8 @@ pub struct InterfaceAddress {
     pub netmask: Vec<u8>,
 }
 
+/// # Safety
+/// `sa` points to a `sockaddr_in6` when its family is `AF_INET6`, else to a `sockaddr_in`.
 unsafe fn sockaddr_ip(sa: *const libc::sockaddr) -> (c_int, Vec<u8>) {
     unsafe {
         if (*sa).sa_family as c_int == libc::AF_INET6 {
@@ -773,6 +815,9 @@ pub fn interface_addresses() -> Result<Vec<InterfaceAddress>, c_int> {
     const LINK: c_int = libc::AF_PACKET;
     #[cfg(target_os = "macos")]
     const LINK: c_int = libc::AF_LINK;
+    // SAFETY: `getifaddrs` returns a list whose entries have NUL-terminated names and addresses
+    // (when not null) matching their families (a link-layer one holds a `sockaddr_ll` /
+    // `sockaddr_dl`), read and then freed once.
     unsafe {
         let mut addrs: *mut libc::ifaddrs = core::ptr::null_mut();
         if libc::getifaddrs(&mut addrs) != 0 {
@@ -854,6 +899,10 @@ struct ProcessTitle {
 static PROCESS_TITLE: Mutex<Option<ProcessTitle>> = Mutex::new(None);
 
 /// `uv_setup_args`: returns a copy of `argv`; the original strings become the process title.
+///
+/// # Safety
+/// Called once, at startup: `argv` holds `argc` NUL-terminated strings, laid out contiguously as the
+/// kernel passes them, which the process gives up (they become the title's storage).
 pub unsafe fn setup_args(argc: c_int, argv: *mut *mut c_char) -> *mut *mut c_char {
     unsafe {
         if argc <= 0 {
@@ -890,6 +939,7 @@ pub fn get_process_title() -> Result<Vec<u8>, c_int> {
     let Some(pt) = g.as_ref() else {
         return Err(super::UV_ENOBUFS);
     };
+    // SAFETY: `PROCESS_TITLE` (held) names the original argument memory, `len` bytes of it set.
     Ok(unsafe { core::slice::from_raw_parts(pt.str as *const u8, pt.len) }.to_vec())
 }
 
@@ -904,6 +954,8 @@ pub fn set_process_title(title: &CStr) -> Result<(), c_int> {
     if len >= pt.cap {
         len = pt.cap.saturating_sub(1);
     }
+    // SAFETY: `PROCESS_TITLE` (held) names `cap` writable bytes of the original argument memory,
+    // which `setup_args` took over; `len < cap` leaves room for the NUL.
     unsafe {
         core::ptr::copy_nonoverlapping(t.as_ptr(), pt.str as *mut u8, len);
         core::ptr::write_bytes((pt.str as *mut u8).add(len), 0, pt.cap - len);
@@ -923,6 +975,8 @@ pub fn set_process_title(title: &CStr) -> Result<(), c_int> {
 pub fn random(buf: &mut [u8]) -> Result<(), c_int> {
     let mut done = 0;
     while done < buf.len() {
+        // SAFETY: `buf[done..]` holds `buf.len() - done` writable bytes (Darwin's call writes at
+        // most 256).
         let n = unsafe {
             #[cfg(target_os = "linux")]
             let n = libc::getrandom(

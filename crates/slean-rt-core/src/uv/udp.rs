@@ -24,6 +24,8 @@ struct UdpObj {
 
 static CLASS: OnceLock<usize> = OnceLock::new();
 
+/// # Safety
+/// Called by the runtime once, as the external object holding the `UdpObj` `p` dies.
 unsafe extern "C-unwind" fn finalize(p: *mut c_void) {
     unsafe {
         let s = p as *mut UdpObj;
@@ -36,10 +38,15 @@ unsafe extern "C-unwind" fn finalize(p: *mut c_void) {
     }
 }
 
+/// # Safety
+/// `h` is a closed UDP handle whose `data` is its boxed `UdpObj` (set by `finalize`), freed here
+/// once.
 unsafe fn free_on_close(h: *mut super::ev::Handle) {
     unsafe { drop(Box::from_raw((*h).data as *mut UdpObj)) }
 }
 
+/// # Safety
+/// `p` is a live `UdpObj` and `f` a live closure (borrowed).
 unsafe extern "C-unwind" fn foreach(p: *mut c_void, f: b_lean_obj_arg) {
     unsafe {
         let s = p as *mut UdpObj;
@@ -58,12 +65,17 @@ fn class() -> *mut lean_external_class {
         as *mut lean_external_class
 }
 
+/// # Safety
+/// `o` is a live UDP socket object (an external object of this module's class).
 #[inline]
 unsafe fn obj_of(o: b_lean_obj_arg) -> *mut UdpObj {
     unsafe { lean_get_external_data(o) as *mut UdpObj }
 }
 
 /// `Std.Internal.UV.UDP.Socket.new : IO Socket`
+///
+/// # Safety
+/// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_udp_new() -> lean_obj_res {
     unsafe {
@@ -79,6 +91,8 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_new() -> lean_obj_res {
     }
 }
 
+/// # Safety
+/// The runtime's allocator is set up.
 unsafe fn unit_result(r: c_int) -> lean_obj_res {
     unsafe {
         if r < 0 {
@@ -89,6 +103,9 @@ unsafe fn unit_result(r: c_int) -> lean_obj_res {
 }
 
 /// `Std.Internal.UV.UDP.Socket.bind (socket : @& Socket) (addr : @& SocketAddress) : IO Unit`
+///
+/// # Safety
+/// `socket` is a live UDP socket object and `addr` a live `SocketAddress` (both borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_udp_bind(
     socket: b_lean_obj_arg,
@@ -110,6 +127,9 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_bind(
 }
 
 /// `Std.Internal.UV.UDP.Socket.connect (socket : @& Socket) (addr : @& SocketAddress) : IO Unit`
+///
+/// # Safety
+/// `socket` is a live UDP socket object and `addr` a live `SocketAddress` (both borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_udp_connect(
     socket: b_lean_obj_arg,
@@ -134,6 +154,9 @@ struct SendData {
     socket: *mut lean_object,
 }
 
+/// # Safety
+/// Called once by the loop, with its lock held, for a boxed send request whose `data` is its boxed
+/// `SendData`.
 unsafe fn on_send(req: *mut UdpSend, status: c_int) {
     unsafe {
         let req = Box::from_raw(req);
@@ -146,12 +169,17 @@ unsafe fn on_send(req: *mut UdpSend, status: c_int) {
 }
 
 /// `Std.Internal.UV.UDP.Socket.send (socket : @& Socket) (data : Array ByteArray) (addr : @& Option SocketAddress) : IO (IO.Promise (Except IO.Error Unit))`
+///
+/// # Safety
+/// `socket` is a live UDP socket object and `addr` a live `Option SocketAddress` (both borrowed);
+/// `data` is an owned `Array ByteArray`.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_udp_send(
     socket: b_lean_obj_arg,
     data: lean_obj_arg,
     opt_addr: b_lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: the function's contract.
     unsafe {
         let s = obj_of(socket);
         let n = lean_array_size(data);
@@ -206,6 +234,9 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_send(
     }
 }
 
+/// # Safety
+/// Called by the loop, with its lock held, for a receiving socket whose `data` is its live Lean
+/// object with a pending buffer.
 unsafe fn recv_alloc(u: *mut Udp, _suggested: usize) -> (*mut u8, usize) {
     unsafe {
         let s = obj_of((*u).handle.data as *mut lean_object);
@@ -216,6 +247,9 @@ unsafe fn recv_alloc(u: *mut Udp, _suggested: usize) -> (*mut u8, usize) {
     }
 }
 
+/// # Safety
+/// Called by the loop, with its lock held, for a receiving socket whose `data` is its live Lean
+/// object with a pending buffer and promise; `addr` is null or the sender's socket address.
 unsafe fn recv_cb(u: *mut Udp, nread: isize, addr: *const libc::sockaddr, flags: u32) {
     unsafe {
         if nread == 0 && addr.is_null() {
@@ -263,6 +297,9 @@ unsafe fn recv_cb(u: *mut Udp, nread: isize, addr: *const libc::sockaddr, flags:
 }
 
 /// `Std.Internal.UV.UDP.Socket.recv (socket : @& Socket) (size : UInt64) : IO (IO.Promise (Except IO.Error (ByteArray × Option SocketAddress)))`
+///
+/// # Safety
+/// `socket` is a live UDP socket object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_udp_recv(
     socket: b_lean_obj_arg,
@@ -302,10 +339,15 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_recv(
     }
 }
 
+/// # Safety
+/// None (it returns no buffer).
 unsafe fn readable_alloc(_u: *mut Udp, _suggested: usize) -> (*mut u8, usize) {
     (null_mut(), 0)
 }
 
+/// # Safety
+/// Called by the loop, with its lock held, for a socket waiting to be readable, whose `data` is its
+/// live Lean object with a pending promise.
 unsafe fn readable_cb(u: *mut Udp, nread: isize, addr: *const libc::sockaddr, _flags: u32) {
     unsafe {
         if nread == 0 && addr.is_null() {
@@ -330,6 +372,9 @@ unsafe fn readable_cb(u: *mut Udp, nread: isize, addr: *const libc::sockaddr, _f
 }
 
 /// `Std.Internal.UV.UDP.Socket.waitReadable (socket : @& Socket) : IO (IO.Promise (Except IO.Error Unit))`
+///
+/// # Safety
+/// `socket` is a live UDP socket object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_udp_wait_readable(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -360,6 +405,9 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_wait_readable(socket: b_lean_obj_arg
 }
 
 /// `Std.Internal.UV.UDP.Socket.cancelRecv (socket : @& Socket) : IO Unit`
+///
+/// # Safety
+/// `socket` is a live UDP socket object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_udp_cancel_recv(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -386,6 +434,8 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_cancel_recv(socket: b_lean_obj_arg) 
     }
 }
 
+/// # Safety
+/// The runtime's allocator is set up.
 unsafe fn addr_result(r: Result<libc::sockaddr_storage, c_int>) -> lean_obj_res {
     unsafe {
         match r {
@@ -399,6 +449,9 @@ unsafe fn addr_result(r: Result<libc::sockaddr_storage, c_int>) -> lean_obj_res 
 }
 
 /// `Std.Internal.UV.UDP.Socket.getPeerName (socket : @& Socket) : IO SocketAddress`
+///
+/// # Safety
+/// `socket` is a live UDP socket object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_udp_getpeername(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -411,6 +464,9 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_getpeername(socket: b_lean_obj_arg) 
 }
 
 /// `Std.Internal.UV.UDP.Socket.getSockName (socket : @& Socket) : IO SocketAddress`
+///
+/// # Safety
+/// `socket` is a live UDP socket object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_udp_getsockname(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -423,6 +479,9 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_getsockname(socket: b_lean_obj_arg) 
 }
 
 /// `Std.Internal.UV.UDP.Socket.setBroadcast (socket : @& Socket) (on : Bool) : IO Unit`
+///
+/// # Safety
+/// `socket` is a live UDP socket object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_udp_set_broadcast(
     socket: b_lean_obj_arg,
@@ -438,6 +497,9 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_set_broadcast(
 }
 
 /// `Std.Internal.UV.UDP.Socket.setMulticastLoop (socket : @& Socket) (on : Bool) : IO Unit`
+///
+/// # Safety
+/// `socket` is a live UDP socket object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_udp_set_multicast_loop(
     socket: b_lean_obj_arg,
@@ -453,6 +515,9 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_set_multicast_loop(
 }
 
 /// `Std.Internal.UV.UDP.Socket.setMulticastTTL (socket : @& Socket) (ttl : UInt32) : IO Unit`
+///
+/// # Safety
+/// `socket` is a live UDP socket object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_udp_set_multicast_ttl(
     socket: b_lean_obj_arg,
@@ -468,6 +533,9 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_set_multicast_ttl(
 }
 
 /// `Std.Internal.UV.UDP.Socket.setTTL (socket : @& Socket) (ttl : UInt32) : IO Unit`
+///
+/// # Safety
+/// `socket` is a live UDP socket object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_udp_set_ttl(
     socket: b_lean_obj_arg,
@@ -483,6 +551,9 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_set_ttl(
 }
 
 /// The text form of an `IPAddr`, as `lean_ip_addr_ntop`.
+///
+/// # Safety
+/// `ip` is a live `IPAddr` (borrowed).
 unsafe fn ip_text(ip: b_lean_obj_arg) -> Vec<u8> {
     unsafe {
         let (family, bytes) = ip_addr_to_bytes(ip);
@@ -493,6 +564,10 @@ unsafe fn ip_text(ip: b_lean_obj_arg) -> Vec<u8> {
 }
 
 /// `Std.Internal.UV.UDP.Socket.setMembership (socket : @& Socket) (multicastAddr : @& IPAddr) (interfaceAddr : @& Option IPAddr) (membership : UInt8) : IO Unit`
+///
+/// # Safety
+/// `socket` is a live UDP socket object, `multicast` a live `IPAddr` and `interface` a live
+/// `Option IPAddr` (all borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_udp_set_membership(
     socket: b_lean_obj_arg,
@@ -500,6 +575,7 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_set_membership(
     interface: b_lean_obj_arg,
     membership: u8,
 ) -> lean_obj_res {
+    // SAFETY: the function's contract.
     unsafe {
         let m = ip_text(multicast);
         let i = if lean_is_scalar(interface) {
@@ -516,6 +592,9 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_set_membership(
 }
 
 /// `Std.Internal.UV.UDP.Socket.setMulticastInterface (socket : @& Socket) (interfaceAddr : @& IPAddr) : IO Unit`
+///
+/// # Safety
+/// `socket` is a live UDP socket object and `interface` a live `IPAddr` (both borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_udp_set_multicast_interface(
     socket: b_lean_obj_arg,

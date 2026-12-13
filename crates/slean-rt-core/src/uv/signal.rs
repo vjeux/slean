@@ -38,6 +38,8 @@ struct SignalObj {
 
 static CLASS: OnceLock<usize> = OnceLock::new();
 
+/// # Safety
+/// Called by the runtime once, as the external object holding the `SignalObj` `p` dies.
 unsafe extern "C-unwind" fn finalize(p: *mut c_void) {
     unsafe {
         let s = p as *mut SignalObj;
@@ -57,10 +59,15 @@ unsafe extern "C-unwind" fn finalize(p: *mut c_void) {
     }
 }
 
+/// # Safety
+/// `h` is a closed signal handle whose `data` is its boxed `SignalObj` (set by `finalize`), freed
+/// here once.
 unsafe fn free_on_close(h: *mut Handle) {
     unsafe { drop(Box::from_raw((*h).data as *mut SignalObj)) }
 }
 
+/// # Safety
+/// `p` is a live `SignalObj` and `f` a live closure (borrowed).
 unsafe extern "C-unwind" fn foreach(p: *mut c_void, f: b_lean_obj_arg) {
     unsafe {
         let promise = (*(p as *mut SignalObj)).promise;
@@ -77,15 +84,22 @@ fn class() -> *mut lean_external_class {
         as *mut lean_external_class
 }
 
+/// # Safety
+/// `o` is a live signal object (an external object of this module's class).
 #[inline]
 unsafe fn obj_of(o: b_lean_obj_arg) -> *mut SignalObj {
     unsafe { lean_get_external_data(o) as *mut SignalObj }
 }
 
+/// # Safety
+/// `s` is a live `SignalObj` whose `promise` is null or live.
 unsafe fn promise_is_finished(s: *mut SignalObj) -> bool {
     unsafe { (*s).promise.is_null() || promise_is_resolved((*s).promise) }
 }
 
+/// # Safety
+/// Called by the loop, with its lock held, for a started signal whose `data` is its live Lean
+/// object.
 unsafe fn handle_signal_event(h: *mut Signal, _signum: c_int) {
     unsafe {
         let obj = (*h).handle.data as *mut lean_object;
@@ -157,6 +171,9 @@ fn signum_of(lean: c_int) -> c_int {
 }
 
 /// `Std.Internal.UV.Signal.mk (signum : Int32) (repeating : Bool) : IO Signal`
+///
+/// # Safety
+/// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_signal_mk(signum: u32, repeating: u8) -> lean_obj_res {
     unsafe {
@@ -186,6 +203,9 @@ pub unsafe extern "C-unwind" fn lean_uv_signal_mk(signum: u32, repeating: u8) ->
 }
 
 /// `Std.Internal.UV.Signal.next (signal : @& Signal) : IO (IO.Promise Int)`
+///
+/// # Safety
+/// `obj` is a live signal object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_signal_next(obj: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -273,6 +293,9 @@ pub unsafe extern "C-unwind" fn lean_uv_signal_next(obj: b_lean_obj_arg) -> lean
 }
 
 /// `Std.Internal.UV.Signal.stop (signal : @& Signal) : IO Unit`
+///
+/// # Safety
+/// `obj` is a live signal object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_signal_stop(obj: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -300,6 +323,9 @@ pub unsafe extern "C-unwind" fn lean_uv_signal_stop(obj: b_lean_obj_arg) -> lean
 }
 
 /// `Std.Internal.UV.Signal.cancel (signal : @& Signal) : IO Unit`
+///
+/// # Safety
+/// `obj` is a live signal object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_signal_cancel(obj: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
