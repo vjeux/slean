@@ -206,6 +206,30 @@ fn release_builds_go_to_lake() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// spec 031 FR15: a dependency required with scope `leanprover-community` (or `leanprover`) and no
+/// build directory goes to Lake, whose `extraDep` job fetches its Reservoir build first
+/// (`Package.maybeFetchBuildCache`; corpus: medovina/natural's aesop); once it has a build
+/// directory, nothing is fetched.
+#[test]
+fn reservoir_builds_go_to_lake() {
+    let root = fresh("reservoir");
+    write(
+        &root.join("dep/lakefile.toml"),
+        "name = \"dep\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
+    );
+    write(&root.join("dep/Dep.lean"), "def d := 1\n");
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"test\"\n\n[[lean_lib]]\nname = \"Test\"\n\n[[require]]\nname = \"dep\"\nscope = \"leanprover-community\"\npath = \"dep\"\n",
+    );
+    write(&root.join("Test.lean"), "import Dep\n");
+    let err = plan(&root, &["Test"]).err().expect("planned");
+    assert!(err.contains("Reservoir"), "{err}");
+    std::fs::create_dir_all(root.join("dep/.lake/build")).unwrap();
+    assert!(plan(&root, &["Test"]).is_ok());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// spec 031 FR15: a library with `precompileLibrary` (its shared library for importers,
 /// tests/lake/tests/precompileLink) and a module with an artifact archive (`.ltar`, which Lake
 /// unpacks when the artifacts are missing, tests/lake/tests/ltar) go to Lake.

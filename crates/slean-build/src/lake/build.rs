@@ -1402,6 +1402,21 @@ impl Plan {
             if p.config.prefer_release_build && p.ws_idx != 0 {
                 bad.push("preferReleaseBuild".into());
             }
+            // It also fetches the Reservoir build of a dependency required with scope `leanprover`
+            // or `leanprover-community` that has no build directory yet
+            // (`Package.maybeFetchBuildCache`; `LAKE_NO_CACHE` turns it off): medovina/natural's
+            // aesop came from its barrel in Lake and from source natively.
+            let no_cache = std::env::var("LAKE_NO_CACHE")
+                .ok()
+                .and_then(|v| super::native::env_to_bool(&v))
+                .unwrap_or(false);
+            if p.ws_idx != 0
+                && (p.scope == "leanprover" || p.scope == "leanprover-community")
+                && !no_cache
+                && !p.build_dir().exists()
+            {
+                bad.push("a Reservoir build Lake fetches first".into());
+            }
             if !bad.is_empty() {
                 return Err(format!(
                     "{}/{}: not supported by slean build yet: {}",

@@ -614,7 +614,7 @@ fn env_var(k: &str) -> Option<String> {
 }
 
 /// `envToBool?` (`Lake.Config.InstallPath`).
-fn env_to_bool(s: &str) -> Option<bool> {
+pub(crate) fn env_to_bool(s: &str) -> Option<bool> {
     match s.to_ascii_lowercase().as_str() {
         "y" | "yes" | "t" | "true" | "on" | "1" => Some(true),
         "n" | "no" | "f" | "false" | "off" | "0" => Some(false),

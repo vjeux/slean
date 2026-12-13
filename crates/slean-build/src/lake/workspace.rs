@@ -46,6 +46,9 @@ pub struct Package {
     pub config_file: PathBuf,
     pub base_name: Name,
     pub config: PackageConfig,
+    /// `Package.scope`: the scope of the `require` that brought the package in (empty for the
+    /// root), which decides whether Lake fetches its Reservoir build.
+    pub scope: String,
 }
 
 impl Package {
@@ -306,6 +309,7 @@ impl Workspace {
             config_file: root_cfg_file,
             base_name: root_cfg.orig_name.clone(),
             config: root_cfg,
+            scope: String::new(),
         }];
         // Breadth-first, each package's requirements in reverse order, as in `resolveDepsCore`.
         let mut i = 0;
@@ -344,6 +348,7 @@ impl Workspace {
                     config_file: cfg_file,
                     base_name: dep.name.clone(),
                     config: cfg,
+                    scope: dep.scope.clone(),
                 });
             }
             i += 1;
