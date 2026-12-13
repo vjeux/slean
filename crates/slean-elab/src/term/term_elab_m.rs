@@ -247,6 +247,23 @@ pub fn mk_no_implicit_lambda_annotation(r#type: Expr) -> Expr {
     }
 }
 
+/// `withoutCheckDeprecated x`: up to v4.36 the term context's `checkDeprecated := false`; v4.37
+/// moved the switch to Core's context, `checkDeprecated := .none` (Lean/Elab/Term/TermElabM.lean).
+pub fn without_check_deprecated<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> T) -> T {
+    slean_version::if_else_ge_4_37!({{
+        use lean_types::lean::core_m::ContextApi as _;
+        crate::port_util::with_core_ctx_t(
+            m,
+            |ctx| ctx.with_check_deprecated(lean_types::lean::core_m::DeprecationCheck::None),
+            x,
+        )
+    }} else {{
+        use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+        let ctx = m.ctx().clone().with_check_deprecated(false);
+        m.with_ctx(&ctx, x)
+    }})
+}
+
 /// `saveContext`: the parts of the context `withSavedContext` restores.
 pub fn save_context(m: &mut TermM<'_>) -> TermResult<SavedContext> {
     let ctx = m.ctx().clone();
@@ -254,15 +271,30 @@ pub fn save_context(m: &mut TermM<'_>) -> TermResult<SavedContext> {
     // `getOptions`: the options, checked against reads inside a recording computation.
     let options = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     let level_names = m.with_state(|s| s.level_names().clone());
-    Ok(SavedContext::mk(
-        ctx.decl_name_q().clone(),
-        options,
-        cold.open_decls().clone(),
-        ctx.macro_stack().clone(),
-        ctx.err_to_sorry(),
-        level_names,
-        ctx.fixed_term_elabs().clone(),
-    ))
+    // v4.37 also saves Core's `checkDeprecated` (Lean/Elab/Term/TermElabM.lean's `saveContext`).
+    Ok(slean_version::if_else_ge_4_37!({{
+        use lean_types::lean::core_m::ContextApi as _;
+        SavedContext::mk(
+            ctx.decl_name_q().clone(),
+            options,
+            cold.open_decls().clone(),
+            ctx.macro_stack().clone(),
+            ctx.err_to_sorry(),
+            level_names,
+            ctx.fixed_term_elabs().clone(),
+            m.inner().inner().ctx().check_deprecated(),
+        )
+    }} else {
+        SavedContext::mk(
+            ctx.decl_name_q().clone(),
+            options,
+            cold.open_decls().clone(),
+            ctx.macro_stack().clone(),
+            ctx.err_to_sorry(),
+            level_names,
+            ctx.fixed_term_elabs().clone(),
+        )
+    }))
 }
 
 /// `tryPostpone`: throws `Exception.postpone` when the context allows postponing.
@@ -411,7 +443,8 @@ pub fn mk_term_info(
 /// `ensureType e`: `e` when it is a type, or unifies with a sort, or coerces to one; otherwise
 /// Lean's "type expected" error (abort when `e` already holds a synthetic sorry).
 pub fn ensure_type(m: &mut TermM<'_>, e: Expr) -> TermResult<Expr> {
-    use lean_calls::lean::elab::term::term_elab_m::{term_instantiate_mvars, term_throw_error};
+    use crate::term::term_elab_m::term_throw_error;
+    use lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars;
     use lean_calls::lean::message::{of_expr, string_to_message_data};
     use lean_calls::lean::meta::basic::{infer_type, is_expr_def_eq, mk_fresh_level_m_var};
     if lean_calls::lean::meta::infer_type::is_type(m.inner_mut(), e.clone())? {
@@ -504,7 +537,7 @@ pub fn with_expected_type(
     expected_type_q: LOption<Expr>,
     x: Obj,
 ) -> TermResult<Expr> {
-    use lean_calls::lean::elab::term::term_elab_m::term_throw_error;
+    use crate::term::term_elab_m::term_throw_error;
     use lean_calls::lean::message::string_to_message_data;
     try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
     let Some(expected_type) = expected_type_q.get().cloned() else {
@@ -559,6 +592,12 @@ pub(crate) fn with_saved_context_r<T>(
         .with_options(options)
         .with_open_decls(saved_ctx.open_decls().clone());
     let core = lean_types::compat::core_ctx_with_option_flags(core.with_to_cold(cold), flags);
+    // v4.37 also restores Core's `checkDeprecated` (Lean/Elab/Term/TermElabM.lean's `withSavedContext`).
+    let core = slean_version::if_else_ge_4_37!({
+        core.with_check_deprecated(saved_ctx.check_deprecated())
+    } else {
+        core
+    });
     let level_names = saved_ctx.level_names().clone();
     m.with_ctx(&term_ctx, |m| {
         with_core_ctx(m, &core, |m| with_level_names_r(m, level_names, x))
@@ -592,7 +631,7 @@ pub fn throw_error_if_errors(m: &mut TermM<'_>) -> TermResult<()> {
         .with_state(|s| lean_calls::lean::message::has_errors(s.messages()));
     if errors {
         let msg = lean_calls::lean::message::string_to_message_data(LString::new("Error(s)"));
-        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+        return crate::term::term_elab_m::term_throw_error(m, msg)
             .map(|_| unreachable!("throwError returns no value"));
     }
     Ok(())
@@ -1025,7 +1064,7 @@ pub fn throw_mvar_error(m: &mut TermM<'_>, msg: MessageData) -> TermResult<Obj> 
     if errors {
         return Err(crate::exception::abort_term_exception());
     }
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+    crate::term::term_elab_m::term_throw_error(m, msg)
 }
 
 static DEBUG_BY_AS_SORRY: LeanLazy<Name> =
@@ -1424,7 +1463,7 @@ pub fn elab_using_elab_fns_aux(
         lean_calls::lean::message::string_to_message_data(LString::new("unexpected syntax")),
         lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(stx)),
     );
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+    crate::term::term_elab_m::term_throw_error(m, msg)
         .map(|_| unreachable!("throwError returns no value"))
 }
 
@@ -1456,7 +1495,7 @@ pub fn elab_using_elab_fns(
             ),
             indent_d(of_syntax(stx)),
         );
-        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+        return crate::term::term_elab_m::term_throw_error(m, msg)
             .map(|_| unreachable!("throwError returns no value"));
     }
     elab_using_elab_fns_aux(m, s, stx, expected_type_q, catch_ex_postpone, elab_fns)
@@ -1647,14 +1686,27 @@ pub fn check_deprecated_core(
     const_name: Name,
     allow_suggestion: bool,
 ) -> TermResult<()> {
-    if m.ctx().check_deprecated() {
-        lean_calls::lean::linter::deprecated::check_deprecated(
-            m.inner_mut(),
-            const_name,
-            allow_suggestion,
-        )?;
-    }
-    Ok(())
+    // v4.37 passes a hint instead (`.ident` for `allowSuggestion := true`, `.none` for `false`, as
+    // its `mkConst` does), reads `inPattern` and Core's `checkDeprecated`: held there.
+    slean_version::if_else_ge_4_37!({{
+        use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
+        let hint = if allow_suggestion {
+            DeprecationHint::ident()
+        } else {
+            DeprecationHint::none()
+        };
+        lean_calls::lean::elab::term::term_elab_m::check_deprecated_core(m, const_name, hint)
+            .map(|_| ())
+    }} else {{
+        if m.ctx().check_deprecated() {
+            lean_calls::lean::linter::deprecated::check_deprecated(
+                m.inner_mut(),
+                const_name,
+                allow_suggestion,
+            )?;
+        }
+        Ok(())
+    }})
 }
 
 /// `mkConst constName explicitLevels`: the constant with the explicit universe levels, then fresh
@@ -1679,7 +1731,7 @@ pub fn mk_const(
             ),
             lean_calls::lean::message::string_to_message_data(LString::new("`")),
         );
-        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+        return crate::term::term_elab_m::term_throw_error(m, msg)
             .map(|_| unreachable!("throwError returns no value"));
     }
     let missing = lean_obj::Nat::from_u64((n_params - n_explicit) as u64);
@@ -1713,7 +1765,7 @@ pub fn throw_invalid_explicit_universes_for_local(m: &mut TermM<'_>, e: Expr) ->
         ),
         lean_calls::lean::message::string_to_message_data(LString::new("` is a local variable")),
     );
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+    crate::term::term_elab_m::term_throw_error(m, msg)
 }
 
 /// `mkConsts candidates explicitLevels` (deprecation checks off): each candidate constant with
@@ -1740,8 +1792,7 @@ pub fn mk_consts(
         } else {
             (List::nil(), explicit_levels.clone())
         };
-        let ctx = m.ctx().clone().with_check_deprecated(false);
-        let c = m.with_ctx(&ctx, |m| mk_const(m, decl_name, const_levels))?;
+        let c = without_check_deprecated(m, |m| mk_const(m, decl_name, const_levels))?;
         result = List::cons(
             lean_types::Prod::new(c, lean_types::Prod::new(projs, proj_levels)),
             result,
@@ -1856,7 +1907,7 @@ pub fn resolve_id_q(
         } = stx.view()
         else {
             let msg = string_to_message_data(LString::new("identifier expected"));
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+            return crate::term::term_elab_m::term_throw_error(m, msg)
                 .map(|_| unreachable!("throwError returns no value"));
         };
         let (val, preresolved) = (val.clone(), preresolved.clone());
@@ -1906,7 +1957,7 @@ pub fn resolve_id_q(
                     ),
                     of_list(msgs),
                 );
-                lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+                crate::term::term_elab_m::term_throw_error(m, msg)
                     .map(|_| unreachable!("throwError returns no value"))
             }
         }
@@ -1943,7 +1994,7 @@ pub fn resolve_name_prime(
     else {
         let msg =
             lean_calls::lean::message::string_to_message_data(LString::new("identifier expected"));
-        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+        return crate::term::term_elab_m::term_throw_error(m, msg)
             .map(|_| unreachable!("throwError returns no value"));
     };
     let (n, preresolved) = (val.clone(), preresolved.clone());
@@ -2305,7 +2356,7 @@ pub fn try_postpone_if_has_mvars(
                 ),
                 indent_d(ty),
             );
-            lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, m2)
+            crate::term::term_elab_m::term_throw_error(m, m2)
                 .map(|_| unreachable!("throwError returns no value"))
         }
     }
@@ -2661,7 +2712,7 @@ pub fn synthesize_inst_mvar_core(
         max_result_size_q,
     )?;
     let throw = |m: &mut TermM<'_>, msg: MessageData| -> TermResult<bool> {
-        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+        crate::term::term_elab_m::term_throw_error(m, msg)?;
         unreachable!("throwError returns no value")
     };
     match result.view() {
@@ -3143,7 +3194,7 @@ pub fn add_auto_bound_implicits_go(
                     of_expr(x.clone()),
                     string_to_message_data(LString::new("`")),
                 ];
-                lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                crate::term::term_elab_m::term_throw_error(
                     m,
                     parts
                         .into_iter()
@@ -3875,11 +3926,10 @@ fn exposed_level_mvars_cache() -> std::rc::Rc<std::cell::RefCell<ExposedLevelMVa
 
 /// The `Term.Context` built by `{}`: every field at its default.
 pub fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
-    use lean_types::lean::elab::term::term_elab_m::{Context, ContextApi};
     let never = lean_obj::closure::Closure::from_fn(1, |_args| Obj::boxed(0));
     // `{}` for a `NameMap`: the empty tree (`Std.DTreeMap.Internal.Impl.leaf`, a boxed scalar).
     let empty_map = || Obj::boxed(1);
-    Context::mk(
+    lean_types::compat::term_context_mk(
         LOption::none(),
         lean_types::List::nil(),
         true,
@@ -4111,7 +4161,7 @@ pub fn mk_coe(
                         Ok(a0.fst().clone())
                     }
                     LOptionView::None => {
-                        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, string_to_message_data(LString::new("failed")))?;
+                        crate::term::term_elab_m::term_throw_error(m, string_to_message_data(LString::new("failed")))?;
                         unreachable!("throwError returns no value")
                     }
                     _ => {
@@ -4167,10 +4217,7 @@ pub fn mk_coe(
                             ],
                         )
                         .map_err(Exception::from_obj)?;
-                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(
-                        m,
-                        MessageData::from_obj(r),
-                    )?;
+                    crate::term::term_elab_m::term_throw_error(m, MessageData::from_obj(r))?;
                     unreachable!("throwError returns no value");
                 }
                 let ety = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
@@ -4352,7 +4399,7 @@ fn run_attribute(
             ExceptView::Error { a0 } => {
                 use lean_types::init::data::format::basic::{Format, FormatApi};
                 let msg = lean_calls::lean::message::of_format(Format::text(a0.clone()));
-                lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+                crate::term::term_elab_m::term_throw_error(m, msg)?;
                 unreachable!("throwError returns no value")
             }
             ExceptView::Ok { a0 } => a0.clone(),
@@ -4595,6 +4642,14 @@ pub fn inst_monad_backtrack_restore_state(m: &mut TermM<'_>, b: Obj) -> TermResu
     Ok(Obj::boxed(0))
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `elabTermAux expectedType? catchExPostpone implicitLambda stx` (private): v4.37's compiled
+        /// original (its port is held there).
+        fn elab_term_aux_v437(m: &mut lean_types::monad::TermM<'_>, expected_type_q0: LOption<Expr>, catch_ex_postpone1: bool, implicit_lambda2: bool, stx3: Syntax) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_elabTermAux"(expected_type_q0, catch_ex_postpone1, implicit_lambda2, stx3, m..6);
+    }
+}
+
 /// `elabTermAux expectedType? catchExPostpone implicitLambda stx` (private in Lean): one step of
 /// term elaboration in a fresh macro scope: a macro expanded (and its result elaborated), an
 /// implicit lambda introduced, the elaboration postponed, or the term elaborators tried.
@@ -4605,6 +4660,10 @@ pub fn elab_term_aux(
     implicit_lambda: bool,
     stx: Syntax,
 ) -> TermResult<Expr> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        elab_term_aux_v437(m, expected_type_q, catch_ex_postpone, implicit_lambda, stx)
+    } else {{
     use lean_calls::lean::message::{of_expr, of_syntax, string_to_message_data};
     use lean_types::init::prelude::SyntaxView;
     use lean_types::lean::core_m::StateApi as _;
@@ -4833,6 +4892,7 @@ pub fn elab_term_aux(
             )
         })
     })
+    }})
 }
 
 slean_core::static_name! {
@@ -5449,6 +5509,18 @@ pub fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> TermResult<T> {
     let r = m.inner().inner().ctx().r#ref().clone();
     let (r, msg) = add_error_context(m, r, msg)?;
     Err(Exception::error(r, msg))
+}
+
+/// `throwError msg` in `TermElabM` through Lean's compiled specialization
+/// (`throwError._at_.….elabTermAux.spec_0.spec_3.spec_9`, calls-aux.txt) up to v4.36. v4.37's
+/// compiler names its specializations differently, so there it is [`throw_error`], the same
+/// `instAddErrorMessageContextTermElabM` path.
+pub fn term_throw_error(m: &mut TermM<'_>, msg: MessageData) -> TermResult<lean_obj::Obj> {
+    slean_version::if_else_ge_4_37!({
+        throw_error(m, msg)
+    } else {
+        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+    })
 }
 
 /// TermElabM's `AddErrorMessageContext.add ref msg`: the better reference given the macro stack,
@@ -6531,6 +6603,11 @@ pub fn resolve_local_name(
     m: &mut TermM<'_>,
     n: Name,
 ) -> TermResult<LOption<lean_types::Prod<Expr, List<LString>>>> {
+    // v4.37 rewrote `resolveLocalName` (Lean/ResolveName.lean: longest prefix first, the most
+    // recent local wins, auxiliary declarations compete with globals): Lean's compiled one there.
+    slean_version::if_else_ge_4_37!({
+        crate::term_dicts::resolve_local_name(m, n)
+    } else {{
     use lean_calls::init::prelude::{extract_macro_scopes, review};
     use lean_containers::tree_map::TreeMapExt as _;
     use lean_types::init::prelude::MacroScopesView;
@@ -6631,6 +6708,7 @@ pub fn resolve_local_name(
         projs.insert(0, s);
         cur = pre;
     }
+    }})
 }
 
 mod term_monad_paps {
