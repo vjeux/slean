@@ -637,12 +637,29 @@ pub fn info_state_substitute_lazy_finish(
 pub fn info_state_substitute_lazy(
     s: lean_types::lean::elab::info_tree::types::InfoState,
 ) -> lean_types::Task<lean_types::lean::elab::info_tree::types::InfoState> {
-    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
     let tasks: Vec<Obj> = s.lazy_assignment().foldl(Vec::new(), |mut v, _k, t| {
         v.push(t.clone().into_obj());
         v
     });
     let (enabled, assignment, trees) = (s.enabled(), s.assignment().clone(), s.trees().clone());
+    if tasks.is_empty() {
+        // No lazy hole: `Task.mapList [] f` spawns `f []`, `{ s with trees := s.trees.map
+        // (·.substitute ∅), lazyAssignment := {} }`, and `substitute ∅` rebuilds each tree
+        // structurally unchanged, so the value is `{ s with lazyAssignment := {} }`, given here as a
+        // finished task. That is a legal schedule of the original: its spawned task may already
+        // have finished whenever anyone looks, so `IO.hasFinished` holding at once is one of the
+        // outcomes Lean's own scheduling allows. The skipped rebuild's allocations ran on the
+        // worker thread there, so the elaborating thread's heartbeats are unchanged. The spawn
+        // marked the whole captured state multi-threaded and the rebuild copied every tree: on
+        // one-line declarations, which never leave a hole, that was most of this function's cost.
+        return lean_types::Task::pure(InfoState::mk(
+            enabled,
+            assignment,
+            PersistentHashMapExt::empty(),
+            trees,
+        ));
+    }
     let f = substitute_lazy_paps::finish(
         s.into_obj(),
         trees.into_obj(),
