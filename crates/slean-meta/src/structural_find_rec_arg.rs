@@ -54,7 +54,7 @@ fn nat_msg(n: &Nat) -> MessageData {
 
 /// `x.fvarId!.getDecl`.
 fn get_fvar_local_decl(m: &mut MetaM<'_>, x: &Expr) -> Res<LocalDecl> {
-    let id = lean_calls::lean::expr::fvar_id_bang(x);
+    let id = slean_data::vocab::expr::fvar_id_bang(x);
     crate::imports::fvar_id_get_decl(m, id)
 }
 
@@ -160,7 +160,7 @@ pub fn get_rec_arg_info(
         ExprView::Const { decl_name, us } => {
             use slean_core::rt::core_m::CoreOps;
             let env = m.inner().env();
-            match lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
+            match slean_env::environment::find_q(env, decl_name.clone(), false)
                 .get()
                 .map(|ci| ci.view())
             {
@@ -491,7 +491,7 @@ pub fn try_candidates<R>(
                 );
             use slean_core::rt::core_m::CoreOps;
             let env = m.inner().env();
-            if !lean_calls::lean::environment::contains(env, brec, true) {
+            if !slean_env::environment::contains(env, brec, true) {
                 return throw(
                     m,
                     c(

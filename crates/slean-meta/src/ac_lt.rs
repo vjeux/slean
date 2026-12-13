@@ -157,7 +157,7 @@ impl Ac {
 
     fn fvar_index(&self, m: &mut MetaM<'_>, id: &FVarId) -> MetaResult<Nat> {
         use lean_types::lean::local_context::LocalDeclView;
-        let d = lc::meta::basic::f_var_id_find_decl_q(m, id.clone())?;
+        let d = crate::meta_basic::exports::fvar_id_find_decl_q(m, id.clone())?;
         let d = d.get().cloned().expect("ACLt: a local declaration");
         Ok(match d.view() {
             LocalDeclView::Cdecl { index, .. } | LocalDeclView::Ldecl { index, .. } => {
@@ -178,14 +178,16 @@ impl Ac {
                 Ok(self.fvar_index(m, &x)? < self.fvar_index(m, &y)?)
             }
             (ExprView::Mvar { mvar_id: x }, ExprView::Mvar { mvar_id: y }) => {
-                Ok(lc::data::name::lt(x.name(), y.name()))
+                Ok(slean_data::data::name::lt(x.name(), y.name()))
             }
-            (ExprView::Sort { u }, ExprView::Sort { u: v }) => Ok(lc::level::norm_lt(u, v)),
+            (ExprView::Sort { u }, ExprView::Sort { u: v }) => {
+                Ok(slean_data::vocab::level::norm_lt(u, v))
+            }
             (ExprView::Const { decl_name: n1, .. }, ExprView::Const { decl_name: n2, .. }) => {
-                Ok(lc::data::name::lt(n1, n2))
+                Ok(slean_data::data::name::lt(n1, n2))
             }
             (ExprView::Lit { a0: v1 }, ExprView::Lit { a0: v2 }) => {
-                Ok(lc::expr::literal_lt(v1, v2))
+                Ok(slean_data::vocab::expr_odb::entries::literal_lt(v1, v2))
             }
             (
                 ExprView::Proj {

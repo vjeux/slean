@@ -4,7 +4,6 @@
 
 use crate::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode};
 use crate::imports::{self as lean, MetaResult};
-use lean_calls::lean as lc;
 use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::level::LevelMVarId;
 use slean_core::m;
@@ -29,7 +28,7 @@ fn mk_fresh_mvar_id(m: &mut MetaM<'_>) -> MVarId {
 pub fn mk_fresh_level_mvar(m: &mut MetaM<'_>) -> Level {
     let id = mk_fresh_lmvar_id(m);
     let id2 = id.clone();
-    m.modify_mctx(|mctx| lc::metavar_context::add_level_m_var_decl(mctx, id2));
+    m.modify_mctx(|mctx| slean_data::vocab::metavar_context::add_level_mvar_decl(mctx, id2));
     Level::mvar(id)
 }
 
@@ -231,7 +230,7 @@ pub fn mvar_id_is_read_only_or_synthetic_opaque(
 /// `LMVarId.getLevel mvarId`.
 pub fn lmvar_id_get_level(m: &mut MetaM<'_>, id: &LevelMVarId) -> MetaResult<Nat> {
     match m.with_mctx_ref(|mctx| {
-        lc::metavar_context::find_level_depth_q(mctx, id)
+        slean_data::vocab::metavar_context::find_level_depth_q(mctx, id)
             .get()
             .cloned()
     }) {
@@ -299,7 +298,7 @@ pub fn lctx_contains(lctx: &lean_types::lean::local_context::LocalContext, id: &
 pub fn lctx_contains_fvar(lctx: &lean_types::lean::local_context::LocalContext, e: &Expr) -> bool {
     match e.view() {
         ExprView::Fvar { fvar_id } => lctx_contains(lctx, fvar_id),
-        _ => lean_calls::lean::local_context::contains_f_var(lctx, e),
+        _ => slean_data::vocab::local_context::contains_fvar(lctx, e),
     }
 }
 
@@ -333,7 +332,7 @@ pub fn use_eta_struct(m: &MetaM<'_>, induct_name: &Name) -> bool {
     match m.config_ref().eta_struct() {
         EtaStructMode::None => false,
         EtaStructMode::All => true,
-        EtaStructMode::NotClasses => !lc::class::is_class(m.env(), induct_name),
+        EtaStructMode::NotClasses => !slean_env::class::is_class(m.env(), induct_name),
     }
 }
 
@@ -605,14 +604,14 @@ fn expose_relevant_universes(e: &Expr, p: &dyn Fn(&Level) -> bool) -> Expr {
             match e.view() {
                 ExprView::Const { us, .. } => {
                     if us.iter().any(|u| (self.p)(u)) {
-                        lc::expr::set_pp_universes(e.clone(), true)
+                        slean_data::vocab::expr3::set_pp_universes(e.clone(), true)
                     } else {
                         e.clone()
                     }
                 }
                 ExprView::Sort { u } => {
                     if (self.p)(u) {
-                        lc::expr::set_pp_universes(e.clone(), true)
+                        slean_data::vocab::expr3::set_pp_universes(e.clone(), true)
                     } else {
                         e.clone()
                     }
@@ -1020,13 +1019,19 @@ pub mod exports {
         id: MVarId,
         kind: lean_types::lean::metavar_context::MetavarKind,
     ) -> MetaResult<lean_obj::Obj> {
-        m.modify_mctx(|mctx| lc::metavar_context::set_m_var_kind(mctx, id, kind as u8));
+        m.modify_mctx(|mctx| {
+            slean_data::vocab::metavar_context::set_mvar_kind(
+                mctx,
+                id,
+                lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
+            )
+        });
         Ok(lean_obj::Obj::boxed(0))
     }
 
     /// `MVarId.setType mvarId type`.
     pub fn mvar_id_set_type(m: &mut MetaM<'_>, id: MVarId, ty: Expr) -> MetaResult<lean_obj::Obj> {
-        m.modify_mctx(|mctx| lc::metavar_context::set_m_var_type(mctx, id, ty));
+        m.modify_mctx(|mctx| slean_data::vocab::metavar_context::set_mvar_type(mctx, id, ty));
         Ok(lean_obj::Obj::boxed(0))
     }
 
@@ -1059,7 +1064,9 @@ pub mod exports {
         id: MVarId,
         user_name: Name,
     ) -> MetaResult<lean_obj::Obj> {
-        m.modify_mctx(|mctx| lc::metavar_context::set_m_var_user_name(mctx, id, user_name));
+        m.modify_mctx(|mctx| {
+            slean_data::vocab::metavar_context::set_mvar_user_name(mctx, id, user_name)
+        });
         Ok(lean_obj::Obj::boxed(0))
     }
 
@@ -1093,13 +1100,13 @@ pub mod exports {
         allow_nondep: bool,
     ) -> MetaResult<lean_types::Option<Expr>> {
         let d = super::fvar_id_get_decl(m, &id)?;
-        Ok(lc::local_context::value_q(&d, allow_nondep))
+        Ok(slean_data::vocab::local_context::value_q(&d, allow_nondep))
     }
 
     /// `FVarId.getUserName fvarId`.
     pub fn fvar_id_get_user_name(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<Name> {
         let d = super::fvar_id_get_decl(m, &id)?;
-        Ok(lc::local_context::user_name(&d))
+        Ok(slean_data::vocab::local_context::user_name(&d))
     }
 
     /// `FVarId.isLetVar fvarId allowNondep`.
@@ -1109,7 +1116,7 @@ pub mod exports {
         allow_nondep: bool,
     ) -> MetaResult<bool> {
         let d = super::fvar_id_get_decl(m, &id)?;
-        Ok(lc::local_context::is_let(&d, allow_nondep))
+        Ok(slean_data::vocab::local_context::is_let(&d, allow_nondep))
     }
 
     /// `getFVarLocalDecl fvar`.
@@ -1156,7 +1163,7 @@ pub mod exports {
     /// `normalizeLevel u`.
     pub fn normalize_level(m: &mut MetaM<'_>, u: Level) -> MetaResult<Level> {
         let u = lean::instantiate_level_mvars(m, u);
-        Ok(lc::level::normalize(&u))
+        Ok(slean_data::vocab::level::normalize(&u))
     }
 
     /// `isExprDefEq t s`.

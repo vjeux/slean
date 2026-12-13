@@ -152,7 +152,7 @@ fn heq_q(e: &Expr) -> Option<(Expr, Expr, Expr, Expr)> {
 }
 
 fn arrow_q(e: &Expr) -> Option<(Expr, Expr)> {
-    lc::util::recognizers::arrow_q(e)
+    slean_data::util::recognizers::arrow_q(e)
         .get()
         .map(|p| (p.fst().clone(), p.snd().clone()))
 }
@@ -189,11 +189,11 @@ pub fn is_string_lit(e: &Expr) -> bool {
 }
 
 fn app_arg(e: &Expr) -> Expr {
-    lc::expr::app_arg_bang(e)
+    slean_data::vocab::expr::app_arg_bang(e)
 }
 
 fn beta(f: &Expr, args: Vec<Expr>) -> Expr {
-    lc::expr::beta(f.clone(), LArray::from_vec(args))
+    slean_data::vocab::expr2::beta(f.clone(), LArray::from_vec(args))
 }
 
 /// `mkId e`.
@@ -657,7 +657,7 @@ fn mk_app_m_final(
         lean::mvar_id_assign(m, id.clone(), val)?;
     }
     let result = m.instantiate_mvars(mk_app_n(f, args));
-    if lc::meta::has_assignable_m_var::has_assignable_m_var(m, result.clone())? {
+    if crate::has_assignable_mvar::exports::has_assignable_mvar(m, result.clone())? {
         let msg = m!("result contains metavariables", indent_expr(&result));
         return throw_app_builder_exception(m, method_name, msg);
     }
@@ -1072,8 +1072,12 @@ pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<E
                     ind_val.to_constant_val().name().clone(),
                     LString::new("ctorIdx"),
                 );
-                if lc::environment::contains(env.clone(), ctor_idx_name.clone(), true)
-                    && lc::environment::contains(env, N_NO_CONFUSION_OF_NAT.get().clone(), true)
+                if slean_env::environment::contains(env.clone(), ctor_idx_name.clone(), true)
+                    && slean_env::environment::contains(
+                        env,
+                        N_NO_CONFUSION_OF_NAT.get().clone(),
+                        true,
+                    )
                 {
                     let ctor_idx = mk_app_n(
                         Expr::r#const(ctor_idx_name, us.clone()),
@@ -1122,7 +1126,7 @@ pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<E
                 ctor_a.to_constant_val().name().clone(),
                 LString::new("noConfusion"),
             );
-            if !lc::environment::contains(env, no_confusion_name.clone(), true) {
+            if !slean_env::environment::contains(env, no_confusion_name.clone(), true) {
                 return lean::throw_error_meta(
                     m,
                     m!("mkNoConfusion: Missing ", of_name(&no_confusion_name)),
@@ -1144,7 +1148,7 @@ pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<E
             args.extend(fields1.iter().cloned());
             args.extend(fields2.iter().cloned());
             let mut e = mk_app_n(no_confusion, &args);
-            let arity = lc::expr::get_num_head_foralls(no_confusion_info.r#type());
+            let arity = slean_data::vocab::expr::get_num_head_foralls(no_confusion_info.r#type());
             let used = Nat::small(xs.len() + fields1.len() + fields2.len() + 3);
             if arity < used {
                 return panic_assert(
@@ -1159,7 +1163,7 @@ pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<E
             for _ in 0..num_ind_eqs {
                 let te = m.infer_type(e.clone())?;
                 let te = whnf_forall(m, te)?;
-                let eq = m.whnf(lc::expr::binding_domain_bang(&te))?;
+                let eq = m.whnf(slean_data::vocab::expr::binding_domain_bang(&te))?;
                 if let Some((_, i, _, _)) = heq_q(&eq) {
                     let r = mk_heq_refl(m, i)?;
                     e = Expr::app(e, r);
@@ -1174,14 +1178,14 @@ pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<E
                             "mkNoConfusion: unexpected equality `",
                             of_expr(&eq),
                             "` as next argument to",
-                            lc::message::inline_expr(te, Nat::small(30))
+                            slean_data::vocab::message_inline::inline_expr(te, Nat::small(30))
                         ),
                     );
                 }
             }
             let te = m.infer_type(e.clone())?;
             let te = whnf_forall(m, te)?;
-            let eq = lc::expr::binding_domain_bang(&te);
+            let eq = slean_data::vocab::expr::binding_domain_bang(&te);
             let last = if is_app_of_arity(&eq, N_HEQ.get(), 4) {
                 mk_heq_of_eq(m, h)?
             } else {
@@ -1214,22 +1218,29 @@ pub fn mk_projection(m: &mut MetaM<'_>, s: Expr, field_name: &Name) -> MetaResul
     };
     let (struct_name, us) = (decl_name.clone(), us.clone());
     let env = m.env();
-    if !lc::structure::is_structure(env.clone(), struct_name.clone()) {
+    if !slean_env::structure::is_structure(env.clone(), struct_name.clone()) {
         return fail(m, m!("structure expected", has_type_msg(&s, &ty)));
     }
-    if let Some(proj_fn) =
-        lc::structure::get_proj_fn_for_field_q(env.clone(), struct_name.clone(), field_name.clone())
-            .get()
-            .cloned()
+    if let Some(proj_fn) = slean_env::structure::get_proj_fn_for_field_q(
+        env.clone(),
+        struct_name.clone(),
+        field_name.clone(),
+    )
+    .get()
+    .cloned()
     {
         let params = ty.get_app_args();
         return Ok(Expr::app(mk_app_n(Expr::r#const(proj_fn, us), &params), s));
     }
-    let fields = lc::structure::get_structure_fields(env.clone(), struct_name.clone());
+    let fields = slean_env::structure::get_structure_fields(env.clone(), struct_name.clone());
     for field in fields.iter() {
-        if lc::structure::is_subobject_field_q(env.clone(), struct_name.clone(), field.clone())
-            .get()
-            .is_none()
+        if slean_env::structure::is_subobject_field_q(
+            env.clone(),
+            struct_name.clone(),
+            field.clone(),
+        )
+        .get()
+        .is_none()
         {
             continue;
         }
@@ -1499,7 +1510,7 @@ pub fn is_monad_q(m: &mut MetaM<'_>, mo: Expr) -> MetaResult<Option<Expr>> {
 /// `mkNumeral type n`.
 pub fn mk_numeral(m: &mut MetaM<'_>, ty: Expr, n: Nat) -> MetaResult<Expr> {
     let u = get_dec_level(m, &ty)?;
-    let lit = lc::expr::mk_raw_nat_lit(n);
+    let lit = slean_data::vocab::expr::mk_raw_nat_lit(n);
     let cls = mk_app_n(
         mk_const(N_OF_NAT.get(), vec![u.clone()]),
         &[ty.clone(), lit.clone()],

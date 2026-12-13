@@ -83,7 +83,7 @@ fn throw<T>(m: &mut MetaM<'_>, msg: MessageData) -> R<T> {
 }
 
 fn of_const_name(n: &Name) -> MessageData {
-    lc::message::of_const_name(n.clone(), false)
+    slean_data::vocab::message_format::of_const_name_port(n.clone(), false)
 }
 
 fn msg_levels(us: &List<Level>) -> MessageData {
@@ -119,16 +119,17 @@ pub fn get_method_specs_info(m: &mut MetaM<'_>, inst_name: &Name) -> R<MethodSpe
             "expected `",
             of_const_name(inst_name),
             "` to be a type class instance, but its type",
-            lc::message::inline_expr(inst_ty.clone(), Nat::small(30)),
+            slean_data::vocab::message_inline::inline_expr(inst_ty.clone(), Nat::small(30)),
             "does not look like a class."
         );
         return throw(m, msg);
     };
     let inst_arity =
         m.forall_telescope_reducing(inst_ty.clone(), false, false, |_, xs, _| Ok(xs.len()))?;
-    let Some(struct_info) = lc::structure::get_structure_info_q(m.env().clone(), cls_name.clone())
-        .get()
-        .cloned()
+    let Some(struct_info) =
+        slean_env::structure::get_structure_info_q(m.env().clone(), cls_name.clone())
+            .get()
+            .cloned()
     else {
         return throw(m, m!("`", of_const_name(&cls_name), "` is not a structure"));
     };
@@ -154,7 +155,8 @@ pub fn get_method_specs_info(m: &mut MetaM<'_>, inst_name: &Name) -> R<MethodSpe
                 Expr::r#const(cval.name().clone(), level_params.clone()),
                 |f, x| Expr::app(f, x.clone()),
             );
-            let cls_app = lc::meta::basic::instantiate_forall(m, inst_ty.clone(), &xs_arr)?;
+            let cls_app =
+                crate::basic_misc::exports::instantiate_forall(m, inst_ty.clone(), &xs_arr)?;
             let is_ctor_app = crate::dec_level::is_constructor_app(m, &body)?;
             if !(xs.len() == inst_arity && is_ctor_app) {
                 return throw(
@@ -176,7 +178,7 @@ pub fn get_method_specs_info(m: &mut MetaM<'_>, inst_name: &Name) -> R<MethodSpe
                 if crate::infer_type::is_proof(m, arg)? {
                     continue;
                 }
-                let arg = lc::expr::eta(arg.clone());
+                let arg = slean_data::vocab::expr3::eta(arg.clone());
                 let f = arg.get_app_fn();
                 let ys = arg.get_app_args();
                 let ExprView::Const {
@@ -215,10 +217,10 @@ pub fn get_method_specs_info(m: &mut MetaM<'_>, inst_name: &Name) -> R<MethodSpe
                         ),
                     );
                 }
-                if !lc::environment::has_exposed_body(m.env().clone(), impl_name.clone()) {
+                if !slean_env::environment::has_exposed_body(m.env().clone(), impl_name.clone()) {
                     private_specs = true;
                 }
-                let Some(field_info) = lc::structure::get_field_info_q(
+                let Some(field_info) = slean_env::structure::get_field_info_q(
                     m.env().clone(),
                     cls_name.clone(),
                     field.clone(),
@@ -236,7 +238,7 @@ pub fn get_method_specs_info(m: &mut MetaM<'_>, inst_name: &Name) -> R<MethodSpe
                 let lhs = arg.clone();
                 let cls_us = match cls_app.get_app_fn().view() {
                     ExprView::Const { us, .. } => us.clone(),
-                    _ => lc::expr::const_levels_bang(&cls_app.get_app_fn()),
+                    _ => slean_data::vocab::expr::const_levels_bang(&cls_app.get_app_fn()),
                 };
                 let proj_fn = Expr::r#const(field_info.proj_fn().clone(), cls_us);
                 let rhs = cls_app
@@ -274,8 +276,12 @@ pub fn get_method_specs_info(m: &mut MetaM<'_>, inst_name: &Name) -> R<MethodSpe
             if is_tracing_enabled_for(m.inner(), C_METHOD_SPECS.get()) {
                 let mut impls = List::nil();
                 for (a, b) in field_impls.iter().rev() {
-                    let pair =
-                        lc::message::paren(m!(of_name(a), ",", of_format_line(), of_name(b)));
+                    let pair = slean_data::vocab::message::message_paren(m!(
+                        of_name(a),
+                        ",",
+                        of_format_line(),
+                        of_name(b)
+                    ));
                     impls = List::cons(pair, impls);
                 }
                 let mut tys = List::nil();
@@ -378,7 +384,8 @@ pub fn is_spec_thm_name_for(env: &Environment, name: &Name) -> Option<Name> {
 /// `isSpecThmNameFor`'s `firstM` body for one candidate instance name `p`.
 fn spec_thm_name_for_prefix(env: &Environment, name: &Name, p: &Name, s: &LString) -> Option<Name> {
     let attr_data = get_attr_param(env, p)?;
-    let fields = lc::structure::get_structure_fields(env.clone(), attr_data.cls_name().clone());
+    let fields =
+        slean_env::structure::get_structure_fields(env.clone(), attr_data.cls_name().clone());
     let found = fields.iter().any(|field_name| {
         is_spec_thm_like_suffix(field_name, s.as_str())
             && *name == mk_spec_theorem_name(env, p, attr_data.private_specs(), s)
@@ -453,7 +460,7 @@ pub fn rewrite_thm(
             List::cons(dest_thm_name.clone(), List::nil()),
         ),
     );
-    lc::add_decl::lean_add_decl(m.core_mut(), decl, false)?;
+    slean_env::add_decl::add_decl(m.core_mut(), decl, false)?;
     Ok(())
 }
 
@@ -598,7 +605,7 @@ pub fn get_method_spec_theorem(m: &mut MetaM<'_>, inst_name: &Name, op: &str) ->
         &LString::new(&format!("{op}_spec")),
     );
     Ok(Some(
-        lc::reserved_name_action::realize_global_const_no_overload_core(m.core_mut(), thm_name)?,
+        crate::reserved_name_action::realize_global_const_no_overload_core(m.core_mut(), thm_name)?,
     ))
 }
 
@@ -617,7 +624,7 @@ pub fn get_method_spec_theorems(
         info.private_specs(),
         &LString::new(&format!("{op}_spec")),
     );
-    lc::reserved_name_action::realize_global_const_no_overload_core(m.core_mut(), thm_name)?;
+    crate::reserved_name_action::realize_global_const_no_overload_core(m.core_mut(), thm_name)?;
     let mut i = 0usize;
     let mut thms = Vec::new();
     let env = m.env().clone();
@@ -629,7 +636,7 @@ pub fn get_method_spec_theorems(
             info.private_specs(),
             &LString::new(&suffix),
         );
-        if lc::environment::contains_on_branch(&env, &thm_name) {
+        if slean_env::environment::contains_on_branch(&env, &thm_name) {
             thms.push(thm_name);
             i += 1;
         } else {

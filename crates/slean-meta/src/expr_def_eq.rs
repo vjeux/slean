@@ -339,7 +339,7 @@ fn is_def_eq_eta_struct(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<boo
         })?;
         return Ok(false);
     }
-    if !lc::structure::is_non_rec_structure(m.env(), ctor_val.induct().clone()) {
+    if !slean_env::structure::is_non_rec_structure(m.env(), ctor_val.induct().clone()) {
         trace(m, C_ETA_STRUCT.get(), |_| {
             Ok(m!(
                 "failed, type is not a non-recursive structure",
@@ -451,7 +451,7 @@ fn is_def_eq_string_lit(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> MetaResult<LBo
 
 /// `isEtaUnassignedMVar e`.
 fn is_eta_unassigned_mvar(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
-    match lc::expr::eta_expanded_q(e.clone()).get() {
+    match slean_data::vocab::expr2::eta_expanded_q(e.clone()).get() {
         Some(x) => match x.view() {
             ExprView::Mvar { mvar_id } => {
                 if read_only_or_synthetic_opaque(m, mvar_id)? {
@@ -899,11 +899,11 @@ fn check_types_and_assign(m: &mut MetaM<'_>, mvar: &Expr, v: &Expr) -> MetaResul
 // `mkLambdaFVarsWithLetDeps`.
 
 fn decl_index(d: &LocalDecl) -> usize {
-    nat_usize(&lc::local_context::index(d))
+    nat_usize(&slean_data::vocab::local_context::index(d))
 }
 
 fn decl_is_let(d: &LocalDecl) -> bool {
-    lc::local_context::is_let(d, false)
+    slean_data::vocab::local_context::is_let(d, false)
 }
 
 /// `mkLambdaFVarsWithLetDeps xs v`.
@@ -917,7 +917,7 @@ fn mk_lambda_fvars_with_let_deps(
     } else {
         add_let_deps(m, xs)?
     };
-    let r = lc::meta::basic::mk_lambda_f_vars(
+    let r = crate::binding::exports::mk_lambda_fvars(
         m,
         &expr_array(&ys),
         v,
@@ -925,7 +925,7 @@ fn mk_lambda_fvars_with_let_deps(
         true,
         true,
         true,
-        BinderInfo::Implicit as u8,
+        BinderInfo::Implicit,
     )?;
     Ok(Some(r))
 }
@@ -935,13 +935,16 @@ fn has_let_decls_in_between(m: &MetaM<'_>, xs: &[Expr]) -> bool {
         return false;
     }
     let lctx = m.lctx().clone();
-    let start = decl_index(&lc::local_context::get_f_var_bang(lctx.clone(), &xs[0]));
-    let stop = decl_index(&lc::local_context::get_f_var_bang(
+    let start = decl_index(&slean_data::vocab::local_context::get_fvar_bang(
+        lctx.clone(),
+        &xs[0],
+    ));
+    let stop = decl_index(&slean_data::vocab::local_context::get_fvar_bang(
         lctx.clone(),
         xs.last().expect("non-empty"),
     ));
     for i in start + 1..stop {
-        if let Some(d) = lc::local_context::get_at_q(&lctx, &Nat::small(i)).get() {
+        if let Some(d) = slean_data::vocab::local_context::get_at_q(&lctx, &Nat::small(i)).get() {
             if decl_is_let(d) {
                 return true;
             }
@@ -1004,8 +1007,11 @@ fn collect_let_decls_from(
 
 fn add_let_deps(m: &mut MetaM<'_>, xs: &[Expr]) -> MetaResult<Vec<Expr>> {
     let lctx = m.lctx().clone();
-    let start = decl_index(&lc::local_context::get_f_var_bang(lctx.clone(), &xs[0]));
-    let stop = decl_index(&lc::local_context::get_f_var_bang(
+    let start = decl_index(&slean_data::vocab::local_context::get_fvar_bang(
+        lctx.clone(),
+        &xs[0],
+    ));
+    let stop = decl_index(&slean_data::vocab::local_context::get_fvar_bang(
         lctx.clone(),
         xs.last().expect("non-empty"),
     ));
@@ -1013,13 +1019,14 @@ fn add_let_deps(m: &mut MetaM<'_>, xs: &[Expr]) -> MetaResult<Vec<Expr>> {
     // `collectLetDepsAux stop`: from `stop` down to `start + 1`.
     let mut i = stop;
     while i > start {
-        if let Some(d) = lc::local_context::get_at_q(&m.lctx().clone(), &Nat::small(i))
-            .get()
-            .cloned()
+        if let Some(d) =
+            slean_data::vocab::local_context::get_at_q(&m.lctx().clone(), &Nat::small(i))
+                .get()
+                .cloned()
         {
             if s.contains(d.fvar_id()) {
                 collect_let_decls_from(m, start, &mut s, d.type_())?;
-                if let Some(v) = lc::local_context::value_q(&d, false).get() {
+                if let Some(v) = slean_data::vocab::local_context::value_q(&d, false).get() {
                     collect_let_decls_from(m, start, &mut s, v)?;
                 }
             }
@@ -1028,9 +1035,9 @@ fn add_let_deps(m: &mut MetaM<'_>, xs: &[Expr]) -> MetaResult<Vec<Expr>> {
     }
     let mut ys = Vec::new();
     for i in start..=stop {
-        if let Some(d) = lc::local_context::get_at_q(&lctx, &Nat::small(i)).get() {
+        if let Some(d) = slean_data::vocab::local_context::get_at_q(&lctx, &Nat::small(i)).get() {
             if s.contains(d.fvar_id()) {
-                ys.push(lc::local_context::to_expr(d.clone()));
+                ys.push(slean_data::vocab::local_context::to_expr(d.clone()));
             }
         }
     }
@@ -1122,7 +1129,7 @@ impl Checker<'_> {
         if crate::meta_basic::lctx_contains_fvar(self.ctx.mvar_decl.lctx(), fvar) {
             return Ok(fvar.clone());
         }
-        let found = lc::local_context::find_f_var_q(m.lctx().clone(), fvar)
+        let found = slean_data::vocab::local_context::find_fvar_q(m.lctx().clone(), fvar)
             .get()
             .cloned();
         if let Some(d) = found {
@@ -1172,19 +1179,26 @@ impl Checker<'_> {
             }
         }
         let fvars = expr_array(&self.ctx.fvars);
-        if lc::local_context::is_sub_prefix_of(mvar_decl.lctx(), self.ctx.mvar_decl.lctx(), &fvars)
-        {
+        if slean_data::vocab::local_context::odb_entries::is_sub_prefix_of(
+            mvar_decl.lctx(),
+            self.ctx.mvar_decl.lctx(),
+            &fvars,
+        ) {
             return Ok(mvar.clone());
         }
         let depth_differs = m.with_mctx_ref(|mctx| mvar_decl.depth() != mctx.depth());
-        if depth_differs || lc::metavar_context::is_synthetic_opaque(mvar_decl.kind() as u8) {
+        if depth_differs
+            || slean_data::vocab::metavar_context::metavar_kind_is_synthetic_opaque(
+                lean_types::lean::metavar_context::MetavarKind::from_repr(mvar_decl.kind() as u8),
+            )
+        {
             let info = self.add_assignment_info(m!(Expr::mvar(id.clone())));
             trace(m, C_READ_ONLY.get(), |_| Ok(info))?;
             return Err(CheckFail::Check);
         }
         let cfg = m.config_ref();
         if !(cfg.ctx_approx()
-            && lc::local_context::is_sub_prefix_of(
+            && slean_data::vocab::local_context::odb_entries::is_sub_prefix_of(
                 self.ctx.mvar_decl.lctx(),
                 mvar_decl.lctx(),
                 &LArray::new(),
@@ -1211,7 +1225,7 @@ impl Checker<'_> {
         }
         let mut lctx = mvar_decl.lctx().clone();
         for f in &to_erase {
-            lctx = lc::local_context::erase(lctx, f);
+            lctx = slean_data::vocab::local_context::erase(lctx, f);
         }
         let local_insts: Vec<LocalInstance> = mvar_decl
             .local_instances()
@@ -1338,9 +1352,9 @@ impl Checker<'_> {
             ExprView::App { .. } => match self.check_app(m, e) {
                 Ok(r) => r,
                 Err(CheckFail::Check | CheckFail::OutOfScope)
-                    if lc::expr::is_head_beta_target(e, false) =>
+                    if slean_data::vocab::expr2::is_head_beta_target(e, false) =>
                 {
-                    self.check_app(m, &lc::expr::head_beta(e.clone()))?
+                    self.check_app(m, &slean_data::vocab::expr2::head_beta(e.clone()))?
                 }
                 Err(err) => return Err(err),
             },
@@ -1357,10 +1371,10 @@ fn throw_unknown_mvar<T>(m: &mut MetaM<'_>, id: &MVarId) -> MetaResult<T> {
 
 /// The declarations of `lctx`, in order.
 pub(crate) fn local_decls(lctx: &LocalContext) -> Vec<LocalDecl> {
-    let n = nat_usize(&lc::local_context::num_indices(lctx.clone()));
+    let n = nat_usize(&slean_data::vocab::local_context::num_indices(lctx.clone()));
     let mut out = Vec::new();
     for i in 0..n {
-        if let Some(d) = lc::local_context::get_at_q(lctx, &Nat::small(i)).get() {
+        if let Some(d) = slean_data::vocab::local_context::get_at_q(lctx, &Nat::small(i)).get() {
             out.push(d.clone());
         }
     }
@@ -1403,7 +1417,7 @@ pub(crate) fn find_local_decl_depends_on(
     if depends_on_main(m, d.type_(), to_erase, &mut visited)? {
         return Ok(true);
     }
-    match lc::local_context::value_q(d, false).get() {
+    match slean_data::vocab::local_context::value_q(d, false).get() {
         Some(v) => depends_on_main(m, v, to_erase, &mut visited),
         None => Ok(false),
     }
@@ -1669,7 +1683,11 @@ fn quick_visit(
             if has_ctx_locals {
                 return false;
             }
-            if !lc::local_context::is_sub_prefix_of(d2.lctx(), mvar_decl.lctx(), fvars_arr) {
+            if !slean_data::vocab::local_context::odb_entries::is_sub_prefix_of(
+                d2.lctx(),
+                mvar_decl.lctx(),
+                fvars_arr,
+            ) {
                 return false;
             }
             crate::meta_basic::mctx_delayed_assignment(mctx, id2).is_none()
@@ -1892,7 +1910,7 @@ fn process_assignment_fo_approx(
         trace(m, C_FO_APPROX.get(), |_| {
             Ok(m!(mvar.clone(), " ", msg_exprs(args), " := ", v.clone()))
         })?;
-        let v2 = lc::expr::head_beta(v.clone());
+        let v2 = slean_data::vocab::expr2::head_beta(v.clone());
         if crate::meta_basic::checkpoint_def_eq(m, true, |m| {
             process_assignment_fo_approx_aux(m, mvar, args, &v2)
         })? {
@@ -1920,7 +1938,7 @@ fn simp_assignment_arg(m: &mut MetaM<'_>, arg: &Expr) -> MetaResult<Expr> {
             }
             ExprView::Fvar { fvar_id } => {
                 let d = m.get_fvar_decl(fvar_id)?;
-                match lc::local_context::value_q(&d, false).get() {
+                match slean_data::vocab::local_context::value_q(&d, false).get() {
                     Some(v) => e = v.clone(),
                     None => return Ok(e),
                 }
@@ -1981,7 +1999,7 @@ fn process_const_approx(
         return assign_const(m, mvar, num_args, v);
     }
     let args_prefix: Vec<Expr> = args[..pattern_var_prefix.min(args.len())].to_vec();
-    let ty = lc::meta::basic::instantiate_forall(
+    let ty = crate::basic_misc::exports::instantiate_forall(
         m,
         mvar_decl.r#type().clone(),
         &expr_array(&args_prefix),
@@ -2059,7 +2077,7 @@ fn const_approx_go(
                 .iter()
                 .any(|a| crate::meta_basic::lctx_contains_fvar(mvar_decl.lctx(), a))
             {
-                if lc::meta::check::is_type_correct(m, v_new.clone())?
+                if crate::check::exports::is_type_correct(m, v_new.clone())?
                     && check_types_and_assign(m, mvar, &v_new)?
                 {
                     return Ok(true);
@@ -2128,7 +2146,7 @@ fn process_assignment(m: &mut MetaM<'_>, mvar_app: &Expr, v: &Expr) -> MetaResul
                                 .iter()
                                 .any(|a| crate::meta_basic::lctx_contains_fvar(mvar_decl.lctx(), a))
                             {
-                                if lc::meta::check::is_type_correct(m, v.clone())? {
+                                if crate::check::exports::is_type_correct(m, v.clone())? {
                                     return check_types_and_assign(m, &mvar, &v);
                                 }
                                 trace(m, C_TYPE_ERROR.get(), |_| {
@@ -2199,7 +2217,7 @@ fn is_def_eq_left_right(m: &mut MetaM<'_>, f: &Name, t: Expr, s: Expr) -> MetaRe
 }
 
 fn hints(c: &ConstantInfo) -> ReducibilityHints {
-    lc::declaration::hints(c)
+    slean_data::vocab::declaration::hints(c)
 }
 
 /// `isNonTrivialRegular info`.
@@ -2276,7 +2294,7 @@ fn try_heuristic(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool> {
         C_DELTA.get(),
         |_| Ok(m!(t.clone(), " =?= ", s.clone())),
         |m| {
-            lc::meta::basic::record_def_eq_heuristic(m, t_name.clone())?;
+            crate::basic_state::exports::record_def_eq_heuristic(m, t_name.clone())?;
             crate::meta_basic::checkpoint_def_eq(m, true, |m| {
                 Ok(
                     is_def_eq_args(m, &t_fn, &t.get_app_args(), &s.get_app_args())?
@@ -2375,12 +2393,12 @@ fn unfold_def_eq(
 ) -> MetaResult<LBool> {
     if !t.has_expr_mvar() && !s.has_expr_mvar() {
         let (th, sh) = (hints(t_info), hints(s_info));
-        if lc::declaration::lt(&th, &sh) {
+        if slean_data::vocab::declaration::hints_lt(&th, &sh) {
             match unfold(m, t)? {
                 None => unfold_comparing_heads_def_eq(m, t_info, s_info, t, s),
                 Some(t) => is_def_eq_left(m, &info_name(t_info), t, s.clone()),
             }
-        } else if lc::declaration::lt(&sh, &th) {
+        } else if slean_data::vocab::declaration::hints_lt(&sh, &th) {
             match unfold(m, s)? {
                 None => unfold_comparing_heads_def_eq(m, t_info, s_info, t, s),
                 Some(s) => is_def_eq_right(m, &info_name(s_info), t.clone(), s),
@@ -2701,11 +2719,11 @@ fn is_def_eq_quick(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<LBool> {
                 return Ok(LBool::True);
             }
             let d1 = m.get_fvar_decl(f1)?;
-            if lc::local_context::is_let(&d1, false) {
+            if slean_data::vocab::local_context::is_let(&d1, false) {
                 return Ok(LBool::Undef);
             }
             let d2 = m.get_fvar_decl(f2)?;
-            if lc::local_context::is_let(&d2, false) {
+            if slean_data::vocab::local_context::is_let(&d2, false) {
                 return Ok(LBool::Undef);
             }
             is_def_eq_proof_irrel(m, &t, &s)
@@ -2720,12 +2738,12 @@ fn is_def_eq_quick_other(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<LB
     // `patternWithRef?`): only metadata takes the compiled call.
     let is_mdata = |e: &Expr| matches!(e.view(), ExprView::Mdata { .. });
     if is_mdata(t)
-        && let Some(t) = lc::expr::pattern_annotation_q(t).get()
+        && let Some(t) = slean_data::vocab::expr3::pattern_annotation_q(t).get()
     {
         return is_def_eq_quick(m, t, s);
     }
     if is_mdata(s)
-        && let Some(s) = lc::expr::pattern_annotation_q(s).get()
+        && let Some(s) = slean_data::vocab::expr3::pattern_annotation_q(s).get()
     {
         return is_def_eq_quick(m, t, s);
     }
@@ -2995,7 +3013,7 @@ fn try_reduce_projs(m: &mut MetaM<'_>, t: Expr, s: Expr, i: usize) -> MetaResult
 }
 
 fn is_class(m: &MetaM<'_>, n: &Name) -> bool {
-    lc::class::is_class(m.env(), n)
+    slean_env::class::is_class(m.env(), n)
 }
 
 /// `isDefEqProj t s`.
@@ -3061,9 +3079,10 @@ fn is_def_eq_singleton(
     if is_class(m, struct_name) {
         return Ok(false);
     }
-    let Some(ctor_val) = lc::structure::get_non_rec_structure_ctor_q(m.env(), struct_name.clone())
-        .get()
-        .cloned()
+    let Some(ctor_val) =
+        slean_env::structure::get_non_rec_structure_ctor_q(m.env(), struct_name.clone())
+            .get()
+            .cloned()
     else {
         return Ok(false);
     };

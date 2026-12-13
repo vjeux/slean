@@ -183,7 +183,7 @@ fn realization_core_context(m: &MetaM<'_>) -> lean_types::lean::core_m::Context 
         lean_types::init::prelude::Name::anonymous(),
         lean_types::List::nil(),
         init_heartbeats,
-        lc::core_m::get_max_heartbeats(&opts),
+        slean_env::core_m::get_max_heartbeats(&opts),
         lean_types::init::prelude::Name::anonymous(),
         lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -198,7 +198,7 @@ fn realization_core_context(m: &MetaM<'_>) -> lean_types::lean::core_m::Context 
         cold,
         Nat::small(0),
         lean_types::init::prelude::Syntax::missing(),
-        lc::core_m::of_options(&opts),
+        slean_env::core_m::option_flags_of_options(&opts),
         false,
         false,
     )
@@ -211,14 +211,14 @@ fn log_realization_snapshot(m: &mut MetaM<'_>, snap: SnapshotTree) -> MetaResult
     use lean_types::lean::syntax::RangeApi as _;
     let mut snap = snap;
     let r#ref = m.inner().ctx().r#ref().clone();
-    if let Some(range) = lc::syntax::syntax_get_range_q(&r#ref, false).get() {
+    if let Some(range) = slean_data::vocab::syntax::get_range_q(&r#ref, false).get() {
         let file_map = m.inner().ctx().to_cold().file_map().clone();
-        let pos = lc::data::position::to_position(file_map.clone(), range.start());
-        let end_pos = lc::data::position::to_position(file_map, range.stop());
+        let pos = slean_data::data::position::to_position(file_map.clone(), range.start());
+        let end_pos = slean_data::data::position::to_position(file_map, range.stop());
         snap = set_all_diag_ranges(&snap, &pos, &end_pos);
     }
     let task = lc::language::basic::finished(lean_types::Option::none(), snap);
-    lc::core_m::log_snapshot_task(m.inner_mut(), task)?;
+    slean_env::core_m_ops::log_snapshot_task(m.inner_mut(), task)?;
     Ok(())
 }
 
@@ -240,7 +240,7 @@ pub fn realize_value(
 ) -> MetaResult<Obj> {
     use lean_types::lean::meta::basic::RealizeValueResultApi as _;
     let env = m.env();
-    if !lc::environment::are_realizations_enabled_for_const(&env, &for_const) {
+    if !slean_env::environment::are_realizations_enabled_for_const(&env, &for_const) {
         return run_action(m, &realize);
     }
     let core_ctx = realization_core_context(m);
@@ -256,7 +256,7 @@ pub fn realize_value(
         },
     );
     let report = realize_value_realize_and_report(realize_dyn.into_obj(), core_ctx);
-    let res = match lc::environment::realize_value(
+    let res = match slean_env::environment::realize_value(
         inst_beq,
         inst_hashable,
         inst_type_name_key,
@@ -307,7 +307,7 @@ pub fn realize_const(
     realize: Obj,
 ) -> MetaResult<()> {
     let env = m.env();
-    if lc::environment::contains_on_branch(&env, &const_name) {
+    if slean_env::environment::contains_on_branch(&env, &const_name) {
         return Ok(());
     }
     let cn = const_name.clone();
@@ -320,12 +320,15 @@ pub fn realize_const(
             use lean_types::lean::meta::basic::RealizeConstantResultApi as _;
             let core_ctx = realization_core_context(m);
             let report = realize_const_realize_and_report(const_name.clone(), realize, core_ctx);
-            let r =
-                match lc::environment::realize_const(env, for_const, const_name, report.into_obj())
-                {
-                    Ok(r) => r,
-                    Err(err) => return Err(io_error_exception(m, err)),
-                };
+            let r = match slean_env::environment::realize_const(
+                env,
+                for_const,
+                const_name,
+                report.into_obj(),
+            ) {
+                Ok(r) => r,
+                Err(err) => return Err(io_error_exception(m, err)),
+            };
             let env = r.fst().clone();
             let ex_task = r.snd().fst().clone();
             let dyn_ = r.snd().snd().clone();
@@ -345,7 +348,9 @@ pub fn realize_const(
                         return Ok(Obj::boxed(0));
                     };
                     let opts = m.options().clone();
-                    let msg = lc::message::exception_to_message_data(ex, opts);
+                    let msg = slean_data::vocab::message_format::kernel_exception_to_message_data(
+                        ex, opts,
+                    );
                     // `logError msg` at CoreM: slean-core's (realizeConst's compiled
                     // specialization is not in the all-Rust binary).
                     slean_core::rt::log::log_error(m, msg)
@@ -353,7 +358,7 @@ pub fn realize_const(
                         .map_err(|e| e.into_obj())
                 },
             );
-            let ex_act = lc::core_m::wrap_async_as_snapshot(
+            let ex_act = slean_env::core_m_ops::wrap_async_as_snapshot(
                 m.inner_mut(),
                 act.into_obj(),
                 lean_types::Option::none(),
@@ -382,7 +387,7 @@ pub fn realize_const(
                     t,
                 )
             };
-            lc::core_m::log_snapshot_task(m.inner_mut(), task)?;
+            slean_env::core_m_ops::log_snapshot_task(m.inner_mut(), task)?;
             if let Some(res) = lean_calls::init::dynamic::get_q_impl(
                 &dyn_,
                 lc::meta::basic::INST_TYPE_NAME_REALIZE_CONSTANT_RESULT.get(),
@@ -448,11 +453,11 @@ fn realization_context(
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let mut cold = core_ctx.to_cold().clone().with_options(opts.clone());
     if set_max_heartbeats {
-        cold = cold.with_max_heartbeats(lc::core_m::get_max_heartbeats(opts));
+        cold = cold.with_max_heartbeats(slean_env::core_m::get_max_heartbeats(opts));
     }
     core_ctx
         .with_to_cold(cold)
-        .with_option_flags(lc::core_m::of_options(opts))
+        .with_option_flags(slean_env::core_m::option_flags_of_options(opts))
 }
 
 /// `IO.FS.withIsolatedStreams x isolateStderr` at MetaM: stdin from a fresh buffer, stdout (and
@@ -623,11 +628,12 @@ pub mod exports {
         let result: RealizeValueResult = match res {
             Ok(pair) => {
                 let pair = lean_types::Prod::<lean_obj::LString, Obj>::from_obj(pair);
-                let snap = lc::core_m::mk_snapshot_q(pair.fst().clone(), ctx, st, desc());
+                let snap =
+                    slean_env::core_m_ops::mk_snapshot_q(pair.fst().clone(), ctx, st, desc());
                 RealizeValueResult::mk(Value::from_obj(pair.snd().clone()), snap)
             }
             Err(_) => {
-                let snap = lc::core_m::mk_snapshot_q(
+                let snap = slean_env::core_m_ops::mk_snapshot_q(
                     lean_obj::LString::new(""),
                     ctx,
                     super::core_state_of(env),
@@ -707,8 +713,8 @@ pub mod exports {
                             .map_err(Value::from_obj)
                     })
                 })?;
-                let env = lc::environment::set_exporting(m.env(), false);
-                if !lc::environment::contains(env, const_name.clone(), true) {
+                let env = slean_env::environment::set_exporting(m.env(), false);
+                if !slean_env::environment::contains(env, const_name.clone(), true) {
                     return crate::imports::throw_error_meta(
                         m,
                         slean_core::m!(
@@ -790,11 +796,12 @@ pub mod exports {
                     _ => lean_types::Option::none(),
                 };
                 let new_env = st.env().clone();
-                let snap = lc::core_m::mk_snapshot_q(pair.fst().clone(), ctx, st, desc());
+                let snap =
+                    slean_env::core_m_ops::mk_snapshot_q(pair.fst().clone(), ctx, st, desc());
                 lean_types::Prod::new(new_env, mk_dyn(RealizeConstantResult::mk(snap, err)))
             }
             Err(_) => {
-                let snap = lc::core_m::mk_snapshot_q(
+                let snap = slean_env::core_m_ops::mk_snapshot_q(
                     lean_obj::LString::new(""),
                     ctx,
                     super::core_state_of(env.clone()),

@@ -222,7 +222,7 @@ pub fn synth_instance_cache_roll_back(
     use lean_types::lean::core_m::RecordedDepsApi as _;
     use lean_types::lean::environment::{DeclChangeLogApi as _, LeanEnvironmentApi as _};
     use lean_types::lean::meta::basic::SynthInstanceCacheEntryApi as _;
-    let tracked_gen = lean_calls::lean::environment::tracked_gen(env);
+    let tracked_gen = slean_env::environment::tracked_gen(env);
     let change_log_size = env.decl_change_log().size().clone();
     let const_gen = env.const_gen().clone();
     let valid = |e: &lean_types::lean::meta::basic::SynthInstanceCacheEntry| {
@@ -253,14 +253,14 @@ pub fn saved_state_restore(m: &mut MetaM<'_>, b: &SavedState) -> MetaResult<()> 
     let env = m.env();
     let restored =
         lean_types::lean::core_m::StateApi::env(CoreSavedStateApi::to_state(b.core())).clone();
-    let stamps_rolled_back = lean_calls::lean::environment::tracked_gen(&env)
-        != lean_calls::lean::environment::tracked_gen(&restored)
+    let stamps_rolled_back = slean_env::environment::tracked_gen(&env)
+        != slean_env::environment::tracked_gen(&restored)
         || env.decl_change_log().size() != restored.decl_change_log().size()
         || env.const_gen() != restored.const_gen();
     slean_env::core_m_ops::saved_state_restore(m.core_mut(), b.core())?;
     let recording = env.recording_const_gen().clone();
     m.core_mut().state().update(|s| {
-        let e = lean_calls::lean::environment::raise_recording_const_gen(
+        let e = slean_env::environment::raise_recording_const_gen(
             lean_types::lean::core_m::StateApi::env(&s).clone(),
             recording,
         );

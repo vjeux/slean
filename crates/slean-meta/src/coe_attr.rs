@@ -62,7 +62,7 @@ pub fn register_coercion(
     };
     let entry = lean_types::Prod::new(name.clone(), info);
     crate::imports::meta_modify_env(m, |env| {
-        lc::scoped_env_extension::add_entry(
+        slean_env::scoped_env_extension::add_entry(
             ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(
                 lc::meta::coe_attr::COE_EXT.get().clone(),
             ),

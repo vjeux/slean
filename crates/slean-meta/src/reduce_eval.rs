@@ -110,7 +110,7 @@ pub fn eval_option_body(m: &mut MetaM<'_>, inst: &Obj, e: &Expr) -> R<lean_types
     if c == *N_OPTION_NONE.get() && nargs == 0 {
         Ok(lean_types::Option::none())
     } else if c == *N_OPTION_SOME.get() && nargs == 1 {
-        let a = lean_calls::lean::expr::app_arg_bang(&e);
+        let a = slean_data::vocab::expr::app_arg_bang(&e);
         Ok(lean_types::Option::some(reduce_eval_inst(m, inst, &a)?))
     } else {
         throw_failed_to_eval(m, &e)

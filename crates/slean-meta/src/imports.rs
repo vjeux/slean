@@ -38,7 +38,7 @@ pub fn whnf_r(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     if slean_leanobj::port::enabled("Lean.Meta.Basic") {
         crate::meta_basic::exports::whnf_r(m, e)
     } else {
-        lc::meta::basic::whnf_r(m, e)
+        crate::meta_basic::exports::whnf_r(m, e)
     }
 }
 
@@ -47,7 +47,7 @@ pub fn whnf_d(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     if slean_leanobj::port::enabled("Lean.Meta.Basic") {
         crate::meta_basic::exports::whnf_d(m, e)
     } else {
-        lc::meta::basic::whnf_d(m, e)
+        crate::meta_basic::exports::whnf_d(m, e)
     }
 }
 
@@ -65,13 +65,13 @@ pub fn is_expr_def_eq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
     if slean_leanobj::port::enabled("Lean.Meta.Basic") {
         crate::meta_basic::is_expr_def_eq(m, a, b)
     } else {
-        lc::meta::basic::is_expr_def_eq(m, a, b)
+        crate::meta_basic::exports::is_expr_def_eq(m, a, b)
     }
 }
 
 /// `Lean.Meta.mkFreshLevelMVar`.
 pub fn mk_fresh_level_mvar(m: &mut MetaM<'_>) -> MetaResult<Level> {
-    lc::meta::basic::mk_fresh_level_m_var(m)
+    crate::meta_basic::exports::mk_fresh_level_mvar(m)
 }
 
 /// `Lean.Meta.saveState`.
@@ -88,22 +88,22 @@ pub fn saved_state_restore(m: &mut MetaM<'_>, s: MetaSavedState) -> MetaResult<(
 
 /// `Lean.FVarId.getDecl id`.
 pub fn fvar_id_get_decl(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<LocalDecl> {
-    lc::meta::basic::f_var_id_get_decl(m, id)
+    crate::meta_basic::exports::fvar_id_get_decl(m, id)
 }
 
 /// `Lean.MVarId.getDecl id`.
 pub fn mvar_id_get_decl(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<MetavarDecl> {
-    lc::meta::basic::m_var_id_get_decl(m, id)
+    crate::meta_basic::exports::mvar_id_get_decl(m, id)
 }
 
 /// `isClassQuickConst? n` (private in Lean/Meta/Basic.lean).
 pub fn is_class_quick_const_q(m: &mut MetaM<'_>, n: Name) -> MetaResult<LeanLOption<Name>> {
-    lc::meta::basic::is_class_quick_const_q(m, n)
+    crate::basic_misc::exports::is_class_quick_const_q(m, n)
 }
 
 /// `Lean.instantiateMVarsCore mctx e`: the instantiated expression and the updated context.
 pub fn instantiate_mvars_core(mctx: MetavarContext, e: Expr) -> Prod<Expr, MetavarContext> {
-    lc::metavar_context::instantiate_m_vars_core(mctx, e)
+    slean_data::vocab::metavar_context::instantiate::instantiate_mvars_core(mctx, e)
 }
 
 /// `Lean.MetavarContext.getExprAssignmentCore? mctx id`.
@@ -121,17 +121,17 @@ pub fn metavar_context_inc_depth(mctx: MetavarContext, allow: bool) -> MetavarCo
 
 /// `Lean.MetavarContext.getLevelDepth mctx id`.
 pub fn metavar_context_get_level_depth(mctx: &MetavarContext, id: LevelMVarId) -> Nat {
-    lc::metavar_context::get_level_depth(mctx, id)
+    slean_data::vocab::metavar_context::get_level_depth(mctx, id)
 }
 
 /// `Lean.MetavarContext.getDecl mctx id`.
 pub fn metavar_context_get_decl(mctx: &MetavarContext, id: MVarId) -> MetavarDecl {
-    lc::metavar_context::get_decl(mctx, id)
+    slean_data::vocab::metavar_context::mctx_get_decl(mctx, id)
 }
 
 /// `Lean.LocalDecl.isImplementationDetail d`.
 pub fn local_decl_is_implementation_detail(d: &LocalDecl) -> bool {
-    lc::local_context::is_implementation_detail(d)
+    slean_data::vocab::local_context::is_implementation_detail(d)
 }
 
 /// `Lean.LocalContext.mkLocalDecl lctx fvarId userName type bi kind`.
@@ -156,12 +156,20 @@ pub fn local_context_mk_let_decl(
     nondep: bool,
     kind: u8,
 ) -> LocalContext {
-    lc::local_context::mk_let_decl(lctx, id, user_name, ty, val, nondep, kind)
+    slean_data::vocab::local_context::mk_let_decl(
+        lctx,
+        id,
+        user_name,
+        ty,
+        val,
+        nondep,
+        lean_types::lean::local_context::LocalDeclKind::from_repr(kind),
+    )
 }
 
 /// `Lean.LocalContext.addDecl lctx decl`.
 pub fn local_context_add_decl(lctx: LocalContext, d: LocalDecl) -> LocalContext {
-    lc::local_context::add_decl(lctx, d)
+    slean_data::vocab::local_context::add_decl(lctx, d)
 }
 
 /// `Lean.isClass env n`.
@@ -217,7 +225,7 @@ pub fn instantiate_rev_range_slice(e: &Expr, begin: usize, end: usize, subst: &[
 
 /// `Lean.Expr.cleanupAnnotations e`.
 pub fn expr_cleanup_annotations(e: Expr) -> Expr {
-    lc::expr::cleanup_annotations(e)
+    slean_data::vocab::expr2::cleanup_annotations(e)
 }
 
 /// `Lean.Expr.instantiateRev e subst`.
@@ -227,7 +235,7 @@ pub fn expr_instantiate_rev(e: &Expr, subst: &LArray<Expr>) -> Expr {
 
 /// `Lean.Expr.betaRev f revArgs useZeta preserveMData`.
 pub fn expr_beta_rev(f: Expr, rev: &LArray<Expr>, use_zeta: bool, preserve_mdata: bool) -> Expr {
-    lc::expr::beta_rev(f, rev, use_zeta, preserve_mdata)
+    slean_data::vocab::expr2::beta_rev(f, rev, use_zeta, preserve_mdata)
 }
 
 /// `Lean.Expr.hasLooseBVar e i`.
@@ -237,12 +245,12 @@ pub fn expr_has_loose_bvar(e: &Expr, i: usize) -> bool {
 
 /// `Lean.Expr.containsFVar e id`.
 pub fn expr_contains_fvar(e: &Expr, id: &FVarId) -> bool {
-    lc::expr::contains_f_var(e, id)
+    slean_data::vocab::expr2::contains_fvar(e, id)
 }
 
 /// `Lean.mkAppN f args`.
 pub fn mk_app_n(f: Expr, args: &LArray<Expr>) -> Expr {
-    lc::expr::mk_app_n(f, args)
+    slean_data::vocab::expr::mk_app_n(f, args)
 }
 
 /// `Lean.Expr.dbgToString e`.
@@ -257,10 +265,10 @@ pub fn mk_fresh_expr_mvar(
     kind: MetavarKind,
     user_name: Name,
 ) -> MetaResult<Expr> {
-    lc::meta::basic::mk_fresh_expr_m_var(
+    crate::meta_basic::exports::mk_fresh_expr_mvar(
         m,
         lean_types::Option::from_option(ty),
-        kind as u8,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
         user_name,
     )
 }
@@ -275,12 +283,12 @@ pub fn mk_fresh_expr_mvar_at(
     user_name: Name,
     num_scope_args: usize,
 ) -> MetaResult<Expr> {
-    lc::meta::basic::mk_fresh_expr_m_var_at(
+    crate::meta_basic::exports::mk_fresh_expr_mvar_at(
         m,
         lctx,
         local_insts,
         ty,
-        kind as u8,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
         user_name,
         Nat::small(num_scope_args),
     )
@@ -296,14 +304,14 @@ pub fn mk_forall_fvars(
     generalize_nondep_let: bool,
     binder_info_for_mvars: BinderInfo,
 ) -> MetaResult<Expr> {
-    lc::meta::basic::mk_forall_f_vars(
+    crate::binding::exports::mk_forall_fvars(
         m,
         xs,
         e,
         used_only,
         used_let_only,
         generalize_nondep_let,
-        binder_info_for_mvars as u8,
+        lean_types::lean::expr::BinderInfo::from_repr(binder_info_for_mvars as u8),
     )
 }
 
@@ -320,7 +328,7 @@ pub fn mk_lambda_fvars(
     generalize_nondep_let: bool,
     binder_info_for_mvars: BinderInfo,
 ) -> MetaResult<Expr> {
-    lc::meta::basic::mk_lambda_f_vars(
+    crate::binding::exports::mk_lambda_fvars(
         m,
         xs,
         e,
@@ -328,7 +336,7 @@ pub fn mk_lambda_fvars(
         used_let_only,
         eta_reduce,
         generalize_nondep_let,
-        binder_info_for_mvars as u8,
+        lean_types::lean::expr::BinderInfo::from_repr(binder_info_for_mvars as u8),
     )
 }
 
@@ -337,7 +345,7 @@ pub fn abstract_mvars(m: &mut MetaM<'_>, e: Expr, levels: bool) -> MetaResult<Ab
     if slean_leanobj::port::enabled("Lean.Meta.AbstractMVars") {
         return crate::abstract_mvars::abstract_mvars(m, e, levels);
     }
-    lc::meta::abstract_m_vars::abstract_m_vars(m, e, levels)
+    crate::abstract_mvars::exports::abstract_mvars(m, e, levels)
 }
 
 /// `Lean.Meta.openAbstractMVarsResult a`: the new metavariables, their binder infos, the value.
@@ -348,24 +356,24 @@ pub fn open_abstract_mvars_result(
     if slean_leanobj::port::enabled("Lean.Meta.AbstractMVars") {
         return crate::abstract_mvars::open_abstract_mvars_result(m, &a);
     }
-    lc::meta::abstract_m_vars::open_abstract_m_vars_result(m, a)
+    crate::abstract_mvars::exports::open_abstract_mvars_result(m, a)
 }
 
 /// `Lean.Meta.recordInstance declName`.
 pub fn record_instance(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
-    lc::meta::basic::record_instance(m, decl_name).map(drop)
+    crate::basic_state::exports::record_instance(m, decl_name).map(drop)
 }
 
 /// `Lean.Meta.getGlobalInstancesIndex`.
 pub fn get_global_instances_index(
     c: &mut CoreM<'_>,
 ) -> MetaResult<lean_types::lean::meta::discr_tree::types::DiscrTree<InstanceEntry>> {
-    lc::meta::instances::get_global_instances_index(c)
+    crate::instances::exports::get_global_instances_index(c)
 }
 
 /// `Lean.Meta.getErasedInstances` (a `PHashSet Name`).
 pub fn get_erased_instances(c: &mut CoreM<'_>) -> MetaResult<Obj> {
-    lc::meta::instances::get_erased_instances(c)
+    crate::instances::exports::get_erased_instances(c)
 }
 
 /// `Lean.Environment.contains env n skipRealize`: slean-env's native lookup.
@@ -416,14 +424,14 @@ pub fn environment_tracked_gen(env: &Environment) -> Nat {
 
 /// `Lean.Environment.markRecordingStart env`.
 pub fn environment_mark_recording_start(env: Environment) -> Environment {
-    lc::environment::mark_recording_start(env)
+    slean_env::environment::mark_recording_start(env)
 }
 
 pub use slean_core::rt::imports::environment_set_recording_deps;
 
 /// `Lean.MetavarContext`'s `assign`: `mctx` with `id := val` (`lean_assign_mvar`).
 pub fn metavar_context_assign(mctx: MetavarContext, id: MVarId, val: Expr) -> MetavarContext {
-    lc::metavar_context::assign_exp(mctx, id, val)
+    slean_data::vocab::metavar_context::assign_exp(mctx, id, val)
 }
 
 /// `mvarId.markInstanceTyped`.
@@ -446,7 +454,7 @@ pub fn name_set_contains(set: &Obj, n: &Name) -> bool {
 
 /// `Lean.getProfiler opts` (`profiler` option).
 pub fn get_profiler(opts: &Options) -> bool {
-    lc::util::profile::get_profiler(opts.clone())
+    slean_data::util::profile::get_profiler(opts.clone())
 }
 
 thread_local! {
@@ -568,7 +576,7 @@ pub fn max_synth_pending_depth_option() -> (Name, usize) {
 
 /// `Lean.Meta.recordSynthPendingFailure type`.
 pub fn record_synth_pending_failure(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<()> {
-    lc::meta::basic::record_synth_pending_failure(m, ty).map(drop)
+    crate::basic_state::exports::record_synth_pending_failure(m, ty).map(drop)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -588,7 +596,7 @@ pub fn throw_error_meta<T>(
 
 /// `mkAppRange f i j args`.
 pub fn mk_app_range(f: Expr, i: usize, j: usize, args: &[Expr]) -> Expr {
-    lc::expr::mk_app_range(
+    slean_data::vocab::expr::mk_app_range(
         f,
         Nat::small(i),
         &Nat::small(j),
@@ -631,7 +639,7 @@ pub fn mk_aux_decl_name(m: &mut MetaM<'_>, kind: Name) -> MetaResult<Name> {
     use slean_core::rt::core_m::CoreOps as _;
     let env = m.inner().env().clone();
     let ngen = m.inner().with_state(|s| s.aux_decl_n_gen().clone());
-    let p = lc::core_m::mk_unique_name(env, ngen, kind);
+    let p = slean_env::core_m_ops::mk_unique_name(env, ngen, kind);
     let (n, ngen) = (p.fst().clone(), p.snd().clone());
     m.inner_mut()
         .state()
@@ -1069,16 +1077,18 @@ pub fn with_exporting<T>(
     let (is_module, old) = {
         let env = m.env();
         (
-            lc::environment::header(&env).is_module(),
+            slean_env::environment::header(&env).is_module(),
             env.is_exporting(),
         )
     };
     if !is_module || old == is_exporting {
         return x(m);
     }
-    meta_modify_env(m, |env| lc::environment::set_exporting(env, is_exporting));
+    meta_modify_env(m, |env| {
+        slean_env::environment::set_exporting(env, is_exporting)
+    });
     let r = x(m);
-    meta_modify_env(m, |env| lc::environment::set_exporting(env, old));
+    meta_modify_env(m, |env| slean_env::environment::set_exporting(env, old));
     r
 }
 

@@ -189,7 +189,7 @@ pub fn validate_def_eq_attr(core: &mut CoreM<'_>, decl_name: Name) -> CoreResult
 
 /// `TagAttribute.hasTag attr env decl`.
 fn has_tag(attr: &TagAttribute, env: &LeanEnvironment, decl: Name) -> bool {
-    lc::attributes::has_tag(attr, env.clone(), decl)
+    slean_env::attributes::has_tag(attr, env.clone(), decl)
 }
 
 /// `isRflProofCore type proof`: through the foralls (lambdas in the proof), an equality proved by

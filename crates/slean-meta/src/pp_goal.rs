@@ -54,7 +54,7 @@ fn fmt_name(n: &Name) -> Format {
 
 /// `ppGoal.shouldShowLetValue tactic e`.
 pub fn should_show_let_value(m: &mut MetaM<'_>, tactic: bool, e: &Expr) -> R<bool> {
-    if lc::expr::is_atomic(e) {
+    if slean_data::vocab::expr2::is_atomic(e) {
         return Ok(true);
     }
     let opts = m.options().clone();
@@ -82,7 +82,10 @@ fn add_line(fmt: Format) -> Format {
 
 /// `getGoalPrefix mvarDecl`.
 pub fn get_goal_prefix(decl: &MetavarDecl) -> &'static str {
-    if lc::expr::is_lhs_goal_q(decl.r#type()).get().is_some() {
+    if slean_data::vocab::expr3::is_lhs_goal_q(decl.r#type())
+        .get()
+        .is_some()
+    {
         "| "
     } else {
         "⊢ "
@@ -109,7 +112,7 @@ fn push_pending_with(
     let Some(ty) = ty else {
         return Ok(fmt);
     };
-    let type_fmt = lc::meta::basic::pp_expr(m, ty.clone())?;
+    let type_fmt = crate::basic_misc::exports::pp_expr(m, ty.clone())?;
     // `Format.joinSep ids.reverse (format " ")`.
     let mut joined: Option<Format> = None;
     for id in ids.iter().rev() {
@@ -129,7 +132,7 @@ fn push_pending_with(
 /// `ppGoal mvarId`.
 pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {
     let mctx = m.mctx().clone();
-    let Some(decl) = lc::metavar_context::find_decl_q(&mctx, mvar_id)
+    let Some(decl) = slean_data::vocab::metavar_context::find_decl_q(&mctx, mvar_id)
         .get()
         .cloned()
     else {
@@ -159,9 +162,9 @@ pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {
         let mut fmt = Format::nil();
         let decls: Vec<LocalDecl> = crate::expr_def_eq::local_decls(&lctx);
         for local_decl in decls {
-            if (!pp_aux_decls && lc::local_context::is_aux_decl(&local_decl))
+            if (!pp_aux_decls && slean_data::vocab::local_context::is_aux_decl(&local_decl))
                 || (!pp_impl_detail_hyps
-                    && lc::local_context::is_implementation_detail(&local_decl))
+                    && slean_data::vocab::local_context::is_implementation_detail(&local_decl))
             {
                 continue;
             }
@@ -204,11 +207,11 @@ pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {
                     fmt = push_pending(m, &ids, prev_type.as_ref(), fmt)?;
                     fmt = add_line(fmt);
                     let ty = m.instantiate_mvars(ty);
-                    let type_fmt = lc::meta::basic::pp_expr(m, ty)?;
+                    let type_fmt = crate::basic_misc::exports::pp_expr(m, ty)?;
                     let mut elem = app(app(fmt_name(&var_name), text(" : ")), type_fmt);
                     let val = m.instantiate_mvars(val);
                     if should_show_let_value(m, tactic, &val)? {
-                        let val_fmt = lc::meta::basic::pp_expr(m, val)?;
+                        let val_fmt = crate::basic_misc::exports::pp_expr(m, val)?;
                         elem = app(app(elem, text(" :=")), nest(app(Format::line(), val_fmt)));
                     } else {
                         elem = app(elem, text(" := ⋯"));
@@ -223,7 +226,7 @@ pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {
         let fmt = push_pending(m, &ids, prev_type.as_ref(), fmt)?;
         let fmt = add_line(fmt);
         let goal_type = m.instantiate_mvars(decl.r#type().clone());
-        let type_fmt = lc::meta::basic::pp_expr(m, goal_type)?;
+        let type_fmt = crate::basic_misc::exports::pp_expr(m, goal_type)?;
         let fmt = app(app(fmt, text(get_goal_prefix(&decl))), nest(type_fmt));
         match decl.user_name().view() {
             NameView::Anonymous => Ok(fmt),

@@ -4,7 +4,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use slean_core::rt::core_m::{CoreM, CoreResult};
 use slean_core::rt::views::*;
@@ -120,7 +119,7 @@ impl Resolver {
     }
 
     fn go_core(&mut self, m: &mut CoreM<'_>, e: &Expr) -> CoreResult<Expr> {
-        if lc::expr::is_app_of_arity(e, N_BINDER_NAME_HINT.get(), Nat::small(6)) {
+        if slean_data::vocab::expr::is_app_of_arity(e, N_BINDER_NAME_HINT.get(), Nat::small(6)) {
             let args = e.get_app_args();
             let (v, b, inner) = (&args[3], &args[4], &args[5]);
             let e2 = self.go(m, inner)?;
@@ -129,14 +128,14 @@ impl Resolver {
             } = v.view()
             {
                 let bidx = idx.to_u64().unwrap_or(u64::MAX) as usize;
-                match lc::expr::head_beta(b.clone()).view() {
+                match slean_data::vocab::expr2::head_beta(b.clone()).view() {
                     ExprView::Lam { binder_name, .. } | ExprView::ForallE { binder_name, .. } => {
                         self.remember_name(bidx, binder_name.clone());
                     }
                     _ => {
                         if self.xs.len() > bidx {
                             let n = self.xs[self.xs.len() - bidx - 1].clone();
-                            let n2 = lc::core_m::mk_fresh_user_name(m, n)?;
+                            let n2 = slean_env::core_m_ops::mk_fresh_user_name(m, n)?;
                             self.remember_name(bidx, n2);
                         } else {
                             assert_fail(
@@ -146,7 +145,8 @@ impl Resolver {
                                 "xs.size > bidx",
                             );
                             // `xs[…]!` out of bounds is `default`.
-                            let n2 = lc::core_m::mk_fresh_user_name(m, Name::anonymous())?;
+                            let n2 =
+                                slean_env::core_m_ops::mk_fresh_user_name(m, Name::anonymous())?;
                             self.remember_name(bidx, n2);
                         }
                     }

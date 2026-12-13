@@ -186,7 +186,7 @@ fn is_type(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     if slean_leanobj::port::enabled("Lean.Meta.InferType") {
         crate::infer_type::is_type(m, e)
     } else {
-        lc::meta::infer_type::is_type(m, e.clone())
+        crate::infer_type::exports::is_type(m, e.clone())
     }
 }
 
@@ -194,7 +194,7 @@ fn is_proof(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     if slean_leanobj::port::enabled("Lean.Meta.InferType") {
         crate::infer_type::is_proof(m, e)
     } else {
-        lc::meta::infer_type::is_proof(m, e.clone())
+        crate::infer_type::exports::is_proof(m, e.clone())
     }
 }
 
@@ -202,7 +202,7 @@ fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     if slean_leanobj::port::enabled("Lean.Meta.WHNF") {
         crate::whnf::whnf_core(m, e)
     } else {
-        lc::meta::whnf::whnf_core(m, e)
+        crate::whnf::exports::whnf_core(m, e)
     }
 }
 
@@ -210,9 +210,11 @@ fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> 
     if slean_leanobj::port::enabled("Lean.Meta.WHNF") {
         crate::whnf::unfold_definition_q(m, e, false)
     } else {
-        Ok(lc::meta::whnf::unfold_definition_q(m, e.clone(), false)?
-            .get()
-            .cloned())
+        Ok(
+            crate::whnf::exports::unfold_definition_q(m, e.clone(), false)?
+                .get()
+                .cloned(),
+        )
     }
 }
 
@@ -228,7 +230,7 @@ pub fn reduce(m: &mut MetaM<'_>, mut e: Expr) -> MetaResult<Expr> {
         if !matches!(e.view(), ExprView::Lam { .. }) {
             return Ok(e);
         }
-        match lc::expr::eta_expanded_strict_q(e.clone()).get() {
+        match slean_data::vocab::expr2::eta_expanded_strict_q(e.clone()).get() {
             Some(e2) => e = e2.clone(),
             None => return Ok(e),
         }
@@ -262,7 +264,7 @@ fn reduce_until_bad_key(m: &mut MetaM<'_>, mut e: Expr) -> MetaResult<Expr> {
         if !matches!(e.view(), ExprView::Lam { .. }) {
             return Ok(e);
         }
-        match lc::expr::eta_expanded_strict_q(e.clone()).get() {
+        match slean_data::vocab::expr2::eta_expanded_strict_q(e.clone()).get() {
             Some(e2) => e = e2.clone(),
             None => return Ok(e),
         }
@@ -353,7 +355,10 @@ fn push_args(
         ExprView::Mvar { mvar_id } => {
             if *mvar_id == tmp_mvar_id() {
                 Ok(Key::star())
-            } else if lc::meta::basic::is_read_only_or_synthetic_opaque(m, mvar_id.clone())? {
+            } else if crate::meta_basic::exports::mvar_id_is_read_only_or_synthetic_opaque(
+                m,
+                mvar_id.clone(),
+            )? {
                 Ok(Key::other())
             } else {
                 Ok(Key::star())
@@ -455,7 +460,7 @@ fn get_key(m: &mut MetaM<'_>, e: Expr, is_match: bool, root: bool) -> MetaResult
                             lc::meta::basic::throw_is_def_eq_stuck::<Obj>(m)?;
                         }
                     }
-                } else if lc::monad_env::is_rec_core(env, decl_name.clone()) {
+                } else if slean_env::monad_env::is_rec_core(env, decl_name.clone()) {
                     lc::meta::basic::throw_is_def_eq_stuck::<Obj>(m)?;
                 }
             }
@@ -469,7 +474,10 @@ fn get_key(m: &mut MetaM<'_>, e: Expr, is_match: bool, root: bool) -> MetaResult
                 // Read-only metavariables are regular ones here: `isDefEq` throws when it tries
                 // to assign them, so the caller can retry after assigning them.
                 Key::star()
-            } else if lc::meta::basic::is_read_only_or_synthetic_opaque(m, mvar_id.clone())? {
+            } else if crate::meta_basic::exports::mvar_id_is_read_only_or_synthetic_opaque(
+                m,
+                mvar_id.clone(),
+            )? {
                 Key::other()
             } else {
                 Key::star()

@@ -70,7 +70,7 @@ fn get_class_subobject_mask_q(m: &mut MetaM<'_>, f: &Expr) -> MetaResult<Option<
     };
     let val = val.clone();
     let env = m.env().clone();
-    if !lc::class::is_class(env, val.induct()) {
+    if !slean_env::class::is_class(env, val.induct()) {
         return Ok(None);
     }
     let num_params = val.num_params().to_u64().unwrap_or(0) as usize;
@@ -89,9 +89,13 @@ fn get_class_subobject_mask_q(m: &mut MetaM<'_>, f: &Expr) -> MetaResult<Option<
                 let decl = m.get_fvar_local_decl(x)?;
                 let user_name = local_decl_user_name(&decl);
                 mask.push(
-                    lc::structure::is_subobject_field_q(env.clone(), induct.clone(), user_name)
-                        .get()
-                        .is_some(),
+                    slean_env::structure::is_subobject_field_q(
+                        env.clone(),
+                        induct.clone(),
+                        user_name,
+                    )
+                    .get()
+                    .is_some(),
                 );
             }
         }
@@ -201,24 +205,24 @@ pub fn mk_hcongr_with_arity(
             let mut lctx = m.lctx().clone();
             for y in &ys {
                 let id = fvar_id(y);
-                let decl = lc::local_context::get_f_var_bang(lctx.clone(), y);
+                let decl = slean_data::vocab::local_context::get_fvar_bang(lctx.clone(), y);
                 let user_name = local_decl_user_name(&decl);
                 let prime =
                     lean_calls::init::meta::defs::append_after(user_name, LString::new("'"));
-                lctx = lc::local_context::local_context_set_user_name(lctx, id, prime);
+                lctx = slean_data::vocab::local_context::lctx_set_user_name(lctx, id, prime);
             }
             for y in &ys {
-                lctx = lc::local_context::local_context_set_binder_info(
+                lctx = slean_data::vocab::local_context::lctx_set_binder_info(
                     lctx,
                     fvar_id(y),
-                    BinderInfo::Default as u8,
+                    BinderInfo::Default,
                 );
             }
             for x in &xs {
-                lctx = lc::local_context::local_context_set_binder_info(
+                lctx = slean_data::vocab::local_context::lctx_set_binder_info(
                     lctx,
                     fvar_id(x),
-                    BinderInfo::Default as u8,
+                    BinderInfo::Default,
                 );
             }
             let insts = m.local_instances().clone();
@@ -280,8 +284,8 @@ fn with_new_eqs<T>(
         return k(m, &eqs, &kinds);
     }
     let (x, y) = (xs[i].clone(), ys[i].clone());
-    let x_type = lc::expr::cleanup_annotations(m.infer_type(x.clone())?);
-    let y_type = lc::expr::cleanup_annotations(m.infer_type(y.clone())?);
+    let x_type = slean_data::vocab::expr2::cleanup_annotations(m.infer_type(x.clone())?);
+    let y_type = slean_data::vocab::expr2::cleanup_annotations(m.infer_type(y.clone())?);
     let name =
         lean_calls::init::meta::defs::append_index_after(N_E.get().clone(), Nat::small(i + 1));
     let (ty, kind) = if lc::expr::eqv(&x_type, &y_type) {
@@ -299,15 +303,15 @@ fn with_new_eqs<T>(
 }
 
 fn binding_body(e: &Expr) -> Expr {
-    lc::expr::binding_body_bang(e)
+    slean_data::vocab::expr::binding_body_bang(e)
 }
 
 /// `mkHCongrWithArity.mkProof type`.
 fn mk_proof(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Expr> {
-    if let Some(p) = lc::util::recognizers::eq_q(ty).get() {
+    if let Some(p) = slean_data::util::recognizers::eq_q(ty).get() {
         return crate::app_builder::mk_eq_refl(m, p.snd().fst().clone());
     }
-    if let Some(p) = lc::util::recognizers::heq_q(ty).get() {
+    if let Some(p) = slean_data::util::recognizers::heq_q(ty).get() {
         return crate::app_builder::mk_heq_refl(m, p.snd().fst().clone());
     }
     let ty0 = ty.clone();
@@ -332,7 +336,7 @@ fn mk_proof(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Expr> {
                 let mut major = eq_pr.clone();
                 let et = m.infer_type(eq_pr.clone())?;
                 let et = m.whnf(et)?;
-                if lc::util::recognizers::is_h_eq(&et) {
+                if slean_data::util::recognizers::is_heq(&et) {
                     major = crate::app_builder::mk_eq_of_heq(m, major, true)?;
                 }
                 let motive3 = crate::imports::mk_lambda_fvars(
@@ -415,7 +419,7 @@ fn subst_fvar_id(
     fvar_id: &FVarId,
 ) -> FVarId {
     match lc::meta::tactic::f_var_subst::find_q(s, fvar_id).get() {
-        Some(h) => lc::expr::fvar_id_bang(h),
+        Some(h) => slean_data::vocab::expr::fvar_id_bang(h),
         None => fvar_id.clone(),
     }
 }
@@ -440,7 +444,7 @@ fn mk_cast(
     }
     let mvar =
         crate::imports::mk_fresh_expr_mvar(m, Some(ty), MetavarKind::Natural, Name::anonymous())?;
-    let mut mvar_id = lc::expr::mvar_id_bang(&mvar);
+    let mut mvar_id = slean_data::vocab::expr::mvar_id_bang(&mvar);
     let mut s =
         <lean_types::lean::meta::tactic::f_var_subst::FVarSubst as lean_obj::Value>::from_obj(
             lean_obj::Obj::boxed(0),
@@ -513,7 +517,7 @@ fn mk_congr_simp_proof_go(
 ) -> MetaResult<Expr> {
     const DECL: &str = "Lean.Meta.mkCongrSimpCore?.mkProof.go";
     if i == kinds.len() {
-        let Some(lhs) = lc::util::recognizers::eq_q(&ty)
+        let Some(lhs) = slean_data::util::recognizers::eq_q(&ty)
             .get()
             .map(|t| t.snd().fst().clone())
         else {
@@ -645,7 +649,7 @@ fn mk_congr_simp_go(
         }
         CongrArgKind::Cast => {
             let t = m.infer_type(lhss[i].clone())?;
-            let rhs_type = lc::expr::replace_f_vars(
+            let rhs_type = slean_data::vocab::expr2::replace_fvars(
                 &t,
                 &LArray::from_vec(lhss[..rhss.len()].to_vec()),
                 &LArray::from_vec(rhss.clone()),
@@ -662,15 +666,15 @@ fn mk_congr_simp_go(
         }
         CongrArgKind::SubsingletonInst => {
             let mut lctx = m.lctx().clone();
-            lctx = lc::local_context::local_context_set_binder_info(
+            lctx = slean_data::vocab::local_context::lctx_set_binder_info(
                 lctx,
                 fvar_id(&lhss[i]),
-                BinderInfo::Implicit as u8,
+                BinderInfo::Implicit,
             );
             m.with_lctx(lctx, |m| {
                 let lhs = lhss[i].clone();
                 let lhs_type = m.infer_type(lhs.clone())?;
-                let rhs_type = lc::expr::replace_f_vars(
+                let rhs_type = slean_data::vocab::expr2::replace_fvars(
                     &lhs_type,
                     &LArray::from_vec(lhss[..rhss.len()].to_vec()),
                     &LArray::from_vec(rhss.clone()),
@@ -761,7 +765,7 @@ pub fn mk_congr_simp_q(
     subsingleton_inst_implicit_rhs: bool,
     max_args: Option<Nat>,
 ) -> MetaResult<Option<CongrTheorem>> {
-    let f = lc::expr::cleanup_annotations(m.instantiate_mvars(f));
+    let f = slean_data::vocab::expr2::cleanup_annotations(m.instantiate_mvars(f));
     let info = crate::fun_info::get_fun_info(m, &f, max_args)?;
     let kinds = get_congr_simp_kinds(m, &f, &info)?;
     mk_congr_simp_core_q(m, &f, &info, &kinds, subsingleton_inst_implicit_rhs)
@@ -799,8 +803,8 @@ fn congr_theorem_for_reserved_name(
 ) -> MetaResult<Option<CongrTheorem>> {
     use lean_types::lean::env_extension::MapDeclarationExtensionApi as _;
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    if !lc::environment::contains_on_branch(&m.env(), thm_name) {
-        lc::reserved_name_action::execute_reserved_name_action(m.inner_mut(), thm_name.clone())?;
+    if !slean_env::environment::contains_on_branch(&m.env(), thm_name) {
+        crate::reserved_name_action::execute_reserved_name_action(m.inner_mut(), thm_name.clone())?;
     }
     let proof = Expr::r#const(thm_name.clone(), levels);
     let ty = m.infer_type(proof.clone())?;
@@ -876,7 +880,7 @@ pub fn mk_congr_simp_for_const_q(
                     "failed to generate `",
                     slean_core::rt::message::of_name(&thm_name),
                     "` ",
-                    lc::exception::to_message_data(ex)
+                    slean_env::exception::to_message_data(ex)
                 );
                 slean_core::rt::trace::add_trace(m, C_CONGR_THM.get(), msg)?;
             }

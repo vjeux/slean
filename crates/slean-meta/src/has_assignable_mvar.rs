@@ -6,7 +6,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_types::lean::level::LevelView;
 use lean_types::lean::metavar_context::{
     LevelMetavarDeclApi as _, MetavarContextApi as _, MetavarDeclApi as _,
@@ -23,7 +22,7 @@ fn level_has_mvar(l: &Level) -> bool {
 /// `isLevelMVarAssignable mvarId`.
 fn is_level_mvar_assignable(m: &mut MetaM<'_>, id: &lean_types::lean::level::LevelMVarId) -> bool {
     let mctx = m.mctx();
-    let decl = lc::metavar_context::get_level_decl(&mctx, id.clone());
+    let decl = slean_data::vocab::metavar_context::get_level_decl(&mctx, id.clone());
     decl.depth() >= mctx.level_assign_depth()
 }
 

@@ -7,7 +7,6 @@
 
 use crate::basic::MetaM;
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LString, Nat};
 use slean_core::rt::views::*;
 
@@ -60,7 +59,7 @@ fn one() -> Level {
 fn char_to_expr(ch: char) -> Expr {
     Expr::app(
         c0(N_CHAR_OF_NAT.get()),
-        lc::expr::mk_raw_nat_lit(Nat::small(ch as usize)),
+        slean_data::vocab::expr::mk_raw_nat_lit(Nat::small(ch as usize)),
     )
 }
 
@@ -89,7 +88,7 @@ pub fn mk_string_lit_ne_proof(m: &mut MetaM<'_>, s1: &str, s2: &str) -> MetaResu
     let list_ne_proof = if diff_idx < min_len {
         let inhab = c0(N_CHAR_INST_INHABITED.get());
         let nat_const = c0(N_NAT.get());
-        let i_expr = lc::expr::mk_nat_lit(Nat::small(diff_idx));
+        let i_expr = slean_data::vocab::expr::mk_nat_lit(Nat::small(diff_idx));
         let get = |l: Expr| {
             Expr::app(
                 c0(N_CHAR_TO_NAT.get()),
@@ -122,7 +121,7 @@ pub fn mk_string_lit_ne_proof(m: &mut MetaM<'_>, s1: &str, s2: &str) -> MetaResu
         let proj_ne = app_n(c0(N_NAT_NE_OF_BEQ_EQ_FALSE.get()), &[p1, p2, refl]);
         app_n(c0(N_MT.get()), &[list_eq.clone(), proj_eq, congr, proj_ne])
     } else {
-        let n_expr = lc::expr::mk_nat_lit(Nat::small(min_len));
+        let n_expr = slean_data::vocab::expr::mk_nat_lit(Nat::small(min_len));
         let drop = |l: Expr| {
             app_n(
                 c(N_LIST_DROP.get(), &[Level::zero()]),

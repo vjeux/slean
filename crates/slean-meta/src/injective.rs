@@ -104,7 +104,7 @@ fn lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
 }
 
 fn mk_arrow(m: &mut MetaM<'_>, d: Expr, b: Expr) -> R<Expr> {
-    lc::core_m::mk_arrow(m.core_mut(), d, b)
+    slean_env::core_m_ops::mk_arrow(m.core_mut(), d, b)
 }
 
 /// `getConstInfoCtor n`.
@@ -118,7 +118,7 @@ fn get_const_info_ctor(m: &mut MetaM<'_>, n: &Name) -> R<ConstructorVal> {
             m,
             m!(
                 "`",
-                lc::message::of_const_name(n.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
                 "` is not a constructor"
             ),
         ),
@@ -134,10 +134,10 @@ fn with_implicit_binder_infos<T>(
     let mut lctx = m.lctx().clone();
     for x in xs {
         if let ExprView::Fvar { fvar_id } = x.view() {
-            lctx = lc::local_context::local_context_set_binder_info(
+            lctx = slean_data::vocab::local_context::lctx_set_binder_info(
                 lctx,
                 fvar_id.clone(),
-                BinderInfo::Implicit as u8,
+                BinderInfo::Implicit,
             );
         }
     }
@@ -173,7 +173,7 @@ pub fn elim_opt_param(
 ) -> slean_core::rt::core_m::CoreResult<Expr> {
     use crate::transform::Step;
     let mut pre = |_: &mut slean_core::rt::core_m::CoreM<'_>, e: &Expr| {
-        if lc::expr::is_app_of_arity(e, N_OPT_PARAM.get(), Nat::small(2)) {
+        if slean_data::vocab::expr::is_app_of_arity(e, N_OPT_PARAM.get(), Nat::small(2)) {
             Ok(Step::Visit(e.get_app_args()[0].clone()))
         } else {
             Ok(Step::Continue(None))
@@ -413,7 +413,7 @@ fn thm_decl(name: Name, lps: List<Name>, ty: Expr, value: Expr) -> Declaration {
 }
 
 fn add_decl(m: &mut MetaM<'_>, d: Declaration) -> R<()> {
-    lc::add_decl::lean_add_decl(m.core_mut(), d, false)?;
+    slean_env::add_decl::add_decl(m.core_mut(), d, false)?;
     Ok(())
 }
 
@@ -444,7 +444,7 @@ fn trace_type(m: &mut MetaM<'_>, ty: &Expr) -> R<()> {
 /// `mkInjectiveTheorem ctorVal`.
 fn mk_injective_theorem(m: &mut MetaM<'_>, ctor: &ConstructorVal) -> R<()> {
     let cname = ctor_name(ctor);
-    let name = lc::meta::injective::mk_injective_theorem_name_for(cname.clone());
+    let name = crate::injective::exports::mk_injective_theorem_name_for(cname.clone());
     let msg = m!("generating `", name_msg(&name), "`");
     trace_node(m, msg, |m| {
         let Some(ty) = mk_injective_theorem_type_core_q(m, ctor, false)? else {
@@ -483,7 +483,7 @@ fn mk_injective_eq_theorem_value(
                 "`"
             ));
         };
-        let inj_name = lc::meta::injective::mk_injective_theorem_name_for(cname.clone());
+        let inj_name = crate::injective::exports::mk_injective_theorem_name_for(cname.clone());
         let inj_prf = app_n(konst(&inj_name, us_of(ctor)), xs);
         crate::imports::mvar_id_assign(m, g1.clone(), inj_prf)?;
         let mut g2 = g2.clone();
@@ -491,7 +491,7 @@ fn mk_injective_eq_theorem_value(
             let t = m.get_mvar_decl(&g2)?.r#type().clone();
             // `t.arrow?`.
             let arrow = match t.view() {
-                ExprView::ForallE { binder_type, body, .. } if !lc::expr::has_loose_b_vars(body) => {
+                ExprView::ForallE { binder_type, body, .. } if !slean_data::vocab::expr::has_loose_bvars(body) => {
                     Some((binder_type.clone(), body.clone()))
                 }
                 _ => None,
@@ -526,7 +526,7 @@ fn mk_injective_eq_theorem_value(
 /// `mkInjectiveEqTheorem ctorVal`.
 fn mk_injective_eq_theorem(m: &mut MetaM<'_>, ctor: &ConstructorVal) -> R<()> {
     let cname = ctor_name(ctor);
-    let name = lc::meta::injective::mk_injective_eq_theorem_name_for(cname.clone());
+    let name = crate::injective::exports::mk_injective_eq_theorem_name_for(cname.clone());
     let msg = m!("generating `", name_msg(&name), "`");
     trace_node(m, msg, |m| {
         let Some(ty) = mk_injective_theorem_type_core_q(m, ctor, true)? else {
@@ -562,8 +562,9 @@ fn with_exporting<T>(
 /// `mkInjectiveTheorems declName`.
 pub fn mk_injective_theorems(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     // The `(← isInductivePredicate declName)` in the condition runs first.
-    let is_ind_pred = lc::meta::basic::is_inductive_predicate(m, decl_name.clone())?;
-    let has_prop_intro = lc::environment::contains(m.env(), N_EQ_PROP_INTRO.get().clone(), true);
+    let is_ind_pred = crate::basic_misc::exports::is_inductive_predicate(m, decl_name.clone())?;
+    let has_prop_intro =
+        slean_env::environment::contains(m.env(), N_EQ_PROP_INTRO.get().clone(), true);
     let (gen_name, gen_default) =
         slean_core::rt::imports::bool_option(lc::meta::injective::GEN_INJECTIVITY.get());
     let gen_inj = slean_data::data::options::get_bool(m.options(), &gen_name, gen_default);
@@ -581,7 +582,10 @@ pub fn mk_injective_theorems(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
                     m,
                     m!(
                         "`",
-                        lc::message::of_const_name(decl_name.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(
+                            decl_name.clone(),
+                            false
+                        ),
                         "` is not an inductive type"
                     ),
                 );
@@ -676,8 +680,11 @@ fn mk_hinj_type_q(m: &mut MetaM<'_>, ctor: &ConstructorVal) -> R<Option<HInjType
                 let mut l2 = params2;
                 l2.extend(idxs2.iter().cloned());
                 let idx_eqs = mk_eqs(m, &l1, &l2, false)?;
-                let result =
-                    lc::core_m::mk_arrow_n(m.core_mut(), &LArray::from_vec(idx_eqs), result)?;
+                let result = slean_env::core_m_ops::mk_arrow_n(
+                    m.core_mut(),
+                    &LArray::from_vec(idx_eqs),
+                    result,
+                )?;
                 let r = forall_fvars(m, args2, result)?;
                 let thm_type = forall_fvars(m, &args1, r)?;
                 Ok(Some(HInjType {

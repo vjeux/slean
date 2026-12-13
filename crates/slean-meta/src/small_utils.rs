@@ -47,7 +47,7 @@ pub fn mk_has_not_bit(e: &Expr, ns: &[Nat]) -> Expr {
     }
     app_n(
         konst(N_NAT_HAS_NOT_BIT.get(), &[]),
-        &[lc::expr::mk_raw_nat_lit(mask), e.clone()],
+        &[slean_data::vocab::expr::mk_raw_nat_lit(mask), e.clone()],
     )
 }
 
@@ -131,7 +131,10 @@ pub fn mk_nat_lookup_table(m: &mut MetaM<'_>, i: &Expr, ty: &Expr, es: &[Expr]) 
         let high = go(i, ty, u, es, mid, stop);
         let cond = app_n(
             konst(N_NAT_BLE.get(), &[]),
-            &[i.clone(), lc::expr::mk_raw_nat_lit(Nat::small(mid - 1))],
+            &[
+                i.clone(),
+                slean_data::vocab::expr::mk_raw_nat_lit(Nat::small(mid - 1)),
+            ],
         );
         app_n(
             konst(N_COND.get(), &[u.clone()]),
@@ -148,7 +151,10 @@ pub fn occurs_or_in_type(lctx: &LocalContext, e: &Expr, t: &Expr) -> bool {
         if let ExprView::Fvar { fvar_id } = s.view() {
             if let Some(decl) = crate::meta_basic::lctx_find(lctx, fvar_id) {
                 return s == e
-                    || lc::util::find_expr::occurs(e.clone(), &lc::local_context::r_type(decl));
+                    || slean_data::util::find_expr::occurs(
+                        e.clone(),
+                        &slean_data::vocab::local_context::ty(decl),
+                    );
             }
         }
         s == e
@@ -210,7 +216,7 @@ pub fn occurs_in_ctor_type_mask(m: &mut MetaM<'_>, ctor_name: &Name) -> R<Vec<bo
         _ => {
             let msg = slean_core::m!(
                 "`",
-                lc::message::of_const_name(ctor_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(ctor_name.clone(), false),
                 "` is not a constructor"
             );
             return crate::imports::throw_error_meta(m, msg);
@@ -227,7 +233,7 @@ pub fn occurs_in_ctor_type_mask(m: &mut MetaM<'_>, ctor_name: &Name) -> R<Vec<bo
             false,
             |m, ys, ctor_ret| {
                 let ctor_ret = m.whnf(ctor_ret)?;
-                let ctor_ret = lc::meta::transform::beta_reduce(m.core_mut(), ctor_ret)?;
+                let ctor_ret = crate::transform::exports::beta_reduce(m.core_mut(), ctor_ret)?;
                 let lctx = m.lctx().clone();
                 Ok(ys
                     .iter()
@@ -324,7 +330,9 @@ pub fn with_shared_ctor_indices(
     m.forall_telescope_reducing(ctor_type, false, false, |m, zs, ctor_ret| {
         let ctor_ret = m.whnf(ctor_ret)?;
         let ctor_ret = crate::transform::beta_reduce(m.inner_mut(), &ctor_ret)?;
-        let ind_name = lc::expr::const_name_bang(&lc::expr::get_app_fn(&ctor_ret));
+        let ind_name = slean_data::vocab::expr::const_name_bang(
+            &slean_data::vocab::expr::get_app_fn(&ctor_ret),
+        );
         let ind = match crate::imports::environment_find_q(&m.env(), &ind_name)
             .as_ref()
             .map(|c| c.view())
@@ -337,14 +345,21 @@ pub fn with_shared_ctor_indices(
                     m,
                     slean_core::m!(
                         "`",
-                        lc::message::of_const_name(ind_name.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(
+                            ind_name.clone(),
+                            false
+                        ),
                         "` is not an inductive type"
                     ),
                 );
             }
         };
-        let indices = lc::expr::get_app_args_n(ctor_ret, ind.num_indices().clone());
-        let ctor_name = lc::expr::const_name_bang(&lc::expr::get_app_fn(&ctor));
+        let indices = slean_data::vocab::expr_odb::entries::get_app_args_n(
+            ctor_ret,
+            ind.num_indices().clone(),
+        );
+        let ctor_name =
+            slean_data::vocab::expr::const_name_bang(&slean_data::vocab::expr::get_app_fn(&ctor));
         let mask = occurs_in_ctor_type_mask(m, &ctor_name)?;
         // `go #[] mask.toList zs.toList zs`: the copies are appended to the fields.
         with_shared_ctor_indices_go(

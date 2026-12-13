@@ -1625,9 +1625,9 @@ pub mod cache {
     /// The class `declName`'s output parameter positions and output universe positions
     /// (`getOutParamPositions?`, `getOutLevelParamPositions?`), when it is a class.
     fn out_positions(env: &Environment, decl_name: &Name) -> Option<(LArray<Nat>, LArray<Nat>)> {
-        let pos = lc::class::get_out_param_positions_q(env.clone(), decl_name);
+        let pos = slean_env::class::get_out_param_positions_q(env.clone(), decl_name);
         let pos = pos.get()?.clone();
-        let lvl = lc::class::get_out_level_param_positions_q(env.clone(), decl_name);
+        let lvl = slean_env::class::get_out_level_param_positions_q(env.clone(), decl_name);
         let Some(lvl) = lvl.get() else {
             unreachable!("a class has output universe positions")
         };
@@ -1820,7 +1820,7 @@ pub mod cache {
         if result.has_expr_mvar() || result.has_level_mvar() {
             return Ok(true);
         }
-        let mut s = lc::util::collect_f_vars::collect_f_vars(
+        let mut s = slean_data::util::collect_fvars::collect_fvars(
             lc::util::collect_f_vars::DEFAULT.get().clone(),
             result.clone(),
         );
@@ -1831,13 +1831,13 @@ pub mod cache {
             if ty.has_expr_mvar() || ty.has_level_mvar() {
                 return Ok(true);
             }
-            s = lc::util::collect_f_vars::collect_f_vars(s, ty.clone());
+            s = slean_data::util::collect_fvars::collect_fvars(s, ty.clone());
             if let Some(v) = decl_value(&decl) {
                 let v = m.instantiate_mvars(v.clone());
                 if v.has_expr_mvar() || v.has_level_mvar() {
                     return Ok(true);
                 }
-                s = lc::util::collect_f_vars::collect_f_vars(s, v.clone());
+                s = slean_data::util::collect_fvars::collect_fvars(s, v.clone());
             }
             i += 1;
         }
@@ -1864,14 +1864,14 @@ pub mod cache {
         if !check_may_have_side_effects(m, result.clone())? {
             return Ok(lean_types::Option::some(result));
         }
-        lc::meta::check::meta_check(m, result.clone(), TransparencyMode::All as u8)?;
+        crate::check::exports::check(m, result.clone(), TransparencyMode::All)?;
         Ok(lean_types::Option::some(result))
     }
 
     /// `o.find? n == o'.find? n` on options (`DataValue`'s `BEq`).
     fn same_option(a: &Options, b: &Options, n: &Name) -> bool {
-        let x = lc::data::options::find_q(a, n);
-        let y = lc::data::options::find_q(b, n);
+        let x = slean_data::data::options::find_q(a, n);
+        let y = slean_data::data::options::find_q(b, n);
         match (x.get(), y.get()) {
             (None, None) => true,
             (Some(x), Some(y)) => {
@@ -1902,8 +1902,8 @@ pub mod cache {
             || (deps
                 .ext_gens()
                 .iter()
-                .all(|d| lc::environment::get_gen_at(env, d.fst()) == *d.snd())
-                && lc::environment::check_decl_change_log(
+                .all(|d| slean_env::environment::env_ext_get_gen_at(env, d.fst()) == *d.snd())
+                && slean_env::environment::check_decl_change_log(
                     env.clone(),
                     deps.base_change_log_pos(),
                     deps.base_const_gen().clone(),
@@ -1987,8 +1987,11 @@ pub mod cache {
     ) {
         m.inner_mut().state().update(|s| {
             let env = s.env().clone();
-            let c = lc::meta::basic::synth_cache(&env);
-            let env = lc::meta::basic::set_synth_cache(env, insert_entry(c, key, entry));
+            let c = crate::cache_keys::exports::environment_synth_cache(&env);
+            let env = crate::cache_keys::exports::environment_set_synth_cache(
+                env,
+                insert_entry(c, key, entry),
+            );
             s.with_env(env)
         });
     }
@@ -2021,7 +2024,7 @@ pub mod cache {
         let transient = m.with_state(|s| s.cache().synth_instance().clone());
         let (entry, persistent) = if let Some(e) = find(&transient) {
             (e, false)
-        } else if let Some(e) = find(&lc::meta::basic::synth_cache(&env)) {
+        } else if let Some(e) = find(&crate::cache_keys::exports::environment_synth_cache(&env)) {
             (e, true)
         } else {
             return Ok(lean_types::Option::none());
@@ -2098,7 +2101,7 @@ pub mod cache {
         if !e.has_fvar() {
             return Ok(());
         }
-        let ids = lc::util::collect_f_vars::collect_f_vars(
+        let ids = slean_data::util::collect_fvars::collect_fvars(
             lc::util::collect_f_vars::DEFAULT.get().clone(),
             e.clone(),
         );
@@ -2143,7 +2146,7 @@ pub mod cache {
         m: &mut MetaM<'_>,
         local_insts: &LArray<LocalInstance>,
     ) -> MetaResult<Option<SynthNormClosure>> {
-        let memo = lc::meta::basic::synth_norm_memo_q(&m.mctx());
+        let memo = crate::cache_keys::exports::metavar_context_synth_norm_memo_q(&m.mctx());
         if let Some(memo) = memo.get() {
             let lctx = m.lctx().clone();
             let same_decl = |d: &LocalDecl| match crate::meta_basic::lctx_find(&lctx, d.fvar_id()) {
@@ -2189,7 +2192,9 @@ pub mod cache {
             lean_types::Option::from_option(closure.clone()),
             lean_types::Option::from_option(st.stuck_type),
         );
-        m.modify_mctx(|mctx| lc::meta::basic::set_synth_norm_memo(mctx, memo));
+        m.modify_mctx(|mctx| {
+            crate::cache_keys::exports::metavar_context_set_synth_norm_memo(mctx, memo)
+        });
         Ok(closure)
     }
 
@@ -2273,10 +2278,10 @@ pub mod cache {
         // Sorted names, and `base` restricted to them.
         let mut names: Vec<Name> = log.options().iter().cloned().collect();
         sort_quick_lt(&mut names);
-        let mut base = lc::data::options::get_empty(Obj::boxed(0));
+        let mut base = slean_data::data::options::get_empty(Obj::boxed(0));
         for n in &names {
-            if let Some(v) = lc::data::options::find_q(log.base(), n).get() {
-                base = lc::data::options::insert(base, n.clone(), v.clone());
+            if let Some(v) = slean_data::data::options::find_q(log.base(), n).get() {
+                base = slean_data::data::options::insert(base, n.clone(), v.clone());
             }
         }
         let deps = log.with_options(LArray::from_vec(names)).with_base(base);
@@ -2323,9 +2328,9 @@ pub mod cache {
     /// names totally, so any sort gives Lean's order.
     fn sort_quick_lt(names: &mut [Name]) {
         names.sort_by(|a, b| {
-            if lc::data::name::quick_lt(a, b) {
+            if slean_data::data::name::quick_lt(a, b) {
                 std::cmp::Ordering::Less
-            } else if lc::data::name::quick_lt(b, a) {
+            } else if slean_data::data::name::quick_lt(b, a) {
                 std::cmp::Ordering::Greater
             } else {
                 std::cmp::Ordering::Equal

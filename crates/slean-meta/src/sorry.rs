@@ -79,23 +79,25 @@ pub fn is_labeled_sorry_q(e: &Expr) -> Option<SorryLabelView> {
         return None;
     }
     let arg = &args[2];
-    if let Some(tag) = lc::util::recognizers::name_q(arg.clone()).get() {
+    if let Some(tag) = slean_data::util::recognizers::name_q(arg.clone()).get() {
         return decode_q(tag);
     }
-    if !lc::expr::is_app_of_arity(arg, N_FUNCTION_CONST.get(), Nat::small(4)) {
+    if !slean_data::vocab::expr::is_app_of_arity(arg, N_FUNCTION_CONST.get(), Nat::small(4)) {
         return None;
     }
     let a = arg.get_app_args();
-    if !lc::expr::is_app_of_arity(&a[2], N_UNIT_UNIT.get(), Nat::small(0)) {
+    if !slean_data::vocab::expr::is_app_of_arity(&a[2], N_UNIT_UNIT.get(), Nat::small(0)) {
         return None;
     }
-    let tag = lc::util::recognizers::name_q(a[3].clone()).get().cloned()?;
+    let tag = slean_data::util::recognizers::name_q(a[3].clone())
+        .get()
+        .cloned()?;
     decode_q(&tag)
 }
 
 /// `e.getSorry?`.
 pub fn get_sorry_q(e: &Expr) -> Option<Expr> {
-    if !lc::util::sorry::is_sorry(e) {
+    if !slean_data::util::sorry::is_sorry(e) {
         return None;
     }
     let n = e.get_app_num_args();
@@ -104,7 +106,10 @@ pub fn get_sorry_q(e: &Expr) -> Option<Expr> {
     } else {
         n.saturating_sub(2)
     };
-    Some(lc::expr::get_bounded_app_fn(Nat::small(k), e))
+    Some(slean_data::vocab::expr::get_bounded_app_fn(
+        Nat::small(k),
+        e,
+    ))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -173,7 +178,7 @@ pub fn sorry_label_view_encode(
         }
         None => Name::anonymous(),
     };
-    lc::core_m::mk_fresh_user_name(c, Name::str(name, lean_obj::LString::new("_sorry")))
+    slean_env::core_m_ops::mk_fresh_user_name(c, Name::str(name, lean_obj::LString::new("_sorry")))
 }
 
 /// `mkLabeledSorry type synthetic unique`.
@@ -196,16 +201,16 @@ pub fn mk_labeled_sorry(
         (Some(s), Some(e)) => {
             let fm = m.inner().ctx().to_cold().file_map().clone();
             let range = DeclarationRange::mk(
-                lc::data::position::to_position(fm.clone(), s),
-                lc::data::lsp::utf16::utf8_pos_to_lsp_pos(fm.clone(), s)
+                slean_data::data::position::to_position(fm.clone(), s),
+                slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(fm.clone(), s)
                     .character()
                     .clone(),
-                lc::data::position::to_position(fm.clone(), e),
-                lc::data::lsp::utf16::utf8_pos_to_lsp_pos(fm, e)
+                slean_data::data::position::to_position(fm.clone(), e),
+                slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(fm, e)
                     .character()
                     .clone(),
             );
-            let module = lc::environment::main_module(&m.env());
+            let module = slean_env::environment::main_module(&m.env());
             SorryLabelView::mk(lean_types::Option::from_option(Some(
                 DeclarationLocation::mk(module, range),
             )))
@@ -213,7 +218,7 @@ pub fn mk_labeled_sorry(
         _ => SorryLabelView::mk(lean_types::Option::from_option(None)),
     };
     let tag = sorry_label_view_encode(m.inner_mut(), &view)?;
-    let tag_expr = lc::to_expr::name_to_expr_aux(tag);
+    let tag_expr = slean_data::vocab::to_expr::name_to_expr_aux(tag);
     if unique {
         let fty = Expr::forall_e(
             N_TAG.get().clone(),

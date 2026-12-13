@@ -200,7 +200,7 @@ impl BetaRev<'_> {
                     let mut rev = e.get_app_args();
                     rev.reverse();
                     let rev: Vec<Expr> = rev.iter().map(|a| s.visit(a, offset)).collect();
-                    lc::expr::beta_rev(head, &LArray::from_vec(rev), false, false)
+                    slean_data::vocab::expr2::beta_rev(head, &LArray::from_vec(rev), false, false)
                 } else {
                     let (f, a) = (r#fn.clone(), arg.clone());
                     s.visit_app(e, &f, &a, offset)
@@ -242,7 +242,7 @@ fn infer_app_type(m: &mut MetaM<'_>, f: &Expr, args: &LArray<Expr>) -> MetaResul
                         f_type = body.clone();
                     }
                     _ => {
-                        let app = lc::expr::mk_app_range(
+                        let app = slean_data::vocab::expr::mk_app_range(
                             f.clone(),
                             Nat::small(0),
                             &Nat::small(i + 1),
@@ -350,9 +350,9 @@ fn infer_proj_type(
     }
     ctor_type = m.whnf(ctor_type)?;
     match ctor_type.view() {
-        ExprView::ForallE { binder_type, .. } => {
-            Ok(lc::expr::consume_type_annotations(binder_type.clone()))
-        }
+        ExprView::ForallE { binder_type, .. } => Ok(
+            slean_data::vocab::expr2::consume_type_annotations(binder_type.clone()),
+        ),
         _ => failed(m),
     }
 }
@@ -369,7 +369,10 @@ pub fn get_level(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Level> {
     match type_type.view() {
         ExprView::Sort { u } => Ok(u.clone()),
         ExprView::Mvar { mvar_id } => {
-            if lc::meta::basic::is_read_only_or_synthetic_opaque(m, mvar_id.clone())? {
+            if crate::meta_basic::exports::mvar_id_is_read_only_or_synthetic_opaque(
+                m,
+                mvar_id.clone(),
+            )? {
                 throw_type_expected(m, ty)
             } else {
                 let lvl = m.mk_fresh_level_mvar()?;
@@ -388,9 +391,9 @@ fn infer_forall_type(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
         for x in xs.iter().rev() {
             let x_type = m.infer_type(x.clone())?;
             let x_type_lvl = get_level(m, &x_type)?;
-            lvl = lc::level::mk_level_i_max_prime(x_type_lvl, lvl);
+            lvl = slean_data::vocab::level::mk_level_imax_prime(x_type_lvl, lvl);
         }
-        Ok(Expr::sort(lc::level::normalize(&lvl)))
+        Ok(Expr::sort(slean_data::vocab::level::normalize(&lvl)))
     })
 }
 
@@ -526,7 +529,7 @@ fn infer(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
             throw(m, m!("unexpected bound variable ", b))
         }
         ExprView::Mdata { expr, .. } => infer(m, expr),
-        ExprView::Lit { a0 } => Ok(lc::expr::r_type(a0)),
+        ExprView::Lit { a0 } => Ok(slean_data::vocab::expr::literal_type(a0)),
         ExprView::Sort { u } => Ok(Expr::sort(Level::succ(u.clone()))),
         ExprView::ForallE { .. } => check_infer_type_cache(m, e, |m| infer_forall_type(m, e)),
         ExprView::Lam { .. } | ExprView::LetE { .. } => {
@@ -661,7 +664,7 @@ impl ArrowProp {
 fn check_prop(e: &Expr, num_args: usize) -> ArrowProp {
     match e.view() {
         ExprView::Sort { u } if num_args == 0 => {
-            if lc::level::is_never_zero(u) {
+            if slean_data::vocab::level::is_never_zero(u) {
                 ArrowProp::False
             } else if matches!(u.view(), LevelView::Zero) {
                 ArrowProp::True

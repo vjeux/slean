@@ -39,7 +39,7 @@ fn update_types(
 ) -> R<()> {
     for entry in entries.iter_mut().skip(i) {
         let abst = crate::kabstract::kabstract(m, &entry.ty, e, &Occurrences::all())?;
-        if lc::expr::has_loose_b_vars(&abst) {
+        if slean_data::vocab::expr::has_loose_bvars(&abst) {
             entry.ty = lc::expr::instantiate1(&abst, e_new);
             entry.modified = true;
         }
@@ -65,7 +65,7 @@ fn aux<T>(
                    entries: Vec<Entry>,
                    fvars: Vec<Expr>|
      -> R<T> {
-        let user_name = lc::core_m::mk_fresh_user_name(m.core_mut(), base)?;
+        let user_name = slean_env::core_m_ops::mk_fresh_user_name(m.core_mut(), base)?;
         m.with_local_decl(user_name, BinderInfo::Default, ty, |m, x| {
             let mut entries = entries;
             update_types(m, &e, &x, &mut entries, i + 1)?;
@@ -88,7 +88,7 @@ fn aux<T>(
             fvars.push(e.clone());
             return aux(m, k, entries, i + 1, fvars);
         }
-        let user_name = lc::local_context::user_name(&decl);
+        let user_name = slean_data::vocab::local_context::user_name(&decl);
         return replace(m, user_name, e, ty, entries, fvars);
     }
     if modified && !crate::check::is_type_correct(m, &ty)? {

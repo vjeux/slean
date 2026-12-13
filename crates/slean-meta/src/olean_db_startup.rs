@@ -36,12 +36,12 @@ lean_obj::import! {
 /// `registerTagAttribute name descr validate ref .afterTypeChecking (.async .mainEnv)`, what both
 /// attributes register, everything stored shared.
 fn register(name: Obj, descr: &str, validate: Closure, r: Obj) -> Result<TagAttribute, IoError> {
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_env::attributes::register_tag_attribute(
         lean_types::init::prelude::Name::from_obj(name),
         Shared::new(LString::new(descr)).into_inner(),
         Shared::new(validate.into_obj()).into_inner(),
         lean_types::init::prelude::Name::from_obj(r),
-        AttributeApplicationTime::AfterTypeChecking as u8,
+        AttributeApplicationTime::AfterTypeChecking,
         Shared::new(AsyncMode::r#async(AsyncBranch::MainEnv)).into_inner(),
         false,
     )

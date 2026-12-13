@@ -75,10 +75,10 @@ pub fn elim_loose_bvars_by_beta(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
     let mut pre = |_: &mut slean_core::rt::core_m::CoreM<'_>,
                    e: &Expr|
      -> slean_core::rt::core_m::CoreResult<Step> {
-        if !lc::expr::has_loose_b_vars(e) {
+        if !slean_data::vocab::expr::has_loose_bvars(e) {
             Ok(Step::Done(e.clone()))
-        } else if lc::expr::is_head_beta_target(e, false) {
-            Ok(Step::Visit(lc::expr::head_beta(e.clone())))
+        } else if slean_data::vocab::expr2::is_head_beta_target(e, false) {
+            Ok(Step::Visit(slean_data::vocab::expr2::head_beta(e.clone())))
         } else {
             Ok(Step::Continue(None))
         }
@@ -125,7 +125,7 @@ pub fn get_key_args(m: &mut MetaM<'_>, e: Expr, is_match: bool, root: bool) -> R
                             lc::meta::basic::throw_is_def_eq_stuck::<Obj>(m)?;
                         }
                     }
-                } else if lc::monad_env::is_rec_core(env, c.clone()) {
+                } else if slean_env::monad_env::is_rec_core(env, c.clone()) {
                     lc::meta::basic::throw_is_def_eq_stuck::<Obj>(m)?;
                 }
             }
@@ -147,7 +147,10 @@ pub fn get_key_args(m: &mut MetaM<'_>, e: Expr, is_match: bool, root: bool) -> R
                 Ok((Key::other(), Vec::new()))
             } else if m.config().is_def_eq_stuck_ex() {
                 Ok((Key::star(), Vec::new()))
-            } else if lc::meta::basic::is_read_only_or_synthetic_opaque(m, mvar_id.clone())? {
+            } else if crate::meta_basic::exports::mvar_id_is_read_only_or_synthetic_opaque(
+                m,
+                mvar_id.clone(),
+            )? {
                 Ok((Key::other(), Vec::new()))
             } else {
                 Ok((Key::star(), Vec::new()))
@@ -170,12 +173,12 @@ pub fn get_key_args(m: &mut MetaM<'_>, e: Expr, is_match: bool, root: bool) -> R
             binder_type, body, ..
         } => {
             let (d, b) = (binder_type.clone(), body.clone());
-            let b = if lc::expr::has_loose_b_vars(&b) {
+            let b = if slean_data::vocab::expr::has_loose_bvars(&b) {
                 elim_loose_bvars_by_beta(m, &b)?
             } else {
                 b
             };
-            if lc::expr::has_loose_b_vars(&b) {
+            if slean_data::vocab::expr::has_loose_bvars(&b) {
                 Ok((Key::other(), Vec::new()))
             } else {
                 Ok((Key::arrow(), vec![d, b]))
@@ -225,7 +228,7 @@ pub fn push_args(
             r#struct,
         } => {
             let (s, i, a) = (type_name.clone(), idx.clone(), r#struct.clone());
-            let a = if lc::class::is_class(m.env(), &s) {
+            let a = if slean_env::class::is_class(m.env(), &s) {
                 crate::discr_tree::basic::mk_noindex_annotation(a)
             } else {
                 a
@@ -246,12 +249,12 @@ pub fn push_args(
             binder_type, body, ..
         } => {
             let (d, b) = (binder_type.clone(), body.clone());
-            let b = if lc::expr::has_loose_b_vars(&b) {
+            let b = if slean_data::vocab::expr::has_loose_bvars(&b) {
                 elim_loose_bvars_by_beta(m, &b)?
             } else {
                 b
             };
-            if lc::expr::has_loose_b_vars(&b) {
+            if slean_data::vocab::expr::has_loose_bvars(&b) {
                 Ok((Key::other(), todo))
             } else {
                 todo.push(d);
@@ -325,7 +328,10 @@ impl KeyOps for KeyOpsImpl {
         key_hash(Key::cast_ref(k))
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        lc::meta::lazy_discr_tree::beq(Key::cast_ref(a), Key::cast_ref(b))
+        crate::derived::lean_meta_lazy_discr_tree_inst_beq_key_beq(
+            Key::cast_ref(a),
+            Key::cast_ref(b),
+        )
     }
 }
 
@@ -527,9 +533,9 @@ fn is_accessible_private_name(env: &Environment, decl_name: &Name) -> bool {
     if !lc::private_name::is_private_name(decl_name) {
         return false;
     }
-    match lc::environment::get_module_idx_for_q(env, decl_name).get() {
+    match slean_env::environment::get_module_idx_for_q(env, decl_name).get() {
         Some(idx) => {
-            let header = lc::environment::header(env);
+            let header = slean_env::environment::header(env);
             let i = idx.to_u64().unwrap_or(u64::MAX) as usize;
             header.is_module()
                 && header
@@ -545,7 +551,7 @@ fn is_accessible_private_name(env: &Environment, decl_name: &Name) -> bool {
 pub fn blacklist_insertion(env: &Environment, decl_name: &Name) -> bool {
     !crate::completion_name::allow_completion(env, decl_name)
         || *decl_name == *N_SORRY_AX.get()
-        || (lc::data::name::is_internal_detail(decl_name.clone())
+        || (slean_data::data::name::is_internal_detail(decl_name.clone())
             && !is_accessible_private_name(env, decl_name))
         || matches!(decl_name.view(), NameView::Str { str: s, .. } if s.as_str() == "inj")
         || matches!(decl_name.view(), NameView::Str { str: s, .. } if s.as_str() == "noConfusionType")
@@ -645,7 +651,7 @@ fn eval_lazy_entry(
     })?;
     let new_entry =
         lean_types::Prod::new(LArray::from_vec(todo), lean_types::Prod::new(lctx, v)).into_obj();
-    if lc::meta::lazy_discr_tree::beq(&k, &Key::star()) {
+    if crate::derived::lean_meta_lazy_discr_tree_inst_beq_key_beq(&k, &Key::star()) {
         if star_idx == 0 {
             let star_idx = st.new_trie(new_entry);
             Ok((values, star_idx, children))
@@ -732,7 +738,10 @@ fn drop_key_aux(m: &mut MetaM<'_>, st: &mut Tries, mut next: usize, rest: &[Key]
                 return Ok(());
             }
             Some((k, r)) => {
-                next = if lc::meta::lazy_discr_tree::beq(k, &Key::star()) {
+                next = if crate::derived::lean_meta_lazy_discr_tree_inst_beq_key_beq(
+                    k,
+                    &Key::star(),
+                ) {
                     star
                 } else {
                     roots_get(&children, k).unwrap_or(0)
@@ -899,7 +908,10 @@ fn extract_key_aux(
         match rest.split_first() {
             None => return collect_subtree_aux(m, st, next),
             Some((k, r)) => {
-                next = if lc::meta::lazy_discr_tree::beq(k, &Key::star()) {
+                next = if crate::derived::lean_meta_lazy_discr_tree_inst_beq_key_beq(
+                    k,
+                    &Key::star(),
+                ) {
                     star
                 } else {
                     roots_get(&children, k).unwrap_or(0)
@@ -1100,7 +1112,7 @@ fn const_import_entries(
     act: &Obj,
     c: AsyncConstantInfo,
 ) -> Option<Result<LArray<InitEntry<Obj>>, ImportFailure>> {
-    if lc::environment::is_unsafe(c.clone()) {
+    if slean_env::environment::aci_is_unsafe(c.clone()) {
         return None;
     }
     let name = c.name().clone();
@@ -1128,7 +1140,7 @@ fn const_import_entries(
             lc::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
                 .get()
                 .clone()
-                .with_keyed_config(lc::meta::basic::to_config_with_key(cfg))
+                .with_keyed_config(crate::basic_state::exports::config_to_config_with_key(cfg))
         });
     let mctx = MCTX.get().clone();
     let cstate = core_state(env.clone(), core_cache, ngen);
@@ -1178,7 +1190,7 @@ fn load_imported_module(
 ) -> PreDiscrTree<Obj> {
     let mut tree = tree;
     for c in mdata.constants().iter().skip(i) {
-        let c = lc::environment::async_constant_info_of_constant_info(c.clone());
+        let c = slean_env::environment::aci_of_constant_info(c.clone());
         tree = add_const_import_data(cctx, env, mname, d, cache_ref, tree, act, c);
     }
     tree
@@ -1211,7 +1223,7 @@ fn create_imported_environment_seq_go(
     start: usize,
     stop: usize,
 ) -> InitResults<Obj> {
-    let header = lc::environment::header(env);
+    let header = slean_env::environment::header(env);
     let mut tree = tree;
     for i in start..stop {
         // `env.header.moduleNames[start]!` and `moduleData[start]!`: in range for the imports.
@@ -1243,7 +1255,7 @@ fn create_imported_environment_seq_slices(
 ) -> InitResults<Obj> {
     let cache_ref = LeanRef::alloc(cache_empty(ngen));
     let d = import_data_new();
-    let header = lc::environment::header(env);
+    let header = slean_env::environment::header(env);
     let mut tree = pre_empty();
     let mut computed = Vec::new();
     for i in start..stop {
@@ -1300,7 +1312,7 @@ fn module_entries(
 ) -> (LArray<InitEntry<Obj>>, LArray<ImportFailure>) {
     let (mut entries, mut failures) = (Vec::new(), Vec::new());
     for c in mdata.constants().iter() {
-        let c = lc::environment::async_constant_info_of_constant_info(c.clone());
+        let c = slean_env::environment::aci_of_constant_info(c.clone());
         match const_import_entries(cctx, env, mname, cache_ref, act, c) {
             None => {}
             Some(Ok(es)) => entries.extend(es.iter().cloned()),
@@ -1413,7 +1425,7 @@ fn create_imported_init_results(
     constants_per_task: &Nat,
     slices: Option<&Obj>,
 ) -> R<InitResults<Obj>> {
-    let header = lc::environment::header(env);
+    let header = slean_env::environment::header(env);
     let module_data = header.module_data();
     let n = module_data.len();
     let cpt = nat_usize(constants_per_task);
@@ -1500,7 +1512,7 @@ pub fn create_tree_ctx(ctx: &CoreContext) -> CoreContext {
         cold,
         Nat::small(0),
         ctx.r#ref().clone(),
-        lean_calls::lean::core_m::of_options(&options),
+        slean_env::core_m::option_flags_of_options(&options),
         false,
         false,
     )
@@ -1718,10 +1730,10 @@ pub fn create_local_pre_discr_tree(
     d: &ImportData,
     act: &Obj,
 ) -> PreDiscrTree<Obj> {
-    let mod_name = lc::environment::header(env).main_module().clone();
+    let mod_name = slean_env::environment::header(env).main_module().clone();
     let cache_ref = LeanRef::alloc(cache_empty(ngen));
     let mut tree = pre_empty();
-    for c in lc::environment::get_local_constant_infos(env, true).iter() {
+    for c in slean_env::environment::get_local_constant_infos(env, true).iter() {
         tree = add_const_import_data(cctx, env, &mod_name, d, &cache_ref, tree, act, c.clone());
     }
     tree
@@ -1932,10 +1944,10 @@ pub mod exports {
         let mut pre = |_: &mut slean_core::rt::core_m::CoreM<'_>,
                        e: &Expr|
          -> slean_core::rt::core_m::CoreResult<Step> {
-            if !lc::expr::has_loose_b_vars(e) {
+            if !slean_data::vocab::expr::has_loose_bvars(e) {
                 Ok(Step::Done(e.clone()))
-            } else if lc::expr::is_head_beta_target(e, false) {
-                Ok(Step::Visit(lc::expr::head_beta(e.clone())))
+            } else if slean_data::vocab::expr2::is_head_beta_target(e, false) {
+                Ok(Step::Visit(slean_data::vocab::expr2::head_beta(e.clone())))
             } else {
                 Ok(Step::Continue(None))
             }

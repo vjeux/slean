@@ -93,7 +93,7 @@ pub fn process_edit(m: &mut CoreM<'_>, s: &Suggestion, range: &Range) -> CoreRes
         Nat::small(indent),
         Nat::small(column),
     )?;
-    let lsp_range = lc::data::lsp::utf16::utf8_range_to_lsp_range(map, range.clone());
+    let lsp_range = slean_data::data::lsp_utf16::utf8_range_to_lsp_range(map, range.clone());
     Ok(TextEdit::mk(
         lsp_range,
         new_text,
@@ -105,8 +105,12 @@ pub fn process_edit(m: &mut CoreM<'_>, s: &Suggestion, range: &Range) -> CoreRes
 /// `instToMessageDataSuggestionText`.
 pub fn suggestion_text_to_message_data(s: &SuggestionText) -> MessageData {
     match s.view() {
-        SuggestionTextView::Tsyntax { a1, .. } => lc::message::of_syntax(a1.raw().clone()),
-        SuggestionTextView::String { a0 } => lc::message::string_to_message_data(a0.clone()),
+        SuggestionTextView::Tsyntax { a1, .. } => {
+            slean_data::vocab::message_format::of_syntax(a1.raw().clone())
+        }
+        SuggestionTextView::String { a0 } => {
+            slean_data::vocab::message_format::string_to_message_data_port(a0.clone())
+        }
     }
 }
 

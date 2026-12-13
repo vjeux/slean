@@ -102,7 +102,9 @@ pub fn expand_coe_ported(m: &mut MetaM<'_>, e: Expr) -> R<(Expr, List<Name>)> {
                                 }
                             }
                         }
-                        return Ok(crate::transform::Step::Visit(lc::expr::head_beta(e2)));
+                        return Ok(crate::transform::Step::Visit(
+                            slean_data::vocab::expr2::head_beta(e2),
+                        ));
                     }
                 }
             }
@@ -182,7 +184,8 @@ pub fn coerce_to_function_q(m: &mut MetaM<'_>, expr: &Expr) -> R<Option<Expr>> {
     let alpha = m.infer_type(expr.clone())?;
     let u = crate::infer_type::get_level(m, &alpha)?;
     let v = m.mk_fresh_level_mvar()?;
-    let arrow = lc::core_m::mk_arrow(m.core_mut(), alpha.clone(), Expr::sort(v.clone()))?;
+    let arrow =
+        slean_env::core_m_ops::mk_arrow(m.core_mut(), alpha.clone(), Expr::sort(v.clone()))?;
     let gamma = crate::imports::mk_fresh_expr_mvar(
         m,
         Some(arrow),
@@ -216,7 +219,7 @@ pub fn coerce_to_function_q(m: &mut MetaM<'_>, expr: &Expr) -> R<Option<Expr>> {
             "\nto a function: After applying `CoeFun.coe`, result is still not a function",
             indent_expr(&expanded)
         );
-        let hint = lc::message::hint_prime(m!(
+        let hint = slean_data::vocab::message::message_hint_prime(m!(
             "This is often due to incorrect `CoeFun` instances; the synthesized instance was",
             indent_expr(&inst)
         ));
@@ -263,7 +266,7 @@ pub fn coerce_to_sort_q(m: &mut MetaM<'_>, expr: &Expr) -> R<Option<Expr>> {
             "\nto a type: After applying `CoeSort.coe`, result is still not a type",
             indent_expr(&expanded)
         );
-        let hint = lc::message::hint_prime(m!(
+        let hint = slean_data::vocab::message::message_hint_prime(m!(
             "This is often due to incorrect `CoeSort` instances; the synthesized instance was",
             indent_expr(&inst)
         ));
@@ -290,7 +293,9 @@ pub fn is_monad_app(m: &mut MetaM<'_>, ty: &Expr) -> R<bool> {
     let Some((mo, _)) = is_type_app_q(m, ty)? else {
         return Ok(false);
     };
-    Ok(lc::meta::app_builder::is_monad_q(m, mo)?.get().is_some())
+    Ok(crate::app_builder::exports::is_monad_q(m, mo)?
+        .get()
+        .is_some())
 }
 
 /// `try x catch _ => h` in `MetaM` (`Core.tryCatch`: runtime exceptions and interrupts pass).
@@ -318,7 +323,7 @@ pub fn coerce_monad_lift_q(m: &mut MetaM<'_>, e: &Expr, expected_type: &Expr) ->
     };
     let saved = m.save_state()?;
     if m.is_def_eq(mo.clone(), n.clone())? {
-        let Some(monad_inst) = lc::meta::app_builder::is_monad_q(m, n.clone())?
+        let Some(monad_inst) = crate::app_builder::exports::is_monad_q(m, n.clone())?
             .get()
             .cloned()
         else {
@@ -336,7 +341,8 @@ pub fn coerce_monad_lift_q(m: &mut MetaM<'_>, e: &Expr, expected_type: &Expr) ->
                     lean_types::Option::some(monad_inst.clone()),
                     lean_types::Option::some(e.clone()),
                 ]);
-                let app = lc::meta::app_builder::mk_app_opt_m(m, N_COE_M.get().clone(), args)?;
+                let app =
+                    crate::app_builder::exports::mk_app_opt_m(m, N_COE_M.get().clone(), args)?;
                 let (result, _) = expand_coe(m, app)?;
                 Ok(Some(result))
             },
@@ -379,13 +385,13 @@ pub fn coerce_monad_lift_q(m: &mut MetaM<'_>, e: &Expr, expected_type: &Expr) ->
             let Some((un1, un2)) = sorts(m, &n)? else {
                 return Ok(None);
             };
-            let u = lc::meta::dec_level::dec_level(m, um1)?;
-            let du = lc::meta::dec_level::dec_level(m, un1)?;
-            if !lc::meta::basic::is_level_def_eq(m, u.clone(), du)? {
+            let u = crate::dec_level::exports::dec_level(m, um1)?;
+            let du = crate::dec_level::exports::dec_level(m, un1)?;
+            if !crate::meta_basic::exports::is_level_def_eq(m, u.clone(), du)? {
                 return Ok(None);
             }
-            let v = lc::meta::dec_level::dec_level(m, um2)?;
-            let w = lc::meta::dec_level::dec_level(m, un2)?;
+            let v = crate::dec_level::exports::dec_level(m, um2)?;
+            let w = crate::dec_level::exports::dec_level(m, un2)?;
             let monad_lift_type = app_n(
                 mk_const(N_MONAD_LIFT_T.get(), &[u, v, w]),
                 &[mo.clone(), n.clone()],
@@ -395,9 +401,9 @@ pub fn coerce_monad_lift_q(m: &mut MetaM<'_>, e: &Expr, expected_type: &Expr) ->
             else {
                 return Ok(None);
             };
-            let u1 = lc::meta::dec_level::get_dec_level(m, alpha.clone())?;
-            let u2 = lc::meta::dec_level::get_dec_level(m, e_type.clone())?;
-            let u3 = lc::meta::dec_level::get_dec_level(m, expected_type.clone())?;
+            let u1 = crate::dec_level::exports::get_dec_level(m, alpha.clone())?;
+            let u2 = crate::dec_level::exports::get_dec_level(m, e_type.clone())?;
+            let u3 = crate::dec_level::exports::get_dec_level(m, expected_type.clone())?;
             let e_new = app_n(
                 mk_const(N_LIFT_M.get(), &[u1.clone(), u2.clone(), u3.clone()]),
                 &[
@@ -412,7 +418,7 @@ pub fn coerce_monad_lift_q(m: &mut MetaM<'_>, e: &Expr, expected_type: &Expr) ->
             if m.is_def_eq(expected_type.clone(), e_new_type)? {
                 return Ok(Some(e_new));
             }
-            let Some(monad_inst) = lc::meta::app_builder::is_monad_q(m, n.clone())?
+            let Some(monad_inst) = crate::app_builder::exports::is_monad_q(m, n.clone())?
                 .get()
                 .cloned()
             else {

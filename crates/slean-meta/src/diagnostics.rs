@@ -69,7 +69,7 @@ fn collect_above_threshold(
         lean_obj::Obj::boxed(p(caps, Name::cast_ref(&args[0])) as usize)
     });
     let lt = Closure::from_fn(2, |args| {
-        let r = lc::data::name::lt(
+        let r = slean_data::data::name::lt(
             &Name::from_obj(args[0].clone()),
             &Name::from_obj(args[1].clone()),
         );
@@ -129,7 +129,7 @@ pub(crate) fn mk_const_with_level_params(m: &mut MetaM<'_>, decl_name: &Name) ->
     let Some(info) = crate::imports::environment_find_q(&m.env(), decl_name) else {
         return crate::imports::throw_unknown_constant::<Expr>(m, decl_name.clone());
     };
-    let ps: Vec<Name> = lc::declaration::level_params(&info)
+    let ps: Vec<Name> = slean_data::vocab::declaration::level_params(&info)
         .iter()
         .cloned()
         .collect();
@@ -185,7 +185,7 @@ pub fn mk_diag_summary_for_unfolded(
             let env = Environment::cast_ref(&caps[0]);
             // `ReducibilityStatus.semireducible` is 1.
             lc::reducibility_attrs::get_reducibility_status_core(env.clone(), n.clone()) == 1
-                && lc::meta::instances::is_instance_core(env.clone(), n) == instances
+                && crate::instances::exports::is_instance_core(env.clone(), n) == instances
         },
     )
 }
@@ -260,9 +260,11 @@ pub fn report_diag(m: &mut MetaM<'_>) -> R<()> {
             vec![],
             |_, _| true,
         )?;
-        let synth_pending =
-            lc::meta::diagnostics::mk_diag_synth_pending_failure(m, diag.synth_pending_failures())?;
-        let kdiag = lc::environment::kernel_get_diagnostics(m.env());
+        let synth_pending = crate::diagnostics::exports::mk_diag_synth_pending_failure(
+            m,
+            diag.synth_pending_failures(),
+        )?;
+        let kdiag = slean_env::environment::kernel_get_diagnostics(m.env());
         let unfold_kernel = {
             use lean_types::lean::environment::DiagnosticsApi as _;
             mk_diag_summary(
@@ -350,7 +352,7 @@ pub fn report_diag(m: &mut MetaM<'_>) -> R<()> {
         // `modifyEnv` at `MetaM` (Meta/Diagnostics.lean:118): `CoreM`'s, then the Meta caches
         // reset, as Lean's `MonadEnv MetaM` does (spec 021 FR19).
         crate::imports::meta_modify_env(m, |env| {
-            lc::environment::kernel_set_diagnostics(env, kempty)
+            slean_env::environment::kernel_set_diagnostics(env, kempty)
         });
         Ok(())
     })

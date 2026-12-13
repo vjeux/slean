@@ -151,7 +151,10 @@ impl L {
         let id = e.fvar_id().clone();
         match crate::meta_basic::fvar_id_find_decl_q(m, &id) {
             Some(d) => Ok(res(e.clone(), Some(d.type_().clone()))),
-            None => thrown(lc::meta::basic::throw_unknown(m.inner_mut(), id)),
+            None => thrown(crate::basic_misc::exports::fvar_id_throw_unknown(
+                m.inner_mut(),
+                id,
+            )),
         }
     }
 
@@ -165,8 +168,8 @@ impl L {
             for id in collect_fvar_ids(&e) {
                 if visited.insert(id.clone()) {
                     let decl = crate::meta_basic::fvar_id_get_decl(m, &id)?;
-                    if lc::local_context::is_let(&decl, false) {
-                        lc::meta::basic::add_zeta_delta_f_var_id(m, id.clone())?;
+                    if slean_data::vocab::local_context::is_let(&decl, false) {
+                        crate::basic_misc::exports::add_zeta_delta_fvar_id(m, id.clone())?;
                     }
                     use crate::basic::LocalDeclExt as _;
                     worklist.push(decl.type_().clone());
@@ -194,15 +197,15 @@ impl L {
         let fvars: Vec<Expr> = d.fvars().iter().cloned().collect();
         if fvars.len() > args.len() {
             for id in &ctx.let_fvars {
-                lc::meta::basic::add_zeta_delta_f_var_id(m, id.clone())?;
+                crate::basic_misc::exports::add_zeta_delta_fvar_id(m, id.clone())?;
             }
             return Ok(());
         }
         let pending = m.get_mvar_decl(d.mvar_id_pending())?;
         let plctx = pending.lctx().clone();
         for (fvar, arg) in fvars.iter().zip(args.iter()) {
-            let fdecl = lc::local_context::get_f_var_bang(plctx.clone(), fvar);
-            if lc::local_context::is_let(&fdecl, false) {
+            let fdecl = slean_data::vocab::local_context::get_fvar_bang(plctx.clone(), fvar);
+            if slean_data::vocab::local_context::is_let(&fdecl, false) {
                 self.visit_dep_expr(m, arg)?;
             }
         }
@@ -215,7 +218,7 @@ impl L {
         let Some(decl) =
             m.with_mctx_ref(|mctx| crate::meta_basic::mctx_find_decl(mctx, &id).cloned())
         else {
-            return thrown(lc::meta::infer_type::throw_unknown_m_var(m, id));
+            return thrown(crate::infer_type::exports::throw_unknown_mvar_obj(m, id));
         };
         if ctx.check() {
             self.check_mvar(m, ctx, &id, &[])?;
@@ -240,11 +243,13 @@ impl L {
             )?;
             Ok(res(e.clone(), Some(ty)))
         } else {
-            thrown(lc::meta::infer_type::throw_incorrect_number_of_levels(
-                m,
-                decl_name.clone(),
-                us.clone(),
-            ))
+            thrown(
+                crate::infer_type::exports::throw_incorrect_number_of_levels_obj(
+                    m,
+                    decl_name.clone(),
+                    us.clone(),
+                ),
+            )
         }
     }
 
@@ -259,7 +264,9 @@ impl L {
         }
         let w = m.whnf(ty)?;
         let ExprView::Sort { u } = w.view() else {
-            return thrown(lc::meta::infer_type::throw_type_expected(m, r.expr));
+            return thrown(crate::infer_type::exports::throw_type_expected_obj(
+                m, r.expr,
+            ));
         };
         let r = res(r.expr, Some(Expr::sort(u.clone())));
         self.results.insert(ExprStructEq(r.expr.clone()), r.clone());
@@ -287,12 +294,14 @@ impl L {
             } => {
                 let a_ty = self.r_type(m, &a)?;
                 if !m.is_def_eq(binder_type.clone(), a_ty)? {
-                    return thrown(lc::meta::check::throw_app_type_mismatch(m, f.expr, a.expr));
+                    return thrown(crate::check::exports::throw_app_type_mismatch(
+                        m, f.expr, a.expr,
+                    ));
                 }
                 let ty = lc::expr::instantiate1(body, &a.expr);
                 Ok(res(e.update_app(f.expr, a.expr), Some(ty)))
             }
-            _ => thrown(lc::meta::infer_type::throw_function_expected(
+            _ => thrown(crate::infer_type::exports::throw_function_expected_obj(
                 m,
                 Expr::app(f.expr, a.expr),
             )),
@@ -394,7 +403,13 @@ impl L {
         body: Res,
     ) -> MetaResult<Res> {
         let xs = LArray::from_vec(fvars.to_vec());
-        let e2 = lc::local_context::mk_forall(m.lctx().clone(), &xs, &body.expr, true, false);
+        let e2 = slean_data::vocab::local_context::binding_entries::mk_forall(
+            m.lctx().clone(),
+            &xs,
+            &body.expr,
+            true,
+            false,
+        );
         if !ctx.check() {
             return Ok(res(e2, None));
         }
@@ -402,7 +417,7 @@ impl L {
         let mut u = sort_level(b.ty.as_ref().expect("ensureType: a type"));
         for dom in doms.iter().rev() {
             let t = self.r_type(m, dom)?;
-            u = lc::level::mk_level_i_max_prime(sort_level(&t), u);
+            u = slean_data::vocab::level::mk_level_imax_prime(sort_level(&t), u);
         }
         Ok(res(e2, Some(Expr::sort(u))))
     }
@@ -465,7 +480,7 @@ impl L {
                         m.with_lctx(lctx.clone(), |m| -> MetaResult<()> {
                             let v_type = self.r_type(m, &vv)?;
                             if !m.is_def_eq(tt.clone(), v_type.clone())? {
-                                let msg = lc::meta::check::mk_has_type_but_is_expected_msg(
+                                let msg = crate::check::exports::mk_has_type_but_is_expected_msg(
                                     m,
                                     v_type,
                                     tt.clone(),
@@ -485,14 +500,14 @@ impl L {
                         })?;
                     }
                     let id = m.mk_fresh_fvar_id();
-                    lctx = lc::local_context::mk_let_decl(
+                    lctx = slean_data::vocab::local_context::mk_let_decl(
                         lctx,
                         id.clone(),
                         decl_name.clone(),
                         t.expr,
                         v.expr,
                         nondep,
-                        0,
+                        lean_types::lean::local_context::LocalDeclKind::from_repr(0),
                     );
                     if !nondep {
                         let_fvars.push(id.clone());
@@ -540,7 +555,10 @@ impl L {
         for i in (0..fvars.len()).rev() {
             let id = fvars[i].fvar_id().clone();
             let Some(decl) = crate::meta_basic::fvar_id_find_decl_q(m, &id) else {
-                return thrown(lc::meta::basic::throw_unknown(m.inner_mut(), id));
+                return thrown(crate::basic_misc::exports::fvar_id_throw_unknown(
+                    m.inner_mut(),
+                    id,
+                ));
             };
             match decl.view() {
                 LocalDeclView::Cdecl {
@@ -565,7 +583,7 @@ impl L {
                     let nondep = if nondep {
                         true
                     } else {
-                        let zeta = lc::meta::basic::get_zeta_delta_f_var_ids(m)?;
+                        let zeta = crate::basic_misc::exports::get_zeta_delta_fvar_ids(m)?;
                         if !crate::imports::fvar_id_set_contains(&zeta, &id) {
                             self.count += 1;
                             true
@@ -704,7 +722,8 @@ impl L {
             ctor_type = body;
             last_field_ty = Some(dom);
         }
-        let last_field_ty = lc::expr::cleanup_annotations(last_field_ty.expect("a field"));
+        let last_field_ty =
+            slean_data::vocab::expr2::cleanup_annotations(last_field_ty.expect("a field"));
         Ok(res(e.update_proj(s.expr), Some(last_field_ty)))
     }
 
@@ -744,7 +763,10 @@ impl L {
             ExprView::Lam { .. } | ExprView::LetE { .. } => {
                 self.check_cache(m, e, |l, m| l.visit_lambda_let(m, ctx, e))
             }
-            ExprView::Lit { a0 } => Ok(res(e.clone(), Some(lc::expr::r_type(a0)))),
+            ExprView::Lit { a0 } => Ok(res(
+                e.clone(),
+                Some(slean_data::vocab::expr::literal_type(a0)),
+            )),
             ExprView::Mdata { expr, .. } => {
                 let r = self.visit(m, ctx, expr)?;
                 Ok(res(e.update_mdata(r.expr), r.ty))

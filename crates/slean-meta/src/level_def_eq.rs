@@ -40,7 +40,7 @@ fn is_max(u: &Level) -> bool {
 }
 
 fn occurs(u: &Level, v: &Level) -> bool {
-    lc::level::occurs(u, v)
+    slean_data::vocab::level::occurs(u, v)
 }
 
 /// `strictOccursMax lvl v`.
@@ -72,12 +72,12 @@ fn mk_max_args_diff(id: &LevelMVarId, v: &Level, acc: Level) -> Level {
         }
         LevelView::Mvar { a0 } => {
             if a0 != id {
-                lc::level::mk_level_max_prime(acc, v.clone())
+                slean_data::vocab::level::mk_level_max_prime(acc, v.clone())
             } else {
                 acc
             }
         }
-        _ => lc::level::mk_level_max_prime(acc, v.clone()),
+        _ => slean_data::vocab::level::mk_level_max_prime(acc, v.clone()),
     }
 }
 
@@ -360,13 +360,13 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
 }
 
 fn level_def_eq_body(m: &mut MetaM<'_>, lhs: &Level, rhs: &Level) -> MetaResult<bool> {
-    if lc::level::get_level_offset(lhs) == lc::level::get_level_offset(rhs) {
-        return Ok(lc::level::get_offset(lhs) == lc::level::get_offset(rhs));
+    if slean_data::vocab::level::get_level_offset(lhs) == lc::level::get_level_offset(rhs) {
+        return Ok(slean_data::vocab::level::get_offset(lhs) == lc::level::get_offset(rhs));
     }
     let l2 = lean::instantiate_level_mvars(m, lhs.clone());
-    let l2 = lc::level::normalize(&l2);
+    let l2 = slean_data::vocab::level::normalize(&l2);
     let r2 = lean::instantiate_level_mvars(m, rhs.clone());
-    let r2 = lc::level::normalize(&r2);
+    let r2 = slean_data::vocab::level::normalize(&r2);
     if lhs != &l2 || rhs != &r2 {
         return is_level_def_eq_aux_impl(m, l2, r2);
     }

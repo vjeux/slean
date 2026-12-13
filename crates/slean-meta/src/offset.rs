@@ -183,7 +183,7 @@ fn eval_pow(m: &mut MetaM<'_>, b: &Expr, n: &Expr) -> MetaResult<Option<Nat>> {
     let Some(n) = eval_nat(m, n)? else {
         return Ok(None);
     };
-    if !lc::util::safe_exponentiation::check_exponent(m.inner_mut(), n.clone(), true)? {
+    if !slean_env::safe_exponentiation::check_exponent(m.inner_mut(), n.clone(), true)? {
         return Ok(None);
     }
     let Some(b) = eval_nat(m, b)? else {
@@ -412,9 +412,12 @@ pub fn mk_offset(m: &mut MetaM<'_>, e: Expr, offset: Nat) -> MetaResult<Expr> {
         return Ok(e);
     }
     if is_nat_zero(m, &e)? {
-        return Ok(lc::expr::mk_nat_lit(offset));
+        return Ok(slean_data::vocab::expr::mk_nat_lit(offset));
     }
-    Ok(lc::expr::mk_nat_add(e, lc::expr::mk_nat_lit(offset)))
+    Ok(slean_data::vocab::expr3::mk_nat_add(
+        e,
+        slean_data::vocab::expr::mk_nat_lit(offset),
+    ))
 }
 
 /// `LBool`'s constructors.
@@ -468,7 +471,7 @@ pub fn is_def_eq_offset(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> MetaResult<u8>
             None => match eval_nat(m, t)? {
                 Some(v2) => {
                     if v2 >= k1 {
-                        is_def_eq(m, s2, lc::expr::mk_nat_lit(v2.sub(&k1)))
+                        is_def_eq(m, s2, slean_data::vocab::expr::mk_nat_lit(v2.sub(&k1)))
                     } else {
                         if_nat_expr(m, &mut |_| Ok(LFALSE))
                     }
@@ -480,7 +483,7 @@ pub fn is_def_eq_offset(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> MetaResult<u8>
             Some(v1) => match is_offset_q(m, t)? {
                 Some((t2, k2)) => {
                     if v1 >= k2 {
-                        is_def_eq(m, lc::expr::mk_nat_lit(v1.sub(&k2)), t2)
+                        is_def_eq(m, slean_data::vocab::expr::mk_nat_lit(v1.sub(&k2)), t2)
                     } else {
                         if_nat_expr(m, &mut |_| Ok(LFALSE))
                     }

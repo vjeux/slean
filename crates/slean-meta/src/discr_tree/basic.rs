@@ -7,7 +7,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::lean as lc;
 use lean_types::lean::meta::discr_tree::types::{Key, KeyView};
 use slean_core::rt::views::*;
 
@@ -17,12 +16,14 @@ slean_core::static_name! {
 
 /// `mkNoindexAnnotation e`.
 pub fn mk_noindex_annotation(e: Expr) -> Expr {
-    lc::expr::mk_annotation(N_NOINDEX.get().clone(), e)
+    slean_data::vocab::expr3::mk_annotation(N_NOINDEX.get().clone(), e)
 }
 
 /// `hasNoindexAnnotation e`.
 pub fn has_noindex_annotation(e: &Expr) -> bool {
-    lc::expr::annotation_q(N_NOINDEX.get(), e).get().is_some()
+    slean_data::vocab::expr3::annotation_q(N_NOINDEX.get(), e)
+        .get()
+        .is_some()
 }
 
 /// The constructor index of a key (`Key.ctorIdx`).
@@ -67,7 +68,7 @@ pub fn key_lt(a: &Key, b: &Key) -> bool {
 
 /// `v₁ < v₂` on literals (`Literal.lt`).
 fn lit_lt(a: &Literal, b: &Literal) -> bool {
-    lc::expr::literal_lt(a, b)
+    slean_data::vocab::expr_odb::entries::literal_lt(a, b)
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -350,7 +351,7 @@ fn keys_as_pattern_go(
                 // `getConstInfo`'s unknown-constant error.
                 return slean_core::rt::monad_env::throw_unknown_constant(m, a0.clone());
             };
-            let ps = lc::declaration::level_params(&info);
+            let ps = slean_data::vocab::declaration::level_params(&info);
             let us =
                 lean_types::List::from_vec(ps.iter().map(|p| Level::param(p.clone())).collect());
             let f = of_expr(&Expr::r#const(a0.clone(), us));
@@ -410,7 +411,7 @@ fn keys_as_pattern_mk_app(
     }
     let r = MessageData::compose(f, MessageData::nest(lean_obj::Nat::small(2), r));
     if paren_if_non_atomic {
-        lc::message::paren(r)
+        slean_data::vocab::message::message_paren(r)
     } else {
         MessageData::group(r)
     }

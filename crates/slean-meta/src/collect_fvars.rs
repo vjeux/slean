@@ -78,8 +78,11 @@ pub fn remove_unused(
             used = expr_collect_fvars(m, var_type, used);
             new_vars.push(var.clone());
         } else {
-            lctx = lc::local_context::erase(lctx, fvar_id);
-            local_insts = lc::metavar_context::erase(local_insts, fvar_id.clone());
+            lctx = slean_data::vocab::local_context::erase(lctx, fvar_id);
+            local_insts = slean_data::vocab::metavar_context::local_instances_erase(
+                local_insts,
+                fvar_id.clone(),
+            );
         }
     }
     new_vars.reverse();

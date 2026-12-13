@@ -89,17 +89,17 @@ impl Cl {
         match u.view() {
             LevelView::Succ { a0 } => {
                 let v = self.visit_level(a0);
-                lc::level::update_succ_bang_impl(u, v)
+                slean_data::vocab::level::update_succ_bang_impl(u, v)
             }
             LevelView::Max { a0, a1 } => {
                 let v = self.visit_level(a0);
                 let w = self.visit_level(a1);
-                lc::level::update_max_bang_impl(u, v, w)
+                slean_data::vocab::level::update_max_bang_impl(u, v, w)
             }
             LevelView::Imax { a0, a1 } => {
                 let v = self.visit_level(a0);
                 let w = self.visit_level(a1);
-                lc::level::update_i_max_bang_impl(u, v, w)
+                slean_data::vocab::level::update_imax_bang_impl(u, v, w)
             }
             LevelView::Mvar { .. } | LevelView::Param { .. } => self.mk_new_level_param(u),
             _ => u.clone(),
@@ -274,7 +274,10 @@ impl Cl {
         }
         let lctx = m.lctx().clone();
         let index = |id: &FVarId| -> Nat {
-            lc::local_context::index(&lc::local_context::get_bang(lctx.clone(), id.clone()))
+            slean_data::vocab::local_context::index(&slean_data::vocab::local_context::get_bang(
+                lctx.clone(),
+                id.clone(),
+            ))
         };
         let mut elem = self.s.to_process.pop().expect("nonempty");
         for i in 0..self.s.to_process.len() {
@@ -324,7 +327,7 @@ impl Cl {
                     ..
                 } => {
                     let (user_name, ty, val) = (user_name.clone(), r#type.clone(), value.clone());
-                    let zeta = lc::meta::basic::get_zeta_delta_f_var_ids(m)?;
+                    let zeta = crate::basic_misc::exports::get_zeta_delta_fvar_ids(m)?;
                     if nondep || !crate::imports::fvar_id_set_contains(&zeta, &fvar_id) {
                         self.push_local_decl(m, new_fvar_id, user_name, &ty, BinderInfo::Default)?;
                         self.s.expr_fvar_args.push(Expr::fvar(fvar_id));
@@ -366,7 +369,7 @@ fn local_decl_replace_fvar_id(d: &LocalDecl, fvar_id: &FVarId, e: &Expr) -> Loca
             index.clone(),
             id.clone(),
             user_name.clone(),
-            lc::expr::replace_f_var_id(r#type, fvar_id.clone(), e),
+            slean_data::vocab::expr2::replace_fvar_id(r#type, fvar_id.clone(), e),
             bi,
             kind,
         ),
@@ -382,8 +385,8 @@ fn local_decl_replace_fvar_id(d: &LocalDecl, fvar_id: &FVarId, e: &Expr) -> Loca
             index.clone(),
             id.clone(),
             user_name.clone(),
-            lc::expr::replace_f_var_id(r#type, fvar_id.clone(), e),
-            lc::expr::replace_f_var_id(value, fvar_id.clone(), e),
+            slean_data::vocab::expr2::replace_fvar_id(r#type, fvar_id.clone(), e),
+            slean_data::vocab::expr2::replace_fvar_id(value, fvar_id.clone(), e),
             nondep,
             kind,
         ),
@@ -396,7 +399,7 @@ pub fn mk_binding(is_lambda: bool, decls: &[LocalDecl], b: &Expr) -> Expr {
     let xs = LArray::from_vec(
         decls
             .iter()
-            .map(|d| lc::local_context::to_expr(d.clone()))
+            .map(|d| slean_data::vocab::local_context::to_expr(d.clone()))
             .collect(),
     );
     let mut b = lc::expr::r_abstract(b, &xs);
@@ -619,7 +622,7 @@ pub fn mk_value_type_closure(
 ) -> MetaResult<ValueTypeClosure> {
     let has_let_decls = crate::expr_def_eq::local_decls(m.lctx())
         .iter()
-        .any(|d| lc::local_context::is_let(d, false));
+        .any(|d| slean_data::vocab::local_context::is_let(d, false));
     let mut cl = Cl {
         ctx: Ctx {
             zeta_delta,
@@ -706,7 +709,7 @@ pub fn mk_aux_definition_for(
     log_compile_errors: bool,
 ) -> MetaResult<Expr> {
     let ty = m.infer_type(value.clone())?;
-    let ty = lc::expr::head_beta(ty);
+    let ty = slean_data::vocab::expr2::head_beta(ty);
     mk_aux_definition(m, name, &ty, value, zeta_delta, compile, log_compile_errors)
 }
 
@@ -726,11 +729,12 @@ pub fn mk_aux_definition(
     };
     let r = mk_value_type_closure(m, ty, value, zeta_delta)?;
     let env = m.env();
-    let height = lc::environment::get_max_height(env.clone(), r.value.clone()).wrapping_add(1);
+    let height =
+        slean_env::environment::get_max_height(env.clone(), r.value.clone()).wrapping_add(1);
     let hints = ReducibilityHints::regular(height);
     // `mkDefinitionValInferringUnsafe name levelParams type value hints`.
-    let safety = if lc::environment::has_unsafe(env.clone(), &r.r#type)
-        || lc::environment::has_unsafe(env, &r.value)
+    let safety = if slean_env::environment::has_unsafe(env.clone(), &r.r#type)
+        || slean_env::environment::has_unsafe(env, &r.value)
     {
         DefinitionSafety::Unsafe
     } else {
@@ -748,9 +752,9 @@ pub fn mk_aux_definition(
         List::cons(name.clone(), List::nil()),
     );
     let decl = Declaration::defn_decl(defn);
-    lc::add_decl::lean_add_decl(m.core_mut(), decl.clone(), false)?;
+    slean_env::add_decl::add_decl(m.core_mut(), decl.clone(), false)?;
     if compile {
-        lc::core_m::compile_decl(m.core_mut(), decl, log_compile_errors)?;
+        slean_env::core_m_ops::compile_decl(m.core_mut(), decl, log_compile_errors)?;
     }
     let c = Expr::r#const(name.clone(), List::from_vec(r.level_args));
     Ok(r.expr_args.into_iter().fold(c, Expr::app))

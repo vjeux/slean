@@ -9,7 +9,6 @@
 
 use crate::basic::{MetaM, MetaOps as _};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Result as EResult, ResultView};
 use lean_types::lean::expr::{BinderInfo, Expr};
@@ -89,13 +88,13 @@ pub fn mk_forall_fvars(
         return Ok(e);
     }
     let (ctx, st) = (binding_ctx(m), binding_state(m));
-    let r = lc::metavar_context::mk_forall(
+    let r = slean_data::vocab::mk_binding::mctx_mk_forall(
         xs,
         e,
         used_only,
         used_let_only,
         generalize_nondep_let,
-        bi as u8,
+        lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
         &ctx,
         st,
     );
@@ -118,14 +117,14 @@ pub fn mk_lambda_fvars(
         return Ok(e);
     }
     let (ctx, st) = (binding_ctx(m), binding_state(m));
-    let r = lc::metavar_context::mk_lambda(
+    let r = slean_data::vocab::mk_binding::mctx_mk_lambda(
         xs,
         e,
         used_only,
         used_let_only,
         eta_reduce,
         generalize_nondep_let,
-        bi as u8,
+        lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
         &ctx,
         st,
     );
@@ -140,7 +139,7 @@ pub fn abstract_range_m(
     xs: &LArray<Expr>,
 ) -> MetaResult<Expr> {
     let (ctx, st) = (binding_ctx(m), binding_state(m));
-    let r = lc::metavar_context::metavar_context_abstract_range(e, n, xs, &ctx, st);
+    let r = slean_data::vocab::mk_binding::mctx_abstract_range(e, n, xs, &ctx, st);
     finish(m, r)
 }
 
@@ -152,7 +151,7 @@ pub fn collect_forward_deps(
     generalize_nondep_let: bool,
 ) -> MetaResult<LArray<Expr>> {
     let (ctx, st) = (binding_ctx(m), binding_state(m));
-    let r = lc::metavar_context::metavar_context_collect_forward_deps(
+    let r = slean_data::vocab::mk_binding::mctx_collect_forward_deps(
         to_revert,
         preserve_order,
         generalize_nondep_let,
@@ -173,7 +172,7 @@ pub fn elim_mvar_deps(
         return Ok(e);
     }
     let (ctx, st) = (binding_ctx(m), binding_state(m));
-    let r = lc::metavar_context::metavar_context_elim_m_var_deps(xs, e, preserve_order, &ctx, st);
+    let r = slean_data::vocab::mk_binding::mctx_elim_mvar_deps(xs, e, preserve_order, &ctx, st);
     finish(m, r)
 }
 

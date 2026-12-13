@@ -430,8 +430,8 @@ pub fn meta_done(_: &mut MetaM<'_>, e: &Expr) -> MetaResult<Step> {
 /// `Core.betaReduce e`.
 pub fn beta_reduce(m: &mut CoreM<'_>, e: &Expr) -> CoreResult<Expr> {
     let mut pre = |_: &mut CoreM<'_>, e: &Expr| -> CoreResult<Step> {
-        Ok(if lc::expr::is_head_beta_target(e, false) {
-            Step::Visit(lc::expr::head_beta(e.clone()))
+        Ok(if slean_data::vocab::expr2::is_head_beta_target(e, false) {
+            Step::Visit(slean_data::vocab::expr2::head_beta(e.clone()))
         } else {
             Step::Continue(None)
         })
@@ -447,17 +447,23 @@ pub fn zeta_reduce(
     zeta_have: bool,
     beta: bool,
 ) -> MetaResult<Expr> {
-    let n = lc::local_context::num_indices(m.lctx().clone());
+    let n = slean_data::vocab::local_context::num_indices(m.lctx().clone());
     let unfold = move |m: &mut MetaM<'_>, fvar_id: &FVarId| -> MetaResult<Option<Expr>> {
         let Some(decl) = crate::meta_basic::fvar_id_find_decl_q(m, fvar_id) else {
             return Ok(None);
         };
-        let index = lc::local_context::index(&decl);
+        let index = slean_data::vocab::local_context::index(&decl);
         if !zeta_delta && index < n {
             return Ok(None);
         }
         let allow_nondep = zeta_have && index >= n;
-        Ok(lean_types::OptionApi::get(&lc::local_context::value_q(&decl, allow_nondep)).cloned())
+        Ok(
+            lean_types::OptionApi::get(&slean_data::vocab::local_context::value_q(
+                &decl,
+                allow_nondep,
+            ))
+            .cloned(),
+        )
     };
     if beta {
         let mut pre = |m: &mut MetaM<'_>, e: &Expr| -> MetaResult<Step> {
@@ -468,7 +474,7 @@ pub fn zeta_reduce(
                 return Ok(Step::Continue(None));
             };
             let v = m.instantiate_mvars(value);
-            Ok(Step::Visit(lc::expr::beta(
+            Ok(Step::Visit(slean_data::vocab::expr2::beta(
                 v,
                 LArray::from_vec(e.get_app_args().to_vec()),
             )))
@@ -502,7 +508,7 @@ pub fn zeta_delta_fvars(m: &mut MetaM<'_>, e: &Expr, fvars: &LArray<FVarId>) -> 
             return Ok(Step::Continue(None));
         };
         let v = m.instantiate_mvars(val);
-        Ok(Step::Visit(lc::expr::beta(
+        Ok(Step::Visit(slean_data::vocab::expr2::beta(
             v,
             LArray::from_vec(e.get_app_args().to_vec()),
         )))
@@ -513,7 +519,7 @@ pub fn zeta_delta_fvars(m: &mut MetaM<'_>, e: &Expr, fvars: &LArray<FVarId>) -> 
 /// `eraseInaccessibleAnnotations e`.
 pub fn erase_inaccessible_annotations(m: &mut CoreM<'_>, e: &Expr) -> CoreResult<Expr> {
     let mut post = |_: &mut CoreM<'_>, e: &Expr| -> CoreResult<Step> {
-        let r = lc::expr::inaccessible_q(e);
+        let r = slean_data::vocab::expr3::inaccessible_q(e);
         Ok(Step::Done(
             lean_types::OptionApi::get(&r)
                 .cloned()
@@ -526,7 +532,7 @@ pub fn erase_inaccessible_annotations(m: &mut CoreM<'_>, e: &Expr) -> CoreResult
 /// `erasePatternRefAnnotations e`.
 pub fn erase_pattern_ref_annotations(m: &mut CoreM<'_>, e: &Expr) -> CoreResult<Expr> {
     let mut post = |_: &mut CoreM<'_>, e: &Expr| -> CoreResult<Step> {
-        let r = lc::expr::pattern_with_ref_q(e);
+        let r = slean_data::vocab::expr3::pattern_with_ref_q(e);
         Ok(Step::Done(match lean_types::OptionApi::get(&r) {
             Some(p) => p.snd().clone(),
             None => e.clone(),
@@ -544,14 +550,18 @@ fn core_with_exporting<T>(
     x: impl FnOnce(&mut CoreM<'_>) -> CoreResult<T>,
 ) -> CoreResult<T> {
     use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
-    let (is_module, old) =
-        m.with_env_ref(|env| (lc::environment::header(env).is_module(), env.is_exporting()));
+    let (is_module, old) = m.with_env_ref(|env| {
+        (
+            slean_env::environment::header(env).is_module(),
+            env.is_exporting(),
+        )
+    });
     if !is_module || old == is_exporting {
         return x(m);
     }
-    m.modify_env(|env| lc::environment::set_exporting(env, is_exporting));
+    m.modify_env(|env| slean_env::environment::set_exporting(env, is_exporting));
     let r = x(m);
-    m.modify_env(|env| lc::environment::set_exporting(env, old));
+    m.modify_env(|env| slean_env::environment::set_exporting(env, old));
     r
 }
 
@@ -570,20 +580,20 @@ fn unfold_decls_from_core(
     e: &Expr,
 ) -> CoreResult<Expr> {
     let env = m.env();
-    let bigger_env = lc::environment::set_exporting(bigger_env, false);
+    let bigger_env = slean_env::environment::set_exporting(bigger_env, false);
     let installed = bigger_env.clone();
     m.modify_env(|_| installed);
     let mut pre = |m: &mut CoreM<'_>, e: &Expr| -> CoreResult<Step> {
         let ExprView::Const { decl_name, us } = e.view() else {
             return Ok(Step::Continue(None));
         };
-        if lc::environment::contains(env.clone(), decl_name.clone(), true) {
+        if slean_env::environment::contains(env.clone(), decl_name.clone(), true) {
             return Ok(Step::Done(e.clone()));
         }
         let Some(info) = crate::imports::environment_find_q(&bigger_env, decl_name) else {
             return Ok(Step::Done(e.clone()));
         };
-        if lc::declaration::has_value(&info, true) {
+        if slean_data::vocab::declaration::has_value(&info, true) {
             let v =
                 slean_env::core_m_ops::instantiate_value_level_params(m, &info, us.clone(), true)?;
             Ok(Step::Visit(v))
@@ -632,7 +642,9 @@ pub fn unfold_if_arg_is_app_of(
                                 true,
                             )?;
                             let rev_args: LArray<Expr> = args.iter().rev().cloned().collect();
-                            return Ok(Step::Visit(lc::expr::beta_rev(v, &rev_args, false, false)));
+                            return Ok(Step::Visit(slean_data::vocab::expr2::beta_rev(
+                                v, &rev_args, false, false,
+                            )));
                         }
                     }
                 }

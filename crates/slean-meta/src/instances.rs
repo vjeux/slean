@@ -32,8 +32,12 @@ pub fn mk_instance_key(
 ) -> MetaResult<LArray<lean_types::lean::meta::discr_tree::types::Key>> {
     let ty = m.infer_type(e.clone())?;
     m.with_new_mctx_depth(false, |m| {
-        let r =
-            lc::meta::basic::forall_meta_telescope_reducing(m, ty, lean_types::Option::none(), 0)?;
+        let r = crate::meta_telescope::exports::forall_meta_telescope_reducing(
+            m,
+            ty,
+            lean_types::Option::none(),
+            lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+        )?;
         let body = r.snd().snd().clone();
         crate::discr_tree::main::mk_path(m, body, false)
     })
@@ -52,13 +56,13 @@ fn semi_out_param_positions(m: &mut MetaM<'_>, class_ty: &Expr) -> MetaResult<Ve
     let fty = m.infer_type(class_ty.get_app_fn().clone())?;
     m.forall_telescope_reducing(fty, false, false, |m, args, _| {
         let mut pos: Vec<usize> =
-            match lc::class::get_out_param_positions_q(m.env(), &class_name).get() {
+            match slean_env::class::get_out_param_positions_q(m.env(), &class_name).get() {
                 Some(a) => a.iter().map(nat_usize).collect(),
                 None => Vec::new(),
             };
         for (i, arg) in args.iter().enumerate() {
             let t = m.infer_type(arg.clone())?;
-            if lc::expr::is_app_of(&t, N_SEMI_OUT_PARAM.get()) {
+            if slean_data::vocab::expr::is_app_of(&t, N_SEMI_OUT_PARAM.get()) {
                 pos.push(i);
             }
         }
@@ -73,7 +77,7 @@ fn assign_mvars_in(
     arg_vars: &[Expr],
     e: &Expr,
 ) -> MetaResult<()> {
-    let ids = lc::meta::collect_m_vars::get_m_vars(m, e.clone())?;
+    let ids = crate::collect_mvars::exports::get_mvars(m, e.clone())?;
     for id in ids.iter() {
         if let Some(i) = arg_mvars.iter().position(|x| x.mvar_id() == id) {
             crate::imports::mvar_id_assign(m, id.clone(), arg_vars[i].clone())?;
@@ -103,11 +107,11 @@ pub fn compute_synth_order(
     use lean_types::lean::data::options::OptionApi as _;
     m.with_transparency(TransparencyMode::Reducible, |m| {
         let inst_ty = m.infer_type(inst.clone())?;
-        let r = lc::meta::basic::forall_meta_telescope_reducing(
+        let r = crate::meta_telescope::exports::forall_meta_telescope_reducing(
             m,
             inst_ty.clone(),
             lean_types::Option::none(),
-            0,
+            lean_types::lean::metavar_context::MetavarKind::from_repr(0),
         )?;
         let arg_mvars: Vec<Expr> = r.fst().iter().cloned().collect();
         let arg_bis: Vec<BinderInfo> = r.snd().fst().iter().map(|b| b.get()).collect();
@@ -171,7 +175,7 @@ pub fn compute_synth_order(
                                 let t = m.infer_type(arg_mvars[i].clone())?;
                                 let t = m.instantiate_mvars(t);
                                 lines.push(slean_core::rt::message::indent_expr(
-                                    &lc::expr::set_pp_explicit(t, true),
+                                    &slean_data::vocab::expr3::set_pp_explicit(t, true),
                                 ));
                             }
                             let msg = m!(
@@ -200,7 +204,9 @@ pub fn compute_synth_order(
                 if ty2.has_expr_mvar() {
                     let msg = m!(
                         "instance does not provide concrete values for (semi-)out-params",
-                        slean_core::rt::message::indent_expr(&lc::expr::set_pp_explicit(ty2, true))
+                        slean_core::rt::message::indent_expr(
+                            &slean_data::vocab::expr3::set_pp_explicit(ty2, true)
+                        )
                     );
                     return crate::imports::throw_error_meta(m, msg);
                 }
@@ -251,7 +257,7 @@ pub fn check_non_class_instance(m: &mut MetaM<'_>, c: &Expr) -> MetaResult<()> {
 fn has_unused_non_inst_binders(e: &Expr) -> bool {
     let mut e = e.clone();
     loop {
-        let c = lc::expr::cleanup_annotations(e);
+        let c = slean_data::vocab::expr2::cleanup_annotations(e);
         match c.view() {
             ExprView::ForallE {
                 body, binder_info, ..
@@ -280,11 +286,11 @@ pub fn check_impossible_instance(
 ) -> MetaResult<()> {
     use lean_containers::{HashSetExt as _, TreeSetExt as _};
     use lean_types::lean::util::collect_f_vars::{State, StateApi as _};
-    let ty = lc::declaration::r_type(cinfo);
+    let ty = slean_data::vocab::declaration::ci_type(cinfo);
     if !has_unused_non_inst_binders(&ty) {
         return Ok(());
     }
-    let has_sorry = lc::util::sorry::expr_has_sorry(&ty);
+    let has_sorry = slean_data::util::sorry::has_sorry(&ty);
     m.forall_telescope(ty, false, |m, args, body| {
         // `getInitialPossibleFVars.run {}`.
         let s0 = State::mk(
@@ -398,7 +404,7 @@ pub fn add_instance(
         return crate::imports::throw_unknown_constant::<lean_obj::Obj>(m, decl_name.clone())
             .map(|_| ());
     };
-    let lps: Vec<Name> = lc::declaration::level_params(&cinfo)
+    let lps: Vec<Name> = slean_data::vocab::declaration::level_params(&cinfo)
         .iter()
         .cloned()
         .collect();
@@ -407,7 +413,7 @@ pub fn add_instance(
         .rev()
         .fold(List::nil(), |l, p| List::cons(Level::param(p), l));
     let c = Expr::r#const(decl_name.clone(), us);
-    if !lc::util::sorry::expr_has_sorry(&lc::declaration::r_type(&cinfo)) {
+    if !slean_data::util::sorry::has_sorry(&slean_data::vocab::declaration::ci_type(&cinfo)) {
         check_non_class_instance(m, &c)?;
         check_impossible_instance(m, &cinfo)?;
     }
@@ -595,14 +601,14 @@ pub fn add_default_instance(m: &mut MetaM<'_>, decl_name: &Name, prio: Nat) -> M
             m,
             m!(
                 "Unknown constant `",
-                lc::message::of_const_name(decl_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                 "`"
             ),
         );
     };
-    let ty = lc::declaration::r_type(&info);
+    let ty = slean_data::vocab::declaration::ci_type(&info);
     m.forall_telescope_reducing(ty, false, false, |m, _, ty| {
-        let head = lc::expr::get_app_fn(&ty);
+        let head = slean_data::vocab::expr::get_app_fn(&ty);
         let ExprView::Const {
             decl_name: class_name,
             ..
@@ -612,22 +618,25 @@ pub fn add_default_instance(m: &mut MetaM<'_>, decl_name: &Name, prio: Nat) -> M
                 m,
                 m!(
                     "invalid default instance `",
-                    lc::message::of_const_name(decl_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                     "`, type must be of the form `(C ...)` where `C` is a type class"
                 ),
             );
         };
         let class_name = class_name.clone();
-        if !lc::class::is_class(m.env(), &class_name) {
+        if !slean_env::class::is_class(m.env(), &class_name) {
             return crate::imports::throw_error_meta(
                 m,
                 m!(
                     "invalid default instance `",
-                    lc::message::of_const_name(decl_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                     "`, it has type `(",
                     class_name.clone(),
                     " ...)`, but `",
-                    lc::message::of_const_name(class_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(
+                        class_name.clone(),
+                        false
+                    ),
                     "` is not a type class"
                 ),
             );
@@ -648,7 +657,7 @@ pub fn add_default_instance(m: &mut MetaM<'_>, decl_name: &Name, prio: Nat) -> M
         )
         .clone();
         let am = ext.to_env_extension().async_mode().clone();
-        let env = lc::environment::add_entry(
+        let env = slean_env::environment::add_entry(
             ext,
             m.env(),
             lean_obj::Value::into_obj(entry),

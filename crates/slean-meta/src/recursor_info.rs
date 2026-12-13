@@ -26,7 +26,7 @@ fn throw<T>(m: &mut MetaM<'_>, msg: MessageData) -> R<T> {
 }
 
 fn cname(n: &Name) -> MessageData {
-    lc::message::of_const_name(n.clone(), false)
+    slean_data::vocab::message_format::of_const_name_port(n.clone(), false)
 }
 
 fn usize_of(n: &Nat) -> usize {
@@ -268,7 +268,7 @@ fn get_univ_level_pos(
                             "invalid user defined recursor `",
                             cname(decl_name),
                             "`, major premise type does not contain universe level parameter `",
-                            lc::message::of_name(p.clone()),
+                            slean_data::vocab::message::message_of_name(p.clone()),
                             "`"
                         ),
                     );
@@ -403,8 +403,8 @@ pub fn mk_recursor_info_core(
             .map(|_| unreachable!("a throw returned"));
     };
     let major_pos = get_major_pos_if_aux_recursor_q(m, decl_name, major_pos)?;
-    let cty = lc::declaration::r_type(&cinfo);
-    let lparams: Vec<Name> = lc::declaration::level_params(&cinfo)
+    let cty = slean_data::vocab::declaration::ci_type(&cinfo);
+    let lparams: Vec<Name> = slean_data::vocab::declaration::level_params(&cinfo)
         .iter()
         .cloned()
         .collect();
@@ -468,7 +468,7 @@ pub fn mk_recursor_info(
 ) -> R<RecursorInfo> {
     let major_pos = match major_pos {
         Some(p) => Some(p),
-        None => lc::meta::recursor_info::get_major_pos_q(m.env(), decl_name.clone())
+        None => crate::recursor_info::exports::get_major_pos_q(m.env(), decl_name.clone())
             .get()
             .map(usize_of),
     };

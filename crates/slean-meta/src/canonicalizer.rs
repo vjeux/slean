@@ -140,7 +140,7 @@ pub fn mk_key(m: &mut MetaCanonM<'_>, e: &Expr) -> R<u64> {
                     return mk_key(m, &e_new);
                 }
             }
-            let info = if lc::expr::has_loose_b_vars(&f) {
+            let info = if slean_data::vocab::expr::has_loose_bvars(&f) {
                 None
             } else {
                 Some(crate::fun_info::get_fun_info(meta(m), &f, None)?)

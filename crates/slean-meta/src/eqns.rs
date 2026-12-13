@@ -63,12 +63,12 @@ pub fn decl_from_eq_like_name(env: &Environment, name: &Name) -> Option<(Name, S
         return None;
     }
     let s = s.as_str().to_string();
-    let env_ne = lc::environment::set_exporting(env.clone(), false);
+    let env_ne = slean_env::environment::set_exporting(env.clone(), false);
     for p in [
         pre.clone(),
         lc::private_name::private_to_user_name(pre.clone()),
     ] {
-        if lc::environment::is_safe_definition(env_ne.clone(), p.clone())
+        if slean_env::environment::is_safe_definition(env_ne.clone(), p.clone())
             && !lc::meta::r#match::matcher_info::is_matcher_core(env.clone(), p.clone())
         {
             return Some((p, s));
@@ -79,7 +79,7 @@ pub fn decl_from_eq_like_name(env: &Environment, name: &Name) -> Option<(Name, S
 
 /// `mkEqLikeNameFor env declName suffix`.
 pub fn mk_eq_like_name_for(env: &Environment, decl_name: &Name, suffix: &str) -> Name {
-    let is_exposed = lc::environment::has_exposed_body(env.clone(), decl_name.clone());
+    let is_exposed = slean_env::environment::has_exposed_body(env.clone(), decl_name.clone());
     let name = Name::str(decl_name.clone(), LString::new(suffix));
     if is_exposed {
         name
@@ -91,7 +91,7 @@ pub fn mk_eq_like_name_for(env: &Environment, decl_name: &Name, suffix: &str) ->
 /// `shouldGenerateEqnThms declName`.
 fn should_generate_eqn_thms(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
     let env = m.env();
-    let Some(info) = lc::environment::find_async_q(env.clone(), decl_name.clone(), false)
+    let Some(info) = slean_env::environment::find_async_q(env.clone(), decl_name.clone(), false)
         .get()
         .cloned()
     else {
@@ -111,7 +111,7 @@ fn should_generate_eqn_thms(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
 fn already_generated_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<Vec<Name>>> {
     let env = m.env();
     let eq1 = mk_eq_like_name_for(&env, decl_name, EQN1_THM_SUFFIX);
-    if !lc::environment::contains(env.clone(), eq1.clone(), true) {
+    if !slean_env::environment::contains(env.clone(), eq1.clone(), true) {
         return Ok(None);
     }
     let mut eqs = vec![eq1];
@@ -122,14 +122,14 @@ fn already_generated_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<Vec<Name
             decl_name,
             &format!("{EQN_THM_SUFFIX_BASE_PREFIX}{}", idx + 1),
         );
-        if lc::environment::contains_on_branch(&env, &next) {
+        if slean_env::environment::contains_on_branch(&env, &next) {
             eqs.push(next);
             idx += 1;
         } else {
             break;
         }
     }
-    lc::meta::eqns::register_eqn_thms(
+    crate::eqns::exports::register_eqn_thms(
         m.core_mut(),
         decl_name.clone(),
         LArray::from_vec(eqs.clone()),
@@ -140,8 +140,8 @@ fn already_generated_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<Vec<Name
 /// `mkThmOrUnsafeDef thm`.
 pub fn mk_thm_or_unsafe_def(env: &Environment, thm: TheoremVal) -> Declaration {
     let cval = thm.to_constant_val().clone();
-    if lc::environment::has_unsafe(env.clone(), cval.r#type())
-        || lc::environment::has_unsafe(env.clone(), thm.value())
+    if slean_env::environment::has_unsafe(env.clone(), cval.r#type())
+        || slean_env::environment::has_unsafe(env.clone(), thm.value())
     {
         Declaration::defn_decl(DefinitionVal::mk(
             cval,
@@ -204,8 +204,8 @@ fn do_realize(m: &mut MetaM<'_>, name: &Name, info: &DefinitionVal) -> R<()> {
                 List::cons(name.clone(), List::nil()),
             );
             let decl = mk_thm_or_unsafe_def(&m.env(), thm);
-            lc::add_decl::lean_add_decl(m.core_mut(), decl, false)?;
-            lc::def_eq_attrib::infer_def_eq_attr(m, name.clone())?;
+            slean_env::add_decl::add_decl(m.core_mut(), decl, false)?;
+            crate::def_eq_attrib::infer_def_eq_attr(m, name.clone())?;
             Ok(())
         },
     )
@@ -286,7 +286,11 @@ fn get_eqns_for_core(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<Vec<Name>>
                 let r: lean_types::Option<LArray<Name>> =
                     Value::from_obj(call_getter(m, &f, decl_name)?);
                 if let Some(r) = r.get().cloned() {
-                    lc::meta::eqns::register_eqn_thms(m.core_mut(), decl_name.clone(), r.clone())?;
+                    crate::eqns::exports::register_eqn_thms(
+                        m.core_mut(),
+                        decl_name.clone(),
+                        r.clone(),
+                    )?;
                     return Ok(Some(r.iter().cloned().collect()));
                 }
             }
@@ -336,12 +340,14 @@ pub fn get_unfold_eqn_for_q(m: &mut MetaM<'_>, decl_name: &Name, non_rec: bool) 
             // `withoutExporting do …`.
             let r = crate::imports::without_exporting(m, |m| -> R<Option<Name>> {
                 let env = m.env();
-                if lc::environment::contains(env.clone(), unfold_name.clone(), true) {
+                if slean_env::environment::contains(env.clone(), unfold_name.clone(), true) {
                     return Ok(Some(unfold_name.clone()));
                 }
                 if should_generate_eqn_thms(m, decl_name)? {
-                    if lc::meta::rec_ext::is_recursive_definition(m.core_mut(), decl_name.clone())?
-                    {
+                    if crate::completion_name::exports::is_recursive_definition(
+                        m.core_mut(),
+                        decl_name.clone(),
+                    )? {
                         for f in registered_fns(lc::meta::eqns::GET_UNFOLD_EQN_FNS_REF.get()) {
                             let r: lean_types::Option<Name> =
                                 Value::from_obj(call_getter(m, &f, decl_name)?);
@@ -469,12 +475,12 @@ fn ensure_reserved_name_available(
     suffix: &str,
 ) -> CoreResult<()> {
     let reserved = Name::str(decl_name.clone(), lean_obj::LString::new(suffix));
-    if lc::environment::contains(core.env().clone(), reserved.clone(), true) {
+    if slean_env::environment::contains(core.env().clone(), reserved.clone(), true) {
         let msg = slean_core::m!(
             "failed to declare `",
-            lc::message::of_const_name(decl_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             "` because `",
-            lc::message::of_const_name(reserved, true),
+            slean_data::vocab::message_format::of_const_name_port(reserved, true),
             "` has already been declared"
         );
         let r = core.ref_();
@@ -556,7 +562,7 @@ pub fn with_eqn_options_ported<T>(
         });
         if let Some(values) = values {
             for p in values.iter() {
-                os = lc::data::options::insert(os, p.fst().clone(), p.snd().clone());
+                os = slean_data::data::options::insert(os, p.fst().clone(), p.snd().clone());
             }
         }
         os
@@ -570,7 +576,7 @@ pub fn with_eqn_options_ported<T>(
 pub fn save_eqn_affecting_options(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     use lean_types::lean::data::kv_map::{DataValue, DataValueApi as _};
     use lean_types::lean::data::options::OptionApi as _;
-    let opts = lc::core_m::checked_options(m.inner().ctx());
+    let opts = slean_env::core_m_ops::checked_options(m.inner().ctx());
     let inst = lc::data::kv_map::INST_VALUE_BOOL.get();
     let mut non_defaults = Vec::new();
     for o in eqn_affecting_options().iter() {

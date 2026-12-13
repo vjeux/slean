@@ -56,7 +56,7 @@ pub fn init_fn_eqn_options_ext_lam_0(env: Obj, s: &Obj) -> Obj {
     use lean_types::lean::environment::{LeanEnvironment, OLeanEntries, OLeanEntriesApi as _};
     use lean_types::{Prod, ProdApi as _};
     let env = LeanEnvironment::from_obj(env);
-    let exporting = lean_calls::lean::environment::set_exporting(env.clone(), true);
+    let exporting = slean_env::environment::set_exporting(env.clone(), true);
     let pairs: Vec<(Obj, Obj)> =
         lean_containers::tree_map::raw::foldl(s, Vec::new(), |mut acc, k, v| {
             acc.push((k.clone(), v.clone()));
@@ -65,7 +65,7 @@ pub fn init_fn_eqn_options_ext_lam_0(env: Obj, s: &Obj) -> Obj {
     let all: Vec<Obj> = pairs
         .into_iter()
         .filter(|(n, _)| {
-            lean_calls::lean::environment::contains(
+            slean_env::environment::contains(
                 env.clone(),
                 lean_types::init::prelude::Name::cast_ref(n).clone(),
                 false,
@@ -77,7 +77,7 @@ pub fn init_fn_eqn_options_ext_lam_0(env: Obj, s: &Obj) -> Obj {
         .iter()
         .filter(|p| {
             let n = Prod::<Obj, Obj>::cast_ref(p).fst().clone();
-            lean_calls::lean::environment::contains(
+            slean_env::environment::contains(
                 exporting.clone(),
                 lean_types::init::prelude::Name::from_obj(n),
                 false,

@@ -23,7 +23,7 @@ type SynthInstanceCache =
 pub fn environment_synth_cache(env: &LeanEnvironment) -> SynthInstanceCache {
     if let Some(v) = env.synth_cache_raw_q().get() {
         let c = PersistentSynthInstanceCache::from_obj(v.clone().into_obj());
-        if *c.r#gen() == lean_calls::lean::environment::tracked_gen(env) {
+        if *c.r#gen() == slean_env::environment::tracked_gen(env) {
             return c.entries().clone();
         }
     }
@@ -32,7 +32,7 @@ pub fn environment_synth_cache(env: &LeanEnvironment) -> SynthInstanceCache {
 
 /// `Environment.setSynthCache env c`: `c` tagged with the environment's `trackedGen`.
 pub fn environment_set_synth_cache(env: LeanEnvironment, c: SynthInstanceCache) -> LeanEnvironment {
-    let p = PersistentSynthInstanceCache::mk(lean_calls::lean::environment::tracked_gen(&env), c);
+    let p = PersistentSynthInstanceCache::mk(slean_env::environment::tracked_gen(&env), c);
     let raw = lean_types::init::core::NonScalar::from_obj(p.into_obj());
     env.with_synth_cache_raw_q(lean_types::Option::from_option(Some(raw)))
 }

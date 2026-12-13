@@ -56,7 +56,10 @@ impl State {
         if !e.has_mvar() {
             return e;
         }
-        let r = lc::metavar_context::instantiate_m_vars_core(self.mctx.clone(), e);
+        let r = slean_data::vocab::metavar_context::instantiate::instantiate_mvars_core(
+            self.mctx.clone(),
+            e,
+        );
         self.mctx = r.snd().clone();
         r.fst().clone()
     }
@@ -87,7 +90,8 @@ impl State {
                 u.update_imax(v, w)
             }
             LevelView::Mvar { a0 } => {
-                let depth = lc::metavar_context::get_level_depth(&self.mctx, a0.clone());
+                let depth =
+                    slean_data::vocab::metavar_context::get_level_depth(&self.mctx, a0.clone());
                 if depth != self.depth() {
                     return u.clone();
                 }
@@ -160,7 +164,8 @@ impl State {
                 e.update_let(t, v, b)
             }
             ExprView::Mvar { mvar_id } => {
-                let decl = lc::metavar_context::get_decl(&self.mctx, mvar_id.clone());
+                let decl =
+                    slean_data::vocab::metavar_context::mctx_get_decl(&self.mctx, mvar_id.clone());
                 if *decl.depth() != self.depth() {
                     return e.clone();
                 }
@@ -305,7 +310,9 @@ pub fn abstract_mvars(
     m.inner_mut().state().update(|st| st.with_ngen(ngen));
     m.set_mctx(s.mctx.clone());
     let fvars = LArray::from_vec(s.fvars);
-    let e = lc::local_context::mk_lambda(s.lctx, &fvars, &e, true, false);
+    let e = slean_data::vocab::local_context::binding_entries::mk_lambda(
+        s.lctx, &fvars, &e, true, false,
+    );
     Ok(lean_types::lean::meta::basic::AbstractMVarsResult::mk(
         LArray::from_vec(s.param_names),
         LArray::from_vec(s.mvars),
@@ -330,13 +337,13 @@ pub fn open_abstract_mvars_result(
         .iter()
         .map(|_| crate::meta_basic::mk_fresh_level_mvar(m))
         .collect();
-    let e = lc::util::instantiate_level_params::instantiate_level_params_array(
+    let e = crate::level_params::exports::instantiate_level_params_array(
         a.expr(),
         names,
         LArray::from_vec(us),
     );
     let num = lean_types::Option::some(Nat::small(a.mvars().len()));
-    lc::meta::basic::lambda_meta_telescope(m, &e, &num)
+    crate::meta_telescope::exports::lambda_meta_telescope(m, &e, &num)
 }
 
 /// The compiled entries.

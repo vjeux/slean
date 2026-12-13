@@ -20,10 +20,10 @@ fn nat_usize(n: &Nat) -> usize {
 pub fn get_structure_name(m: &mut MetaM<'_>, s: &Expr) -> MetaResult<Name> {
     match s.get_app_fn().view() {
         ExprView::Const { decl_name, .. } => {
-            if !lc::structure::is_structure(m.env(), decl_name.clone()) {
+            if !slean_env::structure::is_structure(m.env(), decl_name.clone()) {
                 let msg = m!(
                     "`",
-                    lc::message::of_const_name(decl_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                     "` is not a structure"
                 );
                 return crate::imports::throw_error_meta(m, msg);
@@ -219,7 +219,7 @@ pub fn mk_projections(
                     m,
                     m!(
                         "`",
-                        lc::message::of_const_name(n.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
                         "` is not an inductive type"
                     ),
                 )
@@ -233,7 +233,7 @@ pub fn mk_projections(
                     m,
                     m!(
                         "cannot generate projections for `",
-                        lc::message::of_const_name(n.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
                         "`, does not have exactly one constructor"
                     ),
                 );
@@ -246,7 +246,7 @@ pub fn mk_projections(
                         m,
                         m!(
                             "`",
-                            lc::message::of_const_name(ctor_name.clone(), false),
+                            slean_data::vocab::message_format::of_const_name_port(ctor_name.clone(), false),
                             "` is not a constructor"
                         ),
                     );
@@ -264,7 +264,7 @@ pub fn mk_projections(
                         m,
                         m!(
                             "projection generation failed, `",
-                            lc::message::of_const_name(n.clone(), false),
+                            slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
                             "` is an ill-formed inductive datatype"
                         ),
                     );
@@ -282,13 +282,13 @@ pub fn mk_projections(
                     let mut lctx = m.lctx().clone();
                     for param in params {
                         use crate::basic::LocalDeclExt as _;
-                        let fvar_id = lc::expr::fvar_id_bang(param);
+                        let fvar_id = slean_data::vocab::expr::fvar_id_bang(param);
                         let decl = crate::imports::fvar_id_get_decl(m, fvar_id.clone())?;
                         let bi = decl.binder_info();
-                        if bi != BinderInfo::InstImplicit && !lc::expr::is_out_param(decl.type_()) {
-                            lctx = lc::local_context::local_context_set_binder_info(lctx, fvar_id, BinderInfo::Default as u8);
+                        if bi != BinderInfo::InstImplicit && !slean_data::vocab::expr2::is_out_param(decl.type_()) {
+                            lctx = slean_data::vocab::local_context::lctx_set_binder_info(lctx, fvar_id, BinderInfo::Default);
                         } else if bi == BinderInfo::InstImplicit && inst_implicit {
-                            lctx = lc::local_context::local_context_set_binder_info(lctx, fvar_id, BinderInfo::Implicit as u8);
+                            lctx = slean_data::vocab::local_context::lctx_set_binder_info(lctx, fvar_id, BinderInfo::Implicit);
                         }
                     }
                     let mut ctor_type = ctor_type;
@@ -313,7 +313,7 @@ pub fn mk_projections(
                                         "failed to generate projection `",
                                         slean_core::rt::message::of_name(&proj_name),
                                         "` for `",
-                                        lc::message::of_const_name(n.clone(), false),
+                                        slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
                                         "`, not enough constructor fields"
                                     ),
                                 );
@@ -326,12 +326,12 @@ pub fn mk_projections(
                                         "failed to generate projection `",
                                         slean_core::rt::message::of_name(&proj_name),
                                         "` for `",
-                                        lc::message::of_const_name(n.clone(), false),
+                                        slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
                                         "`, too many structure parameter overrides"
                                     ),
                                 );
                             }
-                            let result_type = lc::expr::consume_type_annotations(lc::expr::binding_domain_bang(&ct));
+                            let result_type = slean_data::vocab::expr2::consume_type_annotations(slean_data::vocab::expr::binding_domain_bang(&ct));
                             let is_prop = crate::infer_type::is_prop(m, &result_type)?;
                             if is_predicate && !is_prop {
                                 return throw_error_at(
@@ -341,16 +341,16 @@ pub fn mk_projections(
                                         "failed to generate projection `",
                                         slean_core::rt::message::of_name(&proj_name),
                                         "` for the 'Prop'-valued type `",
-                                        lc::message::of_const_name(n.clone(), false),
+                                        slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
                                         "`, field must be a proof, but it has type",
                                         slean_core::rt::message::indent_expr(&result_type)
                                     ),
                                 );
                             }
-                            let proj_type = lc::local_context::mk_forall(lctx.clone(), &proj_args, &result_type, true, false);
-                            let proj_type = lc::expr::infer_implicit(proj_type, &Nat::small(num_params), true);
-                            let proj_type = lc::expr::update_forall_binder_infos(proj_type, &overrides);
-                            let proj_val = lc::local_context::mk_lambda(
+                            let proj_type = slean_data::vocab::local_context::binding_entries::mk_forall(lctx.clone(), &proj_args, &result_type, true, false);
+                            let proj_type = slean_data::vocab::expr2::infer_implicit(proj_type, &Nat::small(num_params), true);
+                            let proj_type = slean_data::vocab::expr2::update_forall_binder_infos(proj_type, &overrides);
+                            let proj_val = slean_data::vocab::local_context::binding_entries::mk_lambda(
                                 lctx.clone(),
                                 &proj_args,
                                 &Expr::proj(n.clone(), Nat::small(i), self_.clone()),
@@ -366,8 +366,8 @@ pub fn mk_projections(
                                 let all = lean_types::List::cons(proj_name.clone(), lean_types::List::nil());
                                 let env = m.env();
                                 if is_prop {
-                                    let decl = if lc::environment::has_unsafe(env.clone(), &proj_type)
-                                        || lc::environment::has_unsafe(env, &proj_val)
+                                    let decl = if slean_env::environment::has_unsafe(env.clone(), &proj_type)
+                                        || slean_env::environment::has_unsafe(env, &proj_val)
                                     {
                                         lean_types::lean::declaration::Declaration::opaque_decl(
                                             lean_types::lean::declaration::OpaqueVal::mk(cval, proj_val.clone(), true, all),
@@ -377,10 +377,10 @@ pub fn mk_projections(
                                             lean_types::lean::declaration::TheoremVal::mk(cval, proj_val.clone(), all),
                                         )
                                     };
-                                    lc::add_decl::lean_add_decl(m.core_mut(), decl, false)?;
+                                    slean_env::add_decl::add_decl(m.core_mut(), decl, false)?;
                                 } else {
-                                    let safety = if lc::environment::has_unsafe(env.clone(), &proj_type)
-                                        || lc::environment::has_unsafe(env, &proj_val)
+                                    let safety = if slean_env::environment::has_unsafe(env.clone(), &proj_type)
+                                        || slean_env::environment::has_unsafe(env, &proj_val)
                                     {
                                         lean_types::lean::declaration::DefinitionSafety::Unsafe
                                     } else {
@@ -394,7 +394,7 @@ pub fn mk_projections(
                                         all,
                                     );
                                     // Projections have special compiler support: no compilation.
-                                    lc::add_decl::lean_add_decl(
+                                    slean_env::add_decl::add_decl(
                                         m.core_mut(),
                                         lean_types::lean::declaration::Declaration::defn_decl(dval),
                                         false,
@@ -431,7 +431,7 @@ pub fn mk_projections(
                                     .fold(Expr::r#const(proj_name, lvls), |f, a| Expr::app(f, a.clone())),
                                 self_,
                             );
-                            Ok(lc::expr::instantiate1(&lc::expr::binding_body_bang(&ct), &proj))
+                            Ok(lc::expr::instantiate1(&slean_data::vocab::expr::binding_body_bang(&ct), &proj))
                         };
                         ctor_type = if is_private {
                             crate::imports::without_exporting(m, body)?

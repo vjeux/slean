@@ -95,7 +95,7 @@ fn mvar_dependencies_go(
         for ldecl in crate::expr_def_eq::local_decls(mdecl.lctx()) {
             use crate::basic::LocalDeclExt as _;
             add_mvars(m, ldecl.type_(), include_delayed, s)?;
-            if let Some(val) = lean_calls::lean::local_context::value_q(&ldecl, false).get() {
+            if let Some(val) = slean_data::vocab::local_context::value_q(&ldecl, false).get() {
                 add_mvars(m, val, include_delayed, s)?;
             }
         }

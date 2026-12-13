@@ -257,7 +257,7 @@ pub fn for_import(
         return None;
     }
     // (computed without allocating a Lean object: the key costs no heartbeats)
-    let header = lean_calls::lean::environment::header(env);
+    let header = slean_env::environment::header(env);
     let mut h = std::collections::hash_map::DefaultHasher::new();
     "slean exact index 2".hash(&mut h);
     header.is_module().hash(&mut h);
@@ -321,7 +321,7 @@ impl Index {
             log("miss", &self.path);
             return None;
         }
-        let header = lean_calls::lean::environment::header(env);
+        let header = slean_env::environment::header(env);
         let fname = FilePath::mk(LString::new(self.path.to_str()?));
         let pair = match region_read(&fname, header.regions()) {
             Ok(p) => p,
@@ -378,7 +378,7 @@ impl Index {
         let (Some(path), Some(dir)) = (self.path.to_str(), self.policy.dir.to_str()) else {
             return;
         };
-        let header = lean_calls::lean::environment::header(env);
+        let header = slean_env::environment::header(env);
         let data = Prod::<Obj, Prod<Obj, Prod<Obj, Obj>>>::new(
             tree.clone(),
             Prod::new(

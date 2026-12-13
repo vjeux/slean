@@ -6,7 +6,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_types::lean::local_context::LocalDeclView;
 use slean_core::m;
 use slean_core::rt::message::MessageData;
@@ -30,7 +29,7 @@ pub fn local_decl_pp_as_binder(decl: &LocalDecl) -> Option<MessageData> {
         BinderInfo::Default => ("(", ")"),
     };
     let body = m!(Expr::fvar(fvar_id.clone()), " : ", r#type.clone());
-    Some(lc::message::bracket(
+    Some(slean_data::vocab::message::message_bracket(
         lean_obj::LString::new(l),
         body,
         lean_obj::LString::new(r),

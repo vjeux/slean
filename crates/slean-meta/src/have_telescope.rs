@@ -179,7 +179,7 @@ pub fn get_have_telescope_info(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<HaveTe
                 decl: decl.clone(),
                 level,
             });
-            lctx = lc::local_context::add_decl(lctx, decl);
+            lctx = slean_data::vocab::local_context::add_decl(lctx, decl);
             fvars.push(Expr::fvar(fvar_id));
             let b = body.clone();
             e = b;
@@ -264,14 +264,14 @@ pub fn zeta_unused(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
         let t = crate::imports::instantiate_rev_range_slice(r#type, 0, fvars.len(), &fvars);
         let v = crate::imports::instantiate_rev_range_slice(value, 0, fvars.len(), &fvars);
         let fvar_id = m.mk_fresh_fvar_id();
-        lctx = lc::local_context::mk_let_decl(
+        lctx = slean_data::vocab::local_context::mk_let_decl(
             lctx,
             fvar_id.clone(),
             decl_name.clone(),
             t,
             v,
             nondep,
-            0,
+            lean_types::lean::local_context::LocalDeclKind::from_repr(0),
         );
         fvars.push(Expr::fvar(fvar_id));
         let b = body.clone();
@@ -293,7 +293,7 @@ pub fn zeta_unused(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
                     let decl = crate::meta_basic::fvar_id_get_decl(m, &id)?;
                     use crate::basic::LocalDeclExt as _;
                     collect_fvars(decl.type_(), &mut s);
-                    let val = lc::local_context::value(&decl, true);
+                    let val = slean_data::vocab::local_context::value(&decl, true);
                     collect_fvars(&val, &mut s);
                     ys.push(x);
                 }
@@ -420,7 +420,7 @@ pub mod exports {
                     decl.clone(),
                     level,
                 ));
-                lctx = lc::local_context::add_decl(lctx, decl);
+                lctx = slean_data::vocab::local_context::add_decl(lctx, decl);
                 fvars.push(Expr::fvar(fvar_id));
                 let b = body.clone();
                 e = b;
@@ -524,7 +524,7 @@ pub mod exports {
     ) -> MetaResult<lean_types::lean::meta::monad_simp::Result> {
         use lean_types::lean::meta::monad_simp::{Result as SResult, ResultApi as _};
         let eq = |a: Expr, b: Expr, c: Expr| {
-            lc::expr::mk_app3(
+            slean_data::vocab::expr::mk_app3(
                 Expr::r#const(
                     N_EQ.get().clone(),
                     lean_types::List::from_vec(vec![u.clone()]),
@@ -561,7 +561,7 @@ pub mod exports {
                 return Ok(SResult::step(expr_result, proof));
             }
             let us = lean_types::List::from_vec(vec![u.clone()]);
-            let refl = lc::expr::mk_app2(
+            let refl = slean_data::vocab::expr::mk_app2(
                 Expr::r#const(N_EQ_REFL.get().clone(), us.clone()),
                 expr_type.clone(),
                 expr_result2.clone(),
@@ -585,7 +585,7 @@ pub mod exports {
         if expr_result == source {
             return Ok(SResult::rfl());
         }
-        let proof = lc::expr::mk_app2(
+        let proof = slean_data::vocab::expr::mk_app2(
             Expr::r#const(N_EQ_REFL.get().clone(), lean_types::List::from_vec(vec![u])),
             expr_type,
             expr_result.clone(),

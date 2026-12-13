@@ -62,7 +62,7 @@ pub fn rewrite_goal_using_eq(m: &mut MetaM<'_>, goal: &MVarId, eq: &Expr, symm: 
 fn unfold_target_lhs(m: &mut MetaM<'_>, goal: &MVarId) -> R<MVarId> {
     let f = Closure::from_monadic_fn::<MetaFamily>(1, |m, args| {
         let lhs = Expr::from_obj(args[0].clone());
-        lc::meta::whnf::unfold_definition(m, lhs)
+        crate::whnf::exports::unfold_definition(m, lhs)
             .map(Value::into_obj)
             .map_err(Value::into_obj)
     });
@@ -80,7 +80,7 @@ fn goal_sparse_cases_on(
     Vec<Expr>,
 )> {
     let ty = lc::meta::tactic::util::get_type(m, goal.clone())?;
-    let Some(p) = lc::meta::match_util::match_eq_h_eq_lhs_q(m, ty)?
+    let Some(p) = crate::match_util::exports::match_eq_heq_lhs_q(m, ty)?
         .get()
         .cloned()
     else {
@@ -136,9 +136,9 @@ pub fn reduce_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVar
             let major = xs
                 .get(usize_of(info.major_pos()))
                 .cloned()
-                .unwrap_or_else(|| lc::expr::mk_b_var(Nat::small(0)));
+                .unwrap_or_else(|| slean_data::vocab::expr::mk_bvar(Nat::small(0)));
             let Some(ctor_info) =
-                lc::meta::ctor_recognizer::is_constructor_app_prime_q(m, major.clone())?
+                crate::dec_level::exports::is_constructor_app_prime_q(m, major.clone())?
                     .get()
                     .cloned()
             else {
@@ -170,7 +170,10 @@ pub fn reduce_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVar
                             m,
                             m!(
                                 "`",
-                                lc::message::of_const_name(n.clone(), false),
+                                slean_data::vocab::message_format::of_const_name_port(
+                                    n.clone(),
+                                    false
+                                ),
                                 "` is not a constructor"
                             ),
                         );
@@ -218,7 +221,7 @@ pub fn split_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVarI
                 let major = xs
                     .get(usize_of(info.major_pos()))
                     .cloned()
-                    .unwrap_or_else(|| lc::expr::mk_b_var(Nat::small(0)));
+                    .unwrap_or_else(|| slean_data::vocab::expr::mk_bvar(Nat::small(0)));
                 let ExprView::Fvar { fvar_id } = major.view() else {
                     return throw(
                         m,
@@ -252,7 +255,7 @@ pub fn split_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVarI
                                 return throw(m, msg);
                             }
                             let ty = lc::meta::tactic::util::get_type(m, g.clone())?;
-                            let Some(p) = lc::meta::match_util::match_eq_h_eq_lhs_q(m, ty)?
+                            let Some(p) = crate::match_util::exports::match_eq_heq_lhs_q(m, ty)?
                                 .get()
                                 .cloned()
                             else {
@@ -278,9 +281,9 @@ pub fn split_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVarI
                     {
                         let msg = m!(
                             "splitSparseCasesOn failed",
-                            slean_core::rt::message::indent_d(lc::exception::to_message_data(
-                                e.clone()
-                            ))
+                            slean_core::rt::message::indent_d(
+                                slean_env::exception::to_message_data(e.clone())
+                            )
                         );
                         add_trace(m, C_MATCH_EQS.get(), msg)?;
                     }

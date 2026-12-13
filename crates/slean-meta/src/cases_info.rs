@@ -54,7 +54,7 @@ fn get_const_info_ctor(
             m,
             slean_core::m!(
                 "`",
-                lc::message::of_const_name(n.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
                 "` is not a constructor"
             ),
         ),
@@ -73,7 +73,7 @@ fn cases_info_body(
     if !matches!(r.view(), ExprView::App { .. }) {
         return panic_at(63, 6, "assertion violation: r.isApp\n      ");
     }
-    let major = lc::expr::app_arg_bang(r);
+    let major = slean_data::vocab::expr::app_arg_bang(r);
     if !matches!(major.view(), ExprView::Fvar { .. }) {
         return panic_at(
             64,
@@ -108,14 +108,16 @@ fn cases_info_body(
     for x in &xs[discr_pos + 1..] {
         xs_tys.push(m.infer_type(x.clone())?);
     }
-    let has_side_condition =
-        !xs_tys.is_empty() && lc::expr::get_forall_body(&xs_tys[0]).get_app_fn() != motive;
+    let has_side_condition = !xs_tys.is_empty()
+        && slean_data::vocab::expr::get_forall_body(&xs_tys[0]).get_app_fn() != motive;
     let lower = discr_pos + if has_side_condition { 2 } else { 1 };
     let mut alt_num_params = Vec::new();
     for idx in lower..arity {
         let ty = xs_tys.get(idx - discr_pos - 1).cloned().unwrap_or_else(|| {
             lean_calls::init::prelude::panic_core(
-                &lean_types::init::prelude::Inhabited::mk(lc::expr::mk_b_var(Nat::small(0))),
+                &lean_types::init::prelude::Inhabited::mk(slean_data::vocab::expr::mk_bvar(
+                    Nat::small(0),
+                )),
                 LString::new("Error: index out of bounds"),
             )
         });
@@ -124,7 +126,7 @@ fn cases_info_body(
             if !matches!(mr.view(), ExprView::App { .. }) {
                 return panic_at(75, 10, "assertion violation: mr.isApp\n          ");
             }
-            let motive_arg = lc::expr::app_arg_bang(&mr);
+            let motive_arg = slean_data::vocab::expr::app_arg_bang(&mr);
             if matches!(motive_arg.view(), ExprView::Fvar { .. }) {
                 if motive_arg != discr {
                     return panic_at(

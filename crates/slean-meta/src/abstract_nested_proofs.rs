@@ -8,7 +8,6 @@
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
 use crate::transform::ExprStructEq;
-use lean_calls::lean as lc;
 use lean_obj::LArray;
 use lean_types::lean::expr::BinderInfo;
 use slean_core::rt::views::*;
@@ -29,16 +28,16 @@ pub fn without_exporting<T>(
     let (is_module, old) = {
         let env = m.env();
         (
-            lc::environment::header(&env).is_module(),
+            slean_env::environment::header(&env).is_module(),
             env.is_exporting(),
         )
     };
     if !is_module || !old {
         return k(m);
     }
-    crate::imports::meta_modify_env(m, |env| lc::environment::set_exporting(env, false));
+    crate::imports::meta_modify_env(m, |env| slean_env::environment::set_exporting(env, false));
     let r = k(m);
-    crate::imports::meta_modify_env(m, |env| lc::environment::set_exporting(env, old));
+    crate::imports::meta_modify_env(m, |env| slean_env::environment::set_exporting(env, old));
     r
 }
 
@@ -102,15 +101,19 @@ pub fn is_non_trivial_proof(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
         if !crate::infer_type::is_proof(m, e)? {
             return Ok(false);
         }
-        if lc::expr::is_app_of(e, N_GRIND_NESTED_PROOF.get()) {
+        if slean_data::vocab::expr::is_app_of(e, N_GRIND_NESTED_PROOF.get()) {
             return Ok(false);
         }
         let body = get_lambda_body(e);
         let f = body.get_app_fn();
-        Ok(!lc::expr::is_atomic(f)
-            || f.const_name()
-                .is_some_and(|n| !lc::environment::contains(orig_env.clone(), n.clone(), true))
-            || body.get_app_args().iter().any(|a| !lc::expr::is_atomic(a)))
+        Ok(!slean_data::vocab::expr2::is_atomic(f)
+            || f.const_name().is_some_and(|n| {
+                !slean_env::environment::contains(orig_env.clone(), n.clone(), true)
+            })
+            || body
+                .get_app_args()
+                .iter()
+                .any(|a| !slean_data::vocab::expr2::is_atomic(a)))
     })
 }
 
@@ -160,7 +163,11 @@ fn replace_local_decl(lctx: LocalContext, fvar_id: &FVarId, decl: LocalDecl) -> 
     let f = lean_obj::closure::Closure::from_fn_with(vec![decl.into_obj()], 1, |caps, _| {
         caps[0].clone()
     });
-    lc::local_context::modify_local_decl(lctx, fvar_id.clone(), f.into_obj())
+    slean_data::vocab::local_context::odb_entries::modify_local_decl(
+        lctx,
+        fvar_id.clone(),
+        f.into_obj(),
+    )
 }
 
 /// `lambdaLetTelescope e k` (`lambdaTelescopeImp e true true true false none k`).
@@ -204,14 +211,14 @@ pub(crate) fn lambda_let_telescope<R>(
                 let t = crate::imports::instantiate_rev_range_slice(r#type, 0, n, &fvars);
                 let v = crate::imports::instantiate_rev_range_slice(value, 0, n, &fvars);
                 let id = m.mk_fresh_fvar_id();
-                lctx = lc::local_context::mk_let_decl(
+                lctx = slean_data::vocab::local_context::mk_let_decl(
                     lctx,
                     id.clone(),
                     decl_name.clone(),
                     t,
                     v,
                     nondep,
-                    0,
+                    lean_types::lean::local_context::LocalDeclKind::from_repr(0),
                 );
                 fvars.push(Expr::fvar(id));
                 body.clone()
@@ -247,10 +254,10 @@ impl Visitor {
             let decl = crate::meta_basic::fvar_id_get_decl(m, &id)?;
             let ty = self.visit(m, decl.type_())?;
             let mut decl = local_decl_set_type(&decl, ty);
-            let value = lc::local_context::value_q(&decl, true);
+            let value = slean_data::vocab::local_context::value_q(&decl, true);
             if let Some(v) = lean_types::OptionApi::get(&value).cloned() {
                 let v = self.visit(m, &v)?;
-                decl = lc::local_context::set_value(decl, v);
+                decl = slean_data::vocab::local_context::set_value(decl, v);
             }
             lctx = replace_local_decl(lctx, &id, decl);
         }
@@ -259,7 +266,7 @@ impl Visitor {
 
     fn visit(&mut self, m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
         m.check_system("abstract nested proofs")?;
-        if lc::expr::is_atomic(e) {
+        if slean_data::vocab::expr2::is_atomic(e) {
             return Ok(e.clone());
         }
         let key = ExprStructEq(e.clone());

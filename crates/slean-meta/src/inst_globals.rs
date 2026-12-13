@@ -118,12 +118,12 @@ fn cnst(n: &Name) -> Expr {
 
 /// `toExpr` of `Name` (`Name.toExprAux`).
 fn name_to_expr(n: &Name) -> Expr {
-    lc::to_expr::name_to_expr_aux(n.clone())
+    slean_data::vocab::to_expr::name_to_expr_aux(n.clone())
 }
 
 /// `toExpr` of `Nat` (`mkNatLit`).
 fn nat_to_expr(n: &Nat) -> Expr {
-    lc::expr::mk_nat_lit(n.clone())
+    slean_data::vocab::expr::mk_nat_lit(n.clone())
 }
 
 /// `toExpr` of `FVarId`: `mkApp (mkConst ``FVarId.mk) (toExpr fvarId.name)`.

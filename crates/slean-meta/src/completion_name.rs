@@ -28,7 +28,7 @@ fn is_tagged(ext: &Obj, env: &Environment, n: &Name) -> bool {
 
 /// `addToCompletionBlackList env declName`.
 pub fn add_to_completion_black_list(env: Environment, decl_name: Name) -> Environment {
-    lc::env_extension::tag(
+    slean_env::env_extension::tag(
         lc::meta::completion_name::COMPLETION_BLACK_LIST_EXT
             .get()
             .clone(),
@@ -145,7 +145,9 @@ pub fn allow_completion(env: &Environment, decl_name: &Name) -> bool {
 /// `markAsRecursive declName`.
 pub fn mark_as_recursive(m: &mut CoreM<'_>, decl_name: &Name) {
     let n = decl_name.clone();
-    m.modify_env(|env| lc::env_extension::tag(lc::meta::rec_ext::REC_EXT.get().clone(), env, n));
+    m.modify_env(|env| {
+        slean_env::env_extension::tag(lc::meta::rec_ext::REC_EXT.get().clone(), env, n)
+    });
 }
 
 /// `isRecursiveDefinition declName`.

@@ -1537,7 +1537,7 @@ pub fn with_implicit_binder_infos(
         .iter()
         .map(|b| {
             lean_types::Prod::new(
-                lean_calls::lean::expr::fvar_id_bang(b),
+                slean_data::vocab::expr::fvar_id_bang(b),
                 lean_types::Boxed::new(BinderInfo::Implicit),
             )
         })
@@ -1758,7 +1758,7 @@ pub fn with_erased_fvars(
                     let kept: Vec<LocalInstance> = insts
                         .iter()
                         .filter(|li| {
-                            let id = lean_calls::lean::expr::fvar_id_bang(li.fvar());
+                            let id = slean_data::vocab::expr::fvar_id_bang(li.fvar());
                             !ids.iter().any(|x| *x == id)
                         })
                         .cloned()
@@ -1928,14 +1928,14 @@ fn freshen_user_names_since_idx(
     use lean_containers::PersistentArrayExt as _;
     use lean_types::lean::local_context::LocalContextApi as _;
     let mut lctx = lctx;
-    let n = lean_calls::lean::local_context::num_indices(lctx.clone())
+    let n = slean_data::vocab::local_context::num_indices(lctx.clone())
         .to_small()
         .unwrap_or(usize::MAX);
     for i in idx..n {
         let Some(decl) = lctx.decls().get(i).and_then(|d| d.get().cloned()) else {
             continue;
         };
-        let user_name = lean_calls::lean::local_context::user_name(&decl);
+        let user_name = slean_data::vocab::local_context::user_name(&decl);
         if !lean_calls::init::prelude::has_macro_scopes(&user_name) {
             let fresh = slean_env::core_m_ops::mk_fresh_user_name(m.core_mut(), user_name)?;
             use crate::basic::LocalDeclExt as _;
@@ -2143,7 +2143,7 @@ pub fn get_default_instances(
                 let kept: Vec<_> = insts
                     .iter()
                     .filter(|p| {
-                        lean_calls::lean::environment::contains(env.clone(), p.fst().clone(), true)
+                        slean_env::environment::contains(env.clone(), p.fst().clone(), true)
                     })
                     .cloned()
                     .collect();
@@ -2562,7 +2562,7 @@ pub fn instantiate_struct_default_value_fn_q(
                     Some(us) => us.clone(),
                     None => crate::meta_basic::mk_fresh_level_mvars_for(m, cinfo),
                 };
-                let n_params = lean_calls::lean::declaration::level_params(cinfo)
+                let n_params = slean_data::vocab::declaration::level_params(cinfo)
                     .iter()
                     .count();
                 if us.iter().count() != n_params {

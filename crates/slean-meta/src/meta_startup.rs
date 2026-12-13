@@ -265,7 +265,7 @@ fn congr_theorems_reserved_name_predicate_ref(
         return false;
     };
     (crate::congr_theorems::is_hcongr_reserved_name_suffix(s) || s == "congr_simp")
-        && lean_calls::lean::environment::contains(env.clone(), p.clone(), false)
+        && slean_env::environment::contains(env.clone(), p.clone(), false)
 }
 
 /// CtorIdxHInj's predicate (`_lam_0`): `.str p "hinj"` with `p` a `ctorIdx` declaration.
@@ -623,7 +623,7 @@ pub fn coe_decl_attr_validate(
 )]
 pub fn init_fn_coe_decl_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_env::attributes::register_tag_attribute(
         lean_obj::Shared::new(slean_core::rt::names::name(&["coe_decl"])).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new(
             "auxiliary definition used to implement coercion (unfolded during elaboration)",
@@ -636,7 +636,7 @@ pub fn init_fn_coe_decl_attr() -> Result<lean_obj::Obj, lean_types::init::system
             "coeDeclAttr",
         ]))
         .into_inner(),
-        0,
+        lean_types::lean::attributes::AttributeApplicationTime::from_repr(0),
         AsyncMode::main_only(),
         false,
     )
@@ -1016,7 +1016,7 @@ pub fn init_fn_default_instance_extension()
         let entries = args.pop().expect("three arguments");
         let _state = args.pop();
         let env = LeanEnvironment::from_obj(args.pop().expect("three arguments"));
-        let exporting = lean_calls::lean::environment::set_exporting(env, true);
+        let exporting = slean_env::environment::set_exporting(env, true);
         let all: Vec<lean_obj::Obj> = lean_types::List::<lean_obj::Obj>::from_obj(entries)
             .iter()
             .cloned()
@@ -1024,7 +1024,7 @@ pub fn init_fn_default_instance_extension()
         let exported: Vec<lean_obj::Obj> = all
             .iter()
             .filter(|e| {
-                lean_calls::lean::environment::contains(
+                slean_env::environment::contains(
                     exporting.clone(),
                     DefaultInstanceEntry::cast_ref(e).instance_name().clone(),
                     false,
@@ -1175,7 +1175,7 @@ pub fn recursor_attr_filter_export(
     n: lean_obj::Obj,
     _param: &lean_obj::Obj,
 ) -> u8 {
-    lean_calls::lean::environment::contains(
+    slean_env::environment::contains(
         lean_obj::Value::from_obj(env),
         lean_types::init::prelude::Name::from_obj(n),
         skip_realize != 0,
@@ -1238,7 +1238,7 @@ pub fn method_specs_attr_filter_export(
     n: lean_obj::Obj,
     _param: &lean_obj::Obj,
 ) -> u8 {
-    lean_calls::lean::environment::contains(
+    slean_env::environment::contains(
         lean_obj::Value::from_obj(env),
         lean_obj::Value::from_obj(n),
         skip_realize != 0,
@@ -1387,7 +1387,7 @@ pub fn init_fn_congr_theorems_reserved_name_action()
             return Ok(false);
         };
         let env = slean_core::rt::core_m::CoreOps::env(c);
-        if !lean_calls::lean::environment::contains(env, p.clone(), false) {
+        if !slean_env::environment::contains(env, p.clone(), false) {
             return Ok(false);
         }
         let hcongr = crate::congr_theorems::is_hcongr_reserved_name_suffix(s);
@@ -1399,7 +1399,7 @@ pub fn init_fn_congr_theorems_reserved_name_action()
             |c| {
                 run_meta(c, |m| {
                     let info = slean_core::rt::monad_env::get_const_info(m, p.clone())?;
-                    let lps = lean_calls::lean::declaration::level_params(&info);
+                    let lps = slean_data::vocab::declaration::level_params(&info);
                     let us = lps
                         .iter()
                         .map(|n| lean_types::lean::level::Level::param(n.clone()))

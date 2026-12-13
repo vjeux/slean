@@ -13,7 +13,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::lean::level as lcl;
 use lean_obj::PtrMap;
 use lean_types::lean::level::{Level, LevelView};
 use lean_types::{List, ListApi};
@@ -59,13 +58,21 @@ impl Ilp<'_> {
     fn subst_level(&self, u: &Level) -> Level {
         match u.view() {
             LevelView::Succ { a0 } if u.has_param() => {
-                lcl::update_succ_bang_impl(u, self.subst_level(a0))
+                slean_data::vocab::level::update_succ_bang_impl(u, self.subst_level(a0))
             }
             LevelView::Max { a0, a1 } if u.has_param() => {
-                lcl::update_max_bang_impl(u, self.subst_level(a0), self.subst_level(a1))
+                slean_data::vocab::level::update_max_bang_impl(
+                    u,
+                    self.subst_level(a0),
+                    self.subst_level(a1),
+                )
             }
             LevelView::Imax { a0, a1 } if u.has_param() => {
-                lcl::update_i_max_bang_impl(u, self.subst_level(a0), self.subst_level(a1))
+                slean_data::vocab::level::update_imax_bang_impl(
+                    u,
+                    self.subst_level(a0),
+                    self.subst_level(a1),
+                )
             }
             LevelView::Param { a0 } => self.param_subst(a0).unwrap_or_else(|| u.clone()),
             _ => u.clone(),

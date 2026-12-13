@@ -49,12 +49,12 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
 }
 
 fn get_dec_level(m: &mut MetaM<'_>, ty: &Expr) -> R<Level> {
-    lc::meta::dec_level::get_dec_level(m, ty.clone())
+    crate::dec_level::exports::get_dec_level(m, ty.clone())
 }
 
 /// `(mkLevelMax u u').normalize`.
 fn max_norm(u: &Level, v: &Level) -> Level {
-    lc::level::normalize(&Level::max(u.clone(), v.clone()))
+    slean_data::vocab::level::normalize(&Level::max(u.clone(), v.clone()))
 }
 
 /// `mkProdN ts u`.
@@ -141,7 +141,7 @@ pub fn get_prod_fields(
 pub fn mk_pprod(m: &mut MetaM<'_>, e1: &Expr, e2: &Expr) -> R<Expr> {
     let l1 = crate::infer_type::get_level(m, e1)?;
     let l2 = crate::infer_type::get_level(m, e2)?;
-    if lc::level::is_always_zero(&l1) && lc::level::is_always_zero(&l2) {
+    if slean_data::vocab::level::is_always_zero(&l1) && lc::level::is_always_zero(&l2) {
         Ok(app_n(konst(N_AND.get(), &[]), &[e1.clone(), e2.clone()]))
     } else {
         Ok(app_n(
@@ -157,7 +157,7 @@ pub fn mk_pprod_mk(m: &mut MetaM<'_>, e1: &Expr, e2: &Expr) -> R<Expr> {
     let t2 = m.infer_type(e2.clone())?;
     let l1 = crate::infer_type::get_level(m, &t1)?;
     let l2 = crate::infer_type::get_level(m, &t2)?;
-    if lc::level::is_always_zero(&l1) && lc::level::is_always_zero(&l2) {
+    if slean_data::vocab::level::is_always_zero(&l1) && lc::level::is_always_zero(&l2) {
         Ok(app_n(
             konst(N_AND_INTRO.get(), &[]),
             &[t1, t2, e1.clone(), e2.clone()],
@@ -300,7 +300,7 @@ pub fn gen_mk_closure(
 /// `PProdN.pack lvl xs`.
 pub fn pack(m: &mut MetaM<'_>, lvl: &Level, xs: &[Expr]) -> R<Expr> {
     if xs.is_empty() {
-        return Ok(if lc::level::is_always_zero(lvl) {
+        return Ok(if slean_data::vocab::level::is_always_zero(lvl) {
             konst(N_TRUE.get(), &[])
         } else {
             konst(N_PUNIT.get(), &[lvl.clone()])
@@ -353,7 +353,7 @@ pub fn unpack(e: &Expr, n: usize) -> Vec<Expr> {
 /// `PProdN.mk lvl xs`.
 pub fn mk(m: &mut MetaM<'_>, lvl: &Level, xs: &[Expr]) -> R<Expr> {
     if xs.is_empty() {
-        return Ok(if lc::level::is_always_zero(lvl) {
+        return Ok(if slean_data::vocab::level::is_always_zero(lvl) {
             konst(N_TRUE_INTRO.get(), &[])
         } else {
             konst(N_PUNIT_UNIT.get(), &[lvl.clone()])
@@ -408,7 +408,7 @@ pub fn proj_m(m: &mut MetaM<'_>, n: usize, i: usize, e: &Expr) -> R<Expr> {
 fn beta_all(es: &[Expr], xs: &[Expr]) -> Vec<Expr> {
     let xs = LArray::from_vec(xs.to_vec());
     es.iter()
-        .map(|e| lc::expr::beta(e.clone(), xs.clone()))
+        .map(|e| slean_data::vocab::expr2::beta(e.clone(), xs.clone()))
         .collect()
 }
 
@@ -481,8 +481,8 @@ pub fn strip_projs(e: &Expr) -> Expr {
 
 /// `PProdN.reduceProjs.reduce e i`.
 fn reduce_proj(e: &Expr, i: usize) -> Step {
-    if lc::expr::is_app_of_arity(e, N_PPROD_MK.get(), Nat::small(4))
-        || lc::expr::is_app_of_arity(e, N_AND_INTRO.get(), Nat::small(2))
+    if slean_data::vocab::expr::is_app_of_arity(e, N_PPROD_MK.get(), Nat::small(4))
+        || slean_data::vocab::expr::is_app_of_arity(e, N_AND_INTRO.get(), Nat::small(2))
     {
         let args = e.get_app_args();
         let n = args.len();

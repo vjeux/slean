@@ -38,11 +38,13 @@ fn check_constant(m: &mut MetaM<'_>, c: &Name, us: &List<Level>) -> MetaResult<(
     let cinfo = crate::imports::get_const_val_ref(m, &c)?;
     use lean_types::lean::declaration::ConstantValApi as _;
     if us.len() != cinfo.level_params().len() {
-        return thrown(lc::meta::infer_type::throw_incorrect_number_of_levels(
-            m,
-            c.clone(),
-            us.clone(),
-        ));
+        return thrown(
+            crate::infer_type::exports::throw_incorrect_number_of_levels_obj(
+                m,
+                c.clone(),
+                us.clone(),
+            ),
+        );
     }
     Ok(())
 }
@@ -74,7 +76,7 @@ pub fn check_app(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> MetaResult<()> {
         ExprView::ForallE { binder_type, .. } => {
             let a_type = m.infer_type(a.clone())?;
             if !m.is_def_eq(binder_type.clone(), a_type)? {
-                return thrown(lc::meta::check::throw_app_type_mismatch(
+                return thrown(crate::check::exports::throw_app_type_mismatch(
                     m,
                     f.clone(),
                     a.clone(),
@@ -82,7 +84,7 @@ pub fn check_app(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> MetaResult<()> {
             }
             Ok(())
         }
-        _ => thrown(lc::meta::infer_type::throw_function_expected(
+        _ => thrown(crate::infer_type::exports::throw_function_expected_obj(
             m,
             Expr::app(f.clone(), a.clone()),
         )),
@@ -244,11 +246,21 @@ pub fn is_type_correct(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
 pub fn throw_app_type_mismatch<T>(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> MetaResult<T> {
     use crate::basic::MetaOps as _;
     use lean_types::lean::expr::BinderInfo;
-    let is_last = lc::expr::get_app_args(f.clone()).iter().any(|x| x == a);
+    let is_last = slean_data::vocab::expr::get_app_args(f.clone())
+        .iter()
+        .any(|x| x == a);
     let arg_desc = if is_last {
-        slean_core::m!("last", lc::message::indent_expr(a.clone()), "\nargument ")
+        slean_core::m!(
+            "last",
+            slean_data::vocab::message_format::indent_expr_port(a.clone()),
+            "\nargument "
+        )
     } else {
-        slean_core::m!("argument", lc::message::indent_expr(a.clone()), "\n")
+        slean_core::m!(
+            "argument",
+            slean_data::vocab::message_format::indent_expr_port(a.clone()),
+            "\n"
+        )
     };
     let e = Expr::app(f.clone(), a.clone());
     let arg_desc2 = arg_desc.clone();
@@ -258,13 +270,15 @@ pub fn throw_app_type_mismatch<T>(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> Meta
         |m| {
             let (expected_type, binfo) = get_function_domain(m, f)?;
             let e = if binfo != BinderInfo::Default {
-                lc::expr::set_app_pp_explicit(e.clone())
+                slean_data::vocab::expr3::set_app_pp_explicit(e.clone())
             } else {
                 e.clone()
             };
             let a_type = m.infer_type(a.clone())?;
-            let trailing =
-                slean_core::m!("in the application", lc::message::indent_expr(e.clone()));
+            let trailing = slean_core::m!(
+                "in the application",
+                slean_data::vocab::message_format::indent_expr_port(e.clone())
+            );
             let has_type_but_is_expected = mk_has_type_but_is_expected_msg(
                 m,
                 a_type,
@@ -279,12 +293,12 @@ pub fn throw_app_type_mismatch<T>(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> Meta
             ))
         },
         |_, _| {
-            let e = lc::expr::set_app_pp_explicit(e2);
+            let e = slean_data::vocab::expr3::set_app_pp_explicit(e2);
             Ok(slean_core::m!(
                 "Application type mismatch: The ",
                 arg_desc2,
                 "is not of the expected type in the application",
-                lc::message::indent_expr(e)
+                slean_data::vocab::message_format::indent_expr_port(e)
             ))
         },
     )?;
@@ -323,9 +337,15 @@ fn has_type_simple_msg(
         Some(t) => compose(s2m("\n"), t.clone()),
         None => lc::message::NIL.get().clone(),
     };
-    let msg = compose(s2m("has type"), lc::message::indent_expr(g.clone()));
+    let msg = compose(
+        s2m("has type"),
+        slean_data::vocab::message_format::indent_expr_port(g.clone()),
+    );
     let msg = compose(msg, s2m("\nbut is expected to have type"));
-    let msg = compose(msg, lc::message::indent_expr(e.clone()));
+    let msg = compose(
+        msg,
+        slean_data::vocab::message_format::indent_expr_port(e.clone()),
+    );
     compose(msg, trailing)
 }
 
@@ -363,14 +383,25 @@ pub fn mk_has_type_lam_0(
                 let (g, e) = add_pp_explicit_to_expose_diff(m, given.clone(), expected.clone())?;
                 let (gt, et) = add_pp_explicit_to_expose_diff(m, gt, et)?;
                 let tr = match &trailing {
-                    None => lc::message::inline_expr_trailing(et, Nat::small(30)),
-                    Some(t) => compose(lc::message::inline_expr(et, Nat::small(30)), t.clone()),
+                    None => {
+                        slean_data::vocab::message_inline::inline_expr_trailing(et, Nat::small(30))
+                    }
+                    Some(t) => compose(
+                        slean_data::vocab::message_inline::inline_expr(et, Nat::small(30)),
+                        t.clone(),
+                    ),
                 };
-                let msg = compose(s2m("has type"), lc::message::indent_expr(g));
+                let msg = compose(
+                    s2m("has type"),
+                    slean_data::vocab::message_format::indent_expr_port(g),
+                );
                 let msg = compose(msg, s2m("\nof sort"));
-                let msg = compose(msg, lc::message::inline_expr(gt, Nat::small(30)));
+                let msg = compose(
+                    msg,
+                    slean_data::vocab::message_inline::inline_expr(gt, Nat::small(30)),
+                );
                 let msg = compose(msg, s2m("but is expected to have type"));
-                let msg = compose(msg, lc::message::indent_expr(e));
+                let msg = compose(msg, slean_data::vocab::message_format::indent_expr_port(e));
                 let msg = compose(msg, s2m("\nof sort"));
                 Ok(compose(msg, tr))
             },
@@ -426,7 +457,7 @@ pub fn mk_unfold_axioms_note(
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     use lean_types::lean::meta::basic::{DiagnosticsApi as _, StateApi as _};
     let env = m.env();
-    if !lc::environment::header(&env).is_module() {
+    if !slean_env::environment::header(&env).is_module() {
         return Ok(lc::message::NIL.get().clone());
     }
     let orig_diag = m.with_state(|s: &lean_types::lean::meta::basic::State| s.diag().clone());
@@ -477,7 +508,7 @@ pub fn mk_unfold_axioms_note(
             );
             if count > Nat::small(0) && is_defn {
                 blocked.push(m!(
-                    lc::message::of_const_name(n, false),
+                    slean_data::vocab::message_format::of_const_name_port(n, false),
                     " ↦ ",
                     count.to_string()
                 ));
@@ -565,19 +596,25 @@ fn expose_diff_visit_core(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Ex
     match (a.view(), b.view()) {
         (ExprView::Mdata { expr: a1, .. }, _) => {
             let (a1, b) = expose_diff_visit(m, a1.clone(), b.clone())?;
-            Ok((lc::expr::update_m_data_bang_impl(a.clone(), a1), b))
+            Ok((
+                slean_data::vocab::expr_odb::more_entries::update_mdata_bang_impl(a.clone(), a1),
+                b,
+            ))
         }
         (_, ExprView::Mdata { expr: b1, .. }) => {
             let (a, b1) = expose_diff_visit(m, a.clone(), b1.clone())?;
-            Ok((a, lc::expr::update_m_data_bang_impl(b.clone(), b1)))
+            Ok((
+                a,
+                slean_data::vocab::expr_odb::more_entries::update_mdata_bang_impl(b.clone(), b1),
+            ))
         }
         (ExprView::Const { decl_name: nm, .. }, ExprView::Const { decl_name: nm2, .. }) => {
             if nm != nm2 {
                 Ok((a.clone(), b.clone()))
             } else {
                 Ok((
-                    lc::expr::set_pp_universes(a.clone(), true),
-                    lc::expr::set_pp_universes(b.clone(), true),
+                    slean_data::vocab::expr3::set_pp_universes(a.clone(), true),
+                    slean_data::vocab::expr3::set_pp_universes(b.clone(), true),
                 ))
             }
         }
@@ -598,8 +635,8 @@ fn expose_diff_visit_core(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Ex
             }
             let (a1, b1) = expose_diff_visit(m, a1.clone(), b1.clone())?;
             Ok((
-                lc::expr::update_proj_bang_impl(a.clone(), a1),
-                lc::expr::update_proj_bang_impl(b.clone(), b1),
+                slean_data::vocab::expr_odb::more_entries::update_proj_bang_impl(a.clone(), a1),
+                slean_data::vocab::expr_odb::more_entries::update_proj_bang_impl(b.clone(), b1),
             ))
         }
         (ExprView::App { .. }, ExprView::App { .. }) => expose_diff_app(m, a.clone(), b.clone()),
@@ -630,8 +667,8 @@ fn expose_diff_visit_core(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Ex
                 let a = Expr::forall_e(na, ta, ba, bia);
                 let b = Expr::forall_e(nb, tb, bb, bib);
                 return Ok((
-                    lc::expr::set_pp_pi_binder_types(a, true),
-                    lc::expr::set_pp_pi_binder_types(b, true),
+                    slean_data::vocab::expr3::set_pp_pi_binder_types(a, true),
+                    slean_data::vocab::expr3::set_pp_pi_binder_types(b, true),
                 ));
             }
             m.with_local_decl(
@@ -679,8 +716,8 @@ fn expose_diff_visit_core(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Ex
                 let a = Expr::lam(na, ta, ba, bia);
                 let b = Expr::lam(nb, tb, bb, bib);
                 return Ok((
-                    lc::expr::set_pp_fun_binder_types(a, true),
-                    lc::expr::set_pp_fun_binder_types(b, true),
+                    slean_data::vocab::expr3::set_pp_fun_binder_types(a, true),
+                    slean_data::vocab::expr3::set_pp_fun_binder_types(b, true),
                 ));
             }
             m.with_local_decl(
@@ -715,7 +752,9 @@ fn expose_diff_app(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Expr, Exp
     if a_args.len() != b_args.len() {
         return Ok((a, b));
     }
-    if lc::expr::get_app_fn_prime(&a).is_mvar() || lc::expr::get_app_fn_prime(&b).is_mvar() {
+    if slean_data::vocab::expr::get_app_fn_prime(&a).is_mvar()
+        || lc::expr::get_app_fn_prime(&b).is_mvar()
+    {
         return Ok((a, b));
     }
     let a_fn = a.get_app_fn().clone();
@@ -777,13 +816,13 @@ fn expose_diff_app(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Expr, Exp
         && first_implicit_diff == Some(0)
     {
         return Ok((
-            lc::expr::set_pp_numeric_types(a, true),
-            lc::expr::set_pp_numeric_types(b, true),
+            slean_data::vocab::expr3::set_pp_numeric_types(a, true),
+            slean_data::vocab::expr3::set_pp_numeric_types(b, true),
         ));
     }
     if fn_q.as_ref() == Some(N_SORRY_AX_DIFF.get()) {
-        if let Some(la) = lc::meta::sorry::is_labeled_sorry_q(&a).get().cloned() {
-            if let Some(lb) = lc::meta::sorry::is_labeled_sorry_q(&b).get().cloned() {
+        if let Some(la) = crate::sorry::exports::is_labeled_sorry_q(&a).get().cloned() {
+            if let Some(lb) = crate::sorry::exports::is_labeled_sorry_q(&b).get().cloned() {
                 let (ma, mb) = (la.module_q().get().cloned(), lb.module_q().get().cloned());
                 let same = match (&ma, &mb) {
                     (None, None) => true,
@@ -815,8 +854,8 @@ fn expose_diff_app(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Expr, Exp
         Ok((a, b))
     } else {
         Ok((
-            lc::expr::set_pp_explicit(a, true),
-            lc::expr::set_pp_explicit(b, true),
+            slean_data::vocab::expr3::set_pp_explicit(a, true),
+            slean_data::vocab::expr3::set_pp_explicit(b, true),
         ))
     }
 }
@@ -836,7 +875,10 @@ pub fn check_with_kernel(m: &mut MetaM<'_>, e: Expr) -> MetaResult<()> {
                 use slean_core::rt::core_m::CoreOps as _;
                 m.inner().options().clone()
             };
-            let msg = lc::message::exception_to_message_data(a0.clone(), opts);
+            let msg = slean_data::vocab::message_format::kernel_exception_to_message_data(
+                a0.clone(),
+                opts,
+            );
             crate::imports::throw_error_meta(
                 m,
                 m!(

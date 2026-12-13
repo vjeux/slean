@@ -64,17 +64,18 @@ pub fn get_field_origin(
     field: &Name,
 ) -> R<(Name, lean_types::lean::structure::StructureFieldInfo)> {
     let env = m.env();
-    for parent in lc::structure::get_structure_parent_info(env.clone(), struct_name.clone()).iter()
+    for parent in
+        slean_env::structure::get_structure_parent_info(env.clone(), struct_name.clone()).iter()
     {
         let p = parent.struct_name().clone();
-        if lc::structure::find_field_q(env.clone(), p.clone(), field)
+        if slean_env::structure::find_field_q(env.clone(), p.clone(), field)
             .get()
             .is_some()
         {
             return get_field_origin(m, &p, field);
         }
     }
-    let Some(fi) = lc::structure::get_field_info_q(env, struct_name.clone(), field.clone())
+    let Some(fi) = slean_env::structure::get_field_info_q(env, struct_name.clone(), field.clone())
         .get()
         .cloned()
     else {
@@ -99,11 +100,13 @@ pub fn get_parent_struct_type_q(
     struct_type: &Expr,
 ) -> R<Option<Expr>> {
     let env = m.env();
-    let Some(path) =
-        lc::structure::get_path_to_base_structure_q(env, parent_struct_name, struct_name.clone())
-            .get()
-            .cloned()
-    else {
+    let Some(path) = slean_env::structure::get_path_to_base_structure_q(
+        env,
+        parent_struct_name,
+        struct_name.clone(),
+    )
+    .get()
+    .cloned() else {
         return Ok(None);
     };
     m.with_local_decl(
@@ -128,7 +131,7 @@ pub fn get_parent_struct_type_q(
             let ExprView::Fvar { fvar_id } = self_.view() else {
                 unreachable!("a local declaration")
             };
-            if lc::expr::contains_f_var(&proj_ty, fvar_id) {
+            if slean_data::vocab::expr2::contains_fvar(&proj_ty, fvar_id) {
                 trace(m, || {
                     m!(
                         "parent type depends on instance fields",
@@ -159,10 +162,10 @@ pub fn eta_struct_expand_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<Expr>> {
     };
     let (induct_name, us) = (induct_name.clone(), us.clone());
     let env = m.env();
-    if !lc::structure::is_structure(env.clone(), induct_name.clone()) {
+    if !slean_env::structure::is_structure(env.clone(), induct_name.clone()) {
         return Ok(None);
     }
-    if !lc::structure::is_non_rec_structure(env.clone(), induct_name.clone()) {
+    if !slean_env::structure::is_non_rec_structure(env.clone(), induct_name.clone()) {
         return Ok(None);
     }
     if crate::infer_type::is_prop(m, &e_type)? {
@@ -178,7 +181,10 @@ pub fn eta_struct_expand_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<Expr>> {
                 m,
                 m!(
                     "`",
-                    lc::message::of_const_name(induct_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(
+                        induct_name.clone(),
+                        false
+                    ),
                     "` is not an inductive type"
                 ),
             );
@@ -197,7 +203,7 @@ pub fn eta_struct_expand_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<Expr>> {
                 m,
                 m!(
                     "`",
-                    lc::message::of_const_name(ctor_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(ctor_name.clone(), false),
                     "` is not a constructor"
                 ),
             );
@@ -205,11 +211,11 @@ pub fn eta_struct_expand_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<Expr>> {
     };
     let num_params = usize_of(ctor.num_params());
     let params: Vec<Expr> = e_type.get_app_args().into_iter().take(num_params).collect();
-    let struct_info = lc::structure::get_structure_info_q(env, induct_name.clone());
+    let struct_info = slean_env::structure::get_structure_info_q(env, induct_name.clone());
     let mut result = app_n(Expr::r#const(ctor_name, us.clone()), &params);
     for i in 0..usize_of(ctor.num_fields()) {
         let proj_fn = struct_info.get().and_then(|si| {
-            lc::structure::get_proj_fn_q(si, &Nat::small(i))
+            slean_env::structure::get_proj_fn_q(si, &Nat::small(i))
                 .get()
                 .cloned()
         });
@@ -279,20 +285,24 @@ fn wrap_aux_definition(
     );
     if inline {
         // `setInlineAttribute name` (`.inline`).
-        lc::meta::basic::set_inline_attribute(m, name.clone(), 0)?;
+        crate::basic_misc::exports::set_inline_attribute(
+            m,
+            name.clone(),
+            lean_types::lean::compiler::inline_attrs::InlineAttributeKind::from_repr(0),
+        )?;
     }
     if flags.is_meta {
         let n = name.clone();
         crate::imports::meta_modify_env(m, |env| lc::compiler::meta_attr::mark_meta(env, n));
     }
     if flags.compile {
-        lc::core_m::compile_decls(
+        slean_env::core_m_ops::compile_decls(
             m.core_mut(),
             LArray::from_vec(vec![name.clone()]),
             flags.log_compile_errors,
         )?;
     }
-    lc::core_m::enable_realizations_for_const(m.core_mut(), name)?;
+    slean_env::core_m_ops::core_enable_realizations_for_const(m.core_mut(), name)?;
     Ok(wrapped)
 }
 
@@ -387,7 +397,11 @@ fn go_core(
         return Ok(Some(inst.clone()));
     };
     let ft = m.infer_type(f.clone())?;
-    let r = lc::meta::basic::forall_meta_telescope(m, ft, 0)?;
+    let r = crate::meta_telescope::exports::forall_meta_telescope(
+        m,
+        ft,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+    )?;
     let mvars: Vec<Expr> = r.fst().iter().cloned().collect();
     let cls = r.snd().snd().clone();
     if args.len() != mvars.len() {
@@ -405,7 +419,7 @@ fn go_core(
             "wrapInstance: `",
             expected_type.clone(),
             "` does not unify with the conclusion of `",
-            lc::message::of_const_name(ci_name, false),
+            slean_data::vocab::message_format::of_const_name_port(ci_name, false),
             "`"
         );
         return throw(m, msg);
@@ -531,7 +545,7 @@ fn go_core(
                         if let crate::basic::LOption::Some(existing) =
                             crate::synth_instance::try_synth_instance(m, base_ty.clone(), None)?
                         {
-                            let proj = lc::meta::app_builder::mk_projection(
+                            let proj = crate::app_builder::exports::mk_projection(
                                 m,
                                 existing.clone(),
                                 field_info.field_name().clone(),
@@ -569,7 +583,7 @@ fn go_core(
                             if !crate::meta_basic::caught(&ex) {
                                 return Err(ex);
                             }
-                            let emsg = lc::exception::to_message_data(ex);
+                            let emsg = slean_env::exception::to_message_data(ex);
                             trace(m, || {
                                 m!(
                                     "error when attempting to reuse existing instance for `",

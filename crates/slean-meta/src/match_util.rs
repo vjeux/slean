@@ -6,7 +6,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_types::lean::declaration::ConstructorVal;
 use slean_core::rt::views::*;
 
@@ -29,7 +28,7 @@ fn match_helper<T>(
 }
 
 fn eq_q(e: &Expr) -> Option<Triple> {
-    lc::util::recognizers::eq_q(e).get().map(|p| {
+    slean_data::util::recognizers::eq_q(e).get().map(|p| {
         (
             p.fst().clone(),
             p.snd().fst().clone(),
@@ -39,7 +38,7 @@ fn eq_q(e: &Expr) -> Option<Triple> {
 }
 
 fn ne_q(e: &Expr) -> Option<Triple> {
-    lc::util::recognizers::ne_q(e).get().map(|p| {
+    slean_data::util::recognizers::ne_q(e).get().map(|p| {
         (
             p.fst().clone(),
             p.snd().fst().clone(),
@@ -56,7 +55,7 @@ pub fn match_eq_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<Triple>> {
 /// `matchHEq? e`.
 pub fn match_heq_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<(Expr, Expr, Expr, Expr)>> {
     match_helper(m, e, |_, e| {
-        Ok(lc::util::recognizers::heq_q(e).get().map(|p| {
+        Ok(slean_data::util::recognizers::heq_q(e).get().map(|p| {
             (
                 p.fst().clone(),
                 p.snd().fst().clone(),
@@ -94,20 +93,20 @@ pub fn match_eq_heq_lhs_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<(Expr, Expr)>
 
 /// `matchFalse e` (`testHelper e fun e => return e.isFalse`).
 pub fn match_false(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-    if lc::expr::is_false(e.clone()) {
+    if slean_data::vocab::expr2::is_false(e.clone()) {
         return Ok(true);
     }
     let e = m.whnf(e.clone())?;
-    Ok(lc::expr::is_false(e))
+    Ok(slean_data::vocab::expr2::is_false(e))
 }
 
 /// `matchNot? e`.
 pub fn match_not_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<Expr>> {
     match_helper(m, e, |m, e| {
-        if let Some(a) = lc::util::recognizers::not_q(e).get() {
+        if let Some(a) = slean_data::util::recognizers::not_q(e).get() {
             return Ok(Some(a.clone()));
         }
-        if let Some(p) = lc::util::recognizers::arrow_q(e).get() {
+        if let Some(p) = slean_data::util::recognizers::arrow_q(e).get() {
             let (a, b) = (p.fst().clone(), p.snd().clone());
             return Ok(if match_false(m, &b)? { Some(a) } else { None });
         }

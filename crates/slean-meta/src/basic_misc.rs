@@ -55,7 +55,7 @@ pub fn get_local_decl_from_user_name(m: &mut MetaM<'_>, user_name: &Name) -> Met
 /// `getFVarFromUserName userName`.
 pub fn get_fvar_from_user_name(m: &mut MetaM<'_>, user_name: &Name) -> MetaResult<Expr> {
     let d = get_local_decl_from_user_name(m, user_name)?;
-    Ok(Expr::fvar(lean_calls::lean::local_context::fvar_id(&d)))
+    Ok(Expr::fvar(slean_data::vocab::local_context::fvar_id(&d)))
 }
 
 /// `instantiateForallAux ps i e`.
@@ -114,9 +114,9 @@ pub fn mk_fun_unit(m: &mut MetaM<'_>, a: Expr) -> MetaResult<Expr> {
         Name::str(Name::anonymous(), LString::new("Unit")),
         lean_types::List::nil(),
     );
-    Ok(lean_calls::lean::expr::mk_lambda(
+    Ok(slean_data::vocab::expr::mk_lambda(
         x,
-        lean_types::lean::expr::BinderInfo::Default as u8,
+        lean_types::lean::expr::BinderInfo::Default,
         unit,
         a,
     ))
@@ -195,13 +195,13 @@ pub fn get_param_names(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Vec<Na
             Some(c) => c,
             None => crate::imports::throw_unknown_constant(m, decl_name.clone())?,
         };
-    let ty = lean_calls::lean::declaration::r_type(&c);
+    let ty = slean_data::vocab::declaration::ci_type(&c);
     let names: LArray<Name> = m.forall_telescope_reducing(ty, false, false, |m, xs, _| {
         let mut out = Vec::new();
         for x in xs {
-            let fvar_id = lean_calls::lean::expr::fvar_id_bang(x);
+            let fvar_id = slean_data::vocab::expr::fvar_id_bang(x);
             let decl = crate::meta_basic::exports::fvar_id_get_decl(m, fvar_id)?;
-            out.push(lean_calls::lean::local_context::user_name(&decl));
+            out.push(slean_data::vocab::local_context::user_name(&decl));
         }
         Ok(LArray::from_vec(out))
     })?;
@@ -236,7 +236,7 @@ pub fn get_def_info_temp(m: &MetaM<'_>, info: &ConstantInfo) -> Option<ConstantI
     match transparency(m) {
         T::All | T::Default => Some(info.clone()),
         _ => {
-            let name = lean_calls::lean::declaration::name(info);
+            let name = slean_data::vocab::declaration::ci_name(info);
             (lean_calls::lean::reducibility_attrs::get_reducibility_status_core(m.env(), name) == 0)
                 .then(|| info.clone())
         }
@@ -397,12 +397,12 @@ pub fn eta_expand(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
 /// (`localDeclDependsOn`, so a nondependent `let`'s value is not visited).
 pub fn fvar_id_has_forward_deps(m: &mut MetaM<'_>, fvar_id: &FVarId) -> MetaResult<bool> {
     let decl = crate::imports::fvar_id_get_decl(m, fvar_id.clone())?;
-    let start = lean_calls::lean::local_context::index(&decl).add(&Nat::small(1));
+    let start = slean_data::vocab::local_context::index(&decl).add(&Nat::small(1));
     let lctx = m.lctx().clone();
-    let n = lean_calls::lean::local_context::num_indices(lctx.clone());
+    let n = slean_data::vocab::local_context::num_indices(lctx.clone());
     let mut i = start;
     while i < n {
-        if let Some(other) = lean_calls::lean::local_context::get_at_q(&lctx, &i)
+        if let Some(other) = slean_data::vocab::local_context::get_at_q(&lctx, &i)
             .get()
             .cloned()
         {
@@ -498,7 +498,7 @@ pub fn pp_context_run_core_m(
         pp.curr_namespace().clone(),
         pp.open_decls().clone(),
         lean_obj::Nat::small(0),
-        lean_calls::lean::core_m::get_max_heartbeats(&opts),
+        slean_env::core_m::get_max_heartbeats(&opts),
         Name::anonymous(),
         lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -510,7 +510,7 @@ pub fn pp_context_run_core_m(
         cold,
         lean_obj::Nat::small(0),
         lean_types::init::prelude::Syntax::missing(),
-        lean_calls::lean::core_m::of_options(&opts),
+        slean_env::core_m::option_flags_of_options(&opts),
         false,
         false,
     );

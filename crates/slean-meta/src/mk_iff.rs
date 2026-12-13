@@ -87,7 +87,7 @@ fn fvar_id_of(e: &Expr) -> FVarId {
 fn sort_level(e: &Expr) -> Level {
     match e.view() {
         ExprView::Sort { u } => u.clone(),
-        _ => lc::expr::sort_level_bang(e),
+        _ => slean_data::vocab::expr::sort_level_bang(e),
     }
 }
 
@@ -252,7 +252,7 @@ pub fn compact_relation(
         }
         Some(j) => {
             let a = as_ps[j].0.clone();
-            let i = |e: &Expr| lc::expr::replace_f_var(e, b.clone(), &a);
+            let i = |e: &Expr| slean_data::vocab::expr2::replace_fvar(e, b.clone(), &a);
             let rest2: Vec<Expr> = rest.iter().map(i).collect();
             let as_ps2: Vec<(Expr, Expr)> = as_ps
                 .iter()
@@ -272,7 +272,7 @@ pub fn compact_relation(
 /// Applies a substitution of `compactRelation` (its replacements in order).
 fn apply_subst(subst: &[(Expr, Expr)], e: &Expr) -> Expr {
     subst.iter().fold(e.clone(), |e, (b, a)| {
-        lc::expr::replace_f_var(&e, b.clone(), a)
+        slean_data::vocab::expr2::replace_fvar(&e, b.clone(), a)
     })
 }
 
@@ -290,7 +290,7 @@ pub fn update_lambda_binder_info_d(e: &Expr) -> Expr {
             body.clone(),
             BinderInfo::Default,
         ),
-        _ => lc::meta::mk_iff_of_inductive_prop::update_lambda_binder_info_d_bang(e.clone()),
+        _ => crate::mk_iff::exports::update_lambda_binder_info_d_bang(e.clone()),
     }
 }
 
@@ -363,11 +363,11 @@ pub fn constr_to_prop(
     c: &Name,
 ) -> R<(Shape, Expr)> {
     let info = get_const_info(m, c)?;
-    let ty = lc::environment::constant_info_instantiate_type_level_params(&info, univs.clone());
+    let ty = slean_env::environment::instantiate_type_level_params(&info, univs.clone());
     let np = params.len();
     let params_arr = LArray::from_vec(params.to_vec());
     let ty2 = m.forall_telescope_reducing_aux(ty, Some(np), false, false, |_, fvars, body| {
-        Ok(lc::expr::replace_f_vars(
+        Ok(slean_data::vocab::expr2::replace_fvars(
             &body,
             &LArray::from_vec(fvars.to_vec()),
             &params_arr,
@@ -379,7 +379,7 @@ pub fn constr_to_prop(
         let (bs, eqs, subst) = compact_relation(fvars.to_vec(), zipped);
         let mut eq_exprs = Vec::with_capacity(eqs.len());
         for (idx, inst) in &eqs {
-            let ty = lc::meta::basic::get_type(m, fvar_id_of(idx))?;
+            let ty = crate::meta_basic::exports::fvar_id_get_type(m, fvar_id_of(idx))?;
             let inst_ty = m.infer_type(inst.clone())?;
             let tt = m.infer_type(ty.clone())?;
             let u = sort_level(&tt);
@@ -400,7 +400,7 @@ pub fn constr_to_prop(
             (true, true) => (Some(0), konst(N_TRUE.get(), List::nil())),
             (false, true) => {
                 let last = kept.last().expect("not empty");
-                let t = lc::meta::basic::get_type(m, fvar_id_of(last))?;
+                let t = crate::meta_basic::exports::fvar_id_get_type(m, fvar_id_of(last))?;
                 let tt = m.infer_type(t.clone())?;
                 if sort_level(&tt) == Level::zero() {
                     let r = mk_exists_list(m, &init(&kept), &t)?;
@@ -482,7 +482,7 @@ pub fn to_cases(m: &mut MetaM<'_>, mvar: &MVarId, shape: &[Shape]) -> R<()> {
                 let v = vars
                     .get(sh.variables_kept.len().saturating_sub(1))
                     .cloned()
-                    .unwrap_or_else(|| lc::expr::mk_b_var(Nat::small(0)));
+                    .unwrap_or_else(|| slean_data::vocab::expr::mk_bvar(Nat::small(0)));
                 let mv = existsi(m, mvar3, &init(&si))?;
                 crate::imports::mvar_id_assign(m, mv, v)?;
             }
@@ -635,56 +635,59 @@ pub fn to_inductive(
     for (constr_name, ((h, mv), sh)) in cs.iter().zip(subgoals.iter().zip(s.iter())) {
         let bs = &sh.variables_kept;
         let n = bs.iter().filter(|b| **b).count();
-        let (mvar2, fvars) =
-            match sh.neqs {
-                None => n_cases_prod(m, n.saturating_sub(1), mv, h)?,
-                Some(0) => {
-                    let (mv2, fvars) = n_cases_prod(m, n, mv, h)?;
-                    let last = fvars.last().cloned().unwrap_or_else(|| {
-                        lc::expr::fvar_id_bang(&lc::expr::mk_b_var(Nat::small(0)))
-                    });
-                    let mv3 = lc::meta::tactic::clear::try_clear(m, mv2, last)?;
-                    (mv3, fvars)
-                }
-                Some(e) => {
-                    let (mv2, fvars) = n_cases_prod(m, n, mv, h)?;
-                    let last = fvars.last().cloned().unwrap_or_else(|| {
-                        lc::expr::fvar_id_bang(&lc::expr::mk_b_var(Nat::small(0)))
-                    });
-                    let (mv3, fvars2) = n_cases_prod(m, e - 1, &mv2, &last)?;
-                    let r = lc::meta::tactic::revert::revert(
+        let (mvar2, fvars) = match sh.neqs {
+            None => n_cases_prod(m, n.saturating_sub(1), mv, h)?,
+            Some(0) => {
+                let (mv2, fvars) = n_cases_prod(m, n, mv, h)?;
+                let last = fvars.last().cloned().unwrap_or_else(|| {
+                    slean_data::vocab::expr::fvar_id_bang(&slean_data::vocab::expr::mk_bvar(
+                        Nat::small(0),
+                    ))
+                });
+                let mv3 = lc::meta::tactic::clear::try_clear(m, mv2, last)?;
+                (mv3, fvars)
+            }
+            Some(e) => {
+                let (mv2, fvars) = n_cases_prod(m, n, mv, h)?;
+                let last = fvars.last().cloned().unwrap_or_else(|| {
+                    slean_data::vocab::expr::fvar_id_bang(&slean_data::vocab::expr::mk_bvar(
+                        Nat::small(0),
+                    ))
+                });
+                let (mv3, fvars2) = n_cases_prod(m, e - 1, &mv2, &last)?;
+                let r = lc::meta::tactic::revert::revert(
+                    m,
+                    mv3,
+                    LArray::from_vec(fvars2.clone()),
+                    false,
+                    false,
+                )?;
+                let mut mv4 = r.snd().clone();
+                for _ in &fvars2 {
+                    let r = lc::meta::tactic::intro::intro1(m, mv4)?;
+                    let (fv, mv5) = (r.fst().clone(), r.snd().clone());
+                    let sgs = lc::meta::tactic::cases::m_var_id_cases(
                         m,
-                        mv3,
-                        LArray::from_vec(fvars2.clone()),
+                        mv5,
+                        fv,
+                        LArray::new(),
                         false,
-                        false,
+                        lean_types::Option::none(),
                     )?;
-                    let mut mv4 = r.snd().clone();
-                    for _ in &fvars2 {
-                        let r = lc::meta::tactic::intro::intro1(m, mv4)?;
-                        let (fv, mv5) = (r.fst().clone(), r.snd().clone());
-                        let sgs = lc::meta::tactic::cases::m_var_id_cases(
-                            m,
-                            mv5,
-                            fv,
-                            LArray::new(),
-                            false,
-                            lean_types::Option::none(),
-                        )?;
-                        let sgs: Vec<_> = sgs.iter().cloned().collect();
-                        let [res] = sgs.as_slice() else {
-                            return throw(m, m!("expected one case subgoal"));
-                        };
-                        mv4 = res.to_induction_subgoal().mvar_id().clone();
-                    }
-                    (mv4, fvars)
+                    let sgs: Vec<_> = sgs.iter().cloned().collect();
+                    let [res] = sgs.as_slice() else {
+                        return throw(m, m!("expected one case subgoal"));
+                    };
+                    mv4 = res.to_induction_subgoal().mvar_id().clone();
                 }
-            };
+                (mv4, fvars)
+            }
+        };
         let gs_len = gs.len();
         m.with_mvar_context(&mvar2, |m| {
             let fvar_ids: Vec<FVarId> = crate::expr_def_eq::local_decls(&m.lctx())
                 .iter()
-                .map(|d| lc::local_context::fvar_id(d))
+                .map(|d| slean_data::vocab::local_context::fvar_id(d))
                 .collect();
             let gs2: Vec<FVarId> = fvar_ids.into_iter().take(gs_len).collect();
             let mut args = Vec::new();
@@ -719,8 +722,8 @@ pub fn to_inductive(
 fn mk_thm_or_unsafe_def(m: &mut MetaM<'_>, thm: TheoremVal) -> Declaration {
     let env = m.env();
     let cv = thm.to_constant_val().clone();
-    if lc::environment::has_unsafe(env.clone(), cv.r#type())
-        || lc::environment::has_unsafe(env, thm.value())
+    if slean_env::environment::has_unsafe(env.clone(), cv.r#type())
+        || slean_env::environment::has_unsafe(env, thm.value())
     {
         Declaration::defn_decl(DefinitionVal::mk(
             cv,
@@ -752,7 +755,7 @@ pub fn mk_iff_of_inductive_prop_impl(
         false,
         false,
         |m, fvars, body| -> R<(Expr, Vec<Shape>, Expr)> {
-            if !lc::expr::is_prop(&body) {
+            if !slean_data::vocab::expr::is_prop(&body) {
                 return throw(m, m!("mk_iff only applies to prop-valued declarations"));
             }
             let lhs = app_n(konst(&ind_name, univs.clone()), fvars);
@@ -814,12 +817,12 @@ pub fn mk_iff_of_inductive_prop_impl(
         List::cons(rel.clone(), List::nil()),
     );
     let decl = mk_thm_or_unsafe_def(m, thm);
-    lc::add_decl::lean_add_decl(m.core_mut(), decl, false)?;
+    slean_env::add_decl::add_decl(m.core_mut(), decl, false)?;
     let ex_name = lean_calls::init::prelude::name_append(ind_name, N_EXISTENTIAL.get().clone());
     let ex_ty = m.infer_type(existential.clone())?;
     let env = m.env();
-    let safety = if lc::environment::has_unsafe(env.clone(), &ex_ty)
-        || lc::environment::has_unsafe(env, &existential)
+    let safety = if slean_env::environment::has_unsafe(env.clone(), &ex_ty)
+        || slean_env::environment::has_unsafe(env, &existential)
     {
         DefinitionSafety::Unsafe
     } else {
@@ -832,7 +835,7 @@ pub fn mk_iff_of_inductive_prop_impl(
         safety,
         List::cons(ex_name, List::nil()),
     );
-    lc::add_decl::lean_add_decl(m.core_mut(), Declaration::defn_decl(defn), false)?;
+    slean_env::add_decl::add_decl(m.core_mut(), Declaration::defn_decl(defn), false)?;
     Ok(())
 }
 

@@ -42,9 +42,9 @@ fn with_bool_option<T>(
         m,
         move |o| {
             if recording {
-                lc::core_m::report_violation(o)
+                slean_env::globals::core_report_violation(o)
             } else {
-                lc::data::options::set_bool(o, name, v)
+                slean_data::data::options::set_bool(o, name, v)
             }
         },
         k,
@@ -66,21 +66,21 @@ pub fn eval_expr_core(
         let consts = slean_data::util::fold_consts::get_used_constants(value.clone());
         if consts
             .iter()
-            .all(|c| lc::environment::is_imported_const(&env, c))
+            .all(|c| slean_env::environment::is_imported_const(&env, c))
         {
             crate::imports::meta_modify_env(m, |env| {
-                lc::environment::import_env_q(env.clone())
+                slean_env::environment::import_env_q(env.clone())
                     .get()
                     .cloned()
                     .unwrap_or(env)
             });
         }
-        let fresh = lc::core_m::mk_fresh_user_name(m.core_mut(), N_TMP.get().clone())?;
+        let fresh = slean_env::core_m_ops::mk_fresh_user_name(m.core_mut(), N_TMP.get().clone())?;
         let name = lc::modifiers::mk_private_name(&m.env(), fresh);
         let value = m.instantiate_mvars(value.clone());
         let us: Vec<Name> = {
             use lean_types::lean::util::collect_level_params::StateApi as _;
-            lc::util::collect_level_params::collect_level_params(
+            slean_data::util::collect_level_params::collect_level_params(
                 crate::native::empty_collect_state(),
                 value.clone(),
             )
@@ -116,7 +116,7 @@ pub fn eval_expr_core(
         with_bool_option(m, O_ELAB_ASYNC.get(), false, &|m| {
             with_bool_option(m, O_POSTPONE_COMPILE.get(), false, &|m| {
                 with_bool_option(m, O_RELAXED_META_CHECK.get(), true, &|m| {
-                    lc::add_decl::add_and_compile(m.core_mut(), decl.clone(), true, false)?;
+                    slean_env::add_decl::add_and_compile(m.core_mut(), decl.clone(), true, false)?;
                     crate::imports::eval_const_meta(m, name.clone(), check_meta)
                 })
             })
@@ -168,7 +168,7 @@ pub fn eval_expr(
         value,
         &move |m, ty| {
             if !m.is_def_eq(ty.clone(), et.clone())? {
-                let detail = lc::meta::check::mk_has_type_but_is_expected_msg(
+                let detail = crate::check::exports::mk_has_type_but_is_expected_msg(
                     m,
                     ty.clone(),
                     et.clone(),

@@ -48,10 +48,10 @@ fn with_implicit_binder_infos<T>(
 ) -> R<T> {
     let mut lctx = m.lctx().clone();
     for x in xs {
-        lctx = lc::local_context::local_context_set_binder_info(
+        lctx = slean_data::vocab::local_context::lctx_set_binder_info(
             lctx,
             fvar_id(x),
-            BinderInfo::Implicit as u8,
+            BinderInfo::Implicit,
         );
     }
     m.with_lctx(lctx, k)
@@ -65,16 +65,16 @@ fn with_primed_names<T>(
 ) -> R<T> {
     let mut lctx = m.lctx().clone();
     for decl in crate::expr_def_eq::local_decls(&lctx.clone()) {
-        let id = lc::local_context::fvar_id(&decl);
+        let id = slean_data::vocab::local_context::fvar_id(&decl);
         if xs
             .iter()
             .any(|x| matches!(x.view(), ExprView::Fvar { fvar_id } if *fvar_id == id))
         {
             let n = lean_calls::init::meta::defs::append_after(
-                lc::local_context::user_name(&decl),
+                slean_data::vocab::local_context::user_name(&decl),
                 LString::new("'"),
             );
-            lctx = lc::local_context::local_context_set_user_name(lctx, id, n);
+            lctx = slean_data::vocab::local_context::lctx_set_user_name(lctx, id, n);
         }
     }
     m.with_lctx(lctx, k)
@@ -153,11 +153,11 @@ pub fn mk_hinjective_theorem_q(
                                             );
                                             let mut thm_type = mk_eq(m, c1, c2)?;
                                             for (a1, a2) in a1s.iter().rev().zip(a2s.iter().rev()) {
-                                                if lc::meta::infer_type::is_proof(m, a1.clone())? {
+                                                if crate::infer_type::exports::is_proof(m, a1.clone())? {
                                                     continue;
                                                 }
                                                 let un =
-                                                    lc::meta::basic::get_user_name(m, fvar_id(a1))?;
+                                                    crate::meta_basic::exports::fvar_id_get_user_name(m, fvar_id(a1))?;
                                                 let name =
                                                     lean_calls::init::meta::defs::append_after(
                                                         un,

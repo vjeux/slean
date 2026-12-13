@@ -31,7 +31,7 @@ struct Hint {
 
 /// `decodeConstraint e`: `e.eq?`.
 fn decode_constraint(e: &Expr) -> Option<Constraint> {
-    if !lc::expr::is_app_of_arity(e, N_EQ.get(), Nat::small(3)) {
+    if !slean_data::vocab::expr::is_app_of_arity(e, N_EQ.get(), Nat::small(3)) {
         return None;
     }
     let args = e.get_app_args();
@@ -113,7 +113,7 @@ fn try_candidate(m: &mut MetaM<'_>, t: &Expr, s: &Expr, candidate: &Name) -> Met
                     )
                     .map(|_| unreachable!("a throw returned"));
                 };
-                let n = lc::declaration::level_params(&cinfo).len();
+                let n = slean_data::vocab::declaration::level_params(&cinfo).len();
                 let mut us = Vec::with_capacity(n);
                 for _ in 0..n {
                     us.push(crate::meta_basic::mk_fresh_level_mvar(m));
@@ -124,8 +124,11 @@ fn try_candidate(m: &mut MetaM<'_>, t: &Expr, s: &Expr, candidate: &Name) -> Met
                     List::from_vec(us),
                     false,
                 )?;
-                let r =
-                    lc::meta::basic::lambda_meta_telescope(m, &val, &lean_types::Option::none())?;
+                let r = crate::meta_telescope::exports::lambda_meta_telescope(
+                    m,
+                    &val,
+                    &lean_types::Option::none(),
+                )?;
                 let xs: Vec<Expr> = r.fst().iter().cloned().collect();
                 let bis: Vec<lean_types::lean::expr::BinderInfo> =
                     r.snd().fst().iter().map(|b| b.get()).collect();
@@ -238,7 +241,10 @@ pub fn add_unification_hint(m: &mut MetaM<'_>, decl_name: &Name, kind: u8) -> Me
             return crate::imports::throw_unknown_constant::<lean_obj::Obj>(m, decl_name.clone())
                 .map(drop);
         };
-        let Some(val) = lc::declaration::value_q(info, false).get().cloned() else {
+        let Some(val) = slean_data::vocab::declaration::value_q(info, false)
+            .get()
+            .cloned()
+        else {
             return crate::imports::throw_error_meta(
                 m,
                 m!("invalid unification hint, it must be a definition"),

@@ -186,11 +186,12 @@ pub fn set_mvar_user_names_at(m: &mut MetaM<'_>, e: &Expr, is_target: &[Expr]) -
                     |m, xs, _| {
                         if i < xs.len() {
                             let decl = m.get_fvar_local_decl(&xs[i])?;
-                            let base = lc::local_context::user_name(&decl);
-                            let user_name = lc::core_m::mk_fresh_user_name(m.core_mut(), base)?;
+                            let base = slean_data::vocab::local_context::user_name(&decl);
+                            let user_name =
+                                slean_env::core_m_ops::mk_fresh_user_name(m.core_mut(), base)?;
                             let id = mvar_id.clone();
                             m.modify_mctx(|mctx| {
-                                lc::metavar_context::set_m_var_user_name_temporarily(
+                                slean_data::vocab::metavar_context::set_mvar_user_name_temporarily(
                                     mctx, id, user_name,
                                 )
                             });
@@ -216,7 +217,11 @@ pub fn reset_mvar_user_names(m: &mut MetaM<'_>, to_reset: &[MVarId]) {
     for id in to_reset {
         let id = id.clone();
         m.modify_mctx(|mctx| {
-            lc::metavar_context::set_m_var_user_name_temporarily(mctx, id, Name::anonymous())
+            slean_data::vocab::metavar_context::set_mvar_user_name_temporarily(
+                mctx,
+                id,
+                Name::anonymous(),
+            )
         });
     }
 }

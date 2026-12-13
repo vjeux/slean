@@ -53,9 +53,9 @@ fn with_bool_option<T>(
         m,
         move |o| {
             if recording {
-                lc::core_m::report_violation(o)
+                slean_env::globals::core_report_violation(o)
             } else {
-                lc::data::options::set_bool(o, name, v)
+                slean_data::data::options::set_bool(o, name, v)
             }
         },
         k,
@@ -105,8 +105,10 @@ pub fn native_eq_true(
         );
         return throw(m, msg);
     }
-    let params =
-        lc::util::collect_level_params::collect_level_params(empty_collect_state(), e.clone());
+    let params = slean_data::util::collect_level_params::collect_level_params(
+        empty_collect_state(),
+        e.clone(),
+    );
     let levels: Vec<Name> = {
         use lean_types::lean::util::collect_level_params::StateApi as _;
         params.params().iter().cloned().collect()
@@ -132,7 +134,7 @@ pub fn native_eq_true(
         let added = with_bool_option(m, O_ELAB_ASYNC.get(), false, &|m| {
             with_bool_option(m, O_POSTPONE_COMPILE.get(), false, &|m| {
                 with_bool_option(m, O_RELAXED_META_CHECK.get(), true, &|m| {
-                    lc::add_decl::add_and_compile(m.core_mut(), decl.clone(), true, false)?;
+                    slean_env::add_decl::add_and_compile(m.core_mut(), decl.clone(), true, false)?;
                     Ok(())
                 })
             })
@@ -145,7 +147,7 @@ pub fn native_eq_true(
                 "Tactic `",
                 slean_core::rt::message::of_name(tactic_name),
                 "` failed. Error: ",
-                lc::exception::to_message_data(ex)
+                slean_env::exception::to_message_data(ex)
             );
             return throw(m, msg);
         }
@@ -159,7 +161,7 @@ pub fn native_eq_true(
                     "Tactic `",
                     slean_core::rt::message::of_name(tactic_name),
                     "` failed: Could not evaluate decidable instance. Error: ",
-                    lc::exception::to_message_data(ex)
+                    slean_env::exception::to_message_data(ex)
                 );
                 throw(m, msg)
             }
@@ -188,7 +190,7 @@ pub fn native_eq_true(
         ConstantVal::mk(aux_axiom_name.clone(), List::from_vec(levels.clone()), ty),
         false,
     ));
-    lc::add_decl::lean_add_decl(m.core_mut(), ax, false)?;
+    slean_env::add_decl::add_decl(m.core_mut(), ax, false)?;
     if let Some(r) = axiom_decl_range {
         crate::dicts::add_declaration_ranges_from_syntax_meta(
             m,

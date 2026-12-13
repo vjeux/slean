@@ -47,9 +47,9 @@ fn visit(
     mut s: FVarIdSet,
 ) -> R<(Vec<FVarId>, FVarIdSet)> {
     let decl = m.get_fvar_local_decl(&Expr::fvar(id.clone()))?;
-    let ty = m.instantiate_mvars(lc::local_context::r_type(&decl));
+    let ty = m.instantiate_mvars(slean_data::vocab::local_context::ty(&decl));
     let mut s2 = collect(state_with(TreeSet::empty()), ty);
-    if let Some(v) = lc::local_context::value_q(&decl, false).get() {
+    if let Some(v) = slean_data::vocab::local_context::value_q(&decl, false).get() {
         let v = m.instantiate_mvars(v.clone());
         s2 = collect(s2, v);
     }
@@ -114,13 +114,13 @@ pub fn get_fvar_set_to_generalize(
     let mut r: FVarIdSet = TreeSet::empty();
     let lctx = m.lctx().clone();
     for decl in crate::expr_def_eq::local_decls(&lctx) {
-        let id = lc::local_context::fvar_id(&decl);
+        let id = slean_data::vocab::local_context::fvar_id(&decl);
         if forbidden.contains(cmp, &id) {
             continue;
         }
-        if lc::local_context::is_aux_decl(&decl)
+        if slean_data::vocab::local_context::is_aux_decl(&decl)
             || lc::local_context::binder_info(&decl) == BinderInfo::InstImplicit as u8
-            || (ignore_let_decls && lc::local_context::is_let(&decl, false))
+            || (ignore_let_decls && slean_data::vocab::local_context::is_let(&decl, false))
         {
             continue;
         }
@@ -149,7 +149,7 @@ pub fn get_fvars_to_generalize(
         acc.push(k.clone());
         acc
     });
-    let sorted = lc::meta::basic::sort_f_var_ids(m, LArray::from_vec(arr))?;
+    let sorted = crate::basic_misc::exports::sort_fvar_ids(m, LArray::from_vec(arr))?;
     Ok(sorted.iter().cloned().collect())
 }
 

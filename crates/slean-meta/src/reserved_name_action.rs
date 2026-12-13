@@ -122,7 +122,7 @@ pub fn realize_global_name(
     let mut kept = Vec::new();
     for c in cs.iter() {
         let n = c.fst().clone();
-        let keep = if lean_calls::lean::environment::contains(core.env(), n.clone(), true) {
+        let keep = if slean_env::environment::contains(core.env(), n.clone(), true) {
             true
         } else {
             lean_obj::except::try_catch(

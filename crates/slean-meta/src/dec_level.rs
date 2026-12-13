@@ -6,7 +6,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::Nat;
 use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal, ConstructorValApi as _};
 use slean_core::m;
@@ -25,10 +24,12 @@ fn dec_aux(m: &mut MetaM<'_>, u: &Level, can_assign: bool) -> MetaResult<Option<
         LevelView::Mvar { a0 } => {
             let mvar_id = a0.clone();
             let mctx = m.mctx().clone();
-            if let Some(v) =
-                lc::metavar_context::get_level_m_var_assignment_exp(mctx, mvar_id.clone())
-                    .get()
-                    .cloned()
+            if let Some(v) = slean_data::vocab::metavar_context::get_level_mvar_assignment_exp(
+                mctx,
+                mvar_id.clone(),
+            )
+            .get()
+            .cloned()
             {
                 return dec_aux(m, &v, can_assign);
             }
@@ -58,7 +59,7 @@ fn dec_aux(m: &mut MetaM<'_>, u: &Level, can_assign: bool) -> MetaResult<Option<
             let Some(b) = dec_aux(m, &b, false)? else {
                 return Ok(None);
             };
-            Ok(Some(lc::level::mk_level_max_prime(a, b)))
+            Ok(Some(slean_data::vocab::level::mk_level_max_prime(a, b)))
         }
     }
 }
@@ -93,14 +94,14 @@ pub fn dec_level(m: &mut MetaM<'_>, u: &Level) -> MetaResult<Level> {
 /// `getDecLevel type`.
 pub fn get_dec_level(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Level> {
     let l = crate::infer_type::get_level(m, ty)?;
-    let l = lc::meta::basic::normalize_level(m, l)?;
+    let l = crate::meta_basic::exports::normalize_level(m, l)?;
     dec_level(m, &l)
 }
 
 /// `getDecLevel? type`.
 pub fn get_dec_level_q(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Option<Level>> {
     let l = crate::infer_type::get_level(m, ty)?;
-    let l = lc::meta::basic::normalize_level(m, l)?;
+    let l = crate::meta_basic::exports::normalize_level(m, l)?;
     dec_level_q(m, &l)
 }
 
@@ -134,7 +135,7 @@ pub fn is_constructor_app_core_q(
 
 /// `isConstructorApp? e`.
 pub fn is_constructor_app_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<ConstructorVal>> {
-    let e = lc::meta::lit_values::lit_to_ctor(m, e.clone())?;
+    let e = crate::lit_values::exports::lit_to_ctor(m, e.clone())?;
     is_constructor_app_core_q(m, &e)
 }
 
@@ -193,7 +194,7 @@ pub fn constructor_app_q(
     m: &mut MetaM<'_>,
     e: &Expr,
 ) -> MetaResult<Option<(ConstructorVal, Vec<Expr>)>> {
-    let e = lc::meta::lit_values::lit_to_ctor(m, e.clone())?;
+    let e = crate::lit_values::exports::lit_to_ctor(m, e.clone())?;
     let Some(n) = e.get_app_fn().const_name().cloned() else {
         return Ok(None);
     };
@@ -222,7 +223,10 @@ pub fn constructor_app_prime_q(
         if k == Nat::small(1) {
             return Ok(Some((val, vec![e2])));
         }
-        let arg = lc::expr::mk_nat_add(e2, lc::expr::mk_nat_lit(k.sub(&Nat::small(1))));
+        let arg = slean_data::vocab::expr3::mk_nat_add(
+            e2,
+            slean_data::vocab::expr::mk_nat_lit(k.sub(&Nat::small(1))),
+        );
         return Ok(Some((val, vec![arg])));
     }
     if let Some(r) = constructor_app_q(m, e)? {

@@ -78,7 +78,11 @@ pub fn with_new_binder_infos_imp<R>(
     k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
 ) -> MetaResult<R> {
     let lctx = bs.iter().fold(m.lctx().clone(), |lctx, (id, bi)| {
-        lean_calls::lean::local_context::local_context_set_binder_info(lctx, id.clone(), *bi as u8)
+        slean_data::vocab::local_context::lctx_set_binder_info(
+            lctx,
+            id.clone(),
+            lean_types::lean::expr::BinderInfo::from_repr(*bi as u8),
+        )
     });
     m.with_lctx(lctx, k)
 }
@@ -92,7 +96,7 @@ pub fn with_inst_implicit_as_implicit<R>(
     use crate::basic::LocalDeclExt as _;
     let mut bs = Vec::new();
     for x in xs {
-        let id = lean_calls::lean::expr::fvar_id_bang(x);
+        let id = slean_data::vocab::expr::fvar_id_bang(x);
         let decl = crate::imports::fvar_id_get_decl(m, id.clone())?;
         if decl.binder_info() == BinderInfo::InstImplicit {
             bs.push((id, BinderInfo::Implicit));
@@ -114,10 +118,10 @@ pub fn with_primed_names_imp<R>(
         let decl = LocalDecl::from_obj(args.remove(0));
         let fv = Expr::fvar(decl.fvar_id().clone());
         if xs.get().iter().any(|x| *x == fv) {
-            let user_name = lean_calls::lean::local_context::user_name(&decl);
+            let user_name = slean_data::vocab::local_context::user_name(&decl);
             let n =
                 lean_calls::init::meta::defs::append_after(user_name, lean_obj::LString::new("'"));
-            lean_calls::lean::local_context::local_decl_set_user_name(decl, n).into_obj()
+            slean_data::vocab::local_context::set_user_name(decl, n).into_obj()
         } else {
             decl.into_obj()
         }

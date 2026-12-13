@@ -81,7 +81,7 @@ fn instantiate1(body: &Expr, x: &Expr) -> Expr {
 }
 
 fn beta(f: &Expr, args: &[Expr]) -> Expr {
-    lc::expr::beta(f.clone(), LArray::from_vec(args.to_vec()))
+    slean_data::vocab::expr2::beta(f.clone(), LArray::from_vec(args.to_vec()))
 }
 
 fn lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
@@ -134,7 +134,7 @@ fn forall_bounded_telescope<T>(
 }
 
 fn instantiate_forall(m: &mut MetaM<'_>, ty: Expr, ps: &[Expr]) -> R<Expr> {
-    lc::meta::basic::instantiate_forall(m, ty, &LArray::from_vec(ps.to_vec()))
+    crate::basic_misc::exports::instantiate_forall(m, ty, &LArray::from_vec(ps.to_vec()))
 }
 
 fn whnf_d(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
@@ -147,11 +147,11 @@ fn whnf_forall(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
 }
 
 fn mk_fresh_user_name(m: &mut MetaM<'_>, n: &Name) -> R<Name> {
-    lc::core_m::mk_fresh_user_name(m.core_mut(), n.clone())
+    slean_env::core_m_ops::mk_fresh_user_name(m.core_mut(), n.clone())
 }
 
 fn mk_arrow(m: &mut MetaM<'_>, d: Expr, b: Expr) -> R<Expr> {
-    lc::core_m::mk_arrow(m.core_mut(), d, b)
+    slean_env::core_m_ops::mk_arrow(m.core_mut(), d, b)
 }
 
 fn throw<T>(m: &mut MetaM<'_>, msg: MessageData) -> R<T> {
@@ -198,7 +198,7 @@ pub mod unary {
         fn go(i: usize, ty: &Expr, args: &[Expr]) -> Expr {
             if i < args.len() - 1 {
                 let arg = &args[i];
-                if !lc::expr::is_app_of_arity(ty, N_PSIGMA.get(), Nat::small(2)) {
+                if !slean_data::vocab::expr::is_app_of_arity(ty, N_PSIGMA.get(), Nat::small(2)) {
                     return panic_expr(
                         "Lean.Meta.ArgsPacker.Unary.pack.go",
                         86,
@@ -230,7 +230,7 @@ pub mod unary {
         let mut e = e.clone();
         let mut args = Vec::new();
         while args.len() + 1 < arity {
-            if lc::expr::is_app_of_arity(&e, N_PSIGMA_MK.get(), Nat::small(4)) {
+            if slean_data::vocab::expr::is_app_of_arity(&e, N_PSIGMA_MK.get(), Nat::small(4)) {
                 let a = e.get_app_args();
                 args.push(a[2].clone());
                 e = a[3].clone();
@@ -532,10 +532,11 @@ pub mod mutual {
         let mut funidx = 0;
         let mut e = expr.clone();
         while funidx + 1 < num_funcs {
-            if lc::expr::is_app_of_arity(&e, N_PSUM_INR.get(), Nat::small(3)) {
+            if slean_data::vocab::expr::is_app_of_arity(&e, N_PSUM_INR.get(), Nat::small(3)) {
                 e = e.get_app_args()[2].clone();
                 funidx += 1;
-            } else if lc::expr::is_app_of_arity(&e, N_PSUM_INL.get(), Nat::small(3)) {
+            } else if slean_data::vocab::expr::is_app_of_arity(&e, N_PSUM_INL.get(), Nat::small(3))
+            {
                 e = e.get_app_args()[2].clone();
                 break;
             } else {
@@ -554,7 +555,7 @@ pub mod mutual {
             if i < types.len() - 1 {
                 let xt = m.infer_type(x.clone())?;
                 let x_type = whnf_d(m, xt)?;
-                if !lc::expr::is_app_of_arity(&x_type, N_PSUM.get(), Nat::small(2)) {
+                if !slean_data::vocab::expr::is_app_of_arity(&x_type, N_PSUM.get(), Nat::small(2)) {
                     return Ok(panic_expr(
                         "Lean.Meta.ArgsPacker.Mutual.mkCodomain.go",
                         318,

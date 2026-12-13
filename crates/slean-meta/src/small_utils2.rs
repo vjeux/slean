@@ -7,7 +7,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::LArray;
 use lean_types::init::meta_types::TransparencyMode as T;
 use lean_types::lean::declaration::{
@@ -62,7 +61,7 @@ pub fn compatible_ctors(m: &mut MetaM<'_>, c1: &Name, c2: &Name) -> R<bool> {
                 m,
                 m!(
                     "`",
-                    lc::message::of_const_name(n.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
                     "` is not a constructor"
                 ),
             ),
@@ -74,8 +73,16 @@ pub fn compatible_ctors(m: &mut MetaM<'_>, c1: &Name, c2: &Name) -> R<bool> {
     if i1.induct() != i2.induct() {
         return Ok(false);
     }
-    let r1 = lc::meta::basic::forall_meta_telescope(m, i1.to_constant_val().r#type().clone(), 0)?;
-    let r2 = lc::meta::basic::forall_meta_telescope(m, i2.to_constant_val().r#type().clone(), 0)?;
+    let r1 = crate::meta_telescope::exports::forall_meta_telescope(
+        m,
+        i1.to_constant_val().r#type().clone(),
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+    )?;
+    let r2 = crate::meta_telescope::exports::forall_meta_telescope(
+        m,
+        i2.to_constant_val().r#type().clone(),
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+    )?;
     m.is_def_eq(r1.snd().snd().clone(), r2.snd().snd().clone())
 }
 
@@ -93,7 +100,7 @@ pub fn mk_check_goal_type(m: &mut MetaM<'_>, val: &Expr, ty: &Expr) -> R<Expr> {
 fn throw_error_at<X>(m: &mut MetaM<'_>, stx: &Syntax, msg: MessageData) -> R<X> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let ctx = MessageDataContext::mk(
-        lc::environment::set_recording_deps(m.env(), false),
+        slean_env::environment::set_recording_deps(m.env(), false),
         m.mctx().clone(),
         m.lctx().clone(),
         m.inner().ctx().to_cold().options().clone(),

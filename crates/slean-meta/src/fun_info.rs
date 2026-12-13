@@ -9,7 +9,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_containers::PersistentHashMapExt as _;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::meta_types::TransparencyMode;
@@ -215,8 +214,8 @@ fn compute(m: &mut MetaM<'_>, f: &Expr, max_args: Option<usize>) -> R<FunInfo> {
             let mut hoop: Vec<Expr> = Vec::new();
             for fvar in fvars {
                 let decl = m.get_fvar_local_decl(fvar)?;
-                let decl_type = lc::local_context::r_type(&decl);
-                let binder_info = BinderInfo::from_repr(lc::local_context::binder_info(&decl));
+                let decl_type = slean_data::vocab::local_context::ty(&decl);
+                let binder_info = BinderInfo::from_repr(slean_data::vocab::local_context::binder_info(&decl) as u8);
                 let back_deps = collect_deps(fvars, &decl_type);
                 let depends = !hoop.is_empty() && mentions_fvar_in(&decl_type, &FxHashSet::default(), &hoop);
                 let class_name = m.is_class(decl_type.clone())?;
@@ -238,7 +237,7 @@ fn compute(m: &mut MetaM<'_>, f: &Expr, max_args: Option<usize>) -> R<FunInfo> {
                 });
                 if is_instance {
                     let class_name = class_name.expect("an instance has a class");
-                    if let Some(positions) = lc::class::get_out_param_positions_q(m.env(), &class_name).get() {
+                    if let Some(positions) = slean_env::class::get_out_param_positions_q(m.env(), &class_name).get() {
                         if !positions.is_empty() {
                             let args = decl_type.get_app_args();
                             for (i, arg) in args.iter().enumerate() {

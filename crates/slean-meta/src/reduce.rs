@@ -83,7 +83,9 @@ impl Reducer {
                 if f.const_name() == Some(N_NAT_SUCC.get()) && f.is_const() && args.len() == 1 {
                     if let ExprView::Lit { a0 } = args[0].view() {
                         if let lean_types::lean::expr::LiteralView::NatVal { val } = a0.view() {
-                            return Ok(lc::expr::mk_raw_nat_lit(val.add(&Nat::small(1))));
+                            return Ok(slean_data::vocab::expr::mk_raw_nat_lit(
+                                val.add(&Nat::small(1)),
+                            ));
                         }
                     }
                 }

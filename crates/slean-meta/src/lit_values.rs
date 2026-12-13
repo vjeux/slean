@@ -89,7 +89,7 @@ pub fn get_of_nat_value_q(
         return Ok(None);
     };
     let ty = m.whnf_d(args[0].clone())?;
-    if !lc::expr::is_const_of(&ty.get_app_fn(), type_decl_name) {
+    if !slean_data::vocab::expr::is_const_of(&ty.get_app_fn(), type_decl_name) {
         return Ok(None);
     }
     let Some(n) = get_raw_nat_value_q(&args[1]) else {
@@ -186,7 +186,7 @@ pub fn get_fin_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Nat, N
     let Some((v, ty)) = get_of_nat_value_q(m, e, N_FIN.get())? else {
         return Ok(None);
     };
-    let arg = lc::expr::app_arg_bang(&ty);
+    let arg = slean_data::vocab::expr::app_arg_bang(&ty);
     let arg = m.whnf_d(arg)?;
     let Some(n) = get_nat_value_q(m, &arg)? else {
         return Ok(None);
@@ -226,7 +226,7 @@ pub fn get_bit_vec_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Na
     let Some((v, ty)) = get_of_nat_value_q(m, e, N_BIT_VEC.get())? else {
         return Ok(None);
     };
-    let arg = m.whnf_d(lc::expr::app_arg_bang(&ty))?;
+    let arg = m.whnf_d(slean_data::vocab::expr::app_arg_bang(&ty))?;
     let Some(n) = get_nat_value_q(m, &arg)? else {
         return Ok(None);
     };
@@ -291,7 +291,7 @@ pub fn lit_to_ctor(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         }
         return Ok(Expr::app(
             cnst(N_NAT_SUCC.get()),
-            lc::expr::mk_nat_lit(n.sub(&Nat::small(1))),
+            slean_data::vocab::expr::mk_nat_lit(n.sub(&Nat::small(1))),
         ));
     }
     if let Some(n) = get_int_value_q(m, &e)? {
@@ -299,17 +299,17 @@ pub fn lit_to_ctor(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
             let k = n.add(&Int::from_i64(1)).neg().to_nat();
             return Ok(Expr::app(
                 cnst(N_INT_NEG_SUCC.get()),
-                lc::expr::mk_nat_lit(k),
+                slean_data::vocab::expr::mk_nat_lit(k),
             ));
         }
         return Ok(Expr::app(
             cnst(N_INT_OF_NAT.get()),
-            lc::expr::mk_nat_lit(n.to_nat()),
+            slean_data::vocab::expr::mk_nat_lit(n.to_nat()),
         ));
     }
     if let Some((n, v)) = get_fin_value_q(m, &e)? {
-        let i = lc::expr::mk_nat_lit(v);
-        let n = lc::expr::mk_nat_lit(n);
+        let i = slean_data::vocab::expr::mk_nat_lit(v);
+        let n = slean_data::vocab::expr::mk_nat_lit(n);
         let lt = Expr::r#const(
             N_LT_LT.get().clone(),
             List::cons(Level::zero(), List::nil()),
@@ -419,7 +419,7 @@ fn get_float_lit_q<F>(
     let ei = crate::offset::instantiate_mvars_if_mvar_app_ref(m, e);
     if let Some(args) = let_expr(&ei, N_OF_SCIENTIFIC.get(), 5) {
         let t = m.whnf_d(args[0].clone())?;
-        if !lc::expr::is_const_of(&t, ty) {
+        if !slean_data::vocab::expr::is_const_of(&t, ty) {
             return Ok(None);
         }
         let Some(s) = get_bool_lit_q(&args[3]) else {
@@ -548,14 +548,14 @@ pub fn norm_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
         return Ok(to_expr_via(te::INST_TO_EXPR_INT.get(), i));
     }
     if let Some((n, v)) = get_fin_value_q(m, &e)? {
-        let inst = te::inst_to_expr_fin(n);
+        let inst = slean_data::vocab::to_expr::instances::inst_to_expr_fin(n);
         return Ok(to_expr_via(
             &inst,
             lean_types::init::prelude::Fin::from_obj(v.into_obj()),
         ));
     }
     if let Some((n, v)) = get_bit_vec_value_q(m, &e)? {
-        let inst = te::inst_to_expr_bit_vec(n);
+        let inst = slean_data::vocab::to_expr::instances::inst_to_expr_bit_vec(n);
         return Ok(to_expr_via(
             &inst,
             lean_types::init::prelude::BitVec::from_obj(v.into_obj()),
