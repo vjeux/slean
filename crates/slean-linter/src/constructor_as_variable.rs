@@ -36,7 +36,7 @@ lean_obj::global! {
 }
 
 fn s(text: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(text))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 fn cat(parts: Vec<MessageData>) -> MessageData {
@@ -50,7 +50,7 @@ fn cat(parts: Vec<MessageData>) -> MessageData {
 fn info_range(stx: &Syntax) -> Option<(usize, usize)> {
     use lean_types::init::prelude::PosRawApi as _;
     use lean_types::lean::syntax::RangeApi as _;
-    let r = lean_calls::lean::syntax::syntax_get_range_q(stx, true);
+    let r = slean_data::vocab::syntax::get_range_q(stx, true);
     let r = r.get()?;
     Some((
         r.start().byte_idx().to_small()?,
@@ -71,7 +71,7 @@ fn lift_io<T>(m: &CommandM<'_>, r: Result<T, IoError>) -> R<T> {
         // `↑(toString e) : MessageData` is `ofFormat (format _)`
         let msg = {
             use lean_types::init::data::format::basic::{Format, FormatApi};
-            lean_calls::lean::message::of_format(Format::text(
+            slean_data::vocab::message::message_of_format(Format::text(
                 lean_calls::init::system::io_error::to_string(e),
             ))
         };
@@ -147,7 +147,7 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
                     let NameView::Str { pre, str: sname } = n.view() else {
                         return Ok(());
                     };
-                    if !lean_calls::lean::data::name::is_anonymous(pre) {
+                    if !slean_data::data::name::is_anonymous(pre) {
                         return Ok(());
                     }
                     let sname = sname.as_str().to_string();
@@ -243,16 +243,16 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
         let msg = MessageData::compose(
             cat(vec![
                 s("Local variable '"),
-                lean_calls::lean::message::of_name(user_name.clone()),
+                slean_data::vocab::message::message_of_name(user_name.clone()),
                 s("' resembles constructor '"),
-                lean_calls::lean::message::of_name(ctor_name.clone()),
+                slean_data::vocab::message::message_of_name(ctor_name.clone()),
                 s("' - "),
             ]),
             cat(vec![
                 s("write '."),
-                lean_calls::lean::message::of_name(user_name),
+                slean_data::vocab::message::message_of_name(user_name),
                 s("' (with a dot) or '"),
-                lean_calls::lean::message::of_name(ctor_name),
+                slean_data::vocab::message::message_of_name(ctor_name),
                 s("' to use the constructor."),
             ]),
         );
@@ -265,7 +265,7 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
 fn info_range_any(stx: &Syntax) -> Option<(usize, usize)> {
     use lean_types::init::prelude::PosRawApi as _;
     use lean_types::lean::syntax::RangeApi as _;
-    let r = lean_calls::lean::syntax::syntax_get_range_q(stx, false);
+    let r = slean_data::vocab::syntax::get_range_q(stx, false);
     let r = r.get()?;
     Some((
         r.start().byte_idx().to_small()?,

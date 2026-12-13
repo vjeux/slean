@@ -69,7 +69,7 @@ lean_obj::global! {
 }
 
 fn s(t: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(t))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 fn cat(parts: Vec<MessageData>) -> MessageData {
@@ -101,17 +101,15 @@ pub fn get_names_from(
     lean_containers::tree_map::raw::foldl(&drs, Vec::new(), |mut nms, k, v| {
         let nm = Name::from_obj(k.clone());
         let rgs = DeclarationRanges::from_obj(v.clone());
-        let start = lean_calls::lean::data::position::of_position(&fm, rgs.range().pos().clone());
+        let start = slean_data::data::position::of_position(&fm, rgs.range().pos().clone());
         if pos.byte_idx() <= start.byte_idx() {
-            let p1 = lean_calls::lean::data::position::of_position(
-                &fm,
-                rgs.selection_range().pos().clone(),
-            );
-            let p2 = lean_calls::lean::data::position::of_position(
+            let p1 =
+                slean_data::data::position::of_position(&fm, rgs.selection_range().pos().clone());
+            let p2 = slean_data::data::position::of_position(
                 &fm,
                 rgs.selection_range().end_pos().clone(),
             );
-            let r = lean_calls::lean::syntax::of_range(Range::mk(p1, p2), true);
+            let r = slean_data::vocab::syntax::of_range(Range::mk(p1, p2), true);
             nms.push(
                 lean_calls::init::meta::defs::mk_ident_from(&r, nm, false)
                     .raw()
@@ -140,7 +138,7 @@ pub fn get_alias_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> R<Vec<Syntax>> {
             let n = lean_calls::init::meta::defs::get_id(
                 &lean_types::init::prelude::TSyntax::from_obj(id.clone().into_obj()),
             );
-            let range = lean_calls::lean::syntax::syntax_get_range_q(id, false)
+            let range = slean_data::vocab::syntax::get_range_q(id, false)
                 .get()
                 .cloned()
                 .unwrap_or_else(|| {
@@ -151,7 +149,7 @@ pub fn get_alias_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> R<Vec<Syntax>> {
                         PosRaw::mk(lean_obj::Nat::small(0)),
                     )
                 });
-            let r = lean_calls::lean::syntax::of_range(range, true);
+            let r = slean_data::vocab::syntax::of_range(range, true);
             aliases.push(
                 lean_calls::init::meta::defs::mk_ident_from(
                     &r,
@@ -167,7 +165,7 @@ pub fn get_alias_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> R<Vec<Syntax>> {
 }
 
 fn components(n: &Name) -> Vec<Name> {
-    lean_calls::lean::data::name::components(n.clone())
+    slean_data::data::name::components(n.clone())
         .iter()
         .cloned()
         .collect()
@@ -230,13 +228,13 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
             }
             out
         };
-        let full = lean_calls::lean::message::of_const_name(decl_name.clone(), true);
+        let full = slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), true);
         match duplicated.as_slice() {
             [] => continue,
             [ns] => {
                 let msg = cat(vec![
                     s("The namespace `"),
-                    lean_calls::lean::message::of_name(ns.clone()),
+                    slean_data::vocab::message::message_of_name(ns.clone()),
                     s("` is duplicated in the declaration `"),
                     full,
                     s("`."),
@@ -249,7 +247,7 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
                     .map(|d| {
                         cat(vec![
                             s("`"),
-                            lean_calls::lean::message::of_name(d.clone()),
+                            slean_data::vocab::message::message_of_name(d.clone()),
                             s("`"),
                         ])
                     })

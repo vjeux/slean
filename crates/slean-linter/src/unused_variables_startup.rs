@@ -428,7 +428,7 @@ pub fn init_fn_ignore_fns_ext() -> IoResult<Obj> {
         )
         .into_obj(),
     );
-    lean_calls::lean::environment::register_persistent_env_extension_unsafe(
+    slean_env::environment::register_persistent_env_extension_unsafe(
         &inhabited,
         lean_obj::Shared::new(descr).into_inner(),
     )
@@ -549,10 +549,8 @@ fn mk_attr(builtin: bool, attr: Name) -> IoResult<Obj> {
         add.into_obj(),
         attr_erase_pap(attr.into_obj()).into_obj(),
     );
-    lean_calls::lean::attributes::register_builtin_attribute(
-        lean_obj::Shared::new(attr_impl).into_inner(),
-    )
-    .map(|_| Obj::boxed(0))
+    slean_env::attributes::register_builtin_attribute(lean_obj::Shared::new(attr_impl).into_inner())
+        .map(|_| Obj::boxed(0))
 }
 
 /// `builtin_initialize let mkAttr … ; mkAttr true `builtin_unused_variables_ignore_fn; mkAttr false
@@ -606,19 +604,21 @@ pub fn attr_add(
     let ty = lean_calls::lean::declaration::r_type(&info);
     let ignore_function = name(&["Lean", "Linter", "IgnoreFunction"]);
     if !lean_calls::lean::expr::is_const_of(&ty, &ignore_function) {
-        let s = |x: &str| lean_calls::lean::message::string_to_message_data(LString::new(x));
+        let s = |x: &str| {
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(x))
+        };
         let expected = Expr::r#const(ignore_function, List::nil());
         let parts = [
             s("Cannot add attribute `["),
-            lean_calls::lean::message::of_name(attr.clone()),
+            slean_data::vocab::message::message_of_name(attr.clone()),
             s("]`: Declaration `"),
-            lean_calls::lean::message::of_const_name(decl, false),
+            slean_data::vocab::message_format::of_const_name_port(decl, false),
             s("` has type"),
-            lean_calls::lean::message::indent_expr(ty),
+            slean_data::vocab::message_format::indent_expr_port(ty),
             s("\nbut `["),
-            lean_calls::lean::message::of_name(attr),
+            slean_data::vocab::message::message_of_name(attr),
             s("]` can only be added to declarations of type"),
-            lean_calls::lean::message::indent_expr(expected),
+            slean_data::vocab::message_format::indent_expr_port(expected),
         ];
         let msg = parts
             .into_iter()
@@ -644,7 +644,7 @@ pub fn attr_add(
         Err(e) => {
             // `liftM (IO) into CoreM`: the IO error as an `Exception.error` at the current ref.
             let text = lean_calls::init::system::io_error::to_string(e);
-            let msg = lean_calls::lean::message::of_format(
+            let msg = slean_data::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::text(text),
             );
             return Err(lean_types::lean::exception::Exception::error(m.ref_(), msg));
@@ -659,7 +659,7 @@ pub fn attr_add(
                 .clone(),
         );
         let async_mode = ext.to_env_extension().async_mode().clone();
-        lean_calls::lean::environment::add_entry(
+        slean_env::environment::add_entry(
             ext,
             env,
             entry.into_obj(),
@@ -679,11 +679,12 @@ pub fn attr_erase(
     _decl: &Obj,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    let s = |x: &str| lean_calls::lean::message::string_to_message_data(LString::new(x));
+    let s =
+        |x: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(x));
     let msg = MessageData::compose(
         MessageData::compose(
             s("Attribute `["),
-            lean_calls::lean::message::of_name(Name::from_obj(attr)),
+            slean_data::vocab::message::message_of_name(Name::from_obj(attr)),
         ),
         s("]` cannot be erased"),
     );

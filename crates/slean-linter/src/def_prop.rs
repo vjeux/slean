@@ -26,7 +26,7 @@ lean_obj::global! {
 }
 
 fn s(text: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(text))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 /// `defPropLinter.run`: with `linter.defProp` on and no error in the command, every definition the
@@ -39,7 +39,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
     if !crate::init::get_linter_value(&name(&["linter", "defProp"]), true, &lo) {
         return Ok(());
     }
-    let has_errors = m.with_state(|st| lean_calls::lean::message::has_errors(st.messages()));
+    let has_errors = m.with_state(|st| slean_data::vocab::message::has_errors(st.messages()));
     if has_errors {
         return Ok(());
     }
@@ -75,7 +75,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
                 let r#ref = m.ctx().r#ref().clone();
                 let msg = [
                     s("Definition `"),
-                    lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                     s("` is a proposition; use `theorem` instead of `def`"),
                 ]
                 .into_iter()

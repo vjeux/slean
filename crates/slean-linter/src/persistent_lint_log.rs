@@ -71,10 +71,10 @@ pub fn record_lints(
     for p in command_lints.iter() {
         // `getDeclarationRange? stx`: the range of the command, from its source positions.
         let position = p.fst().get().and_then(|stx| {
-            lean_calls::lean::syntax::syntax_get_range_q(stx, false)
+            slean_data::vocab::syntax::get_range_q(stx, false)
                 .get()
                 .map(|r| {
-                    lean_calls::lean::data::lsp::utf16::of_string_positions(
+                    slean_data::data::lsp_utf16::of_string_positions(
                         file_map.clone(),
                         r.start(),
                         r.stop(),
@@ -84,20 +84,20 @@ pub fn record_lints(
                 })
         });
         use lean_containers::persistent_array::PersistentArrayExt as _;
-        let msgs = lean_calls::lean::message::reported_plus_unreported(p.snd().clone());
+        let msgs = slean_data::vocab::message::reported_plus_unreported(p.snd().clone());
         let msgs: Vec<_> = msgs.foldl(Vec::new(), |mut v, x| {
             v.push(x.clone());
             v
         });
         for m in msgs.iter() {
-            if !lean_calls::lean::linter::init::is_linter_message(m.data().clone()) {
+            if !crate::init::tag_entries::is_linter_message(m.data().clone()) {
                 continue;
             }
-            let kind = lean_calls::lean::message::message_data_kind(m.data());
+            let kind = slean_data::vocab::message::kind(m.data());
             if kind == Name::anonymous() {
                 continue;
             }
-            let sm = lean_calls::lean::message::serialize(m.clone());
+            let sm = slean_data::vocab::message_format::message_serialize(m.clone());
             let entry = LintEntry::mk(
                 kind,
                 sm,

@@ -30,11 +30,11 @@ lean_obj::import! {
 
 fn nat_msg(n: usize) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    lean_calls::lean::message::of_format(Format::text(LString::new(&n.to_string())))
+    slean_data::vocab::message::message_of_format(Format::text(LString::new(&n.to_string())))
 }
 
 fn s(text: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(text))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 /// `unusedSimpArgs.run cmdStx`.
@@ -47,7 +47,7 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> Result<(), Exception> {
     if !crate::init::get_linter_value(&name(&["linter", "unusedSimpArgs"]), true, &lo) {
         return Ok(());
     }
-    if lean_calls::lean::syntax::syntax_get_range_q(cmd_stx, false)
+    if slean_data::vocab::syntax::get_range_q(cmd_stx, false)
         .get()
         .is_none()
     {
@@ -79,7 +79,7 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> Result<(), Exception> {
                 .map(|b| b.unbox().unwrap_or(0) != 0)
                 .collect();
             let info_stx = ci.stx().clone();
-            let Some(r) = lean_calls::lean::syntax::syntax_get_range_q(&info_stx, true)
+            let Some(r) = slean_data::vocab::syntax::get_range_q(&info_stx, true)
                 .get()
                 .cloned()
             else {
@@ -209,7 +209,7 @@ pub fn warn_unused(
         lean_types::Option::none(),
         DiffGranularity::None,
     );
-    let mut hint = lean_calls::lean::meta::hint::hint(
+    let mut hint = slean_meta::hint::exports::message_data_hint(
         m,
         of_format(Format::text(LString::new(
             "Omit it from the simp argument list.",

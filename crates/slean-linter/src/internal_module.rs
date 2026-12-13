@@ -47,7 +47,7 @@ pub fn is_internal_module(module: &Name) -> bool {
     has_internal_name_component(module)
         || prefixes
             .iter()
-            .any(|p| lean_calls::lean::data::name::is_prefix_of(p, module))
+            .any(|p| slean_data::data::name::is_prefix_of(p, module))
 }
 
 /// `isInternalDecl declName`.
@@ -55,19 +55,19 @@ pub fn is_internal_decl(decl_name: &Name) -> bool {
     lean_calls::lean::private_name::is_private_name(decl_name)
         || [name(&["Lean"]), name(&["Lake"])]
             .iter()
-            .any(|p| lean_calls::lean::data::name::is_prefix_of(p, decl_name))
+            .any(|p| slean_data::data::name::is_prefix_of(p, decl_name))
         || has_internal_name_component(decl_name)
 }
 
 fn s(text: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(text))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 /// `internalModuleLinter.run`: in an internal module, every new declaration of the command that
 /// is not internal itself.
 pub fn run(m: &mut CommandM<'_>) -> Result<(), Exception> {
     use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
-    if m.with_state(|st| lean_calls::lean::message::has_errors(st.messages())) {
+    if m.with_state(|st| slean_data::vocab::message::has_errors(st.messages())) {
         return Ok(());
     }
     let lo = get_linter_options(m)?;
@@ -102,9 +102,9 @@ pub fn run(m: &mut CommandM<'_>) -> Result<(), Exception> {
             }
             let msg = [
                 s("`"),
-                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                 s("` is a non-internal declaration in the internal module `"),
-                lean_calls::lean::message::of_name(main_module.clone()),
+                slean_data::vocab::message::message_of_name(main_module.clone()),
                 s("`; declarations in internal modules should themselves be internal.\n\nMake the declaration private, or put it into an internal namespace, or, if the declaration is supposed to be part of the standard library, move it into a file that is part of the standard library.\n\nFor core-specific helper functions about basic types, recall that after `open Lean`, a declaration like `Lean.List.foo` will be available for generalized field notation on lists."),
             ]
             .into_iter()

@@ -56,7 +56,7 @@ pub fn is_deprecation_warning(msg: &MessageData) -> bool {
 
 /// `toMessageData s` for a string (`stringToMessageData`).
 fn s(text: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(text))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 fn cat(parts: Vec<MessageData>) -> MessageData {
@@ -66,11 +66,11 @@ fn cat(parts: Vec<MessageData>) -> MessageData {
 }
 
 fn of_const_name(n: &Name, full: bool) -> MessageData {
-    lean_calls::lean::message::of_const_name(n.clone(), full)
+    slean_data::vocab::message_format::of_const_name_port(n.clone(), full)
 }
 
 fn note(msg: MessageData) -> MessageData {
-    lean_calls::lean::message::note(msg)
+    slean_data::vocab::message::message_note(msg)
 }
 
 /// `checkDeprecated declName allowSuggestion`: the deprecation warning for a reference to a
@@ -106,8 +106,8 @@ pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bo
                     use lean_types::lean::core_m::StateApi as _;
                     s.env().clone()
                 });
-                let old_pfx = lean_calls::lean::data::name::get_prefix(&decl_name);
-                let new_pfx = lean_calls::lean::data::name::get_prefix(&new_name);
+                let old_pfx = slean_data::data::name::get_prefix(&decl_name);
+                let new_pfx = slean_data::data::name::get_prefix(&new_name);
                 let found_old = lean_calls::lean::environment::environment_find_q_(
                     env.clone(),
                     decl_name.clone(),
@@ -132,13 +132,13 @@ pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bo
                         msg,
                         note(cat(vec![
                             s("The updated constant has a different type:"),
-                            lean_calls::lean::message::indent_expr(new_ty),
+                            slean_data::vocab::message_format::indent_expr_port(new_ty),
                             s("\ninstead of"),
-                            lean_calls::lean::message::indent_expr(old_ty),
+                            slean_data::vocab::message_format::indent_expr_port(old_ty),
                         ])),
                     );
                 }
-                if !lean_calls::lean::data::name::is_anonymous(&old_pfx) {
+                if !slean_data::data::name::is_anonymous(&old_pfx) {
                     if old_pfx != new_pfx {
                         let change_ex = match decl_name.view() {
                             NameView::Str { str: old_root, .. } => cat(vec![
@@ -168,14 +168,14 @@ pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bo
                         new_name.clone(),
                     ) {
                         let comps: Vec<Name> =
-                            lean_calls::lean::data::name::components_rev(new_pfx.clone())
+                            slean_data::data::name::components_rev(new_pfx.clone())
                                 .iter()
                                 .cloned()
                                 .collect();
                         let pfx_comp_str = if comps.len() > 1 {
                             cat(vec![
                                 s("at least the last component `"),
-                                lean_calls::lean::message::of_name(comps[0].clone()),
+                                slean_data::vocab::message::message_of_name(comps[0].clone()),
                                 s("` of "),
                             ])
                         } else {
@@ -189,7 +189,7 @@ pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bo
                                 s("` is protected. References to this constant must include "),
                                 pfx_comp_str,
                                 s("its prefix `"),
-                                lean_calls::lean::message::of_name(new_pfx.clone()),
+                                slean_data::vocab::message::message_of_name(new_pfx.clone()),
                                 s("` even when inside its namespace."),
                             ])),
                         );
@@ -301,7 +301,7 @@ fn lift_io<T>(c: &mut slean_core::rt::core_m::CoreM<'_>, r: Result<T, IoError>) 
     use slean_core::rt::core_m::CoreOps;
     r.map_err(|e| {
         use lean_types::init::data::format::basic::{Format, FormatApi};
-        let msg = lean_calls::lean::message::of_format(Format::text(
+        let msg = slean_data::vocab::message::message_of_format(Format::text(
             lean_calls::init::system::io_error::to_string(e),
         ));
         Exception::error(c.ref_(), msg)
@@ -359,7 +359,7 @@ pub fn mk_since_hint(c: &mut slean_core::rt::core_m::CoreM<'_>, stx: Syntax) -> 
     let title = try_this_title_pap(since.clone());
     let msg = {
         use lean_types::init::data::format::basic::{Format, FormatApi};
-        lean_calls::lean::message::of_format(Format::text(since.clone()))
+        slean_data::vocab::message::message_of_format(Format::text(since.clone()))
     };
     let span = slean_data::vocab::syntax::of_range(Range::mk(insert_pos.clone(), insert_pos), true);
     let sugg = hint_suggestion(

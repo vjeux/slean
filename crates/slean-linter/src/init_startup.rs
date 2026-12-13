@@ -188,7 +188,7 @@ pub fn init_fn_linter_sets_ext() -> Result<
         LinterSets::from_obj(Obj::boxed(1)),
         lean_obj::LArray::new(),
     ));
-    lean_calls::lean::environment::register_persistent_env_extension_unsafe(
+    slean_env::environment::register_persistent_env_extension_unsafe(
         &inhabited,
         lean_obj::Shared::new(descr).into_inner(),
     )

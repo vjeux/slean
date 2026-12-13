@@ -54,7 +54,7 @@ pub fn add_ignore_tactic_kind(kind: Name) -> IoResult<()> {
 
 /// `stx.getRange? (canonicalOnly := true)`.
 fn canonical_range(stx: &Syntax) -> Option<Range> {
-    lean_calls::lean::syntax::syntax_get_range_q(stx, true)
+    slean_data::vocab::syntax::get_range_q(stx, true)
         .get()
         .cloned()
 }
@@ -132,7 +132,7 @@ pub fn run(m: &mut CommandM<'_>, inst: &Obj, stx: &Syntax) -> Result<(), Excepti
     {
         return Ok(());
     }
-    if m.with_state(|st| lean_calls::lean::message::has_errors(st.messages())) {
+    if m.with_state(|st| slean_data::vocab::message::has_errors(st.messages())) {
         return Ok(());
     }
     let env = m.with_state(|st| st.env().clone());
@@ -183,7 +183,7 @@ pub fn run(m: &mut CommandM<'_>, inst: &Obj, stx: &Syntax) -> Result<(), Excepti
         if last.0 <= start && stop <= last.1 {
             continue;
         }
-        let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "this tactic is never executed",
         ));
         log_lint_if(m, LINTER_UNREACHABLE_TACTIC.get().clone(), stx, msg)?;
@@ -277,6 +277,5 @@ pub fn init_fn_ignore_tactic_kinds_ref() -> IoResult<Obj> {
 
 /// `builtin_initialize addLinter unreachableTacticLinter`: its `initFn`.
 pub fn init_fn_add_linter() -> IoResult<()> {
-    lean_calls::lean::elab::command::add_linter(crate::constants::unreachable_tactic_linter())
-        .map(drop)
+    slean_elab::command::add_linter(crate::constants::unreachable_tactic_linter()).map(drop)
 }

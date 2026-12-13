@@ -740,7 +740,7 @@ fn range_pos(r: &Range) -> (usize, usize) {
 
 /// `stx.getRange?` (not canonical-only).
 fn get_range(stx: &Syntax) -> Option<Range> {
-    lean_calls::lean::syntax::syntax_get_range_q(stx, false)
+    slean_data::vocab::syntax::get_range_q(stx, false)
         .get()
         .cloned()
 }
@@ -762,7 +762,7 @@ fn find_stack(
     let acc = Closure::from_fn_with(vec![], 1, move |_, a: Vec<Obj>| {
         bool_obj(accept(&Syntax::from_obj(a[0].clone())))
     });
-    lean_calls::lean::syntax::find_stack_q(root.clone(), v.into_obj(), acc.into_obj())
+    slean_data::vocab::syntax::find_stack_q(root.clone(), v.into_obj(), acc.into_obj())
         .get()
         .cloned()
 }
@@ -800,7 +800,7 @@ pub fn run(
     if !get_linter_unused_variables(&lo) {
         return Ok(());
     }
-    if m.with_state(|st| lean_calls::lean::message::has_errors(st.messages())) {
+    if m.with_state(|st| slean_data::vocab::message::has_errors(st.messages())) {
         return Ok(());
     }
     let Some(cmd_range) = get_range(cmd_stx) else {
@@ -823,7 +823,7 @@ pub fn run(
         let ext: PersistentEnvExtension<Obj, Obj, Obj> =
             PersistentEnvExtension::from_obj(ri::LINTER_SETS_EXT.get().clone());
         let mode = ext.to_env_extension().async_mode().clone();
-        let state: Obj = lean_calls::lean::environment::get_state(
+        let state: Obj = slean_env::environment::persistent_get_state(
             lean_types::init::prelude::Inhabited::from_obj(inst.clone()),
             &ext,
             env.clone(),
@@ -996,7 +996,9 @@ pub fn run(
             lean_types::Option::none(),
             DiffGranularity::None,
         );
-        let s_ = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+        let s_ = |t: &str| {
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(t))
+        };
         let hint_msg = s_(
             "The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:",
         );
@@ -1010,7 +1012,7 @@ pub fn run(
         let hint = MessageData::from_obj(ri::lift_core_m(m, closure.into_obj())?);
         let msg = [
             s_("Variable name `"),
-            lean_calls::lean::message::of_name(user_name),
+            slean_data::vocab::message::message_of_name(user_name),
             s_("` is not explicitly referenced."),
             hint,
         ]

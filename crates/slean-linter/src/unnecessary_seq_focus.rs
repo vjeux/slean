@@ -134,7 +134,7 @@ struct Entry {
 fn get_tactics(stx: &Syntax, map: &mut BTreeMap<Key, Entry>) {
     if let SyntaxView::Node { kind, args, .. } = stx.view() {
         if is_seq_focus(kind) {
-            if let Some(r) = lean_calls::lean::syntax::syntax_get_range_q(stx, true).get() {
+            if let Some(r) = slean_data::vocab::syntax::get_range_q(stx, true).get() {
                 map.insert(
                     key(r),
                     Entry {
@@ -184,7 +184,7 @@ fn mark_used_tactics(multigoals: &TreeSet<Name>, t: &InfoTree, map: &mut BTreeMa
         InfoTreeView::Node { i, children } => {
             if let InfoView::OfTacticInfo { i: ti } = i.view() {
                 let stx = ti.to_elab_info().stx();
-                if let Some(r) = lean_calls::lean::syntax::syntax_get_range_q(stx, true).get() {
+                if let Some(r) = slean_data::vocab::syntax::get_range_q(stx, true).get() {
                     let k = key(r);
                     if map.contains_key(&k) {
                         let kind = lean_calls::init::prelude::get_kind(stx.clone());
@@ -251,7 +251,7 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     {
         return Ok(());
     }
-    if m.with_state(|st| lean_calls::lean::message::has_errors(st.messages())) {
+    if m.with_state(|st| slean_data::vocab::message::has_errors(st.messages())) {
         return Ok(());
     }
     let trees = get_info_trees(m)?;
@@ -263,7 +263,7 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     for (k, e) in map.iter() {
         if e.used {
             let s1 = lean_calls::init::prelude::get_arg(&e.stx, &Nat::small(1));
-            let r = lean_calls::lean::syntax::syntax_get_range_q(&s1, false)
+            let r = slean_data::vocab::syntax::get_range_q(&s1, false)
                 .get()
                 .cloned()
                 .unwrap_or_else(|| {
@@ -284,7 +284,7 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         if last.0 <= start && stop <= last.1 {
             continue;
         }
-        let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice",
         ));
         log_lint_if(m, LINTER_UNNECESSARY_SEQ_FOCUS.get().clone(), s1, msg)?;

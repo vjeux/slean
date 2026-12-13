@@ -7,7 +7,7 @@
 use lean_types::init::system::io_error::Error as IoError;
 
 fn add(linter: lean_types::lean::elab::command::Linter) -> Result<(), IoError> {
-    lean_calls::lean::elab::command::add_linter(linter).map(drop)
+    slean_elab::command::add_linter(linter).map(drop)
 }
 
 /// `builtin_initialize addLinter checkUnivsLinter` (src/Lean/Linter/CheckUnivs.lean).

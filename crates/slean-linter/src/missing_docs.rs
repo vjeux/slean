@@ -38,8 +38,12 @@ fn get_doc_string_text(m: &mut CommandM<'_>, stx: Syntax) -> Result<LString, Exc
         return Ok(val.clone());
     }
     let msg = MessageData::compose(
-        lean_calls::lean::message::string_to_message_data(LString::new("unexpected doc string")),
-        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(stx.clone())),
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+            "unexpected doc string",
+        )),
+        slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(
+            stx.clone(),
+        )),
     );
     slean_elab::log::throw_error_at(m, &stx, msg)
 }
@@ -101,7 +105,7 @@ fn name_str(n: &Name) -> String {
 
 fn text(s: &str) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    lean_calls::lean::message::of_format(Format::text(LString::new(s)))
+    slean_data::vocab::message::message_of_format(Format::text(LString::new(s)))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -434,7 +438,7 @@ pub fn check_decl(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
 fn range_start(stx: &Syntax) -> Option<usize> {
     use lean_types::init::prelude::PosRawApi;
     use lean_types::lean::syntax::RangeApi;
-    let r = lean_calls::lean::syntax::syntax_get_range_q(stx, false);
+    let r = slean_data::vocab::syntax::get_range_q(stx, false);
     r.get().and_then(|r| r.start().byte_idx().to_small())
 }
 
@@ -1100,7 +1104,7 @@ pub fn add_handler(
             lean_types::Prod::<lean_types::init::prelude::Name, Obj>::new(key, h),
         ),
     );
-    lean_calls::lean::environment::add_entry(
+    slean_env::environment::add_entry(
         ext,
         env,
         lean_obj::Value::into_obj(entry),

@@ -45,7 +45,7 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
         return Ok(());
     }
     if let Some(s) = syntax_find(stx, &is_omit) {
-        let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "`omit` should be avoided in favor of restructuring your `variable` declarations",
         ));
         log_lint(m, LINTER_OMIT.get().clone(), s, msg)?;

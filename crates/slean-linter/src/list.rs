@@ -29,7 +29,7 @@ lean_obj::global! {
 /// `match_expr e with | f a₁ … aₙ => …`: `e`'s arguments when it is (after cleaning up
 /// annotations at each application) `f` applied to exactly `n` arguments.
 fn match_app(e: &Expr, f: &[&str], n: usize) -> Option<Vec<Expr>> {
-    let mut e = lean_calls::lean::expr::cleanup_annotations(e.clone());
+    let mut e = slean_data::vocab::expr2::cleanup_annotations(e.clone());
     let mut args = Vec::with_capacity(n);
     for _ in 0..n {
         let (fun, arg) = match e.view() {
@@ -37,7 +37,7 @@ fn match_app(e: &Expr, f: &[&str], n: usize) -> Option<Vec<Expr>> {
             _ => return None,
         };
         args.push(arg);
-        e = lean_calls::lean::expr::cleanup_annotations(fun);
+        e = slean_data::vocab::expr2::cleanup_annotations(fun);
     }
     match e.view() {
         ExprView::Const { decl_name, .. } if *decl_name == name(f) => {
@@ -181,7 +181,7 @@ pub fn index_linter(m: &mut CommandM<'_>) -> R<()> {
     if !crate::init::get_bool(&opts, &name(&["linter", "indexVariables"]), false) {
         return Ok(());
     }
-    if m.with_state(|st| lean_calls::lean::message::has_errors(st.messages())) {
+    if m.with_state(|st| slean_data::vocab::message::has_errors(st.messages())) {
         return Ok(());
     }
     if !m.with_state(|st| st.info_state().enabled()) {
@@ -192,7 +192,8 @@ pub fn index_linter(m: &mut CommandM<'_>) -> R<()> {
         v.push(t.clone());
         v
     });
-    let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+    let s =
+        |t: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(t));
     let checks: [(&[(&[&str], usize, &[usize])], &[&str], &str); 3] = [
         (
             INDEX_FNS,
@@ -217,7 +218,9 @@ pub fn index_linter(m: &mut CommandM<'_>) -> R<()> {
                     if !allowed.contains(&strip_binder_name(n.as_str())) {
                         let msg = MessageData::compose(
                             s(text),
-                            lean_calls::lean::message::string_to_message_data(n.clone()),
+                            slean_data::vocab::message_format::string_to_message_data_port(
+                                n.clone(),
+                            ),
                         );
                         log_lint(m, LINTER_INDEX_VARIABLES.get().clone(), idx_stx, msg)?;
                     }
@@ -343,7 +346,7 @@ pub fn binders_rs(
             ti.lctx().clone(),
             lean_obj::Value::into_obj(x),
         )?;
-        if !p(&lean_calls::lean::expr::cleanup_annotations(ty.clone())) {
+        if !p(&slean_data::vocab::expr2::cleanup_annotations(ty.clone())) {
             return Ok(acc);
         }
         if let ExprView::Fvar { fvar_id } = ti.expr().view()
@@ -381,7 +384,7 @@ fn is_app_of(e: &Expr, n: &str) -> bool {
 /// `ty.getArg! 0`.
 fn first_arg(e: &Expr) -> Expr {
     let n = lean_calls::lean::expr::get_app_num_args(e);
-    lean_calls::lean::expr::get_arg_bang(e, &lean_obj::Nat::small(0), &n)
+    slean_data::vocab::expr_odb::more_entries::get_arg_bang(e, &lean_obj::Nat::small(0), &n)
 }
 
 /// `listVariablesLinter.run`'s body (`listVariablesLinter._lam_0`, under `withSetOptionIn`).
@@ -397,7 +400,7 @@ pub fn list_variables_linter(m: &mut CommandM<'_>) -> R<()> {
     if !crate::init::get_bool(&opts, &name(&["linter", "listVariables"]), false) {
         return Ok(());
     }
-    if m.with_state(|st| lean_calls::lean::message::has_errors(st.messages())) {
+    if m.with_state(|st| slean_data::vocab::message::has_errors(st.messages())) {
         return Ok(());
     }
     if !m.with_state(|st| st.info_state().enabled()) {
@@ -408,11 +411,12 @@ pub fn list_variables_linter(m: &mut CommandM<'_>) -> R<()> {
         v.push(t.clone());
         v
     });
-    let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+    let s =
+        |t: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(t));
     for t in ts {
         let bs = binders_rs(&t, &|_| true).map_err(|e| {
             use lean_types::init::data::format::basic::{Format, FormatApi};
-            let msg = lean_calls::lean::message::of_format(Format::text(
+            let msg = slean_data::vocab::message::message_of_format(Format::text(
                 lean_calls::init::system::io_error::to_string(e),
             ));
             Exception::error(m.ctx().r#ref().clone(), msg)
@@ -455,7 +459,9 @@ pub fn list_variables_linter(m: &mut CommandM<'_>) -> R<()> {
                 if !exempt {
                     let msg = MessageData::compose(
                         s(text),
-                        lean_calls::lean::message::string_to_message_data(LString::new(n)),
+                        slean_data::vocab::message_format::string_to_message_data_port(
+                            LString::new(n),
+                        ),
                     );
                     log_lint(m, LINTER_LIST_VARIABLES.get().clone(), stx.clone(), msg)?;
                 }

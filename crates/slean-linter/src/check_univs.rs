@@ -99,7 +99,7 @@ fn level_params(u: lean_types::lean::level::Level) -> Vec<Name> {
         HashSet::from_obj(raw::empty(8)),
         LArray::new(),
     );
-    let st = lean_calls::lean::util::collect_level_params::visit_level(u, empty);
+    let st = slean_data::util::collect_level_params::visit_level(u, empty);
     st.params().iter().cloned().collect()
 }
 
@@ -204,7 +204,7 @@ pub fn bad_params(l: Vec<Vec<Name>>) -> Vec<Name> {
 }
 
 fn s(text: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(text))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 /// `checkUnivsLinter.run`: every new declaration of the command (and an inductive's
@@ -216,7 +216,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
     if !crate::init::get_linter_value(&name(&["linter", "checkUnivs"]), true, &lo) {
         return Ok(());
     }
-    let has_errors = m.with_state(|st| lean_calls::lean::message::has_errors(st.messages()));
+    let has_errors = m.with_state(|st| slean_data::vocab::message::has_errors(st.messages()));
     if has_errors {
         return Ok(());
     }
@@ -272,7 +272,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
                 .map(|u| {
                     [
                         s("`"),
-                        lean_calls::lean::message::of_name(u.clone()),
+                        slean_data::vocab::message::message_of_name(u.clone()),
                         s("`"),
                     ]
                     .into_iter()
@@ -280,11 +280,13 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
                     .unwrap()
                 })
                 .collect();
-            let univs =
-                lean_calls::lean::message::join_sep(lean_types::List::from_vec(parts), s(", "));
+            let univs = slean_data::vocab::message::message_join_sep(
+                lean_types::List::from_vec(parts),
+                s(", "),
+            );
             let msg = [
                 s("`"),
-                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                 s("`: universes "),
                 univs,
                 s(" only occur together. This usually means there is a `max` expression in the type where none of these universes appear on their own."),

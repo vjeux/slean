@@ -24,7 +24,7 @@ use lean_types::prelude::*;
 
 /// `isLinterEnabledFor env linter decl`: the linter's snapshot entry for `decl`, `false` if none.
 pub fn is_linter_enabled_for(env: LeanEnvironment, linter: &NamedEnvLinter, decl: Name) -> bool {
-    lean_calls::lean::linter::init::get_env_linter_snapshot_entry_q(env, decl, linter.opt_name())
+    crate::init::get_env_linter_snapshot_entry_q(env, decl, linter.opt_name())
         .get()
         .map(|b| b.get())
         .unwrap_or(false)
@@ -69,7 +69,7 @@ pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
     let modules: Vec<bool> = header
         .module_names()
         .iter()
-        .map(|n| lean_calls::lean::data::name::is_prefix_of(pkg, n))
+        .map(|n| slean_data::data::name::is_prefix_of(pkg, n))
         .collect();
     let c2m = lean_calls::lean::environment::const2_mod_idx(env.clone());
     let consts = lean_calls::lean::environment::constants(env);
@@ -94,7 +94,7 @@ type R<T> = Result<T, Exception>;
 type HashMapOf<V> = lean_types::lean_std::data::hash_map::basic::HashMap<Name, V>;
 
 fn msg(t: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(t))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 /// `m!"…"`: the pieces composed from the left.
@@ -107,9 +107,9 @@ fn cat(parts: Vec<MessageData>) -> MessageData {
 
 /// `toMessageData n` for a `Nat`: its decimal text.
 fn nat_msg(n: &Nat) -> MessageData {
-    lean_calls::lean::message::of_format(Format::text(lean_calls::init::data::repr::repr_fast(
-        n.clone(),
-    )))
+    slean_data::vocab::message::message_of_format(Format::text(
+        lean_calls::init::data::repr::repr_fast(n.clone()),
+    ))
 }
 
 fn core_env(m: &CoreM<'_>) -> LeanEnvironment {
@@ -121,7 +121,7 @@ fn io_exception(m: &CoreM<'_>, err: lean_types::init::system::io_error::Error) -
     let s = lean_calls::init::system::io_error::to_string(err);
     Exception::error(
         slean_core::rt::core_m::CoreOps::ref_(m),
-        lean_calls::lean::message::string_to_message_data(s),
+        slean_data::vocab::message_format::string_to_message_data_port(s),
     )
 }
 
@@ -174,7 +174,7 @@ fn find_declaration_ranges_q(m: &CoreM<'_>, decl: &Name) -> Option<DeclarationRa
     let env = core_env(m);
     let target = if lean_calls::lean::aux_recursor::is_aux_recursor(env.clone(), decl.clone())
         || lean_calls::lean::aux_recursor::is_no_confusion(env.clone(), decl.clone())
-        || lean_calls::lean::monad_env::is_rec_core(env.clone(), decl.clone())
+        || slean_env::monad_env::is_rec_core(env.clone(), decl.clone())
     {
         match decl.view() {
             NameView::Str { pre, .. } | NameView::Num { pre, .. } => pre.clone(),
@@ -327,8 +327,9 @@ pub fn print_warning(
         if let Some(range) = find_declaration_ranges_q(m, decl) {
             let pos = range.range().pos().clone();
             let e = mk_const_with_level_params(m, decl)?;
-            let fp =
-                lean_calls::lean::message::of_format(Format::text(file_path.to_string().clone()));
+            let fp = slean_data::vocab::message::message_of_format(Format::text(
+                file_path.to_string().clone(),
+            ));
             let col = pos.column().clone().add(&Nat::small(1));
             let text = cat(vec![
                 fp,
@@ -337,7 +338,7 @@ pub fn print_warning(
                 msg(":"),
                 nat_msg(&col),
                 msg(": error: "),
-                lean_calls::lean::message::of_expr(e),
+                slean_data::vocab::message_format::of_expr_port(e),
                 msg(" "),
                 warning,
             ]);
@@ -347,7 +348,7 @@ pub fn print_warning(
     let e = mk_const_with_level_params(m, decl)?;
     let text = cat(vec![
         msg("#check "),
-        lean_calls::lean::message::of_expr(e),
+        slean_data::vocab::message_format::of_expr_port(e),
         msg(" /- "),
         warning,
         msg(" -/"),
@@ -372,9 +373,9 @@ pub fn print_warnings(
             file_path,
         )?);
     }
-    Ok(lean_calls::lean::message::join_sep(
+    Ok(slean_data::vocab::message::message_join_sep(
         lean_types::List::from_vec(out),
-        lean_calls::lean::message::of_format(Format::line()),
+        slean_data::vocab::message::message_of_format(Format::line()),
     ))
 }
 
@@ -400,7 +401,7 @@ pub fn grouped_by_filename(
             Some(p) => Prod::new(p.fst().clone(), p.snd().clone().insert(decl, w)),
             None => {
                 let fp = if use_error_format {
-                    let found = lean_calls::lean::util::path::find_with_ext(
+                    let found = slean_data::util::path::find_with_ext(
                         sp.clone(),
                         &LString::new("lean"),
                         module.clone(),
@@ -408,7 +409,7 @@ pub fn grouped_by_filename(
                     .map_err(|e| io_exception(m, e))?;
                     match found.get() {
                         Some(f) => f.clone(),
-                        None => lean_calls::lean::util::path::mod_to_file_path(
+                        None => slean_data::util::path::mod_to_file_path(
                             &FilePath::mk(LString::new(".")),
                             module.clone(),
                             &LString::new("lean"),
@@ -439,14 +440,17 @@ pub fn grouped_by_filename(
         let warnings = print_warnings(m, p.snd(), p.fst(), use_error_format)?;
         out.push(cat(vec![
             msg("-- "),
-            lean_calls::lean::message::of_name(module),
+            slean_data::vocab::message::message_of_name(module),
             msg("\n"),
             warnings,
         ]));
     }
-    Ok(lean_calls::lean::message::join_sep(
+    Ok(slean_data::vocab::message::message_join_sep(
         lean_types::List::from_vec(out),
-        lean_calls::lean::message::of_format(Format::append(Format::line(), Format::line())),
+        slean_data::vocab::message::message_of_format(Format::append(
+            Format::line(),
+            Format::line(),
+        )),
     ))
 }
 
@@ -474,7 +478,7 @@ pub fn format_linter_results(
         };
         formatted.push(cat(vec![
             msg("/- The `"),
-            lean_calls::lean::message::of_name(linter.opt_name().clone()),
+            slean_data::vocab::message::message_of_name(linter.opt_name().clone()),
             msg("` linter reports:\n"),
             linter.to_env_linter().errors_found().clone(),
             msg(" -/\n"),
@@ -482,9 +486,9 @@ pub fn format_linter_results(
             msg("\n"),
         ]));
     }
-    let s = lean_calls::lean::message::join_sep(
+    let s = slean_data::vocab::message::message_join_sep(
         lean_types::List::from_vec(formatted),
-        lean_calls::lean::message::of_format(Format::line()),
+        slean_data::vocab::message::message_of_format(Format::line()),
     );
     let mut num_auto = 0u64;
     for d in decls.iter() {
@@ -519,7 +523,7 @@ pub fn get_env_linter(m: &mut CoreM<'_>, opt_name: &Name, decl: &Name) -> R<Name
     let env = core_env(m);
     let opts = slean_core::rt::core_m::CoreOps::options(m).clone();
     let r: Except<LString, lean_types::lean::linter::env_linter::basic::EnvLinter> =
-        Except::from_obj(lean_calls::lean::environment::eval_const_check(
+        Except::from_obj(slean_env::environment::eval_const_check(
             env,
             &opts,
             Name::str(
@@ -544,7 +548,7 @@ pub fn get_env_linter(m: &mut CoreM<'_>, opt_name: &Name, decl: &Name) -> R<Name
             // `ofExcept`: `throwError (toMessageData e)` at `CoreM`.
             let text = add_message_context_partial(
                 m,
-                lean_calls::lean::message::string_to_message_data(a0.clone()),
+                slean_data::vocab::message_format::string_to_message_data_port(a0.clone()),
             );
             Err(Exception::error(
                 slean_core::rt::core_m::CoreOps::ref_(m),
@@ -584,7 +588,7 @@ pub fn get_env_linters(
     let mut result: Vec<NamedEnvLinter> = Vec::new();
     for (opt_name, decl) in entries {
         let enabled = match opts_q {
-            Some(o) => lean_calls::lean::linter::init::is_linter_enabled_by_options(&opt_name, o),
+            Some(o) => crate::entries::is_linter_enabled_by_options(&opt_name, o),
             None => true,
         };
         if !enabled {
@@ -592,7 +596,7 @@ pub fn get_env_linters(
         }
         let linter = get_env_linter(m, &opt_name, &decl)?;
         // `result.binInsert (·.optName.lt ·.optName) linter`.
-        let lt = |a: &Name, b: &Name| lean_calls::lean::data::name::lt(a, b);
+        let lt = |a: &Name, b: &Name| slean_data::data::name::lt(a, b);
         match result.binary_search_by(|x| {
             if lt(x.opt_name(), linter.opt_name()) {
                 std::cmp::Ordering::Less
@@ -653,11 +657,8 @@ pub fn lint_core(
                     )
                     .map_err(|e| e.into_obj())
                 });
-            let f = lean_calls::lean::core_m::wrap_async(
-                m,
-                thunk.into_obj(),
-                lean_types::Option::none(),
-            )?;
+            let f =
+                slean_env::core_m_ops::wrap_async(m, thunk.into_obj(), lean_types::Option::none())?;
             let eio = Closure::from_obj(f).apply1(lean_obj::Obj::boxed(0));
             // `EIO.asTask`: the action's exception becomes the task's `Except.error` (`toBaseIO`).
             let task = lean_calls::init::system::io::eio_as_task::<
@@ -676,7 +677,7 @@ pub fn lint_core(
                 ExceptView::Ok { a0 } => a0.get().cloned(),
                 ExceptView::Error { a0 } => Some(cat(vec![
                     msg("LINTER FAILED:\n"),
-                    lean_calls::lean::exception::to_message_data(a0.clone()),
+                    slean_env::exception::to_message_data(a0.clone()),
                 ])),
                 _ => unreachable!(),
             };
@@ -893,7 +894,7 @@ pub mod builtin_env_linter_attr {
     type R<T> = Result<T, Exception>;
 
     fn s(t: &str) -> MessageData {
-        lean_calls::lean::message::string_to_message_data(LString::new(t))
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(t))
     }
 
     fn cat(parts: Vec<MessageData>) -> MessageData {
@@ -1035,9 +1036,9 @@ pub mod builtin_env_linter_attr {
                 c,
                 cat(vec![
                     s("invalid attribute `builtin_env_linter`, no constant named `"),
-                    lean_calls::lean::message::of_name(opt_name.clone()),
+                    slean_data::vocab::message::message_of_name(opt_name.clone()),
                     s("`; did you forget `register_builtin_option "),
-                    lean_calls::lean::message::of_name(opt_name.clone()),
+                    slean_data::vocab::message::message_of_name(opt_name.clone()),
                     s(" : Bool := ...`?"),
                 ]),
             );
@@ -1067,7 +1068,7 @@ pub mod builtin_env_linter_attr {
                 c,
                 cat(vec![
                     s("invalid attribute `builtin_env_linter`, linter `"),
-                    lean_calls::lean::message::of_name(opt_name.clone()),
+                    slean_data::vocab::message::message_of_name(opt_name.clone()),
                     s("` has already been declared"),
                 ]),
             );
@@ -1080,7 +1081,7 @@ pub mod builtin_env_linter_attr {
                 c,
                 cat(vec![
                     s("invalid attribute `builtin_env_linter`, declaration `"),
-                    lean_calls::lean::message::of_const_name(decl.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(decl.clone(), false),
                     s("` must be marked as `public` and `meta`"),
                     s(if is_public {
                         " but is only marked `public`"
@@ -1111,14 +1112,14 @@ pub mod builtin_env_linter_attr {
                 c,
                 cat(vec![
                     s("`"),
-                    lean_calls::lean::message::of_const_name(decl.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(decl.clone(), false),
                     s("` must have type `"),
-                    lean_calls::lean::message::of_const_name(
+                    slean_data::vocab::message_format::of_const_name_port(
                         name(&["Lean", "Linter", "EnvLinter", "EnvLinter"]),
                         false,
                     ),
                     s("`, got `"),
-                    lean_calls::lean::message::of_expr(ty),
+                    slean_data::vocab::message_format::of_expr_port(ty),
                     s("`"),
                 ]),
             );

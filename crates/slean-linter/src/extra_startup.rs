@@ -9,7 +9,7 @@ use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
 
 fn add_linter(l: lean_types::lean::elab::command::Linter) -> Result<(), IoError> {
-    lean_calls::lean::elab::command::add_linter(l).map(drop)
+    slean_elab::command::add_linter(l).map(drop)
 }
 
 /// DupNamespace.lean's `builtin_initialize addLinter DupNamespaceLinter.dupNamespace`.

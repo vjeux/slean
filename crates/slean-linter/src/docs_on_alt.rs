@@ -75,7 +75,7 @@ fn arg(stx: &Syntax, i: usize) -> Syntax {
 }
 
 fn s(text: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(text))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 /// `docsOnAlt.run stx`: a doc comment on a declaration (or syntax) carrying `tactic_alt`, or the
@@ -136,7 +136,7 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
                             // `↑(toString e) : MessageData` is `ofFormat (format _)`
                             let msg = {
                                 use lean_types::init::data::format::basic::{Format, FormatApi};
-                                lean_calls::lean::message::of_format(Format::text(
+                                slean_data::vocab::message::message_of_format(Format::text(
                                     lean_calls::init::system::io_error::to_string(e),
                                 ))
                             };
@@ -146,7 +146,7 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
                     if doc.get().is_some() {
                         let msg = [
                             s("Documentation for `"),
-                            lean_calls::lean::message::of_const_name(x, false),
+                            slean_data::vocab::message_format::of_const_name_port(x, false),
                             s("` is ignored because it is a tactic alternative."),
                         ]
                         .into_iter()

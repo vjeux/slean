@@ -17,7 +17,7 @@ fn name(parts: &[&str]) -> Name {
 
 /// `o.get? n` at `Bool`: the option's value when it is set to a Boolean.
 pub fn get_bool_q(o: &Options, n: &Name) -> Option<bool> {
-    match lean_calls::lean::data::options::find_q(o, n).get() {
+    match slean_data::data::options::find_q(o, n).get() {
         Some(v) => match v.view() {
             DataValueView::OfBool { v } => Some(v),
             _ => None,
@@ -28,7 +28,7 @@ pub fn get_bool_q(o: &Options, n: &Name) -> Option<bool> {
 
 /// `o.get n defValue` at `Bool`.
 pub fn get_bool(o: &Options, n: &Name, def: bool) -> bool {
-    match lean_calls::lean::data::options::find_q(o, n).get() {
+    match slean_data::data::options::find_q(o, n).get() {
         Some(v) => match v.view() {
             DataValueView::OfBool { v } => v,
             _ => def,
@@ -264,7 +264,7 @@ pub fn linter_sets_of(env: lean_types::lean::environment::LeanEnvironment) -> le
     let ext: PersistentEnvExtension<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj> =
         PersistentEnvExtension::from_obj(LINTER_SETS_EXT.get().clone());
     let mode = ext.to_env_extension().async_mode().clone();
-    let state: lean_obj::Obj = lean_calls::lean::environment::get_state(
+    let state: lean_obj::Obj = slean_env::environment::persistent_get_state(
         lean_types::init::prelude::Inhabited::from_obj(
             INST_INHABITED_LINTER_SETS_STATE_DEFAULT.get().clone(),
         ),
@@ -354,15 +354,16 @@ pub fn lint_message(
     msg: lean_types::lean::message::MessageData,
 ) -> lean_types::lean::message::MessageData {
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+    let s =
+        |t: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(t));
     let disable = MessageData::compose(
         MessageData::compose(
             s("This linter can be disabled with `set_option "),
-            lean_calls::lean::message::of_name(opt_name.clone()),
+            slean_data::vocab::message::message_of_name(opt_name.clone()),
         ),
         s(" false`"),
     );
-    let body = MessageData::compose(msg, lean_calls::lean::message::note(disable));
+    let body = MessageData::compose(msg, slean_data::vocab::message::message_note(disable));
     let tagged = MessageData::tagged(
         opt_name,
         MessageData::tagged(crate::init::linter_message_tag(), body),

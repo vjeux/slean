@@ -26,7 +26,7 @@ pub fn init_fn_add_docs_on_alt() -> Result<Obj, IoError> {
         ))
         .into_inner(),
     );
-    lean_calls::lean::elab::command::add_linter(lean_obj::Shared::new(linter).into_inner())
+    slean_elab::command::add_linter(lean_obj::Shared::new(linter).into_inner())
         .map(|_| Obj::boxed(0))
 }
 
@@ -74,7 +74,7 @@ pub fn init_fn_missing_docs_ext() -> Result<Obj, IoError> {
     let default =
         lean_types::Prod::<lean_types::List<Obj>, Obj>::new(lean_types::List::nil(), Obj::boxed(1));
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(default.into_obj());
-    lean_calls::lean::environment::register_persistent_env_extension_unsafe(
+    slean_env::environment::register_persistent_env_extension_unsafe(
         &inhabited,
         lean_obj::Shared::new(descr).into_inner(),
     )
@@ -305,11 +305,9 @@ pub fn missing_docs_handler_attr_add(
         return slean_env::attributes::throw_attr_decl_in_imported_module(m, &attr, &decl_name);
     }
     let decl = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-    let fn_name_stx = lean_calls::lean::attributes::get_ident(
-        m,
-        lean_types::init::prelude::Syntax::from_obj(stx),
-    )?;
-    let key = lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+    let fn_name_stx =
+        slean_env::attributes::get_ident(m, lean_types::init::prelude::Syntax::from_obj(stx))?;
+    let key = slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
         m,
         fn_name_stx,
         lean_types::Option::none(),
@@ -356,7 +354,7 @@ pub fn missing_docs_handler_attr_add(
         };
         let v = lean_calls::lean::expr::mk_app_b(
             lean_calls::lean::expr::mk_const(md("addBuiltinHandler"), lean_types::List::nil()),
-            lean_calls::lean::to_expr::name_to_expr_aux(key),
+            slean_data::vocab::to_expr::name_to_expr_aux(key),
             h,
         );
         return lean_calls::lean::compiler::init_attr::declare_builtin(m, decl_name, v);

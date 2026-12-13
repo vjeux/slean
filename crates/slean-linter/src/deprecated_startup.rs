@@ -66,6 +66,6 @@ pub fn init_fn_deprecated_attr() -> IoResult<Obj> {
         false,
         filter_export,
     );
-    lean_calls::lean::attributes::register_parametric_attribute_for_ext(r#impl, ext)
+    slean_env::attributes::register_parametric_attribute_for_ext(r#impl, ext)
         .map(lean_obj::Value::into_obj)
 }

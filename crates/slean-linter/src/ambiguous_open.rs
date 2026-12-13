@@ -24,7 +24,7 @@ pub fn scope_candidates(env: &LeanEnvironment, id: &Name, ns: &Name) -> Vec<Name
         lean_types::init::prelude::NameView::Str { pre, .. } => {
             let mut rest = scope_candidates(env, id, pre);
             let cand = lean_calls::init::prelude::name_append(ns.clone(), id.clone());
-            if lean_calls::lean::namespace::is_namespace(env.clone(), &cand) {
+            if slean_env::namespace::is_namespace(env.clone(), &cand) {
                 rest.insert(0, cand);
             }
             rest
@@ -35,7 +35,7 @@ pub fn scope_candidates(env: &LeanEnvironment, id: &Name, ns: &Name) -> Vec<Name
                 &name(&["_root_"]),
                 &Name::anonymous(),
             );
-            if lean_calls::lean::namespace::is_namespace(env.clone(), &id) {
+            if slean_env::namespace::is_namespace(env.clone(), &id) {
                 vec![id]
             } else {
                 Vec::new()

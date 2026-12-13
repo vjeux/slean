@@ -98,7 +98,7 @@ fn top_down_skip_quot<E>(
     stx: &Syntax,
     f: &mut dyn FnMut(&Syntax) -> Result<(), E>,
 ) -> Result<(), E> {
-    if lean_calls::lean::syntax::is_quot(stx) {
+    if slean_data::vocab::syntax::is_quot(stx) {
         return Ok(());
     }
     f(stx)?;
@@ -111,7 +111,7 @@ fn top_down_skip_quot<E>(
 }
 
 fn s(text: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(text))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 /// `globalAttributeIn.run stx`.
@@ -121,11 +121,11 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
             for attr in attrs {
                 let msg = [
                     s("Despite the `in`, the attribute "),
-                    lean_calls::lean::message::of_syntax(attr.clone()),
+                    slean_data::vocab::message_format::of_syntax(attr.clone()),
                     s(" is added globally to "),
-                    lean_calls::lean::message::of_syntax(id.clone()),
+                    slean_data::vocab::message_format::of_syntax(id.clone()),
                     s("\nplease remove the `in` or make this a `local "),
-                    lean_calls::lean::message::of_syntax(attr.clone()),
+                    slean_data::vocab::message_format::of_syntax(attr.clone()),
                     s("`"),
                 ]
                 .into_iter()

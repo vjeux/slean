@@ -33,7 +33,7 @@ fn private_name(parts: &[&str]) -> Name {
 }
 
 fn s(t: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(t))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 lean_obj::global! {
@@ -70,7 +70,7 @@ pub fn tactic_check_instances() -> Linter {
 
 /// `builtin_initialize addLinter tacticCheckInstances`: its `initFn`.
 pub fn init_fn_add_linter() -> Result<(), IoError> {
-    lean_calls::lean::elab::command::add_linter(tactic_check_instances()).map(drop)
+    slean_elab::command::add_linter(tactic_check_instances()).map(drop)
 }
 
 /// `liftIO`: an I/O error becomes an error at the command's reference.
@@ -80,7 +80,7 @@ fn lift_io<T>(m: &CommandM<'_>, r: Result<T, IoError>) -> R<T> {
     r.map_err(|e| {
         let msg = {
             use lean_types::init::data::format::basic::{Format, FormatApi};
-            lean_calls::lean::message::of_format(Format::text(
+            slean_data::vocab::message::message_of_format(Format::text(
                 lean_calls::init::system::io_error::to_string(e),
             ))
         };
@@ -138,7 +138,7 @@ fn check_goal(m: &mut MetaM<'_>, kind: &str, g: &MVarId) -> R<Option<MessageData
     use slean_core::rt::core_m::CoreOps as _;
     use slean_meta::basic::MetaOps as _;
     let mctx = m.mctx();
-    let Some(mdecl) = lean_calls::lean::metavar_context::find_decl_q(&mctx, g)
+    let Some(mdecl) = slean_data::vocab::metavar_context::find_decl_q(&mctx, g)
         .get()
         .cloned()
     else {
@@ -204,7 +204,7 @@ fn check_goal(m: &mut MetaM<'_>, kind: &str, g: &MVarId) -> R<Option<MessageData
                         )
                         && !slean_meta::instances::is_instance_core(&env, &n)
                     {
-                        candidates.push(lean_calls::lean::message::of_const_name(n, false));
+                        candidates.push(slean_data::vocab::message_format::of_const_name_port(n, false));
                     }
                 }
                 if candidates.is_empty() {
@@ -214,18 +214,18 @@ fn check_goal(m: &mut MetaM<'_>, kind: &str, g: &MVarId) -> R<Option<MessageData
                     "initial" => s("consider rephrasing the goal or marking"),
                     _ => s("consider using propositional rewriting or marking"),
                 };
-                let line = lean_calls::lean::message::of_format(
+                let line = slean_data::vocab::message::message_of_format(
                     <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::line(),
                 );
-                let joined = lean_calls::lean::message::join_sep(List::from_vec(candidates), line);
+                let joined = slean_data::vocab::message::message_join_sep(List::from_vec(candidates), line);
                 let parts = vec![
                     s(&kind),
                     s(" tactic goal is not type-correct at `.implicit` transparency; "),
                     remedy,
                     s(" some of the following as `@[implicit_reducible]`:"),
-                    lean_calls::lean::message::indent_d(joined),
+                    slean_data::vocab::message::indent_d(joined),
                     s("\nFull error:"),
-                    lean_calls::lean::message::indent_d(lean_calls::lean::exception::to_message_data(e)),
+                    slean_data::vocab::message::indent_d(slean_env::exception::to_message_data(e)),
                 ];
                 Ok(parts.into_iter().reduce(MessageData::compose))
             },

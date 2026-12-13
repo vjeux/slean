@@ -39,7 +39,7 @@ pub fn get_package_check(m: &mut CoreM<'_>, decl: &Name) -> R<NamedPackageCheck>
     let env = core_env(m);
     let opts = slean_core::rt::core_m::CoreOps::options(m).clone();
     let r: Except<LString, PackageCheck> =
-        Except::from_obj(lean_calls::lean::environment::eval_const_check(
+        Except::from_obj(slean_env::environment::eval_const_check(
             env,
             &opts,
             dotted(&["Lean", "Linter", "CodeQuality", "PackageCheck"]),
@@ -51,7 +51,7 @@ pub fn get_package_check(m: &mut CoreM<'_>, decl: &Name) -> R<NamedPackageCheck>
             // `ofExcept`: `throwError (toMessageData e)` at `CoreM`.
             let text = crate::env_linter_frontend::add_message_context_partial(
                 m,
-                lean_calls::lean::message::string_to_message_data(a0.clone()),
+                slean_data::vocab::message_format::string_to_message_data_port(a0.clone()),
             );
             Err(Exception::error(
                 slean_core::rt::core_m::CoreOps::ref_(m),
@@ -81,7 +81,7 @@ pub fn get_package_checks(m: &mut CoreM<'_>) -> R<Vec<NamedPackageCheck>> {
     let mut result: Vec<NamedPackageCheck> = Vec::new();
     for decl in state.iter() {
         let check = get_package_check(m, decl)?;
-        let lt = |a: &Name, b: &Name| lean_calls::lean::data::name::lt(a, b);
+        let lt = |a: &Name, b: &Name| slean_data::data::name::lt(a, b);
         match result.binary_search_by(|x| {
             if lt(x.decl_name(), check.decl_name()) {
                 std::cmp::Ordering::Less
@@ -131,8 +131,7 @@ pub fn run_package_checks(
             )
             .map_err(|e| e.into_obj())
         });
-        let f =
-            lean_calls::lean::core_m::wrap_async(m, thunk.into_obj(), lean_types::Option::none())?;
+        let f = slean_env::core_m_ops::wrap_async(m, thunk.into_obj(), lean_types::Option::none())?;
         let eio = Closure::from_obj(f).apply1(lean_obj::Obj::boxed(0));
         let task = lean_calls::init::system::io::eio_as_task::<Exception, LArray<Entry>>(
             eio.into_obj(),
@@ -152,8 +151,10 @@ pub fn run_package_checks(
                     lean_calls::init::data::to_string::name::to_string(decl.clone(), true).as_str()
                 );
                 errors.push(MessageData::compose(
-                    lean_calls::lean::message::string_to_message_data(LString::new(&head)),
-                    lean_calls::lean::exception::to_message_data(a0.clone()),
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                        &head,
+                    )),
+                    slean_env::exception::to_message_data(a0.clone()),
                 ));
             }
             _ => unreachable!(),
@@ -256,7 +257,7 @@ pub mod package_code_quality_check_attr {
     use lean_types::prelude::*;
 
     fn s(t: &str) -> MessageData {
-        lean_calls::lean::message::string_to_message_data(LString::new(t))
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(t))
     }
 
     fn cat(parts: Vec<MessageData>) -> MessageData {
@@ -291,7 +292,7 @@ pub mod package_code_quality_check_attr {
                 c,
                 cat(vec![
                     s("invalid attribute `package_code_quality_check`, declaration `"),
-                    lean_calls::lean::message::of_const_name(decl.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(decl.clone(), false),
                     s("` must be marked as `public` and `meta`"),
                     s(if is_public {
                         " but is only marked `public`"
@@ -321,11 +322,11 @@ pub mod package_code_quality_check_attr {
                 c,
                 cat(vec![
                     s("`"),
-                    lean_calls::lean::message::of_const_name(decl.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(decl.clone(), false),
                     s("` must have type `"),
-                    lean_calls::lean::message::of_const_name(package_check, false),
+                    slean_data::vocab::message_format::of_const_name_port(package_check, false),
                     s("`, got `"),
-                    lean_calls::lean::message::of_expr(ty),
+                    slean_data::vocab::message_format::of_expr_port(ty),
                     s("`"),
                 ]),
             );

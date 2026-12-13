@@ -173,7 +173,7 @@ pub fn run(m: &mut CommandM<'_>, cmd: &Syntax) -> R<()> {
             continue;
         };
         use lean_types::init::data::format::basic::{Format, FormatApi};
-        let msg = lean_calls::lean::message::of_format(Format::text(LString::new(
+        let msg = slean_data::vocab::message::message_of_format(Format::text(LString::new(
             "Unexpanders should match the function name against an antiquotation `$_` so as to be independent of the specific pretty printing of the name.",
         )));
         log_lint(

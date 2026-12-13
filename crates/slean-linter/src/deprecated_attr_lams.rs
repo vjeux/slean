@@ -35,13 +35,13 @@ type R<T> = Result<T, lean_types::lean::exception::Exception>;
 
 /// `stringToMessageData s` (an `m!` literal's piece).
 fn m(s: &str) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// A plain string as a message (`MessageData.ofFormat (.text s)`, a string literal's coercion).
 fn t(s: &str) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    lean_calls::lean::message::of_format(Format::text(LString::new(s)))
+    slean_data::vocab::message::message_of_format(Format::text(LString::new(s)))
 }
 
 /// The messages composed left to right (`m!` interpolation, `++`).
@@ -56,7 +56,7 @@ fn cat(
 
 /// `.ofConstName n true`.
 fn cn(n: &lean_types::init::prelude::Name) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::of_const_name(n.clone(), true)
+    slean_data::vocab::message_format::of_const_name_port(n.clone(), true)
 }
 
 /// An optional argument of the attribute's syntax: `none` for an empty node, its single argument
@@ -128,7 +128,7 @@ pub fn init_fn_lam_3(
     };
     let new_name_q = match &id_q {
         Some(id) => Some(
-            lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+            slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                 c,
                 id.clone(),
                 LOption::none(),
@@ -152,11 +152,11 @@ pub fn init_fn_lam_3(
         if crate::init::get_linter_value(&names(&["linter", "deprecated"]), true, &lo) {
             let env = c.env();
             let target = names(&["linter", "deprecated", "deprecatedTarget"]);
-            let opts = lean_calls::lean::core_m::checked_options(c.ctx());
+            let opts = slean_env::core_m_ops::checked_options(c.ctx());
             if slean_core::rt::options::get_bool(&opts, &target, true) {
-                let disable_note = lean_calls::lean::message::note(cat(vec![
+                let disable_note = slean_data::vocab::message::message_note(cat(vec![
                     m("This warning can be disabled with `set_option "),
-                    lean_calls::lean::message::of_name(target.clone()),
+                    slean_data::vocab::message::message_of_name(target.clone()),
                     m(" false`"),
                 ]));
                 let ext = lean_types::lean::environment::PersistentEnvExtension::cast_ref(ext);
@@ -291,7 +291,7 @@ pub fn init_fn_lam_3(
                                 b,
                             )?
                         }
-                        None => lean_calls::lean::message::hint_prime(t(
+                        None => slean_data::vocab::message::message_hint_prime(t(
                             "Add `+typeChanged` to silence this warning.",
                         )),
                     };
@@ -299,11 +299,11 @@ pub fn init_fn_lam_3(
                         c,
                         cat(vec![
                             m("The updated constant has a different type:"),
-                            lean_calls::lean::message::indent_expr(
+                            slean_data::vocab::message_format::indent_expr_port(
                                 lean_calls::lean::declaration::r_type(&new_decl),
                             ),
                             m("\ninstead of"),
-                            lean_calls::lean::message::indent_expr(
+                            slean_data::vocab::message_format::indent_expr_port(
                                 lean_calls::lean::declaration::r_type(&old_decl),
                             ),
                             m(

@@ -92,7 +92,7 @@ lean_obj::global! {
 }
 
 fn cleanup(e: &Expr) -> Expr {
-    lean_calls::lean::expr::cleanup_annotations(e.clone())
+    slean_data::vocab::expr2::cleanup_annotations(e.clone())
 }
 
 /// `isAppOrForallOfConstP p type`: `type` (or the result of its foralls) applies a constant
@@ -211,12 +211,14 @@ pub fn is_decidable_variant(ty: &Expr) -> bool {
 }
 
 fn s(t: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(t))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 fn nat_msg(n: Nat) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    lean_calls::lean::message::of_format(Format::text(lean_calls::init::data::repr::repr_fast(n)))
+    slean_data::vocab::message::message_of_format(Format::text(
+        lean_calls::init::data::repr::repr_fast(n),
+    ))
 }
 
 /// `toMessageData` of a `Parameter` (private structure: `fvar?`, `type?`, `idx`,
@@ -228,7 +230,10 @@ pub fn parameter_to_message_data(param: &Obj) -> MessageData {
     let appears = c.u8(0) != 0;
     let msg = match ty.get() {
         Some(t) => {
-            let m0 = MessageData::compose(s("["), lean_calls::lean::message::of_expr(t.clone()));
+            let m0 = MessageData::compose(
+                s("["),
+                slean_data::vocab::message_format::of_expr_port(t.clone()),
+            );
             let m0 = MessageData::compose(m0, s("] (#"));
             let m0 = MessageData::compose(m0, nat_msg(idx));
             MessageData::compose(m0, s(")"))
@@ -250,7 +255,7 @@ pub fn unused_instances_msg(decl_name: Name, params: &[Obj]) -> MessageData {
     let items: Vec<MessageData> = params.iter().map(parameter_to_message_data).collect();
     let m0 = MessageData::compose(
         s("`"),
-        lean_calls::lean::message::of_const_name(decl_name, false),
+        slean_data::vocab::message_format::of_const_name_port(decl_name, false),
     );
     let m0 = MessageData::compose(m0, s("` does not use the following "));
     let m0 = MessageData::compose(
@@ -451,7 +456,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
     {
         return Ok(());
     }
-    if m.with_state(|st| lean_calls::lean::message::has_errors(st.messages())) {
+    if m.with_state(|st| slean_data::vocab::message::has_errors(st.messages())) {
         return Ok(());
     }
     let env = m.with_state(|st| st.env().clone());
@@ -465,7 +470,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
         let thms: Vec<ConstantVal> = get_theorems(t, &env)
             .into_iter()
             .filter(|thm| {
-                !lean_calls::lean::data::name::is_prefix_of(
+                !slean_data::data::name::is_prefix_of(
                     &decidable,
                     &lean_calls::lean::private_name::private_to_user_name(thm.name().clone()),
                 ) && has_instance_binder_of(&is_decidable_variant, thm.r#type())

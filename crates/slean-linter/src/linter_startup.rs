@@ -7,7 +7,7 @@ type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
 
 /// `addLinter l` (`Lean.Elab.Command.addLinter`).
 fn add_linter(l: lean_types::lean::elab::command::Linter) -> IoResult<()> {
-    lean_calls::lean::elab::command::add_linter(l).map(drop)
+    slean_elab::command::add_linter(l).map(drop)
 }
 
 /// `builtin_initialize addLinter suspiciousUnexpanderPatterns` (Linter/Builtin.lean).

@@ -32,7 +32,7 @@ lean_obj::global! {
 }
 
 fn s(text: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(text))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 /// `coeLinter.run`: every coercion a term of the command expanded (the `CoeExpansionTrace`s of
@@ -69,7 +69,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
                         if is_core && banned.contains(&coe_decl) {
                             let msg = [
                                 s("This term uses the coercion `"),
-                                lean_calls::lean::message::of_name(coe_decl.clone()),
+                                slean_data::vocab::message::message_of_name(coe_decl.clone()),
                                 s("`, which is banned in Lean's core library."),
                             ]
                             .into_iter()
@@ -87,7 +87,10 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
                             }
                             let msg = [
                                 s("This term uses the deprecated coercion `"),
-                                lean_calls::lean::message::of_const_name(coe_decl.clone(), true),
+                                slean_data::vocab::message_format::of_const_name_port(
+                                    coe_decl.clone(),
+                                    true,
+                                ),
                                 s("`."),
                             ]
                             .into_iter()
