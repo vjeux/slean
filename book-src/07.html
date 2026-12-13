@@ -267,8 +267,8 @@ It loads and initializes the shim before loading the plugin.
 Building a shim costs compilation and linking time, so slean caches it for subsequent loads.
 Neither a name-only library nor a shim can synthesize a missing external C implementation from a declaration alone.</p>
 
-<h3>AOT library shim notes at revision 05c59fd3a</h3>
-<p>Revision <code>05c59fd3a</code> extends shim handling from plugins to package AOT libraries.
+<h3>AOT library shims</h3>
+<p>A later loader supports shims for package AOT libraries as well as plugins.
 After linking, slean checks which Lean functions or module initializers the current process lacks.
 If the library needs a shim, slean builds it and writes its cache name beside the library.
 The note uses the suffix <code>.shim</code> and is absent when no shim is necessary.</p>
@@ -286,19 +286,19 @@ This is a build policy, not a guarantee that every Lake configuration selects Cr
 <p>The implementation can examine source attributes or inspect the external declarations in built IR.
 A source scan can miss attributes that macros generate, whereas built IR contains the resulting declarations.
 The detector distinguishes available native symbols from custom implementations and inline C patterns.
-At the book's reference revision <code>7d4b8482a</code>, the planner still lists <code>precompileModules</code> and <code>precompileLibrary</code> as unsupported in this path.
+In the reference implementation, the planner lists <code>precompileModules</code> and <code>precompileLibrary</code> as unsupported in this path.
 The existence of the detector does not establish complete integration with that planner.</p>
 
-<h3>Built-in initialization for named imports at revision 9f53a0169</h3>
+<h3>Built-in initialization for named imports</h3>
 <p>Stock Lean normally runs built-in initializers through the native module initializer.
 Without the plugin, interpreting regular initializers alone can leave a built-in reference uninitialized.
-Revision <code>9f53a0169</code> handles this case for imports that the build identifies explicitly.
+The later implementation handles this case for imports that the build identifies explicitly.
 The variable <code>SLEAN_NATIVE_IMPORTS</code> names a file containing one dotted module name per line.</p>
 
 <p>If a native module initializer runs, the runtime does not repeat initialization through the interpreter.
 Otherwise, for a listed import, it processes <code>[builtin_init]</code> entries before regular <code>[init]</code> entries.
 Unlisted imports retain the ordinary behavior, as do processes without the variable.
-This revision implements the runtime behavior, not automatic Cranelift selection for every pure Lean library.</p>
+This change affects module initialization, not automatic Cranelift selection for every pure Lean library.</p>
 
 <h3>Interpreter reuse during module initialization</h3>
 <p>An import can run an initializer to register an extension or allocate a reference for later commands.
@@ -315,7 +315,7 @@ Agreement on this result tests execution, not the validity of a proof.</p>
 <ul>
 <li>Phase order: <code>crates/slean-compiler/src/lcnf/passes.rs</code> (<code>builtin_pass_manager</code>).
 Specialization: <code>crates/slean-compiler/src/lcnf/specialize.rs</code> (<code>specialize_main</code>).
-Output and scope requirements: <code>specs/019-compiler/spec.md</code>, FR1, FR2 and FR5.</li>
+Compiler output, object sharing, and scope storage: <code>specs/019-compiler/spec.md</code>.</li>
 <li>IR translation: <code>crates/slean-compiler/src/to_ir.rs</code> (<code>lower_param</code>, <code>lower_decl</code>).
 Block instructions: <code>crates/slean-ir/src/types.rs</code> (<code>Instr</code>, <code>Terminal</code>).</li>
 <li>Instance scope updates: <code>crates/slean-compiler/src/lcnf/pull_let_decls.rs</code> (<code>with_fvar</code>, <code>with_params</code>, <code>with_checkpoint</code>).
@@ -334,11 +334,11 @@ Plugin dependencies: <code>crates/slean-ir/src/jit/shim.rs</code> (<code>load_so
 C compiler options: <code>crates/slean-leanc/src/lib.rs</code> (<code>plan</code>).
 External functions: <code>crates/slean-ir/src/precompile.rs</code> (<code>custom_externs</code>, <code>custom_externs_in_sources</code>).
 Build support: <code>crates/slean-build/src/lake/build.rs</code> (<code>check_supported</code>).</li>
-<li>Revision <code>05c59fd3a</code>: <code>crates/slean-ir/src/jit/aot.rs</code> (<code>link_shared</code>, <code>load_library</code>) and <code>crates/slean-ir/src/jit/shim.rs</code> (<code>note_library_shim</code>, <code>load_library_shim</code>).
+<li>Later AOT library shims: <code>crates/slean-ir/src/jit/aot.rs</code> (<code>link_shared</code>, <code>load_library</code>) and <code>crates/slean-ir/src/jit/shim.rs</code> (<code>note_library_shim</code>, <code>load_library_shim</code>).
 The test <code>an_aot_library_calling_functions_slean_lacks_gets_their_shim</code> in <code>crates/slean-ir/tests/plugin_shim.rs</code> covers the loader sequence.</li>
-<li>Revision <code>9f53a0169</code>: <code>crates/slean-compiler-ir/src/compiler/init_attr.rs</code> (<code>parse_native_imports</code>, <code>is_native_import</code>, <code>run_init_attr_for_mod</code>).
+<li>Built-in initialization for named imports: <code>crates/slean-compiler-ir/src/compiler/init_attr.rs</code> (<code>parse_native_imports</code>, <code>is_native_import</code>, <code>run_init_attr_for_mod</code>).
 The test <code>native_imports_are_read_one_module_per_line</code> checks the module list format.</li>
-<li>Backend requirements: <code>specs/015-interpreter-jit-aot/spec.md</code>, FR1 to FR4, FR8 to FR14, FR18 and FR21.
+<li>Backend results, native compilation, and plugin loading: <code>specs/015-interpreter-jit-aot/spec.md</code>.
 Execution tests: <code>crates/slean-ir/tests/compile_pile.rs</code> (<code>compile_pile_no_native</code>, <code>compile_pile_hot</code>, <code>compile_pile_aot</code>).
 Symbol resolution test: <code>crates/slean-ir/tests/aot_link.rs</code> (<code>aot_libraries_bind_lazily_and_interpose</code>).
 External function test: <code>crates/slean-ir/tests/precompile_externs.rs</code> (<code>built_modules_need_c_for_the_externs_slean_cannot_call</code>).</li>

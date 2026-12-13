@@ -287,7 +287,7 @@ Limits: <code>crates/slean-meta/src/synth_instance_startup.rs</code> and <code>c
 Graph ordering and updates: <code>crates/slean-grind/src/goal_types.rs</code>, <code>for_each_enode</code> and <code>GoalStateMut::modify_field</code>, and <code>crates/slean-grind/ADDRESS-KEYS.md</code>.</li>
 <li>Library indexes: <code>crates/slean-meta/src/exact_index.rs</code>, <code>Policy</code>, <code>Slice</code>, and <code>slices_for_import</code>.
 Tree construction: <code>crates/slean-meta/src/lazy_discr_tree.rs</code>, <code>create_imported_environment_seq_slices</code>, <code>combine_get</code>, and <code>eval_node</code>.
-Tests and conditions: <code>tests/lean/meta/exact_slices.lean</code> and <code>specs/027-meta-core/spec.md</code>, FR6 through FR9.</li>
+Tests and conditions: <code>tests/lean/meta/exact_slices.lean</code> and <code>specs/027-meta-core/spec.md</code>.</li>
 <li>Procedure caching: <code>crates/slean-grind/src/simp_util.rs</code>, <code>get_simprocs</code> and <code>build_simprocs</code>.
 State-change test: <code>tests/lean/tactic/grind_simprocs_cache.lean</code>.</li>
 <li>Binding environments: <code>crates/slean-sym/src/lift_let.rs</code>, <code>Env</code> and <code>State::push</code>.
@@ -296,7 +296,7 @@ Nested-environment tests: <code>tests/lean/sym/lift_lets_windows.lean</code>.</l
 Substitution tests: <code>tests/lean/tactic/rcases_subst.lean</code>.</li>
 <li>Bit-blasting: <code>crates/slean-sat/src/bitblast.rs</code>, <code>bitblast</code>, and <code>crates/slean-sat/src/aig.rs</code>, <code>Fanin</code> and <code>Aig::to_cnf</code>.</li>
 <li>Solver interface: <code>crates/slean-cadical/src/lib.rs</code>, <code>Solver::read_dimacs</code>, and <code>crates/slean-sym/src/bv_decide/external_in_process.rs</code>, <code>is_bundled</code> and <code>Config</code>.
-Solver comparison and optional races: <code>specs/028-sat/spec.md</code>, DEC-5 and FR6.</li>
+<code>specs/028-sat/spec.md</code> describes the solver comparison and the optional parallel solver mode.</li>
 <li>Certificate layout: <code>crates/slean-sat/src/lrat/problem.rs</code>, <code>Problem</code> and <code>MAX_ATOM</code>.
 Verification: <code>crates/slean-sat/src/lrat/check.rs</code>, <code>check</code>.
 Reflection: <code>crates/slean-sym/src/bv_decide/prover/bitblast.rs</code>, <code>to_reflection_proof</code>, and <code>crates/slean-meta/src/native.rs</code>, <code>native_eq_true</code>.</li>

@@ -13,4 +13,4 @@ Open `website/index.html` or any other chapter in `website/`. The published book
 
 Use ASD-STE100 Simplified Technical English for reader-facing text. Use a consistent technical term, an explicit subject, and one idea per sentence. Keep instructions within 20 words and descriptions within 25 words. State the input, procedure, result, invariant, and limitation of each optimization. Identify measured results and their conditions. Do not describe a specification requirement or a development revision as default release behavior.
 
-The reference version is Lean 4.36.0. The slean source baseline is `7d4b8482a`. The text identifies other source revisions and upstream version comparisons separately. Source notes name files and symbols so readers can check the descriptions offline against the corresponding checkout.
+The reference version is Lean 4.36.0. The Introduction lists the slean baseline and other source revisions under **Source revision**. The text identifies the scope of upstream version comparisons separately. Source notes name files and symbols so readers can check the descriptions offline against the corresponding checkout.

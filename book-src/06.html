@@ -166,7 +166,7 @@ The kernel does not apply this expansion to extract a data witness from an exist
 
 <h3>Worker session size</h3>
 <p>Each worker retains its value table, environment table, and cached comparisons across several declarations.
-These tables use about 100 bytes per value in the measurement in specification 014.
+Measurements of the worker tables give about 100 bytes per value.
 A mebibyte (MiB) contains 1,048,576 bytes.
 At that rate, the default threshold of 262,144 values corresponds to about 25 MiB.
 A worker also tests its local expression count against that threshold.
@@ -200,7 +200,7 @@ Grouping can increase reuse of cached terms without changing which constants a d
 <h3>Visibility after a backward move</h3>
 <p>The scheduler uses namespace order, but the kernel tests visibility in file order.
 The shared reference-order table summarizes the greatest declaration index that a term names.
-Specification 014 describes immutable information: the export determines each answer.
+The export determines each answer, so the reference-order information does not change.
 The implementation fills table entries concurrently with atomic writes.</p>
 
 <pre><code>602  early : T := late
@@ -309,12 +309,12 @@ It builds the shared declaration environment once and schedules the selected dec
 The <code>--modules</code> option checks selected modules and trusts the other declarations in the closure.
 With <code>--db</code>, workers can load individual theorem proofs from a database instead of retaining all proofs.</p>
 
-<p>At the book's reference revision <code>7d4b8482a</code>, the separate <code>leanchecker</code> command uses module replay.
+<p>In the reference implementation, the separate <code>leanchecker</code> command uses module replay.
 Its driver calls <code>Kernel.Environment.replay</code>, which processes dependencies and submits declarations to the kernel.
 With <code>--fresh</code>, replay starts from an empty environment instead of the module's imports.</p>
 
-<h3>Optional bulk NbE in leanchecker at revision 163a1e233</h3>
-<p>Revision <code>163a1e233</code> adds a bulk path for module checks under requirement FR16 of specification 014.
+<h3>Optional bulk NbE in leanchecker</h3>
+<p>A later implementation adds optional bulk kernel checking for modules.
 It requires <code>SLEAN_KERNEL=nbe</code> and does not change the default or the <code>--from-export</code> path.
 Without <code>--fresh</code>, a module prefix can select multiple targets.
 The driver checks each target's own declarations against its imports.
@@ -361,7 +361,7 @@ Interning: <code>crates/slean-term/src/store.rs</code> (<code>intern_expr</code>
 Mask test: <code>crates/slean-term/tests/support.rs</code> (<code>support_masks_are_exact_for_every_kind</code>).</li>
 <li>Pi traversal: <code>crates/slean-kernel/src/nbe/infer.rs</code> (<code>infer_app</code>, <code>check_lam_in</code>).
 Structure expansion: <code>crates/slean-kernel/src/nbe/whnf.rs</code> (<code>ctor_when_structure</code>).
-Session sizing and measurements: <code>specs/014-fast-kernel/spec.md</code>, decisions 4, 6 and 13.
+Session sizing, Pi traversal, and structure expansion: <code>specs/014-fast-kernel/spec.md</code>.
 Page requests: <code>crates/slean-kernel/src/alloc.rs</code> (<code>HugePageAlloc</code>, <code>hint</code>).</li>
 <li>Scheduling and resets: <code>crates/slean-kernel/src/nbe/decl.rs</code> (<code>check_nbe_impl</code>, <code>namespace_order</code>, <code>steal</code>, <code>names_own_ctor_or_rec</code>).
 Reference order: <code>crates/slean-kernel/src/nbe/mod.rs</code> (<code>ConstOrders</code>, <code>decl</code>, <code>session_full</code>).
@@ -371,11 +371,11 @@ Record layout: <code>crates/slean-ndjson/src/parse.rs</code> (<code>FastRec</cod
 Byte parsing: <code>crates/slean-ndjson/src/fast.rs</code> (<code>fast_record</code>).</li>
 <li>Live checking: <code>crates/slean-kernel-lean/src/nbe_bridge.rs</code> (<code>add_checked</code>, <code>check_against</code>, <code>prepare</code>).
 Speculation: <code>crates/slean-kernel-lean/src/spec.rs</code> (<code>submit</code>, <code>consume</code>, <code>validate</code>, <code>SpecEnv::rebase</code>, <code>MAX_PENDING</code>).
-Compatibility conditions: <code>specs/013-exact-kernel/spec.md</code>, FR1 to FR4 and FR9.</li>
+Kernel verdicts, resource limits, and speculative validation: <code>specs/013-exact-kernel/spec.md</code>.</li>
 <li>Batch freezing: <code>crates/lean-obj/src/threads.rs</code> (<code>Shared::freeze</code>) and <code>crates/slean-rt-core/src/object.rs</code> (<code>freeze_shared</code>).
 Bulk checking: <code>crates/slean-kcheck/src/olean_check.rs</code> (<code>main</code>).
 Module replay: <code>crates/slean-leanchecker/src/driver.rs</code> (<code>replay_from_imports</code>, <code>replay_from_fresh</code>) and <code>crates/slean-env/src/replay.rs</code> (<code>replay_constant</code>).</li>
-<li>Revision <code>163a1e233</code>: <code>specs/014-fast-kernel/spec.md</code>, FR16 and decision 14.
+<li>Optional bulk NbE checking for modules in the later implementation: <code>specs/014-fast-kernel/spec.md</code>.
 Dispatch: <code>crates/slean-leanchecker/src/driver.rs</code> (<code>fast_path</code>, <code>check_olean</code>).
 Environment comparison: <code>crates/slean-leanchecker/src/fast.rs</code> (<code>read_as_lean_does</code>, <code>Reach</code>, <code>visibility</code>, <code>extra_copies</code>).
 Bulk verdict and replay selection: <code>crates/slean-kcheck/src/olean_check.rs</code> (<code>check_records</code>) and <code>crates/slean-kernel-lean/src/nbe_bridge.rs</code> (<code>use_reference_kernel</code>).</li>

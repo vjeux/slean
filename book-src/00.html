@@ -44,8 +44,23 @@ Offset   Width    Contents
 20       4 bytes  structural hash and four flags</code></pre>
 <p>The store reads the function identifier from offset 4 and the argument identifier from offset 8. These field accesses take constant time. Checking the referenced expressions can require further computation. Chapter 6 describes how the kernel uses the range and mask.</p>
 <h2>Source revision</h2>
-<p>This book uses Lean 4.36.0 as its reference. It describes slean at <code>7d4b8482a</code>. Each description of a different development revision identifies that revision separately. A specification describes a requirement. A cited test or implementation identifies the cases that the code supports. Each chapter describes the input to a stage, its output, and the conditions that permit an optimization. The figures use short examples of the algorithms. They do not run the compiler or measure execution time.</p>
+<p>This book uses Lean 4.36.0 as the reference. The slean source baseline is <code>7d4b8482a</code>. A source reference identifies an implementation or a test. A design description identifies a requirement, which can precede its implementation. The figures illustrate algorithms with small inputs. They do not run the compiler or measure execution time.</p>
+<details class="revision-notes"><summary>Source revisions for specific mechanisms</summary>
+<table><caption>Source revisions used in addition to the baseline</caption><thead><tr><th scope="col">Mechanism or evidence</th><th scope="col">slean revision</th></tr></thead><tbody>
+<tr><td>Speculative reference counts and their benchmark</td><td><code>e50a9a397</code></td></tr>
+<tr><td>System heap collection</td><td><code>7f69b457c</code></td></tr>
+<tr><td>Private name components and trie lookup</td><td><code>c41750511</code>, <code>f07e0d228</code></td></tr>
+<tr><td>Optional bulk kernel checking in leanchecker</td><td><code>163a1e233</code></td></tr>
+<tr><td>AOT library shims</td><td><code>05c59fd3a</code></td></tr>
+<tr><td>Built-in initialization for named imports</td><td><code>9f53a0169</code></td></tr>
+<tr><td>Initial proof cache prototype</td><td><code>f8286d271</code></td></tr>
+<tr><td>Proof cache type keys and editor information</td><td><code>ca76fcf37</code></td></tr>
+<tr><td>Proof cache precheck and missing constants</td><td><code>eaada1f85</code></td></tr>
+<tr><td>Pointer-free REPL snapshot files</td><td><code>0852a788a</code></td></tr>
+<tr><td>Lean 4.35 test results</td><td><code>e74bb2a03</code></td></tr>
+<tr><td>Lean 4.37 release candidate module writer tests</td><td><code>2d6ed5d87</code></td></tr>
+</tbody></table></details>
 <p><a href="objects.html">Chapter 1</a> describes the object representation. Later chapters use that representation to explain syntax trees, shared environments, and module files.</p>
 <!--implementation-index-->
 <!--figure-index-->
-<details class="sources"><summary>Source notes</summary><ul><li>The slean source revision for this edition is <code>7d4b8482a</code>.</li><li><code>crates/slean-elab/src/frontend.rs</code> contains the command driver. <code>io_process_commands_incrementally</code> passes the previous state to the command processor.</li><li><code>crates/slean-term/src/node.rs</code> defines <code>ExprNode</code> and its application accessors. Its <code>node_sizes</code> test checks the record size.</li><li><code>crates/slean-kernel-lean</code> contains the compatibility kernel. <code>crates/slean-kernel</code> contains the separate kernel that uses normalization by evaluation.</li></ul></details>
+<details class="sources"><summary>Source notes</summary><ul><li><code>crates/slean-elab/src/frontend.rs</code> contains the command driver. <code>io_process_commands_incrementally</code> passes the previous state to the command processor.</li><li><code>crates/slean-term/src/node.rs</code> defines <code>ExprNode</code> and its application accessors. Its <code>node_sizes</code> test checks the record size.</li><li><code>crates/slean-kernel-lean</code> contains the compatibility kernel. <code>crates/slean-kernel</code> contains the separate kernel that uses normalization by evaluation.</li></ul></details>

@@ -69,7 +69,7 @@ It can put proof blobs in the database, put them in a matching companion file, o
 An interface-only database can answer declaration queries but cannot supply a missing proof for independent verification.</p>
 
 <h2>slean implementation</h2>
-<h3>FR22 structural validation of ordinary module regions</h3>
+<h3>Structural validation of ordinary module regions</h3>
 <p>The compatibility reader applies the data policy before use, including on the preferred-address path.
 On a new validation, it checks object tags, object sizes, persistent reference counts, and fields for each layout.
 For example, array length cannot exceed capacity, and a string must contain the declared number of characters.
@@ -230,12 +230,12 @@ A disabled or unwritable cache permits an in-memory load.</p>
 The native reader and explicit module writer do not imply native-only operation throughout the released toolchain.
 The core installation path can still expand a packaged store into ordinary module files.</p>
 
-<h3>Opt-in FR6 proof cache in separate files</h3>
+<h3>Opt-in kernel-verified proof cache in separate files</h3>
 <p>Using <code>bump_zero</code> requires its statement, whereas independent verification also requires its proof term.
 The kernel can check the stored term without elaborating <code>rfl</code> again.
 Re-elaboration starts from source and constructs a term in the current environment.
 The pinned toolchain does not ship the integrated proof cache that the <code>.slean</code> design describes.</p>
-<p>A separate prototype at <code>f8286d271</code> implements caching during theorem body elaboration.
+<p>The initial prototype implements caching during theorem body elaboration.
 It runs only when <code>SLEAN_PROOF_CACHE</code> names a nonempty directory.
 The hook applies to theorem bodies, not definitions or the path that deliberately substitutes a placeholder proof.
 It closes the current type over the section variables followed by the theorem binders.
@@ -245,7 +245,7 @@ If the closed type still contains free variables or expression or universe metav
 key = BLAKE3(formatTag || littleEndian64(length(typeBytes)) || typeBytes || syntaxStream)
 file = cacheDir / hex(key)[0:2] / hex(key)[2:]
 contents = formatTag || encode(abstract(proofTerm, telescope))</code></pre>
-<p>The version tag for this prototype is <code>slean-fr6-v1</code> followed by a newline.
+<p>The key input and the cache entry each start with a format tag followed by a newline.
 The syntax stream includes node kinds, arities, atoms, identifiers, macro scopes on names, and pre-resolved names.
 It excludes source positions.
 Moving unchanged proof syntax does not by itself invalidate the key.
@@ -257,7 +257,7 @@ The writer encodes shared objects as child-first records and renames a temporary
 These per-key files are not sections in a module's <code>.slean</code> store.</p>
 
 <h3>Kernel precheck, declaration checking, and proof information on replay</h3>
-<p>In <code>f8286d271</code>, a file hit first requires a decodable term with bound indices that fit the current telescope.
+<p>The initial prototype requires a decodable term with bound indices that fit the current telescope.
 The prototype instantiates that term with the current variables, then closes it for an auxiliary theorem.
 For <code>bump_zero</code>, the auxiliary name is <code>bump_zero._sleanProofCache</code>.
 The kernel checks that auxiliary declaration against the current type and environment before the prototype substitutes the term.
@@ -265,14 +265,14 @@ A missing entry, decoding failure, shape mismatch, or rejected auxiliary check c
 The actual theorem still receives its normal kernel check when the environment adds it.</p>
 <p>If an edit makes <code>bump</code> add two, the old reflexivity proof fails for <code>bump 0 = 1</code>.
 The statement text and proof syntax need not change.
-At the initial revision, this auxiliary check fails and elaboration retries the original proof source.
+In the initial prototype, this auxiliary check fails and elaboration retries the original proof source.
 That retry can also fail.</p>
-<p>The original prototype produces no proof-body information tree on a hit.
-Revision <code>ca76fcf37</code> instantiates assigned metavariables in the closed type before it computes the key.
+<p>The initial prototype produces no proof-body information tree on a hit.
+The body-information update instantiates assigned metavariables in the closed type before it computes the key.
 On a hit, it attaches one body-information leaf containing the source syntax and the reused term.
 It does not execute the tactics or reproduce their child information nodes.
 A valid term therefore does not guarantee identical editor information, linter observations, or output files.</p>
-<p>Revision <code>eaada1f85</code> treats a missing referenced constant as a miss before substitution.
+<p>The optional-precheck version treats a missing referenced constant as a miss before substitution.
 It also makes the auxiliary kernel precheck optional through <code>SLEAN_PROOF_CACHE_PRECHECK=1</code>.
 Without that precheck, a decoded candidate can reach the normal declaration check directly.
 A rejection there is a declaration error, not the prototype's early fallback to elaboration.
@@ -286,7 +286,7 @@ Chapter 9 applies the distinction between candidate selection and valid reuse to
 <li><code>crates/slean-olean-abi/src/reader.rs</code>: <code>read_file_with</code>.
 <code>crates/slean-olean-abi/src/validate.rs</code>: <code>validate</code>, <code>Starts</code>, <code>Policy::DATA</code>.
 <code>crates/slean-olean-abi/src/valid_cache.rs</code>: <code>known</code>, <code>note</code>, <code>read_index</code>, <code>index_find</code>, <code>finish_merge</code>.
-<code>specs/017-olean-environment/spec.md</code>: FR22 specifies structural validation.</li>
+<code>specs/017-olean-environment/spec.md</code> specifies structural validation of module regions.</li>
 <li><code>crates/slean-db/src/values.rs</code>: <code>Encoded</code>, <code>derive</code>, <code>module_id</code>, <code>encode_delta</code>, <code>Decoder::with_base</code>, <code>SEGMENT</code>, <code>segment_into</code>, <code>Fenwick</code>, <code>to_file_with</code>.
 <code>crates/slean-db/src/refcode.rs</code>: <code>State::enter</code>, <code>SegEnc::object</code>, <code>SegDec</code>.
 <code>crates/slean-db/src/format.rs</code>: <code>BROTLI_CHUNK</code>, <code>brotli_encode_in</code>, <code>brotli_decode</code>.</li>
@@ -297,11 +297,11 @@ Chapter 9 applies the distinction between candidate selection and valid reuse to
 <code>xtask/src/slean_native.rs</code>: <code>check</code>.
 <code>crates/slean-cdn/src/core.rs</code>: <code>ensure_own</code>, <code>hydrate</code>.</li>
 <li><code>crates/slean-kcheck/src/olean_check.rs</code>: <code>main</code>, <code>db_input</code>.
-<code>specs/018-database/spec.md</code>: FR8 specifies proof tiers and FR15 specifies reproducibility.
-<code>specs/038-slean-native-format/spec.md</code>: FR4 describes proof-lazy import and FR6 proposes kernel-verified proof caching.</li>
-<li>FR6 prototype at <code>f8286d271</code>: <code>crates/slean-elab/src/proof_cache.rs</code> defines <code>key</code>, <code>hash_syntax</code>, <code>probe</code>, <code>Probe::hit</code>, and <code>Probe::store</code>.
+<code>specs/018-database/spec.md</code> specifies proof tiers and reproducibility.
+<code>specs/038-slean-native-format/spec.md</code> describes proof-lazy import and proposes kernel-verified proof caching.</li>
+<li>Initial prototype: <code>crates/slean-elab/src/proof_cache.rs</code> defines <code>key</code>, <code>hash_syntax</code>, <code>probe</code>, <code>Probe::hit</code>, and <code>Probe::store</code>.
 <code>crates/slean-elab/src/mutual_def.rs</code> selects the cached or elaborated body in <code>elab_fun_value_telescope</code>.
-Revision <code>ca76fcf37</code> adds type instantiation and <code>push_info_leaf</code> on hits.
-Revision <code>eaada1f85</code> adds <code>precheck</code> and the missing-constant fallback.</li>
+The body-information update adds type instantiation and <code>push_info_leaf</code> on hits.
+The optional-precheck version adds <code>precheck</code> and the missing-constant fallback.</li>
 </ul>
 </details>

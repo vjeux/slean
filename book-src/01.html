@@ -118,8 +118,8 @@ A growing heap postpones this release. An exiting thread sweeps without the age 
 Busy workers collect between tasks. In the main source used here, this function does not call <code>malloc_trim(0)</code>.</p>
 
 <h3>Separate release of system allocator pages</h3>
-<p>Runtime revision <code>7f69b457c</code> also releases pages that the C library retains in its own allocation regions.
-This revision calls <code>trim_system_heap</code> once at the end of <code>collect_all</code>.
+<p>Runtime support for system heap collection also releases pages that the C library retains in its own allocation regions.
+This version calls <code>trim_system_heap</code> once at the end of <code>collect_all</code>.
 On GNU targets, this function calls <code>malloc_trim(0)</code> to release eligible free pages from the C library.
 One call avoids a separate scan of every allocation region by each worker.
 This system operation cannot release live blocks.</p>
@@ -139,7 +139,7 @@ The traversal follows constructor fields, closure arguments and array elements.
 It can freeze a mutable cell without following a child that another worker could replace.
 Subsequent retains and releases skip sticky counts. The objects remain allocated until process exit.
 Freezing each version of a declaration in an interactive editor would retain obsolete versions.</p>
-<p>Revision <code>e50a9a397</code> reports the <code>big_struct_dep</code> benchmark on one machine. Before freezing, speculative checks added about 0.17 billion user instructions and tens of billions of cycles. The authors estimated about 0.007 instructions per extra cycle. This ratio describes the additional work, not the average instruction rate for the complete program.</p>
+<p>A benchmark of <code>big_struct_dep</code> measured the effect on one machine. Before freezing, speculative checks added about 0.17 billion user instructions and tens of billions of cycles. The authors estimated about 0.007 instructions per extra cycle. This ratio describes the additional work, not the average instruction rate for the complete program.</p>
 
 <h3>Address keys in PtrMap and PtrSet</h3>
 <p>A cache indexed by address must distinguish two objects that occupy the same address at different times.

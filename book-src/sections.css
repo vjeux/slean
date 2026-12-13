@@ -26,6 +26,9 @@
 .chapter-body th, .chapter-body td { border-block-end: 1px solid var(--book-rule); text-align: left; vertical-align: top; padding: .4em .6em; overflow-wrap: anywhere; }
 .chapter-body th { font-weight: 600; background: var(--book-wash); }
 .chapter-body .method-index { font: 15px/1.55 var(--font-family-body), sans-serif; }
+.revision-notes { margin: 12px 0; font: 14px/1.5 var(--font-family-body), sans-serif; }
+.revision-notes summary { color: var(--book-leaf); cursor: pointer; }
+.revision-notes table { margin-top: 8px; }
 .method-index details { border-top: 1px solid var(--book-rule); }
 .method-index details:last-child { border-bottom: 1px solid var(--book-rule); }
 .method-index summary { cursor: pointer; padding: 9px 0; font-weight: 550; }

@@ -234,9 +234,9 @@ Postponement: <code>crates/slean-elab/src/synthetic_m_vars.rs</code>, <code>resu
 The command <code>set_option pp.all true in #print bump</code> displays the instance arguments.</li>
 <li>Unification: <code>crates/slean-meta/src/expr_def_eq.rs</code>, <code>check_assignment</code>, <code>occurs_check</code>, and <code>is_def_eq_app_fallback</code>.
 Reduction: <code>crates/slean-meta/src/whnf.rs</code>, <code>whnf_imp</code>.
-Cache requirements: <code>specs/027-meta-core/spec.md</code>, FR2.</li>
+Cache validity conditions: <code>specs/027-meta-core/spec.md</code>.</li>
 <li>NbE: <code>crates/slean-kernel/src/nbe/mod.rs</code>, <code>Worker</code>.
-Kernel selection: <code>crates/slean-kernel-lean/src/nbe_bridge.rs</code>, <code>mode</code>, and <code>specs/014-fast-kernel/spec.md</code>, FR15.</li>
+Kernel selection: <code>crates/slean-kernel-lean/src/nbe_bridge.rs</code>, <code>mode</code>, and <code>specs/014-fast-kernel/spec.md</code>.</li>
 <li>Metadata layout and constructors: <code>crates/lean-types/src/computed.rs</code>, <code>expr_app</code>, <code>expr_mk_app_data</code>, <code>level_mk_data</code>, and <code>computed_data_follows_leans_formulas</code>.</li>
 <li>Views: <code>crates/lean-types/src/gen/lean/expr.rs</code>, <code>view</code>, and <code>crates/lean-obj/src/obj.rs</code>, <code>bad_shape</code>.
 Generation test: <code>crates/lean-abi-gen/tests/safe_views.rs</code>, <code>hot_views_are_inline</code>.</li>
@@ -248,6 +248,6 @@ Projection lookup: <code>crates/slean-meta/src/whnf.rs</code>, <code>is_proj_ins
 <li>Heartbeat rates: <code>crates/slean-meta/src/expr_def_eq.rs</code>, <code>charge_visited</code>, and <code>crates/slean-data/src/vocab/mk_binding.rs</code>, <code>StructCache</code> and <code>ExprSet</code>.
 The transformation rates are in <code>crates/slean-meta/src/transform.rs</code>, <code>VISIT_HEARTBEATS</code> and <code>HIT_HEARTBEATS</code>.
 The other loops are <code>mk_path_aux</code> in <code>crates/slean-meta/src/discr_tree/main.rs</code> and <code>simp_loop_body</code> in <code>crates/slean-simp/src/main.rs</code>.
-The accounting policy is <code>specs/001-compatibility/spec.md</code>, FR5.</li>
+<code>specs/001-compatibility/spec.md</code> describes heartbeat accounting.</li>
 </ul>
 </details>

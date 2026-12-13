@@ -260,7 +260,7 @@ Lean 4.37.0-rc2: <code>src/Lean/ConstTrie.lean</code> defines <code>ConstTrie.of
 <li><code>crates/lean-containers/src/name.rs</code>: <code>hash_of</code>, <code>quick_cmp_aux</code>.
 <code>crates/lean-containers/src/smap.rs</code>: <code>SMapExt</code>.
 <code>crates/slean-olean-abi/src/import.rs</code>: <code>slean_import_const_maps_checked</code>.</li>
-<li>Commits <code>c41750511</code> and <code>f07e0d228</code> implement the asynchronous private-name lookup.
+<li>Asynchronous private-name lookup:
 <code>crates/slean-data/src/data/name_trie.rs</code>: <code>find_longest_prefix_user_q</code>, <code>user_names_eq</code>, <code>collect_nodes</code>, <code>private_skip</code>, <code>MAX_NODES</code>.
 <code>crates/slean-env/src/environment.rs</code>: <code>async_consts_find_prefix</code>, <code>async_consts_find_rec</code>.
 <code>tests/lean/meta/private_name_async_prefix.lean</code> checks nested names, private twins, and numeric markers.</li>
