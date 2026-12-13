@@ -799,8 +799,25 @@ pub fn uncurry_with_type(
     mutual::uncurry_with_type(m, result_type, &un)
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `ArgsPacker.uncurryND argsPacker es`: v4.37's compiled original (held there: v4.37 packs
+        /// the functions' arguments in a balanced tree of `PSum`s).
+        fn uncurry_nd_v437(m: &mut MetaM<'_>, args_packer0: &lean_types::lean::meta::args_packer::basic::ArgsPacker, es1: &LArray<Expr>) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_ArgsPacker_uncurryND"(args_packer0, es1, m..4);
+    }
+}
+
 /// `ArgsPacker.uncurryND argsPacker es`.
 pub fn uncurry_nd(m: &mut MetaM<'_>, vn: &[Vec<Name>], es: &[Expr]) -> R<Expr> {
+    // v4.37 packs the arguments in a balanced tree of `PSum`s (Lean/Meta/ArgsPacker.lean): every
+    // ArgsPacker port is held there, and Rust callers reach the compiled original.
+    slean_version::if_ge_4_37! {{
+        use lean_types::lean::meta::args_packer::basic::{ArgsPacker, ArgsPackerApi as _};
+        let var_namess: LArray<LArray<Name>> =
+            LArray::from_vec(vn.iter().map(|ns| LArray::from_vec(ns.clone())).collect());
+        let ap = ArgsPacker::mk(var_namess);
+        return uncurry_nd_v437(m, &ap, &LArray::from_vec(es.to_vec()));
+    }}
     let un = zip_unary_uncurry(m, vn, es)?;
     mutual::uncurry_nd(m, &un)
 }
