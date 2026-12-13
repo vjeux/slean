@@ -213,11 +213,17 @@ pub(crate) fn add_checked(
                 ));
             } else if log_all() {
                 log_line(&format!(
-                    "slean-kernel: {} reference={ref_label} fast={} ref_ms={:.3} fast_ms={:.3}",
+                    "slean-kernel: {} reference={ref_label} fast={} ref_ms={:.3} fast_ms={:.3} decode_ms={:.3} setup_ms={:.3} check_ms={:.3} thaw_ms={:.3} dec_ms={:.3} freeze_ms={:.3}",
                     decl_label(d),
                     v.label(),
                     t_ref.as_secs_f64() * 1e3,
-                    t_fast.as_secs_f64() * 1e3
+                    t_fast.as_secs_f64() * 1e3,
+                    PHASES.with(|p| p.get()[0]),
+                    PHASES.with(|p| p.get()[1]),
+                    PHASES.with(|p| p.get()[2]),
+                    DECODE_PHASES.with(|p| p.get()[0]),
+                    DECODE_PHASES.with(|p| p.get()[1]),
+                    DECODE_PHASES.with(|p| p.get()[2]),
                 ));
             }
             r
@@ -303,6 +309,16 @@ struct Memo {
     keep: Vec<Obj>,
 }
 
+impl Memo {
+    /// Keeps `o` alive while the tables key it by address; a persistent object (an imported
+    /// module's, reference count 0) is never freed and needs no reference.
+    fn retain(&mut self, o: &Obj) {
+        if o.rc() != 0 {
+            self.keep.push(o.clone());
+        }
+    }
+}
+
 struct Dec<'s, B: TermsMut> {
     b: &'s mut B,
     m: Memo,
@@ -310,6 +326,9 @@ struct Dec<'s, B: TermsMut> {
     theorems: bool,
     /// The deepest expression decoded (its nesting).
     max_depth: usize,
+    /// Decoding the declaration's own terms: their memo entries are dropped after it, so the
+    /// objects need not be kept.
+    scratch: bool,
     /// Constants named by the decoded terms and not yet looked up.
     pending: Vec<Obj>,
     /// Constants already queued or looked up.
@@ -323,6 +342,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             m,
             theorems,
             max_depth: 0,
+            scratch: false,
             pending: Vec::new(),
             queued: FxHashSet::default(),
         }
@@ -363,7 +383,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 self.b.intern_name(NameView::Num(id, v))
             };
             self.m.names.insert(c.addr(), id);
-            self.m.keep.push(c.clone());
+            self.m.retain(c);
         }
         id
     }
@@ -392,7 +412,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         };
         let id = self.b.intern_level(v);
         self.m.levels.insert(l.addr(), id);
-        self.m.keep.push(l.clone());
+        self.m.retain(l);
         id
     }
 
@@ -509,7 +529,9 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             };
             let id = self.b.intern_expr(v);
             self.m.exprs.insert(e.addr(), id);
-            self.m.keep.push(e.clone());
+            if !self.scratch {
+                self.m.retain(e);
+            }
         }
         self.m.exprs[&root.addr()]
     }
@@ -730,9 +752,16 @@ struct Known {
     objs: FxHashMap<NameId, Obj>,
     /// The last worker's large allocations, for the next ([`slean_kernel::nbe::Buffers`]).
     buffers: Option<slean_kernel::nbe::Buffers>,
+    /// Every constant of [`BUILTINS`] is decoded.
+    builtins: bool,
 }
 
 thread_local! {
+    /// The last check's time decoding, setting up its worker and checking, in milliseconds (for
+    /// `SLEAN_FAST_KERNEL_LOG_ALL`).
+    static PHASES: std::cell::Cell<[f64; 3]> = const { std::cell::Cell::new([0.0; 3]) };
+    /// Within the last decoding: thawing the store, decoding, freezing it (milliseconds).
+    static DECODE_PHASES: std::cell::Cell<[f64; 3]> = const { std::cell::Cell::new([0.0; 3]) };
     /// Under `SLEAN_KERNEL=nbe`, the recursion depth the reference allows the current check: a
     /// declaration nested deeper goes to the reference, which reports `deepRecursion`.
     static DEPTH_LIMIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
@@ -749,6 +778,7 @@ impl Known {
             env: slean_kernel::Env::new(),
             objs: FxHashMap::default(),
             buffers: None,
+            builtins: false,
         }
     }
 }
@@ -790,7 +820,10 @@ fn check_with(
     kind: DeclKind,
     after: Option<&Environment>,
 ) -> Verdict {
+    let t0 = Instant::now();
     let (decoded, expected) = prepare(known, env, d, kind, after);
+    let t_decode = t0.elapsed();
+    let setup = std::cell::Cell::new(std::time::Duration::ZERO);
     let (own, ind) = match decoded {
         Ok(x) => x,
         Err(v) => return v,
@@ -806,18 +839,23 @@ fn check_with(
         }
     }
     let env_ref = &known.env;
-    let buffers = known.buffers.take().unwrap_or_default();
+    let buffers = known
+        .buffers
+        .take()
+        .unwrap_or_else(slean_kernel::nbe::Buffers::small);
     let quot = kind == DeclKind::Quot;
-    // On a thread of its own, with the stack the kernel's recursion checks count on (the
-    // evaluation-based checker runs its workers the same way).
-    let r = std::thread::scope(|s| {
-        std::thread::Builder::new()
-            .name("slean-kernel-addDecl".into())
-            .stack_size(slean_kernel::tc::STACK_SIZE)
-            .spawn_scoped(
-                s,
-                || -> (slean_kernel::R<()>, Option<slean_kernel::nbe::Buffers>, Option<String>) {
-                    let room = slean_kernel::tc::STACK_SIZE - slean_kernel::tc::STACK_MARGIN;
+    // On this thread: Lean's threads have 1 GB stacks, and a thread per declaration cost more than
+    // most checks (its start, its runtime heap, its scheduling on a loaded machine). A check that
+    // needs more stack than is left declines.
+    let room = crate::interrupt::stack_available().saturating_sub(slean_kernel::tc::STACK_MARGIN);
+    let run = || -> (slean_kernel::R<()>, Option<slean_kernel::nbe::Buffers>, Option<String>) {
+                    if room < slean_kernel::tc::STACK_MARGIN {
+                        return (
+                            slean_kernel::tc::decline("no stack room for the check"),
+                            Some(buffers),
+                            None,
+                        );
+                    }
                     if ind.is_some() || quot {
                         let mut tc = slean_kernel::Checker::new(frozen, env_ref);
                         tc.set_stack_room(room);
@@ -835,9 +873,11 @@ fn check_with(
                         };
                         return (r.map(|_| ()), Some(buffers), mismatch);
                     }
+                    let t1 = Instant::now();
                     let mut w =
                         slean_kernel::nbe::Worker::<false>::with_buffers(frozen, env_ref, buffers);
                     w.set_stack_room(room);
+                    setup.set(t1.elapsed());
                     // Index k of `decls` is the constant of order k: 0 is never checked.
                     let mut decls = vec![own[0].clone()];
                     decls.extend(own.iter().cloned());
@@ -849,16 +889,23 @@ fn check_with(
                         }
                     }
                     (r, Some(w.into_buffers()), None)
-                },
-            )
-            .map(|h| h.join())
+    };
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
+    let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
+    let total = t0.elapsed();
+    PHASES.with(|p| {
+        p.set([
+            ms(t_decode),
+            ms(setup.get()),
+            ms(total.saturating_sub(t_decode + setup.get())),
+        ])
     });
     for n in names {
         known.env.hide(n);
     }
     debug_assert!(known.env.len() >= base);
     let r = match r {
-        Ok(Ok((r, buffers, mismatch))) => {
+        Ok((r, buffers, mismatch)) => {
             known.buffers = buffers;
             if let Some(m) = mismatch {
                 log_line(&format!(
@@ -866,19 +913,16 @@ fn check_with(
                     decl_label(d)
                 ));
             }
-            Ok(Ok(r))
+            r
         }
-        Ok(Err(p)) => Ok(Err(p)),
-        Err(e) => Err(e),
+        Err(p) => std::panic::resume_unwind(p),
     };
     match r {
-        Ok(Ok(Ok(()))) => Verdict::Accept,
-        Ok(Ok(Err(e))) => match e.failure {
+        Ok(()) => Verdict::Accept,
+        Err(e) => match e.failure {
             slean_kernel::Failure::Reject => Verdict::Reject(e.msg.clone()),
             slean_kernel::Failure::Decline => Verdict::Decline(e.msg.clone()),
         },
-        Ok(Err(p)) => std::panic::resume_unwind(p),
-        Err(e) => Verdict::Decline(format!("no thread for the checker: {e}")),
     }
 }
 
@@ -911,6 +955,11 @@ fn decode_with<B: TermsMut>(
     let mut own: Vec<ExportDecl> = Vec::new();
     let mut own_names: Vec<Obj> = Vec::new();
     let mut ind: Option<slean_kernel::inductive::IndDecl> = None;
+    // The declaration's own terms are decoded with a memo of their own, dropped after it: they
+    // are alive while it is checked, and keeping every declaration's terms (and an entry for
+    // each) for the rest of the file only grew the process.
+    let persistent = std::mem::take(&mut dec.m.exprs);
+    dec.scratch = true;
     match kind {
         DeclKind::Axiom => {
             let v = decl_val(d);
@@ -955,6 +1004,8 @@ fn decode_with<B: TermsMut>(
                 own.push(ExportDecl::Constant(ConstantInfo::Defn(dec.defn(o, true))));
             }
             if own.is_empty() {
+                dec.m.exprs = persistent;
+                dec.scratch = false;
                 return Err(Verdict::Unsupported("an empty mutual block"));
             }
         }
@@ -993,6 +1044,8 @@ fn decode_with<B: TermsMut>(
             }
         }
     }
+    dec.m.exprs = persistent;
+    dec.scratch = false;
     // A name the environment already has: Lean's kernel rejects the declaration.
     for n in &own_names {
         if env.find(n).is_some() {
@@ -1015,13 +1068,26 @@ fn decode_with<B: TermsMut>(
     for &n in &skip {
         if known.objs.remove(&n).is_some() {
             known.env.hide(n);
+            known.builtins = false;
         }
     }
-    for path in BUILTINS {
-        let n = crate::name::mk_name(path);
-        dec.queue_name(&n);
-    }
+    // The constants slean-kernel builds terms with, until every one is known.
+    let builtins: Vec<NameId> = if known.builtins {
+        Vec::new()
+    } else {
+        BUILTINS
+            .iter()
+            .map(|path| {
+                let n = crate::name::mk_name(path);
+                dec.queue_name(&n);
+                dec.name(&n)
+            })
+            .collect()
+    };
     dec.close_over(env, known, &skip);
+    if !known.builtins && builtins.iter().all(|n| known.objs.contains_key(n)) {
+        known.builtins = true;
+    }
     Ok((own, ind))
 }
 
@@ -1458,6 +1524,7 @@ fn prepare(
     Result<(Vec<ExportDecl>, Option<slean_kernel::inductive::IndDecl>), Verdict>,
     Option<Vec<ConstantInfo>>,
 ) {
+    let t0 = Instant::now();
     let store = match known.store.take().map(Frozen::thaw) {
         Some(Ok(s)) => s,
         _ => {
@@ -1471,7 +1538,9 @@ fn prepare(
                 .expect("a heap store thaws")
         }
     };
+    let t_thaw = t0.elapsed();
     let decoded = decode(env, d, kind, &store, known);
+    let t_decode = t0.elapsed();
     // The reference's own constants for an inductive block, to hold slean-kernel's against.
     let expected = match (&decoded, after) {
         (Ok((_, ind)), Some(after)) if ind.is_some() || kind == DeclKind::Quot => {
@@ -1487,6 +1556,15 @@ fn prepare(
         _ => None,
     };
     known.store = Some(store.freeze());
+    let t_all = t0.elapsed();
+    let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
+    DECODE_PHASES.with(|p| {
+        p.set([
+            ms(t_thaw),
+            ms(t_decode.saturating_sub(t_thaw)),
+            ms(t_all.saturating_sub(t_decode)),
+        ])
+    });
     (decoded, expected)
 }
 

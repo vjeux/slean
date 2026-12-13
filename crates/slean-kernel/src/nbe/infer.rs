@@ -121,6 +121,7 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
                 tag,
                 checked: true,
             };
+            self.dirty[super::D_INFER].mark(slot, INFER_CACHE);
             return Ok(t);
         }
         if infer_only && let Some(&(t, _)) = self.infer_memo[1].get(&key) {
@@ -143,6 +144,7 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
                     self.scoped += 1;
                 }
                 self.infer_cache[slot] = InferEntry { env: env.0, ..c };
+                self.dirty[super::D_INFER].mark(slot, INFER_CACHE);
                 return Ok(c.t);
             }
         }
@@ -165,8 +167,10 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
             checked: !infer_only,
         };
         self.infer_cache[slot] = entry;
+        self.dirty[super::D_INFER].mark(slot, INFER_CACHE);
         if proj {
             self.infer_proj[pslot] = entry;
+            self.dirty[super::D_INFER_PROJ].mark(pslot, INFER_PROJ);
         }
         Ok(t)
     }

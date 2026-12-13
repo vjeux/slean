@@ -920,7 +920,7 @@ impl Frozen {
             None => ExprTable {
                 flat: std::ptr::null(),
                 mask: 0,
-                chunks: self.data.exprs.chunk_ptrs(),
+                chunks: self.data.exprs.chunk_ptrs(len),
                 _store: std::marker::PhantomData,
             },
         }

@@ -69,7 +69,9 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
         if env == EnvId::EMPTY
             && let Some(&v) = self.eval_memo.get(&(e.0, env.0, sub.0))
         {
-            self.eval_closed[(e.0 as usize) & (EVAL_CLOSED - 1)] = (e.0, sub.0, v.0);
+            let slot = (e.0 as usize) & (EVAL_CLOSED - 1);
+            self.eval_closed[slot] = (e.0, sub.0, v.0);
+            self.dirty[super::D_EVAL_CLOSED].mark(slot, EVAL_CLOSED);
             return Ok(v);
         }
         stat!(self.eval_misses);
@@ -78,9 +80,13 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
         let v = self.eval_miss(e, &n, env, sub)?;
         if env == EnvId::EMPTY {
             self.eval_memo.insert((e.0, env.0, sub.0), v);
-            self.eval_closed[(e.0 as usize) & (EVAL_CLOSED - 1)] = (e.0, sub.0, v.0);
+            let slot = (e.0 as usize) & (EVAL_CLOSED - 1);
+            self.eval_closed[slot] = (e.0, sub.0, v.0);
+            self.dirty[super::D_EVAL_CLOSED].mark(slot, EVAL_CLOSED);
         } else {
-            self.eval_open[open_slot(e, env, sub)] = (e.0, env.0, sub.0, v.0);
+            let slot = open_slot(e, env, sub);
+            self.eval_open[slot] = (e.0, env.0, sub.0, v.0);
+            self.dirty[super::D_EVAL_OPEN].mark(slot, EVAL_OPEN);
         }
         Ok(v)
     }
@@ -250,6 +256,7 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
             // The lambda's body was checked under a free variable for its binder and its
             // type mentions no free variable: the type for every argument.
             self.inst_cache[slot] = (clo.0, x.0, t.0);
+            self.dirty[super::D_INST].mark(slot, INST_CACHE);
             return Ok(t);
         }
         let env = self.push(EnvId(n.b), x);
@@ -259,6 +266,7 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
             _ => self.eval(body, env, Sub(n.c))?,
         };
         self.inst_cache[slot] = (clo.0, x.0, r.0);
+        self.dirty[super::D_INST].mark(slot, INST_CACHE);
         Ok(r)
     }
 

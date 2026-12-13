@@ -461,6 +461,11 @@ pub(crate) struct Vk<'a, const OVERLAY: bool = false> {
     /// Open applications' inferences by (term, substitution), with the environment of
     /// the last one, for environments that agree on what the term reads.
     infer_proj: Box<[infer::InferEntry; infer::INFER_PROJ]>,
+    /// The slots of `eval_open`, `eval_closed`, `inst_cache`, `infer_cache` and `infer_proj`
+    /// written since each was last cleared ([`Dirty`]).
+    dirty: [Dirty; 5],
+    /// The size the value and environment indexes go back to between sessions ([`Buffers`]).
+    keep: usize,
     /// Inference results: [check mode, infer only] by (term, environment, substitution),
     /// with the universe parameters a check-mode result depends on.
     infer_memo: [FxHashMap<MemoKey, (V, LevelsId)>; 2],
@@ -536,10 +541,55 @@ struct WellKnown {
     sort1: V,
 }
 
+/// The slots of a direct-mapped cache written since it was last cleared: clearing it after a
+/// small session costs what the session wrote, not the table's size (a worker per declaration,
+/// spec 014 FR15). Past a quarter of the table, the whole table is cleared.
+#[derive(Default)]
+pub(crate) struct Dirty {
+    slots: Vec<u32>,
+    full: bool,
+}
+
+impl Dirty {
+    /// Records a write to `slot` of a table of `len` slots.
+    #[inline(always)]
+    pub(crate) fn mark(&mut self, slot: usize, len: usize) {
+        if !self.full {
+            if self.slots.len() < len / 4 {
+                self.slots.push(slot as u32);
+            } else {
+                self.full = true;
+            }
+        }
+    }
+
+    /// Empties every slot written since the last clear.
+    fn clear<T>(&mut self, table: &mut [T], empty: impl Fn(&mut T)) {
+        if self.full {
+            table.iter_mut().for_each(empty);
+        } else {
+            for &s in &self.slots {
+                empty(&mut table[s as usize]);
+            }
+        }
+        self.slots.clear();
+        self.full = false;
+    }
+}
+
+/// [`Vk::dirty`] indexes.
+pub(crate) const D_EVAL_OPEN: usize = 0;
+pub(crate) const D_EVAL_CLOSED: usize = 1;
+pub(crate) const D_INST: usize = 2;
+pub(crate) const D_INFER: usize = 3;
+pub(crate) const D_INFER_PROJ: usize = 4;
+
 /// The large allocations of a worker ([`Vk`]): its value, spine and environment arenas, their
 /// indexes and its direct-mapped caches, handed from one worker to the next
 /// ([`Vk::into_buffers`], [`Vk::with_buffers`]) where workers are made per declaration.
 pub struct Buffers {
+    /// The size the value and environment indexes go back to between sessions.
+    keep: usize,
     vals: Vec<Node>,
     memo: Vec<Memo>,
     spine: Vec<V>,
@@ -553,6 +603,7 @@ pub struct Buffers {
     inst_cache: Box<[(u32, u32, u32); eval::INST_CACHE]>,
     infer_cache: Box<[infer::InferEntry; infer::INFER_CACHE]>,
     infer_proj: Box<[infer::InferEntry; infer::INFER_PROJ]>,
+    dirty: [Dirty; 5],
     support_cache: Box<[(u32, u64); SUPPORT_CACHE]>,
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
 }
@@ -567,6 +618,7 @@ impl Buffers {
     /// Fresh buffers.
     pub fn new() -> Buffers {
         Buffers {
+            keep: session_values(),
             vals: Vec::with_capacity(INITIAL_VALUES),
             memo: Vec::with_capacity(INITIAL_VALUES),
             spine: Vec::with_capacity(INITIAL_VALUES),
@@ -580,8 +632,27 @@ impl Buffers {
             inst_cache: table((u32::MAX, 0, 0)),
             infer_cache: table(infer::InferEntry::EMPTY),
             infer_proj: table(infer::InferEntry::EMPTY),
+            dirty: Default::default(),
             support_cache: table((u32::MAX, 0)),
             trim_cache: table((u32::MAX, 0, 0)),
+        }
+    }
+
+    /// Buffers for workers made per declaration (the kernel on `addDecl`, spec 014 FR15): small
+    /// indexes, kept small between sessions, so that starting a session for a small declaration
+    /// clears kilobytes rather than megabytes; a large check grows them as it needs.
+    pub fn small() -> Buffers {
+        Buffers {
+            keep: 1 << 12,
+            vals: Vec::with_capacity(1 << 12),
+            memo: Vec::with_capacity(1 << 12),
+            spine: Vec::with_capacity(1 << 12),
+            big_index: HashTable::with_capacity(1 << 8),
+            val_index: HashTable::with_capacity(1 << 12),
+            envs: Vec::with_capacity(1 << 11),
+            frame_vals: Vec::with_capacity(1 << 12),
+            env_index: HashTable::with_capacity(1 << 11),
+            ..Buffers::new()
         }
     }
 }
@@ -633,6 +704,8 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             inst_cache: b.inst_cache,
             infer_cache: b.infer_cache,
             infer_proj: b.infer_proj,
+            dirty: b.dirty,
+            keep: b.keep,
             infer_memo: [FxHashMap::default(), FxHashMap::default()],
             deq_memo: FxHashMap::default(),
             support_memo: FxHashMap::default(),
@@ -713,21 +786,11 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         self.budget_hit = false;
         self.canon.clear();
         self.eval_memo.clear();
-        for e in self.eval_open.iter_mut() {
-            e.0 = u32::MAX;
-        }
-        for e in self.eval_closed.iter_mut() {
-            e.0 = u32::MAX;
-        }
-        for e in self.inst_cache.iter_mut() {
-            e.0 = u32::MAX;
-        }
-        for e in self.infer_cache.iter_mut() {
-            e.e = u32::MAX;
-        }
-        for e in self.infer_proj.iter_mut() {
-            e.e = u32::MAX;
-        }
+        self.dirty[D_EVAL_OPEN].clear(&mut self.eval_open[..], |e| e.0 = u32::MAX);
+        self.dirty[D_EVAL_CLOSED].clear(&mut self.eval_closed[..], |e| e.0 = u32::MAX);
+        self.dirty[D_INST].clear(&mut self.inst_cache[..], |e| e.0 = u32::MAX);
+        self.dirty[D_INFER].clear(&mut self.infer_cache[..], |e| e.e = u32::MAX);
+        self.dirty[D_INFER_PROJ].clear(&mut self.infer_proj[..], |e| e.e = u32::MAX);
         self.infer_memo[0].clear();
         self.infer_memo[1].clear();
         self.deq_memo.clear();
@@ -742,7 +805,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         }
         // Tables grown by a large session go back to the size of a normal one: a probe
         // into a sparse table of many megabytes misses the caches however few its entries.
-        let keep = session_values();
+        let keep = self.keep;
         let vals = &self.vals;
         self.val_index
             .shrink_to(keep, |&id| spread(val_hash32(&vals[id as usize])));
@@ -804,6 +867,8 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             inst_cache: self.inst_cache,
             infer_cache: self.infer_cache,
             infer_proj: self.infer_proj,
+            dirty: self.dirty,
+            keep: self.keep,
             support_cache: self.support_cache,
             trim_cache: self.trim_cache,
         }

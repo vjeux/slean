@@ -70,13 +70,15 @@ impl<T: Copy> Chunked<T> {
         Layout::array::<T>(CHUNK).expect("chunk layout")
     }
 
-    /// The base pointers of the allocated chunks, in order, up to the last allocated one
-    /// (null where a chunk below it is missing). For readers of an array that will not
-    /// change any more: they can index the copy without synchronization.
-    pub(crate) fn chunk_ptrs(&self) -> Box<[*const T]> {
+    /// The base pointers of the chunks holding the first `len` entries, in order, up to the last
+    /// allocated one (null where a chunk below it is missing). For readers of an array that will
+    /// not change any more: they can index the copy without synchronization. Only those chunks
+    /// are read: a worker made per declaration (spec 014 FR15) made a copy of all 32,768 slots.
+    pub(crate) fn chunk_ptrs(&self, len: u32) -> Box<[*const T]> {
         let mut v: Vec<*const T> = self
             .chunks
             .iter()
+            .take((len as usize).div_ceil(CHUNK))
             .map(|c| c.load(Ordering::Acquire).cast_const())
             .collect();
         while v.last().is_some_and(|p| p.is_null()) {
