@@ -1,1 +1,1 @@
-401032353 retired user-space instructions of `lean` on an empty file at 3676ef6a (cargo xtask startup --write; the landing gate allows +5%)
+319500308 retired user-space instructions of `lean` on an empty file at 67ff025a (cargo xtask startup --write; the landing gate allows +5%)
