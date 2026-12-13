@@ -498,6 +498,13 @@ fn held_with_rust_callers(
     // y (each file's crate and the crates its `use`s name): the bare name alone would match every
     // same-named function (`of_nat`, `to_json` …).
     let mut files: Vec<(String, BTreeSet<String>)> = Vec::new();
+    let version_tokens = [
+        format!("_4_{minor}!"),
+        format!("minor() >= {minor}"),
+        format!("V4_{minor}"),
+        format!("LEAN_MINOR >= {minor}"),
+    ];
+    let mut follows: BTreeSet<(String, String)> = BTreeSet::new();
     let mut calls: HashMap<String, Vec<(String, String, usize, String)>> = HashMap::new();
     for (p, text) in &sources {
         let krate_dir = p
@@ -528,6 +535,11 @@ fn held_with_rust_callers(
         let gates = crate::import_drift::line_gates(text);
         let mut enclosing = String::new();
         for (i, line) in text.lines().enumerate() {
+            // A function with code for the target version (a gate, a `TARGET.minor()` test) follows it
+            // itself, forwarding to the compiled original or re-ported: its callers are not listed.
+            if !enclosing.is_empty() && version_tokens.iter().any(|t| line.contains(t.as_str())) {
+                follows.insert((files[file_idx].0.clone(), enclosing.clone()));
+            }
             if gates
                 .get(i)
                 .is_some_and(|g| !crate::import_drift::compiled_for(g, minor))
@@ -620,7 +632,7 @@ fn held_with_rust_callers(
     let held_fns: BTreeSet<&str> = held_ports.iter().map(|p| p.3.as_str()).collect();
     let mut by_crate: BTreeMap<&str, Vec<(&str, &str, Vec<&str>)>> = BTreeMap::new();
     for (krate, lean, rust, f) in &held_ports {
-        if only.is_some_and(|c| c != krate) {
+        if only.is_some_and(|c| c != krate) || follows.contains(&(krate.clone(), f.clone())) {
             continue;
         }
         let ident = krate.replace('-', "_");
