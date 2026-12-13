@@ -207,65 +207,48 @@ pub fn olean_forced() -> bool {
 }
 
 /// spec 038 FR1: the parts `writeModule` saves (`.olean`, `.olean.server`, `.olean.private`, `.ir.sig`,
-/// `.ir`) as one one-module value store at `target` (spec 018 FR12), its columns raw (the local
-/// profile: a module's parts take ~5x less room, encoded in ~35 ms for a 1.5 MB Mathlib module),
-/// written under a temporary name and renamed into place. The parts are saved beside a scratch
-/// name and encoded from there, then removed (until a region can be saved to memory).
+/// `.ir`) as one one-module value store at `target` (spec 018 FR12) under the local profile: its
+/// sections raw and packed (a module's parts take ~5x less room, encoded in ~35 ms for a 1.5 MB
+/// Mathlib module), written under a temporary name and renamed into place. The parts are saved to
+/// memory (`native_slean::capture_saves`), never to the disk.
 fn write_module_slean(
     env: LeanEnvironment,
     target: &std::path::Path,
     write_ir: bool,
 ) -> Result<Obj, IoError> {
     let main = name_string(crate::environment::header_ref(&env).main_module());
-    let scratch = target.with_extension(format!("slean.{}.olean", std::process::id()));
-    let saved = write_module_parts(
-        env,
-        FilePath::mk(lean_obj::LString::new(&scratch.to_string_lossy())),
-        write_ir,
-    );
-    let encoded =
-        saved.and_then(|_| encode_module(&scratch, &main, target).map_err(|e| user_error(&e)));
-    for ext in ["olean", "olean.server", "olean.private", "ir.sig", "ir"] {
-        let _ = std::fs::remove_file(scratch.with_extension(ext));
-    }
-    encoded.map(|_| Obj::boxed(0))
-}
-
-/// The module `name` whose parts are saved at `olean` (and beside it), as a one-module value store
-/// file at `target`.
-fn encode_module(
-    olean: &std::path::Path,
-    name: &str,
-    target: &std::path::Path,
-) -> Result<(), String> {
-    let at = |e: &dyn std::fmt::Display| format!("{}: {e}", target.display());
-    let image = slean_olean::Image::open_module(olean).map_err(|e| at(&e))?;
-    let data = slean_olean::ModuleData::read(&image, image.root()).map_err(|e| at(&e))?;
-    let module = slean_olean::closure::ClosureModule {
-        name: name.split('.').map(str::to_string).collect(),
-        path: olean.to_path_buf(),
-        image,
-        data,
-    };
-    let enc = slean_db::values::encode(&[module]).map_err(|e| at(&e))?;
-    let modules = slean_db::values::modules(&enc).map_err(|e| at(&e))?;
-    let (v, g) = modules
-        .first()
-        .and_then(|m| m.chains.first())
-        .map(|c| (c.lean_version.clone(), c.githash.clone()))
-        .unwrap_or_default();
-    let sections = enc.into_sections();
-    let raw: Vec<(u32, u32, &[u8])> = sections
-        .iter()
-        .map(|(id, b)| (*id, slean_db::format::codec::RAW, &b[..]))
+    // The path the parts would have as `.olean` files (their package and search-path entry come
+    // from it).
+    let olean = target.with_extension("olean");
+    let (saved, captured) = crate::native_slean::capture_saves(|| {
+        write_module_parts(
+            env,
+            FilePath::mk(lean_obj::LString::new(&olean.to_string_lossy())),
+            write_ir,
+        )
+    });
+    saved?;
+    let at = |e: &dyn std::fmt::Display| user_error(&format!("{}: {e}", target.display()));
+    let stem = olean.with_extension("").to_string_lossy().into_owned();
+    let parts = captured
+        .into_iter()
+        .filter_map(|(p, b)| p.strip_prefix(&stem).map(|s| (s.to_owned(), b)))
         .collect();
-    let bytes = slean_db::format::assemble_coded(&v, &g, &raw);
+    let enc = slean_db::values::encode_parts(vec![slean_db::values::PartsModule {
+        name: main.split('.').map(str::to_owned).collect(),
+        path: olean.clone(),
+        parts,
+    }])
+    .map_err(|e| at(&e))?;
+    let bytes = slean_db::values::to_file_with(enc, slean_db::values::Profile::Local)
+        .map_err(|e| at(&e))?;
     let tmp = target.with_extension(format!("slean.{}.tmp", std::process::id()));
     std::fs::write(&tmp, &bytes).map_err(|e| at(&e))?;
     std::fs::rename(&tmp, target).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
         at(&e)
-    })
+    })?;
+    Ok(Obj::boxed(0))
 }
 
 /// `writeModule`'s own parts: the `.olean` files Lean writes.
