@@ -16,13 +16,16 @@ slean_data::builtin_options! {
 }
 
 /// `checkExponent n warning`: `n ≤ exponentiation.threshold` (the option's access recorded);
-/// above it, `false` and at most one `unsafe.exponentiation` warning in the message log.
+/// above it, `false` and at most one `unsafe.exponentiation` warning in the message log. From
+/// v4.37 also `false`, with its own warning, when `n` does not fit in 32 bits (the runtime's
+/// `Nat.pow` aborts on such an exponent).
 pub fn check_exponent(m: &mut CoreM<'_>, n: Nat, warning: bool) -> Result<bool, Exception> {
     let opt = lean_calls::lean::util::safe_exponentiation::THRESHOLD
         .get()
         .clone();
     let threshold: Nat = crate::core_m_ops::get_recorded_option_nat(m, &opt)?;
-    if n <= threshold {
+    let too_big = slean_version::TARGET.minor() >= 37 && n >= Nat::from_u64(1 << 32);
+    if n <= threshold && !too_big {
         return Ok(true);
     }
     // `pure warning <&&> logMessageKind `unsafe.exponentiation`
@@ -32,9 +35,15 @@ pub fn check_exponent(m: &mut CoreM<'_>, n: Nat, warning: bool) -> Result<bool, 
     );
     if warning && crate::core_m_ops::log_message_kind(m, kind)? {
         // `logWarning s!"…"`: the string coerced to `MessageData` (`ofFormat ∘ format`)
-        let s = format!(
-            "exponent {n} exceeds the threshold {threshold}, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold"
-        );
+        let s = if n > threshold {
+            format!(
+                "exponent {n} exceeds the threshold {threshold}, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold"
+            )
+        } else {
+            format!(
+                "exponent {n} does not fit in 32 bits, exponentiation operation was not evaluated"
+            )
+        };
         let msg = lean_calls::lean::message::of_format(Format::text(LString::new(&s)));
         slean_core::rt::log::log_warning(m, msg)?;
     }

@@ -1861,7 +1861,23 @@ pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
         }
         match x.view() {
             ExprView::Const { decl_name, .. } => {
-                if let Some(ci) = find_async_info(&env, decl_name, false) {
+                // v4.37 reads imported constants from `map₁` directly (no `AsyncConstantInfo`
+                // wrapper), the others through `findAsyncCore?`, which skips the imported map.
+                if slean_version::TARGET.minor() >= 37 {
+                    if let Some(ci) = base_get(&env).constants().imported_get(decl_name) {
+                        if decl::is_unsafe(ci) {
+                            return true;
+                        }
+                        continue;
+                    }
+                    let found = find_async_core(&env, decl_name, false);
+                    record_local(&env, decl_name, async_read_part(found.as_ref()));
+                    if let Some(ci) = found {
+                        if aci_is_unsafe(ci) {
+                            return true;
+                        }
+                    }
+                } else if let Some(ci) = find_async_info(&env, decl_name, false) {
                     if aci_is_unsafe(ci) {
                         return true;
                     }

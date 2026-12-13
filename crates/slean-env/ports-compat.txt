@@ -1,4 +1,4 @@
-# v4.37 rewrites with the same results as these ports, or redone in them (perf-elab-kernel): the imported lookups (map₁.findConstCached? = ConstMapExt::imported_get), the sorted-entry searches (findSortedByName?, containsSortedName, findByName?), Kernel find?'s order, the empty constant maps, kernelMaxRecDepth, getStateImpl's @[inline]
+# v4.37 rewrites with the same results as these ports, or redone in them (perf-elab-kernel): the imported lookups (map₁.findConstCached? = ConstMapExt::imported_get), the sorted-entry searches (findSortedByName?, containsSortedName, findByName?), Kernel find?'s order, the empty constant maps, kernelMaxRecDepth, getStateImpl's @[inline], checkExponent's 32-bit test, mkUnknownIdentifierMessageCore's private view, hasUnsafe's direct imported reads, throwAlreadyImported's prevModIdx
 >=4.37 Lean.Environment.find? = environment::find_q
 >=4.37 Lean.Environment.findAsync? = environment::find_async_q
 >=4.37 Lean.Environment.findConstVal? = environment::find_const_val_q
@@ -13,6 +13,10 @@
 >=4.37 Lean.ParametricAttribute.getParamFromExt? = attributes::get_param_from_ext_q
 >=4.37 Lean.Kernel.Environment.addDecl = add_decl::kernel_environment_add_decl
 >=4.37 _private.Lean.AddDecl.0.Lean.Environment.addDeclAux = add_decl::add_decl_aux
+>=4.37 Lean.checkExponent = safe_exponentiation::check_exponent
+>=4.37 Lean.mkUnknownIdentifierMessageCore = exception::mk_unknown_identifier_message_core
+>=4.37 Lean.Environment.hasUnsafe = environment::has_unsafe
+>=4.37 Lean.throwAlreadyImported = module_data::throw_already_imported_v4_37
 # v4.37-only declarations whose derived ports do not build yet (`Obj` is not an iterator in their glue): held, their compiled originals serve them (perf-elab-kernel)
 >=4.37 Lean.ScopedEnvExtension.addImportedGlobals = pending
 >=4.37 _private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.ScopedEnvExtension.addImportedGlobals.spec_0._redArg = pending
@@ -44,7 +48,6 @@
 # ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
 >=4.37 Lean.Environment.displayStats = pending
 >=4.37 Lean.Environment.findTask = pending
->=4.37 Lean.Environment.hasUnsafe = pending
 >=4.37 Lean.Environment.realizeConst = pending
 >=4.37 Lean.Environment.realizeConst._lam_0 = pending
 >=4.37 Lean.Environment.realizeConst._lam_1 = pending
@@ -61,10 +64,8 @@
 >=4.37 Lean.Kernel.Environment._private_1 = pending
 >=4.37 Lean.Kernel.Environment.replay = pending
 >=4.37 Lean.ScopedEnvExtension.addImportedFn = pending
->=4.37 Lean.checkExponent = pending
 >=4.37 Lean.finalizeImport = pending
 >=4.37 Lean.mkModuleData = pending
->=4.37 Lean.mkUnknownIdentifierMessageCore = pending
 >=4.37 Lean.registerReservedNamePredicate = pending
 >=4.37 Lean.registerSimpleScopedEnvExtension = pending
 >=4.37 Lean.registerSimpleScopedEnvExtension._redArg._lam_0 = pending
@@ -79,7 +80,6 @@
 >=4.37 Lean.resolveLocalName._redArg._lam_5 = pending
 >=4.37 Lean.resolveLocalName._redArg._lam_6 = pending
 >=4.37 Lean.saveModuleDataParts = pending
->=4.37 Lean.throwAlreadyImported = pending
 >=4.37 Lean.withAtLeastMaxRecDepth = pending
 >=4.37 Lean.withAtLeastMaxRecDepth._redArg = pending
 >=4.37 Lean.writeModule = pending

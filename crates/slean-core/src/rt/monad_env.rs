@@ -61,7 +61,7 @@ pub fn mk_unknown_identifier_message_core(
     // .ofConstName declHint`
     let c = MessageData::with_context(
         MessageDataContext::mk(
-            private_env,
+            private_env.clone(),
             super::imports::metavar_context_default(),
             super::imports::local_context_empty(),
             lean_calls::lean::data::options::EMPTY.get().clone(),
@@ -69,7 +69,13 @@ pub fn mk_unknown_identifier_message_core(
         lean_calls::lean::message::of_const_name(hint.clone(), false),
     );
     let comp = MessageData::compose;
-    let note = match le::get_module_idx_for_q(env, hint).get() {
+    // v4.37 asks the private view (its public view's imported constants lack the private ones).
+    let idx_env = if slean_version::TARGET.minor() >= 37 {
+        &private_env
+    } else {
+        env
+    };
+    let note = match le::get_module_idx_for_q(idx_env, hint).get() {
         None => comp(
             comp(str_msg("A private declaration `"), c),
             str_msg(
