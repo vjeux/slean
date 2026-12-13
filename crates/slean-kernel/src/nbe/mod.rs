@@ -1288,8 +1288,8 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
 
     /// The loose bound variables `e` reads, as a bit mask; `u64::MAX` (unknown) when one of
     /// them, or of its subterms', is beyond 62.
+    #[inline]
     fn support(&mut self, e: ExprId) -> u64 {
-        const UNKNOWN: u64 = u64::MAX;
         let n = self.ex(e);
         let k = n.loose_bvar_range();
         if k == 0 {
@@ -1303,6 +1303,13 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         if let Some(m) = n.support_mask() {
             return u64::from(m);
         }
+        self.support_slow(e, &n, k)
+    }
+
+    /// [`Vk::support`] of a term whose node does not keep it.
+    #[inline(never)]
+    fn support_slow(&mut self, e: ExprId, n: &ExprNode, k: u32) -> u64 {
+        const UNKNOWN: u64 = u64::MAX;
         if k > 63 {
             return UNKNOWN;
         }

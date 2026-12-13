@@ -376,7 +376,9 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
             // instantiated at once; the domains and the result are the values the closures
             // would give (the same terms in environments that agree on every variable they
             // read).
-            let (mut t, mut tenv, s) = (ExprId(pn.a), EnvId(pn.b), Sub(pn.c));
+            let (mut tenv, s) = (EnvId(pn.b), Sub(pn.c));
+            // The Pi term the walk is at, by its node (read once: it is the previous body).
+            let mut tn = self.ex(ExprId(pn.a));
             let mut d = V(pn.d);
             loop {
                 let a = args[i];
@@ -384,7 +386,7 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
                 if !infer_only {
                     self.check_arg(a, &an, env, sub, d)?;
                 }
-                let body = self.ex(t).binder_body();
+                let body = tn.binder_body();
                 let bn = self.ex(body);
                 let x = if self.reads_binder(body, &bn) {
                     self.eval_node(a, &an, env, sub)?
@@ -394,7 +396,7 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
                 tenv = self.push(tenv, x);
                 i += 1;
                 if i < args.len() && bn.kind() == ExprKind::Pi {
-                    t = body;
+                    tn = bn;
                     // The domain is needed only to check the next argument.
                     if !infer_only {
                         d = self.eval(bn.binder_type(), tenv, s)?;
