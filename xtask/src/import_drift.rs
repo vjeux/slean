@@ -351,6 +351,18 @@ fn export_arities(dir: &Path) -> Vec<(String, String, usize, PathBuf)> {
     out
 }
 
+/// The C symbol of the declaration a lambda belongs to: `f___lam__N` → `f`, and for a hygienic
+/// name `f___lam__N_00___x40_M_h…` → `f_00___x40_M_h…`.
+fn lambda_parent(sym: &str) -> Option<String> {
+    let i = sym.rfind("___lam__")?;
+    let rest = &sym[i + "___lam__".len()..];
+    let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+    if digits == 0 {
+        return None;
+    }
+    Some(format!("{}{}", &sym[..i], &rest[digits..]))
+}
+
 /// The signature of the function a `…___boxed` wrapper wraps, when the build has it.
 fn unboxed<'a>(sigs: &'a HashMap<String, Sig>, symbol: &str) -> Option<&'a Sig> {
     sigs.get(symbol.strip_suffix("___boxed")?)
@@ -504,6 +516,11 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         let Some(Some(params)) = target.get(&sym) else {
             continue;
         };
+        // A lambda whose parent slean also exports: Lean's only compiled caller of the lambda is
+        // that parent, which the Rust one replaces, and the Rust parent builds the Rust lambda.
+        if lambda_parent(&sym).is_some_and(|p| exported.contains(&p)) {
+            continue;
+        }
         if params.len() != n && !(params.len() == 1 && params[0] == "lean_object**") {
             findings.entry(krate).or_default().push(format!(
                 "{}: export `{sym}` takes {n} arguments, v4.{minor}'s compiled function {}",
@@ -607,5 +624,29 @@ mod gate_tests {
         );
         assert!(compiled_for(&[(true, 37)], 37) && !compiled_for(&[(true, 37)], 36));
         assert!(compiled_for(&[(false, 37)], 36) && !compiled_for(&[(false, 37)], 37));
+    }
+}
+
+#[cfg(test)]
+mod parent_tests {
+    use super::*;
+
+    /// spec 036 FR2: a lambda's parent symbol, hygienic names included.
+    #[test]
+    fn lambda_parents() {
+        assert_eq!(
+            lambda_parent("l_Lean_mkLabelExt___lam__0").as_deref(),
+            Some("l_Lean_mkLabelExt")
+        );
+        assert_eq!(
+            lambda_parent("l___private_M_0__Lean_initFn___lam__2_00___x40_M_33____hygCtx___hyg_2_")
+                .as_deref(),
+            Some("l___private_M_0__Lean_initFn_00___x40_M_33____hygCtx___hyg_2_")
+        );
+        assert_eq!(
+            lambda_parent("l_Lean_f___redArg___lam__1").as_deref(),
+            Some("l_Lean_f___redArg")
+        );
+        assert_eq!(lambda_parent("l_Lean_f"), None);
     }
 }

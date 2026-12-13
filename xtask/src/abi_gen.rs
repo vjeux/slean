@@ -1624,6 +1624,9 @@ fn write_exports(
                 && find_rec(&p.lean).is_some()
                 && let Some(((m, _), (blk, syms))) =
                     v36_lam_blocks.iter().find(|((_, decl), _)| decl == &p.lean)
+                // A lambda ports-compat retargets (redone for this version) takes its signature
+                // from the target's IR instead.
+                && blk.contains(&format!("= crate::{} {{", p.rust))
                 && lean_abi_gen::calls::module_ir(&search, m).is_ok()
             {
                 v36_lam_by_module
