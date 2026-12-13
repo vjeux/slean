@@ -285,10 +285,10 @@ fn with_inst_implicit_as_implicit<T>(
     for x in xs {
         let d = m.get_fvar_local_decl(x)?;
         if d.binder_info() == BinderInfo::InstImplicit {
-            lctx = lean_calls::lean::local_context::local_context_set_binder_info(
+            lctx = slean_data::vocab::local_context::lctx_set_binder_info(
                 lctx,
                 fvar_id_of(x),
-                BinderInfo::Implicit as u8,
+                BinderInfo::Implicit,
             );
         }
     }
@@ -1177,10 +1177,10 @@ pub fn mk_size_of_instances(m: &mut MetaM<'_>, type_name: &Name) -> R<()> {
                                                 List::cons(inst_decl_name.clone(), List::nil()),
                                             ));
                                             with_exporting(m, true, |m| add_decl(m, decl))?;
-                                            lean_calls::lean::meta::instances::register_instance(
+                                            slean_meta::instances::exports::register_instance(
                                                 m,
                                                 inst_decl_name.clone(),
-                                                0,
+                                                lean_types::lean::attributes::AttributeKind::from_repr(0),
                                                 Nat::small(1000),
                                             )?;
                                             crate::constructions::enable_realizations_for_const(

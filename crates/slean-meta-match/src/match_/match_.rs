@@ -705,7 +705,7 @@ fn solve_cnstrs_go(m: &mut MetaM<'_>, mvar_id: &MVarId, alt: Alt, st: &mut State
         m.with_mvar_context(mvar_id, |m| {
             let e_type = infer_type(m, alt.rhs())?;
             let n = alt.not_alt_idxs().len();
-            let r = lean_calls::lean::meta::basic::forall_meta_bounded_telescope(m, e_type, nat(n), 0)?;
+            let r = slean_meta::meta_telescope::exports::forall_meta_bounded_telescope(m, e_type, nat(n), lean_types::lean::metavar_context::MetavarKind::from_repr(0))?;
             let not_alts_mvar_ids = vec_of_array(r.fst());
             let e_type = r.snd().snd().clone();
             if not_alts_mvar_ids.len() != n {

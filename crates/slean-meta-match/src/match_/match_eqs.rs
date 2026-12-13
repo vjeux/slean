@@ -629,7 +629,11 @@ pub fn get_equations_for_impl_go(
                     List::cons(splitter_name.clone(), List::nil()),
                 ));
                 add_decl(m, decl.clone())?;
-                lean_calls::lean::meta::basic::set_inline_attribute(m, splitter_name.clone(), 0)?;
+                slean_meta::basic_misc::exports::set_inline_attribute(
+                    m,
+                    splitter_name.clone(),
+                    lean_types::lean::compiler::inline_attrs::InlineAttributeKind::from_repr(0),
+                )?;
                 lean_calls::lean::core_m::compile_decl(m.inner_mut(), decl, false)?;
             }
             let result = MatchEqns::mk(

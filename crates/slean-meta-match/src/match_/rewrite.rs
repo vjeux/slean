@@ -183,7 +183,11 @@ fn rw_matcher_core(
                 &get_app_args(e),
             );
             let t = infer_type(m, &eq_proof)?;
-            let r = lean_calls::lean::meta::basic::forall_meta_telescope(m, t, 0)?;
+            let r = slean_meta::meta_telescope::exports::forall_meta_telescope(
+                m,
+                t,
+                lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+            )?;
             let hyps = vec_of_array(r.fst());
             let eq_type = r.snd().snd().clone();
             trace(m, MATCH_DEBUG.get(), || {

@@ -103,7 +103,12 @@ impl MessageDataExt {
 
 /// `setInlineAttribute declName kind` at `MetaM`.
 pub fn set_inline_attribute(m: &mut MetaM<'_>, decl_name: &Name, kind: u8) -> R<()> {
-    lean_calls::lean::meta::basic::set_inline_attribute(m, decl_name.clone(), kind).map(drop)
+    slean_meta::basic_misc::exports::set_inline_attribute(
+        m,
+        decl_name.clone(),
+        lean_types::lean::compiler::inline_attrs::InlineAttributeKind::from_repr(kind),
+    )
+    .map(drop)
 }
 
 /// `compileDecl decl` (`logErrors := true`).

@@ -113,9 +113,9 @@ fn to_implicit(e: &Expr) -> Expr {
         ExprView::ForallE {
             binder_type, body, ..
         } if matches!(body.view(), ExprView::ForallE { .. }) => {
-            lean_calls::lean::expr::update_forall_bang_impl(
+            slean_data::vocab::expr_odb::more_entries::update_forall_bang_impl(
                 e.clone(),
-                BinderInfo::Implicit as u8,
+                BinderInfo::Implicit,
                 binder_type.clone(),
                 to_implicit(body),
             )
@@ -364,10 +364,10 @@ fn mk_b_rec_on(m: &mut MetaM<'_>, cx: &Ctx) -> R<()> {
                 let ctx = m.context().clone();
                 let mut lctx = ctx.lctx().clone();
                 for var in &majors[..majors.len().saturating_sub(1)] {
-                    lctx = lean_calls::lean::local_context::local_context_set_binder_info(
+                    lctx = slean_data::vocab::local_context::lctx_set_binder_info(
                         lctx,
                         fvar_id_of(var),
-                        BinderInfo::Implicit as u8,
+                        BinderInfo::Implicit,
                     );
                 }
                 m.with_meta_ctx(&ctx.with_lctx(lctx), |m| {
@@ -975,7 +975,11 @@ pub fn mk_below_matcher(
             lean_obj::closure::Closure::from_obj(res.add_matcher().clone())
                 .call(m, Vec::new())
                 .map_err(lean_types::lean::exception::Exception::from_obj)?;
-            lean_calls::lean::meta::check::meta_check(m, res.matcher().clone(), 0)?;
+            slean_meta::check::exports::check(
+                m,
+                res.matcher().clone(),
+                lean_types::init::meta_types::TransparencyMode::from_repr(0),
+            )?;
             let has_eqns = input
                 .discr_infos()
                 .iter()

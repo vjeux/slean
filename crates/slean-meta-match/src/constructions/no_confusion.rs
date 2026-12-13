@@ -79,10 +79,10 @@ pub fn with_implicit_binder_infos<T>(
     let ctx = m.context().clone();
     let mut lctx = ctx.lctx().clone();
     for b in bs {
-        lctx = lean_calls::lean::local_context::local_context_set_binder_info(
+        lctx = slean_data::vocab::local_context::lctx_set_binder_info(
             lctx,
             fvar_id_of(b),
-            BinderInfo::Implicit as u8,
+            BinderInfo::Implicit,
         );
     }
     m.with_meta_ctx(&ctx.with_lctx(lctx), k)
