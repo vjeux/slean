@@ -1,6 +1,6 @@
 /-!
-spec 038 FR6: the opt-in proof-term cache (`SLEAN_PROOF_CACHE`) changes nothing a build prints
-or writes to its `.olean`. A child `lean` elaborates the same file without a cache, then storing
+spec 038 FR6: the proof-term cache (`SLEAN_PROOF_CACHE`) changes nothing a build prints or
+writes to its `.olean`. A child `lean` elaborates the same file with the cache off, then storing
 into a fresh cache, then served from it, then from damaged entries (a byte of their checksummed
 part flipped), then from swapped entries (each key holding another theorem's well-formed entry,
 which the kernel rejects); every run prints what the run without a cache prints and writes the
@@ -94,7 +94,7 @@ def entries : IO (Array System.FilePath) := do
   if ← cacheDir.pathExists then
     IO.FS.removeDirAll cacheDir
   IO.FS.writeFile childFile child
-  let plain ← run none
+  let plain ← run (some "0")
   IO.println plain.1
   let report (what : String) (r : String × ByteArray) : IO Unit := do
     IO.println s!"{what} run prints the same: {r.1 == plain.1}"
@@ -119,7 +119,7 @@ def entries : IO (Array System.FilePath) := do
   IO.FS.writeFile depFile (depChild false)
   let _ ← run (some cacheDir.toString) depFile
   IO.FS.writeFile depFile (depChild true)
-  let depPlain ← run none depFile
+  let depPlain ← run (some "0") depFile
   IO.println depPlain.1
   let depCached ← run (some cacheDir.toString) depFile
   IO.println s!"deprecated-lemma run prints the same: {depCached.1 == depPlain.1}"

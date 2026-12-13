@@ -1,5 +1,6 @@
-//! spec 038 FR6 (DEC-3): an opt-in, machine-local, content-addressed cache of theorem proof
-//! terms (`SLEAN_PROOF_CACHE=<dir>`; `SLEAN_PROOF_CACHE_LOG=1` writes one line per theorem to
+//! spec 038 FR6 (DEC-3): a machine-local, content-addressed cache of theorem proof terms, on by
+//! default in batch elaboration (`dir`: `SLEAN_PROOF_CACHE=<dir>` moves it, `SLEAN_PROOF_CACHE=0`
+//! or `--no-proof-cache` turns it off; `SLEAN_PROOF_CACHE_LOG=1` writes one line per theorem to
 //! standard error).
 //!
 //! A theorem's body is keyed by its instantiated type closed over the telescope it is elaborated
@@ -14,7 +15,8 @@
 //! only when accepted; anything else elaborates the body as without the cache, so soundness
 //! rests on the kernel alone (the declaration is checked again when it is added). Messages and
 //! the `.olean` stay those of an uncached build; the body's info trees do not (a hit records
-//! only its `BodyInfo` node), which is why the cache is opt-in and off in the language server.
+//! only its `BodyInfo` node), which is why the cache is off in the language server and in the
+//! oracle's parity runs.
 
 use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, SyntaxView};
@@ -29,15 +31,62 @@ use slean_leanobj::fx::FxHashMap;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// The cache directory (`SLEAN_PROOF_CACHE`), when the cache is on.
+static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// `--no-proof-cache` (read by the driver before anything elaborates): the cache off for this
+/// process.
+pub fn disable() {
+    DISABLED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The cache directory, when the cache is on (spec 038 DEC-3): on by default in
+/// `$XDG_CACHE_HOME/slean/proofs` (else `~/.cache/slean/proofs`), `SLEAN_PROOF_CACHE=<dir>`
+/// elsewhere; off with `SLEAN_PROOF_CACHE=0` (`off`, `false`, empty), `--no-proof-cache`, or a
+/// directory this process cannot write.
 pub fn dir() -> Option<&'static Path> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| {
-        std::env::var_os("SLEAN_PROOF_CACHE")
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
+        if DISABLED.load(std::sync::atomic::Ordering::Relaxed) {
+            return None;
+        }
+        let d = match std::env::var_os("SLEAN_PROOF_CACHE") {
+            Some(v) => {
+                if matches!(v.to_string_lossy().trim(), "" | "0" | "off" | "false") {
+                    return None;
+                }
+                PathBuf::from(v)
+            }
+            None => default_dir()?,
+        };
+        writable(&d).then_some(d)
     })
     .as_deref()
+}
+
+/// `$XDG_CACHE_HOME/slean/proofs`, else `$HOME/.cache/slean/proofs` (the root rule of
+/// `slean_db::native::cache_dir`).
+fn default_dir() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_CACHE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .filter(|v| !v.is_empty())
+                .map(|h| PathBuf::from(h).join(".cache"))
+        })?;
+    Some(base.join("slean").join("proofs"))
+}
+
+/// Whether entries can be written in `d` (created if missing): a read-only home or sandbox
+/// turns the cache off rather than failing.
+fn writable(d: &Path) -> bool {
+    if std::fs::create_dir_all(d).is_err() {
+        return false;
+    }
+    let probe = d.join(format!(".probe.{}", std::process::id()));
+    let ok = std::fs::write(&probe, b"").is_ok();
+    let _ = std::fs::remove_file(&probe);
+    ok
 }
 
 /// Whether a hit is kernel-checked before it replaces the elaboration, so that a rejected

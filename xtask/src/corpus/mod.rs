@@ -539,7 +539,7 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
     };
     std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
     let reference = Reference::locate(a.reference.as_deref(), false, &cache.join("logs"))?;
-    let slean_env: Vec<(String, String)> = a
+    let mut slean_env: Vec<(String, String)> = a
         .slean_env
         .iter()
         .map(|e| {
@@ -548,6 +548,13 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
                 .ok_or_else(|| format!("--slean-env {e}: not K=V"))
         })
         .collect::<Result<_, _>>()?;
+    // spec 040 FR54: builds compared with the reference get the oracle's parity defaults (the
+    // proof-term cache and the CDN off, spec 038 DEC-3) unless `--slean-env` sets them.
+    for (k, v) in slean_oracle::slean::PARITY_DEFAULTS {
+        if !slean_env.iter().any(|(e, _)| e == k) {
+            slean_env.push((k.to_string(), v.to_string()));
+        }
+    }
     let slean = if a.reference_only || a.prepare_only {
         None
     } else {
