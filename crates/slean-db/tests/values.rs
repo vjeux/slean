@@ -119,8 +119,28 @@ fn a_database_hydrates_its_module_files() {
         values: true,
     };
     let built = build_with(&search, &[mod_name("Init.Prelude")], opts).unwrap();
+    let bytes = built.main.clone();
     let db = Db::from_vec(built.main).unwrap();
-    assert!(slean_db::values::of_db(&db).unwrap().is_some());
+    let enc = slean_db::values::of_db(&db).unwrap().unwrap();
+    // Stored with its content id, which names its hydrated copy.
+    assert_eq!(
+        slean_db::values::stored_id(&db),
+        Some(enc.content_id_bytes())
+    );
+    assert!(slean_db::values::hydrated_dir(&db).is_none_or(|d| d.ends_with(enc.content_id())));
+    // A store whose columns no longer match its content id is refused.
+    let (_, range) = db
+        .sections()
+        .iter()
+        .find(|s| s.0 == slean_db::format::sec::VALUES_BODIES)
+        .unwrap()
+        .clone();
+    let mut tampered = bytes;
+    tampered[range.start + 100] ^= 0x40;
+    let bad = Db::from_vec(tampered).unwrap();
+    let scratch = std::env::temp_dir().join(format!("slean-hydrated-bad-{}", std::process::id()));
+    assert!(slean_db::values::hydrate_into(&bad, &scratch).is_err());
+    assert!(!scratch.exists());
     let cache = std::env::temp_dir().join(format!("slean-hydrated-cache-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&cache);
     let dir = cache.join("store");

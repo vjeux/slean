@@ -1351,11 +1351,16 @@ fn cmd_store(args: &[String]) -> slean_db::Result<()> {
                     if let slean_olean::writer::Child::Obj(k) = c {
                         let (km, _, ka) = trace[*k as usize];
                         let ko = closure[km as usize].image.obj(slean_olean::Ptr(ka))?;
+                        let decoded = match slean_olean::writer::ObjGraph::node(&dec, *k)? {
+                            slean_olean::writer::Node::Ctor { scalars, .. } => {
+                                format!("scalars {scalars:02x?}")
+                            }
+                            _ => "not a constructor".to_owned(),
+                        };
                         println!(
-                            "  child {k}: tag {} scalars {:02x?}; decoded {:?}",
+                            "  child {k}: tag {} scalars {:02x?}; decoded {decoded}",
                             ko.tag(),
-                            ko.scalars(),
-                            dec.nodes[*k as usize]
+                            ko.scalars()
                         );
                     }
                 }

@@ -82,21 +82,6 @@ impl Cursor<'_> {
     }
 }
 
-/// A distinct object of the store, its children as value ids.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ValueNode {
-    Ctor {
-        tag: u8,
-        fields: Vec<Child<u32>>,
-        scalars: Vec<u8>,
-    },
-    Array(Vec<Child<u32>>),
-    ScalarArray(u8, Vec<u8>),
-    String(Vec<u8>),
-    Mpz(bool, Vec<u64>),
-    Thunk(Child<u32>),
-}
-
 /// What [`derive`] reads of the children: through an [`Image`] when encoding, through the
 /// decoded nodes when decoding.
 pub trait Objects {
@@ -388,42 +373,77 @@ impl Objects for ImageObjects<'_> {
     }
 }
 
-/// The decoded nodes for [`derive`].
-struct NodeObjects<'a>(&'a [ValueNode]);
+/// A child packed in a word (a boxed scalar as its odd word, an object as its id shifted left),
+/// unpacked.
+fn unpack(w: u64) -> Child<u32> {
+    if w & 1 == 1 {
+        Child::Scalar(w)
+    } else {
+        Child::Obj((w >> 1) as u32)
+    }
+}
 
-impl Objects for NodeObjects<'_> {
-    type Id = u32;
-    fn word0(&self, c: Child<u32>) -> Option<u64> {
-        let Child::Obj(i) = c else { return None };
-        match self.0.get(i as usize)? {
-            ValueNode::Ctor { scalars, .. } if scalars.len() >= 8 => {
-                Some(u64::from_le_bytes(scalars[..8].try_into().unwrap()))
-            }
+/// The decoded objects in flat arrays, as [`derive`] and the compactor read them: per object its
+/// tag, its children (packed, from `kid_at[i]` to `kid_at[i + 1]`) and its data (from `data_at[i]`
+/// to `data_at[i + 1]`: a constructor's scalars, a scalar array's element size then its data, a
+/// string's bytes, a bignum's sign byte then its limbs).
+#[derive(Clone, Copy)]
+struct Flat<'a> {
+    tags: &'a [u8],
+    kid_at: &'a [u64],
+    kids: &'a [u64],
+    data_at: &'a [u64],
+    data: &'a [u8],
+}
+
+impl<'a> Flat<'a> {
+    fn kids(&self, i: usize) -> &'a [u64] {
+        &self.kids[self.kid_at[i] as usize..self.kid_at[i + 1] as usize]
+    }
+    fn data(&self, i: usize) -> &'a [u8] {
+        &self.data[self.data_at[i] as usize..self.data_at[i + 1] as usize]
+    }
+    fn obj(&self, c: Child<u32>) -> Option<usize> {
+        match c {
+            Child::Obj(i) if (i as usize) < self.tags.len() => Some(i as usize),
             _ => None,
         }
     }
+}
+
+impl Objects for Flat<'_> {
+    type Id = u32;
+    fn word0(&self, c: Child<u32>) -> Option<u64> {
+        let i = self.obj(c)?;
+        let d = self.data(i);
+        (self.tags[i] <= TAG_MAX_CTOR && d.len() >= 8)
+            .then(|| u64::from_le_bytes(d[..8].try_into().unwrap()))
+    }
     fn string(&self, c: Child<u32>) -> Option<&[u8]> {
-        let Child::Obj(i) = c else { return None };
-        match self.0.get(i as usize)? {
-            ValueNode::String(b) => Some(b),
-            _ => None,
-        }
+        let i = self.obj(c)?;
+        (self.tags[i] == TAG_STRING).then(|| self.data(i))
     }
     fn nat_low(&self, c: Child<u32>) -> Option<u64> {
         match c {
             Child::Scalar(s) => Some(s >> 1),
-            Child::Obj(i) => match self.0.get(i as usize)? {
-                ValueNode::Mpz(_, l) => Some(l.first().copied().unwrap_or(0)),
-                _ => None,
-            },
+            Child::Obj(_) => {
+                let i = self.obj(c)?;
+                let d = self.data(i);
+                (self.tags[i] == TAG_MPZ).then(|| {
+                    d.get(1..9)
+                        .map_or(0, |l| u64::from_le_bytes(l.try_into().unwrap()))
+                })
+            }
         }
     }
     fn ctor(&self, c: Child<u32>) -> Option<(u8, Vec<Child<u32>>)> {
-        let Child::Obj(i) = c else { return None };
-        match self.0.get(i as usize)? {
-            ValueNode::Ctor { tag, fields, .. } => Some((*tag, fields.clone())),
-            _ => None,
-        }
+        let i = self.obj(c)?;
+        (self.tags[i] <= TAG_MAX_CTOR).then(|| {
+            (
+                self.tags[i],
+                self.kids(i).iter().map(|&w| unpack(w)).collect(),
+            )
+        })
     }
 }
 
@@ -472,40 +492,88 @@ pub struct Encoded {
     pub modules: Vec<u8>,
 }
 
-/// A Fenwick tree over time slots, for the move-to-front ranks.
-struct Fenwick(Vec<i32>);
+/// The active time slots of the move-to-front ranks: a bit per slot, and a Fenwick tree over the
+/// counts of 512-slot blocks (small enough to stay in cache), so that a rank or its slot costs a
+/// walk of the block tree and a few popcounts.
+struct Fenwick {
+    bits: Vec<u64>,
+    blocks: Vec<i32>,
+}
+
+/// Words per block of the slot bitmap.
+const BLOCK_WORDS: usize = 8;
 
 impl Fenwick {
+    /// Room for `n` slots.
+    fn new(n: usize) -> Fenwick {
+        let words = n.div_ceil(64) + 1;
+        Fenwick {
+            bits: vec![0; words],
+            blocks: vec![0; words.div_ceil(BLOCK_WORDS) + 1],
+        }
+    }
+    /// Makes slot `i` active (`v = 1`) or inactive (`v = -1`).
     fn add(&mut self, i: usize, v: i32) {
-        let mut i = i + 1;
-        while i < self.0.len() {
-            self.0[i] += v;
-            i += i.isolate_lowest_one();
+        let (w, b) = (i / 64, i % 64);
+        if v > 0 {
+            self.bits[w] |= 1 << b;
+        } else {
+            self.bits[w] &= !(1 << b);
+        }
+        let mut j = w / BLOCK_WORDS + 1;
+        while j < self.blocks.len() {
+            self.blocks[j] += v;
+            j += j.isolate_lowest_one();
         }
     }
     /// The number of active slots among `0..i`.
-    fn sum(&self, mut i: usize) -> i64 {
+    fn sum(&self, i: usize) -> i64 {
+        let w = i / 64;
+        let blk = w / BLOCK_WORDS;
         let mut s = 0i64;
-        while i > 0 {
-            s += i64::from(self.0[i]);
-            i -= i.isolate_lowest_one();
+        let mut j = blk;
+        while j > 0 {
+            s += i64::from(self.blocks[j]);
+            j -= j.isolate_lowest_one();
+        }
+        for x in &self.bits[blk * BLOCK_WORDS..w] {
+            s += i64::from(x.count_ones());
+        }
+        if i % 64 != 0 {
+            s += i64::from((self.bits[w] & ((1u64 << (i % 64)) - 1)).count_ones());
         }
         s
     }
     /// The slot holding the `k`-th active slot (1-based).
     fn find(&self, mut k: i64) -> Option<usize> {
-        let n = self.0.len() - 1;
+        if k <= 0 {
+            return None;
+        }
+        let n = self.blocks.len() - 1;
         let mut pos = 0usize;
         let mut step = n.next_power_of_two();
         while step > 0 {
             let next = pos + step;
-            if next <= n && i64::from(self.0[next]) < k {
+            if next <= n && i64::from(self.blocks[next]) < k {
                 pos = next;
-                k -= i64::from(self.0[next]);
+                k -= i64::from(self.blocks[next]);
             }
             step >>= 1;
         }
-        (pos < n).then_some(pos)
+        let start = pos * BLOCK_WORDS;
+        let end = (start + BLOCK_WORDS).min(self.bits.len());
+        for w in start..end {
+            let c = i64::from(self.bits[w].count_ones());
+            if k <= c {
+                let mut x = self.bits[w];
+                for _ in 1..k {
+                    x &= x - 1;
+                }
+                return Some(w * 64 + x.trailing_zeros() as usize);
+            }
+            k -= c;
+        }
+        None
     }
 }
 
@@ -514,173 +582,335 @@ fn put_str(out: &mut Vec<u8>, s: &str) {
     out.extend_from_slice(s.as_bytes());
 }
 
-fn put_child(out: &mut Vec<u8>, c: Child<u32>) {
-    match c {
-        Child::Scalar(v) => put_var(out, v),
-        Child::Obj(i) => put_var(out, u64::from(i) << 1),
-    }
-}
-
 /// Encodes every part of `closure`'s modules (in its order: imports first).
 pub fn encode(closure: &[ClosureModule]) -> Result<Encoded> {
     encode_traced(closure, None)
 }
 
+/// A structural key: two 64-bit lanes mixed over an object's body, formula and children's keys.
+/// Equal content gives equal keys; the converse is checked on every hit ([`encode_traced`]).
+#[derive(Clone, Copy)]
+struct Key(u64, u64);
+
+impl Key {
+    fn new() -> Key {
+        Key(0x243f_6a88_85a3_08d3, 0x1319_8a2e_0370_7344)
+    }
+    fn add(&mut self, v: u64) {
+        let m = (self.0 ^ v).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        self.0 = m ^ (m >> 29) ^ v.rotate_left(17);
+        let m = (self.1.rotate_left(31) ^ 0x5851_f42d_4c95_7f2d ^ v)
+            .wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        self.1 = m ^ (m >> 31);
+    }
+    fn bytes(&mut self, b: &[u8]) {
+        self.add(b.len() as u64);
+        let (words, rest) = b.as_chunks::<8>();
+        for w in words {
+            self.add(u64::from_le_bytes(*w));
+        }
+        let mut last = [0u8; 8];
+        last[..rest.len()].copy_from_slice(rest);
+        self.add(u64::from_le_bytes(last));
+    }
+    fn get(self) -> u128 {
+        u128::from(self.0) << 64 | u128::from(self.1)
+    }
+}
+
+/// One chain's objects after the parallel pass, in address order: each one's address, key,
+/// formula, body (from `body_at[i]` to `body_at[i + 1]` in `bodies`) and children (from `kid_at[i]`
+/// to `kid_at[i + 1]` in `kids`: a boxed scalar as its odd word, an object of the chain as its
+/// index shifted left), and the chain's header and part roots (packed the same way).
+struct ChainObjs {
+    module: u32,
+    ir: bool,
+    base_addr: u64,
+    lean_version: String,
+    githash: String,
+    flags: u8,
+    addrs: Vec<u64>,
+    keys: Vec<u128>,
+    codes: Vec<u8>,
+    body_at: Vec<usize>,
+    bodies: Vec<u8>,
+    kid_at: Vec<usize>,
+    kids: Vec<u64>,
+    roots: Vec<u64>,
+}
+
+impl ChainObjs {
+    fn body(&self, i: usize) -> &[u8] {
+        &self.bodies[self.body_at[i]..self.body_at[i + 1]]
+    }
+    fn kids(&self, i: usize) -> &[u64] {
+        &self.kids[self.kid_at[i]..self.kid_at[i + 1]]
+    }
+}
+
+/// The parallel pass over one chain: every object normalized, its children resolved to earlier
+/// objects of the chain, its key computed.
+fn chain_objs(module: u32, ir: bool, img: &Image, path: &std::path::Path) -> Result<ChainObjs> {
+    let parts = img.parts();
+    let h = parts
+        .first()
+        .ok_or_else(|| corrupt("a chain without parts"))?
+        .header();
+    let most = if ir {
+        IR_SUFFIXES.len()
+    } else {
+        DATA_SUFFIXES.len()
+    };
+    if parts.len() > most {
+        return Err(corrupt(format!("{}: too many parts", path.display())));
+    }
+    let objs = ImageObjects(img);
+    let mut c = ChainObjs {
+        module,
+        ir,
+        base_addr: h.base_addr,
+        lean_version: h.lean_version.clone(),
+        githash: h.githash.clone(),
+        flags: h.flags,
+        addrs: Vec::new(),
+        keys: Vec::new(),
+        codes: Vec::new(),
+        body_at: vec![0],
+        bodies: Vec::new(),
+        kid_at: vec![0],
+        kids: Vec::new(),
+        roots: Vec::new(),
+    };
+    let mut index: FxHashMap<u64, u32> = FxHashMap::default();
+    let mut body = Vec::new();
+    let local = |index: &FxHashMap<u64, u32>, p: Ptr| -> Result<u32> {
+        index
+            .get(&p.0)
+            .copied()
+            .ok_or_else(|| corrupt(format!("{p:?}: not an earlier object")))
+    };
+    for part in parts {
+        if part.header().version != 2 {
+            return Err(corrupt(format!(
+                "{}: not a version 2 region",
+                part.path().display()
+            )));
+        }
+        let range = part.object_range();
+        let mut addr = range.start;
+        while addr < range.end {
+            let o = img.obj(Ptr(addr))?;
+            let size = o.aligned_size();
+            let (code, children) = normalize(&objs, &o, &mut body)?;
+            let mut k = Key::new();
+            k.bytes(&body);
+            k.add(u64::from(code));
+            for ch in children {
+                match ch {
+                    Child::Scalar(v) => {
+                        k.add(v);
+                        c.kids.push(v);
+                    }
+                    Child::Obj(p) => {
+                        let li = local(&index, p)?;
+                        let ck = c.keys[li as usize];
+                        k.add(ck as u64);
+                        k.add((ck >> 64) as u64);
+                        c.kids.push(u64::from(li) << 1);
+                    }
+                }
+            }
+            // A bignum is never shared by Lean's compactor: each one keyed apart.
+            if o.tag() == TAG_MPZ {
+                k.add(0xb16_b00b5);
+                k.add(u64::from(module) << 1 | u64::from(ir));
+                k.add(addr);
+            }
+            index.insert(addr, c.addrs.len() as u32);
+            c.addrs.push(addr);
+            c.keys.push(k.get());
+            c.codes.push(code);
+            c.bodies.extend_from_slice(&body);
+            c.body_at.push(c.bodies.len());
+            c.kid_at.push(c.kids.len());
+            addr += size as u64;
+        }
+        let root = part.root();
+        c.roots.push(if root.is_scalar() {
+            root.0
+        } else {
+            u64::from(local(&index, root).map_err(|_| corrupt("a root outside its part"))?) << 1
+        });
+    }
+    Ok(c)
+}
+
 /// [`encode`], noting where each value was first found (its module's index in `closure`, its
 /// chain: 0 the data, 1 the IR; its address) in `trace`.
+///
+/// Three passes: every chain normalized and keyed in parallel; then, in closure order, each
+/// object's key looked up (a hit is checked to have the same body, formula and children, else the
+/// object counts as new), the first occurrence taking the next id; then the columns written in id
+/// order, the references as move-to-front ranks.
 pub fn encode_traced(
     closure: &[ClosureModule],
-    mut trace: Option<&mut Vec<(u32, u8, u64)>>,
+    trace: Option<&mut Vec<(u32, u8, u64)>>,
 ) -> Result<Encoded> {
-    let mut enc = Encoded::default();
-    // The value id of each object address, and of each distinct object's content.
-    let mut canon: FxHashMap<u64, u32> = FxHashMap::default();
-    let mut table: FxHashMap<Vec<u8>, u32> = FxHashMap::default();
-    // Every reference in order: (from, Some(to)) or the boxed scalar (from, None, v).
-    let mut refs: Vec<(u32, Option<u32>, u64)> = Vec::new();
-    // Each reference's context for the references column's codec: the referencing object's tag
-    // and the field's index.
-    let mut ctxs: Vec<RefCtx> = Vec::new();
-    let mut key = Vec::new();
-    let mut body = Vec::new();
-    let mut kids: Vec<Child<u32>> = Vec::new();
-    for (mi, m) in closure.iter().enumerate() {
-        let ir = ir_chain(&m.path)?;
-        let mut chains: Vec<(&Image, &[&str])> = vec![(&m.image, &DATA_SUFFIXES[..])];
-        if let Some(ir) = &ir {
-            chains.push((ir, &IR_SUFFIXES[..]));
-        }
-        put_str(&mut enc.modules, &m.name.join("."));
-        put_var(&mut enc.modules, chains.len() as u64);
-        for (ci, (img, suffixes)) in chains.into_iter().enumerate() {
-            // A chain's pointers stay inside it: the table of addresses starts over with each
-            // chain (and stays the size of one).
-            canon.clear();
-            let objs = ImageObjects(img);
-            let parts = img.parts();
-            if parts.len() > suffixes.len() {
-                return Err(corrupt(format!("{}: too many parts", m.path.display())));
+    use rayon::prelude::*;
+    // Pass 1: the chains (each module's data chain, then its IR chain), in parallel.
+    let per_module: Vec<Vec<ChainObjs>> = closure
+        .par_iter()
+        .enumerate()
+        .map(|(mi, m)| -> Result<Vec<ChainObjs>> {
+            let mut v = vec![chain_objs(mi as u32, false, &m.image, &m.path)?];
+            if let Some(ir) = ir_chain(&m.path)? {
+                v.push(chain_objs(mi as u32, true, &ir, &m.path)?);
             }
-            let h = parts
-                .first()
-                .ok_or_else(|| corrupt("a chain without parts"))?
-                .header();
-            let mut roots = Vec::with_capacity(parts.len());
-            for part in parts {
-                if part.header().version != 2 {
-                    return Err(corrupt(format!(
-                        "{}: not a version 2 region",
-                        part.path().display()
-                    )));
-                }
-                let range = part.object_range();
-                let mut addr = range.start;
-                while addr < range.end {
-                    let o = img.obj(Ptr(addr))?;
-                    let size = o.aligned_size();
-                    let (code, children) = normalize(&objs, &o, &mut body)?;
-                    kids.clear();
-                    for c in children {
-                        kids.push(match c {
-                            Child::Scalar(v) => Child::Scalar(v),
-                            Child::Obj(p) => {
-                                Child::Obj(*canon.get(&p.0).ok_or_else(|| {
-                                    corrupt(format!("{p:?}: not an earlier object"))
-                                })?)
-                            }
-                        });
-                    }
-                    key.clear();
-                    key.extend_from_slice(&body);
-                    key.push(code);
-                    for &c in &kids {
-                        put_child(&mut key, c);
-                    }
-                    // A bignum is never shared by Lean's compactor: each one stays its own
-                    // object.
-                    if o.tag() == TAG_MPZ {
-                        key.extend_from_slice(&addr.to_le_bytes());
-                    }
-                    let id = match table.get(&key) {
-                        Some(&id) => id,
-                        None => {
-                            let id = enc.count;
-                            enc.count = enc
-                                .count
-                                .checked_add(1)
-                                .ok_or_else(|| corrupt("too many objects"))?;
-                            put_var(&mut enc.lens, (body.len() as u64) << 5 | u64::from(code));
-                            enc.bodies.extend_from_slice(&body);
-                            for (fi, &c) in kids.iter().enumerate() {
-                                ctxs.push(RefCtx {
-                                    tag: o.tag(),
-                                    field: fi.min(255) as u8,
-                                });
-                                refs.push(match c {
-                                    Child::Scalar(v) => (id, None, v),
-                                    Child::Obj(t) => (id, Some(t), 0),
-                                });
-                            }
-                            table.insert(key.clone(), id);
-                            if let Some(t) = trace.as_deref_mut() {
-                                t.push((mi as u32, ci as u8, addr));
-                            }
-                            id
-                        }
-                    };
-                    canon.insert(addr, id);
-                    addr += size as u64;
-                }
-                let root = part.root();
-                roots.push(if root.is_scalar() {
-                    Child::Scalar(root.0)
+            Ok(v)
+        })
+        .collect::<Result<_>>()?;
+    let chains: Vec<ChainObjs> = per_module.into_iter().flatten().collect();
+    // Pass 2: ids by first occurrence.
+    let mut table: FxHashMap<u128, u32> = FxHashMap::default();
+    let mut reps: Vec<(u32, u32)> = Vec::new();
+    let mut globals: Vec<Vec<u32>> = Vec::with_capacity(chains.len());
+    let mut fresh: Vec<Vec<bool>> = Vec::with_capacity(chains.len());
+    for (ci, ch) in chains.iter().enumerate() {
+        let n = ch.addrs.len();
+        let mut g = Vec::with_capacity(n);
+        let mut new = Vec::with_capacity(n);
+        for li in 0..n {
+            let key = ch.keys[li];
+            let same = |id: u32, g: &[u32]| -> bool {
+                let (rc, rl) = reps[id as usize];
+                let (r, rl) = (&chains[rc as usize], rl as usize);
+                let rg: &[u32] = if rc as usize == ci {
+                    g
                 } else {
-                    Child::Obj(
-                        *canon
-                            .get(&root.0)
-                            .ok_or_else(|| corrupt("a root outside its part"))?,
-                    )
-                });
-            }
-            enc.modules.push(u8::from(ci == 1));
-            enc.modules.extend_from_slice(&h.base_addr.to_le_bytes());
-            put_str(&mut enc.modules, &h.lean_version);
-            put_str(&mut enc.modules, &h.githash);
-            enc.modules.push(h.flags);
-            put_var(&mut enc.modules, roots.len() as u64);
-            for &r in &roots {
-                put_child(&mut enc.modules, r);
-            }
+                    &globals[rc as usize]
+                };
+                r.codes[rl] == ch.codes[li]
+                    && r.body(rl) == ch.body(li)
+                    && r.kids(rl).len() == ch.kids(li).len()
+                    && r.kids(rl).iter().zip(ch.kids(li)).all(|(&a, &b)| {
+                        if a & 1 == 1 || b & 1 == 1 {
+                            a == b
+                        } else {
+                            rg[(a >> 1) as usize] == g[(b >> 1) as usize]
+                        }
+                    })
+            };
+            let id = match table.get(&key) {
+                Some(&id) if same(id, &g) => {
+                    new.push(false);
+                    id
+                }
+                hit => {
+                    let id = u32::try_from(reps.len()).map_err(|_| corrupt("too many objects"))?;
+                    if hit.is_none() {
+                        table.insert(key, id);
+                    }
+                    reps.push((ci as u32, li as u32));
+                    new.push(true);
+                    id
+                }
+            };
+            g.push(id);
         }
+        globals.push(g);
+        fresh.push(new);
     }
-    // The references, by recency.
-    let objects = refs.iter().filter(|r| r.1.is_some()).count();
-    let mut fen = Fenwick(vec![0; enc.count as usize + objects + 2]);
-    let mut last = vec![0usize; enc.count as usize];
+    drop(table);
+    if let Some(t) = trace {
+        t.extend(reps.iter().map(|&(ci, li)| {
+            let ch = &chains[ci as usize];
+            (ch.module, u8::from(ch.ir), ch.addrs[li as usize])
+        }));
+    }
+    // Pass 3: the columns in id order, the references as move-to-front ranks.
+    let mut enc = Encoded {
+        count: reps.len() as u32,
+        ..Encoded::default()
+    };
+    let objects: usize = chains
+        .iter()
+        .zip(&fresh)
+        .map(|(ch, f)| {
+            (0..ch.addrs.len())
+                .filter(|&i| f[i])
+                .map(|i| ch.kids(i).iter().filter(|&&w| w & 1 == 0).count())
+                .sum::<usize>()
+        })
+        .sum();
+    let mut fen = Fenwick::new(reps.len() + objects + 2);
+    let mut last = vec![0usize; reps.len()];
     let mut now = 0usize;
-    let mut k = 0;
-    let mut out: Vec<Ref> = Vec::with_capacity(refs.len());
-    for id in 0..enc.count {
-        while k < refs.len() && refs[k].0 == id {
-            match refs[k] {
-                (_, None, v) => out.push(Ref::Scalar(v)),
-                (_, Some(t), _) => {
-                    let lt = last[t as usize];
-                    let rank = fen.sum(now) - fen.sum(lt + 1);
-                    out.push(Ref::Rank(rank as u64));
+    let mut ctxs: Vec<RefCtx> = Vec::new();
+    let mut out: Vec<Ref> = Vec::new();
+    let mut id = 0u32;
+    for (ci, ch) in chains.iter().enumerate() {
+        for li in 0..ch.addrs.len() {
+            if !fresh[ci][li] {
+                continue;
+            }
+            let body = ch.body(li);
+            put_var(
+                &mut enc.lens,
+                (body.len() as u64) << 5 | u64::from(ch.codes[li]),
+            );
+            enc.bodies.extend_from_slice(body);
+            for (fi, &w) in ch.kids(li).iter().enumerate() {
+                ctxs.push(RefCtx {
+                    tag: body[0],
+                    field: fi.min(255) as u8,
+                });
+                if w & 1 == 1 {
+                    out.push(Ref::Scalar(w));
+                } else {
+                    let t = globals[ci][(w >> 1) as usize] as usize;
+                    let lt = last[t];
+                    out.push(Ref::Rank((fen.sum(now) - fen.sum(lt + 1)) as u64));
                     fen.add(lt, -1);
                     fen.add(now, 1);
-                    last[t as usize] = now;
+                    last[t] = now;
                     now += 1;
                 }
             }
-            k += 1;
+            fen.add(now, 1);
+            last[id as usize] = now;
+            now += 1;
+            id += 1;
         }
-        fen.add(now, 1);
-        last[id as usize] = now;
-        now += 1;
     }
     enc.refs = refcode::encode(&ctxs, &out);
+    // The module table: each module's chains, their headers and roots.
+    let mut ci = 0;
+    for (mi, m) in closure.iter().enumerate() {
+        put_str(&mut enc.modules, &m.name.join("."));
+        let start = ci;
+        while ci < chains.len() && chains[ci].module == mi as u32 {
+            ci += 1;
+        }
+        put_var(&mut enc.modules, (ci - start) as u64);
+        for (k, ch) in chains[start..ci].iter().enumerate() {
+            enc.modules.push(u8::from(ch.ir));
+            enc.modules.extend_from_slice(&ch.base_addr.to_le_bytes());
+            put_str(&mut enc.modules, &ch.lean_version);
+            put_str(&mut enc.modules, &ch.githash);
+            enc.modules.push(ch.flags);
+            put_var(&mut enc.modules, ch.roots.len() as u64);
+            for &r in &ch.roots {
+                if r & 1 == 1 {
+                    put_var(&mut enc.modules, r);
+                } else {
+                    put_var(
+                        &mut enc.modules,
+                        u64::from(globals[start + k][(r >> 1) as usize]) << 1,
+                    );
+                }
+            }
+        }
+    }
     Ok(enc)
 }
 
@@ -747,18 +977,43 @@ fn normalize(objs: &ImageObjects, o: &Obj, body: &mut Vec<u8>) -> Result<(u8, Ve
     Ok((code, children))
 }
 
-/// A decoded value store.
+/// A decoded value store: its objects in flat arrays (see [`Flat`]), and its module table.
 #[derive(Clone, Debug, Default)]
 pub struct Decoded {
-    pub nodes: Vec<ValueNode>,
+    tags: Vec<u8>,
+    kid_at: Vec<u64>,
+    kids: Vec<u64>,
+    data_at: Vec<u64>,
+    data: Vec<u8>,
     pub modules: Vec<ModuleParts>,
+}
+
+impl Decoded {
+    fn flat(&self) -> Flat<'_> {
+        Flat {
+            tags: &self.tags,
+            kid_at: &self.kid_at,
+            kids: &self.kids,
+            data_at: &self.data_at,
+            data: &self.data,
+        }
+    }
+
+    /// How many objects the store holds.
+    pub fn len(&self) -> usize {
+        self.tags.len()
+    }
+
+    /// Whether the store holds no object.
+    pub fn is_empty(&self) -> bool {
+        self.tags.is_empty()
+    }
 }
 
 /// Decodes a value store: every object rebuilt (its derived field and its children replayed),
 /// then the module table. A malformed store is refused.
 pub fn decode(enc: &Encoded) -> Result<Decoded> {
     let n = enc.count as usize;
-    let mut nodes: Vec<ValueNode> = Vec::with_capacity(n.min(enc.lens.len()));
     let mut lens = Cursor {
         b: &enc.lens,
         pos: 0,
@@ -775,26 +1030,43 @@ pub fn decode(enc: &Encoded) -> Result<Decoded> {
     let ranks = decoded.iter().filter(|r| matches!(r, Ref::Rank(_))).count();
     let mut refs = decoded.into_iter();
     // One time slot per object and per object reference.
-    let mut fen = Fenwick(vec![0; n + ranks + 2]);
+    let mut fen = Fenwick::new(n + ranks + 2);
     let mut slot_obj: Vec<u32> = vec![0; n + ranks + 1];
-    let mut last = vec![0usize; n];
     let mut now = 0usize;
+    let cap = n.min(enc.lens.len());
+    let mut d = Decoded {
+        tags: Vec::with_capacity(cap),
+        kid_at: Vec::with_capacity(cap + 1),
+        kids: Vec::with_capacity(total),
+        data_at: Vec::with_capacity(cap + 1),
+        data: Vec::with_capacity(enc.bodies.len() + cap),
+        modules: Vec::new(),
+    };
+    d.kid_at.push(0);
+    d.data_at.push(0);
     for id in 0..n as u32 {
         let lc = lens.var()?;
         let (len, code) = ((lc >> 5) as usize, (lc & 31) as u8);
         let b = bodies.take(len)?;
         let tag = *b.first().ok_or_else(|| corrupt("an empty body"))?;
+        // The next reference as a child: a boxed scalar, or the object at its rank (moved to now).
         let mut child = |refs: &mut std::vec::IntoIter<Ref>,
                          fen: &mut Fenwick,
                          now: &mut usize|
-         -> Result<Child<u32>> {
+         -> Result<u64> {
             let rank = match refs.next().ok_or_else(|| corrupt("too few references"))? {
-                Ref::Scalar(v) => return Ok(Child::Scalar(v)),
+                Ref::Scalar(v) => {
+                    if v & 1 == 0 {
+                        return Err(corrupt("a boxed scalar that is not odd"));
+                    }
+                    return Ok(v);
+                }
                 Ref::Rank(r) => {
                     i64::try_from(r).map_err(|_| corrupt("a reference out of range"))?
                 }
             };
-            let active = fen.sum(*now);
+            // One active slot per object made so far.
+            let active = i64::from(id);
             let slot = fen
                 .find(active - rank)
                 .filter(|_| rank < active)
@@ -803,32 +1075,28 @@ pub fn decode(enc: &Encoded) -> Result<Decoded> {
             fen.add(slot, -1);
             fen.add(*now, 1);
             slot_obj[*now] = t;
-            last[t as usize] = *now;
             *now += 1;
-            Ok(Child::Obj(t))
+            Ok(u64::from(t) << 1)
         };
-        let node = match tag {
+        let kids_from = d.kids.len();
+        match tag {
             0..=TAG_MAX_CTOR => {
                 let nf = *b
                     .get(1)
                     .ok_or_else(|| corrupt("a constructor without its field count"))?
                     as usize;
-                let mut fields = Vec::with_capacity(nf);
                 for _ in 0..nf {
-                    fields.push(child(&mut refs, &mut fen, &mut now)?);
+                    let w = child(&mut refs, &mut fen, &mut now)?;
+                    d.kids.push(w);
                 }
-                let mut scalars = Vec::with_capacity(b.len() - 2 + 8);
                 if code != 0 {
-                    let w = derive(&NodeObjects(&nodes), code, &fields)
+                    let fields: Vec<Child<u32>> =
+                        d.kids[kids_from..].iter().map(|&w| unpack(w)).collect();
+                    let w = derive(&d.flat(), code, &fields)
                         .ok_or_else(|| corrupt("a derived field that does not derive"))?;
-                    scalars.extend_from_slice(&w.to_le_bytes());
+                    d.data.extend_from_slice(&w.to_le_bytes());
                 }
-                scalars.extend_from_slice(&b[2..]);
-                ValueNode::Ctor {
-                    tag,
-                    fields,
-                    scalars,
-                }
+                d.data.extend_from_slice(&b[2..]);
             }
             TAG_ARRAY => {
                 let mut c = Cursor { b: &b[1..], pos: 0 };
@@ -836,38 +1104,45 @@ pub fn decode(enc: &Encoded) -> Result<Decoded> {
                 if len > total {
                     return Err(corrupt("an array longer than the references"));
                 }
-                let mut items = Vec::with_capacity(len);
                 for _ in 0..len {
-                    items.push(child(&mut refs, &mut fen, &mut now)?);
+                    let w = child(&mut refs, &mut fen, &mut now)?;
+                    d.kids.push(w);
                 }
-                ValueNode::Array(items)
             }
             TAG_SCALAR_ARRAY => {
                 let elem = *b.get(1).ok_or_else(|| corrupt("a scalar array"))?;
                 let mut c = Cursor { b: &b[2..], pos: 0 };
                 let len = c.var()? as usize;
-                ValueNode::ScalarArray(elem, c.take(len)?.to_vec())
+                let bytes = c.take(len)?;
+                if elem == 0 || len % usize::from(elem) != 0 {
+                    return Err(corrupt("a scalar array's element size"));
+                }
+                d.data.push(elem);
+                d.data.extend_from_slice(bytes);
             }
             TAG_STRING => {
                 std::str::from_utf8(&b[1..]).map_err(|_| corrupt("a string that is not UTF-8"))?;
-                ValueNode::String(b[1..].to_vec())
+                d.data.extend_from_slice(&b[1..]);
             }
             TAG_MPZ => {
-                let neg = *b.get(1).ok_or_else(|| corrupt("a bignum"))? != 0;
-                let (chunks, rest) = b[2..].as_chunks::<8>();
-                if !rest.is_empty() {
-                    return Err(corrupt("a bignum's limbs"));
+                let neg = *b.get(1).ok_or_else(|| corrupt("a bignum"))?;
+                if neg > 1 || (b.len() - 2) % 8 != 0 {
+                    return Err(corrupt("a bignum's sign or limbs"));
                 }
-                let limbs = chunks.iter().map(|c| u64::from_le_bytes(*c)).collect();
-                ValueNode::Mpz(neg, limbs)
+                d.data.push(neg);
+                d.data.extend_from_slice(&b[2..]);
             }
-            TAG_THUNK => ValueNode::Thunk(child(&mut refs, &mut fen, &mut now)?),
+            TAG_THUNK => {
+                let w = child(&mut refs, &mut fen, &mut now)?;
+                d.kids.push(w);
+            }
             t => return Err(corrupt(format!("an object of tag {t}"))),
-        };
-        nodes.push(node);
+        }
+        d.tags.push(tag);
+        d.kid_at.push(d.kids.len() as u64);
+        d.data_at.push(d.data.len() as u64);
         fen.add(now, 1);
         slot_obj[now] = id;
-        last[id as usize] = now;
         now += 1;
     }
     let mut m = Cursor {
@@ -922,8 +1197,8 @@ pub fn decode(enc: &Encoded) -> Result<Decoded> {
         }
         modules.push(ModuleParts { name, chains });
     }
-    let _ = last;
-    Ok(Decoded { nodes, modules })
+    d.modules = modules;
+    Ok(d)
 }
 
 /// Every reference's context (the referencing object's tag and the field's index), read from the
@@ -972,28 +1247,36 @@ fn contexts(enc: &Encoded, total: usize) -> Result<Vec<RefCtx>> {
 impl ObjGraph for Decoded {
     type Id = u32;
     fn node(&self, id: u32) -> slean_olean::Result<Node<'_, u32>> {
-        let n = self
-            .nodes
-            .get(id as usize)
+        let i = id as usize;
+        let tag = *self
+            .tags
+            .get(i)
             .ok_or_else(|| slean_olean::Error::Corrupt(format!("value {id} out of range")))?;
-        Ok(match n {
-            ValueNode::Ctor {
+        let flat = self.flat();
+        let kids = || flat.kids(i).iter().map(|&w| unpack(w)).collect::<Vec<_>>();
+        let data = flat.data(i);
+        Ok(match tag {
+            0..=TAG_MAX_CTOR => Node::Ctor {
                 tag,
-                fields,
-                scalars,
-            } => Node::Ctor {
-                tag: *tag,
-                fields: fields.clone(),
-                scalars,
+                fields: kids(),
+                scalars: data,
             },
-            ValueNode::Array(f) => Node::Array(f.clone()),
-            ValueNode::ScalarArray(e, d) => Node::ScalarArray(*e, d),
-            ValueNode::String(b) => Node::String(
-                b,
-                std::str::from_utf8(b).map_or(0, |s| s.chars().count() as u64),
+            TAG_ARRAY => Node::Array(kids()),
+            TAG_SCALAR_ARRAY => Node::ScalarArray(data[0], &data[1..]),
+            TAG_STRING => Node::String(
+                data,
+                std::str::from_utf8(data).map_or(0, |s| s.chars().count() as u64),
             ),
-            ValueNode::Mpz(neg, l) => Node::Mpz(*neg, l.clone()),
-            ValueNode::Thunk(c) => Node::Thunk(*c),
+            TAG_MPZ => Node::Mpz(
+                data[0] != 0,
+                data[1..]
+                    .as_chunks::<8>()
+                    .0
+                    .iter()
+                    .map(|c| u64::from_le_bytes(*c))
+                    .collect(),
+            ),
+            _ => Node::Thunk(unpack(flat.kids(i)[0])),
         })
     }
 }
@@ -1023,28 +1306,35 @@ impl Decoded {
     /// Writes every module's files under `dir` (`A/B/C.olean` for module `A.B.C`, and so on): a
     /// directory to put on `LEAN_PATH` in place of the files the store was made from.
     pub fn hydrate(&self, dir: &std::path::Path) -> Result<usize> {
-        let mut written = 0;
-        for (i, mp) in self.modules.iter().enumerate() {
-            if mp
-                .name
-                .split('.')
-                .any(|c| c.is_empty() || c == ".." || c.contains('/'))
-            {
-                return Err(corrupt(format!("a module name: {}", mp.name)));
-            }
-            let stem = dir.join(mp.name.replace('.', "/"));
-            if let Some(p) = stem.parent() {
-                std::fs::create_dir_all(p).map_err(|e| Error::Io(p.to_path_buf(), e))?;
-            }
-            for (suffix, bytes) in self.module_files(i)? {
-                let mut path = stem.clone().into_os_string();
-                path.push(suffix);
-                let path = std::path::PathBuf::from(path);
-                std::fs::write(&path, &bytes).map_err(|e| Error::Io(path.clone(), e))?;
-                written += 1;
-            }
-        }
-        Ok(written)
+        use rayon::prelude::*;
+        // Modules compact independently (each from the shared, read-only graph): in parallel,
+        // each written as soon as it is compacted.
+        let counts: Vec<usize> = (0..self.modules.len())
+            .into_par_iter()
+            .map(|i| -> Result<usize> {
+                let mp = &self.modules[i];
+                if mp
+                    .name
+                    .split('.')
+                    .any(|c| c.is_empty() || c == ".." || c.contains('/'))
+                {
+                    return Err(corrupt(format!("a module name: {}", mp.name)));
+                }
+                let stem = dir.join(mp.name.replace('.', "/"));
+                if let Some(p) = stem.parent() {
+                    std::fs::create_dir_all(p).map_err(|e| Error::Io(p.to_path_buf(), e))?;
+                }
+                let files = self.module_files(i)?;
+                for (suffix, bytes) in &files {
+                    let mut path = stem.clone().into_os_string();
+                    path.push(suffix);
+                    let path = std::path::PathBuf::from(path);
+                    std::fs::write(&path, bytes).map_err(|e| Error::Io(path.clone(), e))?;
+                }
+                Ok(files.len())
+            })
+            .collect::<Result<_>>()?;
+        Ok(counts.iter().sum())
     }
 }
 
@@ -1059,15 +1349,13 @@ pub fn of_db(db: &crate::Db) -> Result<Option<Encoded>> {
             .map(<[u8]>::to_vec)
             .ok_or_else(|| corrupt("a column missing"))
     };
-    let count = u32::from_le_bytes(
-        m.get(..4)
-            .ok_or_else(|| corrupt("a module table without its count"))?
-            .try_into()
-            .unwrap(),
-    );
+    if m.len() < 20 {
+        return Err(corrupt("a module table without its count and content id"));
+    }
+    let count = u32::from_le_bytes(m[..4].try_into().unwrap());
     Ok(Some(Encoded {
         count,
-        modules: m[4..].to_vec(),
+        modules: m[20..].to_vec(),
         lens: col(sec::VALUES_LENS)?,
         bodies: col(sec::VALUES_BODIES)?,
         refs: col(sec::VALUES_REFS)?,
@@ -1079,6 +1367,7 @@ impl Encoded {
     pub fn into_sections(self) -> Vec<(u32, Vec<u8>)> {
         use crate::format::sec;
         let mut m = self.count.to_le_bytes().to_vec();
+        m.extend_from_slice(&self.content_id_bytes());
         m.extend_from_slice(&self.modules);
         vec![
             (sec::VALUES_MODULES, m),
@@ -1088,19 +1377,33 @@ impl Encoded {
         ]
     }
 
-    /// A hash of the store's content (its columns and module table), naming its hydrated copy.
+    /// A hash of the store's content (its columns and module table), in hexadecimal: the name of
+    /// its hydrated copy (and of its CDN object).
     pub fn content_id(&self) -> String {
+        hex(&self.content_id_bytes())
+    }
+
+    /// [`Encoded::content_id`]'s 16 bytes.
+    pub fn content_id_bytes(&self) -> [u8; 16] {
         let mut h = blake3::Hasher::new();
         h.update(&self.count.to_le_bytes());
         for c in [&self.modules, &self.lens, &self.bodies, &self.refs] {
             h.update(&(c.len() as u64).to_le_bytes());
             h.update(c);
         }
-        h.finalize().as_bytes()[..16]
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect()
+        h.finalize().as_bytes()[..16].try_into().unwrap()
     }
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The content id a database's value store was stored with ([`Encoded::content_id`]), read from
+/// its module table section alone.
+pub fn stored_id(db: &crate::Db) -> Option<[u8; 16]> {
+    let m = db.section_bytes(crate::format::sec::VALUES_MODULES)?;
+    m.get(4..20).map(|b| b.try_into().unwrap())
 }
 
 /// Where hydrated stores are kept: `SLEAN_HYDRATED_CACHE`, else `$XDG_CACHE_HOME/slean/hydrated`
@@ -1134,6 +1437,9 @@ pub fn hydrate_into(db: &crate::Db, dir: &std::path::Path) -> Result<bool> {
     let Some(enc) = of_db(db)? else {
         return Ok(false);
     };
+    if stored_id(db) != Some(enc.content_id_bytes()) {
+        return Err(corrupt("its content does not match its content id"));
+    }
     let parent = dir.parent().unwrap_or(std::path::Path::new("."));
     std::fs::create_dir_all(parent).map_err(|e| Error::Io(parent.to_path_buf(), e))?;
     let tmp = parent.join(format!(
@@ -1160,29 +1466,11 @@ pub fn hydrate_into(db: &crate::Db, dir: &std::path::Path) -> Result<bool> {
     Ok(true)
 }
 
-/// The hydrated directory of the database file `path` (spec 018 FR13): under the cache root,
-/// named by the file's identity (device, inode, size, modification and change times) and the
-/// format, so that checking for it costs two `stat`s and a replaced database is hydrated anew.
-pub fn hydrated_dir(path: &std::path::Path) -> Option<std::path::PathBuf> {
-    let id = slean_olean::archive::FileId::of_path(path.as_os_str().as_encoded_bytes())?;
-    let mut h = blake3::Hasher::new();
-    for w in [
-        id.dev,
-        id.ino,
-        id.size,
-        id.mtime as u64,
-        id.mtime_ns,
-        id.ctime as u64,
-        id.ctime_ns,
-        u64::from(crate::format::VERSION),
-    ] {
-        h.update(&w.to_le_bytes());
-    }
-    let hex: String = h.finalize().as_bytes()[..16]
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    Some(hydrated_root()?.join(hex))
+/// The hydrated directory of `db`'s value store (spec 018 FR13): under the cache root, named by the
+/// store's content id ([`Encoded::content_id`], stored with it), so that the same store reached by
+/// any path, copied or downloaded again, is hydrated once.
+pub fn hydrated_dir(db: &crate::Db) -> Option<std::path::PathBuf> {
+    Some(hydrated_root()?.join(hex(&stored_id(db)?)))
 }
 
 /// The hydrated directory of the database `SLEAN_DB` names, for the module search path (spec 018
@@ -1195,18 +1483,25 @@ pub fn hydrated_from_env() -> Option<std::path::PathBuf> {
         return None;
     }
     let path = std::path::PathBuf::from(path);
-    let dir = hydrated_dir(&path)?;
-    if dir.join(COMPLETE).is_file() {
-        return Some(dir);
-    }
-    match crate::Db::open(&path).and_then(|db| hydrate_into(&db, &dir)) {
+    let report = |e: Error| {
+        eprintln!(
+            "slean: SLEAN_DB={}: {e}; its module files are not hydrated",
+            path.display()
+        );
+    };
+    let db = match crate::Db::open(&path) {
+        Ok(db) => db,
+        Err(e) => {
+            report(e);
+            return None;
+        }
+    };
+    let dir = hydrated_dir(&db)?;
+    match hydrate_into(&db, &dir) {
         Ok(true) => Some(dir),
         Ok(false) => None,
         Err(e) => {
-            eprintln!(
-                "slean: SLEAN_DB={}: {e}; its module files are not hydrated",
-                path.display()
-            );
+            report(e);
             None
         }
     }
