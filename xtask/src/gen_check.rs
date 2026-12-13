@@ -45,8 +45,14 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             name: "lean-calls".into(),
             args: strs(&["abi-gen", "--calls"]),
             // spec 016 FR54: the declarations generated code calls directly keep their items.
-            inputs: with(&["/direct-calls.txt"]),
-            outputs: strs(&["crates/lean-calls/src/"]),
+            // spec 016 FR59: each crate's readers of its glue's globals (globals-used.txt, and the
+            // storage its generated exports define) go to its `lean_globals` module.
+            inputs: with(&[
+                "/direct-calls.txt",
+                "crates/lean-abi-gen/globals-used.txt",
+                "/src/gen/exports.rs",
+            ]),
+            outputs: strs(&["crates/lean-calls/src/", "/src/gen/lean_globals.rs"]),
         },
         Generator {
             name: "safe views and glue".into(),
@@ -157,6 +163,8 @@ pub fn generators(root: &Path) -> Vec<Generator> {
                 // The output crate's record and dependencies decide its direct paths.
                 format!("crates/{krate}/direct-calls.txt"),
                 format!("crates/{krate}/Cargo.toml"),
+                // spec 016 FR59: the statics it reads through a crate's `lean_globals` reader.
+                "/src/gen/lean_globals.rs".to_string(),
             ]
             .into(),
             outputs: vec![rel],
@@ -784,9 +792,14 @@ mod tests {
             names(&["crates/slean-lake/src/gen/decoders.rs"]),
             vec!["lake decoders"]
         );
+        // spec 016 FR59: the storage a crate's exports define decides its `lean_globals` readers.
         assert_eq!(
             names(&["crates/slean-elab/src/gen/exports.rs"]),
-            vec!["safe views and glue", "port exports"]
+            vec!["lean-calls", "safe views and glue", "port exports"]
+        );
+        assert!(
+            names(&["crates/slean-parser/src/gen/lean_globals.rs"])
+                .contains(&"lean-calls".to_string())
         );
         assert!(
             names(&[

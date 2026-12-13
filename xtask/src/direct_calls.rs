@@ -602,6 +602,20 @@ pub fn rewrites_of(
     ports: &BTreeMap<String, String>,
     generic: &dyn Fn(&str) -> bool,
 ) -> Vec<Rewrite> {
+    rewrites_with(file, text, calls, ports, &BTreeMap::new(), generic)
+}
+
+/// [`rewrites_of`], with the reads of lean-calls statics too (spec 016 FR59): `statics` maps each
+/// static's path (no `r#`) to the crate path whose `lean_globals` module has its reader (`crate`,
+/// or a dependency's identifier); a read is rewritten whatever follows it (`.get()`).
+pub fn rewrites_with(
+    file: &Path,
+    text: &str,
+    calls: &BTreeMap<String, String>,
+    ports: &BTreeMap<String, String>,
+    statics: &BTreeMap<String, String>,
+    generic: &dyn Fn(&str) -> bool,
+) -> Vec<Rewrite> {
     let mut out = vec![];
     let uses = lc_uses(text);
     let mut line_start = 0;
@@ -623,6 +637,16 @@ pub fn rewrites_of(
             let path = path_text(rest);
             let after = &rest[path.len()..];
             at = start + "lean_calls::".len() + path.len();
+            if let Some(base) = statics.get(&path.replace("r#", "")) {
+                out.push(Rewrite {
+                    file: file.to_path_buf(),
+                    line: i + 1,
+                    from: format!("lean_calls::{path}"),
+                    to: format!("{base}::lean_globals::{path}"),
+                    decl: format!("static {path}"),
+                });
+                continue;
+            }
             if !(after.starts_with('(') || after.starts_with("::<")) {
                 continue;
             }
@@ -660,6 +684,22 @@ pub fn rewrites_of(
                     _ => String::new(),
                 };
                 let after = &line[at + name.len() + rest.len()..];
+                let written = format!("{full}{rest}");
+                if let Some(p) = written.strip_prefix("lean_calls::")
+                    && let Some(base) = statics.get(&p.replace("r#", ""))
+                {
+                    let from = format!("{name}{rest}");
+                    if line.find(&from) == Some(at) {
+                        out.push(Rewrite {
+                            file: file.to_path_buf(),
+                            line: i + 1,
+                            from,
+                            to: format!("{base}::lean_globals::{p}"),
+                            decl: format!("static {p}"),
+                        });
+                    }
+                    continue;
+                }
                 if !(after.starts_with('(') || after.starts_with("::<")) {
                     continue;
                 }
@@ -1904,6 +1944,26 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!("direct-calls: {n} declaration(s) in crates/{krate}/{RECORD}");
         return Ok(());
     }
+    // spec 016 FR59: the statics whose reader the crate's or a dependency's `lean_globals` has
+    // (not for a targeted fan-out, `--only` or `--natives`).
+    let statics: BTreeMap<String, String> = if only.is_some() || natives_only {
+        BTreeMap::new()
+    } else {
+        let storage = crate::globals_gen::storage(&root, None);
+        crate::direct_calls_classify::lean_calls_statics(&root)
+            .into_iter()
+            .filter_map(|(path, (_, sym))| {
+                let (owner, _) = storage.get(&sym)?;
+                let base = if *owner == krate {
+                    "crate".to_string()
+                } else {
+                    deps.get(owner)?.clone()
+                };
+                Some((path, base))
+            })
+            .collect()
+    };
+    let none = BTreeMap::new();
     let mut all = vec![];
     for f in files
         .iter()
@@ -1911,7 +1971,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .filter(|f| !f.components().any(|c| c.as_os_str() == "gen"))
     {
         let text = std::fs::read_to_string(f).map_err(|e| e.to_string())?;
-        all.extend(rewrites_of(f, &text, &calls, &ports, &generic));
+        // A grammar-gen output's statics come from its generator (it names the readers itself).
+        let st = if crate::gen_check::grammar_output(&text).is_some() {
+            &none
+        } else {
+            &statics
+        };
+        all.extend(rewrites_with(f, &text, &calls, &ports, st, &generic));
     }
     if !write {
         for r in &all {
@@ -2263,6 +2329,36 @@ mod tests {
                 ("l_Lean_Meta_f".to_string(), "Lean.Meta.f".to_string())
             ]
         );
+    }
+
+    /// spec 016 FR59: a lean-calls static read, written out or through a `use`d name, is rewritten
+    /// to its crate's `lean_globals` reader whatever follows it, a raw identifier kept.
+    #[test]
+    fn statics_read_their_crates_reader() {
+        let statics: BTreeMap<String, String> = [
+            (
+                "lean::parser::types::MAX_PREC".to_string(),
+                "slean_parser".to_string(),
+            ),
+            ("lean::meta::match::EXT".to_string(), "crate".to_string()),
+        ]
+        .into();
+        let src = "use lean_calls::lean::parser::types::MAX_PREC;\nlet a = lean_calls::lean::parser::types::MAX_PREC.get().clone();\nlet b = MAX_PREC.get();\nlet c = lean_calls::lean::meta::r#match::EXT.get();\n";
+        let none = BTreeMap::new();
+        let rs = rewrites_with(Path::new("a.rs"), src, &none, &none, &statics, &|_| false);
+        assert_eq!(rs.len(), 3, "{rs:?}");
+        assert_eq!(
+            rs[0].to,
+            "slean_parser::lean_globals::lean::parser::types::MAX_PREC"
+        );
+        assert_eq!(
+            (rs[1].from.as_str(), rs[1].to.as_str()),
+            (
+                "MAX_PREC",
+                "slean_parser::lean_globals::lean::parser::types::MAX_PREC"
+            )
+        );
+        assert_eq!(rs[2].to, "crate::lean_globals::lean::meta::r#match::EXT");
     }
 
     #[test]
