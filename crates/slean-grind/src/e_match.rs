@@ -203,12 +203,17 @@ pub fn match_ground_pattern(g: &mut GoalM<'_>, p_arg: Expr, e_arg: Expr) -> Res<
     use lean_types::init::meta_types::TransparencyMode;
     use slean_meta::basic::MetaOps;
     if p_arg.has_level_mvar() {
+        // `withoutModifyingMCtx`: the metavariable context and the cache put back (the cache
+        // too, or what `isDefEq` cached here is found later where Lean computes it again, fresh
+        // names included).
         let meta = crate::handles::meta(g);
         let saved = meta.mctx();
+        let saved_cache = meta.with_state(|s| s.cache().clone());
         let r = meta.with_transparency(TransparencyMode::Instances, |m| {
             crate::meta_calls::is_def_eq(m, p_arg, e_arg)
         });
-        meta.set_mctx(saved);
+        meta.state()
+            .update(|s| s.with_cache(saved_cache).with_mctx(saved));
         return r;
     }
     if crate::goal_types::is_eqv(g, &p_arg, &e_arg)? {
