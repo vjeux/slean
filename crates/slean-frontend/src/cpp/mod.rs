@@ -11,6 +11,7 @@
 
 pub mod abstract_;
 pub mod config;
+pub mod const_cache;
 pub mod dynlib;
 pub mod expr;
 pub mod expr_eq;
