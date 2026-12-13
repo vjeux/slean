@@ -776,9 +776,12 @@ fn write_eh_frame(
         relocations,
     }) = eh;
     let section = product.object.section_id(StandardSection::EhFrame);
-    product
+    let start = product
         .object
         .append_section_data(section, &writer.into_vec(), 8);
+    if product.object.format() == cranelift_object::object::BinaryFormat::MachO {
+        return macho_eh_frame_relocations(product, section, start, &symbols, relocations);
+    }
     for r in relocations {
         let cranelift_codegen::gimli::write::RelocationTarget::Symbol(i) = r.target else {
             continue;
@@ -799,7 +802,7 @@ fn write_eh_frame(
             .add_relocation(
                 section,
                 Relocation {
-                    offset: r.offset as u64,
+                    offset: start + r.offset as u64,
                     symbol,
                     addend: r.addend + offset as i64,
                     flags: RelocationFlags::Generic {
@@ -810,6 +813,72 @@ fn write_eh_frame(
                 },
             )
             .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// The relocations of a Mach-O object's `.eh_frame` (its data at `start` in `section`): each
+/// FDE's PC-relative function address (`DW_EH_PE_pcrel | DW_EH_PE_sdata4`, the one encoding ld64
+/// takes) as LLVM writes `func - .`: a `SUBTRACTOR` against a local symbol at the section's
+/// data, then an `UNSIGNED` against the function's symbol (Mach-O does not preempt it), with
+/// the place's distance from that symbol subtracted in the implicit addend. Pairs go in
+/// descending offsets, as ld64 wants them and as object then writes them.
+fn macho_eh_frame_relocations(
+    product: &mut cranelift_object::ObjectProduct,
+    section: cranelift_object::object::write::SectionId,
+    start: u64,
+    symbols: &[cranelift_object::object::write::SymbolId],
+    mut relocations: Vec<cranelift_codegen::gimli::write::Relocation>,
+) -> Result<(), String> {
+    use cranelift_object::object::write::{Relocation, Symbol, SymbolSection};
+    use cranelift_object::object::{
+        Architecture, RelocationFlags, SymbolFlags, SymbolKind, SymbolScope, macho,
+    };
+    let (subtractor, unsigned) = match product.object.architecture() {
+        Architecture::Aarch64 => (macho::ARM64_RELOC_SUBTRACTOR, macho::ARM64_RELOC_UNSIGNED),
+        Architecture::X86_64 => (macho::X86_64_RELOC_SUBTRACTOR, macho::X86_64_RELOC_UNSIGNED),
+        a => return Err(format!("no Mach-O .eh_frame relocations for {a:?}")),
+    };
+    let base = product.object.add_symbol(Symbol {
+        name: b"ltmp_slean_eh_frame".to_vec(),
+        value: start,
+        size: 0,
+        kind: SymbolKind::Data,
+        scope: SymbolScope::Compilation,
+        weak: false,
+        section: SymbolSection::Section(section),
+        flags: SymbolFlags::None,
+    });
+    relocations.sort_by_key(|r| std::cmp::Reverse(r.offset));
+    for r in relocations {
+        let cranelift_codegen::gimli::write::RelocationTarget::Symbol(i) = r.target else {
+            continue;
+        };
+        if r.size != 4 {
+            return Err(format!("a {}-byte .eh_frame address", r.size));
+        }
+        let pair = [
+            (base, subtractor, 0),
+            (symbols[i], unsigned, r.addend - r.offset as i64),
+        ];
+        for (symbol, r_type, addend) in pair {
+            product
+                .object
+                .add_relocation(
+                    section,
+                    Relocation {
+                        offset: start + r.offset as u64,
+                        symbol,
+                        addend,
+                        flags: RelocationFlags::MachO {
+                            r_type,
+                            r_pcrel: false,
+                            r_length: 2,
+                        },
+                    },
+                )
+                .map_err(|e| e.to_string())?;
+        }
     }
     Ok(())
 }
@@ -2094,6 +2163,105 @@ pub fn load_libraries(search_path: &[PathBuf]) -> Vec<Result<PathBuf, String>> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 015 FR13: a Mach-O object's `.eh_frame` gives each FDE's function address as a
+    /// `SUBTRACTOR` (the section's start symbol) and `UNSIGNED` (the function) pair, the
+    /// PC-relative form ld64 takes, pairs in descending offsets, with the place's distance from the
+    /// start in the implicit addend (an object for the host's architecture).
+    #[test]
+    fn mach_o_eh_frame_names_functions_by_subtractor_pairs() {
+        use cranelift_codegen::ir::{AbiParam, InstBuilder, types};
+        use cranelift_codegen::settings::{self, Configurable};
+        use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
+        use cranelift_module::{Linkage, Module, default_libcall_names};
+        use cranelift_object::{ObjectBuilder, ObjectModule};
+        use object::macho;
+        use object::read::{
+            Object, ObjectSection, ObjectSymbol, RelocationFlags, RelocationTarget,
+        };
+        let mut flags = settings::builder();
+        flags.set("unwind_info", "true").unwrap();
+        flags.set("is_pic", "true").unwrap();
+        // The host's architecture (the only Cranelift backend built), as a Mach-O target.
+        let triple = format!("{}-apple-darwin", std::env::consts::ARCH);
+        let unsigned = match std::env::consts::ARCH {
+            "aarch64" => macho::ARM64_RELOC_UNSIGNED,
+            _ => macho::X86_64_RELOC_UNSIGNED,
+        };
+        let isa = cranelift_codegen::isa::lookup(triple.parse().unwrap())
+            .unwrap()
+            .finish(settings::Flags::new(flags))
+            .unwrap();
+        let mut builder = ObjectBuilder::new(isa, "t", default_libcall_names()).unwrap();
+        builder.unwind_info(false);
+        let mut module = ObjectModule::new(builder);
+        let mut unwind = Vec::new();
+        for name in ["f", "g"] {
+            let mut ctx = module.make_context();
+            ctx.func.signature.returns.push(AbiParam::new(types::I64));
+            let id = module
+                .declare_function(name, Linkage::Export, &ctx.func.signature)
+                .unwrap();
+            let mut fctx = FunctionBuilderContext::new();
+            let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+            let entry = b.create_block();
+            b.switch_to_block(entry);
+            b.seal_block(entry);
+            let zero = b.ins().iconst(types::I64, 0);
+            b.ins().return_(&[zero]);
+            b.finalize(module.target_config());
+            module.define_function(id, &mut ctx).unwrap();
+            let info = ctx
+                .compiled_code()
+                .unwrap()
+                .create_unwind_info(module.isa())
+                .unwrap();
+            let Some(cranelift_codegen::isa::unwind::UnwindInfo::SystemV(info)) = info else {
+                panic!("System V unwind information");
+            };
+            unwind.push((id, info));
+        }
+        let cie = module.isa().create_systemv_cie().unwrap();
+        let mut product = module.finish();
+        super::write_eh_frame(&mut product, cie, &unwind).unwrap();
+        let bytes = product.emit().unwrap();
+        let file = object::File::parse(&*bytes).unwrap();
+        let eh = file.section_by_name("__eh_frame").unwrap();
+        let data = eh.data().unwrap();
+        let name = |t: RelocationTarget| match t {
+            RelocationTarget::Symbol(i) => {
+                file.symbol_by_index(i).unwrap().name().unwrap().to_string()
+            }
+            _ => panic!("a symbol target"),
+        };
+        // object reads each SUBTRACTOR and UNSIGNED pair as one relocation with a subtractor.
+        let relocs: Vec<_> = eh.relocations().collect();
+        assert_eq!(relocs.len(), 2, "a pair per function: {relocs:?}");
+        let mut functions = Vec::new();
+        for (off, r) in &relocs {
+            match r.flags() {
+                RelocationFlags::MachO {
+                    r_type,
+                    r_pcrel,
+                    r_length,
+                } => assert_eq!((r_type, r_pcrel, r_length), (unsigned, false, 2)),
+                f => panic!("{f:?}"),
+            }
+            let sub = r.subtractor().expect("a SUBTRACTOR before it");
+            assert_eq!(
+                file.symbol_by_index(sub).unwrap().name().unwrap(),
+                "_ltmp_slean_eh_frame"
+            );
+            functions.push(name(r.target()));
+            // the function less the start, less the place's offset from it: the place
+            let at = *off as usize;
+            let stored = i32::from_le_bytes(data[at..at + 4].try_into().unwrap());
+            assert_eq!(stored as i64, -(*off as i64));
+        }
+        assert!(relocs[0].0 > relocs[1].0, "descending offsets");
+        functions.sort();
+        assert_eq!(functions, ["_f", "_g"]);
+    }
+
     /// spec 035 FR7: an object's exported definitions by their C names, from ELF and from Mach-O
     /// (whose symbols carry a leading underscore); hidden and undefined symbols are not listed.
     #[test]

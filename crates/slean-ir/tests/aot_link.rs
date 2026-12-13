@@ -3,7 +3,7 @@
 //! own library, and an overlay of one edited module, then run by `slean-ir run` with the libraries
 //! loaded in order.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
 /// Runs `cmd`, failing the test with its output unless it succeeds; returns its stdout.
@@ -19,7 +19,8 @@ fn run(cmd: &mut Command) -> String {
 }
 
 /// The dynamic relocations of the shared library `lib` that name a symbol `lib` itself defines.
-fn relocations_against_own_symbols(lib: &Path) -> Vec<String> {
+#[cfg(target_os = "linux")]
+fn relocations_against_own_symbols(lib: &std::path::Path) -> Vec<String> {
     use cranelift_object::object::Endianness;
     use cranelift_object::object::read::elf::ElfFile64;
     use cranelift_object::object::read::{Object, ObjectSymbol, RelocationTarget};
@@ -114,11 +115,15 @@ fn aot_libraries_bind_lazily_and_interpose() {
     aot("base", "base.so", &["--package", "tpkg", "Tpkg.B"]);
     let main_olean_s = main_olean.to_string_lossy().into_owned();
     aot("main", "main.so", &["--file", &main_olean_s]);
-    let own = relocations_against_own_symbols(&dir.join("base.so"));
-    assert!(
-        own.iter().all(|s| s == "slean_aot_charge_heartbeats"),
-        "{own:?}"
-    );
+    // ELF: the library binds its own symbols at load (Mach-O libraries bind them when linked).
+    #[cfg(target_os = "linux")]
+    {
+        let own = relocations_against_own_symbols(&dir.join("base.so"));
+        assert!(
+            own.iter().all(|s| s == "slean_aot_charge_heartbeats"),
+            "{own:?}"
+        );
+    }
     assert_eq!(exec(&["main.so", "base.so"]), "6 ababab\n");
     // `Tpkg.f` edited: only `Tpkg.A` goes to the overlay, loaded before the base.
     write("Tpkg/A.lean", &a("n * 100"));
