@@ -14,9 +14,11 @@ use lean_types::lean::expr::LiteralView;
 use lean_types::lean::meta::basic::{ExprConfigCacheKey, ProjReductionKind};
 use slean_core::m;
 use slean_core::rt::message::indent_expr;
-use slean_core::rt::trace::{
-    add_trace, default_trace_result, is_tracing_enabled_for, with_trace_node,
-};
+use slean_core::rt::trace::{add_trace, is_tracing_enabled_for};
+slean_version::if_lt_4_37! {
+    // `whnfImp`'s (held on v4.37).
+    use slean_core::rt::trace::{default_trace_result, with_trace_node};
+}
 use slean_core::rt::views::*;
 
 slean_core::static_name! {
@@ -47,7 +49,9 @@ slean_core::static_name! {
     C_REDUCE_BIN_OP = "Meta.isDefEq.whnf.reduceBinOp";
 }
 
+slean_version::if_lt_4_37! {
 const FLAG_REDUCIBLE_CLASS_FIELD: u16 = 0x010;
+}
 const FLAG_SMART_UNFOLDING: u16 = 0x080;
 
 fn trace(
@@ -78,8 +82,10 @@ fn with_transparency<R>(
     m.with_transparency(mode, k)
 }
 
-/// `Expr` constructor tags.
+// `Expr` constructor tags.
+slean_version::if_lt_4_37! {
 const T_APP: u8 = 5;
+}
 const T_LAM: u8 = 6;
 
 fn tag(e: &Expr) -> u8 {
@@ -215,8 +221,25 @@ fn instantiate_value_level_params(
 // ---------------------------------------------------------------------------------------------
 // Literals and smart unfolding names.
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Lean.Expr.toCtorIfLit e`: v4.37's compiled original (its port is held there, as are the
+        /// four below).
+        fn to_ctor_if_lit_v437(m: &mut lean_types::monad::MetaM<'_>, e0: Expr) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l_Lean_Expr_toCtorIfLit"(e0, m..4);
+        /// `toCtorWhenK recVal major` (private).
+        fn to_ctor_when_k_v437(m: &mut lean_types::monad::MetaM<'_>, rec_val0: RecursorVal, major1: Expr) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_WHNF_0__Lean_Meta_toCtorWhenK"(rec_val0, major1, m..4);
+        /// `unfoldDefault fInfo us e` (private).
+        fn unfold_default_v437(m: &mut lean_types::monad::MetaM<'_>, f_info0: &ConstantInfo, us1: List<Level>, e2: Expr) -> core::result::Result<lean_types::Option<Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_WHNF_0__Lean_Meta_unfoldDefault"(f_info0, us1, e2, m..4);
+        /// `Lean.Meta.reduceNat? e`.
+        fn reduce_nat_q_v437(m: &mut lean_types::monad::MetaM<'_>, e0: Expr) -> core::result::Result<lean_types::Option<Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_reduceNat_x3f"(e0, m..4);
+    }
+}
+
 /// `e.toCtorIfLit`.
 pub fn to_ctor_if_lit(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    slean_version::if_else_ge_4_37!({
+        to_ctor_if_lit_v437(m, e)
+    } else {{
     if let ExprView::Lit { a0 } = e.view() {
         match a0.view() {
             LiteralView::NatVal { val } => {
@@ -283,6 +306,7 @@ pub fn to_ctor_if_lit(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         }
     }
     Ok(e)
+    }})
 }
 
 /// `mkSmartUnfoldingNameFor declName`.
@@ -370,6 +394,7 @@ fn get_major_idx(rec_val: &RecursorVal) -> usize {
         + nat_usize(rec_val.num_indices())
 }
 
+slean_version::if_lt_4_37! {
 /// `recVal.getMajorInduct`.
 fn get_major_induct(rec_val: &RecursorVal) -> Name {
     let mut t = rec_val.to_constant_val().r#type().clone();
@@ -387,9 +412,13 @@ fn get_major_induct(rec_val: &RecursorVal) -> Name {
         _ => panic!("getMajorInduct: binding expected"),
     }
 }
+}
 
 /// `toCtorWhenK recVal major`.
 fn to_ctor_when_k(m: &mut MetaM<'_>, rec_val: &RecursorVal, major: Expr) -> MetaResult<Expr> {
+    slean_version::if_else_ge_4_37!({
+        to_ctor_when_k_v437(m, rec_val.clone(), major)
+    } else {{
     let major_type = m.infer_type(major.clone())?;
     let major_type = m.whnf(major_type)?;
     let major_type = m.instantiate_mvars(major_type);
@@ -412,6 +441,7 @@ fn to_ctor_when_k(m: &mut MetaM<'_>, rec_val: &RecursorVal, major: Expr) -> Meta
         m.with_new_mctx_depth(false, |m| m.is_def_eq(major_type.clone(), new_type.clone()))
     })?;
     Ok(if ok { new_ctor_app } else { major })
+    }})
 }
 
 /// `mkProjFn ctorVal us params i major`.
@@ -436,6 +466,7 @@ pub fn mk_proj_fn(
     }
 }
 
+slean_version::if_lt_4_37! {
 /// `toCtorWhenStructure inductName major`.
 fn to_ctor_when_structure(m: &mut MetaM<'_>, induct_name: &Name, major: Expr) -> MetaResult<Expr> {
     if !lc::meta::basic::use_eta_struct(m, induct_name)? {
@@ -484,6 +515,7 @@ fn to_ctor_when_structure(m: &mut MetaM<'_>, induct_name: &Name, major: Expr) ->
     }
     Ok(result)
 }
+}
 
 /// `isWFRec declName`.
 fn is_wf_rec(n: &Name) -> bool {
@@ -514,7 +546,12 @@ fn reduce_rec(
     }
     major = to_ctor_if_lit(m, major)?;
     major = lc::meta::whnf::cleanup_nat_offset_major(m, major)?;
-    major = to_ctor_when_structure(m, &get_major_induct(rec_val), major)?;
+    // v4.37's `toCtorWhenStructure` takes the recursor (held there).
+    major = slean_version::if_else_ge_4_37!({
+        lc::meta::whnf::to_ctor_when_structure(m, rec_val.clone(), major)?
+    } else {
+        to_ctor_when_structure(m, &get_major_induct(rec_val), major)?
+    });
     let Some(rule) = get_rec_rule_for(rec_val, &major) else {
         return Ok(None);
     };
@@ -1335,6 +1372,9 @@ fn unfold_default(
     us: &List<Level>,
     e: &Expr,
 ) -> MetaResult<Option<Expr>> {
+    slean_version::if_else_ge_4_37!({
+        unfold_default_v437(m, f_info, us.clone(), e.clone()).map(|r| r.get().cloned())
+    } else {{
     if has_value(f_info) {
         let name = const_info_name(f_info);
         record_unfold(m, &name)?;
@@ -1364,6 +1404,7 @@ fn unfold_default(
         }
         Ok(None)
     }
+    }})
 }
 
 /// `unfoldDefinition? e ignoreTransparency`.
@@ -1648,6 +1689,7 @@ fn reduce_bin_nat_pred(
     Ok(Some(Expr::r#const(n.clone(), List::nil())))
 }
 
+slean_version::if_lt_4_37! {
 /// The hashes of the names `reduceNat?` reduces, to reject other heads without comparing names.
 fn nat_op_hashes() -> &'static [u64] {
     static H: std::sync::OnceLock<Vec<u64>> = std::sync::OnceLock::new();
@@ -1674,9 +1716,13 @@ fn nat_op_hashes() -> &'static [u64] {
         .collect()
     })
 }
+}
 
 /// `reduceNat? e`.
 pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+    slean_version::if_else_ge_4_37!({
+        reduce_nat_q_v437(m, e.clone()).map(|r| r.get().cloned())
+    } else {{
     if tag(e) != T_APP {
         return Ok(None);
     }
@@ -1749,6 +1795,7 @@ pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
         }
         _ => Ok(None),
     }
+    }})
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1784,6 +1831,9 @@ fn cache(m: &mut MetaM<'_>, use_cache: bool, e: &Expr, r: Expr) -> MetaResult<Ex
 
 /// `whnfImp e` (`@[export lean_whnf]`).
 pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    slean_version::if_else_ge_4_37!({
+        lc::meta::basic::whnf(m, e)
+    } else {{
     m.with_inc_rec_depth(|m| {
         whnf_easy_cases(m, e, &mut |m, e| {
             let use_cache = use_whnf_cache(m, &e);
@@ -1818,6 +1868,7 @@ pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
             )
         })
     })
+    }})
 }
 
 /// `reduceProjOf? e p`.
@@ -1892,11 +1943,8 @@ pub mod exports {
             match sub.view() {
                 ExprView::Const { decl_name, us } if decl_name == N_DITE.get() => {
                     let info = lean_types::lean::declaration::ConstantInfo::cast_ref(&caps[0]);
-                    let v = lean_calls::lean::environment::instantiate_value_level_params_bang(
-                        info,
-                        us.clone(),
-                        true,
-                    );
+                    let v =
+                        slean_env::environment::instantiate_value_level_params_bang(info, us, true);
                     lean_types::Option::some(v).into_obj()
                 }
                 _ => lean_types::Option::<Expr>::none().into_obj(),
@@ -2001,12 +2049,14 @@ pub mod exports {
     ) -> MetaResult<Expr> {
         super::to_ctor_when_k(m, &rec_val, major)
     }
+    slean_version::if_lt_4_37! {
     pub fn to_ctor_when_structure_e(
         m: &mut MetaM<'_>,
         induct_name: Name,
         major: Expr,
     ) -> MetaResult<Expr> {
         super::to_ctor_when_structure(m, &induct_name, major)
+    }
     }
     pub fn is_wf_rec_e(n: &Name) -> bool {
         super::is_wf_rec(n)
@@ -2316,13 +2366,16 @@ pub mod exports {
     }
 }
 
+slean_version::if_lt_4_37! {
 fn limbs_of(a: &Nat) -> Vec<u64> {
     match a.limbs() {
         Some(l) => l.to_vec(),
         None => vec![a.to_u64().expect("a small number")],
     }
 }
+}
 
+slean_version::if_lt_4_37! {
 fn nat_bitwise(a: &Nat, b: &Nat, op: fn(u64, u64) -> u64) -> Nat {
     if let (Some(x), Some(y)) = (a.to_u64(), b.to_u64()) {
         return Nat::from_u64(op(x, y));
@@ -2338,22 +2391,30 @@ fn nat_bitwise(a: &Nat, b: &Nat, op: fn(u64, u64) -> u64) -> Nat {
         .collect();
     Nat::from_limbs(&v)
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `Nat.land`.
 fn nat_land(a: &Nat, b: &Nat) -> Nat {
     nat_bitwise(a, b, |x, y| x & y)
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `Nat.lor`.
 fn nat_lor(a: &Nat, b: &Nat) -> Nat {
     nat_bitwise(a, b, |x, y| x | y)
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `Nat.xor`.
 fn nat_xor(a: &Nat, b: &Nat) -> Nat {
     nat_bitwise(a, b, |x, y| x ^ y)
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `Nat.shiftRight`.
 fn nat_shift_right(a: &Nat, b: &Nat) -> Nat {
     let Some(s) = b.to_u64() else {
@@ -2379,4 +2440,5 @@ fn nat_shift_right(a: &Nat, b: &Nat) -> Nat {
         })
         .collect();
     Nat::from_limbs(&v)
+}
 }

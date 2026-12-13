@@ -94,11 +94,11 @@ pub fn match_eq_heq_lhs_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<(Expr, Expr)>
 
 /// `matchFalse e` (`testHelper e fun e => return e.isFalse`).
 pub fn match_false(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-    if lc::expr::is_false(e.clone()) {
+    if crate::imports::expr_is_false(e) {
         return Ok(true);
     }
     let e = m.whnf(e.clone())?;
-    Ok(lc::expr::is_false(e))
+    Ok(crate::imports::expr_is_false(&e))
 }
 
 /// `matchNot? e`.
