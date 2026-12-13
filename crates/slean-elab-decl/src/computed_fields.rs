@@ -194,14 +194,14 @@ pub fn mk_impl_type(m: &mut ComputedFieldsM<'_>) -> R<Name> {
                 xs.extend(cfv.iter().cloned());
             }
             xs.extend(fields.iter().cloned());
-            lean_calls::lean::meta::basic::mk_forall_f_vars(
+            slean_meta::binding::exports::mk_forall_fvars(
                 mm,
                 &LArray::from_vec(xs),
                 ret_ty,
                 false,
                 true,
                 true,
-                lean_types::lean::expr::BinderInfo::Implicit as u8,
+                lean_types::lean::expr::BinderInfo::Implicit,
             )
         })?;
         ctors.push(Constructor::mk(suffix(ctor, IMPL.get()), ty));
@@ -340,7 +340,7 @@ pub fn override_constructors(m: &mut ComputedFieldsM<'_>) -> R<()> {
                 &LArray::from_vec(impl_args),
             );
             let cast = mk_unsafe_cast_to(mm, ret_ty, impl_app)?;
-            let value = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+            let value = slean_meta::binding::exports::mk_lambda_fvars(
                 mm,
                 &LArray::from_vec(all_args),
                 cast,
@@ -348,7 +348,7 @@ pub fn override_constructors(m: &mut ComputedFieldsM<'_>) -> R<()> {
                 true,
                 false,
                 true,
-                lean_types::lean::expr::BinderInfo::Implicit as u8,
+                lean_types::lean::expr::BinderInfo::Implicit,
             )?;
             let all = lean_types::ListApi::from_vec(vec![name.clone()]);
             let dval = DefinitionVal::mk(
@@ -361,7 +361,11 @@ pub fn override_constructors(m: &mut ComputedFieldsM<'_>) -> R<()> {
             slean_env::add_decl::add_decl(mm.inner_mut(), Declaration::defn_decl(dval), false)?;
             set_implemented_by(mm, ctor2.clone(), name.clone())?;
             if is_scalar_field(mm.inner_mut(), ctor2.clone())? {
-                lean_calls::lean::meta::basic::set_inline_attribute(mm, name, 0)?;
+                slean_meta::basic_misc::exports::set_inline_attribute(
+                    mm,
+                    name,
+                    lean_types::lean::compiler::inline_attrs::InlineAttributeKind::from_repr(0),
+                )?;
             }
             Ok(())
         })?;
@@ -375,7 +379,7 @@ static_names! {
 }
 
 fn lambda_f_vars(m: &mut MetaM<'_>, xs: Vec<Expr>, e: Expr) -> R<Expr> {
-    lean_calls::lean::meta::basic::mk_lambda_f_vars(
+    slean_meta::binding::exports::mk_lambda_fvars(
         m,
         &LArray::from_vec(xs),
         e,
@@ -383,7 +387,7 @@ fn lambda_f_vars(m: &mut MetaM<'_>, xs: Vec<Expr>, e: Expr) -> R<Expr> {
         true,
         false,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )
 }
 
@@ -520,7 +524,11 @@ pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
         Declaration::defn_decl(dval),
         false,
     )?;
-    lean_calls::lean::meta::basic::set_inline_attribute(m.inner_mut(), name_override.clone(), 0)?;
+    slean_meta::basic_misc::exports::set_inline_attribute(
+        m.inner_mut(),
+        name_override.clone(),
+        lean_types::lean::compiler::inline_attrs::InlineAttributeKind::from_repr(0),
+    )?;
     set_implemented_by(m.inner_mut(), cases_on_name, name_override)?;
     Ok(())
 }
@@ -634,14 +642,14 @@ pub fn override_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
                 .chain(std::iter::once(val.clone()))
                 .collect();
             let cf_ty = lean_calls::lean::meta::basic::infer_type(mm, cf.clone())?;
-            let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+            let ty = slean_meta::binding::exports::mk_forall_fvars(
                 mm,
                 &LArray::from_vec(piv.clone()),
                 cf_ty,
                 false,
                 true,
                 true,
-                lean_types::lean::expr::BinderInfo::Implicit as u8,
+                lean_types::lean::expr::BinderInfo::Implicit,
             )?;
             let cf_ty = lean_calls::lean::meta::basic::infer_type(mm, cf.clone())?;
             let mut ix: Vec<Expr> = indices.iter().cloned().collect();
@@ -679,10 +687,12 @@ pub fn override_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
             .cloned()
             {
                 use lean_types::BoxedApi;
-                lean_calls::lean::meta::basic::set_inline_attribute(
+                slean_meta::basic_misc::exports::set_inline_attribute(
                     mm,
                     cfn_override.clone(),
-                    attr.get() as u8,
+                    lean_types::lean::compiler::inline_attrs::InlineAttributeKind::from_repr(
+                        attr.get() as u8,
+                    ),
                 )?;
             }
             set_implemented_by(mm, cfn.clone(), cfn_override)?;

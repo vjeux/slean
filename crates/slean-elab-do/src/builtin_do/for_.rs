@@ -1036,7 +1036,11 @@ pub fn assertion_language_q(m: &mut DoElabM<'_>) -> R<LOption<Expr>> {
     let wp_monad =
         slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(dm::meta(m), wp)?;
     let ty = infer_type(m, wp_monad.clone())?;
-    let r = lean_calls::lean::meta::basic::forall_meta_telescope(dm::meta(m), ty, 0)?;
+    let r = slean_meta::meta_telescope::exports::forall_meta_telescope(
+        dm::meta(m),
+        ty,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+    )?;
     let args: Vec<Expr> = r.view().0.iter().cloned().collect();
     let Some(mm) = args.first().cloned() else {
         return Ok(LOption::none());

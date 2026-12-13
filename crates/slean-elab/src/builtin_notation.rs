@@ -157,9 +157,9 @@ pub fn elab_sorry(
 ) -> TermResult<Expr> {
     let ty = match expected_type_q.get().cloned() {
         Some(t) => t,
-        None => lean_calls::lean::meta::basic::mk_fresh_type_m_var(
+        None => slean_meta::meta_basic::exports::mk_fresh_type_mvar(
             m.inner_mut(),
-            lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+            lean_types::lean::metavar_context::MetavarKind::Natural,
             Name::anonymous(),
         )?,
     };
@@ -238,10 +238,10 @@ pub fn elab_state_ref_t(
     let one = || mk_sort(lean_calls::lean::level::LEVEL_ONE.get().clone());
     let arrow = slean_env::core_m_ops::mk_arrow(m.inner_mut().inner_mut(), one(), one())?;
     let mon = elab_term(m, m_stx, LOption::some(arrow), true, true)?;
-    let omega = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let omega = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m.inner_mut(),
         LOption::some(one()),
-        lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+        lean_types::lean::metavar_context::MetavarKind::Natural,
         Name::anonymous(),
     )?;
     let st_world = slean_meta::app_builder::exports::mk_app_m(
@@ -603,9 +603,9 @@ pub fn elab_anonymous_ctor(
             return throw(m, err_msg);
         }
         while args.len() < num_explicit_fields {
-            let ty = lean_calls::lean::meta::basic::mk_fresh_type_m_var(
+            let ty = slean_meta::meta_basic::exports::mk_fresh_type_mvar(
                 m.inner_mut(),
-                0,
+                lean_types::lean::metavar_context::MetavarKind::from_repr(0),
                 <Name as lean_types::init::prelude::NameApi>::anonymous(),
             )?;
             let s = slean_meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), ty, true, false)?;
@@ -695,7 +695,7 @@ pub fn with_local_ident_for(
                 let r = lean_obj::closure::Closure::cast_ref(&k)
                     .call(m, vec![ident.into_obj()])
                     .map_err(Exception::from_obj)?;
-                lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                slean_meta::binding::exports::mk_lambda_fvars(
                     m.inner_mut(),
                     &LArray::from_vec(vec![x]),
                     Expr::from_obj(r),
@@ -703,7 +703,7 @@ pub fn with_local_ident_for(
                     true,
                     false,
                     true,
-                    1,
+                    lean_types::lean::expr::BinderInfo::from_repr(1),
                 )
             })()
             .map(Value::into_obj)
@@ -1026,7 +1026,11 @@ pub fn elab_unsafe(
         }
     }
     // `InlineAttributeKind.alwaysInline` is constructor 4.
-    lean_calls::lean::meta::basic::set_inline_attribute(m.inner_mut(), unsafe_fn.clone(), 4)?;
+    slean_meta::basic_misc::exports::set_inline_attribute(
+        m.inner_mut(),
+        unsafe_fn.clone(),
+        lean_types::lean::compiler::inline_attrs::InlineAttributeKind::from_repr(4),
+    )?;
     slean_env::core_m_ops::compile_decls(
         m.inner_mut().inner_mut(),
         LArray::from_vec(vec![unsafe_fn.clone()]),
@@ -1108,7 +1112,7 @@ fn elab_subst_mk_motive(
                 >(1, move |m, args| {
                     let h = Expr::from_obj(args[0].clone());
                     let body = lean_calls::lean::expr::instantiate1(&t2, &x2);
-                    lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                    slean_meta::binding::exports::mk_lambda_fvars(
                         m.inner_mut(),
                         &LArray::from_vec(vec![x2.clone(), h]),
                         body,
@@ -1116,7 +1120,7 @@ fn elab_subst_mk_motive(
                         true,
                         false,
                         true,
-                        1,
+                        lean_types::lean::expr::BinderInfo::from_repr(1),
                     )
                     .map(Value::into_obj)
                     .map_err(|e| e.into_obj())
@@ -2381,11 +2385,11 @@ pub fn elab_run_elab_unsafe_3(
     m: &mut TermM<'_>,
     e: lean_types::init::prelude::TSyntax,
 ) -> TermResult<lean_obj::Obj> {
-    lean_calls::lean::elab::eval::eval_term(
+    crate::eval::entry_eval_term(
         m,
         option_expr_to_term_elab_m_expr_type(),
         Syntax::from_obj(e.into_obj()),
-        lean_types::lean::declaration::DefinitionSafety::Safe as u8,
+        lean_types::lean::declaration::DefinitionSafety::Safe,
     )
 }
 
@@ -2394,11 +2398,11 @@ pub fn elab_run_elab_unsafe_6(
     m: &mut TermM<'_>,
     e: lean_types::init::prelude::TSyntax,
 ) -> TermResult<lean_obj::Obj> {
-    lean_calls::lean::elab::eval::eval_term(
+    crate::eval::entry_eval_term(
         m,
         term_elab_m_expr_type(),
         Syntax::from_obj(e.into_obj()),
-        lean_types::lean::declaration::DefinitionSafety::Safe as u8,
+        lean_types::lean::declaration::DefinitionSafety::Safe,
     )
 }
 

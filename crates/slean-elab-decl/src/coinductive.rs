@@ -173,7 +173,7 @@ fn app_n(f: Expr, xs: &[Expr]) -> Expr {
 /// `mkLambdaFVars xs e` (defaults: no `usedOnly`, `usedLetOnly`, no eta, generalized nondependent
 /// lets, implicit binders for metavariables).
 fn lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> R<Expr> {
-    lean_calls::lean::meta::basic::mk_lambda_f_vars(
+    slean_meta::binding::exports::mk_lambda_fvars(
         m,
         &LArray::from_vec(xs.to_vec()),
         e,
@@ -181,29 +181,29 @@ fn lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> R<Expr> {
         true,
         false,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )
 }
 
 /// `mkForallFVars xs e` (the same defaults).
 fn forall_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> R<Expr> {
-    lean_calls::lean::meta::basic::mk_forall_f_vars(
+    slean_meta::binding::exports::mk_forall_fvars(
         m,
         &LArray::from_vec(xs.to_vec()),
         e,
         false,
         true,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )
 }
 
 /// `mkFreshExprMVar type` (a natural, anonymous metavariable).
 fn fresh_mvar(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
-    lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m,
         LOption::some(ty),
-        lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+        lean_types::lean::metavar_context::MetavarKind::Natural,
         Name::anonymous(),
     )
 }

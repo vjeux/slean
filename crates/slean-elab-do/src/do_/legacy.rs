@@ -189,16 +189,16 @@ pub fn mk_unknown_monad_result(m: &mut MetaM<'_>) -> R<ExtractMonadResult> {
         mk_sort(mk_level_succ(u.clone())),
         mk_sort(mk_level_succ(v)),
     )?;
-    let mm = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let mm = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m,
         LOption::some(arrow),
-        0,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
         Name::anonymous(),
     )?;
-    let return_type = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let return_type = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m,
         LOption::some(mk_sort(mk_level_succ(u))),
-        0,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
         Name::anonymous(),
     )?;
     let expected_type = lean_calls::lean::expr::mk_app(mm.clone(), return_type.clone());

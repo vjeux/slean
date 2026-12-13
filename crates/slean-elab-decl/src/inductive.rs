@@ -122,14 +122,14 @@ pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
         let n_prefix = bs_prefix.len();
         let mut xs = bs_prefix;
         xs.extend(as_);
-        let r = lean_calls::lean::meta::basic::mk_forall_f_vars(
+        let r = slean_meta::binding::exports::mk_forall_fvars(
             m,
             &LArray::from_vec(xs),
             ty.clone(),
             false,
             true,
             true,
-            lean_types::lean::expr::BinderInfo::Implicit as u8,
+            lean_types::lean::expr::BinderInfo::Implicit,
         )?;
         let c = lean_calls::lean::expr::get_app_fn(&ty);
         let c_ty = lean_calls::lean::meta::basic::infer_type(m, c)?;
@@ -271,7 +271,11 @@ fn elab_ctor_body(
                 trace(m, ELAB_INDUCTIVE.get(), move || {
                     slean_core::m!("elabType ", dn, " : ", t2)
                 })?;
-                lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(m, 0, false)?;
+                slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
+                    m,
+                    lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(0),
+                    false,
+                )?;
                 let ty = term::instantiate_mvars(m.inner_mut(), ty);
                 let ty = check_param_occs(m.inner_mut(), ind_f_vars.clone(), params.clone(), ty)?;
                 let (dn, t2) = (decl_name.clone(), ty.clone());
@@ -347,24 +351,24 @@ fn elab_ctor_body(
             .chain(ctor_params.iter())
             .cloned()
             .collect();
-        let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+        let ty = slean_meta::binding::exports::mk_forall_fvars(
             m.inner_mut(),
             &LArray::from_vec(all),
             ty,
             false,
             true,
             true,
-            lean_types::lean::expr::BinderInfo::Implicit as u8,
+            lean_types::lean::expr::BinderInfo::Implicit,
         )?;
         let ty = reorder_ctor_args(m.inner_mut(), ty)?;
-        let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+        let ty = slean_meta::binding::exports::mk_forall_fvars(
             m.inner_mut(),
             params,
             ty,
             false,
             true,
             true,
-            lean_types::lean::expr::BinderInfo::Implicit as u8,
+            lean_types::lean::expr::BinderInfo::Implicit,
         )?;
         let map = lean_types::lean_std::data::hash_map::basic::HashMap::<
             Expr,

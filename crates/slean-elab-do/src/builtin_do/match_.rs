@@ -488,7 +488,7 @@ pub fn compile_match(
         false,
         |t, xs, body| {
             let xs = LArray::from_vec(xs.to_vec());
-            lean_calls::lean::meta::basic::mk_lambda_f_vars(
+            slean_meta::binding::exports::mk_lambda_fvars(
                 t.inner_mut(),
                 &xs,
                 body,
@@ -496,7 +496,7 @@ pub fn compile_match(
                 true,
                 false,
                 true,
-                1,
+                lean_types::lean::expr::BinderInfo::from_repr(1),
             )
         },
     )?;
@@ -570,9 +570,9 @@ pub fn elab_do_match_core(
                 let (match_type, rest) = r.view();
                 let (lhss, rhss) = rest.view();
                 // `Term.synthesizeSyntheticMVars` (postpone := .yes)
-                lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(
+                slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
                     dm::term(m),
-                    0,
+                    lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(0),
                     false,
                 )?;
                 let lhss = lean_calls::lean::elab::r#match::instantiate_alt_lh_ss(

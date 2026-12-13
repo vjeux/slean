@@ -116,11 +116,11 @@ pub fn extra_deps(m: &mut TermM<'_>, type_ref: &Syntax, ty: &Expr) -> R<Vec<Expr
                 m.inner_mut(),
                 Expr::r#const(ctor.clone(), lean_types::List::nil()),
             )?;
-            let r = lean_calls::lean::meta::basic::forall_meta_telescope_reducing(
+            let r = slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
                 m.inner_mut(),
                 ct,
                 lean_types::Option::none(),
-                0,
+                lean_types::lean::metavar_context::MetavarKind::from_repr(0),
             )?;
             let xs: Vec<Expr> = r.fst().iter().cloned().collect();
             let bis: Vec<BinderInfo> = r

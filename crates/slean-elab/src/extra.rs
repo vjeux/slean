@@ -827,7 +827,11 @@ fn macro_action(
 pub fn to_tree(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
     let result = to_tree_go(m, s)?;
     // `synthesizeSyntheticMVars (postpone := .yes)`
-    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(m, 0, false)?;
+    crate::synthetic_m_vars::synthesize_synthetic_mvars(
+        m,
+        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(0),
+        false,
+    )?;
     Ok(result)
 }
 
@@ -1176,10 +1180,10 @@ fn elab_for_in_core(
     let col_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), col_e.clone())?;
     let u = slean_meta::meta_basic::exports::mk_fresh_level_mvar(m.inner_mut())?;
     let sort = lean_calls::lean::expr::mk_sort(lean_calls::lean::level::mk_level_succ(u));
-    let elem_type = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let elem_type = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m.inner_mut(),
         LOption::some(sort),
-        0,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
         Name::anonymous(),
     )?;
     let attempt = (|| -> Result<Expr> {
@@ -1189,10 +1193,10 @@ fn elab_for_in_core(
                 name_of(&["Membership"]),
                 LArray::from_vec(vec![elem_type.clone(), col_type.clone()]),
             )?;
-            let mem_type = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+            let mem_type = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
                 m.inner_mut(),
                 LOption::some(mem_cls),
-                0,
+                lean_types::lean::metavar_context::MetavarKind::from_repr(0),
                 Name::anonymous(),
             )?;
             slean_meta::app_builder::exports::mk_app_m(

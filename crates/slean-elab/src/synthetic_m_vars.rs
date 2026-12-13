@@ -1621,11 +1621,11 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
         )?;
         let cty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), candidate.clone())?;
         // `MetavarKind.natural` = 0.
-        let tele = lean_calls::lean::meta::basic::forall_meta_telescope_reducing(
+        let tele = slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
             m.inner_mut(),
             cty,
             lean_types::Option::none(),
-            0,
+            lean_types::lean::metavar_context::MetavarKind::from_repr(0),
         )?;
         let mvars = tele.fst().clone();
         let bis = tele.snd().fst().clone();
@@ -1819,12 +1819,12 @@ fn run_tactic_core(
     // into the exporting context.
     let mvar_id2 = if is_no_longer_exporting {
         let decl = crate::term::term_elab_m::get_mvar_decl(m, mvar_id.clone())?;
-        let e = lean_calls::lean::meta::basic::mk_fresh_expr_m_var_at(
+        let e = slean_meta::meta_basic::exports::mk_fresh_expr_mvar_at(
             m.inner_mut(),
             decl.lctx().clone(),
             decl.local_instances().clone(),
             decl.r#type().clone(),
-            decl.kind() as u8,
+            lean_types::lean::metavar_context::MetavarKind::from_repr(decl.kind() as u8),
             <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(),
             lean_obj::Nat::small(0),
         )?;

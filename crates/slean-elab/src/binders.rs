@@ -189,14 +189,14 @@ fn forall_over(term: Syntax) -> Closure {
         let xs = LArray::<Expr>::cast_ref(&args[0]).clone();
         (|| -> TermResult<Obj> {
             let e = elab_type(m, term.clone())?;
-            let r = lean_calls::lean::meta::basic::mk_forall_f_vars(
+            let r = slean_meta::binding::exports::mk_forall_fvars(
                 m.inner_mut(),
                 &xs,
                 e,
                 false,
                 true,
                 true,
-                lean_types::lean::expr::BinderInfo::Implicit as u8,
+                lean_types::lean::expr::BinderInfo::Implicit,
             )?;
             Ok(r.into_obj())
         })()
@@ -844,19 +844,19 @@ pub fn elab_let_decl_aux(
                 ))),
             )?;
             let (r#type, val) = if postpone_value {
-                let t = lean_calls::lean::meta::basic::mk_forall_f_vars(
+                let t = slean_meta::binding::exports::mk_forall_fvars(
                     m.inner_mut(),
                     &fvars,
                     r#type,
                     false,
                     true,
                     true,
-                    1,
+                    lean_types::lean::expr::BinderInfo::from_repr(1),
                 )?;
-                let v = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+                let v = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
                     m.inner_mut(),
                     LOption::some(t.clone()),
-                    lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+                    lean_types::lean::metavar_context::MetavarKind::Natural,
                     Name::anonymous(),
                 )?;
                 (t, v)
@@ -887,7 +887,7 @@ pub fn elab_let_decl_aux(
                         true,
                         LOption::none(),
                     )?;
-                    lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                    slean_meta::binding::exports::mk_lambda_fvars(
                         m.inner_mut(),
                         &fv2,
                         val,
@@ -895,17 +895,17 @@ pub fn elab_let_decl_aux(
                         false,
                         false,
                         true,
-                        1,
+                        lean_types::lean::expr::BinderInfo::from_repr(1),
                     )
                 })?;
-                let t = lean_calls::lean::meta::basic::mk_forall_f_vars(
+                let t = slean_meta::binding::exports::mk_forall_fvars(
                     m.inner_mut(),
                     &fvars,
                     r#type,
                     false,
                     true,
                     true,
-                    1,
+                    lean_types::lean::expr::BinderInfo::from_repr(1),
                 )?;
                 (t, val)
             };
@@ -974,7 +974,7 @@ pub fn elab_let_decl_aux(
                     true,
                     LOption::none(),
                 )?;
-                let v = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                let v = slean_meta::binding::exports::mk_lambda_fvars(
                     m.inner_mut(),
                     &xs,
                     v,
@@ -982,7 +982,7 @@ pub fn elab_let_decl_aux(
                     false,
                     false,
                     true,
-                    1,
+                    lean_types::lean::expr::BinderInfo::from_repr(1),
                 )?;
                 if !slean_meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), val3.clone(), v)?
                 {
@@ -1086,13 +1086,13 @@ fn let_decl_body(
             )?;
             Ok(lean_calls::lean::expr::instantiate1(&a, val))
         } else {
-            lean_calls::lean::meta::basic::mk_let_f_vars(
+            slean_meta::binding::exports::mk_let_fvars(
                 m.inner_mut(),
                 &LArray::from_vec(vec![x]),
                 body,
                 config.used_only(),
                 false,
-                1,
+                lean_types::lean::expr::BinderInfo::from_repr(1),
             )
         };
     };
@@ -1120,7 +1120,7 @@ fn let_decl_body(
                     &LArray::from_vec(vec![val2.clone(), refl_val]),
                 )
             } else if config2.nondep() {
-                let f = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                let f = slean_meta::binding::exports::mk_lambda_fvars(
                     m.inner_mut(),
                     &xs,
                     body,
@@ -1128,19 +1128,19 @@ fn let_decl_body(
                     true,
                     false,
                     true,
-                    1,
+                    lean_types::lean::expr::BinderInfo::from_repr(1),
                 )?;
                 let refl_val =
                     slean_meta::app_builder::exports::mk_eq_refl(m.inner_mut(), val2.clone())?;
                 Expr::app(Expr::app(f, val2.clone()), refl_val)
             } else {
-                lean_calls::lean::meta::basic::mk_let_f_vars(
+                slean_meta::binding::exports::mk_let_fvars(
                     m.inner_mut(),
                     &xs,
                     body,
                     config2.used_only(),
                     false,
-                    1,
+                    lean_types::lean::expr::BinderInfo::from_repr(1),
                 )?
             };
             Ok(r.into_obj())
@@ -2335,7 +2335,7 @@ pub fn elab_fun(
                 LOption::none(),
             )?;
             // `BinderInfo.implicit` = 1 for metavariables.
-            lean_calls::lean::meta::basic::mk_lambda_f_vars(
+            slean_meta::binding::exports::mk_lambda_fvars(
                 m.inner_mut(),
                 &xs,
                 e,
@@ -2343,7 +2343,7 @@ pub fn elab_fun(
                 true,
                 false,
                 true,
-                1,
+                lean_types::lean::expr::BinderInfo::from_repr(1),
             )
         })()
         .map(Value::into_obj)

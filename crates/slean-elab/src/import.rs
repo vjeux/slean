@@ -98,14 +98,14 @@ fn import_modules_with_image(
     arts: Obj,
 ) -> Result<LeanEnvironment, IoError> {
     if !leak_env || !slean_data::util::importing_flag::is_initializer_execution_enabled() {
-        return lean_calls::lean::environment::import_modules(
+        return slean_env::module_data::import_modules(
             imports,
             opts,
             trust_level,
             plugins,
             leak_env,
             true,
-            level,
+            lean_types::lean::environment::OLeanLevel::from_repr(level),
             arts,
         );
     }
@@ -144,9 +144,9 @@ fn import_modules_with_image(
                     LArray::new(),
                 ),
             );
-            lean_calls::lean::environment::import_modules_core(
+            slean_env::module_data::import_modules_core(
                 &imports,
-                level,
+                lean_types::lean::environment::OLeanLevel::from_repr(level),
                 arts,
                 level < 2,
                 false,
@@ -175,14 +175,14 @@ fn import_modules_with_image(
                 )?;
                 return Ok(env);
             }
-            let env = lean_calls::lean::environment::finalize_import(
+            let env = slean_env::module_data::finalize_import(
                 &s,
                 imports.clone(),
                 opts.clone(),
                 trust_level,
                 true,
                 true,
-                level,
+                lean_types::lean::environment::OLeanLevel::from_repr(level),
                 level != 2,
                 false,
             )?;

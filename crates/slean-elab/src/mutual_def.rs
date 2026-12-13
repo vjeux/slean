@@ -613,7 +613,7 @@ pub fn push_main(
                 termination,
                 &main_val,
             );
-        let value = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+        let value = slean_meta::binding::exports::mk_lambda_fvars(
             m.inner_mut(),
             section_vars,
             main_val,
@@ -621,16 +621,16 @@ pub fn push_main(
             true,
             false,
             true,
-            1,
+            lean_types::lean::expr::BinderInfo::from_repr(1),
         )?;
-        let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+        let ty = slean_meta::binding::exports::mk_forall_fvars(
             m.inner_mut(),
             section_vars,
             data.r#type().clone(),
             false,
             true,
             true,
-            1,
+            lean_types::lean::expr::BinderInfo::from_repr(1),
         )?;
         if def_kind_is_theorem(view.kind())
             && !slean_meta::infer_type::exports::is_prop(m.inner_mut(), ty.clone())?
@@ -1459,7 +1459,7 @@ fn elab_fun_value_telescope(
             )
         })?
     };
-    let val = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+    let val = slean_meta::binding::exports::mk_lambda_fvars(
         m.inner_mut(),
         &xs,
         val,
@@ -1467,7 +1467,7 @@ fn elab_fun_value_telescope(
         true,
         false,
         true,
-        1,
+        lean_types::lean::expr::BinderInfo::from_repr(1),
     )?;
     let env = m.inner().inner().env();
     let decl_name = data.decl_name().clone();
@@ -1487,7 +1487,11 @@ fn elab_fun_value_telescope(
                             m.inner_mut(),
                             ty2.clone(),
                         )?;
-                        lean_calls::lean::meta::check::meta_check(m.inner_mut(), t, 0)?;
+                        slean_meta::check::exports::check(
+                            m.inner_mut(),
+                            t,
+                            lean_types::init::meta_types::TransparencyMode::from_repr(0),
+                        )?;
                         Ok(())
                     })()
                     .map(|_| lean_obj::Obj::boxed(0))
@@ -1993,11 +1997,11 @@ fn elab_header_act(
         let attrs2 = attrs.clone();
         crate::port_util::with_deprecation_context_from_attrs(m, &attrs2, move |m| {
             // `AttributeApplicationTime.beforeElaboration`
-            lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(
+            crate::term::term_elab_m::apply_attributes_at(
                 m,
                 decl_name.clone(),
                 attrs.clone(),
-                2,
+                lean_types::lean::attributes::AttributeApplicationTime::from_repr(2),
             )?;
             let dn = decl_name.clone();
             crate::port_util::with_decl_name(m, decl_name.clone(), move |m| {
@@ -3494,12 +3498,12 @@ pub fn fill_holes_from_where_finally(
         goals2 = Vec::with_capacity(goals.len());
         for g in goals.iter() {
             let decl = slean_meta::meta_basic::exports::mvar_id_get_decl(m.inner_mut(), g.clone())?;
-            let e = lean_calls::lean::meta::basic::mk_fresh_expr_m_var_at(
+            let e = slean_meta::meta_basic::exports::mk_fresh_expr_mvar_at(
                 m.inner_mut(),
                 decl.lctx().clone(),
                 decl.local_instances().clone(),
                 decl.r#type().clone(),
-                decl.kind() as u8,
+                lean_types::lean::metavar_context::MetavarKind::from_repr(decl.kind() as u8),
                 decl.user_name().clone(),
                 Nat::from_u64(0),
             )?;
@@ -3677,10 +3681,10 @@ pub fn elab_mutual_def_elab_async(
     let is_private = lean_calls::lean::private_name::is_private_name(&decl_name);
     let mut env = m.inner().inner().env();
     if lean_calls::lean::environment::header(&env).is_module() && !is_private {
-        env = lean_calls::lean::add_decl::record_original_const_kind(
+        env = slean_env::add_decl::record_original_const_kind(
             env,
             decl_name.clone(),
-            ConstantKind::Thm as u8,
+            ConstantKind::Thm,
         );
     }
     let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
@@ -3693,10 +3697,10 @@ pub fn elab_mutual_def_elab_async(
     } else {
         LOption::none()
     };
-    let async_res = lean_calls::lean::environment::add_const_async(
+    let async_res = slean_env::environment::add_const_async(
         env,
         decl_name.clone(),
-        ConstantKind::Thm as u8,
+        ConstantKind::Thm,
         exported_kind,
         true,
         true,
@@ -3843,13 +3847,18 @@ pub fn elab_mutual_def_elab_async(
     let at = attrs.clone();
     crate::port_util::with_deprecation_context_from_attrs(m, &attrs, move |m| {
         // `AttributeApplicationTime.afterTypeChecking`, then `.afterCompilation`
-        lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(
+        crate::term::term_elab_m::apply_attributes_at(
             m,
             dn.clone(),
             at.clone(),
-            0,
+            lean_types::lean::attributes::AttributeApplicationTime::from_repr(0),
         )?;
-        lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(m, dn.clone(), at.clone(), 1)
+        crate::term::term_elab_m::apply_attributes_at(
+            m,
+            dn.clone(),
+            at.clone(),
+            lean_types::lean::attributes::AttributeApplicationTime::from_repr(1),
+        )
     })?;
     Ok(())
 }
@@ -3864,14 +3873,14 @@ fn elab_async_commit_signature(
 ) -> Result<()> {
     use lean_types::lean::data::options::OptionApi;
     use lean_types::lean::elab::def_view::DefViewElabHeaderDataApi;
-    let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+    let ty = slean_meta::binding::exports::mk_forall_fvars(
         m.inner_mut(),
         vars,
         header_type(header),
         false,
         true,
         true,
-        1,
+        lean_types::lean::expr::BinderInfo::from_repr(1),
     )?;
     let headers = LArray::from_vec(vec![header.clone()]);
     let all_user_level_names = get_all_user_level_names(&headers);

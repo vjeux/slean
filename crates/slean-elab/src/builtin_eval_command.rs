@@ -463,11 +463,11 @@ pub fn mk_fresh_monad_app(
 ) -> R<lean_types::lean::expr::Expr> {
     let c = slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(m, n)?;
     let ty = lean_calls::lean::meta::basic::infer_type(m, c.clone())?;
-    let r = lean_calls::lean::meta::basic::forall_meta_bounded_telescope(
+    let r = slean_meta::meta_telescope::exports::forall_meta_bounded_telescope(
         m,
         ty,
         lean_obj::Nat::from_u64(1),
-        0,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
     )?;
     let args = r.fst().clone();
     Ok(slean_data::vocab::expr::mk_app_n(c, &args))
@@ -546,9 +546,11 @@ pub fn elab_term_for_eval(
     use lean_calls::lean::meta::infer_type as infer;
     let ty = match expected_type.get() {
         Some(t) => t.clone(),
-        None => {
-            lean_calls::lean::meta::basic::mk_fresh_type_m_var(m.inner_mut(), 0, Name::anonymous())?
-        }
+        None => slean_meta::meta_basic::exports::mk_fresh_type_mvar(
+            m.inner_mut(),
+            lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+            Name::anonymous(),
+        )?,
     };
     let e = crate::term::term_elab_m::elab_term_ensuring_type(
         m,
@@ -1090,7 +1092,7 @@ fn mk_m_act(
     }
     let rf = with_local_x(m.inner_mut(), e_type.clone(), |mm, x| {
         let r = repr.mk_t(mm, x.clone())?;
-        lean_calls::lean::meta::basic::mk_lambda_f_vars(
+        slean_meta::binding::exports::mk_lambda_fvars(
             mm,
             &lean_obj::LArray::from_vec(vec![x]),
             r,
@@ -1098,7 +1100,7 @@ fn mk_m_act(
             true,
             false,
             true,
-            1,
+            lean_types::lean::expr::BinderInfo::from_repr(1),
         )
     })?;
     let r = slean_meta::app_builder::exports::mk_app_m(

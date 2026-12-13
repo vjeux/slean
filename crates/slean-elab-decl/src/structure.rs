@@ -528,10 +528,10 @@ pub fn add_parent_instances(
             .iter()
             .any(|ro| ro.iter().skip(1).any(|n| name_eq(n, p.struct_name())))
     }) {
-        lean_calls::lean::meta::instances::register_instance(
+        slean_meta::instances::exports::register_instance(
             m,
             p.proj_fn().clone(),
-            0,
+            lean_types::lean::attributes::AttributeKind::from_repr(0),
             lean_obj::Nat::from_u64(1000),
         )?;
     }
@@ -740,7 +740,11 @@ pub fn solve_parent_m_vars(m: &mut TermM<'_>, e: Expr, s: StructState) -> Struct
     use lean_types::lean::metavar_context::{MetavarDeclApi, MetavarKind};
     let mvars = slean_meta::collect_mvars::exports::get_mvars_no_delayed(m.inner_mut(), e)?;
     if !mvars.is_empty() {
-        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(m, 0, false)?;
+        slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
+            m,
+            lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(0),
+            false,
+        )?;
         for mvar in mvars.iter() {
             if lean_calls::lean::elab::term::term_elab_m::term_mvar_id_is_assigned(m, mvar)? {
                 continue;
@@ -906,9 +910,9 @@ fn elab_field_type_body(
             ty
         }
         None => {
-            let ty = lean_calls::lean::meta::basic::mk_fresh_type_m_var(
+            let ty = slean_meta::meta_basic::exports::mk_fresh_type_mvar(
                 m.inner_mut(),
-                lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+                lean_types::lean::metavar_context::MetavarKind::Natural,
                 Name::anonymous(),
             )?;
             register_failed_to_infer_field_type(
@@ -923,14 +927,14 @@ fn elab_field_type_body(
     slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
     let pos = lean_calls::init::prelude::syntax_get_tail_pos_q(view.name_id(), true);
     let params = slean_elab::term::term_elab_m::add_auto_bound_implicits(m, &params, pos)?;
-    let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+    let ty = slean_meta::binding::exports::mk_forall_fvars(
         m.inner_mut(),
         &params,
         ty,
         false,
         true,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )?;
     Ok(Prod::new(ty, lean_obj::Nat::from_u64(params.len() as u64)))
 }
@@ -1143,14 +1147,14 @@ fn instantiate_lctx_mvars(
             } => {
                 let ty = term::instantiate_mvars(m, r#type.clone());
                 let v = term::instantiate_mvars(m, value.clone());
-                out = lean_calls::lean::local_context::mk_let_decl(
+                out = slean_data::vocab::local_context::mk_let_decl(
                     out,
                     fvar_id.clone(),
                     user_name.clone(),
                     ty,
                     v,
                     nondep,
-                    kind as u8,
+                    lean_types::lean::local_context::LocalDeclKind::from_repr(kind as u8),
                 );
             }
             _ => unreachable!(),
@@ -1403,14 +1407,14 @@ fn mk_ctor_core(
                     slean_data::vocab::message_format::indent_expr_port(t2),
                 )
             })?;
-            let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+            let ty = slean_meta::binding::exports::mk_forall_fvars(
                 m.inner_mut(),
                 &params,
                 ty,
                 false,
                 true,
                 true,
-                lean_types::lean::expr::BinderInfo::Implicit as u8,
+                lean_types::lean::expr::BinderInfo::Implicit,
             )?;
             let ty = term::instantiate_mvars(m.inner_mut(), ty);
             let ty = slean_data::vocab::expr2::infer_implicit(
@@ -1531,7 +1535,7 @@ pub fn mk_flat_ctor_expr(
             body,
         );
     }
-    val = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+    val = slean_meta::binding::exports::mk_lambda_fvars(
         m.inner_mut(),
         &params,
         val,
@@ -1539,7 +1543,7 @@ pub fn mk_flat_ctor_expr(
         true,
         false,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )?;
     let val = replace(m, val)?;
     field_normalize_expr(m, val, true, s)
@@ -1651,10 +1655,10 @@ pub fn add_defaults(
     let lctx0 = m.inner().ctx().lctx().clone();
     let mut lctx = instantiate_lctx_mvars(m.inner_mut(), &lctx0)?;
     for p in params.iter() {
-        lctx = lean_calls::lean::local_context::local_context_set_binder_info(
+        lctx = slean_data::vocab::local_context::lctx_set_binder_info(
             lctx,
             lean_calls::lean::expr::fvar_id_bang(p),
-            lean_types::lean::expr::BinderInfo::Implicit as u8,
+            lean_types::lean::expr::BinderInfo::Implicit,
         );
     }
     let parent_fvar_ids: LArray<lean_types::lean::expr::FVarId> = LArray::from_vec(
@@ -1782,7 +1786,7 @@ fn add_default(
             );
         }
     }
-    let value = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+    let value = slean_meta::binding::exports::mk_lambda_fvars(
         m.inner_mut(),
         params,
         value,
@@ -1790,7 +1794,7 @@ fn add_default(
         true,
         false,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )?;
     let r = field_normalize_expr(m, value, true, s.clone())?;
     let value = r.fst().clone();
@@ -1879,23 +1883,23 @@ pub fn mk_coercion_to_copied_parent(
     let is_prop = slean_meta::infer_type::exports::is_prop(m, parent_type.clone())?;
     let env = m.inner().env();
     let class_parent = iv.is_class() && slean_env::class::is_class(env, parent.struct_name());
-    let inner = lean_calls::lean::meta::basic::mk_forall_f_vars(
+    let inner = slean_meta::binding::exports::mk_forall_fvars(
         m,
         &LArray::from_vec(vec![source.clone()]),
         parent_type.clone(),
         false,
         true,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )?;
-    let outer = lean_calls::lean::meta::basic::mk_forall_f_vars(
+    let outer = slean_meta::binding::exports::mk_forall_fvars(
         m,
         &params,
         inner,
         false,
         true,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )?;
     let mut decl_type = term::instantiate_mvars(m, outer);
     if class_parent {
@@ -1906,7 +1910,7 @@ pub fn mk_coercion_to_copied_parent(
         &lean_obj::Nat::from_u64(params.len() as u64),
         true,
     );
-    let inner = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+    let inner = slean_meta::binding::exports::mk_lambda_fvars(
         m,
         &LArray::from_vec(vec![source]),
         parent_val,
@@ -1914,9 +1918,9 @@ pub fn mk_coercion_to_copied_parent(
         true,
         false,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )?;
-    let outer = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+    let outer = slean_meta::binding::exports::mk_lambda_fvars(
         m,
         &params,
         inner,
@@ -1924,7 +1928,7 @@ pub fn mk_coercion_to_copied_parent(
         true,
         false,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )?;
     let decl_val = term::instantiate_mvars(m, outer);
     let decl_name = parent.decl_name().clone();
@@ -3651,10 +3655,10 @@ fn with_struct_k(
             s,
         );
     }
-    let in_subobject = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let in_subobject = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m.inner_mut(),
         lean_types::Option::some(struct_type.clone()),
-        0,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
         Name::anonymous(),
     )?;
     let (sub, k2) = (in_subobject.clone(), k.clone());
@@ -3741,7 +3745,11 @@ fn with_struct_fields_k(
         &params,
     );
     let ctor_ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), ctor.clone())?;
-    let tele = lean_calls::lean::meta::basic::forall_meta_telescope(m.inner_mut(), ctor_ty, 0)?;
+    let tele = slean_meta::meta_telescope::exports::forall_meta_telescope(
+        m.inner_mut(),
+        ctor_ty,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+    )?;
     let field_mvars: LArray<Expr> = tele.fst().clone();
     if field_mvars.len() != fields.len() {
         let msg = lean_calls::init::util::mk_panic_message_with_decl(
@@ -3930,8 +3938,8 @@ fn with_parent_k(
             sfn,
             " is ",
             slean_data::vocab::message::message_of_format(
-                lean_calls::lean::expr::inst_repr_binder_info_repr(
-                    binfo as u8,
+                slean_data::derived::lean_inst_repr_binder_info_repr(
+                    lean_types::lean::expr::BinderInfo::from_repr(binfo as u8),
                     &lean_obj::Nat::from_u64(0),
                 )
             )
@@ -4620,7 +4628,7 @@ fn elab_struct_field_default(
                             true,
                             lean_types::Option::none(),
                         )?;
-                        lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                        slean_meta::binding::exports::mk_lambda_fvars(
                             m.inner_mut(),
                             &xs,
                             value,
@@ -4628,7 +4636,7 @@ fn elab_struct_field_default(
                             true,
                             false,
                             true,
-                            lean_types::lean::expr::BinderInfo::Implicit as u8,
+                            lean_types::lean::expr::BinderInfo::Implicit,
                         )
                     })
                 }

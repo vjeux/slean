@@ -461,34 +461,34 @@ fn elab_axiom_main(
     use slean_core::rt::core_m::CoreOps as _;
     let attrs = ax.modifiers.attrs().clone();
     // `AttributeApplicationTime`: afterTypeChecking = 0, afterCompilation = 1, beforeElaboration = 2.
-    lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(
+    crate::term::term_elab_m::apply_attributes_at(
         m,
         decl_name.clone(),
         attrs.clone(),
-        2,
+        lean_types::lean::attributes::AttributeApplicationTime::from_repr(2),
     )?;
     let ty = crate::term::term_elab_m::elab_type(m, ax.type_stx.clone())?;
     crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
     let tail = lean_calls::init::prelude::syntax_get_tail_pos_q(&ax.decl_id, true);
     let xs = crate::term::term_elab_m::add_auto_bound_implicits(m, &xs, tail)?;
     let ty = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, ty)?;
-    let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+    let ty = slean_meta::binding::exports::mk_forall_fvars(
         m.inner_mut(),
         &xs,
         ty,
         false,
         true,
         true,
-        1,
+        lean_types::lean::expr::BinderInfo::from_repr(1),
     )?;
-    let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+    let ty = slean_meta::binding::exports::mk_forall_fvars(
         m.inner_mut(),
         &ax.vars,
         ty,
         true,
         true,
         true,
-        1,
+        lean_types::lean::expr::BinderInfo::from_repr(1),
     )?;
     let never = crate::port_util::closure_fn(1, |_args| lean_obj::Obj::boxed(0));
     let ty = crate::term::term_elab_m::level_mvar_to_param(m, ty, never.into_obj())?;
@@ -537,11 +537,11 @@ fn elab_axiom_main(
     })?;
     crate::term::term_elab_m::ensure_no_unassigned_mvars(m, decl.clone())?;
     slean_env::add_decl::add_decl(m.inner_mut().inner_mut(), decl.clone(), false)?;
-    lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(
+    crate::term::term_elab_m::apply_attributes_at(
         m,
         decl_name.clone(),
         attrs.clone(),
-        0,
+        lean_types::lean::attributes::AttributeApplicationTime::from_repr(0),
     )?;
     let env = m.inner().inner().env();
     if lean_calls::lean::compiler::extern_attr::is_extern(env, decl_name.clone()) {
@@ -555,7 +555,12 @@ fn elab_axiom_main(
             doc,
         )?;
     }
-    lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(m, decl_name.clone(), attrs, 1)?;
+    crate::term::term_elab_m::apply_attributes_at(
+        m,
+        decl_name.clone(),
+        attrs,
+        lean_types::lean::attributes::AttributeApplicationTime::from_repr(1),
+    )?;
     let (decl_id, dn) = (
         lean_obj::Shared::new(ax.decl_id.clone()),
         lean_obj::Shared::new(decl_name.clone()),

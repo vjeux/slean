@@ -203,7 +203,7 @@ pub fn init_fn_elab_as_elim() -> Result<Obj, IoError> {
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
     // The compiled closure's capture (a closed term); the port reads none of it.
     let validate = elab_as_elim_validate_pap(Obj::boxed(0));
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_env::attributes::register_tag_attribute(
         lean_obj::Shared::new(name(&["elab_as_elim"])).into_inner(),
         lean_obj::Shared::new(LString::new(
             "instructs elaborator that the arguments of the function application should be elaborated as were an eliminator",
@@ -211,7 +211,7 @@ pub fn init_fn_elab_as_elim() -> Result<Obj, IoError> {
         .into_inner(),
         shared(validate.into_obj()),
         lean_obj::Shared::new(name(&["Lean", "Elab", "Term", "elabAsElim"])).into_inner(),
-        1,
+        lean_types::lean::attributes::AttributeApplicationTime::from_repr(1),
         AsyncMode::main_only(),
         false,
     )

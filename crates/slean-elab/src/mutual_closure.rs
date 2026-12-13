@@ -261,7 +261,11 @@ pub fn pick_max_fvar_q(
 /// variables).
 pub fn preprocess(m: &mut TermM<'_>, e: Expr) -> R<Expr> {
     let e = slean_meta::basic_misc::exports::instantiate_mvars_profiling(m.inner_mut(), e)?;
-    lean_calls::lean::meta::check::meta_check(m.inner_mut(), e.clone(), 0)?;
+    slean_meta::check::exports::check(
+        m.inner_mut(),
+        e.clone(),
+        lean_types::init::meta_types::TransparencyMode::from_repr(0),
+    )?;
     Ok(e)
 }
 
@@ -836,12 +840,16 @@ pub fn main(
                 m,
                 &ctx,
                 move |m| {
-                    lean_calls::lean::meta::check::meta_check(
+                    slean_meta::check::exports::check(
                         m.inner_mut(),
                         t.r#type().clone(),
-                        0,
+                        lean_types::init::meta_types::TransparencyMode::from_repr(0),
                     )?;
-                    lean_calls::lean::meta::check::meta_check(m.inner_mut(), t.val().clone(), 0)?;
+                    slean_meta::check::exports::check(
+                        m.inner_mut(),
+                        t.val().clone(),
+                        lean_types::init::meta_types::TransparencyMode::from_repr(0),
+                    )?;
                     let val = slean_meta::basic_misc::exports::instantiate_mvars_profiling(
                         m.inner_mut(),
                         t.val().clone(),

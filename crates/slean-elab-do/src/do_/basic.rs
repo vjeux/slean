@@ -101,7 +101,12 @@ pub(crate) fn mk_fresh_expr_mvar(
     kind: u8,
     user_name: Name,
 ) -> R<Expr> {
-    lean_calls::lean::meta::basic::mk_fresh_expr_m_var(dm::meta(m), ty, kind, user_name)
+    slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
+        dm::meta(m),
+        ty,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(kind),
+        user_name,
+    )
 }
 
 /// `Term.ensureHasType expectedType e` (no error header, no function).
@@ -118,7 +123,16 @@ pub(crate) fn ensure_has_type(m: &mut DoElabM<'_>, expected: Expr, e: Expr) -> R
 /// `mkLambdaFVars xs e` with its defaults (`usedOnly := false`, `usedLetOnly := true`,
 /// `etaReduce := false`, `generalizeNondepLet := true`, `binderInfoForMVars := .implicit`).
 pub(crate) fn mk_lambda_fvars(m: &mut DoElabM<'_>, xs: &LArray<Expr>, e: Expr) -> R<Expr> {
-    lean_calls::lean::meta::basic::mk_lambda_f_vars(dm::meta(m), xs, e, false, true, false, true, 1)
+    slean_meta::binding::exports::mk_lambda_fvars(
+        dm::meta(m),
+        xs,
+        e,
+        false,
+        true,
+        false,
+        true,
+        lean_types::lean::expr::BinderInfo::from_repr(1),
+    )
 }
 
 /// `mkLetFVars xs e (usedLetOnly) (generalizeNondepLet)` (`binderInfoForMVars := .implicit`).
@@ -129,13 +143,13 @@ pub(crate) fn mk_let_fvars(
     used_let_only: bool,
     generalize_nondep_let: bool,
 ) -> R<Expr> {
-    lean_calls::lean::meta::basic::mk_let_f_vars(
+    slean_meta::binding::exports::mk_let_fvars(
         dm::meta(m),
         xs,
         e,
         used_let_only,
         generalize_nondep_let,
-        1,
+        lean_types::lean::expr::BinderInfo::from_repr(1),
     )
 }
 
@@ -1641,16 +1655,16 @@ pub fn extract_monad_info_mk_unknown_monad_result(m: &mut TermM<'_>) -> R<Prod<M
         mk_sort(mk_level_succ(u.clone())),
         mk_sort(mk_level_succ(v.clone())),
     )?;
-    let mm = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let mm = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         meta,
         LOption::some(arrow),
-        0,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
         name_of(&["m"]),
     )?;
-    let result_type = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let result_type = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         meta,
         LOption::some(mk_sort(mk_level_succ(u.clone()))),
-        0,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
         name_of(&["α"]),
     )?;
     Ok(Prod::new(mk_monad_info(mm, u, v), result_type))

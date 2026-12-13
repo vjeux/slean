@@ -499,7 +499,7 @@ pub fn elab_do_let_or_reassign(
                 true,
                 LOption::none(),
             )?;
-            lean_calls::lean::meta::basic::mk_lambda_f_vars(
+            slean_meta::binding::exports::mk_lambda_fvars(
                 m.inner_mut(),
                 &fvars,
                 val,
@@ -507,17 +507,17 @@ pub fn elab_do_let_or_reassign(
                 false,
                 false,
                 true,
-                1,
+                lean_types::lean::expr::BinderInfo::from_repr(1),
             )
         })?;
-        let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+        let ty = slean_meta::binding::exports::mk_forall_fvars(
             m.inner_mut(),
             &fvars,
             ty,
             false,
             true,
             true,
-            1,
+            lean_types::lean::expr::BinderInfo::from_repr(1),
         )?;
         Ok(Prod::new(ty, val).into_obj())
     });

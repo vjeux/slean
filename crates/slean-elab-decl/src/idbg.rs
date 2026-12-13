@@ -646,7 +646,7 @@ pub fn elab_idbg_core(
         let ctx = m.inner().ctx().clone().with_lctx(lctx2);
         crate::term::with_meta_ctx(m, &ctx, |m| -> R<(Expr, Expr)> {
             let mm = m.inner_mut();
-            let v = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+            let v = slean_meta::binding::exports::mk_lambda_fvars(
                 mm,
                 &LArray::from_vec(local_fvars.clone()),
                 repr_str,
@@ -654,7 +654,7 @@ pub fn elab_idbg_core(
                 true,
                 false,
                 true,
-                BinderInfo::Implicit as u8,
+                BinderInfo::Implicit,
             )?;
             let t = lean_calls::lean::meta::basic::infer_type(mm, v.clone())?;
             Ok((
@@ -766,7 +766,7 @@ pub fn elab_idbg_core(
             let app_body = local_fvars
                 .iter()
                 .fold(f_var.clone(), |f, x| Expr::app(f, x.clone()));
-            lean_calls::lean::meta::basic::mk_lambda_f_vars(
+            slean_meta::binding::exports::mk_lambda_fvars(
                 m.inner_mut(),
                 &LArray::from_vec(vec![f_var]),
                 app_body,
@@ -774,7 +774,7 @@ pub fn elab_idbg_core(
                 true,
                 false,
                 true,
-                BinderInfo::Implicit as u8,
+                BinderInfo::Implicit,
             )
         },
     )?;
@@ -951,7 +951,7 @@ pub fn idbg_load_env(
 {
     use lean_containers::TreeMapExt as _;
     let load = |imports: LArray<lean_types::lean::setup::Import>| {
-        lean_calls::lean::environment::import_modules(
+        slean_env::module_data::import_modules(
             imports,
             lean_calls::lean::data::options::EMPTY.get().clone(),
             0,
@@ -959,7 +959,7 @@ pub fn idbg_load_env(
             false,
             false,
             // `OLeanLevel.private`
-            2,
+            lean_types::lean::environment::OLeanLevel::from_repr(2),
             lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty().into_obj(),
         )
     };

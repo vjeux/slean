@@ -242,10 +242,10 @@ pub fn elab_hole(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
     } else {
         MetavarKind::SyntheticOpaque
     };
-    let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let mvar = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m.inner_mut(),
         expected_type_q,
-        kind as u8,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
         Name::anonymous(),
     )?;
     tem::register_mvar_error_hole_info(m, mvar_id_of(&mvar), stx)?;
@@ -374,9 +374,9 @@ pub fn elab_str_lit(
 /// expected type when there is one.
 pub fn mk_fresh_type_mvar_for(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> Result<Expr> {
     use lean_types::lean::metavar_context::MetavarKind;
-    let type_mvar = lean_calls::lean::meta::basic::mk_fresh_type_m_var(
+    let type_mvar = slean_meta::meta_basic::exports::mk_fresh_type_mvar(
         m.inner_mut(),
-        MetavarKind::Synthetic as u8,
+        MetavarKind::Synthetic,
         Name::anonymous(),
     )?;
     if let Some(expected_type) = expected_type_q.get() {
@@ -752,10 +752,10 @@ pub fn elab_synthetic_hole(
         } else {
             MetavarKind::SyntheticOpaque
         };
-        let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+        let mvar = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
             m.inner_mut(),
             expected_type_q.clone(),
-            kind as u8,
+            lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
             user_name.clone(),
         )?;
         tem::register_mvar_error_hole_info(m, mvar_id_of(&mvar), stx.clone())?;
@@ -995,10 +995,10 @@ pub fn elab_let_mvar(
     }
     let e = tem::elab_term(m, e, LOption::none(), true, true)?;
     let t = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
-    let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let mvar = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m.inner_mut(),
         LOption::some(t),
-        MetavarKind::SyntheticOpaque as u8,
+        MetavarKind::SyntheticOpaque,
         id,
     )?;
     lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(m, mvar_id_of(&mvar), e)?;
@@ -1273,7 +1273,11 @@ pub fn resynth_inst_implicit_args(m: &mut TermM<'_>, ty: Expr) -> Result<Expr> {
         .cloned()
         .collect();
     let fty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), f.clone())?;
-    let r = lean_calls::lean::meta::basic::forall_meta_telescope(m.inner_mut(), fty, 0)?;
+    let r = slean_meta::meta_telescope::exports::forall_meta_telescope(
+        m.inner_mut(),
+        fty,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+    )?;
     let mvars = r.fst().clone();
     let bis = r.snd().fst().clone();
     for (i, mv) in mvars.iter().enumerate() {
@@ -1640,10 +1644,10 @@ pub fn elab_private_decl(
                     true,
                 )?;
                 // `InlineAttributeKind.inline` = 0.
-                lean_calls::lean::meta::basic::set_inline_attribute(
+                slean_meta::basic_misc::exports::set_inline_attribute(
                     m.inner_mut(),
                     name.clone(),
-                    0,
+                    lean_types::lean::compiler::inline_attrs::InlineAttributeKind::from_repr(0),
                 )?;
                 let decl_name_q = m.ctx().decl_name_q().clone();
                 let env = m.inner().inner().with_state(|s| s.env().clone());

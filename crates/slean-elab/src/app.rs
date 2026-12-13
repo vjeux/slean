@@ -889,10 +889,10 @@ pub fn add_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr
     use lean_types::lean::metavar_context::MetavarKind;
     let arg_type = get_arg_expected_type(m)?;
     let arg = if is_next_out_param_of_local_instance_and_result(m)? {
-        let arg = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+        let arg = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
             m.inner_mut().inner_mut(),
             LOption::some(arg_type),
-            MetavarKind::Natural as u8,
+            MetavarKind::Natural,
             Name::anonymous(),
         )?;
         let id = mvar_id_of(&arg);
@@ -905,10 +905,10 @@ pub fn add_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr
         })?;
         arg
     } else {
-        lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+        slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
             m.inner_mut().inner_mut(),
             LOption::some(arg_type),
-            MetavarKind::Natural as u8,
+            MetavarKind::Natural,
             Name::anonymous(),
         )?
     };
@@ -956,10 +956,10 @@ pub fn process_inst_implicit_arg_mk_inst_mvar(
     ty: Expr,
 ) -> Result<Expr> {
     use lean_types::lean::metavar_context::MetavarKind;
-    let arg = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let arg = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m.inner_mut().inner_mut(),
         LOption::some(ty),
-        MetavarKind::Synthetic as u8,
+        MetavarKind::Synthetic,
         Name::anonymous(),
     )?;
     add_inst_mvar(m, mvar_id_of(&arg))?;
@@ -1263,7 +1263,7 @@ fn elab_app_args_finalize_body(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
     if eta_args.len() != 0 {
         use lean_types::ProdApi;
         let xs: LArray<Expr> = LArray::from_vec(eta_args.iter().map(|p| p.snd().clone()).collect());
-        e = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+        e = slean_meta::binding::exports::mk_lambda_fvars(
             m.inner_mut().inner_mut(),
             &xs,
             e,
@@ -1271,7 +1271,7 @@ fn elab_app_args_finalize_body(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
             true,
             false,
             true,
-            1,
+            lean_types::lean::expr::BinderInfo::from_repr(1),
         )?;
         let names: Vec<LOption<Name>> = eta_args
             .iter()
@@ -1631,10 +1631,10 @@ pub fn elab_elim_mk_implicit_arg(
     } else {
         MetavarKind::Natural
     };
-    let arg = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let arg = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m.inner_mut().inner_mut(),
         LOption::some(arg_expected_type),
-        kind as u8,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
         Name::anonymous(),
     )?;
     if inst {
@@ -2422,10 +2422,10 @@ pub fn consume_implicits(
         };
         let (d, b) = (d.clone(), b.clone());
         if bi == BinderInfo::Implicit || (has_args && bi == BinderInfo::StrictImplicit) {
-            let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+            let mvar = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
                 m.inner_mut(),
                 LOption::some(d),
-                lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+                lean_types::lean::metavar_context::MetavarKind::Natural,
                 Name::anonymous(),
             )?;
             crate::term::term_elab_m::register_mvar_error_hole_info(
@@ -3186,8 +3186,8 @@ pub(crate) fn with_transparency_m<R>(
     if ctx.keyed_config().config().transparency() == mode {
         return f(m);
     }
-    let kc = lean_calls::lean::meta::basic::config_with_key_set_transparency(
-        mode as u8,
+    let kc = slean_meta::basic_state::exports::config_with_key_set_transparency(
+        lean_types::init::meta_types::TransparencyMode::from_repr(mode as u8),
         ctx.keyed_config().clone(),
     );
     let ctx = ctx.with_keyed_config(kc);
@@ -4488,7 +4488,11 @@ pub fn synthesize_pending_and_normalize_fun_type(m: &mut ElabAppArgsM<'_>) -> Re
     use lean_types::lean::elab::arg::ArgView;
     try_synthesize_app_inst_mvars(m)?;
     // `synthesizeSyntheticMVars` (`postpone := .yes`).
-    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(m.inner_mut(), 0, false)?;
+    crate::synthetic_m_vars::synthesize_synthetic_mvars(
+        m.inner_mut(),
+        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(0),
+        false,
+    )?;
     if f_type_is_forall(m)? {
         return Ok(());
     }
@@ -4825,7 +4829,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                 m.inner_mut().inner_mut(),
                 result,
             )?;
-            lean_calls::lean::meta::basic::mk_lambda_f_vars(
+            slean_meta::binding::exports::mk_lambda_fvars(
                 m.inner_mut().inner_mut(),
                 &xs,
                 result,
@@ -4833,7 +4837,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                 true,
                 false,
                 true,
-                1,
+                lean_types::lean::expr::BinderInfo::from_repr(1),
             )
         })()
     })

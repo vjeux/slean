@@ -167,7 +167,7 @@ pub fn elab_let_rec(
             )?;
             register_let_recs_to_lift(m, decls.clone(), &fvars, &values)?;
             let mvars: Vec<Expr> = decls.iter().map(|d| d.mvar().clone()).collect();
-            let lam = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+            let lam = slean_meta::binding::exports::mk_lambda_fvars(
                 m.inner_mut(),
                 &fvars,
                 body,
@@ -175,7 +175,7 @@ pub fn elab_let_rec(
                 true,
                 false,
                 true,
-                1,
+                lean_types::lean::expr::BinderInfo::from_repr(1),
             )?;
             Ok(slean_data::vocab::expr::mk_app_n(
                 lam,
@@ -259,11 +259,11 @@ pub fn mk_let_rec_decl_view(
         let binder_stx = arg(&decl, 1);
         crate::decl_checks::check_not_already_declared(m.inner_mut(), &decl_name)?;
         // `AttributeApplicationTime.beforeElaboration`
-        lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(
+        crate::term::term_elab_m::apply_attributes_at(
             m,
             decl_name.clone(),
             attrs.clone(),
-            2,
+            lean_types::lean::attributes::AttributeApplicationTime::from_repr(2),
         )?;
         slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
             m.inner_mut(),
@@ -288,14 +288,14 @@ pub fn mk_let_rec_decl_view(
                 )?;
                 let binder_ids: Vec<Syntax> = xs.iter().map(|p| p.fst().clone()).collect();
                 let fvars: Vec<Expr> = xs.iter().map(|p| p.snd().clone()).collect();
-                let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+                let ty = slean_meta::binding::exports::mk_forall_fvars(
                     m.inner_mut(),
                     &LArray::from_vec(fvars),
                     ty,
                     false,
                     true,
                     true,
-                    lean_types::lean::expr::BinderInfo::Implicit as u8,
+                    lean_types::lean::expr::BinderInfo::Implicit,
                 )?;
                 Ok(Prod::new(ty, LArray::from_vec(binder_ids)))
             })()
@@ -308,10 +308,10 @@ pub fn mk_let_rec_decl_view(
             k.into_obj(),
         )?;
         let (ty, binder_ids) = (r.fst().clone(), r.snd().clone());
-        let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+        let mvar = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
             m.inner_mut(),
             LOption::some(ty.clone()),
-            2,
+            lean_types::lean::metavar_context::MetavarKind::from_repr(2),
             Name::anonymous(),
         )?;
         let val_stx = if is_id_decl {
@@ -395,7 +395,7 @@ pub fn elab_let_rec_decl_values(
                                 true,
                                 LOption::none(),
                             )?;
-                            lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                            slean_meta::binding::exports::mk_lambda_fvars(
                                 m.inner_mut(),
                                 &xs4,
                                 value,
@@ -403,7 +403,7 @@ pub fn elab_let_rec_decl_values(
                                 true,
                                 false,
                                 true,
-                                lean_types::lean::expr::BinderInfo::Implicit as u8,
+                                lean_types::lean::expr::BinderInfo::Implicit,
                             )
                         })()
                         .map(Value::into_obj)

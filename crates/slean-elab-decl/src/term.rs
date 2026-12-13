@@ -203,14 +203,14 @@ pub(crate) fn with_let_decl<T>(
 ) -> R<T> {
     let fvar_id = lean_calls::lean::elab::binders::mk_fresh_fvar_id_at_elab_fun_binder_views(m)?;
     let ctx = m.inner().ctx().clone();
-    let lctx = lean_calls::lean::local_context::mk_let_decl(
+    let lctx = slean_data::vocab::local_context::mk_let_decl(
         ctx.lctx().clone(),
         fvar_id.clone(),
         n,
         ty.clone(),
         val,
         nondep,
-        kind,
+        lean_types::lean::local_context::LocalDeclKind::from_repr(kind),
     );
     let fvar = lean_calls::lean::expr::mk_f_var(fvar_id);
     let ctx = ctx.with_lctx(lctx);

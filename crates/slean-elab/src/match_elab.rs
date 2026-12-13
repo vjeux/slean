@@ -608,9 +608,9 @@ pub fn with_pattern_vars_loop(
             .call(m, vec![decls.into_obj()])
             .map_err(Exception::from_obj);
     };
-    let ty = lean_calls::lean::meta::basic::mk_fresh_type_m_var(
+    let ty = slean_meta::meta_basic::exports::mk_fresh_type_mvar(
         m.inner_mut(),
-        lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+        lean_types::lean::metavar_context::MetavarKind::Natural,
         Name::anonymous(),
     )?;
     let n = lean_calls::init::prelude::get_id(&p);
@@ -770,11 +770,11 @@ pub fn erase_indices(m: &mut MetaM<'_>, ty: Expr) -> Result<Expr> {
     let result = slean_data::vocab::expr::mk_app_n(f, &LArray::from_vec(params));
     let result_type = lean_calls::lean::meta::basic::infer_type(m, result.clone())?;
     let n_indices = args.len().saturating_sub(num_params);
-    let r = lean_calls::lean::meta::basic::forall_meta_telescope_reducing(
+    let r = slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
         m,
         result_type,
         LOption::some(Nat::from_u64(n_indices as u64)),
-        lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+        lean_types::lean::metavar_context::MetavarKind::Natural,
     )?;
     let new_indices = r.fst().clone();
     Ok(slean_data::vocab::expr::mk_app_n(result, &new_indices))
@@ -1402,10 +1402,10 @@ pub fn main(
     let packed2 = packed.clone();
     trace_match(m, move || slean_core::m!("packed: ", packed2))?;
     with_erased_fvars(m, explicit_pattern_vars, |m| {
-        lean_calls::lean::meta::check::meta_check(
+        slean_meta::check::exports::check(
             m.inner_mut(),
             packed.clone(),
-            lean_types::init::meta_types::TransparencyMode::All as u8,
+            lean_types::init::meta_types::TransparencyMode::All,
         )?;
         unpack_core(
             m,
@@ -1834,14 +1834,14 @@ pub fn generalize(
         )
     })?;
     let match_type2 = m.inner_mut().with_ctx(&ctx, |mm| -> Result<Expr> {
-        let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+        let ty = slean_meta::binding::exports::mk_forall_fvars(
             mm,
             &ys,
             ty,
             false,
             true,
             true,
-            lean_types::lean::expr::BinderInfo::Implicit as u8,
+            lean_types::lean::expr::BinderInfo::Implicit,
         )?;
         let (mut discrs2, mut ds2) = (Vec::new(), Vec::new());
         for (di, d) in discr_exprs.iter().zip(ds.iter()) {
@@ -1855,14 +1855,14 @@ pub fn generalize(
             &LArray::from_vec(discrs2),
             &LArray::from_vec(ds2),
         );
-        lean_calls::lean::meta::basic::mk_forall_f_vars(
+        slean_meta::binding::exports::mk_forall_fvars(
             mm,
             &ds,
             ty,
             false,
             true,
             true,
-            lean_types::lean::expr::BinderInfo::Implicit as u8,
+            lean_types::lean::expr::BinderInfo::Implicit,
         )
     })?;
     if !slean_meta::check::exports::is_type_correct(m.inner_mut(), match_type2.clone())? {
@@ -2057,10 +2057,10 @@ pub fn update_match_type(
             match_type_body,
         );
     }
-    lean_calls::lean::meta::check::meta_check(
+    slean_meta::check::exports::check(
         m.inner_mut(),
         match_type.clone(),
-        lean_types::init::meta_types::TransparencyMode::All as u8,
+        lean_types::init::meta_types::TransparencyMode::All,
     )?;
     Ok(match_type)
 }
@@ -2278,7 +2278,7 @@ pub fn elab_match_aux(
         )
     })?;
     let motive = m.inner_mut().with_ctx(&ctx, |mm| {
-        lean_calls::lean::meta::basic::mk_lambda_f_vars(
+        slean_meta::binding::exports::mk_lambda_fvars(
             mm,
             &xs,
             body,
@@ -2286,7 +2286,7 @@ pub fn elab_match_aux(
             true,
             false,
             true,
-            lean_types::lean::expr::BinderInfo::Implicit as u8,
+            lean_types::lean::expr::BinderInfo::Implicit,
         )
     })?;
     let r = lean_calls::lean::expr::mk_app(matcher_result.matcher().clone(), motive);
@@ -2365,9 +2365,9 @@ pub fn wait_expected_type(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> 
     tem::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
     match expected_type_q.get() {
         Some(e) => Ok(e.clone()),
-        None => lean_calls::lean::meta::basic::mk_fresh_type_m_var(
+        None => slean_meta::meta_basic::exports::mk_fresh_type_mvar(
             m.inner_mut(),
-            lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+            lean_types::lean::metavar_context::MetavarKind::Natural,
             Name::anonymous(),
         ),
     }
@@ -2407,9 +2407,9 @@ pub fn wait_expected_type_and_discrs(
     try_postpone_if_discr_type_is_mvar(m, match_stx)?;
     match expected_type_q.get() {
         Some(e) => Ok(e.clone()),
-        None => lean_calls::lean::meta::basic::mk_fresh_type_m_var(
+        None => slean_meta::meta_basic::exports::mk_fresh_type_mvar(
             m.inner_mut(),
-            lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+            lean_types::lean::metavar_context::MetavarKind::Natural,
             Name::anonymous(),
         ),
     }
@@ -3050,9 +3050,9 @@ fn elab_alt_rhs(
     }
     let match_type = instantiate_mvars_meta(m.inner_mut(), match_type);
     let match_type2 = if is_mvar(&lean_calls::lean::expr::get_app_fn(&match_type)) {
-        lean_calls::lean::meta::basic::mk_fresh_type_m_var(
+        slean_meta::meta_basic::exports::mk_fresh_type_mvar(
             m.inner_mut(),
-            lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+            lean_types::lean::metavar_context::MetavarKind::Natural,
             Name::anonymous(),
         )?
     } else {
@@ -3114,7 +3114,7 @@ fn elab_alt_rhs_body(
     let rhs = if xs.is_empty() {
         slean_data::vocab::expr::mk_simple_thunk(rhs)
     } else {
-        lean_calls::lean::meta::basic::mk_lambda_f_vars(
+        slean_meta::binding::exports::mk_lambda_fvars(
             m.inner_mut(),
             &LArray::from_vec(xs),
             rhs,
@@ -3122,7 +3122,7 @@ fn elab_alt_rhs_body(
             true,
             false,
             true,
-            lean_types::lean::expr::BinderInfo::Implicit as u8,
+            lean_types::lean::expr::BinderInfo::Implicit,
         )?
     };
     let r2 = rhs.clone();
@@ -3310,14 +3310,14 @@ fn with_let_decl_t<T>(
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
     let fvar_id = lean_calls::lean::elab::binders::mk_fresh_fvar_id_at_elab_fun_binder_views(m)?;
     let ctx = m.inner().ctx().clone();
-    let lctx = lean_calls::lean::local_context::mk_let_decl(
+    let lctx = slean_data::vocab::local_context::mk_let_decl(
         ctx.lctx().clone(),
         fvar_id.clone(),
         n,
         ty.clone(),
         val,
         nondep,
-        0,
+        lean_types::lean::local_context::LocalDeclKind::from_repr(0),
     );
     let fvar = lean_calls::lean::expr::mk_f_var(fvar_id);
     let ctx = MetaContextApi::with_lctx(ctx, lctx);
@@ -3348,14 +3348,14 @@ fn save_pattern_info_go(m: &mut TermM<'_>, p: Expr, inaccessible: bool) -> Resul
                     lean_calls::lean::expr::instantiate1(&b, &x),
                     inaccessible,
                 )?;
-                lean_calls::lean::meta::basic::mk_forall_f_vars(
+                slean_meta::binding::exports::mk_forall_fvars(
                     m.inner_mut(),
                     &LArray::from_vec(vec![x]),
                     body,
                     false,
                     true,
                     true,
-                    lean_types::lean::expr::BinderInfo::Implicit as u8,
+                    lean_types::lean::expr::BinderInfo::Implicit,
                 )
             })
         }
@@ -3373,7 +3373,7 @@ fn save_pattern_info_go(m: &mut TermM<'_>, p: Expr, inaccessible: bool) -> Resul
                     lean_calls::lean::expr::instantiate1(&b, &x),
                     inaccessible,
                 )?;
-                lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                slean_meta::binding::exports::mk_lambda_fvars(
                     m.inner_mut(),
                     &LArray::from_vec(vec![x]),
                     body,
@@ -3381,7 +3381,7 @@ fn save_pattern_info_go(m: &mut TermM<'_>, p: Expr, inaccessible: bool) -> Resul
                     true,
                     false,
                     true,
-                    lean_types::lean::expr::BinderInfo::Implicit as u8,
+                    lean_types::lean::expr::BinderInfo::Implicit,
                 )
             })
         }
@@ -3401,13 +3401,13 @@ fn save_pattern_info_go(m: &mut TermM<'_>, p: Expr, inaccessible: bool) -> Resul
                     lean_calls::lean::expr::instantiate1(&b, &x),
                     inaccessible,
                 )?;
-                lean_calls::lean::meta::basic::mk_let_f_vars(
+                slean_meta::binding::exports::mk_let_fvars(
                     m.inner_mut(),
                     &LArray::from_vec(vec![x]),
                     e,
                     true,
                     false,
-                    lean_types::lean::expr::BinderInfo::Implicit as u8,
+                    lean_types::lean::expr::BinderInfo::Implicit,
                 )
             })
         }
@@ -4171,7 +4171,7 @@ pub fn main_pack(
             mvar_ids.extend(ids.iter().cloned());
         }
         let body = pack_match_type_patterns(m, match_type, &ps)?;
-        lean_calls::lean::meta::basic::mk_lambda_f_vars(
+        slean_meta::binding::exports::mk_lambda_fvars(
             m,
             &pattern_vars,
             body,
@@ -4179,7 +4179,7 @@ pub fn main_pack(
             true,
             false,
             true,
-            lean_types::lean::expr::BinderInfo::Default as u8,
+            lean_types::lean::expr::BinderInfo::Default,
         )
     })();
     slean_meta::for_each_expr::exports::reset_mvar_user_names(m, &LArray::from_vec(mvar_ids))?;

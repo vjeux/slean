@@ -139,10 +139,10 @@ pub fn add_struct_field_mvar(
     kind: lean_types::lean::metavar_context::MetavarKind,
 ) -> Result<Expr> {
     let ty = normalize_expr(m, ty, true)?;
-    let e = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let e = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m.inner_mut().inner_mut(),
         LOption::some(ty),
-        kind as u8,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
         Name::anonymous(),
     )?;
     add_struct_field_aux(m, field_name, e.clone())?;
@@ -309,13 +309,13 @@ fn finalize_body(m: &mut StructInstM<'_>) -> Result<Expr> {
             lean_obj::LArray::from_vec(fvar_ids),
         )
     } else {
-        lean_calls::lean::meta::basic::mk_let_f_vars(
+        slean_meta::binding::exports::mk_let_fvars(
             m.inner_mut().inner_mut(),
             &lifted,
             val,
             true,
             true,
-            1,
+            lean_types::lean::expr::BinderInfo::from_repr(1),
         )
     }
 }
@@ -450,11 +450,11 @@ pub fn get_parent_struct_type(
     let c =
         slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(meta, parent_struct_name)?;
     let ty = lean_calls::lean::meta::basic::infer_type(meta, c.clone())?;
-    let r = lean_calls::lean::meta::basic::forall_meta_telescope_reducing(
+    let r = slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
         meta,
         ty,
         LOption::none(),
-        0,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
     )?;
     let args = r.fst().clone();
     Ok(lean_types::Prod::new(
@@ -770,10 +770,10 @@ pub fn mk_ctor_header(
             &ps,
         );
         let param = if bi == BinderInfo::InstImplicit {
-            let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+            let mvar = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
                 m.inner_mut(),
                 LOption::some(d),
-                MetavarKind::Synthetic as u8,
+                MetavarKind::Synthetic,
                 Name::anonymous(),
             )?;
             if let ExprView::Mvar { mvar_id } = mvar.view() {
@@ -781,10 +781,10 @@ pub fn mk_ctor_header(
             }
             mvar
         } else {
-            lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+            slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
                 m.inner_mut(),
                 LOption::some(d),
-                MetavarKind::Natural as u8,
+                MetavarKind::Natural,
                 Name::anonymous(),
             )?
         };

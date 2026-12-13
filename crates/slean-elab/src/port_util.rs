@@ -87,8 +87,8 @@ pub(crate) fn whnf_all(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
     {
         return lean_calls::lean::meta::basic::whnf(m, e);
     }
-    let keyed = lean_calls::lean::meta::basic::config_with_key_set_transparency(
-        TransparencyMode::All as u8,
+    let keyed = slean_meta::basic_state::exports::config_with_key_set_transparency(
+        TransparencyMode::All,
         ctx.keyed_config().clone(),
     );
     let ctx = MetaContextApi::with_keyed_config(ctx, keyed);

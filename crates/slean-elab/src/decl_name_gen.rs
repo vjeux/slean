@@ -475,14 +475,14 @@ pub fn mk_base_name_with_suffix_prime(
                     let (pre4, ty4) = (pre3.clone(), ty3.clone());
                     m.with_ctx(&ctx, move |m| {
                         let t = crate::term::term_elab_m::elab_type(m, ty4)?;
-                        let fty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+                        let fty = slean_meta::binding::exports::mk_forall_fvars(
                             m.inner_mut(),
                             &binds,
                             t,
                             false,
                             true,
                             true,
-                            lean_types::lean::expr::BinderInfo::Implicit as u8,
+                            lean_types::lean::expr::BinderInfo::Implicit,
                         )?;
                         mk_base_name_with_suffix(m.inner_mut(), pre4, fty)
                     })

@@ -194,10 +194,10 @@ pub(crate) fn with_explicit_to_implicit_core<T>(
     let ctx = m.inner().ctx().clone();
     let mut lctx = ctx.lctx().clone();
     for fvar_id in to_implicit {
-        lctx = lean_calls::lean::local_context::local_context_set_binder_info(
+        lctx = slean_data::vocab::local_context::lctx_set_binder_info(
             lctx,
             fvar_id,
-            lean_types::lean::expr::BinderInfo::Implicit as u8,
+            lean_types::lean::expr::BinderInfo::Implicit,
         );
     }
     let ctx = lean_types::lean::meta::basic::ContextApi::with_lctx(ctx, lctx);
@@ -1560,14 +1560,14 @@ pub fn update_params(
 
 /// `mkForallFVars xs e` with its defaults.
 fn mk_forall_fvars(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> R<Expr> {
-    lean_calls::lean::meta::basic::mk_forall_f_vars(
+    slean_meta::binding::exports::mk_forall_fvars(
         m,
         xs,
         e,
         false,
         true,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )
 }
 
@@ -2897,12 +2897,12 @@ pub fn elab_inductive_views_postprocessing(
                 for view in views.iter() {
                     let v = view.clone();
                     with_ref(m, view.decl_id(), move |m| {
-                        lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(
+                        slean_elab::term::term_elab_m::apply_attributes_at(
                             m,
                             v.decl_name().clone(),
                             v.modifiers().attrs().clone(),
-                            lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation
-                                as u8,
+                            lean_types::lean::attributes::AttributeApplicationTime::from_repr(lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation
+                                as u8),
                         )?;
                         Ok(())
                     })?;
@@ -2967,11 +2967,11 @@ pub fn elab_inductive_views_finalize(
                 for view in views.iter() {
                     let v = view.clone();
                     with_ref(m, view.decl_id(), move |m| {
-                        lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(
+                        slean_elab::term::term_elab_m::apply_attributes_at(
                             m,
                             v.decl_name().clone(),
                             v.modifiers().attrs().clone(),
-                            lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking as u8,
+                            lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
                         )?;
                         Ok(())
                     })?;
@@ -3101,14 +3101,14 @@ fn elab_header_params(
         )
     })?;
     let level_names = slean_elab::term::term_elab_m::get_level_names(m)?;
-    let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+    let ty = slean_meta::binding::exports::mk_forall_fvars(
         m.inner_mut(),
         &params,
         ty,
         false,
         true,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )?;
     let r = PreElabHeaderResult::mk(
         view.clone(),
@@ -3149,14 +3149,14 @@ fn elab_header_type(m: &mut TermM<'_>, view: &InductiveView) -> R<(Expr, usize)>
         None => lean_calls::init::prelude::syntax_get_tail_pos_q(view.decl_id(), true),
     };
     let indices = slean_elab::term::term_elab_m::add_auto_bound_implicits(m, &LArray::new(), pos)?;
-    let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+    let ty = slean_meta::binding::exports::mk_forall_fvars(
         m.inner_mut(),
         &indices,
         ty,
         false,
         true,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )?;
     let hint = || {
         slean_data::vocab::message::message_hint_prime(text(
@@ -3997,14 +3997,14 @@ pub fn mk_flat_inductive(
             let (ip, body) = (ind_type_params.clone(), ind_type_body.clone());
             with_local_decls_dnd(mm, &applied, Vec::new(), &mut |mm, new_params| {
                 let xs: Vec<Expr> = ip.iter().cloned().chain(new_params).collect();
-                lean_calls::lean::meta::basic::mk_forall_f_vars(
+                slean_meta::binding::exports::mk_forall_fvars(
                     mm,
                     &LArray::from_vec(xs),
                     body.clone(),
                     false,
                     true,
                     true,
-                    lean_types::lean::expr::BinderInfo::Implicit as u8,
+                    lean_types::lean::expr::BinderInfo::Implicit,
                 )
             })
         })?;
@@ -4118,14 +4118,14 @@ fn mk_flat_inductive_body(
                 let head = get_bang(&nifv, idx, default_expr);
                 let args: Vec<Expr> = nps.iter().cloned().chain(body_args).collect();
                 let body = slean_data::vocab::expr::mk_app_n(head, &LArray::from_vec(args));
-                lean_calls::lean::meta::basic::mk_forall_f_vars(
+                slean_meta::binding::exports::mk_forall_fvars(
                     m.inner_mut(),
                     &ctor_args,
                     body,
                     false,
                     true,
                     true,
-                    lean_types::lean::expr::BinderInfo::Implicit as u8,
+                    lean_types::lean::expr::BinderInfo::Implicit,
                 )
             })?;
             let updated = crate::mutual_inductive::replace_ind_f_vars(
@@ -4134,14 +4134,14 @@ fn mk_flat_inductive_body(
                 &calls,
                 &updated,
             );
-            let updated = lean_calls::lean::meta::basic::mk_forall_f_vars(
+            let updated = slean_meta::binding::exports::mk_forall_fvars(
                 m.inner_mut(),
                 &new_params,
                 updated,
                 false,
                 true,
                 true,
-                lean_types::lean::expr::BinderInfo::Implicit as u8,
+                lean_types::lean::expr::BinderInfo::Implicit,
             )?;
             ctors.push(Constructor::mk(ctor.name().clone(), updated));
         }
@@ -4345,11 +4345,11 @@ pub fn elab_inductives(
             let view = e.view_().clone();
             let rf = view.r#ref().clone();
             term::with_ref(m, &rf, move |m| {
-                lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(
+                slean_elab::term::term_elab_m::apply_attributes_at(
                     m,
                     view.decl_name().clone(),
                     view.modifiers().attrs().clone(),
-                    lean_types::lean::attributes::AttributeApplicationTime::BeforeElaboration as u8,
+                    lean_types::lean::attributes::AttributeApplicationTime::BeforeElaboration,
                 )?;
                 Ok(())
             })?;
@@ -4484,10 +4484,10 @@ pub fn add_aux_recs(m: &mut TermM<'_>, ind_types: &LList<InductiveType>) -> R<()
                 break;
             };
             let kind = lean_types::lean::environment::ConstantKind::Recursor;
-            let res = match lean_calls::lean::environment::add_const_async(
+            let res = match slean_env::environment::add_const_async(
                 env,
                 aux_rec_name,
-                kind as u8,
+                lean_types::lean::environment::ConstantKind::from_repr(kind as u8),
                 LOption::some(lean_types::Boxed::new(kind)),
                 true,
                 true,

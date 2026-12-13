@@ -980,7 +980,12 @@ pub fn elab_check_core(
                 let tk2 = tk.clone();
                 let e2 = e.clone();
                 crate::term::term_elab_m::with_ref(m, &tk2, move |m| {
-                    lean_calls::lean::meta::check::meta_check(m.inner_mut(), e2, 0).map(|_| ())
+                    slean_meta::check::exports::check(
+                        m.inner_mut(),
+                        e2,
+                        lean_types::init::meta_types::TransparencyMode::from_repr(0),
+                    )
+                    .map(|_| ())
                 })?;
                 let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, e)?;
                 let never = crate::port_util::closure_fn(1, |_args| Obj::boxed(0));
@@ -3439,7 +3444,12 @@ fn elab_reduce_go(
                             ctx.with_ref(r)
                         },
                         move |t| {
-                            lean_calls::lean::meta::check::meta_check(t.inner_mut(), e, 0).map(drop)
+                            slean_meta::check::exports::check(
+                                t.inner_mut(),
+                                e,
+                                lean_types::init::meta_types::TransparencyMode::from_repr(0),
+                            )
+                            .map(drop)
                         },
                     )?;
                 }

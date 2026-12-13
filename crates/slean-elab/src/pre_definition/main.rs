@@ -462,7 +462,7 @@ pub fn add_and_compile_partial(
                         true,
                     )
                 })?;
-                lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                slean_meta::binding::exports::mk_lambda_fvars(
                     m.inner_mut(),
                     &xs,
                     s,
@@ -470,7 +470,7 @@ pub fn add_and_compile_partial(
                     true,
                     false,
                     true,
-                    1,
+                    lean_types::lean::expr::BinderInfo::from_repr(1),
                 )?
             } else {
                 let msg = msg_cat(&[

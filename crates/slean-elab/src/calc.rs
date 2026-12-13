@@ -123,10 +123,10 @@ pub fn mk_calc_trans(
     let sort_w = lean_calls::lean::expr::mk_sort(w.clone());
     let arr = slean_env::core_m_ops::mk_arrow(m.inner_mut(), gamma.clone(), sort_w)?;
     let arr = slean_env::core_m_ops::mk_arrow(m.inner_mut(), alpha.clone(), arr)?;
-    let t = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let t = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m,
         LOption::some(arr),
-        0,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
         lean_types::init::prelude::Name::anonymous(),
     )?;
     let levels = List::from_vec(vec![u, v, w, u1, u2, u3]);

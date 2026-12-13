@@ -821,9 +821,9 @@ pub fn mk_synthetic_sorry_for(
 ) -> TermResult<Expr> {
     let expected_type = match expected_type_q.get().cloned() {
         Some(t) => t,
-        None => lean_calls::lean::meta::basic::mk_fresh_type_m_var(
+        None => slean_meta::meta_basic::exports::mk_fresh_type_mvar(
             m.inner_mut(),
-            lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+            lean_types::lean::metavar_context::MetavarKind::Natural,
             Name::anonymous(),
         )?,
     };
@@ -1042,10 +1042,10 @@ pub fn mk_tactic_mvar(
             slean_meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), r#type, false, true)
         });
     }
-    let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let mvar = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m.inner_mut(),
         LOption::some(r#type),
-        MetavarKind::SyntheticOpaque as u8,
+        MetavarKind::SyntheticOpaque,
         Name::anonymous(),
     )?;
     let ExprView::Mvar { mvar_id } = mvar.view() else {
@@ -1068,10 +1068,10 @@ pub fn mk_inst_mvar(
 ) -> TermResult<Expr> {
     use lean_types::lean::elab::term::term_elab_m::{SyntheticMVarKind, SyntheticMVarKindApi};
     use lean_types::lean::metavar_context::MetavarKind;
-    let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let mvar = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m.inner_mut(),
         LOption::some(r#type),
-        MetavarKind::Synthetic as u8,
+        MetavarKind::Synthetic,
         Name::anonymous(),
     )?;
     let ExprView::Mvar { mvar_id } = mvar.view() else {
@@ -2487,7 +2487,7 @@ pub fn elab_implicit_lambda_aux(
             LOption::none(),
             LOption::none(),
         )?;
-        let r = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+        let r = slean_meta::binding::exports::mk_lambda_fvars(
             m.inner_mut(),
             imp_fvars,
             body,
@@ -2495,7 +2495,7 @@ pub fn elab_implicit_lambda_aux(
             true,
             false,
             true,
-            1,
+            lean_types::lean::expr::BinderInfo::from_repr(1),
         )?;
         let r2 = r.clone();
         slean_core::rt::trace::trace(m, ELAB_IMPLICIT_FORALL.get(), move || {
@@ -3005,10 +3005,10 @@ pub fn postpone_elab_term_core(
             et,
         )
     })?;
-    let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let mvar = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m.inner_mut(),
         expected_type_q,
-        2,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(2),
         Name::anonymous(),
     )?;
     let ctx = save_context(m)?;
@@ -3407,9 +3407,9 @@ pub fn with_auto_bound_implicit_loop(
                     return Err(ex);
                 };
                 saved_state_restore(m, s.clone(), true)?;
-                let ty = lean_calls::lean::meta::basic::mk_fresh_type_m_var(
+                let ty = slean_meta::meta_basic::exports::mk_fresh_type_mvar(
                     m.inner_mut(),
-                    0,
+                    lean_types::lean::metavar_context::MetavarKind::from_repr(0),
                     Name::anonymous(),
                 )?;
                 let cont = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
@@ -3655,14 +3655,14 @@ pub fn add_auto_bound_implicits_prime(
             .map_err(Exception::from_obj);
     }
     let n = xs.len() as u64;
-    let e = lean_calls::lean::meta::basic::mk_forall_f_vars(
+    let e = slean_meta::binding::exports::mk_forall_fvars(
         m.inner_mut(),
         &xs,
         ty,
         false,
         true,
         true,
-        1,
+        lean_types::lean::expr::BinderInfo::from_repr(1),
     )?;
     forall_bounded_telescope(m, e, Some(n as usize), k, false, false)
 }
@@ -4123,11 +4123,13 @@ pub fn mk_coe(
                             use lean_types::lean::elab::term::term_elab_m::{
                                 SyntheticMVarKind, SyntheticMVarKindApi,
                             };
-                            let aux = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+                            let aux = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
                                 m.inner_mut(),
                                 LOption::some(et2.clone()),
-                                lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque
-                                    as u8,
+                                lean_types::lean::metavar_context::MetavarKind::from_repr(
+                                    lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque
+                                        as u8,
+                                ),
                                 <Name as lean_types::init::prelude::NameApi>::anonymous(),
                             )?;
                             let kind = SyntheticMVarKind::coe(

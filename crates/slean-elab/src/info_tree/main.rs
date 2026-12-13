@@ -1074,7 +1074,10 @@ pub fn doc_elab_info_format(
     info: lean_types::lean::elab::info_tree::types::DocElabInfo,
 ) -> Format {
     use lean_types::lean::elab::info_tree::types::DocElabInfoApi as _;
-    let kind = lean_calls::lean::elab::info_tree::types::repr(info.kind() as u8, &Nat::from_u64(0));
+    let kind = slean_data::derived::lean_elab_inst_repr_doc_elab_kind_repr(
+        lean_types::lean::elab::info_tree::types::DocElabKind::from_repr(info.kind() as u8),
+        &Nat::from_u64(0),
+    );
     let f = fapp(
         fapp(
             fapp(ftext("[DocElab] "), fname(info.name().clone())),

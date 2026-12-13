@@ -396,14 +396,14 @@ pub fn with_let_decl<T>(
     k: impl FnOnce(&mut DoElabM<'_>, Expr) -> R<T>,
 ) -> R<T> {
     let fvar_id = mk_fresh_fvar_id(m);
-    let lctx = lean_calls::lean::local_context::mk_let_decl(
+    let lctx = slean_data::vocab::local_context::mk_let_decl(
         lctx(m),
         fvar_id.clone(),
         n,
         ty.clone(),
         val,
         nondep,
-        kind,
+        lean_types::lean::local_context::LocalDeclKind::from_repr(kind),
     );
     let fvar = lean_calls::lean::expr::mk_f_var(fvar_id);
     with_lctx_prime(m, lctx, |m| with_new_fvar(m, fvar, ty, k))

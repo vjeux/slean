@@ -327,12 +327,12 @@ pub fn register_tag_attribute(
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let s = |v: &str| lean_obj::Shared::new(slean_data::data::options::name(v)).into_inner();
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_env::attributes::register_tag_attribute(
         s(name),
         lean_obj::Shared::new(lean_obj::LString::new(descr)).into_inner(),
         lean_obj::Shared::new(validate.into_obj()).into_inner(),
         s(r),
-        0,
+        lean_types::lean::attributes::AttributeApplicationTime::from_repr(0),
         AsyncMode::main_only(),
         false,
     )

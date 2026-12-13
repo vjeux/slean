@@ -54,9 +54,16 @@ pub fn mk_ind_pred_b_rec_on_motive(
                 rec_arg_info,
                 xs.clone(),
             );
-        let motive =
-            lean_calls::lean::meta::basic::mk_forall_f_vars(m, p.snd(), ty, false, true, true, 1)?;
-        lean_calls::lean::meta::basic::mk_lambda_f_vars(
+        let motive = slean_meta::binding::exports::mk_forall_fvars(
+            m,
+            p.snd(),
+            ty,
+            false,
+            true,
+            true,
+            lean_types::lean::expr::BinderInfo::from_repr(1),
+        )?;
+        slean_meta::binding::exports::mk_lambda_fvars(
             m,
             p.fst(),
             motive,
@@ -64,7 +71,7 @@ pub fn mk_ind_pred_b_rec_on_motive(
             true,
             false,
             true,
-            1,
+            lean_types::lean::expr::BinderInfo::from_repr(1),
         )
     })
 }
@@ -121,8 +128,15 @@ pub fn with_fun_types_go(
     m.with_ctx(&ctx, |m| {
         let ty = lean_calls::lean::meta::basic::infer_type(m, body)?;
         let ty = slean_data::vocab::expr2::head_beta(ty);
-        let fun_type = lean_calls::lean::meta::basic::mk_lambda_f_vars(
-            m, &xs, ty, false, true, false, true, 1,
+        let fun_type = slean_meta::binding::exports::mk_lambda_fvars(
+            m,
+            &xs,
+            ty,
+            false,
+            true,
+            false,
+            true,
+            lean_types::lean::expr::BinderInfo::from_repr(1),
         )?;
         let fun_type_ty = lean_calls::lean::meta::basic::infer_type(m, fun_type.clone())?;
         let next = i.add(&Nat::from_u64(1));
@@ -365,7 +379,7 @@ fn ind_pred_loop(
                     ctx,
                     lean_calls::lean::expr::instantiate1(&b, &x),
                 )?;
-                lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                slean_meta::binding::exports::mk_lambda_fvars(
                     m,
                     &LArray::from_vec(vec![x]),
                     body,
@@ -373,7 +387,7 @@ fn ind_pred_loop(
                     true,
                     false,
                     true,
-                    lean_types::lean::expr::BinderInfo::Implicit as u8,
+                    lean_types::lean::expr::BinderInfo::Implicit,
                 )
             })
         }
@@ -393,14 +407,14 @@ fn ind_pred_loop(
                     ctx,
                     lean_calls::lean::expr::instantiate1(&b, &x),
                 )?;
-                lean_calls::lean::meta::basic::mk_forall_f_vars(
+                slean_meta::binding::exports::mk_forall_fvars(
                     m,
                     &LArray::from_vec(vec![x]),
                     body,
                     false,
                     true,
                     true,
-                    lean_types::lean::expr::BinderInfo::Implicit as u8,
+                    lean_types::lean::expr::BinderInfo::Implicit,
                 )
             })
         }
@@ -423,13 +437,13 @@ fn ind_pred_loop(
                     ctx,
                     lean_calls::lean::expr::instantiate1(&b, &x),
                 )?;
-                lean_calls::lean::meta::basic::mk_let_f_vars(
+                slean_meta::binding::exports::mk_let_fvars(
                     m,
                     &LArray::from_vec(vec![x]),
                     body,
                     true,
                     false,
-                    lean_types::lean::expr::BinderInfo::Implicit as u8,
+                    lean_types::lean::expr::BinderInfo::Implicit,
                 )
             })
         }
@@ -676,7 +690,7 @@ pub fn mk_ind_pred_b_rec_on_f(
                 let mut lam_xs: Vec<Expr> = indices_major_args.iter().cloned().collect();
                 lam_xs.push(below);
                 lam_xs.extend(other_args.iter().cloned());
-                let expr = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                let expr = slean_meta::binding::exports::mk_lambda_fvars(
                     m,
                     &LArray::from_vec(lam_xs),
                     value_new,
@@ -684,7 +698,7 @@ pub fn mk_ind_pred_b_rec_on_f(
                     true,
                     false,
                     true,
-                    lean_types::lean::expr::BinderInfo::Implicit as u8,
+                    lean_types::lean::expr::BinderInfo::Implicit,
                 )?;
                 Ok(lean_types::Prod::new(expr, LArray::from_vec(matchers)))
             })

@@ -207,14 +207,14 @@ pub fn ind_group_inst_nested_type_formers(
             };
             let ty = lean_calls::lean::meta::basic::infer_type(m, last)?;
             let init = LArray::from_vec(xs[..xs.len() - 1].to_vec());
-            lean_calls::lean::meta::basic::mk_forall_f_vars(
+            slean_meta::binding::exports::mk_forall_fvars(
                 m,
                 &init,
                 ty,
                 false,
                 true,
                 true,
-                lean_types::lean::expr::BinderInfo::Implicit as u8,
+                lean_types::lean::expr::BinderInfo::Implicit,
             )
         })?;
         out.push(t);

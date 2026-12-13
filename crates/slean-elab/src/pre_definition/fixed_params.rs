@@ -693,7 +693,15 @@ fn instantiate_forall_go(
                     );
                 }
                 let inner = instantiate_forall_go(m, rest, body, xs)?;
-                lean_calls::lean::meta::basic::mk_forall_f_vars(m, &ys, inner, false, true, true, 1)
+                slean_meta::binding::exports::mk_forall_fvars(
+                    m,
+                    &ys,
+                    inner,
+                    false,
+                    true,
+                    true,
+                    lean_types::lean::expr::BinderInfo::from_repr(1),
+                )
             })
         }
     }
@@ -762,8 +770,15 @@ fn instantiate_lambda_go(
                     );
                 }
                 let inner = instantiate_lambda_go(m, rest, body, xs)?;
-                lean_calls::lean::meta::basic::mk_lambda_f_vars(
-                    m, &ys, inner, false, true, false, true, 1,
+                slean_meta::binding::exports::mk_lambda_fvars(
+                    m,
+                    &ys,
+                    inner,
+                    false,
+                    true,
+                    false,
+                    true,
+                    lean_types::lean::expr::BinderInfo::from_repr(1),
                 )
             })
         }
@@ -848,8 +863,8 @@ fn is_def_eq_reducible_no_pi(
         let ctx2 = if ctx.keyed_config().config().transparency() == TransparencyMode::Reducible {
             ctx
         } else {
-            let kc = lean_calls::lean::meta::basic::config_with_key_set_transparency(
-                TransparencyMode::Reducible as u8,
+            let kc = slean_meta::basic_state::exports::config_with_key_set_transparency(
+                TransparencyMode::Reducible,
                 ctx.keyed_config().clone(),
             );
             ctx.with_keyed_config(kc)
