@@ -87,19 +87,23 @@ fn kvmap_eq(l1: &ObjRef, l2: &ObjRef) -> bool {
     it1.is_scalar() && it2.is_scalar()
 }
 
-/// C++ `compare(levels, levels, ==)`.
+/// C++ `compare(levels, levels, ==)`, stopping at a common tail: lists are immutable, so the
+/// same cons cell (the same list, or both nil) is equal from there (the C++ compares each level,
+/// each a pointer test then). The result is the same.
 fn levels_eq(l1: &ObjRef, l2: &ObjRef) -> bool {
-    let (mut it1, mut it2) = (list_iter(l1), list_iter(l2));
+    let (mut it1, mut it2) = (l1, l2);
     loop {
-        match (it1.next(), it2.next()) {
-            (Some(a), Some(b)) => {
-                if !level_eq(Level::of(a), Level::of(b)) {
-                    return false;
-                }
-            }
-            (None, None) => return true,
-            _ => return false,
+        if it1.ptr_eq(it2) {
+            return true;
         }
+        if it1.is_scalar() || it2.is_scalar() {
+            return false;
+        }
+        if !level_eq(Level::of(it1.field(0)), Level::of(it2.field(0))) {
+            return false;
+        }
+        it1 = it1.field(1);
+        it2 = it2.field(1);
     }
 }
 
@@ -132,10 +136,20 @@ impl<const COMPARE_BINDER_INFO: bool> ExprEq<COMPARE_BINDER_INFO> {
         !cache.insert((a.obj().addr(), b.obj().addr()))
     }
 
+    /// A child comparison: the pointer test inline, the rest out of line ([`Self::apply_node`]), so
+    /// the many children that are the same object cost no call (most of a cache key's subterms
+    /// are shared with the key it is compared with).
+    #[inline(always)]
+    fn child(&mut self, a: &Expr, b: &Expr) -> bool {
+        a.ptr_eq(b) || self.apply_node(a, b, false)
+    }
+
     fn apply(&mut self, a: &Expr, b: &Expr, root: bool) -> bool {
-        if a.ptr_eq(b) {
-            return true;
-        }
+        a.ptr_eq(b) || self.apply_node(a, b, root)
+    }
+
+    /// [`Self::apply`] on two different objects.
+    fn apply_node(&mut self, a: &Expr, b: &Expr, root: bool) -> bool {
         let (na, nb) = (ExprNode::of(a), ExprNode::of(b));
         // C++ `hash(a) != hash(b)`: the low 32 bits of the data words.
         if na.data as u32 != nb.data as u32 {
@@ -164,11 +178,9 @@ impl<const COMPARE_BINDER_INFO: bool> ExprEq<COMPARE_BINDER_INFO> {
             ExprKind::BVar | ExprKind::Lit | ExprKind::MVar | ExprKind::FVar | ExprKind::Sort => {
                 unreachable!()
             }
-            ExprKind::MData => {
-                self.apply(na.expr(1), nb.expr(1), false) && kvmap_eq(&fa[0], &fb[0])
-            }
+            ExprKind::MData => self.child(na.expr(1), nb.expr(1)) && kvmap_eq(&fa[0], &fb[0]),
             ExprKind::Proj => {
-                self.apply(na.expr(2), nb.expr(2), false)
+                self.child(na.expr(2), nb.expr(2))
                     && name_eq(&fa[0], &fb[0])
                     && nat_eq(&fa[1], &fb[1])
             }
@@ -177,7 +189,7 @@ impl<const COMPARE_BINDER_INFO: bool> ExprEq<COMPARE_BINDER_INFO> {
                 let ([a_f, a_a], [b_f, b_a]) = (fa, fb) else {
                     bad_app()
                 };
-                if !self.apply(Expr::cast_ref(a_a), Expr::cast_ref(b_a), false) {
+                if !self.child(Expr::cast_ref(a_a), Expr::cast_ref(b_a)) {
                     return false;
                 }
                 let (mut curr_a, mut curr_b) = (Expr::cast_ref(a_f), Expr::cast_ref(b_f));
@@ -198,24 +210,24 @@ impl<const COMPARE_BINDER_INFO: bool> ExprEq<COMPARE_BINDER_INFO> {
                     let ([ca_f, ca_a], [cb_f, cb_a]) = (nca.fields, ncb.fields) else {
                         bad_app()
                     };
-                    if !self.apply(Expr::cast_ref(ca_a), Expr::cast_ref(cb_a), false) {
+                    if !self.child(Expr::cast_ref(ca_a), Expr::cast_ref(cb_a)) {
                         return false;
                     }
                     curr_a = Expr::cast_ref(ca_f);
                     curr_b = Expr::cast_ref(cb_f);
                 }
-                self.apply(curr_a, curr_b, false)
+                self.child(curr_a, curr_b)
             }
             ExprKind::Lambda | ExprKind::Pi => {
-                self.apply(na.expr(1), nb.expr(1), false)
-                    && self.apply(na.expr(2), nb.expr(2), false)
+                self.child(na.expr(1), nb.expr(1))
+                    && self.child(na.expr(2), nb.expr(2))
                     && (!COMPARE_BINDER_INFO || name_eq(&fa[0], &fb[0]))
                     && (!COMPARE_BINDER_INFO || a.binding_info() == b.binding_info())
             }
             ExprKind::Let => {
-                self.apply(na.expr(1), nb.expr(1), false)
-                    && self.apply(na.expr(2), nb.expr(2), false)
-                    && self.apply(na.expr(3), nb.expr(3), false)
+                self.child(na.expr(1), nb.expr(1))
+                    && self.child(na.expr(2), nb.expr(2))
+                    && self.child(na.expr(3), nb.expr(3))
                     && a.let_nondep() == b.let_nondep()
                     && (!COMPARE_BINDER_INFO || name_eq(&fa[0], &fb[0]))
             }
