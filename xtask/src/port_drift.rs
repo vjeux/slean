@@ -324,14 +324,23 @@ fn write_compat_blocks(
             }
         }
         let entries = held.get(&krate);
-        if entries.is_none_or(|e| e.is_empty()) && kept == old {
+        // A declaration the lines outside the block retarget on the target version (its port
+        // redone for it: `>=4.37 <decl> = <rust path>`) is not held.
+        let redone: BTreeSet<String> = crate::abi_gen::parse_ports_compat(&kept, &path, target)?
+            .into_iter()
+            .filter(|(_, rust)| rust != "pending")
+            .map(|(lean, _)| lean)
+            .collect();
+        let entries: Option<Vec<&String>> =
+            entries.map(|e| e.iter().filter(|d| !redone.contains(d.as_str())).collect());
+        if entries.as_ref().is_none_or(|e| e.is_empty()) && kept == old {
             continue;
         }
-        let mut text = kept;
+        let mut text = kept.clone();
         if let Some(entries) = entries.filter(|e| !e.is_empty()) {
             text.push_str(&begin);
             text.push('\n');
-            let mut sorted: Vec<&String> = entries.iter().collect();
+            let mut sorted: Vec<&String> = entries;
             sorted.sort();
             sorted.dedup();
             for e in sorted {

@@ -982,6 +982,15 @@ fn read_ports_compat(
     let Ok(text) = std::fs::read_to_string(&path) else {
         return Ok(Default::default());
     };
+    parse_ports_compat(&text, &path, minor)
+}
+
+/// [`read_ports_compat`] on the text of a ports-compat file (`path` names it in errors).
+pub(crate) fn parse_ports_compat(
+    text: &str,
+    path: &std::path::Path,
+    minor: slean_version::LeanMinor,
+) -> Result<std::collections::HashMap<String, String>, String> {
     let mut out = std::collections::HashMap::new();
     let cur = minor.minor();
     for (lineno, raw) in text.lines().enumerate() {
