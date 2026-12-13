@@ -106,8 +106,8 @@ slean_version::if_lt_4_36! {
     }
 }
 
-// v4.33: these take the value they update borrowed, and `quoteString` its string owned.
-slean_version::if_4_33! {
+// v4.33 and v4.34: these take the value they update borrowed, and `quoteString` its string owned.
+slean_version::if_lt_4_35! {
     pub fn let_value_update_reset_imp_v433(
         pu: lean_types::lean::compiler::lcnf::basic::Purity,
         e: &lean_types::lean::compiler::lcnf::basic::LetValue,

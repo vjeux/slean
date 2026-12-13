@@ -10,3 +10,11 @@
 <=4.33 Lean.Linter.getAllLints = hold
 <=4.33 Lean.Linter.EnvLinter.formatLinterResults = hold
 <=4.33 Lean.withSetOptionIn = hold
+# Lean.Linter.CodeQuality.Frontend: v4.34's own (it differs from v4.35's; the Rust module is v4.35+):
+<=4.34 Lean.Linter.CodeQuality.getPackageCheck = hold
+<=4.34 Lean.Linter.CodeQuality.getPackageChecks = hold
+<=4.34 Lean.Linter.CodeQuality.runPackageChecks = hold
+<=4.34 _private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Lean.Linter.CodeQuality.Frontend.282274628._hygCtx._hyg.2 = hold
+<=4.34 _private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._lam_1._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2 = hold
+<=4.34 _private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._lam_2._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2 = hold
+<=4.34 _private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2 = hold
