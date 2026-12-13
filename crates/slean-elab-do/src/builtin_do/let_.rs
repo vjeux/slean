@@ -123,7 +123,7 @@ pub fn let_or_reassign_check_mut_vars(
                     if erased {
                         let msg = dm::msg(vec![
                             text("an erased variable takes a plain reassignment, as in `"),
-                            lean_calls::lean::message::of_name(get_id(v)),
+                            slean_data::vocab::message::message_of_name(get_id(v)),
                             text(" := e`"),
                         ]);
                         return throw_error_at(m, v, msg);
@@ -242,7 +242,7 @@ pub fn elab_do_let_or_reassign(
         let inner = arg(&d, 0);
         let i2 = inner.clone();
         let x = lean_obj::closure::Closure::from_fn_local(2, move |args| {
-            lean_calls::lean::elab::binders::expand_let_eqns_decl(
+            slean_elab::binders::expand_let_eqns_decl(
                 &i2,
                 true,
                 lean_types::init::prelude::Context::cast_ref(&args[0]),
@@ -317,7 +317,7 @@ pub fn elab_do_let_or_reassign(
                 let motive = match &eq_q {
                     Some(_) => None,
                     None => Some(Syntax::from_obj(
-                        lean_calls::lean::elab::term::term_elab_m::expr_to_syntax(
+                        slean_elab::term::term_elab_m::expr_to_syntax(
                             dm::term(m),
                             m_gamma.clone(),
                         )?
@@ -405,17 +405,15 @@ pub fn elab_do_let_or_reassign(
                 let r = dm::get_ref(m);
                 let (t2, mg) = (term.clone(), m_gamma.clone());
                 let k = dm::do_fn(0, move |m, _| {
-                    Ok(
-                        lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
-                            dm::term(m),
-                            t2.clone(),
-                            LOption::some(mg.clone()),
-                            true,
-                            true,
-                            LOption::none(),
-                        )?
-                        .into_obj(),
-                    )
+                    Ok(slean_elab::term::term_elab_m::elab_term_ensuring_type(
+                        dm::term(m),
+                        t2.clone(),
+                        LOption::some(mg.clone()),
+                        true,
+                        true,
+                        LOption::none(),
+                    )?
+                    .into_obj())
                 });
                 slean_elab::term::term_elab_m::with_macro_expansion_in_do(m, r, term, |m| {
                     crate::dm::run(m, k.as_obj(), vec![])
@@ -429,7 +427,7 @@ pub fn elab_do_let_or_reassign(
     if !(is_kind(&d, &K_LET_DECL) && is_kind(&arg(&d, 0), &K_LET_ID_DECL)) {
         return throw_unsupported_syntax();
     }
-    let view = lean_calls::lean::elab::binders::mk_let_id_decl_view(&arg(&d, 0));
+    let view = slean_elab::binders::mk_let_id_decl_view(&arg(&d, 0));
     let id = view.id().clone();
     let id = if lean_calls::init::prelude::is_ident(&id) {
         id
@@ -451,17 +449,14 @@ pub fn elab_do_let_or_reassign(
             lean_calls::lean::elab::synthetic_m_vars::with_synthesize_imp::<Obj>(
                 m,
                 dm::term_closure(0, move |m, _| {
-                    Ok(
-                        lean_calls::lean::elab::term::term_elab_m::elab_type(m, ts.clone())?
-                            .into_obj(),
-                    )
+                    Ok(slean_elab::term::term_elab_m::elab_type(m, ts.clone())?.into_obj())
                 })
                 .into_obj(),
                 2,
             )?,
         );
         let let_msg = if nondep { "have" } else { "let" };
-        lean_calls::lean::elab::term::term_elab_m::register_custom_error_if_m_var(
+        slean_elab::term::term_elab_m::register_custom_error_if_mvar(
             m,
             &ty,
             type_stx.clone(),
@@ -471,7 +466,7 @@ pub fn elab_do_let_or_reassign(
                 text("` declaration type"),
             ]),
         )?;
-        lean_calls::lean::elab::term::term_elab_m::register_level_m_var_error_expr_info(
+        slean_elab::term::term_elab_m::register_level_mvar_error_expr_info(
             m,
             ty.clone(),
             type_stx.clone(),
@@ -484,11 +479,11 @@ pub fn elab_do_let_or_reassign(
         let set_type = lean_obj::closure::Closure::from_fn(1, |args| {
             let decl = lean_types::lean::local_context::LocalDecl::from_obj(args[0].clone());
             let ty =
-                lean_calls::lean::expr::cleanup_annotations(crate::do_::basic::decl_type(&decl));
+                slean_data::vocab::expr2::cleanup_annotations(crate::do_::basic::decl_type(&decl));
             lean_calls::lean::local_context::local_decl_set_type(decl, ty).into_obj()
         });
         let lctx_p = fvars.iter().fold(dm::term_lctx(m), |lctx, fvar| {
-            lean_calls::lean::local_context::modify_local_decl(
+            slean_data::vocab::local_context::odb_entries::modify_local_decl(
                 lctx,
                 crate::do_::basic::fvar_id_bang(fvar),
                 set_type.clone().into_obj(),
@@ -496,7 +491,7 @@ pub fn elab_do_let_or_reassign(
         });
         let vs = value_stx.clone();
         let val = dm::term_with_lctx_prime(m, lctx_p, |m| {
-            let val = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+            let val = slean_elab::term::term_elab_m::elab_term_ensuring_type(
                 m,
                 vs,
                 LOption::some(ty.clone()),
@@ -538,7 +533,7 @@ pub fn elab_do_let_or_reassign(
         let (n, ty2, val2) = (id_name.clone(), ty.clone(), val.clone());
         dm::trace(m, ELAB_LET_DECL.get(), || {
             dm::msg(vec![
-                lean_calls::lean::message::of_name(n),
+                slean_data::vocab::message::message_of_name(n),
                 text(" : "),
                 dm::of_expr(&ty2),
                 text(" := "),
@@ -570,12 +565,9 @@ pub fn elab_do_let_or_reassign(
             }
             Some(h) => {
                 let h = h.clone();
-                let h_ty = lean_calls::lean::meta::app_builder::mk_eq(
-                    dm::meta(m),
-                    x.clone(),
-                    val.clone(),
-                )?;
-                let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(dm::meta(m), x.clone())?;
+                let h_ty =
+                    slean_meta::app_builder::exports::mk_eq(dm::meta(m), x.clone(), val.clone())?;
+                let refl = slean_meta::app_builder::exports::mk_eq_refl(dm::meta(m), x.clone())?;
                 dm::with_let_decl(m, get_id(&h), h_ty, refl, true, 0, |m, h_p| {
                     add_local_var_info(m, h.clone(), h_p.clone())?;
                     let body = elab_with_reassignments_r(
@@ -586,20 +578,16 @@ pub fn elab_do_let_or_reassign(
                     )?;
                     if config.zeta() {
                         let abs = abstract_m(m, body, &LArray::new().push(x.clone()).push(h_p))?;
-                        let refl_val = lean_calls::lean::meta::app_builder::mk_eq_refl(
-                            dm::meta(m),
-                            val.clone(),
-                        )?;
+                        let refl_val =
+                            slean_meta::app_builder::exports::mk_eq_refl(dm::meta(m), val.clone())?;
                         Ok(lean_calls::lean::expr::instantiate_rev(
                             &abs,
                             &LArray::new().push(val.clone()).push(refl_val),
                         ))
                     } else if nondep {
                         let f = mk_lambda_fvars(m, &LArray::new().push(x.clone()).push(h_p), body)?;
-                        let refl_val = lean_calls::lean::meta::app_builder::mk_eq_refl(
-                            dm::meta(m),
-                            val.clone(),
-                        )?;
+                        let refl_val =
+                            slean_meta::app_builder::exports::mk_eq_refl(dm::meta(m), val.clone())?;
                         Ok(lean_calls::lean::expr::mk_app2(f, val.clone(), refl_val))
                     } else {
                         mk_let_fvars(
@@ -631,7 +619,7 @@ pub fn get_let_config_and_check_mut(
             text("configuration options are not allowed with `let mut`"),
         );
     }
-    lean_calls::lean::elab::binders::mk_let_config(dm::term(m), s, init_config)
+    slean_elab::binders::mk_let_config(dm::term(m), s, init_config)
 }
 
 /// `{ : Term.LetConfig }` with `nondep`.
@@ -682,8 +670,7 @@ pub fn elab_do_have(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Exp
         return throw_unsupported_syntax();
     }
     let tk = arg(&s, 0);
-    let config =
-        lean_calls::lean::elab::binders::mk_let_config(dm::term(m), arg(&s, 1), let_config(true))?;
+    let config = slean_elab::binders::mk_let_config(dm::term(m), arg(&s, 1), let_config(true))?;
     let l = <LetOrReassign as lean_types::lean::elab::builtin_do::r#let::LetOrReassignApi>::have();
     elab_do_let_or_reassign(m, config, l, t(arg(&s, 2)), tk, dec)
 }
@@ -968,10 +955,10 @@ pub fn push_type_into_reassignment(
         // We use `Term.elabTermEnsuringType` instead of `Term.ensureHasType` to turn type
         // mismatches into sorrys.
         let x_type = match x_type_q {
-            Some(t) => LOption::some(lean_calls::lean::elab::term::term_elab_m::elab_type(m, t)?),
+            Some(t) => LOption::some(slean_elab::term::term_elab_m::elab_type(m, t)?),
             None => LOption::none(),
         };
-        lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+        slean_elab::term::term_elab_m::elab_term_ensuring_type(
             m,
             x.clone(),
             x_type,
@@ -980,11 +967,10 @@ pub fn push_type_into_reassignment(
             LOption::none(),
         )?;
         let id = lean_calls::init::prelude::get_id(&x);
-        let ld = lean_calls::lean::meta::basic::get_local_decl_from_user_name(m.inner_mut(), id)?;
+        let ld = slean_meta::basic_misc::exports::get_local_decl_from_user_name(m.inner_mut(), id)?;
         let ty = lean_calls::lean::local_context::r_type(&ld);
-        let x_type = Syntax::from_obj(
-            lean_calls::lean::elab::term::term_elab_m::expr_to_syntax(m, ty)?.into_obj(),
-        );
+        let x_type =
+            Syntax::from_obj(slean_elab::term::term_elab_m::expr_to_syntax(m, ty)?.into_obj());
         let q = Q::of_core(m.inner().inner().ctx());
         let new = q.node(
             K_LET_DECL.get(),
@@ -1007,7 +993,7 @@ pub fn push_type_into_reassignment(
         // the `match` pattern, where the mut vars potentially get a different type.
         let p2 = pattern.clone();
         let elab = dm::term_closure(0, move |m, _| {
-            Ok(lean_calls::lean::elab::term::term_elab_m::elab_term(
+            Ok(slean_elab::term::term_elab_m::elab_term(
                 m,
                 p2.clone(),
                 LOption::none(),
@@ -1021,9 +1007,8 @@ pub fn push_type_into_reassignment(
             elab.into_obj(),
         )?;
         let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e)?;
-        let pat_type = Syntax::from_obj(
-            lean_calls::lean::elab::term::term_elab_m::expr_to_syntax(m, ty)?.into_obj(),
-        );
+        let pat_type =
+            Syntax::from_obj(slean_elab::term::term_elab_m::expr_to_syntax(m, ty)?.into_obj());
         let q = Q::of_core(m.inner().inner().ctx());
         let value = q.type_ascription(rhs, pat_type, LET_NS);
         let new = q.node(
@@ -1159,7 +1144,7 @@ static K_DO_REASSIGN_ARROW: LeanLazy<Name> =
 
 /// `MessageData.ofList (xs.map ofSyntax)` (`toMessageData` of an array of syntax).
 fn of_syntax_array(xs: &LArray<TSyntax>) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::of_list(lean_types::List::from_vec(
+    slean_data::vocab::message::message_of_list(lean_types::List::from_vec(
         xs.iter().map(|x| dm::of_syntax(&raw(x))).collect(),
     ))
 }
@@ -1202,7 +1187,7 @@ pub fn elab_do_let_rec(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<
                     raw(&body),
                 ],
             );
-            Ok(lean_calls::lean::elab::term::term_elab_m::elab_term(
+            Ok(slean_elab::term::term_elab_m::elab_term(
                 dm::term(m),
                 term,
                 LOption::some(m_gamma.clone()),
@@ -1348,12 +1333,13 @@ pub fn elab_do_reassign_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont
             Some(ty) => ty,
             None => {
                 let id = lean_calls::init::prelude::get_id(&x);
-                let ld =
-                    lean_calls::lean::meta::basic::get_local_decl_from_user_name(dm::meta(m), id)?;
+                let ld = slean_meta::basic_misc::exports::get_local_decl_from_user_name(
+                    dm::meta(m),
+                    id,
+                )?;
                 let ty = lean_calls::lean::local_context::r_type(&ld);
                 Syntax::from_obj(
-                    lean_calls::lean::elab::term::term_elab_m::expr_to_syntax(dm::term(m), ty)?
-                        .into_obj(),
+                    slean_elab::term::term_elab_m::expr_to_syntax(dm::term(m), ty)?.into_obj(),
                 )
             }
         };

@@ -42,7 +42,7 @@ pub fn elab_do_return(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
     let e = match e_q {
         None => {
             let uu = mk_p_unit_unit(m)?;
-            lean_calls::lean::elab::term::term_elab_m::ensure_has_type(
+            slean_elab::term::term_elab_m::ensure_has_type(
                 dm::term(m),
                 LOption::some(return_cont.result_type().clone()),
                 uu,
@@ -50,7 +50,7 @@ pub fn elab_do_return(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
                 LOption::none(),
             )?
         }
-        Some(e) => lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+        Some(e) => slean_elab::term::term_elab_m::elab_term_ensuring_type(
             dm::term(m),
             e,
             LOption::some(return_cont.result_type().clone()),

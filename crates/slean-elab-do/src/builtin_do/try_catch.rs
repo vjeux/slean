@@ -86,13 +86,13 @@ pub fn elab_do_catch(
         Some(e_type) => t(e_type.clone()),
         None => lean_calls::init::meta::defs::mk_hole(&x, false),
     };
-    let binder = lean_calls::lean::elab::term::term_elab_m::mk_explicit_binder(t(x), ty);
+    let binder = slean_elab::term::term_elab_m::mk_explicit_binder(t(x), ty);
     let has_type = e_type_q.is_some();
     let ctx = dm::ctx(m).clone();
     let k = dm::term_fn(ctx, 1, move |m, args| {
         let x = Expr::from_obj(args[0].clone());
         let eps = infer_type(m, x.clone())?;
-        let u_eps = lean_calls::lean::meta::dec_level::get_dec_level(dm::meta(m), eps.clone())?;
+        let u_eps = slean_meta::dec_level::exports::get_dec_level(dm::meta(m), eps.clone())?;
         let us = vec![u_eps, mi.u().clone(), mi.v().clone()];
         // First thing we do is try and resolve the instance. This might instantiate `ε` and
         // enables use of dot notation in `catch | .error .. => ..`.
@@ -103,11 +103,8 @@ pub fn elab_do_catch(
                 eps.clone(),
                 mi.m().clone(),
             );
-            let inst = lean_calls::lean::elab::term::term_elab_m::mk_inst_m_var(
-                dm::term(m),
-                ty,
-                LOption::none(),
-            )?;
+            let inst =
+                slean_elab::term::term_elab_m::mk_inst_mvar(dm::term(m), ty, LOption::none())?;
             (c(&["tryCatchThe"], us), inst)
         } else {
             let ty = lean_calls::lean::expr::mk_app2(
@@ -115,11 +112,8 @@ pub fn elab_do_catch(
                 eps.clone(),
                 mi.m().clone(),
             );
-            let inst = lean_calls::lean::elab::term::term_elab_m::mk_inst_m_var(
-                dm::term(m),
-                ty,
-                LOption::none(),
-            )?;
+            let inst =
+                slean_elab::term::term_elab_m::mk_inst_mvar(dm::term(m), ty, LOption::none())?;
             (c(&["MonadExcept", "tryCatch"], us), inst)
         };
         let cs = catch_seq.clone();
@@ -230,7 +224,7 @@ pub fn elab_do_try(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
         Some(fin_seq) => {
             let beta = mk_fresh_result_type_n(m, name_of(&["β"]))?;
             let beta_id = lean_calls::lean::expr::mvar_id_bang(&beta);
-            lean_calls::lean::elab::term::term_elab_m::register_m_var_error_hole_info(
+            slean_elab::term::term_elab_m::register_mvar_error_hole_info(
                 dm::term(m),
                 beta_id,
                 raw(&fin_seq),
@@ -240,12 +234,12 @@ pub fn elab_do_try(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
                 elab_do_seq(m, fin_seq, pure_cont, true)
             })?;
             let uv = vec![mi.u().clone(), mi.v().clone()];
-            let inst_monad_finally = lean_calls::lean::elab::term::term_elab_m::mk_inst_m_var(
+            let inst_monad_finally = slean_elab::term::term_elab_m::mk_inst_mvar(
                 dm::term(m),
                 lean_calls::lean::expr::mk_app(c(&["MonadFinally"], uv.clone()), mi.m().clone()),
                 LOption::none(),
             )?;
-            let inst_functor = lean_calls::lean::elab::term::term_elab_m::mk_inst_m_var(
+            let inst_functor = slean_elab::term::term_elab_m::mk_inst_mvar(
                 dm::term(m),
                 lean_calls::lean::expr::mk_app(c(&["Functor"], uv.clone()), mi.m().clone()),
                 LOption::none(),

@@ -130,7 +130,7 @@ pub fn elab_do_repeat(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
     if !info.breaks() {
         let pu = mk_p_unit(m)?;
         let rt = dec.result_type().clone();
-        if !lean_calls::lean::meta::basic::is_def_eq_guarded(dm::meta(m), rt, pu)? {
+        if !slean_meta::basic_misc::exports::is_def_eq_guarded(dm::meta(m), rt, pu)? {
             // `(doElem| do $expanded:doElem; unreachable!)`
             let q = Q::of_core(dm::core_ctx(m));
             let unreachable = q.node(

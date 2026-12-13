@@ -61,7 +61,7 @@ pub fn elab_do_expr(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Exp
         return Ok(r.clone());
     }
     let m_alpha = mk_monad_app(m, dec.result_type().clone())?;
-    let e = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+    let e = slean_elab::term::term_elab_m::elab_term_ensuring_type(
         dm::term(m),
         e,
         LOption::some(m_alpha),
@@ -172,7 +172,7 @@ fn elab_do_term_prefix(
                 term_kind.get(),
                 vec![q.atom(kw), a.clone(), q.atom(";"), body],
             );
-            Ok(lean_calls::lean::elab::term::term_elab_m::elab_term(
+            Ok(slean_elab::term::term_elab_m::elab_term(
                 dm::term(m),
                 t,
                 LOption::some(m_gamma.clone()),

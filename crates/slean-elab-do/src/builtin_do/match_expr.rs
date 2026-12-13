@@ -301,7 +301,7 @@ fn elab_match(
                 K_MATCH_EXPR.get(),
                 vec![q.atom("match_expr"), discr.clone(), q.atom("with"), alts],
             );
-            Ok(lean_calls::lean::elab::term::term_elab_m::elab_term(
+            Ok(slean_elab::term::term_elab_m::elab_term(
                 dm::term(m),
                 term,
                 LOption::some(m_gamma),

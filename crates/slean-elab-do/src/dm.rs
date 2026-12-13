@@ -312,12 +312,12 @@ pub fn msg(
 
 /// `toMessageData e` of an expression (`MessageData.ofExpr`).
 pub fn of_expr(e: &Expr) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::of_expr(e.clone())
+    slean_data::vocab::message_format::of_expr_port(e.clone())
 }
 
 /// `toMessageData stx` of syntax (`MessageData.ofSyntax`).
 pub fn of_syntax(s: &Syntax) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::of_syntax(s.clone())
+    slean_data::vocab::message_format::of_syntax(s.clone())
 }
 
 /// `mkFreshFVarId` (from `Core.State.ngen`).
@@ -335,9 +335,9 @@ fn with_new_fvar<T>(
     ty: Expr,
     k: impl FnOnce(&mut DoElabM<'_>, Expr) -> R<T>,
 ) -> R<T> {
-    match lean_calls::lean::meta::basic::is_class_q(meta(m), ty)?.get() {
+    match slean_meta::basic_misc::exports::is_class_q(meta(m), ty)?.get() {
         Some(c) => {
-            let decl = lean_calls::lean::meta::basic::get_f_var_local_decl(meta(m), &fvar)?;
+            let decl = slean_meta::meta_basic::exports::get_fvar_local_decl(meta(m), &fvar)?;
             if lean_calls::lean::local_context::is_implementation_detail(&decl) {
                 k(m, fvar)
             } else {
@@ -470,7 +470,7 @@ pub fn mvar_with_context<T>(
     k: impl FnOnce(&mut DoElabM<'_>) -> R<T>,
 ) -> R<T> {
     use lean_types::lean::metavar_context::MetavarDeclApi;
-    let decl = lean_calls::lean::meta::basic::m_var_id_get_decl(meta(m), mvar_id.clone())?;
+    let decl = slean_meta::meta_basic::exports::mvar_id_get_decl(meta(m), mvar_id.clone())?;
     with_lctx(m, decl.lctx().clone(), decl.local_instances().clone(), k)
 }
 
@@ -487,7 +487,7 @@ pub fn with_new_mctx_depth<T>(
         meta(m).with_state(|s| (s.mctx().clone(), s.postponed().clone()));
     meta(m).state().update(|s| {
         let mctx = s.mctx().clone();
-        s.with_mctx(lean_calls::lean::metavar_context::inc_depth(
+        s.with_mctx(slean_data::vocab::metavar_context::inc_depth(
             mctx,
             allow_level_assignments,
         ))

@@ -85,11 +85,11 @@ fn use_loop_mut_vars(m: &mut TermM<'_>, l: &Loop, e: Option<Expr>) -> R<Vec<Expr
     }
     if l.info.returns_early() {
         let return_var = match e {
-            None => lean_calls::lean::meta::app_builder::mk_none(
+            None => slean_meta::app_builder::exports::mk_none(
                 m.inner_mut(),
                 l.old_return_result_type.clone(),
             )?,
-            Some(e) => lean_calls::lean::meta::app_builder::mk_some(
+            Some(e) => slean_meta::app_builder::exports::mk_some(
                 m.inner_mut(),
                 l.old_return_result_type.clone(),
                 e,
@@ -98,11 +98,11 @@ fn use_loop_mut_vars(m: &mut TermM<'_>, l: &Loop, e: Option<Expr>) -> R<Vec<Expr
         defs.push(return_var);
     }
     for x in &l.loop_mut_vars {
-        let f = lean_calls::lean::meta::basic::get_f_var_from_user_name(
+        let f = slean_meta::basic_misc::exports::get_fvar_from_user_name(
             m.inner_mut(),
             mut_var_get_id(x),
         )?;
-        lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+        slean_elab::term::term_elab_m::add_term_info_prime(
             m,
             raw(x.ident()),
             f,
@@ -115,8 +115,8 @@ fn use_loop_mut_vars(m: &mut TermM<'_>, l: &Loop, e: Option<Expr>) -> R<Vec<Expr
         let v = mut_var_state_value(m.inner_mut(), x)?;
         // ForIn forces the mut tuple into the universe mi.u: that of the do block result type.
         let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), v.clone())?;
-        let u = lean_calls::lean::meta::dec_level::get_dec_level(m.inner_mut(), ty)?;
-        lean_calls::lean::meta::basic::is_level_def_eq(m.inner_mut(), u, l.mi.u().clone())?;
+        let u = slean_meta::dec_level::exports::get_dec_level(m.inner_mut(), ty)?;
+        slean_meta::meta_basic::exports::is_level_def_eq(m.inner_mut(), u, l.mi.u().clone())?;
         defs.push(v);
     }
     if l.info.returns_early() && l.loop_mut_vars.is_empty() {
@@ -128,11 +128,8 @@ fn use_loop_mut_vars(m: &mut TermM<'_>, l: &Loop, e: Option<Expr>) -> R<Vec<Expr
 /// `mkProdMkN (← useLoopMutVars e) mi.u`'s tuple.
 fn loop_tuple(m: &mut TermM<'_>, l: &Loop, e: Option<Expr>) -> R<(Expr, Expr)> {
     let defs = use_loop_mut_vars(m, l, e)?;
-    let r = lean_calls::lean::meta::prod_n::mk_prod_mk_n(
-        m.inner_mut(),
-        larray(defs),
-        l.mi.u().clone(),
-    )?;
+    let r =
+        slean_meta::prod_n::exports::mk_prod_mk_n(m.inner_mut(), larray(defs), l.mi.u().clone())?;
     let (tuple, ty) = r.view();
     Ok((tuple.clone(), ty.clone()))
 }
@@ -192,8 +189,8 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
     let body_stx = t(arg(&s, 5));
     let dec = do_elem_cont_ensure_unit_at(m, dec, &tk)?;
     check_mut_vars_for_shadowing(m, &LArray::new().push(x.clone()))?;
-    let u_alpha = lean_calls::lean::meta::basic::mk_fresh_level_m_var(dm::meta(m))?;
-    let u_rho = lean_calls::lean::meta::basic::mk_fresh_level_m_var(dm::meta(m))?;
+    let u_alpha = slean_meta::meta_basic::exports::mk_fresh_level_mvar(dm::meta(m))?;
+    let u_rho = slean_meta::meta_basic::exports::mk_fresh_level_mvar(dm::meta(m))?;
     let sort = |u: &Level| {
         lean_calls::lean::expr::mk_sort(lean_calls::lean::level::mk_level_succ(u.clone()))
     };
@@ -201,7 +198,7 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
     let alpha = mk_fresh_expr_mvar(m, LOption::some(sort(&u_alpha)), 0, name_of(&["α"]))?;
     // assigned in the next line
     let rho = mk_fresh_expr_mvar(m, LOption::some(sort(&u_rho)), 0, name_of(&["ρ"]))?;
-    let xs = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+    let xs = slean_elab::term::term_elab_m::elab_term_ensuring_type(
         dm::term(m),
         xs_stx,
         LOption::some(rho.clone()),
@@ -246,11 +243,8 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
                 rho.clone(),
                 alpha.clone(),
             );
-            let inst_for_in = lean_calls::lean::elab::term::term_elab_m::mk_inst_m_var(
-                dm::term(m),
-                ty,
-                LOption::none(),
-            )?;
+            let inst_for_in =
+                slean_elab::term::term_elab_m::mk_inst_mvar(dm::term(m), ty, LOption::none())?;
             // ForIn.forIn : {m ρ α : _} → [ForIn m ρ α] → {β : _} → ρ → β → (α → β → m (ForInStep β)) → m β
             let app = lean_calls::lean::expr::mk_app7(
                 c(&["ForIn", "forIn"], us.clone()),
@@ -279,11 +273,8 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
                 alpha.clone(),
                 d.clone(),
             );
-            let inst_for_in = lean_calls::lean::elab::term::term_elab_m::mk_inst_m_var(
-                dm::term(m),
-                ty,
-                LOption::none(),
-            )?;
+            let inst_for_in =
+                slean_elab::term::term_elab_m::mk_inst_mvar(dm::term(m), ty, LOption::none())?;
             let app = lean_calls::lean::expr::mk_app8(
                 c(&["ForIn'", "forIn'"], us.clone()),
                 mi.m().clone(),
@@ -470,7 +461,7 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
             if returns_early {
                 let ret = get_fvar_from_user_name(m, ret_name.clone())?;
                 let ret = if lmv_empty {
-                    lean_calls::lean::meta::app_builder::mk_app_m(
+                    slean_meta::app_builder::exports::mk_app_m(
                         dm::meta(m),
                         name_of(&["Prod", "fst"]),
                         LArray::new().push(ret),
@@ -493,7 +484,7 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
                     motive,
                     ret,
                 );
-                let none = lean_calls::lean::expr::mk_simple_thunk(
+                let none = slean_data::vocab::expr::mk_simple_thunk(
                     do_elem_cont_continue_with_unit(m, dec4.clone())?,
                 );
                 let r_name = mk_fresh_user_name(m, name_of(&["r"]))?;
@@ -993,9 +984,10 @@ fn mk_ident(n: Name) -> Syntax {
 }
 
 fn expr_to_syntax(m: &mut DoElabM<'_>, e: Expr) -> R<Syntax> {
-    Ok(raw(
-        &lean_calls::lean::elab::term::term_elab_m::expr_to_syntax(dm::term(m), e)?,
-    ))
+    Ok(raw(&slean_elab::term::term_elab_m::expr_to_syntax(
+        dm::term(m),
+        e,
+    )?))
 }
 
 fn env_contains(m: &DoElabM<'_>, n: &Name) -> bool {
@@ -1026,15 +1018,11 @@ pub fn check_pure_for_in(
         let alpha_stx = expr_to_syntax(m, alpha)?;
         let q = Q::of_core(dm::core_ctx(m));
         let stx = q_app(&q, mk_ident(cls), vec![m_stx, xs_ty_stx, alpha_stx]);
-        let ty = lean_calls::lean::elab::term::term_elab_m::elab_type(dm::term(m), stx)?;
+        let ty = slean_elab::term::term_elab_m::elab_type(dm::term(m), stx)?;
         let msg = text(
             "The `invariant` clause is stated over this class, which says that iterating the container produces its elements without effects.",
         );
-        lean_calls::lean::elab::term::term_elab_m::mk_inst_m_var(
-            dm::term(m),
-            ty,
-            LOption::some(msg),
-        )?;
+        slean_elab::term::term_elab_m::mk_inst_mvar(dm::term(m), ty, LOption::some(msg))?;
         Ok(())
     })
 }
@@ -1046,7 +1034,7 @@ pub fn assertion_language_q(m: &mut DoElabM<'_>) -> R<LOption<Expr>> {
         return Ok(LOption::none());
     }
     let wp_monad =
-        lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(dm::meta(m), wp)?;
+        slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(dm::meta(m), wp)?;
     let ty = infer_type(m, wp_monad.clone())?;
     let r = lean_calls::lean::meta::basic::forall_meta_telescope(dm::meta(m), ty, 0)?;
     let args: Vec<Expr> = r.view().0.iter().cloned().collect();
@@ -1054,15 +1042,12 @@ pub fn assertion_language_q(m: &mut DoElabM<'_>) -> R<LOption<Expr>> {
         return Ok(LOption::none());
     };
     let monad = dm::ctx(m).monad_info().m().clone();
-    if !lean_calls::lean::meta::basic::is_expr_def_eq(dm::meta(m), mm, monad)? {
+    if !slean_meta::meta_basic::exports::is_expr_def_eq(dm::meta(m), mm, monad)? {
         return Ok(LOption::none());
     }
-    let app = lean_calls::lean::expr::mk_app_n(wp_monad, &larray(args.clone()));
-    let inst = lean_calls::lean::meta::synth_instance::try_synth_instance(
-        dm::meta(m),
-        app,
-        LOption::none(),
-    )?;
+    let app = slean_data::vocab::expr::mk_app_n(wp_monad, &larray(args.clone()));
+    let inst =
+        slean_meta::synth_instance::exports::try_synth_instance(dm::meta(m), app, LOption::none())?;
     if !matches!(
         inst.view(),
         lean_types::lean::data::l_option::LOptionView::Some { .. }
@@ -1098,7 +1083,7 @@ pub fn check_assertion_binders(
     let Some(pred) = pred_q.get() else {
         return Ok(());
     };
-    let arity = lean_calls::lean::expr::get_forall_arity(pred.clone())
+    let arity = slean_data::vocab::expr2::get_forall_arity(pred.clone())
         .to_u64()
         .unwrap_or(u64::MAX);
     if binders > arity {
@@ -1115,7 +1100,7 @@ pub fn check_assertion_binders(
         };
         let msg = dm::msg(vec![
             text("The "),
-            lean_calls::lean::message::string_to_message_data(what),
+            slean_data::vocab::message_format::string_to_message_data_port(what),
             text(" of a loop in this monad takes "),
             takes,
             text(", and this clause has "),
@@ -1307,7 +1292,7 @@ pub fn for_in_app_mk_call(
         vec![q.atom("open"), scoped, q.atom("in"), app],
     );
     let ty = lean_calls::lean::expr::mk_app(dm::ctx(m).monad_info().m().clone(), g.u3c3().clone());
-    lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+    slean_elab::term::term_elab_m::elab_term_ensuring_type(
         dm::term(m),
         call,
         LOption::some(ty),

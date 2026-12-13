@@ -117,17 +117,15 @@ fn elab_if_branches(
                     let m_gamma = mk_monad_app(m, rt)?;
                     let q = Q::of_core(crate::dm::core_ctx(m));
                     let stx = mk(&q, then_.clone(), Syntax::from_obj(else_.into_obj()))?;
-                    Ok(
-                        lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
-                            crate::dm::term(m),
-                            stx,
-                            LOption::some(m_gamma),
-                            true,
-                            true,
-                            LOption::none(),
-                        )?
-                        .into_obj(),
-                    )
+                    Ok(slean_elab::term::term_elab_m::elab_term_ensuring_type(
+                        crate::dm::term(m),
+                        stx,
+                        LOption::some(m_gamma),
+                        true,
+                        true,
+                        LOption::none(),
+                    )?
+                    .into_obj())
                 },
                 &Syntax::missing(),
             )

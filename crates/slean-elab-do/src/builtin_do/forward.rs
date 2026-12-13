@@ -68,7 +68,7 @@ pub fn try_elab_forward_app_q(
                 q.ident("forwarded", name_of(&["forwarded"]), vec![]),
             ],
         );
-        let forwarded = lean_calls::lean::elab::term::term_elab_m::elab_term(
+        let forwarded = slean_elab::term::term_elab_m::elab_term(
             dm::term(m),
             forwarded_stx.clone(),
             LOption::none(),
@@ -77,7 +77,7 @@ pub fn try_elab_forward_app_q(
         )?;
         // `($headApp $forwardedStx)`
         let app = q.node(K_APP.get(), vec![head.clone(), q.null(vec![forwarded_stx])]);
-        let probe = lean_calls::lean::elab::term::term_elab_m::elab_term(
+        let probe = slean_elab::term::term_elab_m::elab_term(
             dm::term(m),
             app,
             LOption::none(),
@@ -103,7 +103,7 @@ pub fn try_elab_forward_app_q(
         a.push(Syntax::from_obj(b.clone().into_obj()))
     });
     let x = lean_obj::closure::Closure::from_fn_local(2, move |args| {
-        lean_calls::lean::elab::binders::expand_fun_binders(
+        slean_elab::binders::expand_fun_binders(
             &binders,
             hole.clone(),
             lean_types::init::prelude::Context::cast_ref(&args[0]),
@@ -177,7 +177,7 @@ pub fn validate_forwarder(
     }
     let probe_ty = lean_calls::lean::meta::basic::infer_type(m, probe_expr.clone())?;
     let probe_ty = slean_meta::basic::MetaOps::instantiate_mvars(m, probe_ty);
-    let probe_type = lean_calls::lean::meta::basic::whnf_d(m, probe_ty)?;
+    let probe_type = slean_meta::meta_basic::exports::whnf_d(m, probe_ty)?;
     let ExprView::App { arg: alpha_ret, .. } = probe_type.view() else {
         let msg = dm::msg(vec![
             text("its return type `"),
@@ -217,8 +217,8 @@ pub fn validate_forwarder(
         false,
         |m, args_, body| -> R<()> {
             let b = slean_meta::basic::MetaOps::instantiate_mvars(m, body);
-            let b = lean_calls::lean::meta::basic::whnf_d(m, b)?;
-            if !lean_calls::lean::meta::basic::is_def_eq(m, pt.clone(), b)? {
+            let b = slean_meta::meta_basic::exports::whnf_d(m, b)?;
+            if !slean_meta::basic_misc::exports::is_def_eq(m, pt.clone(), b)? {
                 return reject(
                     m,
                     &ha,
@@ -254,9 +254,9 @@ pub fn validate_forwarder(
         false,
         false,
         |m, fvars, _body| -> R<()> {
-            let app_args = lean_calls::lean::expr::get_app_args(pe.clone());
+            let app_args = slean_data::vocab::expr::get_app_args(pe.clone());
             for (fvar, app_arg) in fvars.iter().zip(app_args.iter()) {
-                let decl = lean_calls::lean::meta::basic::f_var_id_get_decl(
+                let decl = slean_meta::meta_basic::exports::fvar_id_get_decl(
                     m,
                     crate::do_::basic::fvar_id_bang(fvar),
                 )?;

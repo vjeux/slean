@@ -47,7 +47,7 @@ fn larray<T: Value>(v: Vec<T>) -> LArray<T> {
 
 /// `toMessageData` of an array (`MessageData.ofList` of the elements' messages).
 fn of_array<T: Value>(xs: &LArray<T>, f: impl Fn(&T) -> MessageData) -> MessageData {
-    lean_calls::lean::message::of_list(List::from_vec(xs.iter().map(f).collect()))
+    slean_data::vocab::message::message_of_list(List::from_vec(xs.iter().map(f).collect()))
 }
 
 /// `trace[Elab.do.match] msg` in `TermElabM`, the message built only when the class is enabled.
@@ -123,13 +123,7 @@ pub fn try_postpone_if_discr_type_is_m_var(m: &mut TermM<'_>, discrs: &Obj) -> R
         let Some((_, term)) = match_discr(discr) else {
             return throw_unsupported_syntax();
         };
-        let d = lean_calls::lean::elab::term::term_elab_m::elab_term(
-            m,
-            term,
-            LOption::none(),
-            true,
-            true,
-        )?;
+        let d = slean_elab::term::term_elab_m::elab_term(m, term, LOption::none(), true, true)?;
         let d_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), d.clone())?;
         let dt = d_type.clone();
         term_trace(m, |m| {
@@ -141,7 +135,7 @@ pub fn try_postpone_if_discr_type_is_m_var(m: &mut TermM<'_>, discrs: &Obj) -> R
                 dm::of_expr(&i),
             ]))
         })?;
-        lean_calls::lean::elab::term::term_elab_m::try_postpone_if_m_var(m, d_type)?;
+        slean_elab::term::term_elab_m::try_postpone_if_mvar(m, d_type)?;
     }
     Ok(())
 }
@@ -165,7 +159,10 @@ fn term_fresh_binder_name(m: &mut TermM<'_>) -> Name {
 pub fn mk_user_name_for(m: &mut TermM<'_>, e: Expr) -> R<Name> {
     match e.view() {
         ExprView::Fvar { fvar_id } => {
-            let n = lean_calls::lean::meta::basic::get_user_name(m.inner_mut(), fvar_id.clone())?;
+            let n = slean_meta::meta_basic::exports::fvar_id_get_user_name(
+                m.inner_mut(),
+                fvar_id.clone(),
+            )?;
             lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut().inner_mut(), n)
         }
         _ => Ok(term_fresh_binder_name(m)),
@@ -179,13 +176,7 @@ pub fn elab_discrs(m: &mut TermM<'_>, discr_stxs: &Obj) -> R<LArray<Discr>> {
         let Some((h_q, term)) = match_discr(discr_stx) else {
             return throw_unsupported_syntax();
         };
-        let discr = lean_calls::lean::elab::term::term_elab_m::elab_term(
-            m,
-            term,
-            LOption::none(),
-            true,
-            true,
-        )?;
+        let discr = slean_elab::term::term_elab_m::elab_term(m, term, LOption::none(), true, true)?;
         let discr = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, discr)?;
         let h_q = match h_q {
             Some(stx) if is_kind(&stx, &K_HOLE) => {
@@ -240,17 +231,15 @@ pub fn elab_patterns(
         let elab = dm::term_closure(0, move |m, _| {
             let (ps, dt) = (ps.clone(), dt.clone());
             let inner = dm::term_closure(0, move |m, _| {
-                Ok(
-                    lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
-                        m,
-                        ps.clone(),
-                        LOption::some(dt.clone()),
-                        true,
-                        true,
-                        LOption::none(),
-                    )?
-                    .into_obj(),
-                )
+                Ok(slean_elab::term::term_elab_m::elab_term_ensuring_type(
+                    m,
+                    ps.clone(),
+                    LOption::some(dt.clone()),
+                    true,
+                    true,
+                    LOption::none(),
+                )?
+                .into_obj())
             });
             lean_calls::lean::elab::r#match::with_pattern_elab_config::<Obj>(m, inner.into_obj())
         });
@@ -373,7 +362,7 @@ pub fn elab_match_alt(
                             .collect();
                         xs.extend(eqs.iter().cloned());
                         let rhs = if xs.is_empty() {
-                            lean_calls::lean::expr::mk_simple_thunk(rhs)
+                            slean_data::vocab::expr::mk_simple_thunk(rhs)
                         } else {
                             crate::do_::basic::mk_lambda_fvars(m, &larray(xs), rhs)?
                         };
@@ -470,7 +459,7 @@ pub fn compile_match(
     use lean_types::lean::meta::r#match::matcher_info::{DiscrInfo, DiscrInfoApi};
     let num_discrs = discrs.len();
     let matcher_name =
-        lean_calls::lean::elab::term::term_elab_m::mk_aux_name(dm::term(m), name_of(&["match"]))?;
+        slean_elab::term::term_elab_m::mk_aux_name(dm::term(m), name_of(&["match"]))?;
     let discr_infos: LArray<DiscrInfo> = discrs.iter().fold(LArray::new(), |a, d| {
         a.push(DiscrInfo::mk(LOption::from_option(
             d.h_q().get().map(get_id),
@@ -549,7 +538,7 @@ pub fn elab_do_match_core(
             if slean_core::rt::trace::is_tracing_enabled_for(dm::core(m), ELAB_DO_MATCH.get()) {
                 use lean_types::lean::elab::term::term_elab_m::ContextApi;
                 let may_postpone = dm::term_ctx(m).may_postpone();
-                let b = lean_calls::lean::message::of_format(
+                let b = slean_data::vocab::message::message_of_format(
                     <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
                         lean_obj::LString::new(if may_postpone { "true" } else { "false" }),
                     ),
@@ -625,9 +614,9 @@ pub fn is_syntax_match(alts: &LArray<TSyntax>) -> bool {
             .any(|pat| {
                 // `($_@$pat)`
                 if is_kind(pat, &K_NAMED_PATTERN) && matches_null(&arg(pat, 2), 0) {
-                    lean_calls::lean::syntax::is_quot(&arg(pat, 3))
+                    slean_data::vocab::syntax::is_quot(&arg(pat, 3))
                 } else {
-                    lean_calls::lean::syntax::is_quot(pat)
+                    slean_data::vocab::syntax::is_quot(pat)
                 }
             })
     })
@@ -720,14 +709,14 @@ pub fn expand_non_atomic_discrs_q(m: &mut DoElabM<'_>, discrs: &Obj) -> R<LOptio
                 let d = dm::msg(vec![text("elabNonAtomicDiscrs: "), dm::of_syntax(&term)]);
                 slean_core::rt::trace::add_trace(dm::core(m), ELAB_DO_MATCH.get(), d)?;
             }
-            let e = lean_calls::lean::elab::term::term_elab_m::elab_term(
+            let e = slean_elab::term::term_elab_m::elab_term(
                 dm::term(m),
                 term,
                 LOption::none(),
                 true,
                 true,
             )?;
-            let t = raw(&lean_calls::lean::elab::term::term_elab_m::expr_to_syntax(
+            let t = raw(&slean_elab::term::term_elab_m::expr_to_syntax(
                 dm::term(m),
                 e,
             )?);
@@ -778,7 +767,7 @@ pub fn elab_do_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Ex
     // Expand alts
     let s2 = s.clone();
     let x = Closure::from_fn_local(2, move |args| {
-        lean_calls::lean::elab::binders_util::expand_match_alts_q(
+        slean_elab::binders_util::expand_match_alts_q(
             s2.clone(),
             lean_types::init::prelude::Context::cast_ref(&args[0]),
             lean_types::init::prelude::State::from_obj(args[1].clone()),
@@ -838,7 +827,7 @@ pub fn elab_do_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Ex
         // We use `mkSaveInfoAnnotation` to make sure the info trees for the discriminants are
         // saved even if the inner match elaboration is postponed (returning a metavariable).
         let e = with_macro_expansion_elab(m, s, new_stx, dec)?;
-        return Ok(lean_calls::lean::elab::term::term_elab_m::mk_save_info_annotation(e));
+        return Ok(slean_elab::term::term_elab_m::mk_save_info_annotation(e));
     }
 
     // Expand simple matches to `let`
@@ -1021,7 +1010,7 @@ pub fn expand_to_term_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) 
     let info = crate::do_::infer_control_info::infer_control_info_elem(dm::term(m), stx.clone())?;
     let dependent = is_kind(&dep_q.unwrap_or_else(Syntax::missing), &K_TRUE_VAL);
     if slean_core::rt::trace::is_tracing_enabled_for(dm::core(m), ELAB_DO_MATCH.get()) {
-        let b = lean_calls::lean::message::of_format(
+        let b = slean_data::vocab::message::message_of_format(
             <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
                 lean_obj::LString::new(if dependent { "true" } else { "false" }),
             ),
@@ -1039,7 +1028,7 @@ pub fn expand_to_term_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) 
     if dependent {
         let (rt, dbrt) = (dec.result_type().clone(), do_block_result_type.clone());
         let complex = dm::with_new_mctx_depth(m, false, |m| {
-            Ok(!lean_calls::lean::meta::basic::is_def_eq_guarded(
+            Ok(!slean_meta::basic_misc::exports::is_def_eq_guarded(
                 dm::meta(m),
                 rt,
                 dbrt,
@@ -1048,9 +1037,9 @@ pub fn expand_to_term_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) 
         if complex {
             let msg = dm::msg(vec![
                 text("Dependent match is not supported when the result type of the `do` block "),
-                lean_calls::lean::message::indent_expr(do_block_result_type),
+                slean_data::vocab::message_format::indent_expr_port(do_block_result_type),
                 text("\n is different to the result type of the `match` "),
-                lean_calls::lean::message::indent_expr(dec.result_type().clone()),
+                slean_data::vocab::message_format::indent_expr_port(dec.result_type().clone()),
             ]);
             return crate::do_::basic::throw_error(m, msg);
         }
@@ -1192,7 +1181,7 @@ fn expand_to_term_match_loop(
             q.node(K_MATCH_ALTS.get(), vec![q.null(alts)]),
         ],
     );
-    lean_calls::lean::elab::term::term_elab_m::elab_term(
+    slean_elab::term::term_elab_m::elab_term(
         dm::term(m),
         term,
         LOption::some(m_gamma.clone()),

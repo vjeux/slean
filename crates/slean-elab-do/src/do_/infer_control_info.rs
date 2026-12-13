@@ -262,7 +262,7 @@ pub fn of_elem(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
     let env = term_env(m);
     let (env2, s2) = (env.clone(), s.clone());
     let x = lean_obj::closure::Closure::from_fn_local(2, move |args| {
-        lean_calls::lean::elab::util::expand_macro_impl_q(
+        slean_elab::util::expand_macro_impl_q(
             env2.clone(),
             s2.clone(),
             lean_types::init::prelude::Context::cast_ref(&args[0]),
@@ -627,11 +627,11 @@ fn of_elem_default(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
     }
     let msg = crate::dm::msg(vec![
         crate::dm::text("No `ControlInfo` inference handler found for `"),
-        lean_calls::lean::message::of_name(kind.clone()),
+        slean_data::vocab::message::message_of_name(kind.clone()),
         crate::dm::text("` in syntax "),
-        lean_calls::lean::message::indent_d(crate::dm::of_syntax(&s)),
+        slean_data::vocab::message::indent_d(crate::dm::of_syntax(&s)),
         crate::dm::text("\nRegister a handler with `@[doElem_control_info "),
-        lean_calls::lean::message::of_name(kind),
+        slean_data::vocab::message::message_of_name(kind),
         crate::dm::text("]`."),
     ]);
     crate::do_::basic::term_throw_error(m, msg)
@@ -729,7 +729,9 @@ type Md = lean_types::lean::message::MessageData;
 macro_rules! s_msg {
     ($name:ident, $s:expr) => {
         static $name: lean_obj::LeanLazy<Md> = lean_obj::LeanLazy::new(|| {
-            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new($s))
+            slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
+                $s,
+            ))
         });
     };
 }
@@ -751,7 +753,7 @@ fn compose(a: Md, b: Md) -> Md {
 
 fn text_msg(s: lean_obj::LString) -> Md {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    lean_calls::lean::message::of_format(Format::text(s))
+    slean_data::vocab::message::message_of_format(Format::text(s))
 }
 
 fn bool_msg(b: bool) -> Md {
@@ -798,12 +800,12 @@ pub fn inst_to_message_data_control_info_lam_1(
     let m = compose(m, M_REASSIGNS.get().clone());
     // `reassigns.toList`: the names in order (`foldr` consing each one).
     let names: Vec<Md> = info.reassigns().foldl(Vec::new(), |mut v, n| {
-        v.push(lean_calls::lean::message::of_name(n.clone()));
+        v.push(slean_data::vocab::message::message_of_name(n.clone()));
         v
     });
     compose(
         m,
-        lean_calls::lean::message::of_list(lean_types::List::from_vec(names)),
+        slean_data::vocab::message::message_of_list(lean_types::List::from_vec(names)),
     )
     .into_obj()
 }

@@ -27,7 +27,7 @@ pub fn elab_do_id_decl(
             lean_calls::init::meta::defs::mk_hole(Syntax::cast_ref(x.as_obj()), false).into_obj(),
         ),
     };
-    let x_type = lean_calls::lean::elab::term::term_elab_m::elab_type(dm::term(m), ty_stx)?;
+    let x_type = slean_elab::term::term_elab_m::elab_type(dm::term(m), ty_stx)?;
     let lctx = dm::lctx(m);
     let ctx = dm::ctx(m).clone();
     // store the surrounding reference for error messages in `k`

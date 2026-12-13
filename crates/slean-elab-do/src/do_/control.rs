@@ -154,7 +154,7 @@ pub fn control_stack_state_t(
             add_term_info_prime(m, x.ident().clone(), f)?;
             mut_exprs.push(mut_var_state_value(dm::meta(m), x)?);
         }
-        let r = lean_calls::lean::meta::prod_n::mk_prod_mk_n(
+        let r = slean_meta::prod_n::exports::mk_prod_mk_n(
             dm::meta(m),
             larray(mut_exprs),
             mi.u().clone(),
@@ -232,7 +232,7 @@ pub fn control_stack_state_t_get_sigma(
     for mv in muts.iter() {
         tys.push(mut_var_state_type(dm::meta(m), mv)?);
     }
-    lean_calls::lean::meta::prod_n::mk_prod_n(dm::meta(m), larray(tys), base_monad_info.u().clone())
+    slean_meta::prod_n::exports::mk_prod_n(dm::meta(m), larray(tys), base_monad_info.u().clone())
 }
 
 /// `ControlStack.stateT.stM baseMonadInfo muts α`: `α × σ` (`σ` as the variables' types are now,
@@ -283,7 +283,7 @@ pub fn control_stack_option_t(
     let run_in_base = do_fn(1, move |m, args| {
         // `e : OptionT m α`. Return `e`, which is defeq to `OptionT.run e`.
         let e = Expr::from_obj(args[0].clone());
-        let r = lean_calls::lean::meta::app_builder::mk_app_m(
+        let r = slean_meta::app_builder::exports::mk_app_m(
             dm::meta(m),
             name_of(&["OptionT", "run"]),
             LArray::new().push(e),
@@ -397,7 +397,7 @@ pub fn control_stack_except_t(
     let run_in_base = do_fn(1, move |m, args| {
         // `e : ExceptT ε m α`. Return `e`, which is defeq to `ExceptT.run e`.
         let e = Expr::from_obj(args[0].clone());
-        let r = lean_calls::lean::meta::app_builder::mk_app_m(
+        let r = slean_meta::app_builder::exports::mk_app_m(
             dm::meta(m),
             name_of(&["ExceptT", "run"]),
             LArray::new().push(e),
@@ -534,7 +534,7 @@ pub fn control_stack_continue_t(base_monad_info: MonadInfo, m: ControlStack) -> 
 /// `mkInstMonad mi` (private): an instance metavariable of `Monad mi.m`.
 pub fn mk_inst_monad(m: &mut TermM<'_>, mi: MonadInfo) -> R<Expr> {
     let ty = lean_calls::lean::expr::mk_app(c(&["Monad"], uv(&mi)), mi.m().clone());
-    lean_calls::lean::elab::term::term_elab_m::mk_inst_m_var(m, ty, LOption::none())
+    slean_elab::term::term_elab_m::mk_inst_mvar(m, ty, LOption::none())
 }
 
 /// `synthUsingDefEq msg expected actual` (private).
@@ -549,7 +549,7 @@ pub fn synth_using_def_eq(
             m,
             msg(vec![
                 text("Failed to synthesize "),
-                lean_calls::lean::message::string_to_message_data(msg_),
+                slean_data::vocab::message_format::string_to_message_data_port(msg_),
                 text(". "),
                 dm::of_expr(&expected),
                 text(" is not definitionally equal to "),
@@ -712,8 +712,7 @@ pub fn effect_forwarder_of_cont(
     for mv in &reassigned {
         tys.push(mut_var_state_type(dm::meta(m), mv)?);
     }
-    let sigma =
-        lean_calls::lean::meta::prod_n::mk_prod_n(dm::meta(m), larray(tys), mi.u().clone())?;
+    let sigma = slean_meta::prod_n::exports::mk_prod_n(dm::meta(m), larray(tys), mi.u().clone())?;
     let need_early_return = info.returns_early();
     let need_break = {
         let b = get_break_cont(m)?;

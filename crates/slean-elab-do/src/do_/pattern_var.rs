@@ -53,7 +53,7 @@ fn or_else<T>(
     x: impl FnOnce(&mut TermM<'_>) -> R<T>,
     y: impl FnOnce(&mut TermM<'_>) -> R<T>,
 ) -> R<T> {
-    let s = lean_calls::lean::meta::basic::save_state(m.inner_mut())?;
+    let s = slean_meta::basic_state::exports::save_state(m.inner_mut())?;
     match x(m) {
         Ok(v) => Ok(v),
         Err(ex) => {
@@ -62,7 +62,7 @@ fn or_else<T>(
             {
                 Err(ex)
             } else {
-                lean_calls::lean::meta::basic::restore(m.inner_mut(), s)?;
+                slean_meta::basic_state::exports::saved_state_restore(m.inner_mut(), s)?;
                 y(m)
             }
         }
@@ -76,11 +76,7 @@ pub fn get_pattern_vars_ex(m: &mut TermM<'_>, pattern: TSyntax) -> R<LArray<TSyn
     let p2 = p.clone();
     or_else(
         m,
-        |m| {
-            Ok(idents(
-                lean_calls::lean::elab::quotation::util::get_pattern_vars(m, p)?,
-            ))
-        },
+        |m| Ok(idents(slean_elab::quotation::util::get_pattern_vars(m, p)?)),
         |m| {
             Ok(idents(
                 lean_calls::lean::elab::pattern_var::get_pattern_vars(m, p2)?,
@@ -96,9 +92,9 @@ pub fn get_patterns_vars_ex(m: &mut TermM<'_>, patterns: &LArray<TSyntax>) -> R<
     or_else(
         m,
         |m| {
-            Ok(idents(
-                lean_calls::lean::elab::quotation::util::get_patterns_vars(m, &ps)?,
-            ))
+            Ok(idents(slean_elab::quotation::util::get_patterns_vars(
+                m, &ps,
+            )?))
         },
         |m| {
             Ok(idents(
@@ -177,7 +173,7 @@ pub fn get_let_decl_vars(m: &mut TermM<'_>, let_decl: TSyntax) -> R<LArray<TSynt
         m,
         crate::dm::msg(vec![
             text("Not a let declaration: "),
-            lean_calls::lean::message::string_to_message_data(s),
+            slean_data::vocab::message_format::string_to_message_data_port(s),
         ]),
     )
 }
