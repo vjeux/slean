@@ -34,7 +34,6 @@ lean_obj::global! {
     pub static HELP_SERVE: LString = "l___private_Lake_CLI_Help_0__Lake_helpServe";
     pub static HELP_ENV: LString = "l___private_Lake_CLI_Help_0__Lake_helpEnv";
     pub static HELP_EXE: LString = "l___private_Lake_CLI_Help_0__Lake_helpExe";
-    pub static HELP_SAMPLY: LString = "l___private_Lake_CLI_Help_0__Lake_helpSamply";
     pub static HELP_LEAN: LString = "l___private_Lake_CLI_Help_0__Lake_helpLean";
     pub static HELP_TRANSLATE_CONFIG: LString = "l___private_Lake_CLI_Help_0__Lake_helpTranslateConfig";
     pub static HELP_CACHE_GET: LString = "l___private_Lake_CLI_Help_0__Lake_helpCacheGet";
@@ -1212,7 +1211,16 @@ pub fn help(cmd: &LString) -> LString {
         "serve" => &HELP_SERVE,
         "env" => &HELP_ENV,
         "exe" | "exec" => &HELP_EXE,
-        "samply" => &HELP_SAMPLY,
+        "samply" => slean_version::if_else_ge_4_36!({
+            {
+                lean_obj::global! {
+                    pub static HELP_SAMPLY: LString = "l___private_Lake_CLI_Help_0__Lake_helpSamply";
+                }
+                &HELP_SAMPLY
+            }
+        } else {
+            &USAGE
+        }),
         "lean" => &HELP_LEAN,
         "translate-config" => &HELP_TRANSLATE_CONFIG,
         _ => &USAGE,

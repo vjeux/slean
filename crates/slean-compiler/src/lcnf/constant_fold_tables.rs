@@ -25,12 +25,6 @@ lean_obj::import! {
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSizeDecisionProcedure___boxed" / 11;
     pap fn p_mk_binary_usize(f64: Obj, f32: Obj) -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSize___boxed" / 9;
-    pap fn p_mk_unary_usize(f64: Obj, f32: Obj) -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryUSize___boxed" / 9;
-    pap fn p_mk_unary_to_usize(t0: Obj, a: Obj, f64: Obj, f32: Obj) -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryToUSize___boxed" / 11;
-    pap fn p_mk_unary_of_usize(t0: Obj, b: Obj, beq: Obj, f64: Obj, f32: Obj) -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryOfUSize___boxed" / 12;
     pap fn p_left_neutral_usize(n64: Obj, n32: Obj) -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutralUSize___boxed" / 9;
     pap fn p_right_neutral_usize(n64: Obj, n32: Obj) -> Closure =
@@ -45,12 +39,6 @@ lean_obj::import! {
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator___boxed" / 17;
     pap fn p_right_annihilator(t0: Obj, t1: Obj, t2: Obj, b: Obj, beq: Obj, c: Obj, ann: Obj, zero: Obj, op: Obj, h: Obj) -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator___boxed" / 17;
-    pap fn p_same_arg(t0: Obj, t1: Obj, c: Obj, zero: Obj, op: Obj, h: Obj) -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArg___boxed" / 13;
-    pap fn p_same_arg_usize(z64: Obj, z32: Obj) -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArgUSize___boxed" / 9;
-    pap fn p_idempotent(t0: Obj, op: Obj, h: Obj) -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_idempotent___boxed" / 10;
     pap fn p_div_shift(t0: Obj, a: Obj, beq: Obj, shift: Obj, pow2: Obj, log2: Obj) -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_divShift___boxed" / 13;
     pap fn p_div_shift_usize() -> Closure =
@@ -73,20 +61,52 @@ lean_obj::import! {
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNat___boxed" / 8;
     pap fn p_of_nat_lt(f: Obj) -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT___boxed" / 8;
-    pap fn p_char_of_nat() -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_charOfNat___boxed" / 7;
     pap fn p_to_nat() -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_toNat___boxed" / 7;
-    pap fn p_get_obj_tag_nat() -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_getObjTagNat___boxed" / 7;
-    pap fn p_nat_ctor_idx() -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_natCtorIdx___boxed" / 7;
     pap fn p_fold_nat_pow() -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_foldNatPow___boxed" / 7;
     pap fn p_fold_task_get() -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_foldTaskGet___boxed" / 7;
     pap fn p_fold_array_literal() -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_foldArrayLiteral___boxed" / 7;
+}
+
+slean_version::if_ge_4_36! {
+    lean_obj::import! {
+        pap fn p_mk_unary_usize(f64: Obj, f32: Obj) -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryUSize___boxed" / 9;
+        pap fn p_mk_unary_to_usize(t0: Obj, a: Obj, f64: Obj, f32: Obj) -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryToUSize___boxed" / 11;
+        pap fn p_mk_unary_of_usize(t0: Obj, b: Obj, beq: Obj, f64: Obj, f32: Obj) -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryOfUSize___boxed" / 12;
+        pap fn p_same_arg(t0: Obj, t1: Obj, c: Obj, zero: Obj, op: Obj, h: Obj) -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArg___boxed" / 13;
+        pap fn p_same_arg_usize(z64: Obj, z32: Obj) -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArgUSize___boxed" / 9;
+        pap fn p_idempotent(t0: Obj, op: Obj, h: Obj) -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_idempotent___boxed" / 10;
+        pap fn p_char_of_nat() -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_charOfNat___boxed" / 7;
+        pap fn p_get_obj_tag_nat() -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_getObjTagNat___boxed" / 7;
+        pap fn p_nat_ctor_idx() -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_natCtorIdx___boxed" / 7;
+    }
+}
+slean_version::if_lt_4_36! {
+    /// No-op `Folder` (`fun _ => return none`) for v4.36-only folders on <= v4.35 (spec 036 FR4).
+    fn noop_folder() -> Closure {
+        Closure::from_monadic_fn::<lean_types::monad::LcnfFolderFamily>(1, |_, _| Ok(Obj::boxed(0)))
+    }
+    fn p_mk_unary_usize(_: Obj, _: Obj) -> Closure { noop_folder() }
+    fn p_mk_unary_to_usize(_: Obj, _: Obj, _: Obj, _: Obj) -> Closure { noop_folder() }
+    fn p_mk_unary_of_usize(_: Obj, _: Obj, _: Obj, _: Obj, _: Obj) -> Closure { noop_folder() }
+    fn p_same_arg(_: Obj, _: Obj, _: Obj, _: Obj, _: Obj, _: Obj) -> Closure { noop_folder() }
+    fn p_same_arg_usize(_: Obj, _: Obj) -> Closure { noop_folder() }
+    fn p_idempotent(_: Obj, _: Obj, _: Obj) -> Closure { noop_folder() }
+    fn p_char_of_nat() -> Closure { noop_folder() }
+    fn p_get_obj_tag_nat() -> Closure { noop_folder() }
+    fn p_nat_ctor_idx() -> Closure { noop_folder() }
 }
 
 /// An operation: the closure of a compiled function's boxed symbol.
