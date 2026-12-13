@@ -246,7 +246,7 @@ pub(crate) fn add_checked(
                 }
             };
             DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
-            let r = if decl_kind(d) == DeclKind::Inductive {
+            let r = if matches!(decl_kind(d), DeclKind::Inductive | DeclKind::Quot) {
                 match nbe_inductive_caught(env, d) {
                     IndOutcome::Added(e) => Ok(Ok(e)),
                     IndOutcome::Rejected(m) => Err(Some(m)),
@@ -691,6 +691,14 @@ impl<'s, B: TermsMut> Dec<'s, B> {
 
 /// The names slean-kernel builds terms with (literals, `Nat` and `String` operations,
 /// quotients): looked up whenever the environment has them.
+/// The constants of the quotient package, in the order `add_quot` declares them.
+const QUOT_NAMES: [&[&str]; 4] = [
+    &["Quot"],
+    &["Quot", "mk"],
+    &["Quot", "lift"],
+    &["Quot", "ind"],
+];
+
 const BUILTINS: &[&[&str]] = &[
     &["Nat"],
     &["Nat", "zero"],
@@ -755,8 +763,8 @@ pub fn check(env: &Environment, d: &Obj) -> Verdict {
 /// and infos included); a difference is logged as `slean-kernel inductive mismatch`.
 pub fn check_against(env: &Environment, d: &Obj, after: Option<&Environment>) -> Verdict {
     let kind = decl_kind(d);
-    if kind == DeclKind::Quot {
-        return Verdict::Unsupported("the quotient package");
+    if kind == DeclKind::Quot && env.is_quot_initialized() {
+        return Verdict::Accept;
     }
     let v = KNOWN.with(|cell| {
         check_with(
@@ -799,6 +807,7 @@ fn check_with(
     }
     let env_ref = &known.env;
     let buffers = known.buffers.take().unwrap_or_default();
+    let quot = kind == DeclKind::Quot;
     // On a thread of its own, with the stack the kernel's recursion checks count on (the
     // evaluation-based checker runs its workers the same way).
     let r = std::thread::scope(|s| {
@@ -809,10 +818,13 @@ fn check_with(
                 s,
                 || -> (slean_kernel::R<()>, Option<slean_kernel::nbe::Buffers>, Option<String>) {
                     let room = slean_kernel::tc::STACK_SIZE - slean_kernel::tc::STACK_MARGIN;
-                    if let Some(ind) = &ind {
+                    if ind.is_some() || quot {
                         let mut tc = slean_kernel::Checker::new(frozen, env_ref);
                         tc.set_stack_room(room);
-                        let r = tc.add_inductive(ind);
+                        let r = match &ind {
+                            Some(ind) => tc.add_inductive(ind),
+                            None => tc.add_quot(),
+                        };
                         let mismatch = match (&r, &expected) {
                             (Ok(generated), Some(expected)) => generated_mismatch(
                                 &tc.st,
@@ -974,7 +986,12 @@ fn decode_with<B: TermsMut>(
                 is_unsafe: crate::declaration::decl_is_unsafe(d),
             });
         }
-        DeclKind::Quot => unreachable!("handled by the caller"),
+        // The quotient package: its four names, for the check that none is declared.
+        DeclKind::Quot => {
+            for p in QUOT_NAMES {
+                own_names.push(crate::name::mk_name(p));
+            }
+        }
     }
     // A name the environment already has: Lean's kernel rejects the declaration.
     for n in &own_names {
@@ -1020,7 +1037,16 @@ fn decode_generated(
     let mut b = store.builder();
     let mut dec = Dec::new(&mut b, std::mem::take(&mut known.memo), known.theorems);
     let mut names: Vec<Obj> = Vec::new();
-    for t in list_iter(ind_decl_types(d)) {
+    let quot = decl_kind(d) == DeclKind::Quot;
+    if quot {
+        names.extend(QUOT_NAMES.iter().map(|p| crate::name::mk_name(p)));
+    }
+    let types: Vec<Obj> = if quot {
+        Vec::new()
+    } else {
+        list_iter(ind_decl_types(d)).cloned().collect()
+    };
+    for t in &types {
         names.push(ind_type_name(t).clone());
         for c in list_iter(ind_type_cnstrs(t)) {
             names.push(constructor_name(c).clone());
@@ -1372,6 +1398,19 @@ impl<'t, T: Terms> Enc<'t, T> {
                     ),
                 )
             }
+            ConstantInfo::Quot(v) => {
+                crate::declaration::ConstantInfo::of_quot_val(&crate::declaration::mk_quot_val(
+                    &n,
+                    &lps,
+                    &ty,
+                    match v.kind {
+                        td::QuotKind::Type => crate::declaration::QuotKind::Type,
+                        td::QuotKind::Ctor => crate::declaration::QuotKind::Mk,
+                        td::QuotKind::Lift => crate::declaration::QuotKind::Lift,
+                        td::QuotKind::Ind => crate::declaration::QuotKind::Ind,
+                    },
+                ))
+            }
             ConstantInfo::Rec(v) => {
                 let all = self.names(&v.all);
                 let mut rules = Vec::with_capacity(v.rules.len());
@@ -1435,7 +1474,16 @@ fn prepare(
     let decoded = decode(env, d, kind, &store, known);
     // The reference's own constants for an inductive block, to hold slean-kernel's against.
     let expected = match (&decoded, after) {
-        (Ok((_, Some(_))), Some(after)) => decode_generated(after, d, &store, known),
+        (Ok((_, ind)), Some(after)) if ind.is_some() || kind == DeclKind::Quot => {
+            let e = decode_generated(after, d, &store, known);
+            if e.is_none() {
+                log_line(&format!(
+                    "slean-kernel inductive mismatch: {}: a constant is missing from the reference's environment",
+                    decl_label(d)
+                ));
+            }
+            e
+        }
         _ => None,
     };
     known.store = Some(store.freeze());
@@ -1452,15 +1500,20 @@ enum IndOutcome {
     Unknown,
 }
 
-/// Under `SLEAN_KERNEL=nbe`, checks the inductive declaration `d` with slean-kernel and adds the
-/// constants it generates (spec 014 FR15), on this thread: Lean objects are made here.
+/// Under `SLEAN_KERNEL=nbe`, checks the inductive declaration `d` (or the quotient package) with
+/// slean-kernel and adds the constants it generates (spec 014 FR15), on this thread: Lean objects
+/// are made here.
 fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
+    let kind = decl_kind(d);
+    if kind == DeclKind::Quot && env.is_quot_initialized() {
+        return IndOutcome::Added(env.clone());
+    }
     KNOWN.with(|cell| {
         let mut guard = cell.borrow_mut();
         let known = guard.get_or_insert_with(|| Known::new(false));
-        let (decoded, _) = prepare(known, env, d, DeclKind::Inductive, None);
+        let (decoded, _) = prepare(known, env, d, kind, None);
         let ind = match decoded {
-            Ok((_, Some(ind))) => ind,
+            Ok((_, ind)) if ind.is_some() || kind == DeclKind::Quot => ind,
             Ok(_) => return IndOutcome::Unknown,
             Err(Verdict::Reject(m)) => return IndOutcome::Rejected(m),
             Err(_) => return IndOutcome::Unknown,
@@ -1471,7 +1524,11 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
         let mut tc = slean_kernel::Checker::new(frozen, &known.env);
         // This thread's own stack: a check that needs more declines.
         tc.set_stack_room(crate::interrupt::stack_available().saturating_sub(1 << 20));
-        match tc.add_inductive(&ind) {
+        let r = match &ind {
+            Some(ind) => tc.add_inductive(ind),
+            None => tc.add_quot(),
+        };
+        match r {
             Ok(generated) => {
                 let mut enc = Enc::new(&tc.st);
                 let mut out = env.clone();
@@ -1480,6 +1537,9 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
                         Some(ci) => out.add_core(&ci),
                         None => return IndOutcome::Unknown,
                     }
+                }
+                if kind == DeclKind::Quot {
+                    out.mark_quot_initialized_pub();
                 }
                 IndOutcome::Added(out)
             }

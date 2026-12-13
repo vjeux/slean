@@ -266,6 +266,36 @@ impl Checker<'_> {
         Ok(ty)
     }
 
+    /// `environment::add_quot` (kernel/quot.cpp): the four constants of the quotient package, as
+    /// Lean's kernel declares them (universe parameters `u`, and `v` for `Quot.lift`), once `Eq`
+    /// is checked to be the expected type; the environment is not changed (spec 014 FR15).
+    pub fn add_quot(&mut self) -> R<Vec<ConstantInfo>> {
+        self.begin_declaration(None, DefinitionSafety::Safe);
+        self.check_eq_type()?;
+        let n = self.names.clone();
+        let u = self.st.mk_name_str(NameId::ANONYMOUS, "u");
+        let v = self.st.mk_name_str(NameId::ANONYMOUS, "v");
+        let mut out = Vec::with_capacity(4);
+        for (kind, name, params) in [
+            (QuotKind::Type, n.quot, vec![u]),
+            (QuotKind::Ctor, n.quot_mk, vec![u]),
+            (QuotKind::Lift, n.quot_lift, vec![u, v]),
+            (QuotKind::Ind, n.quot_ind, vec![u]),
+        ] {
+            self.check_name(name)?;
+            let ty = self.quot_type(kind, &params)?;
+            out.push(ConstantInfo::Quot(QuotVal {
+                cval: ConstantVal {
+                    name,
+                    level_params: params,
+                    ty,
+                },
+                kind,
+            }));
+        }
+        Ok(out)
+    }
+
     /// A quotient constant must be exactly what `add_quot` declares.
     fn check_quot(&mut self, q: &QuotVal) -> R<()> {
         self.begin_declaration(None, DefinitionSafety::Safe);

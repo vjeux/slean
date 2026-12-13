@@ -9,14 +9,19 @@ fn lean() -> Option<PathBuf> {
     p.exists().then_some(p)
 }
 
-fn data() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/fast_kernel_add_decl.lean")
+const ADD_DECL: &str = "fast_kernel_add_decl.lean";
+const QUOT: &str = "fast_kernel_quot.lean";
+
+fn data(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/data")
+        .join(name)
 }
 
 /// `lean`'s output on the test file, with `env` set.
-fn run(lean: &PathBuf, env: &[(&str, String)]) -> String {
+fn run(lean: &PathBuf, file: &str, env: &[(&str, String)]) -> String {
     let mut c = Command::new(lean);
-    c.arg(data());
+    c.arg(data(file));
     for (k, v) in env {
         c.env(k, v);
     }
@@ -52,6 +57,7 @@ fn the_fast_kernel_checks_add_decl() {
     let _ = std::fs::remove_file(&log);
     let shadow = run(
         &lean,
+        ADD_DECL,
         &[
             ("SLEAN_FAST_KERNEL_CHECK", "1".into()),
             ("SLEAN_FAST_KERNEL_LOG_ALL", "1".into()),
@@ -81,7 +87,7 @@ fn the_fast_kernel_checks_add_decl() {
     ] {
         assert!(text.contains(line), "no `{line}` in the log:\n{text}");
     }
-    let reference = kernel_errors(&run(&lean, &[]));
+    let reference = kernel_errors(&run(&lean, ADD_DECL, &[]));
     assert_eq!(
         reference.len(),
         4,
@@ -92,6 +98,48 @@ fn the_fast_kernel_checks_add_decl() {
         reference,
         "the shadow check changed the output"
     );
-    let nbe = run(&lean, &[("SLEAN_KERNEL", "nbe".into())]);
+    let nbe = run(&lean, ADD_DECL, &[("SLEAN_KERNEL", "nbe".into())]);
     assert_eq!(kernel_errors(&nbe), reference, "{nbe}");
+}
+
+/// spec 014 FR15: the quotient package. With `SLEAN_FAST_KERNEL_CHECK=1`, the four constants the
+/// fast kernel declares for `init_quot` are the reference kernel's exactly (no inductive mismatch
+/// logged); with `SLEAN_KERNEL=nbe`, they are the ones added, and declarations that use them
+/// (including the reduction of `Quot.lift` on `Quot.mk`) are accepted.
+#[test]
+fn the_fast_kernel_declares_the_quotient_package() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log =
+        std::env::temp_dir().join(format!("slean-fast-kernel-quot-{}.log", std::process::id()));
+    let _ = std::fs::remove_file(&log);
+    let shadow = run(
+        &lean,
+        QUOT,
+        &[
+            ("SLEAN_FAST_KERNEL_CHECK", "1".into()),
+            ("SLEAN_FAST_KERNEL_LOG_ALL", "1".into()),
+            ("SLEAN_FAST_KERNEL_LOG", log.display().to_string()),
+        ],
+    );
+    let text = std::fs::read_to_string(&log).expect("the log");
+    let _ = std::fs::remove_file(&log);
+    assert!(
+        !text.contains("disagreement")
+            && !text.contains("panic")
+            && !text.contains("inductive mismatch"),
+        "{text}"
+    );
+    for line in [
+        "slean-kernel: Quot reference=accept fast=accept",
+        "slean-kernel: fkInd reference=accept fast=accept",
+        "slean-kernel: fkLift reference=accept fast=accept",
+    ] {
+        assert!(text.contains(line), "no `{line}` in the log:\n{text}");
+    }
+    assert!(!shadow.contains("error"), "{shadow}");
+    let nbe = run(&lean, QUOT, &[("SLEAN_KERNEL", "nbe".into())]);
+    assert!(!nbe.contains("error"), "{nbe}");
 }
