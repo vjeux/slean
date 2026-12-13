@@ -35,7 +35,7 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `cargo xtask unsafe-report --check` (its FORBID list: each crate root says `#![forbid(unsafe_code)]`) | CI |
+| FR1 | `cargo xtask unsafe-report --check` (its FORBID list: each crate root, binaries included, says `#![forbid(unsafe_code)]`; every crate is on exactly one of its lists); xtask tests `every_crate_is_on_one_list`, `crate_roots_include_binaries` | CI |
 | FR2 | `cargo xtask unsafe-report --check` (TIER1_BUDGETS: budgets and SAFETY comments in audited crates; PENDING_BUDGETS: budgets that only go down for crates not audited yet and for porting crates migrating) | CI |
 | FR3 | `cargo xtask unsafe-report --check` (GLUE: lean-obj macro invocations only); `glue_files_hold_macro_invocations_only` | CI, unit |
 | FR4 | `constructors_take_exactly_their_arguments_references` | unit |

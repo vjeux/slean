@@ -351,10 +351,82 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-lake",
     "slean-meta",
     "slean-version",
+    // spec 003 DEC-4 (Dec 12): every crate is on a list. These already said
+    // forbid(unsafe_code) (now checked), and slean-panic, slean-rt-macros and lean-obj-macros do now
+    // (the proc-macro crates' own code is safe; the `unsafe` in their expansions belongs to the crate
+    // they expand in).
+    "lean-derive",
+    "lean-obj-macros",
+    "slean-kcheck",
+    "slean-leanc",
+    "slean-leanchecker",
+    "slean-leanexport",
+    "slean-leanir",
+    "slean-ndjson",
+    "slean-panic",
+    "slean-rt",
+    "slean-rt-macros",
+    "slean-snapshot-client",
 ];
 
 /// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003 FR3).
 pub(crate) const GLUE: &[&str] = &["lean-glue", "lean-calls"];
+
+/// The crate roots of `crate_dir` that must say `#![forbid(unsafe_code)]`: `src/lib.rs`, and the
+/// binaries' roots (`src/main.rs` and `src/bin/*.rs`, unless the manifest says `autobins = false`,
+/// and the `path` of each `[[bin]]`).
+fn crate_roots(crate_dir: &Path) -> Vec<PathBuf> {
+    let src = crate_dir.join("src");
+    let manifest = std::fs::read_to_string(crate_dir.join("Cargo.toml")).unwrap_or_default();
+    let mut roots = Vec::new();
+    if src.join("lib.rs").exists() {
+        roots.push(src.join("lib.rs"));
+    }
+    if !manifest.lines().any(|l| l.trim() == "autobins = false") {
+        if src.join("main.rs").exists() {
+            roots.push(src.join("main.rs"));
+        }
+        let mut bins = Vec::new();
+        if let Ok(rd) = std::fs::read_dir(src.join("bin")) {
+            for e in rd.flatten() {
+                if e.path().extension().is_some_and(|x| x == "rs") {
+                    bins.push(e.path());
+                }
+            }
+        }
+        bins.sort();
+        roots.extend(bins);
+    }
+    for l in manifest.lines() {
+        if let Some(p) = l.trim().strip_prefix("path = \"") {
+            let p = crate_dir.join(p.trim_end_matches('"'));
+            if p.starts_with(&src)
+                && !roots.contains(&p)
+                && p.extension().is_some_and(|x| x == "rs")
+            {
+                roots.push(p);
+            }
+        }
+    }
+    roots
+}
+
+/// spec 003 FR1: the crates (directory names under crates/) on none of the lists, or on more
+/// than one: each crate is tier 1 (TIER1_BUDGETS), pending its audit (PENDING_BUDGETS), tier 3
+/// (FORBID) or glue (GLUE), so that a new crate cannot skip the forbid check.
+fn unlisted<'a>(crates: &[&'a str]) -> Vec<(&'a str, usize)> {
+    crates
+        .iter()
+        .map(|&c| {
+            let n = TIER1_BUDGETS.iter().filter(|(t, _)| *t == c).count()
+                + PENDING_BUDGETS.iter().filter(|(t, _)| *t == c).count()
+                + FORBID.iter().filter(|t| **t == c).count()
+                + GLUE.iter().filter(|t| **t == c).count();
+            (c, n)
+        })
+        .filter(|&(_, n)| n != 1)
+        .collect()
+}
 
 /// The lines (1-based) of `unsafe` blocks and `unsafe impl`s in `text` with no `SAFETY:`
 /// comment (or `# Safety` doc) on their line or in the 8 lines before.
@@ -422,19 +494,37 @@ fn check_tier1() -> Result<(), String> {
         }
     }
     for c in FORBID {
-        let src = Path::new("crates").join(c).join("src");
-        let lib = if src.join("lib.rs").exists() {
-            src.join("lib.rs")
-        } else {
-            src.join("main.rs")
-        };
-        let text = std::fs::read_to_string(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
-        if !text.lines().any(|l| l.trim() == "#![forbid(unsafe_code)]") {
-            errors.push(format!(
-                "{}: a tier-3 crate must say #![forbid(unsafe_code)]",
-                lib.display()
-            ));
+        let roots = crate_roots(&Path::new("crates").join(c));
+        if roots.is_empty() {
+            errors.push(format!("crates/{c}: a tier-3 crate with no crate root"));
         }
+        for root in roots {
+            let text =
+                std::fs::read_to_string(&root).map_err(|e| format!("{}: {e}", root.display()))?;
+            if !text.lines().any(|l| l.trim() == "#![forbid(unsafe_code)]") {
+                errors.push(format!(
+                    "{}: a tier-3 crate must say #![forbid(unsafe_code)]",
+                    root.display()
+                ));
+            }
+        }
+    }
+    let mut dirs: Vec<String> = std::fs::read_dir("crates")
+        .map_err(|e| format!("crates: {e}"))?
+        .flatten()
+        .filter(|e| e.path().join("Cargo.toml").exists())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    dirs.sort();
+    let names: Vec<&str> = dirs.iter().map(|s| s.as_str()).collect();
+    for (c, n) in unlisted(&names) {
+        errors.push(if n == 0 {
+            format!(
+                "crates/{c}: on no list of xtask/src/unsafe_report.rs: a crate without unsafe code goes on FORBID with #![forbid(unsafe_code)] (spec 003 FR1)"
+            )
+        } else {
+            format!("crates/{c}: on {n} lists of xtask/src/unsafe_report.rs (one only)")
+        });
     }
     for c in GLUE {
         let mut files = Vec::new();
@@ -592,7 +682,58 @@ fn glue_violations(text: &str) -> Vec<(usize, &'static str)> {
 
 #[cfg(test)]
 mod tests {
-    use super::glue_violations;
+    use super::{crate_roots, glue_violations, unlisted};
+
+    /// spec 003 FR1: every crate is on exactly one list, so a new crate cannot skip the forbid
+    /// check.
+    #[test]
+    fn every_crate_is_on_one_list() {
+        assert!(unlisted(&["lean-obj", "slean-elab", "lean-calls", "slean-hooks"]).is_empty());
+        assert_eq!(unlisted(&["slean-new-crate"]), [("slean-new-crate", 0)]);
+    }
+
+    /// spec 003 FR1: a tier-3 crate's binaries are checked too, unless their `main.rs` is a module
+    /// (`autobins = false`).
+    #[test]
+    fn crate_roots_include_binaries() {
+        let dir = std::env::temp_dir().join(format!("unsafe-report-roots-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("src/bin")).unwrap();
+        for f in [
+            "src/lib.rs",
+            "src/main.rs",
+            "src/bin/tool.rs",
+            "src/other.rs",
+        ] {
+            std::fs::write(dir.join(f), "").unwrap();
+        }
+        std::fs::write(
+            dir.join("Cargo.toml"),
+            "[package]\nname = \"x\"\n\n[[bin]]\nname = \"y\"\npath = \"src/other.rs\"\n",
+        )
+        .unwrap();
+        let rel = |v: Vec<std::path::PathBuf>| {
+            v.iter()
+                .map(|p| p.strip_prefix(&dir).unwrap().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            rel(crate_roots(&dir)),
+            [
+                "src/lib.rs",
+                "src/main.rs",
+                "src/bin/tool.rs",
+                "src/other.rs"
+            ]
+        );
+        std::fs::write(
+            dir.join("Cargo.toml"),
+            "[package]\nname = \"x\"\nautobins = false\n",
+        )
+        .unwrap();
+        assert_eq!(rel(crate_roots(&dir)), ["src/lib.rs"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// spec 003 FR3: glue files hold lean-obj macro invocations only.
     #[test]

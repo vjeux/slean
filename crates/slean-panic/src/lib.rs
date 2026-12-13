@@ -5,6 +5,8 @@
 //! (a compiler worker reporting a failed module) runs inside [`catching`], where the hook reports
 //! and lets the panic unwind to its `catch_unwind`.
 
+#![forbid(unsafe_code)]
+
 use std::cell::Cell;
 use std::io::Write;
 

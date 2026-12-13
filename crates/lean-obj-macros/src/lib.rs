@@ -2,6 +2,8 @@
 //! plan.md). Their invocations are generated from compiled Lean's IR, never written by hand; the
 //! `unsafe` of each foreign call lives in the expansion, behind the safe signature it declares.
 
+#![forbid(unsafe_code)]
+
 use proc_macro::TokenStream;
 use proc_macro2::TokenStream as Tokens;
 use quote::{format_ident, quote};

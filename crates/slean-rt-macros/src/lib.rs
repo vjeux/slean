@@ -6,6 +6,8 @@
 //! (Lean's own C++ runtime, or slean-rt built with `abi`). One declaration produces both, so the
 //! imports cannot drift from the definitions.
 
+#![forbid(unsafe_code)]
+
 use proc_macro::TokenStream;
 use quote::quote;
 use syn::{FnArg, ItemFn, Pat, Safety, parse_macro_input};
