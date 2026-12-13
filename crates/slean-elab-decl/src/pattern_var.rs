@@ -1060,7 +1060,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
     let consts = slean_env::environment::constants(env.clone());
     let mut candidates: Vec<Name> = Vec::new();
     let mut visit = |c: &Name| {
-        if lean_calls::lean::private_name::is_private_name(c) {
+        if slean_core::private_name::is_private_name(c) {
             return;
         }
         if !slean_data::data::name::is_suffix_of(&name, c) {

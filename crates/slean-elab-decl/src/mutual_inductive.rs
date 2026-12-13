@@ -2330,11 +2330,7 @@ pub fn with_elaborated_headers(
                     ],
                 )
             });
-            lean_calls::lean::elab::term::term_elab_m::with_level_names::<Obj>(
-                m,
-                all_user_level_names,
-                x.into_obj(),
-            )
+            slean_elab::term::term_elab_m::with_level_names(m, all_user_level_names, x.into_obj())
         })
     })
 }
@@ -2436,7 +2432,7 @@ pub fn elab_inductive_views(
     with_decl_name_t(m, decl_name0, move |m| {
         let (rf, view0, vars, elabs) = (rf.clone(), view0.clone(), vars.clone(), elabs.clone());
         with_ref(m, &rf, move |m| {
-            let is_exporting = !lean_calls::lean::private_name::is_private_name(view0.decl_name());
+            let is_exporting = !slean_core::private_name::is_private_name(view0.decl_name());
             term::with_exporting(m, is_exporting, move |m| {
                 let res = mk_inductive_decl(m, vars.clone(), elabs.clone())?;
                 let names: LArray<Name> = LArray::from_vec(
@@ -2453,7 +2449,7 @@ pub fn elab_inductive_views(
                 let private_ctor = view0
                     .ctors()
                     .iter()
-                    .any(|c| lean_calls::lean::private_name::is_private_name(c.decl_name()));
+                    .any(|c| slean_core::private_name::is_private_name(c.decl_name()));
                 let (names2, v0, es) = (names.clone(), view0.clone(), elabs.clone());
                 term::without_exporting_when(m, private_ctor, move |m| {
                     mk_aux_constructions(m, &names2)?;
@@ -2646,7 +2642,7 @@ pub fn elab_flat_inductive_views(
     with_decl_name_t(m, decl_name0, move |m| {
         let (rf, view0, vars, elabs) = (rf.clone(), view0.clone(), vars.clone(), elabs.clone());
         with_ref(m, &rf, move |m| {
-            let is_exporting = !lean_calls::lean::private_name::is_private_name(view0.decl_name());
+            let is_exporting = !slean_core::private_name::is_private_name(view0.decl_name());
             term::with_exporting(m, is_exporting, move |m| {
                 let (k, _scope_k) = slean_elab::scoped::scoped_monadic_fn::<
                     lean_types::monad::TermFamily,
@@ -2693,7 +2689,7 @@ pub fn elab_flat_inductive_views(
                 let private_ctor = view0
                     .ctors()
                     .iter()
-                    .any(|c| lean_calls::lean::private_name::is_private_name(c.decl_name()));
+                    .any(|c| slean_core::private_name::is_private_name(c.decl_name()));
                 let names2 = names.clone();
                 term::without_exporting_when(m, private_ctor, move |m| {
                     mk_aux_constructions(m, &names2)?;
@@ -3050,17 +3046,10 @@ fn elab_headers_aux_body(
             let (k, _scope_k) = slean_elab::scoped::scoped_monadic_fn::<
                 lean_types::monad::TermFamily,
             >(0, move |m, _| {
-                lean_calls::lean::elab::binders::elab_binders::<Obj>(
-                    m,
-                    binders.clone(),
-                    cont.clone().into_obj(),
-                )
-                .map_err(|e| e.into_obj())
+                slean_elab::binders::elab_binders(m, binders.clone(), cont.clone().into_obj())
+                    .map_err(|e| e.into_obj())
             });
-            let r = lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit::<Obj>(
-                m,
-                k.into_obj(),
-            )?;
+            let r = slean_elab::term::term_elab_m::with_auto_bound_implicit(m, k.into_obj())?;
             Ok(LArray::<PreElabHeaderResult>::from_obj(r))
         })
     })?;
@@ -3687,7 +3676,7 @@ fn epiu_inner(
                         ))),
                     ),
                 );
-                return lean_calls::lean::exception::throw_error_at::<Obj>(
+                return slean_env::exception::throw_error_at(
                     epiu_monad(&ctx),
                     lean_types::lean::exception::MonadError::from_obj(
                         ctx.get(1).cloned().expect("context"),
@@ -4060,11 +4049,7 @@ pub fn mk_flat_inductive(
             .map_err(|e| e.into_obj())
         },
     );
-    lean_calls::lean::elab::mutual_inductive::with_inductive_local_decls::<Obj>(
-        m,
-        LArray::from_vec(rs),
-        x.into_obj(),
-    )?;
+    crate::mutual_inductive::with_inductive_local_decls(m, LArray::from_vec(rs), x.into_obj())?;
     Ok(())
 }
 
@@ -4253,7 +4238,7 @@ pub fn check_no_inductive_name_conflicts(
     for e in elabs.iter() {
         let view = e.view_().clone();
         let type_decl_name =
-            lean_calls::lean::private_name::private_to_user_name(view.decl_name().clone());
+            slean_core::private_name::private_to_user_name(view.decl_name().clone());
         if let Some((prev_is_type, prev_ref)) = find(&unique, &type_decl_name) {
             let kinds = if prev_is_type {
                 format!("multiple {decl_string}s")
@@ -4274,7 +4259,7 @@ pub fn check_no_inductive_name_conflicts(
         insert(&mut unique, type_decl_name, true, view.decl_id().clone());
         for ctor in view.ctors().iter() {
             let ctor_name =
-                lean_calls::lean::private_name::private_to_user_name(ctor.decl_name().clone());
+                slean_core::private_name::private_to_user_name(ctor.decl_name().clone());
             if let Some((prev_is_type, prev_ref)) = find(&unique, &ctor_name) {
                 // The original's first message is a plain string literal, braces included.
                 let kinds = if prev_is_type {
@@ -4311,7 +4296,7 @@ fn run_term_elab_m<T: Value>(
             x(m, vars).map(|v| v.into_obj()).map_err(|e| e.into_obj())
         },
     );
-    let r = lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, k.into_obj())?;
+    let r = slean_elab::command::run_term_elab_m(m, k.into_obj())?;
     Ok(T::from_obj(r))
 }
 
@@ -5013,7 +4998,7 @@ pub fn apply_computed_fields(
     >(0, move |m, _| {
         lean_calls::lean::elab::command::elab_command(m, mutual.clone()).map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::command::with_scope::<Obj>(m, set_opts.into_obj(), elab.into_obj())?;
+    slean_elab::command::with_scope(m, set_opts.into_obj(), elab.into_obj())?;
     let first = get_bang(&ind_views, 0, || {
         use lean_types::init::prelude::InhabitedApi;
         lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW
@@ -5073,11 +5058,7 @@ fn throw_checks(
     }
     let msg =
         slean_data::vocab::message_format::string_to_message_data_port(LString::new(checks[i].1));
-    let thrown = lean_calls::lean::exception::throw_error::<Obj>(
-        inst_monad.clone(),
-        inst_error.clone(),
-        msg,
-    );
+    let thrown = slean_env::exception::throw_error(inst_monad.clone(), inst_error.clone(), msg);
     // the continuation's Lean values are its captures (spec 003 FR13)
     let caps = vec![inst_monad.into_obj(), inst_error.into_obj()];
     d.bind_with(thrown, caps, move |c, _| {
@@ -5159,8 +5140,10 @@ pub fn is_inductive_command(
     d.bind_with(get_env, vec![d.inst(), stx.into_obj()], |c, env| {
         let d = slean_data::monad::Dict::of(&c[0]);
         let kind = lean_calls::init::prelude::get_kind(Syntax::cast_ref(&c[1]).clone());
-        let entries = lean_calls::lean::keyed_decls_attribute::get_entries(
-            lean_calls::lean::elab::mutual_inductive::INDUCTIVE_ELAB_ATTR.get(),
+        let entries = slean_env::keyed_decls_attribute::get_entries(
+            ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(
+                lean_calls::lean::elab::mutual_inductive::INDUCTIVE_ELAB_ATTR.get(),
+            )),
             lean_types::lean::environment::LeanEnvironment::from_obj(env),
             &kind,
         );

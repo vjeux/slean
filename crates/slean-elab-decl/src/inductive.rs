@@ -170,8 +170,7 @@ pub fn elab_ctors(
             let mut out = Vec::new();
             for ctor_view in view.ctors().iter() {
                 use lean_types::lean::elab::mutual_inductive::CtorViewApi;
-                let private =
-                    lean_calls::lean::private_name::is_private_name(ctor_view.decl_name());
+                let private = slean_core::private_name::is_private_name(ctor_view.decl_name());
                 let (cv, ps, fvs, fv) = (
                     ctor_view.clone(),
                     params.clone(),
@@ -224,17 +223,10 @@ fn elab_ctor(
     );
     let (inner, _scope_inner) =
         slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-            lean_calls::lean::elab::binders::elab_binders::<Obj>(
-                m,
-                binders.clone(),
-                k.clone().into_obj(),
-            )
-            .map_err(|e| e.into_obj())
+            slean_elab::binders::elab_binders(m, binders.clone(), k.clone().into_obj())
+                .map_err(|e| e.into_obj())
         });
-    let r = lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit::<Obj>(
-        m,
-        inner.into_obj(),
-    )?;
+    let r = slean_elab::term::term_elab_m::with_auto_bound_implicit(m, inner.into_obj())?;
     Ok(lean_types::lean::declaration::Constructor::from_obj(r))
 }
 
@@ -452,7 +444,7 @@ pub fn inductive_syntax_to_view(
         r.level_names().clone(),
         r.doc_string_q().clone(),
     );
-    let is_exporting = !lean_calls::lean::private_name::is_private_name(&decl_name);
+    let is_exporting = !slean_core::private_name::is_private_name(&decl_name);
     term::with_exporting(m, is_exporting, move |m| -> R<InductiveView> {
         let (modifiers, decl, decl_id) = (modifiers.clone(), decl.clone(), decl_id.clone());
         let (binders, type_q) = (binders.clone(), type_q.clone());

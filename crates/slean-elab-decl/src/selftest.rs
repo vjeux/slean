@@ -33,11 +33,9 @@ lean_obj::export! {
     native fn l_SleanElabDecl_forallTelescopeOrig(_n: _ O, _a: _ O, control: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, perm: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, ty: lean_types::lean::expr::Expr, k: lean_obj::Obj) -> lean_obj::Obj = crate::selftest::forall_telescope_orig;
 }
 
-use lean_calls::lean::elab::mutual_inductive as calls;
-
 /// `isInductiveCommand` through its generic symbol.
 pub fn is_inductive_command_orig(monad: Monad<Obj>, env: MonadEnv<Obj>, stx: Syntax) -> Obj {
-    calls::is_inductive_command::<Obj>(monad, env, stx)
+    crate::mutual_inductive::is_inductive_command(monad, env, stx)
 }
 
 /// `isMutualInductive`'s port, the syntax owned as the test passes it.
@@ -47,7 +45,7 @@ pub fn is_mutual_inductive_port(monad: Monad<Obj>, env: MonadEnv<Obj>, stx: Synt
 
 /// `isMutualInductive` through its generic symbol.
 pub fn is_mutual_inductive_orig(monad: Monad<Obj>, env: MonadEnv<Obj>, stx: Syntax) -> Obj {
-    calls::is_mutual_inductive::<Obj>(monad, env, &stx)
+    crate::mutual_inductive::is_mutual_inductive(monad, env, &stx)
 }
 
 /// `checkValidInductiveModifier` through its generic symbol.
@@ -56,7 +54,7 @@ pub fn check_valid_inductive_modifier_orig(
     error: MonadError<Obj>,
     modifiers: Modifiers,
 ) -> Obj {
-    calls::check_valid_inductive_modifier::<Obj>(monad, error, modifiers)
+    crate::mutual_inductive::check_valid_inductive_modifier_generic(monad, error, modifiers)
 }
 
 /// `checkValidCtorModifier` through its generic symbol.
@@ -65,7 +63,7 @@ pub fn check_valid_ctor_modifier_orig(
     error: MonadError<Obj>,
     modifiers: Modifiers,
 ) -> Obj {
-    calls::check_valid_ctor_modifier::<Obj>(monad, error, modifiers)
+    crate::mutual_inductive::check_valid_ctor_modifier(monad, error, modifiers)
 }
 
 /// `withCtorRef` through its generic symbol.
@@ -76,12 +74,12 @@ pub fn with_ctor_ref_orig(
     ctor_name: Name,
     k: Obj,
 ) -> Obj {
-    calls::with_ctor_ref::<Obj>(monad, r, views, ctor_name, k)
+    crate::mutual_inductive::with_ctor_ref_generic(monad, r, views, ctor_name, k)
 }
 
 /// `InductiveView.withTypeRef` through its generic symbol.
 pub fn with_type_ref_orig(monad: Monad<Obj>, r: MonadRef<Obj>, view: InductiveView, k: Obj) -> Obj {
-    calls::with_type_ref::<Obj>(monad, r, view, k)
+    crate::mutual_inductive::inductive_view_with_type_ref(monad, r, view, k)
 }
 
 /// `withViewTypeRef` through its generic symbol.
@@ -91,7 +89,7 @@ pub fn with_view_type_ref_orig(
     views: LArray<InductiveView>,
     k: Obj,
 ) -> Obj {
-    calls::with_view_type_ref::<Obj>(monad, r, views, k)
+    crate::mutual_inductive::with_view_type_ref_generic(monad, r, views, k)
 }
 
 /// The entry points, referenced from the binary so the linker keeps them.
@@ -124,9 +122,7 @@ pub fn elab_termination_hints_orig(
     error: MonadError<Obj>,
     stx: lean_types::init::prelude::TSyntax,
 ) -> Obj {
-    lean_calls::lean::elab::pre_definition::termination_hint::elab_termination_hints::<Obj>(
-        monad, error, stx,
-    )
+    slean_elab::pre_definition::termination_hint::elab_termination_hints_generic(monad, error, stx)
 }
 
 /// `FixedParamPerm.forallTelescope` through its generic symbol.
@@ -137,7 +133,7 @@ pub fn forall_telescope_orig(
     ty: lean_types::lean::expr::Expr,
     k: Obj,
 ) -> Obj {
-    lean_calls::lean::elab::pre_definition::fixed_params::forall_telescope::<Obj>(
+    slean_elab::pre_definition::fixed_params::perm_forall_telescope_generic(
         control, monad, perm, ty, k,
     )
 }

@@ -74,9 +74,7 @@ pub(crate) fn forall_telescope_reducing_ctx(
     whnf_type: bool,
 ) -> R<(MetaContext, LArray<Expr>, Expr)> {
     telescope_ctx(m, |m, k| {
-        lean_calls::lean::meta::basic::forall_telescope_reducing_imp::<Obj>(
-            m, ty, k, cleanup, whnf_type,
-        )
+        slean_meta::scoped::exports::forall_telescope_reducing_imp(m, ty, k, cleanup, whnf_type)
     })
 }
 
@@ -87,7 +85,7 @@ pub(crate) fn forall_telescope_ctx(
     cleanup: bool,
 ) -> R<(MetaContext, LArray<Expr>, Expr)> {
     telescope_ctx(m, |m, k| {
-        lean_calls::lean::meta::basic::forall_telescope_imp::<Obj>(m, ty, k, cleanup, false)
+        slean_meta::scoped::exports::forall_telescope_imp(m, ty, k, cleanup, false)
     })
 }
 
@@ -105,9 +103,7 @@ pub(crate) fn forall_bounded_telescope_ctx(
         None => LOption::none(),
     };
     telescope_ctx(m, |m, k| {
-        lean_calls::lean::meta::basic::forall_bounded_telescope_imp::<Obj>(
-            m, ty, max, k, cleanup, whnf_type,
-        )
+        slean_meta::scoped::exports::forall_bounded_telescope_imp(m, ty, max, k, cleanup, whnf_type)
     })
 }
 
@@ -295,13 +291,7 @@ pub(crate) fn aux_decl_ctx(
     decl_name: Name,
 ) -> R<(MetaContext, Expr)> {
     binder_ctx(m, |m, k| {
-        lean_calls::lean::meta::basic::with_aux_decl_imp::<Obj>(
-            m,
-            short_decl_name,
-            ty,
-            decl_name,
-            k,
-        )
+        slean_meta::scoped::exports::with_aux_decl_imp(m, short_decl_name, ty, decl_name, k)
     })
 }
 
@@ -315,7 +305,15 @@ pub(crate) fn let_decl_ctx(
     kind: u8,
 ) -> R<(MetaContext, Expr)> {
     binder_ctx(m, |m, k| {
-        lean_calls::lean::meta::basic::with_let_decl_imp::<Obj>(m, n, ty, val, k, nondep, kind)
+        slean_meta::scoped::exports::with_let_decl_imp(
+            m,
+            n,
+            ty,
+            val,
+            k,
+            nondep,
+            lean_types::lean::local_context::LocalDeclKind::from_repr(kind),
+        )
     })
 }
 
@@ -333,7 +331,7 @@ pub(crate) fn forall_telescope_compatible_ctx(
         let t2 = Expr::from_obj(it.next().expect("the second body"));
         Ok(Prod::new(mm.ctx().clone(), Prod::new(xs, Prod::new(t1, t2))).into_obj())
     });
-    let r = lean_calls::lean::elab::decl_util::forall_telescope_compatible_aux::<Obj>(
+    let r = slean_elab::decl_util::forall_telescope_compatible_aux(
         m,
         k.into_obj(),
         &nat(num_params),

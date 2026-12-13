@@ -409,7 +409,7 @@ pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
         ctx.params().clone(),
         ctx.comp_field_vars().clone(),
     );
-    let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(name.clone());
+    let cases_on_name = slean_core::aux_recursor::mk_cases_on_name(name.clone());
     let cases_on = get_const_info_defn(m, cases_on_name.clone())?;
     let impl_name = suffix(&name, IMPL.get());
     lean_calls::lean::meta::constructions::cases_on::mk_cases_on(m.inner_mut(), impl_name.clone())?;
@@ -497,7 +497,7 @@ pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
         args.extend(minors2);
         let body = slean_data::vocab::expr::mk_app_n(
             slean_data::vocab::expr::mk_const(
-                lean_calls::lean::aux_recursor::mk_cases_on_name(impl_name.clone()),
+                slean_core::aux_recursor::mk_cases_on_name(impl_name.clone()),
                 ListApi::from_vec(levels),
             ),
             &LArray::from_vec(args),
@@ -664,7 +664,7 @@ pub fn override_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
                 opt_args.into_iter().map(lean_types::Option::some).collect();
             let app = slean_meta::app_builder::exports::mk_app_opt_m(
                 mm,
-                lean_calls::lean::aux_recursor::mk_cases_on_name(impl_name.clone()),
+                slean_core::aux_recursor::mk_cases_on_name(impl_name.clone()),
                 LArray::from_vec(opt_args),
             )?;
             let value = lambda_f_vars(mm, piv, app)?;
@@ -841,7 +841,7 @@ pub fn set_computed_fields(
         .iter()
         .map(|p| {
             suffix(
-                &lean_calls::lean::aux_recursor::mk_cases_on_name(p.fst().clone()),
+                &slean_core::aux_recursor::mk_cases_on_name(p.fst().clone()),
                 OVERRIDE_SUFFIX.get(),
             )
         })

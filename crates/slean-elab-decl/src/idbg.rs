@@ -723,7 +723,7 @@ pub fn elab_idbg_core(
             .map_err(|e| e.into_obj())
         });
         let desc = lean_calls::init::data::to_string::name::to_string(
-            lean_calls::lean::private_name::mk_private_name_core(
+            slean_core::private_name::mk_private_name_core(
                 name_of("Lean.Elab.Idbg"),
                 name_of("Lean.Elab.Do.elabIdbgCore"),
             ),
@@ -1334,7 +1334,7 @@ pub fn idbg_compile_and_eval(
     ));
     let x = add_and_compile_pap(decl.into_obj(), Obj::boxed(1), Obj::boxed(0));
     let (_, env) = idbg_run_core(&x.into_obj(), env)?;
-    let r = lean_calls::lean::environment::eval_const::<Obj>(
+    let r = slean_env::environment::eval_const(
         &env,
         lean_calls::lean::data::options::EMPTY.get(),
         &name,

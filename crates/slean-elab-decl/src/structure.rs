@@ -431,7 +431,7 @@ pub fn check_resolution_order(m: &mut TermM<'_>, struct_name: Name) -> R<()> {
     );
     let result = {
         let (monad, env) = meta_monad_env();
-        let action = lean_calls::lean::structure::compute_structure_resolution_order::<Obj>(
+        let action = slean_env::structure::resolution_order::compute_structure_resolution_order(
             monad,
             env,
             struct_name,
@@ -515,7 +515,7 @@ pub fn add_parent_instances(
     for p in &inst_parents {
         res_orders.push({
             let (monad, env) = meta_monad_env();
-            let action = lean_calls::lean::structure::get_structure_resolution_order::<Obj>(
+            let action = slean_env::structure::generic::get_structure_resolution_order(
                 monad,
                 env,
                 p.struct_name().clone(),
@@ -861,12 +861,8 @@ pub fn elab_field_type(
         let (elab, _scope_elab) = slean_elab::scoped::scoped_monadic_fn::<
             lean_types::monad::TermFamily,
         >(0, move |m, _| {
-            lean_calls::lean::elab::binders::elab_binders::<lean_obj::Obj>(
-                m,
-                binders.clone(),
-                k.clone().into_obj(),
-            )
-            .map_err(|e| e.into_obj())
+            slean_elab::binders::elab_binders(m, binders.clone(), k.clone().into_obj())
+                .map_err(|e| e.into_obj())
         });
         // kept in the context while the field type elaborates: the name is a capture (spec 003 FR13)
         let pred = Closure::from_fn_with(vec![view.name().clone().into_obj()], 1, |caps, args| {
@@ -881,10 +877,7 @@ pub fn elab_field_type(
             >(m, pred.clone().into_obj(), elab.clone().into_obj())
             .map_err(|e| e.into_obj())
         });
-        let r = lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit::<lean_obj::Obj>(
-            m,
-            forbidden.into_obj(),
-        )?;
+        let r = slean_elab::term::term_elab_m::with_auto_bound_implicit(m, forbidden.into_obj())?;
         let r = Prod::<Expr, lean_obj::Nat>::from_obj(r);
         Ok(Prod::new(
             Prod::new(r.fst().clone(), Prod::new(overrides, r.snd().clone())),
@@ -977,12 +970,11 @@ fn reduce_field_projs_post(
         return Ok(cont());
     };
     let env = m.inner().env();
-    let Some(proj_info) = lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(
-        env.clone(),
-        proj_name.clone(),
-    )
-    .get()
-    .cloned() else {
+    let Some(proj_info) =
+        slean_core::proj_fns::get_projection_fn_info_q(env.clone(), proj_name.clone())
+            .get()
+            .cloned()
+    else {
         return Ok(cont());
     };
     let cinfo = slean_env::environment::find_q(env, proj_info.ctor_name().clone(), false);
@@ -1313,7 +1305,7 @@ pub fn mk_ctor(
     use lean_types::lean::elab::mutual_inductive::CtorViewApi;
     use lean_types::lean::elab::structure::StructViewApi;
     let ctor = struct_view_ctor(&view);
-    let private = lean_calls::lean::private_name::is_private_name(ctor.decl_name());
+    let private = slean_core::private_name::is_private_name(ctor.decl_name());
     term::without_exporting_when(m, private, move |m| {
         let rf = {
             use lean_types::lean::elab::mutual_inductive::InductiveViewApi;
@@ -1563,7 +1555,7 @@ pub fn mk_flat_ctor(
     let env = m.inner().inner().env();
     let ctor = slean_env::structure::get_structure_ctor(env, struct_name);
     let ctor_name = ctor.to_constant_val().name().clone();
-    let private = lean_calls::lean::private_name::is_private_name(&ctor_name);
+    let private = slean_core::private_name::is_private_name(&ctor_name);
     term::without_exporting_when(m, private, move |m| {
         let r = mk_flat_ctor_expr(
             m,
@@ -1682,7 +1674,7 @@ pub fn add_defaults(
                 _ => None,
             };
             if let Some(value) = own {
-                let private = lean_calls::lean::private_name::is_private_name(fi.decl_name());
+                let private = slean_core::private_name::is_private_name(fi.decl_name());
                 let decl_name =
                     slean_env::structure::mk_default_fn_of_proj_fn(fi.decl_name().clone());
                 let (lp, ps, rif, pf, fs, st) = (
@@ -1983,7 +1975,7 @@ pub fn mk_coercion_to_copied_parent(
     );
     term::meta_modify_env(m, move |env| {
         let from_class = ic && slean_env::class::is_class(env.clone(), &sn);
-        lean_calls::lean::proj_fns::add_aux_parent_projection_info(
+        slean_core::proj_fns::add_aux_parent_projection_info(
             env,
             dn,
             lean_obj::Nat::from_u64(np as u64),
@@ -2351,8 +2343,8 @@ pub fn to_modifiers(
     use lean_types::lean::structure::StructureFieldInfoApi;
     use slean_core::rt::CoreOps;
     let proj_fn = field_info.proj_fn().clone();
-    let is_protected = lean_calls::lean::modifiers::is_protected(m.env(), proj_fn.clone());
-    let visibility = if lean_calls::lean::private_name::is_private_name(&proj_fn) {
+    let is_protected = slean_core::modifiers::is_protected(m.env(), proj_fn.clone());
+    let visibility = if slean_core::private_name::is_private_name(&proj_fn) {
         Visibility::Private
     } else {
         Visibility::Regular
@@ -2994,7 +2986,7 @@ pub fn structure_syntax_to_view(
         r.level_names().clone(),
         r.doc_string_q().clone(),
     );
-    let is_exporting = !lean_calls::lean::private_name::is_private_name(&decl_name);
+    let is_exporting = !slean_core::private_name::is_private_name(&decl_name);
     term::with_exporting(m, is_exporting, move |m| {
         let (modifiers, stx, decl_id) = (modifiers.clone(), stx.clone(), decl_id.clone());
         let (name, decl_name, level_names, doc_string_q) = (
@@ -4164,7 +4156,7 @@ fn with_fields_go(
         return (c.2)(m, unit(), s);
     };
     let was_exporting = m.inner().inner().env().is_exporting();
-    let private = lean_calls::lean::private_name::is_private_name(view.decl_name());
+    let private = slean_core::private_name::is_private_name(view.decl_name());
     let c2 = c.clone();
     let cell = std::rc::Rc::new(std::cell::RefCell::new(Some(s)));
     let r: Prod<Obj, StructState> = term::without_exporting_when(m, private, move |m| {
@@ -4509,7 +4501,7 @@ pub fn elab_struct_field_defaults(
         if view.default_q().get().is_none() {
             continue;
         }
-        let private = lean_calls::lean::private_name::is_private_name(view.decl_name());
+        let private = slean_core::private_name::is_private_name(view.decl_name());
         let (v2, cell) = (
             view.clone(),
             std::rc::Rc::new(std::cell::RefCell::new(Some(s))),
@@ -4686,7 +4678,7 @@ pub fn resolve_field_defaults(
         .collect();
     let res = {
         let (monad, env) = meta_monad_env();
-        let action = lean_calls::lean::structure::merge_structure_resolution_orders::<Obj>(
+        let action = slean_env::structure::resolution_order::merge_structure_resolution_orders(
             monad,
             env,
             struct_name,
@@ -5160,7 +5152,7 @@ fn structure_prefinalize(
                     add_projections(m, params.clone(), cx.r.clone(), &cx.field_infos)
                 })?;
                 register_structure(m, decl_name.clone(), &cx.field_infos)?;
-                let ctor_private = lean_calls::lean::private_name::is_private_name(
+                let ctor_private = slean_core::private_name::is_private_name(
                     struct_view_ctor(&cx.view).decl_name(),
                 );
                 let (k, _scope_k) = struct_m(move |m, s| {
@@ -5207,7 +5199,7 @@ fn structure_prefinalize(
     };
     {
         let (monad, env) = meta_monad_env();
-        let action = lean_calls::lean::structure::set_structure_parents::<Obj>(
+        let action = slean_env::structure::set_parents::set_structure_parents(
             monad,
             env,
             slean_meta::dicts::meta_monad_error(),
@@ -5278,7 +5270,7 @@ fn structure_finalize(
         add_parent_instances(m.inner_mut(), parent_infos)?;
     }
     for field in view.fields().iter() {
-        let private = lean_calls::lean::private_name::is_private_name(field.decl_name());
+        let private = slean_core::private_name::is_private_name(field.decl_name());
         let f2 = field.clone();
         term::without_exporting_when(m, private, move |m| {
             let env = m.inner().inner().env().clone();
@@ -5300,8 +5292,7 @@ fn structure_finalize(
         slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
             (|| -> R<()> {
                 for field in fields.iter() {
-                    let private =
-                        lean_calls::lean::private_name::is_private_name(field.decl_name());
+                    let private = slean_core::private_name::is_private_name(field.decl_name());
                     let f2 = field.clone();
                     term::without_exporting_when(m, private, move |m| {
                         let env = m.inner().inner().env().clone();

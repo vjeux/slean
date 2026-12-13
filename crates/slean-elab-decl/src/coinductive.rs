@@ -531,7 +531,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
         .collect();
     for info in infos.iter() {
         let info_name = info.to_constant_val().name().clone();
-        let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(info_name.clone());
+        let cases_on_name = slean_core::aux_recursor::mk_cases_on_name(info_name.clone());
         let cases_on_info = slean_core::rt::monad_env::get_const_info(m, cases_on_name.clone())?;
         let original_cases_on = {
             let c = slean_core::rt::monad_env::get_const_info(m, cases_on_name.clone())?;
@@ -736,9 +736,8 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
         let level_params = slean_data::vocab::declaration::to_constant_val(&cases_on_info)
             .level_params()
             .clone();
-        let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(
-            remove_functor_postfix(info_name.clone()),
-        );
+        let cases_on_name =
+            slean_core::aux_recursor::mk_cases_on_name(remove_functor_postfix(info_name.clone()));
         let cases_on_type = forall_fvars(m, &params, goal_type_with_params.clone())?;
         add_opaque_defn(
             m,
@@ -773,7 +772,7 @@ fn apply_cases_attributes(m: &mut MetaM<'_>, cases_on_name: Name) -> R<()> {
             )
             .map_err(|e| e.into_obj())
         });
-    lean_calls::lean::elab::term::term_elab_m::run_prime::<Obj>(
+    slean_elab::term::term_elab_m::term_elab_m_run_prime(
         m,
         k.into_obj(),
         term::default_term_context(),
