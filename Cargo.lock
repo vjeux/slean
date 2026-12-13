@@ -995,6 +995,7 @@ name = "slean-cdn"
 version = "0.0.0"
 dependencies = [
  "blake3",
+ "rayon",
  "serde",
  "serde_json",
  "slean-db",

@@ -11,6 +11,9 @@ pub const STORE: &str = "slean-core.slean";
 /// The marker a hydrated `lib/lean` holds, written once every file is in place.
 pub const MARKER: &str = ".slean-core-hydrated";
 
+/// The threads a first run hydrates with, at most.
+pub const HYDRATE_THREADS: usize = 8;
+
 /// The lock the first runs take beside the store, so that one of them hydrates.
 pub const LOCK: &str = ".slean-core.lock";
 
@@ -41,19 +44,30 @@ pub fn hydrate(lib_lean: &Path) -> Result<bool, String> {
         return Ok(false);
     }
     let store = lib_lean.join(STORE);
-    let db = slean_db::Db::open(&store).map_err(|e| format!("{}: {e}", store.display()))?;
-    let enc = slean_db::values::of_db(&db)
-        .map_err(|e| format!("{}: {e}", store.display()))?
-        .ok_or_else(|| format!("{}: no value store", store.display()))?;
-    let dec = slean_db::values::decode(&enc).map_err(|e| format!("{}: {e}", store.display()))?;
-    drop(enc);
     let parent = lib_lean.parent().unwrap_or(Path::new("."));
     let tmp = parent.join(format!(".slean-core.tmp.{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
-    let r = dec
-        .hydrate(&tmp)
-        .map_err(|e| format!("{}: {e}", tmp.display()))
-        .and_then(|_| move_tree(&tmp, lib_lean));
+    // At most HYDRATE_THREADS threads: most of a wide machine's peak is its threads' own state
+    // (olean/db, Dec 13, the core db: 166 threads 5.6 s and 4.87 GB, 8 threads 8.4 s and 2.64 GB).
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(HYDRATE_THREADS);
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .build()
+        .map_err(|e| e.to_string())?;
+    let r = pool.install(|| -> Result<(), String> {
+        let db = slean_db::Db::open(&store).map_err(|e| format!("{}: {e}", store.display()))?;
+        let enc = slean_db::values::of_db(&db)
+            .map_err(|e| format!("{}: {e}", store.display()))?
+            .ok_or_else(|| format!("{}: no value store", store.display()))?;
+        let dec =
+            slean_db::values::decode(&enc).map_err(|e| format!("{}: {e}", store.display()))?;
+        drop(enc);
+        dec.hydrate(&tmp)
+            .map_err(|e| format!("{}: {e}", tmp.display()))?;
+        move_tree(&tmp, lib_lean)
+    });
     let _ = std::fs::remove_dir_all(&tmp);
     r?;
     std::fs::write(lib_lean.join(MARKER), b"")
