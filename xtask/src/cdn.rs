@@ -13,7 +13,14 @@ pub const USAGE: &str =
       (`lean`, `mathlib@v4.36.0`) on its channel's release of the CDN repository (spec 037):
       creates the release if it is missing (never the latest release), uploads the objects,
       named by their BLAKE3-256 digest, that it lacks, then the channel's index.json. Refuses to
-      change the object a published project names. --dry-run prints the gh calls instead.
+      change the object a published project names. --lake-files attaches the project's Lake files
+      (`cdn lake-files`) as `<digest>.lake.tar.zst` (spec 037 DEC-4). --dry-run prints the gh
+      calls instead.
+  cdn lake-files --workspace DIR --object FILE --out OUT
+      Writes OUT, a tar.zst of the Lake files of FILE's modules in the built Lake workspace DIR:
+      for each module, every file Lake wrote for it in its package's `.lake/build/lib/lean` and
+      `.lake/build/ir` but the compacted regions the value store holds (spec 037 DEC-4), at
+      `<package>/lib/lean/...` and `<package>/ir/...` (the workspace is its directory name).
   cdn entry FILE --project PROJECT
       Prints FILE's index entry and channel as JSON.
 ";
@@ -26,7 +33,14 @@ const LAYOUT: u32 = 1;
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let raw: Vec<String> = args.collect();
     let sub = raw.first().cloned().unwrap_or_default();
-    let flags = ["repo", "object", "project"];
+    let flags = [
+        "repo",
+        "object",
+        "project",
+        "lake-files",
+        "workspace",
+        "out",
+    ];
     let args = Args::parse(raw.into_iter().skip(1), &flags)?;
     args.check(&[&flags[..], &["dry-run"]].concat())?;
     match sub.as_str() {
@@ -42,7 +56,22 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             println!("{}", serde_json::to_string_pretty(&v).unwrap());
             Ok(())
         }
-        _ => Err(format!("cdn: publish or entry\n\n{USAGE}")),
+        "lake-files" => {
+            let ws = PathBuf::from(args.value("workspace").ok_or("--workspace DIR")?);
+            let file = PathBuf::from(args.value("object").ok_or("--object FILE")?);
+            let out = PathBuf::from(args.value("out").ok_or("--out FILE")?);
+            let (_, entry) = entry_of(&file, "")?;
+            let files = lake_files(&ws, &entry.modules)?;
+            write_lake_files(&files, &out)?;
+            eprintln!(
+                "cdn: {} Lake files of {} modules -> {}",
+                files.len(),
+                entry.modules.len(),
+                out.display()
+            );
+            Ok(())
+        }
+        _ => Err(format!("cdn: publish, entry or lake-files\n\n{USAGE}")),
     }
 }
 
@@ -76,8 +105,108 @@ fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
         roots,
         modules,
         modules_asset: None,
+        lake_files: None,
     };
     Ok((channel, entry))
+}
+
+/// The compacted regions of a module the value store holds (spec 018): a module's Lake files are
+/// every other file Lake wrote for it (spec 037 DEC-4).
+const STORE_EXTS: [&str; 5] = ["olean", "olean.server", "olean.private", "ir", "ir.sig"];
+
+/// The Lake files of `modules` in the built workspace `ws` (spec 037 DEC-4): (path in the archive,
+/// file), sorted. A module is found in the package whose `lib/lean` holds its `.olean`; one that
+/// no package holds (the toolchain's `Init`, `Lean`, ...) has none.
+fn lake_files(ws: &Path, modules: &[String]) -> Result<Vec<(String, PathBuf)>, String> {
+    let ws = ws
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", ws.display()))?;
+    let root = ws
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .ok_or("--workspace: a directory")?;
+    let mut packages = vec![(root, ws.join(".lake/build"))];
+    let deps = ws.join(".lake/packages");
+    if deps.is_dir() {
+        for e in crate::release::sorted_entries(&deps)? {
+            let name = e.file_name().to_string_lossy().to_string();
+            packages.push((name, e.path().join(".lake/build")));
+        }
+    }
+    let mut listings: std::collections::HashMap<PathBuf, Vec<String>> = Default::default();
+    let mut out = Vec::new();
+    for m in modules {
+        let rel = m.replace('.', "/");
+        let Some((pkg, build)) = packages
+            .iter()
+            .find(|(_, b)| b.join("lib/lean").join(format!("{rel}.olean")).is_file())
+        else {
+            continue;
+        };
+        let (dir, last) = rel.rsplit_once('/').unwrap_or(("", &rel));
+        for sub in ["lib/lean", "ir"] {
+            let d = build.join(sub).join(dir);
+            if !listings.contains_key(&d) {
+                let names = match std::fs::read_dir(&d) {
+                    Ok(rd) => rd
+                        .filter_map(|e| e.ok())
+                        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+                        .map(|e| e.file_name().to_string_lossy().to_string())
+                        .collect(),
+                    Err(_) => Vec::new(),
+                };
+                listings.insert(d.clone(), names);
+            }
+            let prefix = format!("{last}.");
+            for name in &listings[&d] {
+                let Some(ext) = name.strip_prefix(&prefix) else {
+                    continue;
+                };
+                if sub == "lib/lean" && STORE_EXTS.contains(&ext) {
+                    continue;
+                }
+                let inner = if dir.is_empty() {
+                    name.clone()
+                } else {
+                    format!("{dir}/{name}")
+                };
+                out.push((format!("{pkg}/{sub}/{inner}"), d.join(name)));
+            }
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+/// Writes `files` as a deterministic tar (sorted, mtime 0, mode 0644, owner 0) through `zstd -19`.
+fn write_lake_files(files: &[(String, PathBuf)], out: &Path) -> Result<(), String> {
+    use std::io::Write;
+    let part = out.with_extension("part");
+    let mut zstd = std::process::Command::new("zstd")
+        .args(["-19", "-T0", "-q", "-f", "-o"])
+        .arg(&part)
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("zstd: {e}"))?;
+    let written = (|| {
+        let w = std::io::BufWriter::with_capacity(1 << 20, zstd.stdin.take().unwrap());
+        let mut b = tar::Builder::new(w);
+        for (name, path) in files {
+            let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let mut h =
+                crate::release::header(tar::EntryType::Regular, 0o644, data.len() as u64, 0);
+            b.append_data(&mut h, name, &data[..])
+                .map_err(|e| format!("{name}: {e}"))?;
+        }
+        let mut w = b.into_inner().map_err(|e| e.to_string())?;
+        w.flush().map_err(|e| e.to_string())
+    })();
+    let st = zstd.wait().map_err(|e| e.to_string())?;
+    written?;
+    if !st.success() {
+        return Err(format!("zstd: {st}"));
+    }
+    std::fs::rename(&part, out).map_err(|e| format!("{}: {e}", out.display()))
 }
 
 /// The CDN repository's state for one channel.
@@ -97,13 +226,15 @@ enum Action {
 }
 
 /// The writes that publish `objects` on `channel`'s release (FR3, FR6): the release if it is
-/// missing, every object it lacks, and the index when it gains an entry. An object of a project
-/// the index already names with another digest is refused: what a published project names never
-/// changes, and a new build of it is a new revision.
+/// missing, every object (and `extra` asset, such as an object's Lake files) it lacks, and the
+/// index when it gains an entry. An object of a project the index already names with another
+/// digest or other Lake files is refused: what a published project names never changes, and a
+/// new build of it is a new revision.
 fn plan(
     remote: &Remote,
     channel: &Channel,
     objects: &[(Entry, PathBuf)],
+    extra: &[(String, PathBuf)],
 ) -> Result<Vec<Action>, String> {
     let mut index = match &remote.index {
         Some(i) if i.channel != *channel => {
@@ -134,7 +265,7 @@ fn plan(
     let mut grew = remote.index.is_none();
     for (e, from) in objects {
         match index.find(&e.project) {
-            Some(old) if old.digest != e.digest => {
+            Some(old) if old.digest != e.digest || old.lake_files != e.lake_files => {
                 return Err(format!(
                     "{} is published as {}; this object is {}: a published project never changes (spec 037 FR3), publish a new revision",
                     e.project, old.digest, e.digest
@@ -150,6 +281,14 @@ fn plan(
             actions.push(Action::Upload {
                 from: from.clone(),
                 name: e.file_name(),
+            });
+        }
+    }
+    for (name, from) in extra {
+        if !remote.assets.contains(name) {
+            actions.push(Action::Upload {
+                from: from.clone(),
+                name: name.clone(),
             });
         }
     }
@@ -184,9 +323,28 @@ fn publish(args: &Args) -> Result<(), String> {
         objects.push((e, PathBuf::from(file)));
     }
     let channel = channel.ok_or("cdn publish: at least one --object PROJECT=FILE")?;
+    let mut extra = Vec::new();
+    for (k, v) in &args.flags {
+        if k != "lake-files" {
+            continue;
+        }
+        let v = v.as_deref().unwrap_or_default();
+        let (project, file) = v.split_once('=').ok_or("--lake-files PROJECT=FILE")?;
+        let Some((e, _)) = objects.iter_mut().find(|(e, _)| e.project == project) else {
+            return Err(format!("--lake-files {project}: no --object {project}=..."));
+        };
+        let (size, digest) = slean_cdn::digest_file(Path::new(file))?;
+        let asset = slean_cdn::Asset {
+            name: e.lake_files_name(),
+            size,
+            digest,
+        };
+        extra.push((asset.name.clone(), PathBuf::from(file)));
+        e.lake_files = Some(asset);
+    }
     let tag = channel.tag();
     let remote = read_remote(repo, &tag)?;
-    let actions = plan(&remote, &channel, &objects)?;
+    let actions = plan(&remote, &channel, &objects, &extra)?;
     if actions.is_empty() {
         eprintln!("cdn: {tag}: already published");
         return Ok(());
@@ -318,7 +476,60 @@ mod tests {
             roots: vec![],
             modules: vec!["Init".into()],
             modules_asset: None,
+            lake_files: None,
         }
+    }
+
+    /// spec 037 DEC-4: a module's Lake files are every file Lake wrote for it in its package's
+    /// `lib/lean` and `ir` but the regions the value store holds, under `<package>/...` (the workspace
+    /// is its directory name); a module no package holds has none.
+    #[test]
+    fn lake_files_are_every_file_but_the_stores() {
+        let d = std::env::temp_dir().join(format!("slean-cdn-lake-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let ws = d.join("ws");
+        let file = |p: &str| {
+            let p = ws.join(p);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, "x").unwrap();
+        };
+        for ext in [
+            "olean",
+            "olean.server",
+            "olean.private",
+            "ir",
+            "ir.sig",
+            "trace",
+            "ilean",
+            "olean.hash",
+        ] {
+            file(&format!(".lake/build/lib/lean/A/B.{ext}"));
+        }
+        for ext in ["c", "c.hash", "setup.json"] {
+            file(&format!(".lake/build/ir/A/B.{ext}"));
+        }
+        file(".lake/build/lib/lean/A/BC.trace");
+        file(".lake/packages/dep/.lake/build/lib/lean/D.olean");
+        file(".lake/packages/dep/.lake/build/lib/lean/D.trace");
+        let modules = ["A.B".to_string(), "D".to_string(), "Init".to_string()];
+        let names: Vec<String> = lake_files(&ws, &modules)
+            .unwrap()
+            .into_iter()
+            .map(|(n, _)| n)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "dep/lib/lean/D.trace",
+                "ws/ir/A/B.c",
+                "ws/ir/A/B.c.hash",
+                "ws/ir/A/B.setup.json",
+                "ws/lib/lean/A/B.ilean",
+                "ws/lib/lean/A/B.olean.hash",
+                "ws/lib/lean/A/B.trace",
+            ]
+        );
+        let _ = std::fs::remove_dir_all(d);
     }
 
     /// spec 037 FR3, FR6: a first publish creates the channel's release (never the latest), uploads
@@ -329,7 +540,7 @@ mod tests {
     fn cdn_publish_adds_objects_and_never_changes_a_project() {
         let ch = channel();
         let lean = (entry("lean", 'a'), PathBuf::from("/x/lean.slean"));
-        let first = plan(&Remote::default(), &ch, std::slice::from_ref(&lean)).unwrap();
+        let first = plan(&Remote::default(), &ch, std::slice::from_ref(&lean), &[]).unwrap();
         assert!(matches!(first[0], Action::CreateRelease { .. }));
         assert_eq!(
             first[1],
@@ -349,11 +560,11 @@ mod tests {
             index: Some(index.clone()),
         };
         assert_eq!(
-            plan(&published, &ch, std::slice::from_ref(&lean)).unwrap(),
+            plan(&published, &ch, std::slice::from_ref(&lean), &[]).unwrap(),
             []
         );
         let mathlib = (entry("mathlib@v4.36.0", 'b'), PathBuf::from("/x/m.slean"));
-        let more = plan(&published, &ch, &[lean.clone(), mathlib.clone()]).unwrap();
+        let more = plan(&published, &ch, &[lean.clone(), mathlib.clone()], &[]).unwrap();
         assert_eq!(more.len(), 2, "{more:?}");
         assert!(matches!(&more[0], Action::Upload { name, .. } if *name == mathlib.0.file_name()));
         let Action::UploadIndex { json } = &more[1] else {
@@ -362,11 +573,11 @@ mod tests {
         let grown: Index = serde_json::from_str(json).unwrap();
         assert_eq!(grown.objects.len(), 2);
         let changed = (entry("lean", 'd'), PathBuf::from("/x/lean2.slean"));
-        assert!(plan(&published, &ch, &[changed]).is_err());
+        assert!(plan(&published, &ch, &[changed], &[]).is_err());
         let other = Channel {
             lean_githash: "0".repeat(40),
             ..ch.clone()
         };
-        assert!(plan(&published, &other, &[lean]).is_err());
+        assert!(plan(&published, &other, &[lean], &[]).is_err());
     }
 }

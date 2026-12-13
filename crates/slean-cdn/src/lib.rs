@@ -58,12 +58,38 @@ pub struct Entry {
     /// The asset listing the modules, one per line, when they are not inline.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modules_asset: Option<String>,
+    /// The asset of the modules' Lake files (`.trace`, `.hash` files, `.ilean`) as Lake wrote them
+    /// when the project was built for publishing, `<digest>.lake.tar.zst` (spec 037 DEC-4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lake_files: Option<Asset>,
+}
+
+/// A release asset with its size and BLAKE3-256 digest (lowercase hex), which a fetch checks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Asset {
+    pub name: String,
+    pub size: u64,
+    pub digest: String,
 }
 
 impl Entry {
     /// The object's asset name (FR1).
     pub fn file_name(&self) -> String {
         format!("{}.slean", self.digest)
+    }
+
+    /// The object as an asset (FR1).
+    pub fn object(&self) -> Asset {
+        Asset {
+            name: self.file_name(),
+            size: self.size,
+            digest: self.digest.clone(),
+        }
+    }
+
+    /// The name of the object's Lake files asset (DEC-4).
+    pub fn lake_files_name(&self) -> String {
+        format!("{}.lake.tar.zst", self.digest)
     }
 
     /// Whether the object holds every module in `imports` (FR2): an object is a closure, so it
@@ -170,6 +196,12 @@ pub fn digest_file(path: &Path) -> Result<(u64, String), String> {
 /// Checks a downloaded object against its index entry (FR1): its size and its digest, which is
 /// also its name.
 pub fn verify(path: &Path, entry: &Entry) -> Result<(), String> {
+    verify_asset(path, &entry.object())
+}
+
+/// Checks a downloaded asset against its size and digest (FR1).
+pub fn verify_asset(path: &Path, asset: &Asset) -> Result<(), String> {
+    let entry = asset;
     let (size, digest) = digest_file(path)?;
     if size != entry.size || digest != entry.digest {
         return Err(format!(
@@ -234,9 +266,29 @@ impl Fetcher {
     /// else downloaded (resuming a partial download), checked, and only then given its name. A
     /// copy that fails its check is deleted.
     pub fn fetch(&self, entry: &Entry) -> Result<PathBuf, String> {
-        let dst = self.object_path(entry);
+        self.fetch_asset(&entry.object(), &entry.project)
+    }
+
+    /// `entry`'s Lake files (`.trace`, `.hash` files, `.ilean`; DEC-4) in the cache, verified as
+    /// the object is, or `None` when the entry has none.
+    pub fn fetch_lake_files(&self, entry: &Entry) -> Result<Option<PathBuf>, String> {
+        match &entry.lake_files {
+            Some(a) => self
+                .fetch_asset(a, &format!("{}'s Lake files", entry.project))
+                .map(Some),
+            None => Ok(None),
+        }
+    }
+
+    /// An asset in the cache, verified (FR1, FR4), as [`Fetcher::fetch`] describes; `what` names it
+    /// in the log.
+    pub fn fetch_asset(&self, asset: &Asset, what: &str) -> Result<PathBuf, String> {
+        if asset.name.contains('/') || asset.name.starts_with('.') {
+            return Err(format!("{}: not an asset name (spec 037 FR1)", asset.name));
+        }
+        let dst = self.cache.join(&asset.name);
         if dst.exists() {
-            match verify(&dst, entry) {
+            match verify_asset(&dst, asset) {
                 Ok(()) => return Ok(dst),
                 Err(e) => {
                     log(&format!("slean-cdn: {e}; downloading it again"));
@@ -246,28 +298,27 @@ impl Fetcher {
         }
         std::fs::create_dir_all(&self.cache)
             .map_err(|e| format!("{}: {e}", self.cache.display()))?;
-        let part = self.cache.join(format!("{}.part", entry.file_name()));
-        let url = format!("{}/{}", self.base_url, entry.file_name());
+        let part = self.cache.join(format!("{}.part", asset.name));
+        let url = format!("{}/{}", self.base_url, asset.name);
         if let Err(e) = self.download(&url, &part, true) {
             // A server that cannot resume (no byte ranges) fails a resumed download: start over.
             if !part.exists() {
                 return Err(e);
             }
             log(&format!(
-                "slean-cdn: {e}; downloading {} from the start",
-                entry.project
+                "slean-cdn: {e}; downloading {what} from the start"
             ));
             let _ = std::fs::remove_file(&part);
             self.download(&url, &part, false)?;
         }
-        if let Err(e) = verify(&part, entry) {
+        if let Err(e) = verify_asset(&part, asset) {
             let _ = std::fs::remove_file(&part);
             return Err(e);
         }
         std::fs::rename(&part, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
         log(&format!(
-            "slean-cdn: fetched {} ({} bytes) from {url}",
-            entry.project, entry.size
+            "slean-cdn: fetched {what} ({} bytes) from {url}",
+            asset.size
         ));
         Ok(dst)
     }
@@ -357,6 +408,7 @@ mod tests {
             roots: vec![],
             modules: modules.iter().map(|s| s.to_string()).collect(),
             modules_asset: None,
+            lake_files: None,
         }
     }
 
@@ -386,6 +438,7 @@ mod tests {
             roots: vec!["Lean".into()],
             modules: vec!["Lean".into(), "Init".into()],
             modules_asset: None,
+            lake_files: None,
         };
         let index = Index {
             schema: SCHEMA,
@@ -474,6 +527,35 @@ mod tests {
         );
         assert!(!f.object_path(&bad).exists());
         assert!(!cache.join(format!("{}.part", bad.file_name())).exists());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 037 FR4, DEC-4: an object's Lake files are fetched and checked as the object is; an
+    /// entry without them has none, and an asset name that is a path is refused.
+    #[test]
+    fn lake_files_are_fetched_and_checked_as_objects_are() {
+        let d = scratch("lake");
+        let (release, cache) = (d.join("release"), d.join("cache"));
+        std::fs::create_dir_all(&release).unwrap();
+        let mut entry = publish(&release, "lean", b"object", &["Init"]);
+        let f = fetcher(&release, &cache);
+        assert_eq!(f.fetch_lake_files(&entry).unwrap(), None);
+        let bytes = b"lake files";
+        std::fs::write(release.join(entry.lake_files_name()), bytes).unwrap();
+        entry.lake_files = Some(Asset {
+            name: entry.lake_files_name(),
+            size: bytes.len() as u64,
+            digest: blake3::hash(bytes).to_hex().to_string(),
+        });
+        let path = f.fetch_lake_files(&entry).unwrap().unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        let mut wrong = entry.clone();
+        wrong.lake_files.as_mut().unwrap().size += 1;
+        std::fs::remove_file(&path).unwrap();
+        assert!(f.fetch_lake_files(&wrong).is_err());
+        let mut escape = entry.clone();
+        escape.lake_files.as_mut().unwrap().name = "../x".into();
+        assert!(f.fetch_lake_files(&escape).is_err());
         let _ = std::fs::remove_dir_all(d);
     }
 

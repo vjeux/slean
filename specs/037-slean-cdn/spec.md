@@ -34,7 +34,7 @@ Building Mathlib's `.olean` files takes hours, and `lake exe cache get` download
 | FR1 | `fetched_objects_are_verified_and_reused` | unit |
 | FR2 | `indexes_refuse_what_this_slean_cannot_read`; `objects_cover_imports_within_their_modules`; `indexes_are_fetched_and_checked` | unit |
 | FR3 | `channels_are_tagged_by_lean_format_and_layout`; `cdn_publish_adds_objects_and_never_changes_a_project` | unit |
-| FR4 | `fetched_objects_are_verified_and_reused`; `interrupted_downloads_resume`; TODO lake's use, offline when nothing is to be built | unit, integration |
+| FR4 | `fetched_objects_are_verified_and_reused`; `interrupted_downloads_resume`; `lake_files_are_fetched_and_checked_as_objects_are`; `lake_files_are_every_file_but_the_stores`; TODO lake's use, offline when nothing is to be built | unit, integration |
 | FR5 | `notes_go_to_the_named_log_only`; TODO lake's fallback to .olean files | unit, integration |
 | FR6 | `cdn_publish_adds_objects_and_never_changes_a_project`; TODO building the objects and the Lake files with the release toolchain | unit |
 | FR7 | TODO | integration |
@@ -55,7 +55,7 @@ perf-daemon, Dec 13: slean's multi-call binary is 618 MB stripped and 139 MB com
 
 ### DEC-4 — Lake is served as `lake exe cache get` serves it
 
-perf-db, Dec 13, with olean/db and perf-daemon: the value store holds a module's compacted regions (`.olean`, `.olean.server`, `.olean.private`, `.ir.sig`, `.ir`), not Lake's build state. Each object therefore comes with a second asset, `<digest>.lake.tar.zst`, holding every module's Lake files (`.trace`, `.hash` files, `.ilean`) as Lake wrote them when the publisher built the project. The fetcher hydrates the store into each package's `.lake/build/lib/lean/`, using the store's module-to-package map, and unpacks the Lake files beside them. Lake then finds what `lake exe cache get` would leave, and checks the traces against the user's sources, so a checkout at another revision rebuilds what differs. Treating store-held modules as built in slean's native lake was considered: it would make lake's output differ from stock Lean's, which the oracle compares, and leave the server without `.ilean` files.
+perf-db, Dec 13, with olean/db and perf-daemon: the value store holds a module's compacted regions (`.olean`, `.olean.server`, `.olean.private`, `.ir.sig`, `.ir`), not Lake's build state. Each object therefore comes with a second asset, `<digest>.lake.tar.zst`, holding every other file Lake wrote for each module (in `lib/lean`: `.trace`, `.olean.hash`, `.ilean`, `.ilean.hash`; in `ir`: `.c`, `.c.hash`, `.setup.json`, which Lake also checks: without them it rebuilds the module) as Lake wrote them when the publisher built the project. The fetcher hydrates the store into each package's `.lake/build/lib/lean/`, using the store's module-to-package map, and unpacks the Lake files beside them. Lake then finds what `lake exe cache get` would leave, and checks the traces against the user's sources, so a checkout at another revision rebuilds what differs. Checked on Dec 13: a fresh copy of a one-module project, at another path, with its module hydrated from the store (byte-identical) and its Lake files unpacked, is replayed by `lake build` without a rebuild. Treating store-held modules as built in slean's native lake was considered: it would make lake's output differ from stock Lean's, which the oracle compares, and leave the server without `.ilean` files.
 
 ## Open questions
 

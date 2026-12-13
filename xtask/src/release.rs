@@ -348,7 +348,7 @@ pub fn check_zstd_windows(windows: &[u64]) -> Result<(), String> {
     }
 }
 
-fn header(kind: tar::EntryType, mode: u32, size: u64, mtime: u64) -> tar::Header {
+pub(crate) fn header(kind: tar::EntryType, mode: u32, size: u64, mtime: u64) -> tar::Header {
     let mut h = tar::Header::new_gnu();
     h.set_entry_type(kind);
     h.set_mode(mode);
@@ -363,7 +363,7 @@ fn io(p: &Path) -> impl Fn(std::io::Error) -> String + '_ {
     move |e| format!("{}: {e}", p.display())
 }
 
-fn sorted_entries(dir: &Path) -> Result<Vec<std::fs::DirEntry>, String> {
+pub(crate) fn sorted_entries(dir: &Path) -> Result<Vec<std::fs::DirEntry>, String> {
     let mut v = std::fs::read_dir(dir)
         .and_then(|it| it.collect::<Result<Vec<_>, _>>())
         .map_err(|e| format!("{}: {e}", dir.display()))?;
