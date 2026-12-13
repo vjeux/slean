@@ -880,6 +880,26 @@ fn resolve_target(
     )
 }
 
+/// Whether the library `li` of package `pi` is precompiled in Lake (`precompileModules`, its own or its
+/// package's, or `precompileLibrary`): its importers outside it load its shared library.
+fn precompiled(ws: &Workspace, pi: usize, li: usize) -> bool {
+    let p = &ws.packages[pi];
+    p.config.lean_libs.get(li).is_some_and(|l| {
+        p.config.precompile_modules || l.precompile_modules || l.precompile_library
+    })
+}
+
+/// The modules of the library `li` of package `pi` (its globs).
+fn library_modules(ws: &Workspace, pi: usize, li: usize) -> Vec<Name> {
+    let p = &ws.packages[pi];
+    let lib = &p.config.lean_libs[li];
+    let mut names = Vec::new();
+    for g in &lib.globs {
+        glob_modules(&p.lib_src_dir(lib), g, &mut names);
+    }
+    names
+}
+
 /// The target `name` (written `t`) of the first of `pkgs` that declares it: a library's modules
 /// or an executable's root module; else, with `modules`, the module of that name. Default
 /// targets come here as names, since one like `lean-svm` reads differently once escaped.
@@ -1105,6 +1125,8 @@ impl Plan {
         }
         let root_order = frontier.clone();
         let mut inputs: Vec<Option<Input>> = vec![None; modules.len()];
+        // spec 015 FR21 (spec 031 DEC-6): the precompiled libraries whose every module the plan builds.
+        let mut whole: HashSet<(usize, usize)> = HashSet::new();
         while !frontier.is_empty() {
             use rayon::prelude::*;
             let read: Vec<(usize, Result<Input, String>)> = frontier
@@ -1140,6 +1162,21 @@ impl Plan {
                         }
                     };
                     *resolved = Some(id);
+                    // spec 015 FR21: an import from outside a precompiled library loads its shared
+                    // library in Lake, which compiles every module of it: the plan builds them all
+                    // (an error in any of them fails Lake's build), though no shared library.
+                    let importer = (modules[i].pkg, modules[i].lib);
+                    if importer != (pi, li) && precompiled(&ws, pi, li) && whole.insert((pi, li)) {
+                        for n in library_modules(&ws, pi, li) {
+                            if !by_name.contains_key(&n) {
+                                let id = modules.len();
+                                by_name.insert(n.clone(), id);
+                                modules.push(Module::new(&ws, pi, li, n));
+                                inputs.push(None);
+                                frontier.push(id);
+                            }
+                        }
+                    }
                 }
                 inputs[i] = Some(input);
             }
@@ -2847,7 +2884,13 @@ impl Plan {
             .map_err(|e| format!("{}: {e}", m.setup_file.display()))?;
         // spec 015 FR21: the modules whose native initializers Lake would have loaded as plugins.
         let natives = self.native_imports(i);
-        let natives_file = m.setup_file.with_extension("native-imports");
+        // Outside the build directory, which keeps Lake's files only; removed once `lean` exits.
+        static SEQ: AtomicUsize = AtomicUsize::new(0);
+        let natives_file = std::env::temp_dir().join(format!(
+            "slean-native-imports-{}-{}",
+            std::process::id(),
+            SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
         if !natives.is_empty() {
             let text: String = natives
                 .iter()
@@ -2896,7 +2939,11 @@ impl Plan {
                 .envs(env.iter().map(|(k, v)| (k, v)))
                 .output(),
         }
-        .map_err(|e| format!("failed to execute '{}': {e}", self.toolchain.lean.display()))?;
+        .map_err(|e| format!("failed to execute '{}': {e}", self.toolchain.lean.display()));
+        if !natives.is_empty() {
+            let _ = std::fs::remove_file(&natives_file);
+        }
+        let out = out?;
         let rel = m
             .lean_file
             .strip_prefix(&p.dir)

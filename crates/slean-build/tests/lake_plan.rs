@@ -273,6 +273,29 @@ fn precompiled_libraries_and_archives_go_to_lake() {
     );
     write(&root.join("lakefile.toml"), &config(""));
     assert!(plan(&root, &["Other"]).is_ok());
+    // An importer outside a precompiled library: Lake builds the library's shared library, so
+    // every module of it, imported or not (spec 015 FR21).
+    let globs = config("").replace(
+        "name = \"Lib\"\n",
+        "name = \"Lib\"\nglobs = [\"Lib\", \"Lib.+\"]\n",
+    );
+    write(&root.join("lakefile.toml"), &globs);
+    write(&root.join("Lib/Extra.lean"), "def e := 3\n");
+    write(&root.join("Other.lean"), "import Lib\ndef o := 1\n");
+    let names =
+        |p: &Plan| -> Vec<String> { p.modules.iter().map(|m| m.name.to_string()).collect() };
+    let p = plan(&root, &["Other"]).expect("planned");
+    assert!(
+        names(&p).contains(&"Lib.Extra".to_string()),
+        "{:?}",
+        names(&p)
+    );
+    // Not for importers inside the library (Lake loads no shared library of its own there).
+    write(&root.join("Lib.lean"), "def l := 1\n");
+    let p = plan(&root, &["Lib.Extra"]).expect("planned");
+    assert!(!names(&p).contains(&"Lib".to_string()), "{:?}", names(&p));
+    write(&root.join("Other.lean"), "def o := 1\n");
+    write(&root.join("lakefile.toml"), &config(""));
     write(&root.join(".lake/build/ir/Other.ltar"), "archive");
     let err = plan(&root, &["Other"]).err().expect("planned");
     assert!(err.contains(".ltar"), "{err}");
