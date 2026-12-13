@@ -47,6 +47,10 @@ pub mod startup;
 pub mod string;
 #[cfg(not(feature = "lean-lib"))]
 pub mod stubs;
+slean_version::if_lt_4_36! {
+    #[cfg(feature = "lean-lib")]
+    pub mod stubs;
+}
 pub mod task;
 pub mod task_context;
 pub mod time_task;

@@ -135,9 +135,24 @@ pub fn from_utf8_unchecked(a: LByteArray) -> LString {
     from_valid(a.as_slice())
 }
 
-/// `String.toUTF8 s` (`lean_string_to_utf8`).
+/// `String.toUTF8 s` (`lean_string_to_utf8`, owned in >= v4.36).
 pub fn to_utf8(s: LString) -> LByteArray {
     LByteArray::from_slice(s.as_bytes())
+}
+
+/// `String.toUTF8 s` (`lean_string_to_utf8`, borrowed in <= v4.35; spec 036 FR3).
+pub fn to_utf8_borrowed(s: &LString) -> LByteArray {
+    LByteArray::from_slice(s.as_bytes())
+}
+
+/// `String.data s` (`lean_string_data`, <= v4.35; spec 036 FR3): owned `String` to `List Char`.
+pub fn data(s: LString) -> lean_types::List<lean_types::Boxed<u32>> {
+    use lean_types::prelude::*;
+    let mut list = lean_types::List::nil();
+    for c in s.as_str().chars().rev() {
+        list = lean_types::List::cons(lean_types::Boxed::new(c as u32), list);
+    }
+    list
 }
 
 /// `String.push s c` (`lean_string_push`).

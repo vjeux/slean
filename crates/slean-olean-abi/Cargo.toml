@@ -16,6 +16,7 @@ slean-record = { path = "../slean-record" }
 slean-olean = { path = "../slean-olean" }
 # API only: allocation goes through whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
+slean-version = { path = "../slean-version" }
 libc = "0.2"
 rustc-hash = "2"
 

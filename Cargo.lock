@@ -1019,6 +1019,7 @@ dependencies = [
  "slean-rt",
  "slean-snapshot-client",
  "slean-term",
+ "slean-version",
 ]
 
 [[package]]
@@ -1620,6 +1621,7 @@ dependencies = [
  "slean-record",
  "slean-rt",
  "slean-term",
+ "slean-version",
 ]
 
 [[package]]
@@ -1699,6 +1701,7 @@ version = "0.0.0"
 dependencies = [
  "libc",
  "slean-rt-macros",
+ "slean-version",
 ]
 
 [[package]]
@@ -1718,6 +1721,7 @@ dependencies = [
  "lean-types",
  "slean-rt",
  "slean-rt-core",
+ "slean-version",
 ]
 
 [[package]]

@@ -1078,6 +1078,13 @@ pub unsafe fn lean_expr_data(expr: lean_obj_arg) -> u64 {
 pub fn lean_get_max_ctor_num_objs(_unit: lean_obj_arg) -> lean_obj_res {
     lean_box(LEAN_MAX_CTOR_NUM_OBJS as usize)
 }
+/// `Lean.getMaxCtorFields` (<= v4.35, `#define LEAN_MAX_CTOR_FIELDS 256` in v4.35 `lean.h`;
+/// replaced by `lean_get_max_ctor_num_objs` = 255 in v4.36 when constructor spilling was added).
+pub const LEAN_MAX_CTOR_FIELDS: u32 = 256;
+#[inline(always)]
+pub fn lean_get_max_ctor_fields(_unit: lean_obj_arg) -> lean_obj_res {
+    lean_box(LEAN_MAX_CTOR_FIELDS as usize)
+}
 #[inline(always)]
 pub fn lean_get_max_ctor_scalars_size(_unit: lean_obj_arg) -> lean_obj_res {
     lean_box(LEAN_MAX_CTOR_SCALARS_SIZE as usize)
@@ -1098,12 +1105,12 @@ pub fn lean_strict_or(b1: u8, b2: u8) -> u8 {
 pub fn lean_strict_and(b1: u8, b2: u8) -> u8 {
     (b1 != 0 && b2 != 0) as u8
 }
-pub const LEAN_VERSION_MAJOR: usize = 4;
-pub const LEAN_VERSION_MINOR: usize = 36;
-pub const LEAN_VERSION_PATCH: usize = 0;
+pub const LEAN_VERSION_MAJOR: usize = slean_version::LEAN_MAJOR;
+pub const LEAN_VERSION_MINOR: usize = slean_version::LEAN_MINOR;
+pub const LEAN_VERSION_PATCH: usize = slean_version::LEAN_PATCH;
 pub const LEAN_VERSION_IS_RELEASE: u8 = 1;
 pub const LEAN_SPECIAL_VERSION_DESC: &str = "";
-pub const LEAN_MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.36.0/";
+pub const LEAN_MANUAL_ROOT: &str = slean_version::LEAN_MANUAL_ROOT;
 #[cfg(all(target_arch = "x86_64", target_os = "linux"))]
 pub const LEAN_PLATFORM_TARGET: &str = "x86_64-unknown-linux-gnu";
 #[cfg(all(target_arch = "aarch64", target_os = "linux"))]

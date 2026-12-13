@@ -47,6 +47,7 @@ serde_json = "1"
 # `slean snapshot` (spec 032 FR11).
 slean-snapshot-client = { path = "../slean-snapshot-client" }
 # `slean verify-batch`: its workers write no core files when a checked file crashes them.
+slean-version = { path = "../slean-version" }
 nix = { version = "0.32", default-features = false, features = ["resource"] }
 
 [features]
@@ -62,6 +63,11 @@ memcheck = ["slean-runtime", "slean-rt/memcheck", "slean-ir/memcheck"]
 # memcheck with AddressSanitizer (`cargo xtask slean --asan`): quarantined blocks are poisoned in ASan's
 # shadow memory too.
 asan = ["memcheck", "slean-rt/asan"]
+lean_4_33 = ["slean-version/lean_4_33"]
+lean_4_34 = ["slean-version/lean_4_34"]
+lean_4_35 = ["slean-version/lean_4_35"]
+lean_4_36 = ["slean-version/lean_4_36"]
+lean_4_37 = ["slean-version/lean_4_37"]
 
 [dev-dependencies]
 serde_json = "1"

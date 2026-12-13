@@ -32,7 +32,7 @@ Active Lean 4 math, AI-for-math, and programming-language verification projects 
 |---|---|---|
 | FR1 | `parse_minor_variants`; `capability_flags_match_minor`; `conditional_macros_agree_with_consts`; TODO: CI `cargo check --workspace --no-default-features --features lean_4_35` (and `4_37`, `4_34`, `4_33`) alongside default `v4.36.0` landing gate | unit, CI |
 | FR2 | `xtask abi-gen` (with `--lean-version 4.35.0`); TODO: `cargo xtask slean --lean-version 4.35.0` smoke checks | integration |
-| FR3 | `decl_info_decodes_v435_unboxed_and_v436_boxed`; TODO: unit tests covering `.olean` v2/v3/v4, `Expr.app` v4.36 vs v4.37 hash, and all 15 C-ABI shim signatures | unit |
+| FR3 | `decl_info_decodes_v435_unboxed_and_v436_boxed`; `runtime_version_consts_match_selected_minor`; `string_data_roundtrip_utf8`; `c_abi_string_shims_match_target_version`; TODO: unit tests covering `.olean` v2/v3/v4, `Expr.app` v4.36 vs v4.37 hash, and v4.37 C-ABI shim signatures | unit |
 | FR4 | TODO: adapter unit tests for `EnvironmentHeader`, `ConstMap`, `DiscrTree.Trie`, `Core.Context`, `MetavarContext`, `MonadOptions`, `Lake.BuildStore` | unit |
 | FR5 | TODO: `tests/lean/compat/v4_33..v4_37/` (per-commit merge gate ≤ 5 min) + post-merge/milestone `oracle lean-tests --lean-version <V>` and `corpus/v4.3X-*.json` (`v4.35.0`, `v4.37.0`, `v4.34.1`, `v4.33.1`) | integration, corpus |
 | FR6 | TODO: `cargo xtask release verify` on a non-4.36 minor archive | integration |

@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 libc = "0.2"
 slean-rt-macros = { path = "../slean-rt-macros" }
+slean-version = { path = "../slean-version" }
 
 [features]
 # Define and export the runtime's C ABI (`#[no_mangle]` functions). Without it, slean-rt-core is the
@@ -28,6 +29,11 @@ memcheck = ["abi"]
 # poisoned in ASan's shadow memory, so instrumented code reading or writing them is reported where it
 # happens.
 asan = ["memcheck"]
+lean_4_33 = ["slean-version/lean_4_33"]
+lean_4_34 = ["slean-version/lean_4_34"]
+lean_4_35 = ["slean-version/lean_4_35"]
+lean_4_36 = ["slean-version/lean_4_36"]
+lean_4_37 = ["slean-version/lean_4_37"]
 
 [lints.rust]
 # `cargo xtask slean`'s release (PGO) builds pass `--cfg slean_release` (spec 004 FR23).
