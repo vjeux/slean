@@ -38,7 +38,6 @@ use lean_types::lean::meta::sym::pattern::{MatchUnifyResult, Pattern};
 use lean_types::lean::meta::sym::sym_m::{ProofInstArgInfo, ProofInstInfo};
 use lean_types::monad::{MetaM, SymM};
 use lean_types::prelude::*;
-use slean_core::rt::core_m::CoreOps;
 use slean_core::rt::views::{ExprExt, LevelExt};
 use slean_meta::basic::MetaOps;
 
@@ -927,8 +926,8 @@ fn binding_go(
             let fvar = mk_fvar_s(s, fvar_id.clone())?;
             let lctx =
                 lean_calls::lean::local_context::mk_local_decl(lctx, fvar_id, n, d1.clone(), 0, 0);
-            let env = meta(s).inner().env();
-            let local_insts = match crate::is_class::is_class(env, &d1).get() {
+            // v4.37's `isClass?` is monadic (spec 036 FR4).
+            let local_insts = match crate::is_class::is_class_m(meta(s), &d1)?.get() {
                 Some(class_name) => {
                     local_insts.push(lean_types::lean::metavar_context::LocalInstance::mk(
                         class_name.clone(),

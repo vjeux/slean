@@ -73,8 +73,20 @@ pub fn simp_step(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         ExprView::Sort { .. }
         | ExprView::Bvar { .. }
         | ExprView::Const { .. }
-        | ExprView::Fvar { .. }
-        | ExprView::Mvar { .. } => Ok(SResult::rfl(false, false)),
+        | ExprView::Fvar { .. } => Ok(SResult::rfl(false, false)),
+        // v4.37 replaces an assigned metavariable head (spec 036 FR4).
+        ExprView::Mvar { .. } => slean_version::if_else_ge_4_37!({{
+            match crate::v437::instantiate_assigned_mvar_head_s_q(sym(d), e.clone())?.get() {
+                Some(e2) => {
+                    let e2 = e2.clone();
+                    let h = mk_eq_refl(sym(d), e2.clone())?;
+                    Ok(SResult::step(e2, h, false, false))
+                }
+                None => Ok(SResult::rfl(false, false)),
+            }
+        }} else {
+            Ok(SResult::rfl(false, false))
+        }),
         ExprView::Proj { .. } => {
             let msg = slean_core::m!(
                 "unexpected kernel projection term during simplification",

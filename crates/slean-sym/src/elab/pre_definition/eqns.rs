@@ -1116,7 +1116,13 @@ pub fn mk_eqns(m: &mut MetaM<'_>, decl_name: Name, decl_names: LArray<Name>) -> 
 /// `getEqnsFor? declName`: the equation theorems of a recursive definition (its clique's), of a
 /// non-recursive one (fine-grained unless `backward.eqns.nonrecursive` is off, then the one
 /// unfolding theorem), or none for an unknown constant.
+#[allow(unreachable_code)]
 pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Option<LArray<Name>>> {
+    // spec 036 FR4: Lean.Elab.PreDefinition.Eqns was rewritten in v4.37 and is held there: Rust
+    // callers reach the compiled original.
+    slean_version::if_ge_4_37! {
+        return get_eqns_for_v437(m, decl_name);
+    }
     use lean_types::lean::declaration::{ConstantInfoView, DefinitionValApi};
     if lean_calls::lean::meta::rec_ext::is_recursive_definition(m.core_mut(), decl_name.clone())? {
         let info =
@@ -1461,4 +1467,11 @@ pub mod derived_entries {
     }
 }
 }
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `getEqnsFor? declName` (private): v4.37's compiled original.
+        fn get_eqns_for_v437(m: &mut MetaM<'_>, decl_name0: Name) -> core::result::Result<lean_types::Option<LArray<Name>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_getEqnsFor_x3f"(decl_name0, m..4);
+    }
 }
