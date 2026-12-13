@@ -67,7 +67,7 @@ pub use num::Int;
 pub use obj::{Ctor, CtorInit, CtorMut, HashEq, Kind, Lean, Obj, Value};
 pub use ptrmap::{PtrMap, PtrSet};
 pub use sarray::{LByteArray, LFloat32Array, LFloatArray, LScalarArray};
-pub use statics::{LeanLazy, LeanStatic};
+pub use statics::{LeanLazy, LeanLazyWith, LeanStatic};
 pub use threads::{Persistent, Shared};
 
 /// Charges `n` heartbeats (Rust-native state at the Lean source's allocation points, never more

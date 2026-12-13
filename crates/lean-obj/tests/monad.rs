@@ -332,6 +332,25 @@ fn lean_lazy_is_heartbeat_neutral() {
     assert!(slean_rt::lean::get_num_heartbeats() > before);
 }
 
+/// spec 021 FR10: `LeanLazyWith`, a shared builder applied to the static's own data (generated
+/// formatters' closures, names and strings), is built from that data, once and outside the
+/// heartbeat budget, as `LeanLazy` is.
+#[test]
+fn lean_lazy_with_builds_from_its_data_once() {
+    use lean_obj::LeanLazyWith;
+    static A: LeanLazyWith<usize, Obj> = LeanLazyWith::new(state, 21);
+    static B: LeanLazyWith<usize, Obj> = LeanLazyWith::new(state, 22);
+    let before = slean_rt::lean::get_num_heartbeats();
+    let a = A.get();
+    assert_eq!(
+        slean_rt::lean::get_num_heartbeats(),
+        before,
+        "no heartbeat charged"
+    );
+    assert_eq!((field0(a), field0(B.get())), (21, 22), "each from its data");
+    assert!(a.ptr_eq(A.get()), "built once");
+}
+
 type ScalarM<'a> = lean_obj::monad::ScalarReaderLayer<u8, TestM<'a>>;
 
 struct ScalarFamily;

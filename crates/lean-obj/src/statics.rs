@@ -94,22 +94,55 @@ impl<T: Value> LeanLazy<T> {
 
     /// The value, built on first use.
     pub fn get(&'static self) -> &'static T {
-        unsafe extern "C" {
-            fn lean_io_get_num_heartbeats() -> *mut lean_object;
-            fn lean_io_set_heartbeats(n: *mut lean_object) -> *mut lean_object;
-        }
-        let p = self.cell.get_or_init(|| {
-            // SAFETY: the heartbeat counter of this thread, read as a `Nat` before `init` runs
-            // and set back after (`IO.getNumHeartbeats`, `IO.setHeartbeats`, no world
-            // argument); marking the object we own persistent makes it immortal.
-            unsafe {
-                let hb = lean_io_get_num_heartbeats();
-                let v = (self.init)().into_obj();
-                slean_rt::lean::lean_mark_persistent(v.as_raw());
-                slean_rt::lean::lean_dec(lean_io_set_heartbeats(hb));
-                PersistentObj(v)
-            }
-        });
+        let p = self
+            .cell
+            .get_or_init(|| build_persistent(|| (self.init)().into_obj()));
         T::cast_ref(&p.0)
+    }
+}
+
+/// [`LeanLazy`] whose builder takes an argument: `init(arg)`. Generated code passes one shared
+/// builder (`LString::new`, a name's, a static formatter's) and its data, where a closure per
+/// static compiled to a function of its own (5,102 in slean-grammar's formatters).
+pub struct LeanLazyWith<A: Copy + 'static, T: Value> {
+    cell: std::sync::OnceLock<PersistentObj>,
+    init: fn(A) -> T,
+    arg: A,
+}
+
+impl<A: Copy + 'static, T: Value> LeanLazyWith<A, T> {
+    pub const fn new(init: fn(A) -> T, arg: A) -> Self {
+        LeanLazyWith {
+            cell: std::sync::OnceLock::new(),
+            init,
+            arg,
+        }
+    }
+
+    /// The value, built on first use (as [`LeanLazy::get`]).
+    pub fn get(&'static self) -> &'static T {
+        let p = self
+            .cell
+            .get_or_init(|| build_persistent(|| (self.init)(self.arg).into_obj()));
+        T::cast_ref(&p.0)
+    }
+}
+
+/// A lazy static's value: built by `init` under a heartbeat save/restore and marked persistent
+/// (see [`LeanLazy`]).
+fn build_persistent(init: impl FnOnce() -> Obj) -> PersistentObj {
+    unsafe extern "C" {
+        fn lean_io_get_num_heartbeats() -> *mut lean_object;
+        fn lean_io_set_heartbeats(n: *mut lean_object) -> *mut lean_object;
+    }
+    // SAFETY: the heartbeat counter of this thread, read as a `Nat` before `init` runs and set
+    // back after (`IO.getNumHeartbeats`, `IO.setHeartbeats`, no world argument); marking the
+    // object we own persistent makes it immortal.
+    unsafe {
+        let hb = lean_io_get_num_heartbeats();
+        let v = init();
+        slean_rt::lean::lean_mark_persistent(v.as_raw());
+        slean_rt::lean::lean_dec(lean_io_set_heartbeats(hb));
+        PersistentObj(v)
     }
 }

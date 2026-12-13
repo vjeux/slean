@@ -754,8 +754,15 @@ pub fn emit_pp_module(lib: &Path, module: &str) -> Result<crate::grammar_gen::Em
     let fns = out.split_off(prelude_len);
     let mut closures = String::new();
     for (n, (clo, m, body)) in statics.into_inner().closures.iter().enumerate() {
+        // A static formatter (parenthesizer) is the shared builder applied to the node's own
+        // function: one `LeanLazyWith`, no closure (a function) per static.
+        let direct = if clo == "fclo" {
+            "slean_pp::direct::DirectFormatter"
+        } else {
+            "slean_pp::direct::DirectParenthesizer"
+        };
         closures.push_str(&format!(
-            "\nfn pp_c{n}(m: &mut {m}<'_>) -> Result<(), Exception> {{\n    {body}\n}}\n\nstatic PP_C{n}: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {clo}_static(pp_c{n}));\n"
+            "\nfn pp_c{n}(m: &mut {m}<'_>) -> Result<(), Exception> {{\n    {body}\n}}\n\nstatic PP_C{n}: lean_obj::LeanLazyWith<{direct}, Obj> = lean_obj::LeanLazyWith::new({clo}_static, pp_c{n});\n"
         ));
     }
     let mut lits = Literals::default();
@@ -853,17 +860,26 @@ impl Literals {
         out
     }
 
-    /// The statics' definitions.
+    /// The statics' definitions: each the shared builder (`name`, `LString::new`) applied to its
+    /// literal's data through `LeanLazyWith`, not a closure (a function) per static.
     fn statics(&self) -> String {
         let mut out = String::new();
         for (i, lit) in self.names.iter().enumerate() {
+            let parts = lit
+                .strip_prefix("name(")
+                .and_then(|r| r.strip_suffix(')'))
+                .unwrap_or(lit);
             out.push_str(&format!(
-                "\nstatic PP_N{i}: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {lit});\n"
+                "\nstatic PP_N{i}: lean_obj::LeanLazyWith<&'static [&'static str], Name> = lean_obj::LeanLazyWith::new(name, {parts});\n"
             ));
         }
         for (i, lit) in self.strs.iter().enumerate() {
+            let s = lit
+                .strip_prefix("LString::new(")
+                .and_then(|r| r.strip_suffix(')'))
+                .unwrap_or(lit);
             out.push_str(&format!(
-                "\nstatic PP_S{i}: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| {lit});\n"
+                "\nstatic PP_S{i}: lean_obj::LeanLazyWith<&'static str, LString> = lean_obj::LeanLazyWith::new(LString::new, {s});\n"
             ));
         }
         out
