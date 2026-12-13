@@ -17,7 +17,9 @@
 use crate::error::{Error, Result};
 
 pub const MAGIC: &[u8; 8] = b"SLEANDB1";
-pub const VERSION: u32 = 5;
+/// 6 (Dec 12, 2026): coded sections (spec 018 FR10), the compact term store (FR11), no level or
+/// expression fingerprint tables.
+pub const VERSION: u32 = 6;
 pub const HEADER_SIZE: usize = 4096;
 pub const ALIGN: usize = 4096;
 pub const NONE: u32 = u32::MAX;
@@ -476,6 +478,9 @@ pub mod codec {
     pub const RAW: u32 = 0;
     /// One zstd frame of the section's bytes (`ruzstd`), decoded when the database is opened.
     pub const ZSTD: u32 = 1;
+    /// The term store's compact form (`slean_term::Frozen::to_compact`) in one zstd frame: `TERMS`
+    /// only. A database with it is a compact database (spec 018 FR11), unpacked before use.
+    pub const COMPACT_TERMS: u32 = 2;
 }
 
 /// A decoded section: its bytes in a page-aligned anonymous mapping, so that its records (`u128`
@@ -516,18 +521,32 @@ pub fn encode_section(codec: u32, raw: &[u8]) -> Vec<u8> {
 
 /// The bytes of section `id`, stored under `codec`.
 pub fn decode_section(id: u32, codec: u32, stored: &[u8]) -> Result<Decoded> {
+    use std::io::Read;
+    let corrupt = |e: &dyn std::fmt::Display| Error::Corrupt(format!("section {id}: {e}"));
     match codec {
         codec::ZSTD => {
+            // The frame's header gives its size: decode straight into the mapping.
+            let mut probe: &[u8] = stored;
+            let mut fd = ruzstd::decoding::FrameDecoder::new();
+            fd.init(&mut probe).map_err(|e| corrupt(&e))?;
+            let size = fd.content_size() as usize;
+            let mut dec =
+                ruzstd::decoding::StreamingDecoder::new(stored).map_err(|e| corrupt(&e))?;
+            if size > 0 {
+                let mut m = memmap2::MmapMut::map_anon(size).map_err(|e| corrupt(&e))?;
+                dec.read_exact(&mut m[..]).map_err(|e| corrupt(&e))?;
+                if dec.read(&mut [0u8; 1]).map_err(|e| corrupt(&e))? != 0 {
+                    return Err(corrupt(&"longer than its frame header says"));
+                }
+                let map = m.make_read_only().map_err(|e| corrupt(&e))?;
+                return Ok(Decoded { map, len: size });
+            }
             let mut out = Vec::new();
-            let mut dec = ruzstd::decoding::StreamingDecoder::new(stored)
-                .map_err(|e| Error::Corrupt(format!("section {id}: {e}")))?;
-            std::io::Read::read_to_end(&mut dec, &mut out)
-                .map_err(|e| Error::Corrupt(format!("section {id}: {e}")))?;
+            dec.read_to_end(&mut out).map_err(|e| corrupt(&e))?;
             Decoded::new(&out)
         }
-        _ => Err(Error::Corrupt(format!(
-            "section {id}: unknown codec {codec}"
-        ))),
+        codec::RAW => Err(corrupt(&"raw sections are read in place")),
+        _ => Err(corrupt(&format!("unknown codec {codec}"))),
     }
 }
 

@@ -3,6 +3,7 @@
 //! environments exactly as Lean's `importModules` does. See DATABASE.md.
 
 pub mod build;
+pub mod compact;
 pub mod dtree;
 pub mod error;
 pub mod format;
@@ -166,7 +167,11 @@ impl Db {
     /// Map a database file. A database whose proofs are in a companion file opens without
     /// them: [`Db::attach_proofs`].
     pub fn open(path: &Path) -> Result<Db> {
-        Db::from_backing(Arc::new(map_file(path)?))
+        let bytes = map_file(path)?;
+        if compact::is_compact(bytes.as_ref()) {
+            return compact::open(path, bytes.as_ref());
+        }
+        Db::from_backing(Arc::new(bytes))
     }
 
     /// Map a database file and attach its companion proofs file.
@@ -216,6 +221,9 @@ impl Db {
 
     /// A database held in memory (as written by [`build`]).
     pub fn from_vec(b: Vec<u8>) -> Result<Db> {
+        if compact::is_compact(&b) {
+            return Db::from_vec(compact::unpack(&b)?);
+        }
         let n = b.len();
         // Page-aligned (the record sections are read in place, which needs 8-byte alignment).
         let mut m = memmap2::MmapMut::map_anon(n.max(1))
@@ -287,10 +295,11 @@ impl Db {
                 find(sec::SIMP_MODS)?,
                 find(sec::SIMP_ROOTS)?,
             ],
+            // No level or expression fingerprints since format 6 (nothing reads them once built).
             fp: [
                 find(sec::FP_NAMES)?,
-                find(sec::FP_LEVELS)?,
-                find(sec::FP_EXPRS)?,
+                find(sec::FP_LEVELS).unwrap_or(Sec::Mapped(0..0)),
+                find(sec::FP_EXPRS).unwrap_or(Sec::Mapped(0..0)),
                 find(sec::FP_CONSTS)?,
                 find(sec::FP_META)?,
             ],
@@ -319,6 +328,11 @@ impl Db {
             Sec::Mapped(r) => &(*self.bytes).as_ref()[r.clone()],
             Sec::Decoded(d) => d.as_bytes(),
         }
+    }
+
+    /// The size of the database file.
+    pub fn file_len(&self) -> usize {
+        (*self.bytes).as_ref().len()
     }
 
     /// Every section of the file (id and the byte range it is stored in), in file order.

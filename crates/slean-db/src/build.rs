@@ -737,8 +737,6 @@ pub fn build_with(search: &SearchPath, roots: &[ModName], opts: BuildOptions) ->
         (sec::SIMP_MODS, format::records_bytes(&simp_tries.mods)),
         (sec::SIMP_ROOTS, format::records_bytes(&simp_tries.roots)),
         (sec::FP_NAMES, format::records_bytes(&fps.names)),
-        (sec::FP_LEVELS, format::records_bytes(&fps.levels)),
-        (sec::FP_EXPRS, format::records_bytes(&fps.exprs)),
         (sec::FP_CONSTS, const_fps),
         (sec::FP_META, crate::fp::FP_VERSION.to_le_bytes().to_vec()),
         (sec::EXT_NAMES, format::records_bytes(&ext_names)),

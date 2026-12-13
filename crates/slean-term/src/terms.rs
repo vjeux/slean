@@ -365,13 +365,20 @@ impl<T: Terms + ?Sized> crate::mdata::ContentHashes for Env<'_, T> {
 
 /// The hash of a level list from its levels' hashes.
 pub(crate) fn levels_hash_flags<T: Terms + ?Sized>(t: &T, ls: &[LevelId]) -> (u64, u8) {
+    levels_hash_flags_with(ls.iter().map(|&l| {
+        let n = t.level(l);
+        (n.hash, n.flags)
+    }))
+}
+
+/// The hash and flags of a level list from its levels' hashes and flags.
+pub(crate) fn levels_hash_flags_with(ls: impl IntoIterator<Item = (u64, u8)>) -> (u64, u8) {
     let mut flags = 0;
     let h = crate::hash::list_hash(
         0x4c4c,
-        ls.iter().map(|&l| {
-            let n = t.level(l);
-            flags |= n.flags;
-            n.hash
+        ls.into_iter().map(|(h, f)| {
+            flags |= f;
+            h
         }),
     );
     (h, flags)

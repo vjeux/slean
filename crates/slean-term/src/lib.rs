@@ -46,6 +46,7 @@
 
 mod bulk;
 mod chunked;
+mod compact;
 pub mod decl;
 pub mod hash;
 mod ids;
@@ -57,6 +58,7 @@ mod store;
 mod terms;
 
 pub use bulk::RawExpr;
+pub use compact::compact_to_bytes;
 pub use ids::*;
 pub use local::Local;
 pub use mapped::{Backing, TermCounts};

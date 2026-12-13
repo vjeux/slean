@@ -42,21 +42,21 @@ const MAGIC: &[u8; 8] = b"SLTERMv4";
 const ENDIAN: u32 = 0x0102_0304;
 const ALIGN: usize = 4096;
 
-const S_NAMES: usize = 0;
-const S_LEVELS: usize = 1;
-const S_EXPRS: usize = 2;
-const S_STR_ENTRIES: usize = 3;
-const S_STR_ARENA: usize = 4;
-const S_LIST_ENTRIES: usize = 5;
-const S_LIST_ARENA: usize = 6;
-const S_NATS: usize = 7;
-const S_MDATAS: usize = 8;
-const S_SYNTAXES: usize = 9;
-const S_INDEX: usize = 10;
-const SECTIONS: usize = S_INDEX + KINDS;
+pub(crate) const S_NAMES: usize = 0;
+pub(crate) const S_LEVELS: usize = 1;
+pub(crate) const S_EXPRS: usize = 2;
+pub(crate) const S_STR_ENTRIES: usize = 3;
+pub(crate) const S_STR_ARENA: usize = 4;
+pub(crate) const S_LIST_ENTRIES: usize = 5;
+pub(crate) const S_LIST_ARENA: usize = 6;
+pub(crate) const S_NATS: usize = 7;
+pub(crate) const S_MDATAS: usize = 8;
+pub(crate) const S_SYNTAXES: usize = 9;
+pub(crate) const S_INDEX: usize = 10;
+pub(crate) const SECTIONS: usize = S_INDEX + KINDS;
 
 /// The offset of an unused string or level-list slot in a mapped store.
-const HOLE: u64 = u64::MAX;
+pub(crate) const HOLE: u64 = u64::MAX;
 
 const _: () = assert!(
     std::mem::size_of::<StrEntry>() == 24
@@ -71,12 +71,12 @@ const _: () = assert!(
 );
 
 /// Ids rounded up to whole chunks.
-fn padded(c: u32) -> usize {
+pub(crate) fn padded(c: u32) -> usize {
     (c as usize).div_ceil(CHUNK_LEN) * CHUNK_LEN
 }
 
 /// Whether a string entry is an unused slot (`base`: see `StrEntry::as_str_in`).
-fn str_hole(e: &StrEntry, base: *const u8) -> bool {
+pub(crate) fn str_hole(e: &StrEntry, base: *const u8) -> bool {
     if base.is_null() {
         e.ptr.is_null()
     } else {
@@ -85,7 +85,7 @@ fn str_hole(e: &StrEntry, base: *const u8) -> bool {
 }
 
 /// Whether a level-list entry is an unused slot.
-fn list_hole(e: &ListEntry, base: *const u8) -> bool {
+pub(crate) fn list_hole(e: &ListEntry, base: *const u8) -> bool {
     if base.is_null() {
         e.ptr.is_null()
     } else {
@@ -160,19 +160,19 @@ impl FlatIndex {
     }
 }
 
-fn pad_to(out: &mut Vec<u8>, align: usize) {
+pub(crate) fn pad_to(out: &mut Vec<u8>, align: usize) {
     out.resize(out.len().next_multiple_of(align), 0);
 }
 
-fn put_u32(out: &mut Vec<u8>, v: u32) {
+pub(crate) fn put_u32(out: &mut Vec<u8>, v: u32) {
     out.extend_from_slice(&v.to_le_bytes());
 }
 
-fn put_u64(out: &mut Vec<u8>, v: u64) {
+pub(crate) fn put_u64(out: &mut Vec<u8>, v: u64) {
     out.extend_from_slice(&v.to_le_bytes());
 }
 
-fn put_var(out: &mut Vec<u8>, mut v: u64) {
+pub(crate) fn put_var(out: &mut Vec<u8>, mut v: u64) {
     while v >= 0x80 {
         out.push((v as u8) | 0x80);
         v >>= 7;
@@ -324,121 +324,10 @@ impl Frozen {
             sections[S_LIST_ENTRIES] = e;
             sections[S_LIST_ARENA] = a;
         }
-        {
-            let out = &mut sections[S_NATS];
-            d.nats.for_each_slot(n[K_NAT], |_, b| {
-                if b.ptr.is_null() {
-                    out.push(0);
-                } else {
-                    out.push(1);
-                    put_u64(out, b.hash);
-                    let limbs: Vec<u64> = b.get().iter_u64_digits().collect();
-                    put_var(out, limbs.len() as u64);
-                    for l in limbs {
-                        put_u64(out, l);
-                    }
-                }
-            });
-        }
-        {
-            let out = &mut sections[S_MDATAS];
-            d.mdatas.for_each_slot(n[K_MDATA], |_, b| {
-                if b.ptr.is_null() {
-                    out.push(0);
-                    return;
-                }
-                out.push(1);
-                put_u64(out, b.hash);
-                let m = b.get();
-                put_var(out, m.0.len() as u64);
-                for (k, v) in &m.0 {
-                    put_var(out, u64::from(k.0));
-                    match v {
-                        DataValue::String(s) => {
-                            out.push(0);
-                            put_var(out, u64::from(s.0));
-                        }
-                        DataValue::Bool(b) => {
-                            out.push(1);
-                            out.push(*b as u8);
-                        }
-                        DataValue::Name(x) => {
-                            out.push(2);
-                            put_var(out, u64::from(x.0));
-                        }
-                        DataValue::Nat(x) => {
-                            out.push(3);
-                            nat_value(out, *x);
-                        }
-                        DataValue::Int { neg, mag } => {
-                            out.push(4);
-                            out.push(*neg as u8);
-                            nat_value(out, *mag);
-                        }
-                        DataValue::Syntax(s) => {
-                            out.push(5);
-                            put_var(out, u64::from(s.0));
-                        }
-                    }
-                }
-            });
-        }
-        {
-            let out = &mut sections[S_SYNTAXES];
-            d.syntaxes.for_each_slot(n[K_SYNTAX], |_, b| {
-                if b.ptr.is_null() {
-                    out.push(0);
-                    return;
-                }
-                out.push(1);
-                put_u64(out, b.hash);
-                match b.get() {
-                    SyntaxNode::Missing => out.push(0),
-                    SyntaxNode::Node { info, kind, args } => {
-                        out.push(1);
-                        source_info(out, info);
-                        put_var(out, u64::from(kind.0));
-                        put_var(out, args.len() as u64);
-                        for a in args {
-                            put_var(out, u64::from(a.0));
-                        }
-                    }
-                    SyntaxNode::Atom { info, val } => {
-                        out.push(2);
-                        source_info(out, info);
-                        put_var(out, u64::from(val.0));
-                    }
-                    SyntaxNode::Ident {
-                        info,
-                        raw_val,
-                        val,
-                        preresolved,
-                    } => {
-                        out.push(3);
-                        source_info(out, info);
-                        substring(out, raw_val);
-                        put_var(out, u64::from(val.0));
-                        put_var(out, preresolved.len() as u64);
-                        for p in preresolved {
-                            match p {
-                                Preresolved::Namespace(x) => {
-                                    out.push(0);
-                                    put_var(out, u64::from(x.0));
-                                }
-                                Preresolved::Decl(x, fs) => {
-                                    out.push(1);
-                                    put_var(out, u64::from(x.0));
-                                    put_var(out, fs.len() as u64);
-                                    for f in fs {
-                                        put_var(out, u64::from(f.0));
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            });
-        }
+        let [nats, mdatas, syntaxes] = boxed_sections(d, &n);
+        sections[S_NATS] = nats;
+        sections[S_MDATAS] = mdatas;
+        sections[S_SYNTAXES] = syntaxes;
         // Indexes: every non-hole id by its stored hash.
         for (k, sec) in sections[S_INDEX..].iter_mut().enumerate() {
             let mut hashes: Vec<(u32, u64)> = Vec::new();
@@ -484,49 +373,10 @@ impl Frozen {
                     }
                 }),
             }
-            // Load factor at most 0.8, at least 0.4 (linear probing on 8-byte slots).
-            let cap = (hashes.len() + hashes.len() / 4)
-                .max(16)
-                .next_power_of_two();
-            let mask = cap - 1;
-            let mut slots = vec![[0u32; 2]; cap];
-            for (id, h) in hashes {
-                let mut i = h as usize & mask;
-                while slots[i][1] != 0 {
-                    i = (i + 1) & mask;
-                }
-                slots[i] = [(h >> 32) as u32, id + 1];
-            }
-            sec.reserve(cap * 8);
-            for [t, idp1] in slots {
-                put_u32(sec, t);
-                put_u32(sec, idp1);
-            }
+            *sec = index_section(hashes.len(), hashes);
         }
 
-        // Header, then the sections.
-        let mut out = Vec::new();
-        out.extend_from_slice(MAGIC);
-        put_u32(&mut out, ENDIAN);
-        put_u32(&mut out, crate::hash::HASH_VERSION);
-        put_u32(&mut out, std::mem::size_of::<NameNode>() as u32);
-        put_u32(&mut out, std::mem::size_of::<LevelNode>() as u32);
-        put_u32(&mut out, std::mem::size_of::<ExprNode>() as u32);
-        for &c in &n {
-            put_u32(&mut out, c);
-        }
-        put_u32(&mut out, SECTIONS as u32);
-        let table = out.len();
-        out.resize(table + SECTIONS * 16, 0);
-        for (i, s) in sections.iter().enumerate() {
-            pad_to(&mut out, ALIGN);
-            let off = out.len() as u64;
-            out[table + 16 * i..table + 16 * i + 8].copy_from_slice(&off.to_le_bytes());
-            out[table + 16 * i + 8..table + 16 * i + 16]
-                .copy_from_slice(&(s.len() as u64).to_le_bytes());
-            out.extend_from_slice(s);
-        }
-        out
+        assemble(&n, &sections)
     }
 
     /// Map a store written by [`Frozen::write_to`]. The node arrays and the indexes stay in
@@ -649,117 +499,8 @@ impl Frozen {
         let lists = Chunked::mapped(sec[S_LIST_ENTRIES].as_ptr() as *const ListEntry, n[K_LIST]);
         let arena_lens = [sec[S_STR_ARENA].len(), sec[S_LIST_ARENA].len()];
 
-        let mut r = Reader {
-            b: sec[S_NATS],
-            pos: 0,
-        };
-        let nats = Chunked::<BoxEntry<BigUint>>::new();
-        for i in 0..n[K_NAT] {
-            if r.byte()? == 0 {
-                continue;
-            }
-            let hash = r.u64()?;
-            let k = r.var()? as usize;
-            let mut limbs = Vec::with_capacity(k.min(1 << 20));
-            for _ in 0..k {
-                limbs.push(r.u64()?);
-            }
-            nats.write(i, BoxEntry::new(crate::terms::nat_from_limbs(&limbs), hash));
-        }
-        let mut r = Reader {
-            b: sec[S_MDATAS],
-            pos: 0,
-        };
-        let mdatas = Chunked::<BoxEntry<KVMap>>::new();
-        for i in 0..n[K_MDATA] {
-            if r.byte()? == 0 {
-                continue;
-            }
-            let hash = r.u64()?;
-            let k = r.var()? as usize;
-            let mut kvs = Vec::with_capacity(k.min(1 << 16));
-            for _ in 0..k {
-                let key = NameId(r.id()?);
-                let v = match r.byte()? {
-                    0 => DataValue::String(StrId(r.id()?)),
-                    1 => DataValue::Bool(r.byte()? != 0),
-                    2 => DataValue::Name(NameId(r.id()?)),
-                    3 => DataValue::Nat(r.nat_value()?),
-                    4 => {
-                        let neg = r.byte()? != 0;
-                        DataValue::Int {
-                            neg,
-                            mag: r.nat_value()?,
-                        }
-                    }
-                    5 => DataValue::Syntax(SyntaxId(r.id()?)),
-                    _ => return Err(err("data value tag")),
-                };
-                kvs.push((key, v));
-            }
-            mdatas.write(i, BoxEntry::new(KVMap(kvs), hash));
-        }
-        let mut r = Reader {
-            b: sec[S_SYNTAXES],
-            pos: 0,
-        };
-        let syntaxes = Chunked::<BoxEntry<SyntaxNode>>::new();
-        for i in 0..n[K_SYNTAX] {
-            if r.byte()? == 0 {
-                continue;
-            }
-            let hash = r.u64()?;
-            let node = match r.byte()? {
-                0 => SyntaxNode::Missing,
-                1 => {
-                    let info = r.source_info()?;
-                    let kind = NameId(r.id()?);
-                    let k = r.var()? as usize;
-                    let mut args = Vec::with_capacity(k.min(1 << 16));
-                    for _ in 0..k {
-                        args.push(SyntaxId(r.id()?));
-                    }
-                    SyntaxNode::Node { info, kind, args }
-                }
-                2 => {
-                    let info = r.source_info()?;
-                    SyntaxNode::Atom {
-                        info,
-                        val: StrId(r.id()?),
-                    }
-                }
-                3 => {
-                    let info = r.source_info()?;
-                    let raw_val = r.substring()?;
-                    let val = NameId(r.id()?);
-                    let k = r.var()? as usize;
-                    let mut preresolved = Vec::with_capacity(k.min(1 << 16));
-                    for _ in 0..k {
-                        preresolved.push(match r.byte()? {
-                            0 => Preresolved::Namespace(NameId(r.id()?)),
-                            1 => {
-                                let x = NameId(r.id()?);
-                                let m = r.var()? as usize;
-                                let mut fs = Vec::with_capacity(m.min(1 << 16));
-                                for _ in 0..m {
-                                    fs.push(StrId(r.id()?));
-                                }
-                                Preresolved::Decl(x, fs)
-                            }
-                            _ => return Err(err("preresolved tag")),
-                        });
-                    }
-                    SyntaxNode::Ident {
-                        info,
-                        raw_val,
-                        val,
-                        preresolved,
-                    }
-                }
-                _ => return Err(err("syntax tag")),
-            };
-            syntaxes.write(i, BoxEntry::new(node, hash));
-        }
+        let (nats, mdatas, syntaxes) =
+            read_boxed([sec[S_NATS], sec[S_MDATAS], sec[S_SYNTAXES]], &n)?;
 
         let mut index = Vec::with_capacity(KINDS);
         for (k, s) in sec[S_INDEX..].iter().enumerate() {
@@ -1091,13 +832,13 @@ fn first_bad(live: &Bits, ok: impl Fn(u32) -> bool + Sync) -> Option<u32> {
     })
 }
 
-struct Reader<'a> {
-    b: &'a [u8],
-    pos: usize,
+pub(crate) struct Reader<'a> {
+    pub(crate) b: &'a [u8],
+    pub(crate) pos: usize,
 }
 
 impl Reader<'_> {
-    fn byte(&mut self) -> Result<u8, String> {
+    pub(crate) fn byte(&mut self) -> Result<u8, String> {
         let v = *self
             .b
             .get(self.pos)
@@ -1105,7 +846,7 @@ impl Reader<'_> {
         self.pos += 1;
         Ok(v)
     }
-    fn u64(&mut self) -> Result<u64, String> {
+    pub(crate) fn u64(&mut self) -> Result<u64, String> {
         let s = self
             .b
             .get(self.pos..self.pos + 8)
@@ -1113,7 +854,7 @@ impl Reader<'_> {
         self.pos += 8;
         Ok(u64::from_le_bytes(s.try_into().unwrap()))
     }
-    fn var(&mut self) -> Result<u64, String> {
+    pub(crate) fn var(&mut self) -> Result<u64, String> {
         let mut v = 0u64;
         let mut shift = 0;
         loop {
@@ -1128,24 +869,24 @@ impl Reader<'_> {
             shift += 7;
         }
     }
-    fn id(&mut self) -> Result<u32, String> {
+    pub(crate) fn id(&mut self) -> Result<u32, String> {
         u32::try_from(self.var()?).map_err(|_| "slean-term store: id out of range".into())
     }
-    fn nat_value(&mut self) -> Result<NatValue, String> {
+    pub(crate) fn nat_value(&mut self) -> Result<NatValue, String> {
         Ok(match self.byte()? {
             0 => NatValue::Small(self.var()?),
             1 => NatValue::Big(NatId(self.id()?)),
             _ => return Err("slean-term store: nat value tag".into()),
         })
     }
-    fn substring(&mut self) -> Result<Substring, String> {
+    pub(crate) fn substring(&mut self) -> Result<Substring, String> {
         Ok(Substring {
             str: StrId(self.id()?),
             start: self.var()?,
             stop: self.var()?,
         })
     }
-    fn source_info(&mut self) -> Result<SourceInfo, String> {
+    pub(crate) fn source_info(&mut self) -> Result<SourceInfo, String> {
         Ok(match self.byte()? {
             0 => {
                 let leading = self.substring()?;
@@ -1171,4 +912,291 @@ impl Reader<'_> {
             _ => return Err("slean-term store: source info tag".into()),
         })
     }
+}
+
+/// The boxed objects of a store (natural numbers, metadata maps, syntax), as `to_bytes` writes
+/// them: one record per slot.
+pub(crate) fn boxed_sections(d: &Data, n: &[u32; KINDS]) -> [Vec<u8>; 3] {
+    let mut sections: [Vec<u8>; 3] = Default::default();
+    {
+        let out = &mut sections[0];
+        d.nats.for_each_slot(n[K_NAT], |_, b| {
+            if b.ptr.is_null() {
+                out.push(0);
+            } else {
+                out.push(1);
+                put_u64(out, b.hash);
+                let limbs: Vec<u64> = b.get().iter_u64_digits().collect();
+                put_var(out, limbs.len() as u64);
+                for l in limbs {
+                    put_u64(out, l);
+                }
+            }
+        });
+    }
+    {
+        let out = &mut sections[1];
+        d.mdatas.for_each_slot(n[K_MDATA], |_, b| {
+            if b.ptr.is_null() {
+                out.push(0);
+                return;
+            }
+            out.push(1);
+            put_u64(out, b.hash);
+            let m = b.get();
+            put_var(out, m.0.len() as u64);
+            for (k, v) in &m.0 {
+                put_var(out, u64::from(k.0));
+                match v {
+                    DataValue::String(s) => {
+                        out.push(0);
+                        put_var(out, u64::from(s.0));
+                    }
+                    DataValue::Bool(b) => {
+                        out.push(1);
+                        out.push(*b as u8);
+                    }
+                    DataValue::Name(x) => {
+                        out.push(2);
+                        put_var(out, u64::from(x.0));
+                    }
+                    DataValue::Nat(x) => {
+                        out.push(3);
+                        nat_value(out, *x);
+                    }
+                    DataValue::Int { neg, mag } => {
+                        out.push(4);
+                        out.push(*neg as u8);
+                        nat_value(out, *mag);
+                    }
+                    DataValue::Syntax(s) => {
+                        out.push(5);
+                        put_var(out, u64::from(s.0));
+                    }
+                }
+            }
+        });
+    }
+    {
+        let out = &mut sections[2];
+        d.syntaxes.for_each_slot(n[K_SYNTAX], |_, b| {
+            if b.ptr.is_null() {
+                out.push(0);
+                return;
+            }
+            out.push(1);
+            put_u64(out, b.hash);
+            match b.get() {
+                SyntaxNode::Missing => out.push(0),
+                SyntaxNode::Node { info, kind, args } => {
+                    out.push(1);
+                    source_info(out, info);
+                    put_var(out, u64::from(kind.0));
+                    put_var(out, args.len() as u64);
+                    for a in args {
+                        put_var(out, u64::from(a.0));
+                    }
+                }
+                SyntaxNode::Atom { info, val } => {
+                    out.push(2);
+                    source_info(out, info);
+                    put_var(out, u64::from(val.0));
+                }
+                SyntaxNode::Ident {
+                    info,
+                    raw_val,
+                    val,
+                    preresolved,
+                } => {
+                    out.push(3);
+                    source_info(out, info);
+                    substring(out, raw_val);
+                    put_var(out, u64::from(val.0));
+                    put_var(out, preresolved.len() as u64);
+                    for p in preresolved {
+                        match p {
+                            Preresolved::Namespace(x) => {
+                                out.push(0);
+                                put_var(out, u64::from(x.0));
+                            }
+                            Preresolved::Decl(x, fs) => {
+                                out.push(1);
+                                put_var(out, u64::from(x.0));
+                                put_var(out, fs.len() as u64);
+                                for f in fs {
+                                    put_var(out, u64::from(f.0));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+    sections
+}
+
+/// An index of a store's objects of one kind: `(id, hash)` of every non-hole object (`count` of
+/// them), in id
+/// order, in an open-addressing table of `(hash >> 32 as u32, id + 1 as u32)` slots.
+pub(crate) fn index_section(count: usize, hashes: impl IntoIterator<Item = (u32, u64)>) -> Vec<u8> {
+    let mut sec = Vec::new();
+    // Load factor at most 0.8, at least 0.4 (linear probing on 8-byte slots).
+    let cap = (count + count / 4).max(16).next_power_of_two();
+    let mask = cap - 1;
+    let mut slots = vec![[0u32; 2]; cap];
+    for (id, h) in hashes {
+        let mut i = h as usize & mask;
+        while slots[i][1] != 0 {
+            i = (i + 1) & mask;
+        }
+        slots[i] = [(h >> 32) as u32, id + 1];
+    }
+    sec.reserve(cap * 8);
+    for [t, idp1] in slots {
+        put_u32(&mut sec, t);
+        put_u32(&mut sec, idp1);
+    }
+    sec
+}
+
+/// A store file from its sections (the header, then the sections, each aligned).
+pub(crate) fn assemble(n: &[u32; KINDS], sections: &[Vec<u8>]) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(MAGIC);
+    put_u32(&mut out, ENDIAN);
+    put_u32(&mut out, crate::hash::HASH_VERSION);
+    put_u32(&mut out, std::mem::size_of::<NameNode>() as u32);
+    put_u32(&mut out, std::mem::size_of::<LevelNode>() as u32);
+    put_u32(&mut out, std::mem::size_of::<ExprNode>() as u32);
+    for &c in n {
+        put_u32(&mut out, c);
+    }
+    put_u32(&mut out, SECTIONS as u32);
+    let table = out.len();
+    out.resize(table + SECTIONS * 16, 0);
+    for (i, s) in sections.iter().enumerate() {
+        pad_to(&mut out, ALIGN);
+        let off = out.len() as u64;
+        out[table + 16 * i..table + 16 * i + 8].copy_from_slice(&off.to_le_bytes());
+        out[table + 16 * i + 8..table + 16 * i + 16]
+            .copy_from_slice(&(s.len() as u64).to_le_bytes());
+        out.extend_from_slice(s);
+    }
+    out
+}
+
+/// The boxed objects of a store: natural numbers, metadata maps, syntax.
+pub(crate) type Boxed = (
+    Chunked<BoxEntry<BigUint>>,
+    Chunked<BoxEntry<KVMap>>,
+    Chunked<BoxEntry<SyntaxNode>>,
+);
+
+/// The boxed objects of a store from their records ([`boxed_sections`]).
+pub(crate) fn read_boxed(secs: [&[u8]; 3], n: &[u32; KINDS]) -> Result<Boxed, String> {
+    let err = |m: &str| format!("slean-term store: {m}");
+    let mut r = Reader { b: secs[0], pos: 0 };
+    let nats = Chunked::<BoxEntry<BigUint>>::new();
+    for i in 0..n[K_NAT] {
+        if r.byte()? == 0 {
+            continue;
+        }
+        let hash = r.u64()?;
+        let k = r.var()? as usize;
+        let mut limbs = Vec::with_capacity(k.min(1 << 20));
+        for _ in 0..k {
+            limbs.push(r.u64()?);
+        }
+        nats.write(i, BoxEntry::new(crate::terms::nat_from_limbs(&limbs), hash));
+    }
+    let mut r = Reader { b: secs[1], pos: 0 };
+    let mdatas = Chunked::<BoxEntry<KVMap>>::new();
+    for i in 0..n[K_MDATA] {
+        if r.byte()? == 0 {
+            continue;
+        }
+        let hash = r.u64()?;
+        let k = r.var()? as usize;
+        let mut kvs = Vec::with_capacity(k.min(1 << 16));
+        for _ in 0..k {
+            let key = NameId(r.id()?);
+            let v = match r.byte()? {
+                0 => DataValue::String(StrId(r.id()?)),
+                1 => DataValue::Bool(r.byte()? != 0),
+                2 => DataValue::Name(NameId(r.id()?)),
+                3 => DataValue::Nat(r.nat_value()?),
+                4 => {
+                    let neg = r.byte()? != 0;
+                    DataValue::Int {
+                        neg,
+                        mag: r.nat_value()?,
+                    }
+                }
+                5 => DataValue::Syntax(SyntaxId(r.id()?)),
+                _ => return Err(err("data value tag")),
+            };
+            kvs.push((key, v));
+        }
+        mdatas.write(i, BoxEntry::new(KVMap(kvs), hash));
+    }
+    let mut r = Reader { b: secs[2], pos: 0 };
+    let syntaxes = Chunked::<BoxEntry<SyntaxNode>>::new();
+    for i in 0..n[K_SYNTAX] {
+        if r.byte()? == 0 {
+            continue;
+        }
+        let hash = r.u64()?;
+        let node = match r.byte()? {
+            0 => SyntaxNode::Missing,
+            1 => {
+                let info = r.source_info()?;
+                let kind = NameId(r.id()?);
+                let k = r.var()? as usize;
+                let mut args = Vec::with_capacity(k.min(1 << 16));
+                for _ in 0..k {
+                    args.push(SyntaxId(r.id()?));
+                }
+                SyntaxNode::Node { info, kind, args }
+            }
+            2 => {
+                let info = r.source_info()?;
+                SyntaxNode::Atom {
+                    info,
+                    val: StrId(r.id()?),
+                }
+            }
+            3 => {
+                let info = r.source_info()?;
+                let raw_val = r.substring()?;
+                let val = NameId(r.id()?);
+                let k = r.var()? as usize;
+                let mut preresolved = Vec::with_capacity(k.min(1 << 16));
+                for _ in 0..k {
+                    preresolved.push(match r.byte()? {
+                        0 => Preresolved::Namespace(NameId(r.id()?)),
+                        1 => {
+                            let x = NameId(r.id()?);
+                            let m = r.var()? as usize;
+                            let mut fs = Vec::with_capacity(m.min(1 << 16));
+                            for _ in 0..m {
+                                fs.push(StrId(r.id()?));
+                            }
+                            Preresolved::Decl(x, fs)
+                        }
+                        _ => return Err(err("preresolved tag")),
+                    });
+                }
+                SyntaxNode::Ident {
+                    info,
+                    raw_val,
+                    val,
+                    preresolved,
+                }
+            }
+            _ => return Err(err("syntax tag")),
+        };
+        syntaxes.write(i, BoxEntry::new(node, hash));
+    }
+    Ok((nats, mdatas, syntaxes))
 }

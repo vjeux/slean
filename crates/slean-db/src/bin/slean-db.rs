@@ -5,6 +5,9 @@
 //!                                                      companion proofs file next to it)
 //! - `relayout <file> --out=<file> [--layout=...] [--compress[=BYTES]]`
 //!                                                      the same database, proofs laid out anew
+//! - `pack <file> --out=<file>`                       the compact form of a database (spec 018
+//!                                                      FR11): compact term store, zstd sections
+//! - `unpack <file> --out=<file>`                     the database a compact file stands for
 //! - `stats <file> [--sections]`                       open (timed) and summarize
 //! - `find <file> <name>`                              constant records with that name
 //! - `verify <file> <search dir>...`                   compare every record and proof with the
@@ -36,6 +39,8 @@ fn main() -> ExitCode {
         Some("verify") => cmd_verify(&args[1..]),
         Some("proofs") => cmd_proofs(&args[1..]),
         Some("relayout") => cmd_relayout(&args[1..]),
+        Some("pack") => cmd_pack(&args[1..]),
+        Some("unpack") => cmd_unpack(&args[1..]),
         Some("instances") => cmd_instances(&args[1..]),
         Some("simp") => cmd_simp(&args[1..]),
         _ => {
@@ -156,6 +161,38 @@ fn cmd_relayout(args: &[String]) -> slean_db::Result<()> {
     Ok(())
 }
 
+/// `pack <file> --out=<file>`: the compact form of a database (spec 018 FR11).
+fn cmd_pack(args: &[String]) -> slean_db::Result<()> {
+    let out = opt(args, "--out=").expect("--out=<file>");
+    let db = Db::open(Path::new(&args[0]))?;
+    let t = Instant::now();
+    let c = slean_db::compact::pack(&db)?;
+    std::fs::write(out, &c).map_err(|e| slean_db::Error::Io(out.into(), e))?;
+    println!(
+        "{out}: {} bytes (from {} bytes) in {:.2?}",
+        c.len(),
+        db.file_len(),
+        t.elapsed()
+    );
+    Ok(())
+}
+
+/// `unpack <file> --out=<file>`: the database a compact file stands for (spec 018 FR11).
+fn cmd_unpack(args: &[String]) -> slean_db::Result<()> {
+    let out = opt(args, "--out=").expect("--out=<file>");
+    let b = std::fs::read(&args[0]).map_err(|e| slean_db::Error::Io(args[0].clone().into(), e))?;
+    let t = Instant::now();
+    let raw = slean_db::compact::unpack(&b)?;
+    std::fs::write(out, &raw).map_err(|e| slean_db::Error::Io(out.into(), e))?;
+    println!(
+        "{out}: {} bytes (from {} bytes) in {:.2?}",
+        raw.len(),
+        b.len(),
+        t.elapsed()
+    );
+    Ok(())
+}
+
 /// Open a database, attaching `--proofs=<file>` or its companion proofs file when there is one.
 fn open_db(args: &[String]) -> slean_db::Result<Db> {
     let path = Path::new(&args[0]);
@@ -172,6 +209,23 @@ fn open_db(args: &[String]) -> slean_db::Result<Db> {
 }
 
 fn cmd_stats(args: &[String]) -> slean_db::Result<()> {
+    if args.iter().any(|a| a == "--stored") {
+        // The sections as the file stores them (a compact file's, without unpacking it).
+        let b =
+            std::fs::read(&args[0]).map_err(|e| slean_db::Error::Io(args[0].clone().into(), e))?;
+        let h = format::parse_header(&b)?;
+        let mut v: Vec<_> = h.sections.iter().zip(&h.codecs).collect();
+        v.sort_by_key(|((_, r), _)| std::cmp::Reverse(r.len()));
+        println!("{}: {} bytes", args[0], b.len());
+        for ((id, r), c) in v {
+            println!(
+                "  section {id:>2} {:<14} {:>12} bytes, codec {c}",
+                format::section_name(*id),
+                r.len()
+            );
+        }
+        return Ok(());
+    }
     let t = Instant::now();
     let db = open_db(args)?;
     let opened = t.elapsed();

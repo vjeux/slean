@@ -131,3 +131,59 @@ fn coded_sections_open_to_the_same_database() {
     let file = format::assemble_coded(&raw.lean_version, &raw.githash, &bad);
     assert!(Db::from_vec(file).is_err());
 }
+
+/// spec 018 FR11: Init.Core's database packs to a compact database several times smaller, which
+/// unpacks to the same database: every section the same but the term store, which is the same
+/// store (the two compact forms agree), with the name fingerprints recomputed; lookups agree.
+/// Opened from a file, the unpacked form is kept in the cache directory and mapped from there.
+#[test]
+fn compact_database_unpacks_to_the_same_database() {
+    use slean_db::format::sec;
+    let search = SearchPath::new(vec![lib_lean()]);
+    let (bytes, _) = build(&search, &[mod_name("Init.Core")]).unwrap();
+    let raw = Db::from_vec(bytes).unwrap();
+    let c = slean_db::compact::pack(&raw).unwrap();
+    assert!(slean_db::compact::is_compact(&c));
+    assert!(
+        c.len() * 3 < raw.file_len(),
+        "{} vs {}",
+        c.len(),
+        raw.file_len()
+    );
+    let db = Db::from_vec(c.clone()).unwrap();
+    db.validate().unwrap();
+    for (id, _) in raw.sections() {
+        if *id == sec::TERMS {
+            assert_eq!(raw.terms().to_compact(), db.terms().to_compact());
+        } else {
+            assert_eq!(
+                raw.section_bytes(*id),
+                db.section_bytes(*id),
+                "section {id}"
+            );
+        }
+    }
+    let env = db.env(&db.roots());
+    let thm = db.name_id("Nat.lt_irrefl").unwrap();
+    assert_eq!(
+        env.find(&db, thm).unwrap(),
+        raw.env(&raw.roots()).find(&raw, thm).unwrap()
+    );
+    // From a file: unpacked once into the cache directory, mapped from there.
+    let dir = std::env::temp_dir().join(format!("slean-db-compact-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    // SAFETY: no other test of this process reads `SLEAN_DB_CACHE`.
+    unsafe { std::env::set_var("SLEAN_DB_CACHE", dir.join("cache")) };
+    let path = dir.join("init.sleandb");
+    std::fs::write(&path, &c).unwrap();
+    let opened = Db::open(&path).unwrap();
+    assert_eq!(opened.modules().len(), raw.modules().len());
+    let cached = slean_db::compact::cache_path(&path).unwrap();
+    assert!(cached.is_file());
+    assert!(!slean_db::compact::is_compact(
+        &std::fs::read(&cached).unwrap()
+    ));
+    let again = Db::open(&path).unwrap();
+    assert_eq!(again.consts().len(), raw.consts().len());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

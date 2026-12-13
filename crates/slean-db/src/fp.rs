@@ -353,12 +353,24 @@ pub fn name_anonymous() -> Fp {
     Buf::new(b"N").u8(0).finish()
 }
 
+// The name fingerprints hash their serialization as it streams (the bytes `Buf` would hold,
+// without allocating it): millions are computed in parallel when a database is built or unpacked.
+
 pub fn name_str(prefix: Fp, s: &str) -> Fp {
-    Buf::new(b"N").u8(1).fp(prefix).bytes(s.as_bytes()).finish()
+    let mut h = blake3::Hasher::new();
+    h.update(b"N\x01");
+    h.update(&prefix.to_le_bytes());
+    h.update(&(s.len() as u64).to_le_bytes());
+    h.update(s.as_bytes());
+    u128::from_le_bytes(h.finalize().as_bytes()[..16].try_into().unwrap())
 }
 
 pub fn name_num(prefix: Fp, v: u64) -> Fp {
-    Buf::new(b"N").u8(2).fp(prefix).u64(v).finish()
+    let mut h = blake3::Hasher::new();
+    h.update(b"N\x02");
+    h.update(&prefix.to_le_bytes());
+    h.update(&v.to_le_bytes());
+    u128::from_le_bytes(h.finalize().as_bytes()[..16].try_into().unwrap())
 }
 
 /// The fingerprint of a dotted name (each component a string).
@@ -482,11 +494,22 @@ struct SharedFps {
 
 impl SharedFps {
     fn new(n: usize) -> Self {
-        SharedFps {
+        let s = SharedFps {
             lo: (0..n).map(|_| AtomicU64::new(0)).collect(),
             hi: (0..n).map(|_| AtomicU64::new(0)).collect(),
             done: (0..n).map(|_| AtomicBool::new(false)).collect(),
+        };
+        // The zeroed vectors come from fresh pages: fault them in here, one store per page, so
+        // that the parallel workers do not all fault on first touch (with 166 threads, unpacking
+        // `Lean`'s names spent 60% of its time on the page table lock).
+        for i in (0..n).step_by(4096 / 8) {
+            s.lo[i].store(0, Ordering::Relaxed);
+            s.hi[i].store(0, Ordering::Relaxed);
         }
+        for i in (0..n).step_by(4096) {
+            s.done[i].store(false, Ordering::Relaxed);
+        }
+        s
     }
     fn get(&self, i: u32) -> Option<Fp> {
         let i = i as usize;
@@ -528,35 +551,58 @@ impl OwnedFpTables {
 
     /// Fingerprint every node of `t`, in parallel.
     pub fn build(t: &Frozen) -> OwnedFpTables {
-        use rayon::prelude::*;
         let counts = t.counts();
+        let names = name_fps(t);
+        OwnedFpTables::build_over_names(t, names, counts)
+    }
+}
+
+/// The fingerprint of every name of `t` (by id), in parallel: what a database's `FP_NAMES` holds.
+pub fn name_fps(t: &Frozen) -> Vec<Fp> {
+    use rayon::prelude::*;
+    let counts = t.counts();
+    {
         // Names: parents first.
         let names = SharedFps::new(counts.names as usize);
-        (0..counts.names).into_par_iter().for_each(|i| {
-            let mut stack = vec![NameId(i)];
-            while let Some(&n) = stack.last() {
-                if names.get(n.0).is_some() {
-                    stack.pop();
-                    continue;
-                }
-                let f = match t.name_view(n) {
-                    NameView::Anonymous => Some(name_anonymous()),
-                    NameView::Str(p, s) => names.get(p.0).map(|p| name_str(p, t.str(s))),
-                    NameView::Num(p, v) => names.get(p.0).map(|p| name_num(p, v)),
-                };
-                match f {
-                    Some(f) => {
-                        names.set(n.0, f);
+        (0..counts.names)
+            .into_par_iter()
+            .for_each_init(Vec::new, |stack, i| {
+                stack.clear();
+                stack.push(NameId(i));
+                while let Some(&n) = stack.last() {
+                    if names.get(n.0).is_some() {
                         stack.pop();
+                        continue;
                     }
-                    None => match t.name_view(n) {
-                        NameView::Str(p, _) | NameView::Num(p, _) => stack.push(p),
-                        NameView::Anonymous => unreachable!(),
-                    },
+                    let f = match t.name_view(n) {
+                        NameView::Anonymous => Some(name_anonymous()),
+                        NameView::Str(p, s) => names.get(p.0).map(|p| name_str(p, t.str(s))),
+                        NameView::Num(p, v) => names.get(p.0).map(|p| name_num(p, v)),
+                    };
+                    match f {
+                        Some(f) => {
+                            names.set(n.0, f);
+                            stack.pop();
+                        }
+                        None => match t.name_view(n) {
+                            NameView::Str(p, _) | NameView::Num(p, _) => stack.push(p),
+                            NameView::Anonymous => unreachable!(),
+                        },
+                    }
                 }
-            }
-        });
-        let names = names.into_vec();
+            });
+        names.into_vec()
+    }
+}
+
+impl OwnedFpTables {
+    /// [`OwnedFpTables::build`]'s levels and expressions, over the names' fingerprints.
+    fn build_over_names(
+        t: &Frozen,
+        names: Vec<Fp>,
+        counts: slean_term::TermCounts,
+    ) -> OwnedFpTables {
+        use rayon::prelude::*;
         // Levels.
         let levels = SharedFps::new(counts.levels as usize);
         (0..counts.levels).into_par_iter().for_each(|i| {

@@ -232,3 +232,16 @@ fn index_merkle_fingerprints_are_content_hashes() {
         );
     }
 }
+
+/// spec 018 FR7: the name fingerprints, hashed as their serialization streams, are the
+/// serialization's (`Buf`).
+#[test]
+fn name_fingerprints_hash_their_serialization() {
+    use slean_db::fp::{Buf, name_num, name_str};
+    let p = name_dotted("Nat");
+    assert_eq!(
+        name_str(p, "add"),
+        Buf::new(b"N").u8(1).fp(p).bytes(b"add").finish()
+    );
+    assert_eq!(name_num(p, 3), Buf::new(b"N").u8(2).fp(p).u64(3).finish());
+}
