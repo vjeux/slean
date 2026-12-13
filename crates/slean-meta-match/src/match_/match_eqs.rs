@@ -800,6 +800,10 @@ fn with_local_decls_dnd<T>(
 /// `getEquationsForImpl matchDeclName` (`@[export lean_get_match_equations_for]`): realizes the
 /// equations and splitter of `matchDeclName` and reads them back from `matchEqnsExt`.
 pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<MatchEqns> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        lean_calls::lean::meta::r#match::match_eqs::get_equations_for_impl(m, match_decl_name.clone())
+    } else {{
     use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi};
     use lean_types::lean::meta::r#match::match_eqs_ext::{MatchEqnsExtState, MatchEqnsExtStateApi};
     let base_name = lean_calls::lean::modifiers::mk_private_name(&m.env(), match_decl_name.clone());
@@ -851,6 +855,7 @@ pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<Ma
             ),
         ),
     }
+    }})
 }
 
 /// `genMatchCongrEqnsImpl matchDeclName` (`@[export lean_get_congr_match_equations_for]`):
