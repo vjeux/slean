@@ -247,11 +247,7 @@ fn name_of(e: &Expr) -> Option<Name> {
         let i: Nat = lean_calls::lean::expr::raw_nat_lit_q(args[1].clone())
             .get()
             .cloned()
-            .or_else(|| {
-                lean_calls::lean::expr::nat_q(args[1].clone())
-                    .get()
-                    .cloned()
-            })?;
+            .or_else(|| crate::vocab::expr2::nat_q(args[1].clone()).get().cloned())?;
         return name_of(args[0]).map(|n| Name::num(n, i));
     }
     let k = args.len();

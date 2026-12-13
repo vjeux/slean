@@ -760,12 +760,8 @@ pub fn to_json_document_change(c: lean_obj::Obj) -> lean_obj::Obj {
         Json::from_obj(lean_obj::closure::Closure::from_obj(inst).apply1(v))
     };
     let with_kind = |j: Json, k: &str| {
-        lean_calls::lean::data::json::basic::set_obj_val_bang(
-            j,
-            LString::new("kind"),
-            Json::str(LString::new(k)),
-        )
-        .into_obj()
+        crate::data::json::set_obj_val_bang(j, LString::new("kind"), Json::str(LString::new(k)))
+            .into_obj()
     };
     use lean_calls::lean::data::lsp::basic as b;
     match DocumentChange::from_obj(c).view() {

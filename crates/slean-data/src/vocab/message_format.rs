@@ -541,7 +541,7 @@ pub mod lazy_lambdas {
     pub fn level_lam_2(tn: Obj, l: Obj, names: Obj, ctx_q: Obj) -> Obj {
         let l = lean_types::lean::level::Level::from_obj(l);
         let fmt = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
-            None => lean_calls::lean::level::level_format(l, true, names),
+            None => crate::vocab::level_pp::format_entries::level_format(l, true, names),
             Some(c) => lean_calls::lean::util::pp_ext::pp_level(c.clone(), l),
         };
         dynamic_of(tn, crate::vocab::message::message_of_format(fmt))

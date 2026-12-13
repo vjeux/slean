@@ -30,7 +30,7 @@ fn nat(n: u64) -> Nat {
 
 /// `LocalDeclKind.ofBinderName n`: names starting with `__` are implementation details.
 pub fn kind_of_binder_name(n: &Name) -> LocalDeclKind {
-    if lean_calls::lean::data::name::is_implementation_detail(n) {
+    if crate::data::name::is_implementation_detail(n) {
         LocalDeclKind::ImplDetail
     } else {
         LocalDeclKind::Default
@@ -710,11 +710,11 @@ pub fn local_decl_replace_fvar_id(f: &FVarId, e: &Expr, d: LocalDecl) -> LocalDe
     if fvar_id(&d) == *f {
         return d;
     }
-    let ty = lean_calls::lean::expr::replace_f_var_id(&ty(&d), f.clone(), e);
+    let ty = crate::vocab::expr2::replace_fvar_id(&ty(&d), f.clone(), e);
     let d2 = set_type(d, ty);
     match value_q(&d2, true).get().cloned() {
         Some(v) => {
-            let v = lean_calls::lean::expr::replace_f_var_id(&v, f.clone(), e);
+            let v = crate::vocab::expr2::replace_fvar_id(&v, f.clone(), e);
             set_value(d2, v)
         }
         None => d2,

@@ -27,7 +27,7 @@ pub(crate) fn html_kind(k: &str) -> Name {
     name(&["Lean", "Html", "Syntax", k])
 }
 fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    crate::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 pub(crate) fn kind_is(stx: &Syntax, k: &Name) -> bool {
     lean_calls::init::prelude::name_beq(&lean_calls::init::prelude::get_kind(stx.clone()), k)
@@ -62,7 +62,7 @@ fn str_const() -> Expr {
     lean_calls::lean::expr::mk_const(name(&["String"]), lean_types::List::nil())
 }
 fn level_zero() -> lean_types::lean::level::Level {
-    lean_calls::lean::level::of_nat(&Nat::small(0))
+    crate::vocab::level::of_nat(&Nat::small(0))
 }
 /// `Prod String String`.
 fn pair_type() -> Expr {
@@ -305,11 +305,13 @@ pub fn check_names_match(m: &mut CoreM<'_>, stx: TSyntax) -> CoreResult<Obj> {
                         MessageData::compose(
                             MessageData::compose(
                                 text("Mismatched end tag, expected `"),
-                                lean_calls::lean::message::string_to_message_data(start_name),
+                                crate::vocab::message_format::string_to_message_data_port(
+                                    start_name,
+                                ),
                             ),
                             text("` but got `"),
                         ),
-                        lean_calls::lean::message::string_to_message_data(end_name),
+                        crate::vocab::message_format::string_to_message_data_port(end_name),
                     ),
                     text("`"),
                 ),
@@ -340,7 +342,7 @@ pub fn check_no_void_children(m: &mut CoreM<'_>, stx: TSyntax) -> CoreResult<Obj
             let source = m.ctx().to_cold().file_map().source().clone();
             let self_closing = lean_calls::init::data::string::basic::raw_extract(&source, lt, gt);
             let self_closing = LString::new(&format!("{}/>", self_closing.as_str()));
-            let msg = lean_calls::lean::message::of_format(
+            let msg = crate::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::text(LString::new(
                     "Make it self-closing",
                 )),
@@ -353,7 +355,7 @@ pub fn check_no_void_children(m: &mut CoreM<'_>, stx: TSyntax) -> CoreResult<Obj
         MessageData::compose(
             MessageData::compose(
                 text("Void element `"),
-                lean_calls::lean::message::string_to_message_data(tag_name),
+                crate::vocab::message_format::string_to_message_data_port(tag_name),
             ),
             text("` cannot have children or an end tag"),
         ),

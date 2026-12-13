@@ -205,7 +205,7 @@ fn throw_error_at<T>(m: &mut CoreM<'_>, r: Syntax, msg: MessageData) -> CoreResu
 }
 
 fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    crate::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `decodeCharacterReferenceAt.skipAlphanum s i` (private): past the ASCII alphanumerics at `i`.
@@ -272,7 +272,7 @@ pub fn decode_character_reference_at(
             MessageData::compose(
                 MessageData::compose(
                     text("Unterminated HTML character reference '"),
-                    lean_calls::lean::message::string_to_message_data(extract(i, body_end)),
+                    crate::vocab::message_format::string_to_message_data_port(extract(i, body_end)),
                 ),
                 text("'"),
             ),
@@ -294,11 +294,13 @@ pub fn decode_character_reference_at(
                     MessageData::compose(
                         MessageData::compose(
                             text("Invalid HTML "),
-                            lean_calls::lean::message::string_to_message_data(LString::new(kind)),
+                            crate::vocab::message_format::string_to_message_data_port(
+                                LString::new(kind),
+                            ),
                         ),
                         text(" character reference `"),
                     ),
-                    lean_calls::lean::message::string_to_message_data(extract(i, ref_end)),
+                    crate::vocab::message_format::string_to_message_data_port(extract(i, ref_end)),
                 ),
                 text("`"),
             );

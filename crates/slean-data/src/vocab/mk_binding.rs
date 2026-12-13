@@ -205,7 +205,7 @@ fn get_decl(mctx: &MetavarContext, m: &MVarId) -> MetavarDecl {
     match mctx.decls().find(m) {
         Some(d) => d.clone(),
         // `getDecl`'s panic, with its message.
-        None => lean_calls::lean::metavar_context::get_decl(mctx, m.clone()),
+        None => crate::vocab::metavar_context::mctx_get_decl(mctx, m.clone()),
     }
 }
 fn get_fvar(lctx: &LocalContext, x: &Expr) -> LocalDecl {
@@ -717,7 +717,7 @@ impl Mk<'_> {
         if mdecl.kind() != MetavarKind::SyntheticOpaque {
             let mctx = take_mctx(&mut self.st.mctx);
             self.st.mctx =
-                lean_calls::lean::metavar_context::assign_exp(mctx, m.clone(), result.clone());
+                crate::vocab::metavar_context::assign_exp(mctx, m.clone(), result.clone());
         } else {
             let (pending, nested): (MVarId, Vec<Expr>) = match self.st.mctx.d_assignment().find(m) {
                 None => (m.clone(), Vec::new()),

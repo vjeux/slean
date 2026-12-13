@@ -74,9 +74,7 @@ pub fn to_json_completion_item_kind(a: u8) -> Obj {
 pub fn from_json_completion_item_kind(v: Obj) -> Obj {
     match nat_from_json(Json::from_obj(v)) {
         Ok(i) => {
-            let k = lean_calls::lean::data::lsp::language_features::completion_item_kind_of_nat(
-                &i.sub(&Nat::small(1)),
-            );
+            let k = crate::derived::lean_lsp_completion_item_kind_of_nat(&i.sub(&Nat::small(1)));
             Except::<LString, Obj>::ok(Obj::boxed(k as usize)).into_obj()
         }
         Err(e) => e,
@@ -91,11 +89,9 @@ pub fn to_json_completion_item_tag(t: Obj) -> Obj {
 /// `Lean.Lsp.instFromJsonCompletionItemTag._lam_0`: `CompletionItemTag.ofNat (i - 1)`.
 pub fn from_json_completion_item_tag(v: Obj) -> Obj {
     match nat_from_json(Json::from_obj(v)) {
-        Ok(i) => ok(
-            lean_calls::lean::data::lsp::language_features::completion_item_tag_of_nat(
-                &i.sub(&Nat::small(1)),
-            ),
-        ),
+        Ok(i) => ok(crate::derived::lean_lsp_completion_item_tag_of_nat(
+            &i.sub(&Nat::small(1)),
+        )),
         Err(e) => e,
     }
 }

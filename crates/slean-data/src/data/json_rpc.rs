@@ -343,9 +343,7 @@ pub fn inst_of_nat_request_id(n: Nat) -> lean_types::init::prelude::OfNat<Reques
 pub fn to_string_request_id(rid: Obj) -> Obj {
     let s = match RequestID::from_obj(rid).view() {
         RequestIDView::Str { s } => format!("\"{}\"", s.as_str()),
-        RequestIDView::Num { n } => lean_calls::lean::data::json::basic::to_string(n.clone())
-            .as_str()
-            .to_string(),
+        RequestIDView::Num { n } => crate::data::json::to_string(n.clone()).as_str().to_string(),
         RequestIDView::Null => "null".to_string(),
         _ => unreachable!(),
     };
@@ -421,9 +419,8 @@ pub fn to_json_message(_inst_structured: Obj, _inst_json: Obj, m: Obj) -> Obj {
 
 pub(crate) fn message_to_json(m: &Message) -> Json {
     let structured = |p: &LOption<Structured>| {
-        p.get().map(|s| {
-            lean_calls::lean::data::json::from_to_json::basic::structured_to_json(s.clone())
-        })
+        p.get()
+            .map(|s| crate::data::json_from_to::structured_to_json(s.clone()))
     };
     let mut fields = vec![kv("jsonrpc", Json::str(LString::new("2.0")))];
     match m.view() {
@@ -587,10 +584,7 @@ pub(crate) fn message_from_json(j: &Json) -> Result<Message, LString> {
 
 /// `toStructured? v |>.toOption` at `ToJson α := inst`.
 fn to_structured_opt(inst: &Obj, v: Obj) -> LOption<Structured> {
-    let r = lean_calls::lean::data::json::from_to_json::basic::to_structured_q::<Obj>(
-        Value::from_obj(inst.clone()),
-        v,
-    );
+    let r = crate::data::json_from_to::to_structured_q::<Obj>(Value::from_obj(inst.clone()), v);
     match r.view() {
         ExceptView::Ok { a0 } => LOption::some(a0.clone()),
         _ => LOption::none(),

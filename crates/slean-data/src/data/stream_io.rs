@@ -302,9 +302,7 @@ fn compress(j: &Json) -> String {
 fn request_id_string(id: &RequestID) -> String {
     match id.view() {
         RequestIDView::Str { s } => format!("\"{}\"", s.as_str()),
-        RequestIDView::Num { n } => lean_calls::lean::data::json::basic::to_string(n.clone())
-            .as_str()
-            .to_owned(),
+        RequestIDView::Num { n } => crate::data::json::to_string(n.clone()).as_str().to_owned(),
         RequestIDView::Null => "null".to_owned(),
         _ => unreachable!(),
     }
@@ -415,7 +413,7 @@ fn read_response_as_u(
     let m = read_message_u(h, n_bytes)?;
     match m.view() {
         MessageView::Response { id, result } => {
-            if !lean_calls::lean::data::json_rpc::inst_b_eq_request_id_beq(id, &expected_id) {
+            if !crate::derived::lean_json_rpc_inst_beq_request_id_beq(id, &expected_id) {
                 return Err(user_error(format!(
                     "Expected id {}, got id {}",
                     request_id_string(&expected_id),

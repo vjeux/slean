@@ -55,7 +55,7 @@ pub mod lambdas {
     fn render(e: Obj, max: &Obj, ctx: &Obj, trailing: bool) -> MessageData {
         let msg = super::super::message_format::of_expr_port(Expr::from_obj(e));
         let r =
-            lean_calls::lean::message::format_expensively(PPContext::cast_ref(ctx), msg.clone());
+            crate::vocab::message_format::format_expensively(PPContext::cast_ref(ctx), msg.clone());
         if too_long(&r, Nat::cast_ref(max)) {
             if trailing {
                 indent_d(msg)
@@ -99,7 +99,7 @@ pub mod lambdas {
 
     /// `MessageData.ofExpr`'s `fun mctx => (instantiateMVarsCore mctx e).1.hasSyntheticSorry`.
     pub fn of_expr_lam_0(e: Obj, mctx: Obj) -> u8 {
-        let r = lean_calls::lean::metavar_context::instantiate_m_vars_core(
+        let r = crate::vocab::metavar_context::instantiate::instantiate_mvars_core(
             MetavarContext::from_obj(mctx),
             Expr::from_obj(e),
         );

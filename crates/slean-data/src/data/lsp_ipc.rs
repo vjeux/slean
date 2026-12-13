@@ -57,9 +57,7 @@ fn request_id_string(id: &RequestID) -> String {
     use lean_types::lean::data::json_rpc::RequestIDView;
     match id.view() {
         RequestIDView::Str { s } => format!("\"{}\"", s.as_str()),
-        RequestIDView::Num { n } => lean_calls::lean::data::json::basic::to_string(n.clone())
-            .as_str()
-            .to_owned(),
+        RequestIDView::Num { n } => crate::data::json::to_string(n.clone()).as_str().to_owned(),
         RequestIDView::Null => "null".to_owned(),
         _ => unreachable!(),
     }
@@ -78,7 +76,7 @@ pub fn read_response_as(
         let m = read_lsp_message(stdout(child)?)?;
         match m.view() {
             MessageView::Response { id, result } => {
-                if !lean_calls::lean::data::json_rpc::inst_b_eq_request_id_beq(id, &expected_id) {
+                if !crate::derived::lean_json_rpc_inst_beq_request_id_beq(id, &expected_id) {
                     return Err(user_error(format!(
                         "Expected id {}, got id {}",
                         request_id_string(&expected_id),
@@ -139,11 +137,7 @@ pub fn shutdown(request_no: Nat, child: &Child) -> IoResult<Obj> {
     let request_no = &request_no;
     let h_in = stdout(child)?;
     let h_out = stdin(child)?;
-    let id = || {
-        RequestID::num(lean_calls::lean::data::json::basic::from_nat(
-            request_no.clone(),
-        ))
-    };
+    let id = || RequestID::num(crate::data::json::from_nat(request_no.clone()));
     // `ToJson Json` is `id`.
     let json_inst = ToJson::<Obj>::from_obj(
         crate::data::lsp::closure_fn(1, |mut args| args.pop().expect("the JSON")).into_obj(),
@@ -156,7 +150,7 @@ pub fn shutdown(request_no: Nat, child: &Child) -> IoResult<Obj> {
     loop {
         let m = read_lsp_message(h_in.clone())?;
         if let MessageView::Response { id: rid, result } = m.view() {
-            if !lean_calls::lean::data::json::basic::is_null(result) {
+            if !crate::data::json::is_null(result) {
                 // `assert! result.isNull`.
                 let msg = lean_calls::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.Data.Lsp.Ipc"),
@@ -174,7 +168,7 @@ pub fn shutdown(request_no: Nat, child: &Child) -> IoResult<Obj> {
                 }
                 continue;
             }
-            if !lean_calls::lean::data::json_rpc::inst_b_eq_request_id_beq(rid, &id()) {
+            if !crate::derived::lean_json_rpc_inst_beq_request_id_beq(rid, &id()) {
                 return Err(user_error(format!(
                     "Expected id {}, got id {}",
                     request_no,
@@ -227,11 +221,11 @@ type LOpt<T> = lean_types::Option<T>;
 
 /// A `Nat` request number as a request id (`RequestID.num`).
 fn num_id(n: &Nat) -> RequestID {
-    RequestID::num(lean_calls::lean::data::json::basic::from_nat(n.clone()))
+    RequestID::num(crate::data::json::from_nat(n.clone()))
 }
 
 fn same_id(a: &RequestID, b: &RequestID) -> bool {
-    lean_calls::lean::data::json_rpc::inst_b_eq_request_id_beq(a, b)
+    crate::derived::lean_json_rpc_inst_beq_request_id_beq(a, b)
 }
 
 /// `writeRequest ⟨id, method, param⟩` with `param`'s `ToJson` instance.

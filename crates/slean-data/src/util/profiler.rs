@@ -511,7 +511,7 @@ fn scale_closure(k: f64) -> Obj {
 fn from_json_float_closure() -> Obj {
     crate::data::lsp::closure_fn(1, |mut a| {
         let j = Json::from_obj(a.pop().expect("the JSON"));
-        lean_calls::lean::data::json::from_to_json::basic::float_from_json_q(j).into_obj()
+        crate::data::json_from_to::float_from_json_q(j).into_obj()
     })
     .into_obj()
 }

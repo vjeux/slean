@@ -222,7 +222,7 @@ fn name_string(n: &Name) -> String {
 /// `registerOption name decl`: only during initialization, once per name.
 pub fn register_option(name: Name, decl: OptionDecl) -> Result<Obj, IoError> {
     // `Lean.initializing`: `IO.initializing` or importing (the `initialize`s of imported modules).
-    if !lean_calls::lean::importing_flag::initializing() {
+    if !crate::util::importing_flag::initializing() {
         return Err(io_user_error(
             "Failed to register option: Options can only be registered during initialization"
                 .to_owned(),

@@ -877,9 +877,9 @@ pub fn with_trace_node_post_callback(
         // `try msg res catch _ => pure m!"<exception thrown while producing trace node message>"`.
         let m = Closure::cast_ref(&c[6]).apply1(c[7].clone());
         let handler = Closure::from_fn_with(vec![c[0].clone()], 1, |c, _| {
-            let placeholder = lean_calls::lean::message::string_to_message_data(LString::new(
-                "<exception thrown while producing trace node message>",
-            ));
+            let placeholder = crate::vocab::message_format::string_to_message_data_port(
+                LString::new("<exception thrown while producing trace node message>"),
+            );
             Dict::of(&c[0]).pure(placeholder.into_obj())
         });
         let except = MonadAlwaysExcept::<Obj>::cast_ref(&c[4]).except();
@@ -1706,9 +1706,7 @@ pub fn inst_except_to_trace_result_expr() -> ExceptToTraceResult<Obj, Obj> {
     except_to_trace_result_inst(|res| match except_ok(res) {
         None => TraceResult::Error,
         Some(e) => {
-            if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(
-                lean_types::lean::expr::Expr::cast_ref(&e),
-            ) {
+            if crate::util::sorry::has_synthetic_sorry(lean_types::lean::expr::Expr::cast_ref(&e)) {
                 TraceResult::Failure
             } else {
                 TraceResult::Success

@@ -251,7 +251,7 @@ pub fn data_value_beq_exp(
     a: lean_types::lean::data::kv_map::DataValue,
     b: lean_types::lean::data::kv_map::DataValue,
 ) -> bool {
-    lean_calls::lean::data::kv_map::beq(&a, &b)
+    crate::derived::lean_inst_beq_data_value_beq(&a, &b)
 }
 
 /// `DataValue.str v` (src/Lean/Data/KVMap.lean): the value's `toString` (a string as itself).

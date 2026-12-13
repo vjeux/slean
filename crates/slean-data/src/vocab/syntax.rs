@@ -1136,7 +1136,7 @@ names! {
 /// `identComponents.nameComps n nFields?`: the components, the leading ones joined when only the
 /// last `nFields` are wanted.
 fn name_comps(n: &Name, n_fields: Option<usize>) -> Vec<Name> {
-    let comps: Vec<Name> = lean_calls::lean::data::name::components(n.clone())
+    let comps: Vec<Name> = crate::data::name::components(n.clone())
         .iter()
         .cloned()
         .collect();
@@ -1289,7 +1289,7 @@ pub fn ident_components(stx: Syntax, n_fields: &LOption<Nat>) -> List<Syntax> {
     };
     let k = n_fields_of(n_fields);
     let val = erase_macro_scopes(val);
-    let parts = lean_calls::lean::data::name::get_num_parts(&val);
+    let parts = crate::data::name::get_num_parts(&val);
     if parts <= Nat::small(1) {
         return List::from_vec(vec![Syntax::ident(
             info.clone(),

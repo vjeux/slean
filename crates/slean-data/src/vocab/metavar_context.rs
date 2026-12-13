@@ -494,7 +494,7 @@ impl Dep<'_> {
             return e;
         }
         let mctx = std::mem::replace(&mut st.mctx, MetavarContext::from_obj(Obj::boxed(0)));
-        let r = lean_calls::lean::metavar_context::instantiate_m_vars_core(mctx, e);
+        let r = crate::vocab::metavar_context::instantiate::instantiate_mvars_core(mctx, e);
         st.mctx = r.snd().clone();
         r.fst().clone()
     }
@@ -978,7 +978,7 @@ pub mod instantiate {
         let xs: Vec<&Expr> = to_revert.iter().collect();
         for x in xs.into_iter().rev() {
             if let ExprView::Fvar { fvar_id } = x.view() {
-                lctx = lean_calls::lean::local_context::erase(lctx, fvar_id);
+                lctx = crate::vocab::local_context::erase(lctx, fvar_id);
             }
         }
         lctx
@@ -3097,11 +3097,11 @@ pub mod is_well_formed {
             bind_: Obj,
             mc: &Obj,
         ) -> Obj {
-            let decl = lean_calls::lean::metavar_context::get_decl(
+            let decl = crate::vocab::metavar_context::mctx_get_decl(
                 lean_types::lean::metavar_context::MetavarContext::cast_ref(mc),
                 MVarId::from_obj(mvar_id.clone()),
             );
-            let in_scope = lean_calls::lean::local_context::is_sub_prefix_of(
+            let in_scope = crate::vocab::local_context::odb_entries::is_sub_prefix_of(
                 decl.lctx(),
                 LocalContext::cast_ref(&lctx),
                 NO_EXCEPT.get(),

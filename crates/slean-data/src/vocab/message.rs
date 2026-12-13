@@ -443,7 +443,7 @@ pub fn message_array_expr(
     let start = i.to_u64().map_or(usize::MAX, |i| i as usize);
     let mut acc = acc;
     for (k, e) in es.iter().enumerate().skip(start) {
-        let me = lean_calls::lean::message::of_expr(e.clone());
+        let me = crate::vocab::message_format::of_expr_port(e.clone());
         acc = if k == 0 {
             cat(acc, me)
         } else {

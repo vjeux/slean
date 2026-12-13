@@ -371,15 +371,13 @@ pub fn head_text(t: TraceTree) -> lean_obj::LString {
     match t.view() {
         TraceTreeView::Node { msg, wrap, .. } => {
             let m = MessageData::from_obj(Closure::cast_ref(wrap).apply1(msg.clone().into_obj()));
-            let s = lean_calls::lean::message::message_data_to_string(m);
+            let s = crate::vocab::message_format::message_to_string(m);
             match result_q(&t) {
                 Some(r) => lean_obj::LString::new(&format!("{} {}", to_emoji(r), s.as_str())),
                 None => s,
             }
         }
-        TraceTreeView::Leaf { msg } => {
-            lean_calls::lean::message::message_data_to_string(msg.clone())
-        }
+        TraceTreeView::Leaf { msg } => crate::vocab::message_format::message_to_string(msg.clone()),
         TraceTreeView::_Phantom(n, _) => match n {},
     }
 }
@@ -522,7 +520,7 @@ fn append_text(msg: MessageData, parts: &[&str]) -> MessageData {
     parts.iter().fold(msg, |acc, p| {
         MessageData::compose(
             acc,
-            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(p)),
+            crate::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(p)),
         )
     })
 }
@@ -739,7 +737,7 @@ pub fn eval_postprocessor(
         let e = if lean_calls::lean::expr::has_m_var(&e) {
             use lean_types::lean::meta::basic::StateApi as _;
             let mctx = m.inner().with_state(|s| s.mctx().clone());
-            let r = lean_calls::lean::metavar_context::instantiate_m_vars_core(mctx, e);
+            let r = crate::vocab::metavar_context::instantiate::instantiate_mvars_core(mctx, e);
             let (e, mctx) = (r.fst().clone(), r.snd().clone());
             m.inner_mut().state().update(|s| s.with_mctx(mctx));
             e
@@ -830,15 +828,20 @@ pub fn run_and_collect_messages(m: &mut CommandM<'_>, cmd: Syntax) -> CoreResult
             let inner = lean_calls::lean::language::basic::get_all(tree.clone())
                 .iter()
                 .fold(empty(), |acc, snap| {
-                    lean_calls::lean::message::append(acc, snap.diagnostics().msg_log().clone())
+                    crate::vocab::message::message_log_append(
+                        acc,
+                        snap.diagnostics().msg_log().clone(),
+                    )
                 });
-            from_tasks = lean_calls::lean::message::append(from_tasks, inner);
+            from_tasks = crate::vocab::message::message_log_append(from_tasks, inner);
         }
-        let msgs =
-            lean_calls::lean::message::append(m.with_state(|s| s.messages().clone()), from_tasks);
+        let msgs = crate::vocab::message::message_log_append(
+            m.with_state(|s| s.messages().clone()),
+            from_tasks,
+        );
         m.state()
             .update(|s| s.with_snapshot_tasks(LArray::new()).with_messages(empty()));
-        Ok(lean_calls::lean::message::to_array(&msgs))
+        Ok(crate::vocab::message::to_array(&msgs))
     })();
     // `finally`: the earlier trees and messages before the new ones
     m.state().update(|s: CommandState| {
@@ -847,7 +850,7 @@ pub fn run_and_collect_messages(m: &mut CommandM<'_>, cmd: Syntax) -> CoreResult
             s.info_state().trees(),
         );
         let info = s.info_state().clone().with_trees(trees);
-        let msgs = lean_calls::lean::message::append(saved.clone(), s.messages().clone());
+        let msgs = crate::vocab::message::message_log_append(saved.clone(), s.messages().clone());
         s.with_info_state(info).with_messages(msgs)
     });
     r
@@ -907,7 +910,7 @@ pub fn elab_postprocess_traces(m: &mut CommandM<'_>, stx: Syntax) -> CoreResult<
         );
         let add = |m: &mut CommandM<'_>, msg: Message| {
             m.state().update(|s: CommandState| {
-                let log = lean_calls::lean::message::add(msg, s.messages().clone());
+                let log = crate::vocab::message::add(msg, s.messages().clone());
                 s.with_messages(log)
             })
         };
