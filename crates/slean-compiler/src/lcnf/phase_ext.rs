@@ -93,14 +93,21 @@ enum Imported {
     Entry(Option<Obj>),
 }
 
+/// Imported lookups by environment header, extension and name. An environment's imports, and so
+/// its imported entries and `getModuleIdxFor?`, are fixed for its header (every environment derived
+/// from it shares the header object).
+#[derive(Default)]
+struct ImportedCache {
+    map: rustc_hash::FxHashMap<(usize, usize, NKey), Imported>,
+    /// The headers the keys name, kept alive so that no other header reuses an address.
+    headers: Vec<Obj>,
+}
+
 thread_local! {
-    /// Imported lookups by environment header, extension and name. An environment's imports, and
-    /// so its imported entries and `getModuleIdxFor?`, are fixed for its header (every environment
-    /// derived from it shares the header object).
-    static IMPORTED: std::cell::RefCell<rustc_hash::FxHashMap<(usize, usize, NKey), Imported>> =
-        std::cell::RefCell::new(rustc_hash::FxHashMap::default());
-    /// The headers the cache's keys name, kept alive so that no other header reuses an address.
-    static HEADERS: std::cell::RefCell<Vec<Obj>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// Kept past its call: once regions are unmapped, its entries (which may lie there) are
+    /// forgotten, never released (spec 003 FR17).
+    static IMPORTED: std::cell::RefCell<lean_containers::regions::Kept<ImportedCache>> =
+        const { std::cell::RefCell::new(lean_containers::regions::Kept::empty()) };
 }
 
 /// `findExtEntry? env ext declName findAtSorted? (·.find?)` (Basic.lean) for a `DeclExt` or
@@ -124,7 +131,7 @@ fn find_entry_native<T: Value>(
     let inst = empty_state_inst();
     let header = env.base().private().header().as_obj();
     let key = (header.addr(), ext.addr(), NKey(n.clone()));
-    let cached = IMPORTED.with(|c| c.borrow().get(&key).cloned());
+    let cached = IMPORTED.with(|c| c.borrow().current().and_then(|c| c.map.get(&key).cloned()));
     let imported = match cached {
         Some(i) => i,
         None => {
@@ -151,13 +158,22 @@ fn find_entry_native<T: Value>(
                     Imported::Entry(r.get().map(|d| d.clone().into_obj()))
                 }
             };
-            HEADERS.with(|h| {
-                let mut h = h.borrow_mut();
-                if !h.iter().any(|x| x.ptr_eq(header)) {
-                    h.push(header.clone());
+            let stale = IMPORTED.with(|c| {
+                let mut c = c.borrow_mut();
+                let stale = c
+                    .current()
+                    .is_none()
+                    .then(|| c.replace(ImportedCache::default()));
+                if let Some(c) = c.get_mut() {
+                    if !c.headers.iter().any(|x| x.ptr_eq(header)) {
+                        c.headers.push(header.clone());
+                    }
+                    c.map.insert(key, i.clone());
                 }
+                stale
             });
-            IMPORTED.with(|c| c.borrow_mut().insert(key, i.clone()));
+            // an empty or forgotten cache, dropped outside the borrow
+            drop(stale);
             i
         }
     };

@@ -3807,16 +3807,17 @@ thread_local! {
     /// This thread's last realization context with parts: its reference and the parts' object
     /// (held, so that neither address is reused while the entry lives).
     static REALIZE_PARTS: std::cell::RefCell<RealizePartsEntry> =
-        const { std::cell::RefCell::new(RealizePartsEntry(None)) };
+        const { std::cell::RefCell::new(RealizePartsEntry(lean_containers::regions::Kept::empty())) };
 }
 
-struct RealizePartsEntry(Option<(Obj, Obj)>);
+/// Kept past its call: replaced after regions were unmapped, it is forgotten (spec 003 FR17).
+struct RealizePartsEntry(lean_containers::regions::Kept<(Obj, Obj)>);
 
 impl Drop for RealizePartsEntry {
     fn drop(&mut self) {
         // At thread exit the Lean runtime may already be finalized: the held objects are leaked
         // rather than released (as `IdMemo`'s).
-        std::mem::forget(self.0.take());
+        std::mem::forget(std::mem::take(&mut self.0));
     }
 }
 
@@ -3847,11 +3848,12 @@ fn realize_parts_of(r: &lean_types::init::system::st::Ref<Obj, Obj>) -> Option<(
     } else {
         return None;
     };
-    REALIZE_PARTS.with(|c| {
-        if let Ok(mut c) = c.try_borrow_mut() {
-            c.0 = Some((r.as_obj().clone(), carrier));
-        }
+    let old = REALIZE_PARTS.with(|c| {
+        let mut c = c.try_borrow_mut().ok()?;
+        Some(c.0.replace((r.as_obj().clone(), carrier)))
     });
+    // released (or forgotten) outside the borrow
+    drop(old);
     Some(())
 }
 
@@ -3875,7 +3877,7 @@ fn realize_slot(
         .try_with(|c| {
             // borrowed while looking up only (a `Task.get` may run other code on this thread)
             let c = c.try_borrow().ok()?;
-            let (r0, carrier) = c.0.as_ref()?;
+            let (r0, carrier) = c.0.current()?;
             if !r0.ptr_eq(r.as_obj()) {
                 return None;
             }

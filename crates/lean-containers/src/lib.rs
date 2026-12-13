@@ -29,6 +29,7 @@ pub mod persistent_array;
 pub mod phash_map;
 pub mod phash_set;
 pub mod rbmap;
+pub mod regions;
 pub mod smap;
 pub mod tree_map;
 pub mod tree_set;

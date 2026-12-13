@@ -20,6 +20,9 @@ use std::thread::LocalKey;
 struct IdMemoWay<V> {
     map: Obj,
     generation: u64,
+    /// `crate::regions::generation()` when the way was filled: a way filled before regions were
+    /// unmapped is forgotten, never released (spec 003 FR17).
+    regions: u64,
     entries: Vec<Option<(u64, Obj, V)>>,
 }
 pub struct IdMemo<V> {
@@ -106,6 +109,11 @@ pub fn id_memoized_read<V: 'static, R>(
         let w = (0..2)
             .find(|&w| memo.ways[w].as_ref().is_some_and(|way| way.map.ptr_eq(map)))
             .unwrap_or(1 - memo.last);
+        let now = crate::regions::generation();
+        if memo.ways[w].as_ref().is_some_and(|way| way.regions != now) {
+            // filled before regions were unmapped: its objects may lie there (spec 003 FR17)
+            std::mem::forget(memo.ways[w].take());
+        }
         let mut released = None;
         match &mut memo.ways[w] {
             Some(way) if way.map.ptr_eq(map) => {}
@@ -119,6 +127,7 @@ pub fn id_memoized_read<V: 'static, R>(
                 memo.ways[w] = Some(IdMemoWay {
                     map: map.clone(),
                     generation: 0,
+                    regions: now,
                     entries,
                 });
             }

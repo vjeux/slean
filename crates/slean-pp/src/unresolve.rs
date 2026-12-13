@@ -20,9 +20,13 @@
 //! dictionary path (`unresolve_avoiding_locals` answers `None`).
 //!
 //! The global facts hold a reference to each of their four objects, so no address in their key
-//! can name another object while they live.
+//! can name another object while they live. They outlive the delaboration that made them, so they
+//! are a [`Kept`]: once `Environment.freeRegions` has unmapped regions, facts made before are
+//! forgotten, never released, their objects possibly lying in the unmapped memory (spec 003 FR17;
+//! released at the thread's exit, they crashed `leanchecker --fresh` on a rejected declaration).
 
 use lean_containers::PersistentArrayExt as _;
+use lean_containers::regions::Kept;
 use lean_obj::{LString, Obj, Value};
 use lean_types::derive::{BEq, Hashable};
 use lean_types::init::prelude::{MacroScopesViewApi as _, Name, NameApi as _, NameView};
@@ -128,7 +132,7 @@ impl Globals {
 }
 
 thread_local! {
-    static GLOBALS: RefCell<Option<Globals>> = const { RefCell::new(None) };
+    static GLOBALS: RefCell<Kept<Globals>> = const { RefCell::new(Kept::empty()) };
 }
 
 /// The user names of the local context's declarations, or `None` when one of them is an auxiliary
@@ -192,17 +196,22 @@ pub fn unresolve_avoiding_locals(
     ];
     let stale = GLOBALS.with(|g| {
         let mut g = g.borrow_mut();
-        match &*g {
+        match g.get() {
             Some(gl) if gl.same(&objs) => None,
-            _ => g.replace(Globals::new(env, opts, ns, open_decls)),
+            _ => Some(g.replace(Globals::new(env, opts, ns, open_decls))),
         }
     });
-    // the replaced facts are released outside the borrow
+    // the replaced facts are released (or forgotten) outside the borrow
     drop(stale);
     let answer = GLOBALS.with(|g| {
         let mut g = g.borrow_mut();
-        let g = g.as_mut().expect("set above");
-        unresolve_name_global_q(g, &names, n0, full_names)
+        g.get_mut()
+            .map(|g| unresolve_name_global_q(g, &names, n0, full_names))
+    });
+    // forgotten since it was set (regions unmapped meanwhile): facts made for this call only
+    let answer = answer.unwrap_or_else(|| {
+        let mut g = Globals::new(env, opts, ns, open_decls);
+        unresolve_name_global_q(&mut g, &names, n0, full_names)
     });
     Some(lean_types::Option::from_option(answer))
 }
