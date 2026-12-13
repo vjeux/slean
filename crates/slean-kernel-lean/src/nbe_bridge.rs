@@ -32,12 +32,12 @@ use crate::nat::Nat;
 use crate::obj::ObjExt as _;
 use crate::obj::{Obj, list_iter, string_to_str};
 use rustc_hash::{FxHashMap, FxHashSet};
-use slean_term::Frozen;
 use slean_term::decl::{self as td, ConstantInfo, ExportDecl};
 use slean_term::{
     BinderInfo as TBinderInfo, ExprId, ExprView, FVarId, KVMap, LevelId, LevelView, MDataId,
     NameId, NameView, Store, TermsMut,
 };
+use slean_term::{Frozen, Terms};
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
@@ -157,8 +157,10 @@ fn decl_label(d: &Obj) -> String {
 
 /// [`check`], a panic of the fast kernel (a bug in it) logged and taken as no verdict, so that it
 /// never takes the elaborator down.
-fn check_caught(env: &Environment, d: &Obj) -> Verdict {
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check(env, d))) {
+fn check_caught(env: &Environment, d: &Obj, after: Option<&Environment>) -> Verdict {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        check_against(env, d, after)
+    })) {
         Ok(v) => v,
         Err(p) => {
             let msg = p
@@ -176,21 +178,23 @@ fn check_caught(env: &Environment, d: &Obj) -> Verdict {
     }
 }
 
-/// `env.add(d, check)` with the fast kernel as the mode says: `reference` is the reference's
-/// checked addition.
+/// `env.add(d, check)` with the fast kernel as the mode says: `speculated` is the addition a valid
+/// speculative check stands in for (spec 013 FR9; under `SLEAN_KERNEL=nbe` the speculation is
+/// slean-kernel's), `reference` the reference kernel's checked addition.
 pub(crate) fn add_checked(
     env: &Environment,
     d: &Obj,
+    speculated: impl FnOnce() -> Option<Environment>,
     reference: impl FnOnce() -> R<Environment>,
 ) -> R<Environment> {
     match mode() {
-        Mode::Off => reference(),
+        Mode::Off => speculated().map_or_else(reference, Ok),
         Mode::Shadow => {
             let t = Instant::now();
-            let r = reference();
+            let r = speculated().map_or_else(reference, Ok);
             let t_ref = t.elapsed();
             let t = Instant::now();
-            let v = check_caught(env, d);
+            let v = check_caught(env, d, r.as_ref().ok());
             let t_fast = t.elapsed();
             let ref_label = match &r {
                 Ok(_) => "accept".to_string(),
@@ -224,25 +228,49 @@ pub(crate) fn add_checked(
             if env.get_diag().is_enabled() || crate::interrupt::cancel_requested() {
                 return reference();
             }
+            // slean-kernel's own speculative check, valid for this environment.
+            if let Some(e) = speculated() {
+                return Ok(e);
+            }
+            // A rejection the reference agrees with is reported as the reference reports it (its
+            // exception and message); one it does not is slean-kernel's, and logged.
+            let rejected = |m: String, reference: &dyn Fn() -> R<Environment>| match reference() {
+                Err(e) => Err(e),
+                Ok(_) => {
+                    log_line(&format!(
+                        "slean-kernel disagreement: {} reference=accept fast={}",
+                        decl_label(d),
+                        Verdict::Reject(m.clone()).label()
+                    ));
+                    Err(crate::exception::exception(&m))
+                }
+            };
             DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
-            let v = check_caught(env, d);
+            let r = if decl_kind(d) == DeclKind::Inductive {
+                match nbe_inductive_caught(env, d) {
+                    IndOutcome::Added(e) => Ok(Ok(e)),
+                    IndOutcome::Rejected(m) => Err(Some(m)),
+                    IndOutcome::Unknown => Err(None),
+                }
+            } else {
+                match check_caught(env, d, None) {
+                    Verdict::Accept => Ok(env.add(d, false)),
+                    Verdict::Reject(m) => Err(Some(m)),
+                    _ => Err(None),
+                }
+            };
             DEPTH_LIMIT.with(|c| c.set(None));
-            match v {
-                Verdict::Accept if decl_kind(d) != DeclKind::Inductive => env.add(d, false),
-                // A rejection the reference agrees with is reported as the reference reports it
-                // (its exception and message); one it does not is slean-kernel's, and logged.
-                Verdict::Reject(m) => match reference() {
-                    Err(e) => Err(e),
-                    Ok(_) => {
-                        log_line(&format!(
-                            "slean-kernel disagreement: {} reference=accept fast={}",
-                            decl_label(d),
-                            Verdict::Reject(m.clone()).label()
-                        ));
-                        Err(crate::exception::exception(&m))
-                    }
-                },
-                _ => reference(),
+            let reference = std::cell::RefCell::new(Some(reference));
+            let run = || match reference.borrow_mut().take() {
+                Some(f) => f(),
+                None => Err(crate::exception::exception(
+                    "the reference kernel ran twice",
+                )),
+            };
+            match r {
+                Ok(r) => r,
+                Err(Some(m)) => rejected(m, &run),
+                Err(None) => run(),
             }
         }
     }
@@ -692,6 +720,8 @@ struct Known {
     env: slean_kernel::Env,
     /// The object each constant was decoded from (kept alive), by name.
     objs: FxHashMap<NameId, Obj>,
+    /// The last worker's large allocations, for the next ([`slean_kernel::nbe::Buffers`]).
+    buffers: Option<slean_kernel::nbe::Buffers>,
 }
 
 thread_local! {
@@ -710,12 +740,20 @@ impl Known {
             memo: Memo::default(),
             env: slean_kernel::Env::new(),
             objs: FxHashMap::default(),
+            buffers: None,
         }
     }
 }
 
 /// The fast kernel's verdict on adding `d` to `env`.
 pub fn check(env: &Environment, d: &Obj) -> Verdict {
+    check_against(env, d, None)
+}
+
+/// [`check`], with `after`, the environment the reference kernel made from `d`: an inductive
+/// declaration's constants slean-kernel generates must be the reference's, exactly (binder names
+/// and infos included); a difference is logged as `slean-kernel inductive mismatch`.
+pub fn check_against(env: &Environment, d: &Obj, after: Option<&Environment>) -> Verdict {
     let kind = decl_kind(d);
     if kind == DeclKind::Quot {
         return Verdict::Unsupported("the quotient package");
@@ -726,32 +764,25 @@ pub fn check(env: &Environment, d: &Obj) -> Verdict {
             env,
             d,
             kind,
+            after,
         )
     });
     match v {
         // A check without the values of theorems can miss an unfolding Lean's kernel does: a
         // rejection is checked again with every value (once, from scratch; rejections are rare).
-        Verdict::Reject(_) => check_with(&mut Known::new(true), env, d, kind),
+        Verdict::Reject(_) => check_with(&mut Known::new(true), env, d, kind, after),
         v => v,
     }
 }
 
-fn check_with(known: &mut Known, env: &Environment, d: &Obj, kind: DeclKind) -> Verdict {
-    let store = match known.store.take().map(Frozen::thaw) {
-        Some(Ok(s)) => s,
-        _ => {
-            *known = Known::new(known.theorems);
-            known
-                .store
-                .take()
-                .expect("a new store")
-                .thaw()
-                .ok()
-                .expect("a heap store thaws")
-        }
-    };
-    let decoded = decode(env, d, kind, &store, known);
-    known.store = Some(store.freeze());
+fn check_with(
+    known: &mut Known,
+    env: &Environment,
+    d: &Obj,
+    kind: DeclKind,
+    after: Option<&Environment>,
+) -> Verdict {
+    let (decoded, expected) = prepare(known, env, d, kind, after);
     let (own, ind) = match decoded {
         Ok(x) => x,
         Err(v) => return v,
@@ -767,35 +798,67 @@ fn check_with(known: &mut Known, env: &Environment, d: &Obj, kind: DeclKind) -> 
         }
     }
     let env_ref = &known.env;
+    let buffers = known.buffers.take().unwrap_or_default();
     // On a thread of its own, with the stack the kernel's recursion checks count on (the
     // evaluation-based checker runs its workers the same way).
     let r = std::thread::scope(|s| {
         std::thread::Builder::new()
             .name("slean-kernel-addDecl".into())
             .stack_size(slean_kernel::tc::STACK_SIZE)
-            .spawn_scoped(s, || -> slean_kernel::R<()> {
-                let room = slean_kernel::tc::STACK_SIZE - slean_kernel::tc::STACK_MARGIN;
-                if let Some(ind) = &ind {
-                    let mut tc = slean_kernel::Checker::new(frozen, env_ref);
-                    tc.set_stack_room(room);
-                    return tc.add_inductive(ind).map(|_| ());
-                }
-                let mut w = slean_kernel::nbe::Worker::<false>::new(frozen, env_ref);
-                w.set_stack_room(room);
-                // Index k of `decls` is the constant of order k: 0 is never checked.
-                let mut decls = vec![own[0].clone()];
-                decls.extend(own.iter().cloned());
-                for k in 1..decls.len() {
-                    w.check(&decls, k)?;
-                }
-                Ok(())
-            })
+            .spawn_scoped(
+                s,
+                || -> (slean_kernel::R<()>, Option<slean_kernel::nbe::Buffers>, Option<String>) {
+                    let room = slean_kernel::tc::STACK_SIZE - slean_kernel::tc::STACK_MARGIN;
+                    if let Some(ind) = &ind {
+                        let mut tc = slean_kernel::Checker::new(frozen, env_ref);
+                        tc.set_stack_room(room);
+                        let r = tc.add_inductive(ind);
+                        let mismatch = match (&r, &expected) {
+                            (Ok(generated), Some(expected)) => generated_mismatch(
+                                &tc.st,
+                                generated,
+                                expected,
+                            ),
+                            _ => None,
+                        };
+                        return (r.map(|_| ()), Some(buffers), mismatch);
+                    }
+                    let mut w =
+                        slean_kernel::nbe::Worker::<false>::with_buffers(frozen, env_ref, buffers);
+                    w.set_stack_room(room);
+                    // Index k of `decls` is the constant of order k: 0 is never checked.
+                    let mut decls = vec![own[0].clone()];
+                    decls.extend(own.iter().cloned());
+                    let mut r = Ok(());
+                    for k in 1..decls.len() {
+                        r = w.check(&decls, k);
+                        if r.is_err() {
+                            break;
+                        }
+                    }
+                    (r, Some(w.into_buffers()), None)
+                },
+            )
             .map(|h| h.join())
     });
     for n in names {
         known.env.hide(n);
     }
     debug_assert!(known.env.len() >= base);
+    let r = match r {
+        Ok(Ok((r, buffers, mismatch))) => {
+            known.buffers = buffers;
+            if let Some(m) = mismatch {
+                log_line(&format!(
+                    "slean-kernel inductive mismatch: {}: {m}",
+                    decl_label(d)
+                ));
+            }
+            Ok(Ok(r))
+        }
+        Ok(Err(p)) => Ok(Err(p)),
+        Err(e) => Err(e),
+    };
     match r {
         Ok(Ok(Ok(()))) => Verdict::Accept,
         Ok(Ok(Err(e))) => match e.failure {
@@ -943,4 +1006,520 @@ fn decode_with<B: TermsMut>(
     }
     dec.close_over(env, known, &skip);
     Ok((own, ind))
+}
+
+/// The constants the reference kernel generated for the inductive declaration `d`, found in
+/// `after` (the environment it made): the types, their constructors, their recursors and the
+/// auxiliary recursors of nested occurrences (`rec_1`, …). `None` when one is missing.
+fn decode_generated(
+    after: &Environment,
+    d: &Obj,
+    store: &Store,
+    known: &mut Known,
+) -> Option<Vec<ConstantInfo>> {
+    let mut b = store.builder();
+    let mut dec = Dec::new(&mut b, std::mem::take(&mut known.memo), known.theorems);
+    let mut names: Vec<Obj> = Vec::new();
+    for t in list_iter(ind_decl_types(d)) {
+        names.push(ind_type_name(t).clone());
+        for c in list_iter(ind_type_cnstrs(t)) {
+            names.push(constructor_name(c).clone());
+        }
+        names.push(crate::name::name_mk_str(ind_type_name(t), "rec"));
+        for i in 1.. {
+            let n = crate::name::name_mk_str(ind_type_name(t), &format!("rec_{i}"));
+            if after.find(&n).is_none() {
+                break;
+            }
+            names.push(n);
+        }
+    }
+    let mut out = Vec::with_capacity(names.len());
+    let mut complete = true;
+    for n in &names {
+        match after.find(n) {
+            Some(ci) => out.push(dec.constant(&ci)),
+            None => complete = false,
+        }
+    }
+    known.memo = std::mem::take(&mut dec.m);
+    complete.then_some(out)
+}
+
+/// The first difference between the constants slean-kernel generated and the reference's, by
+/// name: a missing or extra constant, or the part of one that differs.
+fn generated_mismatch<T: Terms>(
+    t: &T,
+    generated: &[ConstantInfo],
+    expected: &[ConstantInfo],
+) -> Option<String> {
+    let by_name: FxHashMap<NameId, &ConstantInfo> =
+        expected.iter().map(|c| (c.name(), c)).collect();
+    for g in generated {
+        let Some(e) = by_name.get(&g.name()) else {
+            return Some(format!(
+                "{}: not generated by the reference",
+                t.name_to_string(g.name())
+            ));
+        };
+        if g == *e {
+            continue;
+        }
+        let part = if std::mem::discriminant(g) != std::mem::discriminant(*e) {
+            "kind".to_string()
+        } else if g.cval().level_params != e.cval().level_params {
+            "universe parameters".to_string()
+        } else if g.cval().ty != e.cval().ty {
+            format!(
+                "type {}",
+                expr_diff(t, g.cval().ty, e.cval().ty).unwrap_or_default()
+            )
+        } else {
+            match (g, *e) {
+                (ConstantInfo::Rec(g), ConstantInfo::Rec(e)) if g.rules != e.rules => {
+                    let d = g.rules.iter().zip(&e.rules).find(|(a, b)| a != b);
+                    match d {
+                        Some((a, b)) if a.rhs != b.rhs => format!(
+                            "rule {} {}",
+                            t.name_to_string(a.ctor),
+                            expr_diff(t, a.rhs, b.rhs).unwrap_or_default()
+                        ),
+                        _ => "rules".to_string(),
+                    }
+                }
+                _ => "fields".to_string(),
+            }
+        };
+        return Some(format!("{}: {part} differs", t.name_to_string(g.name())));
+    }
+    if generated.len() != expected.len() {
+        let mine: FxHashSet<NameId> = generated.iter().map(|c| c.name()).collect();
+        if let Some(e) = expected.iter().find(|e| !mine.contains(&e.name())) {
+            return Some(format!(
+                "{}: not generated by slean-kernel",
+                t.name_to_string(e.name())
+            ));
+        }
+    }
+    None
+}
+
+/// Where two terms first differ: the binders on the way down, then the two differing nodes.
+fn expr_diff<T: Terms>(t: &T, a: ExprId, b: ExprId) -> Option<String> {
+    use slean_term::ExprView as V;
+    let mut stack = vec![(a, b, String::new())];
+    while let Some((a, b, path)) = stack.pop() {
+        if a == b {
+            continue;
+        }
+        let at = |p: &str| -> String {
+            let p = p.trim_start();
+            let skip = p.len().saturating_sub(160);
+            let skip = (skip..p.len())
+                .find(|&i| p.is_char_boundary(i))
+                .unwrap_or(0);
+            p[skip..].to_string()
+        };
+        match (t.expr_view(a), t.expr_view(b)) {
+            (V::App(f1, x1), V::App(f2, x2)) => {
+                stack.push((x1, x2, format!("{path} @arg")));
+                stack.push((f1, f2, path));
+            }
+            (V::Lam(n1, t1, b1, i1), V::Lam(n2, t2, b2, i2))
+            | (V::Pi(n1, t1, b1, i1), V::Pi(n2, t2, b2, i2)) => {
+                let (s1, s2) = (t.name_to_string(n1), t.name_to_string(n2));
+                if n1 != n2 {
+                    return Some(format!("at [{}]: binder name {s1} vs {s2}", at(&path)));
+                }
+                if i1 != i2 {
+                    return Some(format!("at [{}]: binder {s1}: {i1:?} vs {i2:?}", at(&path)));
+                }
+                stack.push((b1, b2, format!("{path} {s1}")));
+                stack.push((t1, t2, format!("{path} ({s1} :)")));
+            }
+            (V::Let(n1, t1, v1, b1, d1), V::Let(n2, t2, v2, b2, d2)) if n1 == n2 && d1 == d2 => {
+                let s = t.name_to_string(n1);
+                stack.push((b1, b2, format!("{path} let {s}")));
+                stack.push((v1, v2, format!("{path} (let {s} :=)")));
+                stack.push((t1, t2, format!("{path} (let {s} :)")));
+            }
+            (V::Proj(s1, i1, e1), V::Proj(s2, i2, e2)) if s1 == s2 && i1 == i2 => {
+                stack.push((e1, e2, format!("{path} .{i1}")));
+            }
+            (x, y) => {
+                let show = |v: &V| match *v {
+                    V::Const(c, _) => t.name_to_string(c),
+                    V::Lam(n, ..) => format!("fun {}", t.name_to_string(n)),
+                    V::Pi(n, ..) => format!("pi {}", t.name_to_string(n)),
+                    V::Let(n, ..) => format!("let {}", t.name_to_string(n)),
+                    ref v => format!("{v:?}"),
+                };
+                return Some(format!("at [{}]: {} vs {}", at(&path), show(&x), show(&y)));
+            }
+        }
+    }
+    None
+}
+
+/// Lean objects for slean-term terms: the constants slean-kernel generates for an inductive
+/// declaration, added to the environment under `SLEAN_KERNEL=nbe` (spec 014 FR15). `None` for a
+/// term Lean's generated constants never hold (free variables, metavariables, metadata, numerals
+/// past 2^64).
+struct Enc<'t, T: Terms> {
+    t: &'t T,
+    names: FxHashMap<NameId, Obj>,
+    levels: FxHashMap<LevelId, Obj>,
+    exprs: FxHashMap<ExprId, Obj>,
+}
+
+impl<'t, T: Terms> Enc<'t, T> {
+    fn new(t: &'t T) -> Self {
+        Enc {
+            t,
+            names: FxHashMap::default(),
+            levels: FxHashMap::default(),
+            exprs: FxHashMap::default(),
+        }
+    }
+
+    fn name(&mut self, n: NameId) -> Obj {
+        if let Some(o) = self.names.get(&n) {
+            return o.clone();
+        }
+        let o = match self.t.name_view(n) {
+            NameView::Anonymous => Obj::nil(),
+            NameView::Str(p, s) => {
+                let p = self.name(p);
+                crate::name::name_mk_str(&p, self.t.str(s))
+            }
+            NameView::Num(p, k) => {
+                let p = self.name(p);
+                match u32::try_from(k) {
+                    Ok(k) => crate::name::name_mk_num(&p, k),
+                    Err(_) => crate::name::name_mk_num_obj(&p, &Nat::from_u64(k)),
+                }
+            }
+        };
+        self.names.insert(n, o.clone());
+        o
+    }
+
+    fn names(&mut self, ns: &[NameId]) -> Obj {
+        let v: Vec<Obj> = ns.iter().map(|&n| self.name(n)).collect();
+        crate::obj::list_of(&v)
+    }
+
+    fn level(&mut self, l: LevelId) -> Option<Obj> {
+        if let Some(o) = self.levels.get(&l) {
+            return Some(o.clone());
+        }
+        let o = match self.t.level_view(l) {
+            LevelView::Zero => crate::level::mk_level_zero().clone(),
+            LevelView::Succ(a) => crate::level::mk_succ(&self.level(a)?),
+            LevelView::Max(a, b) => {
+                let (a, b) = (self.level(a)?, self.level(b)?);
+                crate::level::mk_max_core(&a, &b)
+            }
+            LevelView::IMax(a, b) => {
+                let (a, b) = (self.level(a)?, self.level(b)?);
+                crate::level::mk_imax_core(&a, &b)
+            }
+            LevelView::Param(n) => crate::level::mk_univ_param(&self.name(n)),
+            LevelView::MVar(_) => return None,
+        };
+        self.levels.insert(l, o.clone());
+        Some(o)
+    }
+
+    fn levels(&mut self, ls: slean_term::LevelsId) -> Option<Obj> {
+        let ids = self.t.levels(ls).to_vec();
+        let mut v = Vec::with_capacity(ids.len());
+        for l in ids {
+            v.push(self.level(l)?);
+        }
+        Some(crate::obj::list_of(&v))
+    }
+
+    fn binder(bi: TBinderInfo) -> BinderInfo {
+        match bi {
+            TBinderInfo::Default => BinderInfo::Default,
+            TBinderInfo::Implicit => BinderInfo::Implicit,
+            TBinderInfo::StrictImplicit => BinderInfo::StrictImplicit,
+            TBinderInfo::InstImplicit => BinderInfo::InstImplicit,
+        }
+    }
+
+    /// Children first, with an explicit stack (generated types nest as deep as their inputs).
+    fn expr(&mut self, root: ExprId) -> Option<Obj> {
+        let mut stack = vec![(root, false)];
+        while let Some((e, expanded)) = stack.pop() {
+            if self.exprs.contains_key(&e) {
+                continue;
+            }
+            let v = self.t.expr_view(e);
+            if !expanded {
+                stack.push((e, true));
+                match v {
+                    ExprView::App(f, a) => {
+                        stack.push((a, false));
+                        stack.push((f, false));
+                    }
+                    ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+                        stack.push((b, false));
+                        stack.push((t, false));
+                    }
+                    ExprView::Let(_, t, val, b, _) => {
+                        stack.push((b, false));
+                        stack.push((val, false));
+                        stack.push((t, false));
+                    }
+                    ExprView::Proj(_, _, s) => stack.push((s, false)),
+                    _ => {}
+                }
+                continue;
+            }
+            let get = |m: &FxHashMap<ExprId, Obj>, x: ExprId| m.get(&x).cloned();
+            let o = match v {
+                ExprView::BVar(i) => mk_bvar(&Nat::from_u64(u64::from(i))),
+                ExprView::Sort(l) => mk_sort(&self.level(l)?),
+                ExprView::Const(c, ls) => {
+                    let n = self.name(c);
+                    mk_const(&n, &self.levels(ls)?)
+                }
+                ExprView::App(f, a) => mk_app(&get(&self.exprs, f)?, &get(&self.exprs, a)?),
+                ExprView::Lam(n, t, b, bi) => {
+                    let n = self.name(n);
+                    mk_lambda(
+                        &n,
+                        &get(&self.exprs, t)?,
+                        &get(&self.exprs, b)?,
+                        Self::binder(bi),
+                    )
+                }
+                ExprView::Pi(n, t, b, bi) => {
+                    let n = self.name(n);
+                    mk_pi(
+                        &n,
+                        &get(&self.exprs, t)?,
+                        &get(&self.exprs, b)?,
+                        Self::binder(bi),
+                    )
+                }
+                ExprView::Let(n, t, val, b, nondep) => {
+                    let n = self.name(n);
+                    mk_let(
+                        &n,
+                        &get(&self.exprs, t)?,
+                        &get(&self.exprs, val)?,
+                        &get(&self.exprs, b)?,
+                        nondep,
+                    )
+                }
+                ExprView::NatSmall(k) => mk_lit(&mk_literal_nat(Nat::from_u64(k))),
+                ExprView::Str(s) => {
+                    mk_lit(&Obj::mk_cnstr(1, &[&crate::obj::mk_string(self.t.str(s))]))
+                }
+                ExprView::Proj(s, i, x) => {
+                    let s = self.name(s);
+                    mk_proj(&s, &Nat::from_u64(u64::from(i)), &get(&self.exprs, x)?)
+                }
+                _ => return None,
+            };
+            self.exprs.insert(e, o);
+        }
+        self.exprs.get(&root).cloned()
+    }
+
+    /// A generated constant as Lean's `ConstantInfo`.
+    fn constant(&mut self, c: &ConstantInfo) -> Option<crate::declaration::ConstantInfo> {
+        let cv = c.cval();
+        let n = self.name(cv.name);
+        let lps = self.names(&cv.level_params);
+        let ty = self.expr(cv.ty)?;
+        let u = |x: u32| x as usize;
+        Some(match c {
+            ConstantInfo::Induct(v) => {
+                let all = self.names(&v.all);
+                let ctors = self.names(&v.ctors);
+                crate::declaration::ConstantInfo::of_inductive_val(
+                    &crate::declaration::mk_inductive_val(
+                        &n,
+                        &lps,
+                        &ty,
+                        u(v.num_params),
+                        u(v.num_indices),
+                        &all,
+                        &ctors,
+                        u(v.num_nested),
+                        v.is_rec,
+                        v.is_unsafe,
+                        v.is_reflexive,
+                    ),
+                )
+            }
+            ConstantInfo::Ctor(v) => {
+                let induct = self.name(v.induct);
+                crate::declaration::ConstantInfo::of_constructor_val(
+                    &crate::declaration::mk_constructor_val(
+                        &n,
+                        &lps,
+                        &ty,
+                        &induct,
+                        u(v.cidx),
+                        u(v.num_params),
+                        u(v.num_fields),
+                        v.is_unsafe,
+                    ),
+                )
+            }
+            ConstantInfo::Rec(v) => {
+                let all = self.names(&v.all);
+                let mut rules = Vec::with_capacity(v.rules.len());
+                for r in &v.rules {
+                    let ctor = self.name(r.ctor);
+                    let rhs = self.expr(r.rhs)?;
+                    rules.push(crate::declaration::mk_recursor_rule(
+                        &ctor,
+                        u(r.nfields),
+                        &rhs,
+                    ));
+                }
+                let rules = crate::obj::list_of(&rules);
+                crate::declaration::ConstantInfo::of_recursor_val(
+                    &crate::declaration::mk_recursor_val(
+                        &n,
+                        &lps,
+                        &ty,
+                        &all,
+                        u(v.num_params),
+                        u(v.num_indices),
+                        u(v.num_motives),
+                        u(v.num_minors),
+                        &rules,
+                        v.k,
+                        v.is_unsafe,
+                    ),
+                )
+            }
+            _ => return None,
+        })
+    }
+}
+
+/// Decodes `d` into `known` (its store thawed for the purpose and frozen again), with, given
+/// `after`, the constants the reference generated for an inductive block.
+#[allow(clippy::type_complexity)]
+fn prepare(
+    known: &mut Known,
+    env: &Environment,
+    d: &Obj,
+    kind: DeclKind,
+    after: Option<&Environment>,
+) -> (
+    Result<(Vec<ExportDecl>, Option<slean_kernel::inductive::IndDecl>), Verdict>,
+    Option<Vec<ConstantInfo>>,
+) {
+    let store = match known.store.take().map(Frozen::thaw) {
+        Some(Ok(s)) => s,
+        _ => {
+            *known = Known::new(known.theorems);
+            known
+                .store
+                .take()
+                .expect("a new store")
+                .thaw()
+                .ok()
+                .expect("a heap store thaws")
+        }
+    };
+    let decoded = decode(env, d, kind, &store, known);
+    // The reference's own constants for an inductive block, to hold slean-kernel's against.
+    let expected = match (&decoded, after) {
+        (Ok((_, Some(_))), Some(after)) => decode_generated(after, d, &store, known),
+        _ => None,
+    };
+    known.store = Some(store.freeze());
+    (decoded, expected)
+}
+
+/// What slean-kernel makes of an inductive declaration under `SLEAN_KERNEL=nbe`.
+enum IndOutcome {
+    /// Checked, and its generated constants added to the environment.
+    Added(Environment),
+    /// Rejected, with slean-kernel's message.
+    Rejected(String),
+    /// Left to the reference kernel.
+    Unknown,
+}
+
+/// Under `SLEAN_KERNEL=nbe`, checks the inductive declaration `d` with slean-kernel and adds the
+/// constants it generates (spec 014 FR15), on this thread: Lean objects are made here.
+fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
+    KNOWN.with(|cell| {
+        let mut guard = cell.borrow_mut();
+        let known = guard.get_or_insert_with(|| Known::new(false));
+        let (decoded, _) = prepare(known, env, d, DeclKind::Inductive, None);
+        let ind = match decoded {
+            Ok((_, Some(ind))) => ind,
+            Ok(_) => return IndOutcome::Unknown,
+            Err(Verdict::Reject(m)) => return IndOutcome::Rejected(m),
+            Err(_) => return IndOutcome::Unknown,
+        };
+        let Some(frozen) = known.store.as_ref() else {
+            return IndOutcome::Unknown;
+        };
+        let mut tc = slean_kernel::Checker::new(frozen, &known.env);
+        // This thread's own stack: a check that needs more declines.
+        tc.set_stack_room(crate::interrupt::stack_available().saturating_sub(1 << 20));
+        match tc.add_inductive(&ind) {
+            Ok(generated) => {
+                let mut enc = Enc::new(&tc.st);
+                let mut out = env.clone();
+                for c in &generated {
+                    match enc.constant(c) {
+                        Some(ci) => out.add_core(&ci),
+                        None => return IndOutcome::Unknown,
+                    }
+                }
+                IndOutcome::Added(out)
+            }
+            Err(e) if e.failure == slean_kernel::Failure::Reject => {
+                IndOutcome::Rejected(e.msg.clone())
+            }
+            Err(_) => IndOutcome::Unknown,
+        }
+    })
+}
+
+/// [`nbe_inductive`], with a panic logged and taken as no verdict.
+fn nbe_inductive_caught(env: &Environment, d: &Obj) -> IndOutcome {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| nbe_inductive(env, d))) {
+        Ok(o) => o,
+        Err(p) => {
+            let msg = p
+                .downcast_ref::<String>()
+                .map(String::as_str)
+                .or_else(|| p.downcast_ref::<&str>().copied())
+                .unwrap_or("a panic");
+            log_line(&format!(
+                "slean-kernel panic: {}: {}",
+                decl_label(d),
+                one_line(msg)
+            ));
+            IndOutcome::Unknown
+        }
+    }
+}
+
+/// Under `SLEAN_KERNEL=nbe`, slean-kernel's speculative check of `d` against a speculative
+/// environment (spec 013 FR9, spec 014 FR15), with the recursion budget of the speculation's
+/// scope: whether it accepts.
+pub(crate) fn speculate_check(env: &Environment, d: &Obj) -> bool {
+    if decl_kind(d) == DeclKind::Inductive {
+        return false;
+    }
+    DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
+    let v = check_caught(env, d, None);
+    DEPTH_LIMIT.with(|c| c.set(None));
+    matches!(v, Verdict::Accept)
 }

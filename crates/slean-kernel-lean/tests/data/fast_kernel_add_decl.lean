@@ -16,6 +16,15 @@ structure FkPair where
   fst : Nat
   snd : Bool
 theorem fkPair_eta (p : FkPair) : p = ⟨p.fst, p.snd⟩ := rfl
+-- Unnamed constructor arguments: hygienic binder names, whose induction hypotheses the
+-- generated recursor names before the macro scopes.
+inductive FkList where
+  | nil
+  | cons : Nat → FkList → FkList
+def FkList.len : FkList → Nat
+  | .nil => 0
+  | .cons _ t => t.len + 1
+example : (FkList.cons 1 .nil).len = 1 := rfl
 
 /-- Adds `d` (the kernel reports a rejection as an error). -/
 def fkAdd (d : Declaration) : CommandElabM Unit :=

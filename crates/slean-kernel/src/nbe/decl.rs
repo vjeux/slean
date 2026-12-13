@@ -247,6 +247,25 @@ impl<'a, const OVERLAY: bool> Worker<'a, OVERLAY> {
         }
     }
 
+    /// [`Worker::new`] over the buffers of an earlier worker ([`Worker::into_buffers`]): a worker
+    /// made per declaration (the kernel on `addDecl`, spec 014 FR15) reuses memory the process
+    /// already has rather than faulting in fresh pages.
+    pub fn with_buffers(
+        store: &'a Frozen,
+        env: &'a Env,
+        buffers: super::Buffers,
+    ) -> Worker<'a, OVERLAY> {
+        Worker {
+            vk: Vk::with_buffers(store, env, buffers),
+            tc: Checker::new(store, env),
+        }
+    }
+
+    /// The worker's large allocations, for the next worker.
+    pub fn into_buffers(self) -> super::Buffers {
+        self.vk.into_buffers()
+    }
+
     /// Uses `values` for the theorem values left out of the store (spec 014 FR12).
     pub fn set_theorem_values(&mut self, values: Option<crate::TheoremSource>) {
         self.vk.set_theorem_values(values.clone());

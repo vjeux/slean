@@ -74,8 +74,22 @@ pub struct IndDecl {
 // Name helpers
 // -------------------------------------------------------------------------------------
 
-/// `Name.appendAfter`
+/// `Name.appendAfter` (Init/Prelude.lean, through `Name.modifyBase`): the suffix goes on the
+/// name's base, before its macro scopes (`a._@.M._hyg.3` gives `a_ih._@.M._hyg.3`).
 pub(crate) fn append_after<T: TermsMut>(st: &mut T, n: NameId, suffix: &str) -> NameId {
+    match split_macro_scopes(st, n) {
+        Some((base, scopes)) => {
+            let base = append_after_base(st, base, suffix);
+            scopes.iter().fold(base, |p, part| match *part {
+                NamePart::Str(ref s) => st.mk_name_str(p, s),
+                NamePart::Num(k) => st.mk_name_num(p, k),
+            })
+        }
+        None => append_after_base(st, n, suffix),
+    }
+}
+
+fn append_after_base<T: TermsMut>(st: &mut T, n: NameId, suffix: &str) -> NameId {
     match st.name_view(n) {
         NameView::Str(p, s) => {
             let s2 = format!("{}{}", st.str(s), suffix);
@@ -83,6 +97,47 @@ pub(crate) fn append_after<T: TermsMut>(st: &mut T, n: NameId, suffix: &str) -> 
         }
         _ => st.mk_name_str(n, suffix),
     }
+}
+
+/// One component of a name.
+enum NamePart {
+    Str(String),
+    Num(u64),
+}
+
+/// `Name.hasMacroScopes` and `extractMacroScopes`, as `Name.modifyBase` uses them: a name whose
+/// last string component is `_hyg` splits into its base (the components before the `_@` nearest
+/// that `_hyg`) and the rest, from that `_@` on.
+fn split_macro_scopes<T: TermsMut>(st: &T, n: NameId) -> Option<(NameId, Vec<NamePart>)> {
+    let mut parts = Vec::new();
+    let mut ids = Vec::new();
+    let mut m = n;
+    loop {
+        match st.name_view(m) {
+            NameView::Anonymous => break,
+            NameView::Str(p, s) => {
+                parts.push(NamePart::Str(st.str(s).to_string()));
+                ids.push(p);
+                m = p;
+            }
+            NameView::Num(p, k) => {
+                parts.push(NamePart::Num(k));
+                ids.push(p);
+                m = p;
+            }
+        }
+    }
+    // `parts[i]` is the i-th component from the end; `ids[i]` the name before it.
+    let hyg = parts.iter().position(|p| !matches!(p, NamePart::Num(_)))?;
+    if !matches!(&parts[hyg], NamePart::Str(s) if s == "_hyg") {
+        return None;
+    }
+    let at =
+        (hyg + 1..parts.len()).find(|&i| matches!(&parts[i], NamePart::Str(s) if s == "_@"))?;
+    let base = ids[at];
+    let mut rest: Vec<NamePart> = parts.drain(..=at).collect();
+    rest.reverse();
+    Some((base, rest))
 }
 
 /// `Name.appendIndexAfter`
@@ -1638,5 +1693,41 @@ impl ElimState<'_> {
         };
         cache.insert(e.raw(), r);
         Ok(r)
+    }
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::append_after;
+    use slean_term::*;
+
+    /// spec 014 FR15: generated names are Lean's. `Name.appendAfter` (through `Name.modifyBase`)
+    /// puts the suffix on the name's base, before its macro scopes, so the induction hypotheses of
+    /// a recursor slean-kernel generates are named as Lean's kernel names them (`a_ih._@.M._hyg.0`,
+    /// not `a._@.M._hyg.0._ih`).
+    #[test]
+    fn suffixes_go_before_macro_scopes() {
+        let store = Store::new();
+        let mut b = store.builder();
+        let a = b.mk_name_str(NameId::ANONYMOUS, "a");
+        let at = b.mk_name_str(a, "_@");
+        let m = b.mk_name_str(at, "_internal");
+        let hyg = b.mk_name_str(m, "_hyg");
+        let scoped = b.mk_name_num(hyg, 0);
+        let r = append_after(&mut b, scoped, "_ih");
+        assert_eq!(b.name_to_string(r), "a_ih._@._internal._hyg.0");
+        let ctx = b.mk_name_str(at, "M");
+        let ctx = b.mk_name_num(ctx, 27);
+        let ctx = b.mk_name_str(ctx, "_hygCtx");
+        let ctx = b.mk_name_str(ctx, "_hyg");
+        let ctx = b.mk_name_num(ctx, 42);
+        let r = append_after(&mut b, ctx, "_1");
+        assert_eq!(b.name_to_string(r), "a_1._@.M.27._hygCtx._hyg.42");
+        let x = b.mk_name_str(NameId::ANONYMOUS, "x");
+        let r = append_after(&mut b, x, "_ih");
+        assert_eq!(b.name_to_string(r), "x_ih");
+        let x1 = b.mk_name_num(x, 1);
+        let r = append_after(&mut b, x1, "_ih");
+        assert_eq!(b.name_to_string(r), "x.1._ih");
     }
 }

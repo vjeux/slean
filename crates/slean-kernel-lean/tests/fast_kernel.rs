@@ -38,8 +38,10 @@ fn kernel_errors(out: &str) -> Vec<String> {
 
 /// spec 014 FR15: with `SLEAN_FAST_KERNEL_CHECK=1`, the fast kernel checks the declarations the
 /// elaborator adds beside the reference and agrees with it on each (accepted and rejected ones
-/// alike), logging no disagreement and no panic; with `SLEAN_KERNEL=nbe`, its verdicts are the
-/// elaborator's: the same declarations are rejected as with the reference kernel.
+/// alike), logging no disagreement, no panic and no inductive block whose generated constants
+/// differ from the reference's (binder names included: `FkList`'s are hygienic); with
+/// `SLEAN_KERNEL=nbe`, its verdicts are the elaborator's, inductive blocks added with the
+/// constants it generates: the same declarations are rejected as with the reference kernel.
 #[test]
 fn the_fast_kernel_checks_add_decl() {
     let Some(lean) = lean() else {
@@ -59,7 +61,9 @@ fn the_fast_kernel_checks_add_decl() {
     let text = std::fs::read_to_string(&log).expect("the log");
     let _ = std::fs::remove_file(&log);
     assert!(
-        !text.contains("disagreement") && !text.contains("panic"),
+        !text.contains("disagreement")
+            && !text.contains("panic")
+            && !text.contains("inductive mismatch"),
         "{text}"
     );
     for line in [
@@ -68,6 +72,8 @@ fn the_fast_kernel_checks_add_decl() {
         "slean-kernel: FkTree reference=accept fast=accept",
         "slean-kernel: FkTree.size reference=accept fast=accept",
         "slean-kernel: fkPair_eta reference=accept fast=accept",
+        "slean-kernel: FkList reference=accept fast=accept",
+        "slean-kernel: FkList.len reference=accept fast=accept",
         "slean-kernel: fkGoodThm reference=accept fast=accept",
         "slean-kernel: fkBadThm reference=reject fast=reject",
         "slean-kernel: fkBadDef reference=reject fast=reject",

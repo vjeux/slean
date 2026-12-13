@@ -47,6 +47,7 @@ mod infer;
 mod value;
 mod whnf;
 
+pub use self::Buffers as WorkerBuffers;
 pub use decl::{NbeOptions, Worker, check_export_nbe, check_nbe_with_env};
 
 use hashbrown::HashTable;
@@ -535,9 +536,66 @@ struct WellKnown {
     sort1: V,
 }
 
+/// The large allocations of a worker ([`Vk`]): its value, spine and environment arenas, their
+/// indexes and its direct-mapped caches, handed from one worker to the next
+/// ([`Vk::into_buffers`], [`Vk::with_buffers`]) where workers are made per declaration.
+pub struct Buffers {
+    vals: Vec<Node>,
+    memo: Vec<Memo>,
+    spine: Vec<V>,
+    big_index: HashTable<u32>,
+    val_index: HashTable<u32>,
+    envs: Vec<EnvNode>,
+    frame_vals: Vec<V>,
+    env_index: HashTable<u32>,
+    eval_open: Box<[(u32, u32, u32, u32); eval::EVAL_OPEN]>,
+    eval_closed: Box<[(u32, u32, u32); eval::EVAL_CLOSED]>,
+    inst_cache: Box<[(u32, u32, u32); eval::INST_CACHE]>,
+    infer_cache: Box<[infer::InferEntry; infer::INFER_CACHE]>,
+    infer_proj: Box<[infer::InferEntry; infer::INFER_PROJ]>,
+    support_cache: Box<[(u32, u64); SUPPORT_CACHE]>,
+    trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
+}
+
+impl Default for Buffers {
+    fn default() -> Self {
+        Buffers::new()
+    }
+}
+
+impl Buffers {
+    /// Fresh buffers.
+    pub fn new() -> Buffers {
+        Buffers {
+            vals: Vec::with_capacity(INITIAL_VALUES),
+            memo: Vec::with_capacity(INITIAL_VALUES),
+            spine: Vec::with_capacity(INITIAL_VALUES),
+            big_index: HashTable::with_capacity(1 << 16),
+            val_index: HashTable::with_capacity(session_values()),
+            envs: Vec::with_capacity(INITIAL_VALUES / 2),
+            frame_vals: Vec::with_capacity(INITIAL_VALUES),
+            env_index: HashTable::with_capacity(session_values() / 2),
+            eval_open: table((u32::MAX, 0, 0, 0)),
+            eval_closed: table((u32::MAX, 0, 0)),
+            inst_cache: table((u32::MAX, 0, 0)),
+            infer_cache: table(infer::InferEntry::EMPTY),
+            infer_proj: table(infer::InferEntry::EMPTY),
+            support_cache: table((u32::MAX, 0)),
+            trim_cache: table((u32::MAX, 0, 0)),
+        }
+    }
+}
+
 impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
     /// A worker for the declarations of `env`, whose terms are in `base`.
     pub fn new(base: &'a Frozen, env: &'a Env) -> Vk<'a, OVERLAY> {
+        Self::with_buffers(base, env, Buffers::new())
+    }
+
+    /// [`Vk::new`] over the buffers of an earlier worker ([`Vk::into_buffers`]): their memory is
+    /// already the process's, so a worker for one declaration does not fault in megabytes of
+    /// fresh pages (spec 014 FR15).
+    pub fn with_buffers(base: &'a Frozen, env: &'a Env, b: Buffers) -> Vk<'a, OVERLAY> {
         let mut st = base.local();
         let names = Names::new(&mut st);
         let mut vk = Vk {
@@ -549,17 +607,17 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             block_types: u32::MAX,
             block: u32::MAX,
             names,
-            vals: Vec::with_capacity(INITIAL_VALUES),
-            memo: Vec::with_capacity(INITIAL_VALUES),
-            spine: Vec::with_capacity(INITIAL_VALUES),
+            vals: b.vals,
+            memo: b.memo,
+            spine: b.spine,
             big_nats: Vec::new(),
             big_hashes: Vec::new(),
-            big_index: HashTable::with_capacity(1 << 16),
-            val_index: HashTable::with_capacity(session_values()),
-            envs: Vec::with_capacity(INITIAL_VALUES / 2),
-            frame_vals: Vec::with_capacity(INITIAL_VALUES),
+            big_index: b.big_index,
+            val_index: b.val_index,
+            envs: b.envs,
+            frame_vals: b.frame_vals,
             collapsed: FxHashMap::default(),
-            env_index: HashTable::with_capacity(session_values() / 2),
+            env_index: b.env_index,
             sub_index: FxHashMap::default(),
             sub_args: Vec::new(),
             lparams: FxHashMap::default(),
@@ -570,17 +628,17 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             budget_hit: false,
             canon: FxHashMap::default(),
             eval_memo: FxHashMap::default(),
-            eval_open: table((u32::MAX, 0, 0, 0)),
-            eval_closed: table((u32::MAX, 0, 0)),
-            inst_cache: table((u32::MAX, 0, 0)),
-            infer_cache: table(infer::InferEntry::EMPTY),
-            infer_proj: table(infer::InferEntry::EMPTY),
+            eval_open: b.eval_open,
+            eval_closed: b.eval_closed,
+            inst_cache: b.inst_cache,
+            infer_cache: b.infer_cache,
+            infer_proj: b.infer_proj,
             infer_memo: [FxHashMap::default(), FxHashMap::default()],
             deq_memo: FxHashMap::default(),
             support_memo: FxHashMap::default(),
             support_local: FxHashMap::default(),
-            support_cache: table((u32::MAX, 0)),
-            trim_cache: table((u32::MAX, 0, 0)),
+            support_cache: b.support_cache,
+            trim_cache: b.trim_cache,
             deq_fail: Default::default(),
             theorem_values: None,
             loaded: FxHashMap::default(),
@@ -728,6 +786,27 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         self.w.sort0 = self.mk_sort(LevelId::ZERO);
         let one = self.st.mk_succ(LevelId::ZERO);
         self.w.sort1 = self.mk_sort(one);
+    }
+
+    /// The worker's large allocations, for the next worker ([`Vk::with_buffers`]).
+    pub fn into_buffers(self) -> Buffers {
+        Buffers {
+            vals: self.vals,
+            memo: self.memo,
+            spine: self.spine,
+            big_index: self.big_index,
+            val_index: self.val_index,
+            envs: self.envs,
+            frame_vals: self.frame_vals,
+            env_index: self.env_index,
+            eval_open: self.eval_open,
+            eval_closed: self.eval_closed,
+            inst_cache: self.inst_cache,
+            infer_cache: self.infer_cache,
+            infer_proj: self.infer_proj,
+            support_cache: self.support_cache,
+            trim_cache: self.trim_cache,
+        }
     }
 
     /// Whether the session holds enough values to start a new one.

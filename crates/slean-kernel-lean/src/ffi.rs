@@ -67,12 +67,12 @@ fn elab_add(
             // The reference's checked addition: a valid speculative check, or the check itself;
             // with the fast kernel as `SLEAN_KERNEL` and `SLEAN_FAST_KERNEL_CHECK` say (spec 014
             // FR15).
-            crate::nbe_bridge::add_checked(&k, d, || {
-                match crate::spec::consume(&k, d, max_heartbeat, max_rec_depth, cancel_tk) {
-                    Some(e) => Ok(e),
-                    None => k.add(d, true),
-                }
-            })?
+            crate::nbe_bridge::add_checked(
+                &k,
+                d,
+                || crate::spec::consume(&k, d, max_heartbeat, max_rec_depth, cancel_tk),
+                || k.add(d, true),
+            )?
         } else {
             k.add(d, false)?
         }
@@ -97,7 +97,7 @@ fn add_decl(
         let e = Environment::from_obj(env);
         let d = decl.clone();
         let r = if check {
-            crate::nbe_bridge::add_checked(&e, &d, || e.add(&d, true))
+            crate::nbe_bridge::add_checked(&e, &d, || None, || e.add(&d, true))
         } else {
             e.add(&d, false)
         }
