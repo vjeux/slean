@@ -1179,7 +1179,12 @@ pub fn format(
     })?;
     let options = slean_core::rt::compat::core_ctx_checked_options(m.ctx());
     let table = lean_calls::lean::parser::extension::get_token_table(m.env());
-    let ctx = Context::mk(options.clone(), table);
+    // spec 036 FR4: v4.37's `Formatter.Context` gains `cat` (`Name.anonymous` in `{ table, options }`).
+    let ctx = slean_version::if_else_ge_4_37!({
+        Context::mk(options.clone(), table, lean_types::init::prelude::Name::anonymous())
+    } else {
+        Context::mk(options.clone(), table)
+    });
     let init = FormatterState::mk(
         lean_calls::lean::syntax::from_syntax(stx),
         LString::new(""),
