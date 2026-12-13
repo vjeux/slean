@@ -55,6 +55,7 @@ fn main() -> ExitCode {
         Some("store") => cmd_store(&args[1..]),
         Some("hydrate") => cmd_hydrate(&args[1..]),
         Some("lazy-probe") => cmd_lazy_probe(&args[1..]),
+        Some("columns") => cmd_columns(&args[1..]),
         Some("instances") => cmd_instances(&args[1..]),
         Some("simp") => cmd_simp(&args[1..]),
         _ => {
@@ -1541,5 +1542,30 @@ fn cmd_lazy_probe(args: &[String]) -> slean_db::Result<()> {
         t.elapsed(),
         Path::new(path).exists()
     );
+    Ok(())
+}
+
+/// `columns <file> --out=<dir>`: the value store's columns as they are before compression (lens,
+/// bodies, refs, modules), one file each, for measuring codecs on them.
+fn cmd_columns(args: &[String]) -> slean_db::Result<()> {
+    let file = args
+        .iter()
+        .find(|a| !a.starts_with("--"))
+        .ok_or_else(|| slean_db::Error::Unsupported("columns <file> --out=<dir>".into()))?;
+    let out = opt(args, "--out=")
+        .ok_or_else(|| slean_db::Error::Unsupported("columns needs --out=<dir>".into()))?;
+    let enc = slean_db::values::of_path(Path::new(file))?
+        .ok_or_else(|| slean_db::Error::Unsupported(format!("{file}: no value store")))?;
+    std::fs::create_dir_all(&out).map_err(|e| slean_db::Error::Io(PathBuf::from(&out), e))?;
+    for (n, c) in [
+        ("lens", &enc.lens),
+        ("bodies", &enc.bodies),
+        ("refs", &enc.refs),
+        ("modules", &enc.modules),
+    ] {
+        let p = Path::new(&out).join(n);
+        std::fs::write(&p, c).map_err(|e| slean_db::Error::Io(p.clone(), e))?;
+        println!("{n}: {} bytes", c.len());
+    }
     Ok(())
 }
