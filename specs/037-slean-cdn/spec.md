@@ -27,6 +27,8 @@ Building Mathlib's `.olean` files takes hours, and `lake exe cache get` download
 - **FR6 — Local publishing.** `cargo xtask cdn publish` MUST build the objects of the projects it is given with the release toolchain, upload the ones the channel's release lacks, then upload the new index, and refuse to replace an object. It MUST NOT run in GitHub Actions or need any service but GitHub.
 - **FR7 — A small bootstrapper.** An installer of at most 50 MB SHOULD install the slean toolchain for the machine's platform: it downloads that platform's archive of the latest release (spec 035), checks it against the release's `SHA256SUMS`, unpacks it as elan does and registers it with elan. It MAY then fetch Lean core's object for that toolchain's channel, through FR4's fetch. It is its own Rust binary, without the Lean runtime or any compiled Lean.
 
+- **FR8 — Revision deltas.** An object MAY be published as a delta against a base object of the same channel: its index entry names the base by digest and content id, and a fetcher holding the base applies the delta to it, checking the result as FR1 checks an object, and fetches the full object otherwise.
+
 ## Verification plan
 
 | Req | Verification | Level |
@@ -38,6 +40,7 @@ Building Mathlib's `.olean` files takes hours, and `lake exe cache get` download
 | FR5 | `notes_go_to_the_named_log_only`; TODO lake's fallback to .olean files | unit, integration |
 | FR6 | `cdn_publish_adds_objects_and_never_changes_a_project`; TODO building the objects and the Lake files with the release toolchain | unit |
 | FR7 | TODO | integration |
+| FR8 | TODO | unit, integration |
 
 ## Decision log
 
