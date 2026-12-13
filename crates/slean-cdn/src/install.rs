@@ -6,11 +6,36 @@
 use crate::{Entry, PackageRev};
 use std::path::{Path, PathBuf};
 
-/// The environment variable naming the CDN's channel release (its download URL, `https://...`
-/// or `file://...`), until the CDN repository is chosen: unset, slean fetches nothing.
+/// The environment variable that turns fetching on (FR4): `1` for the official CDN repository
+/// ([`OFFICIAL_REPO`]), or a channel release's download URL (`https://...` or `file://...`, a
+/// mirror). Unset, empty or `0`, slean fetches nothing: opt-in until vjeux says otherwise.
 pub const ENV: &str = "SLEAN_CDN";
 
-/// The channel release [`ENV`] names, if it names one.
+/// The CDN repository on GitHub (live since Dec 13 2026), whose releases are the channels.
+pub const OFFICIAL_REPO: &str = "vjeux/slean-cdn";
+
+/// The download URL of `channel`'s release on the official repository.
+pub fn official_base_url(channel: &crate::Channel) -> String {
+    format!(
+        "https://github.com/{OFFICIAL_REPO}/releases/download/{}",
+        channel.tag()
+    )
+}
+
+/// Where to fetch `channel`'s objects from, as [`ENV`] says: `None` when fetching is off.
+pub fn base_url(channel: &crate::Channel) -> Option<String> {
+    base_url_for(std::env::var(ENV).ok().as_deref(), channel)
+}
+
+fn base_url_for(value: Option<&str>, channel: &crate::Channel) -> Option<String> {
+    match value.map(str::trim) {
+        None | Some("" | "0") => None,
+        Some("1") => Some(official_base_url(channel)),
+        Some(url) => Some(url.trim_end_matches('/').to_string()),
+    }
+}
+
+/// The raw value of [`ENV`], if set (prefer [`base_url`], which reads `1` and `0`).
 pub fn base_url_from_env() -> Option<String> {
     std::env::var(ENV).ok().filter(|v| !v.trim().is_empty())
 }
@@ -261,6 +286,29 @@ pub fn install(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 037 FR4: fetching is opt-in: `SLEAN_CDN` unset, empty or `0` is off, `1` is the official
+    /// repository's channel release, anything else a channel release's URL (a mirror).
+    #[test]
+    fn fetching_is_opt_in() {
+        let ch = crate::Channel {
+            lean_version: "4.36.0".into(),
+            lean_githash: "0".repeat(40),
+            format: 6,
+            layout: 2,
+        };
+        for off in [None, Some(""), Some("0"), Some(" ")] {
+            assert_eq!(base_url_for(off, &ch), None, "{off:?}");
+        }
+        assert_eq!(
+            base_url_for(Some("1"), &ch).as_deref(),
+            Some("https://github.com/vjeux/slean-cdn/releases/download/v4.36.0-f6.2")
+        );
+        assert_eq!(
+            base_url_for(Some("file:///srv/mirror/v4.36.0-f6.2/"), &ch).as_deref(),
+            Some("file:///srv/mirror/v4.36.0-f6.2")
+        );
+    }
 
     /// spec 037 DEC-4, DEC-5: a workspace's packages are Lake's names (the manifest's, else the
     /// lakefile's), path dependencies at their `dir`; its pins are the manifest's revisions.
