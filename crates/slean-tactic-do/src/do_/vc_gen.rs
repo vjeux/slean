@@ -215,7 +215,7 @@ fn name_expr_pairs_message(xs: &[(Name, Expr)]) -> MessageData {
     for (n, e) in xs.iter().rev() {
         use lean_types::init::data::format::basic::{Format, FormatApi};
         use slean_core::rt::message::{of_expr, of_format, of_name};
-        let md = lean_calls::lean::message::paren(MessageData::compose(
+        let md = slean_data::vocab::message::message_paren(MessageData::compose(
             MessageData::compose(
                 MessageData::compose(of_name(n), of_text(",")),
                 of_format(Format::line()),
@@ -224,7 +224,7 @@ fn name_expr_pairs_message(xs: &[(Name, Expr)]) -> MessageData {
         ));
         mds = List::cons(md, mds);
     }
-    lean_calls::lean::message::of_list(mds)
+    slean_data::vocab::message::message_of_list(mds)
 }
 
 /// `{spec.proof}`: `SpecProof`'s `ToMessageData`.
@@ -326,7 +326,8 @@ fn on_wp_app_body(
     }
     let f = get_app_fn_prime(e);
     if let ExprView::Fvar { fvar_id } = f.view() {
-        let val = lean_calls::lean::meta::basic::get_value_q(meta(v), fvar_id.clone(), false)?;
+        let val =
+            slean_meta::meta_basic::exports::fvar_id_get_value_q(meta(v), fvar_id.clone(), false)?;
         if let Some(val) = val.get().cloned() {
             basic::burn_one(v);
             trace(v, TRACE_VCGEN.get(), || m!("Call site of ", f.clone()))?;
@@ -517,7 +518,7 @@ pub fn on_split(
         let res = lean_calls::lean::meta::tactic::simp::types::mk_congr_arg(meta(v), context, res)?;
         return lean_calls::lean::meta::tactic::simp::types::mk_eq_mpr(meta(v), res, prf);
     }
-    let rm = lean_calls::lean::meta::whnf::reduce_matcher_q(meta(v), &e)?;
+    let rm = slean_meta::whnf::exports::reduce_matcher_q(meta(v), &e)?;
     if let ReduceMatcherResultView::Reduced { val } = rm.view() {
         basic::burn_one(v);
         return on_wp_app(v, &mgoal_with_new_prog(goal, val), name);
@@ -863,7 +864,7 @@ fn exprs_message(xs: &[Expr]) -> MessageData {
     for e in xs.iter().rev() {
         mds = List::cons(slean_core::rt::message::of_expr(e), mds);
     }
-    lean_calls::lean::message::of_list(mds)
+    slean_data::vocab::message::message_of_list(mds)
 }
 
 /// A local declaration's fields (`LocalDecl.userName`, `type`, `value? (allowNondep := false)`,
@@ -1006,16 +1007,12 @@ fn jump_site_core(
             for (p, a) in join_params.iter().zip(join_args.iter()) {
                 eqs.push(calls::mk_eq(m, p.clone(), a.clone())?);
             }
-            let phi = lean_calls::lean::expr::mk_and_n(List::from_vec(eqs));
+            let phi = slean_data::vocab::expr3::mk_and_n(List::from_vec(eqs));
             let mut refls = Vec::new();
             for a in join_args.iter() {
-                refls.push(lean_calls::lean::meta::app_builder::mk_eq_refl(
-                    m,
-                    a.clone(),
-                )?);
+                refls.push(slean_meta::app_builder::exports::mk_eq_refl(m, a.clone())?);
             }
-            let prf =
-                lean_calls::lean::meta::app_builder::mk_and_intro_n(m, List::from_vec(refls))?;
+            let prf = slean_meta::app_builder::exports::mk_and_intro_n(m, List::from_vec(refls))?;
             let mut phi =
                 lean_calls::lean::expr::r_abstract(&phi, &LArray::from_vec(new_locals.clone()));
             let mut prf = prf;
@@ -1520,7 +1517,7 @@ pub fn elab_vcs(
             &stx,
             m!(
                 "Expected inductionAlts, got ",
-                lean_calls::lean::message::of_syntax(stx.clone())
+                slean_data::vocab::message_format::of_syntax(stx.clone())
             ),
         )?;
         return Ok(List::from_vec(vcs.to_vec()));
@@ -1686,7 +1683,7 @@ pub fn elab_invariants(
                 &stx,
                 m!(
                     "Expected invariantAlts, got ",
-                    lean_calls::lean::message::of_syntax(stx.clone())
+                    slean_data::vocab::message_format::of_syntax(stx.clone())
                 ),
             );
         }
@@ -1782,9 +1779,9 @@ pub fn elab_invariants(
                         alt,
                         m!(
                             "No invariant with label ",
-                            lean_calls::lean::message::of_syntax(tag.clone()),
+                            slean_data::vocab::message_format::of_syntax(tag.clone()),
                             " ",
-                            lean_calls::lean::message::of_format(repr),
+                            slean_data::vocab::message::message_of_format(repr),
                             "."
                         ),
                     )?;
@@ -1825,7 +1822,7 @@ pub fn elab_invariants(
                     alt,
                     m!(
                         "Expected `invariantDotAlt`, got ",
-                        lean_calls::lean::message::of_syntax(alt.clone())
+                        slean_data::vocab::message_format::of_syntax(alt.clone())
                     ),
                 )?;
             }
@@ -1839,12 +1836,13 @@ pub fn elab_invariants(
             if alts.len() < invariants.len() {
                 let mut missing = Vec::new();
                 for mv in &invariants[alts.len()..] {
-                    missing.push(lean_calls::lean::message::of_expr(get_type(
+                    missing.push(slean_data::vocab::message_format::of_expr_port(get_type(
                         t.inner_mut().inner_mut(),
                         mv,
                     )?));
                 }
-                let list = lean_calls::lean::message::to_message_list(LArray::from_vec(missing));
+                let list =
+                    slean_data::vocab::message_format::to_message_list(LArray::from_vec(missing));
                 return slean_tactic::calls::throw_error_at(
                     t.inner_mut().inner_mut(),
                     &stx,
@@ -2040,9 +2038,11 @@ fn try_one_atom_tactic(
 fn tags_message(m: &mut MetaM<'_>, goals: &[MVarId]) -> MetaResult<MessageData> {
     let mut msgs = Vec::new();
     for g in goals {
-        msgs.push(lean_calls::lean::message::of_name(get_tag(m, g)?));
+        msgs.push(slean_data::vocab::message::message_of_name(get_tag(m, g)?));
     }
-    Ok(lean_calls::lean::message::of_list(List::from_vec(msgs)))
+    Ok(slean_data::vocab::message::message_of_list(List::from_vec(
+        msgs,
+    )))
 }
 
 /// `trace[Elab.Tactic.Do.vcgen] "{label}{← (goals).mapM fun m => m.getTag}"` at `TacticM`.
@@ -2084,9 +2084,13 @@ fn run_on_vcs(
                         slean_tactic::elab::tactic::basic::prune_solved_goals(t);
                         Ok(Obj::boxed(0))
                     });
-                    lean_calls::lean::elab::tactic::basic::run(term, vc2.clone(), x.into_obj())
-                        .map(Value::into_obj)
-                        .map_err(Value::into_obj)
+                    slean_tactic::elab::tactic::basic::exports::tactic_run(
+                        term,
+                        vc2.clone(),
+                        x.into_obj(),
+                    )
+                    .map(Value::into_obj)
+                    .map_err(Value::into_obj)
                 });
                 let r = slean_elab::synthetic_m_vars::with_synthesize_imp(
                     term,
@@ -2098,11 +2102,11 @@ fn run_on_vcs(
             |term, ex: Exception| {
                 let msg = m!(
                     "Error while running ",
-                    lean_calls::lean::message::of_syntax(tac.clone()),
+                    slean_data::vocab::message_format::of_syntax(tac.clone()),
                     " on ",
                     MessageData::of_goal(vc.clone()),
                     "\nMessage: ",
-                    lean_calls::lean::message::indent_d(
+                    slean_data::vocab::message::indent_d(
                         lean_calls::lean::exception::to_message_data(ex)
                     ),
                     "\n",

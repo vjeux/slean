@@ -172,7 +172,7 @@ pub fn mvar_apply_rfl_and_and_intro(m: &mut MetaM<'_>, mvar: &MVarId) -> MetaRes
         calls::assign(m, mvar, prf);
     } else {
         calls::set_type(m, mvar, ty);
-        lean_calls::lean::meta::tactic::rfl::apply_rfl(m, mvar.clone())?;
+        slean_tactic::meta::tactic::rfl::exports::apply_rfl(m, mvar.clone())?;
     }
     Ok(())
 }

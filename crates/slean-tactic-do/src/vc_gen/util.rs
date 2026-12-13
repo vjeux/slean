@@ -140,8 +140,7 @@ pub fn backward_rule_apply_checked(
         return Ok(r);
     }
     let original_type = get_type(meta_v(v), goal)?;
-    let normalized =
-        lean_calls::lean::meta::sym::sym_m::unfold_reducible(meta_v(v), original_type.clone())?;
+    let normalized = slean_sym::sym_m::entry_unfold_reducible(meta_v(v), original_type.clone())?;
     if calls::expr_eqv(&normalized, &original_type) {
         return Ok(r);
     }
@@ -187,7 +186,7 @@ pub fn backward_rule_apply_checked(
 
 /// `isProgramName n`: whether `n` stays accessible in a verification condition.
 pub fn is_program_name(n: &Name) -> bool {
-    !has_macro_scopes(n) && !lean_calls::lean::data::name::is_implementation_detail(n)
+    !has_macro_scopes(n) && !slean_data::data::name::is_implementation_detail(n)
 }
 
 /// `numBindersToIntro type`: the leading binders of `type`, stopping at a binder over a product.
@@ -248,7 +247,7 @@ pub fn intros_hygienic_n(v: &mut VCGenM<'_>, goal: &MVarId, n: usize) -> MetaRes
         let mut names = Vec::with_capacity(binder_names.len());
         for nm in binder_names {
             names.push(
-                lean_calls::lean::meta::tactic::intro::mk_fresh_binder_name_for_tactic(
+                slean_tactic::meta::tactic::intro::exports::mk_fresh_binder_name_for_tactic(
                     meta_v(v),
                     nm,
                 )?,

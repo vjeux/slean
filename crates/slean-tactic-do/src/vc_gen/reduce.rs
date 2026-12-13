@@ -24,16 +24,14 @@ pub fn reduce_proj_and_unfold_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Optio
         return Ok(None);
     };
     let s2 = m.whnf(s.clone())?;
-    let f = lean_calls::lean::meta::whnf::project_core_q(m, s2.clone(), idx)?;
+    let f = slean_meta::whnf::exports::project_core_q(m, s2.clone(), idx)?;
     let Some(f) = f.get().cloned() else {
         return Ok(None);
     };
     if is_same_expr(s, &s2) {
         Ok(Some(f))
     } else {
-        Ok(Some(lean_calls::lean::meta::sym::sym_m::unfold_reducible(
-            m, f,
-        )?))
+        Ok(Some(slean_sym::sym_m::entry_unfold_reducible(m, f)?))
     }
 }
 
@@ -103,7 +101,7 @@ fn reduce_head_go(
                     rargs = get_app_rev_args(&e2);
                 } else {
                     let app = mk_app_rev(&f, &rargs);
-                    let r = lean_calls::lean::meta::whnf::reduce_rec_matcher_q(meta_s(s), &app)?;
+                    let r = slean_meta::whnf::exports::reduce_rec_matcher_q(meta_s(s), &app)?;
                     match r.get().cloned() {
                         Some(e2) => {
                             let e2 = share_common_inc(s, e2)?;
@@ -136,11 +134,9 @@ fn reduce_head_go(
 
 /// `Meta.unfoldDefinition? e`.
 fn slean_meta_unfold_definition_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Option<Expr>> {
-    Ok(
-        lean_calls::lean::meta::whnf::unfold_definition_q(m, e, false)?
-            .get()
-            .cloned(),
-    )
+    Ok(slean_meta::whnf::exports::unfold_definition_q(m, e, false)?
+        .get()
+        .cloned())
 }
 
 /// `reduceHead e`: `e` with its head redexes reduced.

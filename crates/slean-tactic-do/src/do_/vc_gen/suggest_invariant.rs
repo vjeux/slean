@@ -322,7 +322,7 @@ pub fn collect_fvars_to_revert(
         .map(|id| Expr::fvar(id.clone()))
         .collect();
     loop {
-        let new = lean_calls::lean::meta::basic::collect_forward_deps(
+        let new = slean_meta::binding::exports::collect_forward_deps(
             m,
             LArray::from_vec(xs.clone()),
             false,
@@ -485,7 +485,7 @@ pub fn collect_invariant_hints(
                     continue 'vcs;
                 }
                 if is_app_of(invariant_use.cursor_prefix(), LIST_NIL.get()) {
-                    let xs_prefix = lean_calls::lean::meta::app_builder::mk_projection(
+                    let xs_prefix = slean_meta::app_builder::exports::mk_projection(
                         m,
                         xs.clone(),
                         PREFIX.get().clone(),
@@ -510,7 +510,7 @@ pub fn collect_invariant_hints(
                 if is_app_of(invariant_use.cursor_suffix(), LIST_NIL.get())
                     && matches!(tuple.view(), ExprView::Fvar { .. })
                 {
-                    let xs_prefix = lean_calls::lean::meta::app_builder::mk_projection(
+                    let xs_prefix = slean_meta::app_builder::exports::mk_projection(
                         m,
                         xs.clone(),
                         SUFFIX.get().clone(),
@@ -524,7 +524,7 @@ pub fn collect_invariant_hints(
                     let eq_let_muts = m.with_mvar_context(vc, |m| {
                         revert_fvars_in_type_except(m, &spred_target, &dont_revert)
                     })?;
-                    let eq_let_muts = lean_calls::lean::expr::replace_f_var(
+                    let eq_let_muts = slean_data::vocab::expr2::replace_fvar(
                         &eq_let_muts,
                         tuple.clone(),
                         let_muts,
@@ -596,12 +596,12 @@ pub fn success_point_clause(p: &SuccessPoint) -> Expr {
 /// `duplicateMVar m`: a fresh metavariable with `m`'s declaration.
 pub fn duplicate_mvar(m: &mut MetaM<'_>, mv: &MVarId) -> MetaResult<MVarId> {
     let d = m.get_mvar_decl(mv)?;
-    let e = lean_calls::lean::meta::basic::mk_fresh_expr_m_var_at(
+    let e = slean_meta::meta_basic::exports::mk_fresh_expr_mvar_at(
         m,
         d.lctx().clone(),
         d.local_instances().clone(),
         d.r#type().clone(),
-        d.kind() as u8,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(d.kind() as u8),
         d.user_name().clone(),
         d.num_scope_args().clone(),
     )?;
@@ -852,7 +852,7 @@ pub fn post_cond_with_multiple_conditions(
 
 /// `Lean.PrettyPrinter.delab e` (no per-position options).
 fn delab(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Syntax> {
-    let t = lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
+    let t = slean_pp::delab_basic::entries7::delab_at_meta(
         m,
         e,
         lean_obj::Value::from_obj(lean_obj::Obj::boxed(1)),
@@ -1033,7 +1033,7 @@ pub fn suggest_invariant(
                 let q = Quot::new(t.inner().inner());
                 let tac = q.node(KIND_MLEAVE.get(), vec![q.atom("mleave")]);
                 let dup = duplicate_mvar(t.inner_mut().inner_mut(), vc)?;
-                let gs = lean_calls::lean::elab::tactic::basic::eval_tactic_at(t, tac, dup)?;
+                let gs = slean_tactic::elab::tactic::basic::exports::eval_tactic_at(t, tac, dup)?;
                 Ok(gs.iter().cloned().collect::<Vec<MVarId>>())
             },
             |_t, _e| Ok(vec![vc.clone()]),

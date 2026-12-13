@@ -32,7 +32,7 @@ pub fn new(m: &mut MetaM<'_>, pre: &Expr, ss: &[Expr]) -> MetaResult<ExcessArgsF
         let f = crate::util::with_local_decl_d(m, U.get().clone(), s_ty, |m, u| {
             let r_ty = m.infer_type(r.clone())?;
             let eq = calls::mk_eq(m, u.clone(), s.clone())?;
-            let ofp = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+            let ofp = slean_meta::app_builder::exports::mk_app_opt_m(
                 m,
                 OF_PROP.get().clone(),
                 LArray::from_vec(vec![

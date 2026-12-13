@@ -700,7 +700,7 @@ fn do_mk_spec_theorem(
             m,
             m!(
                 "invalid 'spec', proposition expected",
-                lean_calls::lean::message::indent_expr(ty)
+                slean_data::vocab::message_format::indent_expr_port(ty)
             ),
         );
     }
@@ -720,12 +720,12 @@ fn do_mk_spec_theorem(
                 m,
                 m!(
                     "unexpected kind of spec theorem; not a triple",
-                    lean_calls::lean::message::indent_expr(ty)
+                    slean_data::vocab::message_format::indent_expr_port(ty)
                 ),
             );
         };
         let (ps, prog, p) = (&args[1], &args[4], &args[5]);
-        let keys = lean_calls::lean::meta::discr_tree::main::mk_path(m, prog.clone(), false)?;
+        let keys = slean_meta::discr_tree::main::exports::mk_path(m, prog.clone(), false)?;
         // beta potential of `P` describes how many times we want to `mintro ∀s`, that is,
         // *eta*-expand the goal.
         let u = crate::util::first_level(&crate::util::const_levels(&c));
@@ -776,7 +776,7 @@ pub fn do_mk_spec_theorem_from_local(
             m,
             m!(
                 "invalid 'spec', local declaration ",
-                lean_calls::lean::message::of_name(fvar.name().clone()),
+                slean_data::vocab::message::message_of_name(fvar.name().clone()),
                 " not found"
             ),
         );
@@ -927,7 +927,7 @@ pub fn compute_m_var_beta_potential_for_s_pred(
                 n += 1;
                 let sigma = crate::util::get_app_args(&sigmas)[1].clone();
                 let s = crate::do_::proof_mode::basic::mk_fresh_expr_mvar(m, sigma)?;
-                e = lean_calls::lean::expr::beta(e, LArray::from_vec(vec![s]));
+                e = slean_data::vocab::expr2::beta(e, LArray::from_vec(vec![s]));
                 let r = lean_calls::lean::meta::tactic::simp::main::simp(
                     m,
                     e,
@@ -970,7 +970,10 @@ fn async_const_info(
 /// `unfoldSpecEqn? declName`: the unfold theorem `declName.eq_def` a definition in a simp set's
 /// `toUnfold` rewrites through; `none` for a recursive definition.
 pub fn unfold_spec_eqn_q(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Option<Name>> {
-    if lean_calls::lean::meta::rec_ext::is_recursive_definition(m.inner_mut(), decl_name.clone())? {
+    if slean_meta::completion_name::exports::is_recursive_definition(
+        m.inner_mut(),
+        decl_name.clone(),
+    )? {
         return Ok(None);
     }
     slean_meta::eqns::get_unfold_eqn_for_q(m, decl_name, true)
@@ -1280,7 +1283,7 @@ static SIMP_S_PRED_CONFIG_V: lean_obj::LeanLazy<lean_types::lean::meta::basic::C
             .with_zeta(true)
             .with_zeta_delta(true)
             .with_proj(ProjReductionKind::YesWithDelta);
-        lean_calls::lean::meta::basic::to_config_with_key(c)
+        slean_meta::basic_state::exports::config_to_config_with_key(c)
     });
 
 /// `simpSPredConfig`: `simpGlobalConfig`'s configuration with `iota`, `beta`, `zeta`, `zetaDelta`

@@ -87,7 +87,7 @@ pub fn mgoal_assumption_pure(m: &mut MetaM<'_>, goal: &MGoal) -> MetaResult<Opti
         &[goal.u3c3s().clone(), goal.target().clone()],
     );
     let Some(fvar_id) =
-        lean_calls::lean::meta::tactic::assumption::find_local_decl_with_type_q(m, φ.clone())?
+        slean_tactic::meta::tactic::assumption::exports::find_local_decl_with_type_q(m, φ.clone())?
             .get()
             .cloned()
     else {

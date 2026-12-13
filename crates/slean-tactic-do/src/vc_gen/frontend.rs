@@ -287,7 +287,7 @@ pub fn elab_remaining_invariants(
             continue;
         }
         handled = handled.insert(n.clone());
-        lean_calls::lean::elab::tactic::vc_gen::driver::elab_invariant(s, alts, &n, inv.clone())?;
+        crate::vc_gen::driver::exports::elab_invariant(s, alts, &n, inv.clone())?;
     }
     let entries: Vec<(lean_obj::Nat, lean_types::init::prelude::Syntax)> =
         alts.fold(Vec::new(), |mut acc, k, v| {
@@ -455,12 +455,7 @@ fn theorems_rewrite_simproc(
                 .map_err(Value::into_obj)
             },
         );
-        lean_calls::lean::meta::sym::simp::rewrite::theorems_rewrite(
-            d,
-            &thms,
-            discharge.into_obj(),
-            e,
-        )
+        slean_sym::simp::rewrite::entry_theorems_rewrite(d, &thms, discharge.into_obj(), e)
     })
 }
 
@@ -514,18 +509,17 @@ pub fn elab_sym_simp_parts(
                 ));
                 extra_thms.push(slean_sym::simp::theorems::mk_theorem_from_expr(m, &e)?);
             } else {
-                let decl_name =
-                    lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
-                        m.inner_mut(),
-                        id.raw().clone(),
-                    )?;
+                let decl_name = slean_meta::reserved_name_action::realize_global_const_no_overload(
+                    m.inner_mut(),
+                    id.raw().clone(),
+                )?;
                 extra_thms.push(slean_sym::simp::theorems::mk_theorem_from_decl(
                     m, &decl_name,
                 )?);
             }
         }
     }
-    let sym_thms = lean_calls::lean::meta::sym::simp::attr::get_sym_simp_theorems(m.inner_mut())?;
+    let sym_thms = slean_sym::simp::attr::get_sym_simp_theorems(m.inner_mut())?;
     let simp_control: SimprocFn =
         std::rc::Rc::new(|d, e| slean_sym::simp::control_flow::simp_control(d, e));
     let arrow: SimprocFn = std::rc::Rc::new(|d, e| {
@@ -551,7 +545,7 @@ pub fn elab_sym_simp_parts(
         };
         let mut thms = Theorems::mk(empty_tree(), empty_tree());
         for thm in extra_thms {
-            thms = lean_calls::lean::meta::sym::simp::theorems::insert(thms, thm);
+            thms = slean_sym::simp::theorems::theorems_insert(thms, thm);
         }
         post = simproc_and_then(post, theorems_rewrite_simproc(thms));
     }
@@ -617,7 +611,7 @@ pub fn elab_prog_pattern(
     } else {
         prog_ty.clone()
     };
-    let e = lean_calls::lean::elab::term::term_elab_m::elab_term(
+    let e = slean_elab::term::term_elab_m::elab_term(
         m,
         p.clone(),
         lean_types::Option::some(expected_ty),
@@ -722,10 +716,7 @@ pub fn mk_context(
                         let mut st = before.clone();
                         let mut erased = false;
                         let id = crate::util::arg(a, 1);
-                        let local = lean_calls::lean::elab::term::term_elab_m::is_local_ident_q(
-                            m,
-                            id.clone(),
-                        )?;
+                        let local = slean_elab::term::term_elab_m::is_local_ident_q(m, id.clone())?;
                         match local.get() {
                         Some(e) => {
                             let fvar_id = lean_calls::lean::expr::fvar_id_bang(e);
@@ -735,7 +726,7 @@ pub fn mk_context(
                             }
                         }
                         None => {
-                            match lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                            match slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                                 m.inner_mut().inner_mut(),
                                 id.clone(),
                                 lean_types::Option::none(),
@@ -784,8 +775,8 @@ pub fn mk_context(
             }
             let term = crate::util::arg(a, 2);
             // `Term.resolveId? term (withInfo := true) <|> Term.elabCDotFunctionAlias? ⟨term⟩`
-            let saved = lean_calls::lean::meta::basic::save_state(m.inner_mut())?;
-            let resolved = match lean_calls::lean::elab::term::term_elab_m::resolve_id_q(
+            let saved = slean_meta::basic_state::exports::save_state(m.inner_mut())?;
+            let resolved = match slean_elab::term::term_elab_m::resolve_id_q(
                 m,
                 term.clone(),
                 lean_obj::LString::new("term"),
@@ -796,8 +787,8 @@ pub fn mk_context(
                     if is_runtime_like(&e) {
                         return Err(e);
                     }
-                    lean_calls::lean::meta::basic::restore(m.inner_mut(), saved)?;
-                    lean_calls::lean::elab::builtin_notation::elab_c_dot_function_alias_q(
+                    slean_meta::basic_state::exports::saved_state_restore(m.inner_mut(), saved)?;
+                    slean_elab::builtin_notation::elab_cdot_function_alias_q(
                         m,
                         TSyntax::mk(term.clone()),
                     )?
@@ -907,11 +898,11 @@ pub fn mk_context(
         ))
     });
     let res = run_tactic_m(m, lean_types::List::from_vec(vec![goal.clone()]), |t| {
-        lean_calls::lean::elab::tactic::simp::mk_simp_context(
+        slean_tactic::elab::tactic::simp::exports::mk_simp_context(
             t,
             &stx,
             false,
-            0,
+            lean_types::lean::elab::tactic::simp::SimpKind::from_repr(0),
             ignore_star_arg,
             Value::into_obj(pure_empty),
         )
@@ -952,13 +943,9 @@ pub fn mk_context(
             }
         }
     }
-    let backward_rules =
-        lean_calls::lean::elab::tactic::vc_gen::context::mk_backward_rules(m.inner_mut())?;
-    let all_spec_thms = lean_calls::lean::elab::tactic::vc_gen::spec_db::add_simp_specs(
-        m.inner_mut(),
-        spec_thms,
-        &simp_thms,
-    )?;
+    let backward_rules = crate::vc_gen::context::exports::mk_backward_rules(m.inner_mut())?;
+    let all_spec_thms =
+        crate::vc_gen::spec_db::exports::add_simp_specs(m.inner_mut(), spec_thms, &simp_thms)?;
     let ctx = VContext::mk(
         backward_rules,
         FrameProcs::mk(lean_types::lean_std::data::hash_map::basic::HashMap::empty()),
@@ -991,21 +978,25 @@ fn elab_spec_term(
 > {
     use lean_types::ProdApi;
     use lean_types::lean::meta::basic::AbstractMVarsResultApi;
-    let e = lean_calls::lean::elab::term::term_elab_m::elab_term(
+    let e = slean_elab::term::term_elab_m::elab_term(
         m,
         term.clone(),
         lean_types::Option::none(),
         true,
         true,
     )?;
-    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(m, 1, true)?;
+    slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
+        m,
+        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
+        true,
+    )?;
     let e = m.inner_mut().instantiate_mvars(e);
-    if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(&e) {
+    if slean_data::util::sorry::has_synthetic_sorry(&e) {
         return Ok(lean_types::Option::none());
     }
-    let e = lean_calls::lean::expr::eta(e);
+    let e = slean_data::vocab::expr3::eta(e);
     if lean_calls::lean::expr::has_m_var(&e) {
-        let r = lean_calls::lean::meta::abstract_m_vars::abstract_m_vars(m.inner_mut(), e, true)?;
+        let r = slean_meta::abstract_mvars::exports::abstract_mvars(m.inner_mut(), e, true)?;
         Ok(lean_types::Option::some(lean_types::Prod::new(
             r.param_names().clone(),
             r.expr().clone(),
@@ -1204,7 +1195,7 @@ pub fn parse_args(
         |meta| meta.rebind(&mctx),
         |m| {
             let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
-            if !lean_calls::lean::data::options::option_get_bool(opts, EXPERIMENTAL_VCGEN.get().clone(), false) {
+            if !slean_data::data::options::option_get_bool(opts, EXPERIMENTAL_VCGEN.get().clone(), false) {
                 slean_core::rt::log::log_warning_at(
                     m,
                     stx,

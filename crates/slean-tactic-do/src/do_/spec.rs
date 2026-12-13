@@ -37,7 +37,7 @@ name! {
 
 /// `mkProj' n i Q`: the `i`-th projection of `Q`, reduced when `Q` is a constructor application.
 pub fn mk_proj_prime(m: &mut MetaM<'_>, n: &Name, i: &Nat, q: &Expr) -> MetaResult<Expr> {
-    let r = lean_calls::lean::meta::whnf::project_core_q(m, q.clone(), i)?;
+    let r = slean_meta::whnf::exports::project_core_q(m, q.clone(), i)?;
     Ok(r.get()
         .cloned()
         .unwrap_or_else(|| Expr::proj(n.clone(), i.clone(), q.clone())))
@@ -76,7 +76,7 @@ fn proofs_message(specs: &[DoSpecAttrSpecTheorem]) -> MessageData {
             mds,
         );
     }
-    lean_calls::lean::message::of_list(mds)
+    slean_data::vocab::message::message_of_list(mds)
 }
 
 /// `findSpec database wp`: the highest-priority spec theorem whose `wp` unifies with `wp`.
@@ -310,7 +310,7 @@ pub fn elab_spec(
             None => slean_core::rt::message::of_text("none"),
             Some(stx) => m!(
                 slean_core::rt::message::of_text("some ("),
-                lean_calls::lean::message::of_syntax(stx.clone()),
+                slean_data::vocab::message_format::of_syntax(stx.clone()),
                 slean_core::rt::message::of_text(")")
             ),
         };

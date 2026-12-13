@@ -239,7 +239,7 @@ pub fn bare_wp_to_le_q(
         return Ok(None);
     }
     let m = meta_v(v);
-    let top = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+    let top = slean_meta::app_builder::exports::mk_app_opt_m(
         m,
         TOP.get().clone(),
         LArray::from_vec(vec![
@@ -383,10 +383,18 @@ pub fn set_app_arg(e: &Expr, i: usize, n: usize, v: &Expr) -> Expr {
     match e.view() {
         ExprView::App { r#fn, arg } => {
             if n == i + 1 {
-                lean_calls::lean::expr::update_app_bang_impl(e, r#fn.clone(), v.clone())
+                slean_data::vocab::expr_odb::app_spine_entries::update_app_bang_impl(
+                    e,
+                    r#fn.clone(),
+                    v.clone(),
+                )
             } else {
                 let f2 = set_app_arg(r#fn, i, n.saturating_sub(1), v);
-                lean_calls::lean::expr::update_app_bang_impl(e, f2, arg.clone())
+                slean_data::vocab::expr_odb::app_spine_entries::update_app_bang_impl(
+                    e,
+                    f2,
+                    arg.clone(),
+                )
             }
         }
         _ => e.clone(),
@@ -719,7 +727,7 @@ pub fn wp_let_q(v: &mut VCGenM<'_>, goal: &MVarId, info: &WPApp) -> MetaResult<O
     let name = if is_program_name(name) {
         name.clone()
     } else {
-        lean_calls::lean::meta::tactic::intro::mk_fresh_binder_name_for_tactic(
+        slean_tactic::meta::tactic::intro::exports::mk_fresh_binder_name_for_tactic(
             meta_v(v),
             name.clone(),
         )?
@@ -782,12 +790,12 @@ pub fn wp_head_reduce_q(
         return Ok(None);
     }
     let r = super::handles::with_reducible_and_instances(meta_v(v), |m| {
-        lean_calls::lean::meta::whnf::reduce_proj_q(m, f.clone())
+        slean_meta::whnf::exports::reduce_proj_q(m, f.clone())
     })?;
     let Some(f2) = r.get().cloned() else {
         return Ok(None);
     };
-    let f2 = lean_calls::lean::meta::sym::sym_m::unfold_reducible(meta_v(v), f2)?;
+    let f2 = slean_sym::sym_m::entry_unfold_reducible(meta_v(v), f2)?;
     let f2 = share_common(sym_v(v), f2)?;
     let prog2 = beta_rev_s(sym_v(v), &f2, &LArray::from_vec(get_app_rev_args(&prog)))?;
     Ok(Some(replace_prog_def_eq(v, goal, info, &prog2)?))
@@ -818,7 +826,7 @@ pub fn stop_or_error_on_missing_spec(
     for t in thms.iter().rev() {
         mds = List::cons(crate::do_::attr::spec_proof_to_message_data(t.proof()), mds);
     }
-    let proofs_md = lean_calls::lean::message::of_list(mds);
+    let proofs_md = slean_data::vocab::message::message_of_list(mds);
     throw_error(
         meta_v(v),
         m!(
@@ -917,7 +925,7 @@ pub fn wp_match_q(
     };
     if matches!(split_info.view(), SplitInfoView::Matcher { .. }) {
         let r = meta_v(v)
-            .with_reducible(|m| lean_calls::lean::meta::whnf::reduce_rec_matcher_q(m, &prog))?;
+            .with_reducible(|m| slean_meta::whnf::exports::reduce_rec_matcher_q(m, &prog))?;
         if let Some(prog2) = r.get().cloned() {
             let prog2 = share_common_inc(sym_v(v), prog2)?;
             let g = replace_prog_def_eq(v, goal, info, &prog2)?;
@@ -1013,11 +1021,7 @@ pub fn solve(v: &mut VCGenM<'_>, scope: &Scope, goal: &MVarId) -> MetaResult<Sol
         {
             return Ok(SolveResult::goals(scope, one(g)));
         }
-        let r = lean_calls::lean::elab::tactic::vc_gen::entails::split_lattice_op_q(
-            v,
-            goal.clone(),
-            rhs.clone(),
-        )?;
+        let r = crate::vc_gen::entails::exports::split_lattice_op_q(v, goal.clone(), rhs.clone())?;
         if let Some(gs) = r.get().cloned() {
             return Ok(SolveResult::goals(scope, gs));
         }
@@ -1340,8 +1344,8 @@ pub fn elab_frame(
     }
     // `Meta.withDefault`
     let mctx = meta_v(v).ctx().clone();
-    let cfg = lean_calls::lean::meta::basic::config_with_key_set_transparency(
-        lean_types::init::meta_types::TransparencyMode::Default as u8,
+    let cfg = slean_meta::basic_state::exports::config_with_key_set_transparency(
+        lean_types::init::meta_types::TransparencyMode::Default,
         mctx.keyed_config().clone(),
     );
     let mctx = mctx.with_keyed_config(cfg);
@@ -1351,7 +1355,7 @@ pub fn elab_frame(
         with_let_decls_dnd(v, &decls, &mut |v, fvs| {
             let fvs = LArray::from_vec(fvs.to_vec());
             let frame_expr = term_elab_run_default(meta_v(v), |t| {
-                let e = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+                let e = slean_elab::term::term_elab_m::elab_term_ensuring_type(
                     t,
                     frame_stx.clone(),
                     LOption::some(resource_ty.clone()),
@@ -1359,8 +1363,15 @@ pub fn elab_frame(
                     true,
                     LOption::none(),
                 )?;
-                lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(t, false)?;
-                lean_calls::lean::meta::basic::mk_let_f_vars(t.inner_mut(), &fvs, e, true, true, 1)
+                slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(t, false)?;
+                slean_meta::binding::exports::mk_let_fvars(
+                    t.inner_mut(),
+                    &fvs,
+                    e,
+                    true,
+                    true,
+                    lean_types::lean::expr::BinderInfo::from_repr(1),
+                )
             })?;
             slean_sym::instantiate_mvars_s::instantiate_mvars_s(sym_v(v), frame_expr)
         })
@@ -1534,11 +1545,7 @@ pub fn split_lattice_op_callback(v: &mut VCGenM<'_>) -> lean_obj::closure::Closu
                 let Some(a) = match_expr(&ty, SOLVE_PARTIAL_ORDER_REL.get(), 4) else {
                     return Ok(LOption::<List<MVarId>>::none());
                 };
-                lean_calls::lean::elab::tactic::vc_gen::entails::split_lattice_op_q(
-                    v,
-                    m.clone(),
-                    a[3].clone(),
-                )
+                crate::vc_gen::entails::exports::split_lattice_op_q(v, m.clone(), a[3].clone())
             })
             .map(Value::into_obj)
             .map_err(Value::into_obj)

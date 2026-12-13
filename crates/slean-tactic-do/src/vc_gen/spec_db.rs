@@ -71,7 +71,7 @@ pub fn spec_theorem_instantiate(
         m.with_reducible(|m| calls::forall_meta_bounded_telescope(m, eq_alpha, eta_args))?;
     let mut prf = prf;
     for x in &extra_xs {
-        prf = lean_calls::lean::meta::app_builder::mk_congr_fun(m, prf, x.clone())?;
+        prf = slean_meta::app_builder::exports::mk_congr_fun(m, prf, x.clone())?;
     }
     let ty = m.infer_type(prf.clone())?;
     let mut xs = xs;

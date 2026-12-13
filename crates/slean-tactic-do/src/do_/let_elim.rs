@@ -92,7 +92,7 @@ pub fn add_mdata(d: &KVMap, e: &Expr) -> Expr {
     match e.view() {
         ExprView::Mdata { data_0, expr } => {
             // `d.mergeBy (fun _ new _ => new) d'`
-            let merged = lean_calls::lean::data::kv_map::merge_by(
+            let merged = slean_data::data::kv_map::merge_by(
                 lean_obj::Value::into_obj(lean_obj::closure::Closure::from_fn(
                     3,
                     |args: Vec<lean_obj::Obj>| args.into_iter().nth(1).unwrap(),
@@ -387,7 +387,7 @@ pub fn elim_lets(m: &mut MetaM<'_>, mvar: &MVarId, elim_trivial: bool) -> MetaRe
             let ExprView::Fvar { fvar_id } = fv.view() else {
                 unreachable!()
             };
-            g = lean_calls::lean::meta::tactic::clear::try_clear(m, g, fvar_id.clone())?;
+            g = slean_tactic::meta::tactic::clear::exports::try_clear(m, g, fvar_id.clone())?;
         }
         Ok(g)
     })

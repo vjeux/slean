@@ -154,8 +154,10 @@ pub fn rw_if_or_matcher(m: &mut MetaM<'_>, idx: &Nat, e: &Expr) -> MetaResult<Si
         } else {
             slean_data::vocab::expr3::mk_not(c)
         };
-        let fv =
-            lean_calls::lean::meta::tactic::assumption::find_local_decl_with_type_q(m, c.clone())?;
+        let fv = slean_tactic::meta::tactic::assumption::exports::find_local_decl_with_type_q(
+            m,
+            c.clone(),
+        )?;
         let Some(fv) = fv.get().cloned() else {
             return slean_tactic::meta::tactic::util::throw_error(
                 m,
@@ -172,8 +174,10 @@ pub fn rw_if_or_matcher(m: &mut MetaM<'_>, idx: &Nat, e: &Expr) -> MetaResult<Si
         };
         let h =
             slean_tactic::calls::mk_eq(m, c, Expr::r#const(b.clone(), lean_types::List::nil()))?;
-        let fv =
-            lean_calls::lean::meta::tactic::assumption::find_local_decl_with_type_q(m, h.clone())?;
+        let fv = slean_tactic::meta::tactic::assumption::exports::find_local_decl_with_type_q(
+            m,
+            h.clone(),
+        )?;
         let Some(fv) = fv.get().cloned() else {
             return slean_tactic::meta::tactic::util::throw_error(
                 m,
@@ -419,7 +423,7 @@ pub fn with_abstract<R>(
                                     .get(j)
                                     .cloned()
                                     .unwrap_or_else(slean_tactic::calls::default_expr);
-                                ty = lean_calls::lean::expr::replace_f_var(
+                                ty = slean_data::vocab::expr2::replace_fvar(
                                     &ty,
                                     discrs[j].clone(),
                                     &p,

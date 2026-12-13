@@ -135,7 +135,7 @@ pub fn discharge_post_entails(
     goal_tag: &Name,
 ) -> MetaResult<Expr> {
     let u = calls::get_level(m, alpha.clone())?;
-    let u = lean_calls::lean::meta::dec_level::dec_level(m, u)?;
+    let u = slean_meta::dec_level::exports::dec_level(m, u)?;
     if is_def_eq_default(m, q.clone(), q2.clone())? {
         return Ok(app_c1(
             POST_COND_ENTAILS_REFL.get(),
@@ -565,7 +565,7 @@ macro_rules! pm_instance {
             for e in &revert_args {
                 prfs.push(calls::mk_eq_refl(m, e.clone())?);
             }
-            let hh = lean_calls::lean::meta::app_builder::mk_and_intro_n(m, List::from_vec(prfs))?;
+            let hh = slean_meta::app_builder::exports::mk_and_intro_n(m, List::from_vec(prfs))?;
             // Push `fun s₁ ... sₙ =>` into the hyps in `H`
             let u = goal.u().clone();
             let σs_prime = revert_args_types
@@ -579,7 +579,7 @@ macro_rules! pm_instance {
             let (h, hand) = spred_mk_and(&u, &σs_prime, &h, &φ);
             // Prove `((fun s₁ ... sₙ => H) ∧ (fun s₁ ... sₙ => ⌜s₁ = e₁ ∧ ... ∧ sₙ = eₙ⌝)) ⊢ₛ T`
             let target =
-                lean_calls::lean::expr::mk_app_rev(f, &LArray::from_vec(args[n..].to_vec()));
+                slean_data::vocab::expr::mk_app_rev(f, &LArray::from_vec(args[n..].to_vec()));
             let goal_prime = MGoal::mk(u.clone(), σs_prime, h.clone(), target);
             let prf = k(v, goal_prime)?;
             // Build the proof for `H ⊢ₛ T e₁ ... eₙ`

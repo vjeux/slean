@@ -84,7 +84,7 @@ pub fn freshen_lctx_user_names_since_idx(
         1,
         |caps, _| caps[0].clone(),
     );
-    m.set_mctx(lean_calls::lean::metavar_context::modify_expr_m_var_l_ctx(
+    m.set_mctx(slean_data::vocab::metavar_context::modify_expr_mvar_lctx(
         mctx,
         mvar_id.clone(),
         lean_obj::Value::into_obj(set),
@@ -409,7 +409,7 @@ pub fn mk_spec_context(
             let erased = t.try_catch_restore(
                 |t| {
                     let id = crate::util::arg(a, 1);
-                    let local = lean_calls::lean::elab::term::term_elab_m::is_local_ident_q(term_t(t), id.clone())?;
+                    let local = slean_elab::term::term_elab_m::is_local_ident_q(term_t(t), id.clone())?;
                     let thm = match local.get() {
                         Some(e) => {
                             let fvar_id = lean_calls::lean::expr::fvar_id_bang(e);
@@ -417,7 +417,7 @@ pub fn mk_spec_context(
                         }
                         None => {
                             let r = t.observing(|t| {
-                                lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                                slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                                     meta_t(t).inner_mut(),
                                     id.clone(),
                                     lean_types::Option::none(),
@@ -457,8 +457,8 @@ pub fn mk_spec_context(
             }
             let term = crate::util::arg(a, 2);
             // `Term.resolveId? term (withInfo := true) <|> Term.elabCDotFunctionAlias? ⟨term⟩`
-            let saved = lean_calls::lean::meta::basic::save_state(meta_t(t))?;
-            let resolved = match lean_calls::lean::elab::term::term_elab_m::resolve_id_q(
+            let saved = slean_meta::basic_state::exports::save_state(meta_t(t))?;
+            let resolved = match slean_elab::term::term_elab_m::resolve_id_q(
                 term_t(t),
                 term.clone(),
                 lean_obj::LString::new("term"),
@@ -471,8 +471,8 @@ pub fn mk_spec_context(
                     {
                         return Err(e);
                     }
-                    lean_calls::lean::meta::basic::restore(meta_t(t), saved)?;
-                    lean_calls::lean::elab::builtin_notation::elab_c_dot_function_alias_q(
+                    slean_meta::basic_state::exports::saved_state_restore(meta_t(t), saved)?;
+                    slean_elab::builtin_notation::elab_cdot_function_alias_q(
                         term_t(t),
                         TSyntax::mk(term.clone()),
                     )?
@@ -502,7 +502,7 @@ pub fn mk_spec_context(
                 }
                 Some(ExprView::Fvar { fvar_id }) => {
                     let fvar_id = fvar_id.clone();
-                    let _decl = lean_calls::lean::meta::basic::get_f_var_local_decl(
+                    let _decl = slean_meta::meta_basic::exports::get_fvar_local_decl(
                         meta_t(t),
                         &Expr::fvar(fvar_id.clone()),
                     )?;
@@ -530,7 +530,7 @@ pub fn mk_spec_context(
                             meta_t(t),
                             m!(
                                 "Could not resolve spec theorem `",
-                                lean_calls::lean::message::of_syntax(term.clone()),
+                                slean_data::vocab::message_format::of_syntax(term.clone()),
                                 "`"
                             ),
                         )
@@ -550,11 +550,11 @@ pub fn mk_spec_context(
             .map(lean_obj::Value::into_obj)
             .map_err(lean_obj::Value::into_obj)
     });
-    let res = lean_calls::lean::elab::tactic::simp::mk_simp_context(
+    let res = slean_tactic::elab::tactic::simp::exports::mk_simp_context(
         t,
         &stx,
         false,
-        0,
+        lean_types::lean::elab::tactic::simp::SimpKind::from_repr(0),
         ignore_star_arg,
         lean_obj::Value::into_obj(simp_theorems),
     )?;

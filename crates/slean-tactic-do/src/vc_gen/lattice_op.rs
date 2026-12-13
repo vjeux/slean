@@ -158,7 +158,7 @@ pub fn saturate_lattice_op(
     let mut thms = Theorems::mk(empty_tree(), empty_tree());
     for n in rewrites {
         let thm = slean_sym::simp::theorems::mk_theorem_from_decl(super::handles::meta_s(s), n)?;
-        thms = lean_calls::lean::meta::sym::simp::theorems::insert(thms, thm);
+        thms = slean_sym::simp::theorems::theorems_insert(thms, thm);
     }
     let e0 = slean_sym::sym_m::share_common(s, e)?;
     // `Simp.Theorems.rewrite thms` (discharger `dischargeNone`) as the step simproc.
@@ -178,7 +178,7 @@ pub fn saturate_lattice_op(
                     .map(Value::into_obj)
                     .map_err(Value::into_obj)
                 });
-                lean_calls::lean::meta::sym::simp::rewrite::theorems_rewrite(
+                slean_sym::simp::rewrite::entry_theorems_rewrite(
                     d,
                     &thms3,
                     discharge.into_obj(),
@@ -341,7 +341,7 @@ pub fn mk_lattice_op_rule(
         }
     };
     let res = slean_meta::imports::abstract_mvars(m, prf, true)?;
-    lean_calls::lean::meta::sym::apply::mk_backward_rule_from_expr(
+    slean_sym::apply::mk_backward_rule_from_expr(
         m,
         res.expr().clone(),
         lean_types::List::from_vec(res.param_names().iter().cloned().collect()),

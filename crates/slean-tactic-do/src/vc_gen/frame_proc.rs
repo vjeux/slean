@@ -19,7 +19,7 @@ name! { MEET = "Lean.Order.meet" }
 
 /// `meetOp info`: the lattice meet operator over the goal's assertion type.
 pub fn meet_op(m: &mut MetaM<'_>, info: &WPApp) -> MetaResult<Expr> {
-    lean_calls::lean::meta::app_builder::mk_app_opt_m(
+    slean_meta::app_builder::exports::mk_app_opt_m(
         m,
         MEET.get().clone(),
         LArray::from_vec(vec![LOption::some(pred(info)), LOption::none()]),

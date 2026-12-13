@@ -32,7 +32,7 @@ pub fn init_fn_trace_spec_attr() -> Result<Obj, IoError> {
         1315642830,
         2,
     );
-    lean_calls::lean::util::trace::register_trace_class(
+    slean_data::util::trace::register_trace_class(
         shared_name(&["Elab", "Tactic", "Do", "specAttr"]),
         false,
         Shared::new(r).into_inner(),
@@ -343,7 +343,7 @@ pub fn spec_attr_invalid(
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
     slean_core::rt::monad_env::throw_error(
         m,
-        lean_calls::lean::message::string_to_message_data(LString::new(
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "Invalid 'spec': target was neither a Hoare triple specification nor a 'simp' lemma",
         )),
     )

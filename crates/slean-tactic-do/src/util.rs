@@ -185,7 +185,7 @@ pub fn has_macro_scopes(n: &Name) -> bool {
 
 /// `f.betaRev revArgs` (`useZeta := false`, `preserveMData := false`).
 pub fn beta_rev(f: Expr, rev_args: &[Expr]) -> Expr {
-    lean_calls::lean::expr::beta_rev(f, &LArray::from_vec(rev_args.to_vec()), false, false)
+    slean_data::vocab::expr2::beta_rev(f, &LArray::from_vec(rev_args.to_vec()), false, false)
 }
 
 /// `f.beta args`.
@@ -327,11 +327,8 @@ pub fn try_synth_instance(
     ty: Expr,
 ) -> slean_meta::imports::MetaResult<TrySynth> {
     use lean_types::lean::data::l_option::LOptionView;
-    let r = lean_calls::lean::meta::synth_instance::try_synth_instance(
-        m,
-        ty,
-        lean_types::Option::none(),
-    )?;
+    let r =
+        slean_meta::synth_instance::exports::try_synth_instance(m, ty, lean_types::Option::none())?;
     Ok(match r.view() {
         LOptionView::Some { a0 } => TrySynth::Some(a0.clone()),
         LOptionView::None => TrySynth::None,
@@ -353,7 +350,7 @@ pub fn with_config<R>(
 ) -> R {
     use lean_types::lean::meta::basic::{ConfigWithKeyApi, ContextApi};
     let config = m.ctx().keyed_config().config().clone();
-    let keyed = lean_calls::lean::meta::basic::to_config_with_key(f(config));
+    let keyed = slean_meta::basic_state::exports::config_to_config_with_key(f(config));
     let ctx = slean_core::rt::core_m::copy_of(m.ctx()).with_keyed_config(keyed);
     m.with_ctx(&ctx, k)
 }

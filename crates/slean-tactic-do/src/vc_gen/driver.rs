@@ -94,7 +94,7 @@ pub fn work(v: &mut VCGenM<'_>, scope: &Scope, goal: &Goal) -> MetaResult<()> {
         if g.to_goal_state().inconsistent() {
             continue;
         }
-        let r = lean_calls::lean::elab::tactic::vc_gen::solve::solve(v, s, g.mvar_id().clone())?;
+        let r = crate::vc_gen::solve::exports::solve(v, s, g.mvar_id().clone())?;
         match r.view() {
             SolveResultView::Stop { .. } => emit_vc(v, &g)?,
             SolveResultView::Goals { scope, subgoals } => {
@@ -327,8 +327,8 @@ pub fn elab_invariant(
         let new_ref = lean_calls::init::prelude::replace_ref(&alt, core_ctx.r#ref());
         let core_ctx2 = core_ctx.with_ref(new_ref);
         let mctx = s.inner().ctx().clone();
-        let cfg = lean_calls::lean::meta::basic::config_with_key_set_transparency(
-            lean_types::init::meta_types::TransparencyMode::Default as u8,
+        let cfg = slean_meta::basic_state::exports::config_with_key_set_transparency(
+            lean_types::init::meta_types::TransparencyMode::Default,
             mctx.keyed_config().clone(),
         );
         let mctx2 = mctx.with_keyed_config(cfg);
@@ -348,7 +348,7 @@ pub fn elab_invariant(
             return Ok(false);
         }
         if let Some(val) = slean_meta::basic::MetaOps::get_expr_mvar_assignment(m, mv) {
-            let val = lean_calls::lean::meta::sym::sym_m::unfold_reducible(m, val)?;
+            let val = slean_sym::sym_m::entry_unfold_reducible(m, val)?;
             let val = slean_sym::sym_m::share_common(s, val)?;
             slean_tactic::calls::assign(s.inner_mut(), mv, val);
         }

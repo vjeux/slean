@@ -234,7 +234,7 @@ pub fn split_forall_le_q(
 
 /// `decLevel u`.
 fn dec_level(s: &mut SymM<'_>, u: Level) -> MetaResult<Level> {
-    lean_calls::lean::meta::dec_level::dec_level(s.inner_mut(), u)
+    slean_meta::dec_level::exports::dec_level(s.inner_mut(), u)
 }
 
 /// `reduceTopAppliedPre? goal target pre`: a precondition `(⊤ : σ₁ → … → Prop) s₁ … sₙ` reduced
@@ -387,7 +387,7 @@ pub fn reduce_top_applied_pre_q(
         rel_fn,
         &[alpha.clone(), inst.clone(), cur_bare, rhs.clone()],
     );
-    let g = lean_calls::lean::meta::tactic::replace::replace_target_eq(
+    let g = slean_tactic::meta::tactic::replace::exports::replace_target_eq(
         s.inner_mut(),
         goal.clone(),
         new_target,

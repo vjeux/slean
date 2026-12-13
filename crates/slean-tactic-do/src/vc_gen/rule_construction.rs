@@ -74,10 +74,10 @@ name! {
 
 /// `mkFreshExprMVar ty (userName := n)` (natural).
 fn fresh_mvar(m: &mut MetaM<'_>, ty: Expr, n: &Name) -> MetaResult<Expr> {
-    lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m,
         LOption::some(ty),
-        lean_types::lean::metavar_context::MetavarKind::Natural as u8,
+        lean_types::lean::metavar_context::MetavarKind::Natural,
         n.clone(),
     )
 }
@@ -100,7 +100,7 @@ pub fn mk_backward_rule_from_expr(
         .iter()
         .map(|n| lean_types::lean::level::Level::param(n.clone()))
         .collect();
-    let e2 = lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
+    let e2 = slean_meta::level_params::exports::instantiate_level_params(
         e,
         level_params.clone(),
         List::from_vec(us),
@@ -192,7 +192,7 @@ pub fn reduce_proj_of_ctor(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
     let Some(s) = args.get(np) else {
         return Ok(e.clone());
     };
-    let f = lean_calls::lean::meta::whnf::project_core_q(m, consume_mdata(s), info.i())?;
+    let f = slean_meta::whnf::exports::project_core_q(m, consume_mdata(s), info.i())?;
     let Some(f) = f.get().cloned() else {
         return Ok(e.clone());
     };
@@ -301,14 +301,14 @@ pub fn decompose_prod_rel(
         let mut args = args;
         args.push(inst);
         let some_args: Vec<LOption<Expr>> = args.iter().cloned().map(LOption::some).collect();
-        let to_estack = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+        let to_estack = slean_meta::app_builder::exports::mk_app_opt_m(
             m,
             TO_ESTACK_TO_ESTACK.get().clone(),
             LArray::from_vec(some_args.clone()),
         )?;
         let stack_spec = Expr::app(to_estack.clone(), eposts_spec.clone());
         let stack_abstract = Expr::app(to_estack, eposts_abstract.clone());
-        let unfolded = lean_calls::lean::meta::whnf::unfold_proj_inst_q(m, stack_spec.clone())?
+        let unfolded = slean_meta::whnf::exports::unfold_proj_inst_q(m, stack_spec.clone())?
             .get()
             .cloned()
             .unwrap_or(stack_spec);
@@ -326,7 +326,7 @@ pub fn decompose_prod_rel(
         return m.with_transparency(
             lean_types::init::meta_types::TransparencyMode::Default,
             |m| {
-                lean_calls::lean::meta::app_builder::mk_app_opt_m(
+                slean_meta::app_builder::exports::mk_app_opt_m(
                     m,
                     TO_ESTACK_LE_OF_TO_ESTACK_LE.get().clone(),
                     LArray::from_vec(all),
@@ -402,7 +402,7 @@ pub fn mk_spec_backward_proof(
             lean_obj::except::try_catch(
                 m,
                 |m| {
-                    let bot = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+                    let bot = slean_meta::app_builder::exports::mk_app_opt_m(
                         m,
                         BOT.get().clone(),
                         LArray::from_vec(vec![LOption::some(eposts_ty.clone()), LOption::none()]),
@@ -463,7 +463,7 @@ pub fn mk_spec_backward_proof(
         PARTIAL_ORDER_REL_TRANS.get(),
         &[spec_abstract, spec_applied],
     )?;
-    lean_calls::lean::meta::abstract_m_vars::abstract_m_vars(m, spec_applied, true)
+    slean_meta::abstract_mvars::exports::abstract_mvars(m, spec_applied, true)
 }
 
 /// `eqSpecToWp? info eqPrf eqType`: an instantiated equality spec normalized to
@@ -498,7 +498,7 @@ pub fn eq_spec_to_wp_q(
         LOption::some(post),
         LOption::some(eposts),
     ]);
-    let spec_proof = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+    let spec_proof = slean_meta::app_builder::exports::mk_app_opt_m(
         m,
         WP_LE_WP_OF_EQ.get().clone(),
         LArray::from_vec(xs),
@@ -668,7 +668,7 @@ pub fn mk_frame_backward_rule(
         LOption::none(),
         LOption::none(),
     ]);
-    let thm = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+    let thm = slean_meta::app_builder::exports::mk_app_opt_m(
         m,
         MEET_OP_WP_UPPER_ADJOINT_LE_WP.get().clone(),
         LArray::from_vec(xs_opt),
@@ -709,7 +709,7 @@ pub fn mk_frame_backward_rule(
     calls::assign(m, &mvar_id_bang(&guard), eaf::frame(&ss_frame));
     let hop = eaf::abstract_(m, &ss_frame, &op_app, &ss, &hsplit)?;
     let g = eaf::frame(&ss_frame);
-    let refl = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+    let refl = slean_meta::app_builder::exports::mk_app_opt_m(
         m,
         PARTIAL_ORDER_REL_REFL.get().clone(),
         LArray::from_vec(vec![
@@ -726,7 +726,7 @@ pub fn mk_frame_backward_rule(
     )?;
     let prf = eaf::instantiate(m, &ss_frame, &wp, &ss, &trans)?;
     let prf = m.instantiate_mvars(prf);
-    let res = lean_calls::lean::meta::abstract_m_vars::abstract_m_vars(m, prf, true)?;
+    let res = slean_meta::abstract_mvars::exports::abstract_mvars(m, prf, true)?;
     let rule = mk_backward_rule_from_expr(
         m,
         res.expr(),
@@ -804,7 +804,7 @@ fn split_rule_body(
             let alts: Vec<Expr> = matcher_app
                 .alts()
                 .iter()
-                .map(|x| lean_calls::lean::expr::eta(x.clone()))
+                .map(|x| slean_data::vocab::expr3::eta(x.clone()))
                 .collect();
             lean_calls::lean::meta::r#match::matcher_app::basic::to_expr(
                 matcher_app.clone().with_alts(LArray::from_vec(alts)),
@@ -960,12 +960,12 @@ fn split_alt(
     use lean_types::lean::meta::tactic::simp::types::ResultApi as SimpResultApi;
     // The program from `bodyType` (the substituted alt goal type): for matchers the discriminant is
     // replaced by the constructor pattern, which `rwMatcher` needs.
-    let arg3 = lean_calls::lean::expr::get_arg_bang(
+    let arg3 = slean_data::vocab::expr_odb::more_entries::get_arg_bang(
         body_type,
         &Nat::small(3),
         &lean_calls::lean::expr::get_app_num_args(body_type),
     );
-    let prog = lean_calls::lean::expr::get_arg_bang(
+    let prog = slean_data::vocab::expr_odb::more_entries::get_arg_bang(
         &arg3,
         &Nat::small(7),
         &lean_calls::lean::expr::get_app_num_args(&arg3),

@@ -131,7 +131,7 @@ pub fn elab_contract_notice(c: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Ex
             let kw = arg(&clause, 0);
             let msg = m!(
                 "`",
-                lean_calls::lean::message::string_to_message_data(get_atom_val(&kw)),
+                slean_data::vocab::message_format::string_to_message_data_port(get_atom_val(&kw)),
                 "` clause"
             );
             warn_intrinsic_experimental(c, &kw, msg)?;
@@ -205,19 +205,19 @@ pub fn elab_contract_e_posts(
     use lean_obj::closure::Closure;
     use lean_types::monad::TermFamily;
     use slean_meta::basic::MetaOps;
-    lean_calls::lean::elab::term::term_elab_m::try_postpone_if_none_or_m_var(
+    slean_elab::term::term_elab_m::try_postpone_if_none_or_mvar(
         m,
         lean_types::Option::from_option(expected_type_q.cloned()),
     )?;
     if let Some(et) = expected_type_q {
         let et = m.inner_mut().instantiate_mvars(et.clone());
         if lean_calls::lean::expr::expr_has_expr_m_var(&et) {
-            lean_calls::lean::elab::term::term_elab_m::try_postpone(m)?;
+            slean_elab::term::term_elab_m::try_postpone(m)?;
         }
     }
     let (arg1, exp) = (arg(stx, 1), expected_type_q.cloned());
     let k = Closure::from_monadic_fn_local::<TermFamily>(0, move |m, _| {
-        lean_calls::lean::elab::term::term_elab_m::elab_term(
+        slean_elab::term::term_elab_m::elab_term(
             m,
             arg1.clone(),
             lean_types::Option::from_option(exp.clone()),
@@ -237,7 +237,7 @@ pub fn elab_contract_e_posts(
         &mut slean_meta::transform::meta_continue,
         &mut |m, e| {
             if lean_calls::lean::expr::is_app_of(e, EPOST_SLOT_SET.get()) {
-                let r = lean_calls::lean::meta::whnf::unfold_proj_inst_q(m, e.clone())?;
+                let r = slean_meta::whnf::exports::unfold_proj_inst_q(m, e.clone())?;
                 if let Some(e2) = r.get() {
                     return Ok(slean_meta::transform::Step::Visit(e2.clone()));
                 }
@@ -365,7 +365,7 @@ pub fn elab_do_assertion(
     let term = node(KIND_OPEN.get(), vec![atom("open"), opened, atom("in"), app]);
     let unit = lean_calls::lean::elab::r#do::basic::mk_p_unit(m)?;
     let ty = lean_calls::lean::elab::r#do::basic::mk_monad_app(m, unit)?;
-    let e = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+    let e = slean_elab::term::term_elab_m::elab_term_ensuring_type(
         m.inner_mut(),
         term,
         lean_types::Option::some(ty),
