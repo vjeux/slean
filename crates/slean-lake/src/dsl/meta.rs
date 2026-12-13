@@ -76,12 +76,17 @@ pub fn elab_meta_if(
                 lean_types::List::nil()
             });
             // `DefinitionSafety.unsafe`
-            lean_calls::lean::elab::eval::eval_term::<Obj>(m, bool_ty, c0.get().clone(), 0)
-                .map_err(|e| e.into_obj())
+            slean_elab::eval::entry_eval_term(
+                m,
+                bool_ty,
+                c0.get().clone(),
+                lean_types::lean::declaration::DefinitionSafety::from_repr(0),
+            )
+            .map_err(|e| e.into_obj())
         },
     );
     let cond = m.with_ctx(&ctx, |m| {
-        lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, eval.into_obj())
+        slean_elab::command::run_term_elab_m(m, eval.into_obj())
     })?;
     let branch = if cond.unbox() == Some(1) { Some(t) } else { e };
     let Some(cmds) = branch else {
@@ -93,13 +98,8 @@ pub fn elab_meta_if(
         .collect();
     let cmd = quote::mk_null_node(cmds);
     let r = m.ctx().r#ref().clone();
-    lean_calls::lean::elab::command::with_macro_expansion::<Obj>(
-        m,
-        r,
-        cmd.clone(),
-        elab_command_pap(cmd).into_obj(),
-    )
-    .map(drop)
+    slean_elab::command::with_macro_expansion(m, r, cmd.clone(), elab_command_pap(cmd).into_obj())
+        .map(drop)
 }
 
 lean_obj::import! {}
@@ -148,10 +148,10 @@ pub fn elab_run_io(
             let sort = slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(
                 lean_calls::lean::level::LEVEL_ZERO.get().clone(),
             ));
-            let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+            let mvar = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
                 m.inner_mut(),
                 lean_types::Option::some(sort),
-                0,
+                lean_types::lean::metavar_context::MetavarKind::from_repr(0),
                 {
                     use lean_types::init::prelude::NameApi;
                     Name::anonymous()
@@ -181,8 +181,7 @@ pub fn elab_run_io(
             )?;
             slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
             let v = instantiate_mvars(m.inner_mut(), v);
-            let mvars =
-                lean_calls::lean::meta::collect_m_vars::get_m_vars(m.inner_mut(), v.clone())?;
+            let mvars = slean_meta::collect_mvars::exports::get_mvars(m.inner_mut(), v.clone())?;
             if slean_elab::term::term_elab_m::log_unassigned_using_error_infos(
                 m,
                 &mvars,
@@ -190,7 +189,7 @@ pub fn elab_run_io(
             )? {
                 return throw_abort_term(m).map(Expr::from_obj);
             }
-            let v = lean_calls::lean::meta::app_builder::mk_app_m(
+            let v = slean_meta::app_builder::exports::mk_app_m(
                 m.inner_mut(),
                 name("Lake.DSL.toExprIO"),
                 LArray::from_vec(vec![v]),
@@ -200,8 +199,13 @@ pub fn elab_run_io(
                 slean_data::vocab::expr::mk_const(name("Lean.Expr"), nil()),
             );
             // `DefinitionSafety.safe`, `checkMeta := true`
-            let io: Obj =
-                lean_calls::lean::meta::eval::eval_expr(m.inner_mut(), io_expr_ty, v, 1, true)?;
+            let io: Obj = slean_meta::eval::exports::eval_expr(
+                m.inner_mut(),
+                io_expr_ty,
+                v,
+                lean_types::lean::declaration::DefinitionSafety::from_repr(1),
+                true,
+            )?;
             // `io.toBaseIO`, lifted to `TermElabM`
             let io = lean_obj::Shared::new(io);
             let run = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(

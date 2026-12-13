@@ -274,12 +274,7 @@ pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
             ],
         );
         let elab = elab_command_pap(cmd.clone());
-        lean_calls::lean::elab::command::with_macro_expansion::<Obj>(
-            m,
-            stx.clone(),
-            cmd,
-            elab.into_obj(),
-        )?;
+        slean_elab::command::with_macro_expansion(m, stx.clone(), cmd, elab.into_obj())?;
         let name_id = mk_ident_from(&id, Name::str(package_decl_name(), LString::new("name")));
         // `(@[deprecated "Use `__name__` instead." (since := "2025-09-18")]
         //   abbrev $nameId := __name__)`

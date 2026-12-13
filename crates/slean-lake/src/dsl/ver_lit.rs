@@ -132,9 +132,8 @@ pub fn eval_decode_version(
     stx: lean_types::init::prelude::TSyntax,
     expected_type: Expr,
 ) -> TermR<Expr> {
-    use lean_calls::lean::meta::app_builder::mk_app_m;
     use lean_types::containers::OptionApi;
-    let of_ver_t = mk_app_m(
+    let of_ver_t = slean_meta::app_builder::exports::mk_app_m(
         m.inner_mut(),
         name("Except"),
         LArray::from_vec(vec![konst("String"), expected_type]),
@@ -156,18 +155,24 @@ pub fn eval_decode_version(
         true,
         lean_types::Option::none(),
     )?;
-    let res_t = mk_app_m(
+    let res_t = slean_meta::app_builder::exports::mk_app_m(
         m.inner_mut(),
         name("Except"),
         LArray::from_vec(vec![konst("String"), konst("Lean.Expr")]),
     )?;
-    let res_e = mk_app_m(
+    let res_e = slean_meta::app_builder::exports::mk_app_m(
         m.inner_mut(),
         name("Lake.DSL.toResultExpr"),
         LArray::from_vec(vec![of_ver_e]),
     )?;
     // `unsafe evalExpr (Except String Expr) resT resE`
-    let r: Obj = lean_calls::lean::meta::eval::eval_expr(m.inner_mut(), res_t, res_e, 1, true)?;
+    let r: Obj = slean_meta::eval::exports::eval_expr(
+        m.inner_mut(),
+        res_t,
+        res_e,
+        lean_types::lean::declaration::DefinitionSafety::from_repr(1),
+        true,
+    )?;
     let c = r.ctor().expect("an Except");
     if c.tag() == 1 {
         Ok(Expr::cast_ref(c.field(0)).clone())

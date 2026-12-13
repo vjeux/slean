@@ -230,7 +230,7 @@ pub fn collect_recorded_code_quality(
             if lint_only(args) {
                 if let Some(l) = LOption::<Name>::cast_ref(field(e, 0)).get() {
                     let lo = lean_types::lean::linter::init::LinterOptions::cast_ref(linter_opts);
-                    if !lean_calls::lean::linter::init::is_linter_enabled_by_options(l, lo) {
+                    if !slean_linter::entries::is_linter_enabled_by_options(l, lo) {
                         continue;
                     }
                 }
@@ -483,8 +483,8 @@ fn find_declaration_ranges_q(m: &mut CoreM<'_>, decl: &Name) -> Result<Option<Ob
         m,
         slean_env::monad_env::is_rec(monad.clone(), menv.clone(), decl.clone()),
     )?;
-    let target = if lean_calls::lean::aux_recursor::is_aux_recursor(env.clone(), decl.clone())
-        || lean_calls::lean::aux_recursor::is_no_confusion(env, decl.clone())
+    let target = if slean_core::aux_recursor::is_aux_recursor(env.clone(), decl.clone())
+        || slean_core::aux_recursor::is_no_confusion(env, decl.clone())
         || is_rec.unbox() == Some(1)
     {
         slean_data::data::name::get_prefix(decl)
@@ -501,7 +501,7 @@ fn find_declaration_ranges_q(m: &mut CoreM<'_>, decl: &Name) -> Result<Option<Ob
     // `(← builtinDeclRanges.get).find? declName`
     let builtin = ref_get(lean_calls::lean::declaration_range::BUILTIN_DECL_RANGES.get());
     Ok(
-        lean_calls::lean::data::name_map::basic::find_q::<Obj>(&builtin, decl)
+        slean_data::data::name_map::basic::name_map_find_q(&builtin, decl)
             .get()
             .cloned(),
     )
@@ -554,7 +554,7 @@ pub fn run_text_linters(
                 let es: Vec<Obj> = es
                     .into_iter()
                     .filter(|e| {
-                        lean_calls::lean::linter::init::is_linter_enabled_by_options(
+                        slean_linter::entries::is_linter_enabled_by_options(
                             Name::cast_ref(field(e, 0)),
                             lo,
                         )
@@ -676,9 +676,9 @@ pub fn run_deferred_checks(
     let lo = lean_types::lean::linter::init::LinterOptions::cast_ref(linter_opts);
     let selected = if lint_only(args) {
         let name = Name::cast_ref(field(deferred_option().as_obj(), 0)).clone();
-        lean_calls::lean::linter::init::is_linter_enabled_by_options(&name, lo)
+        slean_linter::entries::is_linter_enabled_by_options(&name, lo)
     } else {
-        lean_calls::lean::linter::init::get_linter_value(deferred_option(), lo)
+        slean_linter::entries::get_linter_value(deferred_option(), lo)
     };
     if !selected {
         let outcome = if mode(args) == RECORD_EXCEPTIONS {
@@ -716,14 +716,14 @@ pub fn run_deferred_checks(
             let opts = lean_types::lean::data::options::Options::cast_ref(field(&a[0], 6)).clone();
             let lo = run_action(
                 m,
-                lean_calls::lean::linter::init::to_linter_options(monad, menv, opts),
+                slean_linter::init::generic_entries::to_linter_options(monad, menv, opts),
             )?;
             let lo = lean_types::lean::linter::init::LinterOptions::cast_ref(&lo);
             Ok(Obj::boxed(usize::from(
-                lean_calls::lean::linter::init::get_linter_value(deferred_option(), lo),
+                slean_linter::entries::get_linter_value(deferred_option(), lo),
             )))
         });
-        let failures = lean_calls::lean::elab::doc_string::builtin::postponed::run(
+        let failures = slean_doc::elab::doc_string::builtin::postponed::run(
             m,
             in_package.into_obj(),
             should_check.into_obj(),
@@ -1116,7 +1116,7 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
                 .clone();
             run_action(
                 cm,
-                lean_calls::lean::linter::init::to_linter_options(
+                slean_linter::init::generic_entries::to_linter_options(
                     monad,
                     menv,
                     overrides.get().clone(),

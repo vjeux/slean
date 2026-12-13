@@ -51,13 +51,13 @@ fn single(msg: Obj) -> MessageLog {
 
 /// An empty `PersistentHashMap` (its root, an empty entries node).
 fn phash_map_empty() -> Obj {
-    let entries = lean_calls::lean::data::persistent_hash_map::mk_empty_entries_array::<Obj, Obj>();
+    let entries = slean_data::data::persistent_hash_map::mk_empty_entries_array();
     Obj::new_ctor(0, [entries.into_obj()], 0).finish()
 }
 
 /// An empty `PersistentArray`.
 fn parray_empty() -> Obj {
-    lean_calls::lean::data::persistent_array::empty::<Obj>().into_obj()
+    slean_data::data::persistent_array::empty().into_obj()
 }
 
 /// `{ traces := traces, tid := 0 }`: a `TraceState` (Lean's layout: the `traces` object, then the
@@ -205,11 +205,11 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
     let p = field(TOML.get(), 1).clone();
     let input = LString::cast_ref(field(&ictx_obj, 0)).clone();
     let s0 = slean_parser::safe::entries2::mk_parser_state(&input);
-    let s = lean_calls::lean::parser::types::run(
+    let s = slean_parser::safe::entries::parser_fn_run(
         p,
         ictx.clone(),
         pmctx,
-        lean_calls::lean::data::trie::empty::<LString>(),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(slean_data::data::trie::empty())),
         s0,
     );
     let s_obj = s.as_obj().clone();

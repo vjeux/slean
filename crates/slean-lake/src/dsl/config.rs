@@ -206,8 +206,7 @@ pub fn elab_get_config(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R
     let exp = match opts.ctor().filter(|c| c.tag() == 1) {
         Some(c) => {
             let found: Obj =
-                lean_calls::lean::data::name_map::basic::find_q::<Obj>(c.field(0), &key_id)
-                    .into_obj();
+                slean_data::data::name_map::basic::name_map_find_q(c.field(0), &key_id).into_obj();
             let q = term_quot(m);
             match found.ctor().filter(|c| c.tag() == 1) {
                 Some(v) => {

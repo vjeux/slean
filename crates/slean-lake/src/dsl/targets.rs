@@ -314,13 +314,7 @@ fn elab_target_command(
             cfg,
         )?;
         let elab = elab_command_pap(cmd.clone());
-        lean_calls::lean::elab::command::with_macro_expansion::<Obj>(
-            m,
-            stx.clone(),
-            cmd,
-            elab.into_obj(),
-        )
-        .map(drop)
+        slean_elab::command::with_macro_expansion(m, stx.clone(), cmd, elab.into_obj()).map(drop)
     })
 }
 

@@ -362,8 +362,8 @@ pub fn is_decl_meta_prime(env: &LeanEnvironment, decl: &Name) -> bool {
         }
         _ => decl.clone(),
     };
-    lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), infer_for.clone())
-        || lean_calls::lean::compiler::meta_attr::is_decl_meta(env.clone(), &infer_for)
+    slean_compiler_ir::compiler::meta_attr::is_marked_meta(env.clone(), infer_for.clone())
+        || slean_compiler_ir::compiler::meta_attr::is_decl_meta(env.clone(), &infer_for)
 }
 
 // ----- The checker's state
@@ -531,7 +531,7 @@ fn module_constants(
     for ci in LArray::<lean_types::lean::declaration::ConstantInfo>::cast_ref(field(m, 2)).iter() {
         let name = slean_data::vocab::declaration::ci_name(ci);
         // `structure`s are exported even when private: hence the guard.
-        let pub_ci = if lean_calls::lean::private_name::is_private_name(&name) {
+        let pub_ci = if slean_core::private_name::is_private_name(&name) {
             None
         } else {
             slean_env::environment::find_q(exporting.clone(), name.clone(), false)
@@ -1855,10 +1855,9 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
         lean_types::lean_std::data::hash_map::basic::HashMap::<Name, Obj>::empty().into_obj();
     let default_state =
         Obj::new_ctor(0, [lean_types::List::<Obj>::nil().into_obj(), empty_map], 0).finish();
-    let inst =
-        lean_calls::lean::environment::inst_inhabited_persistent_env_extension_state::<Obj, Obj>(
-            lean_types::init::prelude::Inhabited::from_obj(default_state),
-        );
+    let inst = slean_env::environment::inst_inhabited_persistent_env_extension_state(
+        lean_types::init::prelude::Inhabited::from_obj(default_state),
+    );
     let is: Obj = slean_env::environment::get_state_unsafe(
         &lean_types::init::prelude::Inhabited::from_obj(inst.into_obj()),
         &env_ext,

@@ -387,7 +387,7 @@ pub fn unsafe_eval_const_check(
     let ty = slean_data::vocab::declaration::ci_type(&info);
     match ty.view() {
         ExprView::Const { decl_name, .. } if name_beq(decl_name, &ty_name) != 0 => {
-            lean_calls::lean::environment::eval_const::<Obj>(&env, opts, &name, true)
+            slean_env::environment::eval_const(&env, opts, &name, true)
         }
         _ => throw_unexpected_type(inst, name),
     }

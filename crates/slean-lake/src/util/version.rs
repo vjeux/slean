@@ -1244,7 +1244,7 @@ pub fn comparator_op_parse_m_trie() -> Obj {
         ("!=", 5),
         ("≠", 5),
     ];
-    let mut t = lean_calls::lean::data::trie::empty::<Obj>();
+    let mut t = slean_data::data::trie::empty();
     for (sym, op) in ops {
         let sym = LString::new(sym);
         let v = Obj::new_ctor(0, [sym.clone().into_obj(), Obj::boxed(op)], 0).finish();
