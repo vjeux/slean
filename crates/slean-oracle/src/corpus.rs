@@ -1232,7 +1232,7 @@ fn run_script_once(
         .work
         .join("tmp")
         .join("trace")
-        .join(format!("{key}.txt"));
+        .join(format!("{}-{key}.txt", std::process::id()));
     if side.is_slean {
         std::fs::create_dir_all(trace.parent().unwrap()).map_err(|e| e.to_string())?;
         let _ = std::fs::remove_file(&trace);
@@ -1809,15 +1809,48 @@ pub fn cmd_dir(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result<
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
         .collect();
-    let d = ctx
-        .work
-        .join("runs")
-        .join("cmd")
-        .join(if slean_side { "slean" } else { "reference" })
-        .join(safe);
+    let side =
+        ctx.work
+            .join("runs")
+            .join("cmd")
+            .join(if slean_side { "slean" } else { "reference" });
+    static PRUNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    PRUNED.get_or_init(|| {
+        for d in stale_run_dirs(&side, process_alive) {
+            let _ = crate::fetch::remove_tree(&d);
+        }
+    });
+    let d = side.join(std::process::id().to_string()).join(safe);
     crate::fetch::remove_tree(&d)?;
     crate::fetch::copy_tree(&t.dir, &d, &[".lake"])?;
     Ok(d)
+}
+
+/// spec 040 FR49: the per-process run directories under `side` (`<pid>/`, one per oracle run, so
+/// that concurrent runs of one item don't share a tree) whose process is gone: each run prunes
+/// them once, keeping the live runs' and its own.
+fn stale_run_dirs(side: &Path, alive: impl Fn(u32) -> bool) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = std::fs::read_dir(side)
+        .map(|rd| {
+            rd.flatten()
+                .filter(|e| {
+                    e.file_name()
+                        .to_str()
+                        .and_then(|n| n.parse::<u32>().ok())
+                        .is_some_and(|pid| pid != std::process::id() && !alive(pid))
+                })
+                .map(|e| e.path())
+                .collect()
+        })
+        .unwrap_or_default();
+    v.sort();
+    v
+}
+
+/// Whether process `pid` runs (Linux's /proc; elsewhere every process counts as running, so
+/// nothing is pruned).
+fn process_alive(pid: u32) -> bool {
+    !Path::new("/proc/self").exists() || Path::new(&format!("/proc/{pid}")).exists()
 }
 
 /// One step of a command item on one side (`bin` from [`cmd_side`], `dir` from [`cmd_dir`]).
@@ -1903,7 +1936,7 @@ fn run_cmd_side_with(
         .work
         .join("tmp")
         .join("trace")
-        .join(format!("{key}.txt"));
+        .join(format!("{}-{key}.txt", std::process::id()));
     std::fs::create_dir_all(trace.parent().unwrap()).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(&trace);
     let coverage = ctx.coverage_dir_of(&item.id);
@@ -2378,6 +2411,23 @@ mod tests {
         assert!(!transient(true, &run(Exit::Code(1), Some(""), 3.0)));
         assert!(!transient(true, &run(Exit::Code(0), Some(""), 0.099)));
         assert!(!transient(true, &run(Exit::Timeout, Some(""), 0.099)));
+    }
+
+    /// spec 040 FR49: each oracle run copies command items into a directory of its own process
+    /// (`runs/cmd/<side>/<pid>/`), and prunes the directories of processes that are gone, never a
+    /// live run's or its own (positive control).
+    #[test]
+    fn runs_prune_only_the_directories_of_finished_runs() {
+        let side = std::env::temp_dir().join(format!("slean-run-dirs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&side);
+        let own = std::process::id().to_string();
+        for d in ["1", "2", own.as_str(), "notes"] {
+            std::fs::create_dir_all(side.join(d)).unwrap();
+        }
+        let stale = stale_run_dirs(&side, |pid| pid == 2);
+        assert_eq!(stale, vec![side.join("1")]);
+        assert!(stale_run_dirs(&side.join("missing"), |_| false).is_empty());
+        let _ = std::fs::remove_dir_all(&side);
     }
 
     /// spec 040 FR48: a cached slean run that failed its test is run anew, a passing one and any
