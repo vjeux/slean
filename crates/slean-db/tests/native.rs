@@ -75,3 +75,17 @@ fn rust_readers_find_modules_held_natively() {
     assert!(open_closure(&native, &[mod_name("Init.Nope")]).is_err());
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+/// spec 038 FR6: slean's machine-local caches share one root: the proof-term cache's directory is
+/// the region cache's sibling (both under `slean/` of the user's cache directory).
+#[test]
+fn caches_share_one_root() {
+    let (regions, proofs) = (
+        slean_db::native::cache_dir("regions"),
+        slean_db::native::cache_dir("proofs"),
+    );
+    if let (Some(r), Some(p)) = (regions, proofs) {
+        assert!(r.ends_with("slean/regions") && p.ends_with("slean/proofs"));
+        assert_eq!(r.parent(), p.parent());
+    }
+}

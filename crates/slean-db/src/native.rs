@@ -178,14 +178,21 @@ pub fn cache_root() -> Option<&'static PathBuf> {
         || match std::env::var_os("SLEAN_REGION_CACHE").filter(|v| !v.is_empty()) {
             Some(v) if v == "0" => None,
             Some(v) => Some(PathBuf::from(v)),
-            None => std::env::var_os("XDG_CACHE_HOME")
-                .filter(|v| !v.is_empty())
-                .map(PathBuf::from)
-                .or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".cache")))
-                .map(|c| c.join("slean").join("regions")),
+            None => cache_dir("regions"),
         },
     )
     .as_ref()
+}
+
+/// slean's machine-local cache directory `kind` (`regions`: [`cache_root`]'s default; `proofs`:
+/// spec 038 FR6's proof-term cache): `$XDG_CACHE_HOME/slean/<kind>`, else
+/// `~/.cache/slean/<kind>`; none without a home.
+pub fn cache_dir(kind: &str) -> Option<PathBuf> {
+    std::env::var_os("XDG_CACHE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".cache")))
+        .map(|c| c.join("slean").join(kind))
 }
 
 fn hex(b: &[u8]) -> String {
