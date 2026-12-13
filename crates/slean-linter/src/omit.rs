@@ -6,13 +6,11 @@
 
 use crate::rt_helpers::{get_linter_options, log_lint};
 use lean_obj::{LString, Obj};
-use lean_types::init::prelude::{Name, Syntax, SyntaxView};
+use lean_types::init::prelude::{Syntax, SyntaxView};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 lean_obj::global! {
     /// `linter.omit : Lean.Option Bool`.

@@ -23,9 +23,7 @@ lean_obj::import! {
     pap fn erase_pap(attr: Obj) -> Closure = "l___private_Lean_BuiltinDocAttr_0__Lean_initFn___lam__1_00___x40_Lean_BuiltinDocAttr_939411776____hygCtx___hyg_2____boxed" / 5;
 }
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `_private.Lean.BuiltinDocAttr.0.Lean.initFn._@.Lean.BuiltinDocAttr.939411776._hygCtx._hyg.2`:
 /// the `builtin_initialize`'s declaration, the attribute's `ref` (`decl_name%`).

@@ -7,7 +7,7 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Except, ExceptApi, Name, NameApi};
+use lean_types::init::prelude::{Except, ExceptApi, Name};
 use lean_types::lean::exception::{Exception, ExceptionApi};
 use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample as BvCounterExample;
@@ -31,12 +31,7 @@ type Res<T> = Result<T, Exception>;
 
 type CexArray = LArray<Prod<Expr, Prod<Boxed<bool>, PackedBitVec>>>;
 
-/// `Name` from a dotted string.
-fn name(dotted: &str) -> Name {
-    dotted
-        .split('.')
-        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
-}
+use slean_core::rt::names::name_dotted;
 
 lean_obj::import! {
     /// `AIG.empty` (its instances unused).
@@ -194,7 +189,7 @@ pub fn run_sat_solver(
 /// clauses added to the incremental solver, and the solver run: a counterexample's equations when
 /// satisfiable, the LRAT certificate (from the LRAT bitblaster) when not.
 pub fn check_bit_vec(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
-    let bv = name("Meta.Tactic.bv");
+    let bv = name_dotted("Meta.Tactic.bv");
     slean_core::rt::trace::with_trace_node(
         d,
         &bv,
@@ -220,7 +215,10 @@ fn trace_str(d: &mut CegarM<'_>, cls: &Name, msg: String) -> Res<()> {
 }
 
 fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
-    let (bv, sat) = (name("Meta.Tactic.bv"), name("Meta.Tactic.sat"));
+    let (bv, sat) = (
+        name_dotted("Meta.Tactic.bv"),
+        name_dotted("Meta.Tactic.sat"),
+    );
     let ctx = super::basic::get_tactic_context(d);
     let bv_expr = d.with_state(|s| s.sat_expr().bv_expr().clone());
     let state = take_bv_state(d);

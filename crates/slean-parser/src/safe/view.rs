@@ -23,9 +23,7 @@ fn ls(s: &str) -> LString {
     LString::new(s)
 }
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// A kind of `Lean.Doc.Parser`.
 fn pk(parts: &[&str]) -> Name {

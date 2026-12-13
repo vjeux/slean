@@ -375,11 +375,7 @@ pub mod refl_attr {
         slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
     }
 
-    fn name(parts: &[&str]) -> Name {
-        parts
-            .iter()
-            .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
-    }
+    use slean_core::rt::names::name;
 
     /// `MetaM.run' x` (the default context and state).
     fn run_meta<T>(

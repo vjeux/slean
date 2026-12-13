@@ -8,16 +8,14 @@
 use crate::rt_helpers::get_linter_options;
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, Syntax};
+use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::info_tree::types::{InfoTree, InfoView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 lean_obj::import! {
     /// `liftCoreM x` at `CommandElabM`.

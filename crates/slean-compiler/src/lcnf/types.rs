@@ -10,9 +10,7 @@ use lean_types::lean::level::LevelView;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 fn konst(parts: &[&str]) -> Expr {
     Expr::r#const(name(parts), lean_types::List::nil())

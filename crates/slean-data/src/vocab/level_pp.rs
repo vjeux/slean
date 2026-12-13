@@ -10,11 +10,7 @@ use lean_types::prelude::*;
 
 type LOption<T> = lean_types::Option<T>;
 
-fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
-}
+use crate::names::name;
 
 /// `Result.succ`.
 pub fn result_succ(r: PResult) -> PResult {

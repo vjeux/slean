@@ -21,9 +21,7 @@ use std::collections::BTreeMap;
 
 type R<T> = Result<T, Exception>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// A generic `CommandElabM` action (built over CommandElabM's instances) run on the handle.
 fn run_command_action<T: lean_obj::Value>(m: &mut CommandM<'_>, act: Obj) -> R<T> {

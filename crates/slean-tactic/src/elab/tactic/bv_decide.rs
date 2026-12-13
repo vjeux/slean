@@ -30,6 +30,8 @@ use lean_types::monad::{
 };
 use lean_types::prelude::*;
 
+use slean_core::rt::names::name_dotted;
+
 /// The name `a.b.c` of its dotted components.
 fn name(dotted: &str) -> Name {
     use lean_types::init::prelude::NameApi;
@@ -117,7 +119,7 @@ fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
 pub fn ensure_bv_decide(c: &mut CoreM<'_>) -> TacticResult<()> {
     use slean_core::rt::core_m::CoreOps;
     let env = c.env();
-    let idx = slean_env::environment::get_module_idx_q(&env, &name("Std.Tactic.BVDecide"));
+    let idx = slean_env::environment::get_module_idx_q(&env, &name_dotted("Std.Tactic.BVDecide"));
     if idx.get().is_none() {
         throw_error_core(
             c,
@@ -228,7 +230,7 @@ pub fn eval_bv_check(
 /// `$cfg:optConfig $[$types:bvTypes]?` after the tactic's keyword.
 fn cfg_and_types(stx: &Syntax) -> Option<(Syntax, Option<Syntax>)> {
     let cfg = syntax::arg(stx, 1);
-    if !syntax::is_of_kind(&cfg, &name("Lean.Parser.Tactic.optConfig")) {
+    if !syntax::is_of_kind(&cfg, &name_dotted("Lean.Parser.Tactic.optConfig")) {
         return None;
     }
     let opt = syntax::arg(stx, 2);
@@ -236,7 +238,7 @@ fn cfg_and_types(stx: &Syntax) -> Option<(Syntax, Option<Syntax>)> {
         return Some((cfg, None));
     }
     let types = syntax::arg(&opt, 0);
-    if !syntax::is_of_kind(&types, &name("Lean.Parser.Tactic.bvTypes")) {
+    if !syntax::is_of_kind(&types, &name_dotted("Lean.Parser.Tactic.bvTypes")) {
         return None;
     }
     Some((cfg, Some(types)))
@@ -284,7 +286,7 @@ fn with_temp_file<R>(
 /// `evalBvDecide`: `bv_decide config types?`, the main goal closed by bitblasting (the LRAT
 /// proof in a temporary file).
 pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    let Some((cfg, types)) = syntax::is_of_kind(stx, &name("Lean.Parser.Tactic.bvDecide"))
+    let Some((cfg, types)) = syntax::is_of_kind(stx, &name_dotted("Lean.Parser.Tactic.bvDecide"))
         .then(|| cfg_and_types(stx))
         .flatten()
     else {
@@ -344,9 +346,10 @@ pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_types::ProdApi;
     use lean_types::lean::meta::tactic::assert::{Hypothesis, HypothesisApi};
-    let Some((cfg, types)) = syntax::is_of_kind(stx, &name("Lean.Parser.Tactic.bvNormalize"))
-        .then(|| cfg_and_types(stx))
-        .flatten()
+    let Some((cfg, types)) =
+        syntax::is_of_kind(stx, &name_dotted("Lean.Parser.Tactic.bvNormalize"))
+            .then(|| cfg_and_types(stx))
+            .flatten()
     else {
         return crate::elab::tactic::elab_term::throw_unsupported_syntax();
     };
@@ -579,11 +582,11 @@ fn bv_normalize_stx(ref_: &Syntax, cfg_stx: &Syntax, types: Option<Syntax>) -> S
     let types: Vec<Syntax> = types.into_iter().collect();
     Syntax::node(
         info.clone(),
-        name("Lean.Parser.Tactic.bvNormalize"),
+        name_dotted("Lean.Parser.Tactic.bvNormalize"),
         LArray::from_vec(vec![
             Syntax::atom(info.clone(), LString::new("bv_normalize")),
             cfg_stx.clone(),
-            Syntax::node(info, name("null"), LArray::from_vec(types)),
+            Syntax::node(info, name_dotted("null"), LArray::from_vec(types)),
         ]),
     )
 }
@@ -609,7 +612,7 @@ fn bv_check_warn(
         )),
     )?;
     let s = Suggestion::mk(
-        SuggestionText::tsyntax(name("tactic"), TSyntax::from_obj(stx.into_obj())),
+        SuggestionText::tsyntax(name_dotted("tactic"), TSyntax::from_obj(stx.into_obj())),
         lean_types::Option::none(),
         lean_types::Option::none(),
         lean_types::Option::none(),
@@ -634,11 +637,11 @@ fn bv_check_warn(
 /// preprocessing alone closes it.
 pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let unsupported = crate::elab::tactic::elab_term::throw_unsupported_syntax::<()>;
-    if !syntax::is_of_kind(stx, &name("Lean.Parser.Tactic.bvCheck")) {
+    if !syntax::is_of_kind(stx, &name_dotted("Lean.Parser.Tactic.bvCheck")) {
         return unsupported();
     }
     let cfg_stx = syntax::arg(stx, 1);
-    if !syntax::is_of_kind(&cfg_stx, &name("Lean.Parser.Tactic.optConfig")) {
+    if !syntax::is_of_kind(&cfg_stx, &name_dotted("Lean.Parser.Tactic.optConfig")) {
         return unsupported();
     }
     let tk = syntax::arg(stx, 0);
@@ -647,13 +650,13 @@ pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
         None
     } else {
         let ty = syntax::arg(&opt, 0);
-        if !syntax::is_of_kind(&ty, &name("Lean.Parser.Tactic.bvTypes")) {
+        if !syntax::is_of_kind(&ty, &name_dotted("Lean.Parser.Tactic.bvTypes")) {
             return unsupported();
         }
         Some(ty)
     };
     let path = syntax::arg(stx, 3);
-    if !syntax::is_of_kind(&path, &name("str")) {
+    if !syntax::is_of_kind(&path, &name_dotted("str")) {
         return unsupported();
     }
     ensure_bv_decide(core(t))?;
@@ -1026,11 +1029,11 @@ fn bv_trace_final_tac(
 /// `bv_check` on a recorded LRAT file, or `bv_decide`.
 pub fn eval_bv_trace_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let unsupported = crate::elab::tactic::elab_term::throw_unsupported_syntax::<()>;
-    if !syntax::is_of_kind(stx, &name("Lean.Parser.Tactic.bvTrace")) {
+    if !syntax::is_of_kind(stx, &name_dotted("Lean.Parser.Tactic.bvTrace")) {
         return unsupported();
     }
     let cfg_stx = syntax::arg(stx, 1);
-    if !syntax::is_of_kind(&cfg_stx, &name("Lean.Parser.Tactic.optConfig")) {
+    if !syntax::is_of_kind(&cfg_stx, &name_dotted("Lean.Parser.Tactic.optConfig")) {
         return unsupported();
     }
     let tk = syntax::arg(stx, 0);
@@ -1039,7 +1042,7 @@ pub fn eval_bv_trace_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
         None
     } else {
         let ty = syntax::arg(&opt, 0);
-        if !syntax::is_of_kind(&ty, &name("Lean.Parser.Tactic.bvTypes")) {
+        if !syntax::is_of_kind(&ty, &name_dotted("Lean.Parser.Tactic.bvTypes")) {
             return unsupported();
         }
         Some(ty)
@@ -1153,7 +1156,7 @@ fn bv_trace_run(
         use lean_types::init::prelude::{SourceInfo, SourceInfoApi, SyntaxApi};
         Syntax::node(
             SourceInfo::none(),
-            name("null"),
+            name_dotted("null"),
             LArray::from_vec(Vec::new()),
         )
     });
@@ -1168,7 +1171,7 @@ fn bv_trace_run(
     );
     let s = Suggestion::mk(
         SuggestionText::tsyntax(
-            name("Lean.Parser.Tactic.tacticSeq"),
+            name_dotted("Lean.Parser.Tactic.tacticSeq"),
             TSyntax::from_obj(tac_seq.into_obj()),
         ),
         lean_types::Option::none(),

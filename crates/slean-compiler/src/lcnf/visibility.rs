@@ -23,9 +23,7 @@ use slean_core::rt::core_m::CoreOps;
 
 type Res<T> = Result<T, Exception>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 use slean_compiler_ir::compiler::lcnf::public_decls_ext::{is_decl_public, set_decl_public};
 

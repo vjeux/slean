@@ -20,9 +20,7 @@ use lean_types::prelude::*;
 
 type Exception = lean_types::lean::exception::Exception;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `n₁ ++ n₂` on names.
 fn append(a: Name, b: &Name) -> Name {

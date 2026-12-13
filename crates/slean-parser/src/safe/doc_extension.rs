@@ -12,9 +12,7 @@ use lean_types::lean::doc_string::extension::{
 };
 use lean_types::prelude::*;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `isVersoDocComment stx`: the comment's body is a Verso body.
 pub fn is_verso_doc_comment(stx: &Syntax) -> bool {

@@ -595,9 +595,7 @@ pub fn emit_init_module(
          use lean_types::containers::OptionApi;\n\
          use lean_types::init::prelude::{{Name, NameApi}};\n\
          use lean_types::lean::parser::extension::{{AliasValue, AliasValueApi, ParserAliasInfo, ParserAliasInfoApi}};\n\n\
-         /// A component of a `Name` literal.\n#[allow(dead_code)]\nenum P {{\n    S(&'static str),\n    N(u64),\n}}\n\n\
-         /// A `Name` literal.\nfn name(parts: &[P]) -> Name {{\n    parts.iter().fold(Name::anonymous(), |p, x| match x {{\n        \
-         P::S(s) => Name::str(p, LString::new(s)),\n        P::N(n) => Name::num(p, lean_obj::Nat::from_u64(*n)),\n    }})\n}}\n"
+         use slean_core::rt::names::{{Part as P, name_parts as name}};\n"
     );
     if !imports.is_empty() {
         out.push_str(&format!("\nlean_obj::import! {{\n{imports}}}\n"));

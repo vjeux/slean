@@ -17,9 +17,7 @@ use slean_meta::basic::MetaOps;
 
 type R<T> = Result<T, Exception>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 lean_obj::import! {
     /// `SimplePersistentEnvExtension.getState` (its type arguments erased).

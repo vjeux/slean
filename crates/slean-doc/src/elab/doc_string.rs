@@ -4243,18 +4243,17 @@ pub fn mk_md_renderer_wrapper(
 /// globals.
 pub mod constants {
     use lean_obj::LString;
-    use lean_types::init::prelude::{Name, NameApi};
+    use lean_types::init::prelude::Name;
     use lean_types::lean::expr::{Expr, ExprApi};
     use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
 
-    fn name(parts: &[&str]) -> Name {
-        parts
-            .iter()
-            .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
-    }
+    use slean_core::rt::names::name_fresh;
 
     fn view_spec(ty: &[&str], f: &[&str]) -> LOption<Prod<Expr, Name>> {
-        LOption::some(Prod::new(Expr::r#const(name(ty), List::nil()), name(f)))
+        LOption::some(Prod::new(
+            Expr::r#const(name_fresh(ty), List::nil()),
+            name_fresh(f),
+        ))
     }
 
     /// `roleViewSpec`: `some (.const ``RoleView [], ``Lean.Doc.roleView)`.

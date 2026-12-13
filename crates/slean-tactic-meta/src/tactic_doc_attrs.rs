@@ -30,9 +30,7 @@ fn cat(parts: Vec<MessageData>) -> MessageData {
         .expect("a message")
 }
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 fn of_name(n: &Name) -> MessageData {
     slean_data::vocab::message::message_of_name(n.clone())

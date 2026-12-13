@@ -22,9 +22,7 @@ use lean_types::prelude::*;
 type Exception = lean_types::lean::exception::Exception;
 type R<T> = Result<T, Exception>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 fn mctx(m: &MetaM<'_>) -> MetavarContext {
     m.with_state(|s| s.mctx().clone())

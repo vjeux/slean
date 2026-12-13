@@ -902,9 +902,7 @@ pub mod builtin_env_linter_attr {
             .expect("a message")
     }
 
-    fn name(parts: &[&str]) -> Name {
-        slean_core::rt::names::name(parts)
-    }
+    use slean_core::rt::names::name;
 
     /// `throwError msg` at `CoreM` (its `AddErrorMessageContext`: the message in its context).
     pub(crate) fn throw_core<T>(c: &mut CoreM<'_>, msg: MessageData) -> R<T> {

@@ -9,9 +9,7 @@ use lean_types::lean::elab::info_tree::types::{InfoTree, InfoView};
 use lean_types::lean::expr::ExprView;
 use lean_types::prelude::*;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `getDeclsByBody t`: the parent declarations of the `BodyInfo` custom infos, bottom-up.
 pub fn get_decls_by_body(t: &InfoTree) -> Vec<Name> {

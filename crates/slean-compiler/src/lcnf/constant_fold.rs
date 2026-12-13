@@ -21,9 +21,7 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 lean_obj::import! {
     fn nat_big_div(a: &Nat, b: &Nat) -> Nat = "lean_nat_big_div";

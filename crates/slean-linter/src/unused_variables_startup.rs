@@ -11,9 +11,7 @@ use lean_types::{List, Prod, ProdApi as _};
 
 type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `stx.isOfKind k`.
 fn kind_is(stx: &Syntax, k: &[&str]) -> bool {

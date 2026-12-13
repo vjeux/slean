@@ -16,9 +16,7 @@ use slean_core::rt::log::log_warning;
 
 type R<T> = Result<T, Exception>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `deprecatedAttr.getParam? env declName`, the environment borrowed (slean-env's
 /// [`slean_env::attributes::get_param_ref`]: no reference count of the shared environment

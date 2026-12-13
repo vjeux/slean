@@ -12,9 +12,7 @@ use lean_types::init::prelude::{Name, PosRaw, SourceInfo, Syntax};
 use lean_types::monad::FormatterM;
 use lean_types::prelude::*;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// A name built once per call site (compiled code hoists such names as closed terms; the
 /// coordinator's perf item, Dec 11).

@@ -35,9 +35,7 @@ fn cmp(a: &Name, b: &Name) -> Ordering {
     lean_containers::name::quick_cmp(a, b)
 }
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 lean_obj::import! {
     /// `mkExistingToIncorrect`'s `addEntryFn` (`_lam_0`).

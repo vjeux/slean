@@ -8,9 +8,7 @@ use lean_types::lean::data::options::{Option as LeanOption, OptionApi as _};
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::prelude::*;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `linter.ambiguousOpen : Option Bool` (`defValue := true`).
 pub fn linter_ambiguous_open() -> LeanOption<Boxed<bool>> {

@@ -17,9 +17,7 @@ use lean_types::{ListApi as _, OptionApi as _, ProdApi as _};
 type IoError = lean_types::init::system::io_error::Error;
 type Res<T> = Result<T, Exception>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `stringToMessageData s` (an `m!` literal's piece).
 fn smd(s: &str) -> MessageData {

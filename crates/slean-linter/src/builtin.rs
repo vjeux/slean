@@ -6,16 +6,14 @@
 
 use crate::rt_helpers::{get_linter_options, log_lint};
 use lean_obj::{LString, Nat, Obj};
-use lean_types::init::prelude::{Name, Syntax};
+use lean_types::init::prelude::Syntax;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::linter::init::LinterOptions;
 use lean_types::monad::CommandM;
 
 type R<T> = Result<T, Exception>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 lean_obj::global! {
     /// `linter.suspiciousUnexpanderPatterns : Lean.Option Bool`.

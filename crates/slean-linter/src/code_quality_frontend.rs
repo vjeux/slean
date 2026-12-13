@@ -267,9 +267,7 @@ pub mod package_code_quality_check_attr {
             .expect("a message")
     }
 
-    fn name(parts: &[&str]) -> Name {
-        slean_core::rt::names::name(parts)
-    }
+    use slean_core::rt::names::name;
 
     /// The attribute's `add decl _stx kind`.
     fn add(c: &mut CoreM<'_>, decl: Name, kind: AttributeKind) -> Result<(), Exception> {

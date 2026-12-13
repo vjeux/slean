@@ -1246,9 +1246,7 @@ pub mod auto_entries {
     use lean_obj::{LArray, LString};
     use lean_types::init::prelude::{Name, SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _};
 
-    fn name(parts: &[&str]) -> Name {
-        slean_core::rt::names::name(parts)
-    }
+    use slean_core::rt::names::name;
 
     static BY_SIMP: lean_obj::LeanLazy<Syntax> = lean_obj::LeanLazy::new(|| {
         let node = |kind: Name, args: Vec<Syntax>| {

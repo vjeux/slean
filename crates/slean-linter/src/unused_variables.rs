@@ -31,9 +31,7 @@ type IoError = lean_types::init::system::io_error::Error;
 type IoResult<T> = Result<T, IoError>;
 type Assignment = PersistentHashMap<MVarId, Expr>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 // ---------------------------------------------------------------------------------------------
 // Options (getLinterUnusedVariables, getLinterUnusedVariablesFunArgs,

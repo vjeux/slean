@@ -38,9 +38,7 @@ fn closure(o: &Obj) -> Closure {
     Closure::from_obj(o.clone())
 }
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// A name built once per call site (compiled code hoists such names as closed terms; the
 /// coordinator's perf item, Dec 11).

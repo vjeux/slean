@@ -36,12 +36,7 @@ use lean_types::{Prod, ProdApi};
 
 type Res<T> = Result<T, Exception>;
 
-/// `Name` from a dotted string.
-fn name(dotted: &str) -> Name {
-    dotted
-        .split('.')
-        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
-}
+use slean_core::rt::names::name_dotted;
 
 /// The `SymM` under a `CegarM`.
 fn sym<'b, 'a>(d: &'b mut CegarM<'a>) -> &'b mut SymM<'a> {
@@ -242,13 +237,13 @@ fn mk_congr_lemma_for_pattern(m: &mut MetaM<'_>, pattern: &Expr) -> Res<Expr> {
                     .expect("mkCongrLemmaForPattern: index out of bounds");
                 let mut lem = slean_meta::app_builder::mk_app_m(
                     m,
-                    &name("congrArg"),
+                    &name_dotted("congrArg"),
                     &[pattern.clone(), first],
                 )?;
                 for equality in equalities.iter().skip(1) {
                     lem = slean_meta::app_builder::mk_app_m(
                         m,
-                        &name("congr"),
+                        &name_dotted("congr"),
                         &[lem, equality.clone()],
                     )?;
                 }
@@ -323,7 +318,7 @@ pub fn add_function_congruence_lemma(
     let congr_statement = crate::infer_type::infer_type(sym(d), congr_lemma.clone())?;
     {
         let stmt = congr_statement.clone();
-        slean_core::rt::trace::trace(d, &name("Meta.Tactic.bv.uf"), move || {
+        slean_core::rt::trace::trace(d, &name_dotted("Meta.Tactic.bv.uf"), move || {
             MessageData::compose(
                 slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                     "new lemma: ",
@@ -334,7 +329,7 @@ pub fn add_function_congruence_lemma(
     }
     let hyp = CegarHyp::mk(
         Hyp::mk(
-            name("congr"),
+            name_dotted("congr"),
             congr_statement,
             congr_lemma,
             HypSource::cegar(),
@@ -450,7 +445,7 @@ fn unreachable_cegar<T>(line: usize, col: usize) -> Res<T> {
 /// `checkUf cex`: congruence lemmas for the function applications whose values in the
 /// counterexample conflict; whether one was added.
 pub fn check_uf(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
-    let cls = name("Meta.Tactic.bv");
+    let cls = name_dotted("Meta.Tactic.bv");
     slean_core::rt::trace::with_trace_node(
         d,
         &cls,
@@ -481,7 +476,7 @@ fn check_uf_body(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
         .with_state(|s| s.theory_state().fun_state().clone());
     let mut fun_model = raw::empty(8);
     let mut added_lemma = false;
-    let uf = name("Meta.Tactic.bv.uf");
+    let uf = name_dotted("Meta.Tactic.bv.uf");
     for ((fun_atom, mask), fun_pattern) in fun_state
         .atoms()
         .iter()

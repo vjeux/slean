@@ -20,10 +20,7 @@ use lean_types::init::prelude::{
 };
 use lean_types::prelude::*;
 
-/// A Lean name from its components.
-pub fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+pub use slean_core::rt::names::name;
 
 /// `stx[i]` (`Syntax.getArg`): `missing` out of range or for a non-node.
 pub fn arg(stx: &Syntax, i: usize) -> Syntax {

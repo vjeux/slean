@@ -11,8 +11,8 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::core::{Sum, SumView};
 use lean_types::init::prelude::{
-    Name, NameApi as _, PosRaw, SourceInfo, SourceInfoApi as _, SourceInfoView, Syntax,
-    SyntaxApi as _, SyntaxView, TSyntax,
+    Name, PosRaw, SourceInfo, SourceInfoApi as _, SourceInfoView, Syntax, SyntaxApi as _,
+    SyntaxView, TSyntax,
 };
 use lean_types::lean::core_m::ContextApi as _;
 use lean_types::lean::data::html::syntax::{
@@ -79,13 +79,9 @@ fn str_list(xs: &[&str]) -> lean_types::List<LString> {
 fn apply_pred(p: &Closure, c: char) -> bool {
     p.apply1(Obj::boxed(c as usize)).unbox() != Some(0)
 }
-fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
-}
+use crate::names::{name, name_fresh};
 fn html_kind(k: &str) -> Name {
-    name(&["Lean", "Html", "Syntax", k])
+    name_fresh(&["Lean", "Html", "Syntax", k])
 }
 // The parsers' functions are closures of Lean's own lambdas, as the compiled code builds them:
 // those of this module exported from here (`lambdas`), the others Lean.Parser's. A parser is

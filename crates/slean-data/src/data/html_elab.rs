@@ -6,7 +6,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::core::Sum;
 use lean_types::init::prelude::{
-    Name, NameApi as _, Preresolved, PreresolvedApi as _, Syntax, SyntaxApi as _, TSyntax,
+    Name, Preresolved, PreresolvedApi as _, Syntax, SyntaxApi as _, TSyntax,
 };
 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::data::html::syntax::{TextCommentsView, TextCommentsViewApi as _};
@@ -18,13 +18,9 @@ use lean_types::prelude::*;
 
 type CoreResult<T> = Result<T, Exception>;
 
-pub(crate) fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
-}
+pub(crate) use crate::names::{name, name_fresh};
 pub(crate) fn html_kind(k: &str) -> Name {
-    name(&["Lean", "Html", "Syntax", k])
+    name_fresh(&["Lean", "Html", "Syntax", k])
 }
 fn text(s: &str) -> MessageData {
     crate::vocab::message_format::string_to_message_data_port(LString::new(s))
@@ -547,7 +543,7 @@ pub fn elab_attrs(m: &mut TermM<'_>, stxs: &LArray<TSyntax>) -> CoreResult<Expr>
     )?;
     let array_fn = |f: &str| {
         crate::vocab::expr::mk_const(
-            name(&["Array", f]),
+            name_fresh(&["Array", f]),
             lean_types::List::from_vec(vec![level_zero()]),
         )
     };
@@ -567,7 +563,7 @@ pub fn elab_attrs(m: &mut TermM<'_>, stxs: &LArray<TSyntax>) -> CoreResult<Expr>
 }
 
 fn html_const(c: &str) -> Expr {
-    crate::vocab::expr::mk_const(name(&["Lean", "Html", c]), lean_types::List::nil())
+    crate::vocab::expr::mk_const(name_fresh(&["Lean", "Html", c]), lean_types::List::nil())
 }
 
 /// `elabContent stx` (private): the content as an `Html` term.

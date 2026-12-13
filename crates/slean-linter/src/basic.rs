@@ -10,9 +10,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 fn arg(stx: &Syntax, i: usize) -> Syntax {
     match stx.view() {

@@ -420,9 +420,7 @@ static ENTRIES: &[E] = &[
     },
 ];
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 fn names(ns: &[&[&str]]) -> LArray<Name> {
     LArray::from_vec(ns.iter().map(|n| name(n)).collect())

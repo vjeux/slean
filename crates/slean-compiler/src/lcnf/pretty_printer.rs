@@ -20,9 +20,7 @@ use slean_core::rt::core_m::CoreOps;
 
 type Res<T> = Result<T, Exception>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 fn text(s: &str) -> Format {
     Format::text(LString::new(s))

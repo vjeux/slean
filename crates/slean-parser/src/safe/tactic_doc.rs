@@ -14,9 +14,7 @@ lean_obj::import! {
     fn get_tactic_extensions(env: LeanEnvironment, tactic: Name) -> LArray<LString> = "l_Lean_Parser_Tactic_Doc_getTacticExtensions";
 }
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `isTactic env kind`: `kind` is a node kind of the `tactic` category.
 pub fn is_tactic(env: &LeanEnvironment, kind: &Name) -> bool {
@@ -549,9 +547,7 @@ pub mod startup {
         lean_containers::name::quick_cmp(a, b)
     }
 
-    fn name(parts: &[&str]) -> Name {
-        slean_core::rt::names::name(parts)
-    }
+    use slean_core::rt::names::name;
 
     fn register(
         ext_name: &str,

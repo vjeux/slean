@@ -7,9 +7,9 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::{LString, Nat, Obj, Value};
-use lean_types::init::prelude::Name;
 use lean_types::lean::parser::types::{Parser, ParserApi, ParserInfo, ParserInfoApi};
 use lean_types::prelude::*;
+use slean_core::rt::names::name;
 
 mod paps {
     lean_obj::import! {
@@ -25,11 +25,6 @@ mod paps {
         pub pap fn take_while_fn(pred: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_takeWhileFn___boxed" / 3;
         pub pap fn andthen_fn(p: lean_obj::Obj, q: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_andthenFn" / 4;
     }
-}
-
-/// A `Name` literal.
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
 }
 
 fn s(x: &str) -> LString {

@@ -4,7 +4,6 @@
 
 use crate::lcnf::basic::FKey;
 use lean_obj::{LArray, Nat};
-use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, Arg, ArgView, CasesApi as _, Code, CodeView, CtorInfoApi as _, FunDecl,
     FunDeclApi as _, LetDeclApi as _, Param, ParamApi as _,
@@ -14,9 +13,7 @@ use lean_types::lean::level::Level;
 use lean_types::prelude::*;
 use std::collections::HashMap;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 fn mk_const(parts: &[&str]) -> Expr {
     Expr::r#const(name(parts), lean_types::List::nil())

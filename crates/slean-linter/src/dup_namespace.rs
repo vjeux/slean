@@ -14,9 +14,7 @@ use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 lean_obj::import! {
     /// `PersistentEnvExtension.getState` (its type arguments erased).

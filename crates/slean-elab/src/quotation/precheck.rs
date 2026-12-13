@@ -21,9 +21,7 @@ use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 fn s(text: &str) -> MessageData {
     slean_data::vocab::message_format::string_to_message_data_port(LString::new(text))

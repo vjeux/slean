@@ -15,9 +15,7 @@ use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `isNonConstFun motive`.
 pub fn is_non_const_fun(motive: &Expr) -> bool {

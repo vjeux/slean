@@ -18,9 +18,7 @@ use lean_types::prelude::*;
 type R<T> = Result<T, Exception>;
 type IoError = lean_types::init::system::io_error::Error;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 lean_obj::import! {
     /// `ti.runMetaM ci x`.

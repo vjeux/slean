@@ -15,9 +15,7 @@ use lean_types::monad::CoreM;
 
 type CoreResult<T> = Result<T, Exception>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 // ---------------------------------------------------------------------------------------------
 // src/Lean/Elab/Term.lean: `@[inherit_doc incrementalAttr, builtin_doc] builtin_initialize

@@ -262,9 +262,7 @@ pub fn init_fn_code_quality_log_ext() -> Result<
     )
 }
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `instance : MonadFileMap (ReaderT FileMap BaseIO) := ⟨read⟩` (the class is represented by its
 /// only field, `getFileMap`): `fun r => pure r`, the `BaseIO` action taking the world token.

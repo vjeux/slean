@@ -12,20 +12,7 @@ use lean_types::lean::parser::extension::{
     AliasValue, AliasValueApi, ParserAliasInfo, ParserAliasInfoApi,
 };
 
-/// A component of a `Name` literal.
-#[allow(dead_code)]
-enum P {
-    S(&'static str),
-    N(u64),
-}
-
-/// A `Name` literal.
-fn name(parts: &[P]) -> Name {
-    parts.iter().fold(Name::anonymous(), |p, x| match x {
-        P::S(s) => Name::str(p, LString::new(s)),
-        P::N(n) => Name::num(p, lean_obj::Nat::from_u64(*n)),
-    })
-}
+use slean_core::rt::names::{Part as P, name_parts as name};
 
 lean_obj::import! {
     /// `Lean.Parser.Term.attrKind.formatter` as a value

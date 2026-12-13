@@ -17,13 +17,9 @@ use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::{FormatterFamily, FormatterM, ParenthesizerFamily, ParenthesizerM};
-#[allow(unused_imports)] // the `Name` helper no longer needs it; some definitions do
 use lean_types::prelude::*;
 
-/// A `Name` literal.
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// A formatter: a closure running `f` (boxed: one instantiation of the closure machinery),
 /// thread-local: built and run within one formatting call, never shared across threads.

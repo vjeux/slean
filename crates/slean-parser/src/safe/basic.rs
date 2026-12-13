@@ -105,10 +105,7 @@ pub fn list_of(items: &[&str]) -> List<LString> {
     List::from_vec(items.iter().map(|s| LString::new(s)).collect())
 }
 
-/// A `Name` literal.
-pub fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+pub use slean_core::rt::names::name;
 
 /// `nullKind`.
 pub fn null_kind() -> Name {

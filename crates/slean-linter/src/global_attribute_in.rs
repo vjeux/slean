@@ -12,9 +12,7 @@ use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `logErrorAt ref msg` at `CommandElabM` (the compiled `globalAttributeIn`'s specialization).
 fn log_error_at(m: &mut CommandM<'_>, r#ref: Syntax, msg: MessageData) -> Result<Obj, Exception> {

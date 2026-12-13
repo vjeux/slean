@@ -10,9 +10,7 @@ use lean_types::init::prelude::{Name, NameApi as _};
 
 type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `Lean.Elab.Term.Quotation.elabQuot._@.Lean.Elab.Quotation.<ctx>._hygCtx._hyg.3`: the
 /// hygienic name of one `elab_stx_quot` expansion's `elabQuot`.

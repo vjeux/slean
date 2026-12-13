@@ -5,11 +5,9 @@
 //! (`src/Lean/Parser/Basic.lean`).
 
 use lean_obj::{LArray, Nat};
-use lean_types::init::prelude::{Name, NameView, Syntax, SyntaxView};
+use lean_types::init::prelude::{NameView, Syntax, SyntaxView};
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `Syntax.isAntiquot`: a node of a kind `_.antiquot`.
 fn is_antiquot(stx: &Syntax) -> bool {

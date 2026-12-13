@@ -18,9 +18,7 @@ use slean_core::rt::CoreOps as _;
 
 type CoreResult<T> = Result<T, Exception>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 fn text(s: &str) -> MessageData {
     slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))

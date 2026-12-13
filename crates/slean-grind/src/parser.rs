@@ -6,13 +6,9 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::{LString, Nat};
-use lean_types::init::prelude::Name;
 use lean_types::lean::parser::types::Parser;
 
-/// A `Name` literal.
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `Lean.Parser.Command.GrindCnstr.isGround`
 pub fn command_grind_cnstr_is_ground() -> Parser {

@@ -6,15 +6,11 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::LString;
-use lean_types::init::prelude::Name;
 use lean_types::lean::parser::types::Parser;
-#[allow(unused_imports)] // the `Name` helper no longer needs it; some definitions do
+#[allow(unused_imports)]
 use lean_types::prelude::*;
 
-/// A `Name` literal.
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// No-op parser combinator that advises the pretty printer to emit a `Format.fill` node.
 #[lean_obj::builtin_doc(

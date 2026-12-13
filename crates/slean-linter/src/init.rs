@@ -11,9 +11,7 @@ use lean_types::lean::data::options::Options;
 use lean_types::lean::linter::init::{LinterOptions, LinterOptionsApi};
 use lean_types::prelude::*;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `o.get? n` at `Bool`: the option's value when it is set to a Boolean.
 pub fn get_bool_q(o: &Options, n: &Name) -> Option<bool> {

@@ -19,9 +19,7 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 fn konst(parts: &[&str]) -> Expr {
     Expr::r#const(name(parts), lean_types::List::nil())

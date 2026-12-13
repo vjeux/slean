@@ -20,9 +20,7 @@ use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `_private.Lean.Linter.TacticTypeCheck.0.<parts>` (the module's declarations are private).
 fn private_name(parts: &[&str]) -> Name {

@@ -13,6 +13,8 @@ fn strings(xs: &[&str]) -> List<LString> {
     List::from_vec(xs.iter().map(|s| LString::new(s)).collect())
 }
 
+use slean_core::rt::names::name_dotted;
+
 fn name(dotted: &str) -> Name {
     dotted
         .split('.')
@@ -70,12 +72,15 @@ pub fn internal_module_prefixes() -> LArray<Name> {
 }
 /// `InternalModule.internalDeclNamespaces`: `#[`Lean, `Lake]`.
 pub fn internal_decl_namespaces() -> LArray<Name> {
-    LArray::from_vec(vec![name("Lean"), name("Lake")])
+    LArray::from_vec(vec![name_dotted("Lean"), name_dotted("Lake")])
 }
 
 /// `Coe.coercionsBannedInCore`: `#[``optionCoe, ``instCoeSubarrayArray]`.
 pub fn coercions_banned_in_core() -> LArray<Name> {
-    LArray::from_vec(vec![name("optionCoe"), name("instCoeSubarrayArray")])
+    LArray::from_vec(vec![
+        name_dotted("optionCoe"),
+        name_dotted("instCoeSubarrayArray"),
+    ])
 }
 
 // The linters whose `run` is one lambda (`def l : Linter where run := fun stx => …`): `run` is a

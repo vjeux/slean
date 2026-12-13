@@ -106,9 +106,7 @@ fn kind(stx: &Syntax) -> Name {
     lean_calls::init::prelude::get_kind(stx.clone())
 }
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 // The names the formatters compare with on every call, built once (compiled code hoists them as
 // closed terms; the coordinator's perf item, Dec 11).

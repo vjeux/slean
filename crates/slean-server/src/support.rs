@@ -8,10 +8,7 @@ use lean_types::lean::data::kv_map::DataValueView;
 use lean_types::lean::data::options::Options;
 use lean_types::prelude::*;
 
-/// The hierarchical name `a.b.c` of the components `["a", "b", "c"]`.
-pub fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+pub use slean_core::rt::names::name;
 
 /// `opts.get name defValue` at `Bool` (`Lean.Option.get` of a `Bool` option).
 pub fn get_bool(opts: &Options, n: &Name, def: bool) -> bool {

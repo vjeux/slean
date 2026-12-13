@@ -8,9 +8,7 @@ use lean_types::init::prelude::Name;
 
 type IoResult = Result<Obj, lean_types::init::system::io_error::Error>;
 
-fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
-}
+use slean_core::rt::names::name;
 
 /// `builtin_initialize normExt : SimpExtension ← mkSimpExt`: its `initFn` (the extension named by
 /// `decl_name%`).
