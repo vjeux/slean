@@ -97,7 +97,11 @@ fn with_clause(opt: &Syntax) -> Option<Syntax> {
 )]
 pub fn elab_simproc_ground(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi};
-    let config = EvalStepConfig::mk(lean_obj::Nat::small(255), true);
+    let config = slean_version::if_else_ge_4_36!({
+        EvalStepConfig::mk(lean_obj::Nat::small(255), true)
+    } else {
+        EvalStepConfig::mk(lean_obj::Nat::small(255))
+    });
     Ok(eval_ground_pap(config.into_obj()).into_obj())
 }
 

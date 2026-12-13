@@ -159,11 +159,20 @@ pub fn elab_rewrite_inline(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
             )?,
         );
     }
-    let decls = lean_calls::lean::meta::sym::d_simp::rewrite::of_names(
-        crate::runtime::meta(t),
-        &LArray::from_vec(decl_names),
-    )?;
-    Ok(decls_to_d_simproc_pap(decls.into_obj()).into_obj())
+    slean_version::if_else_ge_4_36!({
+        {
+            let decls = lean_calls::lean::meta::sym::d_simp::rewrite::of_names(
+                crate::runtime::meta(t),
+                &LArray::from_vec(decl_names),
+            )?;
+            Ok(decls_to_d_simproc_pap(decls.into_obj()).into_obj())
+        }
+    } else {
+        {
+            let _ = decl_names;
+            slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax()
+        }
+    })
 }
 
 /// `elabNone`: `fun _ => return .rfl`.

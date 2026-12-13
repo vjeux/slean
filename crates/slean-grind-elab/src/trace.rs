@@ -215,11 +215,18 @@ pub fn eval_finish_trace(
                             let mut all: Vec<TSyntax> = init_seq.iter().cloned().collect();
                             all.extend(seq.iter().cloned());
                             let seq = lean_types::List::from_vec(all);
-                            let finish_tac = lean_calls::lean::meta::tactic::grind::collect_params::mk_finish_tactic(
-                                g.inner_mut().inner_mut().inner_mut().inner_mut(),
-                                seq.clone(),
-                                &preserved,
-                            )?;
+                            let finish_tac = slean_version::if_else_ge_4_36!({
+                                lean_calls::lean::meta::tactic::grind::collect_params::mk_finish_tactic(
+                                    g.inner_mut().inner_mut().inner_mut().inner_mut(),
+                                    seq.clone(),
+                                    &preserved,
+                                )?
+                            } else {
+                                lean_calls::lean::meta::tactic::grind::collect_params::mk_finish_tactic(
+                                    g.inner_mut().inner_mut().inner_mut().inner_mut(),
+                                    seq.clone(),
+                                )?
+                            });
                             let seq_tac =
                                 lean_calls::lean::meta::tactic::grind::action::mk_grind_seq(
                                     seq.clone(),

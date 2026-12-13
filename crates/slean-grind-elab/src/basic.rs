@@ -241,7 +241,7 @@ pub fn eval_grind_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         core(t),
         lean_obj::LString::new("grind tactic execution"),
     )?;
-    let opts = lean_calls::lean::core_m::checked_options(core_ctx(t));
+    let opts = slean_core::rt::compat::core_ctx_checked_options(core_ctx(t));
     let decl = crate::runtime::stx_kind(&stx);
     profileit(t, "grind tactic execution", &opts, decl, stx, |t, stx| {
         with_ref_rec_depth_fresh_scope(t, stx, |t| eval_grind_tactic_body(t, stx))

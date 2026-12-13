@@ -37,16 +37,22 @@ fn meta_with_options<R>(
     f: impl FnOnce(Options) -> Options,
     k: &dyn Fn(&mut MetaM<'_>) -> R,
 ) -> R {
-    use lean_types::lean::core_m::ContextApi;
-    if m.inner().ctx().is_recording_deps() {
-        slean_meta::synth_instance::with_options_unrestricted_meta(
-            m,
-            lean_calls::lean::core_m::report_violation,
-            k,
-        )
+    slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::core_m::ContextApi;
+            if m.inner().ctx().is_recording_deps() {
+                slean_meta::synth_instance::with_options_unrestricted_meta(
+                    m,
+                    lean_calls::lean::core_m::report_violation,
+                    k,
+                )
+            } else {
+                slean_meta::synth_instance::with_options_unrestricted_meta(m, f, k)
+            }
+        }
     } else {
         slean_meta::synth_instance::with_options_unrestricted_meta(m, f, k)
-    }
+    })
 }
 
 /// `Meta.Grind.withGTransparency k` at `GrindM`: reducible transparency when the configuration
@@ -116,53 +122,60 @@ fn norm(
     target: Expr,
 ) -> Res<lean_types::lean::meta::tactic::simp::types::Result> {
     use lean_types::lean::meta::tactic::simp::types::ResultApi;
-    match mode {
-        NormMode::Legacy => lean_calls::lean::meta::tactic::grind::norm_sym::norm_legacy(g, target),
-        NormMode::Sym => lean_calls::lean::meta::tactic::grind::norm_sym::norm_sym(g, target),
-        NormMode::Check => {
-            let r1 =
-                lean_calls::lean::meta::tactic::grind::norm_sym::norm_legacy(g, target.clone())?;
-            let r2 = lean_calls::lean::meta::tactic::grind::norm_sym::norm_sym(g, target)?;
-            let e1 = lean_calls::lean::meta::sym::sym_m::share_common(
-                g.inner_mut().inner_mut(),
-                r1.expr().clone(),
-            )?;
-            let e2 = lean_calls::lean::meta::sym::sym_m::share_common(
-                g.inner_mut().inner_mut(),
-                r2.expr().clone(),
-            )?;
-            if !e1.ptr_eq(&e2) {
-                let m = g.inner_mut().inner_mut().inner_mut();
-                if !same_pp(m, &e1, &e2)? {
-                    return report(m, false, &e1, &e2);
+    slean_version::if_else_ge_4_36!({
+        match mode {
+            NormMode::Legacy => lean_calls::lean::meta::tactic::grind::norm_sym::norm_legacy(g, target),
+            NormMode::Sym => lean_calls::lean::meta::tactic::grind::norm_sym::norm_sym(g, target),
+            NormMode::Check => {
+                let r1 =
+                    lean_calls::lean::meta::tactic::grind::norm_sym::norm_legacy(g, target.clone())?;
+                let r2 = lean_calls::lean::meta::tactic::grind::norm_sym::norm_sym(g, target)?;
+                let e1 = lean_calls::lean::meta::sym::sym_m::share_common(
+                    g.inner_mut().inner_mut(),
+                    r1.expr().clone(),
+                )?;
+                let e2 = lean_calls::lean::meta::sym::sym_m::share_common(
+                    g.inner_mut().inner_mut(),
+                    r2.expr().clone(),
+                )?;
+                if !e1.ptr_eq(&e2) {
+                    let m = g.inner_mut().inner_mut().inner_mut();
+                    if !same_pp(m, &e1, &e2)? {
+                        return report(m, false, &e1, &e2);
+                    }
+                    let binders = |o: Options| {
+                        let o = lean_calls::lean::data::options::set_bool(
+                            o,
+                            PP_FUN_BINDER_TYPES.get().clone(),
+                            true,
+                        );
+                        lean_calls::lean::data::options::set_bool(o, PP_MATCH.get().clone(), false)
+                    };
+                    let explicit = |o: Options| {
+                        lean_calls::lean::data::options::set_bool(o, PP_EXPLICIT.get().clone(), true)
+                    };
+                    let set_opts: [&dyn Fn(Options) -> Options; 3] =
+                        [&binders, &explicit, &|o: Options| binders(explicit(o))];
+                    for set in set_opts {
+                        let r = meta_with_options(m, set, &|m: &mut MetaM<'_>| -> Res<()> {
+                            if !same_pp(m, &e1, &e2)? {
+                                return report(m, true, &e1, &e2);
+                            }
+                            Ok(())
+                        });
+                        r?;
+                    }
+                    return report(m, true, &e1, &e2);
                 }
-                let binders = |o: Options| {
-                    let o = lean_calls::lean::data::options::set_bool(
-                        o,
-                        PP_FUN_BINDER_TYPES.get().clone(),
-                        true,
-                    );
-                    lean_calls::lean::data::options::set_bool(o, PP_MATCH.get().clone(), false)
-                };
-                let explicit = |o: Options| {
-                    lean_calls::lean::data::options::set_bool(o, PP_EXPLICIT.get().clone(), true)
-                };
-                let set_opts: [&dyn Fn(Options) -> Options; 3] =
-                    [&binders, &explicit, &|o: Options| binders(explicit(o))];
-                for set in set_opts {
-                    let r = meta_with_options(m, set, &|m: &mut MetaM<'_>| -> Res<()> {
-                        if !same_pp(m, &e1, &e2)? {
-                            return report(m, true, &e1, &e2);
-                        }
-                        Ok(())
-                    });
-                    r?;
-                }
-                return report(m, true, &e1, &e2);
+                Ok(r1)
             }
-            Ok(r1)
         }
-    }
+    } else {
+        {
+            let _ = mode;
+            slean_grind::simp::simp_core(g, target)
+        }
+    })
 }
 
 /// `evalGrindNorm`: `grind_norm config (sym | check)?`, the goal's target normalized.

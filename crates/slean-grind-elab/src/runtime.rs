@@ -363,12 +363,16 @@ pub fn with_options<R>(
     use slean_core::rt::core_m::CoreOps;
     use slean_core::rt::imports as core_lean;
     let ctx = core_ctx(t).clone();
-    let opts0 = ctx.to_cold().options().clone();
-    let options = if ctx.is_recording_deps() {
-        lean_calls::lean::core_m::report_violation(opts0)
+    let opts0 = slean_core::rt::compat::core_ctx_checked_options(&ctx);
+    let options = slean_version::if_else_ge_4_36!({
+        if ctx.is_recording_deps() {
+            lean_calls::lean::core_m::report_violation(opts0)
+        } else {
+            f(opts0)
+        }
     } else {
         f(opts0)
-    };
+    });
     let flags = core_lean::option_flags_of_options(&options);
     let diag = flags & slean_core::rt::core_m::OPTION_FLAG_DIAG != 0;
     if core_lean::kernel_is_diagnostics_enabled(&core(t).env()) != diag {
@@ -379,7 +383,11 @@ pub fn with_options<R>(
     let cold = slean_core::rt::core_m::copy_of(ctx.to_cold())
         .with_options(options)
         .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
-    let cctx = ctx.with_to_cold(cold).with_option_flags(flags);
+    let cctx = slean_version::if_else_ge_4_36!({
+        ctx.with_to_cold(cold).with_option_flags(flags)
+    } else {
+        ctx.with_to_cold(cold)
+    });
     with_core_ctx(t, &cctx, x)
 }
 

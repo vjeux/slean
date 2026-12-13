@@ -301,7 +301,7 @@ pub fn eval_check(
                 m!("`", of_name(&tactic_name), "` failed"),
             );
         }
-        lean_calls::lean::meta::tactic::grind::types::process_to_do(g)?;
+        slean_grind::core::process_to_do(g)?;
         if !slean_grind::handles::config(g).verbose() {
             return Ok(());
         }
@@ -363,13 +363,22 @@ pub fn eval_ring(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
         RING.get(),
         slean_grind::arith::comm_ring::eq_cnstr::check_prime,
         |s, goal| {
-            use lean_types::lean::meta::sym::arith::types::StateApi;
-            let st = lean_calls::lean::meta::sym::arith::types::get_arith_state(s)?;
-            lean_calls::lean::meta::tactic::grind::arith::comm_ring::pp::pp_q(
-                s.inner_mut(),
-                goal,
-                st.rings(),
-            )
+            slean_version::if_else_ge_4_36!({
+                {
+                    use lean_types::lean::meta::sym::arith::types::StateApi;
+                    let st = lean_calls::lean::meta::sym::arith::types::get_arith_state(s)?;
+                    lean_calls::lean::meta::tactic::grind::arith::comm_ring::pp::pp_q(
+                        s.inner_mut(),
+                        goal,
+                        st.rings(),
+                    )
+                }
+            } else {
+                lean_calls::lean::meta::tactic::grind::arith::comm_ring::pp::pp_q(
+                    s.inner_mut(),
+                    goal,
+                )
+            })
         },
     )
 }

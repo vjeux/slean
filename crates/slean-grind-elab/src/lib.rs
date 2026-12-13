@@ -16,6 +16,7 @@ pub mod annotated;
 pub mod basic;
 pub mod builtin_tactic;
 pub mod bv_decide;
+pub mod compat_entries;
 pub mod cbv;
 pub mod config;
 pub mod config_item;
