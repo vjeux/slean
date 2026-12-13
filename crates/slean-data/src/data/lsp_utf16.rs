@@ -53,6 +53,21 @@ pub fn utf16_length(s: LString) -> Nat {
     nat(s.as_str().chars().map(csize16).sum())
 }
 fn cp_to_utf16_from(s: &str, n: usize, off: usize) -> u64 {
+    if off <= s.len() && s.is_char_boundary(off) {
+        // From a boundary, each step is one whole character: count the units at its first byte
+        // (four-byte characters take two), without decoding; past the end, one unit per step.
+        let b = s.as_bytes();
+        let (mut p, mut u, mut k) = (off, 0u64, 0usize);
+        while k < n && p < b.len() {
+            let c = b[p];
+            if (c & 0xC0) != 0x80 {
+                k += 1;
+                u += if c >= 0xF0 { 2 } else { 1 };
+            }
+            p += 1;
+        }
+        return u.saturating_add((n - k) as u64);
+    }
     let (mut p, mut u) = (off, 0u64);
     for _ in 0..n {
         u += csize16(get(s, p));

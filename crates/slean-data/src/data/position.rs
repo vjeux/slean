@@ -36,6 +36,16 @@ fn next(s: &[u8], i: usize) -> usize {
     i + len
 }
 
+/// Whether a character starts at byte `i` of `s`, or `i` is its end.
+pub(crate) fn is_boundary(s: &[u8], i: usize) -> bool {
+    i == s.len() || (i < s.len() && (s[i] & 0xC0) != 0x80)
+}
+
+/// The characters of whole-character bytes `s`: the bytes that are not continuation bytes.
+pub(crate) fn char_starts(s: &[u8]) -> u64 {
+    s.iter().filter(|&&b| (b & 0xC0) != 0x80).count() as u64
+}
+
 /// `Position.lt a b`: lexicographic on line, then column.
 pub fn lt(a: Position, b: Position) -> bool {
     (a.line(), a.column()) < (b.line(), b.column())
@@ -79,6 +89,12 @@ pub fn to_position(fmap: FileMap, p: &PosRaw) -> Position {
     let target = byte(p);
     if n >= 2 && target <= at(n - 1) {
         let to_column = |mut i: usize| {
+            // From a character boundary to one, the steps of `next` are the characters between:
+            // count their first bytes at once (a long line made each call walk it char by char).
+            if i <= target && target <= src.len() && is_boundary(src, i) && is_boundary(src, target)
+            {
+                return Nat::from_u64(char_starts(&src[i..target]));
+            }
             let mut c = 0u64;
             while !(i == target || i >= src.len()) {
                 i = next(src, i);
