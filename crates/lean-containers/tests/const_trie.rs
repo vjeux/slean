@@ -190,3 +190,55 @@ fn lazy_nodes_are_forced() {
     assert_eq!(find_mod_idx(&consts, name(&a)), 2);
     assert_eq!(find_val(&consts, name(&a)).and_then(Obj::unbox), Some(50));
 }
+
+/// v4.37's lookup cache (src/library/const_cache.cpp): the walk's results, misses included, a
+/// repeated lookup answering with the stored object; results multi-threaded (a negative count),
+/// never exclusive; a cache an `ImportedConsts` owns is separate from the global one.
+#[test]
+fn lookup_cache_memoizes_the_walk() {
+    use lean_containers::const_trie::LookupCache;
+    let anon = Obj::boxed(0);
+    let a = str_name(&anon, "A", 10);
+    let ab = str_name(&a, "b", 7);
+    let ac = str_name(&a, "c", 7);
+    let trie = branch(
+        &anon,
+        None,
+        vec![branch(
+            &a,
+            Some(Obj::boxed(100)),
+            vec![leaf(&ab, Obj::boxed(101)), leaf(&ac, Obj::boxed(102))],
+        )],
+    );
+    let consts = imported(module(3, trie));
+    let owned = LookupCache::new_object();
+    let opt = Obj::new_ctor(1, [owned], 0).finish();
+    let caches = [LookupCache::of_option(&opt), LookupCache::global()];
+    assert!(!std::ptr::eq(caches[0], caches[1]));
+    for cache in caches {
+        for n in [&a, &ab, &ac, &str_name(&a, "d", 7)] {
+            let first = cache.find_entry(&consts, name(n));
+            let walk = find_entry(&consts, name(n));
+            match (first.ctor(), walk.ctor()) {
+                (None, None) => {}
+                (Some(x), Some(y)) => {
+                    let (x, y) = (x.field(0).ctor().unwrap(), y.field(0).ctor().unwrap());
+                    assert_eq!(x.field(0).unbox(), y.field(0).unbox());
+                    assert_eq!(x.field(1).unbox(), y.field(1).unbox());
+                    // multi-threaded: never exclusive
+                    assert!(first.rc() < 0);
+                }
+                _ => panic!("the cache and the walk disagree on {n:?}"),
+            }
+            let second = cache.find_entry(&consts, name(n));
+            assert!(
+                first.ptr_eq(&second),
+                "a hit answers with the stored result"
+            );
+            assert_eq!(
+                cache.find_mod_idx(&consts, name(n)),
+                find_mod_idx(&consts, name(n))
+            );
+        }
+    }
+}

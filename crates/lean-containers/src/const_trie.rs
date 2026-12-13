@@ -193,3 +193,158 @@ pub fn find_val<'a>(t: &'a Obj, n: &Name) -> Option<&'a Obj> {
         Found::None => None,
     }
 }
+
+/// v4.37's lookup cache (lean4 src/library/const_cache.cpp): memoized [`find_entry`] results,
+/// misses included, keyed by the `ImportedConsts` looked up in (compared by address) and the name
+/// (by hash and equality). An `ImportedConsts` of an environment that may be freed owns one, in an
+/// external object of its `cache?` field ([`LookupCache::new_object`]); every other lookup uses
+/// the process-global one ([`LookupCache::global`]), whose entries also pin their root, as
+/// Lean's do: a freed root's address could otherwise be reused by another `ImportedConsts`.
+///
+/// Observable behavior is Lean's: a miss walks the tree outside the heartbeat count (whether it
+/// misses depends on other threads), and every result is multi-threaded, never exclusive.
+/// Lean's table is lock-free, open-addressed, never replaces an entry and drops an insertion whose
+/// probe window is full; here shards of hash maps under read-write locks hold every entry (same
+/// results: an entry is only ever the walk's result).
+pub struct LookupCache {
+    shards: Box<[std::sync::RwLock<CacheShard>]>,
+    /// The global cache pins the roots it was asked about.
+    pins_roots: bool,
+}
+
+#[derive(Default)]
+struct CacheShard {
+    map: std::collections::HashMap<u64, Vec<CacheEntry>, std::hash::BuildHasherDefault<IdHasher>>,
+}
+
+/// One cached lookup: the root's address (and the root itself in the global cache), the name and
+/// the `Option (α × Nat)` result, both multi-threaded.
+struct CacheEntry {
+    root: usize,
+    _root_pin: Option<lean_obj::Shared<Obj>>,
+    key: lean_obj::Shared<Name>,
+    val: lean_obj::Shared<Obj>,
+}
+
+/// The entry hash is already mixed: used as is.
+#[derive(Default)]
+struct IdHasher(u64);
+
+impl std::hash::Hasher for IdHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for b in bytes {
+            self.0 = (self.0 << 8) | u64::from(*b);
+        }
+    }
+    fn write_u64(&mut self, v: u64) {
+        self.0 = v;
+    }
+}
+
+impl lean_obj::external::ExternalValue for LookupCache {}
+
+const CACHE_SHARDS: usize = 64;
+
+impl LookupCache {
+    fn new(pins_roots: bool) -> LookupCache {
+        LookupCache {
+            shards: (0..CACHE_SHARDS).map(|_| Default::default()).collect(),
+            pins_roots,
+        }
+    }
+
+    /// The process-global cache (`g_global_cache`).
+    pub fn global() -> &'static LookupCache {
+        static GLOBAL: std::sync::LazyLock<LookupCache> =
+            std::sync::LazyLock::new(|| LookupCache::new(true));
+        &GLOBAL
+    }
+
+    fn class() -> lean_obj::external::ExternalClass<LookupCache> {
+        static CLASS: std::sync::OnceLock<lean_obj::external::ExternalClass<LookupCache>> =
+            std::sync::OnceLock::new();
+        *CLASS.get_or_init(lean_obj::external::ExternalClass::of)
+    }
+
+    /// `LookupCache.new`: a new cache in an external object (which, as Lean's, cannot be
+    /// compacted).
+    pub fn new_object() -> Obj {
+        Self::class().wrap(LookupCache::new(false))
+    }
+
+    /// The cache an `Option LookupCache` names: its own, or the global one for `none`.
+    pub fn of_option(opt: &Obj) -> &LookupCache {
+        match opt.ctor() {
+            Some(c) => Self::class()
+                .get(c.field(0))
+                .expect("an Option LookupCache"),
+            None => Self::global(),
+        }
+    }
+
+    fn entry_hash(root: &Obj, n: &Name) -> u64 {
+        name_hash(n.obj()) ^ ((root.addr() as u64) >> 4)
+    }
+
+    /// The cached result for `n` in `root`, if any (shared, multi-threaded).
+    fn lookup(&self, h: u64, root: &Obj, n: &Name) -> Option<Obj> {
+        use crate::key::Key as _;
+        let shard = self.shards[(h as usize) % CACHE_SHARDS]
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        shard.map.get(&h)?.iter().find_map(|e| {
+            (e.root == root.addr() && e.key.get().key_eq(n)).then(|| e.val.get().clone())
+        })
+    }
+
+    /// `findEntry?` for `n` in `root` through the cache (`find_cached_in`): a hit's stored result,
+    /// or the walk's on a miss, outside the heartbeat count and multi-threaded, then stored.
+    pub fn find_entry(&self, root: &Obj, n: &Name) -> Obj {
+        let h = Self::entry_hash(root, n);
+        if let Some(r) = self.lookup(h, root, n) {
+            return r;
+        }
+        let heartbeats = slean_rt::alloc::get_num_heartbeats();
+        let r = find_entry(root, n);
+        slean_rt::alloc::set_heartbeats(heartbeats);
+        let val = lean_obj::Shared::new(r);
+        let r = val.get().clone();
+        let entry = CacheEntry {
+            root: root.addr(),
+            _root_pin: self.pins_roots.then(|| lean_obj::Shared::new(root.clone())),
+            key: lean_obj::Shared::new(n.clone()),
+            val,
+        };
+        let mut shard = self.shards[(h as usize) % CACHE_SHARDS]
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let entries = shard.map.entry(h).or_default();
+        // A racing thread may have stored the same lookup meanwhile: one entry per key.
+        {
+            use crate::key::Key as _;
+            if !entries
+                .iter()
+                .any(|e| e.root == entry.root && e.key.get().key_eq(n))
+            {
+                entries.push(entry);
+            }
+        }
+        r
+    }
+
+    /// The module index of [`LookupCache::find_entry`]'s result plus one, zero for `none`
+    /// (`mod_idx_of`).
+    pub fn find_mod_idx(&self, root: &Obj, n: &Name) -> usize {
+        let r = self.find_entry(root, n);
+        match r.ctor() {
+            None => 0,
+            Some(c) => {
+                let idx = c.field(0).ctor().expect("a pair").field(1);
+                idx.unbox().map_or(usize::MAX, |i| i + 1)
+            }
+        }
+    }
+}

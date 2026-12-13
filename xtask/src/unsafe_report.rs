@@ -251,7 +251,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // `rotate_right` makes `ArrayMut::insert` one memmove (DiscrTree insertion at import).
     // +2 (Dec 13, perf-elab-kernel, v4.37 Milestone 2; coordinator-approved): `LThunk::get`
     // and `LThunk::pure`, a safe `Thunk` view as `LTask`'s, for v4.37's lazy constant-tree nodes.
-    ("lean-obj", 139),
+    // +7 (main's 1283949c2, coordinator-approved there): `lean_obj::external`, brought onto this
+    // branch as main has it for v4.37's lookup cache (`LookupCache`).
+    ("lean-obj", 146),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
