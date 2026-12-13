@@ -1,20 +1,13 @@
-//! The switches of the Rust port (PORTING.md, "How a port plugs in"): which ported modules are
-//! in use, which are cross-checked against the compiled Lean originals, and where mismatches
-//! are logged. A ported module defines every global symbol of Lean's compiled module;
-//! `cargo xtask slean` keeps the original linked with its symbols renamed `slean_lean_<sym>`.
+//! The plumbing of the Rust port's entry points (PORTING.md, "How a port plugs in"). Every
+//! ported module is always in use: the port switch (`SLEAN_RUST`), the registrations check
+//! (`SLEAN_BUILTIN_CHECK`) and the cross-check (`SLEAN_RUST_CHECK`) were switched off for good
+//! with the hybrid build (PLAN Phase 1 #4, Dec 13), so [`enabled`] is true and [`checked`] false
+//! in every build. Their entry-point branches go with the export glue's regeneration (IR), then
+//! the comparison machinery below (`plan`, `object`, `scalar`, `crate::crosscheck`).
 //!
-//! - `SLEAN_RUST=<modules|all|none>` (comma-separated module names; default `all`): the ports
-//!   in use. `-M` excludes module `M`, so `all,-M` is every port but `M` (spec 002 FR21). A
-//!   disabled port forwards every entry point to the original. A value other than `all` or
-//!   `none` costs a set lookup at every entry-point call: compare a list only with a list
-//!   (`cargo xtask perf --ports-off`).
-//! - `SLEAN_RUST_CHECK=<modules|all>`: run the original and the port at every call of those
-//!   modules' entry points, compare their results structurally, and keep the original's result,
-//!   so the output never changes.
-//! - `SLEAN_RUST_CHECK_SHARING=1`: compare the results' sharing too.
-//! - `SLEAN_CHECK_HEARTBEATS=1`: compare heartbeats too (here and in `crosscheck`).
-//! - `SLEAN_RUST_CHECK_LOG=<file>`: where mismatches go, one JSON line each with the process id
-//!   (default stderr).
+//! The compiled originals that stay linked (Init's, Std's and Lake's, whose compiled callers read
+//! the ported modules' globals) are still resolved by name: [`set_original_global`] shares a
+//! port's value with them (spec 002 FR22).
 
 use crate::abi::{heartbeats, set_heartbeats};
 use crate::crosscheck::Shape;
@@ -24,137 +17,14 @@ use std::io::Write;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// A module set from an environment variable: `None` when unset. (The release build, which
-/// reads no switch, uses none of the switches' parsing.)
-#[derive(Debug, PartialEq)]
-#[cfg_attr(slean_release, allow(dead_code))]
-enum Set {
-    All,
-    /// `all,-M,…`: every module but these.
-    AllExcept(crate::fx::FxHashSet<String>),
-    // A hash set: entry points ask on every call, and scanning a list of dozens of modules each
-    // time cost 10% of a run's instructions (elaborator core, typeclass-grh with 46 modules).
-    Some(crate::fx::FxHashSet<String>),
-}
-
-#[cfg_attr(slean_release, allow(dead_code))]
-fn parse(var: &str) -> Option<Set> {
-    Some(parse_value(&std::env::var(var).ok()?))
-}
-
-/// A switch's value (spec 002 FR21): comma-separated items, each `all`, `none` (nothing so
-/// far), a module name, or `-M` (not module `M`, whatever else the value says).
-#[cfg_attr(slean_release, allow(dead_code))]
-fn parse_value(v: &str) -> Set {
-    let mut all = false;
-    let mut include = crate::fx::FxHashSet::default();
-    let mut exclude = crate::fx::FxHashSet::default();
-    for item in v.split(',').map(str::trim).filter(|i| !i.is_empty()) {
-        match item {
-            "all" => all = true,
-            "none" => {
-                all = false;
-                include.clear();
-            }
-            _ => match item.strip_prefix('-') {
-                Some(m) => {
-                    exclude.insert(m.trim().to_string());
-                }
-                None => {
-                    include.insert(item.to_string());
-                }
-            },
-        }
-    }
-    if all {
-        if exclude.is_empty() {
-            Set::All
-        } else {
-            Set::AllExcept(exclude)
-        }
-    } else {
-        include.retain(|m| !exclude.contains(m));
-        Set::Some(include)
-    }
-}
-
-#[cfg_attr(slean_release, allow(dead_code))]
-fn contains(set: &Set, module: &str) -> bool {
-    match set {
-        Set::All => true,
-        Set::AllExcept(v) => !v.contains(module),
-        Set::Some(v) => !v.is_empty() && v.contains(module),
-    }
-}
-
-/// Whether the port of `module` is in use (`SLEAN_RUST`, default: every port). `#[inline]`: every
-/// port entry point asks, so its fast path (no `SLEAN_RUST`) is inlined into each of them.
-#[cfg(not(slean_release))]
-#[inline]
-pub fn enabled(module: &str) -> bool {
-    match switch() {
-        None => true,
-        Some(set) => contains(set, module),
-    }
-}
-
-/// `SLEAN_RUST`, read once.
-#[cfg(not(slean_release))]
-fn switch() -> Option<&'static Set> {
-    static SET: OnceLock<Option<Set>> = OnceLock::new();
-    SET.get_or_init(|| parse("SLEAN_RUST")).as_ref()
-}
-
-/// Whether every port is in use: no `SLEAN_RUST`, or `all` with no exclusion. What a port may
-/// rely on that its compiled original does not know about needs it (spec 017 FR23's lazy imported
-/// states: an original, or a compiled copy of one in another module, reads an extension's slot
-/// without forcing its thunk).
-#[cfg(not(slean_release))]
-pub fn all_enabled() -> bool {
-    is_all(switch())
-}
-
-/// The release toolchain's [`all_enabled`]: every port in use.
-#[cfg(slean_release)]
-#[inline(always)]
-pub fn all_enabled() -> bool {
-    true
-}
-
-#[cfg_attr(slean_release, allow(dead_code))]
-fn is_all(set: Option<&Set>) -> bool {
-    matches!(set, None | Some(Set::All))
-}
-
-/// Every port is in use in the release toolchain (`--cfg slean_release`: `cargo xtask slean`'s
-/// PGO builds, spec 004 FR23), which reads no `SLEAN_RUST`: the switch is compiled out of every
-/// entry point.
-#[cfg(slean_release)]
+/// Whether the port of `module` is in use: always, since the port switch was deleted (see the
+/// crate documentation). The export glue still asks it until its regeneration.
 #[inline(always)]
 pub fn enabled(_module: &str) -> bool {
     true
 }
 
-/// [`enabled`], cached at one entry point's site: `site` holds 0 until the first call, then 1
-/// (on) or 2 (off). `SLEAN_RUST` is read once, so the answer never changes; with it set, each call
-/// of each entry point otherwise hashed the module name into the switch's set (0.49 G, 2.4%, of
-/// the big_do benchmark under `SLEAN_RUST=all,-Lean.Nonexistent`).
-#[cfg(not(slean_release))]
-#[inline]
-pub fn enabled_at(site: &std::sync::atomic::AtomicU8, module: &str) -> bool {
-    match site.load(Ordering::Relaxed) {
-        1 => true,
-        2 => false,
-        _ => {
-            let on = enabled(module);
-            site.store(if on { 1 } else { 2 }, Ordering::Relaxed);
-            on
-        }
-    }
-}
-
-/// The release toolchain's [`enabled_at`]: every port in use, as [`enabled`].
-#[cfg(slean_release)]
+/// [`enabled`] at an entry point's site: always true.
 #[inline(always)]
 pub fn enabled_at(_site: &std::sync::atomic::AtomicU8, _module: &str) -> bool {
     true
@@ -301,50 +171,20 @@ pub fn as_side<R>(side: Side, f: impl FnOnce() -> R) -> R {
     f()
 }
 
-/// Whether every port is in use and none is cross-checked: `SLEAN_RUST` unset (or `all` alone)
-/// and no `SLEAN_RUST_CHECK`, so no compiled original of a ported module runs. Data that compiled
-/// code would misread may then take a Rust representation (slean-env's realizeValue parts).
-#[cfg(not(slean_release))]
-pub fn every_port_on() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| {
-        matches!(parse("SLEAN_RUST"), None | Some(Set::All)) && parse("SLEAN_RUST_CHECK").is_none()
-    })
-}
-
-/// Every port is on and none is checked in the release toolchain (see the release [`enabled`]).
-#[cfg(slean_release)]
+/// Whether every port is in use and none is cross-checked, so no compiled original of a ported
+/// module runs: always, since the switch and the cross-check were deleted. Data that compiled
+/// code would misread may take a Rust representation (slean-env's realizeValue parts).
 #[inline(always)]
 pub fn every_port_on() -> bool {
     true
 }
 
-/// Whether this build has check mode at all (spec 004 FR27): false under `slean_release` and
-/// `slean_no_crosscheck`. The export glue tests it before calling a comparison wrapper
-/// ([`object`], [`crate::crosscheck_m::monadic`] ...), so that without check mode no wrapper is
-/// instantiated per port at all: `checked` being false only folded their bodies, after LLVM had
-/// been handed every instance (slean-grammar: 1,133 `monadic_unless` instances, 38 MB of
-/// unoptimized code in one codegen unit, optimized to 0.14 MB).
-pub const CHECK_MODE: bool = !cfg!(any(slean_release, slean_no_crosscheck));
+/// Whether this build has check mode: no build has since Dec 13 (see the crate documentation).
+/// The export glue tests it before calling a comparison wrapper ([`object`],
+/// [`crate::crosscheck_m::monadic`] ...), so that no wrapper is instantiated per port.
+pub const CHECK_MODE: bool = false;
 
-/// Whether calls of `module`'s entry points are cross-checked (`SLEAN_RUST_CHECK`). `#[inline]`,
-/// as [`enabled`]: asked by every port entry point.
-#[cfg(not(any(slean_release, slean_no_crosscheck)))]
-#[inline]
-pub fn checked(module: &str) -> bool {
-    static SET: OnceLock<Option<Set>> = OnceLock::new();
-    let listed = match SET.get_or_init(|| parse("SLEAN_RUST_CHECK")) {
-        None => false,
-        Some(set) => contains(set, module),
-    };
-    listed && in_checked_phase()
-}
-
-/// No call is cross-checked in the release toolchain (see the release [`enabled`]), nor in the
-/// builds without check mode (`--cfg slean_no_crosscheck`: `cargo xtask slean`'s default, spec 004
-/// FR27): the comparison machinery (crosscheck, crosscheck_m) is never instantiated, so each port
-/// entry point is its Rust function behind the `SLEAN_RUST` switch.
-#[cfg(any(slean_release, slean_no_crosscheck))]
+/// Whether calls of `module`'s entry points are cross-checked: never (see [`CHECK_MODE`]).
 #[inline(always)]
 pub fn checked(_module: &str) -> bool {
     false
@@ -1811,58 +1651,4 @@ mod plan_tests {
 fn lean_from(h0: u64) -> u64 {
     set_heartbeats(h0);
     h0
-}
-
-#[cfg(test)]
-mod switch_tests {
-    use super::{Set, contains, is_all, parse_value};
-
-    /// spec 002 FR21: an entry point's cached answer is the switch's, and stays it.
-    #[test]
-    fn port_switch_site_cache() {
-        let site = std::sync::atomic::AtomicU8::new(0);
-        let first = crate::port::enabled_at(&site, "Lean.Nonexistent");
-        assert_eq!(first, crate::port::enabled("Lean.Nonexistent"));
-        assert_ne!(site.load(std::sync::atomic::Ordering::Relaxed), 0);
-        assert_eq!(crate::port::enabled_at(&site, "Lean.Nonexistent"), first);
-        assert_eq!(crate::__port_enabled!("Lean.Nonexistent"), first);
-    }
-
-    /// spec 002 FR21: `SLEAN_RUST` reads `all`, `none`, module names and `-M` exclusions;
-    /// `all,-M` is every port but `M` (it was the literal set {"all", "-M"}, every port off).
-    #[test]
-    fn port_switch_reads_exclusions() {
-        assert_eq!(parse_value("all"), Set::All);
-        let all_but = parse_value("all,-Lean.Data.Json.Basic");
-        assert!(!contains(&all_but, "Lean.Data.Json.Basic"));
-        assert!(contains(&all_but, "Lean.Environment"));
-        let two = parse_value(" all , -A,-B ");
-        assert!(!contains(&two, "A") && !contains(&two, "B") && contains(&two, "C"));
-        let list = parse_value("A,B");
-        assert!(contains(&list, "A") && contains(&list, "B") && !contains(&list, "C"));
-        let list_but = parse_value("A,B,-B");
-        assert!(contains(&list_but, "A") && !contains(&list_but, "B"));
-        for none in ["none", "", "A,none"] {
-            let n = parse_value(none);
-            assert!(
-                !contains(&n, "A") && !contains(&n, "Lean.Environment"),
-                "{none}"
-            );
-        }
-        // A list naming no port still switches every port off.
-        assert!(!contains(&parse_value("bogus"), "Lean.Environment"));
-        assert!(contains(&parse_value("none,all"), "Lean.Environment"));
-    }
-
-    /// spec 002 FR21, spec 017 FR23: only an unset switch or `all` alone counts as every port in
-    /// use (the lazy imported states are off otherwise).
-    #[test]
-    fn port_switch_all_enabled() {
-        assert!(is_all(None));
-        assert!(is_all(Some(&parse_value("all"))));
-        assert!(is_all(Some(&parse_value("none,all"))));
-        assert!(!is_all(Some(&parse_value("all,-Lean.Environment"))));
-        assert!(!is_all(Some(&parse_value("Lean.Environment"))));
-        assert!(!is_all(Some(&parse_value("none"))));
-    }
 }

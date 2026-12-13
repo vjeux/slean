@@ -8,10 +8,6 @@
 //!   exists).
 //! - When `SLEAN_TRACE` names a file, every invocation appends its arguments to it, so that
 //!   the oracle can tell a test that ran slean from one that did not.
-//! - With `SLEAN_RUST_CHECK` and `SLEAN_RUST_CHECK_LOG` set, every process first appends
-//!   `{"check": <spec>, "ported": [<modules>], "pid": <pid>, "args": [<argv>]}` to the log (each
-//!   mismatch line carries the same `pid`, so it can be traced to its item), so that a run with
-//!   no mismatch can be told from a run that checked nothing.
 //!
 //! `slean check FILE.ndjson [-j THREADS] [--stats] [--only NAME]... [--slowest N]` checks a
 //! lean4export NDJSON export with slean's kernel, with the Lean Kernel Arena's exit codes:
@@ -129,7 +125,6 @@ pub fn main(ported: &'static str) {
     if std::env::var_os("SLEAN_RECORD_LOG").is_some() {
         carry_frames_to_tasks();
     }
-    announce_checks();
     if let Some(trace) = std::env::var_os("SLEAN_TRACE") {
         if let Ok(mut f) = std::fs::OpenOptions::new()
             .create(true)
@@ -432,50 +427,6 @@ fn check(args: &[String]) -> i32 {
                 2
             }
         },
-    }
-}
-
-/// The modules whose Rust ports replace Lean's compiled code in this binary.
-fn ported_modules() -> Vec<&'static str> {
-    ported_txt()
-        .lines()
-        .filter_map(|l| l.strip_suffix("\t1"))
-        .collect()
-}
-
-/// Announces active checks in their logs (see the crate documentation).
-fn announce_checks() {
-    let esc = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
-    let append = |path: std::ffi::OsString, line: String| {
-        if let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)
-        {
-            let _ = f.write_all(line.as_bytes());
-        }
-    };
-    if let (Ok(spec), Some(log)) = (
-        std::env::var("SLEAN_RUST_CHECK"),
-        std::env::var_os("SLEAN_RUST_CHECK_LOG"),
-    ) {
-        let ported: Vec<String> = ported_modules()
-            .iter()
-            .map(|m| format!("\"{}\"", esc(m)))
-            .collect();
-        append(
-            log,
-            format!(
-                "{{\"check\": \"{}\", \"ported\": [{}], \"pid\": {}, \"args\": [{}]}}\n",
-                esc(&spec),
-                ported.join(", "),
-                std::process::id(),
-                std::env::args()
-                    .map(|a| format!("\"{}\"", esc(&a)))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-        );
     }
 }
 

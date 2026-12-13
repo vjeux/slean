@@ -417,19 +417,19 @@ pub fn decl_global(global: &str) -> Obj {
     }
 }
 
-/// spec 002 FR19: whether registrations are checked against the originals' (`SLEAN_BUILTIN_CHECK=1`): a
-/// module's `init!` step then runs the original's registration first, and the entry compares the
-/// value it registers with what the original registered. Off for the rest of the process once
-/// [`check_unavailable`] found the binary without the originals (spec 002 FR29).
+/// spec 002 FR19: whether registrations are checked against the originals': never since Dec 13,
+/// when the registrations check (`SLEAN_BUILTIN_CHECK`) went with the hybrid build (PLAN Phase 1
+/// #4). The export glue's check branch, which asks this, goes with its regeneration (IR).
 pub fn checking() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    checking_with(*ON.get_or_init(|| std::env::var_os("SLEAN_BUILTIN_CHECK").is_some()))
+    false
 }
 
 /// Set once check mode found an original registration missing (an all-Rust binary).
 static CHECK_OFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// [`checking`] with the variable's answer given (`asked`).
+/// Whether a registrations check that was asked for (`asked`) still runs: not once
+/// [`check_unavailable`] turned it off (spec 002 FR29).
+#[cfg_attr(not(test), allow(dead_code))]
 fn checking_with(asked: bool) -> bool {
     asked && !CHECK_OFF.load(std::sync::atomic::Ordering::Relaxed)
 }

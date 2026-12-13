@@ -26,9 +26,9 @@
 //! module never touched (`computeExtEntries`, [`unmodified_export_state`]).
 //!
 //! `SLEAN_LAZY_IMPORT=check` also computes each such state in the loop, forces the thunk at once
-//! and reports any structural difference on stderr. The check modes that compare ports with their
-//! compiled originals (`SLEAN_RUST_CHECK`, `SLEAN_BUILTIN_CHECK`) turn it off, and so does a port
-//! switched off by `SLEAN_RUST`: an original reads the slot without forcing it.
+//! and reports any structural difference on stderr. No compiled original of a ported module runs
+//! (the port switch and the check modes, under which one read a slot without forcing it, were
+//! deleted with the hybrid build), so nothing else turns it off.
 
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, Obj, Value};
@@ -44,27 +44,14 @@ pub enum Mode {
     Check,
 }
 
-/// The mode, read once: on unless `SLEAN_LAZY_IMPORT=0`, a check mode compares ports with their
-/// originals, or `SLEAN_RUST` switches a port off.
+/// The mode, read once: on unless `SLEAN_LAZY_IMPORT=0`.
 pub fn mode() -> Mode {
     static M: OnceLock<Mode> = OnceLock::new();
-    *M.get_or_init(|| {
-        mode_of(
-            std::env::var_os("SLEAN_RUST_CHECK").is_some() || lean_obj::builtin::checking(),
-            slean_leanobj::port::all_enabled(),
-            std::env::var("SLEAN_LAZY_IMPORT").ok().as_deref(),
-        )
-    })
+    *M.get_or_init(|| mode_of(std::env::var("SLEAN_LAZY_IMPORT").ok().as_deref()))
 }
 
-/// [`mode`] from its inputs: off whenever a compiled original may read an extension's slot
-/// without forcing it, which a check mode does (it runs the originals) and so does a port
-/// switched off (`SLEAN_RUST=all,-Lean.Environment` runs `getModuleEntries`' original, and any
-/// module's original may hold a compiled copy of a state read); else as `SLEAN_LAZY_IMPORT` says.
-fn mode_of(checking: bool, all_ports: bool, lazy_import: Option<&str>) -> Mode {
-    if checking || !all_ports {
-        return Mode::Off;
-    }
+/// [`mode`] from `SLEAN_LAZY_IMPORT`'s value.
+fn mode_of(lazy_import: Option<&str>) -> Mode {
     match lazy_import {
         Some("0") => Mode::Off,
         Some("check") => Mode::Check,
@@ -334,16 +321,12 @@ fn scoped_state(mk_initial: &Obj, add_entry: &Obj, finalize_import: &Obj, entrie
 mod tests {
     use super::{Mode, mode_of};
 
-    /// spec 017 FR23: the lazy imported states are off whenever an original may read a slot: a
-    /// check mode, or a port switched off (`SLEAN_RUST=all,-Lean.Environment` crashed on a
-    /// `simp` file when `getModuleEntries`' original read a thunk as the extension's state).
+    /// spec 017 FR23: the lazy imported states are on unless `SLEAN_LAZY_IMPORT=0`.
     #[test]
-    fn lazy_import_is_off_when_a_port_is_switched_off() {
-        assert_eq!(mode_of(false, true, None), Mode::On);
-        assert_eq!(mode_of(false, true, Some("check")), Mode::Check);
-        assert_eq!(mode_of(false, true, Some("0")), Mode::Off);
-        assert_eq!(mode_of(true, true, None), Mode::Off);
-        assert_eq!(mode_of(false, false, None), Mode::Off);
-        assert_eq!(mode_of(false, false, Some("check")), Mode::Off);
+    fn lazy_import_mode() {
+        assert_eq!(mode_of(None), Mode::On);
+        assert_eq!(mode_of(Some("1")), Mode::On);
+        assert_eq!(mode_of(Some("check")), Mode::Check);
+        assert_eq!(mode_of(Some("0")), Mode::Off);
     }
 }

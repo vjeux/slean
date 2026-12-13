@@ -1,7 +1,7 @@
 //! Check mode's state cells (spec 016 FR5): placeholders that compiled callers pass for state
 //! slots the callee does not use, and restored cells that are owned slots.
 
-use slean_leanobj::crosscheck_m::{compare, monadic_cells};
+use slean_leanobj::crosscheck_m::compare;
 use slean_rt::lean::*;
 
 unsafe extern "C" {
@@ -59,51 +59,6 @@ fn placeholder_cells_are_skipped() {
         assert!(c.mismatches.is_empty(), "{:?}", c.mismatches);
         assert_eq!(lean_unbox(lean_ctor_get(c.result, 0)), 5);
         lean_dec(c.result);
-        lean_dec(r);
-    }
-}
-
-/// spec 016 FR5: a restored cell that is an owned slot (an `@[export]` entry compiled under
-/// `compiler.ignoreBorrowAnnotation`) is consumed exactly once by the checked call, ends as
-/// Lean's run left it, and stays live until that final state is stored back (a placeholder in a
-/// restored slot is skipped too).
-#[test]
-fn owned_restored_cells_end_with_leans_state() {
-    // SAFETY: set before the first `port::checked` call of this test binary.
-    unsafe { std::env::set_var("SLEAN_RUST_CHECK", "Test.Cells") };
-    // Check mode compares calls once a command has begun (spec 002 FR13).
-    slean_record::note_command_begin();
-    unsafe {
-        let r = lean_st_mk_ref(state(5));
-        // The test's own reference, to inspect the cell afterwards.
-        lean_inc(r);
-        let res = monadic_cells(
-            "Test.Cells",
-            "f",
-            &[],
-            &[r, lean_box(0)],
-            &[r],
-            || {
-                // The port consumes its reference to the owned cell.
-                let res = step(r);
-                lean_dec(r);
-                res
-            },
-            || {
-                // So does Lean's original, after two steps.
-                lean_dec(step(r));
-                let res = step(r);
-                lean_dec(r);
-                res
-            },
-        );
-        assert_eq!(lean_unbox(lean_ctor_get(res, 0)), 6);
-        lean_dec(res);
-        // Exactly the caller's reference was consumed: the test's is the only one left.
-        assert!(lean_is_exclusive(r));
-        let s = lean_st_ref_get(r);
-        assert_eq!(lean_unbox(lean_ctor_get(s, 0)), 7);
-        lean_dec(s);
         lean_dec(r);
     }
 }
