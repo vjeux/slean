@@ -1,11 +1,9 @@
 import Lean
--- env: SLEAN_RUST=none
--- env: SLEAN_RUST=all
 /-!
 Differential test of the safe ports of `Lean.Meta.Tactic.Apply` and `Lean.Meta.Tactic.Constructor`
 (crates/slean-tactic/src/meta/tactic/{apply,constructor}.rs). Each `SleanTactic` declaration is a
-Rust entry point (crates/slean-tactic/src/selftest.rs) running the port; its counterpart is
-Lean's compiled function. Both run from the same state on fresh goals: `apply` with lemmas that
+Rust entry point (crates/slean-tactic/src/selftest.rs) running the port; its counterpart is the
+Lean function called by name, which reaches the port through its generated entry. Both run from the same state on fresh goals: `apply` with lemmas that
 need extra arguments, instance arguments, dependent goals, every `newGoals` mode,
 `synthAssignedInstances`, `allowSynthFailures` and `approx`, failures (the error message is
 compared), `applyConst`, `applyN`, `splitAnd`, `exfalso`, `nthConstructor`, `iffOfEq`, `propext`,

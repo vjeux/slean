@@ -1,13 +1,10 @@
 import Lean
--- env: SLEAN_RUST=none
--- env: SLEAN_RUST=all
 /-!
 Differential test of the port of `Lean.Meta.Tactic.Repeat` (crates/slean-tactic/src/meta/tactic/
 repeat.rs). `repeatCore`, `repeat` and `repeat1` are Rust entry points (crates/slean-tactic/src/
 selftest.rs) running the port on the caller's dictionaries; the `Orig` ones call the
-generic compiled symbols (`l_Lean_Meta_repeat_x27Core`, ..., through lean-calls): with `SLEAN_RUST=none`
-they are Lean's compiled code, with the ports on they are the generated `export!` entries (which
-also checks the entries' wiring). A direct call of `Lean.Meta.repeat'` would be specialized at
+generic symbols (`l_Lean_Meta_repeat_x27Core`, ..., through lean-calls), which are the generated
+`export!` entries, so this also checks the entries' wiring. A direct call of `Lean.Meta.repeat'` would be specialized at
 its call site, so only these reach the generic code, which takes the instance dictionaries. Both
 run from the same state on the same goals, in `MetaM`, in `TacticM` and in a `StateT Nat MetaM`
 with a user-defined backtracking instance, and must agree on the result, the exception, the

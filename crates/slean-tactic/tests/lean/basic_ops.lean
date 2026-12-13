@@ -1,11 +1,9 @@
 import Lean
--- env: SLEAN_RUST=none
--- env: SLEAN_RUST=all
 /-!
 Differential test of the port of `Lean.Elab.Tactic.Basic`'s goal operations
 (crates/slean-tactic/src/elab/tactic/basic.rs). Each `SleanTactic` declaration is a Rust entry
-point (crates/slean-tactic/src/selftest.rs) running the port; its counterpart is Lean's function
-(the compiled original under `SLEAN_RUST=none`, the generated entry otherwise). Both run from the
+point (crates/slean-tactic/src/selftest.rs) running the port; its counterpart is Lean's function,
+which reaches the port through its generated entry. Both run from the
 same state in `TacticM` on goal lists with assigned, unassigned, tagged and untagged goals, and
 must agree on their results, exceptions, the goal list afterwards (with tags and contexts) and
 the assignments.

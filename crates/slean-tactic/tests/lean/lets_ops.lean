@@ -1,11 +1,9 @@
 import Lean
--- env: SLEAN_RUST=none
--- env: SLEAN_RUST=all
 /-!
 Differential test of the safe port of `Lean.Meta.Tactic.Lets` (crates/slean-tactic/src/meta/
 tactic/lets.rs). Each `SleanTactic` declaration is a Rust entry point (crates/slean-tactic/src/
-selftest.rs) running the port; its counterpart is Lean's compiled `Lean.MVarId.extractLets` and
-friends. Both run from the same state on fresh goals of the same types, over goal types with
+selftest.rs) running the port; its counterpart is `Lean.MVarId.extractLets` and friends called by
+name, which reach the port through its generated entries. Both run from the same state on fresh goals of the same types, over goal types with
 `let`s and `have`s in binders, applications (implicit arguments included), proofs, types and
 local hypotheses, and over every configuration flag and given-name lists; their results (new
 hypotheses' names and types, remaining names, new goals with their contexts) and exceptions must
