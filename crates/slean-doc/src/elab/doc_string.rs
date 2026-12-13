@@ -4641,23 +4641,24 @@ pub(crate) fn mvar_id_assign_term(
     slean_meta::imports::mvar_id_assign(t.inner_mut(), mvar_id, val)
 }
 
-/// `consts.find? n` of the environment's constant map (`SMap.find?`: `map₂` first in stage 2).
+/// `consts.find? n` of the environment's constant map (`map₂` first: v4.36's `SMap.find?` in stage 2,
+/// v4.37's `ConstMap.find?`).
 pub(crate) fn smap_find_const(
     consts: &Obj,
     n: &Name,
 ) -> LOption<lean_types::lean::declaration::ConstantInfo> {
-    use lean_containers::smap::SMapExt as _;
-    let m = lean_types::lean::data::s_map::SMap::<Name, lean_types::lean::declaration::ConstantInfo>::cast_ref(consts);
+    use lean_containers::const_map::ConstMapExt as _;
+    let m = lean_types::compat::KernelConstants::cast_ref(consts);
     LOption::from_option(m.find(n).cloned())
 }
 
-/// `consts.toList` of the environment's constant map (`SMap.toList`: its `fold`, each entry
-/// consed onto the list).
+/// `consts.toList` of the environment's constant map (its `fold`, each entry consed onto the list:
+/// v4.36's `SMap.toList`, v4.37's `ConstMap.toList`, imported constants first in their tries' order).
 pub(crate) fn smap_const_list(
     consts: &Obj,
 ) -> lean_types::List<lean_types::Prod<Name, lean_types::lean::declaration::ConstantInfo>> {
-    use lean_containers::smap::SMapExt as _;
-    let m = lean_types::lean::data::s_map::SMap::<Name, lean_types::lean::declaration::ConstantInfo>::cast_ref(consts);
+    use lean_containers::const_map::ConstMapExt as _;
+    let m = lean_types::compat::KernelConstants::cast_ref(consts);
     m.fold(lean_types::List::nil(), |l, k, v| {
         lean_types::List::cons(lean_types::Prod::new(k.clone(), v.clone()), l)
     })
