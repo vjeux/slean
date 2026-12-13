@@ -4,7 +4,7 @@
 //! `getRevAliases` (a fold in hash-map order, used by the pretty printer only) stay Lean's.
 
 use crate::env_extension::{is_tagged, simple_state_ref};
-use crate::environment::{contains, contains_on_branch};
+use crate::environment::{contains, contains_off_branch, contains_on_branch};
 use lean_calls::init::meta::defs::replace_prefix;
 use lean_calls::init::prelude::{extract_macro_scopes, name_append, review};
 use lean_calls::lean::modifiers::{PROTECTED_EXT, mk_private_name};
@@ -117,7 +117,7 @@ pub fn get_aliases(env: LeanEnvironment, a: &Name, skip_protected: bool) -> List
 
 /// `containsDeclOrReserved env declName`, without blocking when it can.
 fn contains_decl_or_reserved(env: &LeanEnvironment, n: &Name) -> bool {
-    contains_on_branch(env, n) || reserved(env, n) || contains(env.clone(), n.clone(), true)
+    contains_on_branch(env, n) || reserved(env, n) || contains_off_branch(env, n)
 }
 /// `backward.privateInPublic`.
 static PRIVATE_IN_PUBLIC: LeanLazy<Name> =
