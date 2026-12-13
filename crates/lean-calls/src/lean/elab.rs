@@ -7,7 +7,6 @@ pub mod calc;
 pub mod command;
 pub mod computed_fields;
 pub mod decl_modifiers;
-pub mod decl_util;
 pub mod declaration_range;
 pub mod def_view;
 pub mod deprecated_arg;

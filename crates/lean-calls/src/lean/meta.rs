@@ -16,7 +16,6 @@ pub mod diagnostics;
 pub mod discr_tree;
 pub mod eqns;
 pub mod eval;
-pub mod for_each_expr;
 pub mod hint;
 pub mod ind_pred_below;
 pub mod infer_type;
