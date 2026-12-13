@@ -321,6 +321,36 @@ pub fn assemble_coded(
     out
 }
 
+/// The header flag of a packed file ([`assemble_packed`]).
+pub const FLAG_PACKED: u32 = 1;
+
+/// spec 038 FR1: a file of `sections` as [`assemble_coded`] writes one, but packed: flagged, its
+/// header only as long as its section table and its sections following it unaligned (a module's own
+/// `.slean` under the local profile: a small module's file 7 times smaller than with each section on
+/// its own page). It is read ([`crate::values::of_file`]), never mapped as a database.
+pub fn assemble_packed(
+    lean_version: &str,
+    githash: &str,
+    sections: &[(u32, u32, &[u8])],
+) -> Vec<u8> {
+    let mut out = assemble_coded(lean_version, githash, &[]);
+    out.truncate(100);
+    out[12..16].copy_from_slice(&FLAG_PACKED.to_le_bytes());
+    out[96..100].copy_from_slice(&(sections.len() as u32).to_le_bytes());
+    let table = out.len();
+    out.resize(table + 24 * sections.len(), 0);
+    for (i, (id, codec, data)) in sections.iter().enumerate() {
+        let off = out.len() as u64;
+        let t = table + 24 * i;
+        out[t..t + 4].copy_from_slice(&id.to_le_bytes());
+        out[t + 4..t + 8].copy_from_slice(&codec.to_le_bytes());
+        out[t + 8..t + 16].copy_from_slice(&off.to_le_bytes());
+        out[t + 16..t + 24].copy_from_slice(&(data.len() as u64).to_le_bytes());
+        out.extend_from_slice(data);
+    }
+    out
+}
+
 /// The parsed header: Lean version, githash, and section ranges by id (with their codecs).
 pub struct Header {
     pub lean_version: String,
@@ -328,10 +358,13 @@ pub struct Header {
     pub sections: Vec<(u32, std::ops::Range<usize>)>,
     /// The codec of each section, in the order of `sections`.
     pub codecs: Vec<u32>,
+    /// A packed file ([`assemble_packed`]): its sections follow its section table unaligned, to be
+    /// read, not mapped.
+    pub packed: bool,
 }
 
 pub fn parse_header(b: &[u8]) -> Result<Header> {
-    if b.len() < HEADER_SIZE || &b[..8] != MAGIC {
+    if b.len() < 100 || &b[..8] != MAGIC {
         return Err(Error::Corrupt("not a slean database".into()));
     }
     let u32_at = |o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
@@ -346,11 +379,15 @@ pub fn parse_header(b: &[u8]) -> Result<Header> {
         let end = s.iter().position(|&c| c == 0).unwrap_or(s.len());
         String::from_utf8_lossy(&s[..end]).into_owned()
     };
+    let packed = u32_at(12) & FLAG_PACKED != 0;
+    if !packed && b.len() < HEADER_SIZE {
+        return Err(Error::Corrupt("not a slean database".into()));
+    }
     let lean_version = cstr(&b[16..56]);
     let githash = cstr(&b[56..96]);
     let n = u32_at(96) as usize;
     let table = 100;
-    if table + 24 * n > HEADER_SIZE {
+    if table + 24 * n > HEADER_SIZE || table + 24 * n > b.len() {
         return Err(Error::Corrupt("section table".into()));
     }
     let mut sections = Vec::with_capacity(n);
@@ -361,7 +398,7 @@ pub fn parse_header(b: &[u8]) -> Result<Header> {
         codecs.push(u32_at(t + 4));
         let off = u64_at(t + 8) as usize;
         let len = u64_at(t + 16) as usize;
-        if off % ALIGN != 0 || off.checked_add(len).is_none_or(|e| e > b.len()) {
+        if (!packed && off % ALIGN != 0) || off.checked_add(len).is_none_or(|e| e > b.len()) {
             return Err(Error::Corrupt(format!("section {id} out of bounds")));
         }
         sections.push((id, off..off + len));
@@ -371,6 +408,7 @@ pub fn parse_header(b: &[u8]) -> Result<Header> {
         githash,
         sections,
         codecs,
+        packed,
     })
 }
 
