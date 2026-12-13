@@ -3,12 +3,12 @@
 //! standard error).
 //!
 //! A theorem's body is keyed by its instantiated type closed over the telescope it is elaborated
-//! under (section variables, then its binders), the syntax of its proof (positions left out) and
-//! the elaboration scope (options, namespace, open declarations). An entry holds the elaborated
-//! proof abstracted over that telescope and what its elaboration added that a hit must replay:
-//! the reserved names it realized, its auxiliary theorems and its `extraModUses` entries. It is
-//! written only once the command's linters have run, if the command logged nothing inside the
-//! body.
+//! under (section variables, then its binders), the syntax of its whole declaration (positions
+//! left out) and the elaboration scope (options, namespace, open declarations). An entry holds
+//! the elaborated proof abstracted over that telescope and what its elaboration added that a
+//! hit must replay: the reserved names it realized, its auxiliary theorems and its
+//! `extraModUses` entries. It is written only once the command's linters have run, if the
+//! command logged nothing inside the body and its linters nothing inside the declaration.
 //!
 //! A hit is kernel-checked against the current type on a scratch kernel environment and used
 //! only when accepted; anything else elaborates the body as without the cache, so soundness
@@ -866,8 +866,11 @@ pub struct Probe {
     // The environment before the body is elaborated: what its elaboration adds is what is not
     // here.
     env_before: lean_types::lean::environment::LeanEnvironment,
-    // The body: its range is where the command's linters must log nothing.
+    // The body: no message may fall inside it for an entry to be written.
     stx: Syntax,
+    // The declaration: its linters' messages are dropped on a hit, and must be none for an
+    // entry to be written.
+    decl_stx: Syntax,
 }
 
 /// What `store` compares against: the messages and lifted `let rec`s before the elaboration.
@@ -901,6 +904,7 @@ pub fn probe(
     xs: &LArray<Expr>,
     ty: &Expr,
     stx: &Syntax,
+    decl_stx: &Syntax,
 ) -> Option<Probe> {
     use lean_types::expr_data::ExprDataApi as _;
     dir()?;
@@ -955,7 +959,9 @@ pub fn probe(
         let cold = m.inner().inner().ctx().to_cold();
         scope_bytes(cold.options(), cold.curr_namespace(), cold.open_decls())?
     };
-    let key = key(&closed_ty, stx, &scope)?;
+    // The whole declaration (its header, attributes and doc comment with the body): the
+    // command's linters see all of it.
+    let key = key(&closed_ty, decl_stx, &scope)?;
     let env_before = {
         use slean_core::rt::CoreOps as _;
         m.inner_mut().inner_mut().env()
@@ -968,6 +974,7 @@ pub fn probe(
         lparams: lparams.clone(),
         env_before,
         stx: stx.clone(),
+        decl_stx: decl_stx.clone(),
     })
 }
 
@@ -991,15 +998,23 @@ impl Probe {
         for a in &entry.aux {
             if let Aux::Realize(n) = a {
                 let core = m.inner_mut().inner_mut();
-                if !slean_env::environment::contains(core.env(), n.clone(), false)
-                    && slean_meta::reserved_name_action::execute_reserved_name_action(
+                if !slean_env::environment::contains(core.env(), n.clone(), false) {
+                    if log_enabled() {
+                        log(
+                            &format!("realize({})", name_string(n)),
+                            &self.decl,
+                            start.elapsed().as_micros(),
+                        );
+                    }
+                    if slean_meta::reserved_name_action::execute_reserved_name_action(
                         core,
                         n.clone(),
                     )
                     .is_err()
-                {
-                    log("miss-realize", &self.decl, start.elapsed().as_micros());
-                    return None;
+                    {
+                        log("miss-realize", &self.decl, start.elapsed().as_micros());
+                        return None;
+                    }
                 }
             }
         }
@@ -1066,7 +1081,7 @@ impl Probe {
             );
             return None;
         }
-        if !register(m, &self.stx, PendingKind::Hit) {
+        if !register(m, &self.stx, &self.decl_stx, PendingKind::Hit) {
             log("miss-range", &self.decl, start.elapsed().as_micros());
             return None;
         }
@@ -1171,7 +1186,7 @@ impl Probe {
             use slean_core::rt::CoreOps as _;
             m.inner_mut().inner_mut().env()
         };
-        let referenced = match collect_aux(&self.env_before, &env_after, val) {
+        let added = match added_theorems(&self.env_before, &env_after) {
             Ok(aux) => aux,
             Err(why) => {
                 log(why, &self.decl, us);
@@ -1179,7 +1194,7 @@ impl Probe {
             }
         };
         // What the elaboration realized (equation and congruence lemmas, in order), then the
-        // auxiliary declarations the proof names, then the module uses it recorded.
+        // theorems it added (auxiliary lemmas, in order), then the module uses it recorded.
         let mut aux: Vec<Aux> = Vec::new();
         let mut seen = std::collections::HashSet::new();
         for n in realized {
@@ -1190,17 +1205,30 @@ impl Probe {
                 log("skip-realize-unreserved", &self.decl, us);
                 return;
             }
+            if is_matcher_realization(n) {
+                log("skip-realize-matcher", &self.decl, us);
+                return;
+            }
             aux.push(Aux::Realize(n.clone()));
         }
-        for a in referenced {
-            if let Aux::Realize(n) = &a {
-                if !seen.insert(name_string(n)) {
-                    continue;
-                }
-            }
-            aux.push(a);
-        }
+        aux.extend(added);
         aux.extend(new_mod_uses(&self.env_before, &env_after));
+        if log_enabled() {
+            let realized: Vec<String> = aux
+                .iter()
+                .filter_map(|a| match a {
+                    Aux::Realize(n) => Some(name_string(n)),
+                    _ => None,
+                })
+                .collect();
+            if !realized.is_empty() {
+                log(
+                    &format!("aux-realize({})", realized.join(",")),
+                    &self.decl,
+                    us,
+                );
+            }
+        }
         let Some(dir) = dir() else {
             return;
         };
@@ -1208,9 +1236,14 @@ impl Probe {
             log("skip-encode", &self.decl, us);
             return;
         };
-        // Written once the command's linters have logged nothing inside the body.
+        // Written once the command's linters have run (`after_linters`).
         let path = self.key.path(dir);
-        if register(m, &self.stx, PendingKind::Store { path, data: enc }) {
+        if register(
+            m,
+            &self.stx,
+            &self.decl_stx,
+            PendingKind::Store { path, data: enc },
+        ) {
             log("pend", &self.decl, us);
         } else {
             log("skip-range", &self.decl, us);
@@ -1305,182 +1338,294 @@ fn constants_of(e: &Expr, out: &mut Vec<Name>, seen: &mut std::collections::Hash
     }
 }
 
-/// The declarations the elaboration of `val` added (in `after`, not in `before`) that it names,
-/// dependencies first: reserved names it realized, and auxiliary theorems (their own auxiliary
-/// declarations before them). Another kind of added declaration (an auxiliary definition, a
-/// matcher) is not stored.
-fn collect_aux(
+/// The theorems the elaboration added (in `after`, added on this branch after `before`'s last
+/// constant), oldest first: auxiliary lemmas (`mkAuxTheorem`'s `_proof_i`, simp's `_simp_i_j`,
+/// abel's `_abel_i`). Realized reserved names are left to the recorded realizations, which
+/// make them again; any other kind of added declaration (an auxiliary definition, a matcher)
+/// is not stored.
+fn added_theorems(
     before: &lean_types::lean::environment::LeanEnvironment,
     after: &lean_types::lean::environment::LeanEnvironment,
-    val: &Expr,
 ) -> Result<Vec<Aux>, &'static str> {
     use lean_types::OptionApi as _;
     use lean_types::lean::declaration::{
         ConstantInfoView, ConstantValApi as _, TheoremValApi as _,
     };
-    fn go(
-        before: &lean_types::lean::environment::LeanEnvironment,
-        after: &lean_types::lean::environment::LeanEnvironment,
-        e: &Expr,
-        seen: &mut std::collections::HashSet<String>,
-        out: &mut Vec<Aux>,
-        depth: usize,
-    ) -> Result<(), &'static str> {
-        if depth > 64 {
-            return Err("skip-aux-depth");
-        }
-        let mut names = Vec::new();
-        let mut local_seen = std::collections::HashSet::new();
-        constants_of(e, &mut names, &mut local_seen);
-        for n in names {
-            if slean_env::environment::contains(before.clone(), n.clone(), true) {
-                continue;
-            }
-            if !seen.insert(name_string(&n)) {
-                continue;
-            }
-            if slean_env::resolve_name::is_reserved_name(after.clone(), n.clone()) {
-                out.push(Aux::Realize(n));
-                continue;
-            }
-            let info = slean_env::environment::find_q(after.clone(), n.clone(), true);
-            let Some(info) = info.get() else {
-                return Err("skip-aux-unknown");
-            };
-            match info.view() {
-                ConstantInfoView::ThmInfo { val } => {
-                    let cv = val.to_constant_val();
-                    go(before, after, cv.r#type(), seen, out, depth + 1)?;
-                    go(before, after, val.value(), seen, out, depth + 1)?;
-                    out.push(Aux::Thm {
-                        name: n.clone(),
-                        lparams: cv.level_params().iter().cloned().collect(),
-                        ty: cv.r#type().clone(),
-                        val: val.value().clone(),
-                    });
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    let _ = (before, after);
+    let mut added: Vec<(u64, Name)> = slean_version::if_else_ge_4_36!({
+        {
+            use lean_containers::phash_map::PersistentHashMapExt as _;
+            use lean_obj::Value as _;
+            let base = before.const_gen().to_u64().unwrap_or(u64::MAX);
+            let map = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Nat>::cast_ref(
+                after.const_added_gens(),
+            );
+            map.foldl(Vec::new(), |mut acc, k, v| {
+                let g = v.to_u64().unwrap_or(u64::MAX);
+                if g > base {
+                    acc.push((g, k.clone()));
                 }
-                _ => return Err("skip-aux-kind"),
-            }
+                acc
+            })
         }
-        Ok(())
-    }
+    } else {
+        return Err("skip-version")
+    });
+    added.sort_by_key(|(g, _)| *g);
     let mut out = Vec::new();
-    let mut seen = std::collections::HashSet::new();
-    go(before, after, val, &mut seen, &mut out, 0)?;
+    for (_, n) in added {
+        if slean_env::resolve_name::is_reserved_name(after.clone(), n.clone()) {
+            continue;
+        }
+        let info = slean_env::environment::find_q(after.clone(), n.clone(), true);
+        let Some(info) = info.get() else {
+            return Err("skip-aux-unknown");
+        };
+        match info.view() {
+            ConstantInfoView::ThmInfo { val } => {
+                let cv = val.to_constant_val();
+                out.push(Aux::Thm {
+                    name: n.clone(),
+                    lparams: cv.level_params().iter().cloned().collect(),
+                    ty: cv.r#type().clone(),
+                    val: val.value().clone(),
+                });
+            }
+            _ => return Err("skip-aux-kind"),
+        }
+    }
     Ok(out)
 }
 
 /// The scratch kernel environment of [`Probe::kernel_precheck`]: `env`'s base plus the
-/// constants the `roots` need (transitively) that the base lacks.
+/// constants the `roots` need (transitively, each after what it needs) that the base lacks.
 fn scratch_kernel_env(
     env: &lean_types::lean::environment::LeanEnvironment,
     roots: &[&Expr],
     aux: &[Aux],
 ) -> Result<lean_types::lean::environment::KernelEnvironment, String> {
-    use lean_types::OptionApi as _;
-    use lean_types::init::prelude::ExceptView;
-    use lean_types::lean::declaration::{
-        AxiomVal, AxiomValApi as _, ConstantInfoView, ConstantValApi as _, DefinitionValApi as _,
-        OpaqueValApi as _,
+    use lean_types::lean::environment::{LeanEnvironmentApi as _, VisibilityMapApi as _};
+    let mut s = Scratch {
+        env,
+        kenv: env.base().private().clone(),
+        seen: std::collections::HashSet::new(),
     };
-    use lean_types::lean::environment::{
-        AsyncConstApi as _, AsyncConstantInfoApi as _, ConstantKind, LeanEnvironmentApi as _,
-        VisibilityMapApi as _,
-    };
-    fn add(
-        kenv: lean_types::lean::environment::KernelEnvironment,
-        d: &Declaration,
-    ) -> Result<lean_types::lean::environment::KernelEnvironment, String> {
-        let r = lean_calls::lean::environment::environment_add_decl_without_checking_(kenv, d); // lean-calls: the kernel's entry (`lean_add_decl_without_checking`)
-        match r.view() {
-            ExceptView::Ok { a0 } => Ok(a0.clone()),
-            ExceptView::Error { a0 } => Err(format!("reject-scratch({})", exception_summary(a0))),
-        }
-    }
-    let axiom_of = |cv: ConstantVal| Declaration::axiom_decl(AxiomVal::mk(cv, false));
-    let mut kenv = env.base().private().clone();
-    let mut work: Vec<Expr> = roots.iter().map(|e| (*e).clone()).collect();
     for a in aux {
         if let Aux::Thm {
             name, lparams, ty, ..
         } = a
         {
-            if slean_env::environment::kernel_find_q(kenv.clone(), name.clone())
-                .get()
-                .is_none()
-            {
-                kenv = add(
-                    kenv,
-                    &axiom_of(ConstantVal::mk(
-                        name.clone(),
-                        List::from_vec(lparams.clone()),
-                        ty.clone(),
-                    )),
-                )?;
-                work.push(ty.clone());
+            s.seen.insert(name_string(name));
+            s.need_expr(ty)?;
+            if !s.has(name) {
+                s.add(&axiom_of(ConstantVal::mk(
+                    name.clone(),
+                    List::from_vec(lparams.clone()),
+                    ty.clone(),
+                )))?;
             }
         }
     }
-    let mut seen = std::collections::HashSet::new();
-    while let Some(e) = work.pop() {
+    for r in roots {
+        s.need_expr(r)?;
+    }
+    Ok(s.kenv)
+}
+
+fn axiom_of(cv: ConstantVal) -> Declaration {
+    use lean_types::lean::declaration::{AxiomVal, AxiomValApi as _};
+    Declaration::axiom_decl(AxiomVal::mk(cv, false))
+}
+
+/// A kernel environment being filled from an elaboration environment's view.
+struct Scratch<'a> {
+    env: &'a lean_types::lean::environment::LeanEnvironment,
+    kenv: lean_types::lean::environment::KernelEnvironment,
+    // Names added or being added (a mutual block, a definition naming itself through another).
+    seen: std::collections::HashSet<String>,
+}
+
+impl Scratch<'_> {
+    fn has(&self, n: &Name) -> bool {
+        use lean_types::OptionApi as _;
+        slean_env::environment::kernel_find_q(self.kenv.clone(), n.clone())
+            .get()
+            .is_some()
+    }
+
+    fn add(&mut self, d: &Declaration) -> Result<(), String> {
+        use lean_types::init::prelude::ExceptView;
+        let add = lean_calls::lean::environment::environment_add_decl_without_checking_; // lean-calls: the kernel's entry (`lean_add_decl_without_checking`)
+        let r = add(self.kenv.clone(), d);
+        match r.view() {
+            ExceptView::Ok { a0 } => {
+                self.kenv = a0.clone();
+                Ok(())
+            }
+            ExceptView::Error { a0 } => Err(format!("reject-scratch({})", exception_summary(a0))),
+        }
+    }
+
+    fn need_expr(&mut self, e: &Expr) -> Result<(), String> {
         let mut names = Vec::new();
         let mut local = std::collections::HashSet::new();
-        constants_of(&e, &mut names, &mut local);
+        constants_of(e, &mut names, &mut local);
         for n in names {
-            if !seen.insert(name_string(&n)) {
-                continue;
+            self.need(&n)?;
+        }
+        Ok(())
+    }
+
+    /// `n` in the kernel environment, after everything its type (and value, for a definition)
+    /// names.
+    fn need(&mut self, n: &Name) -> Result<(), String> {
+        use lean_types::OptionApi as _;
+        use lean_types::lean::declaration::{
+            AxiomValApi as _, ConstantInfoView, ConstantValApi as _, ConstructorValApi as _,
+            DefinitionValApi as _, InductiveValApi as _, OpaqueValApi as _, RecursorValApi as _,
+        };
+        use lean_types::lean::environment::{
+            AsyncConstApi as _, AsyncConstantInfoApi as _, ConstantKind,
+        };
+        if self.has(n) || !self.seen.insert(name_string(n)) {
+            return Ok(());
+        }
+        // A theorem or axiom of this file: its statement, without waiting for its proof.
+        let ac = slean_env::environment::find_async_const_q(self.env.clone(), n.clone(), true);
+        if let Some(ac) = ac.get() {
+            let info = ac.const_info();
+            if matches!(info.kind(), ConstantKind::Thm | ConstantKind::Axiom) {
+                let sig = info.sig().get().clone();
+                self.need_expr(sig.r#type())?;
+                return self.add(&axiom_of(sig));
             }
-            if slean_env::environment::kernel_find_q(kenv.clone(), n.clone())
-                .get()
-                .is_some()
-            {
-                continue;
+        }
+        let info = slean_env::environment::find_q(self.env.clone(), n.clone(), false);
+        let Some(info) = info.get() else {
+            return Err(format!("reject-scratch-unknown({})", name_string(n)));
+        };
+        match info.view() {
+            ConstantInfoView::DefnInfo { val } => {
+                self.need_expr(val.to_constant_val().r#type())?;
+                self.need_expr(val.value())?;
+                self.add(&Declaration::defn_decl(val.clone()))
             }
-            let ac = slean_env::environment::find_async_const_q(env.clone(), n.clone(), true);
-            if let Some(ac) = ac.get() {
-                let info = ac.const_info();
-                match info.kind() {
-                    ConstantKind::Thm | ConstantKind::Axiom => {
-                        let sig = info.sig().get().clone();
-                        work.push(sig.r#type().clone());
-                        kenv = add(kenv, &axiom_of(sig))?;
-                        continue;
-                    }
-                    ConstantKind::Defn | ConstantKind::Opaque => {}
-                    _ => return Err(format!("reject-scratch-kind({})", name_string(&n))),
+            ConstantInfoView::OpaqueInfo { val } => {
+                self.need_expr(val.to_constant_val().r#type())?;
+                self.need_expr(val.value())?;
+                self.add(&Declaration::opaque_decl(val.clone()))
+            }
+            ConstantInfoView::ThmInfo { val } => {
+                let cv = val.to_constant_val().clone();
+                self.need_expr(cv.r#type())?;
+                self.add(&axiom_of(cv))
+            }
+            ConstantInfoView::AxiomInfo { val } => {
+                self.need_expr(val.to_constant_val().r#type())?;
+                self.add(&Declaration::axiom_decl(val.clone()))
+            }
+            // An inductive type of this file, or its constructor or recursor: its whole mutual
+            // block, from which the kernel makes the recursors again.
+            ConstantInfoView::InductInfo { val } => self.need_inductive(val.all()),
+            ConstantInfoView::CtorInfo { val } => {
+                let ind =
+                    slean_env::environment::find_q(self.env.clone(), val.induct().clone(), false);
+                match ind.get().map(|i| i.view()) {
+                    Some(ConstantInfoView::InductInfo { val }) => self.need_inductive(val.all()),
+                    _ => Err(format!("reject-scratch-kind({})", name_string(n))),
                 }
             }
-            // A definition (its value is needed to unfold it), or a realized constant.
-            let info = slean_env::environment::find_q(env.clone(), n.clone(), false);
-            let Some(info) = info.get() else {
-                return Err(format!("reject-scratch-unknown({})", name_string(&n)));
-            };
-            let d = match info.view() {
-                ConstantInfoView::DefnInfo { val } => {
-                    work.push(val.to_constant_val().r#type().clone());
-                    work.push(val.value().clone());
-                    Declaration::defn_decl(val.clone())
-                }
-                ConstantInfoView::OpaqueInfo { val } => {
-                    work.push(val.to_constant_val().r#type().clone());
-                    work.push(val.value().clone());
-                    Declaration::opaque_decl(val.clone())
-                }
-                ConstantInfoView::ThmInfo { val } => {
-                    let cv = val.to_constant_val().clone();
-                    work.push(cv.r#type().clone());
-                    axiom_of(cv)
-                }
-                ConstantInfoView::AxiomInfo { val } => {
-                    work.push(val.to_constant_val().r#type().clone());
-                    Declaration::axiom_decl(val.clone())
-                }
-                _ => return Err(format!("reject-scratch-kind({})", name_string(&n))),
-            };
-            kenv = add(kenv, &d)?;
+            ConstantInfoView::RecInfo { val } => self.need_inductive(val.all()),
+            _ => Err(format!("reject-scratch-kind({})", name_string(n))),
         }
     }
-    Ok(kenv)
+
+    /// The mutual block `all` (its types, constructors and recursors), after what they name.
+    fn need_inductive(&mut self, all: &List<Name>) -> Result<(), String> {
+        use lean_types::OptionApi as _;
+        use lean_types::lean::declaration::{
+            ConstantInfoView, ConstantValApi as _, Constructor, ConstructorApi as _,
+            ConstructorValApi as _, InductiveType, InductiveTypeApi as _, InductiveValApi as _,
+        };
+        if all.iter().next().is_some_and(|t| self.has(t)) {
+            return Ok(());
+        }
+        let mut types = Vec::new();
+        let mut needed = Vec::new();
+        let mut header: Option<(List<Name>, Nat, bool)> = None;
+        for t in all.iter() {
+            self.seen.insert(name_string(t));
+            let info = slean_env::environment::find_q(self.env.clone(), t.clone(), false);
+            let Some(info) = info.get() else {
+                return Err(format!("reject-scratch-unknown({})", name_string(t)));
+            };
+            let ConstantInfoView::InductInfo { val } = info.view() else {
+                return Err(format!("reject-scratch-kind({})", name_string(t)));
+            };
+            let cv = val.to_constant_val();
+            if header.is_none() {
+                header = Some((
+                    cv.level_params().clone(),
+                    val.num_params().clone(),
+                    val.is_unsafe(),
+                ));
+            }
+            needed.push(cv.r#type().clone());
+            let mut ctors = Vec::new();
+            for c in val.ctors().iter() {
+                self.seen.insert(name_string(c));
+                let ci = slean_env::environment::find_q(self.env.clone(), c.clone(), false);
+                let Some(ci) = ci.get() else {
+                    return Err(format!("reject-scratch-unknown({})", name_string(c)));
+                };
+                let ConstantInfoView::CtorInfo { val: cval } = ci.view() else {
+                    return Err(format!("reject-scratch-kind({})", name_string(c)));
+                };
+                let cty = cval.to_constant_val().r#type().clone();
+                needed.push(cty.clone());
+                ctors.push(Constructor::mk(c.clone(), cty));
+            }
+            types.push(InductiveType::mk(
+                t.clone(),
+                cv.r#type().clone(),
+                List::from_vec(ctors),
+            ));
+            // The recursor too: the kernel makes it, under this name.
+            self.seen.insert(format!("{}.rec", name_string(t)));
+        }
+        for e in &needed {
+            self.need_expr(e)?;
+        }
+        let Some((lparams, nparams, is_unsafe)) = header else {
+            return Err("reject-scratch-empty-inductive".to_string());
+        };
+        self.add(&Declaration::induct_decl(
+            lparams,
+            nparams,
+            List::from_vec(types),
+            is_unsafe,
+        ))
+    }
+}
+
+/// Whether `n` is a matcher's splitter or equation (`…match_i.splitter`, `…match_i.eq_j`): the
+/// split tactic realizes those itself, and a replay through the reserved-name action does not
+/// reproduce it (the splitter is a compiled definition), so a body that realized one is not
+/// stored.
+fn is_matcher_realization(n: &Name) -> bool {
+    let NameView::Str { pre, str } = n.view() else {
+        return false;
+    };
+    let last = str.as_str();
+    if last == "splitter" {
+        return true;
+    }
+    let NameView::Str { str: parent, .. } = pre.view() else {
+        return false;
+    };
+    parent.as_str().starts_with("match_")
+        && (last.starts_with("eq_") || last.starts_with("congr_eq_"))
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1491,16 +1636,21 @@ struct LineCol(u64, u64);
 
 enum PendingKind {
     /// A body served from the cache: its tactics left no info trees, so what the linters log
-    /// inside it is theirs to drop.
+    /// inside its declaration is theirs to drop.
     Hit,
-    /// A stored body's entry, written only if the linters log nothing inside it.
+    /// A stored body's entry, written only if the command logs nothing inside the body and its
+    /// linters nothing inside the declaration.
     Store { path: PathBuf, data: Vec<u8> },
 }
 
 struct Pending {
     file: String,
+    // The body's range.
     start: LineCol,
     stop: LineCol,
+    // The declaration's range.
+    decl_start: LineCol,
+    decl_stop: LineCol,
     kind: PendingKind,
 }
 
@@ -1527,10 +1677,13 @@ fn stx_range(
     Some((line_col(&s), line_col(&e)))
 }
 
-fn register(m: &mut TermM<'_>, stx: &Syntax, kind: PendingKind) -> bool {
+fn register(m: &mut TermM<'_>, stx: &Syntax, decl_stx: &Syntax, kind: PendingKind) -> bool {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let cold = m.inner().inner().ctx().to_cold();
     let Some((start, stop)) = stx_range(cold.file_map(), stx) else {
+        return false;
+    };
+    let Some((decl_start, decl_stop)) = stx_range(cold.file_map(), decl_stx) else {
         return false;
     };
     let file = cold.file_name().as_str().to_string();
@@ -1541,6 +1694,8 @@ fn register(m: &mut TermM<'_>, stx: &Syntax, kind: PendingKind) -> bool {
             file,
             start,
             stop,
+            decl_start,
+            decl_stop,
             kind,
         });
     true
@@ -1563,8 +1718,11 @@ pub fn linters_mark(m: &mut lean_types::monad::CommandM<'_>) -> usize {
 }
 
 /// After the linters of the command `stx` ran (spec 038 FR6): the messages they logged from
-/// `mark` on inside a body served from the cache are dropped (the body left no info trees to
-/// lint), and a stored body's entry is written only if they logged nothing inside it.
+/// `mark` on inside a declaration whose body was served from the cache are dropped (its body
+/// left no info trees for them to read, e.g. the unused-variables linter with
+/// `analyzeTactics`), and a stored body's entry is written only if the command logged nothing
+/// inside the body and its linters nothing inside the declaration (the key covers the whole
+/// declaration, so a hit's uncached run would log nothing there either).
 pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark: usize) {
     use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
     use lean_types::lean::message::{BaseMessageApi as _, MessageLogApi as _};
@@ -1583,7 +1741,7 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
         };
         let (mine, rest): (Vec<Pending>, Vec<Pending>) = std::mem::take(&mut *pending)
             .into_iter()
-            .partition(|p| p.file == file && cs <= p.start && p.stop <= ce);
+            .partition(|p| p.file == file && cs <= p.decl_start && p.decl_stop <= ce);
         *pending = rest;
         mine
     };
@@ -1594,18 +1752,19 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
     let unreported = slean_data::data::persistent_array::to_array(
         &PersistentArray::<Obj>::from_obj(log.unreported().clone().into_obj()),
     );
-    let inside = |msg: &Obj, p: &Pending| {
+    let at = |msg: &Obj| {
         let msg = lean_types::lean::message::BaseMessage::<lean_types::lean::message::MessageData>::from_obj(msg.clone());
-        let at = line_col(msg.pos());
-        p.start <= at && at <= p.stop
+        line_col(msg.pos())
     };
+    let in_body = |msg: &Obj, p: &Pending| (p.start..=p.stop).contains(&at(msg));
+    let in_decl = |msg: &Obj, p: &Pending| (p.decl_start..=p.decl_stop).contains(&at(msg));
     let mut dropped = false;
     let mut kept = slean_data::data::persistent_array::empty();
     for (i, msg) in unreported.iter().enumerate() {
         if i >= mark
             && mine
                 .iter()
-                .any(|p| matches!(p.kind, PendingKind::Hit) && inside(msg, p))
+                .any(|p| matches!(p.kind, PendingKind::Hit) && in_decl(msg, p))
         {
             dropped = true;
             continue;
@@ -1619,7 +1778,9 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
     ));
     for p in &mine {
         if let PendingKind::Store { path, data } = &p.kind {
-            if !all.iter().any(|msg| inside(msg, p)) {
+            if !all.iter().any(|msg| in_body(msg, p))
+                && !unreported.iter().skip(mark).any(|msg| in_decl(msg, p))
+            {
                 write_entry(path, data);
             }
         }

@@ -12,8 +12,11 @@ theorem), a `match` (an auxiliary definition: never cached), `sorry`, a proof th
 `where` (a lifted `let rec`), an unused `have` in a tactic proof and in a term proof (there the
 unused-variables linter warns inside the body: never cached) and an unused theorem argument
 (warned from the body's value on a hit too), with `linter.extra.unreachableTactic` on (a cached body has no
-tactic info trees for it to read). A last file pins a lemma deprecated after the proof naming it
-was stored: that proof is elaborated again, so the deprecation warning shows.
+tactic info trees for it to read) and a theorem under `linter.unusedVariables.analyzeTactics`
+(the linter then reads binder uses from the tactics' info trees), and `split` on a `match`
+(its splitter is realized as a compiled definition: never cached). A last file pins a lemma
+deprecated after the proof naming it was stored: that proof is elaborated again, so the
+deprecation warning shows.
 -/
 
 def child : String := "\n".intercalate [
@@ -45,7 +48,17 @@ def child : String := "\n".intercalate [
   "  | cons x xs ih => simp",
   "theorem t15 : True :=",
   "  have h : 1 = 1 := rfl",
-  "  trivial"
+  "  trivial",
+  "set_option linter.unusedVariables.analyzeTactics true in",
+  "theorem t16 (n : Nat) (h : n = 1) : n + 1 = 2 := by",
+  "  subst h",
+  "  rfl",
+  "def g (n : Nat) : Nat := match n with",
+  "  | 0 => 1",
+  "  | k + 1 => k",
+  "theorem t17 (n : Nat) : g n ≤ n + 1 := by",
+  "  unfold g",
+  "  split <;> omega"
 ] ++ "\n"
 
 /-- A file whose lemma becomes deprecated between a storing run and a cached run: the proof that
