@@ -84,8 +84,6 @@ lean_obj::global! {
     pub static INST_MONAD_EXCEPT_OF_EXCEPTION_CORE_M: lean_types::init::prelude::MonadExceptOf<lean_obj::Obj> = "l_Lean_instMonadExceptOfExceptionCoreM";
     /// `Lean.Core.instMonadRefCoreM`
     pub static INST_MONAD_REF_CORE_M: lean_types::init::prelude::MonadRef<lean_obj::Obj> = "l_Lean_Core_instMonadRefCoreM";
-    /// `Lean.Core.instMonadResolveNameCoreM`
-    pub static INST_MONAD_RESOLVE_NAME_CORE_M: lean_types::lean::resolve_name::MonadResolveName<lean_obj::Obj> = "l_Lean_Core_instMonadResolveNameCoreM";
     /// `Lean.Core.instMonadEnvCoreM`
     pub static INST_MONAD_ENV_CORE_M: lean_types::lean::environment::MonadEnv<lean_obj::Obj> = "l_Lean_Core_instMonadEnvCoreM";
     /// `Lean.Core.instMonadDeclNameGeneratorCoreM`
