@@ -1238,10 +1238,9 @@ macro_rules! module_init {
 fn share_global_with(
     symbol: &str,
     value: *mut lean_object,
-    lookup: impl FnOnce(&CString) -> *mut c_void,
+    lookup: impl FnOnce(&[u8]) -> *mut c_void,
 ) -> bool {
-    let name = CString::new(format!("slean_lean_{symbol}")).unwrap();
-    let p = lookup(&name);
+    let p = lookup(&original_name(symbol));
     if p.is_null() {
         return false;
     }
@@ -1255,9 +1254,10 @@ fn share_global_with(
 /// port's value (see [`share_global_with`]); a binary without the original (the all-Rust
 /// binary) skips it.
 pub fn set_original_global(symbol: &str, value: *mut lean_object) {
-    share_global_with(symbol, value, |_| {
-        original_addr_if_linked(symbol).map_or(std::ptr::null_mut(), |p| p as *mut c_void)
-    });
+    // The name is built once, without `format!` or a `CString` (every ported module's initializer
+    // shares its globals: about 5% of `lean`'s instructions on an empty file went to formatting
+    // the names twice).
+    share_global_with(symbol, value, find_symbol);
 }
 
 /// The address of the compiled original's global `slean_lean_<symbol>`, or `None` when the
@@ -1568,7 +1568,7 @@ mod share_globals_tests {
         // The positive control: the original's variable is found and gets the value.
         let mut original: *mut lean_object = std::ptr::null_mut();
         let found = share_global_with("l_Slean_present", v, |name| {
-            assert_eq!(name.to_str().unwrap(), "slean_lean_l_Slean_present");
+            assert_eq!(name, b"slean_lean_l_Slean_present");
             (&raw mut original).cast()
         });
         assert!(found);

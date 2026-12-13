@@ -330,6 +330,17 @@ impl Value for LString {
     }
 }
 
+/// The number of characters of `s`: its length when it is ASCII (a word at a time), as most names and
+/// messages are (`chars().count()` of short strings goes byte by byte: about 65k start-up calls).
+#[inline]
+fn char_len(s: &str) -> usize {
+    if s.is_ascii() {
+        s.len()
+    } else {
+        s.chars().count()
+    }
+}
+
 impl LString {
     pub fn new(s: &str) -> LString {
         let n = s.len();
@@ -337,7 +348,7 @@ impl LString {
         // the bytes and the NUL; the bytes are valid UTF-8 (from `&str`), and size (bytes + NUL),
         // capacity and length (characters) are set to match.
         unsafe {
-            let o = lean_alloc_string(n + 1, n + 1, s.chars().count());
+            let o = lean_alloc_string(n + 1, n + 1, char_len(s));
             let d = lean_string_wcstr(o);
             std::ptr::copy_nonoverlapping(s.as_ptr(), d, n);
             *d.add(n) = 0;
@@ -507,7 +518,7 @@ impl LString {
     /// `s ++ t` (`lean_string_append`): `reserve` for the new bytes, then in place.
     pub fn append(self, t: &str) -> LString {
         self.check();
-        self.reserve(t.len()).append_in_place(t, t.chars().count())
+        self.reserve(t.len()).append_in_place(t, char_len(t))
     }
 
     /// `String.set` of an ASCII character over an ASCII one at byte `i`: in place when
