@@ -27,8 +27,8 @@ lean_obj::import! {
     pap fn str_lit_fn_pap() -> Closure = "l_Lean_Parser_strLitFn" / 2;
     pap fn char_lit_fn_pap() -> Closure = "l_Lean_Parser_charLitFn" / 2;
     pap fn name_lit_fn_pap() -> Closure = "l_Lean_Parser_nameLitFn" / 2;
-    pap fn hygiene_info_fn_pap() -> Closure = "l_Lean_Parser_hygieneInfoFn" / 2;
-    pap fn eoi_fn_pap() -> Closure = "l_Lean_Parser_eoiFn" / 2;
+    pap fn hygiene_info_fn_pap() -> Closure = "l_Lean_Parser_hygieneInfoFn___boxed" / 2;
+    pap fn eoi_fn_pap() -> Closure = "l_Lean_Parser_eoiFn___boxed" / 2;
     pap fn field_idx_fn_pap() -> Closure = "l_Lean_Parser_fieldIdxFn" / 2;
     pap fn raw_ident_fn_pap(include_whitespace: Obj) -> Closure = "l_Lean_Parser_rawIdentFn___boxed" / 3;
     pap fn symbol_pap() -> Closure = "l_Lean_Parser_symbol" / 1;

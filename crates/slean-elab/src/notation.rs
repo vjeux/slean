@@ -564,13 +564,13 @@ mod en_imports {
     lean_obj::import! {
         /// `expandNotationItemIntoSyntaxItem item`, as a MacroM closure.
         pub pap fn syntax_item_pap(item: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure =
-            "l_Lean_Elab_Command_expandNotationItemIntoSyntaxItem" / 3;
+            "l_Lean_Elab_Command_expandNotationItemIntoSyntaxItem___boxed" / 3;
         /// `expandNotationItemIntoPattern item`, as a MacroM closure.
         pub pap fn pattern_pap(item: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure =
-            "l_Lean_Elab_Command_expandNotationItemIntoPattern" / 3;
+            "l_Lean_Elab_Command_expandNotationItemIntoPattern___boxed" / 3;
         /// `mkUnexpander attrKind pat qrhs`, as a MacroM closure (OptionT).
         pub pap fn mk_unexpander_pap(attr_kind: lean_types::init::prelude::Syntax, pat: lean_types::init::prelude::Syntax, qrhs: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure =
-            "l_Lean_Elab_Command_mkUnexpander" / 5;
+            "l_Lean_Elab_Command_mkUnexpander___boxed" / 5;
         /// `evalOptPrio prio?`, as a MacroM closure.
         pub pap fn eval_opt_prio_pap(prio: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_evalOptPrio" / 3;
     }

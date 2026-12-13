@@ -46,6 +46,8 @@ mod mojibake;
 mod nightly;
 mod oracle;
 mod originals;
+#[cfg(test)]
+mod pap_check;
 mod perf;
 mod perf_bisect;
 mod perf_ports;

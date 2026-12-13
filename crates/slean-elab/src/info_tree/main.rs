@@ -3116,7 +3116,7 @@ mod info_hole_paps {
         pub pap fn find_assignment(beq: lean_obj::Obj, hash: lean_obj::Obj, mvar_id: lean_obj::Obj, to_pure: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_getInfoHoleIdAssignment_x3f___redArg___lam__0___boxed" / 5;
         pub pap fn assign(beq: lean_obj::Obj, hash: lean_obj::Obj, mvar_id: lean_obj::Obj, info_tree: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_assignInfoHoleId___redArg___lam__0" / 5;
         pub pap fn assign_if_unassigned(inst_info_tree: lean_obj::Obj, f: lean_obj::Obj, dflt: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_assignInfoHoleId___redArg___lam__1___boxed" / 4;
-        pub pap fn modify_after(modify_info_state: lean_obj::Obj, f: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoHole___redArg___lam__0" / 3;
+        pub pap fn modify_after(modify_info_state: lean_obj::Obj, f: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoHole___redArg___lam__0___boxed" / 3;
         pub pap fn restore(trees_saved: lean_obj::Obj, dflt: lean_obj::Obj, beq: lean_obj::Obj, hash: lean_obj::Obj, mvar_id: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoHole___redArg___lam__1___boxed" / 6;
         pub pap fn run(to_functor: lean_obj::Obj, dflt: lean_obj::Obj, beq: lean_obj::Obj, hash: lean_obj::Obj, mvar_id: lean_obj::Obj, modify_info_state: lean_obj::Obj, inst_finally: lean_obj::Obj, x: lean_obj::Obj, fst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoHole___redArg___lam__2" / 10;
     }
