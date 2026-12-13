@@ -42,3 +42,12 @@
 >=4.37 Nat.reduceSubDiff = pending
 >=4.37 _private.Lean.Meta.Tactic.Simp.Arith.Int.Basic.0.Lean.Meta.Simp.Arith.Int.ToLinear.toLinearExpr.visit = pending
 # ---- end of port-drift 4.37 ----
+# ---- elaborator core: held for v4.37, their private helpers changed (spec 036 FR2) ----
+# reduceNatEqExpr and reduceLTLE use the add_*_cancel lemmas for equal offsets; reduceExtend skips widths isSafeBitVecWidth rejects. Builtin simprocs: the compiled originals register.
+>=4.37 Nat.reduceEqDiff = pending
+>=4.37 Nat.reduceBeqDiff = pending
+>=4.37 Nat.reduceBneDiff = pending
+>=4.37 Nat.reduceLeDiff = pending
+>=4.37 BitVec.reduceSetWidth = pending
+>=4.37 BitVec.reduceZeroExtend = pending
+>=4.37 BitVec.reduceSignExtend = pending
