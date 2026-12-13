@@ -155,45 +155,49 @@ pub fn insert(t: Trie<Obj>, s: &LString, val: Obj) -> Trie<Obj> {
 }
 /// `find? t s`.
 pub fn find_q(t: &Trie<Obj>, s: &LString) -> LOption<Obj> {
+    // Walked by reference: the trie is borrowed for the whole call, so no node is cloned on the
+    // way (each clone and drop is a reference-count update on shared, often multi-threaded nodes).
     let s = s.as_str().as_bytes();
-    let mut t = t.as_obj().clone();
+    let none = || LOption::from_obj(Obj::boxed(0));
+    let mut t: &Obj = t.as_obj();
     let mut i = 0;
     loop {
-        match view(&t) {
+        match view(t) {
             View::Leaf(v) => {
-                return LOption::from_obj(if i < s.len() {
-                    Obj::boxed(0)
+                return if i < s.len() {
+                    none()
                 } else {
-                    v.clone()
-                });
+                    LOption::from_obj(v.clone())
+                };
             }
             View::Node1(v, c2, t2) => {
-                if i < s.len() {
-                    if s[i] != c2 {
-                        return LOption::from_obj(Obj::boxed(0));
-                    }
-                    let next = t2.clone();
-                    t = next;
-                    i += 1;
-                } else {
+                if i >= s.len() {
                     return LOption::from_obj(v.clone());
                 }
+                if s[i] != c2 {
+                    return none();
+                }
+                t = t2;
             }
             View::Node(v, cs, ts) => {
-                if i < s.len() {
-                    match cs.as_slice().iter().position(|&x| x == s[i]) {
-                        None => return LOption::from_obj(Obj::boxed(0)),
-                        Some(idx) => {
-                            let next = child(ts, idx);
-                            t = next;
-                            i += 1;
-                        }
-                    }
-                } else {
+                if i >= s.len() {
                     return LOption::from_obj(v.clone());
+                }
+                let Some(idx) = cs.as_slice().iter().position(|&x| x == s[i]) else {
+                    return none();
+                };
+                match ts.get(idx) {
+                    Some(next) => t = next,
+                    None => {
+                        // `ts[idx]!` out of bounds: Lean's panic, then `leaf none`, under which
+                        // nothing is found.
+                        let _ = child(ts, idx);
+                        return none();
+                    }
                 }
             }
         }
+        i += 1;
     }
 }
 /// `values.go`: the node's value, then its children's, depth first.
@@ -260,35 +264,43 @@ pub fn match_prefix(
         .to_u64()
         .map_or(bytes.len(), |e| (e as usize).min(bytes.len()));
     let mut i = i.to_u64().map_or(usize::MAX, |i| i as usize);
-    let mut t = t.as_obj().clone();
-    let mut res = Obj::boxed(0);
+    // Walked by reference (as `find_q`), the last value seen kept as a reference until returned.
+    let mut t: &Obj = t.as_obj();
+    let mut res: Option<&Obj> = None;
+    let done = |res: Option<&Obj>| LOption::from_obj(res.map_or(Obj::boxed(0), Obj::clone));
     loop {
-        let next = match view(&t) {
-            View::Leaf(v) => return LOption::from_obj(if is_some(v) { v.clone() } else { res }),
+        match view(t) {
+            View::Leaf(v) => return done(if is_some(v) { Some(v) } else { res }),
             View::Node1(v, c2, t2) => {
                 if is_some(v) {
-                    res = v.clone();
+                    res = Some(v);
                 }
                 if i < end && bytes[i] == c2 {
-                    t2.clone()
+                    t = t2;
                 } else {
-                    return LOption::from_obj(res);
+                    return done(res);
                 }
             }
             View::Node(v, cs, ts) => {
                 if is_some(v) {
-                    res = v.clone();
+                    res = Some(v);
                 }
                 if i >= end {
-                    return LOption::from_obj(res);
+                    return done(res);
                 }
-                match cs.as_slice().iter().position(|&x| x == bytes[i]) {
-                    None => return LOption::from_obj(res),
-                    Some(idx) => child(ts, idx),
+                let Some(idx) = cs.as_slice().iter().position(|&x| x == bytes[i]) else {
+                    return done(res);
+                };
+                match ts.get(idx) {
+                    Some(next) => t = next,
+                    None => {
+                        // `ts[idx]!` out of bounds: Lean's panic, then `leaf none`.
+                        let _ = child(ts, idx);
+                        return done(res);
+                    }
                 }
             }
-        };
-        t = next;
+        }
         i += 1;
     }
 }
