@@ -85,6 +85,10 @@ The Lean server runs `lake setup-file <file> -` for every file it opens, so the 
 
 Lake itself loads `lakefile.lean` workspaces (elaboration, dependency resolution, manifest), so their load output and files are Lake's, and the loaded workspace reaches the Rust build as JSON from a child run (FR14), which needs no FFI and no `unsafe` (agreed with the coordinator). Rejected: a request in an environment variable, which the processes Lake starts would inherit; a child that exits right after describing, which would make Lake load the workspace twice when slean refuses the plan. The child moves in-process once SAFETY.md's export glue exists. Dec 8, 2026.
 
+### DEC-6 — Pure-Lean `precompileModules` on Cranelift; native C toolchain stays bundled
+
+vjeux, Dec 13, 2026: "This is sketchy to download from leanc no?" and "Yes for the cranelift". `leanc` MUST NOT silently download executables over the network; `clang` and the native build libraries stay bundled in the release archive (explicit install-time opt-in only if ever split). Meanwhile, pure-Lean `precompileModules` libraries (no external C/C++ FFI) move onto slean's built-in Cranelift JIT/AOT (spec 015 FR21) instead of invoking `clang` to build `.so` plugins, keeping `clang` strictly for C/C++ FFI (`extern_lib`), standalone `lean_exe`, and native `static` libraries (`cedar-spec`), and keeping `SLEAN_PRECOMPILE_CLANG=1` for exact Lake `.so`/trace parity. Dec 13, 2026.
+
 ## Open questions
 
 - **OQ1 — `lakefile.lean` workspaces in-process.** FR14's child run costs a process start; once SAFETY.md's generated export glue exists, slean can call the patch's description in-process, with the same JSON.

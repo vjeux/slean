@@ -36,6 +36,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 - **FR18 — Native plugins load on a binary without Lean's compiled code.** Before `Dynlib.load` (`--plugin`, `--load-dynlib`, `Lean.loadDynlib`) opens a library, slean MUST load SONAME-only stubs of Lean's shared libraries (`libleanshared{,_1,_2}.so`, `libInit_shared.so`, `libLake_shared.so`) that the process does not have already, so that the library's needs bind to them and Lean's own runtime never enters the process; and, when the library imports functions or module initializers the process lacks (Lean's specializations the library's compilation reused, on the all-Rust binary), compile them ahead of time from the toolchain's IR, closed over the callees the process lacks (a lacked initializer's module whole), into a shared library cached by its symbols and the compiler, loaded globally and initialized first. A failure leaves the load as it was and is noted in the probe log (FR17).
 - **FR19 — Messages name declarations as Lean's C++ does.** The interpreter's messages ported from `ir_interpreter.cpp` (an unknown declaration, IR not available, a missing native implementation, an `[init]` declaration of the same module, an unreachable body, a declaration that uses `sorry`, the deep-recursion stack trace) MUST print each declaration's name as C++'s `operator<<` does: its components joined with `.`, none escaped (`_@` stays bare where `Name.toString` writes `«_@»`). (perf-corpus-lake, Dec 13: verso-slides and verity differed only there.)
 - **FR20 — Interpretation is profiled as Lean's C++ does.** With `profiler` on, the run of a fresh interpreter (C++'s `with_interpreter` when the thread's interpreter belongs to another environment or none is active: an evaluated constant, `main`, an `[init]` declaration, a closure stub) MUST run under the runtime's `profileit` with category "interpretation" and the function it runs (`time_task t("interpretation", opts, fn)`): its time counts in that cumulative category, is excluded from the enclosing one, and above `profiler.threshold` prints "interpretation of <fn> took <time>".
+- **FR21 — Pure-Lean `precompileModules` runs on Cranelift JIT/AOT without `clang`.** For a library whose `precompileModules` / `precompileLibrary` is enabled and whose modules declare no external C/C++ FFI (`extern_lib`, `moreLinkObjs`, custom `@[extern]` symbols outside the toolchain), slean's `lake` and `slean-build` MAY run the library natively on slean's Cranelift JIT/AOT instead of invoking `clang` to build `.c` → `.so` plugins, keeping `clang` delegation strictly for libraries that carry external C/C++ FFI or when `SLEAN_PRECOMPILE_CLANG=1` is set for exact Lake trace/artifact comparison (vjeux, Dec 13, 2026).
 
 ## Verification plan
 
@@ -61,6 +62,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 | FR18 | slean-ir `plugin_shim::a_shim_defines_what_the_process_lacks_and_imports_what_it_has`, `jit::shim::soname_tests`, `jit::shim::tests`; `misc_dir/plugin` and `pkg/lean-beam` on the all-Rust binary (`link-check --run-tests`) | unit, integration |
 | FR19 | slean-ir `name::tests::names_display_as_cpp_does` | unit |
 | FR20 | tests/lean/compiler/interpretation_profiler_category.lean | integration |
+| FR21 | TODO: unit and integration tests confirming pure-Lean `precompileModules` libraries build and execute via Cranelift JIT/AOT without invoking `clang`, while FFI `precompileModules` libraries still delegate to `clang` (`iris-lean`, `AxiomMath/CFSG`) | unit, integration, corpus |
 
 ## Decision log
 
@@ -71,3 +73,7 @@ AOT libraries are on by default: vjeux, Dec 9: "Yes make it the default", after 
 ### DEC-2 — Unsafe stays only where machine code is involved
 
 Under SAFETY.md, the interpreter and the C API move onto lean-obj's safe API and tier-2 glue. Only the JIT/AOT code paths and one tier-1 primitive (calling a native symbol with a signature known at run time) keep `unsafe`. 2026-12-08.
+
+### DEC-3 — Pure-Lean `precompileModules` uses Cranelift JIT/AOT instead of `clang`
+
+vjeux, Dec 13, 2026: "Yes for the cranelift". Stock Lean compiles `precompileModules` libraries to `.c` → `.so` with `clang` because its IR interpreter is slow. Because slean has a fast built-in Cranelift JIT and AOT backend, pure-Lean `precompileModules` libraries (`iris-lean`, `AxiomMath/CFSG`, `verso` pure modules) run natively on Cranelift without invoking `clang` or building `.so` plugins, while genuine C/C++ FFI (`extern_lib`) and standalone `lean_exe`/`static` C libraries continue using the bundled `clang` toolchain (never auto-downloading executables inside `leanc`). Dec 13, 2026.
