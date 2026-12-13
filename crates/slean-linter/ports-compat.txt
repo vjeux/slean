@@ -1,0 +1,11 @@
+# Multi-version overrides for slean-linter (spec 036 FR2, FR4).
+# Read ONLY by `cargo xtask abi-gen --exports --lean-version <V>` when V != 4.36.
+# `hold`: the version's own compiled declaration runs (its source drifted from v4.36's port).
+# v4.33 and v4.34 (port-drift 4.33 -> 4.35; 4.34 matches 4.33):
+<=4.34 Lean.Linter.checkDeprecated = hold
+<=4.34 Lean.Linter.constructorNameAsVariable._lam_0 = hold
+<=4.34 Lean.Linter.unusedSimpArgs._lam_0 = hold
+# v4.33 only (4.34 matches 4.35):
+<=4.33 Lean.Linter.CheckUnivs.checkUnivsLinter._lam_0 = hold
+<=4.33 Lean.Linter.getAllLints = hold
+<=4.33 Lean.Linter.EnvLinter.formatLinterResults = hold
