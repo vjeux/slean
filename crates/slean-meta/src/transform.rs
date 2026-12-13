@@ -43,6 +43,15 @@ impl std::hash::Hash for ExprStructEq {
 /// A transformation cache (`MonadCacheT ExprStructEq Expr`).
 pub type Cache = FxHashMap<ExprStructEq, Expr>;
 
+/// spec 001 FR5: the heartbeats of a node `Core.transform`/`Meta.transform` visit (Lean code in
+/// `MonadCacheT` over `StateRefT`: the monadic frames, `checkCache`'s key and insert, the `pre` and
+/// `post` steps, `withApp`'s arrays) beyond the allocations this walk makes itself, which Lean
+/// counts and this walk does not: measured at 7 to 10 per visited node and 2 per cache hit
+/// (`betaReduce`/`zetaReduce` on app chains, wide apps, binders, projections and literals), so a
+/// visit charges 6 and a hit 1, under Lean's counts.
+const VISIT_HEARTBEATS: u64 = 6;
+const HIT_HEARTBEATS: u64 = 1;
+
 fn mk_app_n(f: Expr, args: &[Expr]) -> Expr {
     args.iter().fold(f, |f, a| Expr::app(f, a.clone()))
 }
@@ -63,8 +72,10 @@ impl CoreT<'_, '_> {
     fn visit(&mut self, m: &mut CoreM<'_>, e: &Expr) -> CoreResult<Expr> {
         let key = ExprStructEq(e.clone());
         if let Some(r) = self.cache.get(&key) {
+            slean_leanobj::abi::add_heartbeats(HIT_HEARTBEATS);
             return Ok(r.clone());
         }
+        slean_leanobj::abi::add_heartbeats(VISIT_HEARTBEATS);
         let r = m.with_inc_rec_depth(|m| {
             m.check_system("transform")?;
             match (self.pre)(m, e)? {
@@ -186,8 +197,10 @@ impl MetaT<'_, '_> {
     fn visit(&mut self, m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
         let key = ExprStructEq(e.clone());
         if let Some(r) = self.cache.get(&key) {
+            slean_leanobj::abi::add_heartbeats(HIT_HEARTBEATS);
             return Ok(r.clone());
         }
+        slean_leanobj::abi::add_heartbeats(VISIT_HEARTBEATS);
         let r = m.with_inc_rec_depth(|m| {
             m.check_system("transform")?;
             match (self.pre)(m, e)? {

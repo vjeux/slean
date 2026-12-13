@@ -91,3 +91,17 @@ def report (what : String) (n used k : Nat) : MetaM Unit :=
         let used ← heartbeatsOf do
           let _ ← g.mvarId!.revert #[x.fvarId!]
         report "revert" n used 2
+
+-- `Core.betaReduce` and `zetaReduce` (Lean's `Core.transform`/`Meta.transform`) on `succⁿ y`:
+-- Lean about 12n each, slean before its per-visit charge about 2n.
+set_option maxRecDepth 100000 in
+#eval show MetaM Unit from do
+  for n in [100, 1000] do
+    withLocalDeclD `y (mkConst ``Nat) fun y => do
+      let t := succTower n y
+      let used ← heartbeatsOf do
+        let _ ← Core.betaReduce t
+      report "betaReduce" n used 4
+      let used ← heartbeatsOf do
+        let _ ← zetaReduce t
+      report "zetaReduce" n used 4
