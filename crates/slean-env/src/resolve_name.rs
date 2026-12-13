@@ -1445,6 +1445,12 @@ pub mod consts {
                 c.into_obj(),
             );
         }
+        let m = ambiguous_identifier_msg(n, &cs);
+        crate::exception::throw_error(inst_monad, inst_error, m)
+    }
+
+    /// `ensureNoOverload`'s message: "Ambiguous identifier `n`; possible interpretations: [cs]".
+    pub fn ambiguous_identifier_msg(n: Name, cs: &List<Name>) -> MessageData {
         let m = MessageData::compose(
             AMBIGUOUS_PRE.get().clone(),
             slean_data::vocab::message::message_of_name(n),
@@ -1454,11 +1460,10 @@ pub mod consts {
             .iter()
             .map(|c| slean_data::vocab::message_format::of_expr_port(mk_const0(c)))
             .collect();
-        let m = MessageData::compose(
+        MessageData::compose(
             m,
             slean_data::vocab::message::message_of_list(List::from_vec(items)),
-        );
-        crate::exception::throw_error(inst_monad, inst_error, m)
+        )
     }
 
     /// `ensureNonAmbiguous id cs`: the one candidate, else "ambiguous identifier" at `id`.

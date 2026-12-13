@@ -209,16 +209,7 @@ pub fn labelled(m: &mut CoreM<'_>, attr_name: Name) -> Result<LArray<Name>, Exce
             )),
             slean_data::vocab::message::message_of_name(attr_name),
         );
-        let act = crate::exception::throw_error(
-            cm::INST_MONAD_CORE_M.get().clone(),
-            CORE_MONAD_ERROR.get().clone(),
-            msg,
-        );
-        return Err(Closure::cast_ref(&act)
-            .call(m, Vec::new())
-            .map(|_| ())
-            .map_err(Exception::from_obj)
-            .expect_err("throwError throws"));
+        return slean_core::rt::monad_env::throw_error(m, msg);
     };
     let ext = ScopedExt::from_obj(ext);
     let env = m.with_state(|s| s.env().clone());

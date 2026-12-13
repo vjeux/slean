@@ -2,17 +2,17 @@
 //! (`registerReservedNameAction`, `executeReservedNameAction`) and the name resolution that runs
 //! them (`realizeGlobalName` and the `realizeGlobalConst*` forms). The checks shared with
 //! `resolveGlobalConst*` (`filterFieldList`, `ensureNoOverload`, `ensureNonAmbiguous`,
-//! `preprocessSyntaxAndResolve`) are slean-env's monad-generic ports, run on `CoreM`'s instances.
+//! `preprocessSyntaxAndResolve`) are slean-env's direct forms (`resolve_name::direct`), run on
+//! the `CoreM` handle.
 
-use lean_calls::lean::core_m as cm;
 use lean_calls::lean::reserved_name_action::RESERVED_NAME_ACTIONS_REF;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
-use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
+use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
 
-use lean_types::lean::exception::{Exception, MonadError};
+use lean_types::lean::exception::Exception;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
 use slean_core::rt::core_m::{CoreM, CoreOps, CoreResult};
@@ -20,28 +20,6 @@ use slean_core::rt::message::{indent_d, of_name, of_str};
 
 slean_core::static_name! {
     RESERVED_NAME_ACTION = "ReservedNameAction";
-}
-
-/// `CoreM`'s `MonadError` (a class abbreviation over three instances), built once.
-static CORE_MONAD_ERROR: LeanLazy<MonadError<Obj>> = LeanLazy::new(|| {
-    use lean_types::lean::exception::MonadErrorApi as _;
-    MonadError::mk(
-        cm::INST_MONAD_EXCEPT_OF_EXCEPTION_CORE_M.get().clone(),
-        cm::INST_MONAD_REF_CORE_M.get().clone(),
-        lean_calls::lean::exception::inst_add_error_message_context_of_add_message_context_of_monad::<
-            Obj,
-        >(
-            cm::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone(),
-            cm::INST_MONAD_CORE_M.get().clone(),
-        ),
-    )
-});
-
-/// A `CoreM` action run.
-fn run_core(core: &mut CoreM<'_>, action: Obj) -> CoreResult<Obj> {
-    Closure::cast_ref(&action)
-        .call(core, Vec::new())
-        .map_err(Exception::from_obj)
 }
 
 /// `registerReservedNameAction act`: appended to `reservedNameActionsRef`, only during
@@ -98,17 +76,7 @@ fn resolve_global_name(
     core: &mut CoreM<'_>,
     id: Name,
 ) -> CoreResult<List<Prod<Name, List<LString>>>> {
-    let act = lean_calls::lean::resolve_name::lean_resolve_global_name::<Obj>(
-        cm::INST_MONAD_CORE_M.get().clone(),
-        cm::INST_MONAD_RESOLVE_NAME_CORE_M.get().clone(),
-        cm::INST_MONAD_ENV_CORE_M.get().clone(),
-        cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
-        cm::INST_MONAD_LOG_CORE_M.get().clone(),
-        cm::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone(),
-        id,
-        true,
-    );
-    Ok(List::from_obj(run_core(core, act)?))
+    slean_env::resolve_name::direct::resolve_global_name(core, &id, true)
 }
 
 /// `realizeGlobalName id`: `resolveGlobalName id`, keeping the candidates the environment has or
@@ -153,54 +121,44 @@ pub fn realize_global_name(
 /// `realizeGlobalConstCore n`: `filterFieldList n (← realizeGlobalName n)`.
 pub fn realize_global_const_core(core: &mut CoreM<'_>, n: Name) -> CoreResult<List<Name>> {
     let cs = realize_global_name(core, n.clone())?;
-    let act = lean_calls::lean::resolve_name::filter_field_list::<Obj>(
-        cm::INST_MONAD_CORE_M.get().clone(),
-        cm::INST_MONAD_ENV_CORE_M.get().clone(),
-        CORE_MONAD_ERROR.get().clone(),
-        n,
-        cs,
-    );
-    Ok(List::<Name>::from_obj(run_core(core, act)?))
+    slean_env::resolve_name::direct::filter_field_list(
+        core,
+        &n,
+        &cs,
+        &mut slean_core::rt::monad_env::default_add,
+    )
 }
 
 /// `realizeGlobalConstNoOverloadCore n`: `ensureNoOverload n (← realizeGlobalConstCore n)`.
 pub fn realize_global_const_no_overload_core(core: &mut CoreM<'_>, n: Name) -> CoreResult<Name> {
     let cs = realize_global_const_core(core, n.clone())?;
-    let act = lean_calls::lean::resolve_name::ensure_no_overload::<Obj>(
-        cm::INST_MONAD_CORE_M.get().clone(),
-        CORE_MONAD_ERROR.get().clone(),
-        n,
-        cs,
-    );
-    Ok(Name::from_obj(run_core(core, act)?))
-}
-
-lean_obj::import! {
-    /// `realizeGlobalConstCore` as a closure (this module's export, the Rust one above).
-    pap fn realize_global_const_core_pap() -> Closure = "l_Lean_realizeGlobalConstCore" / 4;
+    slean_env::resolve_name::direct::ensure_no_overload(
+        core,
+        &n,
+        &cs,
+        &mut slean_core::rt::monad_env::default_add,
+    )
 }
 
 /// `realizeGlobalConst stx`: `withRef stx do preprocessSyntaxAndResolve stx realizeGlobalConstCore`.
 pub fn realize_global_const(core: &mut CoreM<'_>, stx: Syntax) -> CoreResult<List<Name>> {
     core.with_ref(stx.clone(), |core| {
-        let act = lean_calls::lean::resolve_name::preprocess_syntax_and_resolve::<Obj>(
-            cm::INST_MONAD_CORE_M.get().clone(),
-            CORE_MONAD_ERROR.get().clone(),
-            stx,
-            realize_global_const_core_pap().into_obj(),
-        );
-        Ok(List::<Name>::from_obj(run_core(core, act)?))
+        slean_env::resolve_name::direct::preprocess_syntax_and_resolve(
+            core,
+            &stx,
+            &mut |core, _r, n| realize_global_const_core(core, n),
+            &mut slean_core::rt::monad_env::default_add,
+        )
     })
 }
 
 /// `realizeGlobalConstNoOverload id`: `ensureNonAmbiguous id (← realizeGlobalConst id)`.
 pub fn realize_global_const_no_overload(core: &mut CoreM<'_>, id: Syntax) -> CoreResult<Name> {
     let cs = realize_global_const(core, id.clone())?;
-    let act = lean_calls::lean::resolve_name::ensure_non_ambiguous::<Obj>(
-        cm::INST_MONAD_CORE_M.get().clone(),
-        CORE_MONAD_ERROR.get().clone(),
-        id,
-        cs,
-    );
-    Ok(Name::from_obj(run_core(core, act)?))
+    slean_env::resolve_name::direct::ensure_non_ambiguous(
+        core,
+        &id,
+        &cs,
+        &mut slean_core::rt::monad_env::default_add,
+    )
 }

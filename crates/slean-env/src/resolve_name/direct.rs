@@ -547,3 +547,70 @@ pub fn ensure_reserved_name_available<'a, H: TraceM<'a>>(
     }
     Ok(())
 }
+
+/// `filterFieldList n cs`: the candidates without fields, else "unknown constant" at the current
+/// reference.
+pub fn filter_field_list<'a, H: TraceM<'a>>(
+    h: &mut H,
+    n: &Name,
+    cs: &List<Resolution>,
+    add: AddErrorContext<'_, H>,
+) -> CoreResult<List<Name>> {
+    let kept: Vec<Name> = cs
+        .iter()
+        .filter(|p| p.snd().iter().next().is_none())
+        .map(|p| p.fst().clone())
+        .collect();
+    if kept.is_empty() {
+        return slean_core::rt::monad_env::throw_unknown_constant_with(h, n.clone(), add);
+    }
+    Ok(List::from_vec(kept))
+}
+
+/// `ensureNoOverload n cs`: the one candidate, else "Ambiguous identifier" at the current
+/// reference.
+pub fn ensure_no_overload<'a, H: TraceM<'a>>(
+    h: &mut H,
+    n: &Name,
+    cs: &List<Name>,
+    add: AddErrorContext<'_, H>,
+) -> CoreResult<Name> {
+    let mut it = cs.iter();
+    if let (Some(c), None) = (it.next(), it.next()) {
+        return Ok(c.clone());
+    }
+    let msg = super::consts::ambiguous_identifier_msg(n.clone(), cs);
+    slean_core::rt::monad_env::throw_error_with(h, msg, add)
+}
+
+/// `preprocessSyntaxAndResolve stx k`: an identifier's preresolved declarations without fields,
+/// else `k` of its name under `withRef stx` (the reference `k` is given); "expected identifier"
+/// for any other syntax.
+pub fn preprocess_syntax_and_resolve<'a, H: TraceM<'a>>(
+    h: &mut H,
+    stx: &Syntax,
+    k: &mut dyn FnMut(&mut H, &Syntax, Name) -> CoreResult<List<Name>>,
+    add: AddErrorContext<'_, H>,
+) -> CoreResult<List<Name>> {
+    match stx.view() {
+        SyntaxView::Ident {
+            val, preresolved, ..
+        } => {
+            let pre: Vec<Name> = preresolved
+                .iter()
+                .filter_map(|p| match p.view() {
+                    PreresolvedView::Decl { n, fields } if fields.iter().next().is_none() => {
+                        Some(n.clone())
+                    }
+                    _ => None,
+                })
+                .collect();
+            if !pre.is_empty() {
+                return Ok(List::from_vec(pre));
+            }
+            let r = with_ref_of(h, stx);
+            k(h, &r, val.clone())
+        }
+        _ => throw_error_at(h, stx, text_msg("expected identifier"), add),
+    }
+}

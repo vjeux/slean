@@ -64,26 +64,11 @@ fn get_info_trees(m: &mut CommandM<'_>) -> R<PersistentArray<InfoTree>> {
     run_action(m, act)
 }
 
-/// `logLintIf linterOption stx msg` at `TermElabM`: TermElabM's instances are MetaM's lifted, so
-/// the generic function runs over MetaM's on the inner handle.
+/// `logLintIf linterOption stx msg` at `TermElabM` (slean-core's).
 fn log_lint_if(m: &mut TermM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> R<Obj> {
-    let act = lean_calls::lean::linter::init::log_lint_if::<Obj>(
-        lean_calls::lean::meta::basic::INST_MONAD_META_M
-            .get()
-            .clone(),
-        slean_meta::inst_globals::monad_log_meta_m(),
-        lean_calls::lean::meta::basic::INST_ADD_MESSAGE_CONTEXT_META_M
-            .get()
-            .clone(),
-        slean_meta::inst_globals::monad_options_meta_m(),
-        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
-            .get()
-            .clone(),
-        Value::from_obj(opt),
-        stx,
-        msg,
-    );
-    run_action(m.inner_mut(), act)
+    let opt = lean_types::lean::data::options::Option::<lean_types::Boxed<bool>>::from_obj(opt);
+    slean_core::rt::log::log_lint_if(m, &opt, &stx, msg)?;
+    Ok(Obj::boxed(0))
 }
 
 lean_obj::global! {

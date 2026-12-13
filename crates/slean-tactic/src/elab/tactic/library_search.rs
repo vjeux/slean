@@ -69,23 +69,9 @@ fn with_mctx<T>(
 /// `logError msg` for a message without expressions (so `CoreM`'s message context renders it as
 /// the tactic's would).
 fn log_error_text(t: &mut TacticM<'_>, msg: &str) -> TacticResult<()> {
-    use lean_calls::lean::core_m as core;
     let core_m = meta(t).inner_mut();
     let r = slean_core::rt::core_m::CoreOps::ref_(core_m);
-    let act = slean_env::log::log_at(
-        core::INST_MONAD_CORE_M.get().clone(),
-        core::INST_MONAD_LOG_CORE_M.get().clone(),
-        core::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone(),
-        core::INST_MONAD_OPTIONS_CORE_M.get().clone(),
-        r,
-        calls::string_to_message_data(msg),
-        lean_types::lean::message::MessageSeverity::from_repr(2),
-        false,
-    );
-    Closure::from_obj(act)
-        .call(core_m, vec![])
-        .map(drop)
-        .map_err(Exception::from_obj)
+    slean_core::rt::log::log_error_at(core_m, &r, calls::string_to_message_data(msg))
 }
 
 fn add_exact_suggestion(

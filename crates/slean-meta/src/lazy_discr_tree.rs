@@ -1393,7 +1393,6 @@ fn log_import_failure(
     core: &mut slean_core::rt::core_m::CoreM<'_>,
     f: &ImportFailure,
 ) -> slean_core::rt::core_m::CoreResult<()> {
-    use lean_calls::lean::core_m as cm;
     let msg = slean_core::m!(
         "Processing failure with ",
         f.r#const(),
@@ -1402,17 +1401,7 @@ fn log_import_failure(
         ":\n  ",
         slean_core::rt::imports::exception_to_message_data(f.exception().clone())
     );
-    let act = lean_calls::lean::log::log_error::<Obj>(
-        cm::INST_MONAD_CORE_M.get().clone(),
-        cm::INST_MONAD_LOG_CORE_M.get().clone(),
-        cm::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone(),
-        cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
-        msg,
-    );
-    Closure::from_obj(act)
-        .call(core, Vec::new())
-        .map(|_| ())
-        .map_err(Exception::from_obj)
+    slean_core::rt::log::log_error(core, msg)
 }
 
 /// `createImportedDiscrTree`'s tasks and their merged results (the tree before `toLazy`, and the

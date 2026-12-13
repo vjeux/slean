@@ -131,13 +131,6 @@ pub fn macro_decl_map() -> lean_obj::Obj {
 
 // ----- `elabCheckedNamedError` (the named-error macros' term elaborator)
 
-lean_obj::import! {
-    /// `recordExtraModUseFromDecl n isMeta` (generic: `[Monad m] [MonadEnv m] [MonadTrace m]
-    /// [MonadOptions m] [MonadRef m] [AddMessageContext m]`): the action.
-    fn record_extra_mod_use_generic(i_monad: lean_obj::Obj, i_env: lean_obj::Obj, i_trace: lean_obj::Obj, i_opts: lean_obj::Obj, i_ref: lean_obj::Obj, i_amc: lean_obj::Obj, n: Name, is_meta: u8) -> lean_obj::Obj =
-        "l_Lean_recordExtraModUseFromDecl"(_, i_monad, i_env, i_trace, i_opts, i_ref, i_amc, n, is_meta);
-}
-
 fn md(
     parts: Vec<lean_types::lean::message::MessageData>,
 ) -> lean_types::lean::message::MessageData {
@@ -509,56 +502,28 @@ fn throw_error<T>(
     crate::throw::throw_error(m, msg)
 }
 
-/// `recordExtraModUseFromDecl n isMeta` in CommandElabM (the generic action over its instances).
+/// `recordExtraModUseFromDecl n isMeta` in CommandElabM (slean-env's, on the command handle).
 fn cmd_record_extra_mod_use(
     m: &mut lean_types::monad::CommandM<'_>,
     n: Name,
     is_meta: u8,
 ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
-    use lean_calls::lean::elab::command as c;
-    use lean_obj::Value as _;
-    let act = record_extra_mod_use_generic(
-        c::INST_MONAD_COMMAND_ELAB_M.get().clone().into_obj(),
-        c::INST_MONAD_ENV_COMMAND_ELAB_M.get().clone().into_obj(),
-        c::INST_MONAD_TRACE_COMMAND_ELAB_M.get().clone().into_obj(),
-        c::INST_MONAD_OPTIONS_COMMAND_ELAB_M
-            .get()
-            .clone()
-            .into_obj(),
-        c::INST_MONAD_REF_COMMAND_ELAB_M.get().clone().into_obj(),
-        c::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M
-            .get()
-            .clone()
-            .into_obj(),
-        n,
-        is_meta,
-    );
-    lean_obj::closure::Closure::cast_ref(&act)
-        .call(m, vec![])
-        .map_err(lean_types::lean::exception::Exception::from_obj)
+    slean_env::extra_mod_uses::record_extra_mod_use_from_decl_in(
+        &mut crate::command::CmdExtraModUseHost(m),
+        &n,
+        is_meta != 0,
+    )?;
+    Ok(lean_obj::Obj::boxed(0))
 }
 
-/// `recordExtraModUseFromDecl n isMeta` at `CoreM`.
+/// `recordExtraModUseFromDecl n isMeta` at `CoreM` (slean-env's).
 pub(crate) fn core_record_extra_mod_use(
     m: &mut lean_types::monad::CoreM<'_>,
     n: Name,
     is_meta: u8,
 ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
-    use lean_calls::lean::core_m as c;
-    use lean_obj::Value as _;
-    let act = record_extra_mod_use_generic(
-        c::INST_MONAD_CORE_M.get().clone().into_obj(),
-        c::INST_MONAD_ENV_CORE_M.get().clone().into_obj(),
-        c::INST_MONAD_TRACE_CORE_M.get().clone().into_obj(),
-        c::INST_MONAD_OPTIONS_CORE_M.get().clone().into_obj(),
-        c::INST_MONAD_REF_CORE_M.get().clone().into_obj(),
-        c::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone().into_obj(),
-        n,
-        is_meta,
-    );
-    lean_obj::closure::Closure::cast_ref(&act)
-        .call(m, vec![])
-        .map_err(lean_types::lean::exception::Exception::from_obj)
+    slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, &n, is_meta != 0)?;
+    Ok(lean_obj::Obj::boxed(0))
 }
 
 /// `liftMacroM (expandNamedErrorMacro stx)` at `TermElabM` (`src/Lean/Elab/Util.lean`): the
