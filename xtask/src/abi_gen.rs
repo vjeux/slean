@@ -1485,8 +1485,21 @@ fn write_exports(
                 if let Ok(c) =
                     std::fs::read_to_string(abi_base.join(format!("constants/{krate}.entries.txt")))
                 {
+                    // A declaration the crate ports by hand keeps its hand-written entry: this
+                    // version's generated constants may include it (a lambda its compiler made a
+                    // closed term).
+                    let hand: BTreeSet<String> = base
+                        .lines()
+                        .filter_map(|l| l.split_once('=').map(|(d, _)| d.trim().to_owned()))
+                        .collect();
                     base.push('\n');
-                    base.push_str(&c);
+                    for l in c.lines() {
+                        let decl = l.split_once('=').map(|(d, _)| d.trim());
+                        if decl.is_none_or(|d| !hand.contains(d)) {
+                            base.push_str(l);
+                            base.push('\n');
+                        }
+                    }
                 }
                 if krate == "slean-lake" {
                     for f in ["lake/encoders.entries.txt", "lake/decoders.entries.txt"] {
@@ -1516,6 +1529,10 @@ fn write_exports(
             }
             let compat = read_ports_compat(&dir, minor)?;
             if !compat.is_empty() {
+                // spec 036 FR2: `<pred> <decl> = pending` drops the port on this version, whose
+                // compiled original (or generated constant) then serves the declaration: one the
+                // version rewrote, until its Rust port follows. Any other target retargets it.
+                ports.retain(|p| compat.get(&p.lean).is_none_or(|r| r != "pending"));
                 for p in &mut ports {
                     if let Some(rust) = compat.get(&p.lean) {
                         p.rust = rust.clone();

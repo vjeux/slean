@@ -9,3 +9,19 @@
 <=4.35 Lean.Doc.Parser.inline = safe::compat_entries::inline
 <=4.35 Lean.Doc.Parser.block = safe::compat_entries::block
 <=4.35 Lean.Doc.Parser.document = safe::compat_entries::document
+# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Doc.Parser.BlockCtxt.forDocString = pending
+>=4.37 Lean.Parser.ParserExtension.Entry.toOLeanEntry = pending
+>=4.37 Lean.Parser.ParserExtension.OLeanEntry.ctorElim = pending
+>=4.37 Lean.Parser.ParserExtension.OLeanEntry.parser.elim = pending
+>=4.37 Lean.Parser.compileParserDescr = pending
+>=4.37 Lean.Parser.getBinaryAlias = pending
+>=4.37 Lean.Parser.getConstAlias = pending
+>=4.37 Lean.Parser.getUnaryAlias = pending
+>=4.37 Lean.Parser.mkParserOfConstant = pending
+>=4.37 Lean.Parser.mkParserOfConstantUnsafe = pending
+>=4.37 Lean.Parser.parseCommand = pending
+>=4.37 Lean.Parser.parseHeader = pending
+>=4.37 _private.Lean.Parser.Extension.0.Lean.Parser.ParserExtension.OLeanEntry.toEntry = pending
+>=4.37 _private.Lean.Parser.Extension.0.Lean.Parser.ParserExtension.mkInitial = pending
+# ---- end of port-drift 4.37 ----

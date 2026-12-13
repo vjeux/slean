@@ -1,0 +1,23 @@
+# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Compiler.CSimp.add = pending
+>=4.37 Lean.IR.Checker.getDecl = pending
+>=4.37 Lean.IR.checkDecl = pending
+>=4.37 Lean.IR.checkDecls = pending
+>=4.37 Lean.registerInitAttrUnsafe = pending
+>=4.37 Lean.registerInitAttrUnsafe._lam_0 = pending
+>=4.37 Lean.registerInitAttrUnsafe._lam_1 = pending
+>=4.37 Lean.registerInitAttrUnsafe._lam_2 = pending
+>=4.37 Lean.registerInitAttrUnsafe._lam_3 = pending
+>=4.37 Lean.runInitAttrsForModules = pending
+>=4.37 _private.Lean.Compiler.InitAttr.0.Lean.runInitAttrForMod = pending
+>=4.37 _private.Lean.Compiler.InitAttr.0.Lean.runInitAttrs = pending
+>=4.37 _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitInitFn = pending
+>=4.37 _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitLetDecl = pending
+>=4.37 _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.Code.explicitBoxing = pending
+>=4.37 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.ctorElim = pending
+>=4.37 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.isForced = pending
+>=4.37 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.toString = pending
+>=4.37 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer = pending
+>=4.37 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = pending
+>=4.37 _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureIrrelevantType = pending
+# ---- end of port-drift 4.37 ----

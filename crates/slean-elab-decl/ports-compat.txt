@@ -1,2 +1,7 @@
 # Multi-version C-ABI trampolines for slean-elab-decl (spec 036 FR2, FR4).
 <=4.35 _private.Lean.Elab.Idbg.0.Lean.Idbg.sendMsg = compat_entries::idbg_send_msg
+# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Elab.Term.CollectPatternVars.collect = pending
+>=4.37 _private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.collect.processCtorAppCore = pending
+>=4.37 _private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.collect.processId = pending
+# ---- end of port-drift 4.37 ----

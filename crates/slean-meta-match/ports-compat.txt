@@ -1,0 +1,19 @@
+# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Meta.Match.genMatchCongrEqnsImpl = pending
+>=4.37 Lean.Meta.Match.getEquationsForImpl = pending
+>=4.37 Lean.Meta.Match.proveCondEqThm = pending
+>=4.37 Lean.Meta.Match.simpH = pending
+>=4.37 Lean.Meta.Match.simpH? = pending
+>=4.37 Lean.Meta.Match.withCleanLCtxFor = pending
+>=4.37 Lean.Meta.MatcherApp.transform = pending
+>=4.37 Lean.Meta.rwMatcher = pending
+>=4.37 _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processValue = pending
+>=4.37 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.getEquationsForImpl.go = pending
+>=4.37 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.isMatchCongrEqName? = pending
+>=4.37 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.proveCondEqThm.go = pending
+>=4.37 _private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.applySubst = pending
+>=4.37 _private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.processNextEq = pending
+>=4.37 _private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.substRHS = pending
+>=4.37 _private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.trySubstVarsAndContradiction = pending
+>=4.37 _private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.injectionAny = pending
+# ---- end of port-drift 4.37 ----

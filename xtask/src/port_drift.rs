@@ -10,13 +10,16 @@ use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  port-drift [--lean-version V] [--base V] [--crate C] [--diff]
+pub const USAGE: &str =
+    "  port-drift [--lean-version V] [--base V] [--crate C] [--diff] [--write-compat]
       For each crate's ports.txt entries (active or held), whether the Lean source of the
       declaration it ports differs between the --base toolchain (default 4.36) and the
       --lean-version one (default 4.37), both elan's as `abi-gen --lean-version` finds them:
       changed, removed in the target, unchanged, or unlocated (no source range). Prints a table
       per crate, then each changed and removed declaration with its module and lines; --crate
-      keeps one crate, --diff prints both texts of each change.
+      keeps one crate, --diff prints both texts of each change. --write-compat holds each changed
+      declaration's ports on the target version (`>=V <decl> = pending`, a generated block at the
+      end of each crate's ports-compat.txt), so its compiled original runs there until re-ported.
 ";
 
 type Range = (lean_abi_gen::calls::Position, lean_abi_gen::calls::Position);
@@ -179,6 +182,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let base = slean_version::LeanMinor::parse(&flag("--base").unwrap_or("4.36".into()))?;
     let only = flag("--crate");
     let show_diff = args.iter().any(|a| a == "--diff");
+    let write_compat = args.iter().any(|a| a == "--write-compat");
     let (base_root, target_root) = (
         crate::abi_gen::resolve_sysroot(base, true)?,
         crate::abi_gen::resolve_sysroot(target, true)?,
@@ -200,6 +204,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let (mut bfiles, mut tfiles) = (HashMap::new(), HashMap::new());
     let mut table = Vec::new();
     let mut details = String::new();
+    // The entries of each crate's changed declarations, for --write-compat.
+    let mut held: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (krate, decls) in &ports {
         if only.as_ref().is_some_and(|c| c != krate) {
             continue;
@@ -234,6 +240,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             };
             if btext != ttext {
                 c.changed += 1;
+                held.entry(krate.clone())
+                    .or_default()
+                    .extend(entries.iter().map(|e| e.to_string()));
                 let (tmodule, ((tl0, _), (tl1, _))) = &t.decls[*r];
                 details.push_str(&format!(
                     "- {krate}: `{r}` ({module}:{bl0}-{bl1} → {tmodule}:{tl0}-{tl1}), {} entries\n",
@@ -272,5 +281,70 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         total.entries, total.decls, total.changed, total.removed, total.unlocated
     );
     print!("{details}");
+    if write_compat {
+        write_compat_blocks(&root, &held, base, target)?;
+    }
+    Ok(())
+}
+
+/// spec 036 FR2: holds each changed declaration's ports on the target version and later ones:
+/// a generated block of `>=<target> <decl> = pending` lines at the end of each crate's
+/// ports-compat.txt, replacing the block a previous run wrote (the lines outside it stay).
+fn write_compat_blocks(
+    root: &Path,
+    held: &BTreeMap<String, Vec<String>>,
+    base: slean_version::LeanMinor,
+    target: slean_version::LeanMinor,
+) -> Result<(), String> {
+    let begin = format!(
+        "# ---- port-drift {} → {}: ports whose Lean source {} changed, held there until re-ported (cargo xtask port-drift --write-compat) ----",
+        base.minor_str(),
+        target.minor_str(),
+        target.minor_str()
+    );
+    let end = format!("# ---- end of port-drift {} ----", target.minor_str());
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return Ok(());
+    };
+    for d in dirs.flatten() {
+        let krate = d.file_name().to_string_lossy().into_owned();
+        let path = d.path().join("ports-compat.txt");
+        let old = std::fs::read_to_string(&path).unwrap_or_default();
+        // The file without a previous run's block.
+        let mut kept = String::new();
+        let mut inside = false;
+        for l in old.lines() {
+            if l == begin {
+                inside = true;
+            } else if inside && l == end {
+                inside = false;
+            } else if !inside {
+                kept.push_str(l);
+                kept.push('\n');
+            }
+        }
+        let entries = held.get(&krate);
+        if entries.is_none_or(|e| e.is_empty()) && kept == old {
+            continue;
+        }
+        let mut text = kept;
+        if let Some(entries) = entries.filter(|e| !e.is_empty()) {
+            text.push_str(&begin);
+            text.push('\n');
+            let mut sorted: Vec<&String> = entries.iter().collect();
+            sorted.sort();
+            sorted.dedup();
+            for e in sorted {
+                text.push_str(&format!(">={} {e} = pending\n", target.minor_str()));
+            }
+            text.push_str(&end);
+            text.push('\n');
+        }
+        if text.trim().is_empty() {
+            let _ = std::fs::remove_file(&path);
+        } else if text != old {
+            std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
+    }
     Ok(())
 }
