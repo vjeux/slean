@@ -61,9 +61,9 @@ slean_version::if_else_ge_4_36!({
     }
 } else {
     lean_obj::import! {
-        /// `ReifyM.run x hypotheses cfg` (`x` a Lean closure; stacks on `SymM` in <= v4.35).
+        /// `M.run x hypotheses cfg` (`x` a Lean closure; named `M` over `SymM` in <= v4.35).
         fn reify_m_run(s: &mut lean_types::monad::SymM<'_>, x: Obj, hypotheses: LArray<Hyp>, cfg: BVDecideConfig) -> Result<Obj, Exception> =
-            "l_Lean_Meta_Tactic_BVDecide_ReifyM_run___redArg"(x, hypotheses, cfg, s..6);
+            "l_Lean_Meta_Tactic_BVDecide_M_run___redArg"(x, hypotheses, cfg, s..6);
         /// `closeWithBVReflection g unsatProver` (8-slot `ReifyM` in <= v4.35).
         fn close_with_bv_reflection(r: &mut lean_types::monad::ReifyM<'_>, g: MVarId, unsat_prover: Obj) -> Result<Obj, Exception> =
             "l_Lean_Meta_Tactic_BVDecide_closeWithBVReflection___redArg"(g, unsat_prover, r..8);

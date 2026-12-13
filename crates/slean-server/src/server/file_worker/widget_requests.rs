@@ -487,7 +487,11 @@ pub mod popups {
             }
         }
         let text = lean_calls::lean::widget::tagged_text::strip_tags(rewrite(tt, to_text));
-        lean_calls::lean::server::file_worker::widget_requests::kmp_search(query.clone(), text)
+        slean_version::if_else_ge_4_36!({
+            lean_calls::lean::server::file_worker::widget_requests::kmp_search(query.clone(), text)
+        } else {
+            lean_calls::lean::server::file_worker::widget_requests::kmp_search(query, &text)
+        })
     }
 
     /// `highlightTaggedText.go tt` in `StateM TaggedTextHighlightState`, over erased tags: `text`
@@ -732,10 +736,15 @@ pub mod popups {
                     indent.clone(),
                     Nat::small(0),
                 );
-                if lean_calls::lean::server::file_worker::widget_requests::contains(
-                    query.clone(),
-                    s,
-                ) {
+                let found = slean_version::if_else_ge_4_36!({
+                    lean_calls::lean::server::file_worker::widget_requests::contains(
+                        query.clone(),
+                        s,
+                    )
+                } else {
+                    lean_calls::lean::server::file_worker::widget_requests::contains(query, &s)
+                });
+                if found {
                     return (
                         MessageData::trace(
                             data.clone().with_collapsed(false),

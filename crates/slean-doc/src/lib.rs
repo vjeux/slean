@@ -10,6 +10,7 @@
 #[path = "gen/derived.rs"]
 pub mod derived;
 slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-doc.rs";);
+pub mod compat_entries;
 pub mod doc_builtin_startup;
 
 pub mod doc_string;

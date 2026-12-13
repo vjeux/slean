@@ -75,7 +75,7 @@ fn register_simple(
         SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
     };
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         ext_name,
         add_entry.into_obj(),
         add_imported.into_obj(),
@@ -157,7 +157,7 @@ pub fn init_fn_library_suggestions_ext() -> Result<Obj, IoError> {
 /// `initFn`.
 pub fn init_fn_library_suggestions_attr() -> Result<Obj, IoError> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_core::rt::compat::register_tag_attribute(
         name(&["library_suggestions"]),
         lean_obj::Shared::new(LString::new("library suggestions selector")).into_inner(),
         attr_validate_pap().into_obj(),
@@ -274,18 +274,17 @@ fn add_entry(
     decl_name: &Name,
 ) -> lean_types::lean::environment::LeanEnvironment {
     use lean_types::lean::environment::{
-        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
-        WriteLogApi as _,
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
     };
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
     let mode = ext.to_env_extension().async_mode().clone();
-    lean_calls::lean::environment::add_entry(
+    slean_core::rt::compat::persistent_ext_add_entry(
         ext,
         env,
         decl_name.clone().into_obj(),
         &mode,
         Name::anonymous(),
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }
 

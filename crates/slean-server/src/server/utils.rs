@@ -163,7 +163,7 @@ pub fn with_prefix(a: Stream, pre: LString) -> Stream {
 /// `Lean.Server.DocumentMeta.mkInputContext doc`: the document's text, with the path of its URI
 /// (or the URI itself) as the file name.
 pub fn document_meta_mk_input_context(doc: DocumentMeta) -> InputContext {
-    let file_name = match uri_calls::file_uri_to_path_q(doc.uri().clone()).get() {
+    let file_name = match slean_core::rt::compat::file_uri_to_path_q(doc.uri()).get() {
         Some(p) => FilePathApi::to_string(p).clone(),
         None => doc.uri().clone(),
     };
@@ -320,7 +320,7 @@ pub fn document_uri_from_module_q(mod_name: Name) -> Result<LOption<LString>, Io
 /// `Lean.Server.moduleFromDocumentUri uri`: the module the URI's file is in the source search
 /// path, or `` `external:<uri> ``.
 pub fn module_from_document_uri(uri: LString) -> Result<Name, IoError> {
-    let Some(path) = uri_calls::file_uri_to_path_q(uri.clone()).get().cloned() else {
+    let Some(path) = slean_core::rt::compat::file_uri_to_path_q(&uri).get().cloned() else {
         return Ok(external_uri_to_name(&uri));
     };
     let is_lean = file_path_calls::extension(path.clone())

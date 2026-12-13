@@ -390,7 +390,7 @@ pub fn module_r(m: &mut DocM<'_>, checked: bool, xs: Obj) -> R<Inl> {
     if checked {
         let env = ds::get_env(m);
         let header = lean_calls::lean::environment::header(&env);
-        let module_names = header.module_names().clone();
+        let module_names = lean_types::compat::env_header_module_names(&header);
         if x != lean_calls::lean::environment::main_module(&env)
             && !module_names.iter().any(|y| *y == x)
         {
@@ -660,8 +660,7 @@ pub fn suggest_module_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
     let header = lean_calls::lean::environment::header(&env);
     let s = slean_parser::safe::doc_syntax::entries::get_verso_code(&code);
     Ok(
-        if header
-            .module_names()
+        if lean_types::compat::env_header_module_names(&header)
             .iter()
             .any(|n| ds::name_to_string(n).as_str() == s.as_str())
         {
@@ -2785,7 +2784,7 @@ pub fn output(
         use lean_types::lean::environment::EnvExtensionApi;
         ext.async_mode().clone()
     };
-    let all_out = lean_calls::lean::environment::get_state_unsafe(
+    let all_out = slean_core::rt::compat::env_ext_get_state_unsafe(
         &inh,
         ext,
         env,
@@ -3533,19 +3532,15 @@ pub fn lean(
             let ext = c::LEAN_OUTPUT_EXT.get().clone();
             let env = ds::get_env(m);
             use lean_types::lean::environment::EnvExtensionApi as _;
-            let env = if ext.log_writes() {
-                lean_calls::lean::environment::panic_unlogged_write(ext.clone(), &env)
-            } else {
-                env
-            };
             let am = ext.async_mode().clone();
-            let env = lean_calls::lean::environment::modify_state_core(
+            let env = slean_core::rt::compat::env_ext_modify_state(
                 ext,
                 env,
                 f.into_obj(),
                 &am,
                 Name::anonymous(),
                 true,
+                lean_types::compat::write_log_missing(),
             );
             ds::set_env(m, env);
         }

@@ -34,6 +34,4 @@ pub mod term_comments;
 pub mod term_doc;
 pub mod term_preds;
 pub mod types;
-slean_version::if_ge_4_36! {
-    pub mod view;
-}
+pub mod view;

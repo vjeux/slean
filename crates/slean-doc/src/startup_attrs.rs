@@ -131,13 +131,13 @@ fn persistent_add(
     use slean_core::rt::CoreOps as _;
     let mode = ext.to_env_extension().async_mode().clone();
     core.modify_env(|env| {
-        lean_calls::lean::environment::add_entry(
+        slean_core::rt::compat::persistent_ext_add_entry(
             ext,
             env,
             b,
             &mode,
             Name::anonymous(),
-            lean_types::lean::environment::WriteLog::from_obj(Obj::boxed(0)),
+            lean_types::compat::write_log_missing(),
         )
     });
     Ok(())

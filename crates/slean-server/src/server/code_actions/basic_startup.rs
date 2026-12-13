@@ -55,7 +55,7 @@ pub fn init_fn_code_action_provider_ext() -> Result<Obj, IoError> {
         SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
     };
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         name(&["Lean", "Server", "codeActionProviderExt"]),
         name_set_insert_pap().into_obj(),
         provider_ext_add_imported_pap().into_obj(),
@@ -213,8 +213,7 @@ pub fn provider_attr_add_l(
     } else {
         use lean_types::lean::core_m::StateApi as _;
         use lean_types::lean::environment::{
-            EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
-            WriteLogApi as _,
+            EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
         };
         let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(
             lean_calls::lean::server::code_actions::basic::CODE_ACTION_PROVIDER_EXT
@@ -230,7 +229,7 @@ pub fn provider_attr_add_l(
             decl.into_obj(),
             &mode,
             Name::anonymous(),
-            WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         );
         slean_core::rt::core_m::CoreOps::modify_env(m, |_| env);
     }

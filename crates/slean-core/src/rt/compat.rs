@@ -452,3 +452,26 @@ pub fn mk_since_hint(
         ))
     })
 }
+
+/// `System.Uri.fileUriToPath?` (owned `LString` in >= v4.36, `&LString` in <= v4.35; spec 036 FR4).
+#[inline]
+pub fn file_uri_to_path_q(
+    uri: &lean_obj::LString,
+) -> lean_types::Option<lean_types::init::system::file_path::FilePath> {
+    slean_version::if_else_ge_4_36!({
+        lean_calls::init::system::uri::file_uri_to_path_q(uri.clone())
+    } else {
+        lean_calls::init::system::uri::file_uri_to_path_q(uri)
+    })
+}
+
+/// `Lean.LocalContext.isEmpty` (`&LocalContext` in >= v4.36, owned `LocalContext` in <= v4.35;
+/// spec 036 FR4).
+#[inline]
+pub fn local_context_is_empty(lctx: &lean_types::lean::local_context::LocalContext) -> bool {
+    slean_version::if_else_ge_4_36!({
+        lean_calls::lean::local_context::is_empty(lctx)
+    } else {
+        lean_calls::lean::local_context::is_empty(lctx.clone())
+    })
+}

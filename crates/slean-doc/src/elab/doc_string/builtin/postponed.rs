@@ -47,7 +47,7 @@ pub fn add_builtin_handler(
 
 /// `withScope c act`: `act` in the reference site's options, namespace and open declarations.
 pub fn with_scope(core: &mut CoreM<'_>, c: &DeferredCheck, act: Obj) -> R<Obj> {
-    let ctx = lean_calls::lean::core_m::set_options(core.ctx().clone(), c.options().clone());
+    let ctx = slean_core::rt::compat::core_ctx_set_options(core.ctx().clone(), c.options().clone());
     let cold = ctx
         .to_cold()
         .clone()
@@ -87,7 +87,7 @@ pub fn collect(env: LeanEnvironment, in_package: Obj) -> LArray<Prod<Name, Defer
     let ext = deferred_check_ext();
     let mut out = Vec::new();
     let header = lean_calls::lean::environment::header(&env);
-    let module_names = header.module_names().clone();
+    let module_names = lean_types::compat::env_header_module_names(&header);
     for (i, m) in module_names.iter().enumerate() {
         if in_package_of(&in_package, m) {
             let inh = Inhabited::<LArray<DeferredCheck>>::from_obj(
@@ -108,7 +108,7 @@ pub fn collect(env: LeanEnvironment, in_package: Obj) -> LArray<Prod<Name, Defer
         let inh =
             Inhabited::<LArray<DeferredCheck>>::from_obj(LArray::<DeferredCheck>::new().into_obj());
         let async_mode = ext.to_env_extension().async_mode().clone();
-        let state = lean_calls::lean::environment::get_state(
+        let state = slean_core::rt::compat::persistent_ext_get_state(
             inh,
             ext,
             env,
@@ -156,7 +156,7 @@ pub fn run(
         .get();
     let header = lean_calls::lean::environment::header(&env);
     let mut module_names = lean_containers::tree_map::raw::empty();
-    for n in header.module_names().iter() {
+    for n in lean_types::compat::env_header_module_names(&header).iter() {
         module_names = lean_containers::tree_map::raw::insert(
             &cmp,
             module_names,
@@ -244,7 +244,7 @@ pub fn get_handler_unsafe(core: &mut lean_types::monad::CoreM<'_>, decl_name: Na
     if lean_calls::lean::monad_env::has_compile_error(env.clone(), decl_name.clone()) {
         return Err(slean_elab::exception::abort_command_exception());
     }
-    let opts = lean_calls::lean::core_m::checked_options(core.ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(core.ctx());
     let r = Except::<lean_obj::LString, Obj>::from_obj(
         lean_calls::lean::environment::eval_const_check(env, &opts, type_name, decl_name),
     );

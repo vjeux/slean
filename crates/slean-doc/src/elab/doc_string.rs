@@ -161,16 +161,16 @@ pub fn get_ref(m: &DocM<'_>) -> Syntax {
 /// lifted context, which panics while dependencies are recorded).
 pub fn get_options(m: &DocM<'_>) -> lean_types::lean::data::options::Options {
     let opts = m.inner().inner().with_state(|s| s.options().clone());
-    if core(m).ctx().is_recording_deps() {
-        let ctx = lean_calls::lean::core_m::set_options(core(m).ctx().clone(), opts);
-        return lean_calls::lean::core_m::checked_options(&ctx);
+    if lean_types::compat::core_ctx_is_recording_deps(core(m).ctx()) {
+        let ctx = slean_core::rt::compat::core_ctx_set_options(core(m).ctx().clone(), opts);
+        return slean_core::rt::compat::core_ctx_checked_options(&ctx);
     }
     opts
 }
 
 /// `getOptions` at `TermElabM` (`checkedOptions` of the Core context).
 pub fn term_get_options(t: &TermM<'_>) -> lean_types::lean::data::options::Options {
-    lean_calls::lean::core_m::checked_options(t.inner().inner().ctx())
+    slean_core::rt::compat::core_ctx_checked_options(t.inner().inner().ctx())
 }
 
 /// `withRef ref x` at `DocM`: the Core context's reference replaced (`replaceRef`).
@@ -195,7 +195,7 @@ pub fn lift<T>(m: &mut DocM<'_>, act: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<
     let st = get_state(m);
     let t = term(m);
     let core_ctx = t.inner().inner().ctx().clone();
-    let core_ctx = lean_calls::lean::core_m::set_options(core_ctx, st.options().clone());
+    let core_ctx = slean_core::rt::compat::core_ctx_set_options(core_ctx, st.options().clone());
     let cold = core_ctx
         .to_cold()
         .clone()
@@ -223,7 +223,7 @@ pub fn lift_core<T>(
     use lean_types::lean::core_m::ColdApi as _;
     let st = get_state(m);
     let core_ctx = core(m).ctx().clone();
-    let core_ctx = lean_calls::lean::core_m::set_options(core_ctx, st.options().clone());
+    let core_ctx = slean_core::rt::compat::core_ctx_set_options(core_ctx, st.options().clone());
     let cold = core_ctx
         .to_cold()
         .clone()
@@ -1165,7 +1165,7 @@ pub fn scoped_state(ext: &Obj, env: lean_types::lean::environment::LeanEnvironme
     let inh = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
         lean_containers::tree_map::raw::empty(),
     );
-    lean_calls::lean::scoped_env_extension::get_state(&inh, ext, env, async_mode, false)
+    slean_core::rt::compat::scoped_ext_get_state(&inh, ext, env, async_mode, false)
 }
 
 /// A builtin `IO.Ref` global's value.
@@ -1549,7 +1549,7 @@ pub fn ref_name(m: &mut DocM<'_>, name: &TSyntax) -> R<LString> {
     if let Some(ch) = s
         .as_str()
         .chars()
-        .find(|ch| !lean_calls::lean::doc_string::parser::is_ref_name_char(*ch as u32))
+        .find(|ch| !slean_parser::safe::doc::is_ref_name_char(*ch as u32))
     {
         let quoted = lean_calls::init::data::repr::char_quote(ch as u32);
         let msg = m!(
@@ -2887,9 +2887,16 @@ pub fn gen_wrapper(
                     }
                     None => None,
                 };
-                let prev_view = arg_spec.iter().find_map(|s| match s.view() {
-                    ArgSpecView::View { name, .. } => Some(name.clone()),
-                    _ => None,
+                let prev_view = arg_spec.iter().find_map(|s| {
+                    let _ = s;
+                    slean_version::if_else_ge_4_36!({
+                        match s.view() {
+                            ArgSpecView::View { name, .. } => Some(name.clone()),
+                            _ => None,
+                        }
+                    } else {
+                        None
+                    })
                 });
                 if let Some(prev) = prev_view {
                     let msg = if as_view.is_some() {
@@ -2961,7 +2968,10 @@ pub fn gen_wrapper(
                     lean_calls::lean::expr::is_app_of_arity_prime(&arg_ty, n, Nat::small(k))
                 };
                 if let Some((view_ty, get)) = as_view {
-                    arg_spec.push(ArgSpec::view_(name, view_ty, get));
+                    let _ = (&view_ty, &get);
+                    slean_version::if_ge_4_36! {
+                        arg_spec.push(ArgSpec::view_(name, view_ty, get));
+                    }
                 } else if arity(OPT_PARAM.get(), 2) {
                     let n2 = Nat::small(2);
                     let ty0 = lean_calls::lean::expr::get_arg_bang(&arg_ty, &Nat::small(0), &n2);
@@ -3193,12 +3203,18 @@ pub fn gen_wrapper_build(
                     Expr::r#const(BOOL_NAME.get().clone(), List::nil()),
                 )
             }
-            ArgSpecView::View { name, r#type, get } => (
-                Expr::r#const(get.clone(), List::nil()),
-                name.clone(),
-                r#type.clone(),
-            ),
-            ArgSpecView::_Phantom(..) => unreachable!(),
+            _ => slean_version::if_else_ge_4_36!({
+                match arg_spec[i].view() {
+                    ArgSpecView::View { name, r#type, get } => (
+                        Expr::r#const(get.clone(), List::nil()),
+                        name.clone(),
+                        r#type.clone(),
+                    ),
+                    _ => unreachable!(),
+                }
+            } else {
+                unreachable!()
+            }),
         };
         let k = m.with_local_decl(name, BinderInfo::Default, ty, |m, v| {
             let mut args2 = args.clone();
@@ -4737,7 +4753,7 @@ fn term_eval_const(t: &mut TermM<'_>, n: &Name) -> R<Obj> {
         ));
     }
     // `getOptions` (CoreM's: checked inside a computation recording its dependencies).
-    let opts = lean_calls::lean::core_m::checked_options(t.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(t.inner().inner().ctx());
     match lean_calls::lean::environment::eval_const::<Obj>(&env, &opts, n, true).view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => crate::log::throw_error(

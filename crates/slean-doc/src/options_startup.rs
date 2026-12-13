@@ -67,7 +67,11 @@ pub fn init_fn_deferred_check_ext() -> Result<
     };
     use lean_types::{Option as LOption, OptionApi as _};
     let empty = || lean_obj::LArray::<lean_obj::Obj>::new().into_obj();
-    let core = PersistentEnvExtensionDescrCore::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >(
         slean_core::rt::names::name(&["Lean", "Doc", "deferredCheckExt"]),
         deferred_check_ext_mk_initial(empty()).into_obj(),
         deferred_check_ext_add_imported(empty()).into_obj(),

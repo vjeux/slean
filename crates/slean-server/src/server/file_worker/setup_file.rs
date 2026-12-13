@@ -134,7 +134,7 @@ pub fn setup_file(
     header: ModuleHeader,
     handle_stderr: Obj,
 ) -> Result<FileSetupResult, IoError> {
-    let Some(file_path) = uri_calls::file_uri_to_path_q(m.uri().clone())
+    let Some(file_path) = slean_core::rt::compat::file_uri_to_path_q(m.uri())
         .get()
         .cloned()
     else {

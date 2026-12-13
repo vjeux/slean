@@ -90,7 +90,7 @@ fn register(name: &str, add_entry: Closure, initial: Obj, export: Closure) -> Re
     use lean_types::lean::scoped_env_extension::{
         SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
     };
-    let descr = SimpleScopedEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         doc_name(name),
         add_entry.into_obj(),
         initial,

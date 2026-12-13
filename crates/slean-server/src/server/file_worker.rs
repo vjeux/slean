@@ -2755,12 +2755,19 @@ pub mod setup {
             send_diagnostics(chan2.get(), doc, vec![d]);
             est_out(Ok(Obj::boxed(0)))
         });
-        let file_setup_result: FileSetupResult =
+        let file_setup_result: FileSetupResult = slean_version::if_else_ge_4_36!({
             lean_calls::lean::server::file_worker::setup_file::setup_file(
                 doc.clone(),
                 header.clone(),
                 handle_stderr.into_obj(),
-            )?;
+            )?
+        } else {
+            lean_calls::lean::server::file_worker::setup_file::setup_file(
+                &doc,
+                header.clone(),
+                handle_stderr.into_obj(),
+            )?
+        });
         let is_setup_error = matches!(
             file_setup_result.view(),
             FileSetupResultView::ImportsOutOfDate | FileSetupResultView::Error { .. }

@@ -207,8 +207,8 @@ fn find_best_q<T: Clone>(
 
 /// `findClosestInfoWithLocalContextAt?.isBetter (_, ia) (_, ib)`.
 fn closest_is_better(ia: &Info, ib: &Info) -> bool {
-    let ea = lean_calls::lean::local_context::is_empty(&util_calls::lctx(ia));
-    let eb = lean_calls::lean::local_context::is_empty(&util_calls::lctx(ib));
+    let ea = slean_core::rt::compat::local_context_is_empty(&util_calls::lctx(ia));
+    let eb = slean_core::rt::compat::local_context_is_empty(&util_calls::lctx(ib));
     if !ea && eb {
         true
     } else if ea && !eb {

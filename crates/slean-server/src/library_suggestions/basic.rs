@@ -1056,8 +1056,8 @@ pub fn elab_set_library_suggestions(
     let selector = lean_calls::init::prelude::get_arg(&stx, &Nat::small(1));
     let env = m.with_state(|s| s.env().clone());
     let basic = qn(&["Lean", "LibrarySuggestions", "Basic"]);
-    let imported = lean_calls::lean::environment::header(&env)
-        .module_names()
+    let header = lean_calls::lean::environment::header(&env);
+    let imported = lean_types::compat::env_header_module_names(&header)
         .iter()
         .any(|n| n == &basic);
     if !imported {

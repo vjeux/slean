@@ -12,6 +12,7 @@
 pub mod derived;
 slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-server.rs";);
 
+pub mod compat_entries;
 pub mod compiler;
 pub mod library_suggestions;
 pub mod server;
