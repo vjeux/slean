@@ -1,0 +1,2 @@
+# tactics: v4.33.1 (spec 036): ports absent on <= v4.34 (port-drift).
+<=4.34 Std.Tactic.BVDecide.LRAT.Internal.check = hold

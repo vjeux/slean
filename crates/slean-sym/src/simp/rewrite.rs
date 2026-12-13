@@ -126,7 +126,11 @@ pub fn theorem_rewrite(d: &mut SimpM<'_>, thm: &Theorem, e: &Expr, dis: &Obj) ->
                             } => {
                                 is_cd = is_cd || context_dependent;
                                 let proof = proof.clone();
-                                let mask = thm.rhs_var_mask();
+                                // `Theorem.rhsVarMask` exists from v4.35 (Sym.Simp is held on
+                                // v4.33/v4.34, spec 036).
+                                let mask_v433 = Nat::small(0);
+                                let _ = &mask_v433;
+                                let mask = slean_version::if_else_ge_4_35!({ thm.rhs_var_mask() } else { &mask_v433 });
                                 let val = meta(d).instantiate_mvars(proof);
                                 let val = if lean_calls::init::data::nat::bitwise::basic::test_bit(
                                     mask,
