@@ -492,22 +492,35 @@ fn module_render(
     for (d, _) in &fns {
         *count.entry(base_name(d.name())).or_insert(0) += 1;
     }
+    let preferred = PREFERRED.lock().unwrap().clone().unwrap_or_default();
     let mut used: FxHashSet<String> = FxHashSet::default();
+    for (d, _) in &fns {
+        if let Some(n) = preferred.get(&d.name().to_string()) {
+            used.insert(n.clone());
+        }
+    }
     for (d, rec) in fns {
         let lean = d.name().to_string();
-        let mut name = base_name(d.name());
-        if count[&name] > 1
-            && let Some(p) = parent_name(d.name())
-        {
-            name = rust_ident(&format!("{}_{}", p, name.trim_start_matches("r#")));
-        }
-        let private = matches!(d.name().comps().first(), Some(Comp::Str(s)) if &**s == "_private");
-        if used.contains(&name) && private {
-            name = rust_ident(&format!("{}_private", name.trim_start_matches("r#")));
-        }
-        while !used.insert(name.clone()) {
-            name = format!("{}_", name);
-        }
+        let name = match preferred.get(&lean) {
+            Some(n) => n.clone(),
+            None => {
+                let mut name = base_name(d.name());
+                if count[&name] > 1
+                    && let Some(p) = parent_name(d.name())
+                {
+                    name = rust_ident(&format!("{}_{}", p, name.trim_start_matches("r#")));
+                }
+                let private =
+                    matches!(d.name().comps().first(), Some(Comp::Str(s)) if &**s == "_private");
+                if used.contains(&name) && private {
+                    name = rust_ident(&format!("{}_private", name.trim_start_matches("r#")));
+                }
+                while !used.insert(name.clone()) {
+                    name = format!("{}_", name);
+                }
+                name
+            }
+        };
         // spec 016 FR47: an item the workspace does not reach is left out (after naming, so the
         // names of the others do not depend on which are kept). A constant is a `global!` item,
         // its name upper-cased.
@@ -658,6 +671,45 @@ static SLOT_MODULE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBoo
 /// Sets whether the next module's imports get slots ([`SLOT_MODULE`]).
 pub fn set_slot_module(on: bool) {
     SLOT_MODULE.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// spec 036 FR2: the item names a non-default Lean version's lean-calls keep, by declaration:
+/// the default version's, so that a declaration the other version adds (v4.37's
+/// `Lean.Kernel.Environment.getModuleIdxFor?` beside `Lean.Environment.getModuleIdxFor?`) does
+/// not rename the items its name collides with; set by the generator per module.
+static PREFERRED: std::sync::Mutex<Option<rustc_hash::FxHashMap<String, String>>> =
+    std::sync::Mutex::new(None);
+
+/// Sets the next module's preferred item names ([`PREFERRED`]); empty for the default version.
+pub fn set_preferred_names(names: rustc_hash::FxHashMap<String, String>) {
+    *PREFERRED.lock().unwrap() = Some(names);
+}
+
+/// The preferred item names of a generated lean-calls module file (`text`): each
+/// ``/// `Lean.Decl` `` doc line's declaration, by the name of the `pub fn` that follows it (a
+/// `pub static`'s lowercased, as constants are named upper-cased from the function name).
+pub fn names_of_generated(text: &str) -> rustc_hash::FxHashMap<String, String> {
+    let mut out = rustc_hash::FxHashMap::default();
+    let mut decl: Option<&str> = None;
+    for l in text.lines().map(str::trim) {
+        if let Some(rest) = l.strip_prefix("/// `") {
+            decl = rest.split('`').next();
+            continue;
+        }
+        let Some(d) = decl else { continue };
+        let name = if let Some(rest) = l.strip_prefix("pub fn ") {
+            rest.split(['(', '<']).next().map(str::to_owned)
+        } else if let Some(rest) = l.strip_prefix("pub static ") {
+            rest.split(':').next().map(str::to_lowercase)
+        } else {
+            continue;
+        };
+        if let Some(n) = name {
+            out.insert(d.to_owned(), n.trim().to_owned());
+        }
+        decl = None;
+    }
+    out
 }
 
 fn is_slot_module() -> bool {

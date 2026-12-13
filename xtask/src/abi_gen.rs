@@ -1665,14 +1665,43 @@ fn write_exports(
                     .collect();
                 &filtered_ports
             };
-            let pi = lean_abi_gen::calls::exports::port_items(
+            let pi = match lean_abi_gen::calls::exports::port_items(
                 &tdb,
                 &env,
                 &mut st,
                 module,
                 &ir.decls,
                 active_ports,
-            )?;
+            ) {
+                Ok(pi) => pi,
+                // spec 036 FR2: on another Lean version, a port whose v4.36 signature that version
+                // changed (a lambda lifted over other captures) is left out, logged, and the
+                // module's other ports are kept.
+                Err(_) if !is_default => {
+                    let mut kept = Vec::new();
+                    for p in active_ports.iter() {
+                        let one = std::slice::from_ref(p);
+                        match lean_abi_gen::calls::exports::port_items(
+                            &tdb, &env, &mut st, module, &ir.decls, one,
+                        ) {
+                            Ok(_) => kept.push(p.clone()),
+                            Err(e) => {
+                                skipped_missing += 1;
+                                eprintln!(
+                                    "abi-gen ({}): {}: left out `{}`: {e}",
+                                    minor.minor_str(),
+                                    dir.display(),
+                                    p.lean
+                                );
+                            }
+                        }
+                    }
+                    lean_abi_gen::calls::exports::port_items(
+                        &tdb, &env, &mut st, module, &ir.decls, &kept,
+                    )?
+                }
+                Err(e) => return Err(e),
+            };
             if !pi.natives.is_empty() {
                 // The `@[extern]` declarations named: entries under their C symbols.
                 let nname = format!("{}_natives", module.replace('.', "_").to_lowercase());
@@ -2397,6 +2426,16 @@ fn write_calls(
             !(m.starts_with("Init.") || m.starts_with("Std.")),
         );
         let mpath = lean_abi_gen::types::module_path(m);
+        // spec 036 FR2: another Lean version keeps the default version's item names (the
+        // checked-in crates/lean-calls), new declarations taking the names left.
+        lean_abi_gen::calls::skeleton::set_preferred_names(if is_default {
+            Default::default()
+        } else {
+            let file = format!("crates/lean-calls/src/{}.rs", mpath.replace("::", "/"));
+            std::fs::read_to_string(file)
+                .map(|t| lean_abi_gen::calls::skeleton::names_of_generated(&t))
+                .unwrap_or_default()
+        });
         let keep = |name: &str| {
             let item = format!("{mpath}::{name}");
             let k = match (&usage, &listed) {
