@@ -63,24 +63,43 @@ fn bytes_of(w: &Words) -> [u8; 64] {
     b
 }
 
+/// HMAC-SHA256 (RFC 2104) under a key, its padded key blocks hashed once: a seal then costs three
+/// SHA-256 blocks rather than five (start-up looks up every imported region's identity).
+#[derive(Clone)]
+struct Keyed {
+    inner: Sha256,
+    outer: Sha256,
+}
+
+impl Keyed {
+    fn new(key: &[u8; 32]) -> Keyed {
+        let mut ipad = [0x36u8; 64];
+        let mut opad = [0x5cu8; 64];
+        for (i, k) in key.iter().enumerate() {
+            ipad[i] ^= k;
+            opad[i] ^= k;
+        }
+        Keyed {
+            inner: Sha256::new().chain_update(ipad),
+            outer: Sha256::new().chain_update(opad),
+        }
+    }
+
+    /// The seal of the identity, with the record's version.
+    fn seal(&self, w: &Words) -> [u8; 32] {
+        let inner = self
+            .inner
+            .clone()
+            .chain_update(VERSION.to_le_bytes())
+            .chain_update(bytes_of(w))
+            .finalize();
+        self.outer.clone().chain_update(inner).finalize().into()
+    }
+}
+
 /// HMAC-SHA256 (RFC 2104) of the identity, with the record's version, under `key`.
 fn seal(key: &[u8; 32], w: &Words) -> [u8; 32] {
-    let mut ipad = [0x36u8; 64];
-    let mut opad = [0x5cu8; 64];
-    for (i, k) in key.iter().enumerate() {
-        ipad[i] ^= k;
-        opad[i] ^= k;
-    }
-    let inner = Sha256::new()
-        .chain_update(ipad)
-        .chain_update(VERSION.to_le_bytes())
-        .chain_update(bytes_of(w))
-        .finalize();
-    Sha256::new()
-        .chain_update(opad)
-        .chain_update(inner)
-        .finalize()
-        .into()
+    Keyed::new(key).seal(w)
 }
 
 /// A constant-time comparison of two seals.
@@ -153,6 +172,8 @@ fn key_path() -> Option<PathBuf> {
 struct Record {
     path: Option<PathBuf>,
     key: Option<[u8; 32]>,
+    /// The key's HMAC states.
+    keyed: Option<Keyed>,
     /// Entries read from the log, their seals not yet checked.
     sealed: FxHashMap<Words, [u8; 32]>,
     /// The index as read (its magic, then its sorted entries), its seals not yet checked.
@@ -186,6 +207,7 @@ fn record() -> &'static Mutex<Record> {
         }
         Mutex::new(Record {
             path,
+            keyed: key.as_ref().map(Keyed::new),
             key,
             sealed,
             index,
@@ -205,7 +227,7 @@ pub fn known(id: &FileId, policy: Policy) -> bool {
     if r.known.contains(&w) {
         return true;
     }
-    let Some(key) = r.key else {
+    let Some(keyed) = r.keyed.as_ref() else {
         return false;
     };
     let Some(tag) = r
@@ -216,7 +238,7 @@ pub fn known(id: &FileId, policy: Policy) -> bool {
     else {
         return false;
     };
-    let ok = same(&seal(&key, &w), &tag);
+    let ok = same(&keyed.seal(&w), &tag);
     if ok {
         r.known.insert(w);
     }
@@ -231,13 +253,13 @@ pub fn note(id: &FileId, policy: Policy) {
     if !r.known.insert(w) {
         return;
     }
-    let (Some(path), Some(key)) = (r.path.clone(), r.key) else {
+    let (Some(path), Some(keyed)) = (r.path.clone(), r.keyed.clone()) else {
         return;
     };
     drop(r);
     let mut entry = Vec::with_capacity(ENTRY);
     entry.extend_from_slice(&bytes_of(&w));
-    entry.extend_from_slice(&seal(&key, &w));
+    entry.extend_from_slice(&keyed.seal(&w));
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
@@ -430,6 +452,32 @@ mod tests {
             ctime_ns: 5,
             dev: 6,
             ino: 7,
+        }
+    }
+
+    /// spec 017 FR22: a seal from the key's precomputed HMAC states is the HMAC-SHA256 of the
+    /// identity (RFC 2104: SHA-256 of the outer padded key and the SHA-256 of the inner padded key
+    /// and the message), so records sealed before stay valid; the states are reused across seals.
+    #[test]
+    fn keyed_seals_are_hmac_sha256() {
+        let key: [u8; 32] = std::array::from_fn(|i| (i * 7 + 3) as u8);
+        let keyed = Keyed::new(&key);
+        for w in [words(&id(), Policy::DATA), words(&id(), Policy::IMAGE)] {
+            let mut ipad = [0x36u8; 64];
+            let mut opad = [0x5cu8; 64];
+            for (i, k) in key.iter().enumerate() {
+                ipad[i] ^= k;
+                opad[i] ^= k;
+            }
+            let mut msg = ipad.to_vec();
+            msg.extend_from_slice(&VERSION.to_le_bytes());
+            msg.extend_from_slice(&bytes_of(&w));
+            let mut outer = opad.to_vec();
+            outer.extend_from_slice(&Sha256::digest(&msg));
+            let expected: [u8; 32] = Sha256::digest(&outer).into();
+            assert_eq!(keyed.seal(&w), expected);
+            assert_eq!(keyed.seal(&w), expected, "the states are not consumed");
+            assert_eq!(seal(&key, &w), expected);
         }
     }
 

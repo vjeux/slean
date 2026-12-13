@@ -21,12 +21,21 @@ type LOption<T> = lean_types::Option<T>;
 fn fp(s: &str) -> FilePath {
     FilePath::mk(LString::new(s))
 }
+/// The strings one after the other, in one allocation (start-up builds every imported module's
+/// paths: `format!` was a tenth of `lean` on an empty file).
+fn concat(parts: &[&str]) -> String {
+    let mut s = String::with_capacity(parts.iter().map(|p| p.len()).sum());
+    for p in parts {
+        s.push_str(p);
+    }
+    s
+}
 /// `p / sub`: `sub` when it is absolute.
 fn join(p: &str, sub: &str) -> String {
     if sub.starts_with('/') {
         sub.to_owned()
     } else {
-        format!("{p}/{sub}")
+        concat(&[p, "/", sub])
     }
 }
 /// `FilePath.parent p`.
@@ -63,18 +72,22 @@ fn with_file_name(s: &str, fname: &str) -> String {
         Some(p) => join(p, fname),
     }
 }
+/// `FilePath.withFileName p (name ++ "." ++ ext)` for a file name `name` (never absolute), or
+/// `name` alone when `ext` is empty.
+fn with_name_ext(s: &str, name: &str, ext: &str) -> String {
+    if ext.is_empty() {
+        return with_file_name(s, name);
+    }
+    match parent(s) {
+        None => concat(&[name, ".", ext]),
+        Some(p) => concat(&[p, "/", name, ".", ext]),
+    }
+}
 /// `FilePath.addExtension p ext`.
 fn add_extension(s: &str, ext: &str) -> String {
     match file_name(s) {
         None => s.to_owned(),
-        Some(f) => with_file_name(
-            s,
-            &if ext.is_empty() {
-                f.to_owned()
-            } else {
-                format!("{f}.{ext}")
-            },
-        ),
+        Some(f) => with_name_ext(s, f, ext),
     }
 }
 /// `FilePath.fileStem p`.
@@ -88,14 +101,7 @@ fn file_stem(s: &str) -> Option<&str> {
 fn with_extension(s: &str, ext: &str) -> String {
     match file_stem(s) {
         None => s.to_owned(),
-        Some(stem) => with_file_name(
-            s,
-            &if ext.is_empty() {
-                stem.to_owned()
-            } else {
-                format!("{stem}.{ext}")
-            },
-        ),
+        Some(stem) => with_name_ext(s, stem, ext),
     }
 }
 /// `SearchPath.parse s`: split at `:`, empty entries kept.
@@ -140,19 +146,43 @@ fn path_panic(module: &str, decl: &str, line: usize, col: usize, msg: &str) -> S
 }
 /// `modToFilePath.go base mod`.
 fn mod_path(base: &str, m: &Name) -> String {
-    match m.view() {
-        NameView::Anonymous => base.to_owned(),
-        NameView::Str { pre, str } => join(&mod_path(base, pre), str.as_str()),
-        // `| Name.num _ _ => panic! "ill-formed import"` (Path.lean 52:20): `""`, which the
-        // components above it extend (`A.2.B` gives `/B`).
-        _ => path_panic(
-            "Lean.Util.Path",
-            "_private.Lean.Util.Path.0.Lean.modToFilePath.go",
-            52,
-            20,
-            "ill-formed import",
-        ),
+    // The components from the leaf up, then joined onto the base in one string.
+    let mut parts: Vec<&str> = Vec::new();
+    let mut n = m;
+    let base = loop {
+        match n.view() {
+            NameView::Anonymous => break std::borrow::Cow::Borrowed(base),
+            NameView::Str { pre, str } => {
+                parts.push(str.as_str());
+                n = pre;
+            }
+            // `| Name.num _ _ => panic! "ill-formed import"` (Path.lean 52:20): `""`, which the
+            // components above it extend (`A.2.B` gives `/B`); the components below it are not
+            // reached.
+            _ => {
+                break std::borrow::Cow::Owned(path_panic(
+                    "Lean.Util.Path",
+                    "_private.Lean.Util.Path.0.Lean.modToFilePath.go",
+                    52,
+                    20,
+                    "ill-formed import",
+                ));
+            }
+        }
+    };
+    let mut s =
+        String::with_capacity(base.len() + parts.iter().map(|p| p.len() + 1).sum::<usize>());
+    s.push_str(&base);
+    for p in parts.iter().rev() {
+        // `acc / p`: `p` alone when it is absolute.
+        if p.starts_with('/') {
+            s.clear();
+        } else {
+            s.push('/');
+        }
+        s.push_str(p);
     }
+    s
 }
 
 /// `modToFilePath base mod ext`.
