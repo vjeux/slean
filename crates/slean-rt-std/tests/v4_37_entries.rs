@@ -381,3 +381,53 @@ fn task_priorities_above_the_maximum_are_the_maximum() {
         }
     }
 }
+
+/// A thunk's code: allocates ten objects (ten heartbeats), returns a string.
+unsafe extern "C" fn allocating_thunk_fn(
+    _unit: *mut slean_rt::lean::lean_object,
+) -> *mut slean_rt::lean::lean_object {
+    use slean_rt::lean::*;
+    unsafe {
+        for _ in 0..10 {
+            let o = lean_alloc_ctor(0, 1, 0);
+            lean_ctor_set(o, 0, lean_box(0));
+            lean_dec(o);
+        }
+        slean_rt::string::mk_string("forced")
+    }
+}
+
+/// spec 036 FR3: v4.37 (its PR #15890) charges a shared thunk's evaluation to no thread's heartbeats
+/// (which thread forces it first depends on scheduling); an unshared one's still counts, and so
+/// did every one's under v4.36.
+#[test]
+fn forcing_a_shared_thunk_costs_no_heartbeats() {
+    use slean_rt::lean::*;
+    unsafe {
+        let mk = || {
+            let c = lean_alloc_closure(allocating_thunk_fn as *mut core::ffi::c_void, 1, 0);
+            lean_mk_thunk(c)
+        };
+        let force = |t: *mut lean_object| -> u64 {
+            let before = slean_rt::alloc::get_num_heartbeats();
+            let v = lean_thunk_get(t);
+            assert_eq!(slean_rt::lean::lean_string_size(v), 7);
+            slean_rt::alloc::get_num_heartbeats() - before
+        };
+        let unshared = mk();
+        assert!(
+            force(unshared) >= 10,
+            "an unshared thunk's evaluation counts"
+        );
+        lean_dec(unshared);
+        let shared = mk();
+        lean_mark_mt(shared);
+        let hb = force(shared);
+        if slean_version::LEAN_MINOR >= 37 {
+            assert_eq!(hb, 0, "a shared thunk's does not");
+        } else {
+            assert!(hb >= 10);
+        }
+        lean_dec(shared);
+    }
+}
