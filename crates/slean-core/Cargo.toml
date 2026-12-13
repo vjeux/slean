@@ -13,3 +13,4 @@ lean-types = { path = "../lean-types" }
 lean-containers = { path = "../lean-containers" }
 lean-calls = { path = "../lean-calls" }
 slean-record = { path = "../slean-record" }
+slean-version = { path = "../slean-version" }

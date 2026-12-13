@@ -25,17 +25,27 @@ pub fn init_fn_stored_traces_ext() -> Result<Obj, IoError> {
     let n = ["Lean", "PostprocessTraces", "storedTracesExt"]
         .iter()
         .fold(n, |n, s| Name::str(n, LString::new(s)));
-    lean_calls::lean::environment::register_env_extension::<Obj>(
-        Shared::new(
-            stored_traces_ext_mk_initial_pap(lean_containers::tree_map::raw::empty()).into_obj(),
-        )
-        .into_inner(),
-        lean_types::Option::none(),
-        AsyncMode::main_only(),
-        Shared::new(n).into_inner(),
-        false,
-        false,
+    let mk_initial = Shared::new(
+        stored_traces_ext_mk_initial_pap(lean_containers::tree_map::raw::empty()).into_obj(),
     )
+    .into_inner();
+    let _ = &n;
+    slean_version::if_else_ge_4_36!({
+        lean_calls::lean::environment::register_env_extension::<Obj>(
+            mk_initial,
+            lean_types::Option::none(),
+            AsyncMode::main_only(),
+            Shared::new(n).into_inner(),
+            false,
+            false,
+        )
+    } else {
+        lean_calls::lean::environment::register_env_extension::<Obj>(
+            mk_initial,
+            lean_types::Option::none(),
+            AsyncMode::main_only(),
+        )
+    })
     .map(lean_obj::Value::into_obj)
 }
 

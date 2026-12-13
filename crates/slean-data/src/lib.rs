@@ -15,16 +15,22 @@ pub mod postprocess_traces;
 pub mod util;
 pub mod vocab;
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
+slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-data.rs";);
 
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/derived.rs"]
 pub mod derived;
+slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-data.rs";);
 pub mod options_startup;
 pub mod rec_depth_profile_startup;
 pub mod stored_traces_startup;
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/constants.rs"]
 pub mod gen_constants;
+slean_version::abi_non_default_leaf_mod!(pub mod gen_constants = "constants/slean-data.rs";);
 pub mod inst_lambdas;

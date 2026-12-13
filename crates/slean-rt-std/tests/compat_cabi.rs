@@ -85,3 +85,19 @@ fn c_abi_string_shims_match_target_version() {
         assert_eq!(collected, "hello λ😀");
     });
 }
+
+/// spec 036 FR4: `MonadOptions` adapter constructs and reads the unrestricted getter on both
+/// unboxed (<= v4.35) and boxed (>= v4.36) representations.
+#[test]
+fn monad_options_adapter_matches_version_layout() {
+    use lean_obj::Value as _;
+    let a = LString::new("restricted").into_obj();
+    let b = LString::new("unrestricted").into_obj();
+    let inst = lean_types::compat::monad_options_mk(a, b);
+    let got = LString::cast_ref(lean_types::compat::monad_options_get_unrestricted(&inst));
+    if slean_version::HAS_BOXED_MONAD_OPTIONS {
+        assert_eq!(got.as_str(), "unrestricted");
+    } else {
+        assert_eq!(got.as_str(), "restricted");
+    }
+}

@@ -327,15 +327,14 @@ pub fn inst_monad_options_of_monad_lift(
     opts: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
 ) -> lean_types::lean::data::options::MonadOptions<lean_obj::Obj> {
     use lean_types::init::prelude::MonadLiftApi;
-    use lean_types::lean::data::options::{MonadOptions, MonadOptionsApi};
+    use lean_types::lean::data::options::MonadOptionsApi;
     let l = lean_obj::closure::Closure::cast_ref(lift.monad_lift());
-    MonadOptions::mk(
-        l.apply2(lean_obj::Obj::boxed(0), opts.get_options().clone()),
-        l.apply2(
-            lean_obj::Obj::boxed(0),
-            opts.get_options_unrestricted().clone(),
-        ),
-    )
+    let restricted = l.apply2(lean_obj::Obj::boxed(0), opts.get_options().clone());
+    let unrestricted = l.apply2(
+        lean_obj::Obj::boxed(0),
+        lean_types::compat::monad_options_get_unrestricted(&opts).clone(),
+    );
+    lean_types::compat::monad_options_mk(restricted, unrestricted)
 }
 
 lean_obj::import! {

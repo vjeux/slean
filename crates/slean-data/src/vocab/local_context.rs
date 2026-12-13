@@ -509,8 +509,11 @@ fn pop_tail_none(mut d: Decls) -> Decls {
         d = pop_parr(d);
     }
 }
-/// `LocalContext.erase l fvarId`.
-pub fn erase(l: LocalContext, fvar_id: &FVarId) -> LocalContext {
+/// `LocalContext.erase` parameter ownership: borrowed `&FVarId` in >= v4.36, owned `FVarId` in
+/// <= v4.35 (spec 036 FR4).
+type EraseFVarId<'a> = slean_version::if_else_ge_4_36!({ &'a FVarId } else { FVarId });
+
+pub(crate) fn erase_ref(l: LocalContext, fvar_id: &FVarId) -> LocalContext {
     let Some(decl) = map(&l).find(fvar_id).cloned() else {
         return l;
     };
@@ -524,6 +527,11 @@ pub fn erase(l: LocalContext, fvar_id: &FVarId) -> LocalContext {
         };
         (m, d, a)
     })
+}
+/// `LocalContext.erase l fvarId`.
+pub fn erase(l: LocalContext, fvar_id: EraseFVarId<'_>) -> LocalContext {
+    let fvar_ref: &FVarId = slean_version::if_else_ge_4_36!({ fvar_id } else { &fvar_id });
+    erase_ref(l, fvar_ref)
 }
 /// `LocalContext.pop l`: the last declaration removed.
 pub fn pop(l: LocalContext) -> LocalContext {
@@ -1058,7 +1066,7 @@ pub fn get_roundtripping_user_name_q(l: LocalContext, fvar_id_: FVarId) -> LOpti
 /// arguments (spec 003 FR13).
 pub fn lctx_replace_fvar_id(fvar_id_: FVarId, e: Expr, l: LocalContext) -> LocalContext {
     use lean_obj::closure::Closure;
-    let l = erase(l, &fvar_id_);
+    let l = erase_ref(l, &fvar_id_);
     let caps = vec![fvar_id_.into_obj(), e.into_obj()];
     let fd = Closure::from_fn_with(caps.clone(), 1, |c, a| {
         local_decl_replace_fvar_id(

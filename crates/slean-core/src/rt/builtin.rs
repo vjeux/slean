@@ -384,44 +384,68 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
                     )
                 }
                 "Lean.Doc.addBuiltinCodeSuggester" => {
-                    lean_calls::lean::elab::doc_string::add_builtin_code_suggester(
-                        n(0),
-                        lean_obj::Value::from_obj(value()),
-                    )
+                    slean_version::if_else_ge_4_36!({
+                        lean_calls::lean::elab::doc_string::add_builtin_code_suggester(
+                            n(0),
+                            lean_obj::Value::from_obj(value()),
+                        )
+                    } else {
+                        Ok(lean_obj::Obj::boxed(0))
+                    })
                 }
                 "Lean.Doc.addBuiltinCodeBlockSuggester" => {
-                    lean_calls::lean::elab::doc_string::add_builtin_code_block_suggester(
-                        n(0),
-                        lean_obj::Value::from_obj(value()),
-                    )
+                    slean_version::if_else_ge_4_36!({
+                        lean_calls::lean::elab::doc_string::add_builtin_code_block_suggester(
+                            n(0),
+                            lean_obj::Value::from_obj(value()),
+                        )
+                    } else {
+                        Ok(lean_obj::Obj::boxed(0))
+                    })
                 }
                 "Lean.Doc.addBuiltinRoleExpander" => {
-                    lean_calls::lean::elab::doc_string::add_builtin_role_expander(
-                        n(0),
-                        n(1),
-                        lean_obj::Value::from_obj(value()),
-                    )
+                    slean_version::if_else_ge_4_36!({
+                        lean_calls::lean::elab::doc_string::add_builtin_role_expander(
+                            n(0),
+                            n(1),
+                            lean_obj::Value::from_obj(value()),
+                        )
+                    } else {
+                        Ok(lean_obj::Obj::boxed(0))
+                    })
                 }
                 "Lean.Doc.addBuiltinCodeBlockExpander" => {
-                    lean_calls::lean::elab::doc_string::add_builtin_code_block_expander(
-                        n(0),
-                        n(1),
-                        lean_obj::Value::from_obj(value()),
-                    )
+                    slean_version::if_else_ge_4_36!({
+                        lean_calls::lean::elab::doc_string::add_builtin_code_block_expander(
+                            n(0),
+                            n(1),
+                            lean_obj::Value::from_obj(value()),
+                        )
+                    } else {
+                        Ok(lean_obj::Obj::boxed(0))
+                    })
                 }
                 "Lean.Doc.addBuiltinDirectiveExpander" => {
-                    lean_calls::lean::elab::doc_string::add_builtin_directive_expander(
-                        n(0),
-                        n(1),
-                        lean_obj::Value::from_obj(value()),
-                    )
+                    slean_version::if_else_ge_4_36!({
+                        lean_calls::lean::elab::doc_string::add_builtin_directive_expander(
+                            n(0),
+                            n(1),
+                            lean_obj::Value::from_obj(value()),
+                        )
+                    } else {
+                        Ok(lean_obj::Obj::boxed(0))
+                    })
                 }
                 "Lean.Doc.addBuiltinCommandExpander" => {
-                    lean_calls::lean::elab::doc_string::add_builtin_command_expander(
-                        n(0),
-                        n(1),
-                        lean_obj::Value::from_obj(value()),
-                    )
+                    slean_version::if_else_ge_4_36!({
+                        lean_calls::lean::elab::doc_string::add_builtin_command_expander(
+                            n(0),
+                            n(1),
+                            lean_obj::Value::from_obj(value()),
+                        )
+                    } else {
+                        Ok(lean_obj::Obj::boxed(0))
+                    })
                 }
                 "Lean.Widget.addBuiltinModule" => {
                     lean_calls::lean::widget::user_widget::add_builtin_module(

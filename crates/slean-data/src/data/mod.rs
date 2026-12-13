@@ -5,9 +5,11 @@ pub mod assoc_list;
 pub mod edit_distance;
 pub mod format_startup;
 pub mod fuzzy_matching;
-pub mod html;
-pub mod html_elab;
-pub mod html_syntax;
+slean_version::if_ge_4_36! {
+    pub mod html;
+    pub mod html_elab;
+    pub mod html_syntax;
+}
 pub mod json;
 pub mod json_elab;
 pub mod json_from_to;

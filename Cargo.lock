@@ -1070,6 +1070,7 @@ dependencies = [
  "slean-leanobj",
  "slean-record",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]
@@ -1089,6 +1090,7 @@ dependencies = [
  "lean-types",
  "slean-leanobj",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]

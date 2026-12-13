@@ -978,7 +978,11 @@ pub mod instantiate {
         let xs: Vec<&Expr> = to_revert.iter().collect();
         for x in xs.into_iter().rev() {
             if let ExprView::Fvar { fvar_id } = x.view() {
-                lctx = lean_calls::lean::local_context::erase(lctx, fvar_id);
+                lctx = slean_version::if_else_ge_4_36!({
+                    lean_calls::lean::local_context::erase(lctx, fvar_id)
+                } else {
+                    lean_calls::lean::local_context::erase(lctx, fvar_id.clone())
+                });
             }
         }
         lctx

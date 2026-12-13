@@ -548,6 +548,56 @@ macro_rules! lean_calls_non_default_abi_mods {
     };
 }
 
+/// Declare a non-default leaf generated module under `target/lean-abi/<minor>/$abi_rel`.
+/// Default `v4.36.0` expands to nothing so the crate keeps its literal `#[cfg(not(slean_non_default_abi))]`
+/// `#[path = "gen/..."]` declaration for `rustfmt` and `xtask` scanners.
+#[cfg(not(any(
+    feature = "lean_4_33",
+    feature = "lean_4_34",
+    feature = "lean_4_35",
+    feature = "lean_4_37"
+)))]
+#[macro_export]
+macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod $name:ident = $abi_rel:literal;) => {};
+}
+#[cfg(feature = "lean_4_33")]
+#[macro_export]
+macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod $name:ident = $abi_rel:literal;) => {
+        $vis mod $name {
+            include!(concat!("../../../target/lean-abi/4.33/", $abi_rel));
+        }
+    };
+}
+#[cfg(feature = "lean_4_34")]
+#[macro_export]
+macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod $name:ident = $abi_rel:literal;) => {
+        $vis mod $name {
+            include!(concat!("../../../target/lean-abi/4.34/", $abi_rel));
+        }
+    };
+}
+#[cfg(feature = "lean_4_35")]
+#[macro_export]
+macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod $name:ident = $abi_rel:literal;) => {
+        $vis mod $name {
+            include!(concat!("../../../target/lean-abi/4.35/", $abi_rel));
+        }
+    };
+}
+#[cfg(feature = "lean_4_37")]
+#[macro_export]
+macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod $name:ident = $abi_rel:literal;) => {
+        $vis mod $name {
+            include!(concat!("../../../target/lean-abi/4.37/", $abi_rel));
+        }
+    };
+}
+
 /// Declare a leaf generated module (no inner `//!` / `#![...]` attributes and no child `pub mod`
 /// declarations): loads `$default_path` on default `v4.36.0` and `include!`s the versioned file
 /// under `target/lean-abi/<minor>/$abi_rel` on any other minor.

@@ -263,13 +263,16 @@ pub mod hover {
         msg: MessageData,
     ) -> Obj {
         use crate::monad::Dict;
-        use lean_types::lean::data::options::MonadOptionsApi;
         let d = Dict::new(&inst_monad);
-        let get_opts = inst_opts.get_options_unrestricted().clone();
+        let get_opts = lean_types::compat::monad_options_get_unrestricted(&inst_opts).clone();
         let caps = vec![d.inst(), get_opts, msg.into_obj()];
         d.bind_with(inst_env.get_env().clone(), caps, |c, env| {
-            let env =
-                lean_calls::lean::environment::set_recording_deps(Value::from_obj(env), false);
+            let env: lean_types::lean::environment::LeanEnvironment =
+                slean_version::if_else_ge_4_36!({
+                    lean_calls::lean::environment::set_recording_deps(Value::from_obj(env), false)
+                } else {
+                    Value::from_obj(env)
+                });
             let caps = vec![c[0].clone(), env.into_obj(), c[2].clone()];
             Dict::of(&c[0]).bind_with(c[1].clone(), caps, |c, opts| {
                 Dict::of(&c[0]).pure(
@@ -297,19 +300,22 @@ pub mod hover {
         msg: MessageData,
     ) -> Obj {
         use crate::monad::Dict;
-        use lean_types::lean::data::options::MonadOptionsApi;
         let d = Dict::new(&inst_monad);
         // Captures: `[Monad, getMCtx, getLCtx, getOptions, msg]`, then each step's result.
         let caps = vec![
             d.inst(),
             inst_mctx.get_m_ctx().clone(),
             inst_lctx.get_l_ctx().clone(),
-            inst_opts.get_options_unrestricted().clone(),
+            lean_types::compat::monad_options_get_unrestricted(&inst_opts).clone(),
             msg.into_obj(),
         ];
         d.bind_with(inst_env.get_env().clone(), caps, |c, env| {
-            let env =
-                lean_calls::lean::environment::set_recording_deps(Value::from_obj(env), false);
+            let env: lean_types::lean::environment::LeanEnvironment =
+                slean_version::if_else_ge_4_36!({
+                    lean_calls::lean::environment::set_recording_deps(Value::from_obj(env), false)
+                } else {
+                    Value::from_obj(env)
+                });
             let mut caps = c.to_vec();
             caps.push(env.into_obj());
             Dict::of(&c[0]).bind_with(c[1].clone(), caps, |c, mctx| {
