@@ -246,8 +246,7 @@ fn search_path() -> Vec<PathBuf> {
 
 /// Where shims are cached: `$SLEAN_PLUGIN_SHIMS`, else `$XDG_CACHE_HOME/slean/plugin-shims`,
 /// else `~/.cache/slean/plugin-shims`.
-/// The cache of shims: `$SLEAN_PLUGIN_SHIMS`, else `slean/plugin-shims` in the user's cache directory.
-pub fn cache_dir() -> Option<PathBuf> {
+fn cache_dir() -> Option<PathBuf> {
     if let Some(d) = std::env::var_os("SLEAN_PLUGIN_SHIMS") {
         return Some(PathBuf::from(d));
     }
@@ -314,80 +313,6 @@ fn load_soname_stubs(cache: &Path, key: &crate::jit::seal::Key) -> Result<(), St
         }
     }
     Ok(())
-}
-
-/// The note next to the ahead-of-time library `lib` naming the shim it needs: `<lib>.shim`.
-pub fn library_note(lib: &Path) -> PathBuf {
-    let mut p = lib.as_os_str().to_owned();
-    p.push(".shim");
-    PathBuf::from(p)
-}
-
-/// Whether `s` is a shim's module name as [`build`] makes them (so that a note can only name a
-/// library of the cache).
-fn is_shim_name(s: &str) -> bool {
-    s.strip_prefix("SleanPluginShim_")
-        .is_some_and(|h| h.len() == 16 && h.bytes().all(|b| b.is_ascii_hexdigit()))
-}
-
-/// spec 015 FR13 with FR18: when the ahead-of-time library `lib`, just linked, calls functions or
-/// module initializers of Lean's own libraries that this process (`has`, the slean that will load
-/// it) lacks natively, as it does those slean has ported to Rust and dropped from its binary, the
-/// library would not load: their shim is built in `cache` (from their IR in `search_path`, sealed
-/// under `key`) and the library's note names it. Otherwise the note is removed. Returns the shim.
-pub fn note_library_shim(
-    lib: &Path,
-    search_path: &[PathBuf],
-    cache: &Path,
-    has: &dyn Fn(&str) -> bool,
-    key: &crate::jit::seal::Key,
-) -> Result<Option<PathBuf>, String> {
-    let note = library_note(lib);
-    let _ = std::fs::remove_file(&note);
-    let Some((shim, name)) = build(lib, search_path, cache, has, key)? else {
-        return Ok(None);
-    };
-    std::fs::write(&note, format!("{name}\n")).map_err(|e| format!("{}: {e}", note.display()))?;
-    Ok(Some(shim))
-}
-
-/// [`note_library_shim`] for this process, with the plugin shims' cache and search path.
-pub fn note_shim_for_library(lib: &Path, key: &crate::jit::seal::Key) -> Result<(), String> {
-    let cache = cache_dir().ok_or("no cache directory for shims")?;
-    let has = |s: &str| !crate::abi::lookup_symbol(s).is_null();
-    note_library_shim(lib, &search_path(), &cache, &has, key).map(|_| ())
-}
-
-/// Before the ahead-of-time library `lib` is loaded: the shim its note names, if any, loaded from
-/// `cache` (rebuilt first when the cache lost it or its seal fails, spec 003 FR14) and initialized.
-pub fn load_library_shim(
-    lib: &Path,
-    cache: &Path,
-    key: &crate::jit::seal::Key,
-) -> Result<(), String> {
-    let note = library_note(lib);
-    let Ok(text) = std::fs::read_to_string(&note) else {
-        return Ok(());
-    };
-    let name = text.trim();
-    if !is_shim_name(name) {
-        return Err(format!("{}: not a shim's name", note.display()));
-    }
-    // The runtime functions its initializer's run needs, bound to this process's (the first native
-    // code of a process may be this library's).
-    crate::abi::load_process()?;
-    let shim = cache.join(format!("{name}.so"));
-    if crate::jit::seal::verify_with(key, &shim).is_err() {
-        let has = |s: &str| !crate::abi::lookup_symbol(s).is_null();
-        note_library_shim(lib, &search_path(), cache, &has, key)?;
-    }
-    crate::jit::seal::load_with(key, &shim)?;
-    let init = crate::name::module_init_fn_name(&Name::from_dotted(name), None, IrPhases::All);
-    match crate::abi::run_initializer(&init, true) {
-        None => Err(format!("{}: no {init}", shim.display())),
-        Some(false) => Err(format!("{}: its initializer failed", shim.display())),
-        Some(true) => Ok(()),
-    }
 }
 
 /// Before `plugin` is loaded: the SONAME-only stubs of Lean's shared libraries loaded, so that the

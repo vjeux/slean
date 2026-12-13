@@ -1413,11 +1413,7 @@ fn lazily_reached(sym: &str) -> bool {
 /// spec 003 FR14: the library is sealed under this user's key ([`crate::jit::seal`]) as it is
 /// renamed into place, since slean loads a cached library only with its seal.
 pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
-    let key = crate::jit::seal::key()?;
-    link_shared_sealed(objs, out, &key)?;
-    // The functions of Lean's own libraries it calls that this slean lacks natively: their shim
-    // (spec 015 FR18), which the loader loads first.
-    crate::jit::shim::note_shim_for_library(out, &key)
+    link_shared_sealed(objs, out, &crate::jit::seal::key()?)
 }
 
 /// [`link_shared`], sealed under `key`.
@@ -2081,17 +2077,6 @@ pub fn note_import(olean: &Path) {
     }
 }
 
-/// Loads (`dlopen`, globally) the ahead-of-time library `lib` if its seal holds under this user's
-/// key (spec 003 FR14), after the shim its note names (spec 015 FR18: the functions of Lean's own
-/// libraries it calls that this slean lacks natively).
-fn load_library(lib: &Path) -> Result<(), String> {
-    let key = crate::jit::seal::key()?;
-    if let Some(cache) = crate::jit::shim::cache_dir() {
-        crate::jit::shim::load_library_shim(lib, &cache, &key)?;
-    }
-    crate::jit::seal::load_with(&key, lib)
-}
-
 /// At the first use of native code (a module initializer, or the interpreter looking up a native
 /// symbol) after members were imported: loads each such library if every imported member is
 /// current, this slean built it and its seal holds under this user's key (spec 003 FR14).
@@ -2126,7 +2111,7 @@ pub fn ensure_loaded() -> Vec<Result<PathBuf, String>> {
                 }
             })
             .map_err(|why| format!("{}: not loaded: {why}", l.lib.display()))
-            .and_then(|()| load_library(&l.lib));
+            .and_then(|()| crate::jit::seal::load(&l.lib));
         l.loaded = Some(r.is_ok());
         let line = match &r {
             Ok(()) => format!("slean: loaded {}", l.lib.display()),
@@ -2180,7 +2165,7 @@ pub fn load_libraries(search_path: &[PathBuf]) -> Vec<Result<PathBuf, String>> {
             if let Some(why) = manifest.stale() {
                 return Err(format!("{}: not loaded: {why}", manifest.lib.display()));
             }
-            load_library(&manifest.lib)?;
+            crate::jit::seal::load(&manifest.lib)?;
             Ok(manifest.lib.clone())
         })());
     }
