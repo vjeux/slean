@@ -215,6 +215,14 @@ impl Obj {
         K::matches(self).then(|| self.cast())
     }
 
+    /// The panic of a view given an object of none of its type's shapes (spec 016 FR45): out
+    /// of line, so the hot views' bodies stay small enough to inline into every caller.
+    #[cold]
+    #[inline(never)]
+    pub fn bad_shape(kind: &'static str, o: &Obj) -> ! {
+        panic!("{kind}: not a {kind} object: {o:?}")
+    }
+
     /// Whether this is a runtime array object.
     #[inline]
     pub fn is_array(&self) -> bool {
@@ -549,7 +557,9 @@ impl<K: Kind> Lean<K> {
     pub fn into_obj(self) -> Obj {
         self.obj
     }
-    /// The checked destructuring of the value.
+    /// The checked destructuring of the value. Always inlined (spec 016 FR45): a caller's
+    /// `match x.view()` fuses with the view's own match only when both inline.
+    #[inline(always)]
     pub fn view(&self) -> K::View<'_> {
         K::view(&self.obj)
     }

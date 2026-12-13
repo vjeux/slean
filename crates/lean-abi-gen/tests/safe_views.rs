@@ -69,7 +69,7 @@ fn hot_views_are_inline() {
     let code: String = views.files.values().cloned().collect();
     let inline_view = |ty: &str| {
         code.contains(&format!(
-            "#[inline]\n    #[allow(unreachable_code)]\n    fn view(o: &lean_obj::Obj) -> {ty}View<'_>"
+            "#[inline(always)]\n    #[allow(unreachable_code)]\n    fn view(o: &lean_obj::Obj) -> {ty}View<'_>"
         ))
     };
     assert!(inline_view("Expr"), "Expr's view is inline");

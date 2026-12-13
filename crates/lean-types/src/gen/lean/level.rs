@@ -29,18 +29,18 @@ pub enum LevelView<'a> {
 
 impl lean_obj::Kind for kinds::Level {
     type View<'a> = LevelView<'a>;
-    #[inline]
+    #[inline(always)]
     #[allow(unreachable_code)]
     fn view(o: &lean_obj::Obj) -> LevelView<'_> {
         if let Some(i) = o.unbox() {
             return match i {
                 0 => LevelView::Zero,
-                _ => panic!("Level: invalid boxed constructor {i}"),
+                _ => lean_obj::Obj::bad_shape("Level", o),
             };
         }
         let c = o
             .ctor()
-            .unwrap_or_else(|| panic!("Level: not a constructor: {o:?}"));
+            .unwrap_or_else(|| lean_obj::Obj::bad_shape("Level", o));
         match c.tag() {
             1 if c.has_shape(1, 8) => LevelView::Succ {
                 a0: <crate::lean::level::Level as lean_obj::Value>::cast_ref(c.field(0)),
@@ -59,7 +59,7 @@ impl lean_obj::Kind for kinds::Level {
             5 if c.has_shape(1, 8) => LevelView::Mvar {
                 a0: <crate::lean::level::LevelMVarId as lean_obj::Value>::cast_ref(c.field(0)),
             },
-            t => panic!("Level: constructor {t} with {} fields", c.num_objs()),
+            _ => lean_obj::Obj::bad_shape("Level", o),
         }
     }
     #[inline]

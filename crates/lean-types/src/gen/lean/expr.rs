@@ -118,17 +118,17 @@ pub enum ExprView<'a> {
 
 impl lean_obj::Kind for kinds::Expr {
     type View<'a> = ExprView<'a>;
-    #[inline]
+    #[inline(always)]
     #[allow(unreachable_code)]
     fn view(o: &lean_obj::Obj) -> ExprView<'_> {
         if let Some(i) = o.unbox() {
             return match i {
-                _ => panic!("Expr: invalid boxed constructor {i}"),
+                _ => lean_obj::Obj::bad_shape("Expr", o),
             };
         }
         let c = o
             .ctor()
-            .unwrap_or_else(|| panic!("Expr: not a constructor: {o:?}"));
+            .unwrap_or_else(|| lean_obj::Obj::bad_shape("Expr", o));
         match c.tag() {
             0 if c.has_shape(1, 8) => ExprView::Bvar {
                 de_bruijn_index: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)),
@@ -183,7 +183,7 @@ impl lean_obj::Kind for kinds::Expr {
                 idx: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
                 r#struct: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(2)),
             },
-            t => panic!("Expr: constructor {t} with {} fields", c.num_objs()),
+            _ => lean_obj::Obj::bad_shape("Expr", o),
         }
     }
     #[inline]

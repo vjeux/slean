@@ -851,6 +851,16 @@ impl TypeDb {
             .iter()
             .filter(|c| !(c.num_objs == 0 && c.scalar_sz == 0))
             .collect();
+        // spec 016 FR45: a hot view's shape panics go through lean-obj's out-of-line
+        // `Obj::bad_shape`, which keeps its body small enough to inline into every caller.
+        let hot = HOT_VIEWS.contains(&ind.name.as_str());
+        let bad = |formatted: String| -> String {
+            if hot {
+                format!("lean_obj::Obj::bad_shape(\"{rust_name}\", o)")
+            } else {
+                formatted
+            }
+        };
         let mut body = String::new();
         let _ = writeln!(
             body,
@@ -861,11 +871,17 @@ impl TypeDb {
         }
         let _ = writeln!(
             body,
-            "                _ => panic!(\"{rust_name}: invalid boxed constructor {{i}}\"),\n            }};\n        }}"
+            "                _ => {},\n            }};\n        }}",
+            bad(format!(
+                "panic!(\"{rust_name}: invalid boxed constructor {{i}}\")"
+            ))
         );
         let _ = writeln!(
             body,
-            "        let c = o.ctor().unwrap_or_else(|| panic!(\"{rust_name}: not a constructor: {{o:?}}\"));\n        match c.tag() {{"
+            "        let c = o.ctor().unwrap_or_else(|| {});\n        match c.tag() {{",
+            bad(format!(
+                "panic!(\"{rust_name}: not a constructor: {{o:?}}\")"
+            ))
         );
         for c in &objs {
             let _ = writeln!(
@@ -879,7 +895,11 @@ impl TypeDb {
         }
         let _ = writeln!(
             body,
-            "            t => panic!(\"{rust_name}: constructor {{t}} with {{}} fields\", c.num_objs()),\n        }}"
+            "            {} => {},\n        }}",
+            if hot { "_" } else { "t" },
+            bad(format!(
+                "panic!(\"{rust_name}: constructor {{t}} with {{}} fields\", c.num_objs())"
+            ))
         );
         let boxed_idx: Vec<String> = boxed.iter().map(|c| c.cidx.to_string()).collect();
         let obj_checks: Vec<String> = objs
@@ -897,15 +917,14 @@ impl TypeDb {
             if obj_checks.is_empty() { "" } else { ", " }
         );
         // spec 016 FR45: the hot views inline into their callers, so a caller's `match x.view()`
-        // fuses with the view's own match instead of building the view enum through a call.
-        let inline = if HOT_VIEWS.contains(&ind.name.as_str()) {
-            "    #[inline]\n"
-        } else {
-            ""
-        };
+        // fuses with the view's own match instead of building the view enum through a call:
+        // `#[inline(always)]`, since `#[inline]` left the decision to LLVM, which kept `Expr`'s
+        // view a call (3.3% of grind's instructions went to building and re-matching its enum).
+        let inline = if hot { "    #[inline(always)]\n" } else { "" };
+        let inline_matches = if hot { "    #[inline]\n" } else { "" };
         let _ = writeln!(
             s,
-            "impl{gb} lean_obj::Kind for kinds::{rust_name}{gd} {{\n    type View<'a> = {view}{lt};\n{inline}    #[allow(unreachable_code)]\n    fn view(o: &lean_obj::Obj) -> {view}{vgen} {{\n{body}    }}\n{inline}    fn matches(o: &lean_obj::Obj) -> bool {{\n        {matches}\n    }}\n}}\n"
+            "impl{gb} lean_obj::Kind for kinds::{rust_name}{gd} {{\n    type View<'a> = {view}{lt};\n{inline}    #[allow(unreachable_code)]\n    fn view(o: &lean_obj::Obj) -> {view}{vgen} {{\n{body}    }}\n{inline_matches}    fn matches(o: &lean_obj::Obj) -> bool {{\n        {matches}\n    }}\n}}\n"
         );
         let _ = writeln!(
             s,

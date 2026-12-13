@@ -2522,18 +2522,18 @@ pub enum NameView<'a> {
 
 impl lean_obj::Kind for kinds::Name {
     type View<'a> = NameView<'a>;
-    #[inline]
+    #[inline(always)]
     #[allow(unreachable_code)]
     fn view(o: &lean_obj::Obj) -> NameView<'_> {
         if let Some(i) = o.unbox() {
             return match i {
                 0 => NameView::Anonymous,
-                _ => panic!("Name: invalid boxed constructor {i}"),
+                _ => lean_obj::Obj::bad_shape("Name", o),
             };
         }
         let c = o
             .ctor()
-            .unwrap_or_else(|| panic!("Name: not a constructor: {o:?}"));
+            .unwrap_or_else(|| lean_obj::Obj::bad_shape("Name", o));
         match c.tag() {
             1 if c.has_shape(2, 8) => NameView::Str {
                 pre: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
@@ -2543,7 +2543,7 @@ impl lean_obj::Kind for kinds::Name {
                 pre: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
                 i: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
             },
-            t => panic!("Name: constructor {t} with {} fields", c.num_objs()),
+            _ => lean_obj::Obj::bad_shape("Name", o),
         }
     }
     #[inline]
