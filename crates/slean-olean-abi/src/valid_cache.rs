@@ -264,8 +264,8 @@ pub fn note(id: &FileId, policy: Policy) {
         let _ = std::fs::create_dir_all(dir);
     }
     // One write per entry with `O_APPEND`: concurrent processes' entries do not interleave. In this
-    // process, appends and a merge (which moves the log aside first) take turns, so that no entry
-    // lands in a log already read.
+    // process, appends and the start of a merge (which moves the log aside) take turns, so that no
+    // entry lands in a log already moved.
     static APPEND: Mutex<()> = Mutex::new(());
     let _turn = APPEND.lock().unwrap_or_else(|e| e.into_inner());
     if let Ok(mut f) = std::fs::OpenOptions::new()
@@ -277,7 +277,16 @@ pub fn note(id: &FileId, policy: Policy) {
         let _ = f.write_all(&entry);
         if f.metadata().is_ok_and(|m| m.len() > LOG_MAX) {
             drop(f);
-            let _ = merge(&path, &index_path(&path), INDEX_MAX);
+            // The rest of the merge (reading, sorting and writing an index of up to INDEX_MAX
+            // entries) on a thread of its own, so that the process does not wait for it. Without a
+            // thread, the moved log stays for the next merge and the lock goes stale.
+            if let Ok(Some(p)) = begin_merge(&path, &index_path(&path)) {
+                let _ = std::thread::Builder::new()
+                    .name("slean-valid-merge".into())
+                    .spawn(move || {
+                        let _ = finish_merge(p, INDEX_MAX);
+                    });
+            }
         }
     }
 }
@@ -329,13 +338,32 @@ fn index_find(index: &[u8], w: &Words) -> Option<[u8; 32]> {
     None
 }
 
+/// A merge begun ([`begin_merge`]): the lock taken, the logs to fold into the index (this
+/// process's, moved aside, and those interrupted merges left).
+struct Pending {
+    lock: PathBuf,
+    index: PathBuf,
+    logs: Vec<PathBuf>,
+}
+
 /// Merges the log at `log` into the index at `index` (spec 017 FR22): every identity of both, one
 /// entry each (the newest), sorted; the log's entries under the next merge number; past `max`
 /// identities, those of the oldest merges dropped. The log is moved aside first (so that other
 /// processes append to a fresh one meanwhile), then the new index is written under a temporary name
 /// and renamed into place, and the moved log removed. One process merges at a time: one that finds
 /// `<index>.lock` taken (and less than a minute old) leaves the log as it is.
+#[cfg(test)]
 fn merge(log: &Path, index: &Path, max: usize) -> std::io::Result<()> {
+    match begin_merge(log, index)? {
+        Some(p) => finish_merge(p, max),
+        None => Ok(()),
+    }
+}
+
+/// The first part of [`merge`], quick: the lock taken (`None` when another merge holds it), the
+/// log moved aside, and the logs interrupted merges left behind (their process exited during the
+/// merge, `<log>.merging.<pid>`): with the lock held, no running merge uses them.
+fn begin_merge(log: &Path, index: &Path) -> std::io::Result<Option<Pending>> {
     let lock = with_suffix(index, ".lock");
     let take = || {
         std::fs::OpenOptions::new()
@@ -349,13 +377,13 @@ fn merge(log: &Path, index: &Path, max: usize) -> std::io::Result<()> {
             .and_then(|m| m.modified())
             .is_ok_and(|t| t.elapsed().is_ok_and(|d| d.as_secs() > 60));
         if !stale {
-            return Ok(());
+            return Ok(None);
         }
         let _ = std::fs::remove_file(&lock);
         take()?;
     }
     let moved = with_suffix(log, &format!(".merging.{}", std::process::id()));
-    let merged = (|| -> std::io::Result<()> {
+    let found = (|| -> std::io::Result<Vec<PathBuf>> {
         // The log moved aside (none when every entry is an orphan's, below).
         let mut logs = Vec::new();
         match std::fs::rename(log, &moved) {
@@ -363,8 +391,6 @@ fn merge(log: &Path, index: &Path, max: usize) -> std::io::Result<()> {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => return Err(e),
         }
-        // Logs other merges moved aside and never finished (their process exited during the
-        // merge): this merge holds the lock, so no running one is using them.
         if let (Some(dir), Some(name)) = (log.parent(), log.file_name()) {
             let mut prefix = name.to_os_string();
             prefix.push(".merging.");
@@ -376,6 +402,28 @@ fn merge(log: &Path, index: &Path, max: usize) -> std::io::Result<()> {
                 }
             }
         }
+        Ok(logs)
+    })();
+    match found {
+        Ok(logs) => Ok(Some(Pending {
+            lock,
+            index: index.to_path_buf(),
+            logs,
+        })),
+        Err(e) => {
+            let _ = std::fs::remove_file(&lock);
+            Err(e)
+        }
+    }
+}
+
+/// The rest of [`merge`]: the logs folded into the index, written under a temporary name and
+/// renamed into place, then the logs and the lock removed (the lock even on failure). A process
+/// that exits first leaves its moved log for the next merge, and the lock to go stale.
+fn finish_merge(p: Pending, max: usize) -> std::io::Result<()> {
+    let Pending { lock, index, logs } = p;
+    let index = index.as_path();
+    let merged = (|| -> std::io::Result<()> {
         let old = read_index(index);
         let mut log_data = Vec::with_capacity(logs.len());
         for l in &logs {
