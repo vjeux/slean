@@ -437,6 +437,86 @@ fn a_hydrated_file_is_announced_once_in_place() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Init.Prelude's part files (the bytes `lean` wrote), as `values::encode_parts` takes them.
+fn prelude_parts() -> slean_db::values::PartsModule {
+    let olean = lib_lean().join("Init/Prelude.olean");
+    let parts = [
+        ".olean",
+        ".olean.server",
+        ".olean.private",
+        ".ir.sig",
+        ".ir",
+    ]
+    .iter()
+    .filter_map(|s| {
+        let p = PathBuf::from(format!("{}{}", olean.with_extension("").display(), s));
+        std::fs::read(&p).ok().map(|b| (s.to_string(), b))
+    })
+    .collect();
+    slean_db::values::PartsModule {
+        name: vec!["Init".into(), "Prelude".into()],
+        path: olean,
+        parts,
+    }
+}
+
+/// spec 038 FR1: a module given as its part files' bytes (what `lean` writes) encodes to the same
+/// store as its files on disk, and its store gives the files back byte for byte.
+#[test]
+fn a_module_given_as_bytes_encodes_like_its_files() {
+    let closure = open_closure(
+        &SearchPath::new(vec![lib_lean()]),
+        &[mod_name("Init.Prelude")],
+    )
+    .unwrap();
+    let from_files = encode(&closure).unwrap();
+    let from_bytes = slean_db::values::encode_parts(vec![prelude_parts()]).unwrap();
+    assert_eq!(from_bytes.content_id(), from_files.content_id());
+    let dec = decode(&from_bytes).unwrap();
+    for (suffix, bytes) in dec.module_files(0).unwrap() {
+        let p = format!("{}{}", lib_lean().join("Init/Prelude").display(), suffix);
+        assert!(bytes == std::fs::read(&p).unwrap(), "{p}");
+    }
+}
+
+/// spec 038 FR1, FR2: a module's own `.slean` under the local profile stores every section raw and
+/// round-trips; its module's content id (`ids_of_path`) is the module's own (`module_id`), the
+/// same in a shipped file and in a store of many modules.
+#[test]
+fn a_local_slean_file_round_trips_with_its_modules_ids() {
+    use slean_db::values::{Profile, ids_of_path, of_file, to_file_with};
+    let dir = std::env::temp_dir().join(format!("slean-local-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let enc = slean_db::values::encode_parts(vec![prelude_parts()]).unwrap();
+    let local = to_file_with(enc.clone(), Profile::Local).unwrap();
+    let h = slean_db::format::parse_header(&local).unwrap();
+    assert!(h.codecs.iter().all(|&c| c == slean_db::format::codec::RAW));
+    let back = decode(&of_file(&local).unwrap().unwrap()).unwrap();
+    let orig = decode(&enc).unwrap();
+    assert!(back.module_files(0).unwrap() == orig.module_files(0).unwrap());
+    let (lp, dp) = (dir.join("Prelude.slean"), dir.join("Prelude.dist.slean"));
+    std::fs::write(&lp, &local).unwrap();
+    std::fs::write(&dp, slean_db::values::to_file(enc).unwrap()).unwrap();
+    let (id, modules) = ids_of_path(&lp).unwrap().unwrap();
+    assert_eq!(modules.len(), 1);
+    assert_eq!(modules[0].0, "Init.Prelude");
+    assert_eq!(ids_of_path(&dp).unwrap().unwrap(), (id, modules.clone()));
+    // Init.Prelude inside Init.Core's closure store: the same module id.
+    let closure =
+        open_closure(&SearchPath::new(vec![lib_lean()]), &[mod_name("Init.Core")]).unwrap();
+    let many = dir.join("core.slean");
+    std::fs::write(
+        &many,
+        slean_db::values::to_file(encode(&closure).unwrap()).unwrap(),
+    )
+    .unwrap();
+    let (_, all) = ids_of_path(&many).unwrap().unwrap();
+    assert!(all.len() > 1);
+    assert!(all.contains(&modules[0]));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 fn walk(d: &std::path::Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for e in std::fs::read_dir(d).unwrap().flatten() {
