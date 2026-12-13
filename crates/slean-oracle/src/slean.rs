@@ -73,6 +73,11 @@ impl Slean {
                 env.push((k, v));
             }
         }
+        for (k, v) in PARITY_DEFAULTS {
+            if !env.iter().any(|(e, _)| e == k) {
+                env.push((k.to_string(), v.to_string()));
+            }
+        }
         env.sort();
         let bin_hash = hash::file(&bin)?;
         let lake_hash = match &lake {
@@ -169,6 +174,12 @@ impl Slean {
 /// results (whose key includes it) valid across slean environments (variants, `--rust`, images).
 pub const ENV_SLOTS: usize = 24;
 
+/// spec 040 FR54: the variables every slean run of the oracle gets unless `--slean-env` (or the
+/// shell) sets them: the proof-term cache off (`SLEAN_PROOF_CACHE=0`; spec 038 DEC-3 turns it on
+/// by default in batch builds), so that every parity run elaborates from scratch and a cached
+/// proof never stands in for one the run would build (the coordinator, Dec 13).
+pub const PARITY_DEFAULTS: &[(&str, &str)] = &[("SLEAN_PROOF_CACHE", "0")];
+
 /// The padding variables a side with `own` variables of its own gets (at least 0).
 pub fn padding_slots(own: usize) -> usize {
     ENV_SLOTS.saturating_sub(own)
@@ -247,6 +258,30 @@ mod truncate_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR54: every slean run keeps the proof-term cache off unless asked otherwise
+    /// (positive control: an explicit `--slean-env SLEAN_PROOF_CACHE=1` stays).
+    #[test]
+    fn parity_runs_keep_the_proof_cache_off() {
+        let dir = std::env::temp_dir().join(format!("slean-oracle-pc-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join("lean");
+        std::fs::copy("/bin/true", &bin).unwrap();
+        let sl = Slean::with_env(&bin, vec![]).unwrap();
+        assert!(
+            sl.env
+                .contains(&("SLEAN_PROOF_CACHE".to_string(), "0".to_string()))
+        );
+        let on = vec![("SLEAN_PROOF_CACHE".to_string(), "1".to_string())];
+        let sl = Slean::with_env(&bin, on).unwrap();
+        let pc: Vec<_> = sl
+            .env
+            .iter()
+            .filter(|(k, _)| k == "SLEAN_PROOF_CACHE")
+            .collect();
+        assert_eq!(pc, [&("SLEAN_PROOF_CACHE".to_string(), "1".to_string())]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// spec 040 FR7: both sides see as many variables of their own (slean's switches plus
     /// padding, the reference padding only), so a slean variant never changes the reference's
