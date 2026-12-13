@@ -1,4 +1,4 @@
-**ID**: `035-release-packaging` · **Created**: 2026-12-12 · **Status**: Draft · **Decider**: vjeux · **Owner**: perf-db · **Builds on**: spec 001, spec 006
+**ID**: `035-release-packaging` · **Created**: 2026-12-12 · **Status**: Active · **Decider**: vjeux · **Owner**: perf-db · **Builds on**: spec 001, spec 006
 
 # Release packaging
 
@@ -28,7 +28,7 @@ Lean users install and switch toolchains through `elan`. slean publishes immutab
 | FR4 | `tools_may_be_links_to_one_binary`; `xtask release` (verify: slean's six binaries, the helper tools, Init, Std and the headers present; run paths and needed libraries checked; no build-machine path in any binary) | integration |
 | FR5 | `xtask release` (verify: the checksum, then the smoke checks in a fresh directory with the build machine's home and checkout hidden under empty mounts) | integration |
 | FR6 | `a_release_assembles_from_two_machines` | unit |
-| FR7 | TODO | integration |
+| FR7 | `xtask release` (verify of the darwin_aarch64 archive on Apple Silicon, its smoke checks under a Seatbelt profile hiding the build machine's home); `seatbelt_profile_hides_all_but_the_verify_directory`; `link_arguments_follow_the_linker`; `gate_links_read_lld_and_ld64_errors`; `word_locks_exclude_each_other`; `the_stack_low_end_is_below_this_frame`; `defined_symbols_are_c_names_in_elf_and_macho` | unit, integration |
 
 ## Decision log
 
@@ -39,3 +39,7 @@ vjeux, Dec 12: "A release-only repo per Lean version that publishes immutable ta
 ### DEC-2 — The archive format, checked against elan 4.5.0's source
 
 perf-db, Dec 12, under DEC-1: the rules of FR3 are the ones elan 4.5.0 (`36ddaff58`) applies when it installs a GitHub release (`elan-dist/src/manifestation.rs` picks the first asset whose name contains `<informal_target>.`; `elan-dist/src/component/package.rs` strips the first path component, rejects hard links, and accepts a symlink only if its target is plain names). So a release publishes one `.tar.zst` per platform and one combined `SHA256SUMS`: a per-archive `<archive>.sha256` asset would contain `<informal_target>.` and could be the asset elan downloads. `cargo xtask release publish --attach` records each archive's verified SHA-256 in the draft's notes; `--finalize` builds `SHA256SUMS` from them, checks each against GitHub's own digest of the uploaded asset, and publishes the draft as latest. slean's binaries are stripped (813 → 562 MB for `lean`, 114 → 98 MB compressed): the dynamic symbol table, through which slean resolves Lean's compiled originals (`dlsym`), stays. The ELF `.symtab` that stripping removes is read only by `SLEAN_RUST_CHECK`'s local aliases and spec 016 FR23's registration check (slean-leanobj's `exe_symbols`, which aborts without it), both developer modes: the PGO release build compiles the port switches out (spec 004 FR23). The Linux archive runs where its build machine's libraries do: slean's binaries need the system's `libstdc++.so.6` and the build machine's glibc symbol versions (`release verify` reports them: `GLIBC_2.34` and `GLIBCXX_3.4.29` for the Dec 12 devserver builds, where stock Lean v4.36.0 needs only `GLIBC_2.17`), so an older distribution needs a build on an older machine. Rejected: `zip` archives (elan accepts them too, but `.tar.zst` is smaller); a long-distance zstd window (2% smaller, twice the time, and within 2^27 only by a margin).
+
+### DEC-3 — The first release, v4.36.0-slean.1.0.0
+
+vjeux, Dec 13, relayed by the coordinator: "Don't check, just ship", once both archives pass `release verify` from one commit of main. Published on Dec 13 at 10:05 UTC from main 1ea03cc0e as GitHub's latest release: the linux archive (PGO, 653,948,181 bytes; it needs GLIBC 2.34 and GLIBCXX 3.4.29 from the system) and the darwin_aarch64 archive (thin LTO, macOS 11.0 or later, 679,084,739 bytes, built on vjeux's MacBook), with SHA256SUMS. `elan toolchain install vjeux/slean:v4.36.0-slean.1.0.0` (elan 4.5.0, a fresh ELAN_HOME) installs it on both platforms, and a project whose lakefile is Lean builds through elan with it.
