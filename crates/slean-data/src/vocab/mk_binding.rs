@@ -53,20 +53,41 @@ struct Ctx<'a> {
     binder_info_for_mvars: BinderInfo,
     mvar_ids_to_abstract: Option<&'a TreeSet<MVarId>>,
 }
-/// An `ExprStructEq`-keyed map: `Expr.equal` on equal hashes.
+/// An `ExprStructEq`-keyed map: `Expr.equal` on equal hashes. A hash's first entry is stored in
+/// place (distinct expressions rarely share a 64-bit hash), so an insert allocates no list.
 #[derive(Default)]
-pub(super) struct StructCache(FxHashMap<u64, Vec<(Expr, Expr)>>);
+pub(super) struct StructCache(FxHashMap<u64, Bucket>);
+/// The entries of one hash: one, or (on a hash collision) several.
+pub(super) enum Bucket {
+    One(Expr, Expr),
+    Many(Vec<(Expr, Expr)>),
+}
 impl StructCache {
     pub(super) fn find(&self, e: &Expr) -> Option<Expr> {
-        self.0
-            .get(&expr_hash(e))
-            .and_then(|b| b.iter().find(|(k, _)| equal(k, e)).map(|(_, v)| v.clone()))
+        match self.0.get(&expr_hash(e))? {
+            Bucket::One(k, v) => equal(k, e).then(|| v.clone()),
+            Bucket::Many(b) => b.iter().find(|(k, _)| equal(k, e)).map(|(_, v)| v.clone()),
+        }
     }
     pub(super) fn insert(&mut self, e: Expr, v: Expr) {
-        let b = self.0.entry(expr_hash(&e)).or_default();
-        match b.iter_mut().find(|(k, _)| equal(k, &e)) {
-            Some(slot) => slot.1 = v,
-            None => b.push((e, v)),
+        use std::collections::hash_map::Entry;
+        match self.0.entry(expr_hash(&e)) {
+            Entry::Vacant(slot) => {
+                slot.insert(Bucket::One(e, v));
+            }
+            Entry::Occupied(mut slot) => match slot.get_mut() {
+                Bucket::One(k, val) if equal(k, &e) => *val = v,
+                Bucket::Many(b) => match b.iter_mut().find(|(k, _)| equal(k, &e)) {
+                    Some(entry) => entry.1 = v,
+                    None => b.push((e, v)),
+                },
+                Bucket::One(..) => {
+                    let Bucket::One(k, val) = slot.insert(Bucket::Many(Vec::new())) else {
+                        unreachable!("matched One above")
+                    };
+                    *slot.get_mut() = Bucket::Many(vec![(k, val), (e, v)]);
+                }
+            },
         }
     }
 }
@@ -128,18 +149,39 @@ impl Cache {
         }
     }
 }
-/// An `ExprSet`: `Expr` equality (`eqv`) on equal hashes.
+/// An `ExprSet`: `Expr` equality (`eqv`) on equal hashes. A hash's first expression is stored in
+/// place, as in `StructCache`.
 #[derive(Default)]
-struct ExprSet(FxHashMap<u64, Vec<Expr>>);
+struct ExprSet(FxHashMap<u64, SetBucket>);
+enum SetBucket {
+    One(Expr),
+    Many(Vec<Expr>),
+}
 impl ExprSet {
     /// Inserts `e`; `false` when it was already there.
     fn insert(&mut self, e: &Expr) -> bool {
-        let b = self.0.entry(expr_hash(e)).or_default();
-        if b.iter().any(|k| eqv(k, e)) {
-            false
-        } else {
-            b.push(e.clone());
-            true
+        use std::collections::hash_map::Entry;
+        match self.0.entry(expr_hash(e)) {
+            Entry::Vacant(slot) => {
+                slot.insert(SetBucket::One(e.clone()));
+                true
+            }
+            Entry::Occupied(mut slot) => match slot.get_mut() {
+                SetBucket::One(k) if eqv(k, e) => false,
+                SetBucket::One(k) => {
+                    let k = k.clone();
+                    *slot.get_mut() = SetBucket::Many(vec![k, e.clone()]);
+                    true
+                }
+                SetBucket::Many(b) => {
+                    if b.iter().any(|k| eqv(k, e)) {
+                        false
+                    } else {
+                        b.push(e.clone());
+                        true
+                    }
+                }
+            },
         }
     }
 }
