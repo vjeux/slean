@@ -94,7 +94,15 @@ pub mod exports {
         let mut taken = None;
         m.state().update(|s| {
             taken = Some(s);
-            lc::util::collect_f_vars::DEFAULT.get().clone()
+            slean_version::if_else_ge_4_37!({{
+                use lean_types::init::prelude::InhabitedApi as _;
+                lc::util::collect_f_vars::INST_INHABITED_STATE
+                    .get()
+                    .default()
+                    .clone()
+            }} else {
+                lc::util::collect_f_vars::DEFAULT.get().clone()
+            })
         });
         taken.unwrap_or_else(|| unreachable!())
     }
