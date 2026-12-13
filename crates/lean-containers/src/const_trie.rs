@@ -348,3 +348,10 @@ impl LookupCache {
         }
     }
 }
+
+/// `ConstTrie.find? t n`: the value for `n` in one module's tree (an object of `ConstTrie α`),
+/// borrowed.
+pub fn trie_find<'a>(t: &'a Obj, n: &Name) -> Option<&'a Obj> {
+    let path = prefixes_of(n);
+    trie_find_aux(t, &path, path.len())
+}
