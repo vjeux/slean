@@ -361,6 +361,35 @@ fn a_delta_store_hydrates_lazily_over_its_base() {
     std::fs::remove_dir_all(&scratch).unwrap();
 }
 
+/// spec 018 FR12: the same closure gives the same store, byte for byte, whatever the threads did
+/// (pass 1 runs per chain in parallel, the ids are given out in closure order): Init.Core's closure
+/// encoded three times, the third on one thread, has one content id and the same columns, and its
+/// file form is the same bytes (the CDN names objects and hydrated copies by them, spec 037).
+#[test]
+fn the_same_closure_gives_the_same_store() {
+    let search = SearchPath::new(vec![lib_lean()]);
+    let closure = open_closure(&search, &[mod_name("Init.Core")]).unwrap();
+    let a = encode(&closure).unwrap();
+    let b = encode(&closure).unwrap();
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(1)
+        .build()
+        .unwrap();
+    let c = pool.install(|| encode(&closure).unwrap());
+    for x in [&b, &c] {
+        assert_eq!(x.content_id(), a.content_id());
+        assert_eq!(
+            (&x.lens, &x.bodies, &x.refs, &x.modules),
+            (&a.lens, &a.bodies, &a.refs, &a.modules)
+        );
+    }
+    let (fa, fc) = (
+        slean_db::values::to_file(a).unwrap(),
+        slean_db::values::to_file(c).unwrap(),
+    );
+    assert_eq!(fa, fc);
+}
+
 fn walk(d: &std::path::Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for e in std::fs::read_dir(d).unwrap().flatten() {
