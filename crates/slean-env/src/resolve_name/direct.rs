@@ -63,7 +63,7 @@ fn resolve_global_name_at<'a, H: TraceM<'a>>(
     if enable_log && env.is_exporting() {
         if let Some(prv) = res
             .iter()
-            .find(|p| lean_calls::lean::private_name::is_private_name(p.fst()))
+            .find(|p| slean_core::private_name::is_private_name(p.fst()))
         {
             let prv = prv.fst().clone();
             match r {
@@ -97,7 +97,7 @@ pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
     // `matchAuxRecDecl? localDecl fullDeclName givenNameView`
     let match_aux_rec = |d: &LocalDecl, full: Name, given: &MacroScopesView| -> bool {
         let full_view = extract_macro_scopes(full);
-        let user = lean_calls::lean::private_name::private_to_user_name_q(full_view.name().clone())
+        let user = slean_core::private_name::private_to_user_name_q(full_view.name().clone())
             .get()
             .cloned()
             .unwrap_or_else(|| full_view.name().clone());
@@ -220,7 +220,7 @@ fn unresolve_name_core<'a, H: TraceM<'a>>(
     if has_macro_scopes(&n) {
         return Ok(None);
     }
-    let n = lean_calls::lean::private_name::private_to_user_name(n);
+    let n = slean_core::private_name::private_to_user_name(n);
     let mut candidate = Name::anonymous();
     for c in components_rev(n).iter() {
         candidate = lean_calls::init::prelude::name_append_core(c, candidate);
@@ -243,7 +243,7 @@ pub fn unresolve_name_global_q<'a, H: TraceM<'a>>(
     filter: Filter<'_, H>,
 ) -> CoreResult<Option<Name>> {
     let view = extract_macro_scopes(n0.clone());
-    let n1 = lean_calls::lean::private_name::private_to_user_name(view.name().clone());
+    let n1 = slean_core::private_name::private_to_user_name(view.name().clone());
     if full_names {
         if let Some(r) = try_resolve(h, n0, &mut *filter, Some(&view), n1.clone())? {
             return Ok(Some(r));
@@ -505,7 +505,7 @@ pub fn ensure_non_ambiguous<'a, H: TraceM<'a>>(
                 .iter()
                 .map(|c| {
                     let e = slean_data::vocab::expr::mk_const(c.clone(), List::nil());
-                    lean_calls::lean::expr::dbg_to_string(&e)
+                    lean_calls::lean::expr::dbg_to_string(&e) // lean-calls: Expr.dbgToString, ported only above slean-env
                         .as_str()
                         .to_string()
                 })

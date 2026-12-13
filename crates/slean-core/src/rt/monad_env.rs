@@ -140,18 +140,9 @@ pub fn throw_unknown_constant_with<'a, H: TraceM<'a>, T>(
     n: Name,
     add: AddErrorContext<'_, H>,
 ) -> CoreResult<T> {
+    // `throwUnknownConstantAt (← getRef)`: `replaceRef ref ref` is `ref`
     let r = h.trace_core().ctx().r#ref().clone();
-    let msg = MessageData::compose(
-        MessageData::compose(
-            str_msg("Unknown constant `"),
-            lean_calls::lean::message::of_const_name(n.clone(), false),
-        ),
-        str_msg("`"),
-    );
-    let msg = mk_unknown_identifier_message(&env_of(h), msg, &n);
-    // `throwErrorAt ref msg` = `withRef ref (throwError msg)`: `replaceRef ref ref` is `ref`
-    let (r, msg) = add(h, r, msg)?;
-    Err(Exception::error(r, msg))
+    throw_unknown_constant_at_with(h, &r, n, add)
 }
 
 /// `throwUnknownConstantAt ref constName`, `AddErrorMessageContext.add` given: the unknown-constant

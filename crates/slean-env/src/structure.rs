@@ -857,8 +857,7 @@ pub mod set_parents {
         add: slean_core::rt::monad_env::AddErrorContext<'_, H>,
     ) -> slean_core::rt::core_m::CoreResult<()> {
         use lean_types::lean::core_m::StateApi as _;
-        let ext = STRUCTURE_EXT.get();
-        let pext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext.as_obj());
+        let pext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(super::ext().as_obj());
         let env_ext = pext.to_env_extension().clone();
         let add_entry = pext.add_entry_fn().clone();
         let mode = env_ext.async_mode().clone();
