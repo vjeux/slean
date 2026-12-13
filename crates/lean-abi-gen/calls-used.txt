@@ -2368,7 +2368,6 @@ lean::expr::strip_args_n
 lean::expr::update_app_bang_impl
 lean::expr::update_const_bang_impl
 lean::expr::update_fn
-lean::expr::update_forall_bang_impl
 lean::expr::update_forall_binder_infos
 lean::expr::update_forall_e_bang
 lean::expr::update_lambda_e_bang
@@ -2864,7 +2863,6 @@ lean::meta::instances::get_default_instances
 lean::meta::instances::get_erased_instances
 lean::meta::instances::get_global_instances_index
 lean::meta::instances::is_instance_core
-lean::meta::instances::register_instance
 lean::meta::int_inst_testers::def_eq_is_inst_add_int
 lean::meta::int_inst_testers::def_eq_is_inst_dvd_int
 lean::meta::int_inst_testers::def_eq_is_inst_h_add_int
@@ -3618,7 +3616,6 @@ lean::metavar_context::metavar_context_set_f_var_type
 lean::metavar_context::mk_forall
 lean::metavar_context::mk_lambda
 lean::metavar_context::modify_expr_m_var_l_ctx
-lean::metavar_context::repr
 lean::metavar_context::set_m_var_kind
 lean::metavar_context::set_m_var_type
 lean::metavar_context::set_m_var_user_name
