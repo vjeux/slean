@@ -37,8 +37,8 @@ pub const GRIND_ONLY_POS: usize = 2;
 pub fn check_terminal_as_sorry(t: &mut TacticM<'_>, mvar_id: MVarId) -> Res<bool> {
     let opts = t.inner().inner().inner().ctx().to_cold().options().clone();
     if slean_core::rt::options::get_bool(&opts, TERMINAL_AS_SORRY.get(), false) {
-        lean_calls::lean::meta::tactic::util::admit(t.inner_mut().inner_mut(), mvar_id, true)?;
-        lean_calls::lean::elab::tactic::basic::replace_main_goal(t, lean_types::List::nil())?;
+        slean_tactic::meta::tactic::util::exports::admit(t.inner_mut().inner_mut(), mvar_id, true)?;
+        slean_tactic::elab::tactic::basic::exports::replace_main_goal(t, lean_types::List::nil())?;
         return Ok(true);
     }
     Ok(false)
@@ -170,12 +170,12 @@ pub fn elab_grind_suggestions(
             }
             _ => {
                 let flag = match p.flag().get() {
-                    None => lean_calls::lean::message::string_to_message_data(
+                    None => slean_data::vocab::message_format::string_to_message_data_port(
                         lean_obj::LString::new("none"),
                     ),
                     Some(s) => slean_core::m!(
                         "some (",
-                        lean_calls::lean::message::string_to_message_data(s.clone()),
+                        slean_data::vocab::message_format::string_to_message_data_port(s.clone()),
                         ")"
                     ),
                 };
@@ -205,9 +205,9 @@ pub fn elab_grind_locals(
     let env = m.inner().env();
     let mut params = params;
     let mut added = Vec::new();
-    for c in lean_calls::lean::environment::get_local_constant_infos(&env, true).iter() {
+    for c in slean_env::environment::get_local_constant_infos(&env, true).iter() {
         let name = c.name().clone();
-        if lean_calls::lean::data::name::is_internal_detail(name.clone())
+        if slean_data::data::name::is_internal_detail(name.clone())
             && !lean_calls::lean::private_name::is_private_name(&name)
         {
             continue;
@@ -216,7 +216,7 @@ pub fn elab_grind_locals(
             continue;
         }
         let env = m.inner().env();
-        if lean_calls::lean::reducibility_attrs::is_instance_reducible_core(env, name.clone()) {
+        if slean_env::reducibility_attrs::is_instance_reducible_core(env, name.clone()) {
             continue;
         }
         let id = lean_calls::init::meta::defs::lean_mk_ident(name.clone());
@@ -276,7 +276,7 @@ pub fn grind(
         return Ok(());
     }
     t.with_mvar_context_tactic(&mvar_id.clone(), move |t| {
-        let params = lean_calls::lean::elab::tactic::grind::main::mk_grind_params(
+        let params = crate::main_::entry_mk_grind_params(
             t.inner_mut(),
             config.clone(),
             only,
@@ -454,15 +454,11 @@ fn grind_protected(
             )?;
             r.fst().clone()
         }
-        None => lean_calls::lean::meta::tactic::grind::main::grind_main(
-            t.inner_mut().inner_mut(),
-            mvar_id2,
-            params,
-        )?,
+        None => slean_grind::main_run::main(t.inner_mut().inner_mut(), mvar_id2, params)?,
     };
     // `finalize result`
-    if lean_calls::lean::meta::tactic::grind::main::has_failed(&result) {
-        let msg = lean_calls::lean::meta::tactic::grind::main::to_message_data(
+    if slean_grind::main_result::entry_result_has_failed(&result) {
+        let msg = slean_grind::main_result::entry_result_to_message_data(
             t.inner_mut().inner_mut(),
             result,
         )?;
@@ -471,7 +467,8 @@ fn grind_protected(
             slean_core::m!("`grind` failed\n", msg),
         );
     }
-    lean_calls::lean::elab::tactic::basic::replace_main_goal(t, lean_types::List::nil()).map(drop)
+    slean_tactic::elab::tactic::basic::exports::replace_main_goal(t, lean_types::List::nil())
+        .map(drop)
 }
 
 /// The `grind => seq` script: the sequence (with the head's info node), then the result for the
@@ -500,16 +497,13 @@ fn grind_script(
     let params = params.clone();
     let none_left = goal_q.get().is_none();
     let result = crate::basic::lift_grind_m(gt, move |g| {
-        lean_calls::lean::meta::tactic::grind::main::mk_result(g, &params, goal_q)
+        slean_grind::main_run::mk_result(g, &params, goal_q)
     })?;
     if none_left {
         let counters = result.counters().clone();
         let mvar_id2 = mvar_id2.clone();
         crate::basic::lift_grind_m(gt, move |g| {
-            lean_calls::lean::meta::tactic::grind::main::check_unused_activations(
-                g, mvar_id2, &counters,
-            )
-            .map(drop)
+            slean_grind::main_run::check_unused_activations(g, mvar_id2, &counters).map(drop)
         })?;
     }
     Ok(result)
@@ -550,7 +544,7 @@ pub fn eval_grind_core(
             ),
         )?;
     }
-    let goal = lean_calls::lean::elab::tactic::basic::get_main_goal(t)?;
+    let goal = slean_tactic::elab::tactic::basic::exports::get_main_goal(t)?;
     grind(
         t,
         goal,
@@ -675,16 +669,9 @@ fn elab_grind_config_prime(
         let init = lean_types::init::grind::config::ConfigInteractive::from_obj(
             default_config().with_clean(false).into_obj(),
         );
-        lean_calls::lean::elab::tactic::grind::config::elab_grind_config_interactive(
-            t, config, init, true,
-        )
+        crate::config::elab_grind_config_interactive(t, config, init, true)
     } else {
-        lean_calls::lean::elab::tactic::grind::config::elab_grind_config(
-            t,
-            config,
-            default_config(),
-            true,
-        )
+        crate::config::elab_grind_config(t, config, default_config(), true)
     }
 }
 
@@ -738,14 +725,14 @@ pub fn eval_lia(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
     let params = opt_params(&arg(&stx, 2));
-    let config = lean_calls::lean::elab::tactic::grind::config::elab_cutsat_config(
+    let config = crate::config::elab_cutsat_config(
         t,
         arg(&stx, 1),
         lean_types::init::grind::config::CutsatConfig::from_obj(default_cutsat_config().into_obj()),
         true,
     )?;
     let extensions =
-        lean_calls::lean::meta::tactic::grind::main::get_lia_extensions(t.inner_mut().inner_mut())?;
+        slean_grind::main_driver::exports::get_lia_extensions(t.inner_mut().inner_mut())?;
     eval_grind_core(
         t,
         &stx,
@@ -785,7 +772,7 @@ pub fn eval_order(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     let init = default_noop_config()
         .with_order(true)
         .with_splits(default_config().splits().clone());
-    let config = lean_calls::lean::elab::tactic::grind::config::elab_order_config(
+    let config = crate::config::elab_order_config(
         t,
         arg(&stx, 1),
         lean_types::init::grind::config::OrderConfig::from_obj(init.into_obj()),
@@ -819,7 +806,7 @@ pub fn eval_linarith(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     let init = default_noop_config()
         .with_linarith(true)
         .with_splits(default_config().splits().clone());
-    let config = lean_calls::lean::elab::tactic::grind::config::elab_linarith_config(
+    let config = crate::config::elab_linarith_config(
         t,
         arg(&stx, 1),
         lean_types::init::grind::config::LinarithConfig::from_obj(init.into_obj()),
@@ -858,13 +845,13 @@ pub fn eval_grobner(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         let init = noop
             .with_ematch(default_config().ematch().clone())
             .with_gen_local(Nat::small(0));
-        let config = lean_calls::lean::elab::tactic::grind::config::elab_grobner_config(
+        let config = crate::config::elab_grobner_config(
             t,
             arg(&stx, 1),
             lean_types::init::grind::config::GrobnerConfig::from_obj(init.into_obj()),
             true,
         )?;
-        let ext = lean_calls::lean::meta::tactic::grind::main::get_default_extension_state(
+        let ext = slean_grind::main_driver::exports::get_default_extension_state(
             t.inner_mut().inner_mut(),
         )?;
         let ext = ext.with_ematch(lean_calls::lean::meta::tactic::grind::theorems::mk_empty());
@@ -879,7 +866,7 @@ pub fn eval_grobner(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
             lean_types::Option::none(),
         )
     } else {
-        let config = lean_calls::lean::elab::tactic::grind::config::elab_grobner_config(
+        let config = crate::config::elab_grobner_config(
             t,
             arg(&stx, 1),
             lean_types::init::grind::config::GrobnerConfig::from_obj(noop.into_obj()),
@@ -948,14 +935,14 @@ pub fn eval_cutsat(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         4,
         lean_calls::lean::message::NIL.get().clone(),
     )?;
-    let config = lean_calls::lean::elab::tactic::grind::config::elab_cutsat_config(
+    let config = crate::config::elab_cutsat_config(
         t,
         config,
         lean_types::init::grind::config::CutsatConfig::from_obj(default_cutsat_config().into_obj()),
         true,
     )?;
     let extensions =
-        lean_calls::lean::meta::tactic::grind::main::get_lia_extensions(t.inner_mut().inner_mut())?;
+        slean_grind::main_driver::exports::get_lia_extensions(t.inner_mut().inner_mut())?;
     eval_grind_core(
         t,
         &stx,
@@ -1003,12 +990,12 @@ pub fn eval_sym(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         None => Vec::new(),
     };
     let ps = LArray::from_vec(params).into_obj();
-    let mvar_id = lean_calls::lean::elab::tactic::basic::get_main_goal(t)?;
+    let mvar_id = slean_tactic::elab::tactic::basic::exports::get_main_goal(t)?;
     if check_terminal_as_sorry(t, mvar_id.clone())? {
         return Ok(());
     }
     t.with_mvar_context_tactic(&mvar_id.clone(), move |t| {
-        let params = lean_calls::lean::elab::tactic::grind::main::mk_grind_params(
+        let params = crate::main_::entry_mk_grind_params(
             t.inner_mut(),
             config.clone(),
             only,
@@ -1076,7 +1063,7 @@ fn sym_protected(
                 let goal = crate::runtime::get(gt).goals().iter().next().cloned();
                 let goal_q = lean_types::Option::from_option(goal);
                 crate::basic::lift_grind_m(gt, move |g| {
-                    lean_calls::lean::meta::tactic::grind::main::mk_result(g, &params2, goal_q)
+                    slean_grind::main_run::mk_result(g, &params2, goal_q)
                 })
             });
             r.map(|res| res.into_obj()).map_err(|e| e.into_obj())
@@ -1093,8 +1080,8 @@ fn sym_protected(
         true,
     )?;
     let result = r.fst().clone();
-    if lean_calls::lean::meta::tactic::grind::main::has_failed(&result) {
-        let msg = lean_calls::lean::meta::tactic::grind::main::to_message_data(
+    if slean_grind::main_result::entry_result_has_failed(&result) {
+        let msg = slean_grind::main_result::entry_result_to_message_data(
             t.inner_mut().inner_mut(),
             result,
         )?;
@@ -1175,12 +1162,8 @@ pub fn eval_grind_trace_core(
         {
             return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
         }
-        let config = lean_calls::lean::elab::tactic::grind::config::elab_grind_config(
-            t,
-            config_stx.clone(),
-            default_config(),
-            true,
-        )?;
+        let config =
+            crate::config::elab_grind_config(t, config_stx.clone(), default_config(), true)?;
         let config = config
             .with_clean(false)
             .with_trace(trace)
@@ -1197,8 +1180,8 @@ pub fn eval_grind_trace_core(
         };
         let param_stxs = LArray::from_vec(param_stxs);
         let term_param_stxs = crate::param::get_preserved_params(t.inner_mut(), &param_stxs)?;
-        let mvar_id = lean_calls::lean::elab::tactic::basic::get_main_goal(t)?;
-        let params = lean_calls::lean::elab::tactic::grind::main::mk_grind_params(
+        let mvar_id = slean_tactic::elab::tactic::basic::exports::get_main_goal(t)?;
+        let params = crate::main_::entry_mk_grind_params(
             t.inner_mut(),
             config.clone(),
             only,
@@ -1277,7 +1260,7 @@ fn grind_trace_script(
     use lean_obj::Value;
     use lean_types::lean::meta::tactic::grind::types::ActionResultView;
     // `Grind.Action.checkTactic (warnOnly := true) >> (← Grind.Action.mkFinish)`
-    let fin = match lean_calls::lean::meta::tactic::grind::finish::mk_finish(
+    let fin = match slean_grind::finish::entry_mk_finish(
         lean_calls::lean::meta::tactic::grind::finish::MAX_ITERATIONS_DEFAULT
             .get()
             .clone(),
@@ -1288,12 +1271,12 @@ fn grind_trace_script(
             let r = crate::runtime::core_ctx(gt).r#ref().clone();
             return Err(<lean_types::lean::exception::Exception as lean_types::lean::exception::ExceptionApi>::error(
                 r,
-                lean_calls::lean::message::string_to_message_data(msg),
+                slean_data::vocab::message_format::string_to_message_data_port(msg),
             ));
         }
     };
     let check = crate::builtin_tactic::action(|g, goal, kna, kp| {
-        lean_calls::lean::meta::tactic::grind::action::check_tactic(g, true, goal, &kna, kp)
+        slean_grind::action::check_tactic(g, true, goal, &kna, kp)
     });
     let finish = crate::builtin_tactic::and_then_action(
         check,
@@ -1323,11 +1306,7 @@ fn grind_trace_script(
     crate::basic::lift_grind_m(gt, move |g| {
         let mut seqs: Vec<lean_types::List<TSyntax>> = Vec::new();
         for goal in goals {
-            let r = lean_calls::lean::meta::tactic::grind::action::run(
-                g,
-                goal,
-                finish.clone().into_obj(),
-            )?;
+            let r = slean_grind::action::entry_run(g, goal, finish.clone().into_obj())?;
             match r.view() {
                 ActionResultView::Closed { seq } => seqs.push(seq.clone()),
                 ActionResultView::Stuck { gs } => {
@@ -1337,14 +1316,13 @@ fn grind_trace_script(
                             slean_core::m!("`grind?` failed, but resulting goal is not available"),
                         );
                     };
-                    let result = lean_calls::lean::meta::tactic::grind::main::mk_result(
+                    let result = slean_grind::main_run::mk_result(
                         g,
                         &params,
                         lean_types::Option::some(goal),
                     )?;
                     let meta = g.inner_mut().inner_mut().inner_mut();
-                    let msg =
-                        lean_calls::lean::meta::tactic::grind::main::to_message_data(meta, result)?;
+                    let msg = slean_grind::main_result::entry_result_to_message_data(meta, result)?;
                     return slean_tactic::meta::tactic::util::throw_error(
                         meta,
                         slean_core::m!("`grind?` failed\n", msg),
@@ -1359,22 +1337,20 @@ fn grind_trace_script(
         } else {
             let mut nexts = Vec::new();
             for s in seqs {
-                nexts.push(lean_calls::lean::meta::tactic::grind::action::mk_grind_next(core, s)?);
+                nexts.push(slean_grind::action::entry_mk_grind_next(core, s)?);
             }
             lean_types::List::from_vec(nexts)
         };
         let cfg2 = filter_suggestions_and_locals_from_grind_config(TSyntax::from_obj(
             config_stx.clone().into_obj(),
         ));
-        let tacs = lean_calls::lean::meta::tactic::grind::collect_params::mk_grind_only_tactics(
+        let tacs = slean_grind::collect_params::mk_grind_only_tactics(
             core,
             cfg2.clone(),
             seq.clone(),
             &term_param_stxs,
         )?;
-        let seq = Syntax::from_obj(
-            lean_calls::lean::meta::tactic::grind::action::mk_grind_seq(seq).into_obj(),
-        );
+        let seq = Syntax::from_obj(slean_grind::action::entry_mk_grind_seq(seq).into_obj());
         let q = crate::quote::Quote::new(core.ctx());
         let cfg2 = Syntax::from_obj(cfg2.into_obj());
         let tac = if term_param_stxs.len() == 0 {
@@ -1518,7 +1494,7 @@ pub fn elab_grind_pattern_find_lhs(
             unreachable!("a telescope binder")
         };
         let decl =
-            lean_calls::lean::meta::basic::f_var_id_get_decl(m.inner_mut(), fvar_id.clone())?;
+            slean_meta::meta_basic::exports::fvar_id_get_decl(m.inner_mut(), fvar_id.clone())?;
         if lean_calls::lean::local_context::user_name(&decl) == lhs_id {
             return Ok((decl, Nat::small(xs.len() - i - 1)));
         }
@@ -1544,24 +1520,28 @@ pub fn elab_grind_pattern_elab_cnstr_rhs(
     use lean_types::lean::meta::basic::AbstractMVarsResultApi;
     use lean_types::lean::meta::tactic::grind::extension::{CnstrRHS, CnstrRHSApi};
     use slean_meta::basic::MetaOps;
-    let e = lean_calls::lean::elab::term::term_elab_m::elab_term(
+    let e = slean_elab::term::term_elab_m::elab_term(
         m,
         rhs.clone(),
         lean_types::Option::some(expected_type),
         true,
         true,
     )?;
-    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(m, 1, true)?;
+    slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
+        m,
+        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
+        true,
+    )?;
     let e = m.inner_mut().instantiate_mvars(e);
-    if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(&e) {
+    if slean_data::util::sorry::has_synthetic_sorry(&e) {
         return slean_tactic::calls::throw_error_at(
             m.inner_mut(),
             rhs,
             slean_core::m!("invalid constraint, rhs contains a synthetic `sorry`"),
         );
     }
-    let e = lean_calls::lean::expr::eta(e);
-    let r = lean_calls::lean::meta::abstract_m_vars::abstract_m_vars(m.inner_mut(), e, true)?;
+    let e = slean_data::vocab::expr3::eta(e);
+    let r = slean_meta::abstract_mvars::exports::abstract_mvars(m.inner_mut(), e, true)?;
     let num_mvars = Nat::small(r.mvars().len());
     let rhs = lean_calls::lean::expr::r_abstract(r.expr(), xs);
     Ok(CnstrRHS::mk(r.param_names().clone(), num_mvars, rhs))
@@ -1575,13 +1555,13 @@ pub fn elab_grind_pattern_elab_prop(
 ) -> Res<lean_types::lean::expr::Expr> {
     use slean_meta::basic::MetaOps;
     let prop = lean_types::lean::expr::Expr::sort(lean_types::lean::level::Level::zero());
-    let e = lean_calls::lean::elab::synthetic_m_vars::elab_term_and_synthesize(
+    let e = slean_elab::synthetic_m_vars::elab_term_and_synthesize(
         m,
         term.clone(),
         lean_types::Option::some(prop),
     )?;
     let e = m.inner_mut().instantiate_mvars(e);
-    if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(&e) {
+    if slean_data::util::sorry::has_synthetic_sorry(&e) {
         return slean_tactic::calls::throw_error_at(
             m.inner_mut(),
             term,
@@ -1747,12 +1727,10 @@ fn elab_grind_pattern_go_term(
         Some(a) => get_id(a),
         None => ATTR_GRIND.get().clone(),
     };
-    let Some(ext) = lean_calls::lean::meta::tactic::grind::attr::get_extension_q(
-        m.inner_mut().inner_mut(),
-        &attr,
-    )?
-    .get()
-    .cloned() else {
+    let Some(ext) = slean_grind::attr::get_extension_q(m.inner_mut().inner_mut(), &attr)?
+        .get()
+        .cloned()
+    else {
         return slean_tactic::meta::tactic::util::throw_error(
             m.inner_mut(),
             slean_core::m!(
@@ -1762,12 +1740,11 @@ fn elab_grind_pattern_go_term(
             ),
         );
     };
-    let decl_name =
-        lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
-            m.inner_mut().inner_mut(),
-            thm_name,
-            lean_types::Option::none(),
-        )?;
+    let decl_name = slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
+        m.inner_mut().inner_mut(),
+        thm_name,
+        lean_types::Option::none(),
+    )?;
     // `getConstVal declName`
     let env = m.inner().inner().env();
     let info = match lean_calls::lean::environment::find_const_val_q(env, decl_name.clone(), false)
@@ -1800,25 +1777,20 @@ fn elab_grind_pattern_go_term(
             let r: Res<()> = (|| {
                 let mut patterns = Vec::new();
                 for term in terms.iter() {
-                    let p = lean_calls::lean::elab::term::term_elab_m::elab_term(
+                    let p = slean_elab::term::term_elab_m::elab_term(
                         m,
                         term.clone(),
                         lean_types::Option::none(),
                         true,
                         true,
                     )?;
-                    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_using_default(m)?;
+                    slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_using_default(m)?;
                     let p = m.inner_mut().instantiate_mvars(p);
-                    let p =
-                        lean_calls::lean::meta::tactic::grind::e_match_theorem::preprocess_pattern(
-                            m.inner_mut(),
-                            p,
-                            true,
-                        )?;
+                    let p = slean_grind::emt_collect::preprocess_pattern(m.inner_mut(), p, true)?;
                     patterns.push(lean_calls::lean::expr::r_abstract(&p, &xs));
                 }
                 let cnstrs = elab_grind_pattern_elab_cnstrs(m, &xs, cnstrs.as_ref())?;
-                lean_calls::lean::meta::tactic::grind::e_match_theorem::add_e_match_theorem(
+                slean_grind::e_match_theorem::extension_add_e_match_theorem(
                     m.inner_mut(),
                     ext.clone(),
                     decl_name.clone(),
@@ -1826,7 +1798,7 @@ fn elab_grind_pattern_go_term(
                     lean_types::List::from_vec(patterns),
                     EMatchTheoremKind::user(),
                     false,
-                    attr_kind,
+                    lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),
                     cnstrs,
                 )
                 .map(drop)
@@ -1927,19 +1899,15 @@ pub fn mk_grind_params(
     use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi;
     use lean_types::lean::meta::tactic::grind::main::ParamsApi;
     let params = match extensions {
-        Some(exts) => lean_calls::lean::meta::tactic::grind::main::mk_params(
-            m.inner_mut(),
-            config.clone(),
-            exts,
-        )?,
-        None if only => lean_calls::lean::meta::tactic::grind::main::mk_only_params(
-            m.inner_mut(),
-            config.clone(),
-        )?,
-        None => lean_calls::lean::meta::tactic::grind::main::mk_default_params(
-            m.inner_mut(),
-            config.clone(),
-        )?,
+        Some(exts) => {
+            slean_grind::main_driver::exports::mk_params(m.inner_mut(), config.clone(), exts)?
+        }
+        None if only => {
+            slean_grind::main_driver::exports::mk_only_params(m.inner_mut(), config.clone())?
+        }
+        None => {
+            slean_grind::main_driver::exports::mk_default_params(m.inner_mut(), config.clone())?
+        }
     };
     let mut params = crate::param::elab_grind_params(m, params, ps, only, config.lax(), false)?;
     if config.suggestions() {
@@ -1974,9 +1942,9 @@ pub fn mk_grind_params(
         let origins = lean_calls::lean::meta::tactic::grind::theorems::get_origins(ext0.inj());
         let pps: Vec<lean_types::lean::message::MessageData> = origins
             .iter()
-            .map(|o| lean_calls::lean::meta::tactic::grind::theorems::pp(o.clone()))
+            .map(|o| slean_grind::theorems::pp(o.clone()))
             .collect();
-        let msg = lean_calls::lean::message::of_list(lean_types::List::from_vec(pps));
+        let msg = slean_data::vocab::message::message_of_list(lean_types::List::from_vec(pps));
         slean_core::rt::trace::add_trace(m.inner_mut(), TRACE_GRIND_DEBUG_INJ.get(), msg)?;
     }
     if params.anchor_refs_q().get().is_some() {
@@ -2036,7 +2004,7 @@ fn elab_init_grind_norm_body(c: &mut lean_types::monad::CommandM<'_>, stx: &Synt
             let r: Res<()> = (|| {
                 let mut pre_names = Vec::with_capacity(pre.len());
                 for id in pre.iter() {
-                    pre_names.push(lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                    pre_names.push(slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                     m.inner_mut().inner_mut(),
                     id.clone(),
                     lean_types::Option::none(),
@@ -2044,7 +2012,7 @@ fn elab_init_grind_norm_body(c: &mut lean_types::monad::CommandM<'_>, stx: &Synt
                 }
                 let mut post_names = Vec::with_capacity(post.len());
                 for id in post.iter() {
-                    post_names.push(lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                    post_names.push(slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                     m.inner_mut().inner_mut(),
                     id.clone(),
                     lean_types::Option::none(),
@@ -2053,7 +2021,7 @@ fn elab_init_grind_norm_body(c: &mut lean_types::monad::CommandM<'_>, stx: &Synt
                 let (pre_names, post_names) =
                     (LArray::from_vec(pre_names), LArray::from_vec(post_names));
                 crate::runtime::term_with_decl_name_for_aux_naming(m, LEAN_GRIND.get(), |m| {
-                    lean_calls::lean::meta::tactic::grind::simp_util::register_norm_theorems(
+                    slean_grind::simp_util::register_norm_theorems(
                         m.inner_mut(),
                         &pre_names,
                         &post_names,

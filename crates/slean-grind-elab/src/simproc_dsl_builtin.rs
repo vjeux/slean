@@ -187,10 +187,8 @@ pub fn elab_simproc_rewrite_set(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Ob
         return unsupported();
     }
     let name = get_id(&set_name);
-    let ext = lean_calls::lean::meta::sym::simp::theorems::get_sym_simp_extension_q(
-        crate::runtime::core(t),
-        &name,
-    )?;
+    let ext =
+        slean_sym::simp::theorems::entry_get_sym_simp_extension_q(crate::runtime::core(t), &name)?;
     let Some(ext) = ext.get().cloned() else {
         return crate::runtime::throw_error_at(
             t,
@@ -203,7 +201,7 @@ pub fn elab_simproc_rewrite_set(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Ob
         );
     };
     let thms =
-        lean_calls::lean::meta::sym::simp::theorems::get_theorems(crate::runtime::core(t), &ext)?;
+        slean_sym::simp::theorems::sym_simp_extension_get_theorems(crate::runtime::core(t), &ext)?;
     let d = elab_opt_discharger(t, with_clause(&arg(stx, 2)))?;
     Ok(theorems_rewrite_pap(thms.into_obj(), d).into_obj())
 }
@@ -231,16 +229,16 @@ pub fn elab_simproc_rewrite_inline(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res
             .into_obj(),
     );
     for name in names {
-        let decl_name = lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+        let decl_name = slean_meta::reserved_name_action::realize_global_const_no_overload(
             crate::runtime::core(t),
             name,
         )?;
-        let new = lean_calls::lean::meta::sym::simp::theorems::mk_theorems_from_decl(
+        let new = slean_sym::simp::theorems::entry_mk_theorems_from_decl(
             crate::runtime::meta(t),
             decl_name,
         )?;
         for thm in new.iter() {
-            thms = lean_calls::lean::meta::sym::simp::theorems::insert(thms, thm.clone());
+            thms = slean_sym::simp::theorems::theorems_insert(thms, thm.clone());
         }
     }
     let d = elab_opt_discharger(t, with_clause(&arg(stx, 4)))?;

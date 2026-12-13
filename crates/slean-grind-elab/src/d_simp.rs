@@ -40,10 +40,10 @@ pub fn elab_d_simp_args(
         let raw = Syntax::from_obj(a.clone().into_obj());
         if &crate::runtime::stx_kind(&raw) == IDENT.get() {
             let id = slean_tactic::syntax::get_id(&raw);
-            match lean_calls::lean::local_context::find_from_user_name_q(&lctx, &id).get() {
+            match slean_data::vocab::local_context::find_from_user_name_q(&lctx, &id).get() {
                 Some(decl) => fvar_ids.push(decl.fvar_id().clone()),
                 None => decl_names.push(
-                    lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+                    slean_meta::reserved_name_action::realize_global_const_no_overload(
                         core(t),
                         raw,
                     )?,
@@ -90,13 +90,12 @@ pub fn add_d_simp_args(
         pre = b::d_simproc_and_then(pre, b::zeta_delta_all_pap().into_obj());
     }
     if !args.fvar_ids().is_empty() {
-        let s = lean_calls::lean::expr::f_var_id_set_of_array(args.fvar_ids());
+        let s = slean_data::vocab::expr_odb::fvar_id_set_of_array(args.fvar_ids());
         pre = b::d_simproc_and_then(pre, b::zeta_delta_pap(s.into_obj()).into_obj());
     }
     let mut post = methods.post().clone();
     if !args.decl_names().is_empty() {
-        let decls =
-            lean_calls::lean::meta::sym::d_simp::rewrite::of_names(meta(t), args.decl_names())?;
+        let decls = slean_sym::d_simp::rewrite::entry_decls_of_names(meta(t), args.decl_names())?;
         post = b::d_simproc_and_then(post, b::decls_to_d_simproc_pap(decls.into_obj()).into_obj());
     }
     Ok(DMethods::mk(pre, post))
@@ -153,10 +152,9 @@ pub fn elab_d_simp_variant(
         return Ok((methods, DConfig::mk(lean_obj::Nat::small(100_000), false)));
     }
     let env = core(t).env();
-    let Some(v) =
-        lean_calls::lean::meta::sym::d_simp::variant::get_sym_d_simp_variant_q(env, &variant_name)
-            .get()
-            .cloned()
+    let Some(v) = slean_sym::d_simp::variant::get_sym_d_simp_variant_q(env, &variant_name)
+        .get()
+        .cloned()
     else {
         return throw_error(
             t,
@@ -279,7 +277,7 @@ pub fn eval_sym_d_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             ResultView::Rfl { .. } => throw_error(t, m!("`Sym.dsimp` made no progress")),
             ResultView::Step { e_prime, .. } => {
                 let target2 = e_prime.clone();
-                if lean_calls::lean::expr::is_true(target2.clone()) {
+                if slean_data::vocab::expr2::is_true(target2.clone()) {
                     let true_intro = lean_types::lean::expr::Expr::r#const(
                         TRUE_INTRO.get().clone(),
                         lean_types::List::nil(),
@@ -289,10 +287,10 @@ pub fn eval_sym_d_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                 } else {
                     use lean_types::lean::metavar_context::MetavarDeclApi;
                     let decl = meta(t).get_mvar_decl(&mvar_id)?;
-                    let mvar_new = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+                    let mvar_new = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
                         meta(t),
                         lean_types::Option::some(target2),
-                        2,
+                        lean_types::lean::metavar_context::MetavarKind::from_repr(2),
                         decl.user_name().clone(),
                     )?;
                     slean_tactic::calls::assign(meta(t), &mvar_id, mvar_new.clone());

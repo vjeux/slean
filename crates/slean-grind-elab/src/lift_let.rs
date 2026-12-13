@@ -32,7 +32,7 @@ pub fn eval_sym_lift_lets(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
         if target.ptr_eq(&target_new) {
             return throw_error(t, m!("`lift_lets` made no progress"));
         }
-        let mvar_id = lean_calls::lean::meta::tactic::replace::replace_target_def_eq(
+        let mvar_id = slean_tactic::meta::tactic::replace::exports::replace_target_def_eq(
             meta(t),
             goal.mvar_id().clone(),
             target_new,

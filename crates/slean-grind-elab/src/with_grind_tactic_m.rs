@@ -25,7 +25,7 @@ pub fn with_grind_tactic_m(
 ) -> Res<Obj> {
     let x = Closure::from_monadic_fn_with::<TermFamily>(captures, 0, move |m, caps, _| {
         let r: Res<Obj> = (|| {
-            let params = lean_calls::lean::meta::tactic::grind::main::mk_default_params(
+            let params = slean_grind::main_driver::exports::mk_default_params(
                 m.inner_mut(),
                 crate::main_::default_config(),
             )?;
@@ -36,7 +36,7 @@ pub fn with_grind_tactic_m(
                     let r: Res<Obj> = (|| {
                         let params =
                             lean_types::lean::meta::tactic::grind::main::Params::cast_ref(&caps[0]);
-                        let methods = lean_calls::lean::meta::tactic::grind::types::get_methods(g)?;
+                        let methods = slean_grind::action::get_methods(g)?;
                         let grind_ctx = g.inner().ctx().clone();
                         let sym_ctx = g.inner().inner().ctx().clone();
                         let grind_state = g.inner().with_state(|s| s.clone());

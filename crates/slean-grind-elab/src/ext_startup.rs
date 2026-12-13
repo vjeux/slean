@@ -41,7 +41,7 @@ fn name_set_ext(name: &str) -> Result<Obj, IoError> {
         false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(empty);
-    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+    slean_env::env_extension::register_simple_persistent_env_extension(
         &inhabited,
         lean_obj::Shared::new(descr).into_inner(),
     )
@@ -78,7 +78,7 @@ pub fn annotated_imported(start: &Obj, entries: &Obj) -> Obj {
     let modules = LArray::<LArray<lean_types::init::prelude::Name>>::cast_ref(entries);
     modules.iter().skip(start).fold(Obj::boxed(1), |s, es| {
         es.iter().fold(s, |s, n| {
-            lean_calls::lean::data::name_map::basic::name_set_insert(
+            slean_data::data::name_map::basic::name_set_insert(
                 lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(s),
                 n.clone(),
             )
@@ -112,7 +112,7 @@ pub fn init_fn_grind_annotated_ext() -> Result<Obj, IoError> {
         false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(1));
-    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+    slean_env::env_extension::register_simple_persistent_env_extension(
         &inhabited,
         lean_obj::Shared::new(descr).into_inner(),
     )

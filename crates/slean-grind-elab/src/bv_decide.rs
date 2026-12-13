@@ -122,7 +122,7 @@ pub fn eval_bv_decide(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     else {
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     };
-    lean_calls::lean::elab::tactic::bv_decide::ensure_bv_decide(core(t))?;
+    slean_tactic::elab::tactic::bv_decide::exports::ensure_bv_decide(core(t))?;
     let g = get_main_goal(t)?;
     let cfg = elab_bv_decide_config(
         crate::runtime::term(t),
@@ -130,26 +130,19 @@ pub fn eval_bv_decide(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         g.mvar_id().clone(),
         BV_DECIDE.get().clone(),
     )?;
-    let types = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_types(
-        core(t),
-        opt_tsyntax(types),
-        &cfg,
-    )?;
+    let types =
+        slean_sym::bv_decide::attr::entry_elab_bv_decide_types(core(t), opt_tsyntax(types), &cfg)?;
     with_temp_file(t, move |t, _handle, lrat_file| {
         let (g, cfg, types) = (g.clone(), cfg.clone(), types.clone());
         let r: Res<()> = (|| {
-            let ctx = lean_calls::lean::meta::tactic::bv_decide::tactic_context::new(
+            let ctx = slean_sym::bv_decide::tactic_context::entry_tactic_context_new(
                 crate::runtime::term(t),
                 lrat_file,
                 cfg,
                 types,
             )?;
             lift_grind_m(t, move |gm| {
-                lean_calls::lean::meta::tactic::bv_decide::main::bv_decide(
-                    gm,
-                    Target::grind_target(g),
-                    ctx,
-                )
+                slean_sym::bv_decide::main::entry_bv_decide(gm, Target::grind_target(g), ctx)
             })?;
             replace_main_goal(t, List::nil())
         })();
@@ -166,7 +159,7 @@ fn lift_io<T>(
     r.map_err(|err| {
         use lean_types::init::data::format::basic::{Format, FormatApi};
         let rf = crate::runtime::core_ctx(t).r#ref().clone();
-        let msg = lean_calls::lean::message::of_format(Format::text(
+        let msg = slean_data::vocab::message::message_of_format(Format::text(
             lean_calls::init::system::io_error::to_string(err),
         ));
         lean_types::lean::exception::Exception::error(rf, msg)
@@ -225,7 +218,7 @@ pub fn eval_bv_normalize(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     else {
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     };
-    lean_calls::lean::elab::tactic::bv_decide::ensure_bv_decide(core(t))?;
+    slean_tactic::elab::tactic::bv_decide::exports::ensure_bv_decide(core(t))?;
     let g = get_main_goal(t)?;
     let cfg = elab_bv_decide_config(
         crate::runtime::term(t),
@@ -233,12 +226,9 @@ pub fn eval_bv_normalize(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         g.mvar_id().clone(),
         BV_NORMALIZE.get().clone(),
     )?;
-    let types = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_types(
-        core(t),
-        opt_tsyntax(types),
-        &cfg,
-    )?;
-    let ctx = lean_calls::lean::meta::tactic::bv_decide::normalize::basic::new(
+    let types =
+        slean_sym::bv_decide::attr::entry_elab_bv_decide_types(core(t), opt_tsyntax(types), &cfg)?;
+    let ctx = slean_sym::bv_decide::normalize::basic::entry_pre_process_context_new(
         Mode::solve(types),
         cfg,
         &lean_types::Option::none(),
@@ -246,15 +236,14 @@ pub fn eval_bv_normalize(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let state = lift_grind_m(t, move |gm| {
         let s0 = initial_state(Target::grind_target(g));
         let (r, s) = Layer::run(&ctx, s0, gm.reborrow(), |p| {
-            lean_calls::lean::meta::tactic::bv_decide::normalize::bv_normalize(
+            slean_sym::bv_decide::normalize::entry_bv_normalize(
                 &mut p.reborrow(),
                 &lean_types::Option::none(),
             )
         });
         r.map(|_| s)
     })?;
-    let mvar_id =
-        lean_calls::lean::meta::tactic::bv_decide::normalize::basic::mvar_id(state.target());
+    let mvar_id = slean_sym::bv_decide::normalize::basic::entry_target_mvar_id(state.target());
     if crate::rewrite::is_assigned(t, &mvar_id) {
         replace_main_goal(t, List::nil())
     } else {
@@ -276,7 +265,7 @@ pub fn eval_bv_push(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     if !stx_is_of_kind(&stx, K_BV_DECIDE_PUSH.get()) || !stx_is_of_kind(&cfg, K_OPT_CONFIG.get()) {
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
-    lean_calls::lean::elab::tactic::bv_decide::ensure_bv_decide(core(t))?;
+    slean_tactic::elab::tactic::bv_decide::exports::ensure_bv_decide(core(t))?;
     let g = get_main_goal(t)?;
     let cfg = elab_bv_decide_config(
         crate::runtime::term(t),
@@ -286,14 +275,14 @@ pub fn eval_bv_push(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     )?;
     lift_goal_m(t, move |gm| {
         let g = slean_grind::handles::get_goal(gm);
-        let ctx = lean_calls::lean::meta::tactic::bv_decide::normalize::basic::new(
+        let ctx = slean_sym::bv_decide::normalize::basic::entry_pre_process_context_new(
             Mode::push(),
             cfg,
             &lean_types::Option::none(),
         );
         let s0 = initial_state(Target::grind_target(g));
         let (r, state) = Layer::run(&ctx, s0, gm.inner_mut().reborrow(), |p| {
-            lean_calls::lean::meta::tactic::bv_decide::normalize::bv_normalize(
+            slean_sym::bv_decide::normalize::entry_bv_normalize(
                 &mut p.reborrow(),
                 &lean_types::Option::none(),
             )
@@ -412,7 +401,7 @@ fn bv_check_warn(cfg: Syntax, tk: Syntax, types: Option<Syntax>) -> Obj {
                 .cloned();
             let r = m.inner().ctx().r#ref().clone();
             let stx = bv_quote(&r, K_BV_NORMALIZE.get(), "bv_normalize", cfg, types, None);
-            let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+            let msg = slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
                 "This goal can be closed by only applying bv_normalize, no need to keep the LRAT proof around.",
             ));
             slean_core::rt::log::log_warning(m, msg).map_err(Value::into_obj)?;
@@ -458,7 +447,7 @@ pub fn eval_bv_check(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     }
     let tk = arg(&stx, 0);
     let warn = bv_check_warn(cfg_stx.clone(), tk, types_stx.clone());
-    lean_calls::lean::elab::tactic::bv_decide::ensure_bv_decide(core(t))?;
+    slean_tactic::elab::tactic::bv_decide::exports::ensure_bv_decide(core(t))?;
     let g = get_main_goal(t)?;
     let cfg = elab_bv_decide_config(
         crate::runtime::term(t),
@@ -466,20 +455,20 @@ pub fn eval_bv_check(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         g.mvar_id().clone(),
         BV_CHECK.get().clone(),
     )?;
-    let types = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_types(
+    let types = slean_sym::bv_decide::attr::entry_elab_bv_decide_types(
         core(t),
         opt_tsyntax(types_stx),
         &cfg,
     )?;
     let file = lean_calls::init::meta::defs::get_string(&TSyntax::from_obj(path.into_obj()));
-    let ctx = lean_calls::lean::elab::tactic::bv_decide::bv_check_mk_context(
+    let ctx = slean_tactic::elab::tactic::bv_decide::exports::bv_check_mk_context(
         crate::runtime::term(t),
         lean_types::init::system::file_path::FilePath::mk(file),
         cfg,
         types,
     )?;
     lift_grind_m(t, move |gm| {
-        lean_calls::lean::elab::tactic::bv_decide::eval_bv_check(
+        slean_tactic::elab::tactic::bv_decide::exports::eval_bv_check(
             gm,
             Target::grind_target(g),
             ctx,
@@ -681,7 +670,7 @@ pub fn eval_bv_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     };
     let tk = arg(&stx, 0);
-    lean_calls::lean::elab::tactic::bv_decide::ensure_bv_decide(core(t))?;
+    slean_tactic::elab::tactic::bv_decide::exports::ensure_bv_decide(core(t))?;
     let g = get_main_goal(t)?;
     let cfg = elab_bv_decide_config(
         crate::runtime::term(t),
@@ -689,19 +678,23 @@ pub fn eval_bv_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         g.mvar_id().clone(),
         BV_DECIDE_TRACE.get().clone(),
     )?;
-    let types = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_types(
+    let types = slean_sym::bv_decide::attr::entry_elab_bv_decide_types(
         core(t),
         opt_tsyntax(types_stx.clone()),
         &cfg,
     )?;
-    let ctx = lean_calls::lean::elab::tactic::bv_decide::bv_trace_mk_context(
+    let ctx = slean_tactic::elab::tactic::bv_decide::exports::bv_trace_mk_context(
         crate::runtime::term(t),
         cfg,
         types,
     )?;
     let g2 = g.clone();
     let trace = lift_grind_m(t, move |gm| {
-        lean_calls::lean::elab::tactic::bv_decide::eval_bv_trace(gm, Target::grind_target(g2), ctx)
+        slean_tactic::elab::tactic::bv_decide::exports::eval_bv_trace(
+            gm,
+            Target::grind_target(g2),
+            ctx,
+        )
     })?;
     let lemmas = trace.lemmas().clone();
     let haves = crate::runtime::with_mvar_context(t, g.mvar_id(), |t| {

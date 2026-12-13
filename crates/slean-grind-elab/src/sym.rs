@@ -64,7 +64,7 @@ pub fn eval_intro_core(t: &mut GrindTacticM<'_>, internalize: bool, ids: &[Synta
                 names.push(get_id(&x));
             } else {
                 names.push(
-                    lean_calls::lean::meta::tactic::intro::mk_fresh_binder_name_for_tactic(
+                    slean_tactic::meta::tactic::intro::exports::mk_fresh_binder_name_for_tactic(
                         meta(t),
                         H.get().clone(),
                     )?,
@@ -126,7 +126,7 @@ pub fn get_or_create_backward_rule(t: &mut GrindTacticM<'_>, decl_name: Name) ->
     if let Some(rule) = by_name.find(&decl_name) {
         return Ok(rule.clone());
     }
-    let rule = lean_calls::lean::meta::sym::apply::mk_backward_rule_from_decl(
+    let rule = slean_sym::apply::mk_backward_rule_from_decl(
         meta(t),
         decl_name.clone(),
         &lean_types::Option::none(),
@@ -189,21 +189,21 @@ pub fn eval_sym_by_contra(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     ensure_sym(t)?;
     let goal = get_main_goal(t)?;
     let target = meta(t).get_mvar_decl(goal.mvar_id())?.r#type().clone();
-    if lean_calls::lean::expr::is_false(target.clone()) {
+    if slean_data::vocab::expr2::is_false(target.clone()) {
         return throw_error(t, m!("`by_contra` failed, target is already `False`"));
     }
-    let mvar_id = if lean_calls::lean::meta::infer_type::is_prop(meta(t), target)? {
+    let mvar_id = if slean_meta::infer_type::exports::is_prop(meta(t), target)? {
         goal.mvar_id().clone()
     } else {
-        lean_calls::lean::meta::tactic::apply::exfalso(meta(t), goal.mvar_id().clone())?
+        slean_tactic::meta::tactic::apply::exports::exfalso(meta(t), goal.mvar_id().clone())?
     };
-    let Some(mvar_id) = lean_calls::lean::meta::tactic::grind::util::by_contra_q(meta(t), mvar_id)?
+    let Some(mvar_id) = slean_grind::util::mvar_id_by_contra_q(meta(t), mvar_id)?
         .get()
         .cloned()
     else {
         return throw_error(t, m!("`by_contra` failed"));
     };
-    let r = lean_calls::lean::meta::tactic::intro::intro1(meta(t), mvar_id)?;
+    let r = slean_tactic::meta::tactic::intro::exports::intro1(meta(t), mvar_id)?;
     let goal = goal.with_mvar_id(r.snd().clone());
     let goal = lift_grind_m(t, move |g| {
         lean_calls::lean::meta::sym::grind::internalize_all(g, goal)
@@ -328,7 +328,7 @@ pub fn get_or_create_backward_rule_from_term(
     }
     let term = term.clone();
     let e = crate::basic::with_main_context(t, move |t| {
-        let e = lean_calls::lean::elab::term::term_elab_m::elab_term(
+        let e = slean_elab::term::term_elab_m::elab_term(
             crate::runtime::term(t),
             term,
             lean_types::Option::none(),
@@ -336,14 +336,14 @@ pub fn get_or_create_backward_rule_from_term(
             true,
         )?;
         // `postpone := .no`
-        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(
+        slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
             crate::runtime::term(t),
-            1,
+            lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
             false,
         )?;
         Ok(meta(t).instantiate_mvars(e))
     })?;
-    let rule = lean_calls::lean::meta::sym::apply::mk_backward_rule_from_expr(
+    let rule = slean_sym::apply::mk_backward_rule_from_expr(
         meta(t),
         e,
         List::nil(),
@@ -385,7 +385,7 @@ pub fn eval_sym_apply(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                 t,
                 |t| {
                     let decl_name =
-                        lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+                        slean_meta::reserved_name_action::realize_global_const_no_overload(
                             crate::runtime::core(t),
                             term.clone(),
                         )?;
@@ -431,25 +431,23 @@ pub fn resolve_extra_theorems(
     let lctx = meta(t).lctx().clone();
     for id in ids.iter() {
         let raw = Syntax::from_obj(id.clone().into_obj());
-        match lean_calls::lean::local_context::find_from_user_name_q(&lctx, &get_id(&raw)).get() {
+        match slean_data::vocab::local_context::find_from_user_name_q(&lctx, &get_id(&raw)).get() {
             Some(decl) => {
                 extras.push(ExtraTheorem::fvar(decl.fvar_id().clone()));
                 let e = lean_types::lean::expr::Expr::fvar(decl.fvar_id().clone());
-                thms.push(
-                    lean_calls::lean::meta::sym::simp::theorems::mk_theorem_from_expr(meta(t), e)?,
-                );
+                thms.push(slean_sym::simp::theorems::entry_mk_theorem_from_expr(
+                    meta(t),
+                    e,
+                )?);
             }
             None => {
-                let decl_name =
-                    lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
-                        crate::runtime::core(t),
-                        raw,
-                    )?;
-                extras.push(ExtraTheorem::r#const(decl_name.clone()));
-                let more = lean_calls::lean::meta::sym::simp::theorems::mk_theorems_from_decl(
-                    meta(t),
-                    decl_name,
+                let decl_name = slean_meta::reserved_name_action::realize_global_const_no_overload(
+                    crate::runtime::core(t),
+                    raw,
                 )?;
+                extras.push(ExtraTheorem::r#const(decl_name.clone()));
+                let more =
+                    slean_sym::simp::theorems::entry_mk_theorems_from_decl(meta(t), decl_name)?;
                 thms.extend(more.iter().cloned());
             }
         }
@@ -510,7 +508,7 @@ pub fn add_extra_theorems(
             .into_obj(),
     );
     for thm in extra_thms.iter() {
-        thms = lean_calls::lean::meta::sym::simp::theorems::insert(thms, thm.clone());
+        thms = slean_sym::simp::theorems::theorems_insert(thms, thm.clone());
     }
     Ok(b::simproc_and_then(
         post,
@@ -528,8 +526,7 @@ pub fn mk_simp_default_methods(
     use crate::simproc_dsl_builtin as b;
     use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi};
     use lean_types::lean::meta::sym::simp::simp_m::{Methods, MethodsApi};
-    let thms =
-        lean_calls::lean::meta::sym::simp::attr::get_sym_simp_theorems(crate::runtime::core(t))?;
+    let thms = slean_sym::simp::attr::get_sym_simp_theorems(crate::runtime::core(t))?;
     // `simpControl >> simpArrowTelescope` (its `simpBody := simp`).
     let pre = b::simproc_and_then(
         b::simp_control_pap().into_obj(),
@@ -570,10 +567,9 @@ pub fn elab_simp_variant(
         ));
     }
     let env = crate::runtime::core(t).env();
-    let Some(v) =
-        lean_calls::lean::meta::sym::simp::variant::get_sym_simp_variant_q(env, &variant_name)
-            .get()
-            .cloned()
+    let Some(v) = slean_sym::simp::variant::get_sym_simp_variant_q(env, &variant_name)
+        .get()
+        .cloned()
     else {
         return throw_error(
             t,

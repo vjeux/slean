@@ -173,7 +173,7 @@ fn profileit(
     stx: Syntax,
     x: fn(&mut GrindTacticM<'_>, &Syntax) -> Res<()>,
 ) -> Res<()> {
-    if !lean_calls::lean::util::profile::get_profiler(opts.clone()) {
+    if !slean_data::util::profile::get_profiler(opts.clone()) {
         return x(t, &stx);
     }
     let action = Closure::from_monadic_fn_with::<lean_types::monad::GrindTacticFamily>(
@@ -216,7 +216,7 @@ fn with_ref_rec_depth_fresh_scope<R>(
     if !ctx.to_cold().max_rec_depth().is_zero() && curr == *ctx.to_cold().max_rec_depth() {
         // `throwMaxRecDepthAt ref`
         use lean_types::init::data::format::basic::{Format, FormatApi};
-        let msg = lean_calls::lean::message::of_format(Format::text(
+        let msg = slean_data::vocab::message::message_of_format(Format::text(
             lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
                 .get()
                 .clone(),
@@ -241,7 +241,7 @@ pub fn eval_grind_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         core(t),
         lean_obj::LString::new("grind tactic execution"),
     )?;
-    let opts = lean_calls::lean::core_m::checked_options(core_ctx(t));
+    let opts = slean_env::core_m_ops::checked_options(core_ctx(t));
     let decl = crate::runtime::stx_kind(&stx);
     profileit(t, "grind tactic execution", &opts, decl, stx, |t, stx| {
         with_ref_rec_depth_fresh_scope(t, stx, |t| eval_grind_tactic_body(t, stx))
@@ -270,17 +270,16 @@ fn eval_grind_tactic_body(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
                 t,
                 N_ELAB_STEP.get(),
                 slean_core::rt::trace::default_trace_result,
-                move |_, _| Ok(lean_calls::lean::message::of_syntax(stx_msg)),
+                move |_, _| Ok(slean_data::vocab::message_format::of_syntax(stx_msg)),
                 |t| {
                     let env = meta(t).env();
-                    let eval_fns: KeyedEntries =
-                        lean_calls::lean::keyed_decls_attribute::get_entries(
-                            lean_calls::lean::elab::tactic::grind::basic::GRIND_TAC_ELAB_ATTRIBUTE
-                                .get(),
-                            env.clone(),
-                            &kind,
-                        );
-                    let macros: KeyedEntries = lean_calls::lean::keyed_decls_attribute::get_entries(
+                    let eval_fns: KeyedEntries = slean_env::keyed_decls_attribute::get_entries(
+                        lean_calls::lean::elab::tactic::grind::basic::GRIND_TAC_ELAB_ATTRIBUTE
+                            .get(),
+                        env.clone(),
+                        &kind,
+                    );
+                    let macros: KeyedEntries = slean_env::keyed_decls_attribute::get_entries(
                         lean_calls::lean::elab::util::MACRO_ATTRIBUTE.get(),
                         env,
                         &kind,
@@ -310,7 +309,7 @@ fn eval_grind_tactic_body(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
             t,
             m!(
                 "Unexpected grind tactic",
-                slean_core::rt::message::indent_d(lean_calls::lean::message::of_syntax(
+                slean_core::rt::message::indent_d(slean_data::vocab::message_format::of_syntax(
                     stx.clone()
                 ))
             ),
@@ -336,7 +335,7 @@ fn throw_exs(
             stx,
             m!(
                 "Unexpected syntax",
-                slean_core::rt::message::indent_d(lean_calls::lean::message::of_syntax(
+                slean_core::rt::message::indent_d(slean_data::vocab::message_format::of_syntax(
                     stx.clone()
                 ))
             ),
@@ -363,7 +362,7 @@ fn handle_ex(
         ExceptionView::Error { .. } => {
             let ex2 = ex.clone();
             slean_core::rt::trace::trace(t, N_ELAB_TACTIC_BACKTRACK.get(), || {
-                lean_calls::lean::exception::to_message_data(ex2)
+                slean_env::exception::to_message_data(ex2)
             })?;
             let saved = save_state(t)?;
             let failures = failures.push(EvalTacticFailure::mk(ex, saved));
@@ -379,7 +378,7 @@ fn handle_ex(
                 k(t, failures)
             } else if id.idx() == ABORT_TACTIC_EXCEPTION_ID.get().idx() {
                 let log = crate::runtime::get_message_log(t);
-                for msg in lean_calls::lean::message::to_list(&log).iter() {
+                for msg in slean_data::vocab::message::to_list(&log).iter() {
                     use lean_types::lean::message::BaseMessageApi;
                     let data = msg.data().clone();
                     slean_core::rt::trace::trace(t, N_ELAB_TACTIC_BACKTRACK.get(), || data)?;
@@ -670,8 +669,8 @@ fn with_g_transparency<R>(g: &mut GrindM<'_>, k: impl FnOnce(&mut GrindM<'_>) ->
     if m.transparency() == mode {
         return k(g);
     }
-    let keyed = lean_calls::lean::meta::basic::config_with_key_set_transparency(
-        mode as u8,
+    let keyed = slean_meta::basic_state::exports::config_with_key_set_transparency(
+        lean_types::init::meta_types::TransparencyMode::from_repr(mode as u8),
         m.ctx().keyed_config().clone(),
     );
     let ctx = m.ctx().clone().with_keyed_config(keyed);
@@ -801,7 +800,7 @@ pub fn done(t: &mut GrindTacticM<'_>) -> Res<()> {
     let results = lift_grind_m(t, move |g| {
         let mut rs = Vec::new();
         for goal in gs2.iter() {
-            rs.push(lean_calls::lean::meta::tactic::grind::main::mk_result(
+            rs.push(slean_grind::main_run::mk_result(
                 g,
                 &params,
                 lean_types::Option::some(goal.clone()),
@@ -811,9 +810,12 @@ pub fn done(t: &mut GrindTacticM<'_>) -> Res<()> {
     })?;
     let mut msgs = Vec::new();
     for r in results {
-        msgs.push(lean_calls::lean::meta::tactic::grind::main::to_message_data(meta(t), r)?);
+        msgs.push(slean_grind::main_result::entry_result_to_message_data(
+            meta(t),
+            r,
+        )?);
     }
-    let msg = lean_calls::lean::message::join_sep(List::from_vec(msgs), m!("\n\n"));
+    let msg = slean_data::vocab::message::message_join_sep(List::from_vec(msgs), m!("\n\n"));
     let msg = MessageData::tagged(
         TACTIC_UNSOLVED_GOALS.get().clone(),
         m!("unsolved goals\n", msg),
@@ -1096,7 +1098,7 @@ fn eval_tactic_at(
     let term_state =
         lean_types::lean::elab::term::term_elab_m::TermState::cast_ref(&caps[2]).clone();
     let term_ctx = lean_types::lean::elab::term::term_elab_m::Context::cast_ref(&caps[3]);
-    let methods = lean_calls::lean::meta::tactic::grind::types::get_methods(g)?;
+    let methods = slean_grind::action::get_methods(g)?;
     let grind_ctx = g.inner().ctx().clone();
     let sym_ctx = g.inner().inner().ctx().clone();
     let grind_state = g.inner().with_state(|s| s.clone());
@@ -1187,7 +1189,7 @@ pub fn grind_tactic_m_run_at_goal<R>(
                 } else {
                     let a = crate::builtin_tactic::action(|g, goal, kna, kp| {
                         let intros = crate::builtin_tactic::action(|g, goal, kna, kp| {
-                            lean_calls::lean::meta::tactic::grind::intro::intros(
+                            slean_grind::action::entry_intros(
                                 g,
                                 lean_obj::Nat::small(0),
                                 goal,
@@ -1196,7 +1198,7 @@ pub fn grind_tactic_m_run_at_goal<R>(
                             )
                         });
                         let assert_all = crate::builtin_tactic::assert_all_action();
-                        lean_calls::lean::meta::tactic::grind::action::and_then(
+                        slean_grind::action::entry_and_then(
                             g,
                             intros.into_obj(),
                             assert_all.into_obj(),
@@ -1205,15 +1207,14 @@ pub fn grind_tactic_m_run_at_goal<R>(
                             kp,
                         )
                     });
-                    let r =
-                        lean_calls::lean::meta::tactic::grind::action::run(g, goal, a.into_obj())?;
+                    let r = slean_grind::action::entry_run(g, goal, a.into_obj())?;
                     match r.view() {
                         ActionResultView::Closed { .. } => List::nil(),
                         ActionResultView::Stuck { gs } => gs.clone(),
                         _ => unreachable!("an ActionResult"),
                     }
                 };
-                let methods = lean_calls::lean::meta::tactic::grind::types::get_methods(g)?;
+                let methods = slean_grind::action::get_methods(g)?;
                 // Restore the original configuration.
                 let ctx = g.inner().ctx().clone().with_config(config.clone());
                 let sctx = g.inner().inner().ctx().clone();

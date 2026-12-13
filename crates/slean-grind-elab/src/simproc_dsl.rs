@@ -29,7 +29,7 @@ fn elab_with_attribute(
 ) -> Res<Obj> {
     let k: Name = stx_kind(stx);
     let env = core(t).env();
-    let elab_fns = lean_calls::lean::keyed_decls_attribute::get_entries(attr, env, &k);
+    let elab_fns = slean_env::keyed_decls_attribute::get_entries(attr, env, &k);
     for elab_fn in elab_fns.iter() {
         let f = lean_obj::closure::Closure::from_obj(elab_fn.value().clone());
         let stx2 = stx.clone();

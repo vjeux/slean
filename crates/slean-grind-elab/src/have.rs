@@ -65,18 +65,13 @@ pub fn elab_term_go(
     expected_type: lean_types::Option<Expr>,
     may_postpone: bool,
 ) -> Res<Expr> {
-    let e = lean_calls::lean::elab::term::term_elab_m::elab_term(
-        term(t),
-        stx.clone(),
-        expected_type,
-        true,
-        true,
-    )?;
+    let e =
+        slean_elab::term::term_elab_m::elab_term(term(t), stx.clone(), expected_type, true, true)?;
     // `PostponeBehavior.ofBool`: `.yes` (0) or `.no` (1).
     let postpone = if may_postpone { 0 } else { 1 };
-    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(
+    slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
         term(t),
-        postpone,
+        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(postpone),
         false,
     )?;
     Ok(slean_meta::basic::MetaOps::instantiate_mvars(meta(t), e))
@@ -85,7 +80,7 @@ pub fn elab_term_go(
 /// `Action.intros 0`.
 fn intros0() -> Closure {
     crate::builtin_tactic::action(|g, goal, kna, kp| {
-        lean_calls::lean::meta::tactic::grind::intro::intros(g, Nat::small(0), goal, kna, kp)
+        slean_grind::action::entry_intros(g, Nat::small(0), goal, kna, kp)
     })
 }
 
@@ -132,24 +127,17 @@ pub fn eval_have_silent(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         };
         let goal_new = goal.clone().with_mvar_id(mvar_id);
         set_goals(t, List::cons(goal_new.clone(), List::nil()))?;
-        let failed = lift_grind_m(t, move |g| {
-            lean_calls::lean::meta::tactic::grind::solve::solve(g, goal_new)
-        })?;
+        let failed = lift_grind_m(t, move |g| slean_grind::finish::solve(g, goal_new))?;
         if let Some(goal) = failed.get().cloned() {
             let params = t.ctx().params().clone();
             let result = lift_grind_m(t, move |g| {
-                lean_calls::lean::meta::tactic::grind::main::mk_result(
-                    g,
-                    &params,
-                    lean_types::Option::some(goal),
-                )
+                slean_grind::main_run::mk_result(g, &params, lean_types::Option::some(goal))
             })?;
-            let msg =
-                lean_calls::lean::meta::tactic::grind::main::to_message_data(meta(t), result)?;
+            let msg = slean_grind::main_result::entry_result_to_message_data(meta(t), result)?;
             return throw_error(t, m!("`finish` failed\n", msg));
         }
         let v = slean_meta::basic::MetaOps::instantiate_mvars(meta(t), mvar);
-        let mvar_id = lean_calls::lean::meta::tactic::assert::assert(
+        let mvar_id = slean_tactic::meta::tactic::assert::exports::assert(
             meta(t),
             goal.mvar_id().clone(),
             id,
@@ -263,7 +251,7 @@ pub fn eval_have(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             );
         }
         let goal = crate::basic::get_main_goal(t)?;
-        let mvar_id = lean_calls::lean::meta::tactic::assert::assert(
+        let mvar_id = slean_tactic::meta::tactic::assert::exports::assert(
             meta(t),
             goal.mvar_id().clone(),
             n,
@@ -273,7 +261,7 @@ pub fn eval_have(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         let goal = goal.with_mvar_id(mvar_id);
         crate::basic::replace_main_goal(t, List::cons(goal, List::nil()))?;
         let intros = crate::builtin_tactic::action(|g, goal, kna, kp| {
-            lean_calls::lean::meta::tactic::grind::intro::intros(g, Nat::small(0), goal, kna, kp)
+            slean_grind::action::entry_intros(g, Nat::small(0), goal, kna, kp)
         });
         crate::basic::lift_action(t, &intros)
     })

@@ -153,13 +153,13 @@ pub fn elab_rewrite_inline(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     let mut decl_names = Vec::with_capacity(names.len());
     for name in names {
         decl_names.push(
-            lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+            slean_meta::reserved_name_action::realize_global_const_no_overload(
                 crate::runtime::core(t),
                 name,
             )?,
         );
     }
-    let decls = lean_calls::lean::meta::sym::d_simp::rewrite::of_names(
+    let decls = slean_sym::d_simp::rewrite::entry_decls_of_names(
         crate::runtime::meta(t),
         &LArray::from_vec(decl_names),
     )?;

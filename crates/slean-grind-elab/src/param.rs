@@ -69,30 +69,25 @@ fn throw_error_meta<T>(m: &mut MetaM<'_>, msg: lean_types::lean::message::Messag
 /// `Params.insertCasesTypes params declName eager`.
 pub fn params_insert_cases_types(params: Params, decl_name: Name, eager: bool) -> Params {
     modify_ext0(params, move |ext| {
-        let ct = lean_calls::lean::meta::tactic::grind::extension::cases_types_insert(
-            ext.cases_types().clone(),
-            decl_name,
-            eager,
-        );
+        let ct =
+            slean_grind::extension::cases_types_insert(ext.cases_types().clone(), decl_name, eager);
         ext.with_cases_types(ct)
     })
 }
 
 /// `Params.eraseCasesTypes params declName`: fails unless some extension marks `declName`.
 pub fn params_erase_cases_types(c: &mut CoreM<'_>, params: Params, decl_name: Name) -> Res<Params> {
-    let marked = params.extensions().iter().any(|ext| {
-        lean_calls::lean::meta::tactic::grind::cases::contains(ext.cases_types(), &decl_name)
-    });
+    let marked = params
+        .extensions()
+        .iter()
+        .any(|ext| slean_grind::cases::cases_types_contains(ext.cases_types(), &decl_name));
     if !marked {
         return lean_calls::lean::meta::tactic::grind::extension::throw_not_marked_with_grind_attribute(
             c, decl_name,
         );
     }
     Ok(modify_ext0(params, move |ext| {
-        let ct = lean_calls::lean::meta::tactic::grind::cases::erase(
-            ext.cases_types().clone(),
-            &decl_name,
-        );
+        let ct = slean_grind::cases::cases_types_erase(ext.cases_types().clone(), &decl_name);
         ext.with_cases_types(ct)
     }))
 }
@@ -100,10 +95,7 @@ pub fn params_erase_cases_types(c: &mut CoreM<'_>, params: Params, decl_name: Na
 /// `Params.insertFunCC params declName`.
 pub fn params_insert_fun_cc(params: Params, decl_name: Name) -> Params {
     modify_ext0(params, move |ext| {
-        let s = lean_calls::lean::data::name_map::basic::name_set_insert(
-            ext.fun_cc().clone(),
-            decl_name,
-        );
+        let s = slean_data::data::name_map::basic::name_set_insert(ext.fun_cc().clone(), decl_name);
         ext.with_fun_cc(s)
     })
 }
@@ -197,10 +189,7 @@ pub fn extension_state_array_get_kinds_for(
 ) -> lean_types::List<EMatchTheoremKind> {
     let mut result = lean_types::List::nil();
     for ext in s.iter() {
-        let ks = lean_calls::lean::meta::tactic::grind::e_match_theorem::get_kinds_for(
-            ext.ematch(),
-            origin,
-        );
+        let ks = slean_grind::emt_misc::entry_ematch_theorems_get_kinds_for(ext.ematch(), origin);
         if !matches!(ks.view(), ListView::Nil) {
             result = list_append(result, &ks);
         }
@@ -236,7 +225,7 @@ pub fn parse_modifier(c: &mut CoreM<'_>, s: LString) -> Res<AttrKind> {
     match stx.view() {
         ExceptView::Ok { a0 } => {
             let stx = Syntax::from_obj(a0.clone().into_obj());
-            lean_calls::lean::meta::tactic::grind::attr::get_attr_kind_core(c, stx)
+            slean_grind::attr::entry_get_attr_kind_core(c, stx)
         }
         _ => throw_error_core(
             c,
@@ -264,7 +253,7 @@ fn push_extra(params: Params, thm: EMatchTheorem) -> Params {
 
 /// `params.extensions.containsWithSamePatterns thm.origin thm.patterns thm.cnstrs`.
 fn contains_with_same_patterns(params: &Params, thm: &EMatchTheorem) -> bool {
-    lean_calls::lean::meta::tactic::grind::e_match_theorem::extension_state_array_contains_with_same_patterns(
+    slean_grind::emt_misc::extension_state_array_contains_with_same_patterns(
         params.extensions(),
         thm.origin(),
         thm.patterns(),
@@ -274,7 +263,7 @@ fn contains_with_same_patterns(params: &Params, thm: &EMatchTheorem) -> bool {
 
 /// `.ofConstName declName`.
 fn of_const_name(n: &Name) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::of_const_name(n.clone(), false)
+    slean_data::vocab::message_format::of_const_name_port(n.clone(), false)
 }
 
 /// `addEMatchTheorem params id declName kind minIndexable suggest warn`: the declaration's
@@ -296,7 +285,7 @@ pub fn add_e_match_theorem(
         ConstantKind::Thm | ConstantKind::Axiom | ConstantKind::Ctor => match kind.view() {
             EMatchTheoremKindView::EqBoth { r#gen } => {
                 ensure_no_min_indexable(m, min_indexable)?;
-                let thm1 = lean_calls::lean::meta::tactic::grind::e_match_theorem::mk_e_match_theorem_for_decl(
+                let thm1 = slean_grind::emt_eq::mk_ematch_theorem_for_decl(
                     m,
                     decl_name.clone(),
                     EMatchTheoremKind::eq_lhs(r#gen),
@@ -304,7 +293,7 @@ pub fn add_e_match_theorem(
                     false,
                     false,
                 )?;
-                let thm2 = lean_calls::lean::meta::tactic::grind::e_match_theorem::mk_e_match_theorem_for_decl(
+                let thm2 = slean_grind::emt_eq::mk_ematch_theorem_for_decl(
                     m,
                     decl_name.clone(),
                     EMatchTheoremKind::eq_rhs(r#gen),
@@ -316,11 +305,7 @@ pub fn add_e_match_theorem(
                     && contains_with_same_patterns(&params, &thm1)
                     && contains_with_same_patterns(&params, &thm2)
                 {
-                    lean_calls::lean::elab::tactic::grind::param::warn_redundant_e_match_arg(
-                        m,
-                        params.extensions(),
-                        decl_name,
-                    )?;
+                    crate::param::warn_redundant_e_match_arg(m, params.extensions(), decl_name)?;
                 }
                 Ok(push_extra(push_extra(params, thm1), thm2))
             }
@@ -337,7 +322,7 @@ pub fn add_e_match_theorem(
                     false,
                 );
                 let thm = if suggest && !infer_pattern {
-                    lean_calls::lean::meta::tactic::grind::e_match_theorem::mk_e_match_theorem_and_suggest(
+                    slean_grind::emt_suggest::mk_ematch_theorem_and_suggest(
                         m,
                         Syntax::from_obj(id.into_obj()),
                         decl_name.clone(),
@@ -346,7 +331,7 @@ pub fn add_e_match_theorem(
                         true,
                     )?
                 } else {
-                    lean_calls::lean::meta::tactic::grind::e_match_theorem::mk_e_match_theorem_for_decl(
+                    slean_grind::emt_eq::mk_ematch_theorem_for_decl(
                         m,
                         decl_name.clone(),
                         kind.clone(),
@@ -356,11 +341,7 @@ pub fn add_e_match_theorem(
                     )?
                 };
                 if warn && contains_with_same_patterns(&params, &thm) {
-                    lean_calls::lean::elab::tactic::grind::param::warn_redundant_e_match_arg(
-                        m,
-                        params.extensions(),
-                        decl_name,
-                    )?;
+                    crate::param::warn_redundant_e_match_arg(m, params.extensions(), decl_name)?;
                 }
                 Ok(push_extra(params, thm))
             }
@@ -394,13 +375,11 @@ pub fn add_e_match_theorem(
                 );
             }
             ensure_no_min_indexable(m, min_indexable)?;
-            let Some(thms) = lean_calls::lean::meta::tactic::grind::e_match_theorem::mk_e_match_eq_theorems_for_def_q(
-                m,
-                decl_name.clone(),
-                false,
-            )?
-            .get()
-            .cloned() else {
+            let Some(thms) =
+                slean_grind::emt_eq::mk_ematch_eq_theorems_for_def_q(m, decl_name.clone(), false)?
+                    .get()
+                    .cloned()
+            else {
                 return throw_error_meta(
                     m,
                     m!(
@@ -450,25 +429,24 @@ pub fn is_fact_decl(m: &mut MetaM<'_>, decl_name: Name, sym_prios: SymbolPriorit
         return Ok(false);
     }
     // `(return !(← whnfR type).isForall) <&&> isProp type`
-    let w = lean_calls::lean::meta::basic::whnf_r(m, ty.clone())?;
+    let w = slean_meta::meta_basic::exports::whnf_r(m, ty.clone())?;
     if matches!(w.view(), ExprView::ForallE { .. }) {
         return Ok(false);
     }
-    if !lean_calls::lean::meta::infer_type::is_prop(m, ty)? {
+    if !slean_meta::infer_type::exports::is_prop(m, ty)? {
         return Ok(false);
     }
-    let thm =
-        lean_calls::lean::meta::tactic::grind::e_match_theorem::mk_e_match_theorem_with_kind_q(
-            m,
-            Origin::decl(decl_name.clone()),
-            LArray::new(),
-            Expr::r#const(decl_name, lean_types::List::nil()),
-            EMatchTheoremKind::default(false),
-            sym_prios,
-            true,
-            false,
-            false,
-        )?;
+    let thm = slean_grind::emt_collect::mk_ematch_theorem_with_kind_q(
+        m,
+        Origin::decl(decl_name.clone()),
+        LArray::new(),
+        Expr::r#const(decl_name, lean_types::List::nil()),
+        EMatchTheoremKind::default(false),
+        sym_prios,
+        true,
+        false,
+        false,
+    )?;
     Ok(thm.get().is_none())
 }
 
@@ -516,15 +494,9 @@ pub fn should_keep(g: &mut GrindM<'_>, thm: EMatchTheorem) -> Res<bool> {
     use lean_types::lean::meta::tactic::grind::theorems::OriginView;
     if let OriginView::Decl { decl_name } = thm.origin().view() {
         let core = g.inner_mut().inner_mut().inner_mut().inner_mut();
-        lean_calls::lean::meta::tactic::grind::types::is_match_eq_like_decl_name(
-            core,
-            decl_name.clone(),
-        )
+        slean_grind::types_misc2::is_match_eq_like_decl_name(core, decl_name.clone())
     } else {
-        lean_calls::lean::meta::tactic::grind::forall_prop::check_anchor_refs_e_match_theorem_proof(
-            g,
-            thm.proof().clone(),
-        )
+        slean_grind::forall_prop::check_anchor_refs_ematch_theorem_proof(g, thm.proof().clone())
     }
 }
 
@@ -553,11 +525,8 @@ pub fn warn_redundant_e_match_arg(
     let at = |k: &EMatchTheoremKind| {
         m!(
             "@",
-            lean_calls::lean::message::string_to_message_data(
-                lean_calls::lean::meta::tactic::grind::e_match_theorem::to_attribute(
-                    k,
-                    min_indexable
-                )
+            slean_data::vocab::message_format::string_to_message_data_port(
+                slean_grind::emt_eq::entry_to_attribute(k, min_indexable)
             )
         )
     };
@@ -639,7 +608,7 @@ pub fn process_param(
     let realized = lean_obj::except::try_catch(
         m,
         |m| {
-            lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+            slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                 m.inner_mut().inner_mut(),
                 id_stx.clone(),
                 lean_types::Option::none(),
@@ -667,11 +636,7 @@ pub fn process_param(
                 );
             }
             let core = m.inner_mut().inner_mut();
-            if let Some(ext) =
-                lean_calls::lean::meta::tactic::grind::attr::get_extension_q(core, &n)?
-                    .get()
-                    .cloned()
-            {
+            if let Some(ext) = slean_grind::attr::get_extension_q(core, &n)?.get().cloned() {
                 if let Some(md) = mod_q.get() {
                     let md = Syntax::from_obj(md.clone().into_obj());
                     return throw_error_at_term(
@@ -718,9 +683,9 @@ pub fn process_param(
             return Err(err);
         }
     };
-    lean_calls::lean::elab::term::term_elab_m::check_deprecated_core(m, decl_name.clone(), true)?;
+    slean_elab::term::term_elab_m::check_deprecated_core(m, decl_name.clone(), true)?;
     let kind = match mod_q.get() {
-        Some(md) => lean_calls::lean::meta::tactic::grind::attr::get_attr_kind_core(
+        Some(md) => slean_grind::attr::entry_get_attr_kind_core(
             m.inner_mut().inner_mut(),
             Syntax::from_obj(md.clone().into_obj()),
         )?,
@@ -739,7 +704,7 @@ pub fn process_param(
             let ext = lean_calls::lean::meta::tactic::grind::attr::GRIND_EXT
                 .get()
                 .clone();
-            let all = lean_calls::lean::meta::tactic::grind::e_match_theorem::get_e_match_theorems(
+            let all = slean_grind::e_match_theorem::extension_get_e_match_theorems(
                 m.inner_mut().inner_mut(),
                 &ext,
             )?;
@@ -791,7 +756,7 @@ pub fn process_param(
             }
             ensure_no_min_indexable(m.inner_mut(), min_indexable)?;
             with_ref_term(m, &p_stx, |m| {
-                lean_calls::lean::meta::tactic::grind::cases::validate_cases_attr(
+                slean_grind::cases::validate_cases_attr(
                     m.inner_mut().inner_mut(),
                     decl_name.clone(),
                     eager,
@@ -800,7 +765,7 @@ pub fn process_param(
             params = params_insert_cases_types(params, decl_name, eager);
         }
         AttrKindView::Intro => {
-            match lean_calls::lean::meta::tactic::grind::cases::is_cases_attr_predicate_candidate_q(
+            match slean_grind::cases::is_cases_attr_predicate_candidate_q(
                 m.inner_mut(),
                 decl_name.clone(),
                 false,
@@ -846,10 +811,7 @@ pub fn process_param(
             }
         }
         AttrKindView::Inj => {
-            let thm = lean_calls::lean::meta::tactic::grind::injective::mk_injective_theorem(
-                m.inner_mut(),
-                decl_name,
-            )?;
+            let thm = slean_grind::injective::mk_injective_theorem(m.inner_mut(), decl_name)?;
             params = push_extra_inj(params, thm.into_obj());
         }
         AttrKindView::Ext => {
@@ -859,18 +821,17 @@ pub fn process_param(
             );
         }
         AttrKindView::Infer => {
-            if let Some(n) =
-                lean_calls::lean::meta::tactic::grind::cases::is_cases_attr_candidate_q(
-                    m.inner_mut().inner_mut(),
-                    decl_name.clone(),
-                    false,
-                )?
-                .get()
-                .cloned()
+            if let Some(n) = slean_grind::cases::is_cases_attr_candidate_q(
+                m.inner_mut().inner_mut(),
+                decl_name.clone(),
+                false,
+            )?
+            .get()
+            .cloned()
             {
                 params = params_insert_cases_types(params, n.clone(), false);
                 if let Some(info) =
-                    lean_calls::lean::meta::basic::is_inductive_predicate_q(m.inner_mut(), n)?
+                    slean_meta::basic_misc::exports::is_inductive_predicate_q(m.inner_mut(), n)?
                         .get()
                         .cloned()
                 {
@@ -913,7 +874,7 @@ pub fn process_param(
         }
         AttrKindView::Symbol { prio } => {
             ensure_no_min_indexable(m.inner_mut(), min_indexable)?;
-            let sp = lean_calls::lean::meta::tactic::grind::extension::symbol_priorities_insert(
+            let sp = slean_grind::extension::symbol_priorities_insert(
                 params.sym_prios().clone(),
                 decl_name,
                 prio.clone(),
@@ -1061,29 +1022,22 @@ fn elab_grind_param(
                     ),
                 );
             }
-            let decl_name = lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
-                m.inner_mut().inner_mut(),
-                id,
-                lean_types::Option::none(),
-            )?;
-            lean_calls::lean::elab::term::term_elab_m::check_deprecated_core(
-                m,
-                decl_name.clone(),
-                true,
-            )?;
-            if let Some(n) =
-                lean_calls::lean::meta::tactic::grind::cases::is_cases_attr_candidate_q(
+            let decl_name =
+                slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                     m.inner_mut().inner_mut(),
-                    decl_name.clone(),
-                    false,
-                )?
-                .get()
-                .cloned()
-            {
-                lean_calls::lean::meta::tactic::grind::cases::ensure_not_builtin_cases(
-                    m.inner_mut().inner_mut(),
-                    n.clone(),
+                    id,
+                    lean_types::Option::none(),
                 )?;
+            slean_elab::term::term_elab_m::check_deprecated_core(m, decl_name.clone(), true)?;
+            if let Some(n) = slean_grind::cases::is_cases_attr_candidate_q(
+                m.inner_mut().inner_mut(),
+                decl_name.clone(),
+                false,
+            )?
+            .get()
+            .cloned()
+            {
+                slean_grind::cases::ensure_not_builtin_cases(m.inner_mut().inner_mut(), n.clone())?;
                 params_erase_cases_types(m.inner_mut().inner_mut(), params, n)
             } else if params_is_injective_theorem(&params, decl_name.clone()) {
                 Ok(params_erase_inj(params, decl_name))
@@ -1167,7 +1121,7 @@ pub fn get_preserved_params(
             return Ok(true);
         }
         let kind = match mod_q.get() {
-            Some(md) => lean_calls::lean::meta::tactic::grind::attr::get_attr_kind_core(
+            Some(md) => slean_grind::attr::entry_get_attr_kind_core(
                 m.inner_mut().inner_mut(),
                 Syntax::from_obj(md.clone().into_obj()),
             )?,
@@ -1179,7 +1133,7 @@ pub fn get_preserved_params(
                 let decl_name = lean_obj::except::try_catch(
                     m,
                     |m| {
-                        lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+                        slean_meta::reserved_name_action::realize_global_const_no_overload(
                             m.inner_mut().inner_mut(),
                             id.clone(),
                         )
@@ -1189,7 +1143,7 @@ pub fn get_preserved_params(
                 )?;
                 match decl_name {
                     Some(n) => {
-                        if lean_calls::lean::meta::tactic::grind::cases::is_cases_attr_candidate(
+                        if slean_grind::cases::is_cases_attr_candidate(
                             m.inner_mut().inner_mut(),
                             n.clone(),
                             false,
@@ -1282,7 +1236,7 @@ pub fn with_params<R>(
             )?;
         }
         crate::basic::lift_goal_m(t, |g| {
-            lean_calls::lean::meta::tactic::grind::main::assert_extra(g, &params).map(drop)
+            slean_grind::main_hyps::assert_extra(g, &params).map(drop)
         })?;
         k(t)
     })
@@ -1323,7 +1277,7 @@ pub fn process_term_param(
     with_ref_term(m, &p_stx.clone(), move |m| {
         check_no_revert(m.inner_mut().inner_mut(), &params)?;
         let kind = match mod_q.get() {
-            Some(md) => lean_calls::lean::meta::tactic::grind::attr::get_attr_kind_core(
+            Some(md) => slean_grind::attr::entry_get_attr_kind_core(
                 m.inner_mut().inner_mut(),
                 Syntax::from_obj(md.clone().into_obj()),
             )?,
@@ -1354,7 +1308,7 @@ pub fn process_term_param(
             |m, caps, _| {
                 let p2 = Syntax::cast_ref(&caps[0]);
                 let r: Res<Option<Thm>> = with_ref_term(m, p2, |m| {
-                    let e = lean_calls::lean::elab::term::term_elab_m::elab_term(
+                    let e = slean_elab::term::term_elab_m::elab_term(
                         m,
                         Syntax::from_obj(caps[1].clone()),
                         lean_types::Option::none(),
@@ -1362,23 +1316,25 @@ pub fn process_term_param(
                         true,
                     )?;
                     // `postpone := .no`, `ignoreStuckTC := true`
-                    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(
-                        m, 1, true,
+                    slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
+                        m,
+                        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
+                        true,
                     )?;
                     let e = slean_meta::basic::MetaOps::instantiate_mvars(m.inner_mut(), e);
-                    if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(&e) {
+                    if slean_data::util::sorry::has_synthetic_sorry(&e) {
                         return Ok(None);
                     }
-                    let e = lean_calls::lean::expr::eta(e);
+                    let e = slean_data::vocab::expr3::eta(e);
                     if slean_core::rt::views::ExprExt::has_mvar(&e) {
-                        let r = lean_calls::lean::meta::abstract_m_vars::abstract_m_vars(
+                        let r = slean_meta::abstract_mvars::exports::abstract_mvars(
                             m.inner_mut(),
                             e,
                             true,
                         )?;
                         let mut proof_holes_only = true;
                         for mv in r.mvars().iter() {
-                            if !lean_calls::lean::meta::infer_type::is_proof(
+                            if !slean_meta::infer_type::exports::is_proof(
                                 m.inner_mut(),
                                 mv.clone(),
                             )? {
@@ -1427,7 +1383,7 @@ pub fn process_term_param(
             return Ok(params);
         };
         let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), proof.clone())?;
-        if !lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), ty.clone())? {
+        if !slean_meta::infer_type::exports::is_prop(m.inner_mut(), ty.clone())? {
             return throw_error_meta(
                 m.inner_mut(),
                 m!("invalid `grind` parameter, proof term expected"),
@@ -1445,7 +1401,7 @@ pub fn process_term_param(
                     EXTRA.get().clone(),
                     lean_obj::Nat::small(idx),
                 );
-                let r = lean_calls::lean::meta::tactic::grind::e_match_theorem::mk_e_match_theorem_with_kind_q(
+                let r = slean_grind::emt_collect::mk_ematch_theorem_with_kind_q(
                     m.inner_mut(),
                     Origin::stx(id, p_stx.clone()),
                     level_params.clone(),

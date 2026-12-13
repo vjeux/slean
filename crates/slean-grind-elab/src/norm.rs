@@ -64,8 +64,8 @@ fn with_g_transparency<R>(g: &mut GrindM<'_>, k: impl FnOnce(&mut GrindM<'_>) ->
     if meta.transparency() == mode {
         return k(g);
     }
-    let keyed = lean_calls::lean::meta::basic::config_with_key_set_transparency(
-        mode as u8,
+    let keyed = slean_meta::basic_state::exports::config_with_key_set_transparency(
+        lean_types::init::meta_types::TransparencyMode::from_repr(mode as u8),
         meta.ctx().keyed_config().clone(),
     );
     let ctx = slean_core::rt::core_m::copy_of(meta.ctx()).with_keyed_config(keyed);
@@ -75,8 +75,8 @@ fn with_g_transparency<R>(g: &mut GrindM<'_>, k: impl FnOnce(&mut GrindM<'_>) ->
 
 /// `(← ppExpr e₁).pretty == (← ppExpr e₂).pretty`.
 fn same_pp(m: &mut MetaM<'_>, e1: &Expr, e2: &Expr) -> Res<bool> {
-    let f1 = lean_calls::lean::meta::basic::pp_expr(m, e1.clone())?;
-    let f2 = lean_calls::lean::meta::basic::pp_expr(m, e2.clone())?;
+    let f1 = slean_meta::basic_misc::exports::pp_expr(m, e1.clone())?;
+    let f2 = slean_meta::basic_misc::exports::pp_expr(m, e2.clone())?;
     let w = lean_obj::Nat::small(120);
     let p1 = lean_calls::init::data::format::basic::pretty(
         f1,
@@ -117,12 +117,11 @@ fn norm(
 ) -> Res<lean_types::lean::meta::tactic::simp::types::Result> {
     use lean_types::lean::meta::tactic::simp::types::ResultApi;
     match mode {
-        NormMode::Legacy => lean_calls::lean::meta::tactic::grind::norm_sym::norm_legacy(g, target),
-        NormMode::Sym => lean_calls::lean::meta::tactic::grind::norm_sym::norm_sym(g, target),
+        NormMode::Legacy => slean_grind::simp::norm_legacy(g, target),
+        NormMode::Sym => slean_grind::simp::norm_sym(g, target),
         NormMode::Check => {
-            let r1 =
-                lean_calls::lean::meta::tactic::grind::norm_sym::norm_legacy(g, target.clone())?;
-            let r2 = lean_calls::lean::meta::tactic::grind::norm_sym::norm_sym(g, target)?;
+            let r1 = slean_grind::simp::norm_legacy(g, target.clone())?;
+            let r2 = slean_grind::simp::norm_sym(g, target)?;
             let e1 = lean_calls::lean::meta::sym::sym_m::share_common(
                 g.inner_mut().inner_mut(),
                 r1.expr().clone(),
@@ -137,15 +136,15 @@ fn norm(
                     return report(m, false, &e1, &e2);
                 }
                 let binders = |o: Options| {
-                    let o = lean_calls::lean::data::options::set_bool(
+                    let o = slean_data::data::options::set_bool(
                         o,
                         PP_FUN_BINDER_TYPES.get().clone(),
                         true,
                     );
-                    lean_calls::lean::data::options::set_bool(o, PP_MATCH.get().clone(), false)
+                    slean_data::data::options::set_bool(o, PP_MATCH.get().clone(), false)
                 };
                 let explicit = |o: Options| {
-                    lean_calls::lean::data::options::set_bool(o, PP_EXPLICIT.get().clone(), true)
+                    slean_data::data::options::set_bool(o, PP_EXPLICIT.get().clone(), true)
                 };
                 let set_opts: [&dyn Fn(Options) -> Options; 3] =
                     [&binders, &explicit, &|o: Options| binders(explicit(o))];
@@ -175,7 +174,7 @@ pub fn eval_grind_norm(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     let stx = stx.clone();
     slean_tactic::elab::tactic::basic::with_main_context(t, move |t| {
-        let config = lean_calls::lean::elab::tactic::grind::config::elab_grind_config(
+        let config = crate::config::elab_grind_config(
             t,
             arg(&stx, 1),
             crate::main_::default_config(),
@@ -186,20 +185,20 @@ pub fn eval_grind_norm(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         let mode = match lean_calls::init::prelude::get_optional_q(&opt).get() {
             None => NormMode::Legacy,
             Some(s) => {
-                if lean_calls::lean::syntax::get_atom_val(&arg(s, 0)).as_str() == "sym" {
+                if slean_data::vocab::syntax::get_atom_val(&arg(s, 0)).as_str() == "sym" {
                     NormMode::Sym
                 } else {
                     NormMode::Check
                 }
             }
         };
-        let mvar_id = lean_calls::lean::elab::tactic::basic::get_main_goal(t)?;
-        let ty = lean_calls::lean::meta::tactic::util::get_type(
+        let mvar_id = slean_tactic::elab::tactic::basic::exports::get_main_goal(t)?;
+        let ty = slean_tactic::meta::tactic::util::exports::get_type(
             t.inner_mut().inner_mut(),
             mvar_id.clone(),
         )?;
         let target = t.inner_mut().inner_mut().instantiate_mvars(ty);
-        let params = lean_calls::lean::meta::tactic::grind::main::mk_default_params(
+        let params = slean_grind::main_driver::exports::mk_default_params(
             t.inner_mut().inner_mut(),
             config,
         )?;
@@ -226,7 +225,7 @@ pub fn eval_grind_norm(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
             &target,
             r,
         )?;
-        lean_calls::lean::elab::tactic::basic::replace_main_goal(
+        slean_tactic::elab::tactic::basic::exports::replace_main_goal(
             t,
             lean_types::List::cons(mvar_id2, lean_types::List::nil()),
         )

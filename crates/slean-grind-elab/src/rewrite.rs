@@ -30,7 +30,7 @@ name! {
 
 /// The arguments of `e` when it is `n a₁ … aₖ` (`match_expr`, annotations cleaned up).
 fn match_app(e: &Expr, n: &lean_types::init::prelude::Name, k: usize) -> Option<Vec<Expr>> {
-    let ec = lean_calls::lean::expr::cleanup_annotations(e.clone());
+    let ec = slean_data::vocab::expr2::cleanup_annotations(e.clone());
     let (head, args) = spine(&ec);
     app_of(&head, &args, n, k).map(|a| a.iter().map(|x| (*x).clone()).collect())
 }
@@ -51,13 +51,12 @@ pub fn try_trivial_close(t: &mut GrindTacticM<'_>) -> Res<()> {
             return replace_main_goal(t, List::nil());
         }
         // `match_expr` in `do`: the target instantiated when it is a metavariable application.
-        let target =
-            lean_calls::lean::meta::basic::instantiate_m_vars_if_m_var_app(meta(t), target)?;
+        let target = slean_meta::scoped::exports::instantiate_mvars_if_mvar_app(meta(t), target)?;
         let proof = if let Some(a) = match_app(&target, EQ.get(), 3) {
             if !a[1].ptr_eq(&a[2]) {
                 return Ok(());
             }
-            let u = lean_calls::lean::meta::infer_type::get_level(meta(t), a[0].clone())?;
+            let u = slean_meta::infer_type::exports::get_level(meta(t), a[0].clone())?;
             Expr::app(
                 Expr::app(
                     Expr::r#const(EQ_REFL.get().clone(), List::cons(u, List::nil())),
@@ -77,7 +76,7 @@ pub fn try_trivial_close(t: &mut GrindTacticM<'_>) -> Res<()> {
             if !(a[0].ptr_eq(&a[2]) && a[1].ptr_eq(&a[3])) {
                 return Ok(());
             }
-            let u = lean_calls::lean::meta::infer_type::get_level(meta(t), a[0].clone())?;
+            let u = slean_meta::infer_type::exports::get_level(meta(t), a[0].clone())?;
             Expr::app(
                 Expr::app(
                     Expr::r#const(HEQ_REFL.get().clone(), List::cons(u, List::nil())),
@@ -112,9 +111,9 @@ fn with_synthesize<R>(
         .state()
         .update(|s| s.with_pending_m_vars(List::nil()));
     let r = k(t).and_then(|a| {
-        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(
+        slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
             crate::runtime::term(t),
-            PostponeBehavior::No as u8,
+            PostponeBehavior::No,
             false,
         )
         .map(|_| a)
@@ -149,14 +148,14 @@ pub fn rw_target(t: &mut GrindTacticM<'_>, symm: bool, term_stx: Syntax) -> Res<
     with_mvar_context(t, &gid, |t| {
         let mvar_counter_saved = meta(t).with_state(|s| s.mctx().mvar_counter().clone());
         let r = with_synthesize(t, |t| {
-            let heq = lean_calls::lean::elab::term::term_elab_m::elab_term(
+            let heq = slean_elab::term::term_elab_m::elab_term(
                 crate::runtime::term(t),
                 term_stx.clone(),
                 lean_types::Option::none(),
                 true,
                 true,
             )?;
-            if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(&heq) {
+            if slean_data::util::sorry::has_synthetic_sorry(&heq) {
                 return crate::runtime::throw_abort_tactic();
             }
             if !slean_meta::expr_def_eq::occurs_check(meta(t), &gid, &heq) {
@@ -173,21 +172,20 @@ pub fn rw_target(t: &mut GrindTacticM<'_>, symm: bool, term_stx: Syntax) -> Res<
             }
             let ty = lean_calls::lean::meta::basic::infer_type(meta(t), heq.clone())?;
             let heq_type = slean_grind::handles::instantiate_mvars(meta(t), ty);
-            let heq_type2 =
-                lean_calls::lean::meta::sym::sym_m::unfold_reducible(meta(t), heq_type.clone())?;
+            let heq_type2 = slean_sym::sym_m::entry_unfold_reducible(meta(t), heq_type.clone())?;
             let heq = if heq_type.ptr_eq(&heq_type2) {
                 heq
             } else {
-                lean_calls::lean::meta::app_builder::mk_expected_type_hint(meta(t), heq, heq_type2)?
+                slean_meta::app_builder::exports::mk_expected_type_hint(meta(t), heq, heq_type2)?
             };
-            let target = lean_calls::lean::meta::tactic::util::get_type(meta(t), gid.clone())?;
+            let target = slean_tactic::meta::tactic::util::exports::get_type(meta(t), gid.clone())?;
             let config = Config::mk(
                 TransparencyMode::Reducible,
                 true,
                 Occurrences::all(),
                 ApplyNewGoals::NonDependentFirst,
             );
-            lean_calls::lean::meta::tactic::rewrite::rewrite(
+            slean_tactic::meta::tactic::rewrite::exports::rewrite(
                 meta(t),
                 gid.clone(),
                 target,
@@ -199,7 +197,7 @@ pub fn rw_target(t: &mut GrindTacticM<'_>, symm: bool, term_stx: Syntax) -> Res<
         let mctx = meta(t).with_state(|s| s.mctx().clone());
         let mut mvar_ids = Vec::new();
         for id in r.mvar_ids().iter() {
-            let decl = lean_calls::lean::metavar_context::get_decl(&mctx, id.clone());
+            let decl = slean_data::vocab::metavar_context::mctx_get_decl(&mctx, id.clone());
             if *decl.index() >= mvar_counter_saved {
                 mvar_ids.push(id.clone());
             }
@@ -217,7 +215,7 @@ pub fn rw_target(t: &mut GrindTacticM<'_>, symm: bool, term_stx: Syntax) -> Res<
                 ),
             );
         }
-        let mvar_id = lean_calls::lean::meta::tactic::replace::replace_target_eq(
+        let mvar_id = slean_tactic::meta::tactic::replace::exports::replace_target_eq(
             meta(t),
             gid.clone(),
             e_new,
@@ -231,7 +229,7 @@ pub fn rw_target(t: &mut GrindTacticM<'_>, symm: bool, term_stx: Syntax) -> Res<
         }
         let mut goals = vec![goal.clone().with_mvar_id(mvar_id)];
         for id in open {
-            let target = lean_calls::lean::meta::tactic::util::get_type(meta(t), id.clone())?;
+            let target = slean_tactic::meta::tactic::util::exports::get_type(meta(t), id.clone())?;
             let target0 = target.clone();
             let target2 = lift_sym_m(t, move |s| {
                 lean_calls::lean::meta::sym::util::preprocess_expr(s, target0)
@@ -239,14 +237,16 @@ pub fn rw_target(t: &mut GrindTacticM<'_>, symm: bool, term_stx: Syntax) -> Res<
             if target.ptr_eq(&target2) {
                 // Created by `forallMetaTelescopeReducing` as `.natural`: no assignment by later
                 // unification.
-                lean_calls::lean::meta::basic::set_kind(
+                slean_meta::meta_basic::exports::mvar_id_set_kind(
                     meta(t),
                     id.clone(),
-                    METAVAR_KIND_SYNTHETIC_OPAQUE,
+                    lean_types::lean::metavar_context::MetavarKind::from_repr(
+                        METAVAR_KIND_SYNTHETIC_OPAQUE,
+                    ),
                 )?;
                 goals.push(goal.clone().with_mvar_id(id));
             } else {
-                let id2 = lean_calls::lean::meta::tactic::replace::replace_target_def_eq(
+                let id2 = slean_tactic::meta::tactic::replace::exports::replace_target_def_eq(
                     meta(t),
                     id,
                     target2,

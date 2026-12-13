@@ -61,7 +61,7 @@ fn filter_arg(stx: &Syntax) -> Res<lean_types::Option<TSyntax>> {
 
 /// `elabFilter filter?` (the compiled original).
 fn elab_filter(t: &mut GrindTacticM<'_>, filter: lean_types::Option<TSyntax>) -> Res<Filter> {
-    lean_calls::lean::elab::tactic::grind::filter::elab_filter(t, filter)
+    crate::filter::elab_filter(t, filter)
 }
 
 /// `e.isTrue` / `e.isFalse`: the constants `True` / `False`.
@@ -82,11 +82,7 @@ pub fn pp_asserted_q(
         let mut kept = Vec::new();
         for i in 0..PersistentArrayExt::size(&facts) {
             if let Some(e) = facts.get(i).cloned() {
-                if lean_calls::lean::meta::tactic::grind::filter::eval(
-                    g,
-                    filter.clone(),
-                    e.clone(),
-                )? {
+                if slean_grind::filter::entry_filter_eval(g, filter.clone(), e.clone())? {
                     kept.push(e);
                 }
             }
@@ -97,7 +93,7 @@ pub fn pp_asserted_q(
         return Ok(lean_types::Option::none());
     }
     Ok(lean_types::Option::some(
-        lean_calls::lean::meta::tactic::grind::pp::pp_expr_array(
+        slean_grind::pp::entry_pp_expr_array(
             FACTS.get().clone(),
             LString::new("Asserted facts"),
             LArray::from_vec(facts),
@@ -135,15 +131,14 @@ pub fn pp_props_q(
 ) -> Res<lean_types::Option<MessageData>> {
     let props = lift_goal_m(t, move |g| {
         let e = if is_true {
-            lean_calls::lean::meta::sym::sym_m::get_true_expr(slean_grind::handles::sym(g))?
+            slean_sym::sym_m::get_true_expr(slean_grind::handles::sym(g))?
         } else {
-            lean_calls::lean::meta::sym::sym_m::get_false_expr(slean_grind::handles::sym(g))?
+            slean_sym::sym_m::get_false_expr(slean_grind::handles::sym(g))?
         };
-        let eqc = lean_calls::lean::meta::tactic::grind::types::grind_get_eqc(g, e, false)?;
+        let eqc = slean_grind::split_info::entry_get_eqc(g, e, false)?;
         let mut kept = Vec::new();
         for e in eqc.iter() {
-            let keep =
-                lean_calls::lean::meta::tactic::grind::filter::eval(g, filter.clone(), e.clone())?;
+            let keep = slean_grind::filter::entry_filter_eval(g, filter.clone(), e.clone())?;
             if keep && !is_const_of(e, TRUE.get()) && !is_const_of(e, FALSE.get()) {
                 kept.push(e.clone());
             }
@@ -159,7 +154,7 @@ pub fn pp_props_q(
         "False propositions"
     };
     Ok(lean_types::Option::some(
-        lean_calls::lean::meta::tactic::grind::pp::pp_expr_array(
+        slean_grind::pp::entry_pp_expr_array(
             PROPS.get().clone(),
             LString::new(header),
             LArray::from_vec(props),
@@ -215,10 +210,7 @@ pub fn eval_show_false(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 
 /// `ppEqc eqc children`.
 fn pp_eqc(eqc: &[Expr], children: Vec<MessageData>) -> MessageData {
-    lean_calls::lean::meta::tactic::grind::pp::pp_eqc(
-        List::from_vec(eqc.to_vec()),
-        LArray::from_vec(children),
-    )
+    slean_grind::pp::entry_pp_eqc(List::from_vec(eqc.to_vec()), LArray::from_vec(children))
 }
 
 /// `ppEqcs? filter collapsed`: the nontrivial equivalence classes with a member the filter keeps
@@ -232,7 +224,7 @@ pub fn pp_eqcs_q(
         let mut regular: Vec<MessageData> = Vec::new();
         let mut other: Vec<MessageData> = Vec::new();
         let goal = slean_grind::handles::get_goal(g);
-        for eqc in lean_calls::lean::meta::tactic::grind::types::goal_get_eqcs(&goal, true).iter() {
+        for eqc in slean_grind::split_info::goal_get_eqcs(&goal, true).iter() {
             let es: Vec<Expr> = eqc.iter().cloned().collect();
             if es.iter().any(|e| is_const_of(e, TRUE.get())) {
                 continue;
@@ -244,16 +236,12 @@ pub fn pp_eqcs_q(
                 continue;
             }
             let m = slean_grind::handles::meta(g);
-            if lean_calls::lean::meta::infer_type::is_proof(m, es[0].clone())? {
+            if slean_meta::infer_type::exports::is_proof(m, es[0].clone())? {
                 continue;
             }
             let mut any = false;
             for e in &es {
-                if lean_calls::lean::meta::tactic::grind::filter::eval(
-                    g,
-                    filter.clone(),
-                    e.clone(),
-                )? {
+                if slean_grind::filter::entry_filter_eval(g, filter.clone(), e.clone())? {
                     any = true;
                     break;
                 }
@@ -264,7 +252,7 @@ pub fn pp_eqcs_q(
             let mut main = Vec::new();
             for e in &es {
                 let m = slean_grind::handles::meta(g);
-                if !lean_calls::lean::meta::tactic::grind::pp::is_support_app(m, e.clone())? {
+                if !slean_grind::pp::entry_is_support_app(m, e.clone())? {
                     main.push(e.clone());
                 }
             }
@@ -274,7 +262,7 @@ pub fn pp_eqcs_q(
                 let mut support = Vec::new();
                 for e in &es {
                     let m = slean_grind::handles::meta(g);
-                    if lean_calls::lean::meta::tactic::grind::pp::is_support_app(m, e.clone())? {
+                    if slean_grind::pp::entry_is_support_app(m, e.clone())? {
                         support.push(e.clone());
                     }
                 }
@@ -396,7 +384,7 @@ name! {
 
 /// `#<anchor> := e`, the anchor printed with `numDigits` digits.
 fn anchor_entry(cls: &Name, num_digits: &lean_obj::Nat, anchor: u64, e: Expr) -> MessageData {
-    let s = lean_calls::lean::meta::tactic::grind::types::anchor_to_string(num_digits, anchor);
+    let s = slean_grind::types_misc2::anchor_to_string(num_digits, anchor);
     MessageData::trace(
         trace_data(cls, true),
         m!(
@@ -435,12 +423,12 @@ pub fn eval_show_cases(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                             &caps[0],
                         );
                     let e = Expr::from_obj(args.remove(0));
-                    lean_calls::lean::meta::tactic::grind::filter::eval(g, f.clone(), e)
+                    slean_grind::filter::entry_filter_eval(g, f.clone(), e)
                         .map(|b| lean_obj::Obj::boxed(usize::from(b)))
                         .map_err(|e| e.into_obj())
                 },
             );
-            lean_calls::lean::meta::tactic::grind::split::get_split_candidate_anchors(
+            slean_grind::split_anchor::entry_get_split_candidate_anchors(
                 g,
                 lean_obj::Value::into_obj(eval),
                 lean_types::Option::none(),
@@ -475,9 +463,7 @@ pub fn eval_show_local_thms(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> 
     with_main_context(t, |t| {
         let goal = get_main_goal(t)?;
         let entries = crate::basic::lift_grind_m(t, move |g| {
-            lean_calls::lean::meta::tactic::grind::e_match_theorem_param::get_local_theorem_anchors(
-                g, &goal,
-            )
+            slean_grind::split_anchor::entry_get_local_theorem_anchors(g, &goal)
         })?;
         let num_digits = lean_calls::lean::meta::tactic::grind::anchor::get_num_digits_for_anchors(
             lean_calls::lean::meta::tactic::grind::anchor::INST_HAS_ANCHOR_EXPR_WITH_ANCHOR

@@ -365,7 +365,7 @@ pub fn with_options<R>(
     let ctx = core_ctx(t).clone();
     let opts0 = ctx.to_cold().options().clone();
     let options = if ctx.is_recording_deps() {
-        lean_calls::lean::core_m::report_violation(opts0)
+        slean_env::globals::core_report_violation(opts0)
     } else {
         f(opts0)
     };

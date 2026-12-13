@@ -116,7 +116,7 @@ pub(crate) fn ext_add_entry_pub(o: &Obj, env: LeanEnvironment, n: Name) -> LeanE
 }
 
 pub(crate) fn name_set_contains(s: &NameSet, n: &Name) -> bool {
-    lean_calls::lean::data::name_map::basic::name_set_contains(s, n)
+    slean_data::data::name_map::basic::name_set_contains(s, n)
 }
 
 /// `checkEMatchTheorem declName`.
@@ -124,11 +124,7 @@ pub fn check_e_match_theorem(c: &mut lean_types::monad::CoreM<'_>, decl_name: Na
     let ext = lean_calls::lean::meta::tactic::grind::attr::GRIND_EXT
         .get()
         .clone();
-    if !lean_calls::lean::meta::tactic::grind::e_match_theorem::is_e_match_theorem(
-        c,
-        &ext,
-        decl_name.clone(),
-    )? {
+    if !slean_grind::e_match_theorem::extension_is_e_match_theorem(c, &ext, decl_name.clone())? {
         return crate::runtime::core_throw_error(
             c,
             m!(
@@ -206,11 +202,12 @@ pub fn elab_grind_lint_skip(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
                 .get()
                 .clone();
             for id in &ids {
-                let decl_name = lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
-                    m.inner_mut().inner_mut(),
-                    id.clone(),
-                    lean_types::Option::none(),
-                )?;
+                let decl_name =
+                    slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
+                        m.inner_mut().inner_mut(),
+                        id.clone(),
+                        lean_types::Option::none(),
+                    )?;
                 check_e_match_theorem(m.inner_mut().inner_mut(), decl_name.clone())?;
                 if name_set_contains(&ext_get_state(&ext, env_of(m)), &decl_name) {
                     return slean_tactic::meta::tactic::util::throw_error(
@@ -249,11 +246,12 @@ pub fn elab_grind_lint_mute(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
             .get()
             .clone();
         for id in &ids {
-            let decl_name = lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
-                m.inner_mut().inner_mut(),
-                id.clone(),
-                lean_types::Option::none(),
-            )?;
+            let decl_name =
+                slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
+                    m.inner_mut().inner_mut(),
+                    id.clone(),
+                    lean_types::Option::none(),
+                )?;
             check_e_match_theorem(m.inner_mut().inner_mut(), decl_name.clone())?;
             if name_set_contains(&ext_get_state(&ext, env_of(m)), &decl_name) {
                 return slean_tactic::meta::tactic::util::throw_error(
@@ -294,11 +292,7 @@ pub fn mk_config(
     m: &mut TermM<'_>,
     items: &LArray<Syntax>,
 ) -> Res<lean_types::init::grind::config::Config> {
-    lean_calls::lean::elab::tactic::grind::config::elab_config_items(
-        m,
-        default_config(),
-        items.clone(),
-    )
+    crate::config::elab_config_items(m, default_config(), items.clone())
 }
 
 /// `mkParams config`: the default parameters without the muted theorems.
@@ -310,7 +304,7 @@ pub fn mk_params(
     use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi;
     use lean_types::lean::meta::tactic::grind::main::ParamsApi;
     use slean_core::rt::core_m::CoreOps;
-    let params = lean_calls::lean::meta::tactic::grind::main::mk_default_params(m, config)?;
+    let params = slean_grind::main_driver::exports::mk_default_params(m, config)?;
     let exts = params.extensions().clone();
     let Some(ext0) = exts.iter().next().cloned() else {
         unreachable!("the default parameters carry the `grind` extension")
@@ -330,10 +324,7 @@ pub fn mk_params(
         let em = ematch.clone();
         let r = lean_obj::except::try_catch(
             m,
-            move |m| {
-                lean_calls::lean::meta::tactic::grind::e_match_theorem::erase_decl(m, em, decl_name)
-                    .map(Some)
-            },
+            move |m| slean_grind::emt_misc::ematch_theorems_erase_decl(m, em, decl_name).map(Some),
             |_, _| Ok(None),
         )?;
         if let Some(e) = r {
@@ -372,7 +363,7 @@ pub fn thms_to_message_data(m: &mut MetaM<'_>, thms: &Obj) -> Res<MessageData> {
     data.sort_by(|(d1, c1), (d2, c2)| {
         let lt = |a: &(Name, Nat), b: &(Name, Nat)| {
             if a.1 == b.1 {
-                lean_calls::lean::data::name::lt(&a.0, &b.0)
+                slean_data::data::name::lt(&a.0, &b.0)
             } else {
                 a.1 > b.1
             }
@@ -436,10 +427,10 @@ pub fn analyze_e_match_theorem(
                         FALSE.get().clone(),
                         lean_types::List::nil(),
                     );
-                    let mv = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+                    let mv = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
                         m,
                         lean_types::Option::some(false_c),
-                        0,
+                        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
                         Name::anonymous(),
                     )?;
                     let lean_types::lean::expr::ExprView::Mvar { mvar_id } = mv.view() else {
@@ -450,8 +441,7 @@ pub fn analyze_e_match_theorem(
             )
         },
     )?;
-    let result =
-        lean_calls::lean::meta::tactic::grind::main::grind_main(m, mvar_id, params.clone())?;
+    let result = slean_grind::main_run::main(m, mvar_id, params.clone())?;
     let thms = result.counters().thm().clone();
     let s = sum(&thms);
     let cfg = params.config();
@@ -516,11 +506,12 @@ pub fn elab_grind_lint_inspect(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
             let params = mk_params(m.inner_mut(), config)?;
             let mut add_code_action = false;
             for id in ids {
-                let decl_name = lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
-                    m.inner_mut().inner_mut(),
-                    id,
-                    lean_types::Option::none(),
-                )?;
+                let decl_name =
+                    slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
+                        m.inner_mut().inner_mut(),
+                        id,
+                        lean_types::Option::none(),
+                    )?;
                 if analyze_e_match_theorem(m.inner_mut(), decl_name, params.clone())? {
                     add_code_action = true;
                 }
@@ -607,8 +598,7 @@ pub fn get_theorems(
     let ext = lean_calls::lean::meta::tactic::grind::attr::GRIND_EXT
         .get()
         .clone();
-    let thms =
-        lean_calls::lean::meta::tactic::grind::e_match_theorem::get_e_match_theorems(c, &ext)?;
+    let thms = slean_grind::e_match_theorem::extension_get_e_match_theorems(c, &ext)?;
     let origins = lean_calls::lean::meta::tactic::grind::theorems::get_origins(&thms);
     let env = c.env();
     let suffixes: Vec<Name> = skip_suffixes.foldl(Vec::new(), |mut acc, n| {
@@ -654,19 +644,19 @@ pub fn get_theorems(
             };
             if prefixes
                 .iter()
-                .any(|pre| lean_calls::lean::data::name::is_prefix_of(pre, &mod_name))
+                .any(|pre| slean_data::data::name::is_prefix_of(pre, &mod_name))
             {
                 out.push(decl_name.clone());
             }
         } else {
             let keep = prefixes.iter().any(|pre| {
                 if pre == ROOT.get() {
-                    lean_calls::lean::data::name::components(decl_name.clone())
+                    slean_data::data::name::components(decl_name.clone())
                         .iter()
                         .count()
                         == 1
                 } else {
-                    lean_calls::lean::data::name::is_prefix_of(pre, decl_name)
+                    slean_data::data::name::is_prefix_of(pre, decl_name)
                 }
             });
             if keep {
@@ -709,9 +699,9 @@ pub fn elab_grind_lint_check(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
             let decls = get_theorems(m.inner_mut().inner_mut(), prefixes, in_module)?;
             let mut decls: Vec<Name> = decls.iter().cloned().collect();
             decls.sort_by(|a, b| {
-                if lean_calls::lean::data::name::lt(a, b) {
+                if slean_data::data::name::lt(a, b) {
                     std::cmp::Ordering::Less
-                } else if lean_calls::lean::data::name::lt(b, a) {
+                } else if slean_data::data::name::lt(b, a) {
                     std::cmp::Ordering::Greater
                 } else {
                     std::cmp::Ordering::Equal
@@ -732,7 +722,7 @@ pub fn elab_grind_lint_check(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
                         let msg = m!(
                             slean_core::rt::message::of_name(&decl_name),
                             " failed with ",
-                            lean_calls::lean::exception::to_message_data(e)
+                            slean_env::exception::to_message_data(e)
                         );
                         slean_core::rt::log::log_error(m, msg)?;
                     }

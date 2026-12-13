@@ -46,7 +46,7 @@ pub fn elab_register_sym_d_simp(c: &mut CommandM<'_>, stx: &Syntax) -> Res<()> {
     };
     let id = arg(stx, 1);
     let name = get_id(&id);
-    if lean_calls::lean::meta::sym::d_simp::variant::get_sym_d_simp_variant_q(command_env(c), &name)
+    if slean_sym::d_simp::variant::get_sym_d_simp_variant_q(command_env(c), &name)
         .get()
         .is_some()
     {

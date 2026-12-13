@@ -91,11 +91,11 @@ pub fn sym_init(
     }
     let meta = g.inner_mut().inner_mut().inner_mut();
     let target = meta.get_mvar_decl(goal.mvar_id())?.r#type().clone();
-    if !lean_calls::lean::expr::is_false(target.clone()) {
-        let mvar_id = if lean_calls::lean::meta::infer_type::is_prop(meta, target)? {
+    if !slean_data::vocab::expr2::is_false(target.clone()) {
+        let mvar_id = if slean_meta::infer_type::exports::is_prop(meta, target)? {
             goal.mvar_id().clone()
         } else {
-            lean_calls::lean::meta::tactic::apply::exfalso(meta, goal.mvar_id().clone())?
+            slean_tactic::meta::tactic::apply::exports::exfalso(meta, goal.mvar_id().clone())?
         };
         if let Some(mvar_id) =
             lean_calls::lean::meta::tactic::grind::util::by_contra_q(meta, mvar_id)?
@@ -172,14 +172,12 @@ pub fn eval_finish_trace(
     crate::config::with_config_items(t, config_items, move |t| {
         let preserved = crate::param::get_preserved_params(crate::runtime::term(t), &ps)?;
         let goal0 = crate::basic::get_main_goal(t)?;
-        let saved0 = crate::basic::lift_grind_m(t, |g| {
-            lean_calls::lean::meta::tactic::grind::types::save_state(g)
-        })?;
+        let saved0 = crate::basic::lift_grind_m(t, |g| slean_grind::action::save_state(g))?;
         let params = t.ctx().params().clone();
         let ps_obj = ps.clone().into_obj();
         crate::param::with_params(t, params, &ps_obj, only, move |t| {
             // `Action.mkFinish` (an `IO` action lifted into the tactic monad)
-            let a = match lean_calls::lean::meta::tactic::grind::finish::mk_finish(
+            let a = match slean_grind::finish::entry_mk_finish(
                 lean_calls::lean::meta::tactic::grind::finish::MAX_ITERATIONS_DEFAULT
                     .get()
                     .clone(),
@@ -191,7 +189,7 @@ pub fn eval_finish_trace(
                     let r = crate::runtime::core_ctx(t).r#ref().clone();
                     return Err(<lean_types::lean::exception::Exception as lean_types::lean::exception::ExceptionApi>::error(
                         r,
-                        lean_calls::lean::message::string_to_message_data(msg),
+                        slean_data::vocab::message_format::string_to_message_data_port(msg),
                     ));
                 }
             };
@@ -208,14 +206,13 @@ pub fn eval_finish_trace(
                     } else {
                         (lean_types::List::nil(), goal)
                     };
-                    let r =
-                        lean_calls::lean::meta::tactic::grind::action::run(g, goal2, a.clone())?;
+                    let r = slean_grind::action::entry_run(g, goal2, a.clone())?;
                     match r.view() {
                         ActionResultView::Closed { seq } => {
                             let mut all: Vec<TSyntax> = init_seq.iter().cloned().collect();
                             all.extend(seq.iter().cloned());
                             let seq = lean_types::List::from_vec(all);
-                            let finish_tac = lean_calls::lean::meta::tactic::grind::collect_params::mk_finish_tactic(
+                            let finish_tac = slean_grind::collect_params::mk_finish_tactic(
                                 g.inner_mut().inner_mut().inner_mut().inner_mut(),
                                 seq.clone(),
                                 &preserved,
@@ -293,13 +290,13 @@ pub fn eval_finish_trace(
                                     m!("`finish?` failed, but resulting goal is not available"),
                                 );
                             };
-                            let result = lean_calls::lean::meta::tactic::grind::main::mk_result(
+                            let result = slean_grind::main_run::mk_result(
                                 g,
                                 &params,
                                 lean_types::Option::some(goal),
                             )?;
                             let meta = g.inner_mut().inner_mut().inner_mut();
-                            let msg = lean_calls::lean::meta::tactic::grind::main::to_message_data(
+                            let msg = slean_grind::main_result::entry_result_to_message_data(
                                 meta, result,
                             )?;
                             slean_tactic::meta::tactic::util::throw_error(

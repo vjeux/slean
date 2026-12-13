@@ -57,7 +57,7 @@ pub fn elab_filter_go(t: &mut GrindTacticM<'_>, filter: &Syntax) -> Res<Filter> 
     let n = num_args(filter);
     if &k == K_IDENT.get() && n == 1 {
         let id = arg(filter, 0);
-        let r = lean_calls::lean::elab::term::term_elab_m::resolve_id_q(
+        let r = slean_elab::term::term_elab_m::resolve_id_q(
             term(t),
             id.clone(),
             LString::new("term"),
