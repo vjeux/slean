@@ -551,7 +551,8 @@ unsafe fn finish(
     let bytes = unsafe { std::slice::from_raw_parts(buffer, size) };
     let mut data_off = HEADER_SIZE;
     let mut data_sz = size - HEADER_SIZE;
-    let mut closure_offsets: Vec<usize> = Vec::new();
+    // The closure table (8-byte offsets), read in place: a heap image has one entry per closure.
+    let mut closure_table: &[u8] = &[];
     let mut lib_relocs: Vec<(usize, isize)> = Vec::new();
     if version == 3 {
         let u32_at = |o: usize| {
@@ -575,13 +576,12 @@ unsafe fn finish(
         };
         p += 4;
         if nc > 0 {
-            for _ in 0..nc {
-                let Some(off) = u64_at(p) else {
-                    return fail("truncated closure table".into());
-                };
-                closure_offsets.push(off as usize);
-                p += 8;
-            }
+            let len = 8 * nc as usize;
+            let Some(t) = p.checked_add(len).and_then(|e| bytes.get(p..e)) else {
+                return fail("truncated closure table".into());
+            };
+            closure_table = t;
+            p += len;
             let Some(nl) = u32_at(p) else {
                 return fail("truncated library table".into());
             };
@@ -648,7 +648,7 @@ unsafe fn finish(
         deps,
     };
     // SAFETY: the reader stays inside the data section.
-    match unsafe { r.read(&lib_relocs, &closure_offsets) } {
+    match unsafe { r.read(&lib_relocs, closure_table) } {
         Ok(root) => {
             validated().lock().unwrap().insert(
                 buffer as usize,
@@ -709,14 +709,15 @@ impl Reader {
     unsafe fn read(
         &mut self,
         lib_relocs: &[(usize, isize)],
-        closure_offsets: &[usize],
+        closure_table: &[u8],
     ) -> Result<*mut lean_object, String> {
         if self.size == 0 {
             return Ok(std::ptr::null_mut());
         }
         // Closure code pointers first, through the offset table.
         if lib_relocs.iter().any(|r| r.1 != 0) {
-            for &off in closure_offsets {
+            for c in closure_table.chunks_exact(8) {
+                let off = u64::from_le_bytes(c.try_into().unwrap()) as usize;
                 if off + 8 > self.size {
                     return Err("closure offset out of bounds".into());
                 }
