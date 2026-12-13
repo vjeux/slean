@@ -702,6 +702,9 @@ fn add_imported_eager(
     let timing = std::env::var_os("SLEAN_IMPORT_EXT_TIMES").is_some();
     let (mut t_of, mut t_add, mut n_global) = (0f64, 0f64, 0usize);
     let mut by_tag: [(usize, f64); 8] = [(0, 0.0); 8];
+    let eval_before = crate::environment::EVAL_STATS[1].load(std::sync::atomic::Ordering::Relaxed);
+    let eval_calls_before =
+        crate::environment::EVAL_STATS[2].load(std::sync::atomic::Ordering::Relaxed);
     for a in as_.iter() {
         for e in a.iter() {
             match e.view() {
@@ -741,6 +744,14 @@ fn add_imported_eager(
         eprintln!(
             "slean import: {}: {n_global} global entries, ofOLeanEntry {t_of:.1} ms, addEntry {t_add:.1} ms",
             crate::module_data::name_string(descr.name())
+        );
+        eprintln!(
+            "    evalConstCore in this step: {} calls, {:.1} ms",
+            crate::environment::EVAL_STATS[2].load(std::sync::atomic::Ordering::Relaxed)
+                - eval_calls_before,
+            (crate::environment::EVAL_STATS[1].load(std::sync::atomic::Ordering::Relaxed)
+                - eval_before) as f64
+                / 1e6
         );
         for (tag, (n, ms)) in by_tag.iter().enumerate().filter(|(_, (n, _))| *n > 0) {
             eprintln!("    entry tag {tag}: {n} entries, ofOLeanEntry {ms:.1} ms");
