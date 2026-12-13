@@ -370,6 +370,7 @@ fn backtrace() -> Site {
         if w.skip > 0 {
             w.skip -= 1;
         } else {
+            // SAFETY: `ctx` is the unwind context the walk passes to this callback.
             w.ips[w.n] = unsafe { _Unwind_GetIP(ctx) };
             w.n += 1;
         }
@@ -403,6 +404,8 @@ fn describe_site(out: &mut String, site: &Site) {
             out.push_str(&format!("    {ip:#x}\n"));
             continue;
         }
+        // SAFETY: `dladdr` succeeded with a non-null module name: a NUL-terminated string the
+        // loader keeps for the module's lifetime.
         let module = unsafe { CStr::from_ptr(info.dli_fname) }
             .to_string_lossy()
             .into_owned();
