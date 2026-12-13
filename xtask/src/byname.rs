@@ -170,6 +170,11 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "slean-ir's spec 015 FR18 test: the symbols Lean's prebuilt Beam plugin imports",
     ),
     (
+        "crates/slean-ir/tests/plugin_shim.rs",
+        "lookup_native",
+        "slean-ir's spec 003 FR14 test: a function the loaded shim defines (one of its dynamic symbols)",
+    ),
+    (
         "crates/slean-frontend/src/cpp/dynlib.rs",
         "*",
         "Lean's loadDynlib / Symbol.runAsInit: user dynlibs and the init symbols Lean's code names",

@@ -64,6 +64,12 @@ fn a_shim_defines_what_the_process_lacks_and_imports_what_it_has() {
         assert!(has(s), "{s}: imported, but the process lacks it");
     }
     seal::load_with(&KEY, &lib).expect("the sealed shim loads");
+    // spec 003 FR14 (gap 6): a loaded shim's functions may implement declarations.
+    let some = defined
+        .iter()
+        .find(|s| s.starts_with("l_"))
+        .expect("a function");
+    assert!(!abi::lookup_native(some).is_null(), "{some}");
     // Cached: the same symbols give the same library, not rebuilt.
     let modified = std::fs::metadata(&lib).unwrap().modified().unwrap();
     let (again, again_name) = shim::build(&plugin, &search, &out, &has, &KEY)

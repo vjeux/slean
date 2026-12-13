@@ -353,22 +353,91 @@ pub fn lookup_native(name: &str) -> *mut c_void {
     {
         return p;
     }
-    static EXE: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    let exe = *EXE.get_or_init(|| object_of(lookup_symbol as *const c_void).map_or(0, |o| o.1));
-    let Some((file, base)) = object_of(p) else {
-        return std::ptr::null_mut();
+    // The object that defines it: from `/proc/self/maps` (the kernel's canonical paths), else
+    // (no `/proc`: macOS) from `dladdr`, which scans the object's whole symbol table.
+    let file = match mapped_file(p as usize) {
+        Some(file) => file,
+        None => {
+            static EXE: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+            let exe =
+                *EXE.get_or_init(|| object_of(lookup_symbol as *const c_void).map_or(0, |o| o.1));
+            let Some((file, base)) = object_of(p) else {
+                return std::ptr::null_mut();
+            };
+            if base == exe {
+                return p;
+            }
+            std::fs::canonicalize(&file).unwrap_or(file)
+        }
     };
-    if base == exe {
-        return p;
-    }
-    let canon = std::fs::canonicalize(&file).unwrap_or_else(|_| file.clone());
-    if native_objects().read().unwrap().contains(&canon) {
+    if native_objects().read().unwrap().contains(&file) {
         return p;
     }
     if crate::probe::enabled() {
         crate::probe::line(&format!("native-refused\t{name}\t{}", file.display()));
     }
     std::ptr::null_mut()
+}
+
+/// The file mapped at `addr` (its zero-initialized data included), from `/proc/self/maps`, read
+/// again when `addr` is in no mapping read before (a library loaded since); `None` without
+/// `/proc`, or for an address of no file (the heap, compiled code), whose path is empty.
+fn mapped_file(addr: usize) -> Option<PathBuf> {
+    static MAPS: std::sync::RwLock<Vec<(usize, usize, PathBuf)>> =
+        std::sync::RwLock::new(Vec::new());
+    let find = |maps: &[(usize, usize, PathBuf)]| {
+        let i = maps.partition_point(|m| m.1 <= addr);
+        maps.get(i).filter(|m| m.0 <= addr).map(|m| m.2.clone())
+    };
+    if let Some(f) = find(&MAPS.read().unwrap()) {
+        return (!f.as_os_str().is_empty()).then_some(f);
+    }
+    let text = std::fs::read_to_string("/proc/self/maps").ok()?;
+    let mut maps = MAPS.write().unwrap();
+    *maps = file_mappings(&text);
+    find(&maps).filter(|f| !f.as_os_str().is_empty())
+}
+
+/// The mappings of `maps` (`/proc/self/maps`' text) by address, with their files' paths (empty
+/// for an anonymous mapping, but one that starts where a file's ends: its `.bss`, given that
+/// file). A file replaced since it was mapped is named with ` (deleted)`, dropped here.
+fn file_mappings(maps: &str) -> Vec<(usize, usize, PathBuf)> {
+    let mut out: Vec<(usize, usize, PathBuf)> = Vec::new();
+    for line in maps.lines() {
+        // `start-end perms offset dev inode` then the path, which may hold spaces.
+        let mut rest = line;
+        let mut fields = Vec::with_capacity(5);
+        for _ in 0..5 {
+            rest = rest.trim_start();
+            let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+            fields.push(&rest[..end]);
+            rest = &rest[end..];
+        }
+        let path = rest.trim().trim_end_matches(" (deleted)");
+        let Some((start, end)) = fields[0].split_once('-').and_then(|(s, e)| {
+            Some((
+                usize::from_str_radix(s, 16).ok()?,
+                usize::from_str_radix(e, 16).ok()?,
+            ))
+        }) else {
+            continue;
+        };
+        let path = if path.is_empty()
+            && let Some(last) = out.last()
+            && last.1 == start
+            && !last.2.as_os_str().is_empty()
+        {
+            last.2.clone()
+        } else if path.starts_with('/') {
+            PathBuf::from(path)
+        } else {
+            // anonymous, or a kernel name (`[heap]`, `[stack]`, `[vdso]`)
+            PathBuf::new()
+        };
+        out.push((start, end, path));
+    }
+    out.sort_by_key(|m| m.0);
+    out
 }
 
 /// Whether `addr` is in the running executable's own mappings (its file's, and the
@@ -1077,5 +1146,52 @@ mod executable_tests {
         assert!(!super::in_executable(
             super::lookup_symbol("memcpy") as usize
         ));
+    }
+}
+
+#[cfg(test)]
+mod mapping_tests {
+    use std::path::PathBuf;
+
+    /// spec 003 FR14 (gap 6): `/proc/self/maps` gives each mapping its file, the `.bss` after a
+    /// file included; the heap, the stack and anonymous memory have none.
+    #[test]
+    fn file_mappings_name_each_mapping_s_file() {
+        let maps = "\
+7f0000100000-7f0000101000 rw-p 00000000 00:00 0
+7f0000000000-7f0000100000 r-xp 00000000 00:2a 456 /opt/a lib/libx.so (deleted)
+55d000100000-55d000200000 rw-p 00000000 00:00 0                          [heap]
+7ffd00000000-7ffd00021000 rw-p 00000000 00:00 0                          [stack]
+";
+        let m = super::file_mappings(maps);
+        assert_eq!(m.len(), 4);
+        assert_eq!(m[0], (0x55d000100000, 0x55d000200000, PathBuf::new()));
+        assert_eq!(
+            m[1],
+            (
+                0x7f0000000000,
+                0x7f0000100000,
+                PathBuf::from("/opt/a lib/libx.so")
+            )
+        );
+        assert_eq!(m[3], (0x7ffd00000000, 0x7ffd00021000, PathBuf::new()));
+        // sorted after reading: the anonymous mapping came first in the text, so it is not .bss
+        assert_eq!(m[2].2, PathBuf::new());
+        let bss = "\
+7f0000000000-7f0000100000 r-xp 00000000 00:2a 456 /opt/libx.so
+7f0000100000-7f0000101000 rw-p 00000000 00:00 0
+";
+        assert_eq!(
+            super::file_mappings(bss)[1].2,
+            PathBuf::from("/opt/libx.so")
+        );
+    }
+
+    /// spec 003 FR14 (gap 6): the C library's functions are mapped from its file, which is
+    /// found without `dladdr`.
+    #[test]
+    fn the_c_library_s_functions_are_mapped_from_its_file() {
+        let f = super::mapped_file(super::lookup_symbol("memcpy") as usize).expect("a file");
+        assert!(f.to_string_lossy().contains("libc"), "{}", f.display());
     }
 }
