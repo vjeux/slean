@@ -412,7 +412,10 @@ pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
     let cases_on_name = slean_core::aux_recursor::mk_cases_on_name(name.clone());
     let cases_on = get_const_info_defn(m, cases_on_name.clone())?;
     let impl_name = suffix(&name, IMPL.get());
-    lean_calls::lean::meta::constructions::cases_on::mk_cases_on(m.inner_mut(), impl_name.clone())?;
+    slean_meta_match::constructions::cases_on::exports::mk_cases_on(
+        m.inner_mut(),
+        impl_name.clone(),
+    )?;
     let mm = m.inner_mut();
     let ty = slean_meta::basic_misc::exports::instantiate_forall(
         mm,

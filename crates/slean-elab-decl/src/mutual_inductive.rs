@@ -2386,28 +2386,28 @@ pub fn mk_aux_constructions(m: &mut TermM<'_>, decl_names: &LArray<Name>) -> R<(
     for n in decl_names.iter() {
         let mm = m.inner_mut();
         if has_unit {
-            lean_calls::lean::meta::constructions::cases_on::mk_cases_on(mm, n.clone())?;
+            slean_meta_match::constructions::cases_on::exports::mk_cases_on(mm, n.clone())?;
         }
-        lean_calls::lean::meta::constructions::rec_on::mk_rec_on(mm, n.clone())?;
+        slean_meta_match::constructions::rec_on::exports::mk_rec_on(mm, n.clone())?;
         if has_nat {
-            lean_calls::lean::meta::constructions::ctor_idx::mk_ctor_idx(mm, n.clone())?;
+            slean_meta_match::constructions::ctor_idx::exports::mk_ctor_idx(mm, n.clone())?;
         }
         if has_nat {
-            lean_calls::lean::meta::constructions::ctor_elim::mk_ctor_elim(mm, n.clone())?;
+            slean_meta_match::constructions::ctor_elim::exports::mk_ctor_elim(mm, n.clone())?;
         }
         if has_unit && has_eq && has_heq {
-            lean_calls::lean::meta::constructions::no_confusion::lean_mk_no_confusion(
-                mm,
-                n.clone(),
-            )?;
+            slean_meta_match::constructions::no_confusion::exports::mk_no_confusion(mm, n.clone())?;
         }
         if has_unit && has_prod {
-            lean_calls::lean::meta::constructions::b_rec_on::mk_below(mm, n.clone())?;
+            slean_meta_match::constructions::b_rec_on::exports::mk_below(mm, n.clone())?;
         }
     }
     for n in decl_names.iter() {
         if has_unit && has_prod {
-            lean_calls::lean::meta::constructions::b_rec_on::mk_b_rec_on(m.inner_mut(), n.clone())?;
+            slean_meta_match::constructions::b_rec_on::exports::mk_b_rec_on(
+                m.inner_mut(),
+                n.clone(),
+            )?;
         }
     }
     Ok(())
@@ -2454,11 +2454,11 @@ pub fn elab_inductive_views(
                 term::without_exporting_when(m, private_ctor, move |m| {
                     mk_aux_constructions(m, &names2)?;
                     if !v0.is_class() {
-                        lean_calls::lean::meta::size_of::mk_size_of_instances(
+                        slean_meta_match::size_of::exports::mk_size_of_instances(
                             m.inner_mut(),
                             v0.decl_name().clone(),
                         )?;
-                        lean_calls::lean::meta::ind_pred_below::mk_below(
+                        slean_meta_match::ind_pred_below::exports::mk_below(
                             m.inner_mut(),
                             v0.decl_name().clone(),
                         )?;

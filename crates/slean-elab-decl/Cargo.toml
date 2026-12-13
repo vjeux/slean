@@ -25,6 +25,7 @@ slean-env = { path = "../slean-env" }
 slean-data = { path = "../slean-data" }
 # `Meta.transform` (its Rust port), for `elabCtors.checkParamOccs`.
 slean-meta = { path = "../slean-meta" }
+slean-meta-match = { path = "../slean-meta-match" }
 
 [dev-dependencies]
 slean-rt = { path = "../slean-rt", features = ["abi"] }
