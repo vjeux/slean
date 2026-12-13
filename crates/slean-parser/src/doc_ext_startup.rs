@@ -38,7 +38,7 @@ fn map_ext(
     export: Closure,
 ) -> Result<Obj, IoError> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
+    slean_env::env_extension::mk_map_declaration_extension(
         sh(name),
         AsyncMode::r#async(branch),
         false,
@@ -124,7 +124,7 @@ fn module_doc_ext(
         false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(0));
-    lean_calls::lean::env_extension::register_simple_persistent_env_extension(&inhabited, sh(descr))
+    slean_env::env_extension::register_simple_persistent_env_extension(&inhabited, sh(descr))
         .map(lean_obj::Value::into_obj)
 }
 

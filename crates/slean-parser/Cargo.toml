@@ -16,6 +16,8 @@ slean-rt = { path = "../slean-rt" }
 slean-leanobj = { path = "../slean-leanobj" }
 # Unrecorded environment changes in parser-adapted contexts (spec 030 FR9).
 slean-record = { path = "../slean-record" }
+# Direct calls into the environment's ported declarations instead of lean-calls crossings.
+slean-env = { path = "../slean-env" }
 # The safe port (src/safe): lean-obj handles, lean-types views, lean-calls imports, the safe runtime
 # functions.
 lean-obj = { path = "../lean-obj" }

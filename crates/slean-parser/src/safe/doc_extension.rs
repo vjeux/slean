@@ -433,17 +433,10 @@ pub mod rest {
     ) -> LeanEnvironment {
         let ext = module_doc_ext();
         let am = async_mode_of(&ext);
-        lean_calls::lean::environment::add_entry(
-            ext,
-            env,
-            doc.into_obj(),
-            &am,
-            Name::anonymous(),
-            {
-                use lean_types::lean::environment::WriteLogApi;
-                lean_types::lean::environment::WriteLog::missing()
-            },
-        )
+        slean_env::environment::add_entry(ext, env, doc.into_obj(), &am, Name::anonymous(), {
+            use lean_types::lean::environment::WriteLogApi;
+            lean_types::lean::environment::WriteLog::missing()
+        })
     }
 
     /// `getMainModuleDoc env`.
@@ -468,7 +461,7 @@ pub mod rest {
         env: &LeanEnvironment,
         module_name: &Name,
     ) -> LOption<LArray<lean_types::lean::doc_string::extension::ModuleDoc>> {
-        let Some(idx) = lean_calls::lean::environment::get_module_idx_q(env, module_name)
+        let Some(idx) = slean_env::environment::get_module_idx_q(env, module_name)
             .get()
             .cloned()
         else {
@@ -483,12 +476,12 @@ pub mod rest {
             empty_pa(),
         )
         .into_obj();
-        let entries: LArray<Obj> = lean_calls::lean::environment::get_module_entries(
+        let entries: LArray<Obj> = slean_env::environment::get_module_entries(
             lean_types::init::prelude::Inhabited::from_obj(inh),
             &module_doc_ext(),
             env,
             &idx,
-            1,
+            lean_types::lean::environment::OLeanLevel::from_repr(1),
         );
         LOption::some(LArray::from_vec(
             entries.iter().map(|o| Value::from_obj(o.clone())).collect(),
@@ -587,7 +580,7 @@ pub mod rest {
         env: &LeanEnvironment,
         module_name: &Name,
     ) -> LOption<LArray<Snippet>> {
-        let Some(idx) = lean_calls::lean::environment::get_module_idx_q(env, module_name)
+        let Some(idx) = slean_env::environment::get_module_idx_q(env, module_name)
             .get()
             .cloned()
         else {
@@ -605,12 +598,12 @@ pub mod rest {
                 .into_obj(),
         )
         .into_obj();
-        let entries: LArray<Obj> = lean_calls::lean::environment::get_module_entries(
+        let entries: LArray<Obj> = slean_env::environment::get_module_entries(
             lean_types::init::prelude::Inhabited::from_obj(inh),
             &verso_module_doc_ext(),
             env,
             &idx,
-            1,
+            lean_types::lean::environment::OLeanLevel::from_repr(1),
         );
         LOption::some(LArray::from_vec(
             entries.iter().map(|o| Value::from_obj(o.clone())).collect(),
@@ -627,7 +620,7 @@ pub mod rest {
         if super::can_add(&docs, &snippet) {
             let ext = verso_module_doc_ext();
             let am = async_mode_of(&ext);
-            Except::ok(lean_calls::lean::environment::add_entry(
+            Except::ok(slean_env::environment::add_entry(
                 ext,
                 env,
                 snippet.into_obj(),
@@ -696,7 +689,7 @@ pub fn get_doc_string_text(
             raw.clone(),
         )),
     );
-    lean_calls::lean::exception::throw_error_at(inst_monad, inst_error, raw, msg)
+    slean_env::exception::throw_error_at(inst_monad, inst_error, raw, msg)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -739,19 +732,19 @@ pub mod writers {
 
     /// `isPrivateName n`.
     fn is_private(n: &Name) -> bool {
-        lean_calls::lean::private_name::is_private_name(n)
+        slean_core::private_name::is_private_name(n)
     }
 
     /// `(env.getModuleIdxFor? declName).isSome`.
     fn imported(env: &LeanEnvironment, decl: &Name) -> bool {
-        lean_calls::lean::environment::get_module_idx_for_q(env, decl)
+        slean_env::environment::get_module_idx_for_q(env, decl)
             .get()
             .is_some()
     }
 
     /// `throwError msg` of the captured `Monad m` and `MonadError m`.
     fn throw(c: &[Obj], msg: MessageData) -> Obj {
-        lean_calls::lean::exception::throw_error(
+        slean_env::exception::throw_error(
             Monad::<Obj>::cast_ref(&c[MONAD]).clone(),
             MonadError::<Obj>::cast_ref(&c[ERR]).clone(),
             msg,
@@ -783,7 +776,7 @@ pub mod writers {
         env: &LeanEnvironment,
         decl: &Name,
     ) -> bool {
-        lean_calls::lean::env_extension::contains(
+        slean_env::env_extension::map_contains(
             Inhabited::from_obj(LString::new("").into_obj()),
             MapDeclarationExtension::<Obj>::cast_ref(ext.as_obj()),
             env.clone(),
@@ -804,8 +797,10 @@ pub mod writers {
                 &k[0],
             )
         });
-        lean_calls::lean::environment::persistent_env_extension_modify_state(
-            doc_string_ext().to_persistent_env_extension().clone(),
+        slean_env::environment::persistent_modify_state(
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+                doc_string_ext().to_persistent_env_extension().clone(),
+            )),
             env,
             erase.into_obj(),
             &AsyncMode::main_only(),

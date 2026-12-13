@@ -19,7 +19,7 @@ fn sh<T: lean_obj::Value>(v: T) -> T {
 pub fn init_fn_alias_extension() -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::environment::register_env_extension::<Obj>(
+    slean_env::environment::register_env_extension(
         sh(alias_extension_mk_initial(
             lean_calls::lean::parser::extension::PARSER_ALIASES_REF
                 .get()
@@ -71,7 +71,7 @@ pub fn init_fn_parser_extension() -> Result<Obj, IoError> {
         false,
         lean_types::Option::none(),
     );
-    lean_calls::lean::scoped_env_extension::register_scoped_env_extension_unsafe(sh(descr))
+    slean_env::scoped_env_extension::register_scoped_env_extension_unsafe(sh(descr))
         .map(lean_obj::Value::into_obj)
 }
 
@@ -115,7 +115,7 @@ fn parser_ext_attribute(
         AttributeApplicationTime::AfterTypeChecking,
     );
     let attr = AttributeImpl::mk(core, sh(add.into_obj()), sh(erase.into_obj()));
-    lean_calls::lean::attributes::register_builtin_attribute(sh(attr))
+    slean_env::attributes::register_builtin_attribute(sh(attr))
 }
 
 /// `builtin_initialize registerBuiltinAttribute { name := `run_builtin_parser_attribute_hooks,
@@ -156,10 +156,7 @@ fn run_hooks(
     stx: Obj,
     builtin: bool,
 ) -> Result<Obj, Exception> {
-    lean_calls::lean::attributes::ensure_no_args(
-        m,
-        lean_types::init::prelude::Syntax::from_obj(stx),
-    )?;
+    slean_env::attributes::ensure_no_args(m, lean_types::init::prelude::Syntax::from_obj(stx))?;
     crate::safe::extension::run_parser_attribute_hooks(
         m,
         Name::from_obj(cat),
@@ -206,7 +203,7 @@ pub fn hooks_attr_erase(
 /// catName ref | _ => throw "invalid parser attribute implementation builder arguments"`
 /// (Extension.lean:580): its `initFn`.
 pub fn init_fn_parser_attr_builder() -> Result<Obj, IoError> {
-    lean_calls::lean::attributes::register_attribute_impl_builder(
+    slean_env::attributes::register_attribute_impl_builder(
         sh(slean_core::rt::names::name(&["parserAttr"])),
         sh(parser_attr_builder().into_obj()),
     )

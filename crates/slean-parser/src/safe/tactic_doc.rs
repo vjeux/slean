@@ -122,7 +122,7 @@ pub fn alternative_of_tactic(env: LeanEnvironment, tac: Name) -> lean_types::Opt
             Name,
         >::empty())
     };
-    match lean_calls::lean::environment::get_module_idx_for_q(&env, &tac)
+    match slean_env::environment::get_module_idx_for_q(&env, &tac)
         .get()
         .cloned()
     {
@@ -275,7 +275,7 @@ fn name_map_ext_find(
     type Ext = PersistentEnvExtension<Prod<Name, lean_obj::Obj>, Prod<Name, lean_obj::Obj>, Map>;
     let ext = Ext::cast_ref(ext);
     let inst = || Inhabited::mk(Map::empty());
-    match lean_calls::lean::environment::get_module_idx_for_q(&env, key)
+    match slean_env::environment::get_module_idx_for_q(&env, key)
         .get()
         .cloned()
     {
@@ -597,7 +597,7 @@ pub mod startup {
             false,
         );
         let descr = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export_fn.into_obj());
-        lean_calls::lean::environment::register_persistent_env_extension_unsafe(
+        slean_env::environment::register_persistent_env_extension_unsafe(
             &Inhabited::<Obj>::from_obj(Map::empty().into_obj()),
             descr,
         )

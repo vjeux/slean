@@ -98,7 +98,9 @@ pub fn inst_repr_verso_module_docs() -> Obj {
 pub fn repr_verso_module_docs(snippet: Obj, v: &Obj, _prec: &Obj) -> Format {
     let v = VersoModuleDocs::cast_ref(v);
     {
-        let snippets = lean_calls::lean::data::persistent_array::to_array(v.snippets());
+        let snippets = slean_data::data::persistent_array::to_array(::lean_obj::Value::cast_ref(
+            ::lean_obj::Value::as_obj(v.snippets()),
+        ));
         let arr = lean_calls::init::data::array::basic::repr(
             lean_types::init::data::repr::Repr::from_obj(snippet),
             snippets,

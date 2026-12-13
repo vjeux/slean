@@ -308,7 +308,7 @@ pub fn parse_header(
     lean_types::init::system::io_error::Error,
 > {
     use lean_types::ProdApi as _;
-    let dummy_env = lean_calls::lean::environment::mk_empty_environment(0)?;
+    let dummy_env = slean_env::environment::mk_empty_environment(0)?;
     let tokens = update_tokens(crate::safe::entries2::get_token_table(dummy_env.clone()));
     let pmctx = ParserModuleContext::mk(
         dummy_env,

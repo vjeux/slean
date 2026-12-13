@@ -66,7 +66,12 @@ pub fn add_token_config(tokens: Trie<LString>, tk: &LString) -> Except<LString, 
     if tk.as_str().is_empty() {
         return error("invalid empty symbol".into());
     }
-    match lean_calls::lean::data::trie::find_q(&tokens, tk).get() {
+    match slean_data::data::trie::find_q(
+        ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(&tokens)),
+        tk,
+    )
+    .get()
+    {
         None => Except::ok(lean_calls::lean::data::trie::insert(tokens, tk, tk.clone())),
         Some(_) => Except::ok(tokens),
     }
@@ -539,7 +544,7 @@ fn with_namespaces(
             let mut core = core;
             for id in ids {
                 let m = module_ctx(&core).clone();
-                let nss = lean_calls::lean::resolve_name::resolve_name_resolve_namespace(
+                let nss = slean_env::resolve_name::resolve_namespace(
                     m.env().clone(),
                     m.curr_namespace().clone(),
                     m.open_decls().clone(),
@@ -554,7 +559,11 @@ fn with_namespaces(
                     let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION
                         .get()
                         .clone();
-                    env = lean_calls::lean::scoped_env_extension::scoped_env_extension_activate_scoped(ext, env, ns.clone());
+                    env = slean_env::scoped_env_extension::activate_scoped(
+                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext)),
+                        env,
+                        ns.clone(),
+                    );
                 }
                 let m = m.with_env(env).with_open_decls(open_decls);
                 core = core.with_to_parser_module_context(m);
@@ -682,7 +691,7 @@ pub fn with_set_option_value_fn(p: &Closure, c: &ParserContext, s: ParserState) 
 /// descriptor (`some true`).
 fn is_parser(env: &Env, n: &Name) -> Option<bool> {
     use lean_types::lean::expr::ExprView;
-    let ci = lean_calls::lean::environment::environment_find_q_(env.clone(), n.clone(), false);
+    let ci = slean_env::environment::find_q(env.clone(), n.clone(), false);
     let ci = ci.get()?;
     let ty = slean_data::vocab::declaration::ci_type(ci);
     match ty.view() {
@@ -731,30 +740,29 @@ pub fn resolve_parser_name_core(
     if is_parser_category(env, &erased) {
         return vec![ParserResolution::category(erased)];
     }
-    let resolved: Vec<ParserResolution> =
-        lean_calls::lean::resolve_name::resolve_name_resolve_global_name(
-            env.clone(),
-            opts,
-            curr_ns.clone(),
-            open_decls.clone(),
-            val.clone(),
-        )
-        .iter()
-        .filter_map(|p| {
-            if p.snd().is_nil() {
-                is_parser(env, p.fst()).map(|d| ParserResolution::parser(p.fst().clone(), d))
-            } else {
-                None
-            }
-        })
-        .collect();
+    let resolved: Vec<ParserResolution> = slean_env::resolve_name::resolve_global_name(
+        env.clone(),
+        opts,
+        curr_ns.clone(),
+        open_decls.clone(),
+        val.clone(),
+    )
+    .iter()
+    .filter_map(|p| {
+        if p.snd().is_nil() {
+            is_parser(env, p.fst()).map(|d| ParserResolution::parser(p.fst().clone(), d))
+        } else {
+            None
+        }
+    })
+    .collect();
     if !resolved.is_empty() {
         return resolved;
     }
     use lean_types::lean::environment::EnvExtensionApi;
     let ext = lean_calls::lean::parser::extension::ALIAS_EXTENSION.get();
     let inhabited = lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0));
-    let aliases: Obj = lean_calls::lean::environment::get_state_unsafe(
+    let aliases: Obj = slean_env::environment::get_state_unsafe(
         &inhabited,
         ext,
         env.clone(),
@@ -777,7 +785,7 @@ pub fn resolve_parser_name(
 ) -> Vec<ParserResolution> {
     let m = module_ctx(ctx.to_parser_context_core());
     let env = if unset_exporting {
-        lean_calls::lean::environment::set_exporting(m.env().clone(), false)
+        slean_env::environment::set_exporting(m.env().clone(), false)
     } else {
         m.env().clone()
     };
@@ -1542,7 +1550,7 @@ pub fn update_builtin_tokens(info: &ParserInfo, decl_name: &Name) -> IoResult<()
         }
         ExceptView::Error { a0 } => Err(user_error(format!(
             "invalid builtin parser `{}`, {}",
-            name_to_string(&lean_calls::lean::private_name::private_to_user_name(
+            name_to_string(&slean_core::private_name::private_to_user_name(
                 decl_name.clone()
             )),
             a0.as_str()
@@ -1708,7 +1716,7 @@ pub fn entry_to_olean_entry(e: &Entry) -> lean_types::lean::parser::extension::O
 /// `isValidSyntaxNodeKind env k`: a registered kind, or (in stage 0) any constant.
 pub fn is_valid_syntax_node_kind(env: &LeanEnvironment, k: &Name) -> bool {
     ext_state(env).kinds().contains(k)
-        || (is_stage0() && lean_calls::lean::environment::contains(env.clone(), k.clone(), true))
+        || (is_stage0() && slean_env::environment::contains(env.clone(), k.clone(), true))
 }
 
 /// `commandParser rbp`: `categoryParser `command rbp`.
@@ -1833,7 +1841,15 @@ mod token_imports {
             lean_obj::Obj,
             lean_obj::Obj,
         >::from_obj(ext);
-        m.modify_env(|env| lean_calls::lean::scoped_env_extension::add_core(env, ext, b, kind, ns));
+        m.modify_env(|env| {
+            slean_env::scoped_env_extension::add_core(
+                env,
+                ext,
+                b,
+                lean_types::lean::attributes::AttributeKind::from_repr(kind),
+                ns,
+            )
+        });
         Ok(lean_obj::Obj::boxed(0))
     }
 }
@@ -1883,12 +1899,7 @@ pub fn register_parser_category(
         DataValue::of_name(attr_name),
         DataValue::of_name(cat_name),
     ]);
-    lean_calls::lean::attributes::register_attribute_of_builder(
-        env,
-        b::name(&["parserAttr"]),
-        r#ref,
-        args,
-    )
+    slean_env::attributes::register_attribute_of_builder(env, b::name(&["parserAttr"]), r#ref, args)
 }
 
 /// `resolveParserName id` at `CoreM`.
@@ -1898,7 +1909,7 @@ pub fn resolve_parser_name_core_m(
 ) -> Result<List<ParserResolution>, lean_types::lean::exception::Exception> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let env = slean_core_free::env_of(m);
-    let opts = lean_calls::lean::core_m::checked_options(m.ctx());
+    let opts = slean_env::core_m_ops::checked_options(m.ctx());
     let cold = m.ctx().to_cold();
     let r = resolve_parser_name_core(&env, &opts, cold.curr_namespace(), cold.open_decls(), id);
     Ok(List::from_vec(r))
@@ -2167,11 +2178,11 @@ pub fn parser_attribute_add(
     use lean_types::lean::parser::extension::EntryApi as _;
     use lean_types::lean::parser::types::{ParserApi as _, ParserInfoApi as _};
     use slean_core_free::env_of;
-    let prio = lean_calls::lean::attributes::get_prio(m, stx)?;
+    let prio = slean_env::attributes::get_prio(m, stx)?;
     let env = env_of(m);
     let categories = ext_state(&env).categories().clone();
     // `liftM` of the ImportM computation: its context from the environment and the options
-    let opts = lean_calls::lean::core_m::checked_options(m.ctx());
+    let opts = slean_env::core_m_ops::checked_options(m.ctx());
     let import_ctx = Obj::new_ctor(0, [env.clone().into_obj(), opts.into_obj()], 0).finish();
     let (leading, parser) = match mk_parser_of_constant(&categories, decl_name.clone(), &import_ctx)
     {
@@ -2375,10 +2386,9 @@ pub fn mk_parser_of_constant_unsafe(
             .as_str()
             .to_string()
     };
-    let Some(info) =
-        lean_calls::lean::environment::environment_find_q_(env.clone(), const_name.clone(), false)
-            .get()
-            .cloned()
+    let Some(info) = slean_env::environment::find_q(env.clone(), const_name.clone(), false)
+        .get()
+        .cloned()
     else {
         return Err(user_error(format!("Unknown constant `{}`", shown())));
     };
@@ -2390,8 +2400,7 @@ pub fn mk_parser_of_constant_unsafe(
     let is = |n: &'static lean_obj::LeanLazy<Name>| head == *n.get();
     // `IO.ofExcept (env.evalConst α opts constName)`
     let eval = || -> IoResult<Obj> {
-        match lean_calls::lean::environment::eval_const::<Obj>(env, opts, &const_name, true).view()
-        {
+        match slean_env::environment::eval_const(env, opts, &const_name, true).view() {
             lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
             lean_types::init::prelude::ExceptView::Error { a0 } => {
                 Err(user_error(a0.as_str().to_string()))
@@ -2523,7 +2532,7 @@ pub fn register_builtin_dynamic_parser_attribute(
     cat_name: Name,
     r#ref: Name,
 ) -> IoResult<()> {
-    lean_calls::lean::attributes::register_builtin_attribute(mk_parser_attribute_impl(
+    slean_env::attributes::register_builtin_attribute(mk_parser_attribute_impl(
         attr_name, cat_name, r#ref,
     ))
     .map(|_| ())
@@ -2591,7 +2600,7 @@ pub fn register_builtin_parser_attribute(
         builtin_parser_attr_add(attr_name.clone(), cat_name).into_obj(),
         parser_attr_erase(attr_name).into_obj(),
     );
-    lean_calls::lean::attributes::register_builtin_attribute(attr).map(|_| ())
+    slean_env::attributes::register_builtin_attribute(attr).map(|_| ())
 }
 
 /// `evalParserConstUnsafe declName evalFallback? ctx s` (src/Lean/Parser/Extension.lean): the
@@ -2666,7 +2675,7 @@ fn builtin_parser_attribute_add(
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     let s =
         |x: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(x));
-    let prio = lean_calls::lean::attributes::get_prio(m, stx)?;
+    let prio = slean_env::attributes::get_prio(m, stx)?;
     // `AttributeKind`: global 0, local 1, scoped 2
     if kind != 0 {
         let k = match kind {
@@ -2835,7 +2844,7 @@ pub fn eval_inside_quot_lam_1(f: Obj, decl_name: Obj, c: Obj, s: Obj) -> Obj {
             PARSE_QUOT_WITH_CURRENT_STAGE.get(),
             false,
         )
-        && lean_calls::lean::environment::contains(mctx.env().clone(), decl_name.clone(), true);
+        && slean_env::environment::contains(mctx.env().clone(), decl_name.clone(), true);
     if !go {
         return super::types::run(&f, &c, s).into_obj();
     }

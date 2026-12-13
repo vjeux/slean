@@ -606,7 +606,7 @@ pub mod render {
             curr_namespace,
             open_decls,
             Nat::small(0),
-            lean_calls::lean::core_m::get_max_heartbeats(&options),
+            slean_env::core_m::get_max_heartbeats(&options),
             Name::anonymous(),
             lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
                 .get()
@@ -618,7 +618,7 @@ pub mod render {
             cold,
             Nat::small(0),
             lean_types::init::prelude::Syntax::missing(),
-            lean_calls::lean::core_m::of_options(&options),
+            slean_env::core_m::option_flags_of_options(&options),
             false,
             false,
         );
@@ -944,7 +944,7 @@ pub mod render {
         match with_md_renderer_budget(m, &act) {
             Ok(r) => Ok(Lines::from_obj(r)),
             Err(ex) => {
-                if lean_calls::lean::exception::is_interrupt(&ex) {
+                if slean_env::exception::is_interrupt(&ex) {
                     return Err(ex);
                 }
                 m.state().set(saved);

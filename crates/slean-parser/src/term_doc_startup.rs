@@ -41,7 +41,7 @@ fn register(
     );
     let descr = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export_entries.into_obj());
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(default);
-    lean_calls::lean::environment::register_persistent_env_extension_unsafe(
+    slean_env::environment::register_persistent_env_extension_unsafe(
         &inhabited,
         lean_obj::Shared::new(descr).into_inner(),
     )

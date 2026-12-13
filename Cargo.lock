@@ -1678,6 +1678,7 @@ dependencies = [
  "lean-types",
  "slean-core",
  "slean-data",
+ "slean-env",
  "slean-leanobj",
  "slean-record",
  "slean-rt",

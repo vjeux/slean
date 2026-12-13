@@ -2860,7 +2860,7 @@ pub fn category_parser_fn(cat_name: &Name, c: &ParserContext, s: ParserState) ->
         .env()
         .clone();
     let inhabited = lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0));
-    let f: Obj = lean_calls::lean::environment::get_state_unsafe(
+    let f: Obj = slean_env::environment::get_state_unsafe(
         &inhabited,
         ext,
         env,
