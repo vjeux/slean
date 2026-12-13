@@ -346,7 +346,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     helpers
                         .get(module)?
                         .iter()
-                        .find(|h| mentions(&btext, h))
+                        .find(|h| mentions(&strip_comments(&btext), h))
                         .cloned()
                 })
                 .flatten();
@@ -710,6 +710,61 @@ fn helper_token(decl: &str) -> &str {
     base.rsplit('.').next().unwrap_or(base)
 }
 
+/// `text` without its comments: `--` to the end of the line, and `/- … -/` blocks (docstrings
+/// included, nested as Lean nests them). String literals are kept whole, so `"--"` starts no
+/// comment.
+fn strip_comments(text: &str) -> String {
+    let b = text.as_bytes();
+    let (mut out, mut i, mut depth) = (Vec::with_capacity(b.len()), 0, 0usize);
+    while i < b.len() {
+        if depth > 0 {
+            if b[i..].starts_with(b"-/") {
+                depth -= 1;
+                i += 2;
+            } else if b[i..].starts_with(b"/-") {
+                depth += 1;
+                i += 2;
+            } else {
+                i += 1;
+            }
+        } else if b[i..].starts_with(b"/-") {
+            depth = 1;
+            i += 2;
+        } else if b[i..].starts_with(b"--") {
+            while i < b.len() && b[i] != b'\n' {
+                i += 1;
+            }
+        } else if b[i] == b'\''
+            && (b.get(i + 2) == Some(&b'\'')
+                || (b.get(i + 1) == Some(&b'\\') && b.get(i + 3) == Some(&b'\'')))
+        {
+            // A character literal (`'"'`, `'\n'`); a `'` in a name (`h'`) is copied below.
+            let n = if b[i + 1] == b'\\' { 4 } else { 3 };
+            out.extend_from_slice(&b[i..i + n]);
+            i += n;
+        } else if b[i] == b'"' {
+            out.push(b[i]);
+            i += 1;
+            while i < b.len() && b[i] != b'"' {
+                if b[i] == b'\\' && i + 1 < b.len() {
+                    out.push(b[i]);
+                    i += 1;
+                }
+                out.push(b[i]);
+                i += 1;
+            }
+            if i < b.len() {
+                out.push(b[i]);
+                i += 1;
+            }
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 /// Whether `text` mentions the identifier `name` as a whole word (not inside a longer name).
 fn mentions(text: &str, name: &str) -> bool {
     let ident = |c: char| c.is_alphanumeric() || matches!(c, '_' | '\'' | '?' | '!');
@@ -740,7 +795,7 @@ fn changed_helpers(
         .iter()
         .filter_map(|r| b.decls.get(r).map(|(m, _)| m.as_str()))
         .collect();
-    // The module's unported declarations: (name, base text, changed).
+    // The module's unported declarations: (name, base text without comments, changed).
     let mut by_module: HashMap<String, Vec<(String, String, bool)>> = HashMap::new();
     for (d, (m, _)) in &b.decls {
         if !modules.contains(m.as_str()) || roots.contains(d) || is_local_helper(d, &b.decls) {
@@ -766,7 +821,7 @@ fn changed_helpers(
         by_module
             .entry(m.clone())
             .or_default()
-            .push((d.clone(), bt, changed));
+            .push((d.clone(), strip_comments(&bt), changed));
     }
     let mut out = HashMap::new();
     for (m, mut decls) in by_module {
@@ -827,6 +882,12 @@ mod helper_tests {
         assert!(!mentions("reduceExtend' e", "reduceExtend"));
         assert!(!mentions("BitVec.reduceExtendAux", "reduceExtend"));
         assert!(mentions("BitVec.reduceExtend x", "reduceExtend"));
+        let code = strip_comments(
+            "/-- uses `reduceExtend` -/ def f := g /- /- reduceExtend -/ -/ x -- reduceExtend\n  \"--\" '\"' h' reduceExtend",
+        );
+        assert_eq!(code.matches("reduceExtend").count(), 1);
+        assert!(code.contains("\"--\""), "{code}");
+        assert!(code.contains("h' reduceExtend"), "{code}");
         let decls: HashMap<String, ()> = [
             ("Lean.Tactic.FunInd.deriveCases".to_owned(), ()),
             ("Lean.Tactic.FunInd.deriveCases.doRealize".to_owned(), ()),
