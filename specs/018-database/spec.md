@@ -26,6 +26,7 @@ slean-db replaces Lean's per-process import (mapping every `.olean` part and reb
 - **FR7 — One serialization.** The fingerprint tables a database stores MUST equal what the fingerprinter computes for the same terms.
 - **FR8 — Interface and proof tiers.** A database MAY hold its theorem proofs in its own file, in a companion proofs file, or nowhere (interface only), plain or in compressed blocks (DEC-3). Opened without its proofs, it MUST resolve every module, constant, extension entry and index exactly as the database with them does, and a request for a proof MUST return the typed error `Error::NoProofs`, never panic. With its companion file attached it MUST give every proof exactly as the database with inline proofs does, and a companion file of another database, or of another build of the same closure, MUST be refused (`Error::ProofsMismatch`). Reading compressed proofs MUST keep the cache of decompressed blocks within its budget (`SLEAN_DB_PROOF_CACHE_MB`, 256 MB by default), one block aside.
 - **FR9 — Importing from the database.** With `SLEAN_DB` naming a database, a module whose `.olean` (the file `findOLean` resolves) is the file the database was built from (the same device, inode, size and times) MUST be imported through the database's import tables: each part mapped at its base address with the recorded root, from its region archive when the archive holds that version of the file, so that the import reads none of its bytes; the objects are those of the files; and the constant maps take each name's hash from the database. A module the database lacks, or whose file changed, MUST be imported from its files as without `SLEAN_DB`, and without `SLEAN_DB` no module is read through a database.
+- **FR10 — Section codecs.** Each section of a database file MUST be stored under the codec its header entry names (the entry's second field: 0 raw, 1 one zstd frame). A raw section is read in place from the mapping; a section under another codec MUST be decoded once when the database is opened, into an aligned buffer its records are read from, and the database MUST then answer every query as it does with the section raw. The term store and the proof tier's sections, read in place through their own structures, MUST be raw: a database storing one of them under a codec, or naming an unknown codec, MUST be refused. A relayout keeps each section's codec.
 
 ## Verification plan
 
@@ -40,6 +41,7 @@ slean-db replaces Lean's per-process import (mapping every `.olean` part and reb
 | FR7 | `table_builder_matches_fingerprinter` | integration |
 | FR8 | `interface_and_proof_tiers_resolve_like_one_database`; `compressed_proofs_stay_within_the_cache_budget` | integration |
 | FR9 | `database_records_read_like_files`; `without_a_database_nothing_is_recorded` | integration |
+| FR10 | `coded_sections_open_to_the_same_database`; `coded_sections_decode_aligned` | unit, integration |
 
 The tests read the toolchain's `.olean` files (`LEAN_SYSROOT`, or `lean --print-prefix`).
 

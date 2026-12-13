@@ -2,9 +2,13 @@
 //!
 //! ```text
 //! header (4096 bytes)  magic "SLEANDB1", format version, Lean version and githash,
-//!                      section table: (id u32, 0 u32, offset u64, len u64) per section
-//! sections             4096-byte aligned, little-endian
+//!                      section table: (id u32, codec u32, offset u64, len u64) per section
+//! sections             4096-byte aligned, little-endian, each stored under its codec
 //! ```
+//!
+//! A section's codec ([`codec`]) says how its bytes are stored: [`codec::RAW`] sections are read
+//! in place from the mapping; any other is decoded once when the database is opened, into an
+//! owned 16-byte-aligned buffer that its records are read from (spec 018 FR10).
 //!
 //! A companion proofs file (spec 018 FR8, `slean-db build --proofs=companion`) has the same
 //! layout and holds only the proof tier's sections, `PROOF_META` naming the database it belongs
@@ -253,10 +257,23 @@ pub fn records<T: Copy>(b: &[u8]) -> Result<&[T]> {
     Ok(unsafe { std::slice::from_raw_parts(b.as_ptr() as *const T, b.len() / size) })
 }
 
-/// Assemble a database file from its sections.
+/// Assemble a database file from its sections, every one [`codec::RAW`].
 pub fn assemble(lean_version: &str, githash: &str, sections: &[(u32, Vec<u8>)]) -> Vec<u8> {
+    let coded: Vec<(u32, u32, &[u8])> = sections
+        .iter()
+        .map(|(id, d)| (*id, codec::RAW, &d[..]))
+        .collect();
+    assemble_coded(lean_version, githash, &coded)
+}
+
+/// Assemble a database file from its sections: (id, codec, bytes stored under that codec).
+pub fn assemble_coded(
+    lean_version: &str,
+    githash: &str,
+    sections: &[(u32, u32, &[u8])],
+) -> Vec<u8> {
     let mut out =
-        Vec::with_capacity(HEADER_SIZE + sections.iter().map(|s| s.1.len() + ALIGN).sum::<usize>());
+        Vec::with_capacity(HEADER_SIZE + sections.iter().map(|s| s.2.len() + ALIGN).sum::<usize>());
     out.extend_from_slice(MAGIC);
     put_u32(&mut out, VERSION);
     put_u32(&mut out, 0);
@@ -273,11 +290,12 @@ pub fn assemble(lean_version: &str, githash: &str, sections: &[(u32, Vec<u8>)]) 
     out.resize(table + 24 * sections.len(), 0);
     assert!(out.len() <= HEADER_SIZE, "too many sections");
     out.resize(HEADER_SIZE, 0);
-    for (i, (id, data)) in sections.iter().enumerate() {
+    for (i, (id, codec, data)) in sections.iter().enumerate() {
         out.resize(out.len().next_multiple_of(ALIGN), 0);
         let off = out.len() as u64;
         let t = table + 24 * i;
         out[t..t + 4].copy_from_slice(&id.to_le_bytes());
+        out[t + 4..t + 8].copy_from_slice(&codec.to_le_bytes());
         out[t + 8..t + 16].copy_from_slice(&off.to_le_bytes());
         out[t + 16..t + 24].copy_from_slice(&(data.len() as u64).to_le_bytes());
         out.extend_from_slice(data);
@@ -285,11 +303,13 @@ pub fn assemble(lean_version: &str, githash: &str, sections: &[(u32, Vec<u8>)]) 
     out
 }
 
-/// The parsed header: Lean version, githash, and section ranges by id.
+/// The parsed header: Lean version, githash, and section ranges by id (with their codecs).
 pub struct Header {
     pub lean_version: String,
     pub githash: String,
     pub sections: Vec<(u32, std::ops::Range<usize>)>,
+    /// The codec of each section, in the order of `sections`.
+    pub codecs: Vec<u32>,
 }
 
 pub fn parse_header(b: &[u8]) -> Result<Header> {
@@ -316,9 +336,11 @@ pub fn parse_header(b: &[u8]) -> Result<Header> {
         return Err(Error::Corrupt("section table".into()));
     }
     let mut sections = Vec::with_capacity(n);
+    let mut codecs = Vec::with_capacity(n);
     for i in 0..n {
         let t = table + 24 * i;
         let id = u32_at(t);
+        codecs.push(u32_at(t + 4));
         let off = u64_at(t + 8) as usize;
         let len = u64_at(t + 16) as usize;
         if off % ALIGN != 0 || off.checked_add(len).is_none_or(|e| e > b.len()) {
@@ -330,6 +352,7 @@ pub fn parse_header(b: &[u8]) -> Result<Header> {
         lean_version,
         githash,
         sections,
+        codecs,
     })
 }
 
@@ -446,3 +469,85 @@ pub struct ExtArrayRec {
 }
 
 const _: () = assert!(std::mem::size_of::<ExtArrayRec>() == 32);
+
+/// Section codecs: the second field of a section's entry in the header's table (spec 018 FR10).
+pub mod codec {
+    /// The section's bytes as they are, read in place from the mapping.
+    pub const RAW: u32 = 0;
+    /// One zstd frame of the section's bytes (`ruzstd`), decoded when the database is opened.
+    pub const ZSTD: u32 = 1;
+}
+
+/// A decoded section: its bytes in a page-aligned anonymous mapping, so that its records (`u128`
+/// fingerprints included) are read in place as a mapped section's are.
+pub struct Decoded {
+    map: memmap2::Mmap,
+    len: usize,
+}
+
+impl Decoded {
+    pub fn new(bytes: &[u8]) -> Result<Decoded> {
+        let mut m = memmap2::MmapMut::map_anon(bytes.len().max(1))
+            .map_err(|e| Error::Corrupt(format!("decoded section: {e}")))?;
+        m[..bytes.len()].copy_from_slice(bytes);
+        let map = m
+            .make_read_only()
+            .map_err(|e| Error::Corrupt(format!("decoded section: {e}")))?;
+        Ok(Decoded {
+            map,
+            len: bytes.len(),
+        })
+    }
+
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.map[..self.len]
+    }
+}
+
+/// A section's bytes stored under `codec`.
+pub fn encode_section(codec: u32, raw: &[u8]) -> Vec<u8> {
+    match codec {
+        codec::ZSTD => {
+            ruzstd::encoding::compress_to_vec(raw, ruzstd::encoding::CompressionLevel::Fastest)
+        }
+        _ => raw.to_vec(),
+    }
+}
+
+/// The bytes of section `id`, stored under `codec`.
+pub fn decode_section(id: u32, codec: u32, stored: &[u8]) -> Result<Decoded> {
+    match codec {
+        codec::ZSTD => {
+            let mut out = Vec::new();
+            let mut dec = ruzstd::decoding::StreamingDecoder::new(stored)
+                .map_err(|e| Error::Corrupt(format!("section {id}: {e}")))?;
+            std::io::Read::read_to_end(&mut dec, &mut out)
+                .map_err(|e| Error::Corrupt(format!("section {id}: {e}")))?;
+            Decoded::new(&out)
+        }
+        _ => Err(Error::Corrupt(format!(
+            "section {id}: unknown codec {codec}"
+        ))),
+    }
+}
+
+#[cfg(test)]
+mod codec_tests {
+    use super::*;
+
+    /// spec 018 FR10: a zstd section decodes to its bytes, 16-byte aligned, and an unknown codec
+    /// is refused.
+    #[test]
+    fn coded_sections_decode_aligned() {
+        let raw: Vec<u8> = (0..10_000u32)
+            .flat_map(|i| (i % 97).to_le_bytes())
+            .collect();
+        let stored = encode_section(codec::ZSTD, &raw);
+        assert!(stored.len() < raw.len());
+        let d = decode_section(7, codec::ZSTD, &stored).unwrap();
+        assert_eq!(d.as_bytes(), &raw[..]);
+        assert_eq!(d.as_bytes().as_ptr() as usize % 16, 0);
+        assert!(records::<u128>(&d.as_bytes()[..9984]).is_ok());
+        assert!(decode_section(7, 9, &stored).is_err());
+    }
+}

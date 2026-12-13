@@ -788,11 +788,12 @@ const PROOF_SECTIONS: [u32; 5] = [
 pub fn relayout(db: &crate::Db, opts: BuildOptions) -> Result<Built> {
     let t = Instant::now();
     let mut stats = BuildStats::default();
-    let mut sections: Vec<(u32, Vec<u8>)> = db
+    // (id, codec, bytes as stored): every section but the proof tier's, copied as it is stored.
+    let mut sections: Vec<(u32, u32, Vec<u8>)> = db
         .sections()
         .iter()
         .filter(|(id, _)| !PROOF_SECTIONS.contains(id))
-        .map(|(id, _)| (*id, db.section_bytes(*id).unwrap_or_default().to_vec()))
+        .filter_map(|(id, _)| db.stored_section(*id).map(|(c, b)| (*id, c, b.to_vec())))
         .collect();
     let old = db.proof_meta;
     let mut meta = crate::proofs::ProofMetaRec {
@@ -823,19 +824,24 @@ pub fn relayout(db: &crate::Db, opts: BuildOptions) -> Result<Built> {
         ProofsMode::Omit => crate::proofs::kind::OMITTED,
     };
     let mut companion = None;
+    let raw = format::codec::RAW;
     match (opts.proofs, tier) {
-        (ProofsMode::Inline, Some(tier)) => sections.extend(tier.into_list(meta)),
+        (ProofsMode::Inline, Some(tier)) => {
+            sections.extend(tier.into_list(meta).into_iter().map(|(id, b)| (id, raw, b)))
+        }
         (ProofsMode::Companion, Some(tier)) => {
-            sections.push((sec::PROOF_META, format::records_bytes(&[meta])));
+            sections.push((sec::PROOF_META, raw, format::records_bytes(&[meta])));
             companion = Some(format::assemble(
                 &db.lean_version,
                 &db.githash,
                 &tier.into_list(meta),
             ));
         }
-        _ => sections.push((sec::PROOF_META, format::records_bytes(&[meta]))),
+        _ => sections.push((sec::PROOF_META, raw, format::records_bytes(&[meta]))),
     }
-    let main = format::assemble(&db.lean_version, &db.githash, &sections);
+    let stored: Vec<(u32, u32, &[u8])> =
+        sections.iter().map(|(i, c, b)| (*i, *c, &b[..])).collect();
+    let main = format::assemble_coded(&db.lean_version, &db.githash, &stored);
     stats.modules = db.modules().len();
     stats.constants = db.consts().len();
     stats.proofs = old.count as usize;

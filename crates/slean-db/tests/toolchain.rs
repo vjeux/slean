@@ -63,3 +63,71 @@ fn build_open_and_look_up() {
     assert!(!proof.is_none());
     assert!(db.name_id("Not.A.Name.Anywhere").is_none());
 }
+
+/// spec 018 FR10: a database whose record and index sections are stored under the zstd codec
+/// opens to the same database (decoded once at open: modules, constants, lookups, indexes and
+/// the full reference check all agree), its relayout keeps each section's codec, and a term store
+/// or proof section stored under a codec is refused (they are read in place).
+#[test]
+fn coded_sections_open_to_the_same_database() {
+    use slean_db::format::{self, codec, sec};
+    let search = SearchPath::new(vec![lib_lean()]);
+    let (bytes, _) = build(&search, &[mod_name("Init.Core")]).unwrap();
+    let raw = Db::from_vec(bytes).unwrap();
+    let in_place = [
+        sec::TERMS,
+        sec::PROOF_OFFSETS,
+        sec::PROOFS,
+        sec::PROOF_META,
+        sec::PROOF_BLOCKS,
+        sec::PROOFS_Z,
+    ];
+    let coded: Vec<(u32, u32, Vec<u8>)> = raw
+        .sections()
+        .iter()
+        .map(|(id, _)| {
+            let b = raw.section_bytes(*id).unwrap();
+            if in_place.contains(id) {
+                (*id, codec::RAW, b.to_vec())
+            } else {
+                (*id, codec::ZSTD, format::encode_section(codec::ZSTD, b))
+            }
+        })
+        .collect();
+    let stored: Vec<(u32, u32, &[u8])> = coded.iter().map(|(i, c, b)| (*i, *c, &b[..])).collect();
+    let file = format::assemble_coded(&raw.lean_version, &raw.githash, &stored);
+    let db = Db::from_vec(file).unwrap();
+    db.validate().unwrap();
+    assert_eq!(db.stored_section(sec::CONSTS).unwrap().0, codec::ZSTD);
+    for (id, _) in raw.sections() {
+        assert_eq!(
+            raw.section_bytes(*id),
+            db.section_bytes(*id),
+            "section {id}"
+        );
+    }
+    assert_eq!(db.modules().len(), raw.modules().len());
+    let env = db.env(&db.roots());
+    let nat = db.name_id("Nat").unwrap();
+    assert_eq!(
+        env.find(&db, nat).unwrap(),
+        raw.env(&raw.roots()).find(&raw, nat).unwrap()
+    );
+    // A relayout keeps the codecs.
+    let relaid = slean_db::build::relayout(&db, Default::default()).unwrap();
+    let again = Db::from_vec(relaid.main).unwrap();
+    assert_eq!(again.stored_section(sec::CONSTS).unwrap().0, codec::ZSTD);
+    // The term store is read in place: stored under a codec, the database is refused.
+    let bad: Vec<(u32, u32, &[u8])> = stored
+        .iter()
+        .map(|&(i, c, b)| {
+            if i == sec::TERMS {
+                (i, codec::ZSTD, b)
+            } else {
+                (i, c, b)
+            }
+        })
+        .collect();
+    let file = format::assemble_coded(&raw.lean_version, &raw.githash, &bad);
+    assert!(Db::from_vec(file).is_err());
+}

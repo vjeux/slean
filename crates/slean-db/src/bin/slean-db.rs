@@ -198,11 +198,18 @@ fn cmd_stats(args: &[String]) -> slean_db::Result<()> {
     );
     if args.iter().any(|a| a == "--sections") {
         for (id, r) in db.sections() {
+            let codec = db.stored_section(*id).map_or(0, |s| s.0);
+            let decoded = db.section_bytes(*id).map_or(0, |b| b.len());
             println!(
-                "  section {id:>2} {:<14} {:>12} bytes at {}",
+                "  section {id:>2} {:<14} {:>12} bytes at {}{}",
                 format::section_name(*id),
                 r.len(),
-                r.start
+                r.start,
+                if codec == format::codec::RAW {
+                    String::new()
+                } else {
+                    format!(" (codec {codec}, {decoded} bytes decoded)")
+                }
             );
         }
     }

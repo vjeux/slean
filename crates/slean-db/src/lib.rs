@@ -81,6 +81,49 @@ fn proof_meta(h: &format::Header, b: &[u8]) -> Result<ProofMetaRec> {
         .ok_or_else(|| Error::Corrupt("empty proof meta section".into()))
 }
 
+/// A section as the database reads it (spec 018 FR10): in place in the mapping, or decoded
+/// when the database was opened.
+#[derive(Clone)]
+enum Sec {
+    Mapped(Range<usize>),
+    Decoded(Arc<format::Decoded>),
+}
+
+/// The sections read through their own structures (the term store, the proof tier), which
+/// must be stored raw.
+const RAW_ONLY: [u32; 6] = [
+    sec::TERMS,
+    sec::PROOF_OFFSETS,
+    sec::PROOFS,
+    sec::PROOF_META,
+    sec::PROOF_BLOCKS,
+    sec::PROOFS_Z,
+];
+
+/// The sections of a parsed header as the database reads them: raw ones in place, the others
+/// decoded once (refused for the sections read through their own structures).
+fn coded_sections(h: &format::Header, b: &[u8]) -> Result<Vec<(u32, Sec)>> {
+    h.sections
+        .iter()
+        .zip(&h.codecs)
+        .map(|((id, r), &c)| {
+            if c == format::codec::RAW {
+                Ok((*id, Sec::Mapped(r.clone())))
+            } else if RAW_ONLY.contains(id) {
+                Err(Error::Corrupt(format!(
+                    "section {} stored under codec {c} (it is read in place)",
+                    format::section_name(*id)
+                )))
+            } else {
+                Ok((
+                    *id,
+                    Sec::Decoded(Arc::new(format::decode_section(*id, c, &b[r.clone()])?)),
+                ))
+            }
+        })
+        .collect()
+}
+
 /// A sub-range of the database bytes, keeping them alive (the backing of the term store).
 struct Sub(Arc<Bytes>, Range<usize>);
 
@@ -98,21 +141,25 @@ pub struct Db {
     terms: Frozen,
     pub lean_version: String,
     pub githash: String,
-    modules: Range<usize>,
-    imports: Range<usize>,
-    consts: Range<usize>,
-    extra: Range<usize>,
-    name_first: Range<usize>,
+    modules: Sec,
+    imports: Sec,
+    consts: Sec,
+    extra: Sec,
+    name_first: Sec,
     /// The proof tier's descriptor; its store when the proofs are inline or attached.
     pub proof_meta: ProofMetaRec,
     proofs: Option<ProofStore>,
-    roots: Range<usize>,
-    inst: [Range<usize>; 9],
-    simp: [Range<usize>; 9],
-    fp: [Range<usize>; 5],
-    ext: [Range<usize>; 4],
+    roots: Sec,
+    inst: [Sec; 9],
+    simp: [Sec; 9],
+    fp: [Sec; 5],
+    ext: [Sec; 4],
     /// Every section of the file, as the header lists them.
     sections: Vec<(u32, Range<usize>)>,
+    /// Every section as it is read: in place, or decoded when the database was opened.
+    coded: Vec<(u32, Sec)>,
+    /// The codec each section is stored under, in the order of `sections`.
+    codecs: Vec<u32>,
 }
 
 impl Db {
@@ -141,6 +188,7 @@ impl Db {
     pub fn attach_proofs(&mut self, path: &Path) -> Result<()> {
         let bytes: Arc<Bytes> = Arc::new(map_file(path)?);
         let h = format::parse_header((*bytes).as_ref())?;
+        coded_sections(&h, (*bytes).as_ref())?;
         let meta = proof_meta(&h, (*bytes).as_ref())?;
         let mine = self.proof_meta;
         if mine.kind != proofs::kind::COMPANION
@@ -182,14 +230,20 @@ impl Db {
 
     fn from_backing(bytes: Arc<Bytes>) -> Result<Db> {
         let h = format::parse_header((*bytes).as_ref())?;
-        let find = |id: u32| -> Result<Range<usize>> {
-            h.sections
+        let coded = coded_sections(&h, (*bytes).as_ref())?;
+        let find = |id: u32| -> Result<Sec> {
+            coded
                 .iter()
                 .find(|s| s.0 == id)
                 .map(|s| s.1.clone())
                 .ok_or_else(|| Error::Corrupt(format!("missing section {id}")))
         };
-        let terms_range = find(sec::TERMS)?;
+        let terms_range = h
+            .sections
+            .iter()
+            .find(|s| s.0 == sec::TERMS)
+            .map(|s| s.1.clone())
+            .ok_or_else(|| Error::Corrupt(format!("missing section {}", sec::TERMS)))?;
         let backing: Backing = Arc::new(Sub(bytes.clone(), terms_range));
         let terms = Frozen::open_mapped(backing).map_err(Error::Corrupt)?;
         let proof_meta = proof_meta(&h, (*bytes).as_ref())?;
@@ -247,6 +301,8 @@ impl Db {
                 find(sec::EXT_FPS)?,
             ],
             sections: h.sections.clone(),
+            coded,
+            codecs: h.codecs.clone(),
             bytes,
         };
         // Cheap structural checks; `validate` checks every reference.
@@ -258,25 +314,37 @@ impl Db {
         Ok(db)
     }
 
-    fn sec(&self, r: &Range<usize>) -> &[u8] {
-        &(*self.bytes).as_ref()[r.clone()]
+    fn sec<'a>(&'a self, s: &'a Sec) -> &'a [u8] {
+        match s {
+            Sec::Mapped(r) => &(*self.bytes).as_ref()[r.clone()],
+            Sec::Decoded(d) => d.as_bytes(),
+        }
     }
 
-    /// Every section of the file (id and byte range), in file order.
+    /// Every section of the file (id and the byte range it is stored in), in file order.
     pub fn sections(&self) -> &[(u32, Range<usize>)] {
         &self.sections
     }
 
-    /// The bytes of section `id`, if the file has it.
+    /// The bytes of section `id` (decoded when it is stored under a codec), if the file has it.
     pub fn section_bytes(&self, id: u32) -> Option<&[u8]> {
-        self.sections
+        self.coded
             .iter()
             .find(|s| s.0 == id)
             .map(|s| self.sec(&s.1))
     }
 
-    fn u32s(&self, r: &Range<usize>) -> &[u32] {
-        format::records::<u32>(self.sec(r)).unwrap_or(&[])
+    /// Section `id` as it is stored: its codec and its bytes in the file.
+    pub fn stored_section(&self, id: u32) -> Option<(u32, &[u8])> {
+        let i = self.sections.iter().position(|s| s.0 == id)?;
+        Some((
+            self.codecs[i],
+            &(*self.bytes).as_ref()[self.sections[i].1.clone()],
+        ))
+    }
+
+    fn u32s<'a>(&'a self, s: &'a Sec) -> &'a [u32] {
+        format::records::<u32>(self.sec(s)).unwrap_or(&[])
     }
 
     /// The term store: names, and the terms of every type and non-theorem value.
