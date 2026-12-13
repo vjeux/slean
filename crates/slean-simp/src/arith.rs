@@ -262,25 +262,26 @@ pub mod util {
         false
     }
 
-    /// `isLinearTerm? e`.
+    /// `isLinearTerm? e` (the spine walked once for every alternative, borrowed).
     pub fn is_linear_term_q(e: &Expr) -> Option<Expr> {
-        if let Some(a) = app_args(e, N_HADD.get(), 6) {
-            return is_supported_type(&a[0]).then(|| a[0].clone());
+        let s = slean_meta::expr_match::safe::SpineRef::of(e);
+        if let Some(a) = s.app_of(N_HADD.get(), 6) {
+            return is_supported_type(a[0]).then(|| a[0].clone());
         }
-        if let Some(a) = app_args(e, N_HMUL.get(), 6) {
-            return if is_numeral(&a[4]) || is_numeral(&a[5]) {
-                is_supported_type(&a[0]).then(|| a[0].clone())
+        if let Some(a) = s.app_of(N_HMUL.get(), 6) {
+            return if is_numeral(a[4]) || is_numeral(a[5]) {
+                is_supported_type(a[0]).then(|| a[0].clone())
             } else {
                 None
             };
         }
-        if let Some(a) = app_args(e, N_HSUB.get(), 6) {
-            return is_supported_comm_ring_type(&a[0]).then(|| a[0].clone());
+        if let Some(a) = s.app_of(N_HSUB.get(), 6) {
+            return is_supported_comm_ring_type(a[0]).then(|| a[0].clone());
         }
-        if let Some(a) = app_args(e, N_NEG.get(), 3) {
-            return is_supported_comm_ring_type(&a[0]).then(|| a[0].clone());
+        if let Some(a) = s.app_of(N_NEG.get(), 3) {
+            return is_supported_comm_ring_type(a[0]).then(|| a[0].clone());
         }
-        if app_args(e, N_NAT_SUCC.get(), 1).is_some() {
+        if s.app_of(N_NAT_SUCC.get(), 1).is_some() {
             return Some(lc::expr::NAT_MK_TYPE.get().clone());
         }
         None
@@ -291,8 +292,9 @@ pub mod util {
         is_linear_term_q(e).is_some()
     }
 
-    /// `isLinearPosCnstr e`.
+    /// `isLinearPosCnstr e` (the spine walked once for every alternative, borrowed).
     pub fn is_linear_pos_cnstr(e: &Expr) -> bool {
+        let s = slean_meta::expr_match::safe::SpineRef::of(e);
         for (n, k) in [
             (N_EQ.get(), 3),
             (N_NE.get(), 3),
@@ -301,8 +303,8 @@ pub mod util {
             (N_GT.get(), 4),
             (N_GE.get(), 4),
         ] {
-            if let Some(a) = app_args(e, n, k) {
-                return is_supported_type(&a[0]);
+            if let Some(a) = s.app_of(n, k) {
+                return is_supported_type(a[0]);
             }
         }
         false

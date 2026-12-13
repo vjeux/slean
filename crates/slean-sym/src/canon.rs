@@ -393,16 +393,14 @@ fn is_nat(e: &Expr) -> bool {
     is_const_of(e, NAT.get())
 }
 
-/// `isNatArithApp e`: a `Nat` arithmetic expression to normalize.
+/// `isNatArithApp e`: a `Nat` arithmetic expression to normalize (the spine walked once, borrowed).
 fn is_nat_arith_app(e: &Expr) -> bool {
-    let (f, args) = spine(e);
-    if app_of(&f, &args, NAT_ZERO.get(), 0).is_some()
-        || app_of(&f, &args, NAT_SUCC.get(), 1).is_some()
-    {
+    let s = slean_meta::expr_match::safe::SpineRef::of(e);
+    if s.app_of(NAT_ZERO.get(), 0).is_some() || s.app_of(NAT_SUCC.get(), 1).is_some() {
         return true;
     }
     for op in [HADD.get(), HMUL.get(), HSUB.get(), HDIV.get(), HMOD.get()] {
-        if let Some([alpha, _, _, _, _, _]) = app_of(&f, &args, op, 6) {
+        if let Some([alpha, _, _, _, _, _]) = s.app_of(op, 6) {
             return is_nat(alpha);
         }
     }

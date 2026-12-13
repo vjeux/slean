@@ -11,6 +11,57 @@ pub mod safe {
     /// the spine walk borrows each function along it instead of owning one per step).
     use slean_data::vocab::expr2::cleanup_annotations_ref as cleanup;
 
+    /// The most arguments a [`SpineRef`] keeps: patterns of at most this many arguments.
+    pub const SPINE_ARGS: usize = 12;
+
+    /// A term's application spine as `match_expr` walks it (`cleanupAnnotations` on the term and
+    /// on every function prefix), its arguments borrowed in order, without allocating: the walk
+    /// a `match_expr` with several alternatives shares, each alternative then a test of the head
+    /// and the argument count ([`SpineRef::app_of`]) where each [`app_args`] call walked the
+    /// spine again. A spine of more than [`SPINE_ARGS`] arguments matches no pattern (the walk
+    /// stops there).
+    pub struct SpineRef<'a> {
+        head: &'a Expr,
+        args: [&'a Expr; SPINE_ARGS],
+        /// The number of arguments, `SPINE_ARGS + 1` for any longer spine.
+        n: usize,
+    }
+
+    impl<'a> SpineRef<'a> {
+        /// The spine of `e`.
+        pub fn of(e: &'a Expr) -> Self {
+            let mut args: [&'a Expr; SPINE_ARGS] = [e; SPINE_ARGS];
+            let mut n = 0;
+            let mut f = cleanup(e);
+            while let ExprView::App { r#fn, arg } = f.view() {
+                if n == SPINE_ARGS {
+                    // longer than any pattern: matches none
+                    return SpineRef {
+                        head: f,
+                        args,
+                        n: SPINE_ARGS + 1,
+                    };
+                }
+                args[n] = arg;
+                n += 1;
+                f = cleanup(r#fn);
+            }
+            args[..n].reverse();
+            SpineRef { head: f, args, n }
+        }
+
+        /// The pattern `name a₁ … aₙ` ([`app_args`]'s answer, borrowed): the arguments when the
+        /// head is the constant `name` applied to exactly `n` of them.
+        #[inline]
+        pub fn app_of(&self, name: &Name, n: usize) -> Option<&[&'a Expr]> {
+            debug_assert!(
+                n <= SPINE_ARGS,
+                "a pattern of more than SPINE_ARGS arguments"
+            );
+            (self.n == n && is_const_of(self.head, name)).then(|| &self.args[..n])
+        }
+    }
+
     /// The head of `e`'s application spine and its arguments, in order.
     pub fn spine(e: &Expr) -> (Expr, Vec<Expr>) {
         let (f, args) = spine_ref(e);

@@ -95,21 +95,24 @@ fn is_const(e: &Expr, n: &lean_types::init::prelude::Name) -> bool {
     match_app(e, n, 0).is_some()
 }
 
-/// `getType? e` (private): the type of a `CommRing` operation.
+/// `getType? e` (private): the type of a `CommRing` operation. One walk of `e`'s spine serves
+/// every alternative of the `match_expr` (each `match_app` walked it again: the internalizer asks
+/// this of every term).
 pub fn get_type_q(e: &Expr) -> LOption<Expr> {
+    let s = slean_meta::expr_match::safe::SpineRef::of(e);
     for op in [HADD.get(), HSUB.get(), HMUL.get()] {
-        if let Some(a) = match_app(e, op, 6) {
+        if let Some(a) = s.app_of(op, 6) {
             return LOption::some(a[0].clone());
         }
     }
-    if let Some(a) = match_app(e, HSMUL.get(), 6) {
-        if is_const(&a[0], NAT.get()) || is_const(&a[0], INT.get()) {
+    if let Some(a) = s.app_of(HSMUL.get(), 6) {
+        if is_const(a[0], NAT.get()) || is_const(a[0], INT.get()) {
             return LOption::some(a[1].clone());
         }
         return LOption::none();
     }
-    if let Some(a) = match_app(e, HPOW.get(), 6) {
-        if !is_const(&a[1], NAT.get()) {
+    if let Some(a) = s.app_of(HPOW.get(), 6) {
+        if !is_const(a[1], NAT.get()) {
             return LOption::none();
         }
         return LOption::some(a[0].clone());
@@ -120,7 +123,7 @@ pub fn get_type_q(e: &Expr) -> LOption<Expr> {
         (NAT_CAST.get(), 3),
         (INT_CAST.get(), 3),
     ] {
-        if let Some(a) = match_app(e, op, n) {
+        if let Some(a) = s.app_of(op, n) {
             return LOption::some(a[0].clone());
         }
     }
