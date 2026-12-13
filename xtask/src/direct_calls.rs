@@ -283,7 +283,7 @@ pub fn without_unused_uses(text: &str) -> (String, usize) {
     let uses = lc_uses(text);
     let mut out = text.to_string();
     let mut dropped = 0;
-    for u in uses.iter().rev() {
+    for u in uses.iter().rev().filter(|u| !u.public) {
         let rest = format!("{}{}", &text[..u.start], &text[u.end..]);
         let used = u.names.iter().any(|(n, _)| {
             rest.lines()
@@ -735,6 +735,9 @@ pub struct LcUse {
     pub start: usize,
     pub end: usize,
     pub names: Vec<(String, String)>,
+    /// A `pub` or `pub(..)` use: a re-export, whose names other code may use through the
+    /// enclosing module (`emt::f`), so it is never dropped as unused.
+    pub public: bool,
 }
 
 /// The `use` statements of `text` that bind counted lean-calls paths (groups, `self` and `as`
@@ -767,6 +770,7 @@ pub fn lc_uses(text: &str) -> Vec<LcUse> {
                 start,
                 end: at + semi + 1,
                 names,
+                public: !lead.is_empty(),
             });
         }
     }
@@ -1270,16 +1274,28 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             apply(r, true)?;
         }
     }
-    // The `use` statements whose every name went with the calls it served.
+    // The `use` statements whose every name went with the calls it served; checked like the
+    // rewrites, and all put back if the crate no longer builds without them.
     let mut dropped = 0;
+    let mut before: Vec<(PathBuf, String)> = vec![];
     let touched: BTreeSet<PathBuf> = kept.iter().map(|r| r.file.clone()).collect();
     for f in &touched {
         let text = std::fs::read_to_string(f).map_err(|e| e.to_string())?;
         let (out, n) = without_unused_uses(&text);
         if n > 0 {
             std::fs::write(f, out).map_err(|e| e.to_string())?;
+            before.push((f.clone(), text));
             dropped += n;
         }
+    }
+    if dropped > 0 && !errors(&root, &krate)?.is_empty() {
+        for (f, text) in &before {
+            std::fs::write(f, text).map_err(|e| e.to_string())?;
+        }
+        println!(
+            "direct-calls: dropping {dropped} unused lean-calls `use` statement(s) broke the build: kept them"
+        );
+        dropped = 0;
     }
     if dropped > 0 {
         println!("direct-calls: {dropped} lean-calls `use` statement(s) no longer used, removed");
@@ -1378,6 +1394,12 @@ mod tests {
             out.starts_with("use lean_calls::lean::meta::basic as cm;\nfn f()"),
             "{out}"
         );
+        // A re-export (grind's `mod emt { pub use ..::{f}; }`, called as `emt::f`) stays.
+        let reexport = "mod emt {\n    pub use lean_calls::lean::meta::e::{f, g};\n}\nfn h() {\n    emt::f(m);\n}\n";
+        assert_eq!(without_unused_uses(reexport), (reexport.to_string(), 0));
+        assert!(lc_uses(reexport)[0].public);
+        let crate_reexport = "pub(crate) use lean_calls::lean::syntax as syntax_calls;\n";
+        assert_eq!(without_unused_uses(crate_reexport).1, 0);
     }
 
     /// spec 016 FR54 (PLAN.md Phase 2): a lean-calls call of a declaration the crate ports is
