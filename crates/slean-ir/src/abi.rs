@@ -440,23 +440,16 @@ fn file_mappings(maps: &str) -> Vec<(usize, usize, PathBuf)> {
     out
 }
 
-/// Whether `addr` is in the running executable's own mappings (its file's, and the
-/// zero-initialized data that follows them), read once from `/proc/self/maps`. A fast test before
+/// Whether `addr` is in the running executable's own segments (its file's, and the
+/// zero-initialized data that follows them), computed once: from its ELF program headers on
+/// Linux ([`auxv_executable_ranges`]), its Mach-O load commands on macOS. A fast test before
 /// `dladdr`, which scans the executable's whole symbol table (hundreds of thousands of exported
 /// symbols in slean's binary: 6% of `core/interpreter`'s cycles when every native lookup asked
-/// it). Without `/proc` (macOS), always false, and `dladdr` decides.
+/// it). Where neither applies, always false, and `dladdr` decides.
 fn in_executable(addr: usize) -> bool {
     static RANGES: std::sync::OnceLock<Vec<(usize, usize)>> = std::sync::OnceLock::new();
     RANGES
-        .get_or_init(|| {
-            let (Ok(exe), Ok(maps)) = (
-                std::fs::read_link("/proc/self/exe"),
-                std::fs::read_to_string("/proc/self/maps"),
-            ) else {
-                return mach_o_executable_ranges();
-            };
-            executable_ranges(&maps, &exe.to_string_lossy())
-        })
+        .get_or_init(|| auxv_executable_ranges().unwrap_or_else(mach_o_executable_ranges))
         .iter()
         .any(|&(start, end)| start <= addr && addr < end)
 }
@@ -505,41 +498,77 @@ fn mach_o_executable_ranges() -> Vec<(usize, usize)> {
     Vec::new()
 }
 
-/// The address ranges `maps` (`/proc/self/maps`' text) gives the file `exe`, each extended by an
-/// anonymous mapping that starts where it ends (its `.bss`). A file replaced since it was mapped
-/// is named with ` (deleted)` in both.
-fn executable_ranges(maps: &str, exe: &str) -> Vec<(usize, usize)> {
-    let exe = exe.trim_end_matches(" (deleted)");
-    let mut out: Vec<(usize, usize)> = Vec::new();
-    for line in maps.lines() {
-        // `start-end perms offset dev inode` then the path, which may hold spaces.
-        let mut rest = line;
-        let mut fields = Vec::with_capacity(5);
-        for _ in 0..5 {
-            rest = rest.trim_start();
-            let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
-            fields.push(&rest[..end]);
-            rest = &rest[end..];
-        }
-        let path = rest.trim().trim_end_matches(" (deleted)");
-        let Some((start, end)) = fields[0].split_once('-').and_then(|(s, e)| {
-            Some((
-                usize::from_str_radix(s, 16).ok()?,
-                usize::from_str_radix(e, 16).ok()?,
-            ))
-        }) else {
-            continue;
-        };
-        if path == exe {
-            out.push((start, end));
-        } else if path.is_empty()
-            && let Some(last) = out.last_mut()
-            && last.1 == start
-        {
-            last.1 = end;
-        }
+/// The executable's loaded segments on Linux: its program headers, read from the file, slid by
+/// where the dynamic loader put them (`AT_PHDR` in `/proc/self/auxv`). Not `/proc/self/maps`,
+/// which holds a line per mapped file: 55k lines (~10 ms to read) once `import Mathlib` mapped its
+/// `.olean` files. `None` without `/proc` or for a file that is not a 64-bit little-endian ELF.
+fn auxv_executable_ranges() -> Option<Vec<(usize, usize)>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let auxv = std::fs::read("/proc/self/auxv").ok()?;
+    // (type, value) pairs of words, ending with AT_NULL; AT_PHDR = 3
+    let phdr = auxv
+        .chunks_exact(16)
+        .map(|kv| {
+            (
+                u64::from_le_bytes(kv[..8].try_into().unwrap()),
+                u64::from_le_bytes(kv[8..].try_into().unwrap()),
+            )
+        })
+        .take_while(|&(k, _)| k != 0)
+        .find(|&(k, _)| k == 3)?
+        .1 as usize;
+    let mut f = std::fs::File::open("/proc/self/exe").ok()?;
+    let mut header = [0u8; 64];
+    f.read_exact(&mut header).ok()?;
+    let phoff = u64::from_le_bytes(header[0x20..0x28].try_into().unwrap());
+    let size = u16::from_le_bytes(header[0x36..0x38].try_into().unwrap()) as usize
+        * u16::from_le_bytes(header[0x38..0x3a].try_into().unwrap()) as usize;
+    let mut phdrs = vec![0u8; size];
+    f.seek(SeekFrom::Start(phoff)).ok()?;
+    f.read_exact(&mut phdrs).ok()?;
+    elf_load_ranges(phdr, &header, &phdrs)
+}
+
+/// The `PT_LOAD` segments' address ranges (`p_vaddr` to `p_vaddr + p_memsz`, so the
+/// zero-initialized data included) of the ELF file whose 64-byte `header` and program headers
+/// `phdrs` were read from it, once loaded with its program headers at address `phdr`: slid by
+/// `phdr` less `PT_PHDR`'s `p_vaddr` (or, without one, less the address of the file's
+/// `e_phoff`).
+fn elf_load_ranges(phdr: usize, header: &[u8], phdrs: &[u8]) -> Option<Vec<(usize, usize)>> {
+    if header.len() < 64 || &header[..4] != b"\x7fELF" || header[4] != 2 || header[5] != 1 {
+        return None;
     }
-    out
+    let u32_at = |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+    let u64_at = |b: &[u8], o: usize| u64::from_le_bytes(b[o..o + 8].try_into().unwrap()) as usize;
+    let entsize = u16::from_le_bytes(header[0x36..0x38].try_into().unwrap()) as usize;
+    if entsize < 56 {
+        return None;
+    }
+    let phoff = u64_at(header, 0x20);
+    // (type, offset, vaddr, memsz) of each program header
+    let segments: Vec<(u32, usize, usize, usize)> = phdrs
+        .chunks_exact(entsize)
+        .map(|p| (u32_at(p, 0), u64_at(p, 8), u64_at(p, 16), u64_at(p, 40)))
+        .collect();
+    let phdr_vaddr = segments
+        .iter()
+        .find(|s| s.0 == 6)
+        .map(|s| s.2)
+        .or_else(|| {
+            // the PT_LOAD segment holding the program headers
+            segments
+                .iter()
+                .find(|s| s.0 == 1 && s.1 <= phoff && phoff < s.1 + s.3)
+                .map(|s| s.2 + (phoff - s.1))
+        })?;
+    let base = phdr.wrapping_sub(phdr_vaddr);
+    Some(
+        segments
+            .iter()
+            .filter(|s| s.0 == 1 && s.3 > 0)
+            .map(|s| (base.wrapping_add(s.2), base.wrapping_add(s.2 + s.3)))
+            .collect(),
+    )
 }
 
 /// `dlopen(name, flags)`: the handle, or `dlerror`'s message.
@@ -1157,27 +1186,40 @@ mod native_tests {
 
 #[cfg(test)]
 mod executable_tests {
-    /// spec 003 FR14 (gap 6): the executable's mappings, its `.bss` included, come from
-    /// `/proc/self/maps` (a path with spaces, a replaced file); other files' and the heap's do not.
+    /// spec 003 FR14 (gap 6): the executable's segments come from its program headers, slid by
+    /// where its `PT_PHDR` was loaded; zero-initialized data (`p_memsz` past `p_filesz`) is
+    /// included, and a file that is not a 64-bit little-endian ELF gives none.
     #[test]
-    fn executable_ranges_cover_its_file_and_bss() {
-        let maps = "\
-55d000000000-55d000001000 r--p 00000000 00:2a 123 /opt/my tc/bin/lean (deleted)
-55d000001000-55d000005000 r-xp 00001000 00:2a 123 /opt/my tc/bin/lean (deleted)
-55d000005000-55d000006000 rw-p 00005000 00:2a 123 /opt/my tc/bin/lean (deleted)
-55d000006000-55d000008000 rw-p 00000000 00:00 0
-55d000100000-55d000200000 rw-p 00000000 00:00 0                          [heap]
-7f0000000000-7f0000100000 r-xp 00000000 00:2a 456 /usr/lib64/libc.so.6
-7f0000100000-7f0000101000 rw-p 00000000 00:00 0
-";
+    fn elf_load_ranges_slide_the_load_segments() {
+        let mut header = [0u8; 64];
+        header[..4].copy_from_slice(b"\x7fELF");
+        header[4] = 2;
+        header[5] = 1;
+        header[0x20..0x28].copy_from_slice(&64u64.to_le_bytes()); // e_phoff
+        header[0x36..0x38].copy_from_slice(&56u16.to_le_bytes()); // e_phentsize
+        header[0x38..0x3a].copy_from_slice(&3u16.to_le_bytes()); // e_phnum
+        let ph = |ty: u32, off: u64, vaddr: u64, memsz: u64| {
+            let mut p = [0u8; 56];
+            p[..4].copy_from_slice(&ty.to_le_bytes());
+            p[8..16].copy_from_slice(&off.to_le_bytes());
+            p[16..24].copy_from_slice(&vaddr.to_le_bytes());
+            p[40..48].copy_from_slice(&memsz.to_le_bytes());
+            p
+        };
+        let phdrs = [
+            ph(6, 64, 64, 168),            // PT_PHDR
+            ph(1, 0, 0, 0x5000),           // text
+            ph(1, 0x5000, 0x6000, 0x3000), // data + bss
+        ]
+        .concat();
+        let base = 0x55d0_0000_0000usize;
         assert_eq!(
-            super::executable_ranges(maps, "/opt/my tc/bin/lean (deleted)"),
-            vec![
-                (0x55d000000000, 0x55d000001000),
-                (0x55d000001000, 0x55d000005000),
-                (0x55d000005000, 0x55d000008000),
-            ]
+            super::elf_load_ranges(base + 64, &header, &phdrs),
+            Some(vec![(base, base + 0x5000), (base + 0x6000, base + 0x9000)])
         );
+        let mut not_elf = header;
+        not_elf[0] = 0;
+        assert_eq!(super::elf_load_ranges(base + 64, &not_elf, &phdrs), None);
     }
 
     /// spec 003 FR14 (gap 6): this process's own code is in its executable, the C library's is
