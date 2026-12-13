@@ -109,9 +109,7 @@ fn mk_initial_used_fvars_map(
         used.insert(id.clone(), section_var_set.clone());
     }
     for to_lift in let_recs_to_lift {
-        let empty = lean_calls::lean::util::collect_f_vars::DEFAULT
-            .get()
-            .clone();
+        let empty = slean_meta::imports::collect_fvars_state_default();
         let mut state =
             lean_calls::lean::util::collect_f_vars::collect_f_vars(empty, to_lift.val().clone());
         state =
@@ -313,9 +311,7 @@ fn push_local_decl(
     ));
     st.expr_args.push(lean_calls::lean::expr::mk_f_var(fvar_id));
     let s = lean_calls::lean::util::collect_f_vars::collect_f_vars(
-        lean_calls::lean::util::collect_f_vars::DEFAULT
-            .get()
-            .clone(),
+        slean_meta::imports::collect_fvars_state_default(),
         ty,
     );
     Ok(push_new_vars(to_process, s))
@@ -436,9 +432,7 @@ fn mk_closure_for_aux(m: &mut TermM<'_>, st: &mut ClosureSt, to_process: LArray<
                         })
                         .collect();
                     let s = lean_calls::lean::util::collect_f_vars::collect_f_vars(
-                        lean_calls::lean::util::collect_f_vars::DEFAULT
-                            .get()
-                            .clone(),
+                        slean_meta::imports::collect_fvars_state_default(),
                         t,
                     );
                     let s = lean_calls::lean::util::collect_f_vars::collect_f_vars(s, val);
@@ -515,7 +509,7 @@ pub fn mk_let_rec_closure_for(
                 .local_decls()
                 .iter()
                 .map(|d| {
-                    let t = lean_calls::lean::expr::cleanup_annotations(
+                    let t = slean_meta::imports::expr_cleanup_annotations(
                         lean_calls::lean::local_context::r_type(d),
                     );
                     lean_calls::lean::local_context::local_decl_set_type(d.clone(), t)

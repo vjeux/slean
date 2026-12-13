@@ -352,7 +352,7 @@ pub fn ensure_no_unassigned_level_mvars_at_pre_def(
                 lean_calls::lean::message::indent_expr(exposed),
             ]);
             // TermElabM's `throwError` (its macro stack too)
-            lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg).map(|_| ())
+            crate::term::term_elab_m::term_throw_error(m, msg).map(|_| ())
         })();
         r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
     });
@@ -1115,7 +1115,7 @@ fn add_pre_definitions_core(
                         ]);
                         return crate::term::term_elab_m::with_ref(m, &p.r#ref().clone(), |m| {
                             // TermElabM's `throwError` (its macro stack too)
-                            lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+                            crate::term::term_elab_m::term_throw_error(m, msg)?;
                             unreachable!("throwError returned")
                         });
                     }

@@ -369,7 +369,7 @@ pub fn apply_coe_go(
             let (r, trees, e) = (r#ref.clone(), info_trees.clone(), val.clone());
             let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
             let ty = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, ty)?;
-            let ty = lean_calls::lean::expr::cleanup_annotations(ty);
+            let ty = slean_meta::imports::expr_cleanup_annotations(ty);
             let (e1, t1, x1) = (e.clone(), ty.clone(), max_type.clone());
             slean_core::rt::trace::trace(m, ELAB_BINOP.get(), move || {
                 compose_all(vec![
@@ -606,7 +606,7 @@ pub fn elab_default_or_nonempty(
 ) -> Result<Expr> {
     tem::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
     let Some(expected_type) = expected_type_q.get().cloned() else {
-        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+        return crate::term::term_elab_m::term_throw_error(
             m,
             text("invalid 'default_or_ofNonempty%', expected type is not known"),
         )
@@ -642,7 +642,7 @@ pub fn elab_default_or_nonempty(
                 "\n\nIf this type is defined using the 'structure' or 'inductive' command, you can try adding a 'deriving Nonempty' clause to it.",
             ),
         ]);
-        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+        return crate::term::term_elab_m::term_throw_error(m, msg)
             .map(|_| unreachable!("throwError returns no value"));
     }
     lean_calls::lean::meta::sorry::mk_labeled_sorry(m.inner_mut(), expected_type, false, true)
@@ -818,14 +818,26 @@ fn macro_action(
     (c.into_obj(), g)
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Op.toTree s` (private): v4.37's compiled original (its port is held there).
+        fn to_tree_v437(m: &mut lean_types::monad::TermM<'_>, s0: Syntax) -> core::result::Result<Tree, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_toTree"(s0, m..6);
+    }
+}
+
 /// `Op.toTree s`: the operator tree of `binop%`/`binop_lazy%`/`leftact%`/`rightact%`/`unop%`
 /// notation (macros expanded by hand so the expansions are recorded), then the synthetic
 /// metavariables synthesized with postponement.
 pub fn to_tree(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        to_tree_v437(m, s)
+    } else {{
     let result = to_tree_go(m, s)?;
     // `synthesizeSyntheticMVars (postpone := .yes)`
     lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(m, 0, false)?;
     Ok(result)
+    }})
 }
 
 /// `toTree.go s`.
@@ -937,12 +949,19 @@ pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
                     .into_obj(),
             )
         });
-        lean_calls::lean::elab::term::term_elab_m::with_push_macro_expansion_stack::<Tree>(
-            m,
-            s2.clone(),
-            s_prime,
-            k,
-        )
+        // v4.37's compiled `withPushMacroExpansionStack` is monad-generic (and `toTree`, which
+        // reaches this, is held there): the port's.
+        slean_version::if_else_ge_4_37!({
+            crate::term::term_elab_m::with_push_macro_expansion_stack(m, s2.clone(), s_prime, k)
+                .map(Tree::from_obj)
+        } else {
+            lean_calls::lean::elab::term::term_elab_m::with_push_macro_expansion_stack::<Tree>(
+                m,
+                s2.clone(),
+                s_prime,
+                k,
+            )
+        })
     })
 }
 
@@ -1029,7 +1048,7 @@ pub fn analyze(
         Some(et) => {
             let et =
                 lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m.inner_mut(), et)?;
-            let et = lean_calls::lean::expr::cleanup_annotations(et);
+            let et = slean_meta::imports::expr_cleanup_annotations(et);
             if is_unknown(&et) { None } else { Some(et) }
         }
     };
@@ -1073,7 +1092,7 @@ fn analyze_go(m: &mut TermM<'_>, st: &mut (Option<Expr>, bool, bool), t: &Tree) 
             let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), val.clone())?;
             let ty =
                 lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m.inner_mut(), ty)?;
-            let ty = lean_calls::lean::expr::cleanup_annotations(ty);
+            let ty = slean_meta::imports::expr_cleanup_annotations(ty);
             if is_unknown(&ty) {
                 st.2 = true;
                 return Ok(());

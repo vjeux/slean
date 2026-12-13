@@ -224,7 +224,7 @@ pub fn find_named_arg_depends_on_q(
                     .find(|a| name_beq(a.name(), &user_name))
                     .cloned()
                 {
-                    let ty = lean_calls::lean::expr::cleanup_annotations(
+                    let ty = slean_meta::imports::expr_cleanup_annotations(
                         lean_calls::lean::local_context::r_type(&decl),
                     );
                     if slean_meta::expr_def_eq::expr_depends_on(m, &ty, &curr_id)? {
@@ -1397,11 +1397,8 @@ pub fn process_explicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<
                     ),
                     text("` is not a constant"),
                 );
-                return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
-                    m.inner_mut(),
-                    msg,
-                )
-                .map(|_| unreachable!("throwError returns no value"));
+                return crate::term::term_elab_m::term_throw_error(m.inner_mut(), msg)
+                    .map(|_| unreachable!("throwError returns no value"));
             };
             let tactic_decl = tactic_decl.clone();
             let core = m.inner().inner().inner();
@@ -1421,11 +1418,8 @@ pub fn process_explicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<
             let tactic_syntax = match r.view() {
                 ExceptView::Error { a0: err } => {
                     let msg = string_to_message_data(err.clone());
-                    return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
-                        m.inner_mut(),
-                        msg,
-                    )
-                    .map(|_| unreachable!("throwError returns no value"));
+                    return crate::term::term_elab_m::term_throw_error(m.inner_mut(), msg)
+                        .map(|_| unreachable!("throwError returns no value"));
                 }
                 ExceptView::Ok { a0 } => a0.clone(),
                 _ => unreachable!("Except has two constructors"),
@@ -2147,11 +2141,8 @@ fn elab_app_args_body(
         )?;
         let not_available = "failed to elaborate eliminator, expected type is not available";
         let Some(expected_type) = expected_type_q.get().cloned() else {
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
-                m,
-                text(not_available),
-            )
-            .map(|_| unreachable!("throwError returns no value"));
+            return crate::term::term_elab_m::term_throw_error(m, text(not_available))
+                .map(|_| unreachable!("throwError returns no value"));
         };
         let expected_type =
             lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, expected_type)?;
@@ -2159,11 +2150,8 @@ fn elab_app_args_body(
             lean_calls::lean::expr::get_app_fn(&expected_type).view(),
             lean_types::lean::expr::ExprView::Mvar { .. }
         ) {
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
-                m,
-                text(not_available),
-            )
-            .map(|_| unreachable!("throwError returns no value"));
+            return crate::term::term_elab_m::term_throw_error(m, text(not_available))
+                .map(|_| unreachable!("throwError returns no value"));
         }
         let ctx = ElabElimContext::mk(elim_info, expected_type);
         let s = lean_types::lean::elab::app::ElabElimState::mk(
@@ -2691,7 +2679,7 @@ pub fn elab_app_lvals_aux_loop(
                         ),
                         text("` is private"),
                     );
-                    return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+                    return crate::term::term_elab_m::term_throw_error(m, msg)
                         .map(|_| unreachable!("throwError returns no value"));
                 }
                 let levels = levels.clone();
@@ -3205,7 +3193,7 @@ pub fn type_matches_base_name(m: &mut MetaM<'_>, ty: Expr, base_name: &Name) -> 
                 return Ok(lean_calls::lean::expr::is_forall(&w));
             }
             if lean_calls::lean::expr::is_app_of(
-                &lean_calls::lean::expr::cleanup_annotations(ty.clone()),
+                &slean_meta::imports::expr_cleanup_annotations(ty.clone()),
                 base_name,
             ) {
                 return Ok(true);
@@ -3453,9 +3441,7 @@ fn elab_elim_expr_info_body(
         return throw(m, "unexpected eliminator type", elim_type.clone());
     };
     // The transitive closure of the free variables in the motive's arguments.
-    let mut s = lean_calls::lean::util::collect_f_vars::DEFAULT
-        .get()
-        .clone();
+    let mut s = slean_meta::imports::collect_fvars_state_default();
     for a in motive_args.iter() {
         s = lean_calls::lean::util::collect_f_vars::collect_f_vars(s, a.clone());
     }
@@ -4065,7 +4051,7 @@ pub fn resolve_lval_aux(
     };
     let inline = |t: &Expr| inline_expr(t.clone(), Nat::from_u64(30));
     let throw = |m: &mut TermM<'_>, msg: MessageData| -> Result<LValResolution> {
-        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+        crate::term::term_elab_m::term_throw_error(m, msg)?;
         unreachable!("throwError returns no value")
     };
     let invalid_field = || name_of(&["lean", "invalidField"]);
@@ -4562,7 +4548,7 @@ pub fn synthesize_pending_and_normalize_fun_type(m: &mut ElabAppArgsM<'_>) -> Re
     .into_iter()
     .reduce(MessageData::compose)
     .expect("nonempty");
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
+    crate::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
     unreachable!("throwError returns no value")
 }
 
@@ -4667,11 +4653,11 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
             text("failed to elaborate eliminator, unused named arguments: "),
             names,
         );
-        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
+        crate::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
         unreachable!("throwError returns no value")
     }
     let Some(motive) = est(m, |s| s.motive_q().get().cloned()) else {
-        lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+        crate::term::term_elab_m::term_throw_error(
             m.inner_mut(),
             text("failed to elaborate eliminator, insufficient number of arguments"),
         )?;
@@ -4706,7 +4692,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     ),
                     indent_expr(et.clone()),
                 );
-                lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
+                crate::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
                 unreachable!("throwError returns no value")
             };
             let mut f = est(m, |s| s.f().clone());
@@ -4779,10 +4765,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                         ),
                         indent_expr(expected_type.clone()),
                     );
-                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(
-                        m.inner_mut(),
-                        msg,
-                    )?;
+                    crate::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
                     unreachable!("throwError returns no value")
                 }
             }
@@ -4804,7 +4787,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                 .as_ref()
                 .is_some_and(|mv| lean_calls::lean::expr::eqv(&head, mv))
             {
-                lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                crate::term::term_elab_m::term_throw_error(
                     m.inner_mut(),
                     text(
                         "Internal error, eliminator target type isn't an application of the motive",
@@ -4827,7 +4810,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     text("failed to elaborate eliminator, motive is not type correct:"),
                     indent_d(of_expr(motive_val.clone())),
                 );
-                lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
+                crate::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
                 unreachable!("throwError returns no value")
             }
             if !lean_calls::lean::meta::basic::is_expr_def_eq(
@@ -4839,7 +4822,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     text("failed to elaborate eliminator, invalid motive"),
                     indent_expr(motive_val),
                 );
-                lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
+                crate::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
                 unreachable!("throwError returns no value")
             }
             let inst_mvars = est(m, |s| s.inst_m_vars().clone());
@@ -5151,6 +5134,33 @@ mod tuple_hint_paps {
     }
 }
 
+slean_version::if_ge_4_37! {
+    /// `Nat.toOrdinal n` (Lean/Elab/ErrorUtils.lean, public in v4.37, which compiles no symbol for
+    /// it): "zeroth" to "tenth", then `n` with `th` for 11-19 modulo 100, `nd` or `rd` for a last digit
+    /// 2 or 3, and `th` otherwise (`1` included, as Lean has it).
+    fn nat_to_ordinal_v437(n: &Nat) -> LString {
+        const SMALL: [&str; 11] = [
+            "zeroth", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth",
+            "ninth", "tenth",
+        ];
+        if let Some(k) = n.to_u64().filter(|k| *k <= 10) {
+            return LString::new(SMALL[k as usize]);
+        }
+        let m100 = n.modulo(&Nat::small(100)).to_u64().expect("below 100");
+        let m10 = m100 % 10;
+        let suffix = if m100 > 10 && m100 < 20 {
+            "th"
+        } else if m10 == 2 {
+            "nd"
+        } else if m10 == 3 {
+            "rd"
+        } else {
+            "th"
+        };
+        LString::new(&format!("{n}{suffix}"))
+    }
+}
+
 /// `mkTupleHint eType idx ref` (private in Lean), in `CoreM`: for a projection `.idx` past the
 /// components of an n-tuple, the hint (with a code action when `ref` has a source position) that
 /// n-tuples are nested pairs.
@@ -5204,7 +5214,11 @@ fn mk_tuple_hint_core(
         LOption::none(),
         DiffGranularity::Auto,
     );
-    let ordinal = lean_calls::lean::elab::error_utils::nat_to_ordinal(idx);
+    let ordinal = slean_version::if_else_ge_4_37!({
+        nat_to_ordinal_v437(&idx)
+    } else {
+        lean_calls::lean::elab::error_utils::nat_to_ordinal(idx)
+    });
     let msg = [
         text("n-tuples in Lean are actually nested pairs. To access the "),
         string_to_message_data(ordinal),
@@ -5342,7 +5356,6 @@ pub fn resolve_dotted_ident_fn(
     expected_type_q: LOption<Expr>,
 ) -> Result<Obj> {
     use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi as _};
-    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
     let text = |s: &str| string_to_message_data(LString::new(s));
     if !lean_calls::lean::data::name::is_atomic(&id) {
@@ -5353,7 +5366,7 @@ pub fn resolve_dotted_ident_fn(
             ),
             text("` must be atomic"),
         );
-        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+        crate::term::term_elab_m::term_throw_error(m, msg)?;
         unreachable!("throwError returns no value")
     }
     crate::term::term_elab_m::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
@@ -5364,8 +5377,7 @@ pub fn resolve_dotted_ident_fn(
     let info = CompletionInfo::dot_id(id_ref, id.clone(), lctx, expected_type_q);
     lean_calls::lean::elab::app::add_completion_info_at_resolve_dotted_ident_fn(m, info)?;
     // `withoutCheckDeprecated`
-    let ctx = m.ctx().clone().with_check_deprecated(false);
-    m.with_ctx(&ctx, |m| {
+    crate::term::term_elab_m::without_check_deprecated(m, |m| {
         let et = expected_type.clone();
         let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(1, move |m, a| {
             resolve_dotted_ident_fn_go(
@@ -5633,7 +5645,7 @@ pub fn resolve_dotted_ident_fn_go(
                         ),
                         text("` is not accessible in the current context"),
                     );
-                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+                    crate::term::term_elab_m::term_throw_error(m, msg)?;
                 }
                 let core_ctx = m.inner().inner().ctx().clone();
                 let full_name = lean_calls::init::prelude::name_append(
@@ -6056,6 +6068,7 @@ fn merge_failures_push_trees(m: &mut TermM<'_>, failures: &LArray<Obj>) -> Resul
     Ok(())
 }
 
+slean_version::if_lt_4_37! {
 /// `Name.isInternal` (Init/Meta): some component starts with `_`.
 fn name_is_internal(n: &Name) -> bool {
     use lean_types::init::prelude::NameView;
@@ -6073,10 +6086,22 @@ fn name_is_internal(n: &Name) -> bool {
         }
     }
 }
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `reverseFieldLookup env fieldName` (private): v4.37's compiled original.
+        fn reverse_field_lookup_v437(env0: LeanEnvironment, field_name1: LString) -> LArray<Name> = "l___private_Lean_Elab_App_0__Lean_Elab_Term_reverseFieldLookup";
+    }
+}
 
 /// `reverseFieldLookup env fieldName` (private in Lean): every constant whose last component is
 /// `fieldName` and that is not internal, sorted by `Name.lt`.
 pub fn reverse_field_lookup(env: LeanEnvironment, field_name: LString) -> LArray<Name> {
+    // v4.37's `Environment.constants` is a `ConstMap` (Lean/ConstMap.lean), not an `SMap`: held there.
+    slean_version::if_else_ge_4_37!({
+        reverse_field_lookup_v437(env, field_name)
+    } else {{
     use lean_containers::smap::SMapExt as _;
     use lean_types::init::prelude::NameView;
     let field = field_name.as_str();
@@ -6092,6 +6117,7 @@ pub fn reverse_field_lookup(env: LeanEnvironment, field_name: LString) -> LArray
     // `qsort (lt := Name.lt)`: the names are distinct, so any sort gives Lean's order.
     names.sort_by(lean_containers::name::cmp);
     LArray::from_vec(names)
+    }})
 }
 
 static K_CHOICE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["choice"]));
