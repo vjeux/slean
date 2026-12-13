@@ -42,6 +42,19 @@ pub fn hits() -> u64 {
     HITS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+static RECORDED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Counts a region taken as a `SLEAN_DB` database recorded it (see [`recorded_hits`]).
+pub(crate) fn note_recorded() {
+    RECORDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The regions taken as a database recorded them so far (no `stat`, no validation, the recorded
+/// root), a subset of [`hits`].
+pub fn recorded_hits() -> u64 {
+    RECORDED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// The archived region of the file `path`, if an archive in one of its directories holds it and
 /// the file still has the identity the archive recorded. Returns the archive and the entry.
 pub fn lookup(path: &str) -> Option<(Arc<Archive>, Entry)> {

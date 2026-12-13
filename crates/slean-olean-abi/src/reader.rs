@@ -222,10 +222,22 @@ fn read_recorded(
     if e.size as usize != rec.size || e.base_addr as usize != rec.base_addr {
         return None;
     }
+    // spec 017 FR22 (spec 003 FR14, gap 5): a database's hints are taken only as what the file
+    // itself says. The file version the archive holds must have been validated before (else the
+    // file is read, and so validated, the usual way), and the recorded root must be the root word
+    // of its data section: a database built anywhere cannot hand the reader a pointer.
+    if !crate::valid_cache::known(&rec.id, Policy::DATA) {
+        return None;
+    }
+    let root_word = archive.read_at(&e, HEADER_SIZE as u64, 8)?;
+    if u64::from_le_bytes(root_word.try_into().ok()?) != rec.root as u64 {
+        return None;
+    }
     let buffer = archive.map(&e)?;
     crate::archive::note_hit();
-    // spec 017 FR22: the database vouches for these bytes (`slean db build` read them through
-    // validation, and the archive holds that version): its later parts may point into it.
+    crate::archive::note_recorded();
+    // Validated in an earlier process: its later parts may point into it, its object starts
+    // walked if one of them needs them.
     validated().lock().unwrap().insert(
         buffer as usize,
         Validated {
@@ -233,7 +245,7 @@ fn read_recorded(
             data_size: rec.size.saturating_sub(HEADER_SIZE) as u64,
             data_at: buffer as usize + HEADER_SIZE,
             policy: Policy::DATA,
-            starts: StartsOf::Vouched,
+            starts: StartsOf::Cached,
         },
     );
     identities()
@@ -393,8 +405,8 @@ enum StartsOf {
     /// Validated in an earlier process (by file identity, [`crate::valid_cache`]): its starts are
     /// computed when a dependent region first needs them.
     Cached,
-    /// Vouched for without a walk (a `SLEAN_DB` database's recorded region): a pointer into it is
-    /// only checked to be aligned and inside it.
+    /// Vouched for without a walk (a heap image, which slean-image authenticates): a pointer into
+    /// it is only checked to be aligned and inside it.
     Vouched,
 }
 

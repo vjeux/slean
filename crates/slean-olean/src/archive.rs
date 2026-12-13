@@ -251,6 +251,18 @@ impl Archive {
             Some(p as *mut u8)
         }
     }
+
+    /// The `len` bytes of `e`'s region at `off`, read from the archive's file (a positioned read,
+    /// without mapping the region), or `None` past its end.
+    pub fn read_at(&self, e: &Entry, off: u64, len: usize) -> Option<Vec<u8>> {
+        use std::os::unix::fs::FileExt;
+        if off.checked_add(len as u64)? > e.size {
+            return None;
+        }
+        let mut b = vec![0u8; len];
+        self.file.read_exact_at(&mut b, e.offset + off).ok()?;
+        Some(b)
+    }
 }
 
 /// Copies up to `len` bytes of `src` at `off_in` to `out` at `off_out`, advancing both offsets:

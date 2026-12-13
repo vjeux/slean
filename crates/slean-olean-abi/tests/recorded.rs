@@ -185,11 +185,18 @@ unsafe fn map_has(m: *mut lean_object, name: *mut lean_object, hash: u64) -> boo
 /// base address with the recorded root) and holds its file's objects (they save back to the
 /// file's bytes); the constant maps place each name by the hash the database recorded (a wrong
 /// one misplaces it); and a module whose `.olean` was rewritten, or one the database lacks, gets
-/// no plan.
+/// no plan. spec 017 FR22 (spec 003 FR14): a recorded part is taken from its archive only when
+/// that version of its file was validated before (the first read goes through the file, which
+/// validates it) and the recorded root is the file's own root word: a wrong root is not taken.
 #[test]
 fn database_records_read_like_files() {
-    // SAFETY: initializes slean-rt for the test process.
-    unsafe { lean_initialize_runtime_module() };
+    let rec_dir = temp_dir("record");
+    // SAFETY: initializes slean-rt for the test process, with a validation record of its own.
+    unsafe {
+        std::env::set_var("SLEAN_OLEAN_VALIDATED", rec_dir.join("record"));
+        std::env::set_var("XDG_CONFIG_HOME", rec_dir.join("config"));
+        lean_initialize_runtime_module()
+    };
     let lib = lib_lean();
     let dir = temp_dir("lib");
     let out = temp_dir("out");
@@ -229,9 +236,42 @@ fn database_records_read_like_files() {
             (&plan, &["olean", "olean.server", "olean.private"][..]),
             (&ir_plan, &["ir.sig", "ir"][..]),
         ] {
-            let hits = slean_olean_abi::archive::hits();
+            // Never validated: read through the files (validating them), roots computed, not taken.
+            let id = p[0].1.recorded().id;
+            let data = slean_olean_abi::validate::Policy::DATA;
+            assert!(!slean_olean_abi::valid_cache::known(&id, data));
+            let hits = slean_olean_abi::archive::recorded_hits();
+            let first = read_planned(p);
+            assert_eq!(
+                slean_olean_abi::archive::recorded_hits(),
+                hits,
+                "a file never validated"
+            );
+            assert!(slean_olean_abi::valid_cache::known(&id, data));
+            for ((root, _), (_, rec)) in first.iter().zip(p.iter()) {
+                assert_eq!(*root as u64, rec.root);
+            }
+            for (_, region) in first.into_iter().rev() {
+                io_value(lean_compacted_region_free(region, lean_box(0))).unwrap();
+            }
+            // A wrong root (here, one word on) is not taken: the file is read and gives its own.
+            let mut wrong = p.clone();
+            wrong[0].1.root += 8;
+            let hits = slean_olean_abi::archive::recorded_hits();
+            let w = read_planned(&wrong[..1]);
+            assert_eq!(
+                slean_olean_abi::archive::recorded_hits(),
+                hits,
+                "a wrong root"
+            );
+            assert_eq!(w[0].0 as u64, p[0].1.root);
+            io_value(lean_compacted_region_free(w[0].1, lean_box(0))).unwrap();
+            let hits = slean_olean_abi::archive::recorded_hits();
             let chain = read_planned(p);
-            assert_eq!(slean_olean_abi::archive::hits() - hits, p.len() as u64);
+            assert_eq!(
+                slean_olean_abi::archive::recorded_hits() - hits,
+                p.len() as u64
+            );
             for ((root, region), ((_, rec), ext)) in chain.iter().zip(p.iter().zip(exts)) {
                 assert_eq!(*root as u64, rec.root, "{ext}: the recorded root");
                 let buffer = *root as usize - lean_ctor_get_usize(*region, 4);
@@ -306,4 +346,5 @@ fn database_records_read_like_files() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
     std::fs::remove_dir_all(&out).unwrap();
+    std::fs::remove_dir_all(&rec_dir).unwrap();
 }
