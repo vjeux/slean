@@ -350,21 +350,20 @@ fn pre_node(
     use lean_types::lean::elab::info_tree::types::{
         CommandContextInfoApi, ContextInfoApi, FVarAliasInfoApi, TacticInfoApi, TermInfoApi,
     };
-    use lean_types::lean::elab::term::term_elab_m::BodyInfoApi;
     use lean_types::lean::metavar_context::MetavarContextApi;
     let options: &Options = ci.to_command_context_info().options();
     match info.view() {
         InfoView::OfCustomInfo { .. } => {
             if !crate::init::get_bool(options, &cx.analyze_tactics, false) {
-                if let Some(body) =
-                    lean_calls::lean::elab::term::term_elab_m::get_body_info_q(info).get()
-                {
-                    if let Some(value) = body.value_q().get() {
+                // `getBodyInfo?` (slean-elab's port: `BodyInfo`, one field, is its `value?`).
+                if let Some(body) = slean_elab::term::term_elab_m::get_body_info_q(info).get() {
+                    if let Some(value) = body.get() {
                         let mctx = ci.to_command_context_info().mctx().clone();
-                        let r = lean_calls::lean::metavar_context::instantiate_m_vars_core(
-                            mctx,
-                            value.clone(),
-                        );
+                        let r =
+                            slean_data::vocab::metavar_context::instantiate::instantiate_mvars_core(
+                                mctx,
+                                value.clone(),
+                            );
                         let e = r.fst().clone();
                         let a = Assignment::empty().insert(MVarId::mk(Name::anonymous()), e);
                         let assignments = std::mem::replace(&mut st.assignments, LArray::new());
