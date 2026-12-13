@@ -7,7 +7,7 @@ use crate::util;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check [--base REV] | --counts
+pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check [--base REV] | --counts | --crate NAME --tidy-uses
       The crate's fully qualified calls `lean_calls::<module>::<fn>` whose Lean declaration (the
       lean-calls function's doc line) a ports.txt ports (an active line, not a generated
       constant's) are listed with the Rust function they would call: the crate's own ports as
@@ -22,7 +22,9 @@ pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--re
       --check (pre-push, spec 016 FR55): no crate holds more lean-calls references into Lean and
       Lake than at --base (default origin/main); a line marked `// lean-calls: <why>` is not counted.
       A call through a name a `use` binds (`lc::f` after `use lean_calls::lean::meta as lc;`) counts
-      as the path written out, and --write rewrites it too. --counts prints each crate's count.";
+      as the path written out, and --write rewrites it too. --counts prints each crate's count.
+      --tidy-uses removes the names of lean-calls `use` statements rustc reports unused (--write
+      does it after its rewrites).";
 
 /// The lean-calls functions: (`<module path>::<fn>` under `lean_calls::`) → Lean declaration.
 pub fn lean_calls_decls(root: &Path) -> BTreeMap<String, String> {
@@ -237,7 +239,11 @@ pub fn rewrites_of(
         // Calls through a name a `use` binds (`lc::f(..)`, `f(..)` after `use ..::f;`): the
         // path it stands for, rewritten as written. `apply` replaces the first occurrence on the
         // line, so only a use that is that first occurrence is taken.
-        for (name, full) in uses.iter().flat_map(|u| &u.names) {
+        for (name, full) in uses
+            .iter()
+            .filter(|u| u.scope.0 <= start && start < u.scope.1)
+            .flat_map(|u| &u.names)
+        {
             for at in name_uses(line, name) {
                 let rest: String = line[at + name.len()..]
                     .chars()
@@ -278,17 +284,31 @@ pub fn rewrites_of(
 }
 
 /// `text` without the lean-calls `use` statements none of whose names is used any more (after
-/// their calls were rewritten), and how many it dropped.
+/// their calls were rewritten), and how many it dropped. A name counts as still used wherever
+/// it appears as an identifier (a function passed by name as well as called), and a re-export
+/// (`pub use`) is never dropped.
 pub fn without_unused_uses(text: &str) -> (String, usize) {
+    let ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let mentioned = |l: &str, n: &str| {
+        l.match_indices(n).any(|(at, _)| {
+            let before = &l[..at];
+            let after = &l[at + n.len()..];
+            !before.ends_with(ident)
+                && !before.ends_with('.')
+                && !before.ends_with("::")
+                && !after.starts_with(ident)
+        })
+    };
     let uses = lc_uses(text);
     let mut out = text.to_string();
     let mut dropped = 0;
     for u in uses.iter().rev().filter(|u| !u.public) {
-        let rest = format!("{}{}", &text[..u.start], &text[u.end..]);
+        let (s, e) = u.scope;
+        let rest = format!("{}{}", &text[s..u.start], &text[u.end..e]);
         let used = u.names.iter().any(|(n, _)| {
             rest.lines()
                 .filter(|l| !l.trim_start().starts_with("//"))
-                .any(|l| !name_uses(l, n).is_empty())
+                .any(|l| mentioned(l, n))
         });
         if used {
             continue;
@@ -395,6 +415,73 @@ fn errors(root: &Path, krate: &str) -> Result<Vec<Vec<Span>>, String> {
         ));
     }
     Ok(out)
+}
+
+/// Removes the names of lean-calls `use` statements in `krate`'s sources that rustc reports
+/// unused (`unused_imports`, its machine-applicable removals) once their calls went direct: a
+/// group keeps the names still used. Returns how many removals it applied.
+pub fn tidy_uses(root: &Path, krate: &str) -> Result<usize, String> {
+    let o = std::process::Command::new("cargo")
+        .args([
+            "check",
+            "-p",
+            krate,
+            "--all-targets",
+            "--message-format=json",
+        ])
+        .current_dir(root)
+        .output()
+        .map_err(|e| e.to_string())?;
+    let dir = root.join("crates").join(krate);
+    let mut edits: BTreeMap<PathBuf, Vec<(usize, usize, String)>> = BTreeMap::new();
+    for line in String::from_utf8_lossy(&o.stdout).lines() {
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
+            continue;
+        };
+        let m = &v["message"];
+        if v["reason"] != "compiler-message"
+            || m["level"] != "warning"
+            || m["code"]["code"] != "unused_imports"
+        {
+            continue;
+        }
+        for c in m["children"].as_array().into_iter().flatten() {
+            for s in c["spans"].as_array().into_iter().flatten() {
+                let (Some(to), Some("MachineApplicable")) = (
+                    s["suggested_replacement"].as_str(),
+                    s["suggestion_applicability"].as_str(),
+                ) else {
+                    continue;
+                };
+                let file = root.join(s["file_name"].as_str().unwrap_or_default());
+                if !file.starts_with(&dir) {
+                    continue;
+                }
+                let at = s["byte_start"].as_u64().unwrap_or(0) as usize;
+                let end = s["byte_end"].as_u64().unwrap_or(0) as usize;
+                edits
+                    .entry(file)
+                    .or_default()
+                    .push((at, end, to.to_string()));
+            }
+        }
+    }
+    let mut n = 0;
+    for (file, mut es) in edits {
+        let mut text = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
+        let uses = lc_uses(&text);
+        es.retain(|(at, end, _)| uses.iter().any(|u| u.start <= *at && *end <= u.end));
+        es.sort_by(|a, b| b.0.cmp(&a.0));
+        es.dedup_by(|b, a| b.1 > a.0);
+        for (at, end, to) in &es {
+            if *end <= text.len() && text.is_char_boundary(*at) && text.is_char_boundary(*end) {
+                text.replace_range(*at..*end, to);
+                n += 1;
+            }
+        }
+        std::fs::write(&file, text).map_err(|e| e.to_string())?;
+    }
+    Ok(n)
 }
 
 /// The lean-types enums lean-calls passes as their constructor index (`u8`) and the ports take
@@ -738,6 +825,46 @@ pub struct LcUse {
     /// A `pub` or `pub(..)` use: a re-export, whose names other code may use through the
     /// enclosing module (`emt::f`), so it is never dropped as unused.
     pub public: bool,
+    /// The byte range its names are in scope in: the block enclosing the statement (a function's
+    /// body, an inline module), or the whole file for a top-level `use`.
+    pub scope: (usize, usize),
+}
+
+/// The block enclosing byte `at` of `text`: from its `{` through its matching `}` (the whole text
+/// at top level). Braces in strings, chars and comments are not told apart: the scope of a `use`
+/// is a hint for which lines its names reach, not a parse.
+pub fn scope_of(text: &str, at: usize) -> (usize, usize) {
+    let b = text.as_bytes();
+    let mut depth = 0usize;
+    let mut open = None;
+    for i in (0..at.min(b.len())).rev() {
+        match b[i] {
+            b'}' => depth += 1,
+            b'{' if depth == 0 => {
+                open = Some(i);
+                break;
+            }
+            b'{' => depth -= 1,
+            _ => {}
+        }
+    }
+    let Some(open) = open else {
+        return (0, text.len());
+    };
+    let mut depth = 0usize;
+    for (i, &c) in b.iter().enumerate().skip(open) {
+        match c {
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return (open, i + 1);
+                }
+            }
+            _ => {}
+        }
+    }
+    (open, text.len())
 }
 
 /// The `use` statements of `text` that bind counted lean-calls paths (groups, `self` and `as`
@@ -771,6 +898,7 @@ pub fn lc_uses(text: &str) -> Vec<LcUse> {
                 end: at + semi + 1,
                 names,
                 public: !lead.is_empty(),
+                scope: scope_of(text, at),
             });
         }
     }
@@ -869,10 +997,6 @@ fn name_uses(line: &str, name: &str) -> Vec<usize> {
 /// out.
 pub fn crossings_in(text: &str) -> usize {
     let uses = lc_uses(text);
-    let names: Vec<&str> = uses
-        .iter()
-        .flat_map(|u| u.names.iter().map(|(n, _)| n.as_str()))
-        .collect();
     let mut n = 0;
     let mut at = 0;
     for l in text.split_inclusive('\n') {
@@ -885,7 +1009,13 @@ pub fn crossings_in(text: &str) -> usize {
             continue;
         }
         n += PREFIXES.iter().map(|p| l.matches(p).count()).sum::<usize>();
-        n += names.iter().map(|m| name_uses(l, m).len()).sum::<usize>();
+        // A name counts where its `use` is in scope (a function-local `use` reaches its block).
+        n += uses
+            .iter()
+            .filter(|u| u.scope.0 <= start && start < u.scope.1)
+            .flat_map(|u| &u.names)
+            .map(|(m, _)| name_uses(l, m).len())
+            .sum::<usize>();
     }
     n
 }
@@ -1098,6 +1228,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut record = false;
     let mut check = false;
     let mut counts = false;
+    let mut tidy = false;
     let mut base = "origin/main".to_string();
     let mut args = args;
     while let Some(a) = args.next() {
@@ -1108,6 +1239,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--record" => record = true,
             "--check" => check = true,
             "--counts" => counts = true,
+            "--tidy-uses" => tidy = true,
             "--base" => base = args.next().ok_or("--base needs a revision")?,
             _ => return Err(format!("unknown argument {a}\n{USAGE}")),
         }
@@ -1126,6 +1258,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let krate = krate.ok_or(USAGE)?;
     let root = util::repo_root();
+    if tidy {
+        let n = tidy_uses(&root, &krate)?;
+        println!("direct-calls: {n} unused lean-calls import(s) removed from {krate}");
+        return Ok(());
+    }
     let dir = root.join("crates").join(&krate);
     let cargo = std::fs::read_to_string(dir.join("Cargo.toml"))
         .map_err(|e| format!("{}: {e}", dir.join("Cargo.toml").display()))?;
@@ -1163,6 +1300,24 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
         return Ok(());
     }
+    // Each rewritten file as it was, put back whole if the run gives up: a crate is never left
+    // with rewrites the compiler rejects (a rerun would take them for the crate's own lines).
+    let originals: Vec<(PathBuf, String)> = all
+        .iter()
+        .map(|r| r.file.clone())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .map(|f| {
+            let text = std::fs::read_to_string(&f).map_err(|e| e.to_string())?;
+            Ok((f, text))
+        })
+        .collect::<Result<_, String>>()?;
+    let restore = || -> Result<(), String> {
+        for (f, text) in &originals {
+            std::fs::write(f, text).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    };
     for r in &all {
         apply(r, false)?;
     }
@@ -1265,8 +1420,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         };
         kept = good;
         if bad.is_empty() {
+            restore()?;
             return Err(format!(
-                "cargo check -p {krate} still fails at lines no rewrite touched: {lines:?}"
+                "cargo check -p {krate} still fails at lines no rewrite touched: {lines:?} (every rewritten file is put back as it was)"
             ));
         }
         for r in &bad {
@@ -1299,6 +1455,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if dropped > 0 {
         println!("direct-calls: {dropped} lean-calls `use` statement(s) no longer used, removed");
+    }
+    let tidied = tidy_uses(&root, &krate)?;
+    if tidied > 0 {
+        println!("direct-calls: {tidied} unused lean-calls import(s) removed from groups");
     }
     // The rewritten paths have other lengths: rustfmt lays the calls out again.
     let fmt = std::process::Command::new("cargo")
@@ -1400,6 +1560,17 @@ mod tests {
         assert!(lc_uses(reexport)[0].public);
         let crate_reexport = "pub(crate) use lean_calls::lean::syntax as syntax_calls;\n";
         assert_eq!(without_unused_uses(crate_reexport).1, 0);
+        // A function passed by name (grind's `transform_target_with(m, g, sym_unfold_reducible)`)
+        // is still used.
+        let by_name = "use lean_calls::lean::meta::sym::sym_m::unfold_reducible as sym_unfold;\nfn h() {\n    t(m, g, sym_unfold)\n}\n";
+        assert_eq!(without_unused_uses(by_name).1, 0);
+        // A function-local `use` reaches its own block only: slean-compiler's float_let_in has
+        // `use ..::float_let_in::beq;` in one function and its own `fn beq` helper elsewhere.
+        let scoped = "fn a() {\n    use lean_calls::lean::meta::whnf::whnf;\n    whnf(m, e);\n}\nfn whnf(m: u8, e: u8) {}\nfn b() {\n    whnf(m, e);\n}\n";
+        assert_eq!(crossings_in(scoped), 1);
+        let rs = rewrites_of(Path::new("a.rs"), scoped, &calls, &ports);
+        let got: Vec<usize> = rs.iter().map(|r| r.line).collect();
+        assert_eq!(got, [3], "only the call in the use's block");
     }
 
     /// spec 016 FR54 (PLAN.md Phase 2): a lean-calls call of a declaration the crate ports is
