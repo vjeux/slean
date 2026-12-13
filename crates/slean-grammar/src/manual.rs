@@ -331,4 +331,51 @@ slean_version::if_lt_4_36! {
         }
         f(m).map(drop)
     }
+
+    /// `<= v4.35` `Lean.Parser.Command.contractDeclVal`: in v4.35 (`Lean/Parser/Command.lean:210`),
+    /// `optional givenClause >> optional requiresClause >> optional ensuresClause >> withoutInfo declVal`
+    /// (without v4.36's `throwsClause`, which does not exist in v4.35; spec 036 FR4).
+    pub fn command_contract_decl_val_v435() -> Parser {
+        slean_parser::safe::entries::with_cache(
+            name(&["Lean", "Parser", "Command", "contractDeclVal"]),
+            slean_parser::safe::entries::with_antiquot(
+                slean_parser::safe::entries::mk_antiquot(
+                    LString::new("contractDeclVal"),
+                    name(&["Lean", "Parser", "Command", "contractDeclVal"]),
+                    true,
+                    false,
+                ),
+                slean_parser::safe::entries::leading_node(
+                    name(&["Lean", "Parser", "Command", "contractDeclVal"]),
+                    Nat::small(1024),
+                    slean_parser::safe::entries::andthen(
+                        crate::extra::optional(
+                            lean_calls::lean::parser::command::GIVEN_CLAUSE // lean-calls: spec 036 FR4 (v4.35 contractDeclVal)
+                                .get()
+                                .clone(),
+                        ),
+                        slean_parser::safe::entries::andthen(
+                            crate::extra::optional(
+                                lean_calls::lean::parser::command::REQUIRES_CLAUSE // lean-calls: spec 036 FR4 (v4.35 contractDeclVal)
+                                    .get()
+                                    .clone(),
+                            ),
+                            slean_parser::safe::entries::andthen(
+                                crate::extra::optional(
+                                    lean_calls::lean::parser::command::ENSURES_CLAUSE // lean-calls: spec 036 FR4 (v4.35 contractDeclVal)
+                                        .get()
+                                        .clone(),
+                                ),
+                                slean_parser::safe::entries::without_info(
+                                    lean_calls::lean::parser::command::DECL_VAL // lean-calls: spec 036 FR4 (v4.35 contractDeclVal)
+                                        .get()
+                                        .clone(),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+    }
 }
