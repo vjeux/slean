@@ -15,7 +15,7 @@ Ten agents land on one branch. These gates keep `main` building and compatible, 
 - **FR3 — Commit often, gate per batch.** Porters MAY commit and push as often as they like, with only FR1's checks. New ports stay switched off until their batch, thousands of Lean lines across whole groups of modules, passes FR2's gate once and is switched on. When the gate fails, they find the culprit by switching ported modules on one at a time (`SLEAN_RUST=<module>`).
 - **FR4 — Cache keys cover every input.** A cached oracle result MUST be reused only when the key covers the binary, every `SLEAN_*`, `LEAN_*` and `LAKE_*` environment variable, the harness version and the normalization version. Changing how items run MUST change the key.
 - **FR5 — Same paths on both sides.** The oracle MUST run the reference and slean at equal-length paths and substitute them before comparing bytes, since .olean files embed absolute paths.
-- **FR6 — Mathlib regularly.** The full Mathlib comparison MUST run at least daily, and after each landed batch once it fits in about an hour.
+- **FR6 — Mathlib regularly.** The full Mathlib comparison MUST run at least daily, and after each landed batch once it fits in about an hour. After landing, `cargo xtask post-merge` runs a cycle on main: an incremental build, every lean-tests item (`oracle lean-tests --landing-gate --full-corpus`) and, every few hours, mathlib-modules --strict; failures the last green commit passed are bisected to their first failing commit, rebuilding each candidate and rerunning only the failing tests (DEC-6).
 - **FR7 — Timing on a quiet machine.** Timing measurements MUST refuse to start above a load threshold, and MUST record the load and major page faults of every run.
 - **FR8 — Claims need evidence.** *(review)* A compatibility claim MUST cite an oracle run. A performance claim MUST cite same-machine before/after numbers in its commit message.
 - **FR9 — Regressions get tests.** *(review)* A bug fix MUST land with a test cited from a spec's Verification plan.
@@ -40,11 +40,11 @@ Ten agents land on one branch. These gates keep `main` building and compatible, 
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `xtask pre-push`; `generators_are_selected_by_the_paths_a_push_changes`; `grammar_modules_come_from_the_file_headers`; `xtask gen-check`; `ci_reports_where_main_went_red`; `xtask ci-watch`; `ci cargo build --workspace --all-targets`; `ci cargo fmt --all --check`; `ci cargo test --workspace` | unit, CI |
-| FR2 | `an_image_less_import_regression_fails_the_gate`; `the_gate_runs_every_selftest_directory`; `landing_gate_is_plain_mode_with_check_mode_opt_in`; `declines_beyond_the_standing_ones_fail_the_gate`; `startup_over_five_percent_fails_the_gate`; `oracle lean-tests` (with --landing-gate); `xtask snapshot`; `mathlib_runs_every_few_batches_and_hours`; `xtask batch-check` | unit, integration |
+| FR2 | `changes_are_tested_by_their_risk`; `the_smoke_takes_the_cheapest_tests_of_each_stratum`; `an_image_less_import_regression_fails_the_gate`; `the_gate_runs_every_selftest_directory`; `landing_gate_is_plain_mode_with_check_mode_opt_in`; `declines_beyond_the_standing_ones_fail_the_gate`; `startup_over_five_percent_fails_the_gate`; `oracle lean-tests` (with --landing-gate); `xtask snapshot`; `mathlib_runs_every_few_batches_and_hours`; `xtask batch-check` | unit, integration |
 | FR3 | `oracle lean-tests-smoke`; `oracle coverage` | integration |
 | FR4 | `key_parts_are_length_prefixed`; `cache_keys_cover_the_environment_and_the_harness_version` | unit |
 | FR5 | `byte_comparison_is_path_independent` | unit |
-| FR6 | `oracle mathlib-modules` | corpus |
+| FR6 | `bisection_finds_the_first_failing_commit`; `only_new_failures_are_bisected`; `xtask post-merge`; `oracle mathlib-modules` | corpus |
 | FR7 | `busy_check_refuses_a_loaded_machine`; `xtask perf` | unit |
 | FR8 | `review: commit messages of performance changes carry same-machine numbers` | review |
 | FR9 | `review: each fix's commit names the spec requirement its test protects` | review |

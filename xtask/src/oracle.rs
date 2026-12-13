@@ -57,9 +57,14 @@ struct OracleArgs {
     #[arg(long)]
     busy_ok: bool,
     /// The landing gate (spec 004 FR2): the corpus with the ports switched on (plain mode); fails
-    /// unless it passes.
+    /// unless it passes. On lean-tests it is the risk-tiered fast gate (DEC-6): only what the
+    /// change is likely to break, within 5 minutes; --full-corpus runs every test.
     #[arg(long)]
     landing_gate: bool,
+    /// With --landing-gate: every test of the corpus (the post-merge run), not the fast gate's
+    /// selection.
+    #[arg(long)]
+    full_corpus: bool,
     /// A debugging tool, not part of the gate: with --landing-gate, also run check mode on these
     /// ported modules (comma-separated; SLEAN_RUST_CHECK) over the tests coverage selects for them,
     /// within --gate-budget.
@@ -741,15 +746,91 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if bin.is_none() {
             return Err("--landing-gate needs slean (not --reference-only)".into());
         }
+        // spec 004 FR2 / DEC-6: on lean-tests, the risk-tiered fast gate: what the change is
+        // likely to break, within 5 minutes of build and test (--full-corpus: every test).
+        let fast_tier = (corpus.name() == "lean-tests"
+            && !a.full_corpus
+            && patterns.is_empty()
+            && a.filter.is_empty()
+            && a.gate_check.is_none())
+        .then(|| {
+            crate::fast_gate::tier(&crate::fast_gate::changed_paths(
+                &crate::util::repo_root(),
+                "origin/main",
+            ))
+        });
+        if let Some(t) = &fast_tier {
+            println!("landing gate: the fast gate, {t:?}");
+        }
+        match &fast_tier {
+            Some(crate::fast_gate::Tier::Docs) => {
+                println!(
+                    "landing gate: documentation only: spec-check and formatting (pre-push) are its gate"
+                );
+                let verdict = Ok(());
+                if let Some(b) = &bin {
+                    record_landing_gate(b, &[], &verdict, t_gate.elapsed().as_secs(), "docs");
+                }
+                return verdict;
+            }
+            Some(crate::fast_gate::Tier::Tool) => {
+                let verdict = crate::fast_gate::crate_tests(&["xtask".to_string()]);
+                if let Some(b) = &bin {
+                    record_landing_gate(b, &[], &verdict, t_gate.elapsed().as_secs(), "tool");
+                }
+                return verdict.map_err(|e| format!("landing gate: {e}"));
+            }
+            _ => {}
+        }
+        let core = !matches!(fast_tier, Some(crate::fast_gate::Tier::Local { .. }));
         // spec 004 FR2: startup is part of the gate: `lean` on an empty file against main's count
         // (perf/startup.txt), failing over +5% (Dec 10: a tenfold startup regression passed every
         // gate, which checks pass/fail only). About a second; first, so it fails fast.
-        if let Some(b) = &bin {
+        if let Some(b) = bin.as_ref().filter(|_| core) {
+            let t = std::time::Instant::now();
             println!("{}", crate::startup::check(b, &crate::util::repo_root())?);
+            println!("gate startup: {} s", t.elapsed().as_secs());
             // spec 032: the proof-state snapshot RPC end to end (`cargo xtask snapshot test`,
             // about 15 s): the server's hooks and the splice-back agreement with the reference.
             println!("{}", crate::snapshot::gate(b)?);
         }
+        // The fast gate's lean-tests: the tier's selection and the tests the coverage index
+        // says reach the changed Lean modules.
+        let fast_selection = match &fast_tier {
+            Some(t) => {
+                let costs = crate::fast_gate::read_costs(
+                    &std::fs::read_to_string(
+                        crate::util::repo_root().join(crate::fast_gate::COSTS_FILE),
+                    )
+                    .unwrap_or_default(),
+                );
+                let (mut sel, mut what) = crate::fast_gate::selection(t, &costs);
+                let named = slean_oracle::coverage::modules_changed_since(
+                    &crate::util::repo_root(),
+                    "origin/main",
+                )
+                .unwrap_or_default();
+                if !named.is_empty() {
+                    match slean_oracle::coverage::Index::load(&work) {
+                        Ok(index) => {
+                            let c = index.select_cheap(&named, crate::fast_gate::COVERAGE_MAX, &costs);
+                            what.push_str(&format!(
+                                ", and {} of the {} tests reaching {}",
+                                c.tests.len(),
+                                c.reaching,
+                                c.modules.join(", ")
+                            ));
+                            sel.extend(c.tests);
+                        }
+                        Err(_) => what.push_str(
+                            " (no coverage index here: `cargo xtask oracle coverage` adds the tests reaching the changed modules)",
+                        ),
+                    }
+                }
+                Some((sel, what))
+            }
+            None => None,
+        };
         let checked: Option<Vec<String>> = match &a.gate_check {
             Some(g) => Some(slean_oracle::gate::gate_modules(Some(g), &patterns)?),
             None => None,
@@ -803,7 +884,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     .collect();
                 Some(select_gate(&costs)?)
             } else {
-                None
+                fast_selection.clone()
             };
             let pass_opts = Options {
                 full: a.full,
@@ -927,21 +1008,85 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         let verdict = slean_oracle::gate::landing_gate_verdict(&runs)
             .map_err(|e| format!("landing gate: {e}"));
+        // spec 004 FR2 / DEC-6: the fast gate's other parts: the touched crates' unit tests, and
+        // for a core change our own regression suite (slean-tests).
+        let verdict = match (verdict, &fast_tier) {
+            (
+                Ok(()),
+                Some(
+                    crate::fast_gate::Tier::Local { crates, .. }
+                    | crate::fast_gate::Tier::Core { crates },
+                ),
+            ) => crate::fast_gate::crate_tests(crates).map_err(|e| format!("landing gate: {e}")),
+            (v, _) => v,
+        };
+        let verdict = match (verdict, &bin) {
+            (Ok(()), Some(b)) if core && fast_tier.is_some() => {
+                let t = std::time::Instant::now();
+                let st = corpora::by_name("slean-tests")
+                    .ok_or_else(|| "landing gate: no slean-tests corpus".to_string())?;
+                let ctx = make_ctx(vec![])?;
+                let st_opts = Options {
+                    full: a.full,
+                    filter: vec![],
+                    exclude: vec![],
+                    busy_ok: a.busy_ok,
+                    affected: None,
+                };
+                let _ = b;
+                match run::run(&ctx, st.as_ref(), &st_opts, &modes) {
+                    Ok(r) => {
+                        println!(
+                            "gate slean-tests: {} ({} s)",
+                            r.summary(a.details),
+                            t.elapsed().as_secs()
+                        );
+                        let bad = r
+                            .results
+                            .iter()
+                            .filter(|x| {
+                                matches!(x.status, Status::Fail | Status::Timeout | Status::Error)
+                            })
+                            .count();
+                        reports.push(("slean-tests".to_string(), r));
+                        if bad > 0 {
+                            Err(format!(
+                                "landing gate: slean-tests: {bad} item(s) fail, time out or error"
+                            ))
+                        } else {
+                            Ok(())
+                        }
+                    }
+                    Err(e) => Err(format!("landing gate: slean-tests: {e}")),
+                }
+            }
+            (v, _) => v,
+        };
         // spec 004 FR2: the whole lean-tests gate also runs the differential selftests (core,
         // abi, tactic, elab-decl: Rust twins against the compiled originals) with the gated
         // toolchain (the coordinator, Dec 12: the JIT default broke five core-selftest container
         // tests and no gate ran them).
         let verdict = match (verdict, &bin) {
-            (Ok(()), Some(b)) if corpus.name().starts_with("lean-tests") && patterns.is_empty() => {
-                crate::core_selftest::gate_selftests(b)
-                    .map_err(|e| format!("landing gate: selftests: {e}"))
+            (Ok(()), Some(b))
+                if corpus.name().starts_with("lean-tests") && patterns.is_empty() && core =>
+            {
+                let t = std::time::Instant::now();
+                let r = crate::core_selftest::gate_selftests(b)
+                    .map_err(|e| format!("landing gate: selftests: {e}"));
+                println!("gate selftests: {} s", t.elapsed().as_secs());
+                r
             }
             (v, _) => v,
         };
         // spec 004 FR16: the verdict, its counts and wall time, for `cargo xtask submit` to carry
         // to the lander's summary (target/landing-gate.txt, keyed by the toolchain's sources).
         if let Some(b) = &bin {
-            record_landing_gate(b, &reports, &verdict, t_gate.elapsed().as_secs());
+            let kind = match &fast_tier {
+                Some(crate::fast_gate::Tier::Local { .. }) => "fast-local",
+                Some(_) => "fast-core",
+                None => "full",
+            };
+            record_landing_gate(b, &reports, &verdict, t_gate.elapsed().as_secs(), kind);
         }
         return verdict;
     }
@@ -1457,6 +1602,7 @@ fn record_landing_gate(
     reports: &[(String, slean_oracle::report::Report)],
     verdict: &Result<(), String>,
     wall_s: u64,
+    kind: &str,
 ) {
     let source = bin
         .parent()
@@ -1484,7 +1630,7 @@ fn record_landing_gate(
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let line = format!(
-        "source={source} verdict={} pass={pass} fail={fail} other={other} wall_s={wall_s} unix={unix}\n",
+        "source={source} verdict={} gate={kind} pass={pass} fail={fail} other={other} wall_s={wall_s} unix={unix}\n",
         if verdict.is_ok() { "PASS" } else { "FAIL" }
     );
     let path = crate::util::repo_root().join("target/landing-gate.txt");

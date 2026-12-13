@@ -21,6 +21,7 @@ mod downstream_summary;
 mod elab_prof;
 mod export_diff;
 mod externs;
+mod fast_gate;
 mod gen_check;
 mod grammar_gen;
 mod grammar_gen_init;
@@ -52,6 +53,7 @@ mod port_reach;
 mod port_skeleton;
 mod porting;
 mod ports_check;
+mod post_merge;
 mod prepush;
 mod push;
 mod push_stats;
@@ -119,7 +121,9 @@ fn usage() -> String {
         link_check::USAGE,
         originals::USAGE,
         perf_ports::USAGE,
+        fast_gate::USAGE,
         ports_check::USAGE,
+        post_merge::USAGE,
         perf_tests::USAGE,
         direct_calls::USAGE,
         images_aot_check::USAGE,
@@ -210,7 +214,9 @@ fn main() {
         Some("builtin-attrs") => builtin_attrs::run(args),
         Some("link-check") => link_check::run(args),
         Some("originals") => originals::run(args),
+        Some("fast-gate") => fast_gate::run(args),
         Some("ports-check") => ports_check::run(args),
+        Some("post-merge") => post_merge::run(args),
         Some("perf-ports") => perf_ports::run(args),
         Some("perf-tests") => perf_tests::run(args),
         Some("ra") => ra::main(&args.collect::<Vec<_>>()),

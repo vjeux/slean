@@ -142,15 +142,99 @@ pub fn gate_selftests(lean: &Path) -> Result<(), String> {
     } else {
         root.join(lean)
     };
-    let failed: Vec<String> = GATE_SELFTEST_DIRS
-        .iter()
-        .filter(|d| root.join(d).is_dir())
-        .filter_map(|d| {
-            run_dir_with(&lean, &root.join(d))
-                .err()
-                .map(|e| format!("{d}: {e}"))
-        })
-        .collect();
+    if !lean.exists() {
+        return Err(
+            "target/slean-toolchain/bin/lean is missing: run `cargo xtask slean` first".into(),
+        );
+    }
+    let sysroot = std::env::var("LEAN_SYSROOT").map_err(|_| "set LEAN_SYSROOT")?;
+    let lean = lean.canonicalize().map_err(|e| e.to_string())?;
+    // Every directory's runs (file and environment), at once: each is its own process (spec 004
+    // FR2: the gate within 5 minutes; one after another they took 114 s).
+    let mut jobs: Vec<(
+        std::path::PathBuf,
+        std::path::PathBuf,
+        Vec<(String, String)>,
+    )> = vec![];
+    for d in GATE_SELFTEST_DIRS {
+        let dir = root.join(d);
+        if !dir.is_dir() {
+            continue;
+        }
+        let mut files: Vec<_> = std::fs::read_dir(&dir)
+            .map_err(|e| format!("{}: {e}", dir.display()))?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|x| x == "lean"))
+            .collect();
+        files.sort();
+        for f in files {
+            let source =
+                std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+            for envs in file_runs(&source) {
+                jobs.push((dir.clone(), f.clone(), envs));
+            }
+        }
+    }
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(8)
+        .clamp(1, 32);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let results: std::sync::Mutex<Vec<Option<(String, bool, String)>>> =
+        std::sync::Mutex::new(vec![None; jobs.len()]);
+    std::thread::scope(|s| {
+        for _ in 0..workers {
+            s.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some((dir, f, envs)) = jobs.get(i) else {
+                        break;
+                    };
+                    let label: Vec<String> = envs.iter().map(|(k, v)| format!("{k}={v}")).collect();
+                    let name = if label.is_empty() {
+                        f.display().to_string()
+                    } else {
+                        format!("{} [{}]", f.display(), label.join(" "))
+                    };
+                    let r = match Command::new(&lean)
+                        .arg("--run")
+                        .arg(f.file_name().unwrap_or_default())
+                        .current_dir(dir)
+                        .env("LEAN_PATH", Path::new(&sysroot).join("lib").join("lean"))
+                        .envs(envs.iter().map(|(k, v)| (k, v)))
+                        .output()
+                    {
+                        Ok(out) => (
+                            name,
+                            out.status.success(),
+                            format!(
+                                "{}{}",
+                                String::from_utf8_lossy(&out.stdout),
+                                String::from_utf8_lossy(&out.stderr)
+                            ),
+                        ),
+                        Err(e) => (name, false, e.to_string()),
+                    };
+                    if let Ok(mut v) = results.lock() {
+                        v[i] = Some(r);
+                    }
+                }
+            });
+        }
+    });
+    let mut failed: Vec<String> = vec![];
+    for (name, ok, text) in results
+        .into_inner()
+        .unwrap_or_default()
+        .into_iter()
+        .flatten()
+    {
+        println!("{name}: {}", text.trim_end().lines().last().unwrap_or(""));
+        if !ok {
+            print!("{text}");
+            failed.push(name);
+        }
+    }
     if failed.is_empty() {
         println!(
             "landing gate: selftests passed ({})",
@@ -158,7 +242,7 @@ pub fn gate_selftests(lean: &Path) -> Result<(), String> {
         );
         Ok(())
     } else {
-        Err(failed.join("; "))
+        Err(format!("failed: {}", failed.join(", ")))
     }
 }
 
