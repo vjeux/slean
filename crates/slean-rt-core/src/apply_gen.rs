@@ -4,6 +4,10 @@
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_1(f: O, a1: O) -> O {
+    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
+    // (`lean_apply_1`'s contract). An exact application calls `f`'s code (arity up to 16: one
+    // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
+    // retained from a shared one (released); `apply_oversat` and `fix_args` consume the rest.
     unsafe {
         if lean_is_scalar(f) {
             // `f` is an erased proof
@@ -194,6 +198,10 @@ pub unsafe extern "C-unwind" fn lean_apply_1(f: O, a1: O) -> O {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_2(f: O, a1: O, a2: O) -> O {
+    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
+    // (`lean_apply_2`'s contract). An exact application calls `f`'s code (arity up to 16: one
+    // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
+    // retained from a shared one (released); `apply_oversat` and `fix_args` consume the rest.
     unsafe {
         if lean_is_scalar(f) {
             // `f` is an erased proof
@@ -374,6 +382,10 @@ pub unsafe extern "C-unwind" fn lean_apply_2(f: O, a1: O, a2: O) -> O {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_3(f: O, a1: O, a2: O, a3: O) -> O {
+    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
+    // (`lean_apply_3`'s contract). An exact application calls `f`'s code (arity up to 16: one
+    // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
+    // retained from a shared one (released); `apply_oversat` and `fix_args` consume the rest.
     unsafe {
         if lean_is_scalar(f) {
             // `f` is an erased proof
@@ -544,6 +556,10 @@ pub unsafe extern "C-unwind" fn lean_apply_3(f: O, a1: O, a2: O, a3: O) -> O {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_4(f: O, a1: O, a2: O, a3: O, a4: O) -> O {
+    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
+    // (`lean_apply_4`'s contract). An exact application calls `f`'s code (arity up to 16: one
+    // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
+    // retained from a shared one (released); `apply_oversat` and `fix_args` consume the rest.
     unsafe {
         if lean_is_scalar(f) {
             // `f` is an erased proof
@@ -704,6 +720,10 @@ pub unsafe extern "C-unwind" fn lean_apply_4(f: O, a1: O, a2: O, a3: O, a4: O) -
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_5(f: O, a1: O, a2: O, a3: O, a4: O, a5: O) -> O {
+    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
+    // (`lean_apply_5`'s contract). An exact application calls `f`'s code (arity up to 16: one
+    // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
+    // retained from a shared one (released); `apply_oversat` and `fix_args` consume the rest.
     unsafe {
         if lean_is_scalar(f) {
             // `f` is an erased proof
@@ -854,6 +874,10 @@ pub unsafe extern "C-unwind" fn lean_apply_5(f: O, a1: O, a2: O, a3: O, a4: O, a
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_6(f: O, a1: O, a2: O, a3: O, a4: O, a5: O, a6: O) -> O {
+    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
+    // (`lean_apply_6`'s contract). An exact application calls `f`'s code (arity up to 16: one
+    // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
+    // retained from a shared one (released); `apply_oversat` and `fix_args` consume the rest.
     unsafe {
         if lean_is_scalar(f) {
             // `f` is an erased proof
@@ -994,6 +1018,10 @@ pub unsafe extern "C-unwind" fn lean_apply_6(f: O, a1: O, a2: O, a3: O, a4: O, a
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_7(f: O, a1: O, a2: O, a3: O, a4: O, a5: O, a6: O, a7: O) -> O {
+    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
+    // (`lean_apply_7`'s contract). An exact application calls `f`'s code (arity up to 16: one
+    // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
+    // retained from a shared one (released); `apply_oversat` and `fix_args` consume the rest.
     unsafe {
         if lean_is_scalar(f) {
             // `f` is an erased proof
@@ -1124,6 +1152,10 @@ pub unsafe extern "C-unwind" fn lean_apply_7(f: O, a1: O, a2: O, a3: O, a4: O, a
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_8(f: O, a1: O, a2: O, a3: O, a4: O, a5: O, a6: O, a7: O, a8: O) -> O {
+    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
+    // (`lean_apply_8`'s contract). An exact application calls `f`'s code (arity up to 16: one
+    // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
+    // retained from a shared one (released); `apply_oversat` and `fix_args` consume the rest.
     unsafe {
         if lean_is_scalar(f) {
             // `f` is an erased proof
@@ -1244,6 +1276,10 @@ pub unsafe extern "C-unwind" fn lean_apply_8(f: O, a1: O, a2: O, a3: O, a4: O, a
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_9(f: O, a1: O, a2: O, a3: O, a4: O, a5: O, a6: O, a7: O, a8: O, a9: O) -> O {
+    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
+    // (`lean_apply_9`'s contract). An exact application calls `f`'s code (arity up to 16: one
+    // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
+    // retained from a shared one (released); `apply_oversat` and `fix_args` consume the rest.
     unsafe {
         if lean_is_scalar(f) {
             // `f` is an erased proof
@@ -1354,6 +1390,10 @@ pub unsafe extern "C-unwind" fn lean_apply_9(f: O, a1: O, a2: O, a3: O, a4: O, a
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_10(f: O, a1: O, a2: O, a3: O, a4: O, a5: O, a6: O, a7: O, a8: O, a9: O, a10: O) -> O {
+    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
+    // (`lean_apply_10`'s contract). An exact application calls `f`'s code (arity up to 16: one
+    // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
+    // retained from a shared one (released); `apply_oversat` and `fix_args` consume the rest.
     unsafe {
         if lean_is_scalar(f) {
             // `f` is an erased proof
@@ -1454,6 +1494,10 @@ pub unsafe extern "C-unwind" fn lean_apply_10(f: O, a1: O, a2: O, a3: O, a4: O, 
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_11(f: O, a1: O, a2: O, a3: O, a4: O, a5: O, a6: O, a7: O, a8: O, a9: O, a10: O, a11: O) -> O {
+    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
+    // (`lean_apply_11`'s contract). An exact application calls `f`'s code (arity up to 16: one
+    // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
+    // retained from a shared one (released); `apply_oversat` and `fix_args` consume the rest.
     unsafe {
         if lean_is_scalar(f) {
             // `f` is an erased proof
@@ -1544,6 +1588,10 @@ pub unsafe extern "C-unwind" fn lean_apply_11(f: O, a1: O, a2: O, a3: O, a4: O, 
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_12(f: O, a1: O, a2: O, a3: O, a4: O, a5: O, a6: O, a7: O, a8: O, a9: O, a10: O, a11: O, a12: O) -> O {
+    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
+    // (`lean_apply_12`'s contract). An exact application calls `f`'s code (arity up to 16: one
+    // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
+    // retained from a shared one (released); `apply_oversat` and `fix_args` consume the rest.
     unsafe {
         if lean_is_scalar(f) {
             // `f` is an erased proof
@@ -1624,6 +1672,10 @@ pub unsafe extern "C-unwind" fn lean_apply_12(f: O, a1: O, a2: O, a3: O, a4: O, 
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_13(f: O, a1: O, a2: O, a3: O, a4: O, a5: O, a6: O, a7: O, a8: O, a9: O, a10: O, a11: O, a12: O, a13: O) -> O {
+    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
+    // (`lean_apply_13`'s contract). An exact application calls `f`'s code (arity up to 16: one
+    // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
+    // retained from a shared one (released); `apply_oversat` and `fix_args` consume the rest.
     unsafe {
         if lean_is_scalar(f) {
             // `f` is an erased proof
@@ -1694,6 +1746,10 @@ pub unsafe extern "C-unwind" fn lean_apply_13(f: O, a1: O, a2: O, a3: O, a4: O, 
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_14(f: O, a1: O, a2: O, a3: O, a4: O, a5: O, a6: O, a7: O, a8: O, a9: O, a10: O, a11: O, a12: O, a13: O, a14: O) -> O {
+    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
+    // (`lean_apply_14`'s contract). An exact application calls `f`'s code (arity up to 16: one
+    // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
+    // retained from a shared one (released); `apply_oversat` and `fix_args` consume the rest.
     unsafe {
         if lean_is_scalar(f) {
             // `f` is an erased proof
@@ -1754,6 +1810,10 @@ pub unsafe extern "C-unwind" fn lean_apply_14(f: O, a1: O, a2: O, a3: O, a4: O, 
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_15(f: O, a1: O, a2: O, a3: O, a4: O, a5: O, a6: O, a7: O, a8: O, a9: O, a10: O, a11: O, a12: O, a13: O, a14: O, a15: O) -> O {
+    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
+    // (`lean_apply_15`'s contract). An exact application calls `f`'s code (arity up to 16: one
+    // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
+    // retained from a shared one (released); `apply_oversat` and `fix_args` consume the rest.
     unsafe {
         if lean_is_scalar(f) {
             // `f` is an erased proof
@@ -1804,6 +1864,10 @@ pub unsafe extern "C-unwind" fn lean_apply_15(f: O, a1: O, a2: O, a3: O, a4: O, 
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_16(f: O, a1: O, a2: O, a3: O, a4: O, a5: O, a6: O, a7: O, a8: O, a9: O, a10: O, a11: O, a12: O, a13: O, a14: O, a15: O, a16: O) -> O {
+    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
+    // (`lean_apply_16`'s contract). An exact application calls `f`'s code (arity up to 16: one
+    // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
+    // retained from a shared one (released); `apply_oversat` and `fix_args` consume the rest.
     unsafe {
         if lean_is_scalar(f) {
             // `f` is an erased proof

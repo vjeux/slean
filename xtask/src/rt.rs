@@ -801,7 +801,7 @@ fn apply_gen_source() -> String {
             ""
         };
         s.push_str(&format!(
-            "\n#[abi]\npub unsafe extern \"C-unwind\" fn lean_apply_{n}(f: O, {decls}) -> O {{\n    unsafe {{\n        if lean_is_scalar(f) {{\n            // `f` is an erased proof\n            {decs}\n            return f;\n        }}\n        let arity = lean_closure_arity(f) as usize;\n        let fixed = lean_closure_num_fixed(f) as usize;\n        if arity == fixed + {n} {{\n{fx}            if lean_is_exclusive(f) {{\n                match arity {{\n"
+            "\n#[abi]\npub unsafe extern \"C-unwind\" fn lean_apply_{n}(f: O, {decls}) -> O {{\n    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned\n    // (`lean_apply_{n}`'s contract). An exact application calls `f`'s code (arity up to 16: one\n    // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or\n    // retained from a shared one (released); `apply_oversat` and `fix_args` consume the rest.\n    unsafe {{\n        if lean_is_scalar(f) {{\n            // `f` is an erased proof\n            {decs}\n            return f;\n        }}\n        let arity = lean_closure_arity(f) as usize;\n        let fixed = lean_closure_num_fixed(f) as usize;\n        if arity == fixed + {n} {{\n{fx}            if lean_is_exclusive(f) {{\n                match arity {{\n"
         ));
         for j in n..=MAX {
             let k = j - n;

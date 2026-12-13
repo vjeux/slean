@@ -33,6 +33,9 @@ type FN = unsafe extern "C-unwind" fn(*const O) -> O;
 pub unsafe fn curry(f: *mut c_void, args: &[O]) -> O {
     use core::mem::transmute as t;
     let a = args;
+    // SAFETY: `f` is a closure's code pointer of arity `args.len()` (the caller's contract): Lean
+    // compiles code of arity up to 16 to take its arguments separately, and above 16 as one array
+    // pointer; each owned argument passes on to it.
     unsafe {
         match a.len() {
             1 => t::<_, F1>(f)(a[0]),
@@ -76,6 +79,9 @@ pub unsafe fn curry(f: *mut c_void, args: &[O]) -> O {
 /// exclusive `f`, else shared with `inc`). Returns the code pointer; `f` is released.
 #[inline(always)]
 unsafe fn take_args(f: O, as_: &[O], buf: &mut [O]) -> *mut c_void {
+    // SAFETY: `f` is an owned closure of arity `buf.len()` missing exactly `as_` arguments (the
+    // caller's contract); its `fixed` arguments are moved out of an exclusive `f` (freed after) or
+    // retained from a shared one (released after).
     unsafe {
         let fun = lean_closure_fun(f);
         let src = lean_closure_arg_cptr(f);
@@ -101,6 +107,8 @@ unsafe fn take_args(f: O, as_: &[O], buf: &mut [O]) -> *mut c_void {
 /// missing.
 #[inline(never)]
 unsafe fn apply_exact_big(f: O, as_: &[O]) -> O {
+    // SAFETY: `f` is an owned closure of arity above 16 missing exactly `as_` (the caller's
+    // contract): its arguments fill an array of its arity, passed to its code.
     unsafe {
         let mut buf = vec![core::ptr::null_mut(); lean_closure_arity(f) as usize];
         let fun = take_args(f, as_, &mut buf);
@@ -111,6 +119,8 @@ unsafe fn apply_exact_big(f: O, as_: &[O]) -> O {
 /// `f` applied to more arguments than it is missing: the result is applied to the rest.
 #[inline(never)]
 unsafe fn apply_oversat(f: O, as_: &[O]) -> O {
+    // SAFETY: `f` is an owned closure missing fewer than `as_.len()` arguments (the caller's
+    // contract): the first `m` saturate it, and its result (owned) takes the rest.
     unsafe {
         let arity = lean_closure_arity(f) as usize;
         let m = arity - lean_closure_num_fixed(f) as usize;
@@ -128,6 +138,9 @@ unsafe fn apply_oversat(f: O, as_: &[O]) -> O {
 /// `f` applied to fewer arguments than it is missing: a closure with more fixed arguments.
 #[inline(never)]
 unsafe fn fix_args(f: O, as_: &[O]) -> O {
+    // SAFETY: `f` is an owned closure missing more than `as_.len()` arguments (the caller's
+    // contract): the new closure has room for `fixed + as_.len()` arguments; `f`'s are moved
+    // (exclusive `f`, freed) or retained (shared `f`, released), then the owned `as_` follow.
     unsafe {
         let arity = lean_closure_arity(f);
         let fixed = lean_closure_num_fixed(f) as usize;
@@ -155,6 +168,8 @@ include!("apply_gen.rs");
 /// Pre: `n > 16`.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_m(f: O, n: u32, as_: *mut O) -> O {
+    // SAFETY: `f` is an owned closure (or an erased-proof scalar) and `as_` holds `n` owned
+    // arguments (`lean_apply_m`'s contract); each path consumes all of them.
     unsafe {
         let a = core::slice::from_raw_parts(as_, n as usize);
         if lean_is_scalar(f) {
@@ -187,6 +202,7 @@ pub unsafe extern "C-unwind" fn lean_apply_m(f: O, n: u32, as_: *mut O) -> O {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_apply_n(f: O, n: u32, as_: *mut O) -> O {
+    // SAFETY: as `lean_apply_m`: `f` owned, `as_` holding `n` owned arguments.
     unsafe {
         let a = |i: usize| *as_.add(i);
         match n {
@@ -338,10 +354,12 @@ mod tests {
         wsum(&[a, b, c, d, e])
     }
     unsafe extern "C-unwind" fn w17(a: *const O) -> O {
+        // SAFETY: the apply path passes a 17-element argument array to arity-17 code.
         wsum(unsafe { core::slice::from_raw_parts(a, 17) })
     }
     /// `adder a` is the closure `w3 a 0` missing one argument.
     unsafe extern "C-unwind" fn adder(a: O) -> O {
+        // SAFETY: a fresh closure of arity 3 with room for its 2 fixed arguments, both set.
         unsafe {
             let c = lean_alloc_closure(w3 as *mut c_void, 3, 2);
             lean_closure_set(c, 0, a);
@@ -351,6 +369,7 @@ mod tests {
     }
 
     unsafe fn clo(f: *mut c_void, arity: u32, fixed: &[usize]) -> O {
+        // SAFETY: a fresh closure of `arity` with room for `fixed.len()` arguments, all set.
         unsafe {
             let c = lean_alloc_closure(f, arity, fixed.len() as u32);
             for (i, &x) in fixed.iter().enumerate() {
@@ -363,6 +382,8 @@ mod tests {
     /// spec 010 FR5: closure application as Lean's lean_apply_*.
     #[test]
     fn exact_partial_oversaturated() {
+        // SAFETY: closures built by `clo`/`adder` applied with as many boxed arguments as each
+        // call states; every result is a boxed scalar or a closure applied again.
         unsafe {
             let b = lean_box;
             // exact, exclusive and shared
@@ -432,6 +453,8 @@ mod tests {
             ])
         }
         let want: usize = (1..=16).map(|i| i * i).sum();
+        // SAFETY: each closure has 16 - fixed missing arguments, applied once shared (after an
+        // inc) and once exclusive, with that many boxed arguments.
         unsafe {
             for fixed in 0..16 {
                 let fx: Vec<usize> = (1..=fixed).collect();

@@ -41,6 +41,7 @@ pub const POISON_TAG: u8 = 255;
 /// `o` points to at least 8 readable bytes.
 #[inline(always)]
 pub unsafe fn is_poisoned(o: *const lean_object) -> bool {
+    // SAFETY: the caller guarantees `o` points to an object header's 8 readable bytes.
     unsafe { (*o).m_rc == POISON_RC && (*o).m_tag == POISON_TAG && (*o).m_other == POISON_BYTE }
 }
 
@@ -50,6 +51,7 @@ pub unsafe fn is_poisoned(o: *const lean_object) -> bool {
 /// `o` is a non-scalar object pointer.
 #[inline(always)]
 pub unsafe fn check_live(o: *mut lean_object, op: &str) {
+    // SAFETY: `o` is a non-scalar object pointer (the caller's contract), so its header reads.
     unsafe {
         if is_poisoned(o) {
             report_freed(o, op)
@@ -64,7 +66,9 @@ pub unsafe fn check_live(o: *mut lean_object, op: &str) {
 /// `op` is a NUL-terminated string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slean_memcheck_bad(o: *mut lean_object, op: *const c_char) -> ! {
+    // SAFETY: `op` is a NUL-terminated string (the caller's contract).
     let op = unsafe { CStr::from_ptr(op) }.to_string_lossy();
+    // SAFETY: `o` is the poisoned block the check found (its header and quarantine record read).
     unsafe { report_freed(o, &op) }
 }
 
@@ -184,6 +188,9 @@ pub unsafe fn on_free(
     kind: Kind,
     free_now: unsafe fn(*mut u8, Kind),
 ) -> bool {
+    // SAFETY: `p` is a live block of `size` (at least 8) bytes (the caller's contract): it is
+    // poisoned and quarantined; a block leaving the quarantine is a block `on_free` poisoned
+    // earlier, whose size it recorded, given back to `free_now` once.
     let done = guarded(|| unsafe {
         if is_poisoned(p as *const lean_object) {
             report_double_free(p, size);
@@ -225,6 +232,7 @@ pub unsafe fn on_free(
 
 /// Fills `p[..size]` with the poison: the pattern, and a header no live object has.
 unsafe fn poison(p: *mut u8, size: usize) {
+    // SAFETY: `p[..size]` is a block the caller owns, at least an object header (8 bytes) long.
     unsafe {
         std::ptr::write_bytes(p, POISON_BYTE, size);
         let o = p as *mut lean_object;
@@ -454,6 +462,7 @@ mod tests {
 
     /// A constructor with one boxed field, count 1.
     fn object() -> *mut lean_object {
+        // SAFETY: a fresh one-field constructor, its field set before it is returned.
         unsafe {
             let o = lean_alloc_ctor(0, 1, 0);
             lean_ctor_set(o, 0, lean_box(7));
@@ -466,6 +475,8 @@ mod tests {
     fn inc_of_a_freed_object_aborts_with_a_report() {
         if in_child() {
             let o = object();
+            // SAFETY: not sound, on purpose: an inc of the object just freed, in a child process
+            // whose abort the test reads.
             unsafe {
                 lean_dec(o);
                 lean_inc(o);
@@ -492,6 +503,8 @@ mod tests {
     fn double_free_aborts_with_a_report() {
         if in_child() {
             let o = object();
+            // SAFETY: not sound, on purpose: a double free, in a child process whose abort the
+            // test reads.
             unsafe {
                 lean_free_object(o);
                 lean_free_object(o);
@@ -507,6 +520,8 @@ mod tests {
     fn write_after_free_is_reported_when_the_block_leaves_the_quarantine() {
         if in_child() {
             let o = object();
+            // SAFETY: not sound, on purpose: a write through a stale pointer into the freed
+            // (quarantined, still mapped) object, in a child process whose abort the test reads.
             unsafe {
                 lean_dec(o);
                 // a stale pointer writes the field of the freed object
@@ -533,6 +548,8 @@ mod tests {
         // objects never trips the checks
         for _ in 0..100_000 {
             let o = object();
+            // SAFETY: a live object, its count balanced: inc, dec, a read of its field, the last
+            // dec.
             unsafe {
                 lean_inc(o);
                 lean_dec(o);
