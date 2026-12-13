@@ -674,11 +674,23 @@ fn build_toolchain(root: &Path, profile: &str, lean: &str) -> Result<PathBuf, St
     if !st.success() {
         return Err(format!("xtask slean ({profile}): {st}"));
     }
-    Ok(root.join(if profile == "pgo" {
+    // multi-version's layout (Dec 13): another Lean minor than the default builds into
+    // `target/slean-(pgo-)toolchain-<major.minor>`; its point releases and candidates share it.
+    let dir = if profile == "pgo" {
         "target/slean-pgo-toolchain"
     } else {
         "target/slean-toolchain"
-    }))
+    };
+    Ok(if lean == LEAN_VERSION {
+        root.join(dir)
+    } else {
+        root.join(format!("{dir}-{}", lean_minor(lean)))
+    })
+}
+
+/// A Lean version's minor, `4.37` for `4.37.0-rc2`.
+fn lean_minor(lean: &str) -> String {
+    lean.split('.').take(2).collect::<Vec<_>>().join(".")
 }
 
 /// A complete `cargo xtask slean` build (its stamp, spec 040 FR19) of the release profile.
