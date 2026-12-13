@@ -162,9 +162,28 @@ fn an_aot_library_calling_functions_slean_lacks_gets_their_shim() {
     assert!(defined.contains(&gone), "{gone}: not defined by the shim");
     let note = std::fs::read_to_string(shim::library_note(&lib)).unwrap();
     assert!(note.trim().starts_with("SleanPluginShim_"), "{note}");
-    shim::load_library_shim(&lib, &cache, &KEY).expect("the shim loads and initializes");
+    shim::load_library_shim(&lib, &search, &cache, &has, &KEY)
+        .expect("the shim loads and initializes");
     seal::load_with(&KEY, &lib).expect("the library loads");
+    // spec 003 FR14: a shim changed after it was sealed is never loaded: it is built again (and
+    // sealed) first, here for a process that still lacks the function.
+    let mut bytes = std::fs::read(&made).unwrap();
+    let last = bytes.len() - 1;
+    bytes[last] ^= 0xff;
+    let edited = cache.join("edited.so");
+    std::fs::write(&edited, &bytes).unwrap();
+    std::fs::rename(&edited, &made).unwrap();
+    assert!(
+        seal::verify_with(&KEY, &made).is_err(),
+        "the change breaks its seal"
+    );
+    shim::load_library_shim(&lib, &search, &cache, &has, &KEY).expect("rebuilt, then loaded");
+    seal::verify_with(&KEY, &made).expect("rebuilt and sealed");
+    // Lost from the cache, for a process that lacks nothing: nothing to build or load.
+    std::fs::remove_file(&made).unwrap();
     let all = |s: &str| !abi::lookup_symbol(s).is_null();
+    shim::load_library_shim(&lib, &search, &cache, &all, &KEY).expect("nothing to load");
+    assert!(!made.exists(), "nothing built");
     assert_eq!(
         shim::note_library_shim(&lib, &search, &cache, &all, &KEY),
         Ok(None)

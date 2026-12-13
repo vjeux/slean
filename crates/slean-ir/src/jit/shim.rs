@@ -351,6 +351,11 @@ pub fn note_library_shim(
     Ok(Some(shim))
 }
 
+/// This process's search path for the toolchain's IR ([`note_library_shim`], [`load_library_shim`]).
+pub fn library_search_path() -> Vec<PathBuf> {
+    search_path()
+}
+
 /// [`note_library_shim`] for this process, with the plugin shims' cache and search path.
 pub fn note_shim_for_library(lib: &Path, key: &crate::jit::seal::Key) -> Result<(), String> {
     let cache = cache_dir().ok_or("no cache directory for shims")?;
@@ -359,30 +364,40 @@ pub fn note_shim_for_library(lib: &Path, key: &crate::jit::seal::Key) -> Result<
 }
 
 /// Before the ahead-of-time library `lib` is loaded: the shim its note names, if any, loaded from
-/// `cache` (rebuilt first when the cache lost it or its seal fails, spec 003 FR14) and initialized.
+/// `cache` and initialized. A shim the cache lost, or whose seal fails (spec 003 FR14), is never
+/// loaded: it is built again for this process first (`has`, from the IR in `search_path`), and
+/// nothing is loaded when the process lacks nothing the library imports.
 pub fn load_library_shim(
     lib: &Path,
+    search_path: &[PathBuf],
     cache: &Path,
+    has: &dyn Fn(&str) -> bool,
     key: &crate::jit::seal::Key,
 ) -> Result<(), String> {
     let note = library_note(lib);
     let Ok(text) = std::fs::read_to_string(&note) else {
         return Ok(());
     };
-    let name = text.trim();
-    if !is_shim_name(name) {
+    let mut name = text.trim().to_string();
+    if !is_shim_name(&name) {
         return Err(format!("{}: not a shim's name", note.display()));
     }
     // The runtime functions its initializer's run needs, bound to this process's (the first native
     // code of a process may be this library's).
     crate::abi::load_process()?;
-    let shim = cache.join(format!("{name}.so"));
+    let mut shim = cache.join(format!("{name}.so"));
     if crate::jit::seal::verify_with(key, &shim).is_err() {
-        let has = |s: &str| !crate::abi::lookup_symbol(s).is_null();
-        note_library_shim(lib, &search_path(), cache, &has, key)?;
+        let Some(rebuilt) = note_library_shim(lib, search_path, cache, has, key)? else {
+            return Ok(());
+        };
+        shim = rebuilt;
+        name = std::fs::read_to_string(&note)
+            .map_err(|e| format!("{}: {e}", note.display()))?
+            .trim()
+            .to_string();
     }
     crate::jit::seal::load_with(key, &shim)?;
-    let init = crate::name::module_init_fn_name(&Name::from_dotted(name), None, IrPhases::All);
+    let init = crate::name::module_init_fn_name(&Name::from_dotted(&name), None, IrPhases::All);
     match crate::abi::run_initializer(&init, true) {
         None => Err(format!("{}: no {init}", shim.display())),
         Some(false) => Err(format!("{}: its initializer failed", shim.display())),

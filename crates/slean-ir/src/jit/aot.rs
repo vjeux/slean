@@ -2087,7 +2087,9 @@ pub fn note_import(olean: &Path) {
 fn load_library(lib: &Path) -> Result<(), String> {
     let key = crate::jit::seal::key()?;
     if let Some(cache) = crate::jit::shim::cache_dir() {
-        crate::jit::shim::load_library_shim(lib, &cache, &key)?;
+        let has = |s: &str| !crate::abi::lookup_symbol(s).is_null();
+        let search = crate::jit::shim::library_search_path();
+        crate::jit::shim::load_library_shim(lib, &search, &cache, &has, &key)?;
     }
     crate::jit::seal::load_with(&key, lib)
 }
