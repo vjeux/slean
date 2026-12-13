@@ -431,3 +431,69 @@ fn forcing_a_shared_thunk_costs_no_heartbeats() {
         lean_dec(shared);
     }
 }
+
+/// The runtime (its event loop) and a task manager (promises), once for the test process.
+fn init_runtime_and_tasks() {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(|| unsafe {
+        slean_rt::init::lean_initialize_runtime_module();
+        slean_rt::task::lean_init_task_manager();
+    });
+}
+
+/// spec 036 FR3: v4.37's `Socket.close` closes the handle now. A pending accept fails with
+/// `ECANCELED`; every later operation fails (`EBADF`), and closing again does nothing.
+#[test]
+fn tcp_close_cancels_pending_operations_and_fails_later_ones() {
+    use slean_rt::lean::*;
+    use slean_rt::uv::tcp::*;
+    init_runtime_and_tasks();
+    unsafe {
+        let ok = |r: *mut lean_object| -> *mut lean_object {
+            assert!(lean_io_result_is_ok(r), "an IO error");
+            let v = lean_io_result_get_value(r);
+            lean_inc(v);
+            lean_dec(r);
+            v
+        };
+        let fails = |r: *mut lean_object| {
+            assert!(!lean_io_result_is_ok(r), "no IO error");
+            lean_dec(r);
+        };
+        let sock = ok(lean_uv_tcp_new());
+        // listening on an unbound socket binds it to an ephemeral port
+        lean_dec(ok(lean_uv_tcp_listen(sock, 1)));
+        let accept = ok(lean_uv_tcp_accept(sock));
+        let result = slean_rt::task::lean_io_promise_result_opt(accept);
+        assert_ne!(
+            slean_rt::task::lean_io_get_task_state_core(result),
+            LEAN_TASK_STATE_FINISHED,
+            "the accept is pending"
+        );
+        lean_dec(ok(close(sock)));
+        // `some (.error ECANCELED)`
+        let v = lean_task_get(result);
+        assert_eq!(lean_obj_tag(v), 1, "resolved");
+        assert_eq!(lean_obj_tag(lean_ctor_get(v, 0)), 0, "with an error");
+        lean_dec(result);
+        lean_dec(accept);
+        fails(lean_uv_tcp_getsockname(sock));
+        fails(lean_uv_tcp_nodelay(sock));
+        fails(lean_uv_tcp_listen(sock, 1));
+        fails(lean_uv_tcp_accept(sock));
+        fails(lean_uv_tcp_recv(sock, 16));
+        fails(lean_uv_tcp_wait_readable(sock));
+        fails(lean_uv_tcp_shutdown(sock));
+        lean_dec(ok(close(sock)));
+        lean_dec(sock);
+    }
+}
+
+/// `IO.FS.Stream.ofHandle` (Lean code the runtime's initialization calls): these tests never use
+/// the standard streams, so the handle stands in for its stream.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_stream_of_handle(
+    h: *mut slean_rt::lean::lean_object,
+) -> *mut slean_rt::lean::lean_object {
+    h
+}
