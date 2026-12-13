@@ -453,12 +453,56 @@ fn in_executable(addr: usize) -> bool {
                 std::fs::read_link("/proc/self/exe"),
                 std::fs::read_to_string("/proc/self/maps"),
             ) else {
-                return Vec::new();
+                return mach_o_executable_ranges();
             };
             executable_ranges(&maps, &exe.to_string_lossy())
         })
         .iter()
         .any(|&(start, end)| start <= addr && addr < end)
+}
+
+/// Without `/proc` (macOS): the executable's segments from its Mach-O load commands (read through
+/// a cache: only the header's pages), slid to where its `__TEXT` landed (`dladdr` once, on a
+/// function of slean-ir's own); `__PAGEZERO`, which maps nothing, left out. Empty elsewhere, or
+/// when the file cannot be read, and `dladdr` decides.
+fn mach_o_executable_ranges() -> Vec<(usize, usize)> {
+    #[cfg(target_vendor = "apple")]
+    {
+        use object::read::{Object, ObjectSegment};
+        let Some((_, base)) = object_of(lookup_symbol as *const c_void) else {
+            return Vec::new();
+        };
+        let Some(file) = std::env::current_exe()
+            .ok()
+            .and_then(|p| std::fs::File::open(p).ok())
+        else {
+            return Vec::new();
+        };
+        let cache = object::read::ReadCache::new(file);
+        let Ok(exe) = object::File::parse(&cache) else {
+            return Vec::new();
+        };
+        let segments: Vec<_> = exe
+            .segments()
+            .filter(|s| s.size() > 0 && s.name().ok().flatten() != Some("__PAGEZERO"))
+            .collect();
+        let Some(text) = segments
+            .iter()
+            .find(|s| s.file_range().0 == 0 && s.file_range().1 > 0)
+        else {
+            return Vec::new();
+        };
+        let slide = base.wrapping_sub(text.address() as usize);
+        return segments
+            .iter()
+            .map(|s| {
+                let start = (s.address() as usize).wrapping_add(slide);
+                (start, start + s.size() as usize)
+            })
+            .collect();
+    }
+    #[allow(unreachable_code)]
+    Vec::new()
 }
 
 /// The address ranges `maps` (`/proc/self/maps`' text) gives the file `exe`, each extended by an
