@@ -4656,10 +4656,30 @@ fn derived_exports(
     Ok(())
 }
 
+/// Whether the kind marker `pub struct {rust};` in a module's markers carries every one of
+/// `derives` in its attributes (those between the previous marker and it).
+fn marker_derives(markers: &str, rust: &str, derives: &[&str]) -> bool {
+    let end = format!("pub struct {rust};");
+    let mut attrs = String::new();
+    for l in markers.lines().map(str::trim) {
+        if l == end {
+            return derives.iter().all(|d| attrs.contains(d));
+        }
+        if l.starts_with("pub struct ") {
+            attrs.clear();
+        } else {
+            attrs.push_str(l);
+            attrs.push('\n');
+        }
+    }
+    false
+}
+
 /// Hash/Eq from derived instances (spec 026 FR8): for every non-generic emitted type `N` whose
 /// module compiles `<ns>.instHashable<L>.hash` and `<ns>.instBEq<L>.beq` (what `deriving
-/// Hashable, BEq` names them), a `HashEq` impl in the type's module calling them through
-/// lean-glue. Returns the glue lines.
+/// Hashable, BEq` names them), a `HashEq` impl in the type's module: lean-derive's `Hashable`
+/// and `BEq` when Lean derives both, else calling the instances through lean-glue. Returns the
+/// glue lines.
 fn derived_hash_eq(
     tdb: &TypeDb,
     lib: &std::path::Path,
@@ -4781,6 +4801,21 @@ fn derived_hash_eq(
             continue;
         };
         if hp.len() != 1 || *ht != IrType::UInt64 || bp.len() != 2 || *bt != IrType::UInt8 {
+            continue;
+        }
+        // spec 026 FR8: Lean derives both instances (the kind marker carries lean-derive's `BEq`
+        // and `Hashable`), so the derive traits lean-types implements are the instances compiled
+        // code calls (the derived pass exports exactly them, spec 002 FR17): `HashEq` calls them
+        // in place, with no C call through lean-glue (PLAN Phase 1 #4: lean-glue keeps only what
+        // it can't reach in Rust).
+        if marker_derives(
+            &markers[&ind.module],
+            &rust,
+            &["lean_derive::BEq", "lean_derive::Hashable"],
+        ) {
+            code.entry(ind.module.clone()).or_default().push_str(&format!(
+                "/// `Hash`/`Eq` of [`{rust}`] from Lean's derived instances, lean-derive's (spec 026 FR8).\nimpl lean_obj::HashEq for kinds::{rust} {{\n    fn lean_hash(o: &lean_obj::Obj) -> u64 {{\n        crate::derive::Hashable::hash(<{rust} as lean_obj::Value>::cast_ref(o))\n    }}\n    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {{\n        crate::derive::BEq::beq(\n            <{rust} as lean_obj::Value>::cast_ref(a),\n            <{rust} as lean_obj::Value>::cast_ref(b),\n        )\n    }}\n}}\n\n"
+            ));
             continue;
         }
         let arg = |borrow: bool, x: &str| {
@@ -5036,6 +5071,27 @@ mod tests {
         .into();
         assert!(super::write_derived(&root, "c", "slean_data", &clash).is_err());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// spec 026 FR8: a kind marker's derives are read off the attributes between the previous
+    /// marker and it, so a type gets lean-derive's `HashEq` only when Lean derives both instances.
+    #[test]
+    fn kind_markers_name_their_derives() {
+        let markers = "#[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]\n#[lean(name = \"Lean.IR.VarId\")]\npub struct VarId;\n#[derive(lean_derive::BEq, lean_derive::Inhabited)]\npub struct LitVal;\npub struct Param;\n";
+        let both = ["lean_derive::BEq", "lean_derive::Hashable"];
+        assert!(super::marker_derives(markers, "VarId", &both));
+        assert!(!super::marker_derives(markers, "LitVal", &both));
+        assert!(super::marker_derives(
+            markers,
+            "LitVal",
+            &["lean_derive::BEq"]
+        ));
+        assert!(!super::marker_derives(
+            markers,
+            "Param",
+            &["lean_derive::BEq"]
+        ));
+        assert!(!super::marker_derives(markers, "Missing", &[]));
     }
     #[test]
     fn derived_globals_that_are_all_of_a_modules_constants_stay_on() {
