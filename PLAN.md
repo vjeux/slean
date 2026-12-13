@@ -118,6 +118,12 @@ Every stage below runs in parallel across disjoint crates except where a depende
    - Consolidate `slean-core` into `lean-containers` + `slean-lean-core` (`frontend`, `olean/db`).
    - Replace remaining ~170 local `fn name(...)` helpers with `slean_core::rt::names::name` (`perf-rt`), sweep ~19 remaining monad-generic dictionary call sites (`tactics`), retire 136 inline-reached marks (`oracle`), and delete stray `main.rs` in `slean-ir`/`slean-simp`.
 6. **Finish in-flight spec tracks:** `slean repl` FR6 (`cargo xtask repl bench` + pipelined parallelism, `perf-snapshot`, spec 034 → 11/11 FRs) and Reservoir (175) + Lean law (247) + Mega (5/5) corpora (`perf-corpus-lake`, spec 041).
+7. **Build-time & generated-code reduction (vjeux, Dec 12):**
+   - Drop `debug = 1` from `[profile.release]` (moving line tables to an opt-in `[profile.release-debug]` for profiling) to cut release LTO RAM and link time (`tactics`).
+   - Split & prune the monolithic 393k-LOC `lean-types` crate (drop unused generated methods/types; split along Lean layers so Cargo builds them in parallel instead of blocking the entire DAG, `tactics` with `compiler-ir`).
+   - Split giant `crates/*/src/gen/derived.rs` files (`slean-data` 89.8k LOC, `slean-lake` 30.6k LOC) per module so `rustc` type-checks and codegens them in parallel (`compiler-ir` with `olean/db`).
+   - Replace 94k-LOC generated `slean-grammar` combinators (`term.rs` 24k, `command.rs` 19k) with compact static tables + tiny engine (`IR` on top of `grammar-gen` direct calls).
+   - After Gate 0, reuse stock `Init`/`Std` static libraries directly (dropping compiled `Lean.*`/`Lake.*` C and the `lean-build` stage1 requirement on clean builds) and prune `src/gen/`'s 867k LOC of hybrid `export!` glue strictly to `Init`/`Std`/plugin ABI symbols (`IR`, `compiler-ir`, `perf-db`).
 
 ### Phase 2 — Unlock held post-port performance & memory wins
 *Exit: all 20 `lean-bench` v2 benchmarks ≤ 1.0× stock, `slean-kcheck` beats `gruszka` on wall & RAM, `slean-kcheck --olean` checks Mathlib ≤ 3 GB RAM, ship `v4.36.0-slean.2.0.0`.*
