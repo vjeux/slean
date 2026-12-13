@@ -242,3 +242,58 @@ fn lookup_cache_memoizes_the_walk() {
         }
     }
 }
+
+/// spec 036 FR4: `ImportedConsts.foldl`/`foldlEntriesM` order: a merged node's own entry, then its
+/// children in order, a module's tree in `ConstTrie.foldlM` order (a node's value before its
+/// children), with the first declaring module of each name.
+#[test]
+fn folds_follow_lean_order() {
+    use lean_containers::const_trie::{fold, fold_entries};
+    let anon = Obj::boxed(0);
+    let a = str_name(&anon, "A", 5);
+    let b = str_name(&anon, "B", 9);
+    let ap = str_name(&a, "p", 1);
+    let aq = str_name(&a, "q", 2);
+    // `merged A (some (A's value, 0)) #[mod 0 (leaf A.p), mod 1 (node A.q 22 #[])]`, then module 1's B.
+    let entry = Obj::new_ctor(
+        1,
+        [Obj::new_ctor(0, [Obj::boxed(10), Obj::boxed(0)], 0).finish()],
+        0,
+    )
+    .finish();
+    let a_merged = Obj::new_ctor(
+        1,
+        [
+            a.clone(),
+            entry,
+            LArray::from_vec(vec![
+                module(0, leaf(&ap, Obj::boxed(11))),
+                module(1, branch(&aq, Some(Obj::boxed(22)), vec![])),
+            ])
+            .into_obj(),
+        ],
+        0,
+    )
+    .finish();
+    let root = Obj::new_ctor(
+        1,
+        [
+            anon.clone(),
+            Obj::boxed(0),
+            LArray::from_vec(vec![a_merged, module(1, leaf(&b, Obj::boxed(33)))]).into_obj(),
+        ],
+        0,
+    )
+    .finish();
+    let consts = imported(root);
+    let vals = fold(&consts, Vec::new(), |mut v, _, x| {
+        v.push(x.unbox().unwrap());
+        v
+    });
+    assert_eq!(vals, vec![10, 11, 22, 33]);
+    let mods = fold_entries(&consts, Vec::new(), |mut v, _, _, m| {
+        v.push(m.unbox().unwrap());
+        v
+    });
+    assert_eq!(mods, vec![0, 0, 1, 1]);
+}
