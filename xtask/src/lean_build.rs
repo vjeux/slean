@@ -199,7 +199,11 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
         Some(v) => slean_version::LeanMinor::parse(v)?,
         None => slean_version::LeanMinor::V4_36,
     };
-    let tag = format!("v{}", minor.default_version_str());
+    let tag = match args.value("lean-version") {
+        // A pre-release (`4.37.0-rc2`) names its own tag.
+        Some(v) if v.contains('-') => format!("v{}", v.trim().trim_start_matches('v')),
+        _ => format!("v{}", minor.default_version_str()),
+    };
     let root = util::repo_root();
     let src = args.value("src").map(PathBuf::from).unwrap_or_else(|| {
         if minor.is_default() {
