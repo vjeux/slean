@@ -112,12 +112,48 @@ pub fn add_builtin(
     value: Obj,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_types::lean::keyed_decls_attribute::OLeanEntry;
-    let r = lean_obj::monad::LeanRef::new(attr.table_ref().clone()).expect("tableRef: an IO.Ref");
     let v = Entry::mk(OLeanEntry::mk(key, decl_name), true, value);
-    // `tableRef.modify`: the table is taken out of the reference, so the insert updates it in
-    // place when it is exclusive (a `get` then `set` copied the table on every builtin).
-    r.modify(|table: Obj| table_insert(Table::from_obj(table), v).into_obj());
+    let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
+    let r = attr.table_ref();
+    match pending.iter_mut().find(|(t, _)| t.get().ptr_eq(r)) {
+        Some((_, es)) => es.push(lean_obj::Shared::new(v)),
+        None => pending.push((
+            lean_obj::Shared::new(r.clone()),
+            vec![lean_obj::Shared::new(v)],
+        )),
+    }
     Ok(())
+}
+
+/// Builtin entries added since their table was last read, by table reference (spec 017 FR24).
+/// `addBuiltin` inserts into the table its `IO.Ref` holds, and the reference is persistent (a
+/// `builtin_initialize`'s), so that table is multi-threaded and never exclusive: each insertion
+/// would copy it (Lean's #17072: the hundreds of builtin elaborators, parenthesizers, … made it
+/// quadratic). The entries wait here instead, and are inserted together, in their order, when the
+/// table is read (`mkInitial`, its only reader): the table read is the one the insertions build
+/// one by one. Each entry keeps its reference alive, so the reference's address is never reused
+/// while it has entries waiting.
+static PENDING: std::sync::Mutex<Vec<(lean_obj::Shared<Obj>, Vec<lean_obj::Shared<Entry>>)>> =
+    std::sync::Mutex::new(Vec::new());
+
+/// Inserts the entries waiting for the table in `table_ref` (spec 017 FR24), in their order: the
+/// table taken out of the reference is copied by the first insertion only (the rest update the
+/// copy in place), then put back.
+fn flush_pending(table_ref: &Obj) {
+    let entries = {
+        let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
+        match pending.iter().position(|(t, _)| t.get().ptr_eq(table_ref)) {
+            Some(i) => pending.swap_remove(i).1,
+            None => return,
+        }
+    };
+    let r = lean_obj::monad::LeanRef::new(table_ref.clone()).expect("tableRef: an IO.Ref");
+    r.modify(|t| {
+        entries
+            .into_iter()
+            .fold(Table::from_obj(t), |t, e| table_insert(t, e.into_inner()))
+            .into_obj()
+    });
 }
 
 /// `KeyedDeclsAttribute.mkStateOfTable table`: the table and the names of its declarations
@@ -202,6 +238,7 @@ lean_obj::import! {
 /// `init`'s `mkInitial` (`_lam_4`, given the table's reference; an `IO` action returning its
 /// `EST.Out` cell): `return mkStateOfTable (← tableRef.get)`.
 pub fn kda_mk_initial_lam(table_ref: &Obj) -> Obj {
+    flush_pending(table_ref);
     let t = st_ref_get_k(table_ref);
     lean_obj::closure::est_out(Ok(mk_state_of_table(t).into_obj()))
 }
