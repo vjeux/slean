@@ -1377,8 +1377,12 @@ pub fn suggestion_name(t: &mut TermM<'_>, name: Name) -> R<Name> {
             let resolved = try_catch(
                 t,
                 |t| {
-                    crate::term_dicts::resolve_global_const_no_overload(t, id.raw().clone())
-                        .map(Some)
+                    slean_env::resolve_name::direct::resolve_global_const_no_overload(
+                        t,
+                        id.raw(),
+                        &mut slean_elab::log::term_add_error_message_context,
+                    )
+                    .map(Some)
                 },
                 |_, _| Ok(None),
             )?;

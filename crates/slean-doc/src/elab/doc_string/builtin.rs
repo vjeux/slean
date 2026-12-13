@@ -47,7 +47,7 @@ pub fn elab_extra_term(
 ) -> R<lean_types::lean::expr::Expr> {
     let e = slean_elab::synthetic_m_vars::elab_term_and_synthesize(t, stx, expected_type_q)?;
     for c_name in slean_data::util::fold_consts::get_used_constants(e.clone()).iter() {
-        crate::term_dicts::record_extra_mod_use_from_decl(t, c_name.clone(), false)?;
+        crate::term_ops::record_extra_mod_use_from_decl(t, c_name.clone(), false)?;
     }
     Ok(e)
 }
@@ -1813,7 +1813,11 @@ pub fn open(m: &mut DocM<'_>, n: TSyntax, scoped: u8, only: &Obj) -> R<Blk> {
     use lean_types::lean::elab::doc_string::StateApi;
     use slean_elab::info_tree::main::InfoTreeM;
     let scoped = scoped != 0;
-    let nss = crate::term_dicts::resolve_namespace(crate::elab::doc_string::term(m), n)?;
+    let nss = slean_env::resolve_name::direct::resolve_namespace(
+        crate::elab::doc_string::term(m),
+        n.raw(),
+        &mut slean_elab::log::term_add_error_message_context,
+    )?;
     if only.is_empty() {
         for ns in nss.iter() {
             if !scoped {
@@ -1833,7 +1837,7 @@ pub fn open(m: &mut DocM<'_>, n: TSyntax, scoped: u8, only: &Obj) -> R<Blk> {
             );
         }
         for id_stx in only.iter() {
-            let decl_name = crate::term_dicts::resolve_name_using_namespaces_core(
+            let decl_name = crate::term_ops::resolve_name_using_namespaces_core(
                 crate::elab::doc_string::term(m),
                 nss.clone(),
                 id_stx.raw().clone(),

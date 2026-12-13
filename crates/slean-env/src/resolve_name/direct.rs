@@ -5,21 +5,28 @@
 //! instance dictionaries (PLAN Phase 1 #5). `getEnv`, `getOptions`, `getCurrNamespace` and
 //! `getOpenDecls` read the `CoreM` state and context, as these monads' instances (lifted from
 //! `CoreM`) do; `MonadLCtx` is the local context the caller passes; `checkPrivateInPublic`'s
-//! warning goes through slean-core's log. None of them throws.
+//! warning goes through slean-core's log. The ones that throw take the monad's
+//! `AddErrorMessageContext.add` ([`AddErrorContext`]; `CoreM`'s and `MetaM`'s is slean-core's
+//! `monad_env::default_add`, `TermElabM`'s adds the macro stack).
 
 use lean_calls::init::prelude::{extract_macro_scopes, has_macro_scopes, name_append, review};
 use lean_obj::{LArray, LString, Value};
-use lean_types::init::prelude::{MacroScopesView, Name, NameView};
+use lean_types::init::prelude::{
+    MacroScopesView, Name, NameView, PreresolvedView, Syntax, SyntaxView,
+};
 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
 use lean_types::lean::data::persistent_array::{
     PersistentArray, PersistentArrayNode, PersistentArrayNodeView,
 };
 use lean_types::lean::environment::LeanEnvironmentApi as _;
+use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::local_context::{LocalContext, LocalContextApi as _, LocalDecl};
+use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_core::rt::core_m::CoreResult;
+pub use slean_core::rt::monad_env::AddErrorContext;
 use slean_core::rt::trace::{MetaStack, TraceM};
 use slean_data::data::name::{components_rev, get_prefix, is_prefix_of};
 use slean_data::vocab::local_context as ld;
@@ -32,6 +39,16 @@ pub type Resolution = Prod<Name, List<LString>>;
 /// environment is exporting, `checkPrivateInPublic` on the first private result.
 pub fn resolve_global_name<'a, H: TraceM<'a>>(
     h: &mut H,
+    id: &Name,
+    enable_log: bool,
+) -> CoreResult<List<Resolution>> {
+    resolve_global_name_at(h, None, id, enable_log)
+}
+
+/// [`resolve_global_name`] under `withRef r` (its warning logged at `r`) when `r` is given.
+fn resolve_global_name_at<'a, H: TraceM<'a>>(
+    h: &mut H,
+    r: Option<&Syntax>,
     id: &Name,
     enable_log: bool,
 ) -> CoreResult<List<Resolution>> {
@@ -51,7 +68,11 @@ pub fn resolve_global_name<'a, H: TraceM<'a>>(
             .iter()
             .find(|p| lean_calls::lean::private_name::is_private_name(p.fst()))
         {
-            slean_core::rt::monad_env::check_private_in_public(h, &prv.fst().clone())?;
+            let prv = prv.fst().clone();
+            match r {
+                Some(r) => slean_core::rt::monad_env::check_private_in_public_at(h, r, &prv)?,
+                None => slean_core::rt::monad_env::check_private_in_public(h, &prv)?,
+            }
         }
     }
     Ok(res)
@@ -351,4 +372,189 @@ pub fn unresolve_name_global_avoiding_locals<'a, H: TraceM<'a> + MetaStack<'a>>(
 ) -> CoreResult<Name> {
     let lctx = lctx_of(h);
     unresolve_name_global_avoiding_locals_in(h, &lctx, n0, full_names)
+}
+
+/// `m!s` for a plain string (`MessageData.ofFormat (.text s)`).
+fn text_msg(s: &str) -> MessageData {
+    slean_data::vocab::message::message_of_format(
+        lean_types::init::data::format::basic::Format::text(LString::new(s)),
+    )
+}
+
+/// `withRef r` of a reference: `replaceRef r (← getRef)`.
+fn with_ref_of<'a, H: TraceM<'a>>(h: &H, r: &Syntax) -> Syntax {
+    lean_calls::init::prelude::replace_ref(r, h.trace_core().ctx().r#ref())
+}
+
+/// `throwErrorAt r msg`: at `replaceRef r (← getRef)`, through `add`.
+fn throw_error_at<'a, H: TraceM<'a>, T>(
+    h: &mut H,
+    r: &Syntax,
+    msg: MessageData,
+    add: AddErrorContext<'_, H>,
+) -> CoreResult<T> {
+    let r = with_ref_of(h, r);
+    let (r, msg) = add(h, r, msg)?;
+    Err(Exception::error(r, msg))
+}
+
+/// `resolveNamespaceCore id allowEmpty` under `withRef r`: `ResolveName.resolveNamespace` over the
+/// environment, the current namespace and the open declarations; "unknown namespace" when empty
+/// unless `allowEmpty`.
+fn resolve_namespace_core_at<'a, H: TraceM<'a>>(
+    h: &mut H,
+    r: &Syntax,
+    id: &Name,
+    allow_empty: bool,
+    add: AddErrorContext<'_, H>,
+) -> CoreResult<List<Name>> {
+    let core = h.trace_core();
+    let env = core.with_state(|s| s.env().clone());
+    let cold = core.ctx().to_cold().clone();
+    let nss = super::resolve_namespace(
+        env,
+        cold.curr_namespace().clone(),
+        cold.open_decls().clone(),
+        id.clone(),
+    );
+    if !allow_empty && nss.iter().next().is_none() {
+        let id = lean_calls::init::data::to_string::name::to_string(id.clone(), true);
+        let msg = text_msg(&format!("unknown namespace `{}`", id.as_str()));
+        return throw_error_at(h, r, msg, add);
+    }
+    Ok(nss)
+}
+
+/// `resolveNamespace id`: the identifier's preresolved namespaces, else `resolveNamespaceCore` of
+/// its name under `withRef id`; "expected identifier" for any other syntax.
+pub fn resolve_namespace<'a, H: TraceM<'a>>(
+    h: &mut H,
+    stx: &Syntax,
+    add: AddErrorContext<'_, H>,
+) -> CoreResult<List<Name>> {
+    match stx.view() {
+        SyntaxView::Ident {
+            val, preresolved, ..
+        } => {
+            let pre: Vec<Name> = preresolved
+                .iter()
+                .filter_map(|p| match p.view() {
+                    PreresolvedView::Namespace { ns } => Some(ns.clone()),
+                    _ => None,
+                })
+                .collect();
+            if pre.is_empty() {
+                let val = val.clone();
+                resolve_namespace_core_at(h, stx, &val, false, add)
+            } else {
+                Ok(List::from_vec(pre))
+            }
+        }
+        _ => throw_error_at(h, stx, text_msg("expected identifier"), add),
+    }
+}
+
+/// `resolveGlobalConst stx` (`preprocessSyntaxAndResolve stx resolveGlobalConstCore`): the
+/// identifier's preresolved declarations without fields, else under `withRef stx` the
+/// interpretations of its name without fields (`resolveGlobalName`, then `filterFieldList`'s
+/// "unknown constant" when none is left); "expected identifier" for any other syntax.
+pub fn resolve_global_const<'a, H: TraceM<'a>>(
+    h: &mut H,
+    stx: &Syntax,
+    add: AddErrorContext<'_, H>,
+) -> CoreResult<List<Name>> {
+    match stx.view() {
+        SyntaxView::Ident {
+            val, preresolved, ..
+        } => {
+            let pre: Vec<Name> = preresolved
+                .iter()
+                .filter_map(|p| match p.view() {
+                    PreresolvedView::Decl { n, fields } if fields.iter().next().is_none() => {
+                        Some(n.clone())
+                    }
+                    _ => None,
+                })
+                .collect();
+            if !pre.is_empty() {
+                return Ok(List::from_vec(pre));
+            }
+            let val = val.clone();
+            let r = with_ref_of(h, stx);
+            let cs = resolve_global_name_at(h, Some(&r), &val, true)?;
+            let cs: Vec<Name> = cs
+                .iter()
+                .filter(|p| p.snd().iter().next().is_none())
+                .map(|p| p.fst().clone())
+                .collect();
+            if cs.is_empty() {
+                return slean_core::rt::monad_env::throw_unknown_constant_at_with(h, &r, val, add);
+            }
+            Ok(List::from_vec(cs))
+        }
+        _ => throw_error_at(h, stx, text_msg("expected identifier"), add),
+    }
+}
+
+/// `ensureNonAmbiguous id cs`: the one candidate, else "ambiguous identifier" at `id` (and Lean's
+/// `unreachable!` panic, returning the anonymous name, for none).
+pub fn ensure_non_ambiguous<'a, H: TraceM<'a>>(
+    h: &mut H,
+    id: &Syntax,
+    cs: &List<Name>,
+    add: AddErrorContext<'_, H>,
+) -> CoreResult<Name> {
+    let mut it = cs.iter();
+    match (it.next(), it.next()) {
+        (None, _) => Ok(slean_data::panic::panic_with_pos(
+            Name::anonymous(),
+            "Lean.ResolveName",
+            "Lean.ensureNonAmbiguous",
+            429,
+            11,
+            "unreachable code has been reached",
+        )),
+        (Some(c), None) => Ok(c.clone()),
+        _ => {
+            let f = lean_calls::init::data::format::syntax::format_stx(
+                id.clone(),
+                LOption::none(),
+                false,
+            );
+            let s = lean_calls::init::data::format::basic::pretty(
+                f,
+                &lean_calls::init::data::format::basic::DEF_WIDTH
+                    .get()
+                    .clone(),
+                lean_obj::Nat::small(0),
+                lean_obj::Nat::small(0),
+            );
+            let items: Vec<String> = cs
+                .iter()
+                .map(|c| {
+                    let e = slean_data::vocab::expr::mk_const(c.clone(), List::nil());
+                    lean_calls::lean::expr::dbg_to_string(&e)
+                        .as_str()
+                        .to_string()
+                })
+                .collect();
+            let text = format!(
+                "ambiguous identifier `{}`, possible interpretations: [{}]",
+                s.as_str(),
+                items.join(", ")
+            );
+            throw_error_at(h, id, text_msg(&text), add)
+        }
+    }
+}
+
+/// `resolveGlobalConstNoOverload id`: `resolveGlobalConst id`'s one candidate
+/// (`ensureNonAmbiguous`).
+pub fn resolve_global_const_no_overload<'a, H: TraceM<'a>>(
+    h: &mut H,
+    id: &Syntax,
+    add: AddErrorContext<'_, H>,
+) -> CoreResult<Name> {
+    let cs = resolve_global_const(h, id, &mut *add)?;
+    ensure_non_ambiguous(h, id, &cs, add)
 }

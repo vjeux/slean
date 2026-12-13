@@ -788,7 +788,13 @@ pub fn elab_synthetic_hole(
     {
         Some(val) => {
             let val = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, val)?;
-            if crate::term_dicts::is_well_formed(m, lctx.clone(), val.clone())? {
+            let mctx = {
+                use lean_types::lean::meta::basic::StateApi as _;
+                m.inner().with_state(|s| s.mctx().clone())
+            };
+            if slean_data::vocab::metavar_context::is_well_formed::is_well_formed_in(
+                &mctx, &lctx, &val,
+            ) {
                 return Ok(val);
             }
             let msg = MessageData::compose(
@@ -1327,11 +1333,11 @@ pub fn elab_value_of(
         .cloned()
     else {
         let n = lean_calls::init::prelude::get_id(&ident);
-        return crate::term_dicts::throw_unknown_constant_at(m, ident.clone(), n);
+        return crate::term_ops::throw_unknown_constant_at(m, ident.clone(), n);
     };
     match e.view() {
         ExprView::Const { decl_name, us } => {
-            let cinfo = crate::term_dicts::get_const_info(m, decl_name.clone())?;
+            let cinfo = crate::term_ops::get_const_info(m, decl_name.clone())?;
             if !slean_data::vocab::declaration::has_value(&cinfo, false) {
                 crate::log::term_throw_error_at::<lean_obj::Obj>(
                     m,
@@ -1474,7 +1480,7 @@ pub fn elab_double_quoted_name(
                     &id,
                     None,
                 )?;
-                crate::term_dicts::record_extra_mod_use_from_decl(m, n.clone(), false)?;
+                crate::term_ops::record_extra_mod_use_from_decl(m, n.clone(), false)?;
                 Ok(slean_data::vocab::to_expr::name_to_expr_aux(n))
             })()
             .map(Value::into_obj)

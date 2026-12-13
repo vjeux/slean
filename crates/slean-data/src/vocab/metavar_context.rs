@@ -2968,6 +2968,43 @@ pub mod is_well_formed {
         !crate::vocab::expr::has_expr_mvar(e) && !crate::vocab::expr::has_fvar(e)
     }
 
+    /// `isWellFormed lctx e` on the metavariable context itself (its `getMCtx` and
+    /// `getExprMVarAssignment?` only read it): every free variable of `e` declared in `lctx`, every
+    /// metavariable's local context a subprefix of `lctx` or the metavariable assigned to a
+    /// well-formed value. A subterm without metavariables and free variables is well-formed.
+    pub fn is_well_formed_in(mctx: &MetavarContext, lctx: &LocalContext, e: &Expr) -> bool {
+        let go = |e: &Expr| is_well_formed_in(mctx, lctx, e);
+        match e.view() {
+            ExprView::Mdata { expr, .. } => go(expr),
+            ExprView::Proj { r#struct, .. } => go(r#struct),
+            ExprView::App { r#fn, arg } => trivially(e) || (go(r#fn) && go(arg)),
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => trivially(e) || (go(binder_type) && go(body)),
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => trivially(e) || (go(r#type) && go(value) && go(body)),
+            ExprView::Mvar { mvar_id } => {
+                let decl = crate::vocab::metavar_context::mctx_get_decl(mctx, mvar_id.clone());
+                crate::vocab::local_context::odb_entries::is_sub_prefix_of(
+                    decl.lctx(),
+                    lctx,
+                    NO_EXCEPT.get(),
+                ) || crate::vocab::metavar_context::get_expr_assignment_core_q(mctx, mvar_id)
+                    .get()
+                    .is_some_and(go)
+            }
+            ExprView::Fvar { fvar_id } => crate::vocab::local_context::contains(lctx, fvar_id),
+            _ => true,
+        }
+    }
+
     /// `isWellFormed lctx e` (`_redArg`).
     fn go(monad: &Obj, mctx: &Obj, lctx: &Obj, e: Expr) -> Obj {
         let m = Monad::<Obj>::cast_ref(monad);

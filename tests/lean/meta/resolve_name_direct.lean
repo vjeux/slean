@@ -62,3 +62,28 @@ def ack : Nat → Nat → Nat
 termination_by?
 
 example (x y : Nat) (h : x < y) : y < x := by omega
+
+-- Verso docstrings: name roles (`resolveGlobalConstNoOverload`: ambiguous, unknown) and the `open`
+-- command (`resolveNamespace`: an unknown namespace).
+set_option doc.verso true
+
+namespace C
+def amb : Nat := 1
+def onlyC : Nat := 3
+end C
+namespace D
+def amb : Nat := 2
+end D
+
+open C D in
+/-- Refers to {name}`onlyC`, {name}`C.amb`, the ambiguous {name}`amb` and the unknown {name}`nope`. -/
+def usesDocs : Nat := 0
+
+/--
+{open C}
+
+Then {name}`onlyC` resolves.
+
+{open Nope}
+-/
+def usesOpen : Nat := 0

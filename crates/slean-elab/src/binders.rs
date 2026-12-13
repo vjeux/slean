@@ -1223,7 +1223,7 @@ pub fn elab_let_fun_decl(
         .get()
         .clone();
     crate::term::term_elab_m::with_ref(m, &stx.clone(), move |m| {
-        crate::term_dicts::log_lint_if(m, opt, kw, msg)
+        slean_core::rt::log::log_lint_if(m, &opt, &kw, msg)
     })?;
     let config = LetConfig::mk(true, false, false, false, false, LOption::none());
     crate::binders::elab_let_decl_core(m, stx, expected_type_q, config)

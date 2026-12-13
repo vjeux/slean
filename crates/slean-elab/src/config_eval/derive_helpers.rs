@@ -19,7 +19,7 @@ type R<T> = Result<T, Exception>;
 
 /// `getConstInfo n` at `TermElabM` (`ensureEvalExpr.getIndType`'s specialization).
 fn get_const_info(m: &mut TermM<'_>, n: Name) -> Result<ConstantInfo, Exception> {
-    crate::term_dicts::get_const_info(m, n)
+    crate::term_ops::get_const_info(m, n)
 }
 
 /// `throwError msg` at `TermElabM` (`ensureEvalExpr.getIndType`'s specialization).

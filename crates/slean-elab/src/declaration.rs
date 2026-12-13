@@ -1244,7 +1244,7 @@ fn elab_attr_ident(
             )? {
                 lean_types::List::from_vec(vec![name])
             } else {
-                return crate::term_dicts::throw_unknown_constant_at(t, ident.clone(), name);
+                return crate::term_ops::throw_unknown_constant_at(t, ident.clone(), name);
             }
         }
         Err(ex) => return Err(ex),
@@ -1254,7 +1254,7 @@ fn elab_attr_ident(
         && attrs.iter().any(|a| a.kind() != AttributeKind::Local);
     let n = lean_obj::Shared::new(decl_name.clone());
     let rec = crate::port_util::closure_monadic_fn::<TermFamily>(0, move |t, _| {
-        crate::term_dicts::record_extra_mod_use_from_decl(t, n.get().clone(), false)
+        crate::term_ops::record_extra_mod_use_from_decl(t, n.get().clone(), false)
             .map(|()| lean_obj::Obj::boxed(0))
             .map_err(|e| e.into_obj())
     });

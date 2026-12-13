@@ -25,7 +25,9 @@ use lean_types::prelude::*;
 pub type AddErrorContext<'f, H> =
     &'f mut dyn FnMut(&mut H, Syntax, MessageData) -> CoreResult<(Syntax, MessageData)>;
 
-fn default_add<'a, H: TraceM<'a>>(
+/// `AddErrorMessageContext.add ref msg` of `CoreM`, `MetaM` and the layers between:
+/// `(ref, ← addMessageContext msg)`.
+pub fn default_add<'a, H: TraceM<'a>>(
     h: &mut H,
     r: Syntax,
     msg: MessageData,
@@ -152,6 +154,27 @@ pub fn throw_unknown_constant_with<'a, H: TraceM<'a>, T>(
     Err(Exception::error(r, msg))
 }
 
+/// `throwUnknownConstantAt ref constName`, `AddErrorMessageContext.add` given: the unknown-constant
+/// error at `replaceRef ref (← getRef)`.
+pub fn throw_unknown_constant_at_with<'a, H: TraceM<'a>, T>(
+    h: &mut H,
+    r: &Syntax,
+    n: Name,
+    add: AddErrorContext<'_, H>,
+) -> CoreResult<T> {
+    let r = lean_calls::init::prelude::replace_ref(r, h.trace_core().ctx().r#ref());
+    let msg = MessageData::compose(
+        MessageData::compose(
+            str_msg("Unknown constant `"),
+            lean_calls::lean::message::of_const_name(n.clone(), false),
+        ),
+        str_msg("`"),
+    );
+    let msg = mk_unknown_identifier_message(&env_of(h), msg, &n);
+    let (r, msg) = add(h, r, msg)?;
+    Err(Exception::error(r, msg))
+}
+
 /// `throwUnknownConstant constName`.
 pub fn throw_unknown_constant<'a, H: TraceM<'a>, T>(h: &mut H, n: Name) -> CoreResult<T> {
     throw_unknown_constant_with(h, n, &mut default_add)
@@ -236,6 +259,23 @@ fn private_in_public_option(
 /// name accessed from the exporting view, which only `backward.privateInPublic` allows (unless its
 /// `.warn` is off).
 pub fn check_private_in_public<'a, H: TraceM<'a>>(h: &mut H, id: &Name) -> CoreResult<()> {
+    check_private_in_public_core(h, None, id)
+}
+
+/// `checkPrivateInPublic id` under `withRef ref`: its warning logged at `ref`.
+pub fn check_private_in_public_at<'a, H: TraceM<'a>>(
+    h: &mut H,
+    r: &Syntax,
+    id: &Name,
+) -> CoreResult<()> {
+    check_private_in_public_core(h, Some(r), id)
+}
+
+fn check_private_in_public_core<'a, H: TraceM<'a>>(
+    h: &mut H,
+    r: Option<&Syntax>,
+    id: &Name,
+) -> CoreResult<()> {
     let env = env_of(h);
     if !env.is_exporting() || !lean_calls::lean::private_name::is_private_name(id) {
         return Ok(());
@@ -258,7 +298,10 @@ pub fn check_private_in_public<'a, H: TraceM<'a>>(h: &mut H, id: &Name) -> CoreR
              warning.",
         ),
     );
-    super::log::log_warning(h, msg)
+    match r {
+        Some(r) => super::log::log_warning_at(h, r, msg),
+        None => super::log::log_warning(h, msg),
+    }
 }
 
 /// `isInaccessiblePrivateName n` (`src/Lean/ResolveName.lean`): `false` for a public name; `true`

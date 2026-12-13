@@ -409,7 +409,7 @@ impl crate::set_option::SetOptionM for CommandM<'_> {
 // (`src/Lean/Elab/Term/TermElabM.lean`): the macro stack's better reference and expansions.
 
 /// `AddErrorMessageContext.add ref msg` at `TermElabM`.
-fn term_add_error_message_context(
+pub fn term_add_error_message_context(
     m: &mut lean_types::monad::TermM<'_>,
     r: Syntax,
     msg: MessageData,

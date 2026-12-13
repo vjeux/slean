@@ -2205,7 +2205,7 @@ pub fn elab_parser_name_q(
                         pd_imports::throw_error(m, msg)?;
                         unreachable!("throwError returned");
                     }
-                    crate::term_dicts::record_extra_mod_use_from_decl(m, decl.clone(), true)?;
+                    crate::term_ops::record_extra_mod_use_from_decl(m, decl.clone(), true)?;
                 }
                 add_category_info(m, stx, &cat_id)?;
                 Ok(Some(n.clone()))
@@ -2225,7 +2225,7 @@ pub fn elab_parser_name_q(
                     pd_imports::throw_error(m, msg)?;
                     unreachable!("throwError returned");
                 }
-                crate::term_dicts::record_extra_mod_use_from_decl(m, parser.clone(), true)?;
+                crate::term_ops::record_extra_mod_use_from_decl(m, parser.clone(), true)?;
                 add_term_info_const(m, stx, &parser)?;
                 Ok(Some(n.clone()))
             }
