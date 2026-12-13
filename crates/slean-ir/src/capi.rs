@@ -574,31 +574,6 @@ fn with_lean_env<R>(env: Obj, opts: Obj, f: impl FnOnce(&Interp) -> R) -> R {
     with_interpreter(make_lean_env(env, opts), f)
 }
 
-/// `SLEAN_IR_CPP=1`: the entry points forward to Lean's C++ interpreter (`ir_interpreter.cpp`),
-/// which binaries that link it keep as `slean_cpp_<symbol>`, for comparing the two interpreters
-/// in one binary (heartbeats, speed).
-fn use_cpp() -> bool {
-    static C: OnceLock<bool> = OnceLock::new();
-    *C.get_or_init(|| std::env::var_os("SLEAN_IR_CPP").is_some_and(|v| v != "0"))
-}
-
-/// The C++ original of entry point `symbol` (`slean_cpp_<symbol>`); exits when the binary lacks
-/// it, as the switch must not fall back silently.
-///
-/// # Safety
-/// `F` is the entry point's `extern "C-unwind"` function pointer type.
-unsafe fn cpp_original<F: Copy>(symbol: &str) -> F {
-    let p = abi::lookup_symbol(&format!("slean_cpp_{symbol}"));
-    if p.is_null() {
-        abi::print_error(&format!(
-            "slean: SLEAN_IR_CPP: this binary has no C++ original of {symbol}"
-        ));
-        std::process::exit(1);
-    }
-    // SAFETY: the C++ function of the same signature (the caller's contract).
-    unsafe { std::mem::transmute_copy::<*mut std::ffi::c_void, F>(&p) }
-}
-
 /// `Name.str .anonymous s` built as C++'s `name(char const *)` does: `ir_interpreter.cpp` builds
 /// such names (for `main`), and what they allocate counts in heartbeats.
 fn cpp_name(s: &str) -> LName {
@@ -612,13 +587,9 @@ fn cpp_name(s: &str) -> LName {
 /// Called by Lean's compiled code with valid borrowed objects.
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_eval_const(env: Obj, opts: Obj, c: Obj) -> Obj {
-    // SAFETY: valid borrowed arguments (the C++ original has the same signature); the result is an
+    // SAFETY: valid borrowed arguments (Lean's C++ entry point's signature); the result is an
     // owned `Except String α` holding the value `run_boxed` returned.
     unsafe {
-        if use_cpp() {
-            type F = unsafe extern "C-unwind" fn(Obj, Obj, Obj) -> Obj;
-            return cpp_original::<F>("lean_eval_const")(env, opts, c);
-        }
         let cp = c as RawLean;
         let c = lean_obj::ffi::borrow::<LObj>(&cp);
         let r = catch(|| name_id(c))
@@ -692,12 +663,8 @@ unsafe fn run_main(i: &Interp, args: Obj) -> u32 {
 /// Called by Lean's compiled code with valid borrowed objects.
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_eval_main(env: Obj, opts: Obj, args: Obj) -> u32 {
-    // SAFETY: valid borrowed arguments (the C++ original has the same signature).
+    // SAFETY: valid borrowed arguments (Lean's C++ entry point's signature).
     unsafe {
-        if use_cpp() {
-            type F = unsafe extern "C-unwind" fn(Obj, Obj, Obj) -> u32;
-            return cpp_original::<F>("lean_eval_main")(env, opts, args);
-        }
         init();
         // `run_main(env, opts, args)` passes `name("main")` to `with_interpreter`.
         let n = cpp_name("main");
@@ -725,13 +692,9 @@ pub unsafe extern "C-unwind" fn lean_run_init(
     init_decl: Obj,
     _world: Obj,
 ) -> Obj {
-    // SAFETY: valid borrowed arguments (the C++ original has the same signature); the result is an
+    // SAFETY: valid borrowed arguments (Lean's C++ entry point's signature); the result is an
     // owned IO result.
     unsafe {
-        if use_cpp() {
-            type F = unsafe extern "C-unwind" fn(Obj, Obj, Obj, Obj, Obj) -> Obj;
-            return cpp_original::<F>("lean_run_init")(env, opts, decl, init_decl, _world);
-        }
         let (dp, ip) = (decl as RawLean, init_decl as RawLean);
         let (d, i) = (
             lean_obj::ffi::borrow::<LObj>(&dp),
@@ -757,13 +720,9 @@ pub unsafe extern "C-unwind" fn lean_run_init(
 pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
     // Imports are read: load the ahead-of-time libraries of the imported modules, if current.
     crate::jit::aot::ensure_loaded();
-    // SAFETY: a valid borrowed string (the C++ original has the same signature); the symbol is a
+    // SAFETY: a valid borrowed string (Lean's C++ entry point's signature); the symbol is a
     // module initializer `lean_object *(uint8_t)` returning an owned IO result.
     unsafe {
-        if use_cpp() {
-            type F = unsafe extern "C-unwind" fn(Obj) -> Obj;
-            return cpp_original::<F>("lean_run_mod_init_core")(sym);
-        }
         init();
         let sp = sym as RawLean;
         let name = lean_obj::ffi::borrow::<LString>(&sp).as_str().to_string();

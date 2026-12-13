@@ -16,16 +16,15 @@ pub const USAGE: &str =
       compiles each test's module to a shared library first (slean-ir aot --file) and runs
       `main` from it; --hot compiles each function just in time at its first interpreted call
       (SLEAN_JIT=1, SLEAN_JIT_THRESHOLD=1).
-  ir-heartbeats --slean <slean binary> [--reference <release lean>] [--jobs N] [--runs N] [--timeout SECS] [--verbose] [PATH...]
+  ir-heartbeats --slean <slean binary> [--reference <release lean>] [--jobs N] [--runs N] [--timeout SECS] [--strict] [--verbose] [PATH...]
       Elaborate each Lean file under PATH (default: crates/slean-ir/tests/heartbeats, commands
-      that run the interpreter) command by command with slean-ir's interpreter and
-      with Lean's C++ one (SLEAN_IR_CPP=1, same binary), and compare the heartbeats of every
-      command (crates/slean-ir/tests/lean/HbDriver.lean): maxHeartbeats limits depend on them.
-      Each mode runs N times (default 3); commands whose heartbeats vary between runs of one mode
-      (thread timing) are counted apart, and --reference runs a release `lean` (with its own
-      library) N times to tell whether those vary there too. Panic backtraces are off
-      (LEAN_BACKTRACE=0): they demangle the native stack, which differs between the
-      interpreters. Uses $LEAN_PATH.
+      that run the interpreter) command by command with slean and with a release `lean`
+      (--reference, default $LEAN_SYSROOT/bin/lean, with its own library), and compare the
+      heartbeats of every command (crates/slean-ir/tests/lean/HbDriver.lean): maxHeartbeats
+      limits depend on them. Each runs N times (default 3); commands whose heartbeats vary between
+      runs (thread timing) are counted apart, with whether the release varies there too.
+      Differences are reported; parity is deferred (spec 001 FR5), so only --strict fails on them. Panic backtraces are off
+      (LEAN_BACKTRACE=0): they demangle the native stack, which differs between the two. Uses $LEAN_PATH.
 ";
 
 pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -184,8 +183,6 @@ fn output_with_timeout(
 enum HbMode<'a> {
     /// slean with slean-ir's interpreter.
     Rust(&'a std::path::Path),
-    /// slean with Lean's C++ interpreter (`SLEAN_IR_CPP=1`).
-    Cpp(&'a std::path::Path),
     /// A release `lean`, with its own library.
     Reference(&'a std::path::Path),
 }
@@ -196,17 +193,12 @@ fn heartbeats_of(
     file: &std::path::Path,
     timeout: Duration,
 ) -> Result<Result<String, String>, String> {
-    let (bin, cpp) = match mode {
-        HbMode::Rust(b) | HbMode::Reference(b) => (b, false),
-        HbMode::Cpp(b) => (b, true),
-    };
+    let (HbMode::Rust(bin) | HbMode::Reference(bin)) = mode;
     let mut cmd = Command::new(bin);
     cmd.arg("--run").arg(driver).arg(file);
-    // A panic's backtrace demangles the native stack with Lean code, and the two interpreters'
+    // A panic's backtrace demangles the native stack with Lean code, and the two programs'
     // stacks differ.
     cmd.env("LEAN_BACKTRACE", "0");
-    // Set in every mode, with values of one length: Lean code can read the process environment.
-    cmd.env("SLEAN_IR_CPP", if cpp { "1" } else { "0" });
     if let HbMode::Reference(lean) = mode {
         // The release's own library: `findSysroot` asks the `lean` on PATH, whichever it is.
         if let Some(lib) = lean.parent().and_then(|bin| bin.parent()) {
@@ -234,18 +226,18 @@ fn heartbeats_of(
 enum HbOutcome {
     Compared(HbCounts),
     Differ(String),
-    /// The driver failed or timed out in both modes alike.
+    /// The driver failed or timed out with both programs alike.
     Skipped(String),
 }
 
 /// Per-command counts of one file (or of all files).
 #[derive(Default, Clone, Copy)]
 struct HbCounts {
-    /// Commands with the same heartbeats in every run of both interpreters.
+    /// Commands with the same heartbeats in every run of slean and of the release.
     same: usize,
-    /// Commands whose heartbeats vary between runs of one interpreter...
+    /// Commands whose heartbeats vary between runs of slean or of the release...
     vary: usize,
-    /// ... of which the release `lean` varies too (with `--reference`)...
+    /// ... of which the release `lean` varies...
     vary_reference: usize,
     /// ... and of which the release `lean` is stable.
     vary_only_slean: usize,
@@ -277,76 +269,74 @@ fn values(runs: &[Vec<(String, String)>], i: usize) -> std::collections::BTreeSe
 
 fn compare_heartbeats(
     slean: &std::path::Path,
-    reference: Option<&std::path::Path>,
+    reference: &std::path::Path,
     driver: &std::path::Path,
     file: &std::path::Path,
     timeout: Duration,
     runs: usize,
     report: &mut Vec<String>,
 ) -> Result<HbOutcome, String> {
-    // Each mode runs `runs` times: some commands' heartbeats depend on thread timing (work that
-    // runs on this thread or another); only commands stable in both modes are compared, and the
-    // release `lean` tells whether a varying command varies there too.
+    // Each program runs `runs` times: some commands' heartbeats depend on thread timing (work that
+    // runs on this thread or another); only commands stable in both are compared, and the release
+    // tells whether a command slean varies on varies there too.
     let mut rust = Vec::new();
-    let mut cpp = Vec::new();
     let mut refr = Vec::new();
     for _ in 0..runs.max(1) {
         rust.push(heartbeats_of(HbMode::Rust(slean), driver, file, timeout)?);
-        cpp.push(heartbeats_of(HbMode::Cpp(slean), driver, file, timeout)?);
-        if let Some(r) = reference {
-            refr.push(heartbeats_of(HbMode::Reference(r), driver, file, timeout)?);
-        }
+        refr.push(heartbeats_of(
+            HbMode::Reference(reference),
+            driver,
+            file,
+            timeout,
+        )?);
     }
-    let (rust, cpp): (Vec<String>, Vec<String>) = match (
+    let (rust, refr): (Vec<String>, Vec<String>) = match (
         rust.into_iter().collect::<Result<Vec<_>, _>>(),
-        cpp.into_iter().collect::<Result<Vec<_>, _>>(),
+        refr.into_iter().collect::<Result<Vec<_>, _>>(),
     ) {
         (Ok(r), Ok(c)) => (r, c),
         (Err(r), Err(c)) => {
-            return Ok(HbOutcome::Skipped(format!("slean-ir: {r}; C++: {c}")));
+            return Ok(HbOutcome::Skipped(format!("slean: {r}; release: {c}")));
         }
-        (Err(r), Ok(_)) => return Ok(HbOutcome::Differ(format!("slean-ir failed ({r}), C++ ran"))),
-        (Ok(_), Err(c)) => return Ok(HbOutcome::Differ(format!("C++ failed ({c}), slean-ir ran"))),
+        (Err(r), Ok(_)) => {
+            return Ok(HbOutcome::Differ(format!(
+                "slean failed ({r}), the release ran"
+            )));
+        }
+        (Ok(_), Err(c)) => {
+            return Ok(HbOutcome::Differ(format!(
+                "the release failed ({c}), slean ran"
+            )));
+        }
     };
     let rust: Vec<_> = rust.iter().map(|s| parse_heartbeats(s)).collect();
-    let cpp: Vec<_> = cpp.iter().map(|s| parse_heartbeats(s)).collect();
+    let refr: Vec<_> = refr.iter().map(|s| parse_heartbeats(s)).collect();
     let lines = |v: &[(String, String)]| v.iter().map(|p| p.0.clone()).collect::<Vec<_>>();
-    let first = lines(&cpp[0]);
-    if let Some(r) = rust.iter().chain(&cpp).find(|r| lines(r) != first) {
+    let first = lines(&refr[0]);
+    if let Some(r) = rust.iter().chain(&refr).find(|r| lines(r) != first) {
         return Ok(HbOutcome::Differ(format!(
             "different commands: {} with one run, {} with another",
             r.len(),
             first.len()
         )));
     }
-    // The release runs, when they elaborate the same commands.
-    let refr: Vec<_> = refr
-        .into_iter()
-        .filter_map(|r| r.ok())
-        .map(|s| parse_heartbeats(&s))
-        .collect();
-    let refr_ok =
-        !refr.is_empty() && refr.len() == runs.max(1) && refr.iter().all(|r| lines(r) == first);
     let mut c = HbCounts::default();
     for (i, line) in first.iter().enumerate() {
-        let (rv, cv) = (values(&rust, i), values(&cpp, i));
+        let (rv, cv) = (values(&rust, i), values(&refr, i));
         if rv.len() > 1 || cv.len() > 1 {
             c.vary += 1;
-            if refr_ok {
-                if values(&refr, i).len() > 1 {
-                    c.vary_reference += 1;
-                } else {
-                    c.vary_only_slean += 1;
-                    report.push(format!(
-                        "VARIES-ONLY-IN-SLEAN {}:{line}: slean-ir {rv:?}, C++ {cv:?}, release {:?}",
-                        file.display(),
-                        values(&refr, i)
-                    ));
-                }
+            if cv.len() > 1 {
+                c.vary_reference += 1;
+            } else {
+                c.vary_only_slean += 1;
+                report.push(format!(
+                    "VARIES-ONLY-IN-SLEAN {}:{line}: slean {rv:?}, release {cv:?}",
+                    file.display(),
+                ));
             }
         } else if rv != cv {
             return Ok(HbOutcome::Differ(format!(
-                "line {line}: slean-ir {:?}, C++ {:?}",
+                "line {line}: slean {:?}, release {:?}",
                 rv.first().unwrap(),
                 cv.first().unwrap()
             )));
@@ -364,6 +354,7 @@ pub fn heartbeats(mut args: impl Iterator<Item = String>) -> Result<(), String> 
     let mut timeout = Duration::from_secs(120);
     let mut verbose = false;
     let mut runs = 3;
+    let mut strict = false;
     let mut paths = Vec::new();
     while let Some(a) = args.next() {
         let mut val = || args.next().ok_or_else(|| format!("{a} needs a value"));
@@ -376,6 +367,7 @@ pub fn heartbeats(mut args: impl Iterator<Item = String>) -> Result<(), String> 
                     Duration::from_secs(val()?.parse().map_err(|e| format!("--timeout: {e}"))?)
             }
             "--verbose" => verbose = true,
+            "--strict" => strict = true,
             "--runs" => runs = val()?.parse().map_err(|e| format!("--runs: {e}"))?,
             _ if a.starts_with("--") => return Err(format!("unknown argument {a}\n{USAGE}")),
             _ => paths.push(PathBuf::from(a)),
@@ -383,7 +375,15 @@ pub fn heartbeats(mut args: impl Iterator<Item = String>) -> Result<(), String> 
     }
     let canon = |p: PathBuf| std::fs::canonicalize(&p).map_err(|e| format!("{}: {e}", p.display()));
     let slean = canon(slean.ok_or_else(|| format!("--slean is required\n{USAGE}"))?)?;
-    let reference = reference.map(canon).transpose()?;
+    // The release `lean` the heartbeats are compared with: --reference, else $LEAN_SYSROOT's.
+    let reference = match reference {
+        Some(r) => r,
+        None => PathBuf::from(std::env::var_os("LEAN_SYSROOT").ok_or_else(|| {
+            format!("--reference (a release `lean`) or $LEAN_SYSROOT is required\n{USAGE}")
+        })?)
+        .join("bin/lean"),
+    };
+    let reference = canon(reference)?;
     let driver = canon(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../crates/slean-ir/tests/lean/HbDriver.lean"),
@@ -409,7 +409,7 @@ pub fn heartbeats(mut args: impl Iterator<Item = String>) -> Result<(), String> 
                     let mut report = Vec::new();
                     let r = compare_heartbeats(
                         &slean,
-                        reference.as_deref(),
+                        &reference,
                         &driver,
                         f,
                         timeout,
@@ -459,20 +459,18 @@ pub fn heartbeats(mut args: impl Iterator<Item = String>) -> Result<(), String> 
         }
     }
     println!(
-        "ir-heartbeats: {compared} files with identical heartbeats on {} commands; {} more commands vary between runs of one interpreter{}; {differ} files differ, {skipped} skipped (the driver fails in both modes), of {}",
+        "ir-heartbeats: {compared} files with identical heartbeats on {} commands; {} more commands vary between runs{}; {differ} files differ, {skipped} skipped (the driver fails with both programs), of {}",
         total.same,
         total.vary,
-        if reference.is_some() {
-            format!(
-                " ({} of them vary in the release lean too, {} only in slean)",
-                total.vary_reference, total.vary_only_slean
-            )
-        } else {
-            String::new()
-        },
+        format!(
+            " ({} of them vary in the release lean too, {} only in slean)",
+            total.vary_reference, total.vary_only_slean
+        ),
         results.len()
     );
-    if differ > 0 {
+    // Parity with the reference's heartbeats is deferred (spec 001 FR5): differences are
+    // reported, and fail the run only under --strict.
+    if differ > 0 && strict {
         Err(format!("{differ} files differ"))
     } else {
         Ok(())
