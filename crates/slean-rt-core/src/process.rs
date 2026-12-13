@@ -66,23 +66,48 @@ pub unsafe extern "C-unwind" fn lean_io_process_child_try_wait(
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_process_child_kill(
-    _: b_lean_obj_arg,
-    child: b_lean_obj_arg,
-) -> lean_obj_res {
+/// Sends `sig` to `child` (to its process group under `setsid`). Under v4.37 a child that has already
+/// exited (`ESRCH`: nothing left to signal) is no error (spec 036 FR3).
+unsafe fn kill_child(child: b_lean_obj_arg, sig: c_int) -> lean_obj_res {
     unsafe {
         let pid = pid_of(child);
         let setsid = lean_ctor_get_uint8(child, 3 * 8 + 4) != 0;
         let r = if setsid {
-            libc::killpg(pid, libc::SIGKILL)
+            libc::killpg(pid, sig)
         } else {
-            libc::kill(pid, libc::SIGKILL)
+            libc::kill(pid, sig)
         };
         if r == -1 {
-            return io_error(errno());
+            let e = errno();
+            if !(slean_version::LEAN_MINOR >= 37 && e == libc::ESRCH) {
+                return io_error(e);
+            }
         }
         lean_io_result_mk_ok(lean_box(0))
+    }
+}
+
+slean_version::if_lt_4_37! {
+    /// `IO.Process.Child.kill` (<= v4.36): `SIGKILL`.
+    #[abi]
+    pub unsafe extern "C-unwind" fn lean_io_process_child_kill(
+        _: b_lean_obj_arg,
+        child: b_lean_obj_arg,
+    ) -> lean_obj_res {
+        unsafe { kill_child(child, libc::SIGKILL) }
+    }
+}
+
+slean_version::if_ge_4_37! {
+    /// `IO.Process.Child.kill (force := true)` (v4.37, uv/process.cpp): `SIGKILL`, or `SIGTERM` when not
+    /// `force`.
+    #[abi]
+    pub unsafe extern "C-unwind" fn lean_io_process_child_kill(
+        _: b_lean_obj_arg,
+        child: b_lean_obj_arg,
+        force: u8,
+    ) -> lean_obj_res {
+        unsafe { kill_child(child, if force != 0 { libc::SIGKILL } else { libc::SIGTERM }) }
     }
 }
 

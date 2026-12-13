@@ -226,13 +226,26 @@ pub extern "C-unwind" fn lean_internal_is_debug(_: lean_obj_arg) -> u8 {
 pub unsafe extern "C-unwind" fn lean_internal_get_build_type(_: lean_obj_arg) -> lean_obj_res {
     unsafe { crate::string::mk_string("Release") }
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_get_default_max_heartbeat() -> lean_obj_res {
-    lean_box(0)
+slean_version::if_lt_4_37! {
+    #[abi]
+    pub extern "C-unwind" fn lean_internal_get_default_max_heartbeat() -> lean_obj_res {
+        lean_box(0)
+    }
+    #[abi]
+    pub extern "C-unwind" fn lean_internal_get_default_max_memory() -> lean_obj_res {
+        lean_box(0)
+    }
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_get_default_max_memory() -> lean_obj_res {
-    lean_box(0)
+// v4.37 (spec 036 FR3): both take `Unit` (a boxed 0, nothing to release).
+slean_version::if_ge_4_37! {
+    #[abi]
+    pub extern "C-unwind" fn lean_internal_get_default_max_heartbeat(_unit: lean_obj_arg) -> lean_obj_res {
+        lean_box(0)
+    }
+    #[abi]
+    pub extern "C-unwind" fn lean_internal_get_default_max_memory(_unit: lean_obj_arg) -> lean_obj_res {
+        lean_box(0)
+    }
 }
 
 static MAX_HEARTBEAT: AtomicUsize = AtomicUsize::new(0);

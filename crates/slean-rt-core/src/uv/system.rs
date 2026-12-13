@@ -151,11 +151,10 @@ pub unsafe extern "C-unwind" fn lean_uv_os_get_passwd() -> lean_obj_res {
     }
 }
 
-/// `Std.Internal.UV.System.osGetGroup : UInt64 → IO (Option GroupInfo)`
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_os_get_group(gid: u64) -> lean_obj_res {
+/// The group `gid` as `osGetGroup` returns it.
+unsafe fn get_group(gid: libc::gid_t) -> lean_obj_res {
     unsafe {
-        let g = match sys::get_group(gid as libc::gid_t) {
+        let g = match sys::get_group(gid) {
             Ok(g) => g,
             Err(e) if e == UV_ENOENT => return lean_io_result_mk_ok(lean_box(0)),
             Err(e) => return io_result_mk_uv_error(e),
@@ -169,6 +168,40 @@ pub unsafe extern "C-unwind" fn lean_uv_os_get_group(gid: u64) -> lean_obj_res {
         lean_ctor_set(info, 1, members);
         lean_ctor_set_uint64(info, 16, g.gid);
         lean_io_result_mk_ok(mk_option_some(info))
+    }
+}
+
+slean_version::if_lt_4_37! {
+    /// `Std.Internal.UV.System.osGetGroup : UInt64 → IO (Option GroupInfo)` (<= v4.36)
+    #[abi]
+    pub unsafe extern "C-unwind" fn lean_uv_os_get_group(gid: u64) -> lean_obj_res {
+        unsafe { get_group(gid as libc::gid_t) }
+    }
+}
+
+/// `Std.Internal.UV.System.osGetGroup : Nat → IO (Option GroupInfo)` (`lean_uv_os_get_group`, Lean
+/// v4.37's uv/system.cpp): an id past a group id's range is an error, checked before converting
+/// (which would wrap it around to another group).
+///
+/// # Safety
+/// `gid` is a live `Nat` (borrowed).
+pub unsafe fn get_group_of_nat(gid: b_lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        if !lean_is_scalar(gid) || lean_unbox(gid) > libc::gid_t::MAX as usize {
+            return lean_io_result_mk_error(crate::io::lean_mk_io_error_invalid_argument(
+                libc::EINVAL as u32,
+                crate::string::mk_string("group id out of range"),
+            ));
+        }
+        get_group(lean_unbox(gid) as libc::gid_t)
+    }
+}
+
+slean_version::if_ge_4_37! {
+    /// `Std.Internal.UV.System.osGetGroup : Nat → IO (Option GroupInfo)` (v4.37): [`get_group_of_nat`].
+    #[abi]
+    pub unsafe extern "C-unwind" fn lean_uv_os_get_group(gid: b_lean_obj_arg) -> lean_obj_res {
+        unsafe { get_group_of_nat(gid) }
     }
 }
 

@@ -1097,6 +1097,32 @@ pub fn lean_get_usize_size(_unit: lean_obj_arg) -> lean_obj_res {
 pub fn lean_get_max_ctor_tag(_unit: lean_obj_arg) -> lean_obj_res {
     lean_box(LeanMaxCtorTag as usize)
 }
+/// `lean_uint32_mix_hash` (lean.h, Lean v4.37): `mixHash32`, the block step of MurmurHash3_x86_32 with
+/// `k ^= k >> 15` in place of its rotation.
+#[inline(always)]
+pub fn lean_uint32_mix_hash(mut h: u32, mut k: u32) -> u32 {
+    k = k.wrapping_mul(0xcc9e2d51);
+    k ^= k >> 15;
+    k = k.wrapping_mul(0x1b873593);
+    h ^= k;
+    h = h.rotate_left(13);
+    h.wrapping_mul(5).wrapping_add(0xe6546b64)
+}
+slean_version::if_ge_4_37! {
+    /// `lean_nat_hash` (lean.h, Lean v4.37): `Literal.natHash`, a boxed number's value, else
+    /// `lean_nat_big_hash`.
+    #[inline(always)]
+    pub unsafe fn lean_nat_hash(a: b_lean_obj_arg) -> u64 {
+        // SAFETY: `a` is a live `Nat` (the caller's contract).
+        unsafe {
+            if lean_is_scalar(a) {
+                lean_unbox(a) as u64
+            } else {
+                crate::nat::lean_nat_big_hash(a)
+            }
+        }
+    }
+}
 #[inline(always)]
 pub fn lean_strict_or(b1: u8, b2: u8) -> u8 {
     (b1 != 0 || b2 != 0) as u8

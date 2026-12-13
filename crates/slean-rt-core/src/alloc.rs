@@ -806,6 +806,24 @@ pub unsafe extern "C-unwind" fn mi_free(p: *mut libc::c_void) {
     unsafe { free_block(p as *mut u8) }
 }
 
+slean_version::if_ge_4_37! {
+    /// `lean_alloc_memory` (Lean v4.37's object.cpp): `sz` bytes as `lean_alloc_object` takes them (this
+    /// heap up to `MEDIUM_MAX`, the C library past it; 8-byte aligned), so `lean_dealloc` frees
+    /// either; out of memory aborts.
+    #[abi]
+    pub unsafe extern "C-unwind" fn lean_alloc_memory(sz: usize) -> *mut libc::c_void {
+        // SAFETY: a fresh block of at least `sz` bytes.
+        unsafe { raw_alloc(sz) as *mut libc::c_void }
+    }
+
+    /// `lean_dealloc` (Lean v4.37): frees `sz` bytes from `lean_alloc_memory` or `lean_alloc_object`.
+    #[abi]
+    pub unsafe extern "C-unwind" fn lean_dealloc(o: *mut libc::c_void, sz: usize) {
+        // SAFETY: I5: `o` came from one of them with `sz` bytes (the caller's contract).
+        unsafe { dealloc(o as *mut lean_object, sz) }
+    }
+}
+
 pub(crate) fn register_segment(seg: usize) {
     let mut head = SEGMENTS.0.lock().unwrap();
     // SAFETY: `seg` is a new segment, not yet in the list.

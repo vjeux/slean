@@ -1,0 +1,273 @@
+//! The runtime entries Lean v4.37 adds (spec 036 FR3), as functions: they are exported only by a
+//! `lean_4_37` build, and tested here on every build.
+
+use lean_obj::{Int, LString, Nat, Value};
+use slean_rt_full as _;
+use slean_rt_std::nat::{big_hash, extended_gcd, int_trailing_zeros, trailing_zeros};
+use slean_rt_std::string::{memcmp_compare, memcmp_lt};
+
+#[unsafe(no_mangle)]
+extern "C" fn lean_io_eprintln(_s: *mut std::ffi::c_void) -> *mut std::ffi::c_void {
+    1 as *mut std::ffi::c_void
+}
+
+// Lean's `IO.Error` constructors (Lean code, which this binary does not link): an error value the
+// tests only tell from success.
+type O = *mut std::ffi::c_void;
+macro_rules! io_error_stubs {
+    ($($two:ident),* ; $($three:ident),*) => {
+        $(
+            #[unsafe(no_mangle)]
+            extern "C" fn $two(_e: u32, _d: O) -> O {
+                1 as O
+            }
+        )*
+        $(
+            #[unsafe(no_mangle)]
+            extern "C" fn $three(_f: O, _e: u32, _d: O) -> O {
+                1 as O
+            }
+        )*
+    };
+}
+io_error_stubs!(
+    lean_mk_io_error_already_exists, lean_mk_io_error_hardware_fault,
+    lean_mk_io_error_illegal_operation, lean_mk_io_error_inappropriate_type,
+    lean_mk_io_error_invalid_argument, lean_mk_io_error_no_such_thing,
+    lean_mk_io_error_other_error, lean_mk_io_error_permission_denied,
+    lean_mk_io_error_protocol_error, lean_mk_io_error_resource_busy,
+    lean_mk_io_error_resource_exhausted, lean_mk_io_error_resource_vanished,
+    lean_mk_io_error_time_expired, lean_mk_io_error_unsatisfied_constraints,
+    lean_mk_io_error_unsupported_operation;
+    lean_mk_io_error_already_exists_file, lean_mk_io_error_inappropriate_type_file,
+    lean_mk_io_error_interrupted, lean_mk_io_error_invalid_argument_file,
+    lean_mk_io_error_no_file_or_directory, lean_mk_io_error_no_such_thing_file,
+    lean_mk_io_error_permission_denied_file, lean_mk_io_error_resource_exhausted_file
+);
+#[unsafe(no_mangle)]
+extern "C" fn lean_mk_io_user_error(_s: O) -> O {
+    1 as O
+}
+
+/// lean.h's `lean_uint64_mix_hash`, written out again.
+fn mix(mut h: u64, mut k: u64) -> u64 {
+    let m: u64 = 0xc6a4a7935bd1e995;
+    k = k.wrapping_mul(m);
+    k ^= k >> 47;
+    k ^= m;
+    h ^= k;
+    h.wrapping_mul(m)
+}
+
+/// spec 036 FR3: `lean_nat_big_hash` (v4.37's `Literal.natHash` of a big number) is mpz.cpp's
+/// `hash_digits`: a number below 2^64 hashes to itself, a bigger one mixes in each higher word.
+#[test]
+fn nat_hash_depends_on_every_word() {
+    assert_eq!(big_hash(&Nat::small(0)), 0);
+    assert_eq!(big_hash(&Nat::small(12345)), 12345);
+    assert_eq!(big_hash(&Nat::from_limbs(&[5, 1])), mix(5, 1));
+    assert_eq!(big_hash(&Nat::from_limbs(&[5, 1, 7])), mix(mix(5, 1), 7));
+    // v4.36's `n % 2^64` gave every multiple of 2^64 the same hash; these differ
+    assert_ne!(
+        big_hash(&Nat::from_limbs(&[0, 1])),
+        big_hash(&Nat::from_limbs(&[0, 2]))
+    );
+}
+
+/// spec 036 FR3: `lean_nat_trailing_zeros` and `lean_int_trailing_zeros` count a number's (an
+/// integer's magnitude's) trailing zero bits, 0 for 0.
+#[test]
+fn trailing_zeros_of_naturals_and_integers() {
+    let tz = |n: Nat| trailing_zeros(&n).to_small();
+    assert_eq!(tz(Nat::small(0)), Some(0));
+    assert_eq!(tz(Nat::small(12)), Some(2));
+    assert_eq!(tz(Nat::from_limbs(&[0, 1 << 36])), Some(100));
+    let itz = |i: Int| int_trailing_zeros(&i).to_small();
+    assert_eq!(itz(Int::from_parts(false, &[])), Some(0));
+    assert_eq!(itz(Int::from_parts(true, &[12])), Some(2));
+    assert_eq!(itz(Int::from_parts(true, &[0, 1 << 6])), Some(70));
+}
+
+/// `extendedGcd a b`'s three fields, as (gcd, coeffA, coeffB) with the coefficients in i128.
+fn xgcd(a: &Nat, b: &Nat) -> (Nat, Int, Int) {
+    let r = extended_gcd(a, b);
+    let c = r.ctor().expect("an ExtendedGcdResult");
+    (
+        Nat::cast_ref(c.field(0)).clone(),
+        Int::cast_ref(c.field(1)).clone(),
+        Int::cast_ref(c.field(2)).clone(),
+    )
+}
+
+fn small3(r: (Nat, Int, Int)) -> (usize, i64, i64) {
+    (
+        r.0.to_small().expect("a small gcd"),
+        r.1.to_small().expect("a small coefficient"),
+        r.2.to_small().expect("a small coefficient"),
+    )
+}
+
+/// spec 036 FR3: `lean_nat_extended_gcd` is `Nat.extendedGcd`: the docstring's examples, the zero
+/// and equal inputs (which Lean's runtime leaves to the Lean implementation), and big inputs whose
+/// coefficients satisfy Bézout's identity within GMP's bounds (`mpz_gcdext`'s result there).
+#[test]
+fn extended_gcd_is_lean_s_and_gmp_s() {
+    let n = Nat::small;
+    assert_eq!(small3(xgcd(&n(240), &n(46))), (2, -9, 47));
+    assert_eq!(small3(xgcd(&n(0), &n(19))), (19, 0, 1));
+    assert_eq!(small3(xgcd(&n(19), &n(0))), (19, 1, 0));
+    assert_eq!(small3(xgcd(&n(0), &n(0))), (0, 0, 1));
+    assert_eq!(small3(xgcd(&n(12), &n(12))), (12, 1, 0));
+    // a big and a small input: a = 2^64 + 13, b = 2^40 + 7 (the products below fit in i128)
+    let a = Nat::from_limbs(&[13, 1]);
+    let b = Nat::small((1 << 40) + 7);
+    let (g, s, t) = xgcd(&a, &b);
+    let big = |x: &Int| -> i128 {
+        match x.parts() {
+            Some((neg, m)) => {
+                let v = m
+                    .iter()
+                    .rev()
+                    .fold(0i128, |acc, &w| (acc << 64) | w as i128);
+                if neg { -v } else { v }
+            }
+            None => x.to_small().unwrap() as i128,
+        }
+    };
+    let nat128 = |x: &Nat| -> i128 {
+        match x.limbs() {
+            Some(m) => m
+                .iter()
+                .rev()
+                .fold(0i128, |acc, &w| (acc << 64) | w as i128),
+            None => x.to_small().unwrap() as i128,
+        }
+    };
+    let (a, b, g) = (nat128(&a), nat128(&b), nat128(&g));
+    let (s, t) = (big(&s), big(&t));
+    assert_eq!(a.checked_mul(s).unwrap() + b.checked_mul(t).unwrap(), g);
+    assert_eq!(a % g, 0);
+    assert_eq!(b % g, 0);
+    assert!(2 * g * s.abs() <= b && 2 * g * t.abs() <= a, "GMP's bounds");
+}
+
+/// spec 036 FR3: `lean_string_memcmp_lt` and `lean_string_memcmp_compare` order byte ranges as
+/// `memcmp` (`Ordering`: lt 0, eq 1, gt 2).
+#[test]
+fn memcmp_orders_byte_ranges() {
+    let s = LString::new("abcdef");
+    let t = LString::new("xxabdz");
+    let n = Nat::small;
+    // "abc" vs "abd"
+    assert!(memcmp_lt(&s, &t, &n(0), &n(2), &n(3)));
+    assert_eq!(memcmp_compare(&s, &t, &n(0), &n(2), &n(3)), 0);
+    // "ab" vs "ab"
+    assert!(!memcmp_lt(&s, &t, &n(0), &n(2), &n(2)));
+    assert_eq!(memcmp_compare(&s, &t, &n(0), &n(2), &n(2)), 1);
+    // "f" vs "d"
+    assert_eq!(memcmp_compare(&s, &t, &n(5), &n(4), &n(1)), 2);
+}
+
+/// spec 036 FR3: lean.h's v4.37 `lean_uint32_mix_hash` (`mixHash32`, the `Expr` data hash of v4.37)
+/// equals slean-term's, which re-encodes v4.37.0-rc2's own oleans byte for byte.
+#[test]
+fn uint32_mix_hash_is_v4_37_s() {
+    let mut x: u32 = 0x9e37_79b9;
+    for i in 0..10_000u32 {
+        x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let (h, k) = (x, x.rotate_left(i % 32) ^ i);
+        assert_eq!(
+            slean_rt::lean::lean_uint32_mix_hash(h, k),
+            slean_term::hash::lean_uint32_mix_hash(h, k)
+        );
+    }
+}
+
+/// spec 036 FR3: `lean_runtime_deep_copy` (`IO.Runtime.deepCopy`) copies a graph with its sharing,
+/// and refuses references and unevaluated thunks.
+#[test]
+fn deep_copy_keeps_sharing_and_refuses_refs() {
+    use slean_rt::lean::*;
+    unsafe {
+        let s = slean_rt::string::mk_string("shared");
+        let arr = lean_alloc_array(0, 4);
+        let pair = lean_alloc_ctor(0, 2, 8);
+        lean_inc(s);
+        lean_ctor_set(pair, 0, s);
+        lean_ctor_set(pair, 1, s);
+        lean_ctor_set_uint64(pair, 16, 0xfeed);
+        let arr = lean_array_push(arr, pair);
+        let r = slean_rt::io::deep_copy(arr);
+        assert!(lean_io_result_is_ok(r));
+        let c = lean_io_result_get_value(r);
+        assert_ne!(c, arr, "a new object");
+        assert_eq!(lean_array_size(c), 1);
+        let cp = lean_array_get_core(c, 0);
+        assert_ne!(cp, pair);
+        assert_eq!(lean_ctor_get_uint64(cp, 16), 0xfeed);
+        let (f0, f1) = (lean_ctor_get(cp, 0), lean_ctor_get(cp, 1));
+        assert_eq!(f0, f1, "the shared string stays shared");
+        assert_ne!(f0, s);
+        assert_eq!(slean_rt::lean::lean_string_size(f0), 7);
+        lean_dec(r);
+        lean_dec(arr);
+        // a reference: an error, the partial copy released
+        let rf = slean_rt::object::lean_st_mk_ref(lean_box(0));
+        let r = slean_rt::io::deep_copy(rf);
+        assert!(!lean_io_result_is_ok(r));
+        lean_dec(r);
+        lean_dec(rf);
+    }
+}
+
+/// spec 036 FR3: `lean_io_rename_if_new` (`IO.FS.renameIfNew`) renames onto a new name and refuses
+/// an existing one, leaving both files.
+#[test]
+fn rename_if_new_refuses_an_existing_target() {
+    use slean_rt::lean::*;
+    let dir = std::env::temp_dir().join(format!("slean-rename-if-new-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (a, b, c) = (dir.join("a"), dir.join("b"), dir.join("c"));
+    std::fs::write(&a, b"a").unwrap();
+    std::fs::write(&c, b"c").unwrap();
+    let s = |p: &std::path::Path| unsafe { slean_rt::string::mk_string(p.to_str().unwrap()) };
+    unsafe {
+        let (sa, sb, sc) = (s(&a), s(&b), s(&c));
+        let r = slean_rt::io::rename_if_new(sa, sb);
+        assert!(lean_io_result_is_ok(r), "onto a new name");
+        lean_dec(r);
+        assert_eq!(std::fs::read(&b).unwrap(), b"a");
+        let r = slean_rt::io::rename_if_new(sb, sc);
+        assert!(!lean_io_result_is_ok(r), "onto an existing name");
+        lean_dec(r);
+        assert_eq!(std::fs::read(&b).unwrap(), b"a");
+        assert_eq!(std::fs::read(&c).unwrap(), b"c");
+        lean_dec(sa);
+        lean_dec(sb);
+        lean_dec(sc);
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// spec 036 FR3: v4.37's `osGetGroup` takes a `Nat`: one past a group id's range is an error, not
+/// another group.
+#[test]
+fn os_get_group_refuses_an_id_out_of_range() {
+    use slean_rt::lean::*;
+    unsafe {
+        let r = slean_rt::uv::system::get_group_of_nat(lean_box(1usize << 40));
+        assert!(!lean_io_result_is_ok(r));
+        lean_dec(r);
+        let r = slean_rt::uv::system::get_group_of_nat(lean_box(0));
+        assert!(lean_io_result_is_ok(r), "group 0");
+        lean_dec(r);
+    }
+}
+
+/// spec 036 FR3: v4.37's `getEnv` names: not empty, without `=`.
+#[test]
+fn env_var_names() {
+    assert!(slean_rt::io::is_env_var_name(c"PATH"));
+    assert!(!slean_rt::io::is_env_var_name(c""));
+    assert!(!slean_rt::io::is_env_var_name(c"A=B"));
+}

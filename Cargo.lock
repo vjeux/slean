@@ -1556,6 +1556,8 @@ dependencies = [
  "slean-db",
  "slean-record",
  "slean-rt",
+ "slean-term",
+ "slean-version",
 ]
 
 [[package]]
@@ -1746,6 +1748,7 @@ dependencies = [
  "lean-types",
  "slean-rt",
  "slean-rt-core",
+ "slean-term",
  "slean-version",
 ]
 
