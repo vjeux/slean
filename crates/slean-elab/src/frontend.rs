@@ -860,7 +860,8 @@ pub fn run_frontend(
             references.into_obj(),
         );
         let ilean = lean_types::lean::server::references::Ilean::mk(
-            Nat::small(5),
+            // `Ilean.version`'s default: 5, then 6 in v4.37 (Lean/Server/References.lean).
+            Nat::small(slean_version::if_else_ge_4_37!({ 6 } else { 5 })),
             main_module_name.clone(),
             lean_calls::lean::server::references::collect_imports(
                 lean_types::init::prelude::TSyntax::mk(snap.stx().clone()),
