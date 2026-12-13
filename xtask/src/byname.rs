@@ -140,6 +140,11 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "AOT: C symbols of the declarations a package's code calls, found only where spec 003 FR14 allows",
     ),
     (
+        "crates/slean-ir/src/precompile.rs",
+        "lookup_native",
+        "spec 015 FR21: whether slean may call the C function a library's @[extern] names (from its built IR or its source), asked, never called",
+    ),
+    (
         "crates/slean-ir/src/jit/aot.rs",
         "dlopen",
         "AOT: the ahead-of-time libraries next to the Lean files (paths from their manifests)",

@@ -76,12 +76,12 @@ fn err<E: std::fmt::Display>(path: &Path) -> impl Fn(E) -> String + '_ {
     move |e| format!("{}: {e}", path.display())
 }
 
-fn open_ir(ir: &Path) -> Result<Image, String> {
+pub(crate) fn open_ir(ir: &Path) -> Result<Image, String> {
     Image::open_chain(&[ir.with_extension("ir.sig"), ir.to_path_buf()]).map_err(err(ir))
 }
 
 /// The entries of extension `ext` of the module data in `img`.
-fn entries(img: &Image, md: &ModuleData, ext: &str) -> Result<Vec<Ptr>, String> {
+pub(crate) fn entries(img: &Image, md: &ModuleData, ext: &str) -> Result<Vec<Ptr>, String> {
     match crate::load::ext_entries(img, md, ext).map_err(|e| e.to_string())? {
         Some(arr) => Ok(img.array(arr).map_err(|e| e.to_string())?.collect()),
         None => Ok(Vec::new()),

@@ -15,8 +15,10 @@ pub mod interp;
 pub mod jit;
 pub mod load;
 pub mod name;
+pub mod precompile;
 pub mod probe;
 pub mod types;
 
 pub use name::Name;
+pub use precompile::{custom_externs, custom_externs_in_sources};
 pub use types::*;

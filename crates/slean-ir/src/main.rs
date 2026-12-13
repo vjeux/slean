@@ -6,6 +6,8 @@
 //!   file or a module's `.ir`) with slean-ir's interpreter, like `lean --run` does with Lean's;
 //!   compiled code comes from the reference toolchain (`$LEAN_SYSROOT` or `lean --print-prefix`).
 //! - `slean-ir aot ... ROOT_MODULE...`: compile packages to a shared library ([`slean_ir::jit::aot`]).
+//! - `slean-ir custom-externs FILE...`: the externs of `.lean` sources or built `.ir`/`.olean` files
+//!   that need C code (spec 015 FR21, [`slean_ir::custom_externs`]), one per line.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -32,6 +34,22 @@ fn dump(files: &[String]) -> Result<(), String> {
         }
     }
     out.flush().map_err(|e| e.to_string())
+}
+
+/// `custom-externs`: the externs of the sources (`.lean`) and built modules (`.ir`, `.olean`) in
+/// `files` that need C code, with the reference toolchain's runtime loaded as `run` has it.
+fn custom_externs(files: &[String]) -> Result<(), String> {
+    abi::load_toolchain(&abi::toolchain_dir()?)?;
+    let (src, ir): (Vec<PathBuf>, Vec<PathBuf>) = files
+        .iter()
+        .map(PathBuf::from)
+        .partition(|p| p.extension().is_some_and(|e| e == "lean"));
+    let mut out = slean_ir::custom_externs_in_sources(&src)?;
+    out.extend(slean_ir::custom_externs(&ir)?);
+    for e in out {
+        println!("{e}");
+    }
+    Ok(())
 }
 
 fn exts(files: &[String]) -> Result<(), String> {
@@ -400,8 +418,9 @@ fn main() -> ExitCode {
         Some("run") => run(&args[1..]),
         Some("aot") => aot(&args[1..]),
         Some("shim") => shim(&args[1..]),
+        Some("custom-externs") => custom_externs(&args[1..]).map(|()| 0),
         _ => Err(
-            "usage: slean-ir dump FILE... | exts FILE... | run [--no-native] [--jit] FILE [ARGS...] | aot ..."
+            "usage: slean-ir dump FILE... | exts FILE... | run [--no-native] [--jit] FILE [ARGS...] | aot ... | custom-externs FILE..."
                 .to_string(),
         ),
     };
