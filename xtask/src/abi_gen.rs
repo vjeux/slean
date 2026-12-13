@@ -4678,8 +4678,9 @@ fn marker_derives(markers: &str, rust: &str, derives: &[&str]) -> bool {
 /// Hash/Eq from derived instances (spec 026 FR8): for every non-generic emitted type `N` whose
 /// module compiles `<ns>.instHashable<L>.hash` and `<ns>.instBEq<L>.beq` (what `deriving
 /// Hashable, BEq` names them), a `HashEq` impl in the type's module: lean-derive's `Hashable`
-/// and `BEq` when Lean derives both, else calling the instances through lean-glue. Returns the
-/// glue lines.
+/// and `BEq` when Lean derives both, else calling the instances through lean-glue, whose imports
+/// are slots (spec 016 FR26): the port that exports an instance registers its Rust function, called
+/// directly from the first lookup on, without the C entry and its dispatch. Returns the glue lines.
 fn derived_hash_eq(
     tdb: &TypeDb,
     lib: &std::path::Path,
@@ -4835,7 +4836,7 @@ fn derived_hash_eq(
         let hsym = slean_ir::name::Name::from_dotted(&hash_fn).mangle("l_");
         let bsym = slean_ir::name::Name::from_dotted(&beq_fn).mangle("l_");
         glue.push_str(&format!(
-            "    /// `{hash_fn}`\n    pub fn {hsym}({}) -> u64 = \"{hsym}\";\n    /// `{beq_fn}`\n    pub fn {bsym}({}, {}) -> bool = \"{bsym}\";\n",
+            "    /// `{hash_fn}`\n    #[slot]\n    pub fn {hsym}({}) -> u64 = \"{hsym}\";\n    /// `{beq_fn}`\n    #[slot]\n    pub fn {bsym}({}, {}) -> bool = \"{bsym}\";\n",
             arg(hp[0].borrow, "x"),
             arg(bp[0].borrow, "a"),
             arg(bp[1].borrow, "b")
