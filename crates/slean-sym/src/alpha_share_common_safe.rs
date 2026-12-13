@@ -7,7 +7,6 @@
 
 use crate::expr_ptr::{hash_ptr_expr, is_same_expr};
 use lean_calls::lean::proj_fns::environment_is_projection_fn;
-use lean_calls::lean::reducibility_attrs::get_reducibility_status_core;
 use lean_containers::{HashMapExt, Key, PersistentHashSetExt};
 use lean_obj::{HashEq, Nat, Value};
 use lean_types::init::prelude::{Name, Result as EResult};
@@ -185,15 +184,27 @@ pub fn is_grind_gadget(decl_name: &Name) -> bool {
 /// `isUnfoldReducibleCandidate env declName`: a reducible constant, not a gadget nor a
 /// projection function.
 pub fn is_unfold_reducible_candidate(env: LeanEnvironment, decl_name: Name) -> bool {
-    // `ReducibilityStatus.reducible` is constructor 0.
-    get_reducibility_status_core(env.clone(), decl_name.clone()) == 0
-        && !is_grind_gadget(&decl_name)
-        && !environment_is_projection_fn(env, decl_name)
+    is_unfold_reducible_candidate_ref(&env, &decl_name)
+}
+
+/// [`is_unfold_reducible_candidate`] borrowed: the traversals ask it of every constant they
+/// visit, so the reducibility status comes from slean-env's port directly (memoized per
+/// environment and name) rather than through an owned crossing.
+pub fn is_unfold_reducible_candidate_ref(env: &LeanEnvironment, decl_name: &Name) -> bool {
+    slean_env::reducibility_attrs::get_reducibility_status_core(env, decl_name)
+        == lean_types::lean::reducibility_attrs::ReducibilityStatus::Reducible
+        && !is_grind_gadget(decl_name)
+        // `Environment.isProjectionFn` has no hand port: the generated original, called owned
+        && !environment_is_projection_fn(env.clone(), decl_name.clone())
 }
 
 /// `isReducible ctx declName` (private).
 pub fn is_reducible(ctx: Context, decl_name: Name) -> bool {
-    ctx.check_reducible() && is_unfold_reducible_candidate(ctx.env().clone(), decl_name)
+    is_reducible_ref(&ctx, &decl_name)
+}
+
+fn is_reducible_ref(ctx: &Context, decl_name: &Name) -> bool {
+    ctx.check_reducible() && is_unfold_reducible_candidate_ref(ctx.env(), decl_name)
 }
 
 pub(crate) fn key(e: &Expr) -> AlphaKey {
@@ -201,9 +212,10 @@ pub(crate) fn key(e: &Expr) -> AlphaKey {
 }
 
 /// `set.find? { expr := e }`'s stored expression (`findD … dummy` is "not found" exactly when it
-/// returns the dummy).
+/// returns the dummy). An `AlphaKey` is its one field, so `e` is the key borrowed.
 pub(crate) fn find(set: &Set, e: &Expr) -> Option<Expr> {
-    set.find(&key(e)).map(|k| k.expr().clone())
+    set.find(AlphaKey::cast_ref(e.as_obj()))
+        .map(|k| k.expr().clone())
 }
 
 // ----- the updates, `e` itself when every child is pointer-equal
@@ -328,7 +340,7 @@ fn visit(
     e: &Expr,
     k: impl FnOnce(&Context, &mut St) -> Option<Expr>,
 ) -> Option<Expr> {
-    if let Some(r) = st.map.get(&ExprPtr::mk(e.clone())) {
+    if let Some(r) = st.map.get(ExprPtr::cast_ref(e.as_obj())) {
         return Some(r.clone());
     }
     if let Some(prev) = find(&st.set, e) {
@@ -356,7 +368,7 @@ fn go_st(ctx: &Context, st: &mut St, e: &Expr) -> Option<Expr> {
             if let Some(r) = find(&st.set, e) {
                 return Some(r);
             }
-            if is_reducible(ctx.clone(), decl_name.clone()) {
+            if is_reducible_ref(ctx, decl_name) {
                 return None;
             }
             st.set = std::mem::replace(&mut st.set, Set::empty()).insert(key(e));
@@ -497,7 +509,7 @@ fn go_inc(ctx: &Context, set: &mut Set, e: &Expr) -> Option<Expr> {
             if let Some(prev) = find(set, e) {
                 return Some(prev);
             }
-            if is_reducible(ctx.clone(), decl_name.clone()) {
+            if is_reducible_ref(ctx, decl_name) {
                 return None;
             }
             *set = std::mem::replace(set, Set::empty()).insert(key(e));
