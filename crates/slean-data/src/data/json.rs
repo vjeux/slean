@@ -126,9 +126,13 @@ pub fn lt(a: JsonNumber, b: JsonNumber) -> bool {
     am < bm
 }
 /// `JsonNumber.toString n`: an integer as is; otherwise a decimal, with an exponent when it would
-/// have more than nine zeros after the point.
+/// have more than nine zeros after the point. From v4.37 a zero mantissa is `"0"` whatever the
+/// exponent (the exponent branch left no digit after the point: `0.e-2`).
 pub fn to_string(n: JsonNumber) -> LString {
     let (m, e) = (n.mantissa(), n.exponent());
+    if slean_version::TARGET.minor() >= 37 && *m == int(0) {
+        return LString::new("0");
+    }
     if *e == nat(0) {
         return LString::new(&m.to_string());
     }
