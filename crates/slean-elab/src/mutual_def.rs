@@ -25,7 +25,7 @@ fn text(s: &str) -> MessageData {
 }
 
 fn throw_error<T>(m: &mut TermM<'_>, msg: &str) -> Result<T> {
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, text(msg))
+    crate::term::term_elab_m::term_throw_error(m, text(msg))
         .map(|_| unreachable!("throwError returns no value"))
 }
 
@@ -458,7 +458,7 @@ pub fn check_let_recs_to_lift_types(
             );
             let r = to_lift.r#ref().clone();
             return crate::term::term_elab_m::with_ref(m, &r, |m| {
-                lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+                crate::term::term_elab_m::term_throw_error(m, msg)
                     .map(|_| unreachable!("throwError returns no value"))
             });
         }
@@ -481,9 +481,7 @@ pub fn remove_unused_vars(
     >,
 > {
     // `collectUsed`: `Expr.collectFVars` instantiates metavariables first.
-    let mut used = lean_calls::lean::util::collect_f_vars::DEFAULT
-        .get()
-        .clone();
+    let mut used = slean_meta::imports::collect_fvars_state_default();
     let collect = |m: &mut TermM<'_>,
                    used: &mut lean_types::lean::util::collect_f_vars::State,
                    e: Expr|
@@ -1013,9 +1011,7 @@ pub fn with_header_sec_vars(
         ))
     };
     // `collectUsed revSectionFVars`
-    let mut st = lean_calls::lean::util::collect_f_vars::DEFAULT
-        .get()
-        .clone();
+    let mut st = slean_meta::imports::collect_fvars_state_default();
     for h in headers.iter() {
         st = collect(m, st, header_type(h))?;
     }
@@ -1053,13 +1049,7 @@ pub fn with_header_sec_vars(
         }
         // `getFVars ldecl.type` (hoisted out of the condition, as the compiled code evaluates it)
         let ty = lean_calls::lean::local_context::r_type(&ldecl);
-        let used = collect(
-            m,
-            lean_calls::lean::util::collect_f_vars::DEFAULT
-                .get()
-                .clone(),
-            ty,
-        )?;
+        let used = collect(m, slean_meta::imports::collect_fvars_state_default(), ty)?;
         let bi = lean_calls::lean::local_context::binder_info(&ldecl);
         if bi == lean_types::lean::expr::BinderInfo::InstImplicit as u8 {
             let all = used
@@ -1339,7 +1329,7 @@ fn elab_fun_value_in_vars(
         let d = lean_types::lean::local_context::LocalDecl::from_obj(
             args.into_iter().next().expect("a declaration"),
         );
-        let t = lean_calls::lean::expr::cleanup_annotations(
+        let t = slean_meta::imports::expr_cleanup_annotations(
             lean_calls::lean::local_context::r_type(&d),
         );
         lean_calls::lean::local_context::local_decl_set_type(d, t).into_obj()

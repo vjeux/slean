@@ -220,9 +220,14 @@ fn rw_matcher_core(
                     continue;
                 }
                 let h_type = get_mvar_type(m, h)?;
-                if lean_calls::lean::meta::tactic::simp::rewrite::is_eqn_thm_hypothesis(
-                    h_type.clone(),
-                ) {
+                // v4.37's compiled `isEqnThmHypothesis` borrows its argument.
+                if slean_version::if_else_ge_4_37!({
+                    lean_calls::lean::meta::tactic::simp::rewrite::is_eqn_thm_hypothesis(&h_type)
+                } else {
+                    lean_calls::lean::meta::tactic::simp::rewrite::is_eqn_thm_hypothesis(
+                        h_type.clone(),
+                    )
+                }) {
                     or_else(
                         m,
                         |m| {

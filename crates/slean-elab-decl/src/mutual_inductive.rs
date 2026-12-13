@@ -1912,13 +1912,11 @@ fn with_deprecation_context_from_attrs<T>(
     x: impl FnOnce(&mut TermM<'_>) -> R<T>,
 ) -> R<T> {
     use lean_types::lean::elab::attributes::AttributeApi;
-    use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
     if attrs
         .iter()
         .any(|a| name_eq(a.name(), DEPRECATED_ATTR.get()))
     {
-        let ctx = TermContextApi::with_check_deprecated(m.ctx().clone(), false);
-        m.with_ctx(&ctx, |m| x(m))
+        slean_elab::term::term_elab_m::without_check_deprecated(m, x)
     } else {
         x(m)
     }
@@ -4714,9 +4712,7 @@ pub fn remove_unused(
 > {
     use lean_types::lean::elab::mutual_inductive::InductiveElabStep2Api;
     let r = lean_obj::monad::LeanRef::<lean_types::lean::util::collect_f_vars::State>::alloc(
-        lean_calls::lean::util::collect_f_vars::DEFAULT
-            .get()
-            .clone(),
+        slean_meta::imports::collect_fvars_state_default(),
     );
     let r_obj = r.as_obj().clone();
     collect_used(

@@ -280,8 +280,8 @@ fn with_new_eqs<T>(
         return k(m, &eqs, &kinds);
     }
     let (x, y) = (xs[i].clone(), ys[i].clone());
-    let x_type = lc::expr::cleanup_annotations(m.infer_type(x.clone())?);
-    let y_type = lc::expr::cleanup_annotations(m.infer_type(y.clone())?);
+    let x_type = crate::imports::expr_cleanup_annotations(m.infer_type(x.clone())?);
+    let y_type = crate::imports::expr_cleanup_annotations(m.infer_type(y.clone())?);
     let name =
         lean_calls::init::meta::defs::append_index_after(N_E.get().clone(), Nat::small(i + 1));
     let (ty, kind) = if lc::expr::eqv(&x_type, &y_type) {
@@ -761,7 +761,7 @@ pub fn mk_congr_simp_q(
     subsingleton_inst_implicit_rhs: bool,
     max_args: Option<Nat>,
 ) -> MetaResult<Option<CongrTheorem>> {
-    let f = lc::expr::cleanup_annotations(m.instantiate_mvars(f));
+    let f = crate::imports::expr_cleanup_annotations(m.instantiate_mvars(f));
     let info = crate::fun_info::get_fun_info(m, &f, max_args)?;
     let kinds = get_congr_simp_kinds(m, &f, &info)?;
     mk_congr_simp_core_q(m, &f, &info, &kinds, subsingleton_inst_implicit_rhs)
@@ -810,8 +810,10 @@ fn congr_theorem_for_reserved_name(
         .to_env_extension()
         .async_mode()
         .clone();
+    let inhabited = lean_types::init::prelude::Inhabited::mk(LArray::new());
+    // v4.37's compiled `MapDeclarationExtension.find?` borrows the `Inhabited` instance.
     let kinds = lc::env_extension::find_q(
-        lean_types::init::prelude::Inhabited::mk(LArray::new()),
+        slean_version::if_else_ge_4_37!({ &inhabited } else { inhabited }),
         ext,
         m.env(),
         thm_name.clone(),

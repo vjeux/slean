@@ -97,10 +97,12 @@ pub fn get_computed_field_value(
         .to_env_extension()
         .async_mode()
         .clone();
+    let inhabited = lean_calls::lean::elab::pre_definition::wf::eqns::INST_INHABITED_EQN_INFO
+        .get()
+        .clone();
     let wf = lean_calls::lean::env_extension::find_q(
-        lean_calls::lean::elab::pre_definition::wf::eqns::INST_INHABITED_EQN_INFO
-            .get()
-            .clone(),
+        // v4.37's compiled `MapDeclarationExtension.find?` borrows the instance.
+        slean_version::if_else_ge_4_37!({ &inhabited } else { inhabited }),
         ext,
         env,
         computed_field.clone(),
@@ -110,10 +112,10 @@ pub fn get_computed_field_value(
     let val = match wf.get() {
         Some(wf_eqn) => {
             let f = lean_calls::lean::expr::get_app_fn(&val);
-            let value = lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
+            let value = slean_meta::imports::instantiate_level_params_call(
                 wf_eqn.value(),
-                wf_eqn.level_params().clone(),
-                lean_calls::lean::expr::const_levels_bang(&f),
+                wf_eqn.level_params(),
+                &lean_calls::lean::expr::const_levels_bang(&f),
             );
             lean_calls::lean::expr::mk_app_n(value, &lean_calls::lean::expr::get_app_args(val))
         }

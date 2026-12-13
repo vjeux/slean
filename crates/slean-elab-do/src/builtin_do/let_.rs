@@ -484,7 +484,7 @@ pub fn elab_do_let_or_reassign(
         let set_type = lean_obj::closure::Closure::from_fn(1, |args| {
             let decl = lean_types::lean::local_context::LocalDecl::from_obj(args[0].clone());
             let ty =
-                lean_calls::lean::expr::cleanup_annotations(crate::do_::basic::decl_type(&decl));
+                slean_meta::imports::expr_cleanup_annotations(crate::do_::basic::decl_type(&decl));
             lean_calls::lean::local_context::local_decl_set_type(decl, ty).into_obj()
         });
         let lctx_p = fvars.iter().fold(dm::term_lctx(m), |lctx, fvar| {

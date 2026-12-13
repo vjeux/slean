@@ -481,13 +481,13 @@ use lean_types::monad::MetaM;
 /// `match_expr e with | c a₁ … aₙ => …`: the arguments when `e` (annotations removed at each
 /// application, as `appFnCleanup` does) is `c` applied to `n` arguments.
 fn match_app(e: &Expr, c: &[&str], n: usize) -> Option<Vec<Expr>> {
-    let mut cur = lean_calls::lean::expr::cleanup_annotations(e.clone());
+    let mut cur = slean_meta::imports::expr_cleanup_annotations(e.clone());
     let mut out = Vec::with_capacity(n);
     for _ in 0..n {
         let next = match cur.view() {
             ExprView::App { r#fn, arg } => {
                 out.push(arg.clone());
-                lean_calls::lean::expr::cleanup_annotations(r#fn.clone())
+                slean_meta::imports::expr_cleanup_annotations(r#fn.clone())
             }
             _ => return None,
         };
@@ -539,7 +539,7 @@ fn call_eval(m: &mut MetaM<'_>, ev: &Obj, e: Expr) -> R<Obj> {
 
 /// `evalBoolExprCore e`.
 pub fn eval_bool_expr_core(e: &Expr) -> R<bool> {
-    let e = lean_calls::lean::expr::cleanup_annotations(e.clone());
+    let e = slean_meta::imports::expr_cleanup_annotations(e.clone());
     if lean_calls::lean::expr::is_const_of(&e, &name(&["Bool", "true"])) {
         return Ok(true);
     }
@@ -556,14 +556,19 @@ pub fn eval_bool_expr(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
 
 /// `evalNatExprCore e`: a numeral (`OfNat` or raw).
 pub fn eval_nat_expr_core(e: &Expr) -> R<Nat> {
-    let v = lean_calls::lean::expr::nat_q(e.clone())
-        .get()
-        .cloned()
-        .or_else(|| {
-            lean_calls::lean::expr::raw_nat_lit_q(e.clone())
-                .get()
-                .cloned()
-        });
+    // v4.37's compiled `Expr.nat?` borrows its argument.
+    let v = slean_version::if_else_ge_4_37!({
+        lean_calls::lean::expr::nat_q(e)
+    } else {
+        lean_calls::lean::expr::nat_q(e.clone())
+    })
+    .get()
+    .cloned()
+    .or_else(|| {
+        lean_calls::lean::expr::raw_nat_lit_q(e.clone())
+            .get()
+            .cloned()
+    });
     match v {
         Some(n) => Ok(n),
         None => throw_unsupported_expr(),
@@ -580,7 +585,14 @@ pub fn eval_int_expr_core(m: &mut MetaM<'_>, e: &Expr) -> R<lean_obj::Int> {
     or_else_meta(
         m,
         // `e.int?.getM`: `failure` (caught by `<|>`) when not an integer literal
-        |_| match lean_calls::lean::expr::int_q(e.clone()).get() {
+        // v4.37's compiled `Expr.int?` borrows its argument.
+        |_| match slean_version::if_else_ge_4_37!({
+            lean_calls::lean::expr::int_q(e)
+        } else {
+            lean_calls::lean::expr::int_q(e.clone())
+        })
+        .get()
+        {
             Some(i) => Ok(i.clone()),
             None => throw_unsupported_expr(),
         },
@@ -785,8 +797,9 @@ pub mod expr_entries {
     use lean_types::lean::data::kv_map::DataValue;
 
     /// `EvalExpr.evalBoolExprCore`.
-    pub fn eval_bool_expr_core(_m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::eval_bool_expr_core(&e)
+    /// `e` is borrowed by v4.37's compiled signature and owned before.
+    pub fn eval_bool_expr_core(_m: &mut MetaM<'_>, e: impl std::borrow::Borrow<Expr>) -> R<bool> {
+        super::eval_bool_expr_core(e.borrow())
     }
     /// `EvalExpr.evalBoolExpr`.
     pub fn eval_bool_expr(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
@@ -825,12 +838,13 @@ pub mod expr_entries {
         super::eval_name_expr(m, &e)
     }
     /// `EvalExpr.evalOptionExprCore`.
+    /// `e` is borrowed by v4.37's compiled signature and owned before.
     pub fn eval_option_expr_core(
         m: &mut MetaM<'_>,
         ev: Obj,
-        e: Expr,
+        e: impl std::borrow::Borrow<Expr>,
     ) -> R<lean_types::Option<Obj>> {
-        super::eval_option_expr_core(m, &ev, &e).map(lean_types::Option::from_obj)
+        super::eval_option_expr_core(m, &ev, e.borrow()).map(lean_types::Option::from_obj)
     }
     /// `EvalExpr.evalOptionExpr`.
     pub fn eval_option_expr(m: &mut MetaM<'_>, ev: Obj, e: Expr) -> R<lean_types::Option<Obj>> {

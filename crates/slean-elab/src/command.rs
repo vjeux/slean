@@ -1203,20 +1203,28 @@ pub fn add_trace_as_messages(m: &mut CommandM<'_>) -> CommandResult<()> {
 /// `elabCommand stx`: the command elaborated (`elabCommand.go`), the trace messages logged
 /// afterwards whatever happened (`finally addTraceAsMessages`; its error wins).
 pub fn elab_command(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
-    let r = elab_command_go(m, &stx);
-    add_trace_as_messages(m)?;
-    r
+    // Held on v4.37 (it checks deprecated commands there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        lean_calls::lean::elab::command::elab_command(m, stx).map(|_| ())
+    } else {{
+        let r = elab_command_go(m, &stx);
+        add_trace_as_messages(m)?;
+        r
+    }})
 }
 
+slean_version::if_lt_4_37! {
 static NULL_KIND: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| crate::options::name_of(&["null"]));
 static DECLARATION_KIND: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
     crate::options::name_of(&["Lean", "Parser", "Command", "declaration"])
 });
+}
 slean_core::static_name! {
     ELAB_COMMAND = "Elab.command";
 }
 
+slean_version::if_lt_4_37! {
 /// `withRef ref x` at `CommandElabM`: `x` at `replaceRef ref oldRef`.
 fn with_ref_cmd<T>(
     m: &mut CommandM<'_>,
@@ -1230,7 +1238,9 @@ fn with_ref_cmd<T>(
         .with_ref(lean_calls::init::prelude::replace_ref(r, &old));
     m.with_ctx(&ctx, k)
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `withIncRecDepth x` at `CommandElabM`: `x` one level deeper (the context's depth), the
 /// maximum-recursion error at the current reference when the state's maximum (unless `0`, no
 /// limit) is reached.
@@ -1258,7 +1268,9 @@ fn with_inc_rec_depth_cmd<T>(
         .with_curr_rec_depth(curr.add(&Nat::from_u64(1)));
     m.with_ctx(&ctx, k)
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `withFreshMacroScope x` at `CommandElabM`, of a Rust action.
 fn with_fresh_macro_scope_cmd<T>(
     m: &mut CommandM<'_>,
@@ -1270,7 +1282,9 @@ fn with_fresh_macro_scope_cmd<T>(
     let ctx = m.ctx().clone().with_curr_macro_scope(fresh);
     m.with_ctx(&ctx, k)
 }
+}
 
+slean_version::if_lt_4_37! {
 /// A Rust command action as a `CommandElabM Unit` closure over the Lean values `caps` (spec 003
 /// FR13).
 fn command_action(
@@ -1281,7 +1295,9 @@ fn command_action(
         f(m, caps).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
     })
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `elabCommand.go stx` (private, Command.lean:760): under `withLogging` (an exception other than
 /// an interrupt logged), the reference, one more recursion level and a fresh macro scope, a
 /// sequence of commands elaborated in order without incrementality; a command expanded by its
@@ -1301,7 +1317,9 @@ fn elab_command_go(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
         Err(e) => log_exception(m, e),
     }
 }
+}
 
+slean_version::if_lt_4_37! {
 fn elab_command_go_core(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     use lean_types::init::prelude::SyntaxView;
     let SyntaxView::Node { kind, args, .. } = stx.view() else {
@@ -1356,20 +1374,25 @@ fn elab_command_go_core(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()>
         tag.as_ref().map_or("", |t| t.as_str()),
     )
 }
+}
 
+slean_version::if_lt_4_37! {
 fn elab_command_go_node(m: &mut CommandM<'_>, stx: &Syntax, k: &Name) -> CommandResult<()> {
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     use lean_types::prelude::*;
-    let macro_stack = m.ctx().macro_stack().clone();
-    let env = m.with_state(|s| s.env().clone());
-    crate::deprecated_syntax::check_deprecated_syntax_with(env, stx, &macro_stack, |r, msg| {
-        crate::log::log_lint_if(
-            m,
-            lean_calls::lean::elab::deprecated_syntax::SYNTAX.get(),
-            r,
-            msg,
-        )
-    })?;
+    // Up to v4.36 (`elabCommand`, which reaches this, is held on v4.37).
+    slean_version::if_lt_4_37! {{
+        let macro_stack = m.ctx().macro_stack().clone();
+        let env = m.with_state(|s| s.env().clone());
+        crate::deprecated_syntax::check_deprecated_syntax_with(env, stx, &macro_stack, |r, msg| {
+            crate::log::log_lint_if(
+                m,
+                lean_calls::lean::elab::deprecated_syntax::SYNTAX.get(),
+                r,
+                msg,
+            )
+        })?;
+    }}
     let s = m.get_state();
     let env = s.env().clone();
     let r = crate::util::lift_macro_m_with(m, |ctx, st| {
@@ -1424,7 +1447,9 @@ fn elab_command_go_node(m: &mut CommandM<'_>, stx: &Syntax, k: &Name) -> Command
         }
     }
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `elabCommand.go`'s macro expansion branch: `stxNew` (the macro's exception rethrown through
 /// `liftMacroM`) elaborated under the expansion's macro stack entry.
 fn elab_macro_expansion(
@@ -1465,7 +1490,9 @@ fn elab_macro_expansion(
     with_macro_expansion(m, stx.clone(), stx_new, act.into_obj())?;
     Ok(())
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `elabCommand.go`'s expansion, elaborated: with a snapshot bundle (incrementality, Note
 /// [Incremental Macros]), the commands of the expansion each under their own promise of a
 /// `MacroExpandedSnapshot`'s children, the old expansion's snapshots reused while the commands
@@ -1616,6 +1643,7 @@ fn elab_expanded_commands(m: &mut CommandM<'_>, decl: &Name, stx_new: Syntax) ->
             });
     }
     Ok(())
+}
 }
 
 /// `withoutCommandIncrementality cond act`: `act` with incremental reuse switched off when
@@ -1796,10 +1824,8 @@ pub(crate) fn meta_context_with(
 ) -> lean_types::lean::meta::basic::Context {
     use lean_types::OptionApi as _;
     use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
-    use lean_types::lean::meta::basic::{
-        Config, ConfigApi as _, Context, ContextApi as _, ProjReductionKind,
-    };
-    let config = Config::mk(
+    use lean_types::lean::meta::basic::{Context, ContextApi as _, ProjReductionKind};
+    let config = lean_types::compat::meta_config_mk(
         approx,
         approx,
         approx,
@@ -2263,7 +2289,6 @@ pub fn lift_term_elab_m_with<A>(
     use lean_obj::monad::MonadHandle as _;
     use lean_types::ListApi as _;
     use lean_types::lean::elab::command::scope::ScopeApi as _;
-    use lean_types::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
     let ctx = m.ctx().clone();
     let s = m.with_state(|s| s.clone());
     let scope = s
@@ -2275,7 +2300,7 @@ pub fn lift_term_elab_m_with<A>(
     let term_ctx = mk_term_context(m, &ctx, &s)?;
     drop(s);
     // `{ levelNames := scope.levelNames }`: empty maps (the `leaf` scalar) and lists.
-    let term_state = TermState::mk(
+    let term_state = lean_types::compat::term_state_mk(
         scope.level_names().clone(),
         Obj::boxed(1),
         lean_types::List::nil(),

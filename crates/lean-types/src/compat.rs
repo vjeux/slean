@@ -1068,3 +1068,332 @@ pub fn core_state_mk(
         )
     })
 }
+
+/// `{ … : Lean.Meta.Config }` from the fields every version has; v4.37's `stringLitToCtor` at its
+/// declared default `true` (Lean/Meta/Basic.lean's `structure Config`, spec 036 FR4).
+#[allow(clippy::too_many_arguments)]
+#[inline]
+pub fn meta_config_mk(
+    fo_approx: bool,
+    ctx_approx: bool,
+    quasi_pattern_approx: bool,
+    const_approx: bool,
+    is_def_eq_stuck_ex: bool,
+    unification_hints: bool,
+    proof_irrelevance: bool,
+    assign_synthetic_opaque: bool,
+    offset_cnstrs: bool,
+    transparency: crate::init::meta_types::TransparencyMode,
+    eta_struct: crate::init::meta_types::EtaStructMode,
+    univ_approx: bool,
+    iota: bool,
+    beta: bool,
+    proj: crate::lean::meta::basic::ProjReductionKind,
+    zeta: bool,
+    zeta_delta: bool,
+    zeta_unused: bool,
+    zeta_have: bool,
+    can_unfold_predicate_config: bool,
+) -> crate::lean::meta::basic::Config {
+    use crate::lean::meta::basic::{Config, ConfigApi as _};
+    slean_version::if_else_ge_4_37!({
+        Config::mk(
+            fo_approx,
+            ctx_approx,
+            quasi_pattern_approx,
+            const_approx,
+            is_def_eq_stuck_ex,
+            unification_hints,
+            proof_irrelevance,
+            assign_synthetic_opaque,
+            offset_cnstrs,
+            transparency,
+            eta_struct,
+            univ_approx,
+            iota,
+            beta,
+            proj,
+            zeta,
+            zeta_delta,
+            zeta_unused,
+            zeta_have,
+            can_unfold_predicate_config,
+            true,
+        )
+    } else {
+        Config::mk(
+            fo_approx,
+            ctx_approx,
+            quasi_pattern_approx,
+            const_approx,
+            is_def_eq_stuck_ex,
+            unification_hints,
+            proof_irrelevance,
+            assign_synthetic_opaque,
+            offset_cnstrs,
+            transparency,
+            eta_struct,
+            univ_approx,
+            iota,
+            beta,
+            proj,
+            zeta,
+            zeta_delta,
+            zeta_unused,
+            zeta_have,
+            can_unfold_predicate_config,
+        )
+    })
+}
+
+/// `{ … : Lean.Elab.Term.Context }` from v4.36's fields; v4.37 dropped `checkDeprecated`
+/// (Lean/Elab/Term/TermElabM.lean's `structure Context`, spec 036 FR4), so it is ignored there.
+#[allow(clippy::too_many_arguments)]
+#[inline]
+pub fn term_context_mk(
+    decl_name_q: crate::Option<Name>,
+    macro_stack: crate::List<crate::lean::elab::util::MacroStackElem>,
+    may_postpone: bool,
+    err_to_sorry: bool,
+    auto_bound_implicit_context: crate::Option<
+        crate::lean::elab::auto_bound::AutoBoundImplicitContext,
+    >,
+    auto_bound_implicit_forbidden: Obj,
+    section_vars: Obj,
+    section_f_vars: Obj,
+    implicit_lambda: bool,
+    heed_elab_as_elim: bool,
+    is_noncomputable_section: bool,
+    is_meta_section: bool,
+    ignore_tc_failures: bool,
+    in_pattern: bool,
+    tac_snap_q: crate::Option<
+        crate::lean::language::basic::SnapshotBundle<
+            crate::lean::elab::term::term_elab_m::TacticParsedSnapshot,
+        >,
+    >,
+    save_rec_app_syntax: bool,
+    holes_as_synthetic_opaque: bool,
+    check_deprecated: bool,
+    fixed_term_elabs: LArray<Obj>,
+) -> crate::lean::elab::term::term_elab_m::Context {
+    use crate::lean::elab::term::term_elab_m::{Context, ContextApi as _};
+    slean_version::if_else_ge_4_37!({{
+        let _ = check_deprecated;
+        Context::mk(
+            decl_name_q,
+            macro_stack,
+            may_postpone,
+            err_to_sorry,
+            auto_bound_implicit_context,
+            auto_bound_implicit_forbidden,
+            section_vars,
+            section_f_vars,
+            implicit_lambda,
+            heed_elab_as_elim,
+            is_noncomputable_section,
+            is_meta_section,
+            ignore_tc_failures,
+            in_pattern,
+            tac_snap_q,
+            save_rec_app_syntax,
+            holes_as_synthetic_opaque,
+            fixed_term_elabs,
+        )
+    }} else {
+        Context::mk(
+            decl_name_q,
+            macro_stack,
+            may_postpone,
+            err_to_sorry,
+            auto_bound_implicit_context,
+            auto_bound_implicit_forbidden,
+            section_vars,
+            section_f_vars,
+            implicit_lambda,
+            heed_elab_as_elim,
+            is_noncomputable_section,
+            is_meta_section,
+            ignore_tc_failures,
+            in_pattern,
+            tac_snap_q,
+            save_rec_app_syntax,
+            holes_as_synthetic_opaque,
+            check_deprecated,
+            fixed_term_elabs,
+        )
+    })
+}
+
+/// `t.force` (Lean/Meta/DiscrTree/Basic.lean in v4.37): the `chain` or `node` `t` stands for, a
+/// `lazy` node's merged trie or a `suffix` with its first key unfolded, so a traversal written for
+/// `chain` and `node` reads v4.37's tries as Lean's accessors (`asNode`, `nodeValues`, …) do. Up to
+/// v4.36 every trie is a `chain` or a `node`, and `t` itself is returned (spec 036 FR4).
+#[inline]
+pub fn discr_trie_force<T0: lean_obj::Value>(
+    t: &crate::lean::meta::discr_tree::types::Trie<T0>,
+) -> std::borrow::Cow<'_, crate::lean::meta::discr_tree::types::Trie<T0>> {
+    slean_version::if_else_ge_4_37!({
+        match discr_trie_view(t) {
+            CompatTrieView::Chain { .. } | CompatTrieView::Node { .. } => {
+                std::borrow::Cow::Borrowed(t)
+            }
+            _ => std::borrow::Cow::Owned(discr_trie_force_slow(t)),
+        }
+    } else {
+        std::borrow::Cow::Borrowed(t)
+    })
+}
+
+slean_version::if_ge_4_37! {
+/// `Trie.unfoldSuffix ks i v` (private, Lean/Meta/DiscrTree/Basic.lean in v4.37): `chain ks[i]
+/// (suffix ks (i + 1) v)`, or `node #[v] #[]` past the last key.
+fn discr_trie_unfold_suffix<T0: lean_obj::Value>(
+    ks: &LArray<crate::lean::meta::discr_tree::types::Key>,
+    i: &lean_obj::Nat,
+    v: &T0,
+) -> crate::lean::meta::discr_tree::types::Trie<T0> {
+    use crate::lean::meta::discr_tree::types::{Trie, TrieApi as _};
+    let v = || -> T0 { lean_obj::Value::from_obj(lean_obj::Value::as_obj(v).clone()) };
+    match i.to_small().and_then(|i| Some((i, ks.get(i)?))) {
+        Some((i, k)) => Trie::chain(
+            k.clone(),
+            Trie::suffix(ks.clone(), lean_obj::Nat::small(i + 1), v()),
+        ),
+        None => Trie::node(LArray::from_vec(vec![v()]), LArray::new()),
+    }
+}
+
+/// `Trie.forceSlow t` (private, `@[noinline]`, Lean/Meta/DiscrTree/Basic.lean in v4.37) on a `lazy`
+/// or `suffix` node.
+#[inline(never)]
+fn discr_trie_force_slow<T0: lean_obj::Value>(
+    t: &crate::lean::meta::discr_tree::types::Trie<T0>,
+) -> crate::lean::meta::discr_tree::types::Trie<T0> {
+    use crate::lean::meta::discr_tree::types::Trie;
+    match discr_trie_view(t) {
+        CompatTrieView::Lazy { t: thunk } => {
+            let thunk: lean_obj::LThunk<Trie<T0>> =
+                lean_obj::Value::from_obj(lean_obj::Value::as_obj(thunk).clone());
+            let t = thunk.get();
+            match discr_trie_view(t) {
+                CompatTrieView::Suffix { keys, i, v } => discr_trie_unfold_suffix(keys, i, v),
+                // Merging never yields a `lazy` node (`DiscrTree.ofModuleRoots`), where Lean panics.
+                CompatTrieView::Lazy { .. } => {
+                    unreachable!("merged discrimination tree node is lazy")
+                }
+                _ => t.clone(),
+            }
+        }
+        CompatTrieView::Suffix { keys, i, v } => discr_trie_unfold_suffix(keys, i, v),
+        _ => t.clone(),
+    }
+}
+}
+
+/// `{ … : Lean.Elab.Term.State }` from the fields every version has; v4.37's `stuckTCMVars` at its
+/// default `{}` (the empty `MVarIdMap`, a `leaf`, as `syntheticMVars`'s is) (spec 036 FR4).
+#[allow(clippy::too_many_arguments)]
+#[inline]
+pub fn term_state_mk(
+    level_names: crate::List<Name>,
+    synthetic_m_vars: Obj,
+    pending_m_vars: crate::List<crate::lean::expr::MVarId>,
+    mvar_error_infos: crate::List<crate::lean::elab::term::term_elab_m::MVarErrorInfo>,
+    level_m_var_error_infos: crate::List<crate::lean::elab::term::term_elab_m::LevelMVarErrorInfo>,
+    mvar_arg_names: Obj,
+    let_recs_to_lift: crate::List<crate::lean::elab::term::term_elab_m::LetRecToLift>,
+) -> crate::lean::elab::term::term_elab_m::TermState {
+    use crate::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
+    slean_version::if_else_ge_4_37!({
+        TermState::mk(
+            level_names,
+            synthetic_m_vars,
+            pending_m_vars,
+            mvar_error_infos,
+            level_m_var_error_infos,
+            mvar_arg_names,
+            let_recs_to_lift,
+            Obj::boxed(1),
+        )
+    } else {
+        TermState::mk(
+            level_names,
+            synthetic_m_vars,
+            pending_m_vars,
+            mvar_error_infos,
+            level_m_var_error_infos,
+            mvar_arg_names,
+            let_recs_to_lift,
+        )
+    })
+}
+
+/// `{ … : Lean.Elab.Command.Context }` from the fields every version has; v4.37's
+/// `checkDeprecated` at its default `.all` (spec 036 FR4).
+#[allow(clippy::too_many_arguments)]
+#[inline]
+pub fn command_context_mk(
+    file_name: lean_obj::LString,
+    file_map: crate::lean::data::position::FileMap,
+    curr_rec_depth: lean_obj::Nat,
+    cmd_pos: crate::init::prelude::PosRaw,
+    macro_stack: crate::List<crate::lean::elab::util::MacroStackElem>,
+    quot_context_q: crate::Option<Name>,
+    curr_macro_scope: lean_obj::Nat,
+    r#ref: crate::init::prelude::Syntax,
+    snap_q: crate::Option<
+        crate::lean::language::basic::SnapshotBundle<crate::lean::language::basic::DynamicSnapshot>,
+    >,
+    cancel_tk_q: crate::Option<crate::init::system::cancel_token::CancelToken>,
+    suppress_elab_errors: bool,
+) -> crate::lean::elab::command::Context {
+    use crate::lean::elab::command::{Context, ContextApi as _};
+    slean_version::if_else_ge_4_37!({
+        Context::mk(
+            file_name,
+            file_map,
+            curr_rec_depth,
+            cmd_pos,
+            macro_stack,
+            quot_context_q,
+            curr_macro_scope,
+            r#ref,
+            snap_q,
+            cancel_tk_q,
+            suppress_elab_errors,
+            crate::lean::core_m::DeprecationCheck::All,
+        )
+    } else {
+        Context::mk(
+            file_name,
+            file_map,
+            curr_rec_depth,
+            cmd_pos,
+            macro_stack,
+            quot_context_q,
+            curr_macro_scope,
+            r#ref,
+            snap_q,
+            cancel_tk_q,
+            suppress_elab_errors,
+        )
+    })
+}
+
+/// `{ kind, name, stx : Lean.Elab.Attribute }`; v4.37's `declAttrsStx?` at its default `none`
+/// (spec 036 FR4).
+#[inline]
+pub fn attribute_mk(
+    kind: crate::lean::attributes::AttributeKind,
+    name: Name,
+    stx: crate::init::prelude::Syntax,
+) -> crate::lean::elab::attributes::Attribute {
+    use crate::lean::elab::attributes::{Attribute, AttributeApi as _};
+    slean_version::if_else_ge_4_37!({{
+        use crate::OptionApi as _;
+        Attribute::mk(kind, name, stx, crate::Option::none())
+    }} else {
+        Attribute::mk(kind, name, stx)
+    })
+}

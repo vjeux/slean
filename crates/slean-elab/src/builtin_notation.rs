@@ -4,8 +4,9 @@
 //! stay compiled for now.
 
 use crate::options::name_of;
+use crate::term::term_elab_m::term_throw_error;
 use crate::term::term_elab_m::{elab_term, elab_type, try_postpone_if_none_or_mvar};
-use lean_calls::lean::elab::term::term_elab_m::{ensure_has_type, term_throw_error};
+use lean_calls::lean::elab::term::term_elab_m::ensure_has_type;
 use lean_calls::lean::message::{indent_expr, string_to_message_data};
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Value};
 use lean_types::Option as LOption;
