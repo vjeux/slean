@@ -1385,6 +1385,8 @@ pub unsafe extern "C" fn slean_import_image_save(
                 }
             }
             // spec 011 FR10: one process saves a key at a time; the others skip without waiting.
+            // (The directory may not exist yet: `SLEAN_IMAGES=always` writes no marker first.)
+            std::fs::create_dir_all(path.parent()?).ok()?;
             let Some(_lock) = SaveLock::acquire(&path) else {
                 log_event("busy", &fp);
                 return None;

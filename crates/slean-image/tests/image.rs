@@ -346,6 +346,15 @@ fn import_cache_hits_only_identical_keys() {
 
         // `always` saves on the first miss
         std::env::set_var("SLEAN_IMAGES", "always");
+        // even into an image directory that does not exist yet
+        let fresh = dir.join("fresh").join("images");
+        std::env::set_var("SLEAN_IMAGE_DIR", &fresh);
+        slean_image::forget_imports();
+        let saved = io_value(slean_import_image_save(
+            imports, opts, 4, 3, names, regions, env,
+        ));
+        assert_eq!(saved, lean_box(1), "saved into a new directory");
+        std::env::set_var("SLEAN_IMAGE_DIR", &dir);
         // each save stands for a fresh process (spec 011 FR9 saves only a first import)
         slean_image::forget_imports();
         let saved = io_value(slean_import_image_save(
