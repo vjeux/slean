@@ -381,7 +381,8 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+// ELF stub libraries and their `SONAME`s: Linux only.
+#[cfg(all(test, target_os = "linux"))]
 mod soname_tests {
     use super::*;
 

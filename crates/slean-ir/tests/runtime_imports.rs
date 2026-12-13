@@ -14,10 +14,25 @@ fn runtime_imports_resolve() {
     let exported: std::collections::HashSet<String> = {
         use cranelift_object::object::read::{Object, ObjectSymbol};
         let f = cranelift_object::object::File::parse(&*bin).expect("an object file");
-        f.dynamic_symbols()
-            .filter(|s| s.is_definition())
-            .filter_map(|s| s.name().ok().map(str::to_string))
-            .collect()
+        if cfg!(target_vendor = "apple") {
+            // Mach-O has no dynamic symbol table: its exports, whose C names carry a `_`.
+            f.exports()
+                .expect("the exports")
+                .filter_map(|e| e.ok())
+                .filter_map(|e| match e.name() {
+                    cranelift_object::object::read::NameOrOrdinal::Name(n) => {
+                        std::str::from_utf8(n).ok().map(str::to_string)
+                    }
+                    _ => None,
+                })
+                .map(|n| n.strip_prefix('_').map(str::to_string).unwrap_or(n))
+                .collect()
+        } else {
+            f.dynamic_symbols()
+                .filter(|s| s.is_definition())
+                .filter_map(|s| s.name().ok().map(str::to_string))
+                .collect()
+        }
     };
     for name in slean_ir::jit::JIT_RUNTIME_IMPORTS {
         if name.starts_with("slean_") {

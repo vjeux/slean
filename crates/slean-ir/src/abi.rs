@@ -152,9 +152,14 @@ fn cxx_fns() -> (
 ) {
     static F: std::sync::OnceLock<(usize, usize, usize)> = std::sync::OnceLock::new();
     let &(g, s, r) = F.get_or_init(|| {
+        // `uint64_t` is `unsigned long` (`m`) on Linux, `unsigned long long` (`y`) on macOS.
+        #[cfg(target_vendor = "apple")]
+        let set = lookup_symbol("_ZN4lean14set_heartbeatsEy") as usize;
+        #[cfg(not(target_vendor = "apple"))]
+        let set = lookup_symbol("_ZN4lean14set_heartbeatsEm") as usize;
         (
             lookup_symbol("_ZN4lean18get_num_heartbeatsEv") as usize,
-            lookup_symbol("_ZN4lean14set_heartbeatsEm") as usize,
+            set,
             lookup_symbol("_ZN4lean25register_thread_finalizerEPFvPvES0_") as usize,
         )
     });
@@ -1304,6 +1309,7 @@ mod mapping_tests {
     /// spec 003 FR14 (gap 6): the C library's functions are mapped from its file, which is
     /// found without `dladdr`.
     #[test]
+    #[cfg(target_os = "linux")]
     fn the_c_library_s_functions_are_mapped_from_its_file() {
         let f = super::mapped_file(super::lookup_symbol("memcpy") as usize).expect("a file");
         assert!(f.to_string_lossy().contains("libc"), "{}", f.display());

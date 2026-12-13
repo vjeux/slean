@@ -36,12 +36,22 @@ fn main() {
     println!("cargo:rerun-if-changed=src");
     println!("cargo:rerun-if-changed=build.rs");
     // Object code (`slean-ir aot`, then `run --dynlib`) calls `slean_ir_throw` and
-    // `slean_aot_resolve`, which the `slean-ir` binary references and exports.
-    println!("cargo:rustc-link-arg-bins=-Wl,--export-dynamic-symbol=slean_ir_throw");
-    println!("cargo:rustc-link-arg-bins=-Wl,--export-dynamic-symbol=slean_aot_resolve");
-    // And a shim the tests load (spec 015 FR18).
-    println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic-symbol=slean_ir_throw");
-    println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic-symbol=slean_aot_resolve");
-    // The interpreter's stub closures' code, exported as in `lean` (spec 003 FR14 test).
-    println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic-symbol=l_slean_ir_stub_*");
+    // `slean_aot_resolve`, which the `slean-ir` binary references and exports; so does a shim the
+    // tests load (spec 015 FR18); and the interpreter's stub closures' code is exported as in
+    // `lean` (spec 003 FR14 test).
+    let exports = [
+        ("bins", "slean_ir_throw"),
+        ("bins", "slean_aot_resolve"),
+        ("tests", "slean_ir_throw"),
+        ("tests", "slean_aot_resolve"),
+        ("tests", "l_slean_ir_stub_*"),
+    ];
+    // A Mach-O executable exports its global symbols already (and ld64's -exported_symbol fails a
+    // binary that lacks one).
+    if std::env::var("CARGO_CFG_TARGET_VENDOR").as_deref() == Ok("apple") {
+        return;
+    }
+    for (kind, sym) in exports {
+        println!("cargo:rustc-link-arg-{kind}=-Wl,--export-dynamic-symbol={sym}");
+    }
 }

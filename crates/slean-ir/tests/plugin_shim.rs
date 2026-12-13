@@ -1,4 +1,6 @@
 //! spec 015 FR18: a plugin's shim, compiled for a process that lacks functions the plugin imports.
+//! ELF shared objects (Lake's `.so` plugins) and their `SONAME`s: Linux only.
+#![cfg(target_os = "linux")]
 
 use std::collections::HashSet;
 
