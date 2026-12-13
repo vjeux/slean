@@ -135,9 +135,6 @@ pub const USAGE: &str =
       --pgo builds the release and benchmark toolchain (the nightly's; ~10% fewer cycles than
       --lto), with the port switches compiled out (SLEAN_RUST and SLEAN_RUST_CHECK ignored);
       --lto is the quick build for A/B loops and keeps them.
-      Every build but --pgo's compiles check mode out (spec 004 FR27: SLEAN_RUST_CHECK ignored, with a
-      warning; its per-port instantiations were 187 MB of the binary and the crates' serial codegen);
-      --crosscheck builds it in, for the check-mode tools (oracle --rust-check, corpus bisect).
       The thin-LTO builds have no debug info (the `release` profile); --debuginfo (with --lto
       or --pgo) builds them with line tables (`release-debug`, for perf annotate or a symbolized
       backtrace), as are the --memcheck and --asan builds.
@@ -227,7 +224,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                 "pgo-generate",
                 "pgo",
                 "debuginfo",
-                "crosscheck",
                 "hybrid",
             ],
         ]
@@ -311,12 +307,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     )?;
     // The binaries' own codegen flags (spec 004 FR21, FR22), under an explicit target so that
     // they stay off build scripts and procedural macros.
-    let codegen = binary_rustflags(
-        profile,
-        coverage || memcheck || asan,
-        &pgo,
-        args.has("crosscheck"),
-    );
+    let codegen = binary_rustflags(profile, coverage || memcheck || asan, &pgo);
     let features: Vec<&str> = if coverage {
         vec!["--features", "slean-runtime,coverage"]
     } else if memcheck {
@@ -585,7 +576,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     util::write_build_stamp(
         &toolchain,
         &util::repo_root(),
-        args.has("crosscheck") && pgo == Pgo::Off,
         if args.has("hybrid") {
             "hybrid"
         } else {
@@ -915,7 +905,7 @@ fn toolchain_profile(
 /// Whether thin-LTO builds compile non-PIC (spec 004 FR22): the GOT detour it removes is x86-64's.
 const STATIC_RELOCATION: bool = cfg!(all(target_os = "linux", target_arch = "x86_64"));
 
-fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo, crosscheck: bool) -> Vec<String> {
+fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo) -> Vec<String> {
     let mut flags = Vec::new();
     // (x86-64 Linux only: an Apple Silicon executable must be position-independent, spec 035 FR7.)
     if profile.starts_with("release") && !instrumented && STATIC_RELOCATION {
@@ -927,16 +917,16 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo, crosscheck: bo
         Pgo::Use(p) => flags.push(format!("-Cprofile-use={}", p.display())),
     }
     // spec 004 FR23: the release toolchain (both PGO builds, so the profile matches the code it
-    // optimizes) has no port switches; `--lto` keeps them (perf --ports-off, rust-bisect and
-    // startup --bisect set SLEAN_RUST on its toolchains).
+    // optimizes) has no port switches.
     if *pgo != Pgo::Off {
         flags.push("--cfg".to_string());
         flags.push("slean_release".to_string());
     }
-    // spec 004 FR27: no check mode unless asked for (`--crosscheck`): its per-port
-    // instantiations (crosscheck_m::compare and the rest) were 187 MB of the gate binary and each
-    // crate's few giant codegen units; the release toolchain's `slean_release` covers it already.
-    if *pgo == Pgo::Off && !crosscheck {
+    // spec 004 FR27: `--cfg slean_no_crosscheck` on every build but the PGO ones. A no-op since
+    // check mode went (Phase 1B step 4), it keeps the gate builds' codegen flags, and so their
+    // target directory (target/<triple>/gate), as they were: drop it only with a change that
+    // rebuilds everything anyway (IR, Dec 13).
+    if *pgo == Pgo::Off {
         flags.push("--cfg".to_string());
         flags.push("slean_no_crosscheck".to_string());
     }
@@ -2702,21 +2692,23 @@ mod tests {
             super::STATIC_RELOCATION,
             cfg!(all(target_os = "linux", target_arch = "x86_64"))
         );
+        // (every build but the PGO ones also passes the no-op `--cfg slean_no_crosscheck`, FR27)
+        let no_crosscheck = vec!["--cfg".to_string(), "slean_no_crosscheck".to_string()];
         assert_eq!(
-            binary_rustflags("release", false, &Pgo::Off, true),
-            static_reloc
+            binary_rustflags("release", false, &Pgo::Off),
+            [static_reloc.clone(), no_crosscheck.clone()].concat()
         );
-        assert!(binary_rustflags("gate", false, &Pgo::Off, true).is_empty());
-        assert!(binary_rustflags("release", true, &Pgo::Off, true).is_empty());
+        assert_eq!(binary_rustflags("gate", false, &Pgo::Off), no_crosscheck);
+        assert_eq!(binary_rustflags("release", true, &Pgo::Off), no_crosscheck);
         let mut generate = static_reloc.clone();
         generate.push("-Cprofile-generate".to_string());
         assert_eq!(
-            binary_rustflags("release", false, &Pgo::Generate, false)[..generate.len()],
+            binary_rustflags("release", false, &Pgo::Generate)[..generate.len()],
             generate[..]
         );
         let p = std::path::PathBuf::from("/t/slean.profdata");
         assert_eq!(
-            binary_rustflags("release", false, &Pgo::Use(p), false)[static_reloc.len()],
+            binary_rustflags("release", false, &Pgo::Use(p))[static_reloc.len()],
             "-Cprofile-use=/t/slean.profdata"
         );
     }
@@ -2731,52 +2723,27 @@ mod tests {
                 .any(|w| w[0] == "--cfg" && w[1] == "slean_release")
         };
         let p = std::path::PathBuf::from("/t/slean.profdata");
-        assert!(release(&binary_rustflags(
-            "release",
-            false,
-            &Pgo::Generate,
-            false
-        )));
-        assert!(release(&binary_rustflags(
-            "release",
-            false,
-            &Pgo::Use(p),
-            false
-        )));
-        assert!(!release(&binary_rustflags(
-            "release",
-            false,
-            &Pgo::Off,
-            false
-        )));
-        assert!(!release(&binary_rustflags("gate", false, &Pgo::Off, false)));
-        assert!(!release(&binary_rustflags(
-            "release",
-            true,
-            &Pgo::Off,
-            false
-        )));
+        assert!(release(&binary_rustflags("release", false, &Pgo::Generate)));
+        assert!(release(&binary_rustflags("release", false, &Pgo::Use(p))));
+        assert!(!release(&binary_rustflags("release", false, &Pgo::Off)));
+        assert!(!release(&binary_rustflags("gate", false, &Pgo::Off)));
+        assert!(!release(&binary_rustflags("release", true, &Pgo::Off)));
     }
 
-    /// spec 004 FR27: every build but the PGO ones compiles check mode out unless `--crosscheck`
-    /// asks for it (the PGO builds' `slean_release` covers it).
+    /// spec 004 FR27: every build but the PGO ones keeps passing the no-op `--cfg
+    /// slean_no_crosscheck`, so the gate builds keep their codegen flags and target directory; the
+    /// PGO builds don't (positive control).
     #[test]
-    fn builds_compile_check_mode_out_unless_asked() {
+    fn builds_keep_the_no_op_crosscheck_cfg() {
         use super::{Pgo, binary_rustflags};
         let off = |f: &[String]| {
             f.windows(2)
                 .any(|w| w[0] == "--cfg" && w[1] == "slean_no_crosscheck")
         };
-        assert!(off(&binary_rustflags("gate", false, &Pgo::Off, false)));
-        assert!(off(&binary_rustflags("release", false, &Pgo::Off, false)));
-        assert!(off(&binary_rustflags("release", true, &Pgo::Off, false)));
-        assert!(!off(&binary_rustflags("gate", false, &Pgo::Off, true)));
-        assert!(!off(&binary_rustflags(
-            "release",
-            false,
-            &Pgo::Generate,
-            false
-        )));
+        assert!(off(&binary_rustflags("gate", false, &Pgo::Off)));
+        assert!(off(&binary_rustflags("release", false, &Pgo::Off)));
+        assert!(off(&binary_rustflags("release", true, &Pgo::Off)));
+        assert!(!off(&binary_rustflags("release", false, &Pgo::Generate)));
     }
 
     /// spec 004 FR21: PGO builds have their own output directories, pass their profile flags to
