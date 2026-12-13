@@ -21,8 +21,8 @@ pub mod write;
 
 pub use json::JsonError;
 pub use parse::{
-    Arenas, CVal, Comp, CtorRec, DRec, ERec, IndRec, LRec, MetaRec, NumSpan, Rec, RecRec, RuleRec,
-    Span,
+    Arenas, CVal, Comp, CtorRec, DRec, ERec, FastRec, IndRec, LRec, MetaRec, NumSpan, Rec, RecRec,
+    RuleRec, Span,
 };
 
 /// A binder's annotation (`Lean.BinderInfo`), numbered as in Lean.

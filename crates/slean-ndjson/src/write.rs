@@ -654,7 +654,7 @@ mod tests {
                 .unwrap_or_else(|e| panic!("{}: {e:?}", String::from_utf8_lossy(l)));
             let mut b = Arenas::default();
             if let Some(fast) = crate::fast::fast_line(l, &mut b) {
-                assert_eq!(format!("{fast:?}"), format!("{general:?}"));
+                assert_eq!(format!("{:?}", Rec::from(fast)), format!("{general:?}"));
             }
         }
         let mut a = Arenas::default();

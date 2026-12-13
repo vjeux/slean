@@ -5,7 +5,7 @@
 //! general parser, which gives the same records for the lines this one accepts.
 
 use crate::BinderInfo;
-use crate::parse::{Arenas, Comp, ERec, LRec, NumSpan, Rec, Span};
+use crate::parse::{Arenas, Comp, ERec, FastRec, LRec, NumSpan, Span};
 
 struct C<'a> {
     s: &'a [u8],
@@ -149,7 +149,7 @@ fn binder(c: &mut C<'_>) -> Option<(u64, u64, u64, BinderInfo)> {
 
 /// The record on `line`, if it has one of the common layouts.
 #[inline]
-pub fn fast_line(line: &[u8], ar: &mut Arenas) -> Option<Rec> {
+pub fn fast_line(line: &[u8], ar: &mut Arenas) -> Option<FastRec> {
     let mut c = C {
         s: line,
         i: 0,
@@ -161,7 +161,7 @@ pub fn fast_line(line: &[u8], ar: &mut Arenas) -> Option<Rec> {
 /// The record at the start of `buf` if it has one of the common layouts and ends at a
 /// newline, with the position of that newline (so the line needs no separate scan).
 #[inline]
-pub fn fast_record(buf: &[u8], ar: &mut Arenas) -> Option<(Rec, usize)> {
+pub fn fast_record(buf: &[u8], ar: &mut Arenas) -> Option<(FastRec, usize)> {
     let mut c = C {
         s: buf,
         i: 0,
@@ -172,7 +172,7 @@ pub fn fast_record(buf: &[u8], ar: &mut Arenas) -> Option<(Rec, usize)> {
 }
 
 #[inline(always)]
-fn record(c: &mut C<'_>, ar: &mut Arenas) -> Option<Rec> {
+fn record(c: &mut C<'_>, ar: &mut Arenas) -> Option<FastRec> {
     let line = c.s;
     c.lit(b"{\"")?;
     match *line.get(2)? {
@@ -185,7 +185,7 @@ fn record(c: &mut C<'_>, ar: &mut Arenas) -> Option<Rec> {
             let id = c.num()?;
             c.lit(b"}")?;
             c.done()?;
-            Some(Rec::Expr {
+            Some(FastRec::Expr {
                 id,
                 e: ERec::App(f, a),
             })
@@ -197,7 +197,7 @@ fn record(c: &mut C<'_>, ar: &mut Arenas) -> Option<Rec> {
             let id = c.num()?;
             c.lit(b"}")?;
             c.done()?;
-            Some(Rec::Expr {
+            Some(FastRec::Expr {
                 id,
                 e: ERec::BVar(i),
             })
@@ -235,7 +235,7 @@ fn record(c: &mut C<'_>, ar: &mut Arenas) -> Option<Rec> {
                 Some(id)
             });
             match tail {
-                Some(id) => Some(Rec::Expr {
+                Some(id) => Some(FastRec::Expr {
                     id,
                     e: ERec::Const(name, us),
                 }),
@@ -252,7 +252,7 @@ fn record(c: &mut C<'_>, ar: &mut Arenas) -> Option<Rec> {
             let id = c.num()?;
             c.lit(b"}")?;
             c.done()?;
-            Some(Rec::Expr {
+            Some(FastRec::Expr {
                 id,
                 e: ERec::Pi(n, t, b, bi),
             })
@@ -321,7 +321,7 @@ fn record(c: &mut C<'_>, ar: &mut Arenas) -> Option<Rec> {
                 };
                 c.lit(b"}")?;
                 c.done()?;
-                Some(Rec::Expr { id, e })
+                Some(FastRec::Expr { id, e })
             }
             b'l' => {
                 c.lit(b"il\":")?;
@@ -356,7 +356,7 @@ fn record(c: &mut C<'_>, ar: &mut Arenas) -> Option<Rec> {
                 };
                 c.lit(b"}")?;
                 c.done()?;
-                Some(Rec::Level { id, l })
+                Some(FastRec::Level { id, l })
             }
             b'n' => {
                 c.lit(b"in\":")?;
@@ -381,7 +381,7 @@ fn record(c: &mut C<'_>, ar: &mut Arenas) -> Option<Rec> {
                 };
                 c.lit(b"}}")?;
                 c.done()?;
-                Some(Rec::Name { id, pre, comp })
+                Some(FastRec::Name { id, pre, comp })
             }
             _ => None,
         },

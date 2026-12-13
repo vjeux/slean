@@ -763,16 +763,7 @@ impl ExprNode {
                 flags = level_flags_to_expr(f);
                 hh = hash::hash2(SEED_CONST, env.name_hash(c), h);
             }
-            ExprView::App(f, a) => {
-                let (nf, na) = (env.e(f), env.e(a));
-                n.kind = ExprKind::App;
-                n.a = f.0;
-                n.b = a.0;
-                flags = nf.flags() | na.flags();
-                n.lbr = nf.lbr.max(na.lbr);
-                sup = support_or(support_of(nf), support_of(na));
-                hh = hash::hash2(SEED_APP, nf.hash(), na.hash());
-            }
+            ExprView::App(f, a) => return Self::build_app(f, a, env),
             ExprView::Lam(x, t, b, bi) | ExprView::Pi(x, t, b, bi) => {
                 let (nt, nb) = (env.e(t), env.e(b));
                 let lam = matches!(v, ExprView::Lam(..));
@@ -840,17 +831,40 @@ impl ExprNode {
                 hh = hash::hash3(SEED_PROJ, env.name_hash(s), u64::from(i), ne.hash());
             }
         }
-        n.hf = pack_hf(hh, flags);
-        if n.kind != ExprKind::Let {
-            n.d = if n.lbr == 0 {
+        n.finish(hh, flags, sup);
+        n
+    }
+
+    /// [`ExprNode::build`] of an application (nine nodes in ten), without a view in between.
+    #[inline(always)]
+    pub(crate) fn build_app(f: ExprId, a: ExprId, env: &impl NodeEnv) -> ExprNode {
+        let (nf, na) = (env.e(f), env.e(a));
+        let mut n = ExprNode {
+            kind: ExprKind::App,
+            a: f.0,
+            b: a.0,
+            lbr: nf.lbr.max(na.lbr),
+            ..ExprNode::default()
+        };
+        let flags = nf.flags() | na.flags();
+        let sup = support_or(support_of(nf), support_of(na));
+        n.finish(hash::hash2(SEED_APP, nf.hash(), na.hash()), flags, sup);
+        n
+    }
+
+    /// Sets the cached hash and flags, and the support kept in `d` (every kind but `let`).
+    #[inline(always)]
+    fn finish(&mut self, hh: u64, flags: u8, sup: u32) {
+        self.hf = pack_hf(hh, flags);
+        if self.kind != ExprKind::Let {
+            self.d = if self.lbr == 0 {
                 0
-            } else if u32::from(n.lbr) <= SUPPORT_MAX_RANGE {
+            } else if u32::from(self.lbr) <= SUPPORT_MAX_RANGE {
                 sup
             } else {
                 SUPPORT_NONE
             };
         }
-        n
     }
 }
 

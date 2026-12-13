@@ -107,6 +107,7 @@ impl Store {
     /// it is published ([`Store::bulk_publish_exprs`]), nothing else reads an id written
     /// this way before [`Store::bulk_index_exprs_and_publish`] returns, and no builder
     /// interns expressions until then.
+    #[inline]
     pub unsafe fn bulk_write_expr(&self, id: u32, r: RawExpr) {
         assert!(id < LOCAL_BIT, "expression id too large");
         let n = ExprNode {
@@ -303,8 +304,16 @@ impl Store {
                 // once built (after the Acquire loads of the built bound, or this thread's
                 // own writes).
                 let raw = unsafe { *base.add(id as usize) };
-                kids_of(&raw, id)?;
-                let node = ExprNode::build(raw.view(), &flat);
+                // An application (nine nodes in ten) is built without a view in between.
+                let node = if raw.kind == ExprKind::App {
+                    if raw.a >= id || raw.b >= id {
+                        return Err(format!("expression {id} refers to a later expression"));
+                    }
+                    ExprNode::build_app(ExprId(raw.a), ExprId(raw.b), &flat)
+                } else {
+                    kids_of(&raw, id)?;
+                    ExprNode::build(raw.view(), &flat)
+                };
                 // SAFETY: as above.
                 unsafe { base.add(id as usize).write(node) };
             }

@@ -154,6 +154,26 @@ pub enum Rec {
     Meta(Box<MetaRec>),
 }
 
+/// A record of the kinds the fast path parses ([`crate::fast`]): no heap data, so moving one
+/// is a copy and dropping one costs nothing (the reader handles one per line of an export).
+#[derive(Clone, Copy, Debug)]
+pub enum FastRec {
+    Name { id: u64, pre: u64, comp: Comp },
+    Level { id: u64, l: LRec },
+    Expr { id: u64, e: ERec },
+}
+
+impl From<FastRec> for Rec {
+    #[inline]
+    fn from(r: FastRec) -> Rec {
+        match r {
+            FastRec::Name { id, pre, comp } => Rec::Name { id, pre, comp },
+            FastRec::Level { id, l } => Rec::Level { id, l },
+            FastRec::Expr { id, e } => Rec::Expr { id, e },
+        }
+    }
+}
+
 /// The arenas a chunk's records point into.
 #[derive(Default)]
 pub struct Arenas {

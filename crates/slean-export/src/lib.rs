@@ -13,7 +13,7 @@
 
 use slean_ndjson::{fast, parse};
 
-use slean_ndjson::{Arenas, CVal, Comp, DRec, ERec, LRec, Rec};
+use slean_ndjson::{Arenas, CVal, Comp, DRec, ERec, FastRec, LRec, Rec};
 use slean_term::decl::*;
 use slean_term::*;
 use slean_term::{ExprKind, RawExpr};
@@ -222,6 +222,7 @@ struct Placer<'s> {
 
 /// Writes an expression record at its export id, with export ids for names and levels
 /// and chunk-relative references for level lists and literals (see `fix_up`).
+#[inline(always)]
 fn place(p: Placer<'_>, id: u64, e: ERec, chunk: &mut Chunk) {
     if id >= p.id_bound {
         chunk.fallback = true;
@@ -376,14 +377,14 @@ fn parse_chunk(
         if let Some((r, nl)) = fast::fast_record(&rb.bytes()[pos..], &mut chunk.ar) {
             chunk.lines += 1;
             match r {
-                Rec::Expr { id, e } if placer.is_some() => {
+                FastRec::Expr { id, e } if placer.is_some() => {
                     place(placer.expect("checked"), id, e, &mut chunk);
                 }
                 // The fast path interns the string of a name here, in parallel. While the
                 // thread interning records in file order is behind (`help`), it interns the
                 // name too when its prefix is already interned (by any thread), and leaves
                 // the rest to that thread.
-                Rec::Name { id, pre, comp } if let Some((b, p)) = names.as_mut() => {
+                FastRec::Name { id, pre, comp } if let Some((b, p)) = names.as_mut() => {
                     let comp = match comp {
                         Comp::Str(s) => Comp::Sid(b.intern_str(chunk.ar.str(s)).0),
                         c => c,
@@ -405,7 +406,7 @@ fn parse_chunk(
                         None => chunk.recs.push(Rec::Name { id, pre, comp }),
                     }
                 }
-                r => chunk.recs.push(r),
+                r => chunk.recs.push(r.into()),
             }
             pos += nl + 1;
             continue;
@@ -427,7 +428,7 @@ fn parse_chunk(
         let line = &rb.bytes()[pos..line_end];
         chunk.lines += 1;
         let rec = match fast::fast_line(line, &mut chunk.ar) {
-            Some(r) => Some(Ok(r)),
+            Some(r) => Some(Ok(Rec::from(r))),
             None if line.iter().all(|c| c.is_ascii_whitespace()) => None,
             None => Some(parse::parse_line(line, &mut chunk.ar)),
         };
