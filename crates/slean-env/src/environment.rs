@@ -1461,7 +1461,7 @@ pub fn has_exposed_body(env: LeanEnvironment, n: Name) -> bool {
         .get()
         .is_some_and(|c| slean_data::vocab::declaration::has_value(c, false))
 }
-fn module_idx_for(env: &LeanEnvironment, n: &Name) -> Option<Nat> {
+pub(crate) fn module_idx_for(env: &LeanEnvironment, n: &Name) -> Option<Nat> {
     base_get(env).const2_mod_idx().get(n).cloned()
 }
 /// `Environment.getModuleIdxFor? env declName`.

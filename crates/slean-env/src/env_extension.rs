@@ -59,17 +59,48 @@ fn write_key<A: Value, B: Value, S: Value>(
 }
 
 /// `ext.getState (asyncMode) (asyncDecl) env`, not recorded as a whole-extension read (the caller
-/// recorded its key).
+/// recorded its key): this crate's `PersistentEnvExtension.getState` called directly on the
+/// borrowed environment and name (no lean-calls crossing, no clones; `default` is built only on
+/// the original's panic path).
 fn get_state_unrecorded<A: Value, B: Value, S: Value>(
+    default: impl FnOnce() -> S,
+    ext: &PersistentEnvExtension<A, B, S>,
+    environment: &LeanEnvironment,
+    mode: &AsyncMode,
+    decl: &Name,
+) -> S {
+    let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext.as_obj());
+    S::from_obj(slean_record::unrecorded(|| {
+        crate::environment::persistent_state_ref(
+            || default().into_obj(),
+            ext,
+            environment,
+            mode,
+            decl,
+            false,
+        )
+    }))
+}
+
+/// `ext.getModuleEntries env m level` (this crate's, called directly; `default` is the
+/// `Inhabited σ` value of the original's panic path).
+fn module_entries<A: Value, B: Value, S: Value>(
     default: S,
     ext: &PersistentEnvExtension<A, B, S>,
-    environment: LeanEnvironment,
-    mode: &AsyncMode,
-    decl: Name,
-) -> S {
-    slean_record::unrecorded(|| {
-        env::get_state(Inhabited::mk(default), ext, environment, mode, decl, false)
-    })
+    environment: &LeanEnvironment,
+    m: &Nat,
+    level: OLeanLevel,
+) -> LArray<A> {
+    LArray::<A>::from_obj(
+        crate::environment::get_module_entries(
+            Inhabited::mk(default.into_obj()),
+            PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext.as_obj()),
+            environment,
+            m,
+            level,
+        )
+        .into_obj(),
+    )
 }
 
 /// `panic! msg` at `decl` (`line:col` of Lean/EnvExtension.lean) in a definition whose
@@ -260,10 +291,7 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
         // Anonymous: ignored (partial elaboration).
         return environment;
     }
-    if crate::environment::get_module_idx_for_q(&environment, &decl)
-        .get()
-        .is_some()
-    {
+    if crate::environment::module_idx_for(&environment, &decl).is_some() {
         // `assert!`: the panic's value (`env`) is the result.
         return panic_env(
             environment,
@@ -276,11 +304,11 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
     let pext = Simple::from_obj(ext);
     read_key(&pext, &decl);
     let s = get_state_unrecorded(
-        tag_default(),
+        tag_default,
         &pext,
-        environment.clone(),
+        &environment,
         &AsyncMode::local(),
-        Name::anonymous(),
+        &Name::anonymous(),
     );
     let present = TreeSet::<Name>::cast_ref(s.snd()).contains(quick_cmp, &decl);
     drop(s);
@@ -307,9 +335,10 @@ pub fn is_tagged(ext: &Obj, environment: LeanEnvironment, decl: Name, mode: &Asy
     is_tagged_ref(ext, &environment, &decl, mode)
 }
 
-/// [`is_tagged`] for Rust callers, the environment and the name borrowed: an imported
-/// declaration's lookup writes no reference count of the shared environment (a local one clones
-/// it for the state read).
+/// [`is_tagged`] for Rust callers, the environment and the name borrowed: no reference count of
+/// the shared environment is written and nothing crosses lean-calls (a local declaration reads the
+/// state through this crate's `getState`, an imported one its module's entries through
+/// `getModuleEntries`, both called directly).
 pub fn is_tagged_ref(
     ext: &Obj,
     environment: &LeanEnvironment,
@@ -317,21 +346,15 @@ pub fn is_tagged_ref(
     mode: &AsyncMode,
 ) -> bool {
     let pext = simple(ext);
-    match crate::environment::get_module_idx_for_q(environment, decl).get() {
+    match crate::environment::module_idx_for(environment, decl) {
         None => {
             read_key(pext, decl);
-            let s =
-                get_state_unrecorded(tag_default(), pext, environment.clone(), mode, decl.clone());
+            let s = get_state_unrecorded(tag_default, pext, environment, mode, decl);
             TreeSet::<Name>::cast_ref(s.snd()).contains(quick_cmp, decl)
         }
         Some(m) => {
-            let entries = env::get_module_entries(
-                Inhabited::mk(tag_default()),
-                pext,
-                environment,
-                m,
-                OLeanLevel::Exported as u8,
-            );
+            let entries =
+                module_entries(tag_default(), pext, environment, &m, OLeanLevel::Exported);
             bin_search(
                 &entries,
                 |a| quick_lt(Name::cast_ref(a), decl),
@@ -352,7 +375,7 @@ pub fn map_insert(
 ) -> LeanEnvironment {
     let pext: MapExt = ext.to_persistent_env_extension().clone();
     drop(ext);
-    if let Some(m) = crate::environment::get_module_idx_for_q(&environment, &decl).get() {
+    if let Some(m) = crate::environment::module_idx_for(&environment, &decl) {
         let names = crate::environment::all_imported_module_names(&environment);
         let module = m
             .to_small()
@@ -374,11 +397,11 @@ pub fn map_insert(
     if !allow_overwrite {
         read_key(&pext, &decl);
         let s = get_state_unrecorded(
-            TreeMap::<Name, Obj>::empty().into_obj(),
+            || TreeMap::<Name, Obj>::empty().into_obj(),
             &pext,
-            environment.clone(),
+            &environment,
             &AsyncMode::local(),
-            Name::anonymous(),
+            &Name::anonymous(),
         );
         if TreeMap::<Name, Obj>::cast_ref(&s).contains(quick_cmp, &decl) {
             let msg = format!(
@@ -434,15 +457,15 @@ pub fn map_find(
 ) -> lean_types::Option<Obj> {
     drop(inst);
     let pext = ext.to_persistent_env_extension();
-    match crate::environment::get_module_idx_for_q(&environment, &decl).get() {
+    match crate::environment::module_idx_for(&environment, &decl) {
         None => {
             read_key(pext, &decl);
             let s = get_state_unrecorded(
-                TreeMap::<Name, Obj>::empty().into_obj(),
+                || TreeMap::<Name, Obj>::empty().into_obj(),
                 pext,
-                environment,
+                &environment,
                 mode,
-                decl.clone(),
+                &decl,
             );
             lean_types::Option::from_option(
                 TreeMap::<Name, Obj>::cast_ref(&s)
@@ -452,8 +475,7 @@ pub fn map_find(
         }
         Some(m) => {
             let default = TreeMap::<Name, Obj>::empty().into_obj();
-            let entries =
-                env::get_module_entries(Inhabited::mk(default), pext, &environment, m, level as u8);
+            let entries = module_entries(default, pext, &environment, &m, level);
             lean_types::Option::from_option(find_imported(&entries, &decl).map(|e| e.snd().clone()))
         }
     }
@@ -471,9 +493,8 @@ pub fn map_contains(
     map_contains_ref(ext, &environment, &decl, mode)
 }
 
-/// [`map_contains`] for Rust callers, the environment and the name borrowed: an imported
-/// declaration's lookup writes no reference count of the shared environment (a local one clones
-/// it for the state read).
+/// [`map_contains`] for Rust callers, the environment and the name borrowed: no reference count
+/// of the shared environment is written and nothing crosses lean-calls (as [`is_tagged_ref`]).
 pub fn map_contains_ref(
     ext: &MapDeclarationExtension<Obj>,
     environment: &LeanEnvironment,
@@ -481,27 +502,21 @@ pub fn map_contains_ref(
     mode: &AsyncMode,
 ) -> bool {
     let pext = ext.to_persistent_env_extension();
-    match crate::environment::get_module_idx_for_q(environment, decl).get() {
+    match crate::environment::module_idx_for(environment, decl) {
         None => {
             read_key(pext, decl);
             let s = get_state_unrecorded(
-                TreeMap::<Name, Obj>::empty().into_obj(),
+                || TreeMap::<Name, Obj>::empty().into_obj(),
                 pext,
-                environment.clone(),
+                environment,
                 mode,
-                decl.clone(),
+                decl,
             );
             TreeMap::<Name, Obj>::cast_ref(&s).contains(quick_cmp, decl)
         }
         Some(m) => {
             let default = TreeMap::<Name, Obj>::empty().into_obj();
-            let entries = env::get_module_entries(
-                Inhabited::mk(default),
-                pext,
-                environment,
-                m,
-                OLeanLevel::Exported as u8,
-            );
+            let entries = module_entries(default, pext, environment, &m, OLeanLevel::Exported);
             find_imported(&entries, decl).is_some()
         }
     }
