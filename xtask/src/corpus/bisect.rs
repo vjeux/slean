@@ -148,6 +148,17 @@ pub fn differing_modules(differ: &[String]) -> Vec<(String, String)> {
     out
 }
 
+/// FR8: whether `lean`'s toolchain is linked all-Rust (its build stamp's `link`), where
+/// `SLEAN_RUST` switches nothing (there are no originals to fall back to), so that ports cannot be
+/// bisected.
+pub fn all_rust(lean: &Path) -> bool {
+    lean.parent()
+        .and_then(Path::parent)
+        .and_then(|d| std::fs::read_to_string(d.join("slean-build.json")).ok())
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .is_some_and(|v| v["link"] == "all-rust")
+}
+
 pub struct Bisect<'a> {
     pub reference_lean: PathBuf,
     pub slean_lean: PathBuf,
@@ -383,6 +394,13 @@ pub fn bisect(
             slots.use_side(&c.toolchain, &b.slean_lean)?;
             if with_raised == all {
                 lines.push(format!("{m}: heartbeat-dependent (spec 001 DEC-4): the reference with raised heartbeat limits (maxHeartbeats 2000000, synthInstance.maxHeartbeats 400000) produces slean's outputs: skipped"));
+                continue;
+            }
+            if all_rust(&b.slean_lean) {
+                lines.push(format!(
+                    "{m}: differs, and is neither within the reference's range (spec 001 FR9) nor heartbeat-dependent; {} is linked all-Rust (no originals: SLEAN_RUST switches nothing), so its ports cannot be bisected: bisect commits instead",
+                    b.slean_lean.display()
+                ));
                 continue;
             }
             let none = b.run(&c, &b.slean_lean, Some("none"), "none")?;
@@ -691,5 +709,33 @@ mod tests {
                 (".lake/build".to_string(), "A.C".to_string()),
             ]
         );
+    }
+}
+
+#[cfg(test)]
+mod all_rust_tests {
+    /// spec 041 FR8: a toolchain whose build stamp says it is linked all-Rust cannot have its
+    /// ports bisected (SLEAN_RUST switches nothing); a hybrid or unstamped one can.
+    #[test]
+    fn all_rust_toolchains_cannot_bisect_ports() {
+        let dir = std::env::temp_dir().join(format!("corpus-allrust-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("bin")).unwrap();
+        let lean = dir.join("bin").join("lean");
+        std::fs::write(&lean, "").unwrap();
+        assert!(!super::all_rust(&lean));
+        std::fs::write(
+            dir.join("slean-build.json"),
+            r#"{"commit":"x","link":"hybrid"}"#,
+        )
+        .unwrap();
+        assert!(!super::all_rust(&lean));
+        std::fs::write(
+            dir.join("slean-build.json"),
+            r#"{"commit":"x","link":"all-rust"}"#,
+        )
+        .unwrap();
+        assert!(super::all_rust(&lean));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
