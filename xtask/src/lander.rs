@@ -729,7 +729,7 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     if !failed {
         // spec 004 FR19's circuit breaker: the same set failing the same way (not a branch's
         // fault) twice is never attempted a third time unchanged: split it, or bounce a lone branch.
-        let kind = out.lines().last().unwrap_or("").to_string();
+        let kind = failure_kind(&out);
         if note_non_branch_failure(&set, &kind) >= 2 {
             println!(
                 "lander: the same set failed the same way twice ({kind}): splitting (spec 004 FR19)"
@@ -1802,6 +1802,21 @@ fn failure_signature(out: &str) -> String {
         .join(" | ")
 }
 
+/// spec 004 FR19: what a failure that isn't a branch's is called in the circuit breaker and in a
+/// lone branch's bounce: its signature, else its last non-empty line, never empty (Dec 13: a
+/// trailing blank line bounced tactics with no reason at all).
+fn failure_kind(out: &str) -> String {
+    let s = failure_signature(out);
+    if !s.is_empty() {
+        return s;
+    }
+    out.lines()
+        .map(str::trim)
+        .rfind(|l| !l.is_empty())
+        .unwrap_or("the push failed without output")
+        .to_string()
+}
+
 /// The holders held because main itself fails (empty once main has moved).
 fn main_held(dir: &Path) -> Vec<String> {
     let main = git(dir, &["rev-parse", "origin/main"])
@@ -1815,6 +1830,17 @@ fn main_held(dir: &Path) -> Vec<String> {
 
 #[cfg(test)]
 mod main_fault_tests {
+    /// spec 004 FR19: a failure that isn't a branch's is never named by an empty line: its
+    /// signature, else its last non-empty line.
+    #[test]
+    fn failure_kinds_are_never_empty() {
+        let out = "    Finished `xtask` profile\nerror: push: rebasing on origin/main failed (a conflict to resolve by hand):\nerror: cannot rebase: You have unstaged changes.\n\n";
+        let k = super::failure_kind(out);
+        assert!(k.contains("cannot rebase") || k.contains("rebasing"), "{k}");
+        assert_eq!(super::failure_kind("lock busy\n\n"), "lock busy");
+        assert!(!super::failure_kind("").is_empty());
+    }
+
     /// spec 004 FR20: two branches' failures on one main problem share a signature; the generic
     /// wrapper lines don't count (positive control: a different error differs).
     #[test]
