@@ -538,6 +538,23 @@ fn level_object_data(l: &Level) -> u64 {
     l.obj().ctor().expect("a level object").u64(0)
 }
 
+/// `Level.zero`'s hash, depth and flags: the only scalar level, whose `Level.data` Lean computes
+/// on every call (an export call chain per read, about 3% of big_omega's instructions); read once
+/// through Lean's own functions.
+fn zero_data() -> (u32, u32, bool, bool) {
+    static ZERO: std::sync::OnceLock<(u32, u32, bool, bool)> = std::sync::OnceLock::new();
+    *ZERO.get_or_init(|| {
+        let zero = ObjRef::boxed(0);
+        let z = Level::cast_ref(&zero);
+        (
+            lean_level_hash(z),
+            lean_level_depth(z),
+            lean_level_has_mvar(z),
+            lean_level_has_param(z),
+        )
+    })
+}
+
 impl LevelExt for Level {
     #[inline]
     fn kind(&self) -> LevelKind {
@@ -549,28 +566,28 @@ impl LevelExt for Level {
     #[inline]
     fn hash(&self) -> u32 {
         if self.obj().is_scalar() {
-            return lean_level_hash(self);
+            return zero_data().0;
         }
         level_object_data(self) as u32
     }
     #[inline]
     fn depth(&self) -> u32 {
         if self.obj().is_scalar() {
-            return lean_level_depth(self);
+            return zero_data().1;
         }
         (level_object_data(self) >> 40) as u32
     }
     #[inline]
     fn has_mvar(&self) -> bool {
         if self.obj().is_scalar() {
-            return lean_level_has_mvar(self);
+            return zero_data().2;
         }
         (level_object_data(self) >> 32) & 1 == 1
     }
     #[inline]
     fn has_param(&self) -> bool {
         if self.obj().is_scalar() {
-            return lean_level_has_param(self);
+            return zero_data().3;
         }
         (level_object_data(self) >> 33) & 1 == 1
     }

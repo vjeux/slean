@@ -156,16 +156,19 @@ mod tests {
 /// pointer shortcuts.
 pub fn level_eq(l1: &Level, l2: &Level) -> bool {
     use crate::obj::name_eq;
-    if l1.kind() != l2.kind() {
+    // The same object first (the C++ tests kinds and hashes before, which two equal pointers
+    // always pass): no hash read for shared levels, `Level.zero` among them.
+    if l1.ptr_eq(l2) {
+        return true;
+    }
+    let kind = l1.kind();
+    if kind != l2.kind() {
         return false;
     }
     if l1.hash() != l2.hash() {
         return false;
     }
-    if l1.ptr_eq(l2) {
-        return true;
-    }
-    match l1.kind() {
+    match kind {
         LevelKind::Zero => true,
         LevelKind::Param | LevelKind::MVar => name_eq(l1.id(), l2.id()),
         LevelKind::Max | LevelKind::IMax => {
