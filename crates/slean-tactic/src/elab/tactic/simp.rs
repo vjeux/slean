@@ -648,12 +648,26 @@ pub fn elab_simp_config(
     }
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `resolveSimpIdTheorem? simpArgTerm` (private): v4.37's compiled original (its port is held
+        /// there).
+        fn resolve_simp_id_theorem_q_v437(m: &mut lean_types::monad::TermM<'_>, simp_arg_term0: Syntax) -> core::result::Result<lean_types::lean::elab::tactic::simp::ResolveSimpIdResult, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_resolveSimpIdTheorem_x3f"(simp_arg_term0, m..6);
+    }
+}
+
 /// `resolveSimpIdTheorem? simpArgTerm`: what a `simp` argument names: a term, a simproc, a simp
 /// or simproc set, or nothing (to be elaborated).
+#[allow(unreachable_code)]
 fn resolve_simp_id_theorem_q(
     m: &mut lean_types::monad::TermM<'_>,
     simp_arg_term: &Syntax,
 ) -> TacticResult<lean_types::lean::elab::tactic::simp::ResolveSimpIdResult> {
+    // spec 036 FR4: held on v4.37 (its source changed there): Rust callers reach the compiled
+    // original.
+    slean_version::if_ge_4_37! {
+        return resolve_simp_id_theorem_q_v437(m, simp_arg_term.clone());
+    }
     use lean_types::lean::elab::tactic::simp::{ResolveSimpIdResult, ResolveSimpIdResultApi as _};
     let resolve_ext = |m: &mut lean_types::monad::TermM<'_>,
                        n: Name|
