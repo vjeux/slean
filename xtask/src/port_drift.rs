@@ -750,9 +750,15 @@ fn changed_helpers(
             continue;
         };
         let tt = t.decls.get(d).and_then(|_| t.text(d, tfiles));
-        // Only functions: a structure field's projection (its text the field's line) or an inductive
-        // type changes with its type, which the version's generated types already carry.
-        let is_def = bt
+        // Only functions (the words after its doc comment declare one): a structure field's
+        // projection (its text the field's line) or an inductive type changes with its type,
+        // which the version's generated types already carry.
+        let code = bt
+            .trim_start()
+            .strip_prefix("/--")
+            .and_then(|s| s.split_once("-/"))
+            .map_or(bt.as_str(), |(_, rest)| rest);
+        let is_def = code
             .split_whitespace()
             .take(12)
             .any(|w| matches!(w, "def" | "abbrev" | "theorem" | "opaque"));
