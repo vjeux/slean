@@ -2661,7 +2661,7 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                                 let sig = {
                                     let n = const_name.clone();
                                     ds::lift(m, |t| {
-                                        lean_calls::lean::pretty_printer::pp_signature(
+                                        slean_pp::pretty_printer::entries3::pp_signature(
                                             t.inner_mut(),
                                             n,
                                         )

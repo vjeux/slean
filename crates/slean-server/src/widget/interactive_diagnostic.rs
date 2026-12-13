@@ -11,8 +11,6 @@ use crate::widget::tagged_text::{pretty_tagged, strip_tags};
 use lean_calls::init::data::format::basic as format_calls;
 use lean_calls::init::dynamic as dynamic_calls;
 use lean_calls::lean::elab::info_tree::main as info_main;
-use lean_calls::lean::linter::deprecated as deprecated_calls;
-use lean_calls::lean::linter::unused_variables as unused_calls;
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{Int, LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{FlattenBehavior, Format};
@@ -593,11 +591,12 @@ pub fn msg_to_interactive_diagnostic(
         LOption::none()
     };
     static SOURCE: LeanLazy<LString> = LeanLazy::new(|| LString::new("Lean 4"));
-    let tags = if deprecated_calls::is_deprecation_warning(m.data().clone()) {
+    let tags = if slean_linter::deprecated::entries::is_deprecation_warning(m.data().clone()) {
         LOption::some(LArray::from_vec(vec![Boxed::new(
             DiagnosticTag::Deprecated,
         )]))
-    } else if unused_calls::is_unused_variable_warning(m.data().clone()) {
+    } else if slean_linter::unused_variables::entries::is_unused_variable_warning(m.data().clone())
+    {
         LOption::some(LArray::from_vec(vec![Boxed::new(
             DiagnosticTag::Unnecessary,
         )]))

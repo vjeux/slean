@@ -352,11 +352,11 @@ pub mod popups {
                             PP_EXPLICIT.get(),
                             PP_MVARS_ANONYMOUS.get(),
                         ],
-                        |m| lean_calls::lean::pretty_printer::delaborator::builtins::delab_app(m),
+                        |m| slean_pp::delab_builtins::entries21::delab_app(m),
                     )
                 } else {
                     with_options_at_curr_pos(m, &[PP_PROOFS.get(), PP_SORRY_SOURCE.get()], |m| {
-                        lean_calls::lean::pretty_printer::delaborator::basic::delaborator_delab(m)
+                        slean_pp::delab_basic::entries4::delab(m)
                     })
                 };
                 r.map(Value::into_obj).map_err(Value::into_obj)

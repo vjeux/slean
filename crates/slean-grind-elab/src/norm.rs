@@ -234,7 +234,7 @@ pub fn eval_grind_norm(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
                 params,
                 lean_types::Option::none(),
             )?;
-        let mvar_id2 = lean_calls::lean::meta::tactic::simp::types::apply_simp_result_to_target(
+        let mvar_id2 = slean_simp::main::exports::apply_simp_result_to_target(
             t.inner_mut().inner_mut(),
             mvar_id,
             &target,

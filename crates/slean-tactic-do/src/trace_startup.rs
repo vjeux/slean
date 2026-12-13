@@ -80,9 +80,7 @@ pub fn init_fn_trace_basic_540456248() -> Result<Obj, IoError> {
 pub fn init_fn_frame_proc_ext() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::OptionApi as _;
-    use lean_types::lean::scoped_env_extension::{
-        ScopedEnvExtensionDescr, ScopedEnvExtensionDescrApi as _,
-    };
+
     let descr = lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
         slean_core::rt::names::name(&["Lean", "Elab", "Tactic", "VCGen", "frameProcExt"]),
         frame_proc_mk_initial(lean_containers::hash_map::raw::empty(8)).into_obj(),
@@ -95,7 +93,7 @@ pub fn init_fn_frame_proc_ext() -> Result<Obj, IoError> {
         false,
         lean_types::Option::none(),
     );
-    lean_calls::lean::scoped_env_extension::register_scoped_env_extension_unsafe(
+    slean_env::scoped_env_extension::register_scoped_env_extension_unsafe(
         lean_obj::Shared::new(descr).into_inner(),
     )
     .map(lean_obj::Value::into_obj)

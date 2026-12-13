@@ -523,7 +523,11 @@ fn diagnose(
                         .get()
                         .is_some_and(|c| calls::name_beq(c, &dname("Decidable")))
                     {
-                        insts.push(m!("`", lean_calls::lean::pretty_printer::of_const(e), "`"));
+                        insts.push(m!(
+                            "`",
+                            slean_pp::pretty_printer::entries5::of_const(e),
+                            "`"
+                        ));
                     }
                 }
                 Ok((reason, insts))

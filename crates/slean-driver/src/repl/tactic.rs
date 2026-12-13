@@ -49,7 +49,7 @@ impl ProofSnapshot {
     /// its error as an `IO.userError`), then run (`runSyntax`).
     pub fn run_string(&self, t: &str) -> Result<ProofSnapshot, String> {
         use lean_types::init::prelude::ExceptView;
-        let r = lean_calls::lean::parser::extension::run_parser_category(
+        let r = slean_parser::safe::extension::ext_entries3::run_parser_category(
             self.core_state.env().clone(),
             Name::str(Name::anonymous(), lean_obj::LString::new("tactic")),
             lean_obj::LString::new(t),
@@ -81,7 +81,7 @@ impl ProofSnapshot {
                         Layer::run(&tactic_ctx, TacticState::mk(goals), tm.reborrow(), |t2| {
                             let mut t3 = t2.reborrow();
                             let t: &mut lean_types::monad::TacticM<'_> = &mut t3;
-                            lean_calls::lean::elab::tactic::basic::eval_tactic(t, stx)
+                            slean_tactic::elab::tactic::basic::exports::eval_tactic_export(t, stx)
                         });
                     r?;
                     slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(

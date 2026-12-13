@@ -1,6 +1,5 @@
 //! The environment edits `leanir`'s `main` makes after the import (`src/LeanIR.lean`).
 
-use lean_calls::lean as lc;
 use lean_containers::phash_map::PersistentHashMapExt as _;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -128,7 +127,7 @@ pub(crate) fn init_extensions(env: Environment) -> IoResult<Environment> {
         .field(1)
         .clone();
     let env = init_ext(&csimp, CSIMP_STATE_DEFAULT.get().clone(), env)?;
-    let inst = lc::meta::instances::INSTANCE_EXTENSION
+    let inst = slean_meta::lean_globals::lean::meta::instances::INSTANCE_EXTENSION
         .get()
         .ctor()
         .expect("a ScopedEnvExtension")

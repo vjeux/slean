@@ -357,8 +357,7 @@ pub fn elab_invariant(
     match r {
         Ok(b) => Ok(b),
         Err(ex) => {
-            if lean_calls::lean::exception::is_interrupt(&ex)
-                || lean_calls::lean::core_m::is_runtime(ex.clone())
+            if slean_env::exception::is_interrupt(&ex) || slean_env::core_m::is_runtime(ex.clone())
             {
                 Err(ex)
             } else {

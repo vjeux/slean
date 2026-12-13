@@ -370,12 +370,12 @@ fn on_wp_app_body(
                         "Failed to find spec for ",
                         wp.clone(),
                         ". Trying simp. Reason: ",
-                        lean_calls::lean::exception::to_message_data(ex.clone())
+                        slean_env::exception::to_message_data(ex.clone())
                     )
                 })?;
                 let e3 = e.clone();
                 let simp = Closure::from_monadic_fn_local::<MetaSimpFamily>(0, move |s, _| {
-                    lean_calls::lean::meta::tactic::simp::types::simp(s, e3.clone())
+                    slean_simp::main::exports::simp_impl(s, e3.clone())
                         .map(Value::into_obj)
                         .map_err(Value::into_obj)
                 })
@@ -391,13 +391,9 @@ fn on_wp_app_body(
                 })?;
                 let prf = on_wp_app(v, &mgoal_with_new_prog(goal, res.expr()), name)?;
                 let context = prog_context(meta(v), goal, mo, alpha)?;
-                let res = lean_calls::lean::meta::tactic::simp::types::mk_congr_arg(
-                    meta(v),
-                    context,
-                    res,
-                )?;
+                let res = slean_simp::types::exports::mk_congr_arg(meta(v), context, res)?;
                 Ok(SpecAttempt::Returned(
-                    lean_calls::lean::meta::tactic::simp::types::mk_eq_mpr(meta(v), res, prf)?,
+                    slean_simp::types::exports::result_mk_eq_mpr_e(meta(v), res, prf)?,
                 ))
             },
         )?;
@@ -519,8 +515,8 @@ pub fn on_split(
         basic::burn_one(v);
         let prf = on_wp_app(v, &mgoal_with_new_prog(goal, res.expr()), name)?;
         let context = prog_context(meta(v), goal, &mo, &alpha)?;
-        let res = lean_calls::lean::meta::tactic::simp::types::mk_congr_arg(meta(v), context, res)?;
-        return lean_calls::lean::meta::tactic::simp::types::mk_eq_mpr(meta(v), res, prf);
+        let res = slean_simp::types::exports::mk_congr_arg(meta(v), context, res)?;
+        return slean_simp::types::exports::result_mk_eq_mpr_e(meta(v), res, prf);
     }
     let rm = slean_meta::whnf::exports::reduce_matcher_q(meta(v), &e)?;
     if let ReduceMatcherResultView::Reduced { val } = rm.view() {
@@ -650,8 +646,8 @@ fn split_alt(
         do_goal,
     )?;
     let context = prog_context(meta(v), &goal, mo, alpha)?;
-    let res = lean_calls::lean::meta::tactic::simp::types::mk_congr_arg(meta(v), context, res)?;
-    lean_calls::lean::meta::tactic::simp::types::mk_eq_mpr(meta(v), res, prf)
+    let res = slean_simp::types::exports::mk_congr_arg(meta(v), context, res)?;
+    slean_simp::types::exports::result_mk_eq_mpr_e(meta(v), res, prf)
 }
 
 /// `forallBoundedTelescope type n k` from `VCGenM`: the telescope's context and variables, `k`
@@ -1114,7 +1110,7 @@ fn jump_site_core(
     let rw_prf = crate::do_::vc_gen::split::rw_if_or_matcher(meta(v), info.alt_idx(), &phi_prime)?;
     let jp_ty = meta(v).infer_type(info.join_prf().clone())?;
     trace(v, TRACE_VCGEN.get(), || m!("joinPrf: ", jp_ty.clone()))?;
-    let mpr = lean_calls::lean::meta::tactic::simp::types::mk_eq_mpr(meta(v), rw_prf, prf)?;
+    let mpr = slean_simp::types::exports::result_mk_eq_mpr_e(meta(v), rw_prf, prf)?;
     let mut ja2 = join_args.clone();
     ja2.push(mpr);
     let jump_prf = mk_app_n(info.join_prf().clone(), &ja2);
@@ -1148,11 +1144,11 @@ fn simp_state_empty() -> lean_types::lean::meta::tactic::simp::types::State {
         cache.into_obj(),
         congr_cache.into_obj(),
         dsimp_cache.into_obj(),
-        lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_USED_SIMPS_DEFAULT
+        slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_USED_SIMPS_DEFAULT
             .get()
             .clone(),
         Nat::small(0),
-        lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_DIAGNOSTICS_DEFAULT
+        slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_DIAGNOSTICS_DEFAULT
             .get()
             .clone(),
     )
@@ -2109,9 +2105,7 @@ fn run_on_vcs(
                     " on ",
                     MessageData::of_goal(vc.clone()),
                     "\nMessage: ",
-                    slean_data::vocab::message::indent_d(
-                        lean_calls::lean::exception::to_message_data(ex)
-                    ),
+                    slean_data::vocab::message::indent_d(slean_env::exception::to_message_data(ex)),
                     "\n",
                     extra_msg.clone()
                 );

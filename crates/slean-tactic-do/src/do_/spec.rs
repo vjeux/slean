@@ -50,7 +50,6 @@ fn with_options_meta<R>(
     f: impl FnOnce(Options) -> Options,
     k: &dyn Fn(&mut MetaM<'_>) -> R,
 ) -> R {
-    use lean_types::lean::core_m::ContextApi;
     if lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()) {
         slean_meta::synth_instance::with_options_unrestricted_meta(
             m,
@@ -239,7 +238,7 @@ pub fn elab_term_into_spec_theorem(
             trace(t, TRACE_SPEC.get(), || {
                 m!(
                     "Internal error. This happens for example when the head symbol of the spec is wrong. Message:\n  ",
-                    lean_calls::lean::exception::to_message_data(e.clone())
+                    slean_env::exception::to_message_data(e.clone())
                 )
             })?;
             Err(e)

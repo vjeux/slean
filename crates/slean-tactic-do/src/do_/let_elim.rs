@@ -118,9 +118,9 @@ fn ok_to_dup(e: &Expr) -> bool {
         ExprView::Mdata { expr, .. } => ok_to_dup(expr),
         ExprView::Proj { r#struct, .. } => ok_to_dup(r#struct),
         ExprView::App { .. } => {
-            lean_calls::lean::meta::tactic::simp::main::is_of_nat_nat_lit(e)
-                || lean_calls::lean::meta::tactic::simp::main::is_of_scientific_lit(e)
-                || lean_calls::lean::meta::tactic::simp::main::is_char_lit(e)
+            slean_simp::main::exports::is_of_nat_nat_lit(e)
+                || slean_simp::main::exports::is_of_scientific_lit(e)
+                || slean_simp::main::exports::is_char_lit(e)
         }
         _ => false,
     }

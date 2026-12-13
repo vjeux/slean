@@ -98,7 +98,7 @@ fn import_of(module: Name) -> Import {
 /// `replayFromImports module`: the module's own constants (from its `.olean` parts) replayed
 /// into the environment of its imports.
 pub fn replay_from_imports(module: Name) -> Result<(), IoError> {
-    let m_file = lean_calls::lean::util::path::find_o_lean(module.clone())?;
+    let m_file = slean_data::util::path::find_olean(module.clone())?;
     let parts =
         if !lean_calls::init::system::io::path_exists(&m_file) && !slean_db::native::olean_only() {
             // spec 038 FR3: a module held natively (its directory's store, its own `.slean`) has no
@@ -304,7 +304,7 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
                         name_str(&target)
                     )));
                 };
-                if !lean_calls::lean::declaration::inst_b_eq_constant_info_beq(info, &info2) {
+                if !slean_data::derived::lean_inst_beq_constant_info_beq(info, &info2) {
                     return Err(user_error(format!(
                         "Quotient constant mismatch on: {}",
                         name_str(&target)
@@ -414,8 +414,8 @@ pub fn check_olean(
     verbose: bool,
     silent: bool,
 ) -> Result<u32, IoError> {
-    let sysroot = lean_calls::lean::util::path::find_sysroot(LString::new("lean"))?;
-    lean_calls::lean::util::path::init_search_path(sysroot, List::nil())?;
+    let sysroot = slean_data::util::path::find_sysroot(LString::new("lean"))?;
+    slean_data::util::path::init_search_path(sysroot, List::nil())?;
     let targets: Vec<Name> = if args.is_empty() {
         vec![get_current_module()?]
     } else {
@@ -432,21 +432,20 @@ pub fn check_olean(
     // `targetModules`, a `List Name` built by `List.insert` (new names in front).
     let mut target_modules: Vec<Name> = Vec::new();
     let sp_ref = lean_types::init::system::st::Ref::<Obj, List<FilePath>>::cast_ref(
-        lean_calls::lean::util::path::SEARCH_PATH_REF.get(),
+        slean_data::lean_globals::lean::util::path::SEARCH_PATH_REF.get(),
     )
     .clone();
     let sp: List<FilePath> = lean_calls::init::system::st::r_ref_get_(&sp_ref);
     for target in &targets {
         let mut found = false;
-        let paths = lean_calls::lean::util::path::find_all_with_ext(&sp, LString::new("olean"))?;
+        let paths = slean_data::util::path::find_all_with_ext(&sp, LString::new("olean"))?;
         for p in paths.iter() {
             if let Some(m) =
-                lean_calls::lean::util::path::search_module_name_of_file_name(p.clone(), &sp)?
+                slean_data::util::path::search_module_name_of_file_name(p.clone(), &sp)?
                     .get()
                     .cloned()
             {
-                if !fresh && lean_calls::lean::data::name::is_prefix_of(target, &m) || *target == m
-                {
+                if !fresh && slean_data::data::name::is_prefix_of(target, &m) || *target == m {
                     if !target_modules.contains(&m) {
                         target_modules.insert(0, m);
                     }

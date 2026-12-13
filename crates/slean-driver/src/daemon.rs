@@ -334,7 +334,7 @@ impl Run {
         old_q: LOption<HeaderParsedSnapshot>,
     ) -> HeaderParsedSnapshot {
         let end_pos = lean_types::init::prelude::PosRaw::mk(Nat::small(contents.len()));
-        let input_ctx = lean_calls::lean::parser::extension::mk_input_context(
+        let input_ctx = slean_parser::safe::extension::ext_entries3::mk_input_context(
             LString::new(contents),
             LString::new(&self.file_name),
             true,

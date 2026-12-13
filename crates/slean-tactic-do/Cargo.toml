@@ -22,3 +22,5 @@ slean-elab = { path = "../slean-elab" }
 slean-tactic = { path = "../slean-tactic" }
 slean-sym = { path = "../slean-sym" }
 slean-pp = { path = "../slean-pp" }
+slean-env = { path = "../slean-env" }
+slean-simp = { path = "../slean-simp" }

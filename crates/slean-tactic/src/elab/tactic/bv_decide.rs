@@ -1318,7 +1318,7 @@ fn bv_trace_run(
                 let mut haves: Vec<Syntax> = Vec::with_capacity(lemmas.len());
                 for lemma in lemmas.iter() {
                     let lemma_stx =
-                        lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
+                        slean_pp::delab_basic::entries7::delab_at_meta(
                             m,
                             lemma.hyp().r#type().clone(),
                             <lean_types::lean_std::data::tree_map::basic::TreeMap<

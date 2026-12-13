@@ -38,7 +38,7 @@ pub fn init_fn_trace_spec_attr() -> Result<Obj, IoError> {
 /// "simp theorems internally used by `mvcgen`"` (Attr.lean:31), `ref := decl_name%` (the
 /// extension's constant).
 pub fn init_fn_mvcgen_simp_ext() -> Result<Obj, IoError> {
-    lean_calls::lean::meta::tactic::simp::attr::register_simp_attr(
+    slean_simp::attr::exports::register_simp_attr(
         shared_name(&["mvcgen_simp"]),
         shared_string("simp theorems internally used by `mvcgen`"),
         shared_name(&["Lean", "Elab", "Tactic", "Do", "SpecAttr", "mvcgenSimpExt"]),
@@ -181,8 +181,7 @@ pub fn spec_attr_add(
     slean_meta::startup::run_meta(c, |m| {
         slean_core::rt::monad_env::get_async_const_info(m, decl.clone(), false)?;
         let prio_stx = lean_calls::init::prelude::get_arg(&stx, &lean_obj::Nat::small(1));
-        let prio =
-            lean_calls::lean::attributes::get_attr_param_opt_prio(m.inner_mut(), prio_stx.clone())?;
+        let prio = slean_env::attributes::get_attr_param_opt_prio(m.inner_mut(), prio_stx.clone())?;
         let do_ext = crate::lean_globals::lean::elab::tactic::r#do::attr::SPEC_ATTR_SPEC_ATTR.get();
         let vcgen_ext =
             crate::lean_globals::lean::elab::tactic::r#do::attr::SPEC_ATTR_SPEC_ATTR_.get();
@@ -200,19 +199,20 @@ pub fn spec_attr_add(
                         )
                     },
                     |m, _| {
-                        let imp = match lean_calls::lean::attributes::get_builtin_attribute_impl(
-                            name_of(&["mvcgen_simp"]),
-                        ) {
-                            Ok(imp) => imp,
-                            Err(e) => {
-                                let r = slean_core::rt::core_m::CoreOps::ref_(m.inner());
-                                let text = lean_calls::init::system::io_error::to_string(e);
-                                return Err(Exception::error(
-                                    r,
-                                    slean_core::rt::message::of_text_string(text),
-                                ));
-                            }
-                        };
+                        let imp =
+                            match slean_env::attributes::get_builtin_attribute_impl(name_of(&[
+                                "mvcgen_simp",
+                            ])) {
+                                Ok(imp) => imp,
+                                Err(e) => {
+                                    let r = slean_core::rt::core_m::CoreOps::ref_(m.inner());
+                                    let text = lean_calls::init::system::io_error::to_string(e);
+                                    return Err(Exception::error(
+                                        r,
+                                        slean_core::rt::message::of_text_string(text),
+                                    ));
+                                }
+                            };
                         try_catch(
                             m,
                             |m| {
@@ -276,7 +276,7 @@ pub fn spec_attr_add(
                                 if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), &cls) {
                                     let msg = slean_core::m!(
                                         "Reason for failure to apply spec attribute: ",
-                                        lean_calls::lean::exception::to_message_data(e)
+                                        slean_env::exception::to_message_data(e)
                                     );
                                     slean_core::rt::trace::add_trace(m, &cls, msg)?;
                                 }

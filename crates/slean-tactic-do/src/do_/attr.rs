@@ -78,7 +78,7 @@ pub fn async_constant_val(
     decl_name: &Name,
 ) -> MetaResult<lean_types::lean::declaration::ConstantVal> {
     let c = slean_core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
-    Ok(lean_calls::lean::environment::to_constant_val(c))
+    Ok(slean_env::environment::aci_to_constant_val(c))
 }
 
 /// `mkConst declName (levelParams.map mkLevelParam)`.
@@ -583,9 +583,8 @@ fn has_overlap_hypothesis(e: &Expr) -> bool {
         ExprView::ForallE {
             binder_type, body, ..
         } => {
-            lean_calls::lean::meta::tactic::simp::rewrite::is_eqn_thm_hypothesis(
-                binder_type.clone(),
-            ) || has_overlap_hypothesis(body)
+            slean_simp::rewrite::exports::is_eqn_thm_hypothesis(binder_type.clone())
+                || has_overlap_hypothesis(body)
         }
         _ => false,
     }
@@ -702,10 +701,11 @@ fn do_mk_spec_theorem(
         );
     }
     m.with_new_mctx_depth(false, |m| {
-        let simp_cfg = lean_calls::lean::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
-            .get()
-            .config()
-            .clone();
+        let simp_cfg =
+            slean_simp::lean_globals::lean::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
+                .get()
+                .config()
+                .clone();
         let (xs, _, ty) = crate::util::with_config(
             m,
             |_| simp_cfg,
@@ -806,7 +806,7 @@ pub fn is_spec_invariant_type(
     ty: &Expr,
 ) -> bool {
     match get_app_fn(ty).view() {
-        ExprView::Const { decl_name, .. } => lean_calls::lean::attributes::has_tag(
+        ExprView::Const { decl_name, .. } => slean_env::attributes::has_tag(
             crate::lean_globals::lean::elab::tactic::r#do::attr::SPEC_INVARIANT_ATTR.get(),
             env.clone(),
             decl_name.clone(),
@@ -839,7 +839,7 @@ pub fn get_spec_simp_theorems(
     lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
     lean_types::lean::exception::Exception,
 > {
-    lean_calls::lean::meta::tactic::simp::simp_theorems::get_theorems(
+    slean_simp::simp_theorems::exports::simp_extension_get_theorems(
         c,
         crate::lean_globals::lean::elab::tactic::r#do::attr::MVCGEN_SIMP_EXT.get(),
     )
@@ -911,7 +911,7 @@ pub fn compute_m_var_beta_potential_for_s_pred(
             if xs.is_empty() {
                 return Ok(Nat::small(0));
             }
-            let sctx = lean_calls::lean::meta::tactic::simp::attr::mk_default(m)?;
+            let sctx = slean_simp::attr::exports::context_mk_default(m)?;
             let mut sigmas = m.whnf_r(sigmas.clone())?;
             let mut e = e.clone();
             let mut n = 0usize;
@@ -924,13 +924,13 @@ pub fn compute_m_var_beta_potential_for_s_pred(
                 let sigma = crate::util::get_app_args(&sigmas)[1].clone();
                 let s = crate::do_::proof_mode::basic::mk_fresh_expr_mvar(m, sigma)?;
                 e = slean_data::vocab::expr2::beta(e, LArray::from_vec(vec![s]));
-                let r = lean_calls::lean::meta::tactic::simp::main::simp(
+                let r = slean_simp::main::exports::meta_simp(
                     m,
                     e,
                     sctx.clone(),
                     LArray::new(),
                     lean_types::Option::none(),
-                    &lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                    &slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
                         .get()
                         .clone(),
                 )?;
@@ -1008,7 +1008,7 @@ pub fn simp_spec_theorems(
                                     "Failed to add simp spec ",
                                     decl_name.clone(),
                                     ": ",
-                                    lean_calls::lean::exception::to_message_data(e)
+                                    slean_env::exception::to_message_data(e)
                                 )
                             })?;
                             Ok(None)
@@ -1017,8 +1017,7 @@ pub fn simp_spec_theorems(
                     result.extend(r);
                 }
                 OriginView::Stx { .. } => {
-                    let key =
-                        lean_calls::lean::meta::tactic::simp::simp_theorems::key(thm.origin());
+                    let key = slean_simp::simp_theorems::exports::origin_key(thm.origin());
                     let r = lean_obj::except::try_catch(
                         m,
                         |m| {
@@ -1046,7 +1045,7 @@ pub fn simp_spec_theorems(
                                     "Failed to add simp spec ",
                                     key.clone(),
                                     ": ",
-                                    lean_calls::lean::exception::to_message_data(e)
+                                    slean_env::exception::to_message_data(e)
                                 )
                             })?;
                             Ok(None)
@@ -1072,7 +1071,7 @@ pub fn simp_spec_theorems(
                                 "Failed to add unfold spec ",
                                 decl_name.clone(),
                                 ": ",
-                                lean_calls::lean::exception::to_message_data(e)
+                                slean_env::exception::to_message_data(e)
                             )
                         })?;
                         Ok(None)
@@ -1097,7 +1096,7 @@ pub fn spec_erase_proofs(
         return Ok(vec![VCGenSpecAttrSpecProof::global(decl_name.clone())]);
     }
     let async_info = async_const_info(m, decl_name)?;
-    let info = lean_calls::lean::environment::to_constant_val(async_info.clone());
+    let info = slean_env::environment::aci_to_constant_val(async_info.clone());
     if calls::is_prop(m, info.r#type().clone())? {
         return Ok(vec![VCGenSpecAttrSpecProof::global(decl_name.clone())]);
     }
@@ -1105,11 +1104,10 @@ pub fn spec_erase_proofs(
         async_info.kind(),
         lean_types::lean::environment::ConstantKind::Defn
     ) {
-        let entries =
-            lean_calls::lean::meta::tactic::simp::simp_theorems::mk_simp_entry_of_decl_to_unfold(
-                m,
-                decl_name.clone(),
-            )?;
+        let entries = slean_simp::simp_theorems::exports::mk_simp_entry_of_decl_to_unfold(
+            m,
+            decl_name.clone(),
+        )?;
         let entries: Vec<_> = entries.iter().cloned().collect();
         let thms = simp_spec_theorems(m, &entries, &Nat::small(1000))?;
         return Ok(thms.iter().map(|t| t.proof().clone()).collect());
@@ -1133,7 +1131,13 @@ fn spec_ext_add(
         lean_obj::Obj,
     > as lean_obj::Value>::from_obj(ext.clone());
     slean_meta::imports::meta_modify_env(m, |env| {
-        lean_calls::lean::scoped_env_extension::add_core(env, ext, b, kind as u8, ns)
+        slean_env::scoped_env_extension::add_core(
+            env,
+            ext,
+            b,
+            lean_types::lean::attributes::AttributeKind::from_repr(kind as u8),
+            ns,
+        )
     });
 }
 
@@ -1213,7 +1217,7 @@ pub fn add_simp_spec_theorems_from_const(
 ) -> MetaResult<()> {
     use lean_types::lean::environment::AsyncConstantInfoApi;
     let async_info = async_const_info(m, decl_name)?;
-    let info = lean_calls::lean::environment::to_constant_val(async_info.clone());
+    let info = slean_env::environment::aci_to_constant_val(async_info.clone());
     if calls::is_prop(m, info.r#type().clone())? {
         if let Some(thm) = mk_spec_theorem_from_simp_decl_q(m, decl_name, prio)? {
             spec_ext_add(m, ext, lean_obj::Value::into_obj(thm), attr_kind);
@@ -1223,11 +1227,10 @@ pub fn add_simp_spec_theorems_from_const(
         async_info.kind(),
         lean_types::lean::environment::ConstantKind::Defn
     ) {
-        let entries =
-            lean_calls::lean::meta::tactic::simp::simp_theorems::mk_simp_entry_of_decl_to_unfold(
-                m,
-                decl_name.clone(),
-            )?;
+        let entries = slean_simp::simp_theorems::exports::mk_simp_entry_of_decl_to_unfold(
+            m,
+            decl_name.clone(),
+        )?;
         let entries: Vec<_> = entries.iter().cloned().collect();
         for thm in simp_spec_theorems(m, &entries, prio)? {
             spec_ext_add(m, ext, lean_obj::Value::into_obj(thm), attr_kind);
@@ -1266,10 +1269,11 @@ pub fn unfold_spec_prio() -> Nat {
 static SIMP_S_PRED_CONFIG_V: lean_obj::LeanLazy<lean_types::lean::meta::basic::ConfigWithKey> =
     lean_obj::LeanLazy::new(|| {
         use lean_types::lean::meta::basic::{ConfigApi, ConfigWithKeyApi, ProjReductionKind};
-        let base = lean_calls::lean::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
-            .get()
-            .config()
-            .clone();
+        let base =
+            slean_simp::lean_globals::lean::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
+                .get()
+                .config()
+                .clone();
         let c = base
             .with_iota(true)
             .with_beta(true)

@@ -710,8 +710,7 @@ pub fn mk_context(
     let explicit_prio = crate::do_::attr::explicit_spec_prio();
     let default_prio = lean_obj::Nat::small(1000);
     let is_runtime_like = |e: &lean_types::lean::exception::Exception| {
-        lean_calls::lean::exception::is_interrupt(e)
-            || lean_calls::lean::core_m::is_runtime(e.clone())
+        slean_env::exception::is_interrupt(e) || slean_env::core_m::is_runtime(e.clone())
     };
     for a in lean_calls::init::meta::defs::get_sep_args(&crate::util::arg(lemmas, 1)).iter() {
         let kind = lean_calls::init::prelude::get_kind(a.clone());
@@ -875,7 +874,7 @@ pub fn mk_context(
                             }
                             None => {
                                 let id = m.inner_mut().mk_fresh_id();
-                                let thms = lean_calls::lean::meta::tactic::simp::simp_theorems::mk_simp_theorem_from_expr(
+                                let thms = slean_simp::simp_theorems::exports::mk_simp_theorem_from_expr(
                                     m.inner_mut(),
                                     Origin::stx(id, a.clone()),
                                     level_params,
@@ -883,7 +882,7 @@ pub fn mk_context(
                                     false,
                                     true,
                                     lean_obj::Nat::small(1000),
-                                    lean_calls::lean::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG.get().clone(),
+                                    slean_simp::lean_globals::lean::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG.get().clone(),
                                 )?;
                                 simp_term_thms.extend(thms.iter().cloned());
                             }
@@ -902,7 +901,7 @@ pub fn mk_context(
     let stx = crate::do_::vc_gen::basic::mk_simp_call_stx_at(&core_ctx, &simp_stuff);
     let pure_empty = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(0, |_c, _| {
         Ok(Value::into_obj(
-            lean_calls::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT.get().clone(),
+            slean_simp::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT.get().clone(),
         ))
     });
     let res = run_tactic_m(m, lean_types::List::from_vec(vec![goal.clone()]), |t| {
@@ -921,12 +920,9 @@ pub fn mk_context(
         .iter()
         .next()
         .cloned()
-        .unwrap_or_else(|| lean_calls::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT.get().clone());
+        .unwrap_or_else(|| slean_simp::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT.get().clone());
     for thm in simp_term_thms {
-        simp_thms =
-            lean_calls::lean::meta::tactic::simp::simp_theorems::simp_theorems_add_simp_theorem(
-                simp_thms, thm,
-            );
+        simp_thms = slean_simp::simp_theorems::exports::add_simp_theorem(simp_thms, thm);
     }
     if star_arg && !ignore_star_arg {
         let fvars = slean_tactic::meta::tactic::util::get_prop_hyps(m.inner_mut())?;

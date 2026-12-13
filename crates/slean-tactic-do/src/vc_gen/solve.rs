@@ -1595,8 +1595,8 @@ pub fn apply_spec(
         {
             Ok(r) => r,
             Err(ex) => {
-                if lean_calls::lean::exception::is_interrupt(&ex)
-                    || lean_calls::lean::core_m::is_runtime(ex.clone())
+                if slean_env::exception::is_interrupt(&ex)
+                    || slean_env::core_m::is_runtime(ex.clone())
                 {
                     return Err(ex);
                 }
@@ -1609,7 +1609,7 @@ pub fn apply_spec(
                         " for ",
                         indent_expr_port(prog.clone()),
                         "\nerror: ",
-                        lean_calls::lean::exception::to_message_data(ex),
+                        slean_env::exception::to_message_data(ex),
                         "\ntarget:",
                         indent_expr_port(target),
                         "\nPred:",

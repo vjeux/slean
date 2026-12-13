@@ -274,7 +274,7 @@ pub fn delab_to_refinable_syntax(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<TSyn
         |c| c.rebind(&ctx),
         |m| {
             use lean_containers::TreeMapExt;
-            lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
+            slean_pp::delab_basic::entries7::delab_at_meta(
                 m,
                 e,
                 lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
@@ -414,7 +414,7 @@ fn add_exact_suggestion_core(
                 let ty = slean_tactic::meta::tactic::util::get_type(meta(t), g)?;
                 let ty = slean_meta::basic::MetaOps::instantiate_mvars(meta(t), ty);
                 let e = with_exposed_names(meta(t), |m| {
-                    lean_calls::lean::pretty_printer::pp_expr(m, ty)
+                    slean_pp::pretty_printer::entries3::pp_expr(m, ty)
                 })?;
                 let f = Format::append(Format::text(LString::new("\n-- ⊢ ")), e);
                 let p = lean_calls::init::data::format::basic::pretty(
@@ -683,14 +683,10 @@ pub fn add_rewrite_suggestion(
         );
         let loc = match loc_q {
             Some(loc) => {
-                let d = lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
-                    m,
-                    loc.clone(),
-                    {
-                        use lean_containers::TreeMapExt;
-                        lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
-                    },
-                )?;
+                let d = slean_pp::delab_basic::entries7::delab_at_meta(m, loc.clone(), {
+                    use lean_containers::TreeMapExt;
+                    lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
+                })?;
                 let i = info(&m.inner().ref_());
                 let hyp = node(
                     &i,
@@ -723,7 +719,7 @@ pub fn add_rewrite_suggestion(
         // The message is rebuilt with the rules' `Expr`s embedded, for the hovers.
         let to_message_data = |e: &Expr| {
             if matches!(e.view(), lean_types::lean::expr::ExprView::Const { .. }) {
-                lean_calls::lean::pretty_printer::of_const(e.clone())
+                slean_pp::pretty_printer::entries5::of_const(e.clone())
             } else {
                 slean_core::rt::message::of_expr(e)
             }

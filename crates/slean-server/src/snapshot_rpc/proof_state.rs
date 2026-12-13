@@ -514,7 +514,7 @@ struct ParsedCandidate {
 /// instead of continuing the term of the line above.
 fn parse_tactic(env: &LeanEnvironment, candidate: &str) -> Result<ParsedCandidate, String> {
     let parse = |category: &str, s: &str| {
-        lean_calls::lean::parser::extension::run_parser_category(
+        slean_parser::safe::extension::ext_entries3::run_parser_category(
             env.clone(),
             crate::support::name(&[category]),
             LString::new(s),

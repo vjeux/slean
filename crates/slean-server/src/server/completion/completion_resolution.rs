@@ -107,7 +107,8 @@ pub fn completion_item_resolve(
     if item.documentation_q().get().is_none() {
         let doc_string_prefix = match id.view() {
             CompletionIdentifierView::Const { decl_name } => {
-                let attr = lean_calls::lean::linter::deprecated::DEPRECATED_ATTR.get();
+                let attr =
+                    slean_linter::lean_globals::lean::linter::deprecated::DEPRECATED_ATTR.get();
                 let inh = lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0));
                 let param = attr_calls::get_param_q(inh, attr, env.clone(), decl_name.clone());
                 param.get().map(|param| {

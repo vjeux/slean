@@ -196,9 +196,9 @@ pub mod search {
                     let delab = crate::support::closure_monadic_fn::<lean_types::monad::DelabFamily>(
                         0,
                         |m, _| {
-                            lean_calls::lean::pretty_printer::delaborator::builtins::delab_forall_with_signature(m)
-                    .map(Value::into_obj)
-                    .map_err(Value::into_obj)
+                            slean_pp::delab_builtins::entries23::delab_forall_with_signature(m)
+                                .map(Value::into_obj)
+                                .map_err(Value::into_obj)
                         },
                     );
                     let r: lean_types::Prod<Syntax, Obj> =
@@ -210,7 +210,7 @@ pub mod search {
                             delab.into_obj(),
                         )?;
                     let stx = r.fst().clone();
-                    let fmt = lean_calls::lean::pretty_printer::pp_term(
+                    let fmt = slean_pp::pretty_printer::entries2::pp_term(
                         m.inner_mut(),
                         Value::from_obj(stx.into_obj()),
                     )?;

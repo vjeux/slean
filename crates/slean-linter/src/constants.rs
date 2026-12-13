@@ -287,7 +287,7 @@ pub fn omit() -> lean_types::lean::elab::command::Linter {
 /// `Extra.UnreachableTactic.unreachableTacticLinter`: `withSetOptionIn` over its `run`, which
 /// closes over the parser extension's `instInhabitedState.default` (for `getState`).
 pub fn unreachable_tactic_linter() -> lean_types::lean::elab::command::Linter {
-    let inst = lean_calls::lean::parser::extension::INST_INHABITED_STATE_DEFAULT
+    let inst = slean_parser::lean_globals::lean::parser::extension::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     linter(
