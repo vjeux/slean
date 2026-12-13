@@ -12,6 +12,7 @@ pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--re
       --record-existing: records the calls of ports the crate already makes directly (for its
       generators, as --write --record does for the calls it rewrites).
       --only DECL[,DECL...]: with --crate, consider only these declarations' calls.
+      --crate all: each crate with counted references in turn (as its own run, most first).
       --classify: what each counted reference needs to become direct (spec 016 FR58): its port or
       storage in the crate or a direct dependency, a dependency's dependency, a crate it does not
       reach, a crate depending on it, or none; totals, per crate, the edges and the top declarations.
@@ -1733,6 +1734,36 @@ pub fn check_crossings(root: &Path, base: &str) -> Result<(), String> {
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args: Vec<String> = args.collect();
+    // `--crate all`: each crate with counted references, in turn (most first), as its own run.
+    if let Some(i) = args.iter().position(|a| a == "--crate")
+        && args.get(i + 1).is_some_and(|c| c == "all")
+    {
+        let mut by: Vec<(String, usize)> = crossings(&util::repo_root())
+            .into_iter()
+            .filter(|(_, n)| *n > 0)
+            .collect();
+        by.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        for (krate, _) in by {
+            let mut a = args.clone();
+            a[i + 1] = krate.clone();
+            let out = std::process::Command::new(&exe)
+                .arg("direct-calls")
+                .args(&a)
+                .output()
+                .map_err(|e| e.to_string())?;
+            let text = String::from_utf8_lossy(&out.stdout).to_string()
+                + &String::from_utf8_lossy(&out.stderr);
+            let last = text
+                .lines()
+                .rfind(|l| l.starts_with("direct-calls") || l.starts_with("error"))
+                .unwrap_or("");
+            println!("{krate}: {last}");
+        }
+        return Ok(());
+    }
+    let args = args.into_iter();
     let mut krate = None;
     let mut write = false;
     let mut own_only = false;
