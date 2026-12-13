@@ -125,6 +125,32 @@ pub fn collect_all() {
     }
 }
 
+/// spec 011 FR15: runs `f` with the task manager's lock held when no thread but the caller runs a
+/// task (every other worker idle, nothing queued), given how many threads the manager knows to hold
+/// nothing: its idle workers and the threads blocked waiting for a task. While `f` runs they can
+/// only wait on the manager's condition variables or their parking (a worker collecting its heap
+/// holds only the allocator's locks). `f(0)` without a task manager; `None`, `f` not run, when
+/// another thread runs a task.
+pub fn with_workers_parked<R>(f: impl FnOnce(usize) -> R) -> Option<R> {
+    // an import runs in a task (the header's), whose worker is this thread
+    let here = usize::from(CURRENT_TASK.with(|c| !c.get().is_null()));
+    let Some(m) = tm() else {
+        return Some(f(0));
+    };
+    let _lock = Lock::new(&m.mutex);
+    // SAFETY: T1: the state is read with the lock held.
+    let (holding_nothing, quiet) = unsafe {
+        let st = m.st();
+        let idle = st.idle_std_workers as usize;
+        let busy = st.std_workers.len() - idle + st.num_dedicated_workers as usize;
+        (
+            idle + st.waiters.len() + st.any_waiters as usize,
+            busy == here && st.queues_size == 0,
+        )
+    };
+    quiet.then(|| f(holding_nothing))
+}
+
 #[inline(always)]
 fn tm() -> Option<&'static TaskManager> {
     let p = TASK_MANAGER.load(Ordering::Acquire);

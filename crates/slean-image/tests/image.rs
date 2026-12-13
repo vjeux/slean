@@ -296,6 +296,8 @@ fn import_cache_hits_only_identical_keys() {
         let dir = temp_dir("cache");
         // SAFETY: the only test of this binary that reads these variables.
         std::env::set_var("SLEAN_IMAGE_DIR", &dir);
+        // spec 011 FR15: saved by this process, so that the image is there once the save returns
+        std::env::set_var("SLEAN_IMAGE_SYNC", "1");
         let region = read_prelude();
         let regions = mk_array(vec![region]);
         let imports = mk_array(vec![mk_name("Init.Prelude")]);

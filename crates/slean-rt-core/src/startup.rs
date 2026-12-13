@@ -376,6 +376,7 @@ pub unsafe extern "C-unwind" fn lean_main(argc: c_int, argv: *mut *mut c_char) -
         let shell_rc = if std::env::var("LEAN_MAIN_USE_THREAD").as_deref() == Ok("0") {
             run()
         } else {
+            crate::init::set_waiting_main_thread(true);
             let h = std::thread::Builder::new()
                 .stack_size(crate::init::thread_stack_size())
                 .spawn(move || {

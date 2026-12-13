@@ -1174,6 +1174,16 @@ fn log_event(event: &str, fp: &str) {
     }
 }
 
+/// [`log_event`] in the name of process `pid` (the importing process, for a save its child writes).
+fn log_event_pid(event: &str, fp: &str, pid: u32) {
+    let Some(log) = std::env::var_os("SLEAN_IMAGE_LOG") else {
+        return;
+    };
+    if let Ok(mut f) = std::fs::File::options().append(true).create(true).open(log) {
+        let _ = f.write_all(format!("{event} {fp} {pid}\n").as_bytes());
+    }
+}
+
 /// [`log_event`] with a reason after the pid (`reject <fingerprint> <pid> <why>`).
 fn log_event_why(event: &str, fp: &str, why: &str) {
     let Some(log) = std::env::var_os("SLEAN_IMAGE_LOG") else {
@@ -1359,6 +1369,14 @@ impl SaveLock {
     }
 }
 
+impl SaveLock {
+    /// Removes the lock file (what dropping the lock does), for the child that saves in the
+    /// background while the importing process forgets its lock.
+    fn release(&self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
 impl Drop for SaveLock {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.path);
@@ -1472,35 +1490,113 @@ pub unsafe extern "C" fn slean_import_image_save(
             if path.exists() {
                 return Some(());
             }
-            if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
-                let t = std::time::Instant::now();
-                let c = census(env, &dep_regions(regions));
-                eprintln!("slean-image census ({:?}): {c:?}", t.elapsed());
-            }
-            let t = std::time::Instant::now();
-            if let Err(e) = save_image(&path, &fp, env, dep_regions(regions)) {
-                log_event("save-failed", &fp);
-                // not a failure to write the file (`<path>: <error>`): the environment itself
-                // cannot be an image, and will not be at the next import of this key either
-                if !e.starts_with(&path.display().to_string()) {
-                    let _ = std::fs::write(&unsaveable, e.as_bytes());
-                    let _ = std::fs::remove_file(&seen);
-                }
+            let importer = std::process::id();
+            // writes the image, then logs it as the importing process, removes the key's
+            // first-sighting marker and evicts; an environment that cannot be an image leaves
+            // `unsaveable`
+            let save = || -> Option<()> {
                 if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
-                    eprintln!("slean-image: not saved: {e}");
+                    let t = std::time::Instant::now();
+                    let c = census(env, &dep_regions(regions));
+                    eprintln!("slean-image census ({:?}): {c:?}", t.elapsed());
                 }
-                return None;
+                let t = std::time::Instant::now();
+                if let Err(e) = save_image(&path, &fp, env, dep_regions(regions)) {
+                    log_event_pid("save-failed", &fp, importer);
+                    // not a failure to write the file (`<path>: <error>`): the environment itself
+                    // cannot be an image, and will not be at the next import of this key either
+                    if !e.starts_with(&path.display().to_string()) {
+                        let _ = std::fs::write(&unsaveable, e.as_bytes());
+                        let _ = std::fs::remove_file(&seen);
+                    }
+                    if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
+                        eprintln!("slean-image: not saved: {e}");
+                    }
+                    return None;
+                }
+                log_event_pid("save", &fp, importer);
+                if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
+                    let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+                    eprintln!("slean-image: saved {size} bytes in {:?}", t.elapsed());
+                }
+                let _ = std::fs::remove_file(&seen);
+                evict(path.parent()?, max_bytes(), &path);
+                Some(())
+            };
+            // spec 011 FR15: written by a child process, off the import's critical path; the
+            // child releases the lock
+            if in_background(&save, &_lock) {
+                std::mem::forget(_lock);
+                return Some(());
             }
-            log_event("save", &fp);
-            if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
-                let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-                eprintln!("slean-image: saved {size} bytes in {:?}", t.elapsed());
-            }
-            let _ = std::fs::remove_file(&seen);
-            evict(path.parent()?, max_bytes(), &path);
-            Some(())
+            save()
         })();
         lean_io_result_mk_ok(lean_box(usize::from(saved.is_some())))
+    }
+}
+
+/// spec 011 FR15: runs `save` in a child process, on Linux and unless `SLEAN_IMAGE_SYNC=1`, when
+/// every other thread of this process is known to hold nothing: whether it did (the caller then
+/// forgets its `lock`, which the child releases once it has saved). The child forks the
+/// one that saves and exits at once, reaped here, so the saving process outlives no wait and leaves
+/// no zombie; it works on a copy-on-write snapshot of this process, whose import goes on as soon
+/// as the first child has exited. Saving an image took the import 1.5 s of CPU and wall time for
+/// `import Lean`. The child that saves dies after 10 minutes, should it wait for a lock a thread
+/// of this process held at the fork.
+fn in_background(save: &impl Fn() -> Option<()>, lock: &SaveLock) -> bool {
+    if std::env::var_os("SLEAN_IMAGE_SYNC").is_some_and(|v| v == "1") || !cfg!(target_os = "linux")
+    {
+        return false;
+    }
+    // Only when every other thread of the process is known to hold nothing: the task manager's idle
+    // workers and the threads waiting for a task, kept so (its lock held across the fork), and
+    // `lean_main`'s own thread, blocked joining the shell's. Another thread (a busy worker, a pool
+    // of another library) may hold a lock of the C library, its loader or Rust's, which the children
+    // would wait for.
+    slean_rt::task::with_workers_parked(|holding_nothing| {
+        let known = 1 + holding_nothing + usize::from(slean_rt::init::waiting_main_thread());
+        threads() == Some(known) && fork_save(save, lock)
+    })
+    .unwrap_or(false)
+}
+
+/// This process's threads (`/proc/self/status`).
+fn threads() -> Option<usize> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    status
+        .lines()
+        .find_map(|l| l.strip_prefix("Threads:"))?
+        .trim()
+        .parse()
+        .ok()
+}
+
+/// The forks of [`in_background`]: whether the child that saves was started.
+fn fork_save(save: &impl Fn() -> Option<()>, lock: &SaveLock) -> bool {
+    // SAFETY: the children call only `save` (allocating from this thread's heap, which
+    // `fork_with_allocator` keeps usable, and from the C library, whose own locks `fork` resets)
+    // and `_exit`, which runs no destructor and flushes no stream; `save` takes no lock another
+    // thread of this process may hold (`alarm` ends the child that would wait forever regardless).
+    unsafe {
+        match slean_rt::alloc::fork_with_allocator() {
+            -1 => false,
+            0 => {
+                if slean_rt::alloc::fork_with_allocator() == 0 {
+                    libc::alarm(600);
+                    let _ = save();
+                    lock.release();
+                }
+                libc::_exit(0)
+            }
+            child => {
+                let mut status = 0;
+                while libc::waitpid(child, &mut status, 0) < 0
+                    && std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted
+                {
+                }
+                true
+            }
+        }
     }
 }
 
@@ -1723,5 +1819,48 @@ mod port_switch_tests {
             key(&[("SLEAN_RUST", "ab")])
         );
         assert_eq!(all, key(&[("SLEAN_RUST", "all")]));
+    }
+}
+
+#[cfg(test)]
+mod background_tests {
+    use super::*;
+
+    /// spec 011 FR15: a background save returns at once; a child process runs the save and then
+    /// releases the save lock, while the caller forgets its own; with threads it cannot account for
+    /// alive (a test binary's), the save stays in the process.
+    #[test]
+    fn saves_run_in_a_child_that_releases_the_lock() {
+        let dir = std::env::temp_dir().join(format!("slean-image-bg-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let image = dir.join("k.img");
+        let out = dir.join("saved");
+        let lock = SaveLock::acquire(&image).unwrap();
+        let lock_path = image.with_extension("saving");
+        let save = || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            std::fs::write(&out, std::process::id().to_string()).ok()
+        };
+        let t = std::time::Instant::now();
+        // (a test binary runs other threads: `in_background` would save in this process)
+        assert!(
+            !in_background(&save, &lock),
+            "threads the save cannot account for"
+        );
+        assert!(fork_save(&save, &lock));
+        std::mem::forget(lock);
+        assert!(
+            t.elapsed() < std::time::Duration::from_millis(250),
+            "returned at once"
+        );
+        assert!(lock_path.exists(), "the child holds the lock");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while lock_path.exists() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(!lock_path.exists(), "released by the child");
+        let saver: u32 = std::fs::read_to_string(&out).unwrap().parse().unwrap();
+        assert_ne!(saver, std::process::id(), "saved by another process");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
