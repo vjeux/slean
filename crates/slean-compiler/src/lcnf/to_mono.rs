@@ -302,7 +302,8 @@ impl ToMono {
                         && let CodeView::Return { fvar_id: ret } = k.view()
                     {
                         let red = Name::str(decl_name.clone(), LString::new("_redArg"));
-                        if call_name.key_eq(&red) && ret.key_eq(d.fvar_id()) {
+                        use lean_containers::key::Key as _;
+                        if call_name == &red && ret.key_eq(d.fvar_id()) {
                             let params = mono.to_signature().params();
                             let args = self.args_to_mono_red_arg(args, params, call_args);
                             return Ok(LetValue::r#const(red, List::nil(), args));
@@ -455,6 +456,7 @@ impl ToMono {
         ) -> LArray<Arg> {
             let mut result = Vec::new();
             let mut i = 0;
+            use lean_containers::key::Key as _;
             for r in red_args.iter() {
                 if let ArgView::Fvar { fvar_id } = r.view() {
                     while !params.get(i).expect("argsToMonoRedArg: params[argIdx]!").fvar_id().key_eq(fvar_id) {

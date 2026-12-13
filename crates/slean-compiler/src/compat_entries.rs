@@ -105,3 +105,55 @@ slean_version::if_lt_4_36! {
         )
     }
 }
+
+// v4.33: these take the value they update borrowed, and `quoteString` its string owned.
+slean_version::if_4_33! {
+    pub fn let_value_update_reset_imp_v433(
+        pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        e: &lean_types::lean::compiler::lcnf::basic::LetValue,
+        n2: lean_obj::Nat,
+        fvar_id2: lean_types::lean::expr::FVarId,
+    ) -> lean_types::lean::compiler::lcnf::basic::LetValue {
+        crate::lcnf::basic_ports::entries::let_value_update_reset_imp(pu, e.clone(), n2, fvar_id2)
+    }
+
+    pub fn let_value_update_box_imp_v433(
+        pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        e: &lean_types::lean::compiler::lcnf::basic::LetValue,
+        ty2: lean_types::lean::expr::Expr,
+        fvar_id2: lean_types::lean::expr::FVarId,
+    ) -> lean_types::lean::compiler::lcnf::basic::LetValue {
+        crate::lcnf::basic_ports::entries::let_value_update_box_imp(pu, e.clone(), ty2, fvar_id2)
+    }
+
+    pub fn update_let_imp_v433(
+        pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        c: &lean_types::lean::compiler::lcnf::basic::Code,
+        decl2: lean_types::lean::compiler::lcnf::basic::LetDecl,
+        k2: lean_types::lean::compiler::lcnf::basic::Code,
+    ) -> lean_types::lean::compiler::lcnf::basic::Code {
+        crate::lcnf::basic_ports::entries::update_let_imp(pu, c.clone(), decl2, k2)
+    }
+
+    pub fn update_fun_imp_v433(
+        pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        c: &lean_types::lean::compiler::lcnf::basic::Code,
+        decl2: lean_types::lean::compiler::lcnf::basic::FunDecl,
+        k2: lean_types::lean::compiler::lcnf::basic::Code,
+    ) -> lean_types::lean::compiler::lcnf::basic::Code {
+        crate::lcnf::basic_ports::entries::update_fun_imp(pu, c.clone(), decl2, k2)
+    }
+
+    pub fn update_del_imp_v433(
+        pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        c: &lean_types::lean::compiler::lcnf::basic::Code,
+        fvar_id2: lean_types::lean::expr::FVarId,
+        k2: lean_types::lean::compiler::lcnf::basic::Code,
+    ) -> lean_types::lean::compiler::lcnf::basic::Code {
+        crate::lcnf::basic_ports::entries::update_del_imp(pu, c.clone(), fvar_id2, k2)
+    }
+
+    pub fn quote_string_entry_v433(s: lean_obj::LString) -> lean_obj::LString {
+        crate::lcnf::impure::emit_c::quote_string_entry(&s)
+    }
+}

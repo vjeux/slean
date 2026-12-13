@@ -128,12 +128,6 @@ pub fn eta_if_under_applied(m: &mut ToLcnfM<'_>, e: Expr, arity: &Nat, k: Obj) -
 /// `toLCNF.visitAppDefaultConst`: `.const declName us args'`, the arguments visited without the
 /// expected type; a `never_extract` constant turns caching off.
 pub fn visit_app_default_const(m: &mut ToLcnfM<'_>, f: Expr, args: LArray<Expr>) -> Res<Arg> {
-    // v4.33 and v4.34: `let .const declName us ← CSimp.replaceConstant env f`.
-    let f = if slean_version::LEAN_MINOR < 35 {
-        csimp_replace_constant(m, &f)?
-    } else {
-        f
-    };
     let env = m.inner().inner().env();
     let ExprView::Const { decl_name, us } = f.view() else {
         unreachable!("visitAppDefaultConst: not a constant");
@@ -537,21 +531,11 @@ fn mk_app_n(f: Expr, xs: &LArray<Expr>) -> Expr {
 /// `Meta.forallBoundedTelescope (← Meta.inferType e) n` (in MetaM its implementation is
 /// `forallTelescopeReducingAux type (some n) k (cleanupAnnotations := false) (whnfType := false)`).
 pub fn eta_expand_n(m: &mut ToLcnfM<'_>, e: Expr, n: Nat) -> Res<Expr> {
+    use lean_calls::lean::meta::basic as mb;
     if n.is_zero() {
         return Ok(e);
     }
-    lift_meta(m, |meta| eta_expand_n_meta(meta, e, n))
-}
-
-/// `etaExpandN`'s `MetaM` part: `forallBoundedTelescope (← inferType e) n fun xs _ =>
-/// mkLambdaFVars xs (mkAppN e xs)`.
-pub(crate) fn eta_expand_n_meta(
-    meta: &mut lean_types::monad::MetaM<'_>,
-    e: Expr,
-    n: Nat,
-) -> Res<Expr> {
-    use lean_calls::lean::meta::basic as mb;
-    {
+    lift_meta(m, |meta| {
         let ty = mb::infer_type(meta, e.clone())?;
         let k = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
             vec![e.into_obj()],
@@ -583,7 +567,7 @@ pub(crate) fn eta_expand_n_meta(
             false,
             false,
         )
-    }
+    })
 }
 
 /// `countProofOverApp motive maxArgs` (MetaM): under the motive's lambdas (`lambdaTelescope`, i.e.
@@ -852,11 +836,7 @@ pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
             .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
         r.key_eq(&target)
     };
-    // `withPtrEq` is compiled specially from v4.36 on.
-    if name_is(&["Quot", "mk"])
-        || name_is(&["Quot", "lift"])
-        || (slean_version::LEAN_MINOR >= 36 && name_is(&["withPtrEq"]))
-    {
+    if name_is(&["Quot", "mk"]) || name_is(&["Quot", "lift"]) || name_is(&["withPtrEq"]) {
         return Ok(());
     }
     let env = m.inner().inner().env().clone();
@@ -886,8 +866,7 @@ pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
     let unsafe_rec = Name::str(r.clone(), LString::new("_unsafe_rec"));
     if noncomputable(r.clone()) || noncomputable(unsafe_rec) {
         use slean_core::rt::message::ToMessageData;
-        // v4.35 on: `Erased.out` has its own message.
-        let msg = if slean_version::LEAN_MINOR >= 35 && name_is(&["Erased", "out"]) {
+        let msg = if name_is(&["Erased", "out"]) {
             "failed to compile definition: it depends on 'Erased.out', which recovers the value of an erased variable. An erased variable's value is available in specifications such as `invariant` clauses and `assert`s, but not in compiled code. Consider marking the definition as 'noncomputable'."
                 .to_message_data()
         } else {
@@ -998,26 +977,10 @@ pub fn visit_let(m: &mut ToLcnfM<'_>, e: Expr, xs: LArray<Expr>) -> Res<Arg> {
 
 /// `toLCNF.visitApp`: a replaced constant is visited again, the rest by `visitAppCore`.
 pub fn visit_app(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
-    // v4.33 and v4.34: `toDecl` replaced unsafe-rec names, macro-inlined and inlined matchers
-    // beforehand, and `visitApp` dispatches on the `@[csimp]` replacement of the head.
-    if slean_version::LEAN_MINOR < 35 {
-        return visit_app_core(m, e);
-    }
     match constant_replacer(m, e.clone())?.get() {
         Some(e) => crate::lcnf::to_lcnf::visit_core(m, e.clone()),
         None => crate::lcnf::to_lcnf::visit_app_core(m, e),
     }
-}
-
-/// `CSimp.replaceConstant env f` (v4.33, v4.34): `f`, or the constant `@[csimp]` replaces it with.
-fn csimp_replace_constant(m: &mut ToLcnfM<'_>, f: &Expr) -> Res<Expr> {
-    let env = m.inner().inner().env().clone();
-    let r = slean_compiler_ir::compiler::c_simp_attr::replace_constant_q(
-        m.inner_mut().inner_mut(),
-        env,
-        f,
-    )?;
-    Ok(r.get().cloned().unwrap_or_else(|| f.clone()))
 }
 
 /// A two-component name (`Quot.lift`).
@@ -1047,13 +1010,7 @@ fn visit_app_args(m: &mut ToLcnfM<'_>, args: LArray<Expr>) -> Res<LArray<Arg>> {
 /// else a constant's application, or an application of a visited head.
 pub fn visit_app_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     let f = e.get_app_fn().clone();
-    // v4.33 and v4.34 dispatch on the head's `@[csimp]` replacement (`e` itself is passed on).
-    let head = if slean_version::LEAN_MINOR < 35 {
-        csimp_replace_constant(m, &f)?
-    } else {
-        f.clone()
-    };
-    if let ExprView::Const { decl_name, .. } = head.view() {
+    if let ExprView::Const { decl_name, .. } = f.view() {
         let decl_name = decl_name.clone();
         check_computable(m, decl_name.clone())?;
         let is = |n: &Name| &decl_name == n;
@@ -1090,13 +1047,10 @@ pub fn visit_app_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
         )) {
             return crate::lcnf::to_lcnf::visit_lc_unreachable(m, e);
         }
-        // v4.36 on.
-        if slean_version::LEAN_MINOR >= 36
-            && is(&crate::closed!(
-                Name,
-                Name::str(Name::anonymous(), LString::new("withPtrEq"))
-            ))
-        {
+        if is(&crate::closed!(
+            Name,
+            Name::str(Name::anonymous(), LString::new("withPtrEq"))
+        )) {
             return crate::lcnf::to_lcnf::visit_with_ptr_eq(m, e);
         }
         let ci = slean_meta::cases_info::exports::get_cases_info_q(
@@ -1209,16 +1163,9 @@ pub fn visit_cases(
     let args = LArray::from_vec(e.get_app_args());
     let motive = at(&args, idx(cases_info.motive_pos()));
     let max_args = Nat::small(args.len()).sub(&arity0);
-    // v4.35 on: proofs over-applied to a matcher (its motive's leading propositions) count toward
-    // its arity; v4.33 and v4.34 have no such count.
-    let nproofs: Nat = if slean_version::LEAN_MINOR < 35 {
-        let _ = (motive, max_args);
-        Nat::small(0)
-    } else {
-        lift_meta(m, move |meta| {
-            crate::lcnf::to_lcnf::count_proof_over_app(meta, motive.clone(), max_args.clone())
-        })?
-    };
+    let nproofs: Nat = lift_meta(m, move |meta| {
+        crate::lcnf::to_lcnf::count_proof_over_app(meta, motive.clone(), max_args.clone())
+    })?;
     let arity = arity0.add(&nproofs);
     let prefix = LArray::from_vec(args.iter().take(idx(&arity)).cloned().collect());
     let app = slean_data::vocab::expr::mk_app_n(e.get_app_fn().clone(), &prefix);
@@ -1317,13 +1264,9 @@ pub fn visit_cases(
         }
         return without_expected_type(m, |m| {
             let np = nproofs.clone();
-            let app = if slean_version::LEAN_MINOR < 35 {
-                app
-            } else {
-                lift_meta(m, move |meta| {
-                    mk_proof_over_app(meta, app.clone(), np.clone())
-                })?
-            };
+            let app = lift_meta(m, move |meta| {
+                mk_proof_over_app(meta, app.clone(), np.clone())
+            })?;
             let result = crate::lcnf::to_lcnf::visit(m, app)?;
             mk_over_application(m, result, &args, arity)
         });
@@ -1550,12 +1493,6 @@ pub fn visit_ctor(m: &mut ToLcnfM<'_>, arity: &Nat, e: Expr) -> Res<Arg> {
     without_expected_type(m, |m| {
         eta_or(m, &e, arity, |m| {
             let f = e.get_app_fn().clone();
-            // v4.33 and v4.34: `let .const declName us ← CSimp.replaceConstant env f`.
-            let f = if slean_version::LEAN_MINOR < 35 {
-                csimp_replace_constant(m, &f)?
-            } else {
-                f
-            };
             let args = LArray::from_vec(e.get_app_args());
             let env = m.inner().inner().env();
             let ExprView::Const { decl_name, us } = f.view() else {
@@ -1981,17 +1918,8 @@ fn visit_alt_scoped(
     use lean_types::lean::meta::cases_info::CasesAltInfoView;
     match info.view() {
         CasesAltInfoView::Default { num_hyps } => {
-            let e = if slean_version::LEAN_MINOR < 35 {
-                // v4.33 and v4.34: `mkAppN e (Array.replicate numHyps erasedExpr)`.
-                let erased = lean_calls::lean::compiler::lcnf::types::ERASED_EXPR
-                    .get()
-                    .clone();
-                let hyps = vec![erased; idx(num_hyps)];
-                slean_data::vocab::expr::mk_app_n(e, &LArray::from_vec(hyps))
-            } else {
-                let n = num_hyps.add(nproofs);
-                lift_meta(m, move |meta| mk_proof_over_app(meta, e.clone(), n.clone()))?
-            };
+            let n = num_hyps.add(nproofs);
+            let e = lift_meta(m, move |meta| mk_proof_over_app(meta, e.clone(), n.clone()))?;
             let arg = crate::lcnf::to_lcnf::visit(m, e)?;
             let c = crate::lcnf::to_lcnf::to_code(m, arg)?;
             let alt_type = crate::lcnf::infer_type::entries::code_infer_type(
@@ -2056,11 +1984,7 @@ fn visit_alt_scoped(
                 LArray::from_vec(v)
             };
             let n = nproofs.clone();
-            let e = if slean_version::LEAN_MINOR < 35 {
-                e
-            } else {
-                lift_meta(m, move |meta| mk_proof_over_app(meta, e.clone(), n.clone()))?
-            };
+            let e = lift_meta(m, move |meta| mk_proof_over_app(meta, e.clone(), n.clone()))?;
             let arg = crate::lcnf::to_lcnf::visit(m, e)?;
             let c = crate::lcnf::to_lcnf::to_code(m, arg)?;
             let alt_type = crate::lcnf::infer_type::entries::code_infer_type(
@@ -2924,16 +2848,16 @@ pub fn constant_replacer_inline_matcher(
 
 /// What `inlineMatcher`'s `aux` keeps fixed: the matcher, its universe levels, the position of
 /// its first alternative and each alternative's parameter count.
-pub(crate) struct MatcherApp<'a> {
-    pub(crate) decl_name: &'a Name,
-    pub(crate) us: &'a lean_types::List<lean_types::lean::level::Level>,
-    pub(crate) first_alt: usize,
-    pub(crate) alt_num_params: &'a [usize],
+struct MatcherApp<'a> {
+    decl_name: &'a Name,
+    us: &'a lean_types::List<lean_types::lean::level::Level>,
+    first_alt: usize,
+    alt_num_params: &'a [usize],
 }
 
 /// `inlineMatcher.aux i args letFVars` (MetaM): alternative `i` on normalized and let-bound, the
 /// matcher's value applied to the arguments once every alternative is a let variable.
-pub(crate) fn inline_matcher_aux(
+fn inline_matcher_aux(
     m: &mut lean_types::monad::MetaM<'_>,
     app: &MatcherApp<'_>,
     i: usize,

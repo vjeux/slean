@@ -71,11 +71,10 @@ pub mod lcnf {
     pub mod split_scc;
     pub mod struct_proj_cases;
     pub mod to_decl;
-    slean_version::if_lt_4_35! {
-        pub mod to_decl_v433;
-    }
     pub mod to_expr;
-    pub mod to_lcnf;
+    slean_version::if_ge_4_35! {
+        pub mod to_lcnf;
+    }
     pub mod to_mono;
     pub mod toposort;
     pub mod types;

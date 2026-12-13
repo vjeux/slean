@@ -9,7 +9,17 @@ use crate::compiler::ir::basic::{
 };
 use crate::compiler::ir::compiler_m::find_env_decl_prime_ref;
 use crate::compiler::ir::format::{format_ir_type, pretty};
-use lean_calls::lean::runtime::{MAX_CTOR_SCALARS_SIZE, MAX_CTOR_TAG, USIZE_SIZE};
+slean_version::if_ge_4_35! {
+    use lean_calls::lean::runtime::{MAX_CTOR_SCALARS_SIZE, MAX_CTOR_TAG, USIZE_SIZE};
+}
+// v4.33 and v4.34: the runtime's limits are `Lean.IR`'s own (Checker.lean, `getMaxCtorTag ()` & co.).
+slean_version::if_lt_4_35! {
+    lean_obj::global! {
+        pub static MAX_CTOR_TAG: lean_obj::Nat = "l_Lean_IR_maxCtorTag";
+        pub static MAX_CTOR_SCALARS_SIZE: lean_obj::Nat = "l_Lean_IR_maxCtorScalarsSize";
+        pub static USIZE_SIZE: lean_obj::Nat = "l_Lean_IR_usizeSize";
+    }
+}
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::compiler::ir::basic::{
     Arg, ArgView, Decl, DeclView, Expr, ExprView, FnBody, FnBodyView, IRType, IRTypeView,

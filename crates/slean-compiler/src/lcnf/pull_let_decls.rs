@@ -144,7 +144,7 @@ impl Pull<'_> {
                 // v4.33 and v4.34: nothing is pulled out of a `cases` on `Decidable` (its
                 // dependencies could not be enforced).
                 slean_version::if_lt_4_35! {
-                    if cases.type_name().key_eq(&Name::str(Name::anonymous(), LString::new("Decidable"))) {
+                    if cases.type_name() == &Name::str(Name::anonymous(), LString::new("Decidable")) {
                         return Ok(code.clone());
                     }
                 }

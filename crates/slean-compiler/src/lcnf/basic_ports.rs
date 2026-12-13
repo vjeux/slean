@@ -2116,6 +2116,8 @@ pub mod entries {
         }
     }
 
+    // v4.35 on (`CtorInfo.checkValid` is new there).
+    slean_version::if_ge_4_35! {
     /// `CtorInfo.checkValid info` (lines 162–168): the runtime's limits on a constructor's tag,
     /// object fields and scalar bytes (`maxCtorTag`, `maxCtorNumObjs`, `maxCtorScalarsSize`,
     /// read from their compiled globals).
@@ -2171,5 +2173,6 @@ pub mod entries {
                 Err(crate::lcnf::types::throw_core_error(m, msg))
             }
         }
+    }
     }
 }
