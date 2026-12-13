@@ -195,31 +195,118 @@ pub fn hydrated(
 }
 
 /// What [`install`] did.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Installed {
     /// Modules whose Lake files the object brought.
     pub modules: usize,
     pub written: usize,
     /// Files already there, kept.
     pub kept: usize,
+    /// With [`Mode::Store`], where the object now is: a package's `lib/lean/.store.slean`.
+    pub store: Option<PathBuf>,
+}
+
+/// How [`install`] puts an object's modules in place (spec 038 FR2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    /// Each module's regions hydrated beside its trace: `.olean` files, for a build that reads
+    /// them (stock Lake, `SLEAN_OLEAN=1`).
+    Hydrate,
+    /// The object itself as a package's store, `<lib dir>/.store.slean`, which `lean` and native
+    /// Lake read in place: nothing decoded at install, no `.olean` written.
+    Store,
+}
+
+/// spec 038 FR2: the mode a fetch installs in unless its caller says otherwise: [`Mode::Store`]
+/// when Lake builds natively (`SLEAN_NATIVE_SLEAN=1`, and not `SLEAN_OLEAN=1`; slean-build's
+/// `native_slean_from_env` has the same rule), else [`Mode::Hydrate`].
+pub fn mode_from_env() -> Mode {
+    let on = |k: &str| std::env::var_os(k).is_some_and(|v| v == "1");
+    if on("SLEAN_NATIVE_SLEAN") && !on("SLEAN_OLEAN") {
+        Mode::Store
+    } else {
+        Mode::Hydrate
+    }
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// spec 038 FR2: `object` (fetched for `entry`) as a package's store, `<lib dir>/.store.slean`:
+/// hard-linked from the cache (copied when it is on another file system) under a temporary name,
+/// renamed into place. The package is the first of the workspace's, past its own, that the
+/// entry's pins name (an object holds every dependency's modules, and `lean` finds a module in any
+/// search-path directory's store), else the workspace's own. A delta's base must be `over`: the
+/// toolchain's Lean core, which `lean` finds by its content id.
+fn place_store(
+    object: &Path,
+    entry: &Entry,
+    over: Option<&Path>,
+    packages: &[(String, PathBuf)],
+) -> Result<PathBuf, String> {
+    if let Some(base) = &entry.base {
+        let have = over
+            .and_then(|p| slean_db::values::store_id_of_path(p).ok().flatten())
+            .map(|id| hex(&id));
+        if have.as_deref() != Some(base.as_str()) {
+            return Err(format!(
+                "{}: a delta over {base}, which this toolchain's Lean core ({}) is not (spec 037 FR8)",
+                entry.project,
+                over.map_or("none".to_string(), |p| p.display().to_string())
+            ));
+        }
+    }
+    let pins: std::collections::HashSet<&str> =
+        entry.packages.iter().map(|p| p.name.as_str()).collect();
+    let (_, build) = packages
+        .iter()
+        .skip(1)
+        .find(|(n, _)| pins.contains(n.as_str()))
+        .or_else(|| packages.first())
+        .ok_or("a workspace with no package")?;
+    let lib = build.join("lib/lean");
+    let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
+    std::fs::create_dir_all(&lib).map_err(|e| err(&lib, &e))?;
+    let dst = lib.join(slean_db::native::STORE_FILE);
+    let tmp = lib.join(format!(
+        "{}.tmp.{}",
+        slean_db::native::STORE_FILE,
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&tmp);
+    if std::fs::hard_link(object, &tmp).is_err() {
+        std::fs::copy(object, &tmp).map_err(|e| err(&tmp, &e))?;
+    }
+    std::fs::rename(&tmp, &dst).map_err(|e| err(&dst, &e))?;
+    Ok(dst)
 }
 
 /// The regions a store holds of a module, beside its trace in `lib/lean`.
 const REGIONS: [&str; 5] = ["olean", "olean.server", "olean.private", "ir", "ir.sig"];
 
 /// Installs `object` (fetched for `entry`; a delta over `over`, FR8) and its Lake files
-/// (`<package>/lib/lean/...`, `<package>/ir/...`, DEC-4) into `packages` (from [`packages`]): each
-/// module whose trace the Lake files hold gets its hydrated regions beside it in its package's
-/// `lib/lean`, and every file goes where Lake wrote it, a file already there kept (a local build
-/// wins). Then `lake build` replays them.
+/// (`<package>/lib/lean/...`, `<package>/ir/...`, DEC-4) into `packages` (from [`packages`]), every
+/// Lake file where Lake wrote it, a file already there kept (a local build wins). With
+/// [`Mode::Hydrate`], each module whose trace the Lake files hold gets its hydrated regions beside
+/// it in its package's `lib/lean`; with [`Mode::Store`] (spec 038 FR2), the object becomes a
+/// package's `.store.slean` ([`place_store`]) and nothing is decoded. Then `lake build` replays them.
 pub fn install(
     object: &Path,
     entry: &Entry,
     lake_files: &Path,
     over: Option<&Path>,
     packages: &[(String, PathBuf)],
+    mode: Mode,
 ) -> Result<Installed, String> {
-    let dir = hydrated(object, entry, over, &crate::default_cache())?;
+    let mut done = Installed::default();
+    let dir = match mode {
+        Mode::Hydrate => Some(hydrated(object, entry, over, &crate::default_cache())?),
+        Mode::Store => {
+            done.store = Some(place_store(object, entry, over, packages)?);
+            None
+        }
+    };
     let build_of =
         |pkg: &str| -> Option<&PathBuf> { packages.iter().find(|(n, _)| n == pkg).map(|(_, b)| b) };
     let f =
@@ -227,7 +314,6 @@ pub fn install(
     let z = ruzstd::decoding::StreamingDecoder::new(std::io::BufReader::with_capacity(1 << 20, f))
         .map_err(|e| format!("{}: {e}", lake_files.display()))?;
     let mut archive = tar::Archive::new(std::io::BufReader::with_capacity(1 << 20, z));
-    let mut done = Installed::default();
     let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
     for e in archive.entries().map_err(|e| err(lake_files, &e))? {
         let mut e = e.map_err(|e| err(lake_files, &e))?;
@@ -253,13 +339,14 @@ pub fn install(
         if let Some(parent) = dst.parent() {
             std::fs::create_dir_all(parent).map_err(|e| err(parent, &e))?;
         }
-        // A module's trace names its module: its hydrated regions go beside it.
+        // A module's trace names its module: its hydrated regions go beside it (Hydrate).
         if let Some(stem) = rel
             .strip_prefix("lib/lean/")
             .and_then(|r| r.strip_suffix(".trace"))
         {
             done.modules += 1;
-            for ext in REGIONS {
+            for ext in dir.as_ref().map_or(&[][..], |_| &REGIONS[..]) {
+                let dir = dir.as_ref().expect("Hydrate");
                 let src = dir.join(format!("{stem}.{ext}"));
                 if !src.is_file() {
                     continue;
@@ -286,6 +373,81 @@ pub fn install(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 038 FR2: with [`Mode::Store`], an object becomes the store of the first dependency it pins,
+    /// `lib/lean/.store.slean`, its Lake files go where Lake wrote them, and nothing is hydrated; a
+    /// delta whose base is not the given Lean core is refused.
+    #[test]
+    fn objects_install_as_a_package_store_for_native_builds() {
+        let d = std::env::temp_dir().join(format!("slean-cdn-store-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let ws = d.join("ws");
+        std::fs::create_dir_all(&ws).unwrap();
+        std::fs::write(
+            ws.join("lake-manifest.json"),
+            r#"{"name": "root", "packages": [{"name": "dep", "type": "git", "rev": "abc"}]}"#,
+        )
+        .unwrap();
+        // Not decoded in Store mode: any bytes stand for the object.
+        let object = d.join("object.slean");
+        std::fs::write(&object, b"a store").unwrap();
+        let mut tar = tar::Builder::new(Vec::new());
+        for (path, bytes) in [
+            ("dep/lib/lean/Dep.trace", &b"{}"[..]),
+            ("dep/lib/lean/Dep.ilean", b"i"),
+        ] {
+            let mut h = tar::Header::new_gnu();
+            h.set_size(bytes.len() as u64);
+            h.set_mode(0o644);
+            h.set_cksum();
+            tar.append_data(&mut h, path, bytes).unwrap();
+        }
+        let tarred = tar.into_inner().unwrap();
+        let lake = d.join("lake.tar.zst");
+        std::fs::write(
+            &lake,
+            ruzstd::encoding::compress_to_vec(
+                &tarred[..],
+                ruzstd::encoding::CompressionLevel::Fastest,
+            ),
+        )
+        .unwrap();
+        let mut entry = Entry {
+            project: "dep".into(),
+            digest: String::new(),
+            size: 7,
+            content_id: "0".repeat(32),
+            roots: vec![],
+            modules: vec!["Dep".into()],
+            modules_asset: None,
+            lake_files: None,
+            packages: vec![PackageRev {
+                name: "dep".into(),
+                rev: "abc".into(),
+            }],
+            base: None,
+        };
+        let packages = packages(&ws).unwrap();
+        let done = install(&object, &entry, &lake, None, &packages, Mode::Store).unwrap();
+        let lib = ws
+            .canonicalize()
+            .unwrap()
+            .join(".lake/packages/dep/.lake/build/lib/lean");
+        assert_eq!(
+            done.store.as_deref(),
+            Some(lib.join(".store.slean").as_path())
+        );
+        assert_eq!(std::fs::read(lib.join(".store.slean")).unwrap(), b"a store");
+        assert_eq!(std::fs::read(lib.join("Dep.ilean")).unwrap(), b"i");
+        assert!(lib.join("Dep.trace").is_file());
+        assert!(!lib.join("Dep.olean").exists(), "nothing hydrated");
+        assert_eq!((done.modules, done.written), (1, 2));
+        // A delta over a Lean core this toolchain does not have is refused.
+        entry.base = Some("1".repeat(32));
+        let e = install(&object, &entry, &lake, None, &packages, Mode::Store).unwrap_err();
+        assert!(e.contains("a delta over"), "{e}");
+        let _ = std::fs::remove_dir_all(d);
+    }
 
     /// spec 037 FR4: fetching is opt-in: `SLEAN_CDN` unset, empty or `0` is off, `1` is the official
     /// repository's channel release, anything else a channel release's URL (a mirror).
