@@ -2,9 +2,10 @@
 //! `slean --build-worker` processes (slean-driver's `build_worker`) instead of a new `lean` each,
 //! for measuring perf-meta's unlock (A) until the daemon owns the pool. A worker starts with the
 //! environment of the job it is started for and serves the jobs of that `lean` and environment
-//! (a worker declines any other: the job then starts `lean`); it is replaced after
-//! `SLEAN_BUILD_WORKER_JOBS` jobs (default 16), since every import a process makes stays in its
-//! memory (Lean marks an imported environment persistent). A worker that fails mid-job is killed
+//! (a worker declines any other: the job then starts `lean`). A worker is replaced once its private
+//! memory (`RssAnon`, the shared module files left out) passes `SLEAN_BUILD_WORKER_RSS_MB` after a
+//! job (default 4096): every import a process makes stays in its memory (Lean marks an imported
+//! environment persistent), about 0.45 GB a TauCeti module. A worker that fails mid-job is killed
 //! and its job runs in a new `lean`.
 
 use super::build::LeanRunner;
@@ -19,7 +20,7 @@ use std::sync::{Arc, Condvar, Mutex};
 #[derive(Debug)]
 pub struct WorkerPool {
     max: usize,
-    max_jobs: usize,
+    max_rss_kb: u64,
     dir: PathBuf,
     state: Mutex<PoolState>,
     freed: Condvar,
@@ -63,16 +64,17 @@ impl WorkerPool {
             .parse::<usize>()
             .ok()
             .filter(|n| *n > 0)?;
-        let max_jobs = std::env::var("SLEAN_BUILD_WORKER_JOBS")
+        let max_rss_kb = std::env::var("SLEAN_BUILD_WORKER_RSS_MB")
             .ok()
-            .and_then(|v| v.parse::<usize>().ok())
+            .and_then(|v| v.parse::<u64>().ok())
             .filter(|n| *n > 0)
-            .unwrap_or(16);
+            .unwrap_or(4096)
+            * 1024;
         let dir = std::env::temp_dir().join(format!("slean-build-workers-{}", std::process::id()));
         std::fs::create_dir_all(&dir).ok()?;
         Some(Arc::new(WorkerPool {
             max,
-            max_jobs,
+            max_rss_kb,
             dir,
             state: Mutex::new(PoolState::default()),
             freed: Condvar::new(),
@@ -142,7 +144,7 @@ impl WorkerPool {
 
     fn give_back(&self, w: Worker) {
         let mut st = self.state.lock().expect("pool");
-        if w.jobs >= self.max_jobs {
+        if anon_rss_kb(w.child.id()) > self.max_rss_kb {
             drop(w);
             st.total -= 1;
         } else {
@@ -218,4 +220,16 @@ impl LeanRunner for WorkerPool {
             }
         }
     }
+}
+
+/// A process's private resident memory (`RssAnon` in `/proc/PID/status`), in KiB; 0 when unknown.
+fn anon_rss_kb(pid: u32) -> u64 {
+    std::fs::read_to_string(format!("/proc/{pid}/status"))
+        .ok()
+        .and_then(|s| {
+            s.lines()
+                .find_map(|l| l.strip_prefix("RssAnon:"))
+                .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
+        })
+        .unwrap_or(0)
 }
