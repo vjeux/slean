@@ -329,16 +329,26 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             self.debug_ctx.pop();
         }
         major = mw?;
+        // A `Nat` literal's constructor and field are read off the literal, without making the
+        // value `Nat.succ n` (`nat_to_ctor`): one value less a step of a recursion on a literal.
+        let mut lit: Option<Option<V>> = None;
         match self.tag(major) {
-            Tag::Nat | Tag::NatBig => major = self.nat_to_ctor(major)?,
+            Tag::Nat | Tag::NatBig => lit = Some(self.nat_lit_pred(major)),
             Tag::Str => {
                 let c = self.str_to_ctor(major)?;
                 major = self.whnf(c)?;
             }
             _ => {}
         }
-        let Some((ctor, _, k)) = self.const_head(major) else {
-            return Ok(None);
+        let (ctor, k) = match lit {
+            Some(None) => (self.names.nat_zero, 0),
+            Some(Some(_)) => (self.names.nat_succ, 1),
+            None => {
+                let Some((ctor, _, k)) = self.const_head(major) else {
+                    return Ok(None);
+                };
+                (ctor, k)
+            }
         };
         let Some(ri) = r.rules.iter().position(|x| x.ctor == ctor) else {
             return Ok(None);
@@ -357,10 +367,16 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             }
         };
         let nprefix = (r.num_params + r.num_motives + r.num_minors) as usize;
-        let margs = self.args(major);
         let mut all: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
         all.extend_from_slice(&args[..nprefix]);
-        all.extend_from_slice(&margs[margs.len() - rule.nfields as usize..]);
+        match lit {
+            Some(Some(p)) if rule.nfields == 1 => all.push(p),
+            Some(_) => {}
+            None => {
+                let margs = self.args(major);
+                all.extend_from_slice(&margs[margs.len() - rule.nfields as usize..]);
+            }
+        }
         all.extend_from_slice(&args[major_idx + 1..]);
         Ok(Some(self.apply(rhs, &all)?))
     }
@@ -473,6 +489,19 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
     }
 
     /// `nat_lit_to_constructor`
+    /// The field of the constructor application a literal stands for: its predecessor, or
+    /// `None` for zero ([`Vk::nat_to_ctor`]).
+    fn nat_lit_pred(&mut self, v: V) -> Option<V> {
+        if let Some(x) = self.nat_small(v) {
+            return (x != 0).then(|| self.mk_nat_small(x - 1));
+        }
+        let x = self.nat_value(v).expect("a natural number literal");
+        if x.is_zero() {
+            return None;
+        }
+        Some(self.mk_nat(&(x - 1u32)))
+    }
+
     pub(super) fn nat_to_ctor(&mut self, v: V) -> R<V> {
         if let Some(x) = self.nat_small(v) {
             if x == 0 {
