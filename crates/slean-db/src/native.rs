@@ -261,3 +261,64 @@ pub fn ensure_cached(
     }
     entry(&id).filter(|(_, c)| *c).map(|(d, _)| Ok(d.join("m")))
 }
+
+/// spec 038 FR3: the `.olean` that slean's Rust readers (the users of `slean_olean::closure`:
+/// kcheck, `slean-db build`, `slean export`) read for the module `m` (its name's components) in
+/// the search-path directory `dir` when `dir` holds it natively ([`find`]): its cached `m.olean`
+/// (DEC-2), written there first when needed, its other parts beside it (the IR's included). `None`
+/// when `dir` holds it as `.olean` files or not at all; an error when there is no writable cache.
+///
+/// A module found here has the cache entry as its path, so an encoder that derives a module's
+/// package from its path (`values::encode`) would not know it: stores are encoded from `.olean`
+/// workspaces, or from the parts themselves (`values::encode_parts`).
+pub fn resolve(roots: &[PathBuf], dir: &Path, m: &[String]) -> Option<Result<PathBuf>> {
+    let name = m.join(".");
+    let search = || roots.to_vec();
+    let held = find(dir, &name, &search)?;
+    Some(match ensure_cached(&held, &name, &search) {
+        Some(stem) => stem.map(|s| PathBuf::from(format!("{}.olean", s.display()))),
+        None => Err(Error::Corrupt(format!(
+            "{}: module {name} is held natively, and the region cache is not writable \
+             (SLEAN_REGION_CACHE): slean's Rust readers map such modules from it",
+            held.path().display()
+        ))),
+    })
+}
+
+/// spec 038 FR3: the search path over `roots` for slean's Rust readers: modules held in `.slean`
+/// files and stores found as `lean` finds them ([`resolve`]), unless `SLEAN_OLEAN=1`.
+pub fn search_path(roots: Vec<PathBuf>) -> slean_olean::closure::SearchPath {
+    let sp = slean_olean::closure::SearchPath::new(roots.clone());
+    if olean_only() {
+        return sp;
+    }
+    sp.with_resolver(Arc::new(
+        move |dir: &Path, m: &slean_olean::closure::ModName| {
+            resolve(&roots, dir, m).map(|r| r.map_err(|e| e.to_string()))
+        },
+    ))
+}
+
+/// spec 038 FR3: the modules the store of the search-path directory `dir` holds (dotted names,
+/// from its module table alone), for those that list a directory's modules (`findAllWithExt`:
+/// `leanchecker Mathlib`, the server). None with `SLEAN_OLEAN=1` or no store.
+pub fn store_modules(dir: &str) -> Vec<String> {
+    if olean_only() {
+        return Vec::new();
+    }
+    let store = Path::new(dir).join(STORE_FILE);
+    if !store.is_file() {
+        return Vec::new();
+    }
+    match ids_of_path(&store) {
+        Ok(Some((_, modules))) => modules.into_iter().map(|(n, _)| n).collect(),
+        Ok(None) => Vec::new(),
+        Err(e) => {
+            eprintln!(
+                "slean: {}: {e}; its modules are not listed",
+                store.display()
+            );
+            Vec::new()
+        }
+    }
+}

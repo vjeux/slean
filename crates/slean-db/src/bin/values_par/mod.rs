@@ -10,7 +10,7 @@
 
 use super::put_var;
 use slean_olean::Ptr;
-use slean_olean::closure::{SearchPath, mod_name, open_closure};
+use slean_olean::closure::{mod_name, open_closure};
 use slean_olean::image::{TAG_ARRAY, TAG_MAX_CTOR, TAG_MPZ, TAG_STRING};
 use std::path::PathBuf;
 use std::time::Instant;
@@ -145,7 +145,7 @@ pub(crate) fn cmd_values_par(args: &[String]) -> slean_db::Result<()> {
         .split(',')
         .map(mod_name)
         .collect();
-    let search = SearchPath::new(
+    let search = slean_db::native::search_path(
         args.iter()
             .filter(|a| !a.starts_with("--"))
             .map(PathBuf::from)
