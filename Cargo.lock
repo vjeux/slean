@@ -1092,6 +1092,7 @@ dependencies = [
  "slean-meta",
  "slean-rt",
  "slean-rt-core",
+ "slean-test-stubs",
  "slean-version",
 ]
 
@@ -1508,6 +1509,7 @@ dependencies = [
  "slean-rt",
  "slean-rt-core",
  "slean-rt-std",
+ "slean-test-stubs",
  "slean-version",
 ]
 
@@ -2013,6 +2015,10 @@ dependencies = [
  "hashbrown 0.17.2",
  "num-bigint",
 ]
+
+[[package]]
+name = "slean-test-stubs"
+version = "0.0.0"
 
 [[package]]
 name = "slean-version"

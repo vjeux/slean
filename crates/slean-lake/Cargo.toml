@@ -69,7 +69,9 @@ lean_4_37 = ["slean-rt/lean_4_37"]
 
 [dev-dependencies]
 # The runtime's C ABI, so tests can build Lean objects (as lean-types' tests do).
-slean-rt-core = { path = "../slean-rt-core", features = ["abi", "test-stubs"] }
+slean-rt-core = { path = "../slean-rt-core", features = ["abi"] }
+# The Init functions the runtime calls, as panicking stand-ins (spec 010 FR20).
+slean-test-stubs = { path = "../slean-test-stubs" }
 # slean-rt-std's C entries (big-number arithmetic), which lean-obj's inline arithmetic calls:
 # slean-rt's `abi` sets slean-rt-std's.
 slean-rt = { path = "../slean-rt", features = ["abi"] }
