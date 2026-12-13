@@ -117,7 +117,7 @@ fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
 pub fn ensure_bv_decide(c: &mut CoreM<'_>) -> TacticResult<()> {
     use slean_core::rt::core_m::CoreOps;
     let env = c.env();
-    let idx = lean_calls::lean::environment::get_module_idx_q(&env, &name("Std.Tactic.BVDecide"));
+    let idx = slean_env::environment::get_module_idx_q(&env, &name("Std.Tactic.BVDecide"));
     if idx.get().is_none() {
         throw_error_core(
             c,

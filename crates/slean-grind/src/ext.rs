@@ -9,15 +9,6 @@ use crate::handles::{
     Res, grind, instantiate_mvars, meta, report_issue, sym, trace, with_new_mctx_depth,
 };
 use crate::meta_calls::infer_type;
-use lean_calls::lean::meta::basic::{
-    forall_meta_telescope_reducing, mk_const_with_fresh_m_var_levels, mk_lambda_f_vars,
-};
-use lean_calls::lean::meta::sym::sym_m::get_false_expr;
-use lean_calls::lean::meta::sym::synth_instance::synth_instance_and_assign;
-use lean_calls::lean::meta::tactic::grind::types::{
-    add_new_raw_fact, get_max_generation, grind_get_generation, mk_eq_false_proof,
-};
-use lean_calls::lean::metavar_context::assign_exp;
 use lean_obj::{LArray, Nat};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::meta_types::TransparencyMode;
@@ -55,7 +46,7 @@ fn is_assigned(g: &mut GoalM<'_>, mvar: &Expr) -> bool {
 fn match_term(g: &mut GoalM<'_>, p: &Expr, e: &Expr) -> Res<bool> {
     if let ExprView::Mvar { mvar_id } = p.view() {
         let (id, v) = (mvar_id.clone(), e.clone());
-        meta(g).modify_mctx(|mctx| assign_exp(mctx, id, v));
+        meta(g).modify_mctx(|mctx| slean_data::vocab::metavar_context::assign_exp(mctx, id, v));
         return Ok(true);
     }
     crate::meta_calls::is_def_eq(meta(g), p.clone(), e.clone())
@@ -65,8 +56,8 @@ fn match_term(g: &mut GoalM<'_>, p: &Expr, e: &Expr) -> Res<bool> {
 /// added as a fact through `e = False`.
 pub fn instantiate_ext_theorem(g: &mut GoalM<'_>, thm: &ExtTheorem, e: Expr) -> Res<()> {
     with_new_mctx_depth(g, false, |g| {
-        let generation = grind_get_generation(g, &e)?;
-        if generation >= get_max_generation(grind(g))? {
+        let generation = crate::goal_types::get_generation(g, &e)?;
+        if generation >= crate::grind_m::get_max_generation(grind(g))? {
             return Ok(());
         }
         let (head, args) = spine(&e);
@@ -75,10 +66,18 @@ pub fn instantiate_ext_theorem(g: &mut GoalM<'_>, thm: &ExtTheorem, e: Expr) -> 
         };
         let (alpha, lhs, rhs) = (alpha.clone(), lhs.clone(), rhs.clone());
         let decl_name = thm.decl_name().clone();
-        let c = mk_const_with_fresh_m_var_levels(meta(g), decl_name.clone())?;
+        let c = slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
+            meta(g),
+            decl_name.clone(),
+        )?;
         let c_ty = infer_type(meta(g), c.clone())?;
         let r = meta(g).with_transparency(TransparencyMode::Default, |m| {
-            forall_meta_telescope_reducing(m, c_ty, lean_types::Option::none(), 0)
+            slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
+                m,
+                c_ty,
+                lean_types::Option::none(),
+                lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+            )
         })?;
         let (mvars, rest) = (r.fst().clone(), r.snd().clone());
         let (bis, ty) = (rest.fst().clone(), rest.snd().clone());
@@ -103,7 +102,7 @@ pub fn instantiate_ext_theorem(g: &mut GoalM<'_>, thm: &ExtTheorem, e: Expr) -> 
         for (mvar, bi) in mvars.iter().zip(bis.iter()) {
             if bi.get() == BinderInfo::InstImplicit && !is_assigned(g, mvar) {
                 let t = infer_type(meta(g), mvar.clone())?;
-                if !synth_instance_and_assign(sym(g), mvar.clone(), t)? {
+                if !slean_sym::synth_instance::synth_instance_and_assign(sym(g), mvar.clone(), t)? {
                     let msg = m!(
                         "failed to synthesize instance when instantiating extensionality theorem `",
                         decl_name.clone(),
@@ -116,8 +115,8 @@ pub fn instantiate_ext_theorem(g: &mut GoalM<'_>, thm: &ExtTheorem, e: Expr) -> 
         }
         let proof = mvars.iter().cloned().fold(c, Expr::app);
         let proof = instantiate_mvars(meta(g), proof);
-        let e_eq_false = mk_eq_false_proof(g, e.clone())?;
-        let false_expr = get_false_expr(sym(g))?;
+        let e_eq_false = crate::goal_types::mk_eq_false_proof(g, e.clone())?;
+        let false_expr = slean_sym::sym_m::get_false_expr(sym(g))?;
         let mp = Expr::r#const(EQ_MP.get().clone(), List::from_vec(vec![Level::zero()]));
         let proof = [e.clone(), false_expr, e_eq_false, proof]
             .into_iter()
@@ -128,7 +127,7 @@ pub fn instantiate_ext_theorem(g: &mut GoalM<'_>, thm: &ExtTheorem, e: Expr) -> 
                 unassigned.push(mvar.clone());
             }
         }
-        let lam = mk_lambda_f_vars(
+        let lam = slean_meta::binding::exports::mk_lambda_fvars(
             meta(g),
             &LArray::from_vec(unassigned),
             proof,
@@ -136,7 +135,7 @@ pub fn instantiate_ext_theorem(g: &mut GoalM<'_>, thm: &ExtTheorem, e: Expr) -> 
             true,
             false,
             true,
-            BinderInfo::Implicit as u8,
+            BinderInfo::Implicit,
         )?;
         let proof2 = instantiate_mvars(meta(g), lam);
         let prop2 = infer_type(meta(g), proof2.clone())?;
@@ -153,8 +152,8 @@ pub fn instantiate_ext_theorem(g: &mut GoalM<'_>, thm: &ExtTheorem, e: Expr) -> 
         trace(g, CLS_EXT.get(), |_| {
             Ok(m!(decl_name.clone(), ": ", prop2.clone()))
         })?;
-        let generation = grind_get_generation(g, &e)?.add(&Nat::small(1));
-        add_new_raw_fact(
+        let generation = crate::goal_types::get_generation(g, &e)?.add(&Nat::small(1));
+        crate::goal_limits::add_new_raw_fact(
             g,
             proof2,
             prop2,

@@ -22,7 +22,7 @@ fn lvl(n: u32) -> Level {
 
 /// `mkConst n us`, the levels as numerals.
 fn c(n: &str, us: &[u32]) -> Expr {
-    lean_calls::lean::expr::mk_const(
+    crate::vocab::expr::mk_const(
         dotted(n),
         List::from_vec(us.iter().map(|u| lvl(*u)).collect()),
     )
@@ -31,7 +31,7 @@ fn c(n: &str, us: &[u32]) -> Expr {
 /// `mkAppN f args`.
 fn app(f: Expr, args: &[Expr]) -> Expr {
     args.iter()
-        .fold(f, |f, a| lean_calls::lean::expr::mk_app(f, a.clone()))
+        .fold(f, |f, a| crate::vocab::expr::mk_app(f, a.clone()))
 }
 
 // ----- Nat -----
@@ -121,7 +121,7 @@ pub fn nat_eq_pred() -> Expr {
 }
 /// `propEq`: `mkApp (mkConst ``Eq [1]) (mkSort 0)`.
 pub fn prop_eq() -> Expr {
-    app(c("Eq", &[1]), &[lean_calls::lean::expr::mk_sort(lvl(0))])
+    app(c("Eq", &[1]), &[crate::vocab::expr::mk_sort(lvl(0))])
 }
 
 // ----- Int -----

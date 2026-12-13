@@ -66,7 +66,7 @@ pub fn reflect_bv(m: &mut ReifyM<'_>, g: &MVarId) -> Res<ReflectionResult> {
         let mut sats: Vec<SatAtBVLogical> = Vec::new();
         let mut unused: HashSet<Hyp> = HashSetExt::empty();
         for hyp in hyps {
-            lean_calls::lean::core_m::check_system(
+            slean_env::core_m_ops::check_system(
                 m.inner_mut()
                     .inner_mut()
                     .inner_mut()

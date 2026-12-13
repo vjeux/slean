@@ -11,7 +11,6 @@
 use crate::handles::{Res, panic_m, report_issue, throw_error};
 use lean_calls::init::data::rat::basic as rat;
 use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
-use lean_calls::lean::meta::tactic::grind::types::is_inconsistent;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
@@ -377,7 +376,7 @@ pub fn get_var(m: &mut LinearM<'_>, x: &Nat) -> Res<Expr> {
 
 /// `inconsistent`: the goal or the structure has a conflict.
 pub fn inconsistent(m: &mut LinearM<'_>) -> Res<bool> {
-    if is_inconsistent(m.inner_mut())? {
+    if crate::goal_types::is_inconsistent(m.inner_mut())? {
         return Ok(true);
     }
     Ok(get_struct(m)?.conflict_q().get().is_some())

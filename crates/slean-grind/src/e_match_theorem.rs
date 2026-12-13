@@ -38,7 +38,7 @@ fn mk_app_n(f: Expr, args: &[Expr]) -> Expr {
 pub fn mk_offset_pattern(pat: Expr, k: Nat) -> Expr {
     mk_app_n(
         Expr::r#const(OFFSET.get().clone(), List::nil()),
-        &[pat, lean_calls::lean::expr::mk_raw_nat_lit(k)],
+        &[pat, slean_data::vocab::expr::mk_raw_nat_lit(k)],
     )
 }
 

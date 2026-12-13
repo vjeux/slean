@@ -400,7 +400,7 @@ fn resolve_tac_snap(t: &mut TacticM<'_>, elab: &str, line: usize, col: usize) ->
     let Some(tac_snap) = t.inner_mut().ctx().tac_snap_q().get().cloned() else {
         return unreachable_at(elab, line, col);
     };
-    let log = lean_calls::lean::core_m::get_message_log(core(t))?;
+    let log = slean_env::core_m_ops::get_message_log(core(t))?;
     let diagnostics: Diagnostics = slean_elab::language::basic::of_message_log(log);
     let snap = Snapshot::mk(
         LString::new(&decl(elab)),

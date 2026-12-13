@@ -167,7 +167,7 @@ pub(crate) fn dump_constant_go(c: &Name, ctx: &Context, s: State) -> Result<Stat
     let Some(declar) = find(ctx, c) else {
         return not_found(c, s, 254, 48);
     };
-    if (lean_calls::lean::declaration::is_unsafe(&declar) && !s.export_unsafe())
+    if (slean_data::vocab::declaration::is_unsafe(&declar) && !s.export_unsafe())
         || s.visited_constants().contains(c)
     {
         return Ok(s);
@@ -257,7 +257,7 @@ fn dump_inductive(base: &InductiveVal, ctx: &Context, s: State) -> Result<State,
     let mut rec_names: NameSet = TreeSetExt::empty();
     for ind_name in base.all().iter() {
         let info = find_bang(ctx, ind_name);
-        let val = lean_calls::lean::declaration::inductive_val_bang(&info);
+        let val = slean_data::vocab::declaration::inductive_val_bang(&info);
         if !(!val.is_unsafe() || s.export_unsafe()) {
             panic_at(329, 6, ASSERT_VAL);
         }

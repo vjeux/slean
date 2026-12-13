@@ -10,8 +10,6 @@
 pub mod completion_collectors;
 pub mod synthetic_completion;
 
-use lean_calls::lean::server::completion::completion_collectors as collectors;
-use lean_calls::lean::server::completion::completion_info_selection as selection;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::Prod;
 use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView, PosRaw, Syntax};
@@ -99,7 +97,7 @@ pub fn find_q(
     caps: ClientCapabilities,
     tk: &RequestCancellationToken,
 ) -> CancellableResult<ResolvableCompletionList> {
-    let r = selection::find_prioritized_completion_partitions_at(
+    let r = crate::server::completion::completion_info_selection::find_prioritized_completion_partitions_at(
         file_map, hover_pos, cmd_stx, info_tree,
     );
     let partitions = r.fst().clone();
@@ -120,7 +118,7 @@ pub fn find_q(
                     dangling_dot,
                     lctx,
                     ..
-                } => cancellable!(collectors::id_completion(
+                } => cancellable!(crate::server::completion::completion_collectors::exports::id_completion(
                     uri.clone(),
                     pos.clone(),
                     completion_info_pos,
@@ -133,7 +131,7 @@ pub fn find_q(
                     tk
                 )),
                 CompletionInfoView::Dot { term_info, .. } => {
-                    cancellable!(collectors::dot_completion(
+                    cancellable!(crate::server::completion::completion_collectors::exports::dot_completion(
                         uri.clone(),
                         pos.clone(),
                         completion_info_pos,
@@ -147,7 +145,7 @@ pub fn find_q(
                     lctx,
                     expected_type_q,
                     ..
-                } => cancellable!(collectors::dot_id_completion(
+                } => cancellable!(crate::server::completion::completion_collectors::exports::dot_id_completion(
                     uri.clone(),
                     pos.clone(),
                     completion_info_pos,
@@ -162,7 +160,7 @@ pub fn find_q(
                     lctx,
                     struct_name,
                     ..
-                } => cancellable!(collectors::field_id_completion(
+                } => cancellable!(crate::server::completion::completion_collectors::exports::field_id_completion(
                     uri.clone(),
                     pos.clone(),
                     completion_info_pos,
@@ -172,7 +170,7 @@ pub fn find_q(
                     struct_name.clone(),
                     tk
                 )),
-                CompletionInfoView::Option { stx } => collectors::option_completion(
+                CompletionInfoView::Option { stx } => crate::server::completion::completion_collectors::exports::option_completion(
                     uri.clone(),
                     pos.clone(),
                     completion_info_pos,
@@ -181,7 +179,7 @@ pub fn find_q(
                     caps.clone(),
                 )?,
                 CompletionInfoView::ErrorName { partial_id, .. } => {
-                    collectors::error_name_completion(
+                    crate::server::completion::completion_collectors::exports::error_name_completion(
                         uri.clone(),
                         pos.clone(),
                         completion_info_pos,
@@ -195,7 +193,7 @@ pub fn find_q(
                     dangling_dot,
                     scope_names,
                     ..
-                } => collectors::end_section_completion(
+                } => crate::server::completion::completion_collectors::exports::end_section_completion(
                     uri.clone(),
                     pos.clone(),
                     completion_info_pos,
@@ -203,7 +201,7 @@ pub fn find_q(
                     dangling_dot,
                     scope_names.clone(),
                 )?,
-                CompletionInfoView::Tactic { .. } => collectors::tactic_completion(
+                CompletionInfoView::Tactic { .. } => crate::server::completion::completion_collectors::exports::tactic_completion(
                     uri.clone(),
                     pos.clone(),
                     completion_info_pos,

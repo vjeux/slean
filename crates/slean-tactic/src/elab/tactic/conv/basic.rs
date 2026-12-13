@@ -380,7 +380,7 @@ pub fn eval_nested_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
         .get()
         .is_some()
     {
-        let inner = lean_calls::lean::expr::mdata_expr_bang(&target);
+        let inner = slean_data::vocab::expr::mdata_expr_bang(&target);
         lift_meta_tactic1(t, |m, g| {
             crate::meta::tactic::replace::replace_target_def_eq(m, &g, inner).map(Some)
         })?;

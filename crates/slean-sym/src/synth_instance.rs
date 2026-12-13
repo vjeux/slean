@@ -125,11 +125,12 @@ pub fn builtin_insts() -> lean_types::lean_std::data::hash_map::basic::HashMap<E
         let us = (0..levels).fold(lean_types::List::nil(), |l, _| {
             lean_types::List::cons(Level::zero(), l)
         });
-        ce::mk_const(name, us)
+        slean_data::vocab::expr::mk_const(name, us)
     };
-    let h = |cls: &str, a: Expr, b: Expr, r: Expr| ce::mk_app3(c(cls, 3), a, b, r);
-    let u = |cls: &str, a: Expr| ce::mk_app(c(cls, 1), a);
-    let pow = |a: Expr, b: Expr| ce::mk_app2(c("Pow", 2), a, b);
+    let h =
+        |cls: &str, a: Expr, b: Expr, r: Expr| slean_data::vocab::expr::mk_app3(c(cls, 3), a, b, r);
+    let u = |cls: &str, a: Expr| slean_data::vocab::expr::mk_app(c(cls, 1), a);
+    let pow = |a: Expr, b: Expr| slean_data::vocab::expr::mk_app2(c("Pow", 2), a, b);
     let entries: Vec<(Expr, Expr)> = vec![
         (
             h("HAdd", nat(), nat(), nat()),

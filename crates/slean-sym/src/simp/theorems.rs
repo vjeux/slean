@@ -321,7 +321,7 @@ pub fn mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Theorem>
         Some(info) => info,
         None => return slean_meta::imports::throw_unknown_constant(m, decl_name.clone()),
     };
-    let ty = lean_calls::lean::declaration::to_constant_val(&info)
+    let ty = slean_data::vocab::declaration::to_constant_val(&info)
         .r#type()
         .clone();
     ensure_prop_type(m, &ty, Some(decl_name))?;
@@ -426,7 +426,7 @@ pub fn theorems_insert(thms: Theorems, thm: Theorem) -> Theorems {
 /// `∀ xs, f xs = body` (`f` the constant `declName`).
 fn is_unfold_eqn(m: &mut MetaM<'_>, decl_name: &Name, eqn: &Name) -> Res<bool> {
     let info = slean_core::rt::monad_env::get_const_info(m, eqn.clone())?;
-    let ty = lean_calls::lean::declaration::to_constant_val(&info)
+    let ty = slean_data::vocab::declaration::to_constant_val(&info)
         .r#type()
         .clone();
     m.forall_telescope(ty, false, |_m, xs, ty| {
@@ -442,7 +442,7 @@ fn is_unfold_eqn(m: &mut MetaM<'_>, decl_name: &Name, eqn: &Name) -> Res<bool> {
                 .iter()
                 .zip(xs)
                 .all(|(a, x)| lean_calls::lean::expr::eqv(a, x));
-        Ok(lean_calls::lean::expr::is_const_of(&f, decl_name) && same_args)
+        Ok(slean_data::vocab::expr::is_const_of(&f, decl_name) && same_args)
     })
 }
 

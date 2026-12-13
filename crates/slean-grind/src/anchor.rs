@@ -9,14 +9,7 @@
 use crate::handles::Res;
 use lean_calls::init::meta::defs::is_inaccessible_user_name;
 use lean_calls::init::prelude::has_macro_scopes;
-use lean_calls::lean::data::name::{is_implementation_detail, is_internal};
-use lean_calls::lean::expr::literal_hash;
-use lean_calls::lean::local_context::user_name as local_decl_user_name;
-use lean_calls::lean::meta::basic::is_implicit;
-use lean_calls::lean::meta::fun_info::get_fun_info;
 use lean_calls::lean::meta::r#match::matcher_info::is_matcher_core;
-use lean_calls::lean::meta::tactic::grind::mark_nested_subsingletons::is_marked_subsingleton_const;
-use lean_calls::lean::meta::tactic::grind::types::get_expr as split_info_get_expr;
 use lean_calls::lean::private_name::{is_private_name, private_to_user_name};
 use lean_containers::{Key, PersistentHashMapExt};
 use lean_obj::{Nat, Value};
@@ -46,11 +39,14 @@ fn mix_hash(mut h: u64, mut k: u64) -> u64 {
 /// `hashName n`: `0` for names that are not stable (macro scopes, inaccessible, implementation
 /// details, internal names); a private name hashes as its user name.
 pub fn hash_name(n: &Name) -> u64 {
-    if has_macro_scopes(n) || is_inaccessible_user_name(n.clone()) || is_implementation_detail(n) {
+    if has_macro_scopes(n)
+        || is_inaccessible_user_name(n.clone())
+        || slean_data::data::name::is_implementation_detail(n)
+    {
         0
     } else if is_private_name(n) {
         private_to_user_name(n.clone()).key_hash()
-    } else if is_internal(n) {
+    } else if slean_data::data::name::is_internal(n) {
         0
     } else {
         n.key_hash()
@@ -92,7 +88,7 @@ pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
         }
         ExprView::Fvar { fvar_id } => {
             let decl = meta_of(g).get_fvar_decl(fvar_id)?;
-            hash_name(&local_decl_user_name(&decl))
+            hash_name(&slean_data::vocab::local_context::user_name(&decl))
         }
         ExprView::Mdata { expr, .. } => get_anchor(g, expr.clone())?,
         // `.letE n v t b _`: the binder pattern names the type `v` and the value `t`.
@@ -129,7 +125,7 @@ pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
             mix(nat_hash(idx), s)
         }
         ExprView::Bvar { de_bruijn_index } => nat_hash(de_bruijn_index),
-        ExprView::Lit { a0 } => literal_hash(a0),
+        ExprView::Lit { a0 } => slean_data::vocab::expr_odb::entries::literal_hash(a0),
         ExprView::App { .. } => {
             let mut args = Vec::new();
             let mut f = &e;
@@ -139,22 +135,28 @@ pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
             }
             args.reverse();
             let f = f.clone();
-            if is_marked_subsingleton_const(&f) && args.len() == 2 {
+            if crate::mark_nested_subsingletons::is_marked_subsingleton_const(&f) && args.len() == 2
+            {
                 get_anchor(g, args[0].clone())?
             } else {
                 let pinfos = if f.loose_bvar_range() > 0 {
                     Vec::new()
                 } else {
-                    get_fun_info(meta_of(g), f.clone(), LOption::none())?
-                        .param_info()
-                        .iter()
-                        .cloned()
-                        .collect()
+                    slean_meta::fun_info::exports::get_fun_info_ported(
+                        meta_of(g),
+                        f.clone(),
+                        LOption::none(),
+                    )?
+                    .param_info()
+                    .iter()
+                    .cloned()
+                    .collect()
                 };
                 let mut r = get_anchor(g, f)?;
                 for (i, arg) in args.into_iter().enumerate() {
                     match pinfos.get(i) {
-                        Some(info) if is_implicit(info) => {}
+                        Some(info)
+                            if slean_meta::basic_state::exports::param_info_is_implicit(info) => {}
                         _ => r = mix(r, get_anchor(g, arg)?),
                     }
                 }
@@ -185,7 +187,7 @@ pub fn anchor_ref_matches(anchor_ref: &AnchorRef, anchor: u64) -> bool {
 
 /// `SplitInfo.getAnchor s`.
 pub fn split_info_get_anchor(g: &mut GrindM<'_>, s: &SplitInfo) -> Res<u64> {
-    get_anchor(g, split_info_get_expr(s))
+    get_anchor(g, crate::split_info::split_info_get_expr(s))
 }
 
 /// `hashName`'s C entry signature (`n` owned).

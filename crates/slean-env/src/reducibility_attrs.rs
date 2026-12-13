@@ -323,7 +323,7 @@ pub mod handler {
     /// `throwUnknownConstant n`.
     fn get_const_info_core(m: &mut CoreM<'_>, n: Name) -> CoreResult<ConstantInfo> {
         let env = env_of(m);
-        match lean_calls::lean::environment::environment_find_q_(env, n.clone(), false)
+        match crate::environment::find_q(env, n.clone(), false)
             .get()
             .cloned()
         {
@@ -349,7 +349,6 @@ pub mod handler {
     /// current reference, `mkUnknownIdentifierMessageCore`'s note added when the name is a
     /// private or privately imported declaration, tagged `unknownIdentifierMessageTag`.
     fn throw_unknown_constant_core<T>(m: &mut CoreM<'_>, n: Name) -> CoreResult<T> {
-        use lean_calls::lean::environment as le;
         use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
         use lean_types::lean::message::MessageDataContextApi;
         let c = const_name_msg(&n);
@@ -360,8 +359,8 @@ pub mod handler {
         let env = env_of(m);
         let anonymous = matches!(n.view(), lean_types::init::prelude::NameView::Anonymous);
         if !anonymous && env.is_exporting() {
-            let env_priv = le::set_exporting(env.clone(), false);
-            if le::contains(env_priv.clone(), n.clone(), true) {
+            let env_priv = crate::environment::set_exporting(env.clone(), false);
+            if crate::environment::contains(env_priv.clone(), n.clone(), true) {
                 let c = MessageData::with_context(
                     lean_types::lean::message::MessageDataContext::mk(
                         env_priv,
@@ -376,7 +375,7 @@ pub mod handler {
                     ),
                     const_name_msg(&n),
                 );
-                let note = match le::get_module_idx_for_q(&env, &n).get() {
+                let note = match crate::environment::get_module_idx_for_q(&env, &n).get() {
                     None => cat(vec![
                         text("A private declaration `"),
                         c,
@@ -385,7 +384,7 @@ pub mod handler {
                         ),
                     ]),
                     Some(idx) => {
-                        let mods = le::header(&env).module_names().clone();
+                        let mods = crate::environment::header(&env).module_names().clone();
                         let i = idx.to_small().unwrap_or(usize::MAX);
                         // `moduleNames[idx]!`: `getModuleIdxFor?` only returns indices of `moduleNames`.
                         let md = mods.get(i).cloned().unwrap_or_else(Name::anonymous);

@@ -2,7 +2,6 @@
 //! `computeSpecEntries`, which parameters of an SCC's declarations qualify for specialization.
 //! Lean's `saveSpecEntries` (its extension write and trace) calls this one through the export.
 
-use lean_calls::lean::compiler::lcnf::types;
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
@@ -105,16 +104,21 @@ pub(crate) fn compute_spec_entries_with(
     auto_fn: &mut dyn FnMut(&Name, &lean_types::Option<LArray<lean_obj::Nat>>) -> bool,
     already: &dyn Fn(usize) -> bool,
 ) -> Res<LArray<SpecEntry>> {
-    use lean_calls::lean::compiler::specialize as attr;
     let mut decls_info: Vec<Vec<Info>> = Vec::new();
     for decl in decls.iter() {
         let sig = decl.to_signature();
         let env = m.inner().env().clone();
-        if attr::has_nospecialize_attribute(env.clone(), sig.name().clone()) {
+        if slean_compiler_ir::compiler::specialize::has_nospecialize_attribute(
+            env.clone(),
+            sig.name().clone(),
+        ) {
             decls_info.push(vec![Info::Other; sig.params().len()]);
             continue;
         }
-        let spec_args = attr::get_specialization_args_q(env.clone(), sig.name().clone());
+        let spec_args = slean_compiler_ir::compiler::specialize::get_specialization_args_q(
+            env.clone(),
+            sig.name().clone(),
+        );
         let contains = |i: usize| {
             spec_args
                 .get()
@@ -126,17 +130,23 @@ pub(crate) fn compute_spec_entries_with(
             let info = if contains(i) {
                 Info::User
             } else if head_const_satisfies(ty, |n| {
-                attr::has_nospecialize_attribute(env.clone(), n.clone())
+                slean_compiler_ir::compiler::specialize::has_nospecialize_attribute(
+                    env.clone(),
+                    n.clone(),
+                )
             }) {
                 Info::Other
-            } else if types::is_type_former_type(ty.clone()) {
+            } else if crate::lcnf::types::entries::is_type_former_type(ty.clone()) {
                 Info::FixedNeutral
-            } else if types::is_arrow_class_q(m.inner_mut(), ty.clone())?
+            } else if crate::lcnf::types::entries::is_arrow_class_q(m.inner_mut(), ty.clone())?
                 .get()
                 .is_some()
             {
                 Info::FixedInst(head_const_satisfies(ty, |n| {
-                    attr::has_weak_specialize_attribute(env.clone(), n.clone())
+                    slean_compiler_ir::compiler::specialize::has_weak_specialize_attribute(
+                        env.clone(),
+                        n.clone(),
+                    )
                 }))
             } else {
                 let auto_on = auto_fn(sig.name(), &spec_args);

@@ -19,7 +19,6 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json::basic::{Json, JsonApi};
 
 use lean_calls::init::system::io as sio;
-use lean_calls::lean::data::json::basic as jb;
 
 lean_obj::import! {
     /// `Lean.Name.Demangle.demangleSymbol`
@@ -68,32 +67,38 @@ fn array_from_json<T>(j: Json, f: impl Fn(Json) -> Result<T, String>) -> Result<
 
 /// `j.getObjValAs? (Array Json) k`.
 fn get_arr(j: &Json, k: &str) -> Result<Vec<Json>, String> {
-    array_from_json(jb::get_obj_val_d(j.clone(), &LString::new(k)), Ok)
+    array_from_json(
+        slean_data::data::json::get_obj_val_d(j.clone(), &LString::new(k)),
+        Ok,
+    )
 }
 
 /// `j.getObjValAs? (Array Nat) k`.
 fn get_nat_arr(j: &Json, k: &str) -> Result<Vec<Nat>, String> {
-    array_from_json(jb::get_obj_val_d(j.clone(), &LString::new(k)), |e| {
-        except(jb::get_nat_q(e))
-    })
+    array_from_json(
+        slean_data::data::json::get_obj_val_d(j.clone(), &LString::new(k)),
+        |e| except(slean_data::data::json::get_nat_q(e)),
+    )
 }
 
 /// `j.getObjValAs? String k`.
 fn get_str(j: &Json, k: &str) -> Result<LString, String> {
-    except(jb::get_str_q(jb::get_obj_val_d(
-        j.clone(),
-        &LString::new(k),
-    )))
+    except(slean_data::data::json::get_str_q(
+        slean_data::data::json::get_obj_val_d(j.clone(), &LString::new(k)),
+    ))
 }
 
 /// `j.getObjVal? k`.
 fn get_val(j: &Json, k: &str) -> Result<Json, String> {
-    except(jb::get_obj_val_q(j.clone(), &LString::new(k)))
+    except(slean_data::data::json::get_obj_val_q(
+        j.clone(),
+        &LString::new(k),
+    ))
 }
 
 /// `j.getNat?.toOption`.
 fn nat_opt(j: &Json) -> Option<Nat> {
-    except(jb::get_nat_q(j.clone())).ok()
+    except(slean_data::data::json::get_nat_q(j.clone())).ok()
 }
 
 /// `Json.arr`.
@@ -242,7 +247,7 @@ pub fn build_symbolication_request(
         stacks.push(arr(frames));
         func_maps.push(LArray::from_vec(func_map));
     }
-    let req = jb::mk_obj(&lean_types::List::from_vec(vec![
+    let req = slean_data::data::json::mk_obj(&lean_types::List::from_vec(vec![
         Prod::new(LString::new("memoryMap"), arr(memory_map)),
         Prod::new(LString::new("stacks"), arr(stacks)),
     ]));
@@ -261,7 +266,7 @@ pub fn apply_symbols(
         return user_error("symbolication returned no results");
     };
     let stacks = of_except(array_from_json(
-        jb::get_obj_val_d(result.clone(), &LString::new("stacks")),
+        slean_data::data::json::get_obj_val_d(result.clone(), &LString::new("stacks")),
         |s| array_from_json(s, Ok),
     ))?;
     let threads = of_except(get_arr(&profile, "threads"))?;
@@ -280,12 +285,12 @@ pub fn apply_symbols(
         let func_t = of_except(get_val(thread, "funcTable"))?;
         let mut names = of_except(get_nat_arr(&func_t, "name"))?;
         let mut strings = of_except(array_from_json(
-            jb::get_obj_val_d(thread.clone(), &LString::new("stringArray")),
-            |e| except(jb::get_str_q(e)),
+            slean_data::data::json::get_obj_val_d(thread.clone(), &LString::new("stringArray")),
+            |e| except(slean_data::data::json::get_str_q(e)),
         ))?;
         for (func_idx, frame) in func_map.iter().zip(frames.iter()) {
             // `frame.getStr? <|> frame.getObjValAs? String "function"`
-            let name = match except(jb::get_str_q(frame.clone())) {
+            let name = match except(slean_data::data::json::get_str_q(frame.clone())) {
                 Ok(n) => n,
                 Err(_) => match get_str(frame, "function") {
                     Ok(n) => n,
@@ -305,9 +310,13 @@ pub fn apply_symbols(
         }
         let names = arr(names.into_iter().map(nat_json).collect());
         let strings = arr(strings.into_iter().map(Json::str).collect());
-        let func_t = jb::set_obj_val_bang(func_t, LString::new("name"), names);
-        let t = jb::set_obj_val_bang(thread.clone(), LString::new("funcTable"), func_t);
-        new_threads.push(jb::set_obj_val_bang(
+        let func_t = slean_data::data::json::set_obj_val_bang(func_t, LString::new("name"), names);
+        let t = slean_data::data::json::set_obj_val_bang(
+            thread.clone(),
+            LString::new("funcTable"),
+            func_t,
+        );
+        new_threads.push(slean_data::data::json::set_obj_val_bang(
             t,
             LString::new("stringArray"),
             strings,
@@ -315,9 +324,21 @@ pub fn apply_symbols(
     }
     // Firefox Profiler otherwise tries to symbolicate again, overwriting demangled names.
     let metadata = of_except(get_val(&profile, "meta"))?;
-    let p = jb::set_obj_val_bang(profile, LString::new("threads"), arr(new_threads));
-    let meta = jb::set_obj_val_bang(metadata, LString::new("symbolicated"), Json::bool(true));
-    Ok(jb::set_obj_val_bang(p, LString::new("meta"), meta))
+    let p = slean_data::data::json::set_obj_val_bang(
+        profile,
+        LString::new("threads"),
+        arr(new_threads),
+    );
+    let meta = slean_data::data::json::set_obj_val_bang(
+        metadata,
+        LString::new("symbolicated"),
+        Json::bool(true),
+    );
+    Ok(slean_data::data::json::set_obj_val_bang(
+        p,
+        LString::new("meta"),
+        meta,
+    ))
 }
 
 /// `Lake.Samply.killSafe proc` (private): the child killed and waited for, errors ignored.

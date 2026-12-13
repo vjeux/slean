@@ -172,9 +172,7 @@ impl Replay<'_> {
             }
             ConstantInfoView::ThmInfo { val } => {
                 let n = to_constant_val(ci).name().clone();
-                if let Some(c2) =
-                    lean_calls::lean::environment::environment_find_q(self.env.clone(), n).get()
-                {
+                if let Some(c2) = crate::environment::kernel_find_q(self.env.clone(), n).get() {
                     if let ConstantInfoView::ThmInfo { val: v2 } = c2.view() {
                         let (a, b) = (val.to_constant_val(), v2.to_constant_val());
                         if a.name() == b.name()
@@ -270,8 +268,7 @@ impl Replay<'_> {
         };
         let what = if recursors { "recursor" } else { "constructor" };
         for c in set {
-            let found =
-                lean_calls::lean::environment::environment_find_q(self.env.clone(), c.0.clone());
+            let found = crate::environment::kernel_find_q(self.env.clone(), c.0.clone());
             let ok = match (
                 found.get().map(|x| x.view()),
                 self.new_constants.get(&c.0).map(|x| x.view()),
@@ -338,7 +335,7 @@ pub fn environment_replay(
     new_constants: &HashMap<Name, ConstantInfo>,
     env: LeanEnvironment,
 ) -> Result<LeanEnvironment, IoError> {
-    let kenv = lean_calls::lean::environment::to_kernel_env(env);
+    let kenv = crate::environment::to_kernel_env(env);
     let kenv = kernel_replay(new_constants, kenv)?;
     Ok(crate::environment::of_kernel_env(kenv))
 }

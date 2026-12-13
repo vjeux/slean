@@ -64,14 +64,14 @@ pub fn is_realized_name_q(env: &LeanEnvironment, name: &Name) -> Option<(Name, L
     if !is_supported_suffix(s.as_str()) {
         return None;
     }
-    let unexported = lean_calls::lean::environment::set_exporting(env.clone(), false);
+    let unexported = slean_env::environment::set_exporting(env.clone(), false);
     let cands = [
         p.clone(),
         lean_calls::lean::private_name::private_to_user_name(p.clone()),
     ];
     let decl_name = cands
         .into_iter()
-        .find(|c| lean_calls::lean::environment::contains(unexported.clone(), c.clone(), true))?;
+        .find(|c| slean_env::environment::contains(unexported.clone(), c.clone(), true))?;
     if !lean_calls::init::prelude::name_beq(name, &mk_realized_name(env, &decl_name, s.as_str())) {
         return None;
     }
@@ -86,10 +86,10 @@ pub fn enum_to_bit_vec_type_q(env: &LeanEnvironment, f: &Name) -> Option<Name> {
     if s.as_str() != ENUM_TO_BIT_VEC_SUFFIX {
         return None;
     }
-    let unexported = lean_calls::lean::environment::set_exporting(env.clone(), false);
-    let found = lean_calls::lean::environment::environment_find_q_(unexported, f.clone(), false);
+    let unexported = slean_env::environment::set_exporting(env.clone(), false);
+    let found = slean_env::environment::find_q(unexported, f.clone(), false);
     let decl = found.get()?;
-    let ty = lean_calls::lean::declaration::r_type(decl);
+    let ty = slean_data::vocab::declaration::ci_type(decl);
     let ExprView::ForallE { binder_type, .. } = ty.view() else {
         return None;
     };
@@ -173,7 +173,7 @@ pub fn enum_eq_to_bit_vec_eq(
         return Ok(rfl());
     };
     let (alpha, lhs, rhs) = (a[0].clone(), a[1].clone(), a[2].clone());
-    let head = lean_calls::lean::expr::get_app_fn_prime(&alpha);
+    let head = slean_data::vocab::expr::get_app_fn_prime(&alpha);
     let ExprView::Const { decl_name: ty, .. } = head.view() else {
         return Ok(rfl());
     };
@@ -767,12 +767,12 @@ fn matcher_shape(
 ) -> Res<(lean_types::List<Name>, lean_types::lean::level::Level, Expr)> {
     use lean_types::lean::level::{Level, LevelApi};
     let match_const_info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-    let level_param_names = lean_calls::lean::declaration::level_params(&match_const_info);
+    let level_param_names = slean_data::vocab::declaration::level_params(&match_const_info);
     let u = Level::param(lean_calls::init::data::list::basic_aux::get_last_bang(
         &inhabited_name(),
         &level_param_names,
     ));
-    let ty = lean_calls::lean::declaration::r_type(&match_const_info);
+    let ty = slean_data::vocab::declaration::ci_type(&match_const_info);
     let discr_type = match ty.view() {
         ExprView::ForallE { body, .. } => match body.view() {
             ExprView::ForallE { binder_type, .. } => Some(binder_type.clone()),
@@ -942,7 +942,7 @@ pub fn handle_enum_with_default(
                     .map(|(i, h)| (ctors[i].cidx().clone(), h.clone()))
                     .collect();
                 sorted.sort_by(|p, q| p.0.cmp(&q.0));
-                let discr_params = lean_calls::lean::expr::const_levels_bang(&discr_type);
+                let discr_params = slean_data::vocab::expr::const_levels_bang(&discr_type);
                 let case_proofs = intersperse_default(&all_ctors, hdefault, &discr_params, &sorted);
                 let cases = enum_cases(
                     m,
@@ -1312,7 +1312,7 @@ fn is_enum_to_bit_vec_app(e: &Expr) -> bool {
     let NameView::Str { str: s, .. } = decl_name.view() else {
         return false;
     };
-    s.as_str() == ENUM_TO_BIT_VEC_SUFFIX && !lean_calls::lean::expr::has_loose_b_vars(e)
+    s.as_str() == ENUM_TO_BIT_VEC_SUFFIX && !slean_data::vocab::expr::has_loose_bvars(e)
 }
 
 /// `let .app (.const fn ..) val := e | unreachable!; let some enumType := enumToBitVecType? env fn`.
@@ -1343,7 +1343,7 @@ fn get_const_info_induct(
     n: &Name,
 ) -> Res<lean_types::lean::declaration::InductiveVal> {
     use slean_core::rt::message::{MessageData, of_str};
-    let found = lean_calls::lean::environment::environment_find_q_(env_of(m), n.clone(), false)
+    let found = slean_env::environment::find_q(env_of(m), n.clone(), false)
         .get()
         .cloned();
     let info = found.and_then(|i| match i.view() {

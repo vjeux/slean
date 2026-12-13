@@ -4,12 +4,7 @@
 //! (compiler-ir's); `forEligibleDeclsM` is plain Rust over the caller's dictionaries.
 
 use crate::server::file_worker::utils::atomically;
-use lean_calls::lean::class as class_calls;
-use lean_calls::lean::declaration as decl_calls;
-use lean_calls::lean::environment as env_calls;
-use lean_calls::lean::expr as expr_calls;
 use lean_calls::lean::linter::deprecated as deprecated_calls;
-use lean_calls::lean::meta::completion_name as completion_name_calls;
 use lean_calls::lean::original_const_kind as original_calls;
 use lean_calls::lean::server::completion::eligible_header_decls as ehd_calls;
 use lean_containers::hash_map::HashMapExt;
@@ -44,7 +39,7 @@ fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> Result<bool, Exception> 
     let ty = val.to_constant_val().r#type().clone();
     let num_type_formers =
         val.all().iter().count() as u64 + val.num_nested().to_u64().unwrap_or(u64::MAX);
-    if !(!expr_calls::is_prop(&ty)
+    if !(!slean_data::vocab::expr::is_prop(&ty)
         && num_type_formers == 1
         && val.num_indices().is_zero()
         && val.num_params().is_zero()
@@ -78,11 +73,11 @@ pub fn get_completion_kind_for_decl(
     const_info: &ConstantInfo,
 ) -> Result<CompletionItemKind, Exception> {
     let env = m.env();
-    let name = decl_calls::name(&const_info);
-    if decl_calls::is_ctor(&const_info) {
+    let name = slean_data::vocab::declaration::ci_name(&const_info);
+    if slean_data::vocab::declaration::is_ctor(&const_info) {
         Ok(CompletionItemKind::Constructor)
-    } else if decl_calls::is_inductive(&const_info) {
-        if class_calls::is_class(env, &name) {
+    } else if slean_data::vocab::declaration::is_inductive(&const_info) {
+        if slean_env::class::is_class(env, &name) {
             Ok(CompletionItemKind::Class)
         } else if is_enum_type(m, &name)? {
             Ok(CompletionItemKind::Enum)
@@ -101,7 +96,7 @@ pub fn get_completion_kind_for_decl(
             .clone()
             .with_max_heartbeats(Nat::small(0));
         let core_ctx = core_ctx.with_to_cold(cold);
-        let ty = decl_calls::r_type(&const_info);
+        let ty = slean_data::vocab::declaration::ci_type(&const_info);
         let is_function = {
             let mut m2 = m.map_inner(|core| core.rebind(&core_ctx));
             let t = m2.whnf(ty)?;
@@ -147,7 +142,7 @@ pub fn get_eligible_header_decls(
         }
         let mut eligible = EligibleHeaderDecls::empty();
         // `map₁` holds the header's declarations.
-        let constants = env_calls::constants(env.clone());
+        let constants = slean_env::environment::constants(env.clone());
         let entries = constants
             .map1()
             .fold(Vec::new(), |mut acc, k: &Name, v: &ConstantInfo| {
@@ -155,7 +150,10 @@ pub fn get_eligible_header_decls(
                 acc
             });
         for (decl_name, c) in entries {
-            if completion_name_calls::allow_completion(env.clone(), decl_name.clone()) {
+            if slean_meta::completion_name::exports::allow_completion(
+                env.clone(),
+                decl_name.clone(),
+            ) {
                 let kind = get_completion_kind_for_decl(m, &c)?;
                 let tags = get_completion_tags_for_decl(m, decl_name.clone())?;
                 eligible = eligible.insert(
@@ -181,10 +179,10 @@ pub fn allow_completion(
 ) -> bool {
     eligible_header_decls.contains(&decl_name)
         || (lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, ConstantInfo>::cast_ref(
-            env_calls::constants(env.clone()).map2(),
+            slean_env::environment::constants(env.clone()).map2(),
         )
         .contains(&decl_name)
-            && completion_name_calls::allow_completion(env, decl_name))
+            && slean_meta::completion_name::exports::allow_completion(env, decl_name))
 }
 
 /// `getEligibleHeaderDecls env`, a `MetaM` action.
@@ -256,7 +254,7 @@ pub fn for_eligible_decls_m(
                 let kaps = vec![c[1].clone(), c[2].clone(), c[0].clone()];
                 let g = Closure::from_fn_with(kaps, 2, |kaps, a| {
                     let (name, c) = (Name::from_obj(a[0].clone()), a[1].clone());
-                    if completion_name_calls::allow_completion(
+                    if slean_meta::completion_name::exports::allow_completion(
                         LeanEnvironment::from_obj(kaps[1].clone()),
                         name.clone(),
                     ) {
@@ -273,7 +271,8 @@ pub fn for_eligible_decls_m(
                         .pure(Obj::boxed(0))
                     }
                 });
-                let constants = env_calls::constants(LeanEnvironment::from_obj(c[2].clone()));
+                let constants =
+                    slean_env::environment::constants(LeanEnvironment::from_obj(c[2].clone()));
                 lean_calls::lean::data::persistent_hash_map::for_m::<Obj, Name, ConstantInfo>(
                     Value::from_obj(c[0].clone()),
                     &lean_calls::init::prelude::INST_B_EQ.get().clone(),

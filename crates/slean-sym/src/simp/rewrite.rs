@@ -40,7 +40,7 @@ pub fn mk_value(
         && cus.iter().next().is_none()
     {
         return slean_meta::imports::mk_app_n(
-            lean_calls::lean::expr::mk_const(decl_name.clone(), us.clone()),
+            slean_data::vocab::expr::mk_const(decl_name.clone(), us.clone()),
             args,
         );
     }

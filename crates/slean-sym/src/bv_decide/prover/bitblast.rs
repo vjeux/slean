@@ -130,7 +130,7 @@ pub fn to_reflection_proof(
             mk_aux_decl(
                 m,
                 ctx.cert_def(),
-                lean_calls::lean::expr::mk_str_lit(cert.clone()),
+                slean_data::vocab::expr::mk_str_lit(cert.clone()),
                 c0(STRING.get()),
             )
         },

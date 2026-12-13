@@ -4,7 +4,6 @@
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries are
 //! generated (`ports.txt`, `gen/exports.rs`).
 
-use lean_calls::lean::class::is_class as env_is_class;
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
 use lean_types::lean::environment::LeanEnvironment;
@@ -21,7 +20,7 @@ pub fn is_class(env: LeanEnvironment, ty: &Expr) -> LOption<Name> {
             ExprView::Mdata { expr, .. } => e = expr,
             ExprView::App { r#fn, .. } => e = r#fn,
             ExprView::Const { decl_name, .. } => {
-                return if env_is_class(env, decl_name) {
+                return if slean_env::class::is_class(env, decl_name) {
                     LOption::some(decl_name.clone())
                 } else {
                     LOption::none()

@@ -33,7 +33,6 @@ fn compiler<'a, 'b>(s: &'a mut LcnfSimpM<'b>) -> &'a mut CompilerM<'b> {
 
 /// `inlineCandidate? e`: what to inline for `e`, if anything.
 pub fn inline_candidate_q(s: &mut LcnfSimpM<'_>, e: &LetValue) -> Res<Option<InlineCandidateInfo>> {
-    use lean_calls::lean::compiler::lcnf::compiler_m;
     let mut e = e.clone();
     let mut must_inline = false;
     let inline_arg = match e.view() {
@@ -108,7 +107,7 @@ pub fn inline_candidate_q(s: &mut LcnfSimpM<'_>, e: &LetValue) -> Res<Option<Inl
                 true
             } else {
                 let mut base_veto = false;
-                if compiler_m::in_base_phase(compiler(s))? {
+                if crate::lcnf::compiler_m_ports::entries::in_base_phase(compiler(s))? {
                     // Instances' `[inline]` attributes are for their methods, lambda lifted in the
                     // base phase.
                     if slean_meta::instances::exports::is_instance(
@@ -156,7 +155,11 @@ pub fn inline_candidate_q(s: &mut LcnfSimpM<'_>, e: &LetValue) -> Res<Option<Inl
                     return Ok(None);
                 }
                 let arg = args.iter().nth(param_idx).expect("in range");
-                if !compiler_m::arg_is_constructor_app(compiler(s), PURE, arg)? {
+                if !crate::lcnf::compiler_m_ports::entries::arg_is_constructor_app(
+                    compiler(s),
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                    arg,
+                )? {
                     return Ok(None);
                 }
             }
@@ -200,7 +203,7 @@ pub fn inline_candidate_q(s: &mut LcnfSimpM<'_>, e: &LetValue) -> Res<Option<Inl
             // `incInlineLocal`, then the same counter again (as Lean's code does).
             inc_inline_local(s);
             inc_inline_local(s);
-            let f_type = compiler_m::get_type(compiler(s), f.clone())?;
+            let f_type = crate::lcnf::compiler_m_ports::entries::get_type(compiler(s), f.clone())?;
             Ok(Some(InlineCandidateInfo::mk(
                 true,
                 decl.params().clone(),

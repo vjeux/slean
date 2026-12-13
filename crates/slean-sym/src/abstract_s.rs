@@ -10,7 +10,6 @@
 use crate::alpha_share_builder::{ShareCommon, lift_builder, mk_bvar_s, mk_forall_s, mk_lambda_s};
 use crate::replace_s::replace_s_prime;
 use crate::sym_m::{fvar_id_bang, lctx_index_bang, option_get_bang};
-use lean_calls::lean::meta::basic::f_var_id_get_decl;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::Option as LOption;
@@ -166,7 +165,8 @@ fn mk_binders_fvars_s(s: &mut SymM<'_>, xs: &LArray<Expr>, e: &Expr, lambda: boo
     let mut b = abstract_fvars(s, e, xs)?;
     for i in (0..xs.len()).rev() {
         let x = xs.get(i).expect("in bounds");
-        let decl = f_var_id_get_decl(s.inner_mut(), fvar_id_bang(x))?;
+        let decl =
+            slean_meta::meta_basic::exports::fvar_id_get_decl(s.inner_mut(), fvar_id_bang(x))?;
         let (user_name, bi, ty) = decl_parts(&decl);
         let ty = abstract_fvars_prefix(s, &ty, i, xs)?;
         b = if lambda {

@@ -65,9 +65,7 @@ pub fn find_ctor_q(d: &mut LcnfDiscrM<'_>, fvar_id: &FVarId) -> Res<Option<CtorI
             decl_name, args, ..
         } => {
             let env = compiler(d).inner().env().clone();
-            match lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
-                .get()
-            {
+            match slean_env::environment::find_q(env, decl_name.clone(), false).get() {
                 Some(info) => match info.view() {
                     ConstantInfoView::CtorInfo { val } => {
                         Ok(Some(CtorInfo::ctor(val.clone(), args.clone())))

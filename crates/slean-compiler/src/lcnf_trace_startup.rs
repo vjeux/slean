@@ -3,7 +3,6 @@
 //! the source's order. Ported by kernel for compiler-ir's startup work (Lean v4.36.0's
 //! `src/Lean/Compiler/LCNF/*.lean`).
 
-use lean_calls::lean::util::trace::register_trace_class;
 use lean_obj::Obj;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
@@ -59,7 +58,7 @@ pub fn init_fn_cse() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         527537415,
     );
-    register_trace_class(COMPILER_CSE.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(COMPILER_CSE.get().clone(), true, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.elimDeadVars (inherited := true)` (`src/Lean/Compiler/LCNF/ElimDead.lean`): its `initFn`.
@@ -69,7 +68,7 @@ pub fn init_fn_elim_dead() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         792928910,
     );
-    register_trace_class(COMPILER_ELIM_DEAD_VARS.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(COMPILER_ELIM_DEAD_VARS.get().clone(), true, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.extractClosed (inherited := true)` (`src/Lean/Compiler/LCNF/ExtractClosed.lean`): its `initFn`.
@@ -79,7 +78,7 @@ pub fn init_fn_extract_closed() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         998081055,
     );
-    register_trace_class(COMPILER_EXTRACT_CLOSED.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(COMPILER_EXTRACT_CLOSED.get().clone(), true, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.floatLetIn (inherited := true)` (`src/Lean/Compiler/LCNF/FloatLetIn.lean`): its `initFn`.
@@ -89,7 +88,7 @@ pub fn init_fn_float_let_in() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         3411573818,
     );
-    register_trace_class(COMPILER_FLOAT_LET_IN.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(COMPILER_FLOAT_LET_IN.get().clone(), true, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.findJoinPoints (inherited := true)` (`src/Lean/Compiler/LCNF/JoinPoints.lean`): its `initFn`.
@@ -99,7 +98,7 @@ pub fn init_fn_find_join_points() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         885915134,
     );
-    register_trace_class(COMPILER_FIND_JOIN_POINTS.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(COMPILER_FIND_JOIN_POINTS.get().clone(), true, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.extendJoinPointContext (inherited := true)` (`src/Lean/Compiler/LCNF/JoinPoints.lean`): its `initFn`.
@@ -109,7 +108,11 @@ pub fn init_fn_extend_join_point_context() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         1293217372,
     );
-    register_trace_class(COMPILER_EXTEND_JOIN_POINT_CONTEXT.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(
+        COMPILER_EXTEND_JOIN_POINT_CONTEXT.get().clone(),
+        true,
+        r,
+    )
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.commonJoinPointArgs (inherited := true)` (`src/Lean/Compiler/LCNF/JoinPoints.lean`): its `initFn`.
@@ -119,7 +122,11 @@ pub fn init_fn_common_join_point_args() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         3948291228,
     );
-    register_trace_class(COMPILER_COMMON_JOIN_POINT_ARGS.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(
+        COMPILER_COMMON_JOIN_POINT_ARGS.get().clone(),
+        true,
+        r,
+    )
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.eagerLambdaLifting (inherited := true); registerTraceClass `Compiler.lambdaLifting (inherited := true)` (`src/Lean/Compiler/LCNF/LambdaLifting.lean`): its `initFn`.
@@ -129,8 +136,12 @@ pub fn init_fn_lambda_lifting() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         4205464346,
     );
-    register_trace_class(COMPILER_EAGER_LAMBDA_LIFTING.get().clone(), true, r.clone())?;
-    register_trace_class(COMPILER_LAMBDA_LIFTING.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(
+        COMPILER_EAGER_LAMBDA_LIFTING.get().clone(),
+        true,
+        r.clone(),
+    )?;
+    slean_data::util::trace::register_trace_class(COMPILER_LAMBDA_LIFTING.get().clone(), true, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.probe (inherited := true)` (`src/Lean/Compiler/LCNF/Probing.lean`): its `initFn`.
@@ -140,7 +151,7 @@ pub fn init_fn_probe() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "Probe", "initFn"],
         4008565020,
     );
-    register_trace_class(COMPILER_PROBE.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(COMPILER_PROBE.get().clone(), true, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.pullFunDecls (inherited := true)` (`src/Lean/Compiler/LCNF/PullFunDecls.lean`): its `initFn`.
@@ -150,7 +161,7 @@ pub fn init_fn_pull_fun_decls() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         1553090079,
     );
-    register_trace_class(COMPILER_PULL_FUN_DECLS.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(COMPILER_PULL_FUN_DECLS.get().clone(), true, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.pullInstances (inherited := true)` (`src/Lean/Compiler/LCNF/PullLetDecls.lean`): its `initFn`.
@@ -160,7 +171,7 @@ pub fn init_fn_pull_let_decls() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         3825914912,
     );
-    register_trace_class(COMPILER_PULL_INSTANCES.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(COMPILER_PULL_INSTANCES.get().clone(), true, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.pushProj (inherited := true)` (`src/Lean/Compiler/LCNF/PushProj.lean`): its `initFn`.
@@ -170,7 +181,7 @@ pub fn init_fn_push_proj() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         1777867010,
     );
-    register_trace_class(COMPILER_PUSH_PROJ.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(COMPILER_PUSH_PROJ.get().clone(), true, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.reduceArity (inherited := true)` (`src/Lean/Compiler/LCNF/ReduceArity.lean`): its `initFn`.
@@ -180,7 +191,7 @@ pub fn init_fn_reduce_arity() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         2803462840,
     );
-    register_trace_class(COMPILER_REDUCE_ARITY.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(COMPILER_REDUCE_ARITY.get().clone(), true, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.reduceJpArity (inherited := true)` (`src/Lean/Compiler/LCNF/ReduceJpArity.lean`): its `initFn`.
@@ -190,7 +201,7 @@ pub fn init_fn_reduce_jp_arity() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         563472653,
     );
-    register_trace_class(COMPILER_REDUCE_JP_ARITY.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(COMPILER_REDUCE_JP_ARITY.get().clone(), true, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.simp (inherited := true); registerTraceClass `Compiler.simp.stat; registerTraceClass `Compiler.simp.step; registerTraceClass `Compiler.simp.step.new` (`src/Lean/Compiler/LCNF/Simp.lean`): its `initFn`.
@@ -200,10 +211,18 @@ pub fn init_fn_simp() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         1672504145,
     );
-    register_trace_class(COMPILER_SIMP.get().clone(), true, r.clone())?;
-    register_trace_class(COMPILER_SIMP_STAT.get().clone(), false, r.clone())?;
-    register_trace_class(COMPILER_SIMP_STEP.get().clone(), false, r.clone())?;
-    register_trace_class(COMPILER_SIMP_STEP_NEW.get().clone(), false, r)
+    slean_data::util::trace::register_trace_class(COMPILER_SIMP.get().clone(), true, r.clone())?;
+    slean_data::util::trace::register_trace_class(
+        COMPILER_SIMP_STAT.get().clone(),
+        false,
+        r.clone(),
+    )?;
+    slean_data::util::trace::register_trace_class(
+        COMPILER_SIMP_STEP.get().clone(),
+        false,
+        r.clone(),
+    )?;
+    slean_data::util::trace::register_trace_class(COMPILER_SIMP_STEP_NEW.get().clone(), false, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.simpCase (inherited := true)` (`src/Lean/Compiler/LCNF/SimpCase.lean`): its `initFn`.
@@ -213,7 +232,7 @@ pub fn init_fn_simp_case() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         1808010913,
     );
-    register_trace_class(COMPILER_SIMP_CASE.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(COMPILER_SIMP_CASE.get().clone(), true, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.simp.inline` (`src/Lean/Compiler/LCNF/Simp/InlineCandidate.lean`): its `initFn`.
@@ -223,7 +242,7 @@ pub fn init_fn_simp_inline() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "Simp", "initFn"],
         1449551352,
     );
-    register_trace_class(COMPILER_SIMP_INLINE.get().clone(), false, r)
+    slean_data::util::trace::register_trace_class(COMPILER_SIMP_INLINE.get().clone(), false, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.simp.jpCases` (`src/Lean/Compiler/LCNF/Simp/JpCases.lean`): its `initFn`.
@@ -233,7 +252,7 @@ pub fn init_fn_simp_jp_cases() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         862626027,
     );
-    register_trace_class(COMPILER_SIMP_JP_CASES.get().clone(), false, r)
+    slean_data::util::trace::register_trace_class(COMPILER_SIMP_JP_CASES.get().clone(), false, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.splitSCC (inherited := true)` (`src/Lean/Compiler/LCNF/SplitSCC.lean`): its `initFn`.
@@ -243,7 +262,7 @@ pub fn init_fn_split_scc() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         1807176231,
     );
-    register_trace_class(COMPILER_SPLIT_SCC.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(COMPILER_SPLIT_SCC.get().clone(), true, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.structProjCases (inherited := true)` (`src/Lean/Compiler/LCNF/StructProjCases.lean`): its `initFn`.
@@ -253,7 +272,7 @@ pub fn init_fn_struct_proj_cases() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         268537386,
     );
-    register_trace_class(COMPILER_STRUCT_PROJ_CASES.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(COMPILER_STRUCT_PROJ_CASES.get().clone(), true, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.toMono (inherited := true)` (`src/Lean/Compiler/LCNF/ToMono.lean`): its `initFn`.
@@ -263,7 +282,7 @@ pub fn init_fn_to_mono() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         1770774466,
     );
-    register_trace_class(COMPILER_TO_MONO.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(COMPILER_TO_MONO.get().clone(), true, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.inferVisibility` (`src/Lean/Compiler/LCNF/Visibility.lean`): its `initFn`.
@@ -273,7 +292,7 @@ pub fn init_fn_infer_visibility() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         3356661454,
     );
-    register_trace_class(COMPILER_INFER_VISIBILITY.get().clone(), false, r)
+    slean_data::util::trace::register_trace_class(COMPILER_INFER_VISIBILITY.get().clone(), false, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.elimDeadBranches (inherited := true)` (`src/Lean/Compiler/LCNF/ElimDeadBranches.lean`): its `initFn`.
@@ -283,7 +302,11 @@ pub fn init_fn_elim_dead_branches() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         3955956072,
     );
-    register_trace_class(COMPILER_ELIM_DEAD_BRANCHES.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(
+        COMPILER_ELIM_DEAD_BRANCHES.get().clone(),
+        true,
+        r,
+    )
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.init (inherited := true); registerTraceClass `Compiler.test (inherited := true); registerTraceClass `Compiler.result (inherited := true); registerTraceClass `Compiler.jp` (`src/Lean/Compiler/LCNF/Main.lean`): its `initFn`.
@@ -293,10 +316,10 @@ pub fn init_fn_main() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         400919853,
     );
-    register_trace_class(COMPILER_INIT.get().clone(), true, r.clone())?;
-    register_trace_class(COMPILER_TEST.get().clone(), true, r.clone())?;
-    register_trace_class(COMPILER_RESULT.get().clone(), true, r.clone())?;
-    register_trace_class(COMPILER_JP.get().clone(), false, r)
+    slean_data::util::trace::register_trace_class(COMPILER_INIT.get().clone(), true, r.clone())?;
+    slean_data::util::trace::register_trace_class(COMPILER_TEST.get().clone(), true, r.clone())?;
+    slean_data::util::trace::register_trace_class(COMPILER_RESULT.get().clone(), true, r.clone())?;
+    slean_data::util::trace::register_trace_class(COMPILER_JP.get().clone(), false, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.saveBase (inherited := true); registerTraceClass `Compiler.saveMono (inherited := true); registerTraceClass `Compiler.saveImpure (inherited := true); registerTraceClass `Compiler.trace (inherited := true)` (`src/Lean/Compiler/LCNF/Passes.lean`): its `initFn`.
@@ -306,10 +329,22 @@ pub fn init_fn_passes() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         1750802602,
     );
-    register_trace_class(COMPILER_SAVE_BASE.get().clone(), true, r.clone())?;
-    register_trace_class(COMPILER_SAVE_MONO.get().clone(), true, r.clone())?;
-    register_trace_class(COMPILER_SAVE_IMPURE.get().clone(), true, r.clone())?;
-    register_trace_class(COMPILER_TRACE.get().clone(), true, r)
+    slean_data::util::trace::register_trace_class(
+        COMPILER_SAVE_BASE.get().clone(),
+        true,
+        r.clone(),
+    )?;
+    slean_data::util::trace::register_trace_class(
+        COMPILER_SAVE_MONO.get().clone(),
+        true,
+        r.clone(),
+    )?;
+    slean_data::util::trace::register_trace_class(
+        COMPILER_SAVE_IMPURE.get().clone(),
+        true,
+        r.clone(),
+    )?;
+    slean_data::util::trace::register_trace_class(COMPILER_TRACE.get().clone(), true, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.specialize.info` (`src/Lean/Compiler/LCNF/SpecInfo.lean`): its `initFn`.
@@ -319,5 +354,5 @@ pub fn init_fn_spec_info() -> Result<Obj, IoError> {
         &["Lean", "Compiler", "LCNF", "initFn"],
         513551779,
     );
-    register_trace_class(COMPILER_SPECIALIZE_INFO.get().clone(), false, r)
+    slean_data::util::trace::register_trace_class(COMPILER_SPECIALIZE_INFO.get().clone(), false, r)
 }

@@ -680,7 +680,7 @@ fn simpa_discharged(
             let g_type = slean_tactic::meta::tactic::util::get_type(meta(t), &g)?;
             let g_tag = slean_tactic::meta::tactic::util::get_tag(meta(t), &g)?;
             let g_copy = slean_tactic::calls::mk_fresh_expr_synthetic_opaque_mvar(meta(t), g_type, g_tag)?;
-            let g_copy_id = lean_calls::lean::expr::mvar_id_bang(&g_copy);
+            let g_copy_id = slean_data::vocab::expr::mvar_id_bang(&g_copy);
             let (h, g1) = slean_tactic::meta::tactic::assert::note(meta(t), &g_copy_id, N_H.get().clone(), e.clone(), None)?;
             let (r, stats) = simp_goal(meta(t), &g1, ctx, simprocs, discharge, false, vec![h.clone()], stats.clone())?;
             match r {

@@ -494,7 +494,7 @@ pub fn mk_ext_iff_type(
     let ext_thm_name = ext_thm_name.clone();
     m.with_local_context(empty, LArray::new(), move |m| {
         let info = slean_core::rt::monad_env::get_const_info(m, ext_thm_name.clone())?;
-        let ty = lean_calls::lean::declaration::r_type(&info);
+        let ty = slean_data::vocab::declaration::ci_type(&info);
         m.forall_telescope_reducing(ty, false, false, move |m, args, ty| {
             let fail_not_eq = |m: &mut MetaM<'_>, ty: &Expr| -> MRes<Expr> {
                 throw_error(
@@ -980,15 +980,15 @@ fn without_exporting<T>(
     use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
     let env = term_env(t);
     let old = env.is_exporting();
-    if !lean_calls::lean::environment::header(&env).is_module() || !old {
+    if !slean_env::environment::header(&env).is_module() || !old {
         return x(t);
     }
     slean_meta::imports::meta_modify_env(t.inner_mut(), |env| {
-        lean_calls::lean::environment::set_exporting(env, false)
+        slean_env::environment::set_exporting(env, false)
     });
     let r = x(t);
     slean_meta::imports::meta_modify_env(t.inner_mut(), |env| {
-        lean_calls::lean::environment::set_exporting(env, old)
+        slean_env::environment::set_exporting(env, old)
     });
     r
 }
@@ -1081,7 +1081,7 @@ pub fn realize_ext_theorem(t: &mut TermM<'_>, struct_name: &Name, flat: bool) ->
         return throw_error(t.inner_mut(), msg);
     }
     let ext_name = Name::str(struct_name.clone(), lean_obj::LString::new("ext"));
-    if !lean_calls::lean::environment::contains(env.clone(), ext_name.clone(), true) {
+    if !slean_env::environment::contains(env.clone(), ext_name.clone(), true) {
         let r = with_empty_lctx(t, |t| {
             use slean_meta::term::TermOps as _;
             t.without_err_to_sorry(|t| {
@@ -1107,7 +1107,7 @@ pub fn realize_ext_theorem(t: &mut TermM<'_>, struct_name: &Name, flat: bool) ->
                         ext_name,
                         ty,
                         pf,
-                        lean_calls::lean::declaration::level_params(&info),
+                        slean_data::vocab::declaration::level_params(&info),
                     )?;
                     let n = ext_name.clone();
                     slean_meta::imports::meta_modify_env(t.inner_mut(), move |env| {
@@ -1153,7 +1153,7 @@ pub fn realize_ext_iff_theorem(t: &mut TermM<'_>, ext_name: &Name) -> TermRes<Na
         _ => Name::str(ext_name.clone(), lean_obj::LString::new("ext_iff")),
     };
     let env = term_env(t);
-    if !lean_calls::lean::environment::contains(env.clone(), ext_iff_name.clone(), true) {
+    if !slean_env::environment::contains(env.clone(), ext_iff_name.clone(), true) {
         let r = (|| -> TermRes<()> {
             let info = slean_core::rt::monad_env::get_const_info(t, ext_name.clone())?;
             with_empty_lctx(t, |t| {
@@ -1162,7 +1162,7 @@ pub fn realize_ext_iff_theorem(t: &mut TermM<'_>, ext_name: &Name) -> TermRes<Na
                     let (en, ein, lps) = (
                         ext_name.clone(),
                         ext_iff_name.clone(),
-                        lean_calls::lean::declaration::level_params(&info),
+                        slean_data::vocab::declaration::level_params(&info),
                     );
                     with_decl_name(t, &ext_iff_name, move |t| -> TermRes<()> {
                         let (ext_name, ext_iff_name) = (&en, &ein);
@@ -1295,7 +1295,7 @@ fn ext_attr_add_term(
         )
     };
     let eq = {
-        let f = lean_calls::lean::expr::get_app_fn(&decl_ty);
+        let f = slean_data::vocab::expr::get_app_fn(&decl_ty);
         let a: Vec<lean_types::lean::expr::Expr> =
             slean_data::vocab::expr::get_app_args(decl_ty.clone())
                 .iter()

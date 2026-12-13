@@ -176,7 +176,6 @@ pub fn entry_of_file(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool)
 
 mod to_expr {
     use crate::bv_decide::lrat::trim::IntAction;
-    use lean_calls::lean::expr::{mk_app, mk_app_b, mk_const, mk_nat_lit, mk_raw_nat_lit};
     use lean_obj::{Int, LArray, Nat};
     use lean_types::init::prelude::{Name, NameApi};
     use lean_types::lean::expr::Expr;
@@ -195,7 +194,7 @@ mod to_expr {
         let us = (0..levels).fold(lean_types::List::nil(), |l, _| {
             lean_types::List::cons(Level::zero(), l)
         });
-        mk_const(name(n), us)
+        slean_data::vocab::expr::mk_const(name(n), us)
     }
 
     fn nat_ty() -> Expr {
@@ -204,24 +203,24 @@ mod to_expr {
 
     /// `toTypeExpr (Array α)`: `Array.{0} α`.
     fn array_ty(a: Expr) -> Expr {
-        mk_app(c("Array", 1), a)
+        slean_data::vocab::expr::mk_app(c("Array", 1), a)
     }
 
     /// `instToExprInt.toExpr i`.
     fn int_to_expr(i: &Int) -> Expr {
         let mk_nat = |n: Nat| {
-            let r = mk_raw_nat_lit(n);
-            lean_calls::lean::expr::mk_app3(
+            let r = slean_data::vocab::expr::mk_raw_nat_lit(n);
+            slean_data::vocab::expr::mk_app3(
                 c("OfNat.ofNat", 1),
                 c("Int", 0),
                 r.clone(),
-                mk_app(c("instOfNat", 0), r),
+                slean_data::vocab::expr::mk_app(c("instOfNat", 0), r),
             )
         };
         if *i >= Int::from_i64(0) {
             mk_nat(i.to_nat())
         } else {
-            lean_calls::lean::expr::mk_app3(
+            slean_data::vocab::expr::mk_app3(
                 c("Neg.neg", 1),
                 c("Int", 0),
                 c("Int.instNegInt", 0),
@@ -238,19 +237,20 @@ mod to_expr {
     /// `instToExprArray.toExpr as` for elements of type `ty`: `List.toArray.{0} ty` of the list
     /// built with `List.cons.{0} ty`, ending in `List.nil.{0} ty`.
     fn array_to_expr(ty: &Expr, elems: Vec<Expr>) -> Expr {
-        let nil = mk_app(c("List.nil", 1), ty.clone());
-        let cons = mk_app(c("List.cons", 1), ty.clone());
-        let list = elems
-            .into_iter()
-            .rev()
-            .fold(nil, |acc, e| mk_app_b(cons.clone(), e, acc));
-        mk_app_b(c("List.toArray", 1), ty.clone(), list)
+        let nil = slean_data::vocab::expr::mk_app(c("List.nil", 1), ty.clone());
+        let cons = slean_data::vocab::expr::mk_app(c("List.cons", 1), ty.clone());
+        let list = elems.into_iter().rev().fold(nil, |acc, e| {
+            slean_data::vocab::expr::mk_app_b(cons.clone(), e, acc)
+        });
+        slean_data::vocab::expr::mk_app_b(c("List.toArray", 1), ty.clone(), list)
     }
 
     fn nats(xs: &LArray<Nat>) -> Expr {
         array_to_expr(
             &nat_ty(),
-            xs.iter().map(|n| mk_nat_lit(n.clone())).collect(),
+            xs.iter()
+                .map(|n| slean_data::vocab::expr::mk_nat_lit(n.clone()))
+                .collect(),
         )
     }
 
@@ -261,22 +261,22 @@ mod to_expr {
         let ints =
             |xs: &LArray<Int>| array_to_expr(&c("Int", 0), xs.iter().map(int_to_expr).collect());
         match action.view() {
-            ActionView::AddEmpty { id, rup_hints } => lean_calls::lean::expr::mk_app4(
+            ActionView::AddEmpty { id, rup_hints } => slean_data::vocab::expr::mk_app4(
                 c("Std.Tactic.BVDecide.LRAT.Action.addEmpty", 2),
                 beta,
                 alpha,
-                mk_nat_lit(id.clone()),
+                slean_data::vocab::expr::mk_nat_lit(id.clone()),
                 nats(rup_hints),
             ),
             ActionView::AddRup {
                 id,
                 c: cl,
                 rup_hints,
-            } => lean_calls::lean::expr::mk_app5(
+            } => slean_data::vocab::expr::mk_app5(
                 c("Std.Tactic.BVDecide.LRAT.Action.addRup", 2),
                 beta,
                 alpha,
-                mk_nat_lit(id.clone()),
+                slean_data::vocab::expr::mk_nat_lit(id.clone()),
                 ints(cl),
                 nats(rup_hints),
             ),
@@ -293,40 +293,40 @@ mod to_expr {
                         pivot.clone(),
                     );
                 // `toExpr pivot` at `Nat × Bool`.
-                let pivot_e = lean_calls::lean::expr::mk_app4(
+                let pivot_e = slean_data::vocab::expr::mk_app4(
                     c("Prod.mk", 2),
                     nat_ty(),
                     c("Bool", 0),
-                    mk_nat_lit(pivot.fst().clone()),
+                    slean_data::vocab::expr::mk_nat_lit(pivot.fst().clone()),
                     bool_to_expr(pivot.snd().get()),
                 );
                 // `toExpr ratHints` at `Array (Nat × Array Nat)`.
                 let pair_ty =
-                    lean_calls::lean::expr::mk_app2(c("Prod", 2), nat_ty(), array_ty(nat_ty()));
+                    slean_data::vocab::expr::mk_app2(c("Prod", 2), nat_ty(), array_ty(nat_ty()));
                 let rats = rat_hints
                     .iter()
                     .map(|p| {
-                        lean_calls::lean::expr::mk_app4(
+                        slean_data::vocab::expr::mk_app4(
                             c("Prod.mk", 2),
                             nat_ty(),
                             array_ty(nat_ty()),
-                            mk_nat_lit(p.fst().clone()),
+                            slean_data::vocab::expr::mk_nat_lit(p.fst().clone()),
                             nats(p.snd()),
                         )
                     })
                     .collect();
-                lean_calls::lean::expr::mk_app7(
+                slean_data::vocab::expr::mk_app7(
                     c("Std.Tactic.BVDecide.LRAT.Action.addRat", 2),
                     beta,
                     alpha,
-                    mk_nat_lit(id.clone()),
+                    slean_data::vocab::expr::mk_nat_lit(id.clone()),
                     ints(cl),
                     pivot_e,
                     nats(rup_hints),
                     array_to_expr(&pair_ty, rats),
                 )
             }
-            ActionView::Del { ids } => lean_calls::lean::expr::mk_app3(
+            ActionView::Del { ids } => slean_data::vocab::expr::mk_app3(
                 c("Std.Tactic.BVDecide.LRAT.Action.del", 2),
                 beta,
                 alpha,

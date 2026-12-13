@@ -8,22 +8,7 @@
 use crate::handles::{Res, core, meta, report_issue, sym};
 use crate::meta_calls::{infer_type, is_def_eq_d};
 use crate::meta_calls::{mk_eq, mk_expected_prop_hint};
-use lean_calls::lean::environment::{contains as env_contains, contains_on_branch};
-use lean_calls::lean::expr::get_forall_arity;
-use lean_calls::lean::meta::app_builder::{
-    mk_app_opt_m, mk_expected_type_hint, mk_h_eq, mk_no_confusion,
-};
-use lean_calls::lean::meta::basic::{is_level_def_eq, whnf_d};
-use lean_calls::lean::meta::injective::{
-    get_ctor_app_indices_q, mk_h_injective_theorem_name_for, mk_injective_theorem_name_for,
-};
-use lean_calls::lean::meta::sym::sym_m::get_false_expr;
-use lean_calls::lean::meta::tactic::grind::simp::preprocess_light;
-use lean_calls::lean::meta::tactic::grind::types::{
-    add_new_raw_fact, close_goal, grind_get_generation, grind_internalize, mk_eq_proof, push_eq,
-    push_h_eq,
-};
-use lean_calls::lean::reserved_name_action::execute_reserved_name_action;
+use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mk_eq_proof};
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::init::prelude::Name;
@@ -82,16 +67,16 @@ fn propagate_inj_eqs(g: &mut GoalM<'_>, eqs: &Expr, proof: Expr, generation: &Na
             ),
         );
     };
-    let lhs = preprocess_light(g, lhs)?;
-    let rhs = preprocess_light(g, rhs)?;
+    let lhs = crate::simp::preprocess_light(g, lhs)?;
+    let rhs = crate::simp::preprocess_light(g, rhs)?;
     grind_internalize(g, lhs.clone(), generation.clone(), LOption::none())?;
     grind_internalize(g, rhs.clone(), generation.clone(), LOption::none())?;
     if is_heq {
-        let t = mk_h_eq(meta(g), lhs.clone(), rhs.clone())?;
-        push_h_eq(g, lhs, rhs, mk_expected_prop_hint(proof, t))?;
+        let t = slean_meta::app_builder::exports::mk_heq(meta(g), lhs.clone(), rhs.clone())?;
+        crate::goal_types::push_heq(g, lhs, rhs, mk_expected_prop_hint(proof, t))?;
     } else {
         let t = mk_eq(meta(g), lhs.clone(), rhs.clone())?;
-        push_eq(g, lhs, rhs, mk_expected_prop_hint(proof, t))?;
+        crate::goal_types::push_eq(g, lhs, rhs, mk_expected_prop_hint(proof, t))?;
     }
     Ok(())
 }
@@ -123,8 +108,8 @@ pub(crate) fn const_type(info: &ConstantInfo) -> Expr {
 }
 
 fn max_generation(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<Nat> {
-    let ga = grind_get_generation(g, a)?;
-    let gb = grind_get_generation(g, b)?;
+    let ga = crate::goal_types::get_generation(g, a)?;
+    let gb = crate::goal_types::get_generation(g, b)?;
     Ok(if ga > gb { ga } else { gb })
 }
 
@@ -140,27 +125,30 @@ fn propagate_ctor_homo(g: &mut GoalM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> R
         else {
             return Ok(());
         };
-        let inj_decl_name = mk_injective_theorem_name_for(ctor_name.clone());
+        let inj_decl_name =
+            slean_meta::injective::exports::mk_injective_theorem_name_for(ctor_name.clone());
         let env = slean_core::rt::core_m::CoreOps::env(core(g));
-        if !env_contains(env, inj_decl_name.clone(), true) {
+        if !slean_env::environment::contains(env, inj_decl_name.clone(), true) {
             return Ok(());
         }
         let info = slean_core::rt::monad_env::get_const_info(
             crate::handles::meta(g),
             inj_decl_name.clone(),
         )?;
-        let n = get_forall_arity(const_type(&info)).to_small().unwrap_or(0);
+        let n = slean_data::vocab::expr2::get_forall_arity(const_type(&info))
+            .to_small()
+            .unwrap_or(0);
         let mut mask: Vec<LOption<Expr>> = vec![LOption::none(); n];
         let h = mk_eq_proof(g, a.clone(), b.clone())?;
         let t = mk_eq(meta(g), a.clone(), b.clone())?;
-        let hint = mk_expected_type_hint(meta(g), h, t)?;
+        let hint = slean_meta::app_builder::exports::mk_expected_type_hint(meta(g), h, t)?;
         // `mask.set! (n-1) …`: out of bounds (n = 0) leaves the array unchanged.
         if n > 0 {
             mask[n - 1] = LOption::some(hint);
         }
         let mask = LArray::from_vec(mask);
         let inj_lemma = meta(g).with_transparency(TransparencyMode::Default, |m| {
-            mk_app_opt_m(m, inj_decl_name, mask)
+            slean_meta::app_builder::exports::mk_app_opt_m(m, inj_decl_name, mask)
         })?;
         let inj_type = infer_type(meta(g), inj_lemma.clone())?;
         let generation = max_generation(g, a, b)?;
@@ -172,13 +160,13 @@ fn propagate_ctor_homo(g: &mut GoalM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> R
     };
     let no_confusion = Name::str(decl_name.clone(), LString::new("noConfusion"));
     let env = slean_core::rt::core_m::CoreOps::env(core(g));
-    if !env_contains(env, no_confusion, true) {
+    if !slean_env::environment::contains(env, no_confusion, true) {
         return Ok(());
     }
-    let false_expr = get_false_expr(sym(g))?;
+    let false_expr = slean_sym::sym_m::get_false_expr(sym(g))?;
     let h = mk_eq_proof(g, a.clone(), b.clone())?;
-    let p = mk_no_confusion(meta(g), false_expr, h)?;
-    close_goal(g, p)?;
+    let p = slean_meta::app_builder::exports::mk_no_confusion(meta(g), false_expr, h)?;
+    crate::types_misc::close_goal(g, p)?;
     Ok(())
 }
 
@@ -231,16 +219,16 @@ fn propagate_ctor_hetero(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<()> {
         return Ok(());
     }
     for (u1, u2) in us1v.iter().zip(us2v.iter()) {
-        if !is_level_def_eq(meta(g), u1.clone(), u2.clone())? {
+        if !slean_meta::meta_basic::exports::is_level_def_eq(meta(g), u1.clone(), u2.clone())? {
             return Ok(());
         }
     }
     let generation = max_generation(g, a, b)?;
     if n1 == n2 {
-        let hinj = mk_h_injective_theorem_name_for(n1.clone());
+        let hinj = slean_meta::injective::exports::mk_h_injective_theorem_name_for(n1.clone());
         let env = slean_core::rt::core_m::CoreOps::env(core(g));
-        if !contains_on_branch(&env, &hinj) {
-            execute_reserved_name_action(core(g), hinj.clone())?;
+        if !slean_env::environment::contains_on_branch(&env, &hinj) {
+            slean_meta::reserved_name_action::execute_reserved_name_action(core(g), hinj.clone())?;
         }
         let proof = Expr::r#const(hinj.clone(), us1.clone());
         let proof = args1
@@ -249,7 +237,7 @@ fn propagate_ctor_hetero(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<()> {
             .cloned()
             .fold(proof, Expr::app);
         let prop = infer_type(meta(g), proof.clone())?;
-        add_new_raw_fact(
+        crate::goal_limits::add_new_raw_fact(
             g,
             proof,
             prop,
@@ -259,10 +247,18 @@ fn propagate_ctor_hetero(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<()> {
         )?;
         return Ok(());
     }
-    let Some(indices1) = get_ctor_app_indices_q(meta(g), a.clone())?.get().cloned() else {
+    let Some(indices1) =
+        slean_meta::injective::exports::get_ctor_app_indices_q(meta(g), a.clone())?
+            .get()
+            .cloned()
+    else {
         return Ok(());
     };
-    let Some(indices2) = get_ctor_app_indices_q(meta(g), b.clone())?.get().cloned() else {
+    let Some(indices2) =
+        slean_meta::injective::exports::get_ctor_app_indices_q(meta(g), b.clone())?
+            .get()
+            .cloned()
+    else {
         return Ok(());
     };
     let nc_name = Name::str(v1.induct().clone(), LString::new("noConfusion"));
@@ -270,7 +266,7 @@ fn propagate_ctor_hetero(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<()> {
     levels.extend(us1v);
     let nc = Expr::app(
         Expr::r#const(nc_name.clone(), List::from_vec(levels)),
-        get_false_expr(sym(g))?,
+        slean_sym::sym_m::get_false_expr(sym(g))?,
     );
     let nc = params1
         .iter()
@@ -285,7 +281,7 @@ fn propagate_ctor_hetero(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<()> {
         .fold(nc, Expr::app);
     let proof = Expr::app(nc, b.clone());
     let prop = infer_type(meta(g), proof.clone())?;
-    add_new_raw_fact(
+    crate::goal_limits::add_new_raw_fact(
         g,
         proof,
         prop,
@@ -299,9 +295,9 @@ fn propagate_ctor_hetero(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<()> {
 /// `propagateCtor a b`: equal constructor applications `a` and `b`.
 pub fn propagate_ctor(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
     let ta = infer_type(meta(g), a.clone())?;
-    let a_type = whnf_d(meta(g), ta)?;
+    let a_type = slean_meta::meta_basic::exports::whnf_d(meta(g), ta)?;
     let tb = infer_type(meta(g), b.clone())?;
-    let b_type = whnf_d(meta(g), tb)?;
+    let b_type = slean_meta::meta_basic::exports::whnf_d(meta(g), tb)?;
     if is_def_eq_d(meta(g), a_type.clone(), b_type)? {
         propagate_ctor_homo(g, &a_type, &a, &b)
     } else {

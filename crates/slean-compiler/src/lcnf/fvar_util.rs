@@ -418,19 +418,32 @@ fn expr_map_fvar_m(g: &Gen, e: Expr) -> Obj {
 
 /// `Arg.mapFVarM f arg`.
 fn arg_map_fvar_m(g: &Gen, pu: u8, arg: Arg) -> Obj {
-    use lean_calls::lean::compiler::lcnf::basic as b;
     match arg.view() {
         ArgView::Erased => g.pure(Arg::erased().into_obj()),
         ArgView::Type { expr } => {
             let (g2, a2) = (g.clone(), arg.clone());
             g.bind(expr_map_fvar_m(g, expr.clone()), move |e| {
-                g2.pure(b::update_type_imp(pu, a2.clone(), Expr::from_obj(e)).into_obj())
+                g2.pure(
+                    crate::lcnf::basic_ports::entries::arg_update_type_imp(
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
+                        a2.clone(),
+                        Expr::from_obj(e),
+                    )
+                    .into_obj(),
+                )
             })
         }
         ArgView::Fvar { fvar_id } => {
             let (g2, a2) = (g.clone(), arg.clone());
             g.bind(g.apply_f(fvar_id), move |id| {
-                g2.pure(b::arg_update_f_var_imp(pu, a2.clone(), FVarId::from_obj(id)).into_obj())
+                g2.pure(
+                    crate::lcnf::basic_ports::entries::arg_update_fvar_imp(
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
+                        a2.clone(),
+                        FVarId::from_obj(id),
+                    )
+                    .into_obj(),
+                )
             })
         }
     }
@@ -453,7 +466,6 @@ fn with_f(g: &Gen, fvar_id: &FVarId, k: impl Fn(FVarId) -> Obj + 'static) -> Obj
 /// `LetValue.mapFVarM f e`.
 fn let_value_map_fvar_m(g: &Gen, pu: u8, e: LetValue) -> Obj {
     use LetValueView as V;
-    use lean_calls::lean::compiler::lcnf::basic as b;
     let g2 = g.clone();
     let e2 = e.clone();
     match e.view() {
@@ -462,13 +474,27 @@ fn let_value_map_fvar_m(g: &Gen, pu: u8, e: LetValue) -> Obj {
         | V::Oproj { var: f, .. }
         | V::Sproj { var: f, .. }
         | V::Uproj { var: f, .. } => with_f(g, f, move |id| {
-            g2.pure(b::update_proj_imp(pu, e2.clone(), id).into_obj())
+            g2.pure(
+                crate::lcnf::basic_ports::entries::let_value_update_proj_imp(
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
+                    e2.clone(),
+                    id,
+                )
+                .into_obj(),
+            )
         }),
         V::Const { args, .. }
         | V::Pap { args, .. }
         | V::Fap { args, .. }
         | V::Ctor { args, .. } => args_map(g, pu, args, move |args| {
-            g2.pure(b::update_args_imp(pu, e2.clone(), args).into_obj())
+            g2.pure(
+                crate::lcnf::basic_ports::entries::let_value_update_args_imp(
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
+                    e2.clone(),
+                    args,
+                )
+                .into_obj(),
+            )
         }),
         V::Fvar { fvar_id, args } => {
             let args = args.clone();
@@ -476,7 +502,13 @@ fn let_value_map_fvar_m(g: &Gen, pu: u8, e: LetValue) -> Obj {
                 let (g3, e3) = (g2.clone(), e2.clone());
                 args_map(&g2, pu, &args, move |args| {
                     g3.pure(
-                        b::let_value_update_f_var_imp(pu, e3.clone(), id.clone(), args).into_obj(),
+                        crate::lcnf::basic_ports::entries::let_value_update_fvar_imp(
+                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
+                            e3.clone(),
+                            id.clone(),
+                            args,
+                        )
+                        .into_obj(),
                     )
                 })
             })
@@ -484,7 +516,15 @@ fn let_value_map_fvar_m(g: &Gen, pu: u8, e: LetValue) -> Obj {
         V::Reset { n, var } => {
             let n = n.clone();
             with_f(g, var, move |id| {
-                g2.pure(b::update_reset_imp(pu, e2.clone(), n.clone(), id).into_obj())
+                g2.pure(
+                    crate::lcnf::basic_ports::entries::let_value_update_reset_imp(
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
+                        e2.clone(),
+                        n.clone(),
+                        id,
+                    )
+                    .into_obj(),
+                )
             })
         }
         V::Reuse {
@@ -497,8 +537,8 @@ fn let_value_map_fvar_m(g: &Gen, pu: u8, e: LetValue) -> Obj {
             with_f(g, var, move |id| {
                 let (g3, e3, i) = (g2.clone(), e2.clone(), i.clone());
                 args_map(&g2, pu, &args, move |args| {
-                    let r = b::update_reuse_imp(
-                        pu,
+                    let r = crate::lcnf::basic_ports::entries::let_value_update_reuse_imp(
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
                         e3.clone(),
                         id.clone(),
                         i.clone(),
@@ -512,14 +552,36 @@ fn let_value_map_fvar_m(g: &Gen, pu: u8, e: LetValue) -> Obj {
         V::Box { ty, fvar_id } => {
             let ty = ty.clone();
             with_f(g, fvar_id, move |id| {
-                g2.pure(b::update_box_imp(pu, e2.clone(), ty.clone(), id).into_obj())
+                g2.pure(
+                    crate::lcnf::basic_ports::entries::let_value_update_box_imp(
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
+                        e2.clone(),
+                        ty.clone(),
+                        id,
+                    )
+                    .into_obj(),
+                )
             })
         }
         V::Unbox { fvar_id } => with_f(g, fvar_id, move |id| {
-            g2.pure(b::update_unbox_imp(pu, e2.clone(), id).into_obj())
+            g2.pure(
+                crate::lcnf::basic_ports::entries::let_value_update_unbox_imp(
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
+                    e2.clone(),
+                    id,
+                )
+                .into_obj(),
+            )
         }),
         V::IsShared { fvar_id } => with_f(g, fvar_id, move |id| {
-            g2.pure(b::update_is_shared_imp(pu, e2.clone(), id).into_obj())
+            g2.pure(
+                crate::lcnf::basic_ports::entries::let_value_update_is_shared_imp(
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
+                    e2.clone(),
+                    id,
+                )
+                .into_obj(),
+            )
         }),
     }
 }
@@ -584,7 +646,6 @@ fn fun_decl_map(g: &Gen, pu: u8, decl: FunDecl, k: impl Fn(Obj) -> Obj + 'static
 
 /// `Code.mapFVarM f c`.
 fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
-    use lean_calls::lean::compiler::lcnf::basic as b;
     let g2 = g.clone();
     let c2 = c.clone();
     match c.view() {
@@ -594,7 +655,13 @@ fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
                 let (g3, c3, d) = (g2.clone(), c2.clone(), LetDecl::from_obj(d));
                 g2.bind(code_map_fvar_m(&g2, pu, k.clone()), move |k2| {
                     g3.pure(
-                        b::update_let_imp(pu, c3.clone(), d.clone(), Code::from_obj(k2)).into_obj(),
+                        crate::lcnf::basic_ports::entries::update_let_imp(
+                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
+                            c3.clone(),
+                            d.clone(),
+                            Code::from_obj(k2),
+                        )
+                        .into_obj(),
                     )
                 })
             })
@@ -605,7 +672,13 @@ fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
                 let (g3, c3, d) = (g2.clone(), c2.clone(), FunDecl::from_obj(d));
                 g2.bind(code_map_fvar_m(&g2, pu, k.clone()), move |k2| {
                     g3.pure(
-                        b::update_fun_imp(pu, c3.clone(), d.clone(), Code::from_obj(k2)).into_obj(),
+                        crate::lcnf::basic_ports::entries::update_fun_imp(
+                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
+                            c3.clone(),
+                            d.clone(),
+                            Code::from_obj(k2),
+                        )
+                        .into_obj(),
                     )
                 })
             })
@@ -630,8 +703,8 @@ fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
                             } else {
                                 LArray::from_vec(alts)
                             };
-                            let r = b::update_cases_imp(
-                                pu,
+                            let r = crate::lcnf::basic_ports::entries::update_cases_imp(
+                                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
                                 c4.clone(),
                                 Expr::from_obj(rt.clone()),
                                 discr.clone(),
@@ -648,15 +721,37 @@ fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
             with_f(g, fvar_id, move |id| {
                 let (g3, c3) = (g2.clone(), c2.clone());
                 args_map(&g2, pu, &args, move |args| {
-                    g3.pure(b::update_jmp_imp(pu, c3.clone(), id.clone(), args).into_obj())
+                    g3.pure(
+                        crate::lcnf::basic_ports::entries::update_jmp_imp(
+                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
+                            c3.clone(),
+                            id.clone(),
+                            args,
+                        )
+                        .into_obj(),
+                    )
                 })
             })
         }
         CodeView::Return { fvar_id } => with_f(g, fvar_id, move |id| {
-            g2.pure(b::update_return_imp(pu, c2.clone(), id).into_obj())
+            g2.pure(
+                crate::lcnf::basic_ports::entries::update_return_imp(
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
+                    c2.clone(),
+                    id,
+                )
+                .into_obj(),
+            )
         }),
         CodeView::Unreach { r#type } => g.bind(expr_map_fvar_m(g, r#type.clone()), move |ty| {
-            g2.pure(b::update_unreach_imp(pu, c2.clone(), Expr::from_obj(ty)).into_obj())
+            g2.pure(
+                crate::lcnf::basic_ports::entries::update_unreach_imp(
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
+                    c2.clone(),
+                    Expr::from_obj(ty),
+                )
+                .into_obj(),
+            )
         }),
         CodeView::Oset { fvar_id, i, y, k } => {
             let (i, y, k) = (i.clone(), y.clone(), k.clone());
@@ -666,8 +761,8 @@ fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
                     let (g4, c4, id, i) = (g3.clone(), c3.clone(), id.clone(), i.clone());
                     let y2 = Arg::from_obj(y2);
                     g3.bind(code_map_fvar_m(&g3, pu, k.clone()), move |k2| {
-                        let r = b::update_oset_imp(
-                            pu,
+                        let r = crate::lcnf::basic_ports::entries::update_oset_imp(
+                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
                             c4.clone(),
                             id.clone(),
                             i.clone(),
@@ -718,8 +813,8 @@ fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
                         );
                         let ty2 = Expr::from_obj(ty2);
                         g4.bind(code_map_fvar_m(&g4, pu, k.clone()), move |k2| {
-                            let r = b::update_sset_imp(
-                                pu,
+                            let r = crate::lcnf::basic_ports::entries::update_sset_imp(
+                                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
                                 c5.clone(),
                                 id.clone(),
                                 i.clone(),
@@ -741,8 +836,8 @@ fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
                 with_f(&g2, &y, move |y2| {
                     let (g4, c4, id, i) = (g3.clone(), c3.clone(), id.clone(), i.clone());
                     g3.bind(code_map_fvar_m(&g3, pu, k.clone()), move |k2| {
-                        let r = b::update_uset_imp(
-                            pu,
+                        let r = crate::lcnf::basic_ports::entries::update_uset_imp(
+                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
                             c4.clone(),
                             id.clone(),
                             i.clone(),
@@ -759,8 +854,8 @@ fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
             with_f(g, fvar_id, move |id| {
                 let (g3, c3, cidx) = (g2.clone(), c2.clone(), cidx.clone());
                 g2.bind(code_map_fvar_m(&g2, pu, k.clone()), move |k2| {
-                    let r = b::update_set_tag_imp(
-                        pu,
+                    let r = crate::lcnf::basic_ports::entries::update_set_tag_imp(
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
                         c3.clone(),
                         id.clone(),
                         cidx.clone(),
@@ -781,8 +876,8 @@ fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
             with_f(g, fvar_id, move |id| {
                 let (g3, c3, n) = (g2.clone(), c2.clone(), n.clone());
                 g2.bind(code_map_fvar_m(&g2, pu, k.clone()), move |k2| {
-                    let r = b::update_inc_imp(
-                        pu,
+                    let r = crate::lcnf::basic_ports::entries::update_inc_imp(
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
                         c3.clone(),
                         id.clone(),
                         n.clone(),
@@ -807,8 +902,8 @@ fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
             with_f(g, fvar_id, move |id| {
                 let (g3, c3, n, objs_q) = (g2.clone(), c2.clone(), n.clone(), objs_q.clone());
                 g2.bind(code_map_fvar_m(&g2, pu, k.clone()), move |k2| {
-                    let r = b::update_dec_imp(
-                        pu,
+                    let r = crate::lcnf::basic_ports::entries::update_dec_imp(
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
                         c3.clone(),
                         id.clone(),
                         n.clone(),
@@ -827,8 +922,13 @@ fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
                 let (g3, c3) = (g2.clone(), c2.clone());
                 g2.bind(code_map_fvar_m(&g2, pu, k.clone()), move |k2| {
                     g3.pure(
-                        b::update_del_imp(pu, c3.clone(), id.clone(), Code::from_obj(k2))
-                            .into_obj(),
+                        crate::lcnf::basic_ports::entries::update_del_imp(
+                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
+                            c3.clone(),
+                            id.clone(),
+                            Code::from_obj(k2),
+                        )
+                        .into_obj(),
                     )
                 })
             })

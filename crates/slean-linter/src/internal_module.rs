@@ -79,7 +79,7 @@ pub fn run(m: &mut CommandM<'_>) -> Result<(), Exception> {
         return Ok(());
     }
     let env = m.with_state(|st| st.env().clone());
-    let main_module = lean_calls::lean::environment::main_module(&env);
+    let main_module = slean_env::environment::main_module(&env);
     if !is_internal_module(&main_module) {
         return Ok(());
     }
@@ -94,7 +94,7 @@ pub fn run(m: &mut CommandM<'_>) -> Result<(), Exception> {
             if !seen.insert(decl_name.clone()) {
                 continue;
             }
-            if !lean_calls::lean::environment::contains(env.clone(), decl_name.clone(), true) {
+            if !slean_env::environment::contains(env.clone(), decl_name.clone(), true) {
                 continue;
             }
             if is_internal_decl(&decl_name) {

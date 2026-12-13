@@ -939,20 +939,12 @@ fn run(fm: &mut FolderM<'_, '_>, f: &F, args: &[Arg]) -> Res<Option<LetValue>> {
                 return Ok(None);
             };
             let env = slean_core::rt::core_m::CoreOps::env(fm.m.inner());
-            let found = lean_calls::lean::environment::environment_find_q_(
-                env.clone(),
-                decl_name.clone(),
-                false,
-            );
+            let found = slean_env::environment::find_q(env.clone(), decl_name.clone(), false);
             let Some(ConstantInfoView::CtorInfo { val: ctor_val }) = found.get().map(|c| c.view())
             else {
                 return Ok(None);
             };
-            let found_ind = lean_calls::lean::environment::environment_find_q_(
-                env,
-                ctor_val.induct().clone(),
-                false,
-            );
+            let found_ind = slean_env::environment::find_q(env, ctor_val.induct().clone(), false);
             let Some(ConstantInfoView::InductInfo { val: ind_val }) =
                 found_ind.get().map(|c| c.view())
             else {

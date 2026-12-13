@@ -4,7 +4,6 @@
 //! `throwError` and `addPanelWidgetGlobal`/`Scoped` at `TermElabM` are called as compiled.
 
 use crate::widget::user_widget as uw;
-use lean_calls::lean::widget::user_widget as uw_calls;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::exception::Exception;
@@ -74,7 +73,7 @@ fn to_module_app(q: &Quot, md: Syntax) -> Syntax {
 
 /// `mkConst n`.
 fn mk_const(n: Name) -> Expr {
-    lean_calls::lean::expr::mk_const(n, List::nil())
+    slean_data::vocab::expr::mk_const(n, List::nil())
 }
 
 /// `elabWidgetInstanceSpecAux mod props`: `{ id := $(quote mod.getId), javascriptHash :=
@@ -192,7 +191,7 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
         let stx = to_module_app(&q, md);
         let expected = LOption::some(mk_const(widget("Module")));
         let e = slean_elab::term::term_elab_m::elab_term(m, stx, expected, true, true)?;
-        let module = uw_calls::eval_module_unsafe(m.inner_mut(), e)?;
+        let module = crate::widget::user_widget::exports::eval_module_unsafe(m.inner_mut(), e)?;
         use lean_types::lean::widget::types::ModuleApi as _;
         let h = module.javascript_hash();
         // TermElabM's `modifyEnv` is MetaM's: it also clears the Meta cache.
@@ -215,7 +214,10 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
     }
     let kind = attribute_kind_term(m, &attr)?;
     let wi_expr = elab_widget_instance_spec(m, TSyntax::from_obj(spec.into_obj()))?;
-    let wi = uw_calls::eval_widget_instance_unsafe(m.inner_mut(), wi_expr.clone())?;
+    let wi = crate::widget::user_widget::exports::eval_widget_instance_unsafe(
+        m.inner_mut(),
+        wi_expr.clone(),
+    )?;
     use lean_types::lean::widget::types::WidgetInstanceApi as _;
     // `AttributeKind`: global 0, local 1, scoped 2.
     if kind == 1 {
@@ -228,7 +230,7 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
     let base = lean_calls::init::prelude::name_append(wi.id().clone(), qn(&["_instance"]));
     let name = slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), base)?;
     let wi_expr = m.inner_mut().instantiate_mvars(wi_expr);
-    if lean_calls::lean::expr::has_m_var(&wi_expr) {
+    if slean_data::vocab::expr::has_mvar(&wi_expr) {
         let msg = MessageData::compose(
             slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
                 "failed to compile expression, it contains metavariables",
@@ -309,7 +311,8 @@ fn lean_calls_free_lift(
     lift_term_elab_m(m, move |m| {
         let (s, stx) = (caps.get().fst().clone(), caps.get().snd().clone());
         let wi = elab_widget_instance_spec(m, TSyntax::from_obj(s.into_obj()))?;
-        let wi = uw_calls::eval_widget_instance_unsafe(m.inner_mut(), wi)?;
+        let wi =
+            crate::widget::user_widget::exports::eval_widget_instance_unsafe(m.inner_mut(), wi)?;
         use lean_types::lean::widget::types::WidgetInstanceApi as _;
         uw::save_panel_widget_info(
             m.inner_mut().inner_mut(),

@@ -98,7 +98,7 @@ fn cleanup(e: &Expr) -> Expr {
 /// `isAppOrForallOfConstP p type`: `type` (or the result of its foralls) applies a constant
 /// satisfying `p`, annotations cleaned up and metadata ignored.
 pub fn is_app_or_forall_of_const_p(p: &dyn Fn(&Name) -> bool, ty: &Expr) -> bool {
-    let head = lean_calls::lean::expr::get_app_fn_prime(&cleanup(ty));
+    let head = slean_data::vocab::expr::get_app_fn_prime(&cleanup(ty));
     match head.view() {
         ExprView::Const { decl_name, .. } => p(decl_name),
         ExprView::ForallE { body, .. } => is_app_or_forall_of_const_p(p, body),
@@ -165,7 +165,7 @@ pub fn find_const_val_of_kind_q(
     decl: Name,
     skip_realize: bool,
 ) -> Option<ConstantVal> {
-    let found = lean_calls::lean::environment::find_async_q(env.clone(), decl, skip_realize);
+    let found = slean_env::environment::find_async_q(env.clone(), decl, skip_realize);
     let info = found.get()?;
     if p(info.kind()) {
         Some(info.sig().get().clone())

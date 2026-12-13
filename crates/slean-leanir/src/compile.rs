@@ -53,12 +53,12 @@ pub(crate) fn compile_postponed(
     let ext = lc::compiler::lcnf::main::POSTPONED_COMPILE_DECLS_EXT
         .get()
         .clone();
-    let decls = lc::environment::get_module_entries(
+    let decls = slean_env::environment::get_module_entries(
         lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(1)),
         &PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext.clone()),
         &env,
         mod_idx,
-        OLEAN_EXPORTED,
+        lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_EXPORTED),
     );
     let decls: Vec<Obj> = decls.iter().cloned().collect();
     let (r, s) = core_run(env, ir_file, opts, Nat::from_u64(0), |m| -> IoResult<()> {
@@ -86,7 +86,7 @@ pub(crate) fn compile_postponed(
                     add_trace_as_messages(m)?;
                     r?;
                 }
-                let log = lc::core_m::get_and_empty_message_log(m)?;
+                let log = slean_env::core_m_ops::get_and_empty_message_log(m)?;
                 if let Err(e) = eprint_messages(&log) {
                     return Ok(Err(e));
                 }

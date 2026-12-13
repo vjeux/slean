@@ -75,7 +75,7 @@ fn meta_set_env(
 fn without_modifying_env<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
     use slean_core::rt::core_m::CoreOps;
     let saved = m.inner().inner().env();
-    let unlocked = lean_calls::lean::environment::unlock_async(saved.clone());
+    let unlocked = slean_env::environment::unlock_async(saved.clone());
     meta_set_env(m.inner_mut(), |_| unlocked);
     let r = x(m);
     meta_set_env(m.inner_mut(), |_| saved);
@@ -89,15 +89,15 @@ fn without_exporting<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T
     use slean_core::rt::core_m::CoreOps;
     let env = m.inner().inner().env();
     let old = env.is_exporting();
-    if !lean_calls::lean::environment::header(&env).is_module() || !old {
+    if !slean_env::environment::header(&env).is_module() || !old {
         return x(m);
     }
     meta_set_env(m.inner_mut(), |env| {
-        lean_calls::lean::environment::set_exporting(env, false)
+        slean_env::environment::set_exporting(env, false)
     });
     let r = x(m);
     meta_set_env(m.inner_mut(), |env| {
-        lean_calls::lean::environment::set_exporting(env, old)
+        slean_env::environment::set_exporting(env, old)
     });
     r
 }
@@ -250,7 +250,7 @@ fn fixpoint_inst(m: &mut MetaM<'_>, pre_def: &PreDefinition, hint: &PartialFixpo
             let which = which.to_string();
             let inst = nm(inst);
             m.forall_telescope_reducing(ty.clone(), false, false, |m, xs, e| {
-                if !lean_calls::lean::expr::is_prop(&e) {
+                if !slean_data::vocab::expr::is_prop(&e) {
                     return throw_meta(
                         m,
                         text(&format!("`{which}` can only be used to define predicates")),
@@ -611,7 +611,7 @@ fn partial_fixpoint_body(
                 |mm, f| {
                     use slean_core::rt::core_m::CoreOps;
                     let saved = mm.inner().env();
-                    let unlocked = lean_calls::lean::environment::unlock_async(saved.clone());
+                    let unlocked = slean_env::environment::unlock_async(saved.clone());
                     meta_set_env(mm, |_| unlocked);
                     let r = (|| -> R<Expr> {
                         for p in pre_defs.iter() {
@@ -725,7 +725,7 @@ fn partial_fixpoint_body(
                 if let Err(ex) = lean_calls::lean::elab::tactic::monotonicity::solve_mono(
                     m.inner_mut(),
                     fk,
-                    lean_calls::lean::expr::mvar_id_bang(&hmono),
+                    slean_data::vocab::expr::mvar_id_bang(&hmono),
                 ) {
                     return Err(prepend_error(ex, msg));
                 }

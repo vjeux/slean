@@ -106,7 +106,7 @@ fn seq_denote(m: Monad<Obj>, get_struct: Obj, s: Seq) -> Obj {
                         let d = Expr::from_obj(args.pop().expect("one argument"));
                         let (s1, s2) = (Struct::cast_ref(&c[1]), Struct::cast_ref(&c[2]));
                         let v = var(s2, Nat::cast_ref(&c[3]));
-                        let e = lean_calls::lean::expr::mk_app_b(s1.op().clone(), v, d);
+                        let e = slean_data::vocab::expr::mk_app_b(s1.op().clone(), v, d);
                         pure(&monad(&c[0]), e.into_obj())
                     });
                     let rest = seq_denote(monad(&c[0]), c[1].clone(), Seq::from_obj(c[3].clone()));
@@ -143,7 +143,7 @@ fn expr_denote(m: Monad<Obj>, get_struct: Obj, e: AcExpr) -> Obj {
                     let k3 = Closure::from_fn_with(caps, 1, |c, mut args| {
                         let r = Expr::from_obj(args.pop().expect("one argument"));
                         let st = Struct::cast_ref(&c[1]);
-                        let e = lean_calls::lean::expr::mk_app_b(
+                        let e = slean_data::vocab::expr::mk_app_b(
                             st.op().clone(),
                             Expr::cast_ref(&c[2]).clone(),
                             r,
@@ -186,11 +186,11 @@ fn denote_rel(
             let k3 = Closure::from_fn_with(caps, 1, move |c, mut args| {
                 let r = Expr::from_obj(args.pop().expect("one argument"));
                 let s = Struct::cast_ref(&c[1]);
-                let f = lean_calls::lean::expr::mk_const(
+                let f = slean_data::vocab::expr::mk_const(
                     rel.get().clone(),
                     lean_types::List::cons(s.u().clone(), lean_types::List::nil()),
                 );
-                let e = lean_calls::lean::expr::mk_app3(
+                let e = slean_data::vocab::expr::mk_app3(
                     f,
                     s.r#type().clone(),
                     Expr::cast_ref(&c[2]).clone(),

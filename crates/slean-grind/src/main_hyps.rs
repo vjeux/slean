@@ -48,7 +48,7 @@ fn go(g: &mut GoalM<'_>, goal: &Goal, num: &Option<Nat>) -> Res<()> {
             return Ok(());
         }
         if let Some(num) = num {
-            let idx = lean_calls::lean::local_context::index(&local_decl);
+            let idx = slean_data::vocab::local_context::index(&local_decl);
             if idx >= next.add(num) {
                 g.state().update(move |goal| {
                     let gs = goal.to_goal_state().clone().with_next_decl_idx(idx);
@@ -57,11 +57,11 @@ fn go(g: &mut GoalM<'_>, goal: &Goal, num: &Option<Nat>) -> Res<()> {
                 return Ok(());
             }
         }
-        if !lean_calls::lean::local_context::is_implementation_detail(&local_decl) {
-            let ty = lean_calls::lean::local_context::r_type(&local_decl);
+        if !slean_data::vocab::local_context::is_implementation_detail(&local_decl) {
+            let ty = slean_data::vocab::local_context::ty(&local_decl);
             if crate::meta_calls::is_prop(crate::handles::meta(g), ty.clone())? {
                 let r = crate::intro::preprocess_hypothesis(g, ty.clone())?;
-                let fvar = lean_calls::lean::local_context::to_expr(local_decl.clone());
+                let fvar = slean_data::vocab::local_context::to_expr(local_decl.clone());
                 let proof = match r.proof_q().get() {
                     None => fvar,
                     Some(h) => {
@@ -207,7 +207,7 @@ pub fn mk_clean_state(
     let mut used = PersistentHashSet::<lean_types::init::prelude::Name>::empty();
     for i in 0..PersistentArrayExt::size(&decls) {
         if let Some(d) = decls.get(i).and_then(|o| o.get().cloned()) {
-            used = used.insert(lean_calls::lean::local_context::user_name(&d));
+            used = used.insert(slean_data::vocab::local_context::user_name(&d));
         }
     }
     Ok(CleanState::mk(used.into_obj(), empty_next()))

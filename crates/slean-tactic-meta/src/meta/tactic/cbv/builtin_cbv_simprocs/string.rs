@@ -31,11 +31,11 @@ fn rfl() -> SResult {
 
 /// `e.appFn!.appArg!` and `e.appArg!` (Lean's panics give the default expression).
 fn app_arg(e: &Expr) -> Expr {
-    lean_calls::lean::expr::app_arg_bang(e)
+    slean_data::vocab::expr::app_arg_bang(e)
 }
 
 fn app_fn(e: &Expr) -> Expr {
-    lean_calls::lean::expr::app_fn_bang(e)
+    slean_data::vocab::expr::app_fn_bang(e)
 }
 
 /// `toExpr s` for a string (`mkStrLit`).

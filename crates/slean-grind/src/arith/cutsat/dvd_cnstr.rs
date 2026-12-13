@@ -14,9 +14,6 @@ use crate::arith::util::gcd_ext;
 use crate::handles::{Res, config, meta, report_issue, trace, with_inc_rec_depth};
 use lean_calls::init::data::int::linear as poly_ops;
 use lean_calls::lean::data::persistent_array;
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::proof;
-use lean_calls::lean::meta::tactic::grind::{simp as grind_simp, types as grind_types};
-use lean_calls::lean::meta::{app_builder, basic, int_inst_testers, lit_values, nat_inst_testers};
 use lean_obj::{Int, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::data::int::linear::{Poly, PolyView};
@@ -179,7 +176,7 @@ fn assert_body(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<()> {
     let c = apply_substs(g, norm(c))?;
     if is_unsat(&c) {
         trace(g, CLS_UNSAT.get(), |g| dvd_pp(g, c.clone()))?;
-        proof::set_inconsistent(g, UnsatProof::dvd(c))?;
+        crate::arith::cutsat::proof::set_inconsistent_safe(g, UnsatProof::dvd(c))?;
         return Ok(());
     }
     if dvd_is_trivial(&c) {
@@ -264,34 +261,37 @@ fn report_non_linear(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
 
 /// `mkOfEqFalseCore e (← mkEqFalseProof e)`.
 fn eq_false_fact(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
-    let h = grind_types::mk_eq_false_proof(g, e.clone())?;
-    Ok(app_builder::mk_of_eq_false_core(e.clone(), h))
+    let h = crate::goal_types::mk_eq_false_proof(g, e.clone())?;
+    Ok(slean_meta::app_builder::exports::mk_of_eq_false_core_e(
+        e.clone(),
+        h,
+    ))
 }
 
 /// `propagateIntDvd e`.
 pub fn propagate_int_dvd(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
-    let ei = basic::instantiate_m_vars_if_m_var_app(meta(g), e.clone())?;
+    let ei = slean_meta::scoped::exports::instantiate_mvars_if_mvar_app(meta(g), e.clone())?;
     let (head, args) = spine(&ei);
     let Some([_, inst, a, b]) = app_of(&head, &args, DVD.get(), 4) else {
         return Ok(());
     };
-    if !int_inst_testers::structural_is_inst_dvd_int(meta(g), inst.clone())? {
+    if !slean_meta::inst_testers::exports::int_s_is_inst_dvd_int(meta(g), inst.clone())? {
         return Ok(());
     }
-    let d = lit_values::get_int_value_q(meta(g), a.clone())?;
+    let d = slean_meta::lit_values::exports::get_int_value_q(meta(g), a.clone())?;
     let Some(d) = d.get().cloned() else {
         return report_non_linear(g, e);
     };
-    if grind_types::is_eq_true(g, e.clone())? {
+    if crate::goal_types::entry_is_eq_true(g, e.clone())? {
         let p = super::var::to_poly(g, b.clone())?;
         assert_core(g, DvdCnstr::mk(d, p, DvdCnstrProof::core(e.clone())))
-    } else if grind_types::is_eq_false(g, e.clone())? {
+    } else if crate::goal_types::entry_is_eq_false(g, e.clone())? {
         let h = eq_false_fact(g, e)?;
         let fact = apps(
             konst(OF_NOT_DVD.get()),
             [a.clone(), b.clone(), eager_refl_bool_true(), h],
         );
-        grind_simp::push_new_fact(g, fact, Nat::small(0)).map(drop)
+        crate::simp::push_new_fact(g, fact, Nat::small(0)).map(drop)
     } else {
         Ok(())
     }
@@ -303,19 +303,19 @@ pub fn propagate_nat_dvd(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     let Some([_, inst, d0, a]) = app_of(&head, &args, DVD.get(), 4) else {
         return Ok(());
     };
-    if !nat_inst_testers::is_inst_dvd_nat(meta(g), inst.clone())? {
+    if !slean_meta::inst_testers::exports::nat_s_is_inst_dvd_nat(meta(g), inst.clone())? {
         return Ok(());
     }
-    let d = lit_values::get_nat_value_q(meta(g), d0)?;
+    let d = slean_meta::lit_values::exports::get_nat_value_q(meta(g), d0)?;
     let Some(d) = d.get().cloned() else {
         return report_non_linear(g, e);
     };
-    if grind_types::is_eq_true(g, e.clone())? {
+    if crate::goal_types::entry_is_eq_true(g, e.clone())? {
         let r1 = super::nat::nat_to_int(g, d0.clone())?;
         let r2 = super::nat::nat_to_int(g, a.clone())?;
         let (d_prime, h1) = (r1.fst().clone(), r1.snd().clone());
         let (a_prime, h2) = (r2.fst().clone(), r2.snd().clone());
-        let generation = grind_types::grind_get_generation(g, e)?;
+        let generation = crate::goal_types::get_generation(g, e)?;
         let e_prime = super::norm::to_linear_expr(g, a_prime.clone(), generation)?;
         let p = poly_ops::expr_norm(&e_prime);
         let thm = apps(
@@ -324,10 +324,10 @@ pub fn propagate_nat_dvd(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
         );
         let h = DvdCnstrProof::core_of_nat(e.clone(), thm, d.clone(), e_prime);
         assert_core(g, DvdCnstr::mk(d.to_int(), p, h))
-    } else if grind_types::is_eq_false(g, e.clone())? {
+    } else if crate::goal_types::entry_is_eq_false(g, e.clone())? {
         let h = eq_false_fact(g, e)?;
         let fact = apps(konst(EMOD_POS_OF_NOT_DVD.get()), [d0.clone(), a.clone(), h]);
-        grind_simp::push_new_fact(g, fact, Nat::small(0)).map(drop)
+        crate::simp::push_new_fact(g, fact, Nat::small(0)).map(drop)
     } else {
         Ok(())
     }
@@ -338,7 +338,7 @@ pub fn propagate_dvd(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     if !config(g).lia() {
         return Ok(());
     }
-    let ei = basic::instantiate_m_vars_if_m_var_app(meta(g), e.clone())?;
+    let ei = slean_meta::scoped::exports::instantiate_mvars_if_mvar_app(meta(g), e.clone())?;
     let (head, args) = spine(&ei);
     let Some([ty, _, _, _]) = app_of(&head, &args, DVD.get(), 4) else {
         return Ok(());

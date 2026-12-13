@@ -177,7 +177,7 @@ pub fn varying_var_names(
             if info.get().is_some() {
                 continue;
             }
-            let id = lean_calls::lean::expr::fvar_id_bang(x);
+            let id = slean_data::vocab::expr::fvar_id_bang(x);
             ns.push(slean_meta::meta_basic::exports::fvar_id_get_user_name(m, id)?);
         }
         Ok(LArray::from_vec(ns))
@@ -362,7 +362,7 @@ pub fn pack_calls(
     let domain = domain.clone();
     let mut pre = slean_meta::transform::meta_continue;
     let mut post = |m: &mut MetaM<'_>, e: &Expr| -> Res<Step> {
-        let f = lean_calls::lean::expr::get_app_fn(e);
+        let f = slean_data::vocab::expr::get_app_fn(e);
         let ExprView::Const { decl_name, .. } = f.view() else {
             return Ok(Step::Done(e.clone()));
         };
@@ -394,7 +394,7 @@ pub fn pack_calls(
                 Nat::from_u64(fidx as u64),
                 &varying,
             )?;
-            Ok(lean_calls::lean::expr::mk_app(new_f.clone(), packed))
+            Ok(slean_data::vocab::expr::mk_app(new_f.clone(), packed))
         })?;
         Ok(Step::Done(e2))
     };

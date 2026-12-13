@@ -114,7 +114,7 @@ pub fn in_current_module(
     env: &lean_types::lean::environment::LeanEnvironment,
     decl_name: &Name,
 ) -> bool {
-    lean_calls::lean::environment::get_module_idx_for_q(env, decl_name)
+    slean_env::environment::get_module_idx_for_q(env, decl_name)
         .get()
         .is_none()
 }
@@ -211,9 +211,14 @@ fn save_fun_ind(
 ) -> MetaResult<()> {
     if is_eligible(m, st, decl_name)? {
         if let Some(fun_ind_info) =
-            lt::fun_ind_info::get_fun_ind_info_q(m.inner_mut(), false, true, decl_name.clone())?
-                .get()
-                .cloned()
+            slean_tactic::meta::tactic::fun_ind_info::exports::get_fun_ind_info_q(
+                m.inner_mut(),
+                false,
+                true,
+                decl_name.clone(),
+            )?
+            .get()
+            .cloned()
         {
             let sc = st.result.fun_ind_candidates().clone();
             let sc2 = slean_tactic::meta::tactic::fun_ind_collect::seen_calls_push(
@@ -335,7 +340,7 @@ fn visit(
             if let ExprView::Const { decl_name, .. } = f.view() {
                 let decl_name = decl_name.clone();
                 save_const(st, &decl_name);
-                if !lean_calls::lean::expr::has_loose_b_vars(e) {
+                if !slean_data::vocab::expr::has_loose_bvars(e) {
                     visit_app(m, st, e, &decl_name, &args)?;
                 }
             } else {
@@ -377,8 +382,8 @@ fn main_go(
     if !get_config(st).target_only() {
         let decls = slean_tactic::calls::lctx_decls(&m.lctx());
         for local_decl in &decls {
-            if !lean_calls::lean::local_context::is_aux_decl(local_decl) {
-                if let Some(val) = lean_calls::lean::local_context::value_q(local_decl, false)
+            if !slean_data::vocab::local_context::is_aux_decl(local_decl) {
+                if let Some(val) = slean_data::vocab::local_context::value_q(local_decl, false)
                     .get()
                     .cloned()
                 {

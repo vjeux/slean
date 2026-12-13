@@ -10,18 +10,8 @@ use super::linear_m::{get_struct, run, set_term_struct_id};
 use super::var::mk_var;
 use crate::handles::{Res, config, meta, report_issue, throw_error, trace};
 use crate::meta_calls::{infer_type, is_def_eq_d};
-use lean_calls::lean::meta::lit_values::{get_int_value_q, get_nat_value_q};
-use lean_calls::lean::meta::tactic::grind::arith::linear::of_nat_module::of_nat_module;
-use lean_calls::lean::meta::tactic::grind::arith::linear::struct_id::{
-    get_nat_struct_id_q, get_struct_id_q,
-};
 use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
-use lean_calls::lean::meta::tactic::grind::arith::util::{
-    is_int_module_virtual_parent, is_nat_num,
-};
-use lean_calls::lean::meta::tactic::grind::types::{
-    add_new_raw_fact, already_internalized, grind_get_generation, mark_term,
-};
+use lean_calls::lean::meta::tactic::grind::types::mark_term;
 use lean_obj::monad::MonadHandle;
 use lean_types::init::grind::ordered::linarith::Expr as LinExpr;
 use lean_types::init::prelude::Name;
@@ -157,8 +147,8 @@ fn assert_nat_cast_nonneg(m: &mut LinearM<'_>, a: Expr) -> Res<()> {
     ];
     let h = args.into_iter().fold(c, Expr::app);
     let ty = infer_type(meta(m.inner_mut()), h.clone())?;
-    let generation = grind_get_generation(m.inner_mut(), &a)?;
-    add_new_raw_fact(
+    let generation = crate::goal_types::get_generation(m.inner_mut(), &a)?;
+    crate::goal_limits::add_new_raw_fact(
         m.inner_mut(),
         h,
         ty,
@@ -171,7 +161,7 @@ fn assert_nat_cast_nonneg(m: &mut LinearM<'_>, a: Expr) -> Res<()> {
 
 /// `reify?.toVar e`.
 fn to_var(m: &mut LinearM<'_>, e: Expr) -> Res<LinExpr> {
-    if !already_internalized(m.inner_mut(), &e)? {
+    if !crate::goal_types::already_internalized(m.inner_mut(), &e)? {
         return throw_error(
             m.inner_mut(),
             m!(
@@ -199,16 +189,20 @@ fn is_of_nat_zero(m: &mut LinearM<'_>, e: &Expr) -> Res<bool> {
 fn process_smul(m: &mut LinearM<'_>, i: &Expr, a: &Expr, b: &Expr) -> Res<Option<LinExpr>> {
     let s = get_struct(m)?;
     if is_smul_int_inst(&s, i) {
-        let Some(k) = get_int_value_q(meta(m.inner_mut()), a.clone())?
-            .get()
-            .cloned()
+        let Some(k) =
+            slean_meta::lit_values::exports::get_int_value_q(meta(m.inner_mut()), a.clone())?
+                .get()
+                .cloned()
         else {
             return Ok(None);
         };
         return Ok(Some(LinExpr::int_mul(k, go(m, b.clone())?)));
     }
     if is_smul_nat_inst(&s, i) {
-        let Some(k) = get_nat_value_q(meta(m.inner_mut()), a)?.get().cloned() else {
+        let Some(k) = slean_meta::lit_values::exports::get_nat_value_q(meta(m.inner_mut()), a)?
+            .get()
+            .cloned()
+        else {
             return Ok(None);
         };
         return Ok(Some(LinExpr::nat_mul(k, go(m, b.clone())?)));
@@ -395,7 +389,7 @@ fn is_numeral(e: &Expr) -> bool {
         return is_numeral(a);
     }
     if let Some([_, n, _]) = app_of(&head, &args, OF_NAT.get(), 3) {
-        return is_nat_num(n.clone());
+        return crate::arith::util::is_nat_num(n.clone());
     }
     false
 }
@@ -443,13 +437,17 @@ pub fn mark_vars(m: &mut LinearM<'_>, e: Expr) -> Res<()> {
         let (i, a, b) = (i.clone(), a.clone(), b.clone());
         let s = get_struct(m)?;
         if is_smul_int_inst(&s, &i)
-            && get_int_value_q(meta(m.inner_mut()), a.clone())?
+            && slean_meta::lit_values::exports::get_int_value_q(meta(m.inner_mut()), a.clone())?
                 .get()
                 .is_some()
         {
             return mark_var(m, b);
         }
-        if is_smul_nat_inst(&s, &i) && get_nat_value_q(meta(m.inner_mut()), &a)?.get().is_some() {
+        if is_smul_nat_inst(&s, &i)
+            && slean_meta::lit_values::exports::get_nat_value_q(meta(m.inner_mut()), &a)?
+                .get()
+                .is_some()
+        {
             return mark_var(m, b);
         }
         return mark_var(m, e);
@@ -471,7 +469,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
     if !config(g).linarith() {
         return Ok(());
     }
-    if is_int_module_virtual_parent(&parent) {
+    if crate::arith::util::is_int_module_virtual_parent(&parent) {
         return Ok(());
     }
     let Some(ty) = get_type_q(&e) else {
@@ -480,7 +478,10 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
     if is_forbidden_parent(parent) {
         return Ok(());
     }
-    if let Some(struct_id) = get_struct_id_q(g, ty.clone())?.get().cloned() {
+    if let Some(struct_id) = crate::arith::linear::struct_id::get_struct_id_q(g, ty.clone())?
+        .get()
+        .cloned()
+    {
         return run(g, struct_id, |m| {
             let e2 = e.clone();
             trace(m.inner_mut(), CLS_INTERNALIZE.get(), |_| Ok(m!(e2.clone())))?;
@@ -489,12 +490,17 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
             mark_vars(m, e.clone())
         });
     }
-    let Some(nat_struct_id) = get_nat_struct_id_q(g, ty)?.get().cloned() else {
+    let Some(nat_struct_id) = crate::arith::linear::struct_id::get_nat_struct_id_q(g, ty)?
+        .get()
+        .cloned()
+    else {
         return Ok(());
     };
     let ctx = NatContext::mk(nat_struct_id);
     let mut m = OfNatModuleM::new(&ctx, g.reborrow());
-    let e2 = of_nat_module(&mut m, e.clone())?.fst().clone();
+    let e2 = crate::arith::linear::of_nat_module::of_nat_module(&mut m, e.clone())?
+        .fst()
+        .clone();
     let e3 = e.clone();
     trace(m.inner_mut(), CLS_INTERNALIZE.get(), |_| {
         Ok(m!(e3.clone(), " ==> ", e2.clone()))

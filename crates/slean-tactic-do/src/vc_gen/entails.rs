@@ -90,7 +90,7 @@ pub fn intro_pre(
     };
     let goal = intros_hygienic(v, &goal)?;
     let lctx = with_mvar_context_v(v, &goal, |v| Ok(meta_v(v).lctx().clone()))?;
-    let Some(decl) = lean_calls::lean::local_context::last_decl(&lctx)
+    let Some(decl) = slean_data::vocab::local_context::last_decl(&lctx)
         .get()
         .cloned()
     else {
@@ -190,7 +190,7 @@ pub fn split_lattice_op_q(
     // Refold a meet upper adjoint to `F ⇨ Q` up front, so the dispatch takes the clean `⇨` path.
     let (goal, rhs) =
         refold_himp_upper_adjoint_q(v, goal, rhs)?.unwrap_or((goal.clone(), rhs.clone()));
-    let Some(head_name) = lean_calls::lean::expr::const_name_q(&get_app_fn(&rhs))
+    let Some(head_name) = slean_data::vocab::expr::const_name_q(&get_app_fn(&rhs))
         .get()
         .cloned()
     else {

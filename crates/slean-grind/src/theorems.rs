@@ -7,8 +7,6 @@
 //! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use lean_calls::init::prelude::panic;
-use lean_calls::lean::expr::mk_f_var;
-use lean_calls::lean::message::{of_const_name, of_expr, of_name, of_syntax};
 use lean_containers::{PersistentHashMapExt, PersistentHashSetExt};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Value};
@@ -55,10 +53,16 @@ pub fn key(o: &Origin) -> Name {
 /// `Origin.pp o`.
 pub fn pp(o: Origin) -> MessageData {
     match o.view() {
-        OriginView::Decl { decl_name } => of_const_name(decl_name.clone(), false),
-        OriginView::Fvar { fvar_id } => of_expr(mk_f_var(fvar_id.clone())),
-        OriginView::Stx { r#ref, .. } => of_syntax(r#ref.clone()),
-        OriginView::Local { id } => of_name(id.clone()),
+        OriginView::Decl { decl_name } => {
+            slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false)
+        }
+        OriginView::Fvar { fvar_id } => slean_data::vocab::message_format::of_expr_port(
+            slean_data::vocab::expr::mk_fvar(fvar_id.clone()),
+        ),
+        OriginView::Stx { r#ref, .. } => {
+            slean_data::vocab::message_format::of_syntax(r#ref.clone())
+        }
+        OriginView::Local { id } => slean_data::vocab::message::message_of_name(id.clone()),
     }
 }
 
@@ -270,7 +274,7 @@ pub fn get_proof_for_decl(
     {
         let msg = slean_core::m!(
             "invalid `grind` theorem `",
-            of_const_name(decl_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             "`, type is not a proposition"
         );
         return slean_meta::synth_instance::throw_error(m, msg);
@@ -306,7 +310,7 @@ pub fn erase_decl(
         let r = m.inner_mut().ref_();
         let msg = slean_core::m!(
             "`",
-            of_const_name(decl_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             "` is not marked with the `[grind]` attribute"
         );
         let msg = m.add_message_context(msg)?;

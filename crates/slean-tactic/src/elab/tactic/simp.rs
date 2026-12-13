@@ -293,7 +293,7 @@ pub fn dsimp_location_go(
                 let r = lean_types::lean::core_m::ContextApi::r#ref(meta(t).inner().ctx()).clone();
                 let used = stats.used_theorems().clone();
                 slean_meta::basic::MetaOps::with_mvar_context(meta(t), &mvar_id, |m| {
-                    orig::trace_simp_call(m, r, &used)
+                    crate::elab::tactic::simp::exports::trace_simp_call(m, r, &used)
                 })?;
             }
             Ok(stats.diag().clone())
@@ -304,19 +304,24 @@ pub fn dsimp_location_go(
 /// `applyStarArg ctx`: the effect of `*`, every propositional hypothesis added as a theorem
 /// unless erased.
 pub fn apply_star_arg(m: &mut MetaM<'_>, ctx: SimpContext) -> MetaResult<SimpContext> {
-    use lean_calls::lean::meta::tactic::simp::simp_theorems as st;
     use lean_types::lean::meta::tactic::simp::simp_theorems::Origin;
     let mut thms = ctx.simp_theorems().clone();
     let hs = crate::meta::tactic::util::exports::get_prop_hyps(m)?;
     for h in hs.iter() {
         let origin = Origin::fvar(h.clone());
-        if !st::is_erased(&thms, &origin) {
+        if !slean_simp::simp_theorems::exports::simp_theorems_array_is_erased(&thms, &origin) {
             // `(← h.getDecl).toExpr`.
             let fv = lean_types::lean::expr::Expr::fvar(h.clone());
             // `LocalDecl.toExpr` is the free variable itself.
             slean_meta::basic::MetaOps::get_fvar_local_decl(m, &fv)?;
             let e = fv;
-            thms = st::add_theorem(m, thms, origin, e, ctx.index_config().clone())?;
+            thms = slean_simp::simp_theorems::exports::simp_theorems_array_add_theorem(
+                m,
+                thms,
+                origin,
+                e,
+                ctx.index_config().clone(),
+            )?;
         }
     }
     Ok(slean_simp::types::exports::context_set_simp_theorems(
@@ -336,7 +341,14 @@ pub(crate) fn mk_simp_context(
             .map(|v| v.into_obj())
             .map_err(|e| e.into_obj())
     });
-    orig::mk_simp_context(t, stx, erase_local, kind as u8, false, get_thms.into_obj())
+    crate::elab::tactic::simp::exports::mk_simp_context(
+        t,
+        stx,
+        erase_local,
+        lean_types::lean::elab::tactic::simp::SimpKind::from_repr(kind as u8),
+        false,
+        get_thms.into_obj(),
+    )
 }
 
 /// `evalDSimp stx`: the `dsimp` tactic.
@@ -446,7 +458,7 @@ pub fn tactic_to_discharge(t: &mut TacticM<'_>, tactic_code: &Syntax) -> TacticR
                                 use lean_types::lean::elab::term::term_elab_m::{TacticMVarKind, TacticMVarKindApi as _};
                                 lean_calls::lean::elab::synthetic_m_vars::run_tactic(
                                     m,
-                                    lean_calls::lean::expr::mvar_id_bang(&mvar4),
+                                    slean_data::vocab::expr::mvar_id_bang(&mvar4),
                                     code.clone(),
                                     TacticMVarKind::term(),
                                     false,
@@ -455,7 +467,7 @@ pub fn tactic_to_discharge(t: &mut TacticM<'_>, tactic_code: &Syntax) -> TacticR
                             });
                             let _: Obj = slean_elab::synthetic_m_vars::with_synthesize_imp(m, synth.into_obj(), lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1))?;
                             let result = slean_meta::basic::MetaOps::instantiate_mvars(m.inner_mut(), mvar3.clone());
-                            if lean_calls::lean::expr::expr_has_expr_m_var(&result) {
+                            if slean_data::vocab::expr::has_expr_mvar(&result) {
                                 Ok(lean_types::Option::none())
                             } else {
                                 Ok(lean_types::Option::some(result))
@@ -626,17 +638,20 @@ pub fn elab_simp_config(
     };
     let empty = lean_calls::lean::data::options::EMPTY.get().clone();
     match kind {
-        SimpKind::Simp => {
-            orig::elab_simp_config_core(t, opt_config.clone(), default_simp_config(false), empty)
-        }
-        SimpKind::SimpAll => orig::elab_simp_config_ctx_core(
+        SimpKind::Simp => crate::elab::tactic::simp::exports::elab_simp_config_core(
+            t,
+            opt_config.clone(),
+            default_simp_config(false),
+            empty,
+        ),
+        SimpKind::SimpAll => crate::elab::tactic::simp::exports::elab_simp_config_ctx_core(
             t,
             opt_config.clone(),
             lean_types::init::meta_types::ConfigCtx::from_obj(default_simp_config(true).into_obj()),
             empty,
         ),
         SimpKind::Dsimp => {
-            let r = orig::elab_d_simp_config_core(
+            let r = crate::elab::tactic::simp::exports::elab_d_simp_config_core(
                 t,
                 opt_config.clone(),
                 DSimpConfigWithOptions::mk(default_dsimp_config(), empty),
@@ -817,7 +832,7 @@ fn elab_decl_to_unfold_or_theorem(
                     config.clone(),
                 )?;
                 Ok(ElabSimpArgResult::add_entries(thms_entries(thms)))
-            } else if !lean_calls::lean::local_context::is_let(&decl, false) {
+            } else if !slean_data::vocab::local_context::is_let(&decl, false) {
                 crate::meta::tactic::util::throw_error(
                     m,
                     slean_core::m!(
@@ -880,7 +895,7 @@ fn elab_simp_theorem(
                     return Ok(lean_types::Option::none());
                 }
                 let e = slean_data::vocab::expr3::eta(e);
-                if lean_calls::lean::expr::has_m_var(&e) {
+                if slean_data::vocab::expr::has_mvar(&e) {
                     use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
                     let r = slean_meta::abstract_mvars::exports::abstract_mvars(m.inner_mut(), e, true)?;
                     Ok(lean_types::Option::some(lean_types::Prod::new(r.param_names().clone(), r.expr().clone())))
@@ -945,7 +960,7 @@ fn elab_simp_arg(
                     None
                 };
                 if let Some(fvar) = fvar_q {
-                    return Ok(ElabSimpArgResult::erase(Origin::fvar(lean_calls::lean::expr::fvar_id_bang(&fvar))));
+                    return Ok(ElabSimpArgResult::erase(Origin::fvar(slean_data::vocab::expr::fvar_id_bang(&fvar))));
                 }
                 let id = syntax::arg(&arg, 1);
                 let r = t.try_catch_restore(
@@ -1139,10 +1154,7 @@ fn elab_simp_args_body(
             V::AddEntries { entries } => {
                 for entry in entries.iter() {
                     thms = slean_simp::simp_theorems::exports::unerase_simp_entry(thms, entry);
-                    thms = lean_calls::lean::meta::tactic::simp::simp_theorems::add_simp_entry(
-                        thms,
-                        entry.clone(),
-                    );
+                    thms = slean_simp::simp_theorems::exports::add_simp_entry(thms, entry.clone());
                 }
             }
             V::AddLetToUnfold { fvar_id } => {
@@ -1251,7 +1263,7 @@ fn elab_simp_args_to_zeta_delta_set(
                 if let ResolveSimpIdResultView::Expr { e } = r.view() {
                     if let ExprView::Fvar { fvar_id } = e.view() {
                         let fvar_id = fvar_id.clone();
-                        if lean_calls::lean::local_context::is_let(
+                        if slean_data::vocab::local_context::is_let(
                             &slean_meta::meta_basic::exports::fvar_id_get_decl(
                                 meta(t),
                                 fvar_id.clone(),
@@ -1282,7 +1294,7 @@ pub fn elab_simp_locals(
     use lean_types::lean::declaration::ConstantInfoView;
     use slean_core::rt::core_m::CoreOps as _;
     let env = m.inner().env().clone();
-    let map2 = lean_calls::lean::environment::constants(env).map2().clone();
+    let map2 = slean_env::environment::constants(env).map2().clone();
     let mut thms = thms;
     // `map₂.toList`: `foldl (fun ps k v => (k, v) :: ps) []`, so the fold's order reversed.
     let mut entries: Vec<(Name, lean_types::lean::declaration::ConstantInfo)> = {
@@ -1313,13 +1325,13 @@ pub fn elab_simp_locals(
         if let ConstantInfoView::DefnInfo { .. } = ci.view() {
             let r = (|| -> MetaResult<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> {
                 if kind == SimpKind::Dsimp {
-                    Ok(lean_calls::lean::meta::tactic::simp::simp_theorems::add_decl_to_unfold_core(thms.clone(), name.clone()))
+                    Ok(slean_simp::simp_theorems::exports::add_decl_to_unfold_core(thms.clone(), name.clone()))
                 } else {
                     let entries =
                         slean_simp::simp_theorems::exports::mk_simp_entry_of_decl_to_unfold(m, name.clone())?;
                     let mut th = thms.clone();
                     for entry in entries.iter() {
-                        th = lean_calls::lean::meta::tactic::simp::simp_theorems::add_simp_entry(th, entry.clone());
+                        th = slean_simp::simp_theorems::exports::add_simp_entry(th, entry.clone());
                     }
                     Ok(th)
                 }
@@ -1472,7 +1484,7 @@ pub fn mk_simp_only(
                 inv,
             } => {
                 let (decl_name, post, inv) = (decl_name.clone(), post, inv);
-                if lean_calls::lean::environment::contains(env.clone(), decl_name.clone(), false)
+                if slean_env::environment::contains(env.clone(), decl_name.clone(), false)
                     && (inv || !builtins.contains(&decl_name))
                     && !lean_calls::lean::meta::r#match::match_eqs_ext::is_match_eqn_theorem(
                         env.clone(),
@@ -1498,13 +1510,13 @@ pub fn mk_simp_only(
             }
             OriginView::Fvar { fvar_id } => {
                 if let Some(ldecl) =
-                    lean_calls::lean::local_context::find_q(lctx.clone(), fvar_id.clone()).get()
+                    slean_data::vocab::local_context::find_q(lctx.clone(), fvar_id.clone()).get()
                 {
-                    if is_simp_all && !lean_calls::lean::local_context::has_value(ldecl, false) {
+                    if is_simp_all && !slean_data::vocab::local_context::has_value(ldecl, false) {
                         continue;
                     }
                     locals_or_star = locals_or_star.and_then(|mut locals| {
-                        let user_name = lean_calls::lean::local_context::user_name(ldecl);
+                        let user_name = slean_data::vocab::local_context::user_name(ldecl);
                         let ok = !lean_calls::init::meta::defs::is_inaccessible_user_name(
                             user_name.clone(),
                         ) && !lean_calls::init::prelude::has_macro_scopes(&user_name)

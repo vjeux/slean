@@ -10,14 +10,6 @@ use crate::handles::Res;
 use crate::meta_calls::is_proof;
 use crate::meta_calls::is_prop;
 use crate::meta_calls::{infer_type, whnf};
-use lean_calls::lean::core_m::mk_fresh_user_name;
-use lean_calls::lean::environment::environment_find_q_;
-use lean_calls::lean::local_context::local_context_set_kind;
-use lean_calls::lean::message::of_const_name;
-use lean_calls::lean::meta::basic::{
-    f_var_id_get_decl, is_inductive_predicate_q, mk_fresh_expr_m_var_at,
-};
-use lean_calls::lean::meta::recursor_info::{mk_recursor_info, num_indices, num_minors};
 use lean_calls::lean::meta::tactic::assert::{assert, assert_ext};
 use lean_calls::lean::meta::tactic::cases::generalize_indices_prime;
 use lean_calls::lean::meta::tactic::grind::extension::throw_not_marked_with_grind_attribute;
@@ -97,7 +89,7 @@ pub fn cases_types_is_split(s: &CasesTypes, decl_name: &Name) -> bool {
 /// `isInductive? declName` (`Lean.MonadEnv`).
 fn is_inductive_q(m: &mut CoreM<'_>, decl_name: &Name) -> Option<InductiveVal> {
     let env = slean_core::rt::core_m::CoreOps::env(m);
-    match environment_find_q_(env, decl_name.clone(), false)
+    match slean_env::environment::find_q(env, decl_name.clone(), false)
         .get()
         .map(|c| c.view())
     {
@@ -138,13 +130,13 @@ pub fn is_cases_attr_predicate_candidate_q(
     else {
         return Ok(LOption::none());
     };
-    is_inductive_predicate_q(m, decl_name)
+    slean_meta::basic_misc::exports::is_inductive_predicate_q(m, decl_name)
 }
 
 /// `validateCasesAttr declName eager`.
 pub fn validate_cases_attr(m: &mut CoreM<'_>, decl_name: Name, eager: bool) -> Res<()> {
     if !is_cases_attr_candidate(m, decl_name.clone(), eager)? {
-        let n = of_const_name(decl_name, false);
+        let n = slean_data::vocab::message_format::of_const_name_port(decl_name, false);
         let msg = if eager {
             m!(
                 "invalid `[grind cases eager]`, `",
@@ -178,7 +170,7 @@ pub fn cases_types_erase_decl(
 /// `ensureNotBuiltinCases declName`.
 pub fn ensure_not_builtin_cases(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
     if is_builtin_eager_cases(&decl_name) {
-        let n = of_const_name(decl_name, false);
+        let n = slean_data::vocab::message_format::of_const_name_port(decl_name, false);
         return throw_core(
             m,
             m!(
@@ -196,13 +188,13 @@ fn is_simple_fvar(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
     let ExprView::Fvar { fvar_id } = e.view() else {
         return Ok(false);
     };
-    let decl = f_var_id_get_decl(m, fvar_id.clone())?;
+    let decl = slean_meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id.clone())?;
     // `LocalContext.numIndices` is `decls.size`; Nat subtraction saturates.
     let num_indices = lean_containers::PersistentArrayExt::size(m.lctx().decls());
-    if lean_calls::lean::local_context::index(&decl) == Nat::small(num_indices.saturating_sub(1)) {
+    if slean_data::vocab::local_context::index(&decl) == Nat::small(num_indices.saturating_sub(1)) {
         return Ok(true);
     }
-    is_prop(m, lean_calls::lean::local_context::r_type(&decl))
+    is_prop(m, slean_data::vocab::local_context::ty(&decl))
 }
 
 /// `cases.k mvarId fvarId indices`: the `casesOn` application, one new goal per minor premise.
@@ -224,9 +216,17 @@ fn cases_k(
         &LArray::from_vec(indices_expr.clone()),
     )?;
     // `LocalDeclKind.implDetail`.
-    let mut lctx = local_context_set_kind(m.lctx().clone(), fvar_id.clone(), 1);
+    let mut lctx = slean_data::vocab::local_context::lctx_set_kind(
+        m.lctx().clone(),
+        fvar_id.clone(),
+        lean_types::lean::local_context::LocalDeclKind::from_repr(1),
+    );
     for f in indices {
-        lctx = local_context_set_kind(lctx, f.clone(), 1);
+        lctx = slean_data::vocab::local_context::lctx_set_kind(
+            lctx,
+            f.clone(),
+            lean_types::lean::local_context::LocalDeclKind::from_repr(1),
+        );
     }
     let local_insts = m.local_instances().clone();
     let mut recursor = Expr::app(
@@ -235,7 +235,9 @@ fn cases_k(
     );
     let mut recursor_type = infer_type(m, recursor.clone())?;
     let mut mvar_ids_new = Vec::new();
-    let n_minors = num_minors(info).to_small().unwrap_or(0);
+    let n_minors = slean_meta::recursor_info::exports::num_minors(info)
+        .to_small()
+        .unwrap_or(0);
     for idx in 1..=n_minors {
         let t = whnf(m, recursor_type.clone())?;
         let ExprView::ForallE {
@@ -259,17 +261,17 @@ fn cases_k(
             tag.clone()
         };
         // `MetavarKind.syntheticOpaque`.
-        let mvar = mk_fresh_expr_m_var_at(
+        let mvar = slean_meta::meta_basic::exports::mk_fresh_expr_mvar_at(
             m,
             lctx.clone(),
             local_insts.clone(),
             target_new,
-            2,
+            lean_types::lean::metavar_context::MetavarKind::from_repr(2),
             tag_new,
             Nat::small(0),
         )?;
         recursor = Expr::app(recursor, mvar.clone());
-        mvar_ids_new.push(lean_calls::lean::expr::mvar_id_bang(&mvar));
+        mvar_ids_new.push(slean_data::vocab::expr::mvar_id_bang(&mvar));
     }
     slean_meta::imports::mvar_id_assign(m, mvar_id, recursor)?;
     Ok(List::from_vec(mvar_ids_new))
@@ -308,8 +310,9 @@ pub fn cases(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<List<MVarId>> {
             return throw_inductive_expected(m);
         }
         let cases_on = Name::str(decl_name, lean_obj::LString::new("casesOn"));
-        let info = mk_recursor_info(m, cases_on, LOption::none())?;
-        if num_indices(&info) > Nat::small(0) {
+        let info =
+            slean_meta::recursor_info::exports::mk_recursor_info(m, cases_on, LOption::none())?;
+        if slean_meta::recursor_info::exports::num_indices(&info) > Nat::small(0) {
             let s = generalize_indices_prime(m, mvar_id.clone(), e.clone(), LOption::none())?;
             let sid = s.mvar_id().clone();
             let indices: Vec<FVarId> = s.indices_f_var_ids().iter().cloned().collect();
@@ -318,10 +321,10 @@ pub fn cases(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<List<MVarId>> {
                 .with_mvar_context(&sid.clone(), |m| cases_k(m, &tag, &info, sid, fv, &indices));
         }
         if is_simple_fvar(m, &e)? {
-            let fvar_id = lean_calls::lean::expr::fvar_id_bang(&e);
+            let fvar_id = slean_data::vocab::expr::fvar_id_bang(&e);
             return cases_k(m, &tag, &info, mvar_id.clone(), fvar_id, &[]);
         }
-        let x = mk_fresh_user_name(m.inner_mut(), X.get().clone())?;
+        let x = slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), X.get().clone())?;
         let new_id = if is_proof(m, e.clone())? {
             assert(m, mvar_id.clone(), x, ty.clone(), e.clone())?
         } else {

@@ -354,10 +354,10 @@ fn show_parser_name(c: &mut CommandM<'_>, firsts: &Obj, n: &Name) -> MetaResult<
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::level::{Level, LevelApi};
     let env = env(c);
-    let consts = lean_calls::lean::environment::constants(env.clone());
+    let consts = slean_env::environment::constants(env.clone());
     let params: lean_types::List<Level> = match lean_containers::SMapExt::find_prime(&consts, n) {
         Some(ci) => lean_types::List::from_vec(
-            lean_calls::lean::declaration::level_params(ci)
+            slean_data::vocab::declaration::level_params(ci)
                 .iter()
                 .map(|p| Level::param(p.clone()))
                 .collect(),

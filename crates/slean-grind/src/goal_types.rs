@@ -8,13 +8,7 @@
 use crate::handles::{Res, config, core, get_goal, grind_ctx, meta, sym, throw_error, trace};
 use crate::meta_calls::mk_eq;
 use crate::meta_calls::{infer_type, is_def_eq, is_def_eq_d};
-use lean_calls::lean::meta::app_builder::mk_h_eq as mk_heq;
-use lean_calls::lean::meta::sym::sym_m::{
-    get_bool_false_expr, get_bool_true_expr, get_false_expr, get_true_expr,
-};
-use lean_calls::lean::meta::tactic::grind::types::{
-    is_interpreted, mk_eq_proof, mk_h_eq_proof as mk_heq_proof,
-};
+use lean_calls::lean::meta::tactic::grind::types::{mk_eq_proof, mk_h_eq_proof as mk_heq_proof};
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{Nat, Value};
 use lean_types::init::meta_types::TransparencyMode;
@@ -293,28 +287,28 @@ pub fn get_generation(g: &mut GoalM<'_>, e: &Expr) -> Res<Nat> {
 /// `isEqTrue e`: `e`'s root is `True`.
 pub fn is_eq_true(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     let n = get_enode(g, e)?;
-    let t = get_true_expr(sym(g))?;
+    let t = slean_sym::sym_m::get_true_expr(sym(g))?;
     Ok(n.root().ptr_eq(&t))
 }
 
 /// `isEqFalse e`.
 pub fn is_eq_false(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     let n = get_enode(g, e)?;
-    let f = get_false_expr(sym(g))?;
+    let f = slean_sym::sym_m::get_false_expr(sym(g))?;
     Ok(n.root().ptr_eq(&f))
 }
 
 /// `isEqBoolTrue e`.
 pub fn is_eq_bool_true(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     let n = get_enode(g, e)?;
-    let t = get_bool_true_expr(sym(g))?;
+    let t = slean_sym::sym_m::get_bool_true_expr(sym(g))?;
     Ok(n.root().ptr_eq(&t))
 }
 
 /// `isEqBoolFalse e`.
 pub fn is_eq_bool_false(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     let n = get_enode(g, e)?;
-    let f = get_bool_false_expr(sym(g))?;
+    let f = slean_sym::sym_m::get_bool_false_expr(sym(g))?;
     Ok(n.root().ptr_eq(&f))
 }
 
@@ -457,7 +451,7 @@ pub fn push_eq_core(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq
             )
         {
             let expected = if is_heq {
-                mk_heq(meta(g), lhs.clone(), rhs.clone())?
+                slean_meta::app_builder::exports::mk_heq(meta(g), lhs.clone(), rhs.clone())?
             } else {
                 mk_eq(meta(g), lhs.clone(), rhs.clone())?
             };
@@ -514,25 +508,25 @@ pub fn push_new_fact_core(g: &mut GoalM<'_>, prop: Expr, proof: Expr, generation
 
 /// `pushEqTrue a proof`.
 pub fn push_eq_true(g: &mut GoalM<'_>, a: Expr, proof: Expr) -> Res<()> {
-    let t = get_true_expr(sym(g))?;
+    let t = slean_sym::sym_m::get_true_expr(sym(g))?;
     push_eq_core(g, a, t, proof, false)
 }
 
 /// `pushEqFalse a proof`.
 pub fn push_eq_false(g: &mut GoalM<'_>, a: Expr, proof: Expr) -> Res<()> {
-    let f = get_false_expr(sym(g))?;
+    let f = slean_sym::sym_m::get_false_expr(sym(g))?;
     push_eq_core(g, a, f, proof, false)
 }
 
 /// `pushEqBoolTrue a proof`.
 pub fn push_eq_bool_true(g: &mut GoalM<'_>, a: Expr, proof: Expr) -> Res<()> {
-    let t = get_bool_true_expr(sym(g))?;
+    let t = slean_sym::sym_m::get_bool_true_expr(sym(g))?;
     push_eq_core(g, a, t, proof, false)
 }
 
 /// `pushEqBoolFalse a proof`.
 pub fn push_eq_bool_false(g: &mut GoalM<'_>, a: Expr, proof: Expr) -> Res<()> {
-    let f = get_bool_false_expr(sym(g))?;
+    let f = slean_sym::sym_m::get_bool_false_expr(sym(g))?;
     push_eq_core(g, a, f, proof, false)
 }
 
@@ -674,7 +668,7 @@ pub fn mk_enode(g: &mut GoalM<'_>, e: Expr, generation: Nat, fun_cc: bool) -> Re
     let ctor = slean_meta::dec_level::exports::is_constructor_app_core_q(meta(g), &e)?
         .get()
         .is_some();
-    let interpreted = is_interpreted(meta(g), e.clone())?;
+    let interpreted = crate::types_misc::is_interpreted(meta(g), e.clone())?;
     mk_enode_core(g, e, interpreted, ctor, generation, fun_cc)
 }
 
@@ -733,25 +727,25 @@ pub fn mk_eq_heq_proof(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<Expr> {
 
 /// `mkEqTrueProof a`.
 pub fn mk_eq_true_proof(g: &mut GoalM<'_>, a: Expr) -> Res<Expr> {
-    let t = get_true_expr(sym(g))?;
+    let t = slean_sym::sym_m::get_true_expr(sym(g))?;
     mk_eq_proof(g, a, t)
 }
 
 /// `mkEqFalseProof a`.
 pub fn mk_eq_false_proof(g: &mut GoalM<'_>, a: Expr) -> Res<Expr> {
-    let f = get_false_expr(sym(g))?;
+    let f = slean_sym::sym_m::get_false_expr(sym(g))?;
     mk_eq_proof(g, a, f)
 }
 
 /// `mkEqBoolTrueProof a`.
 pub fn mk_eq_bool_true_proof(g: &mut GoalM<'_>, a: Expr) -> Res<Expr> {
-    let t = get_bool_true_expr(sym(g))?;
+    let t = slean_sym::sym_m::get_bool_true_expr(sym(g))?;
     mk_eq_proof(g, a, t)
 }
 
 /// `mkEqBoolFalseProof a`.
 pub fn mk_eq_bool_false_proof(g: &mut GoalM<'_>, a: Expr) -> Res<Expr> {
-    let f = get_bool_false_expr(sym(g))?;
+    let f = slean_sym::sym_m::get_bool_false_expr(sym(g))?;
     mk_eq_proof(g, a, f)
 }
 

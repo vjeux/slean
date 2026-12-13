@@ -963,12 +963,12 @@ fn split_alt(
     let arg3 = slean_data::vocab::expr_odb::more_entries::get_arg_bang(
         body_type,
         &Nat::small(3),
-        &lean_calls::lean::expr::get_app_num_args(body_type),
+        &slean_data::vocab::expr::get_app_num_args(body_type),
     );
     let prog = slean_data::vocab::expr_odb::more_entries::get_arg_bang(
         &arg3,
         &Nat::small(7),
-        &lean_calls::lean::expr::get_app_num_args(&arg3),
+        &slean_data::vocab::expr::get_app_num_args(&arg3),
     );
     let res = crate::do_::vc_gen::split::rw_if_or_matcher(m, idx, &prog)?;
     let Some(proof) = res.proof_q().get().cloned() else {

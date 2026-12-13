@@ -11,12 +11,8 @@ use super::util::{CUTSAT_EXT, at, elim_eqs, get, idx, modify, var_map, vars};
 use crate::handles::{Res, instantiate_mvars, meta, report_issue, trace};
 use crate::meta_calls::infer_type;
 use crate::meta_calls::is_def_eq;
-use lean_calls::lean::meta::int_inst_testers as int_inst;
-use lean_calls::lean::meta::lit_values::{get_int_value_q, get_nat_value_q};
 use lean_calls::lean::meta::tactic::grind::arith::cutsat::var::propagate_nonlinear_term;
-use lean_calls::lean::meta::tactic::grind::types::{
-    grind_get_generation, grind_internalize, mark_term,
-};
+use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mark_term};
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{Int, LArray, Nat, Value};
 use lean_types::init::data::int::linear::Poly;
@@ -52,22 +48,36 @@ name! {
 fn is_nonlinear_term(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
     let (head, args) = spine(e);
     if let Some([_, _, _, i, _, _]) = app_of(&head, &args, HMUL.get(), 6) {
-        return int_inst::structural_is_inst_h_mul_int(m, i.clone());
+        return slean_meta::inst_testers::exports::int_s_is_inst_h_mul_int(m, i.clone());
     }
     if let Some([_, _, _, i, _, b]) = app_of(&head, &args, HDIV.get(), 6) {
-        return Ok(get_int_value_q(m, b.clone())?.get().is_none()
-            && int_inst::is_inst_h_div_int(m, i.clone())?);
+        return Ok(
+            slean_meta::lit_values::exports::get_int_value_q(m, b.clone())?
+                .get()
+                .is_none()
+                && slean_meta::inst_testers::exports::int_s_is_inst_h_div_int(m, i.clone())?,
+        );
     }
     if let Some([_, _, _, i, _, b]) = app_of(&head, &args, HMOD.get(), 6) {
-        return Ok(get_int_value_q(m, b.clone())?.get().is_none()
-            && int_inst::is_inst_h_mod_int(m, i.clone())?);
+        return Ok(
+            slean_meta::lit_values::exports::get_int_value_q(m, b.clone())?
+                .get()
+                .is_none()
+                && slean_meta::inst_testers::exports::int_s_is_inst_h_mod_int(m, i.clone())?,
+        );
     }
     if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HPOW.get(), 6) {
-        if !int_inst::is_inst_h_pow_int(m, i.clone())? {
+        if !slean_meta::inst_testers::exports::int_s_is_inst_h_pow_int(m, i.clone())? {
             return Ok(false);
         }
-        return Ok(get_int_value_q(m, a.clone())?.get().is_none()
-            || get_int_value_q(m, b.clone())?.get().is_none());
+        return Ok(
+            slean_meta::lit_values::exports::get_int_value_q(m, a.clone())?
+                .get()
+                .is_none()
+                || slean_meta::lit_values::exports::get_int_value_q(m, b.clone())?
+                    .get()
+                    .is_none(),
+        );
     }
     Ok(false)
 }
@@ -112,14 +122,21 @@ fn register_nonlinear_occs_at(g: &mut GoalM<'_>, e: &Expr, x: &Nat) -> Res<()> {
         return register_nonlinear_occ(g, b.clone(), x);
     }
     if let Some([_, _, _, _, a, b]) = app_of(&head, &args, HPOW.get(), 6) {
-        if get_int_value_q(meta(g), a.clone())?.get().is_none() {
+        if slean_meta::lit_values::exports::get_int_value_q(meta(g), a.clone())?
+            .get()
+            .is_none()
+        {
             register_nonlinear_occ(g, a.clone(), x)?;
         }
-        if get_int_value_q(meta(g), b.clone())?.get().is_none()
-            && get_nat_value_q(meta(g), b)?.get().is_none()
+        if slean_meta::lit_values::exports::get_int_value_q(meta(g), b.clone())?
+            .get()
+            .is_none()
+            && slean_meta::lit_values::exports::get_nat_value_q(meta(g), b)?
+                .get()
+                .is_none()
         {
             let b2 = mk_nat_var(g, b.clone())?.fst().clone();
-            let generation = grind_get_generation(g, b)?;
+            let generation = crate::goal_types::get_generation(g, b)?;
             grind_internalize(g, b2.clone(), generation, LOption::none())?;
             register_nonlinear_occ(g, b2, x)?;
         }
@@ -131,7 +148,7 @@ fn register_nonlinear_occs_at(g: &mut GoalM<'_>, e: &Expr, x: &Nat) -> Res<()> {
 fn register_go(g: &mut GoalM<'_>, e: &Expr, x: &Nat) -> Res<()> {
     let (head, args) = spine(e);
     if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HMUL.get(), 6) {
-        if int_inst::structural_is_inst_h_mul_int(meta(g), i.clone())? {
+        if slean_meta::inst_testers::exports::int_s_is_inst_h_mul_int(meta(g), i.clone())? {
             register_go(g, a, x)?;
             return register_go(g, b, x);
         }
@@ -210,7 +227,7 @@ fn add(g: &mut GoalM<'_>, e: &Expr, report: bool) -> Res<Option<(Expr, Expr)>> {
     let Some([_, _, _, inst, a, b]) = app_of(&head, &args, HADD.get(), 6) else {
         return Ok(None);
     };
-    if !int_inst::structural_is_inst_h_add_int(meta(g), inst.clone())? {
+    if !slean_meta::inst_testers::exports::int_s_is_inst_h_add_int(meta(g), inst.clone())? {
         if report {
             report_issue(g, non_standard(e))?;
         }
@@ -237,13 +254,16 @@ fn mul(g: &mut GoalM<'_>, e: &Expr, report: bool) -> Res<Option<(Int, Expr)>> {
     let Some([_, _, _, inst, a, b]) = app_of(&head, &args, HMUL.get(), 6) else {
         return Ok(None);
     };
-    if !int_inst::structural_is_inst_h_mul_int(meta(g), inst.clone())? {
+    if !slean_meta::inst_testers::exports::int_s_is_inst_h_mul_int(meta(g), inst.clone())? {
         if report {
             report_issue(g, non_standard(e))?;
         }
         return Ok(None);
     }
-    let Some(k) = get_int_value_q(meta(g), a.clone())?.get().cloned() else {
+    let Some(k) = slean_meta::lit_values::exports::get_int_value_q(meta(g), a.clone())?
+        .get()
+        .cloned()
+    else {
         return Ok(None);
     };
     Ok(Some((k, b.clone())))
@@ -261,7 +281,10 @@ pub fn add_monomial(g: &mut GoalM<'_>, e: Expr, p: Poly) -> Res<Poly> {
         let v = mk_var(g, x)?;
         return Ok(Poly::add(k, v, p));
     }
-    if let Some(k) = get_int_value_q(meta(g), e.clone())?.get().cloned() {
+    if let Some(k) = slean_meta::lit_values::exports::get_int_value_q(meta(g), e.clone())?
+        .get()
+        .cloned()
+    {
         if super::util::poly_is_zero(&p) {
             return Ok(Poly::num(k));
         }

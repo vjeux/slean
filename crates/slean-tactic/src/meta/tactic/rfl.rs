@@ -239,7 +239,7 @@ pub fn lift_refl_to_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId
         },
         _ => return Ok(mvar_id.clone()),
     };
-    if lean_calls::lean::expr::is_app_of(&rel, &names::simple("Eq")) {
+    if slean_data::vocab::expr::is_app_of(&rel, &names::simple("Eq")) {
         return Ok(mvar_id.clone());
     }
     for lem in refl_lemmas(m, &rel)? {

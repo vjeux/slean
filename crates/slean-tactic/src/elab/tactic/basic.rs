@@ -112,7 +112,7 @@ pub fn done(t: &mut TacticM<'_>) -> TacticResult<()> {
     if matches!(gs.view(), ListView::Nil) {
         return Ok(());
     }
-    basic_calls::report_unsolved_goals(meta(t), gs)?;
+    crate::elab::tactic::basic::exports::report_unsolved_goals(meta(t), gs)?;
     throw_abort_tactic()
 }
 
@@ -695,7 +695,7 @@ fn with_ref_rec_depth_fresh_scope<R>(
 /// macros), backtracking between alternatives and reporting the last failure.
 pub fn eval_tactic_impl(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_obj::Value;
-    lean_calls::lean::core_m::check_system(core(t), lean_obj::LString::new("tactic execution"))?;
+    slean_env::core_m_ops::check_system(core(t), lean_obj::LString::new("tactic execution"))?;
     let opts = slean_env::core_m_ops::checked_options(core(t).ctx());
     let decl = lean_calls::init::prelude::get_kind(stx.clone());
     profileit_tactic(
@@ -1877,7 +1877,7 @@ pub mod exports {
     pub fn get_main_module(t: &mut TacticM<'_>) -> TacticResult<Name> {
         crate::init_ports();
         let env = super::meta(t).env();
-        Ok(lean_calls::lean::environment::main_module(&env))
+        Ok(slean_env::environment::main_module(&env))
     }
 
     pub fn goals_to_message_data(goals: List<MVarId>) -> MessageData {

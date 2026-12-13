@@ -238,12 +238,13 @@ fn occurs_or_in_type(m: &MetaM<'_>, e: &Expr, t: &Expr) -> bool {
         let s = Expr::from_obj(args.pop().unwrap());
         let r = match s.view() {
             ExprView::Fvar { fvar_id } => {
-                match lean_calls::lean::local_context::find_q(lctx.clone(), fvar_id.clone()).get() {
+                match slean_data::vocab::local_context::find_q(lctx.clone(), fvar_id.clone()).get()
+                {
                     Some(decl) => {
                         crate::calls::expr_eqv(&s, e)
                             || slean_data::util::find_expr::occurs(
                                 e.clone(),
-                                &lean_calls::lean::local_context::r_type(decl),
+                                &slean_data::vocab::local_context::ty(decl),
                             )
                     }
                     None => crate::calls::expr_eqv(&s, e),
@@ -266,8 +267,7 @@ fn ctor_info(
     m: &mut MetaM<'_>,
     ctor_name: &Name,
 ) -> MetaResult<lean_types::lean::declaration::ConstructorVal> {
-    let info =
-        lean_calls::lean::environment::environment_find_q_(m.env(), ctor_name.clone(), false);
+    let info = slean_env::environment::find_q(m.env(), ctor_name.clone(), false);
     match info.get().map(|i| i.view()) {
         Some(ConstantInfoView::CtorInfo { val }) => Ok(val.clone()),
         _ => crate::meta::tactic::util::throw_error(
@@ -528,7 +528,7 @@ pub fn mk_match_new(
                     args1.push(hole(m));
                 } else {
                     let decl = m.get_fvar_local_decl(&x)?;
-                    let user_name = lean_calls::lean::local_context::user_name(&decl);
+                    let user_name = slean_data::vocab::local_context::user_name(&decl);
                     let a = fresh(m, &user_name)?;
                     let primed = lean_calls::init::meta::defs::append_after(
                         user_name,

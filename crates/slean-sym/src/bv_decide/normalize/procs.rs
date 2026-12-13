@@ -88,7 +88,7 @@ fn sym<'b, 'a>(d: &'b mut SimpM<'a>) -> &'b mut lean_types::monad::SymM<'a> {
 /// A do-block `match_expr e with`: `instantiateMVarsIfMVarApp e`.
 fn match_discr(m: &mut MetaM<'_>, e: &Expr) -> Expr {
     if matches!(
-        lean_calls::lean::expr::get_app_fn(e).view(),
+        slean_data::vocab::expr::get_app_fn(e).view(),
         ExprView::Mvar { .. }
     ) {
         m.instantiate_mvars(e.clone())
@@ -235,7 +235,7 @@ pub fn dsimp_proj_q(
     e: &Expr,
 ) -> Res<lean_types::lean::meta::sym::d_simp::d_simp_m::Result> {
     use lean_types::lean::meta::sym::d_simp::d_simp_m::{Result as DR, ResultApi as _};
-    let f = lean_calls::lean::expr::get_app_fn(e);
+    let f = slean_data::vocab::expr::get_app_fn(e);
     let ExprView::Const { decl_name, .. } = f.view() else {
         return Ok(DR::rfl(false));
     };
@@ -269,7 +269,7 @@ pub fn dsimp_proj_q(
 /// the branches of an `ite`/`cond` last argument.
 fn apply_control_flow(d: &mut SimpM<'_>, head_syms: &HashSet<Name>, e: &Expr, ite: bool) -> Res<R> {
     let rfl = || R::rfl(false, false);
-    let f = lean_calls::lean::expr::get_app_fn(e);
+    let f = slean_data::vocab::expr::get_app_fn(e);
     let args = slean_data::vocab::expr::get_app_args(e.clone());
     let Some(last) = args.iter().last().cloned() else {
         return Ok(rfl());
@@ -371,7 +371,7 @@ pub fn proj_ctor_proc(
     e: &Expr,
 ) -> Res<R> {
     let rfl = || R::rfl(false, false);
-    let f = lean_calls::lean::expr::get_app_fn(e);
+    let f = slean_data::vocab::expr::get_app_fn(e);
     let args = slean_data::vocab::expr::get_app_args(e.clone());
     let ExprView::Const {
         decl_name: fname, ..
@@ -392,7 +392,7 @@ pub fn proj_ctor_proc(
             expr_default()
         }
     };
-    let sf = lean_calls::lean::expr::get_app_fn(&struct_arg);
+    let sf = slean_data::vocab::expr::get_app_fn(&struct_arg);
     let sargs = slean_data::vocab::expr::get_app_args(struct_arg.clone());
     let ExprView::Const {
         decl_name: sname, ..
@@ -430,7 +430,7 @@ pub(crate) fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<bool> {
         return Ok(false);
     };
     let ty = val.to_constant_val().r#type().clone();
-    let is_prop = lean_calls::lean::expr::is_prop(&ty);
+    let is_prop = slean_data::vocab::expr::is_prop(&ty);
     if !(!is_prop
         && val.all().iter().count() as u64 + val.num_nested().to_u64().unwrap_or(u64::MAX) == 1
         && val.num_indices().is_zero()
@@ -481,7 +481,7 @@ fn unit_arm(ty: &Expr) -> Option<(Expr, Name)> {
 
 /// `e.withApp fun fn arg => fn == motive && arg.size == 1 && arg[0]! == x`.
 fn is_motive_app(e: &Expr, motive: &Expr, x: &Expr) -> bool {
-    let f = lean_calls::lean::expr::get_app_fn(e);
+    let f = slean_data::vocab::expr::get_app_fn(e);
     let args = slean_data::vocab::expr::get_app_args(e.clone());
     lean_calls::lean::expr::eqv(&f, motive)
         && args.len() == 1
@@ -600,7 +600,7 @@ pub fn is_supported_match(
                 }
                 let input = args[0].clone();
                 let it = m.infer_type(input.clone())?;
-                if !lean_calls::lean::expr::is_const_of(&it, &dtn) {
+                if !slean_data::vocab::expr::is_const_of(&it, &dtn) {
                     return Ok(false);
                 }
                 Ok(is_motive_app(&dom, &motive2, &input))

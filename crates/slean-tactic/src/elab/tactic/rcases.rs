@@ -498,13 +498,11 @@ fn rcases_split(
     // `matchConst type.getAppFn failK k` (`env.find?`).
     let head = ty.get_app_fn();
     let info = match head.view() {
-        ExprView::Const { decl_name, .. } => lean_calls::lean::environment::environment_find_q_(
-            t.inner().env(),
-            decl_name.clone(),
-            false,
-        )
-        .get()
-        .cloned(),
+        ExprView::Const { decl_name, .. } => {
+            slean_env::environment::find_q(t.inner().env(), decl_name.clone(), false)
+                .get()
+                .cloned()
+        }
         _ => None,
     };
     let Some(info) = info else {

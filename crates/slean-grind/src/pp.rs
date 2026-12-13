@@ -317,7 +317,7 @@ pub fn is_support_app(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
     {
         use lean_types::lean::proj_fns::ProjectionFunctionInfoApi;
         if Nat::from_u64(num_args as u64) == info.num_params().add(&Nat::small(1)) {
-            let arg = lean_calls::lean::expr::app_arg_bang(e);
+            let arg = slean_data::vocab::expr::app_arg_bang(e);
             if slean_meta::dec_level::exports::is_constructor_app(m, arg)? {
                 return Ok(true);
             }

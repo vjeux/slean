@@ -237,10 +237,7 @@ fn with_ref_rec_depth_fresh_scope<R>(
 /// `evalGrindTactic stx`: a grind tactic sequence, or the macros then the elaborators of its
 /// kind, the first to succeed winning (each failure recorded, the state restored between them).
 pub fn eval_grind_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
-    lean_calls::lean::core_m::check_system(
-        core(t),
-        lean_obj::LString::new("grind tactic execution"),
-    )?;
+    slean_env::core_m_ops::check_system(core(t), lean_obj::LString::new("grind tactic execution"))?;
     let opts = slean_env::core_m_ops::checked_options(core_ctx(t));
     let decl = crate::runtime::stx_kind(&stx);
     profileit(t, "grind tactic execution", &opts, decl, stx, |t, stx| {

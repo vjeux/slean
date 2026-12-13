@@ -8,7 +8,6 @@
 
 use crate::arith::comm_ring::ring_m::{check_coeff_dvd, get_comm_ring, no_zero_divisors};
 use crate::handles::Res;
-use lean_calls::lean::meta::sym::arith::poly as sp;
 use lean_obj::{Int, Nat};
 use lean_types::init::grind::ring::comm_solver::{
     Mon, MonApi, MonView, Poly, PolyApi, PolyView, Power, PowerApi,
@@ -141,9 +140,9 @@ pub fn poly_spol_m(m: &mut RingM<'_>, p1: &Poly, p2: &Poly) -> Res<SPolResult> {
             Mon::unit(),
         ));
     };
-    let mm = sp::lcm(m1.clone(), m2.clone());
-    let mm1 = sp::div(mm.clone(), m1.clone());
-    let mm2 = sp::div(mm, m2.clone());
+    let mm = slean_sym::arith::poly::entry_mon_lcm(m1.clone(), m2.clone());
+    let mm1 = slean_sym::arith::poly::entry_mon_div(mm.clone(), m1.clone());
+    let mm2 = slean_sym::arith::poly::entry_mon_div(mm, m2.clone());
     let g = gcd_nat_abs(k1, k2);
     let c1 = ediv(k2, &g);
     let c2 = ediv(&k1.neg(), &g);
@@ -244,8 +243,10 @@ fn simp_go(
         return Ok(None);
     };
     let (k1p, m1, rest1) = (k1p.clone(), m1.clone(), rest1.clone());
-    if sp::mon_divides(m2, &m1) && (!check_coeff || emod(&k1p, k2p) == Int::from_i64(0)) {
-        let mm2 = sp::div(m1.clone(), m2.clone());
+    if slean_sym::arith::poly::mon_divides(m2, &m1)
+        && (!check_coeff || emod(&k1p, k2p) == Int::from_i64(0))
+    {
+        let mm2 = slean_sym::arith::poly::entry_mon_div(m1.clone(), m2.clone());
         let g = gcd_nat_abs(&k1p, k2p);
         let k1 = ediv(k2p, &g);
         let k2 = ediv(&k1p.neg(), &g);

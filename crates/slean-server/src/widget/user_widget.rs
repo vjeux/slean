@@ -320,7 +320,7 @@ fn user_widget_name_q(
         ),
         LString::new("UserWidgetDefinition"),
     );
-    if !lean_calls::lean::expr::is_const_of(&lean_calls::lean::declaration::r_type(&c), &uwd) {
+    if !slean_data::vocab::expr::is_const_of(&slean_data::vocab::declaration::ci_type(&c), &uwd) {
         return Ok(None);
     }
     use lean_types::lean::widget::user_widget::UserWidgetDefinitionApi as _;

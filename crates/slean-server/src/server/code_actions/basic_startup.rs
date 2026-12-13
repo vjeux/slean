@@ -185,7 +185,7 @@ pub fn provider_attr_add_l(
     let info = slean_core::rt::monad_env::get_const_info(m, decl.clone())?;
     let decl_type = slean_data::vocab::declaration::ci_type(&info);
     let provider = ns("CodeActionProvider");
-    if !lean_calls::lean::expr::is_const_of(&decl_type, &provider) {
+    if !slean_data::vocab::expr::is_const_of(&decl_type, &provider) {
         let expected = slean_data::vocab::expr::mk_const(provider, lean_types::List::nil());
         let msg = slean_core::m!(
             "Cannot add attribute `[",

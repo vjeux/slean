@@ -345,7 +345,7 @@ pub fn get_pass_manager(m: &mut CoreM<'_>) -> Res<PassManager> {
 /// recorded in `passManagerExt`; an error when `declName` is not a `PassInstaller`.
 pub fn add_pass(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
     let info = get_const_info(m, decl_name.clone())?;
-    let ty = lean_calls::lean::declaration::r_type(&info);
+    let ty = slean_data::vocab::declaration::ci_type(&info);
     let installer = Name::str(
         Name::str(
             Name::str(
@@ -386,7 +386,7 @@ pub fn add_pass(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
 /// `getConstInfo c` in `CoreM`: the environment's declaration, or `throwUnknownConstant c`.
 fn get_const_info(m: &mut CoreM<'_>, c: Name) -> Result<ConstantInfo, Exception> {
     let env = m.env().clone();
-    match lean_calls::lean::environment::environment_find_q_(env, c.clone(), false)
+    match slean_env::environment::find_q(env, c.clone(), false)
         .get()
         .cloned()
     {
@@ -414,7 +414,6 @@ fn mk_unknown_identifier_message_core(
     msg: lean_types::lean::message::MessageData,
     decl_hint: &Name,
 ) -> lean_types::lean::message::MessageData {
-    use lean_calls::lean::message::{of_const_name, of_name};
     use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
     use lean_types::lean::message::MessageData;
     let env = m.env().clone();
@@ -425,8 +424,8 @@ fn mk_unknown_identifier_message_core(
     {
         return msg;
     }
-    let private_env = lean_calls::lean::environment::set_exporting(env.clone(), false);
-    if !lean_calls::lean::environment::contains(private_env.clone(), decl_hint.clone(), true) {
+    let private_env = slean_env::environment::set_exporting(env.clone(), false);
+    if !slean_env::environment::contains(private_env.clone(), decl_hint.clone(), true) {
         return msg;
     }
     let c = MessageData::with_context(
@@ -436,16 +435,16 @@ fn mk_unknown_identifier_message_core(
             lean_calls::lean::local_context::EMPTY.get().clone(),
             lean_calls::lean::data::options::EMPTY.get().clone(),
         ),
-        of_const_name(decl_hint.clone(), false),
+        slean_data::vocab::message_format::of_const_name_port(decl_hint.clone(), false),
     );
-    let note = match lean_calls::lean::environment::get_module_idx_for_q(&env, decl_hint).get() {
+    let note = match slean_env::environment::get_module_idx_for_q(&env, decl_hint).get() {
         None => slean_core::m!(
             "A private declaration `",
             c,
             "` (from the current module) exists but would need to be public to access here."
         ),
         Some(idx) => {
-            let header = lean_calls::lean::environment::header(&env);
+            let header = slean_env::environment::header(&env);
             let i = idx.to_u64().unwrap_or(u64::MAX) as usize;
             let module = header
                 .module_names()
@@ -458,7 +457,7 @@ fn mk_unknown_identifier_message_core(
                     "A private declaration `",
                     c,
                     "` (from `",
-                    of_name(module),
+                    slean_data::vocab::message::message_of_name(module),
                     "`) exists but would need to be public to access here."
                 )
             } else {
@@ -466,7 +465,7 @@ fn mk_unknown_identifier_message_core(
                     "A public declaration `",
                     c,
                     "` exists but is imported privately; consider adding `public import ",
-                    of_name(module),
+                    slean_data::vocab::message::message_of_name(module),
                     "`."
                 )
             }
@@ -502,18 +501,17 @@ fn throw_attr_decl_not_of_expected_type(
     given: Expr,
     expected: Expr,
 ) -> Result<Obj, Exception> {
-    use lean_calls::lean::message::{indent_expr, of_const_name, of_name};
     let msg = slean_core::m!(
         "Cannot add attribute `[",
-        of_name(attr.clone()),
+        slean_data::vocab::message::message_of_name(attr.clone()),
         "]`: Declaration `",
-        of_const_name(decl, false),
+        slean_data::vocab::message_format::of_const_name_port(decl, false),
         "` has type",
-        indent_expr(given),
+        slean_data::vocab::message_format::indent_expr_port(given),
         "\nbut `[",
-        of_name(attr),
+        slean_data::vocab::message::message_of_name(attr),
         "]` can only be added to declarations of type",
-        indent_expr(expected)
+        slean_data::vocab::message_format::indent_expr_port(expected)
     );
     throw_error_core(m, msg)
 }

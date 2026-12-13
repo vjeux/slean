@@ -121,7 +121,7 @@ pub fn check_cbv_simproc_type(c: &mut CoreM<'_>, decl_name: &Name) -> Res<()> {
     use lean_types::lean::declaration::ConstantValApi as _;
     use lean_types::lean::expr::ExprView;
     let decl = slean_core::rt::monad_env::get_const_info(c, decl_name.clone())?;
-    let ty = lean_calls::lean::declaration::to_constant_val(&decl)
+    let ty = slean_data::vocab::declaration::to_constant_val(&decl)
         .r#type()
         .clone();
     if let ExprView::Const { decl_name: n, .. } = ty.view() {

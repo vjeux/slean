@@ -9,7 +9,6 @@ use crate::reduce::{
     reduce_beta_q, reduce_matcher_app_q, reduce_proj_app_q, reduce_zeta_delta_q, reduce_zeta_q,
 };
 use crate::sym_m::share_common;
-use lean_calls::lean::meta::whnf::{has_smart_unfolding_decl, unfold_definition_q};
 use lean_containers::TreeSetExt;
 use lean_containers::name::quick_cmp;
 use lean_types::Option as LOption;
@@ -77,11 +76,10 @@ pub fn unfold(
         return Ok(DResult::rfl(false));
     }
     let env = meta(d).inner().env();
-    if !has_smart_unfolding_decl(env.clone(), decl_name.clone()) {
-        let info =
-            lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false);
+    if !slean_meta::whnf::exports::has_smart_unfolding_decl(env.clone(), decl_name.clone()) {
+        let info = slean_env::environment::find_q(env, decl_name.clone(), false);
         let value = info.get().and_then(|i| {
-            lean_calls::lean::declaration::value_q(i.clone(), false)
+            slean_data::vocab::declaration::value_q(i.clone(), false)
                 .get()
                 .cloned()
         });
@@ -94,7 +92,10 @@ pub fn unfold(
             return Ok(DResult::rfl(false));
         }
     }
-    let Some(e2) = unfold_definition_q(meta(d), e, true)?.get().cloned() else {
+    let Some(e2) = slean_meta::whnf::exports::unfold_definition_q(meta(d), e, true)?
+        .get()
+        .cloned()
+    else {
         return Ok(DResult::rfl(false));
     };
     Ok(DResult::step(share_common(sym(d), e2)?, false))

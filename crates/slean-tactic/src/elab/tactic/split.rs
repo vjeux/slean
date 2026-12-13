@@ -8,7 +8,6 @@ use crate::elab::tactic::location::expand_opt_location;
 use crate::names;
 use crate::runtime::TacticResult;
 use crate::syntax;
-use lean_calls::lean::meta::tactic::split::{split_local_decl_q, split_target_q};
 use lean_obj::{LArray, LeanStatic};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
@@ -92,7 +91,7 @@ pub fn mk_cases_hint(ty: &lean_types::lean::expr::Expr) -> lean_types::lean::mes
             let ty = Expr::cast_ref(&caps[0]);
             let is_fn_structure_const = |t: &Expr| -> bool {
                 if let ExprView::Const { decl_name, .. } =
-                    lean_calls::lean::expr::get_app_fn(t).view()
+                    slean_data::vocab::expr::get_app_fn(t).view()
                 {
                     let env = slean_core::rt::core_m::CoreOps::env(m.inner());
                     slean_env::structure::is_structure(env.clone(), decl_name.clone())
@@ -102,11 +101,11 @@ pub fn mk_cases_hint(ty: &lean_types::lean::expr::Expr) -> lean_types::lean::mes
                     false
                 }
             };
-            let kind = if lean_calls::lean::expr::is_app_of(ty, &dotted("And")) {
+            let kind = if slean_data::vocab::expr::is_app_of(ty, &dotted("And")) {
                 Some("conjunction")
-            } else if lean_calls::lean::expr::is_app_of(ty, &dotted("Prod")) {
+            } else if slean_data::vocab::expr::is_app_of(ty, &dotted("Prod")) {
                 Some("pair")
-            } else if is_fn_structure_const(&lean_calls::lean::expr::get_app_fn(ty)) {
+            } else if is_fn_structure_const(&slean_data::vocab::expr::get_app_fn(ty)) {
                 Some("structure")
             } else {
                 None
@@ -363,7 +362,14 @@ pub fn eval_split(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             }
             if simplify_target {
                 lift_meta_tactic(t, |m, g| {
-                    match split_target_q(m, g.clone(), true, false)?.get() {
+                    match crate::meta::tactic::split::exports::split_target_q(
+                        m,
+                        g.clone(),
+                        true,
+                        false,
+                    )?
+                    .get()
+                    {
                         Some(gs) => Ok(gs.clone()),
                         None => throw_could_not_split_goal(m, &g),
                     }
@@ -371,7 +377,13 @@ pub fn eval_split(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             } else {
                 let fvar_id = get_fvar_id(t, &hyps[0])?;
                 lift_meta_tactic(t, |m, g| {
-                    match split_local_decl_q(m, g.clone(), fvar_id.clone())?.get() {
+                    match crate::meta::tactic::split::exports::split_local_decl_q(
+                        m,
+                        g.clone(),
+                        fvar_id.clone(),
+                    )?
+                    .get()
+                    {
                         Some(gs) => Ok(gs.clone()),
                         None => throw_could_not_split_hyp(m, &fvar_id, &g),
                     }
@@ -385,11 +397,19 @@ pub fn eval_split(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                     .cloned()
                     .collect();
             for f in &fvar_ids {
-                if let Some(gs) = split_local_decl_q(m, g.clone(), f.clone())?.get() {
+                if let Some(gs) = crate::meta::tactic::split::exports::split_local_decl_q(
+                    m,
+                    g.clone(),
+                    f.clone(),
+                )?
+                .get()
+                {
                     return Ok(gs.clone());
                 }
             }
-            match split_target_q(m, g.clone(), true, false)?.get() {
+            match crate::meta::tactic::split::exports::split_target_q(m, g.clone(), true, false)?
+                .get()
+            {
                 Some(gs) => Ok(gs.clone()),
                 None => throw_could_not_split_wildcard::<List<MVarId>>(
                     m,

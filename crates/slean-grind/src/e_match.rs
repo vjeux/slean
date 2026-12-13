@@ -599,10 +599,7 @@ pub fn process_choices(m: &mut EMatchM<'_>) -> Res<()> {
         if empty {
             return Ok(());
         }
-        lean_calls::lean::core_m::check_system(
-            crate::handles::core(goal(m)),
-            LString::new("ematch"),
-        )?;
+        slean_env::core_m_ops::check_system(crate::handles::core(goal(m)), LString::new("ematch"))?;
         if check_max_instances_exceeded(goal(m))? {
             return Ok(());
         }

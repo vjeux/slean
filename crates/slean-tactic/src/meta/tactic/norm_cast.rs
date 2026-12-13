@@ -250,12 +250,12 @@ pub fn add_infer(m: &mut MetaM<'_>, decl: &Name, kind: u8, prio: &Nat) -> MetaRe
     use lean_types::lean::declaration::ConstantValApi as _;
     // `(← getConstVal decl).type` (`findConstVal?`; when missing, `getConstInfo` throws the same
     // unknown-constant error).
-    let found = lean_calls::lean::environment::find_const_val_q(m.env(), decl.clone(), false);
+    let found = slean_env::environment::find_const_val_q(m.env(), decl.clone(), false);
     let ty = match found.get() {
         Some(v) => v.r#type().clone(),
         None => {
             let info = slean_core::rt::monad_env::get_const_info(m, decl.clone())?;
-            lean_calls::lean::declaration::to_constant_val(&info)
+            slean_data::vocab::declaration::to_constant_val(&info)
                 .r#type()
                 .clone()
         }

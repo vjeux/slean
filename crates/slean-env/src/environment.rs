@@ -3,7 +3,6 @@
 //! additions, and every path of theirs, Lean's panics included, in Rust (the all-Rust binary has no
 //! compiled original to fall back on).
 
-use lean_calls::lean::declaration as decl;
 use lean_containers::name::quick_cmp;
 use lean_containers::{HashMapExt, PersistentHashMapExt, SMapExt, TreeMapExt};
 use lean_obj::closure::Closure;
@@ -800,7 +799,7 @@ pub fn contains_name(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> boo
 }
 fn find_const_val(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantVal> {
     if let Some(c) = map1_find_memo(env, n) {
-        return Some(decl::to_constant_val(&c));
+        return Some(slean_data::vocab::declaration::to_constant_val(&c));
     }
     if let Some(c) = env_async_find_read(env, n, |c| c.const_info().sig().get().clone()) {
         return Some(c);
@@ -967,7 +966,7 @@ pub fn kernel_is_quot_init(env: KernelEnvironment) -> bool {
 }
 /// `Kernel.Environment.add env cinfo` (`lean_environment_add`).
 pub fn kernel_add(env: KernelEnvironment, cinfo: ConstantInfo) -> KernelEnvironment {
-    let n = decl::name(&cinfo);
+    let n = slean_data::vocab::declaration::ci_name(&cinfo);
     let cs = env.constants().clone().insert(n, cinfo);
     env.with_constants(cs)
 }
@@ -1041,9 +1040,9 @@ pub fn aci_to_constant_info(c: AsyncConstantInfo) -> ConstantInfo {
 fn aci_of(c: ConstantInfo) -> AsyncConstantInfo {
     let kind = constant_kind_of(&c);
     AsyncConstantInfo::mk(
-        decl::name(&c),
+        slean_data::vocab::declaration::ci_name(&c),
         kind,
-        Task::pure(decl::to_constant_val(&c)),
+        Task::pure(slean_data::vocab::declaration::to_constant_val(&c)),
         Task::pure(c),
     )
 }
@@ -1055,7 +1054,7 @@ pub fn aci_of_constant_info(c: ConstantInfo) -> AsyncConstantInfo {
 pub fn aci_is_unsafe(c: AsyncConstantInfo) -> bool {
     match c.kind() {
         ConstantKind::Thm => false,
-        _ => decl::is_unsafe(c.const_info().get()),
+        _ => slean_data::vocab::declaration::is_unsafe(c.const_info().get()),
     }
 }
 type NameMapOf<V> = TreeMap<Name, V>;
@@ -1190,7 +1189,7 @@ impl Found<'_> {
         match self {
             Found::Async(c) => c.const_info().sig().get().clone(),
             Found::AsyncOwned(c) => c.const_info().sig().get().clone(),
-            Found::Kernel(c) => decl::to_constant_val(c),
+            Found::Kernel(c) => slean_data::vocab::declaration::to_constant_val(c),
         }
     }
 }
@@ -1409,7 +1408,7 @@ pub fn has_exposed_body(env: LeanEnvironment, n: Name) -> bool {
     let env = set_exporting(env, true);
     find_q(env, n, false)
         .get()
-        .is_some_and(|c| decl::has_value(c, false))
+        .is_some_and(|c| slean_data::vocab::declaration::has_value(c, false))
 }
 fn module_idx_for(env: &LeanEnvironment, n: &Name) -> Option<Nat> {
     base_get(env).const2_mod_idx().get(n).cloned()
@@ -1507,7 +1506,7 @@ fn instantiate_val_type(c: &ConstantVal, ls: List<Level>) -> Expr {
 }
 /// `ConstantInfo.instantiateTypeLevelParams c ls`.
 pub fn instantiate_type_level_params(c: &ConstantInfo, ls: List<Level>) -> Expr {
-    instantiate_val_type(&decl::to_constant_val(c), ls)
+    instantiate_val_type(&slean_data::vocab::declaration::to_constant_val(c), ls)
 }
 /// `ConstantInfo.instantiateValueLevelParams! c ls allowOpaque`: no value panics in `value!`.
 pub fn instantiate_value_level_params_bang(
@@ -1515,8 +1514,10 @@ pub fn instantiate_value_level_params_bang(
     ls: List<Level>,
     allow_opaque: bool,
 ) -> Expr {
-    let v = decl::value_bang(c, allow_opaque);
-    let ps = decl::to_constant_val(c).level_params().clone();
+    let v = slean_data::vocab::declaration::value_bang(c, allow_opaque);
+    let ps = slean_data::vocab::declaration::to_constant_val(c)
+        .level_params()
+        .clone();
     lean_calls::lean::util::instantiate_level_params::instantiate_level_params(&v, ps, ls)
 }
 
@@ -2054,11 +2055,11 @@ pub fn mk_fallback_const_info(const_name: Name, kind: ConstantKind) -> ConstantI
         TheoremValApi,
     };
     let c = |n: &str, lvls: Vec<lean_types::lean::level::Level>| {
-        lean_calls::lean::expr::mk_const(slean_data::data::options::name(n), List::from_vec(lvls))
+        slean_data::vocab::expr::mk_const(slean_data::data::options::name(n), List::from_vec(lvls))
     };
     let lvl = |n: u64| slean_data::vocab::level::of_nat(&Nat::from_u64(n));
-    let app2 = |f: Expr, a: Expr, b: Expr| lean_calls::lean::expr::mk_app2(f, a, b);
-    let sort0 = lean_calls::lean::expr::mk_sort(lvl(0));
+    let app2 = |f: Expr, a: Expr, b: Expr| slean_data::vocab::expr::mk_app2(f, a, b);
+    let sort0 = slean_data::vocab::expr::mk_sort(lvl(0));
     let ty = app2(c("sorryAx", vec![lvl(1)]), sort0, c("Bool.true", vec![]));
     let val = ConstantVal::mk(const_name.clone(), List::nil(), ty.clone());
     let value = || {
@@ -2150,7 +2151,7 @@ pub fn add_decl_core(
     for n in slean_data::vocab::declaration::get_names(decl.clone()).iter() {
         env = register_const_added(env, n.clone());
         let kenv = env.checked().get().clone();
-        let Some(info) = lean_calls::lean::environment::environment_find_q(kenv, n.clone())
+        let Some(info) = crate::environment::kernel_find_q(kenv, n.clone())
             .get()
             .cloned()
         else {
@@ -2652,7 +2653,7 @@ pub fn eval_const_check(
         let msg = format!("Unknown constant `{}`", name_to_string(&const_name));
         return StrExcept::error(lean_obj::LString::new(&msg)).into_obj();
     };
-    let ty = decl::r_type(info);
+    let ty = slean_data::vocab::declaration::ci_type(info);
     match ty.view() {
         ExprView::Const { decl_name, .. } if *decl_name == type_name => {
             eval_const(&env, opts, &const_name, true).into_obj()
@@ -2931,8 +2932,11 @@ pub fn aca_lam_3(n: Obj, kind: u8, v: &Obj) -> Obj {
 pub fn aca_lam_4(n: Obj, kind: u8, v: &Obj) -> Obj {
     match LOption::<Obj>::cast_ref(v).get() {
         Some(sig) => sig.clone(),
-        None => decl::to_constant_val(&mk_fallback_const_info(Name::from_obj(n), kind_of_u8(kind)))
-            .into_obj(),
+        None => slean_data::vocab::declaration::to_constant_val(&mk_fallback_const_info(
+            Name::from_obj(n),
+            kind_of_u8(kind),
+        ))
+        .into_obj(),
     }
 }
 
@@ -3149,7 +3153,10 @@ fn names_str(l: &List<Name>) -> String {
 }
 /// `repr k` of a constant kind, pretty-printed at the default width.
 fn kind_repr(k: ConstantKind) -> String {
-    let f = lean_calls::lean::environment::inst_repr_constant_kind_repr(k as u8, &Nat::small(0));
+    let f = crate::derived::lean_inst_repr_constant_kind_repr(
+        lean_types::lean::environment::ConstantKind::from_repr(k as u8),
+        &Nat::small(0),
+    );
     lean_calls::init::data::format::basic::pretty(
         f,
         lean_calls::init::data::format::basic::DEF_WIDTH.get(),
@@ -3218,7 +3225,7 @@ pub fn commit_const(
             }
         },
     };
-    let val = decl::to_constant_val(&info);
+    let val = slean_data::vocab::declaration::to_constant_val(&info);
     commit_signature(res.clone(), val.clone())?;
     // As the compiled code does, the fields used below are taken and `res` released before the
     // checks: its main environment, whose tasks map the promises, is then freed before an
@@ -3265,7 +3272,7 @@ pub fn commit_const(
     }
     let exported = match exported_info_q.get() {
         Some(e) => {
-            if !constant_val_beq(&decl::to_constant_val(e), &val) {
+            if !constant_val_beq(&slean_data::vocab::declaration::to_constant_val(e), &val) {
                 return Err(commit_error(
                     "AddConstAsyncResult.commitConst: exported constant has different signature"
                         .to_string(),
@@ -3491,7 +3498,7 @@ impl RealizeParts {
     /// Lean's map of these keys and tasks, `NameMap (PHashMap α (Task Dynamic))`: what Lean's
     /// `realizeValue` would have put in the reference.
     fn lean_map(&self) -> Obj {
-        use lean_calls::lean::data::persistent_hash_map as phm; // lean-calls: port pending (perf)
+        // lean-calls: port pending (perf)
         use lean_types::init::prelude::{BEq, Hashable};
         struct Of {
             type_name: Name,
@@ -3540,7 +3547,13 @@ impl RealizeParts {
                 PersistentHashMap::<Name, Obj>::empty().into_obj(),
             );
             for (key, task) in t.entries {
-                m2 = phm::insert(beq.clone(), hashable.clone(), m2, key, task);
+                m2 = slean_data::data::persistent_hash_map::insert(
+                    beq.clone(),
+                    hashable.clone(),
+                    m2,
+                    key,
+                    task,
+                );
             }
             m = m.insert(quick_cmp, t.type_name, m2.into_obj());
         }
@@ -3738,7 +3751,6 @@ pub fn realize_value(
     key: Obj,
     realize: Obj,
 ) -> Result<Obj, ExtIoError> {
-    use lean_calls::lean::data::persistent_hash_map as phm;
     use lean_types::lean::environment::{RealizationContext, RealizationContextApi};
     // `TypeName α` is a structure of one field: the type's name itself
     let type_name = Name::from_obj(inst_type_name.into_obj());
@@ -3802,8 +3814,13 @@ pub fn realize_value(
     // First the key, non-atomically: (de)allocating the promise is expensive.
     let snapshot = lean_calls::init::system::st::r_ref_get_(r);
     if let Some(m2) = typed(&snapshot) {
-        if let Some(t) =
-            phm::find_q(inst_beq.clone(), inst_hashable.clone(), &m2, key.clone()).get()
+        if let Some(t) = slean_data::data::persistent_hash_map::find_q(
+            inst_beq.clone(),
+            inst_hashable.clone(),
+            &m2,
+            key.clone(),
+        )
+        .get()
         {
             let res = lean_obj::LTask::<Obj>::cast_ref(t).get().clone();
             lean_calls::init::system::io::set_num_heartbeats(heartbeats);
@@ -3823,7 +3840,7 @@ pub fn realize_value(
     };
     let with_key = |m: Obj, m2: PersistentHashMap<Obj, Obj>| -> Obj {
         let t = lean_calls::init::system::promise::result_bang(&prom);
-        let m2 = phm::insert(
+        let m2 = slean_data::data::persistent_hash_map::insert(
             inst_beq.clone(),
             inst_hashable.clone(),
             m2,
@@ -3870,9 +3887,14 @@ pub fn realize_value(
         // re-checked under the reference: another thread's promise for the key wins, ours is
         // dropped unresolved (one realization per key)
         let m2 = typed(taken.map()).unwrap_or_else(empty);
-        let found = phm::find_q(inst_beq.clone(), inst_hashable.clone(), &m2, key.clone())
-            .get()
-            .cloned();
+        let found = slean_data::data::persistent_hash_map::find_q(
+            inst_beq.clone(),
+            inst_hashable.clone(),
+            &m2,
+            key.clone(),
+        )
+        .get()
+        .cloned();
         match found {
             Some(t) => {
                 drop(taken);
@@ -4323,8 +4345,8 @@ pub fn replay_kernel_port(
         if skip_existing && kernel_find_q(kenv.clone(), name.clone()).get().is_some() {
             continue;
         }
-        let info = lean_calls::lean::environment::to_constant_info(c.const_info().clone());
-        if lean_calls::lean::declaration::is_unsafe(&info) {
+        let info = crate::environment::aci_to_constant_info(c.const_info().clone());
+        if slean_data::vocab::declaration::is_unsafe(&info) {
             // unsafe declarations need no check (nor survive one, from the old code generator)
             kenv = kernel_add(kenv, info);
             continue;

@@ -17,8 +17,8 @@ crate::name! {
 
 /// `isWfParam? e`: `x` when `e` is `wfParam x`.
 pub fn is_wf_param_q(e: &Expr) -> Option<Expr> {
-    if lean_calls::lean::expr::is_app_of_arity(e, WF_PARAM.get(), Nat::small(2)) {
-        Some(lean_calls::lean::expr::app_arg_bang(e))
+    if slean_data::vocab::expr::is_app_of_arity(e, WF_PARAM.get(), Nat::small(2)) {
+        Some(slean_data::vocab::expr::app_arg_bang(e))
     } else {
         None
     }
@@ -328,8 +328,8 @@ pub fn preprocess(
                 m.inner_mut(),
                 &r_expr,
                 &mut |_, e| {
-                    let f = lean_calls::lean::expr::get_app_fn(e);
-                    if lean_calls::lean::expr::is_const_of(&f, WF_PARAM.get()) {
+                    let f = slean_data::vocab::expr::get_app_fn(e);
+                    if slean_data::vocab::expr::is_const_of(&f, WF_PARAM.get()) {
                         let args = slean_data::vocab::expr::get_app_args(e.clone());
                         if args.len() >= 2 {
                             let rest: Vec<Expr> = args.iter().skip(2).cloned().collect();
@@ -402,7 +402,7 @@ pub mod simprocs {
         let Some(a2) = is_wf_param_q(arg) else {
             return Ok(dcontinue());
         };
-        let f = lean_calls::lean::expr::get_app_fn(&e);
+        let f = slean_data::vocab::expr::get_app_fn(&e);
         let ExprView::Const { decl_name, .. } = f.view() else {
             return Ok(dcontinue());
         };

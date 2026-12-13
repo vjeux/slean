@@ -31,19 +31,23 @@ static IMPORTS_KIND: LeanLazy<Name> = LeanLazy::new(|| {
 
 /// `imports`: `leading_parser sepBy1 ident ", "`.
 pub fn imports() -> Parser {
-    use lean_calls::lean::parser::basic as b;
     let kind = IMPORTS_KIND.get().clone();
     slean_parser::safe::entries::with_cache(
         kind.clone(),
-        b::with_antiquot(
-            b::mk_antiquot(LString::new("imports"), kind.clone(), true, false),
-            b::leading_node(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
+                LString::new("imports"),
+                kind.clone(),
+                true,
+                false,
+            ),
+            slean_parser::safe::entries::leading_node(
                 kind,
                 Nat::small(1024),
-                b::sep_by1(
+                slean_parser::safe::entries::sep_by1(
                     lean_calls::lean::parser::extra::IDENT.get().clone(),
                     LString::new(", "),
-                    b::symbol(LString::new(", ")),
+                    slean_parser::safe::entries::symbol(LString::new(", ")),
                     false,
                 ),
             ),

@@ -241,7 +241,7 @@ fn try_comm_ring_q_q(
                     c(INST_IS_CHAR_P_Q.get(), &[&u]),
                     &[
                         base,
-                        &lean_calls::lean::expr::mk_raw_nat_lit(n.clone()),
+                        &slean_data::vocab::expr::mk_raw_nat_lit(n.clone()),
                         semiring_inst,
                         arc,
                         &base_char_inst,

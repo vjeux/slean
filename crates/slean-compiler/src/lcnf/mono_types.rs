@@ -290,8 +290,7 @@ pub fn get_other_decl_mono_type(m: &mut CoreM<'_>, decl_name: Name) -> Res<Expr>
     if let Some(t) = mono_type_find_q(m.env(), &decl_name).get() {
         return Ok(t.clone());
     }
-    let found =
-        lean_calls::lean::environment::environment_find_q_(m.env(), decl_name.clone(), false);
+    let found = slean_env::environment::find_q(m.env(), decl_name.clone(), false);
     if let Some(ci) = found.get() {
         use lean_types::lean::declaration::ConstantInfoView;
         if matches!(

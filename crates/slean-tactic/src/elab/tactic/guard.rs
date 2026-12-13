@@ -99,8 +99,8 @@ pub fn match_kind_is_eq(m: &mut MetaM<'_>, mk: MatchKind, a: &Expr, b: &Expr) ->
     match mk {
         // `==` on `Expr` is `Expr.eqv`.
         MatchKind::Syntactic => Ok(calls::expr_eqv(
-            &lean_calls::lean::expr::consume_m_data(a),
-            &lean_calls::lean::expr::consume_m_data(b),
+            &slean_data::vocab::expr::consume_mdata(a),
+            &slean_data::vocab::expr::consume_mdata(b),
         )),
         MatchKind::AlphaEq => Ok(calls::expr_eqv(a, b)),
         MatchKind::DefEq(red) => calls::without_modifying_state(m, |m| {
@@ -252,7 +252,7 @@ pub fn eval_guard_hyp(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     with_main_context(t, |t| {
         let fvar_id = get_fvar_id(t, &h)?;
         let lctx = meta(t).lctx().clone();
-        let Some(decl) = lean_calls::lean::local_context::find_q(lctx, fvar_id.clone())
+        let Some(decl) = slean_data::vocab::local_context::find_q(lctx, fvar_id.clone())
             .get()
             .cloned()
         else {

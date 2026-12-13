@@ -8,12 +8,7 @@
 use crate::handles::{Res, sym};
 use crate::meta_calls::get_level;
 use crate::meta_calls::{infer_type, is_def_eq, whnf};
-use lean_calls::lean::environment::contains as env_contains;
-use lean_calls::lean::meta::dec_level::dec_level_q;
-use lean_calls::lean::meta::sym::sym_m::get_ordering_eq_expr;
-use lean_calls::lean::meta::sym::synth_instance::synth_instance_meta_q;
-use lean_calls::lean::meta::tactic::grind::types::{is_eqv, mk_eq_proof, push_eq};
-use lean_calls::lean::meta::tactic::grind::util::get_bin_op;
+use lean_calls::lean::meta::tactic::grind::types::mk_eq_proof;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::Value;
 use lean_types::expr_data::ExprDataApi;
@@ -40,7 +35,7 @@ type ThmMap = PersistentHashMap<ExprPtr, LOption<Expr>>;
 /// Ordering` has an instance of `class`.
 fn cmp_thm(m: &mut MetaM<'_>, op: &Expr, class: &Name, thm: &Name) -> Res<Option<Expr>> {
     let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
-    if !env_contains(env, class.clone(), true) {
+    if !slean_env::environment::contains(env, class.clone(), true) {
         return Ok(None);
     }
     let op_ty = infer_type(m, op.clone())?;
@@ -72,7 +67,10 @@ fn cmp_thm(m: &mut MetaM<'_>, op: &Expr, class: &Name, thm: &Name) -> Res<Option
         return Ok(None);
     }
     let u = get_level(m, alpha.clone())?;
-    let Some(u) = dec_level_q(m, u)?.get().cloned() else {
+    let Some(u) = slean_meta::dec_level::exports::dec_level_q(m, u)?
+        .get()
+        .cloned()
+    else {
         return Ok(None);
     };
     let us = List::from_vec(vec![u]);
@@ -80,7 +78,10 @@ fn cmp_thm(m: &mut MetaM<'_>, op: &Expr, class: &Name, thm: &Name) -> Res<Option
         Expr::app(Expr::r#const(class.clone(), us.clone()), alpha.clone()),
         op.clone(),
     );
-    let Some(inst) = synth_instance_meta_q(m, inst_type)?.get().cloned() else {
+    let Some(inst) = slean_sym::synth_instance::synth_instance_meta_q(m, inst_type)?
+        .get()
+        .cloned()
+    else {
         return Ok(None);
     };
     let r = [alpha.clone(), op.clone(), inst]
@@ -149,36 +150,36 @@ fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
 
 /// `propagateReflCmp e`: `op a b = .eq` once `a = b`.
 pub fn propagate_refl_cmp(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    let Some(op) = get_bin_op(&e).get().cloned() else {
+    let Some(op) = crate::util::get_bin_op(&e).get().cloned() else {
         return Ok(());
     };
     let Some(thm) = get_refl_cmp_thm_q(g.inner_mut(), op)?.get().cloned() else {
         return Ok(());
     };
     let (a, b) = bin_args(&e);
-    if !is_eqv(g, &a, &b)? {
+    if !crate::goal_types::is_eqv(g, &a, &b)? {
         return Ok(());
     }
-    let oeq = get_ordering_eq_expr(sym(g))?;
+    let oeq = slean_sym::sym_m::get_ordering_eq_expr(sym(g))?;
     let h = mk_eq_proof(g, a.clone(), b.clone())?;
-    push_eq(g, e, oeq, apps(thm, [a, b, h]))?;
+    crate::goal_types::push_eq(g, e, oeq, apps(thm, [a, b, h]))?;
     Ok(())
 }
 
 /// `propagateLawfulEqCmp e`: `a = b` once `op a b = .eq`.
 pub fn propagate_lawful_eq_cmp(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    let Some(op) = get_bin_op(&e).get().cloned() else {
+    let Some(op) = crate::util::get_bin_op(&e).get().cloned() else {
         return Ok(());
     };
     let Some(thm) = get_lawful_eq_cmp_thm_q(g.inner_mut(), op)?.get().cloned() else {
         return Ok(());
     };
-    let oeq = get_ordering_eq_expr(sym(g))?;
-    if !is_eqv(g, &e, &oeq)? {
+    let oeq = slean_sym::sym_m::get_ordering_eq_expr(sym(g))?;
+    if !crate::goal_types::is_eqv(g, &e, &oeq)? {
         return Ok(());
     }
     let (a, b) = bin_args(&e);
     let h = mk_eq_proof(g, e, oeq)?;
-    push_eq(g, a.clone(), b.clone(), apps(thm, [a, b, h]))?;
+    crate::goal_types::push_eq(g, a.clone(), b.clone(), apps(thm, [a, b, h]))?;
     Ok(())
 }

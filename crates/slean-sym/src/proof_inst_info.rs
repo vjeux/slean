@@ -10,11 +10,6 @@
 use crate::eta::eta_reduce_all;
 use crate::is_class::is_class;
 use crate::name;
-use lean_calls::lean::declaration::r_type as constant_info_type;
-use lean_calls::lean::meta::basic::{get_type as fvar_id_get_type, mk_forall_f_vars};
-use lean_calls::lean::meta::infer_type::is_prop;
-use lean_calls::lean::meta::sym::sym_m::unfold_reducible;
-use lean_calls::lean::meta::transform::{beta_reduce, zeta_reduce};
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, Value};
 use lean_types::Option as LOption;
@@ -56,32 +51,60 @@ pub fn preprocess_type(
     zeta_reduce_lhs_only: bool,
     zeta_delta: bool,
 ) -> Res<Expr> {
-    let ty = unfold_reducible(m, ty)?;
-    let ty = beta_reduce(m.inner_mut(), ty)?;
+    let ty = crate::sym_m::entry_unfold_reducible(m, ty)?;
+    let ty = slean_meta::transform::exports::beta_reduce(m.inner_mut(), ty)?;
     let ty = if zeta_reduce_lhs_only {
         let outer = ty.clone();
         m.forall_telescope(ty, false, move |m, xs, body| {
             let body = cleanup_annotations(&body);
             let xs = LArray::from_vec(xs.to_vec());
             if let Some((f, args)) = app_of_arity(&body, EQ.get(), 3) {
-                let lhs = zeta_reduce(m, args[1].clone(), zeta_delta, true, true)?;
+                let lhs = slean_meta::transform::exports::zeta_reduce(
+                    m,
+                    args[1].clone(),
+                    zeta_delta,
+                    true,
+                    true,
+                )?;
                 let e = Expr::app(
                     Expr::app(Expr::app(f.clone(), args[0].clone()), lhs),
                     args[2].clone(),
                 );
                 // `mkForallFVars xs e` (usedOnly false; usedLetOnly and generalizeNondepLet true;
                 // binderInfoForMVars `.implicit`).
-                return mk_forall_f_vars(m, &xs, e, false, true, true, 1);
+                return slean_meta::binding::exports::mk_forall_fvars(
+                    m,
+                    &xs,
+                    e,
+                    false,
+                    true,
+                    true,
+                    lean_types::lean::expr::BinderInfo::from_repr(1),
+                );
             }
             if let Some((f, args)) = app_of_arity(&body, IFF.get(), 2) {
-                let lhs = zeta_reduce(m, args[0].clone(), zeta_delta, true, true)?;
+                let lhs = slean_meta::transform::exports::zeta_reduce(
+                    m,
+                    args[0].clone(),
+                    zeta_delta,
+                    true,
+                    true,
+                )?;
                 let e = Expr::app(Expr::app(f.clone(), lhs), args[1].clone());
-                return mk_forall_f_vars(m, &xs, e, false, true, true, 1);
+                return slean_meta::binding::exports::mk_forall_fvars(
+                    m,
+                    &xs,
+                    e,
+                    false,
+                    true,
+                    true,
+                    lean_types::lean::expr::BinderInfo::from_repr(1),
+                );
             }
-            zeta_reduce(m, outer, zeta_delta, true, true)
+            slean_meta::transform::exports::zeta_reduce(m, outer, zeta_delta, true, true)
         })?
     } else {
-        zeta_reduce(m, ty, zeta_delta, true, true)?
+        slean_meta::transform::exports::zeta_reduce(m, ty, zeta_delta, true, true)?
     };
     eta_reduce_all(m.inner_mut(), ty)
 }
@@ -101,7 +124,7 @@ pub fn mk_proof_inst_arg_info_q(m: &mut MetaM<'_>, xs: &[Expr]) -> Res<LOption<P
     for x in xs {
         let ty = m.infer_type(x.clone())?;
         let is_instance = is_class(env.clone(), &ty).get().is_some();
-        let is_proof = is_prop(m, ty)?;
+        let is_proof = slean_meta::infer_type::exports::is_prop(m, ty)?;
         if is_instance || is_proof {
             found = true;
         }
@@ -120,7 +143,12 @@ pub fn mk_proof_inst_arg_info_q(m: &mut MetaM<'_>, xs: &[Expr]) -> Res<LOption<P
 /// preprocessed type of `declName`.
 pub fn mk_proof_inst_info_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<LOption<ProofInstInfo>> {
     let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-    let ty = preprocess_type(m, constant_info_type(&info), false, false)?;
+    let ty = preprocess_type(
+        m,
+        slean_data::vocab::declaration::ci_type(&info),
+        false,
+        false,
+    )?;
     m.forall_telescope_reducing(ty, false, false, |m, xs, _| mk_proof_inst_arg_info_q(m, xs))
 }
 
@@ -155,7 +183,7 @@ pub fn get_proof_inst_info_of_fvar_q(
     }) {
         return Ok(r);
     }
-    let ty = fvar_id_get_type(s.inner_mut(), fvar_id.clone())?;
+    let ty = slean_meta::meta_basic::exports::fvar_id_get_type(s.inner_mut(), fvar_id.clone())?;
     let r = s
         .inner_mut()
         .forall_telescope_reducing(ty, false, false, |m, xs, _| mk_proof_inst_arg_info_q(m, xs))?;

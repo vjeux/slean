@@ -52,11 +52,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
     for t in trees {
         let decls: Vec<Name> = crate::util::get_decls_by_body(&t);
         for decl_name in decls {
-            let found = lean_calls::lean::environment::environment_find_q_(
-                env.clone(),
-                decl_name.clone(),
-                false,
-            );
+            let found = slean_env::environment::find_q(env.clone(), decl_name.clone(), false);
             let Some(info) = found.get().cloned() else {
                 continue;
             };
@@ -66,7 +62,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
             if matches!(val.hints().view(), ReducibilityHintsView::Abbrev) {
                 continue;
             }
-            let ty = lean_calls::lean::declaration::r_type(&info);
+            let ty = slean_data::vocab::declaration::ci_type(&info);
             // `liftTermElabM <| isProp info.type`
             let is_prop = slean_elab::command::lift_term_elab_m_with(m, |t| {
                 slean_meta::infer_type::is_prop(t.inner_mut(), &ty)

@@ -131,7 +131,7 @@ fn mepo_core(
     let mut relevant = initial_relevant;
     let mut accepted: Vec<Suggestion> = Vec::new();
     // `for (n, ci) in env.constants`: `map₁`, then `map₂`.
-    let constants = lean_calls::lean::environment::constants(env.clone());
+    let constants = slean_env::environment::constants(env.clone());
     let mut all: Vec<(Name, ConstantInfo)> = lean_containers::hash_map::raw::fold(
         constants.map1().as_obj(),
         Vec::new(),
@@ -145,7 +145,7 @@ fn mepo_core(
     });
     for (n, ci) in all {
         if accept(c, &ci)? {
-            let ty = lean_calls::lean::declaration::r_type(&ci);
+            let ty = slean_data::vocab::declaration::ci_type(&ci);
             candidates.push((
                 n,
                 slean_data::util::fold_consts::get_used_constants_as_set(ty),
@@ -295,7 +295,7 @@ pub fn mepo_selector(
         })
     };
     let mut accept = |_: &mut CoreM<'_>, ci: &ConstantInfo| -> R<bool> {
-        let name = lean_calls::lean::declaration::name(ci);
+        let name = slean_data::vocab::declaration::ci_name(ci);
         Ok(
             !super::basic::is_denied_premise(env.clone(), name.clone(), false)
                 && lean_calls::lean::original_const_kind::was_originally_theorem(env.clone(), name),

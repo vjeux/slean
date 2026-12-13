@@ -56,7 +56,7 @@ pub fn rw_fix_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<MVarId> {
             return throw(m, c(of_str("rwFixEq: cannot delta-reduce "), of_expr(&lhs)));
         };
         let levels = || {
-            lean_calls::lean::expr::const_levels_bang(&lean_calls::lean::expr::get_app_fn(&lhs2))
+            slean_data::vocab::expr::const_levels_bang(&slean_data::vocab::expr::get_app_fn(&lhs2))
         };
         let h = if slean_meta::expr_match::safe::app_args_m(m, &lhs2, WF_FIX.get(), 6).is_some() {
             mk_app_n(
@@ -80,11 +80,11 @@ pub fn rw_fix_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<MVarId> {
                 lean_types::Option::some(msg),
             );
         };
-        let f = lean_calls::lean::expr::app_arg_bang(&lean_calls::lean::expr::app_fn_bang(&lhs2));
-        let x = lean_calls::lean::expr::app_arg_bang(&lhs2);
+        let f = slean_data::vocab::expr::app_arg_bang(&slean_data::vocab::expr::app_fn_bang(&lhs2));
+        let x = slean_data::vocab::expr::app_arg_bang(&lhs2);
         let fx_ty = m.infer_type(Expr::app(f.clone(), x.clone()))?;
-        let ftype = lean_calls::lean::expr::binding_domain_bang(&fx_ty);
-        let lhs_fn = lean_calls::lean::expr::app_fn_bang(&lhs);
+        let ftype = slean_data::vocab::expr::binding_domain_bang(&fx_ty);
+        let lhs_fn = slean_data::vocab::expr::app_fn_bang(&lhs);
         let f2 = m.forall_telescope_reducing_aux(ftype, Some(2), false, false, |m, ys, _| {
             let y0 = crate::elab::pre_definition::util::get_bang(ys, 0);
             mk_lambda_fvars(m, ys, Expr::app(lhs_fn.clone(), y0))
@@ -99,7 +99,7 @@ pub fn rw_fix_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<MVarId> {
         )?;
         let pf = slean_meta::app_builder::exports::mk_eq_trans(m, h, mvar_new.clone())?;
         slean_meta::imports::mvar_id_assign(m, mvar_id.clone(), pf)?;
-        Ok(lean_calls::lean::expr::mvar_id_bang(&mvar_new))
+        Ok(slean_data::vocab::expr::mvar_id_bang(&mvar_new))
     })
 }
 
@@ -115,7 +115,7 @@ pub fn is_forall_motive(m: &mut MetaM<'_>, matcher_app: &MatcherApp) -> Res<Opti
         |m, xs, t| {
             if xs.len() == n && matches!(t.view(), lean_types::lean::expr::ExprView::ForallE { .. })
             {
-                let body = lean_calls::lean::expr::binding_body_bang(&t);
+                let body = slean_data::vocab::expr::binding_body_bang(&t);
                 if !lean_calls::lean::expr::has_loose_b_var(&body, &lean_obj::Nat::small(0)) {
                     return Ok(Some(mk_lambda_fvars(m, xs, body)?));
                 }
@@ -156,7 +156,7 @@ pub fn split_match_or_cases_on(
             "PANIC at _private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.splitMatchOrCasesOn Lean.Elab.PreDefinition.WF.Unfold:79:4: assertion violation: discr.isFVar\n    ",
         );
     }
-    let fvar = lean_calls::lean::expr::fvar_id_bang(&discr);
+    let fvar = slean_data::vocab::expr::fvar_id_bang(&discr);
     let subgoals = lean_calls::lean::meta::tactic::cases::m_var_id_cases(
         m,
         mvar_id.clone(),
@@ -301,7 +301,7 @@ pub fn mk_binary_unfold_eq(
                         ty.clone(),
                         Name::anonymous(),
                     )?;
-                let mvar_id = lean_calls::lean::expr::mvar_id_bang(&main);
+                let mvar_id = slean_data::vocab::expr::mvar_id_bang(&main);
                 // unfold the function
                 let mvar_id =
                     lean_calls::lean::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?;
@@ -351,16 +351,12 @@ pub(crate) fn without_exporting_meta<R>(
     use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
     let env = m.env();
     let old = env.is_exporting();
-    if !lean_calls::lean::environment::header(&env).is_module() || !old {
+    if !slean_env::environment::header(&env).is_module() || !old {
         return x(m);
     }
-    slean_meta::imports::meta_modify_env(m, |e| {
-        lean_calls::lean::environment::set_exporting(e, false)
-    });
+    slean_meta::imports::meta_modify_env(m, |e| slean_env::environment::set_exporting(e, false));
     let r = x(m);
-    slean_meta::imports::meta_modify_env(m, |e| {
-        lean_calls::lean::environment::set_exporting(e, old)
-    });
+    slean_meta::imports::meta_modify_env(m, |e| slean_env::environment::set_exporting(e, old));
     r
 }
 
@@ -406,14 +402,14 @@ pub fn mk_unfold_eq(
                             ty.clone(),
                             Name::anonymous(),
                         )?;
-                    let mvar_id = lean_calls::lean::expr::mvar_id_bang(&main);
+                    let mvar_id = slean_data::vocab::expr::mvar_id_bang(&main);
                     let extra = lean_calls::lean::meta::tactic::simp::types::result_add_extra_args(
                         m,
                         wf_preprocess_proof.clone(),
                         &LArray::from_vec(xs.to_vec()),
                     )?;
                     let head = SimpResult::mk(
-                        lean_calls::lean::expr::app_fn_bang(&ty),
+                        slean_data::vocab::expr::app_fn_bang(&ty),
                         lean_types::Option::none(),
                         true,
                     );
@@ -551,20 +547,19 @@ fn mk_match_arg_pusher_body(
     use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
     use slean_core::rt::core_m::CoreOps;
     let env = m.inner().env();
-    let matcher_val =
-        match lean_calls::lean::environment::environment_find_q_(env, matcher_name.clone(), false)
-            .get()
-            .cloned()
-        {
-            Some(info) => lean_calls::lean::declaration::to_constant_val(&info),
-            None => {
-                return slean_core::rt::monad_env::throw_unknown_constant::<_, lean_obj::Obj>(
-                    m,
-                    matcher_name.clone(),
-                )
-                .map(|_| ());
-            }
-        };
+    let matcher_val = match slean_env::environment::find_q(env, matcher_name.clone(), false)
+        .get()
+        .cloned()
+    {
+        Some(info) => slean_data::vocab::declaration::to_constant_val(&info),
+        None => {
+            return slean_core::rt::monad_env::throw_unknown_constant::<_, lean_obj::Obj>(
+                m,
+                matcher_name.clone(),
+            )
+            .map(|_| ());
+        }
+    };
     let num_params = nat_usize(matcher_info.num_params());
     let num_discrs = nat_usize(matcher_info.num_discrs());
     let num_alts = nat_usize(&lean_calls::lean::meta::r#match::matcher_info::num_alts(
@@ -638,7 +633,7 @@ fn mk_match_arg_pusher_body(
                             level_params.iter().map(|n| Level::param(n.clone())).collect();
                         let matcher_levels: Vec<Level> = match matcher_info.u_elim_pos_q().get() {
                             None => {
-                                if !lean_calls::lean::level::is_zero(&u_elim) {
+                                if !slean_data::vocab::level::is_zero(&u_elim) {
                                     let msg = c(
                                         c(
                                             of_str("unexpected matcher application for "),
@@ -688,7 +683,7 @@ fn mk_match_arg_pusher_body(
                                         false,
                                         false,
                                         |m, ys, alt_body_type| {
-                                            if !lean_calls::lean::expr::is_forall(&alt_body_type) {
+                                            if !slean_data::vocab::expr::is_forall(&alt_body_type) {
                                                 crate::sym_m::lean_panic(&format!(
                                                     "PANIC at {MK_MATCH_ARG_PUSHER} Lean.Elab.PreDefinition.WF.Unfold:146:10: assertion violation: altBodyType.isForall\n          "
                                                 ));
@@ -697,7 +692,7 @@ fn mk_match_arg_pusher_body(
                                                     .default()
                                                     .clone());
                                             }
-                                            let dom = lean_calls::lean::expr::binding_domain_bang(&alt_body_type);
+                                            let dom = slean_data::vocab::expr::binding_domain_bang(&alt_body_type);
                                             let alt_arg = m.forall_telescope_reducing_aux(dom, Some(2), false, false, |m, ys2, _| {
                                                 let y0 = crate::elab::pre_definition::util::get_bang(ys2, 0);
                                                 mk_lambda_fvars(m, ys2, Expr::app(f.clone(), y0))
@@ -729,7 +724,7 @@ fn mk_match_arg_pusher_body(
                                     goal.clone(),
                                     Name::anonymous(),
                                 )?;
-                                let mvar_id = lean_calls::lean::expr::mvar_id_bang(&value);
+                                let mvar_id = slean_data::vocab::expr::mvar_id_bang(&value);
                                 let mvar_ids = split_match_or_cases_on(m, &mvar_id, &rhs, matcher_info)?;
                                 for g in mvar_ids.iter() {
                                     lean_calls::lean::meta::tactic::refl::refl(m, g.clone(), true)?;
@@ -846,10 +841,7 @@ pub fn entry_mk_unfold_proof(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId
 pub mod simprocs {
     use super::*;
     use crate::elab::pre_definition::structural::b_rec_on::lambda_telescope;
-    use lean_calls::lean::expr::{
-        app_arg_bang, app_fn_bang, binding_body_bang, binding_domain_bang, binding_name_bang,
-        has_loose_b_var,
-    };
+    use lean_calls::lean::expr::has_loose_b_var;
     use lean_types::lean::expr::{BinderInfo, ExprView};
     use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, Step};
     use lean_types::monad::MetaSimpM;
@@ -892,25 +884,28 @@ pub mod simprocs {
         if !is_lambda(&f_arg) {
             return Ok(scontinue());
         }
-        let b1 = binding_body_bang(&f_arg);
+        let b1 = slean_data::vocab::expr::binding_body_bang(&f_arg);
         if !is_lambda(&b1) {
             return Ok(scontinue());
         }
-        let b2 = binding_body_bang(&b1);
+        let b2 = slean_data::vocab::expr::binding_body_bang(&b1);
         if !matches!(b2.view(), ExprView::App { .. }) {
             return Ok(scontinue());
         }
         if has_loose_b_var(&b2, &lean_obj::Nat::small(0)) {
             return Ok(scontinue());
         }
-        if app_arg_bang(&b2) != Expr::bvar(lean_obj::Nat::small(1)) {
+        if slean_data::vocab::expr::app_arg_bang(&b2) != Expr::bvar(lean_obj::Nat::small(1)) {
             return Ok(scontinue());
         }
-        if has_loose_b_var(&app_fn_bang(&b2), &lean_obj::Nat::small(1)) {
+        if has_loose_b_var(
+            &slean_data::vocab::expr::app_fn_bang(&b2),
+            &lean_obj::Nat::small(1),
+        ) {
             return Ok(scontinue());
         }
 
-        let f_expr = app_fn_bang(&b2);
+        let f_expr = slean_data::vocab::expr::app_fn_bang(&b2);
         let f_expr_type = mm.infer_type(f_expr.clone())?;
         let f_expr_type = mm.with_transparency(TransparencyMode::All, |m| {
             slean_meta::meta_basic::exports::whnf_forall(m, f_expr_type)
@@ -928,11 +923,11 @@ pub mod simprocs {
                     .clone(),
             ));
         }
-        let alpha = binding_domain_bang(&f_expr_type);
+        let alpha = slean_data::vocab::expr::binding_domain_bang(&f_expr_type);
         let beta = Expr::lam(
-            binding_name_bang(&f_expr_type),
-            binding_domain_bang(&f_expr_type),
-            binding_body_bang(&f_expr_type),
+            slean_data::vocab::expr::binding_name_bang(&f_expr_type),
+            slean_data::vocab::expr::binding_domain_bang(&f_expr_type),
+            slean_data::vocab::expr::binding_body_bang(&f_expr_type),
             BinderInfo::Default,
         );
 
@@ -941,14 +936,16 @@ pub mod simprocs {
             return Ok(scontinue());
         };
         let rel = lambda_telescope(mm, ma.motive().clone(), |m, xs, motive_body| {
-            let mba = binding_domain_bang(&motive_body);
+            let mba = slean_data::vocab::expr::binding_domain_bang(&motive_body);
             mk_lambda_fvars(
                 m,
                 xs,
                 Expr::lam(
-                    binding_name_bang(&mba),
-                    binding_domain_bang(&mba),
-                    binding_domain_bang(&binding_body_bang(&mba)),
+                    slean_data::vocab::expr::binding_name_bang(&mba),
+                    slean_data::vocab::expr::binding_domain_bang(&mba),
+                    slean_data::vocab::expr::binding_domain_bang(
+                        &slean_data::vocab::expr::binding_body_bang(&mba),
+                    ),
                     BinderInfo::Default,
                 ),
             )

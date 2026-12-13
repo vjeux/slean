@@ -115,7 +115,7 @@ pub fn trigger_symbols_using(
     ci: &ConstantInfo,
     max_tolerance: f64,
 ) -> R<LArray<lean_types::Prod<Name, lean_types::Boxed<f64>>>> {
-    let consts = super::basic::relevant_constants(m, lean_calls::lean::declaration::r_type(ci))?;
+    let consts = super::basic::relevant_constants(m, slean_data::vocab::declaration::ci_type(ci))?;
     Ok(triggers_of(frequency, deny_list, &consts, max_tolerance))
 }
 
@@ -137,7 +137,7 @@ pub fn trigger_symbols(
     let frequency = super::symbol_frequency::symbol_frequency_map(m.core_mut())?;
     let deny_list = trigger_deny_list(&m.env());
     let consts: Vec<Name> =
-        super::basic::relevant_constants(m, lean_calls::lean::declaration::r_type(ci))?
+        super::basic::relevant_constants(m, slean_data::vocab::declaration::ci_type(ci))?
             .iter()
             .cloned()
             .collect();
@@ -451,15 +451,15 @@ fn go(
             return Ok(accepted);
         };
         let env = m.env();
-        let Some(ci) = lean_calls::lean::environment::environment_find_q_(env, q.clone(), false)
+        let Some(ci) = slean_env::environment::find_q(env, q.clone(), false)
             .get()
             .cloned()
         else {
             // `getConstInfo q`.
             return slean_meta::imports::throw_unknown_constant::<Obj>(m, q).map(|_| Vec::new());
         };
-        for n in
-            super::basic::relevant_constants(m, lean_calls::lean::declaration::r_type(&ci))?.iter()
+        for n in super::basic::relevant_constants(m, slean_data::vocab::declaration::ci_type(&ci))?
+            .iter()
         {
             if past_triggers.contains(quick, n) || deny_list.contains(quick, n) {
                 continue;

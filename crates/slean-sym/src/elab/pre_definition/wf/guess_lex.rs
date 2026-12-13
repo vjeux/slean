@@ -74,7 +74,7 @@ pub fn original_var_names(m: &mut MetaM<'_>, pre_def: &PreDefinition) -> Res<LAr
         for x in xs {
             ns.push(slean_meta::meta_basic::exports::fvar_id_get_user_name(
                 m,
-                lean_calls::lean::expr::fvar_id_bang(x),
+                slean_data::vocab::expr::fvar_id_bang(x),
             )?);
         }
         Ok(LArray::from_vec(ns))
@@ -135,7 +135,7 @@ fn with_user_names<R>(
     for (x, n) in xs.iter().zip(ns.iter()) {
         lctx = slean_data::vocab::local_context::lctx_set_user_name(
             lctx,
-            lean_calls::lean::expr::fvar_id_bang(x),
+            slean_data::vocab::expr::fvar_id_bang(x),
             n.clone(),
         );
     }
@@ -1476,7 +1476,7 @@ pub fn complex_measures(
                     let mut measures = current;
                     let decls = crate::elab::pre_definition::eqns::lctx_decls_pub(m.lctx());
                     for ldecl in decls {
-                        let ty = lean_calls::lean::local_context::r_type(&ldecl);
+                        let ty = slean_data::vocab::local_context::ty(&ldecl);
                         let Some((e1, e2)) = is_nat_cmp(m, &ty)? else {
                             continue;
                         };
@@ -1548,7 +1548,7 @@ impl<T> RecApps<'_, T> {
     /// `withRecApps.processRec param e`: a saturated call goes to `k`, an unsaturated one is
     /// eta-expanded first.
     fn process_rec(&mut self, m: &mut MetaM<'_>, param: &Expr, e: &Expr) -> Res<()> {
-        let n = lean_calls::lean::expr::get_app_num_args(e);
+        let n = slean_data::vocab::expr::get_app_num_args(e);
         if n.to_u64()
             .map(|n| (n as usize) < self.fixed_prefix_size + 1)
             .unwrap_or(false)
@@ -1569,7 +1569,7 @@ impl<T> RecApps<'_, T> {
         for a in &args {
             self.r#loop(m, param, a)?;
         }
-        if lean_calls::lean::expr::is_const_of(&f, self.rec_fn_name) {
+        if slean_data::vocab::expr::is_const_of(&f, self.rec_fn_name) {
             self.process_rec(m, param, e)
         } else {
             self.r#loop(m, param, &f)
@@ -1646,7 +1646,7 @@ impl<T> RecApps<'_, T> {
                 self.r#loop(m, param, &x)
             }
             ExprView::Const { .. } => {
-                if lean_calls::lean::expr::is_const_of(e, self.rec_fn_name) {
+                if slean_data::vocab::expr::is_const_of(e, self.rec_fn_name) {
                     self.process_rec(m, param, e)
                 } else {
                     Ok(())
@@ -2257,7 +2257,7 @@ pub fn eval_rec_call(
                 2,
                 Name::anonymous(),
             );
-            let mvar_id = lean_calls::lean::expr::mvar_id_bang(&mvar);
+            let mvar_id = slean_data::vocab::expr::mvar_id_bang(&mvar);
             let mvar_id = lean_calls::lean::meta::tactic::cleanup::cleanup_core(
                 m,
                 mvar_id,

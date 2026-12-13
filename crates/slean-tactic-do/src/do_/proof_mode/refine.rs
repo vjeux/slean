@@ -355,7 +355,7 @@ pub fn elab_m_refine(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             )?;
             goals
                 .borrow_mut()
-                .push(lean_calls::lean::expr::mvar_id_bang(&m));
+                .push(slean_data::vocab::expr::mvar_id_bang(&m));
             Ok(m)
         })?;
         calls::assign(meta(t), &mvar, prf);

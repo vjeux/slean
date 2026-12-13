@@ -8,10 +8,6 @@
 
 use super::ring_m::{get_prime, modify_with};
 use crate::handles::{Res, report_issue, sym, throw_error};
-use lean_calls::lean::meta::sym::arith::types::get_arith_state;
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::{
-    get_nc_ring, get_nc_semiring,
-};
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{Nat, Value};
 use lean_types::Option as LOption;
@@ -27,7 +23,7 @@ use slean_core::rt::message::indent_expr;
 
 /// `NonCommRingM.getRing`.
 pub fn nc_get_ring(m: &mut NonCommRingM<'_>) -> Res<Ring> {
-    let s = get_arith_state(sym(m.inner_mut()))?;
+    let s = slean_sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     let i = m.ctx().ring_id().to_small().unwrap_or(usize::MAX);
     match s.nc_rings().get(i) {
         Some(r) => Ok(r.clone()),
@@ -38,7 +34,10 @@ pub fn nc_get_ring(m: &mut NonCommRingM<'_>) -> Res<Ring> {
 /// `NonCommRingM.getRingState`.
 pub fn nc_get_ring_state(m: &mut NonCommRingM<'_>) -> Res<RingState> {
     let s = get_prime(m.inner_mut())?;
-    Ok(get_nc_ring(&s, m.ctx().ring_id()))
+    Ok(crate::arith::comm_ring::types::state_get_nc_ring(
+        &s,
+        m.ctx().ring_id(),
+    ))
 }
 
 /// `getTermNonCommRingId? e`.
@@ -76,7 +75,7 @@ pub fn set_term_non_comm_ring_id(m: &mut NonCommRingM<'_>, e: Expr) -> Res<()> {
 
 /// `NonCommSemiringM.getSemiring`.
 pub fn nc_get_semiring(m: &mut NonCommSemiringM<'_>) -> Res<Semiring> {
-    let s = get_arith_state(sym(m.inner_mut()))?;
+    let s = slean_sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     let i = m.ctx().semiring_id().to_small().unwrap_or(usize::MAX);
     match s.nc_semirings().get(i) {
         Some(r) => Ok(r.clone()),
@@ -90,7 +89,10 @@ pub fn nc_get_semiring(m: &mut NonCommSemiringM<'_>) -> Res<Semiring> {
 /// `NonCommSemiringM.getSemiringState`.
 pub fn nc_get_semiring_state(m: &mut NonCommSemiringM<'_>) -> Res<SemiringState> {
     let s = get_prime(m.inner_mut())?;
-    Ok(get_nc_semiring(&s, m.ctx().semiring_id()))
+    Ok(crate::arith::comm_ring::types::state_get_nc_semiring(
+        &s,
+        m.ctx().semiring_id(),
+    ))
 }
 
 /// `getTermNonCommSemiringId? e`.

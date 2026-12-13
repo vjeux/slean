@@ -153,7 +153,7 @@ pub fn copy_private_unfold_theorem(m: &mut MetaM<'_>, decl_name: Name) -> Res<Op
             let lps = cval.level_params().clone();
             let us = lean_types::List::from_vec(
                 lps.iter()
-                    .map(|n| lean_calls::lean::level::mk_level_param(n.clone()))
+                    .map(|n| slean_data::vocab::level::mk_level_param(n.clone()))
                     .collect(),
             );
             let decl = Declaration::thm_decl(TheoremVal::mk(

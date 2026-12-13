@@ -6,7 +6,6 @@
 //! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::expr_ptr::{hash_ptr_expr, is_same_expr};
-use lean_calls::lean::data::kv_map::eqv as kv_map_eqv;
 use lean_calls::lean::proj_fns::environment_is_projection_fn;
 use lean_calls::lean::reducibility_attrs::get_reducibility_status_core;
 use lean_containers::{HashMapExt, Key, PersistentHashSetExt};
@@ -157,7 +156,7 @@ pub fn alpha_eq(e1: &Expr, e2: &Expr) -> bool {
                 data_0: d2,
                 expr: b2,
             },
-        ) => is_same_expr(b1, b2) && kv_map_eqv(d1, d2),
+        ) => is_same_expr(b1, b2) && slean_data::data::kv_map::eqv(d1, d2),
         (ExprView::Mdata { .. }, _) => false,
         (
             ExprView::Proj {
@@ -604,7 +603,7 @@ pub fn inst_beq_alpha_key() -> lean_obj::Obj {
 /// `dummy` (private): the sentinel key `{ expr := mkConst `__dummy__ }` (`AlphaKey` is its one
 /// field, unboxed).
 pub fn dummy() -> Expr {
-    lean_calls::lean::expr::mk_const(
+    slean_data::vocab::expr::mk_const(
         lean_calls::init::prelude::mk_str1(lean_obj::LString::new("__dummy__")),
         lean_types::List::nil(),
     )

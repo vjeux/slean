@@ -252,7 +252,7 @@ fn tactic_alt_add(c: &mut CoreM<'_>, decl: Name, stx: Syntax, kind: AttributeKin
     if kind != AttributeKind::Global {
         return throw_attr_must_be_global(c, &attr, kind);
     }
-    if lean_calls::lean::environment::get_module_idx_for_q(&env(c), &decl)
+    if slean_env::environment::get_module_idx_for_q(&env(c), &decl)
         .get()
         .is_some()
     {
@@ -354,7 +354,7 @@ fn tactic_tag_add(c: &mut CoreM<'_>, decl: Name, stx: Syntax, kind: AttributeKin
         .iter()
         .cloned()
         .collect();
-    if lean_calls::lean::environment::environment_find_q_(env(c), decl.clone(), false)
+    if slean_env::environment::find_q(env(c), decl.clone(), false)
         .get()
         .is_some()
         && !doc::is_tactic(&env(c), &decl)
@@ -443,7 +443,7 @@ fn tactic_name_add(c: &mut CoreM<'_>, decl: Name, stx: Syntax, kind: AttributeKi
         }
         _ => return invalid_syntax(c, &attr),
     };
-    if lean_calls::lean::environment::environment_find_q_(env(c), decl.clone(), false)
+    if slean_env::environment::find_q(env(c), decl.clone(), false)
         .get()
         .is_some()
     {
@@ -454,11 +454,11 @@ fn tactic_name_add(c: &mut CoreM<'_>, decl: Name, stx: Syntax, kind: AttributeKi
                 cat(vec![s("`"), of_const_name(&decl), s("` is not a tactic")]),
             );
         }
-        if let Some(idx) = lean_calls::lean::environment::get_module_idx_for_q(&env(c), &decl)
+        if let Some(idx) = slean_env::environment::get_module_idx_for_q(&env(c), &decl)
             .get()
             .cloned()
         {
-            let mods = lean_calls::lean::environment::all_imported_module_names(&env(c));
+            let mods = slean_env::environment::all_imported_module_names(&env(c));
             let m = idx
                 .to_u64()
                 .and_then(|i| mods.iter().nth(i as usize).cloned());

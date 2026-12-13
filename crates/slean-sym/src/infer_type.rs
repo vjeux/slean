@@ -7,7 +7,6 @@
 
 use crate::name;
 use lean_calls::lean::meta::basic::infer_type as meta_infer_type;
-use lean_calls::lean::meta::infer_type::get_level as meta_get_level;
 use lean_calls::lean::meta::sym::sym_m::share_common_inc;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::Value;
@@ -82,5 +81,5 @@ pub fn infer_type_without_cache(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
 
 /// `getLevelWithoutCache type`: `Meta.getLevel type` without `MetaM`'s type cache.
 pub fn get_level_without_cache(m: &mut MetaM<'_>, ty: Expr) -> Res<Level> {
-    without_cache(m, |m| meta_get_level(m, ty))
+    without_cache(m, |m| slean_meta::infer_type::exports::get_level(m, ty))
 }

@@ -180,7 +180,7 @@ fn share(m: &mut ReifyM<'_>, e: Expr) -> Res<Expr> {
 fn match_discr<'a, M: MetaStack<'a>>(m: &mut M, e: &Expr) -> Expr {
     use slean_meta::basic::MetaOps;
     if matches!(
-        lean_calls::lean::expr::get_app_fn(e).view(),
+        slean_data::vocab::expr::get_app_fn(e).view(),
         ExprView::Mvar { .. }
     ) {
         m.meta_m_mut().instantiate_mvars(e.clone())
@@ -881,11 +881,11 @@ pub fn is_valid_bit_vec_atom(m: &mut ReifyM<'_>, e: &Expr) -> Res<Option<Nat>> {
 /// `isValidBoolAtom e`.
 pub fn is_valid_bool_atom(m: &mut ReifyM<'_>, e: &Expr) -> Res<bool> {
     let ty = crate::infer_type::infer_type(sym(m), e.clone())?;
-    Ok(lean_calls::lean::expr::is_const_of(&ty, BOOL.get()))
+    Ok(slean_data::vocab::expr::is_const_of(&ty, BOOL.get()))
 }
 
 fn check_system(m: &mut LemmaM<'_>) -> Res<()> {
-    lean_calls::lean::core_m::check_system(
+    slean_env::core_m_ops::check_system(
         m.meta_m_mut().inner_mut(),
         lean_obj::LString::new("bv_decide"),
     )?;
@@ -2216,7 +2216,7 @@ fn unwrap_bool_atom(m: &mut ReifyM<'_>, e: &Expr) -> (Expr, bool) {
     if let ExprView::App { arg, .. } = e2.view() {
         // `e.appFnCleanup`: the function of the (cleaned-up) application itself.
         let f = slean_data::vocab::expr::app_fn_cleanup(e2.clone());
-        if lean_calls::lean::expr::is_const_of(&f, BITVEC_OF_BOOL.get()) {
+        if slean_data::vocab::expr::is_const_of(&f, BITVEC_OF_BOOL.get()) {
             return (arg.clone(), true);
         }
     }
@@ -2285,7 +2285,7 @@ fn with_local_decls_dnd<R>(
 /// `checkFunAtom.getFunctionPattern funAtom mask`: `fun xs => fn args` with the masked arguments
 /// abstracted.
 fn get_function_pattern(m: &mut ReifyM<'_>, fun_atom: &Expr, mask: &[bool]) -> Res<Expr> {
-    let f = lean_calls::lean::expr::get_app_fn(fun_atom);
+    let f = slean_data::vocab::expr::get_app_fn(fun_atom);
     let args: Vec<Expr> = slean_data::vocab::expr::get_app_args(fun_atom.clone())
         .iter()
         .cloned()
@@ -2366,7 +2366,7 @@ pub fn check_fun_atom(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>> {
             )
         })?;
     }
-    let f = lean_calls::lean::expr::get_app_fn(&e);
+    let f = slean_data::vocab::expr::get_app_fn(&e);
     let args: Vec<Expr> = slean_data::vocab::expr::get_app_args(e.clone())
         .iter()
         .cloned()

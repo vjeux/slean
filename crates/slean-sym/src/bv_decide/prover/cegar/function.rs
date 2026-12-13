@@ -317,7 +317,7 @@ pub fn add_function_congruence_lemma(
         if !m.view() {
             continue;
         }
-        congr_lemma = lean_calls::lean::expr::mk_app2(congr_lemma, l.clone(), r.clone());
+        congr_lemma = slean_data::vocab::expr::mk_app2(congr_lemma, l.clone(), r.clone());
     }
     let congr_lemma = crate::sym_m::share_common_inc(sym(d), congr_lemma)?;
     let congr_statement = crate::infer_type::infer_type(sym(d), congr_lemma.clone())?;

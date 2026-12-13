@@ -10,20 +10,12 @@ use super::linear_m::{get_prime, modify_struct_with, modify_with, run};
 use super::var::mk_var;
 use crate::handles::{Res, config, meta, report_issue, sym, throw_error};
 use crate::meta_calls::is_def_eq_d;
-use lean_calls::lean::meta::app_builder::mk_numeral;
-use lean_calls::lean::meta::dec_level::{get_dec_level, get_dec_level_q};
 use lean_calls::lean::meta::sym::arith::insts::{
     get_is_char_inst_q, mk_is_linear_order_inst_q, mk_is_partial_order_inst_q,
     mk_is_preorder_inst_q, mk_lawful_order_lt_inst_q,
 };
 use lean_calls::lean::meta::sym::canon::sym_canon;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::sym::synth_instance::{
-    register_instance, synth_instance, synth_instance_q,
-};
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::ring_id::get_comm_ring_id_q;
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::ring_m::get_comm_ring;
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::util::is_cutsat_type;
 use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt};
 use lean_obj::monad::MonadHandle;
@@ -133,7 +125,7 @@ fn nat_type() -> Expr {
 }
 
 fn raw_nat_lit(n: usize) -> Expr {
-    lean_calls::lean::expr::mk_raw_nat_lit(Nat::small(n))
+    slean_data::vocab::expr::mk_raw_nat_lit(Nat::small(n))
 }
 
 /// `preprocess e` (private): `shareCommon (← canon e)`.
@@ -233,12 +225,16 @@ pub fn get_comm_ring_inst_q(g: &mut GoalM<'_>, ring_id: LOption<Nat>) -> Res<LOp
     let ctx = RingContext::mk(ring_id, false);
     let mut r = RingM::new(&ctx, g.reborrow());
     Ok(LOption::some(
-        get_comm_ring(&mut r)?.comm_ring_inst().clone(),
+        crate::arith::comm_ring::ring_m::get_comm_ring(&mut r)?
+            .comm_ring_inst()
+            .clone(),
     ))
 }
 
 fn synth_q(g: &mut GoalM<'_>, ty: Expr) -> Res<Option<Expr>> {
-    Ok(synth_instance_q(sym(g), ty)?.get().cloned())
+    Ok(slean_sym::synth_instance::synth_instance_q(sym(g), ty)?
+        .get()
+        .cloned())
 }
 
 /// `mkRingInst? u type commRingInst?` (private).
@@ -304,7 +300,7 @@ pub fn mk_one_q(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<LOption<Expr>> {
         return Ok(LOption::none());
     };
     let one = internalize_const(g, apps(c(ONE_ONE.get(), vec![u]), [ty.clone(), one_inst]))?;
-    let one2 = mk_numeral(meta(g), ty, Nat::small(1))?;
+    let one2 = slean_meta::app_builder::exports::mk_numeral(meta(g), ty, Nat::small(1))?;
     if !is_def_eq_d(meta(g), one.clone(), one2.clone())? {
         report_issue(g, expected_msg(&one, &one2))?;
     }
@@ -370,12 +366,12 @@ pub fn get_inst_q(g: &mut GoalM<'_>, decl: Name, u: Level, ty: Expr) -> Res<LOpt
 
 /// `getInst declName u type` (private).
 pub fn get_inst(g: &mut GoalM<'_>, decl: Name, u: Level, ty: Expr) -> Res<Expr> {
-    synth_instance(sym(g), Expr::app(c(&decl, vec![u]), ty))
+    slean_sym::synth_instance::synth_instance(sym(g), Expr::app(c(&decl, vec![u]), ty))
 }
 
 /// `getBinHomoInst declName u type` (private).
 pub fn get_bin_homo_inst(g: &mut GoalM<'_>, decl: Name, u: Level, ty: Expr) -> Res<Expr> {
-    synth_instance(
+    slean_sym::synth_instance::synth_instance(
         sym(g),
         apps(
             c(&decl, vec![u.clone(), u.clone(), u]),
@@ -386,7 +382,7 @@ pub fn get_bin_homo_inst(g: &mut GoalM<'_>, decl: Name, u: Level, ty: Expr) -> R
 
 /// `getHSMulIntInst u type` (private).
 pub fn get_hs_mul_int_inst(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<Expr> {
-    synth_instance(
+    slean_sym::synth_instance::synth_instance(
         sym(g),
         apps(
             c(HSMUL.get(), vec![zero_lvl(), u.clone(), u]),
@@ -397,7 +393,7 @@ pub fn get_hs_mul_int_inst(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<Expr> {
 
 /// `getHSMulNatInst u type` (private).
 pub fn get_hs_mul_nat_inst(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<Expr> {
-    synth_instance(
+    slean_sym::synth_instance::synth_instance(
         sym(g),
         apps(
             c(HSMUL.get(), vec![zero_lvl(), u.clone(), u]),
@@ -621,7 +617,10 @@ fn structs_size(g: &mut GoalM<'_>) -> Res<Nat> {
 
 /// `getStructId?.goQ? type base natModuleInst`: the structure of a `Nat` module's envelope.
 pub fn go_q_q(g: &mut GoalM<'_>, ty: Expr, base: Expr, nat_module_inst: Expr) -> Res<LOption<Nat>> {
-    let Some(u) = get_dec_level_q(meta(g), base.clone())?.get().cloned() else {
+    let Some(u) = slean_meta::dec_level::exports::get_dec_level_q(meta(g), base.clone())?
+        .get()
+        .cloned()
+    else {
         return Ok(LOption::none());
     };
     let le_inst = get_inst_q(g, LE.get().clone(), u.clone(), base.clone())?;
@@ -757,7 +756,9 @@ pub fn go_q_q(g: &mut GoalM<'_>, ty: Expr, base: Expr, nat_module_inst: Expr) ->
     );
     let uuu = || vec![u.clone(), u.clone(), u.clone()];
     let zuu = || vec![zero_lvl(), u.clone(), u.clone()];
-    let reg = |g: &mut GoalM<'_>, t: Expr, i: Expr| register_instance(sym(g), t, i).map(|_| ());
+    let reg = |g: &mut GoalM<'_>, t: Expr, i: Expr| {
+        slean_sym::synth_instance::register_instance(sym(g), t, i).map(|_| ())
+    };
     reg(
         g,
         Expr::app(c(INT_MODULE.get(), ul()), ty.clone()),
@@ -906,10 +907,13 @@ fn forbid(g: &mut GoalM<'_>, ty: &Expr) {
 
 /// `getStructId?.goCore? type`: the structure of a type with an `IntModule`.
 pub fn go_core_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
-    let Some(u) = get_dec_level_q(meta(g), ty.clone())?.get().cloned() else {
+    let Some(u) = slean_meta::dec_level::exports::get_dec_level_q(meta(g), ty.clone())?
+        .get()
+        .cloned()
+    else {
         return Ok(LOption::none());
     };
-    let ring_id = get_comm_ring_id_q(g, ty.clone())?;
+    let ring_id = crate::arith::comm_ring::ring_id::get_comm_ring_id(g, ty.clone())?;
     let le_inst = get_inst_q(g, LE.get().clone(), u.clone(), ty.clone())?;
     let lt_inst = get_inst_q(g, LT.get().clone(), u.clone(), ty.clone())?;
     let lawful = mk_lawful_order_lt_inst_q(
@@ -1208,7 +1212,7 @@ pub fn get_struct_id_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     if !config(g).linarith() {
         return Ok(LOption::none());
     }
-    if is_cutsat_type(g, ty.clone())? {
+    if crate::arith::cutsat::util::is_cutsat_type(g, ty.clone())? {
         return Ok(LOption::none());
     }
     let st = get_prime(g)?;
@@ -1237,7 +1241,7 @@ pub fn mk_nat_module_inst_q(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<LOptio
 
 /// `getNatStructId?.go? type`: a `Nat` module's record, over its envelope's structure.
 pub fn get_nat_struct_id_q_go_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
-    let u = get_dec_level(meta(g), ty.clone())?;
+    let u = slean_meta::dec_level::exports::get_dec_level(meta(g), ty.clone())?;
     let Some(nat_module_inst) = mk_nat_module_inst_q(g, u.clone(), ty.clone())?
         .get()
         .cloned()
@@ -1287,7 +1291,10 @@ pub fn get_nat_struct_id_q_go_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>
         )?),
         _ => LOption::none(),
     };
-    let add_inst2 = synth_instance(sym(g), Expr::app(c(ADD.get(), ul()), ty.clone()))?;
+    let add_inst2 = slean_sym::synth_instance::synth_instance(
+        sym(g),
+        Expr::app(c(ADD.get(), ul()), ty.clone()),
+    )?;
     let arc = LOption::from_option(synth_q(
         g,
         apps(c(ADD_RIGHT_CANCEL.get(), ul()), [ty.clone(), add_inst2]),
@@ -1348,7 +1355,7 @@ pub fn get_nat_struct_id_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     {
         return Ok(LOption::none());
     }
-    if is_cutsat_type(g, ty.clone())? {
+    if crate::arith::cutsat::util::is_cutsat_type(g, ty.clone())? {
         return Ok(LOption::none());
     }
     let st = get_prime(g)?;

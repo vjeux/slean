@@ -215,12 +215,12 @@ pub fn env_linter_snapshot_export(env: Obj, s: &Obj) -> Obj {
     };
     let all: Vec<Obj> = pairs
         .into_iter()
-        .filter(|p| lean_calls::lean::environment::contains(env.clone(), pair_name(p), false))
+        .filter(|p| slean_env::environment::contains(env.clone(), pair_name(p), false))
         .collect();
-    let exporting = lean_calls::lean::environment::set_exporting(env, true);
+    let exporting = slean_env::environment::set_exporting(env, true);
     let exported: Vec<Obj> = all
         .iter()
-        .filter(|p| lean_calls::lean::environment::contains(exporting.clone(), pair_name(p), false))
+        .filter(|p| slean_env::environment::contains(exporting.clone(), pair_name(p), false))
         .cloned()
         .collect();
     let exported = lean_obj::LArray::from_iter(exported);

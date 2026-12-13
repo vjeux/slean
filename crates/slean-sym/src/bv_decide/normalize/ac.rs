@@ -267,7 +267,7 @@ pub fn prove_equality_by_ac(m: &mut MetaM<'_>, x: &Expr, y: &Expr) -> Res<Expr> 
         lean_types::lean::metavar_context::MetavarKind::Natural,
         lean_types::init::prelude::Name::anonymous(),
     )?;
-    let id = lean_calls::lean::expr::mvar_id_bang(&proof);
+    let id = slean_data::vocab::expr::mvar_id_bang(&proof);
     lean_calls::lean::meta::tactic::ac::main::rewrite_unnormalized_refl(m, id)?;
     Ok(m.instantiate_mvars(proof))
 }
@@ -357,7 +357,7 @@ pub fn bv_ac_nfpost(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
 fn bv_ac_nfpost_core(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
     use slean_meta::basic::MetaOps;
     let t = if matches!(
-        lean_calls::lean::expr::get_app_fn(e).view(),
+        slean_data::vocab::expr::get_app_fn(e).view(),
         ExprView::Mvar { .. }
     ) {
         d.meta_m_mut().instantiate_mvars(e.clone())

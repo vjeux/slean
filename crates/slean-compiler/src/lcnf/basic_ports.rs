@@ -1088,20 +1088,22 @@ pub mod entries {
         pu: Purity,
         d: Decl,
     ) -> Result<bool, lean_types::lean::exception::Exception> {
-        use lean_calls::lean::compiler::specialize::{
-            has_nospecialize_attribute, has_specialize_attribute,
-        };
-        use lean_calls::lean::reducibility_attrs::is_instance_reducible_core;
         let name = d.to_signature().name().clone();
         let env = m.env().clone();
         let local_inst = has_local_inst(m, d.to_signature().r#type().clone())?;
-        if !has_nospecialize_attribute(env.clone(), name.clone()) && local_inst {
+        if !slean_compiler_ir::compiler::specialize::has_nospecialize_attribute(
+            env.clone(),
+            name.clone(),
+        ) && local_inst
+        {
             return Ok(true);
         }
-        if is_instance_reducible_core(m.env().clone(), name.clone()) {
+        if slean_env::reducibility_attrs::is_instance_reducible_core(m.env().clone(), name.clone())
+        {
             return Ok(true);
         }
-        Ok(decl_inlineable(pu, &d) || has_specialize_attribute(env, name))
+        Ok(decl_inlineable(pu, &d)
+            || slean_compiler_ir::compiler::specialize::has_specialize_attribute(env, name))
     }
 
     /// `collectType` (lines 1118–1129).
@@ -1227,7 +1229,6 @@ pub mod entries {
     /// closed terms; `ToExpr Nat` is `mkNatLit`.
     pub fn let_value_to_expr(_pu: Purity, e: LetValue) -> Expr {
         use lean_calls::lean::compiler::lcnf::types::ERASED_EXPR;
-        use lean_calls::lean::expr::{mk_app_n, mk_nat_lit};
         let app2 = |f: Expr, a: Expr, b: Expr| Expr::app(Expr::app(f, a), b);
         match e.view() {
             LetValueView::Lit { value } => lit_value_to_expr(value.clone()),
@@ -1241,42 +1242,44 @@ pub mod entries {
                 decl_name,
                 us,
                 args,
-            } => mk_app_n(
+            } => slean_data::vocab::expr::mk_app_n(
                 Expr::r#const(decl_name.clone(), us.clone()),
                 &args_to_exprs(args),
             ),
             LetValueView::Fvar { fvar_id, args } => {
-                mk_app_n(Expr::fvar(fvar_id.clone()), &args_to_exprs(args))
+                slean_data::vocab::expr::mk_app_n(Expr::fvar(fvar_id.clone()), &args_to_exprs(args))
             }
-            LetValueView::Ctor { i, args } => mk_app_n(
+            LetValueView::Ctor { i, args } => slean_data::vocab::expr::mk_app_n(
                 Expr::r#const(i.name().clone(), lean_types::List::nil()),
                 &args_to_exprs(args),
             ),
-            LetValueView::Fap { r#fn, args } | LetValueView::Pap { r#fn, args } => mk_app_n(
-                Expr::r#const(r#fn.clone(), lean_types::List::nil()),
-                &args_to_exprs(args),
-            ),
+            LetValueView::Fap { r#fn, args } | LetValueView::Pap { r#fn, args } => {
+                slean_data::vocab::expr::mk_app_n(
+                    Expr::r#const(r#fn.clone(), lean_types::List::nil()),
+                    &args_to_exprs(args),
+                )
+            }
             LetValueView::Oproj { i, var } => app2(
                 crate::closed!(Expr, const0("oproj")),
-                mk_nat_lit(i.clone()),
+                slean_data::vocab::expr::mk_nat_lit(i.clone()),
                 Expr::fvar(var.clone()),
             ),
             LetValueView::Uproj { i, var } => app2(
                 crate::closed!(Expr, const0("uproj")),
-                mk_nat_lit(i.clone()),
+                slean_data::vocab::expr::mk_nat_lit(i.clone()),
                 Expr::fvar(var.clone()),
             ),
             LetValueView::Sproj { n, offset, var } => Expr::app(
                 app2(
                     crate::closed!(Expr, const0("sproj")),
-                    mk_nat_lit(n.clone()),
-                    mk_nat_lit(offset.clone()),
+                    slean_data::vocab::expr::mk_nat_lit(n.clone()),
+                    slean_data::vocab::expr::mk_nat_lit(offset.clone()),
                 ),
                 Expr::fvar(var.clone()),
             ),
             LetValueView::Reset { n, var } => app2(
                 crate::closed!(Expr, const0("reset")),
-                mk_nat_lit(n.clone()),
+                slean_data::vocab::expr::mk_nat_lit(n.clone()),
                 Expr::fvar(var.clone()),
             ),
             LetValueView::Reuse {
@@ -1296,7 +1299,7 @@ pub mod entries {
                     header,
                 ];
                 all.extend(args_to_exprs(args).iter().cloned());
-                mk_app_n(
+                slean_data::vocab::expr::mk_app_n(
                     crate::closed!(Expr, const0("reuse")),
                     &LArray::from_vec(all),
                 )
@@ -1334,13 +1337,17 @@ pub mod entries {
         _pu: Purity,
         c: &Cases,
     ) -> lean_types::lean_std::data::tree_set::basic::TreeSet<Name> {
-        use lean_calls::lean::data::name_map::basic::{NAME_SET_EMPTY, name_set_insert};
+        use lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY;
         c.alts()
             .iter()
             .fold(NAME_SET_EMPTY.get().clone(), |s, alt| match alt.view() {
                 AltView::Default { .. } => s,
-                AltView::Alt { ctor_name, .. } => name_set_insert(s, ctor_name.clone()),
-                AltView::CtorAlt { info, .. } => name_set_insert(s, info.name().clone()),
+                AltView::Alt { ctor_name, .. } => {
+                    slean_data::data::name_map::basic::name_set_insert(s, ctor_name.clone())
+                }
+                AltView::CtorAlt { info, .. } => {
+                    slean_data::data::name_map::basic::name_set_insert(s, info.name().clone())
+                }
             })
     }
 
@@ -1386,11 +1393,10 @@ pub mod entries {
         d: Decl,
         us: lean_types::List<Level>,
     ) -> LArray<Param> {
-        use lean_calls::lean::util::instantiate_level_params::instantiate_level_params_no_cache;
         let s = d.to_signature();
         let r: Result<LArray<Param>, std::convert::Infallible> =
             crate::lcnf::basic::map_mono_m(s.params(), |p| {
-                let ty = instantiate_level_params_no_cache(
+                let ty = slean_meta::level_params::exports::instantiate_level_params_no_cache(
                     p.r#type().clone(),
                     s.level_params().clone(),
                     us.clone(),
@@ -1821,7 +1827,6 @@ pub mod entries {
 
     /// `markRecDecls.visit code`: each block declaration a `let` applies, by `NameSet.insert`.
     fn mark_visit(decls: &LArray<Decl>, mut code: &Code, mut s: NameSet) -> NameSet {
-        use lean_calls::lean::data::name_map::basic::name_set_insert;
         loop {
             match code.view() {
                 CodeView::Jp { decl, k } | CodeView::Fun { decl, k } => {
@@ -1849,7 +1854,10 @@ pub mod entries {
                             .iter()
                             .any(|d| d.to_signature().name().key_eq(decl_name))
                     {
-                        s = name_set_insert(s, decl_name.clone());
+                        s = slean_data::data::name_map::basic::name_set_insert(
+                            s,
+                            decl_name.clone(),
+                        );
                     }
                     code = k;
                 }
@@ -1909,11 +1917,14 @@ pub mod entries {
         }
         let p = pu as u8;
         let args_eq = |a: &LArray<Arg>, b: &LArray<Arg>| {
-            arrays_eq(a, b, |x, y| lb::inst_b_eq_arg_beq(p, x, y))
+            arrays_eq(a, b, |x, y| {
+                crate::derived::lean_compiler_lcnf_inst_beq_arg_beq(p, x, y)
+            })
         };
         match (c1.view(), c2.view()) {
             (CodeView::Let { decl: d1, k: k1 }, CodeView::Let { decl: d2, k: k2 }) => {
-                lb::inst_b_eq_let_decl_beq(p, d1, d2) && eq_imp(pu, k1, k2)
+                crate::derived::lean_compiler_lcnf_inst_beq_let_decl_beq(p, d1, d2)
+                    && eq_imp(pu, k1, k2)
             }
             (CodeView::Fun { decl: d1, k: k1 }, CodeView::Fun { decl: d2, k: k2 })
             | (CodeView::Jp { decl: d1, k: k1 }, CodeView::Jp { decl: d2, k: k2 }) => {
@@ -1946,7 +1957,10 @@ pub mod entries {
                     k: k2,
                 },
             ) => {
-                v1.key_eq(v2) && i1 == i2 && lb::inst_b_eq_arg_beq(p, y1, y2) && eq_imp(pu, k1, k2)
+                v1.key_eq(v2)
+                    && i1 == i2
+                    && crate::derived::lean_compiler_lcnf_inst_beq_arg_beq(p, y1, y2)
+                    && eq_imp(pu, k1, k2)
             }
             (
                 CodeView::Uset {
@@ -2056,7 +2070,7 @@ pub mod entries {
         d1.fvar_id().key_eq(d2.fvar_id())
             && d1.binder_name().key_eq(d2.binder_name())
             && arrays_eq(d1.params(), d2.params(), |x, y| {
-                lb::inst_b_eq_param_beq(p, x, y)
+                crate::derived::lean_compiler_lcnf_inst_beq_param_beq(p, x, y)
             })
             && lean_calls::lean::expr::eqv(d1.r#type(), d2.r#type())
             && eq_imp(pu, d1.value(), d2.value())
@@ -2088,11 +2102,14 @@ pub mod entries {
                 },
             ) => {
                 c1.key_eq(c2)
-                    && arrays_eq(ps1, ps2, |x, y| lb::inst_b_eq_param_beq(p, x, y))
+                    && arrays_eq(ps1, ps2, |x, y| {
+                        crate::derived::lean_compiler_lcnf_inst_beq_param_beq(p, x, y)
+                    })
                     && eq_imp(pu, k1, k2)
             }
             (AltView::CtorAlt { info: i1, code: k1 }, AltView::CtorAlt { info: i2, code: k2 }) => {
-                lb::inst_b_eq_ctor_info_beq(i1, i2) && eq_imp(pu, k1, k2)
+                crate::derived::lean_compiler_lcnf_inst_beq_ctor_info_beq(i1, i2)
+                    && eq_imp(pu, k1, k2)
             }
             _ => false,
         }

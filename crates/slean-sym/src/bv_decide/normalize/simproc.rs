@@ -275,7 +275,7 @@ fn le(e: &Expr, f: &Name, n: usize) -> Option<Vec<Expr>> {
 
 /// `e.isAppOf n`.
 fn is_app_of(e: &Expr, n: &Name) -> bool {
-    lean_calls::lean::expr::is_app_of(e, n)
+    slean_data::vocab::expr::is_app_of(e, n)
 }
 
 fn nat_lit(n: &Nat) -> Expr {
@@ -1342,7 +1342,7 @@ fn match_discr(d: &mut SM<'_>, e: &Expr) -> Expr {
     use slean_core::rt::trace::MetaStack;
     use slean_meta::basic::MetaOps;
     if matches!(
-        lean_calls::lean::expr::get_app_fn(e).view(),
+        slean_data::vocab::expr::get_app_fn(e).view(),
         ExprView::Mvar { .. }
     ) {
         d.meta_m_mut().instantiate_mvars(e.clone())
@@ -2268,8 +2268,8 @@ pub fn cond_simplify(
     then_e: &Expr,
     else_e: &Expr,
 ) -> Res<R> {
-    let f = lean_calls::lean::expr::get_app_fn_prime(e);
-    let lvls: Vec<Level> = lean_calls::lean::expr::const_levels_bang(&f)
+    let f = slean_data::vocab::expr::get_app_fn_prime(e);
+    let lvls: Vec<Level> = slean_data::vocab::expr::const_levels_bang(&f)
         .iter()
         .cloned()
         .collect();
@@ -3133,7 +3133,7 @@ pub fn rewrite_dsimproc(
     use slean_core::rt::trace::MetaStack;
     use slean_meta::basic::MetaOps;
     let t = if matches!(
-        lean_calls::lean::expr::get_app_fn(e).view(),
+        slean_data::vocab::expr::get_app_fn(e).view(),
         ExprView::Mvar { .. }
     ) {
         d.meta_m_mut().instantiate_mvars(e.clone())

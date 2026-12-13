@@ -127,8 +127,10 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
                     if !ti.is_binder() {
                         return Ok(());
                     }
-                    let found =
-                        lean_calls::lean::local_context::find_q(ti.lctx().clone(), fvar_id.clone());
+                    let found = slean_data::vocab::local_context::find_q(
+                        ti.lctx().clone(),
+                        fvar_id.clone(),
+                    );
                     let Some(ldecl) = found.get().cloned() else {
                         return Ok(());
                     };
@@ -174,16 +176,12 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
                     });
                     let r = run_meta_m(ti.clone(), ci.clone(), x.into_obj());
                     let ty = Expr::from_obj(lift_io(m, r)?);
-                    let head = lean_calls::lean::expr::get_app_fn_prime(&ty);
+                    let head = slean_data::vocab::expr::get_app_fn_prime(&ty);
                     let ExprView::Const { decl_name: tn, .. } = head.view() else {
                         return Ok(());
                     };
                     let env = m.with_state(|st| st.env().clone());
-                    let found = lean_calls::lean::environment::environment_find_q_(
-                        env.clone(),
-                        tn.clone(),
-                        false,
-                    );
+                    let found = slean_env::environment::find_q(env.clone(), tn.clone(), false);
                     let Some(ConstantInfoView::InductInfo { val: ind }) =
                         found.get().map(|i| i.view())
                     else {
@@ -191,11 +189,7 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
                     };
                     let ctors: Vec<Name> = ind.ctors().iter().cloned().collect();
                     for c in ctors {
-                        let found = lean_calls::lean::environment::environment_find_q_(
-                            env.clone(),
-                            c.clone(),
-                            false,
-                        );
+                        let found = slean_env::environment::find_q(env.clone(), c.clone(), false);
                         if let Some(ConstantInfoView::CtorInfo { val: cv }) =
                             found.get().map(|i| i.view())
                         {

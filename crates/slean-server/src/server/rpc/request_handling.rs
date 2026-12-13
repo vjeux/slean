@@ -10,7 +10,6 @@ use crate::server::server_task;
 use crate::server::snapshots::{snapshot_end_pos, snapshot_env};
 use crate::support;
 use lean_calls::init::system::io as io_calls;
-use lean_calls::lean::data::lsp::utf16;
 use lean_calls::lean::data::persistent_hash_map as phm;
 use lean_calls::lean::env_extension as ext_calls;
 use lean_calls::lean::server::rpc::request_handling as rh_calls;
@@ -106,7 +105,7 @@ pub fn handle_rpc_call(p: RpcCallParams, rc: &RequestContext) -> Result<Obj, Req
     }
     let doc = rc.doc().clone();
     let text = doc.to_editable_document_core().meta().text().clone();
-    let call_pos = utf16::lsp_pos_to_utf8_pos(
+    let call_pos = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(
         &text,
         p.to_text_document_position_params().position().clone(),
     );
@@ -423,7 +422,7 @@ pub fn register_rpc_procedure(
     }
     let wrapped_name =
         lean_calls::init::prelude::name_append(method.clone(), support::name(&["_rpc_wrapped"]));
-    let proc_t = lean_calls::lean::expr::mk_const(
+    let proc_t = slean_data::vocab::expr::mk_const(
         support::name(&["Lean", "Server", "RpcProcedure"]),
         lean_types::List::nil(),
     );

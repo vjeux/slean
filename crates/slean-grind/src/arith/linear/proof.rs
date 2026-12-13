@@ -758,13 +758,15 @@ fn app_fn_arg(e: &Expr) -> (Expr, Expr) {
         lean_types::lean::expr::ExprView::App { r#fn, arg } => {
             let a = match r#fn.view() {
                 lean_types::lean::expr::ExprView::App { arg: a, .. } => a.clone(),
-                _ => lean_calls::lean::expr::app_arg_bang(&lean_calls::lean::expr::app_fn_bang(e)),
+                _ => {
+                    slean_data::vocab::expr::app_arg_bang(&slean_data::vocab::expr::app_fn_bang(e))
+                }
             };
             (a, arg.clone())
         }
         _ => {
-            let a = lean_calls::lean::expr::app_arg_bang(&lean_calls::lean::expr::app_fn_bang(e));
-            (a, lean_calls::lean::expr::app_arg_bang(e))
+            let a = slean_data::vocab::expr::app_arg_bang(&slean_data::vocab::expr::app_fn_bang(e));
+            (a, slean_data::vocab::expr::app_arg_bang(e))
         }
     }
 }

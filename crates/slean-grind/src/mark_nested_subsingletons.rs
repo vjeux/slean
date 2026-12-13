@@ -12,17 +12,8 @@
 use crate::handles::Res;
 use crate::meta_calls::infer_type;
 use crate::meta_calls::is_prop;
-use lean_calls::lean::environment::constant_info_instantiate_type_level_params;
 use lean_calls::lean::expr::instantiate_rev;
-use lean_calls::lean::meta::basic::{
-    get_type as fvar_get_type, mk_forall_f_vars, mk_lambda_f_vars,
-};
 use lean_calls::lean::meta::infer_type::is_prop_quick;
-use lean_calls::lean::meta::sym::sym_m::unfold_reducible;
-use lean_calls::lean::meta::sym::util::normalize_levels;
-use lean_calls::lean::meta::tactic::grind::util::{erase_irrelevant_m_data, fold_projs};
-use lean_calls::lean::meta::transform::beta_reduce;
-use lean_calls::lean::meta::whnf::whnf_core;
 use lean_containers::HashMapExt;
 use lean_obj::LArray;
 use lean_types::List;
@@ -91,7 +82,7 @@ pub fn is_marked_subsingleton_app(e: &Expr) -> bool {
 
 /// `isDecidable e` (private): `some p` when `whnfCore e` is `Decidable p`.
 fn is_decidable(m: &mut MetaM<'_>, e: Expr) -> Res<Option<Expr>> {
-    let e = whnf_core(m, e)?;
+    let e = slean_meta::whnf::exports::whnf_core(m, e)?;
     let (head, args) = spine(&e);
     Ok(app_of(&head, &args, DECIDABLE.get(), 1).map(|a| a[0].clone()))
 }
@@ -175,12 +166,12 @@ fn is_proof_or_decidable_quick(m: &mut MetaM<'_>, e: &Expr) -> Res<Quick> {
             _ => Quick::No,
         }),
         ExprView::Fvar { fvar_id } => {
-            let t = fvar_get_type(m, fvar_id.clone())?;
+            let t = slean_meta::meta_basic::exports::fvar_id_get_type(m, fvar_id.clone())?;
             classify_result_type(m, &t)
         }
         ExprView::Const { decl_name, us } => {
             let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-            let t = constant_info_instantiate_type_level_params(&info, us.clone());
+            let t = slean_env::environment::instantiate_type_level_params(&info, us.clone());
             classify_result_type(m, &t)
         }
         ExprView::App { .. } => {
@@ -188,11 +179,12 @@ fn is_proof_or_decidable_quick(m: &mut MetaM<'_>, e: &Expr) -> Res<Quick> {
             match f.view() {
                 ExprView::Const { decl_name, us } => {
                     let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-                    let t = constant_info_instantiate_type_level_params(&info, us.clone());
+                    let t =
+                        slean_env::environment::instantiate_type_level_params(&info, us.clone());
                     classify_arrow(m, &t, &args)
                 }
                 ExprView::Fvar { fvar_id } => {
-                    let t = fvar_get_type(m, fvar_id.clone())?;
+                    let t = slean_meta::meta_basic::exports::fvar_id_get_type(m, fvar_id.clone())?;
                     classify_arrow(m, &t, &args)
                 }
                 _ => Ok(Quick::Undef),
@@ -357,7 +349,7 @@ fn visit_binders(m: &mut MetaM<'_>, cache: &mut Cache, root: &Expr, lam: bool) -
                 let e2 = visit(m, cache, &e)?;
                 if modified || !e.ptr_eq(&e2) {
                     if lam {
-                        mk_lambda_f_vars(
+                        slean_meta::binding::exports::mk_lambda_fvars(
                             m,
                             &xs,
                             e2,
@@ -365,10 +357,18 @@ fn visit_binders(m: &mut MetaM<'_>, cache: &mut Cache, root: &Expr, lam: bool) -
                             true,
                             false,
                             true,
-                            BinderInfo::Implicit as u8,
+                            BinderInfo::Implicit,
                         )
                     } else {
-                        mk_forall_f_vars(m, &xs, e2, false, true, true, BinderInfo::Implicit as u8)
+                        slean_meta::binding::exports::mk_forall_fvars(
+                            m,
+                            &xs,
+                            e2,
+                            false,
+                            true,
+                            true,
+                            BinderInfo::Implicit,
+                        )
                     }
                 } else {
                     Ok(root.clone())
@@ -383,12 +383,12 @@ fn visit_binders(m: &mut MetaM<'_>, cache: &mut Cache, root: &Expr, lam: bool) -
 /// grind's preprocessor does, its own nested proofs marked.
 fn preprocess(m: &mut MetaM<'_>, cache: &mut Cache, e: Expr) -> Res<Expr> {
     let e = m.instantiate_mvars(e);
-    let e = beta_reduce(m.inner_mut(), e)?;
-    let e = unfold_reducible(m, e)?;
+    let e = slean_meta::transform::exports::beta_reduce(m.inner_mut(), e)?;
+    let e = slean_sym::sym_m::entry_unfold_reducible(m, e)?;
     let e = visit(m, cache, &e)?;
-    let e = erase_irrelevant_m_data(m.inner_mut(), e)?;
-    let e = fold_projs(m, e)?;
-    normalize_levels(m.inner_mut(), e)
+    let e = crate::util::entry_erase_irrelevant_mdata(m.inner_mut(), e)?;
+    let e = crate::util::fold_projs(m, e)?;
+    slean_sym::util::entry_normalize_levels(m.inner_mut(), e)
 }
 
 /// `markNestedSubsingletons e`: the nested proofs and `Decidable` instances of `e` marked.

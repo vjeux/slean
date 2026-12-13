@@ -153,7 +153,7 @@ fn get_const_info(
     use lean_types::OptionApi as _;
     use lean_types::lean::elab::command::StateApi as _;
     let env = m.with_state(|s| s.env().clone());
-    match lean_calls::lean::environment::environment_find_q_(env, n.clone(), false)
+    match slean_env::environment::find_q(env, n.clone(), false)
         .get()
         .cloned()
     {
@@ -174,7 +174,7 @@ pub fn derive_type_name_instance(
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     for decl_name in decl_names.iter() {
         let cinfo = get_const_info(m, decl_name)?;
-        if !lean_calls::lean::declaration::level_params(&cinfo).is_nil() {
+        if !slean_data::vocab::declaration::level_params(&cinfo).is_nil() {
             let msg = MessageData::compose(
                 slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                 slean_data::vocab::message_format::string_to_message_data_port(
@@ -207,7 +207,7 @@ pub fn derive_type_name_instance(
                 let ctx = m.ctx();
                 let main_module = match ctx.quot_context_q().get() {
                     Some(n) => n.clone(),
-                    None => m.with_state(|s| lean_calls::lean::environment::main_module(s.env())),
+                    None => m.with_state(|s| slean_env::environment::main_module(s.env())),
                 };
                 Quot::new(m.ctx().r#ref(), main_module, fresh)
             };

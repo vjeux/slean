@@ -345,7 +345,7 @@ fn get_proof_for(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
     let us: Vec<Level> = info
         .level_params()
         .iter()
-        .map(|n| lean_calls::lean::level::mk_level_param(n.clone()))
+        .map(|n| slean_data::vocab::level::mk_level_param(n.clone()))
         .collect();
     Ok(Expr::r#const(decl_name.clone(), List::from_vec(us)))
 }

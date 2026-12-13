@@ -556,11 +556,11 @@ pub fn check_unsolved_doc_m_vars(
     use lean_types::lean::expr::{Expr, ExprApi};
     let mut pending: Vec<lean_types::lean::expr::MVarId> = Vec::new();
     for decl in lctx_decls(doc_state.lctx()) {
-        let fvar = Expr::fvar(lean_calls::lean::local_context::fvar_id(&decl));
-        if !lean_calls::lean::local_context::contains_f_var(initial_lctx, &fvar) {
+        let fvar = Expr::fvar(slean_data::vocab::local_context::fvar_id(&decl));
+        if !slean_data::vocab::local_context::contains_fvar(initial_lctx, &fvar) {
             let ty = term_instantiate_mvars(t, decl_type(&decl).clone())?;
             pending.extend(get_mvars(t, ty)?);
-            if let Some(v) = lean_calls::lean::local_context::value_q(&decl, false).get() {
+            if let Some(v) = slean_data::vocab::local_context::value_q(&decl, false).get() {
                 let v = term_instantiate_mvars(t, v.clone())?;
                 pending.extend(get_mvars(t, v)?);
             }
@@ -741,7 +741,7 @@ pub fn doc_m_exec<T: Value>(
             return crate::log::throw_error(t, msg);
         };
         with_save_restore_term_state(t, |t| {
-            let ty = lean_calls::lean::declaration::r_type(&ci);
+            let ty = slean_data::vocab::declaration::ci_type(&ci);
             let ctx = doc_m_exec_build_context(t, ty, binders)?;
             let (lctx, local_instances) = (ctx.fst().clone(), ctx.snd().clone());
             let open_decls = t.inner().inner().ctx().to_cold().open_decls().clone();
@@ -822,16 +822,19 @@ pub fn doc_m_exec_build_context(
             .collect()
     };
     loop {
-        if lc::size(&lctx) == Nat::small(0) {
+        if slean_data::vocab::local_context::lctx_size(&lctx) == Nat::small(0) {
             break;
         }
-        match lc::last_decl(&lctx).get().cloned() {
+        match slean_data::vocab::local_context::last_decl(&lctx)
+            .get()
+            .cloned()
+        {
             Some(decl) => {
-                let fv = lc::fvar_id(&decl);
+                let fv = slean_data::vocab::local_context::fvar_id(&decl);
                 if section_fvars.iter().any(|x| *x == fv) {
                     break;
                 }
-                lctx = lc::pop(lctx);
+                lctx = slean_data::vocab::local_context::pop(lctx);
                 let fve = Expr::fvar(fv);
                 local_instances = LArray::from_vec(
                     local_instances
@@ -1504,7 +1507,7 @@ pub fn throw_unknown_doc_elem<T>(
     match resolved {
         Some(resolved) => {
             let info = crate::log::get_const_info(m, &resolved)?;
-            let ty = lean_calls::lean::declaration::r_type(&info);
+            let ty = slean_data::vocab::declaration::ci_type(&info);
             let msg = m!(
                 "`",
                 msg::of_syntax(name.raw()),
@@ -1835,7 +1838,9 @@ fn markdown_title(m: &mut DocM<'_>, title: &LArray<Inl>) -> R<LString> {
         md::INST_MARKDOWN_INLINE_ELAB_INLINE.get().clone(),
     );
     let act = Closure::from_obj(inst.into_obj()).apply1(Inl::concat(title.clone()).into_obj());
-    lift(m, |t| md::run_prime(t.inner_mut().inner_mut(), act))
+    lift(m, |t| {
+        slean_parser::safe::markdown::render::run_prime(t.inner_mut().inner_mut(), act)
+    })
 }
 
 /// `withInfoContext (mkInfo := pure <| .ofDocInfo {elaborator := `no_elab, stx}) <| xs.mapM
@@ -2172,7 +2177,6 @@ pub fn elab_mod_snippet_prime(
     blocks: &Obj,
 ) -> R<Snippet> {
     let blocks = LArray::<TSyntax>::cast_ref(blocks);
-    use lean_calls::lean::doc_string::extension as ext;
     use lean_types::lean::doc_string::view::BlockViewView;
     let mut snippet = Snippet::mk(LArray::new(), LArray::new(), range);
     let mut max_level = level;
@@ -2207,7 +2211,7 @@ pub fn elab_mod_snippet_prime(
                     );
                 };
                 let md_title = markdown_title(m, &title)?;
-                snippet = ext::snippet_add_part(
+                snippet = slean_parser::safe::doc_extension::rest::snippet_add_part(
                     snippet,
                     n,
                     header_range,
@@ -2222,7 +2226,7 @@ pub fn elab_mod_snippet_prime(
             }
         } else {
             let blk = elab_block(m, b.clone())?;
-            snippet = ext::add_block(snippet, blk);
+            snippet = slean_parser::safe::doc_extension::rest::snippet_add_block(snippet, blk);
         }
     }
     Ok(snippet)
@@ -2527,10 +2531,10 @@ pub fn register_doc_m_var(
         return Ok(());
     }
     let element_msg = doc_element_message(extension);
-    let anchor = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+    let anchor = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         t.inner_mut(),
         LOption::none(),
-        0,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
         Name::anonymous(),
     )?;
     let ExprView::Mvar { mvar_id } = anchor.view() else {
@@ -2665,7 +2669,7 @@ pub fn check_content_param_type(
         );
         return meta_throw(m, msg);
     };
-    let ty = lean_calls::lean::declaration::r_type(&ci);
+    let ty = slean_data::vocab::declaration::ci_type(&ci);
     m.forall_telescope(ty, false, |m, args, _| {
         let Some(fin) = args.len().checked_sub(1).and_then(|i| args.get(i)).cloned() else {
             let msg = m!(
@@ -2675,9 +2679,9 @@ pub fn check_content_param_type(
             );
             return meta_throw(m, msg);
         };
-        let fvar_id = lean_calls::lean::expr::fvar_id_bang(&fin);
+        let fvar_id = slean_data::vocab::expr::fvar_id_bang(&fin);
         let decl = slean_meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id)?;
-        let ty = lean_calls::lean::local_context::r_type(&decl);
+        let ty = slean_data::vocab::local_context::ty(&decl);
         if !slean_meta::meta_basic::exports::is_expr_def_eq(m, ty.clone(), expected.clone())? {
             let msg = m!(
                 "Expected type of last parameter to `",
@@ -2722,7 +2726,7 @@ pub fn check_suggester(
         );
         return term_throw(t, msg);
     };
-    let ty = lean_calls::lean::declaration::r_type(&ci);
+    let ty = slean_data::vocab::declaration::ci_type(&ci);
     let (dn, rt) = (
         lean_obj::Shared::new(decl_name.clone()),
         lean_obj::Shared::new(ret_type.clone()),
@@ -2848,7 +2852,7 @@ pub fn gen_wrapper(
             lean_obj::Shared::new(ret_type.clone()),
             lean_obj::Shared::new(view_q.clone()),
         );
-        let ty = lean_calls::lean::declaration::r_type(&ci);
+        let ty = slean_data::vocab::declaration::ci_type(&ci);
         term_forall_telescope(t, ty, move |t, args, ret| {
             let (decl_name, arg_type, ret_type, view_q) = (
                 decl_name.get(),
@@ -2866,11 +2870,11 @@ pub fn gen_wrapper(
                 args.iter().cloned().collect()
             };
             for arg in params {
-                let fvar_id = lean_calls::lean::expr::fvar_id_bang(&arg);
+                let fvar_id = slean_data::vocab::expr::fvar_id_bang(&arg);
                 let local_decl =
                     slean_meta::meta_basic::exports::fvar_id_get_decl(t.inner_mut(), fvar_id)?;
-                let name = lean_calls::lean::local_context::user_name(&local_decl);
-                let arg_ty = lean_calls::lean::local_context::r_type(&local_decl);
+                let name = slean_data::vocab::local_context::user_name(&local_decl);
+                let arg_ty = slean_data::vocab::local_context::ty(&local_decl);
                 let as_view = match view_q.get() {
                     Some(p) => {
                         let (view_ty, get) = (p.fst().clone(), p.snd().clone());
@@ -2954,7 +2958,7 @@ pub fn gen_wrapper(
                     return term_throw(t, msg);
                 }
                 let arity = |n: &Name, k: usize| {
-                    lean_calls::lean::expr::is_app_of_arity_prime(&arg_ty, n, Nat::small(k))
+                    slean_data::vocab::expr::is_app_of_arity_prime(&arg_ty, n, Nat::small(k))
                 };
                 if let Some((view_ty, get)) = as_view {
                     arg_spec.push(ArgSpec::view_(name, view_ty, get));
@@ -2991,9 +2995,9 @@ pub fn gen_wrapper(
                         e.clone(),
                     )?;
                     let e2 = slean_data::vocab::expr2::cleanup_annotations(e2);
-                    if lean_calls::lean::expr::is_const_of(&e2, BOOL_TRUE_NAME.get()) {
+                    if slean_data::vocab::expr::is_const_of(&e2, BOOL_TRUE_NAME.get()) {
                         arg_spec.push(ArgSpec::flag(name, true));
-                    } else if lean_calls::lean::expr::is_const_of(&e2, BOOL_FALSE_NAME.get()) {
+                    } else if slean_data::vocab::expr::is_const_of(&e2, BOOL_FALSE_NAME.get()) {
                         arg_spec.push(ArgSpec::flag(name, false));
                     } else {
                         let msg = m!(
@@ -3062,10 +3066,10 @@ pub fn gen_wrapper(
         Some(existing) => {
             let ty_eq = slean_meta::meta_basic::exports::is_expr_def_eq(
                 t.inner_mut(),
-                lean_calls::lean::declaration::r_type(&existing),
+                slean_data::vocab::declaration::ci_type(&existing),
                 parser_ty,
             )?;
-            let val_eq = match lean_calls::lean::declaration::value_q(existing, false)
+            let val_eq = match slean_data::vocab::declaration::value_q(existing, false)
                 .get()
                 .cloned()
             {
@@ -4146,7 +4150,7 @@ pub fn mk_md_renderer_wrapper(
         MK_BLOCK_MD_RENDERER.get()
     }
     .clone();
-    let wrapper_ty = lean_calls::lean::expr::mk_const(
+    let wrapper_ty = slean_data::vocab::expr::mk_const(
         if is_inline {
             INLINE_MD_RENDERER.get()
         } else {
@@ -4156,8 +4160,8 @@ pub fn mk_md_renderer_wrapper(
         List::nil(),
     );
     let info = crate::log::get_const_info(m, &decl)?;
-    let t = lean_calls::lean::declaration::r_type(&info);
-    if !lean_calls::lean::expr::is_app_of_arity(&t, &of_name, Nat::small(1)) {
+    let t = slean_data::vocab::declaration::ci_type(&info);
+    if !slean_data::vocab::expr::is_app_of_arity(&t, &of_name, Nat::small(1)) {
         let msg = m!(
             "`",
             slean_data::vocab::message_format::of_const_name_port(decl.clone(), false),
@@ -4167,10 +4171,10 @@ pub fn mk_md_renderer_wrapper(
         );
         return meta_throw(m, msg);
     }
-    let elem_ty = lean_calls::lean::expr::app_arg_bang(&t);
+    let elem_ty = slean_data::vocab::expr::app_arg_bang(&t);
     let whnf = slean_meta::imports::whnf_r(m, elem_ty.clone())?;
     let Some(key) =
-        lean_calls::lean::expr::const_name_q(&lean_calls::lean::expr::get_app_fn(&whnf))
+        slean_data::vocab::expr::const_name_q(&slean_data::vocab::expr::get_app_fn(&whnf))
             .get()
             .cloned()
     else {
@@ -4209,7 +4213,7 @@ pub fn mk_md_renderer_wrapper(
         &mk_name,
         &[
             elem_ty,
-            lean_calls::lean::expr::mk_const(decl.clone(), List::nil()),
+            slean_data::vocab::expr::mk_const(decl.clone(), List::nil()),
         ],
     )?;
     let wrapper_name = name_append(&decl, MD_RENDERER.get());

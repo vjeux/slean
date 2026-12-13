@@ -50,10 +50,10 @@ fn get_arg_bang(e: &Expr, i: usize) -> Expr {
 /// `isLitApp e`: a numeral application whose arguments are not visited (`OfNat.ofNat _ n _`,
 /// `Char.ofNat n`, `OfScientific.ofScientific _ _ m _ e` with raw literals).
 pub fn is_lit_app(e: &Expr) -> bool {
-    (lean_calls::lean::expr::is_app_of_arity(e, OF_NAT.get(), Nat::small(3))
+    (slean_data::vocab::expr::is_app_of_arity(e, OF_NAT.get(), Nat::small(3))
         && is_raw_nat_lit(&get_arg_bang(e, 1)))
-        || lean_calls::lean::expr::is_char_lit(e)
-        || (lean_calls::lean::expr::is_app_of_arity(e, OF_SCIENTIFIC.get(), Nat::small(5))
+        || slean_data::vocab::expr::is_char_lit(e)
+        || (slean_data::vocab::expr::is_app_of_arity(e, OF_SCIENTIFIC.get(), Nat::small(5))
             && is_raw_nat_lit(&get_arg_bang(e, 2))
             && is_raw_nat_lit(&get_arg_bang(e, 4)))
 }

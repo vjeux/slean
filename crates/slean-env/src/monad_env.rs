@@ -5,7 +5,6 @@
 //! Lean's.
 
 use crate::environment::{contains, find_async_q, find_const_val_q, find_q};
-use lean_calls::lean::exception as exc;
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::List;
@@ -164,7 +163,7 @@ fn or_unknown(
         let n = name_cap(c, 4);
         match find(LeanEnvironment::from_obj(e), n.clone(), &c[5..]) {
             Some(v) => Dict::of(&c[0]).pure(v),
-            None => exc::throw_unknown_constant(
+            None => crate::exception::throw_unknown_constant(
                 Monad::<Obj>::cast_ref(&c[1]).clone(),
                 MonadEnv::<Obj>::cast_ref(&c[2]).clone(),
                 MonadError::<Obj>::cast_ref(&c[3]).clone(),
@@ -374,14 +373,17 @@ pub fn match_const_rec(
 
 /// `m!"`{.ofConstName constName}` {what}"`.
 fn not_a_msg(n: Name, what: &str) -> lean_types::lean::message::MessageData {
-    use lean_calls::lean::message::{of_const_name, string_to_message_data};
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     MessageData::compose(
         MessageData::compose(
-            string_to_message_data(lean_obj::LString::new("`")),
-            of_const_name(n, false),
+            slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
+                "`",
+            )),
+            slean_data::vocab::message_format::of_const_name_port(n, false),
         ),
-        string_to_message_data(lean_obj::LString::new(&format!("` {what}"))),
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
+            &format!("` {what}"),
+        )),
     )
 }
 
@@ -392,7 +394,7 @@ fn get_dm(monad: Monad<Obj>, merr: MonadError<Obj>, q: Obj, n: Name, what: &'sta
     d.bind_with(q, caps, move |c, o| {
         match LOption::<Obj>::cast_ref(&o).get() {
             Some(v) => Dict::of(&c[0]).pure(v.clone()),
-            None => exc::throw_error(
+            None => crate::exception::throw_error(
                 Monad::from_obj(c[0].clone()),
                 MonadError::from_obj(c[1].clone()),
                 not_a_msg(Name::from_obj(c[2].clone()), what),
@@ -788,7 +790,7 @@ fn of_except_str(c_monad: &Obj, c_merr: &Obj, r: Obj) -> Obj {
     use lean_types::init::prelude::{Except, ExceptView};
     match Except::<lean_obj::LString, Obj>::cast_ref(&r).view() {
         ExceptView::Ok { a0 } => Dict::of(c_monad).pure(a0.clone()),
-        ExceptView::Error { a0 } => exc::throw_error(
+        ExceptView::Error { a0 } => crate::exception::throw_error(
             Monad::from_obj(c_monad.clone()),
             MonadError::from_obj(c_merr.clone()),
             slean_data::vocab::message_format::string_to_message_data_port(a0.clone()),

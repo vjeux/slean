@@ -4,7 +4,6 @@
 use crate::lcnf::basic::{FKey, alt_code, alt_update_code, attach, code_update_cases, map_mono_m};
 use crate::lcnf::compiler_m::CompilerTrace;
 use crate::lcnf::fvar_util::{alt_for_fvar, code_decl_for_fvar};
-use lean_calls::lean::compiler::lcnf::{compiler_m, float_let_in as lean_fli, types};
 use lean_containers::key::Key;
 use lean_obj::{LString, Nat};
 use lean_types::init::prelude::Name;
@@ -105,7 +104,7 @@ struct FloatState {
 
 /// `ignore?`: a type class instance, or a projection out of one.
 fn ignore(m: &mut CompilerM<'_>, decl: &LetDecl) -> Res<bool> {
-    if types::is_arrow_class_q(m.inner_mut(), decl.r#type().clone())?
+    if crate::lcnf::types::entries::is_arrow_class_q(m.inner_mut(), decl.r#type().clone())?
         .get()
         .is_some()
     {
@@ -115,8 +114,12 @@ fn ignore(m: &mut CompilerM<'_>, decl: &LetDecl) -> Res<bool> {
         r#struct: fvar_id, ..
     } = decl.value().view()
     {
-        let ty = compiler_m::get_type(m, fvar_id.clone())?;
-        return Ok(types::is_arrow_class_q(m.inner_mut(), ty)?.get().is_some());
+        let ty = crate::lcnf::compiler_m_ports::entries::get_type(m, fvar_id.clone())?;
+        return Ok(
+            crate::lcnf::types::entries::is_arrow_class_q(m.inner_mut(), ty)?
+                .get()
+                .is_some(),
+        );
     }
     Ok(false)
 }
@@ -296,9 +299,9 @@ fn go(m: &mut CompilerM<'_>, mut decls: Vec<CodeDecl>, code: &Code) -> Res<Code>
             }
             CodeView::Jp { decl, k } | CodeView::Fun { decl, k } => {
                 let value = go(m, Vec::new(), decl.value())?;
-                let decl2 = compiler_m::update_fun_decl_imp(
+                let decl2 = crate::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
                     m,
-                    PURE,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
                     decl.clone(),
                     decl.r#type().clone(),
                     decl.params().clone(),
@@ -332,7 +335,11 @@ fn go_cases(m: &mut CompilerM<'_>, decls: &[CodeDecl], code: &Code, cs: &Cases) 
         let current = st.decision[&FKey(code_decl_fvar_id(decl))].clone();
         if current == Decision::Unknown {
             // Unused in its continuation: removed.
-            compiler_m::erase_code_decl(m, PURE, decl)?;
+            crate::lcnf::compiler_m_ports::entries::erase_code_decl(
+                m,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                decl,
+            )?;
         } else if current == Decision::Dont {
             dont_float(&mut st, decl);
         } else {
@@ -351,7 +358,10 @@ fn go_cases(m: &mut CompilerM<'_>, decls: &[CodeDecl], code: &Code, cs: &Cases) 
                 LString::new("floatLetIn"),
             ),
             || {
-                let repr = lean_fli::repr(decision.to_lean(), &Nat::from_u64(0));
+                let repr = crate::derived::lean_compiler_lcnf_float_let_in_inst_repr_decision_repr(
+                    decision.to_lean(),
+                    &Nat::from_u64(0),
+                );
                 slean_core::m!(
                     "Size of code that was pushed into arm: ",
                     slean_core::rt::message::of_format(repr),
@@ -695,7 +705,11 @@ pub mod monad_entries {
             let current =
                 s.with_state(|st| decision_get_bang(st.decision(), &code_decl_fvar_id(&decl)));
             if beq(&current, &LeanDecision::unknown()) {
-                compiler_m::erase_code_decl(s.inner_mut().inner_mut(), PURE, &decl)?;
+                crate::lcnf::compiler_m_ports::entries::erase_code_decl(
+                    s.inner_mut().inner_mut(),
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                    &decl,
+                )?;
             } else if beq(&current, &LeanDecision::dont()) {
                 dont_float_entry(s, decl)?;
             } else {
@@ -813,7 +827,6 @@ pub mod decision_entries {
     }
 
     fn go_fvar_at(s: &mut FloatDecisionsM<'_>, planned: &LeanDecision, var: &FVarId) {
-        use lean_calls::lean::compiler::lcnf::float_let_in::beq;
         s.state().update(|map| {
             let Some(decision) = map.get(var).cloned() else {
                 return map;
@@ -823,7 +836,9 @@ pub mod decision_entries {
                 lean_types::lean::compiler::lcnf::float_let_in::DecisionView::Unknown
             ) {
                 map.insert(var.clone(), planned.clone())
-            } else if !beq(&decision, planned) {
+            } else if !crate::derived::lean_compiler_lcnf_float_let_in_inst_beq_decision_beq(
+                &decision, planned,
+            ) {
                 map.insert(var.clone(), LeanDecision::dont())
             } else {
                 map

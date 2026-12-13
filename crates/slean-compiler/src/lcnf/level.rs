@@ -27,23 +27,22 @@ struct NormState {
 /// `NormLevelParam.normLevel u`.
 fn norm_level(st: &mut NormState, u: &Level) -> Level {
     use lean_containers::hash_map::HashMapExt;
-    if !lean_calls::lean::level::has_param_ex(u.clone()) {
+    if !slean_data::vocab::level::has_param_ex(u.clone()) {
         return u.clone();
     }
-    use lean_calls::lean::level as lv;
     match u.view() {
         LevelView::Zero => u.clone(),
         LevelView::Succ { a0 } => {
             let v = norm_level(st, a0);
-            lv::update_succ_bang_impl(u, v)
+            slean_data::vocab::level::update_succ_bang_impl(u, v)
         }
         LevelView::Max { a0, a1 } => {
             let (v, w) = (norm_level(st, a0), norm_level(st, a1));
-            lv::update_max_bang_impl(u, v, w)
+            slean_data::vocab::level::update_max_bang_impl(u, v, w)
         }
         LevelView::Imax { a0, a1 } => {
             let (v, w) = (norm_level(st, a0), norm_level(st, a1));
-            lv::update_i_max_bang_impl(u, v, w)
+            slean_data::vocab::level::update_imax_bang_impl(u, v, w)
         }
         LevelView::Mvar { .. } => unreachable!("normLevel: metavariable"),
         LevelView::Param { a0: n } => {
@@ -74,22 +73,24 @@ fn norm_level(st: &mut NormState, u: &Level) -> Level {
 
 /// `NormLevelParam.normExpr e`.
 fn norm_expr(st: &mut NormState, e: &Expr) -> Expr {
-    use lean_calls::lean::expr as ex;
     if !e.has_level_param() {
         return e.clone();
     }
     match e.view() {
         ExprView::Const { us, .. } => {
             let us2: Vec<Level> = us.iter().map(|u| norm_level(st, u)).collect();
-            ex::update_const_bang_impl(e.clone(), lean_types::List::from_vec(us2))
+            slean_data::vocab::expr_odb::more_entries::update_const_bang_impl(
+                e.clone(),
+                lean_types::List::from_vec(us2),
+            )
         }
         ExprView::Sort { u } => {
             let u2 = norm_level(st, u);
-            ex::update_sort_bang_impl(e, u2)
+            slean_data::vocab::expr_odb::more_entries::update_sort_bang_impl(e, u2)
         }
         ExprView::App { r#fn, arg } => {
             let (f, a) = (norm_expr(st, r#fn), norm_expr(st, arg));
-            ex::update_app_bang_impl(e, f, a)
+            slean_data::vocab::expr_odb::app_spine_entries::update_app_bang_impl(e, f, a)
         }
         ExprView::LetE {
             r#type,
@@ -102,27 +103,27 @@ fn norm_expr(st: &mut NormState, e: &Expr) -> Expr {
                 norm_expr(st, value),
                 norm_expr(st, body),
             );
-            ex::update_let_e_bang(e.clone(), t, v, b)
+            slean_data::vocab::expr3::update_let_e_bang(e.clone(), t, v, b)
         }
         ExprView::ForallE {
             binder_type, body, ..
         } => {
             let (d, b) = (norm_expr(st, binder_type), norm_expr(st, body));
-            ex::update_forall_e_bang(e.clone(), d, b)
+            slean_data::vocab::expr3::update_forall_e_bang(e.clone(), d, b)
         }
         ExprView::Lam {
             binder_type, body, ..
         } => {
             let (d, b) = (norm_expr(st, binder_type), norm_expr(st, body));
-            ex::update_lambda_e_bang(e.clone(), d, b)
+            slean_data::vocab::expr3::update_lambda_e_bang(e.clone(), d, b)
         }
         ExprView::Mdata { expr, .. } => {
             let b = norm_expr(st, expr);
-            ex::update_m_data_bang_impl(e.clone(), b)
+            slean_data::vocab::expr_odb::more_entries::update_mdata_bang_impl(e.clone(), b)
         }
         ExprView::Proj { r#struct, .. } => {
             let b = norm_expr(st, r#struct);
-            ex::update_proj_bang_impl(e.clone(), b)
+            slean_data::vocab::expr_odb::more_entries::update_proj_bang_impl(e.clone(), b)
         }
         ExprView::Mvar { .. } => unreachable!("normExpr: metavariable"),
         _ => e.clone(),

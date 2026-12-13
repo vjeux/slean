@@ -150,7 +150,7 @@ pub fn get_elim_expr_info(
             let (num_fields, proves_motive) = alt_arity(&motive, 0, &x_type);
             let decl_name = base_decl_name.and_then(|base| {
                 let alt = calls::name_append(base, &name);
-                lean_calls::lean::environment::contains(env.clone(), alt.clone(), true).then_some(alt)
+                slean_env::environment::contains(env.clone(), alt.clone(), true).then_some(alt)
             });
             alts.push(ElimAltInfo::mk(
                 name,

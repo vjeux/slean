@@ -11,16 +11,8 @@ use crate::anchor::{anchor_ref_matches, split_info_get_anchor};
 use crate::handles::{Res, config, grind, meta, report_issue, trace_goal};
 use crate::meta_calls::infer_type;
 use crate::util::{is_dite, is_ite};
-use lean_calls::lean::meta::app_builder::mk_of_eq_true_core;
-use lean_calls::lean::meta::basic::{is_inductive_predicate_q, whnf_d};
 use lean_calls::lean::meta::r#match::matcher_info::{is_matcher_app_core_q, num_alts};
-use lean_calls::lean::meta::tactic::grind::cases::cases;
-use lean_calls::lean::meta::tactic::grind::internalize::is_morally_iff;
-use lean_calls::lean::meta::tactic::grind::types::{
-    cheap_cases_only, check_max_case_split, get_anchor_refs, goal_is_congruent,
-    grind_get_generation, is_eq_false, is_eq_true, is_eqv, is_inconsistent, is_resolved_case_split,
-    mk_eq_false_proof, mk_eq_true_proof, save_cases, split_info_get_generation,
-};
+use lean_calls::lean::meta::tactic::grind::types::{is_eq_false, is_eq_true};
 use lean_containers::HashMapExt;
 use lean_obj::{Nat, Value};
 use lean_types::lean::declaration::ConstantInfoView;
@@ -55,7 +47,9 @@ fn ready(n: usize) -> SplitStatus {
 
 /// `checkIteCondStatus c` (private).
 fn check_ite_cond_status(g: &mut GoalM<'_>, c: &Expr) -> Res<SplitStatus> {
-    if is_eq_true(g, c.clone())? || is_eq_false(g, c.clone())? {
+    if crate::goal_types::entry_is_eq_true(g, c.clone())?
+        || crate::goal_types::entry_is_eq_false(g, c.clone())?
+    {
         Ok(SplitStatus::resolved())
     } else {
         Ok(ready(2))
@@ -64,13 +58,13 @@ fn check_ite_cond_status(g: &mut GoalM<'_>, c: &Expr) -> Res<SplitStatus> {
 
 /// `checkDisjunctStatus e a b` (private): `e = a ∨ b` is ready when true with neither side true.
 fn check_disjunct_status(g: &mut GoalM<'_>, e: &Expr, a: &Expr, b: &Expr) -> Res<SplitStatus> {
-    if is_eq_true(g, e.clone())? {
-        if is_eq_true(g, a.clone())? || is_eq_true(g, b.clone())? {
+    if crate::goal_types::entry_is_eq_true(g, e.clone())? {
+        if crate::goal_types::entry_is_eq_true(g, a.clone())? || is_eq_true(g, b.clone())? {
             Ok(SplitStatus::resolved())
         } else {
             Ok(ready(2))
         }
-    } else if is_eq_false(g, e.clone())? {
+    } else if crate::goal_types::entry_is_eq_false(g, e.clone())? {
         Ok(SplitStatus::resolved())
     } else {
         Ok(SplitStatus::not_ready())
@@ -79,10 +73,10 @@ fn check_disjunct_status(g: &mut GoalM<'_>, e: &Expr, a: &Expr, b: &Expr) -> Res
 
 /// `checkConjunctStatus e a b` (private): `e = a ∧ b` is ready when false with neither side false.
 fn check_conjunct_status(g: &mut GoalM<'_>, e: &Expr, a: &Expr, b: &Expr) -> Res<SplitStatus> {
-    if is_eq_true(g, e.clone())? {
+    if crate::goal_types::entry_is_eq_true(g, e.clone())? {
         Ok(SplitStatus::resolved())
-    } else if is_eq_false(g, e.clone())? {
-        if is_eq_false(g, a.clone())? || is_eq_false(g, b.clone())? {
+    } else if crate::goal_types::entry_is_eq_false(g, e.clone())? {
+        if crate::goal_types::entry_is_eq_false(g, a.clone())? || is_eq_false(g, b.clone())? {
             Ok(SplitStatus::resolved())
         } else {
             Ok(ready(2))
@@ -94,17 +88,20 @@ fn check_conjunct_status(g: &mut GoalM<'_>, e: &Expr, a: &Expr, b: &Expr) -> Res
 
 /// `checkIffStatus e a b` (private): `e = (a = b)` between propositions.
 fn check_iff_status(g: &mut GoalM<'_>, e: &Expr, a: &Expr, b: &Expr) -> Res<SplitStatus> {
-    if is_eq_true(g, e.clone())? {
-        let same = (is_eq_true(g, a.clone())? && is_eq_true(g, b.clone())?)
-            || (is_eq_false(g, a.clone())? && is_eq_false(g, b.clone())?);
+    if crate::goal_types::entry_is_eq_true(g, e.clone())? {
+        let same = (crate::goal_types::entry_is_eq_true(g, a.clone())?
+            && is_eq_true(g, b.clone())?)
+            || (crate::goal_types::entry_is_eq_false(g, a.clone())? && is_eq_false(g, b.clone())?);
         Ok(if same {
             SplitStatus::resolved()
         } else {
             ready(2)
         })
-    } else if is_eq_false(g, e.clone())? {
-        let differ = (is_eq_true(g, a.clone())? && is_eq_false(g, b.clone())?)
-            || (is_eq_false(g, a.clone())? && is_eq_true(g, b.clone())?);
+    } else if crate::goal_types::entry_is_eq_false(g, e.clone())? {
+        let differ = (crate::goal_types::entry_is_eq_true(g, a.clone())?
+            && crate::goal_types::entry_is_eq_false(g, b.clone())?)
+            || (crate::goal_types::entry_is_eq_false(g, a.clone())?
+                && crate::goal_types::entry_is_eq_true(g, b.clone())?);
         Ok(if differ {
             SplitStatus::resolved()
         } else {
@@ -129,7 +126,8 @@ fn is_congr_to_prev_split(g: &mut GoalM<'_>, c: &Expr) -> Res<bool> {
     let found = lean_containers::PersistentHashSetExt::fold(&resolved, false, |flag, k| {
         flag || {
             let c2 = k.expr().clone();
-            matches!(c2.view(), ExprView::App { .. }) && goal_is_congruent(&goal, c.clone(), c2)
+            matches!(c2.view(), ExprView::App { .. })
+                && crate::goal_types::entry_goal_is_congruent(&goal, c.clone(), c2)
         }
     });
     Ok(found)
@@ -148,7 +146,7 @@ fn check_default_split_status(g: &mut GoalM<'_>, e: &Expr) -> Res<SplitStatus> {
     }
     if let Some([_, a, b]) = app_of(&head, &args, EQ.get(), 3) {
         let (a, b) = (a.clone(), b.clone());
-        return if is_morally_iff(e.clone()) {
+        return if crate::core::entry_is_morally_iff(e.clone()) {
             check_iff_status(g, e, &a, &b)
         } else {
             Ok(ready(2))
@@ -158,7 +156,7 @@ fn check_default_split_status(g: &mut GoalM<'_>, e: &Expr) -> Res<SplitStatus> {
         let c = nth_arg(e, 1);
         return check_ite_cond_status(g, &c);
     }
-    if is_resolved_case_split(g, e)? {
+    if crate::split_info::is_resolved_case_split(g, e)? {
         let e2 = e.clone();
         trace_goal(g, CLS_DEBUG_SPLIT.get(), |_| {
             Ok(m!("split resolved: ", e2.clone()))
@@ -174,10 +172,11 @@ fn check_default_split_status(g: &mut GoalM<'_>, e: &Expr) -> Res<SplitStatus> {
     }
     let f = app_fn(e);
     if let ExprView::Const { decl_name, .. } = f.view()
-        && let Some(info) = is_inductive_predicate_q(meta(g), decl_name.clone())?
-            .get()
-            .cloned()
-        && is_eq_true(g, e.clone())?
+        && let Some(info) =
+            slean_meta::basic_misc::exports::is_inductive_predicate_q(meta(g), decl_name.clone())?
+                .get()
+                .cloned()
+        && crate::goal_types::entry_is_eq_true(g, e.clone())?
     {
         return Ok(SplitStatus::ready(
             Nat::small(info.ctors().iter().count()),
@@ -187,7 +186,7 @@ fn check_default_split_status(g: &mut GoalM<'_>, e: &Expr) -> Res<SplitStatus> {
     }
     if let ExprView::Fvar { .. } = e.view() {
         let t = infer_type(meta(g), e.clone())?;
-        let ty = whnf_d(meta(g), t)?;
+        let ty = slean_meta::meta_basic::exports::whnf_d(meta(g), t)?;
         let report = |g: &mut GoalM<'_>| -> Res<SplitStatus> {
             report_issue(
                 g,
@@ -256,7 +255,9 @@ pub fn check_split_info_arg_status(
     b: Expr,
     eq: Expr,
 ) -> Res<SplitStatus> {
-    if is_eq_true(g, eq.clone())? || is_eq_false(g, eq.clone())? {
+    if crate::goal_types::entry_is_eq_true(g, eq.clone())?
+        || crate::goal_types::entry_is_eq_false(g, eq.clone())?
+    {
         return Ok(SplitStatus::resolved());
     }
     let goal = crate::handles::get_goal(g);
@@ -275,10 +276,11 @@ pub fn check_split_info_arg_status(
             return Ok(ready(2));
         };
         j = j.saturating_sub(1);
-        if !is.iter().any(|x| *x == Nat::small(j)) && !is_eqv(g, &arg_a, &arg_b)? {
+        if !is.iter().any(|x| *x == Nat::small(j)) && !crate::goal_types::is_eqv(g, &arg_a, &arg_b)?
+        {
             let (a2, b2, eq2) = (a.clone(), b.clone(), eq.clone());
             trace_goal(g, CLS_SPLIT.get(), |g| {
-                let generation = grind_get_generation(g, &eq2)?;
+                let generation = crate::goal_types::get_generation(g, &eq2)?;
                 Ok(m!(
                     "may be irrelevant\na: ",
                     a2.clone(),
@@ -311,7 +313,7 @@ fn app_parts(e: &Expr) -> Option<(Expr, Expr)> {
 /// `checkForallStatus imp h` (private): the implication `imp` is ready when true with neither
 /// side decided.
 fn check_forall_status(g: &mut GoalM<'_>, imp: &Expr) -> Res<SplitStatus> {
-    if is_eq_true(g, imp.clone())? {
+    if crate::goal_types::entry_is_eq_true(g, imp.clone())? {
         let ExprView::ForallE {
             binder_type: p,
             body: q,
@@ -321,14 +323,19 @@ fn check_forall_status(g: &mut GoalM<'_>, imp: &Expr) -> Res<SplitStatus> {
             return Ok(SplitStatus::not_ready());
         };
         let (p, q) = (p.clone(), q.clone());
-        if is_eq_true(g, p.clone())? || is_eq_false(g, p)? {
+        if crate::goal_types::entry_is_eq_true(g, p.clone())?
+            || crate::goal_types::entry_is_eq_false(g, p)?
+        {
             return Ok(SplitStatus::resolved());
         }
-        if q.loose_bvar_range() == 0 && (is_eq_true(g, q.clone())? || is_eq_false(g, q)?) {
+        if q.loose_bvar_range() == 0
+            && (crate::goal_types::entry_is_eq_true(g, q.clone())?
+                || crate::goal_types::entry_is_eq_false(g, q)?)
+        {
             return Ok(SplitStatus::resolved());
         }
         Ok(ready(2))
-    } else if is_eq_false(g, imp.clone())? {
+    } else if crate::goal_types::entry_is_eq_false(g, imp.clone())? {
         Ok(SplitStatus::resolved())
     } else {
         Ok(SplitStatus::not_ready())
@@ -348,7 +355,7 @@ pub fn check_split_status(g: &mut GoalM<'_>, s: &SplitInfo) -> Res<SplitStatus> 
 
 /// `checkAnchorRefs c` (private).
 fn check_anchor_refs(g: &mut GrindM<'_>, c: &SplitInfo) -> Res<bool> {
-    let Some(refs) = get_anchor_refs(g)?.get().cloned() else {
+    let Some(refs) = crate::grind_m::get_anchor_refs(g)?.get().cloned() else {
         return Ok(true);
     };
     let anchor = split_info_get_anchor(g, c)?;
@@ -358,7 +365,7 @@ fn check_anchor_refs(g: &mut GrindM<'_>, c: &SplitInfo) -> Res<bool> {
 /// `selectNextSplit?` (private): the best ready candidate (unpostponed, one case and
 /// non-recursive, smaller generation, fewer cases), the candidates not ready kept for later.
 pub fn select_next_split_q(g: &mut GoalM<'_>) -> Res<SplitCandidate> {
-    if is_inconsistent(g)? || check_max_case_split(g)? {
+    if crate::goal_types::is_inconsistent(g)? || crate::goal_limits::check_max_case_split(g)? {
         return Ok(SplitCandidate::none());
     }
     let cands: Vec<SplitInfo> = crate::handles::get_goal(g)
@@ -388,7 +395,7 @@ pub fn select_next_split_q(g: &mut GoalM<'_>) -> Res<SplitCandidate> {
                 try_postpone,
             } => {
                 let (num_cases, is_rec, try_postpone) = (num_cases.clone(), is_rec, try_postpone);
-                if cheap_cases_only(grind(g))? && num_cases > Nat::small(1) {
+                if crate::grind_m::cheap_cases_only(grind(g))? && num_cases > Nat::small(1) {
                     kept.push(c);
                     continue;
                 }
@@ -401,8 +408,8 @@ pub fn select_next_split_q(g: &mut GoalM<'_>) -> Res<SplitCandidate> {
                             false
                         } else if num_cases == Nat::small(1) && !is_rec && n2 > Nat::small(1) {
                             true
-                        } else if split_info_get_generation(g, &c)?
-                            < split_info_get_generation(g, &c2)?
+                        } else if crate::goal_types::split_info_get_generation(g, &c)?
+                            < crate::goal_types::split_info_get_generation(g, &c2)?
                         {
                             true
                         } else {
@@ -453,7 +460,7 @@ pub fn mk_cases_major(g: &mut GoalM<'_>, c: Expr) -> Res<Expr> {
     let (head, args) = spine(&c);
     if let Some([a, b]) = app_of(&head, &args, AND.get(), 2) {
         let (a, b) = (a.clone(), b.clone());
-        let h = mk_eq_false_proof(g, c.clone())?;
+        let h = crate::goal_types::mk_eq_false_proof(g, c.clone())?;
         return Ok([a, b, h].into_iter().fold(
             Expr::r#const(OR_OF_AND_EQ_FALSE.get().clone(), List::nil()),
             Expr::app,
@@ -461,15 +468,15 @@ pub fn mk_cases_major(g: &mut GoalM<'_>, c: Expr) -> Res<Expr> {
     }
     if let Some([_, a, b]) = app_of(&head, &args, EQ.get(), 3) {
         let (a, b) = (a.clone(), b.clone());
-        if is_morally_iff(c.clone()) {
-            if is_eq_true(g, c.clone())? {
-                let h = mk_eq_true_proof(g, c.clone())?;
+        if crate::core::entry_is_morally_iff(c.clone()) {
+            if crate::goal_types::entry_is_eq_true(g, c.clone())? {
+                let h = crate::goal_types::mk_eq_true_proof(g, c.clone())?;
                 return Ok([a, b, h].into_iter().fold(
                     Expr::r#const(OF_EQ_EQ_TRUE.get().clone(), List::nil()),
                     Expr::app,
                 ));
             }
-            let h = mk_eq_false_proof(g, c.clone())?;
+            let h = crate::goal_types::mk_eq_false_proof(g, c.clone())?;
             return Ok([a, b, h].into_iter().fold(
                 Expr::r#const(OF_EQ_EQ_FALSE.get().clone(), List::nil()),
                 Expr::app,
@@ -483,9 +490,9 @@ pub fn mk_cases_major(g: &mut GoalM<'_>, c: Expr) -> Res<Expr> {
     if is_ite(&c) || is_dite(&c) {
         return Ok(mk_grind_em(nth_arg(&c, 1)));
     }
-    if is_eq_true(g, c.clone())? {
-        let h = mk_eq_true_proof(g, c.clone())?;
-        return Ok(mk_of_eq_true_core(c, h));
+    if crate::goal_types::entry_is_eq_true(g, c.clone())? {
+        let h = crate::goal_types::mk_eq_true_proof(g, c.clone())?;
+        return Ok(slean_meta::app_builder::exports::mk_of_eq_true_core_e(c, h));
     }
     Ok(c)
 }
@@ -494,12 +501,12 @@ pub fn mk_cases_major(g: &mut GoalM<'_>, c: Expr) -> Res<Expr> {
 pub fn cases_with_trace(g: &mut GoalM<'_>, mvar_id: MVarId, major: Expr) -> Res<List<MVarId>> {
     if config(g).trace() {
         let t = infer_type(meta(g), major.clone())?;
-        let t = whnf_d(meta(g), t)?;
+        let t = slean_meta::meta_basic::exports::whnf_d(meta(g), t)?;
         if let ExprView::Const { decl_name, .. } = app_fn(&t).view() {
-            save_cases(grind(g), decl_name.clone())?;
+            crate::types_ematch::save_cases(grind(g), decl_name.clone())?;
         }
     }
-    cases(meta(g), mvar_id, major)
+    crate::cases::cases(meta(g), mvar_id, major)
 }
 
 /// `checkSplitStatus`'s C entry signature (`s` owned).

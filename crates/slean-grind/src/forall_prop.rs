@@ -12,17 +12,8 @@ use crate::meta_calls::infer_type;
 use crate::meta_calls::mk_eq_refl;
 use crate::meta_calls::{get_level, is_prop};
 use lean_calls::init::meta::defs::append_index_after;
-use lean_calls::lean::expr::{head_beta, instantiate1};
-use lean_calls::lean::meta::app_builder::{mk_of_eq_false_core, mk_of_eq_true_core};
-use lean_calls::lean::meta::tactic::grind::e_match_theorem::{
-    mk_e_match_theorem_using_singleton_patterns, mk_e_match_theorem_with_kind_q,
-};
-use lean_calls::lean::meta::tactic::grind::internalize::activate_theorem;
-use lean_calls::lean::meta::tactic::grind::types::{
-    add_new_raw_fact, already_internalized, get_anchor_refs, get_symbol_priorities,
-    grind_get_generation, grind_internalize, is_eq_false, is_eq_true, mk_eq_false_proof,
-    mk_eq_true_proof, preprocess, push_eq, push_eq_false, push_eq_true,
-};
+use lean_calls::lean::expr::instantiate1;
+use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, preprocess};
 use lean_containers::PersistentArrayExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
@@ -99,17 +90,20 @@ pub fn propagate_forall_prop_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if !has_loose_bvars(&q) {
         return propagate_implies_up(g, &e, p, q);
     }
-    if !is_eq_true(g, p.clone())? {
+    if !crate::goal_types::entry_is_eq_true(g, p.clone())? {
         return Ok(());
     }
     let e2 = e.clone();
     trace_goal(g, CLS_FORALL.get(), |_| Ok(m!("isEqTrue, ", e2.clone())))?;
-    let h1 = mk_eq_true_proof(g, p.clone())?;
-    let qh1 = instantiate1(&q, &mk_of_eq_true_core(p.clone(), h1.clone()));
+    let h1 = crate::goal_types::mk_eq_true_proof(g, p.clone())?;
+    let qh1 = instantiate1(
+        &q,
+        &slean_meta::app_builder::exports::mk_of_eq_true_core_e(p.clone(), h1.clone()),
+    );
     let r = preprocess(g, qh1)?;
     let qlam = Expr::lam(n, p.clone(), q, bi);
     let q2 = r.expr().clone();
-    let generation = grind_get_generation(g, &e)?;
+    let generation = crate::goal_types::get_generation(g, &e)?;
     grind_internalize(g, q2.clone(), generation, LOption::none())?;
     let (q3, e2) = (q2.clone(), e.clone());
     trace_goal(g, CLS_FORALL.get(), |_| {
@@ -120,44 +114,44 @@ pub fn propagate_forall_prop_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         None => mk_eq_refl(meta(g), r.expr().clone())?,
     };
     let h = apps(c(FORALL_PROPAGATOR.get()), [p, qlam, q2.clone(), h1, h2]);
-    push_eq(g, e, q2, h)?;
+    crate::goal_types::push_eq(g, e, q2, h)?;
     Ok(())
 }
 
 /// `propagateForallPropUp.propagateImpliesUp a b`: the implication `a → b`.
 fn propagate_implies_up(g: &mut GoalM<'_>, e: &Expr, a: Expr, b: Expr) -> Res<()> {
-    if !already_internalized(g, &b)? {
+    if !crate::goal_types::already_internalized(g, &b)? {
         return Ok(());
     }
-    if is_eq_false(g, a.clone())? && is_prop(meta(g), b.clone())? {
-        let h = mk_eq_false_proof(g, a.clone())?;
-        push_eq_true(
+    if crate::goal_types::entry_is_eq_false(g, a.clone())? && is_prop(meta(g), b.clone())? {
+        let h = crate::goal_types::mk_eq_false_proof(g, a.clone())?;
+        crate::goal_types::push_eq_true(
             g,
             e.clone(),
             apps(c(IMP_EQ_OF_EQ_FALSE_LEFT.get()), [a, b, h]),
         )?;
-    } else if is_eq_true(g, a.clone())? && is_prop(meta(g), b.clone())? {
-        let h = mk_eq_true_proof(g, a.clone())?;
-        push_eq(
+    } else if crate::goal_types::entry_is_eq_true(g, a.clone())? && is_prop(meta(g), b.clone())? {
+        let h = crate::goal_types::mk_eq_true_proof(g, a.clone())?;
+        crate::goal_types::push_eq(
             g,
             e.clone(),
             b.clone(),
             apps(c(IMP_EQ_OF_EQ_TRUE_LEFT.get()), [a, b, h]),
         )?;
-    } else if is_eq_true(g, b.clone())? && is_prop(meta(g), a.clone())? {
-        let h = mk_eq_true_proof(g, b.clone())?;
-        push_eq_true(
+    } else if crate::goal_types::entry_is_eq_true(g, b.clone())? && is_prop(meta(g), a.clone())? {
+        let h = crate::goal_types::mk_eq_true_proof(g, b.clone())?;
+        crate::goal_types::push_eq_true(
             g,
             e.clone(),
             apps(c(IMP_EQ_OF_EQ_TRUE_RIGHT.get()), [a, b, h]),
         )?;
-    } else if is_eq_false(g, b.clone())?
-        && is_eq_true(g, e.clone())?
+    } else if crate::goal_types::entry_is_eq_false(g, b.clone())?
+        && crate::goal_types::entry_is_eq_true(g, e.clone())?
         && is_prop(meta(g), a.clone())?
     {
-        let he = mk_eq_true_proof(g, e.clone())?;
-        let hb = mk_eq_false_proof(g, b.clone())?;
-        push_eq_false(
+        let he = crate::goal_types::mk_eq_true_proof(g, e.clone())?;
+        let hb = crate::goal_types::mk_eq_false_proof(g, b.clone())?;
+        crate::goal_types::push_eq_false(
             g,
             a.clone(),
             apps(c(EQ_FALSE_OF_IMP_EQ_TRUE.get()), [a, b, he, hb]),
@@ -176,7 +170,7 @@ fn mk_ematch_theorem_with_kind_prime_q(
     kind: EMatchTheoremKind,
     prios: &SymbolPriorities,
 ) -> Res<Option<EMatchTheorem>> {
-    match mk_e_match_theorem_with_kind_q(
+    match crate::emt_collect::mk_ematch_theorem_with_kind_q(
         m,
         origin.clone(),
         LArray::from_vec(Vec::new()),
@@ -256,7 +250,7 @@ fn meta_of<'b, 'a>(g: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
 /// `checkAnchorRefsEMatchTheoremProof proof`: no anchor references, or one that matches the
 /// anchor of `proof`'s type.
 pub fn check_anchor_refs_ematch_theorem_proof(g: &mut GrindM<'_>, proof: Expr) -> Res<bool> {
-    let Some(refs) = get_anchor_refs(g)?.get().cloned() else {
+    let Some(refs) = crate::grind_m::get_anchor_refs(g)?.get().cloned() else {
         return Ok(true);
     };
     let ty = infer_type(meta_of(g), proof)?;
@@ -273,18 +267,18 @@ fn new_thms_size(g: &mut GoalM<'_>) -> usize {
 
 /// `addLocalEMatchTheorems e` (private): E-matching theorems from the true `∀` `e`.
 fn add_local_ematch_theorems(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
-    let proof = mk_eq_true_proof(g, e.clone())?;
+    let proof = crate::goal_types::mk_eq_true_proof(g, e.clone())?;
     let origin = get_origin(g, &proof)?;
-    let proof = mk_of_eq_true_core(e.clone(), proof);
+    let proof = slean_meta::app_builder::exports::mk_of_eq_true_core_e(e.clone(), proof);
     if !check_anchor_refs_ematch_theorem_proof(grind(g), proof.clone())? {
         return Ok(());
     }
     let size = new_thms_size(g);
-    let generation = grind_get_generation(g, e)?;
+    let generation = crate::goal_types::get_generation(g, e)?;
     let mut found: Vec<List<Expr>> = Vec::new();
-    let sym_prios = get_symbol_priorities(grind(g))?;
+    let sym_prios = crate::grind_m::get_symbol_priorities(grind(g))?;
     let min_prio = Nat::small(1000);
-    let thms = mk_e_match_theorem_using_singleton_patterns(
+    let thms = crate::emt_collect::mk_ematch_theorem_using_singleton_patterns(
         meta(g),
         origin.clone(),
         LArray::from_vec(Vec::new()),
@@ -295,7 +289,7 @@ fn add_local_ematch_theorems(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     )?;
     for thm in thms.iter() {
         if is_new_pat(&found, thm) {
-            activate_theorem(g, thm.clone(), generation.clone())?;
+            crate::internalize_thms::activate_theorem(g, thm.clone(), generation.clone())?;
             found.push(thm.patterns().clone());
         }
     }
@@ -307,7 +301,7 @@ fn add_local_ematch_theorems(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
             mk_ematch_theorem_with_kind_prime_q(meta(g), &origin, &proof, kind, &sym_prios)?
             && is_new_pat(&found, &thm)
         {
-            activate_theorem(g, thm.clone(), generation.clone())?;
+            crate::internalize_thms::activate_theorem(g, thm.clone(), generation.clone())?;
             found.push(thm.patterns().clone());
         }
     }
@@ -320,7 +314,7 @@ fn add_local_ematch_theorems(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
             &sym_prios,
         )?
     {
-        activate_theorem(g, thm, generation.clone())?;
+        crate::internalize_thms::activate_theorem(g, thm, generation.clone())?;
     }
     if new_thms_size(g) == size {
         report_issue(
@@ -348,7 +342,7 @@ pub fn propagate_forall_prop_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         body.clone(),
         binder_info,
     );
-    if is_eq_false(g, e.clone())? {
+    if crate::goal_types::entry_is_eq_false(g, e.clone())? {
         // `b.hasLooseBVars || !(← isProp a)`: the lifted `isProp a` runs first.
         let a_is_prop = is_prop(meta(g), a.clone())?;
         if has_loose_bvars(&b) || !a_is_prop {
@@ -361,13 +355,13 @@ pub fn propagate_forall_prop_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                     Expr::lam(n.clone(), a.clone(), mk_not(b.clone()), bi),
                 ],
             );
-            let h = mk_eq_false_proof(g, e.clone())?;
+            let h = crate::goal_types::mk_eq_false_proof(g, e.clone())?;
             let proof = apps(
                 Expr::r#const(OF_FORALL_EQ_FALSE.get().clone(), us),
                 [a.clone(), Expr::lam(n, a, b, bi), h],
             );
-            let generation = grind_get_generation(g, &e)?;
-            add_new_raw_fact(
+            let generation = crate::goal_types::get_generation(g, &e)?;
+            crate::goal_limits::add_new_raw_fact(
                 g,
                 proof,
                 prop,
@@ -376,8 +370,8 @@ pub fn propagate_forall_prop_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                 EMatchDiagSource::other(),
             )?;
         } else {
-            let h = mk_eq_false_proof(g, e.clone())?;
-            push_eq_true(
+            let h = crate::goal_types::mk_eq_false_proof(g, e.clone())?;
+            crate::goal_types::push_eq_true(
                 g,
                 a.clone(),
                 apps(
@@ -385,13 +379,13 @@ pub fn propagate_forall_prop_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                     [a.clone(), b.clone(), h.clone()],
                 ),
             )?;
-            push_eq_false(
+            crate::goal_types::push_eq_false(
                 g,
                 b.clone(),
                 apps(c(EQ_FALSE_OF_IMP_EQ_FALSE.get()), [a, b, h]),
             )?;
         }
-    } else if is_eq_true(g, e.clone())? {
+    } else if crate::goal_types::entry_is_eq_true(g, e.clone())? {
         if let Some(r) = crate::eq_resolution::eq_resolution(meta(g), e.clone())?
             .get()
             .cloned()
@@ -401,11 +395,11 @@ pub fn propagate_forall_prop_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             trace_goal(g, CLS_EQ_RESOLUTION.get(), |_| {
                 Ok(m!(e2.clone(), ", ", e3.clone()))
             })?;
-            let he = mk_eq_true_proof(g, e.clone())?;
-            let h = mk_of_eq_true_core(e.clone(), he);
+            let he = crate::goal_types::mk_eq_true_proof(g, e.clone())?;
+            let h = slean_meta::app_builder::exports::mk_of_eq_true_core_e(e.clone(), he);
             let h1 = Expr::app(h1, h);
-            let generation = grind_get_generation(g, &e)?;
-            add_new_raw_fact(
+            let generation = crate::goal_types::get_generation(g, &e)?;
+            crate::goal_limits::add_new_raw_fact(
                 g,
                 h1,
                 e1,
@@ -419,13 +413,13 @@ pub fn propagate_forall_prop_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                 add_local_ematch_theorems(g, &e)?;
             }
         } else {
-            if !already_internalized(g, &b)? {
+            if !crate::goal_types::already_internalized(g, &b)? {
                 return Ok(());
             }
-            if is_eq_false(g, b.clone())? && is_prop(meta(g), a.clone())? {
-                let he = mk_eq_true_proof(g, e.clone())?;
-                let hb = mk_eq_false_proof(g, b.clone())?;
-                push_eq_false(
+            if crate::goal_types::entry_is_eq_false(g, b.clone())? && is_prop(meta(g), a.clone())? {
+                let he = crate::goal_types::mk_eq_true_proof(g, e.clone())?;
+                let hb = crate::goal_types::mk_eq_false_proof(g, b.clone())?;
+                crate::goal_types::push_eq_false(
                     g,
                     a.clone(),
                     apps(c(EQ_FALSE_OF_IMP_EQ_TRUE.get()), [a, b, he, hb]),
@@ -444,7 +438,7 @@ pub fn propagate_forall_prop_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     down
 )]
 pub fn propagate_exists_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    if !is_eq_false(g, e.clone())? {
+    if !crate::goal_types::entry_is_eq_false(g, e.clone())? {
         return Ok(());
     }
     let (head, args) = spine(&e);
@@ -456,15 +450,22 @@ pub fn propagate_exists_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         ExprView::Const { us, .. } => us.clone(),
         _ => List::nil(),
     };
-    let not_p = mk_not(head_beta(Expr::app(p.clone(), Expr::bvar(Nat::small(0)))));
+    let not_p = mk_not(slean_data::vocab::expr2::head_beta(Expr::app(
+        p.clone(),
+        Expr::bvar(Nat::small(0)),
+    )));
     let prop = Expr::forall_e(X.get().clone(), alpha.clone(), not_p, BinderInfo::Default);
-    let h = mk_eq_false_proof(g, e.clone())?;
+    let h = crate::goal_types::mk_eq_false_proof(g, e.clone())?;
     let proof = apps(
         Expr::r#const(FORALL_NOT_OF_NOT_EXISTS.get().clone(), us),
-        [alpha, p, mk_of_eq_false_core(e.clone(), h)],
+        [
+            alpha,
+            p,
+            slean_meta::app_builder::exports::mk_of_eq_false_core_e(e.clone(), h),
+        ],
     );
-    let generation = grind_get_generation(g, &e)?;
-    add_new_raw_fact(
+    let generation = crate::goal_types::get_generation(g, &e)?;
+    crate::goal_limits::add_new_raw_fact(
         g,
         proof,
         prop,

@@ -14,19 +14,7 @@ use super::order_m::{
 use crate::handles::{Res, meta, sym, trace};
 use crate::meta_calls::infer_type;
 use crate::order::order_m::{cnstr_pp, to_propagate_pp};
-use lean_calls::lean::meta::app_builder::{mk_of_eq_false_core, mk_of_eq_true_core};
-use lean_calls::lean::meta::dec_level::get_dec_level;
-use lean_calls::lean::meta::sym::synth_instance::synth_instance;
-use lean_calls::lean::meta::tactic::grind::order::proof::{
-    mk_eq_proof_of_le_of_le, mk_le_linear_prefix, mk_le_lt_linear_prefix, mk_le_preorder_prefix,
-    mk_linear_ord_ring_prefix, mk_ord_ring_prefix, mk_propagate_eq_false_proof,
-    mk_propagate_eq_true_proof, mk_propagate_self_eq_false_proof, mk_propagate_self_eq_true_proof,
-    mk_self_unsat_proof, mk_trans, mk_unsat_proof,
-};
-use lean_calls::lean::meta::tactic::grind::types::{
-    already_internalized, close_goal, is_eq_false, is_eq_true, is_eqv, is_inconsistent,
-    mk_eq_false_proof, mk_eq_true_proof, push_eq, push_eq_false, push_eq_true,
-};
+use lean_calls::lean::meta::tactic::grind::types::already_internalized;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::prelude::Name;
@@ -125,7 +113,7 @@ pub fn mk_proof_for_path_go(m: &mut OrderM<'_>, u: &Nat, v: &Nat, p: ProofInfo) 
         }
         let w = p.w().clone();
         let p2 = get_proof(m, u, &w)?;
-        p = mk_trans(m, p2, p, v)?;
+        p = crate::order::proof::mk_trans(m, p2, p, v)?;
     }
 }
 
@@ -141,8 +129,8 @@ pub fn set_unsat(
     let hvu = mk_proof_for_path(m, v, u)?;
     let eu = get_expr(m, u)?;
     let ev = get_expr(m, v)?;
-    let h = mk_unsat_proof(m, eu, ev, kuv, huv, kvu, hvu)?;
-    close_goal(m.inner_mut(), h)?;
+    let h = crate::order::proof::mk_unsat_proof(m, eu, ev, kuv, huv, kvu, hvu)?;
+    crate::types_misc::close_goal(m.inner_mut(), h)?;
     Ok(())
 }
 
@@ -270,18 +258,18 @@ pub fn propagate_eq_true(
     let kuv = mk_proof_for_path(m, u, v)?;
     let eu = get_expr(m, u)?;
     let ev = get_expr(m, v)?;
-    let h = mk_propagate_eq_true_proof(m, eu, ev, k, kuv, k2)?;
+    let h = crate::order::proof::mk_propagate_eq_true_proof(m, eu, ev, k, kuv, k2)?;
     let (t, h) = adjust_proof(m, &c, &e, h, EQ_TRANS_TRUE.get())?;
-    push_eq_true(m.inner_mut(), t, h)?;
+    crate::goal_types::push_eq_true(m.inner_mut(), t, h)?;
     Ok(())
 }
 
 /// `propagateSelfEqTrue c e`.
 pub fn propagate_self_eq_true(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr) -> Res<()> {
     let u = get_expr(m, c.u())?;
-    let h = mk_propagate_self_eq_true_proof(m, u, &cnstr_get_weight(&c))?;
+    let h = crate::order::proof::mk_propagate_self_eq_true_proof(m, u, &cnstr_get_weight(&c))?;
     let (t, h) = adjust_proof(m, &c, &e, h, EQ_TRANS_TRUE.get())?;
-    push_eq_true(m.inner_mut(), t, h)?;
+    crate::goal_types::push_eq_true(m.inner_mut(), t, h)?;
     Ok(())
 }
 
@@ -298,23 +286,23 @@ pub fn propagate_eq_false(
     let kuv = mk_proof_for_path(m, u, v)?;
     let eu = get_expr(m, u)?;
     let ev = get_expr(m, v)?;
-    let h = mk_propagate_eq_false_proof(m, eu, ev, k, kuv, k2)?;
+    let h = crate::order::proof::mk_propagate_eq_false_proof(m, eu, ev, k, kuv, k2)?;
     let (t, h) = adjust_proof(m, &c, &e, h, EQ_TRANS_FALSE.get())?;
-    push_eq_false(m.inner_mut(), t, h)?;
+    crate::goal_types::push_eq_false(m.inner_mut(), t, h)?;
     Ok(())
 }
 
 /// `propagateSelfEqFalse c e`.
 pub fn propagate_self_eq_false(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr) -> Res<()> {
     let u = get_expr(m, c.u())?;
-    let h = mk_propagate_self_eq_false_proof(m, u, &cnstr_get_weight(&c))?;
+    let h = crate::order::proof::mk_propagate_self_eq_false_proof(m, u, &cnstr_get_weight(&c))?;
     let (t, h) = adjust_proof(m, &c, &e, h, EQ_TRANS_FALSE.get())?;
-    push_eq_false(m.inner_mut(), t, h)?;
+    crate::goal_types::push_eq_false(m.inner_mut(), t, h)?;
     Ok(())
 }
 
 fn internalized_both(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<bool> {
-    Ok(already_internalized(g, a)? && already_internalized(g, b)?)
+    Ok(crate::goal_types::already_internalized(g, a)? && already_internalized(g, b)?)
 }
 
 /// `propagatePending`: the queued truth values and equalities, in queue order.
@@ -347,12 +335,19 @@ pub fn propagate_pending(m: &mut OrderM<'_>) -> Res<()> {
                 let (u, v) = (u.clone(), v.clone());
                 let ue = get_expr(m, &u)?;
                 let ve = get_expr(m, &v)?;
-                if internalized_both(m.inner_mut(), &ue, &ve)? && !is_eqv(m.inner_mut(), &ue, &ve)?
+                if internalized_both(m.inner_mut(), &ue, &ve)?
+                    && !crate::goal_types::is_eqv(m.inner_mut(), &ue, &ve)?
                 {
                     let huv = mk_proof_for_path(m, &u, &v)?;
                     let hvu = mk_proof_for_path(m, &v, &u)?;
-                    let h = mk_eq_proof_of_le_of_le(m, ue.clone(), ve.clone(), huv, hvu)?;
-                    push_eq(m.inner_mut(), ue.clone(), ve.clone(), h)?;
+                    let h = crate::order::proof::mk_eq_proof_of_le_of_le(
+                        m,
+                        ue.clone(),
+                        ve.clone(),
+                        huv,
+                        hvu,
+                    )?;
+                    crate::goal_types::push_eq(m.inner_mut(), ue.clone(), ve.clone(), h)?;
                 }
                 let Some((ue2, h1)) = find_term_map_inv(m.inner_mut(), &ue)? else {
                     continue;
@@ -361,18 +356,24 @@ pub fn propagate_pending(m: &mut OrderM<'_>) -> Res<()> {
                     continue;
                 };
                 if internalized_both(m.inner_mut(), &ue2, &ve2)?
-                    && !is_eqv(m.inner_mut(), &ue2, &ve2)?
+                    && !crate::goal_types::is_eqv(m.inner_mut(), &ue2, &ve2)?
                 {
                     let huv = mk_proof_for_path(m, &u, &v)?;
                     let hvu = mk_proof_for_path(m, &v, &u)?;
-                    let h = mk_eq_proof_of_le_of_le(m, ue.clone(), ve.clone(), huv, hvu)?;
+                    let h = crate::order::proof::mk_eq_proof_of_le_of_le(
+                        m,
+                        ue.clone(),
+                        ve.clone(),
+                        huv,
+                        hvu,
+                    )?;
                     let ty = infer_type(meta(m.inner_mut()), ue.clone())?;
                     if lean_glue::instances::lean_expr_eqv(ty.obj(), konst(INT.get()).obj()) {
                         let h = app_n(
                             konst(NAT_EQ.get()),
                             [ue2.clone(), ve2.clone(), ue, ve, h1, h2, h],
                         );
-                        push_eq(m.inner_mut(), ue2, ve2, h)?;
+                        crate::goal_types::push_eq(m.inner_mut(), ue2, ve2, h)?;
                     }
                 }
             }
@@ -388,7 +389,8 @@ pub fn is_already_true(m: &mut OrderM<'_>, e: Expr) -> Res<bool> {
         Some((e2, _)) => e2,
         None => e,
     };
-    Ok(already_internalized(m.inner_mut(), &t)? && is_eq_true(m.inner_mut(), t)?)
+    Ok(crate::goal_types::already_internalized(m.inner_mut(), &t)?
+        && crate::goal_types::entry_is_eq_true(m.inner_mut(), t)?)
 }
 
 /// `isAlreadyFalse e`.
@@ -397,7 +399,8 @@ pub fn is_already_false(m: &mut OrderM<'_>, e: Expr) -> Res<bool> {
         Some((e2, _)) => e2,
         None => e,
     };
-    Ok(already_internalized(m.inner_mut(), &t)? && is_eq_false(m.inner_mut(), t)?)
+    Ok(crate::goal_types::already_internalized(m.inner_mut(), &t)?
+        && crate::goal_types::entry_is_eq_false(m.inner_mut(), t)?)
 }
 
 /// `checkEqTrue u v k c e`: a path `u -(k)-> v` no longer than `c`'s weight makes `c` true.
@@ -509,7 +512,7 @@ pub fn check_eq(m: &mut OrderM<'_>, u: Nat, v: Nat, k: &Weight) -> Res<()> {
     let ue = get_expr(m, &u)?;
     let ve = get_expr(m, &v)?;
     if internalized_both(m.inner_mut(), &ue, &ve)? {
-        if is_eqv(m.inner_mut(), &ue, &ve)? {
+        if crate::goal_types::is_eqv(m.inner_mut(), &ue, &ve)? {
             return Ok(());
         }
         return push_to_propagate(m, ToPropagate::eq(u, v));
@@ -522,7 +525,7 @@ pub fn check_eq(m: &mut OrderM<'_>, u: Nat, v: Nat, k: &Weight) -> Res<()> {
         return Ok(());
     };
     if internalized_both(m.inner_mut(), &ue, &ve)? {
-        if is_eqv(m.inner_mut(), &ue, &ve)? {
+        if crate::goal_types::is_eqv(m.inner_mut(), &ue, &ve)? {
             return Ok(());
         }
         push_to_propagate(m, ToPropagate::eq(u, v))?;
@@ -568,14 +571,14 @@ pub fn update(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
 
 /// `addEdge u v k h`: the edge `u -(k)-> v` justified by `h`.
 pub fn add_edge(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, h: Expr) -> Res<()> {
-    if is_inconsistent(m.inner_mut())? {
+    if crate::goal_types::is_inconsistent(m.inner_mut())? {
         return Ok(());
     }
     if u == v {
         if weight_is_neg(&k) {
             let eu = get_expr(m, &u)?;
-            let p = mk_self_unsat_proof(m, eu, &k, h)?;
-            close_goal(m.inner_mut(), p)?;
+            let p = crate::order::proof::mk_self_unsat_proof(m, eu, &k, h)?;
+            crate::types_misc::close_goal(m.inner_mut(), p)?;
         }
         return Ok(());
     }
@@ -616,10 +619,10 @@ pub fn assert_ineq_true(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr, he: Expr) ->
                 e.clone(),
                 c.e().clone(),
                 h.clone(),
-                mk_of_eq_true_core(e.clone(), he),
+                slean_meta::app_builder::exports::mk_of_eq_true_core_e(e.clone(), he),
             ],
         ),
-        None => mk_of_eq_true_core(e, he),
+        None => slean_meta::app_builder::exports::mk_of_eq_true_core_e(e, he),
     };
     let k = Weight::mk(c.k().clone(), matches!(c.kind(), CnstrKind::Lt));
     add_edge(m, c.u().clone(), c.v().clone(), k, h)
@@ -642,10 +645,10 @@ pub fn assert_ineq_false(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr, he: Expr) -
                 e.clone(),
                 c.e().clone(),
                 h.clone(),
-                mk_of_eq_false_core(e.clone(), he),
+                slean_meta::app_builder::exports::mk_of_eq_false_core_e(e.clone(), he),
             ],
         ),
-        None => mk_of_eq_false_core(e, he),
+        None => slean_meta::app_builder::exports::mk_of_eq_false_core_e(e, he),
     };
     let is_lt = matches!(c.kind(), CnstrKind::Lt);
     if is_ring(m)? {
@@ -654,7 +657,7 @@ pub fn assert_ineq_false(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr, he: Expr) -
         } else {
             LT_OF_NOT_LE_K.get()
         };
-        let h2 = mk_linear_ord_ring_prefix(m, decl.clone())?;
+        let h2 = crate::order::proof::mk_linear_ord_ring_prefix(m, decl.clone())?;
         let mut k2 = c.k().neg();
         let eu = get_expr(m, c.u())?;
         let ev = get_expr(m, c.v())?;
@@ -685,7 +688,7 @@ pub fn assert_ineq_false(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr, he: Expr) -
         return add_edge(m, c.v().clone(), c.u().clone(), Weight::mk(k2, strict), h);
     }
     if is_lt {
-        let h2 = mk_le_lt_linear_prefix(m, LE_OF_NOT_LT.get().clone())?;
+        let h2 = crate::order::proof::mk_le_lt_linear_prefix(m, LE_OF_NOT_LT.get().clone())?;
         let eu = get_expr(m, c.u())?;
         let ev = get_expr(m, c.v())?;
         let h = app_n(h2, [eu, ev, h]);
@@ -698,7 +701,7 @@ pub fn assert_ineq_false(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr, he: Expr) -
         );
     }
     if has_lt(m)? {
-        let h2 = mk_le_lt_linear_prefix(m, LT_OF_NOT_LE.get().clone())?;
+        let h2 = crate::order::proof::mk_le_lt_linear_prefix(m, LT_OF_NOT_LE.get().clone())?;
         let eu = get_expr(m, c.u())?;
         let ev = get_expr(m, c.v())?;
         let h = app_n(h2, [eu, ev, h]);
@@ -710,7 +713,7 @@ pub fn assert_ineq_false(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr, he: Expr) -
             h,
         );
     }
-    let h2 = mk_le_linear_prefix(m, LE_OF_NOT_LE.get().clone())?;
+    let h2 = crate::order::proof::mk_le_linear_prefix(m, LE_OF_NOT_LE.get().clone())?;
     let eu = get_expr(m, c.u())?;
     let ev = get_expr(m, c.v())?;
     let h = app_n(h2, [eu, ev, h]);
@@ -754,8 +757,8 @@ pub fn propagate_ineq_go(g: &mut GoalM<'_>, e: Expr, e2: Expr, he: LOption<Expr>
         let Some(c) = super::order_m::get_cnstr_q(m, &e2)?.get().cloned() else {
             return Ok(());
         };
-        if is_eq_true(m.inner_mut(), e.clone())? {
-            let mut h = mk_eq_true_proof(m.inner_mut(), e.clone())?;
+        if crate::goal_types::entry_is_eq_true(m.inner_mut(), e.clone())? {
+            let mut h = crate::goal_types::mk_eq_true_proof(m.inner_mut(), e.clone())?;
             if let Some(he) = he.get() {
                 h = app_n(
                     konst(EQ_TRANS_TRUE_P.get()),
@@ -763,8 +766,8 @@ pub fn propagate_ineq_go(g: &mut GoalM<'_>, e: Expr, e2: Expr, he: LOption<Expr>
                 );
             }
             assert_ineq_true(m, c, e2, h)
-        } else if is_eq_false(m.inner_mut(), e.clone())? {
-            let mut h = mk_eq_false_proof(m.inner_mut(), e.clone())?;
+        } else if crate::goal_types::entry_is_eq_false(m.inner_mut(), e.clone())? {
+            let mut h = crate::goal_types::mk_eq_false_proof(m.inner_mut(), e.clone())?;
             if let Some(he) = he.get() {
                 h = app_n(
                     konst(EQ_TRANS_FALSE_P.get()),
@@ -801,12 +804,12 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
         );
         return process_new_eq_go(g, a2, b2, h);
     }
-    let u = get_dec_level(meta(g), alpha.clone())?;
+    let u = slean_meta::dec_level::exports::get_dec_level(meta(g), alpha.clone())?;
     let cls = Expr::app(
         Expr::r#const(NAT_CAST.get().clone(), List::from_vec(vec![u.clone()])),
         alpha.clone(),
     );
-    let inst = synth_instance(sym(g), cls)?;
+    let inst = slean_sym::synth_instance::synth_instance(sym(g), cls)?;
     let h = app_n(
         Expr::r#const(OF_NAT_CAST_EQ.get().clone(), List::from_vec(vec![u])),
         [alpha, inst, a, b, a2.clone(), b2.clone(), h1, h2, h],
@@ -834,14 +837,14 @@ pub fn process_new_eq_go(g: &mut GoalM<'_>, a: Expr, b: Expr, h: Expr) -> Res<()
         let v = get_node_id(m, b.clone())?;
         let zero = Weight::mk(Int::from_i64(0), false);
         let (h1, h2) = if is_ring(m)? {
-            let p1 = mk_ord_ring_prefix(m, LE_OF_EQ_1_K.get().clone())?;
+            let p1 = crate::order::proof::mk_ord_ring_prefix(m, LE_OF_EQ_1_K.get().clone())?;
             let h1 = app_n(p1, [a.clone(), b.clone(), h.clone()]);
-            let p2 = mk_ord_ring_prefix(m, LE_OF_EQ_2_K.get().clone())?;
+            let p2 = crate::order::proof::mk_ord_ring_prefix(m, LE_OF_EQ_2_K.get().clone())?;
             (h1, app_n(p2, [a.clone(), b.clone(), h.clone()]))
         } else {
-            let p1 = mk_le_preorder_prefix(m, LE_OF_EQ_1.get().clone())?;
+            let p1 = crate::order::proof::mk_le_preorder_prefix(m, LE_OF_EQ_1.get().clone())?;
             let h1 = app_n(p1, [a.clone(), b.clone(), h.clone()]);
-            let p2 = mk_le_preorder_prefix(m, LE_OF_EQ_2.get().clone())?;
+            let p2 = crate::order::proof::mk_le_preorder_prefix(m, LE_OF_EQ_2.get().clone())?;
             (h1, app_n(p2, [a.clone(), b.clone(), h.clone()]))
         };
         add_edge(m, u.clone(), v.clone(), zero.clone(), h1)?;

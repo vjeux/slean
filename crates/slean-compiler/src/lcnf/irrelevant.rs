@@ -332,15 +332,15 @@ fn with_exporting_core<T>(
     let (is_module, old) = {
         let env = m.env();
         (
-            lean_calls::lean::environment::header(&env).is_module(),
+            slean_env::environment::header(&env).is_module(),
             env.is_exporting(),
         )
     };
     if !is_module || old == is_exporting {
         return x(m);
     }
-    m.modify_env(|env| lean_calls::lean::environment::set_exporting(env, is_exporting));
+    m.modify_env(|env| slean_env::environment::set_exporting(env, is_exporting));
     let r = x(m);
-    m.modify_env(|env| lean_calls::lean::environment::set_exporting(env, old));
+    m.modify_env(|env| slean_env::environment::set_exporting(env, old));
     r
 }

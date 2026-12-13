@@ -517,7 +517,7 @@ pub fn lift_builder<T>(
 /// `dummy` (private): the sentinel key `{ expr := mkConst `__dummy__ }` (`AlphaKey` is its one
 /// field, unboxed).
 pub fn dummy() -> Expr {
-    lean_calls::lean::expr::mk_const(
+    slean_data::vocab::expr::mk_const(
         lean_calls::init::prelude::mk_str1(lean_obj::LString::new("__dummy__")),
         lean_types::List::nil(),
     )

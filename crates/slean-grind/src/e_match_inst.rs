@@ -12,7 +12,7 @@
 use crate::goal_types::{already_internalized, get_generation, is_eqv};
 use crate::handles::{Res, grind, meta, panic_m, sym, trace_goal};
 use crate::meta_calls::{infer_type, is_def_eq_d};
-use lean_calls::lean::meta::basic::{checked_assign, is_def_eq_guarded, mk_fresh_level_m_var};
+use lean_calls::lean::meta::basic::checked_assign;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
@@ -69,7 +69,7 @@ fn report(g: &mut GoalM<'_>, msg: lean_types::lean::message::MessageData) -> Res
 }
 
 fn mvar_id_of(e: &Expr) -> MVarId {
-    lean_calls::lean::expr::mvar_id_bang(e)
+    slean_data::vocab::expr::mvar_id_bang(e)
 }
 
 fn is_assigned(m: &MetaM<'_>, id: &MVarId) -> bool {
@@ -430,7 +430,9 @@ fn check_def_eq(
     crate::handles::with_new_mctx_depth(g, false, |g| {
         let mut lv = Vec::new();
         for _ in rhs.level_names().iter() {
-            lv.push(mk_fresh_level_m_var(meta(g))?);
+            lv.push(slean_meta::meta_basic::exports::mk_fresh_level_mvar(meta(
+                g,
+            ))?);
         }
         let rhs_expr = slean_meta::level_params::exports::instantiate_level_params_array(
             &rhs_expr,
@@ -443,7 +445,7 @@ fn check_def_eq(
             &LOption::some(rhs.num_m_vars().clone()),
         )?;
         let body = r.snd().snd().clone();
-        let d = is_def_eq_guarded(meta(g), lhs.clone(), body)?;
+        let d = slean_meta::basic_misc::exports::is_def_eq_guarded(meta(g), lhs.clone(), body)?;
         Ok(d == expected)
     })
 }
@@ -565,7 +567,7 @@ pub fn check_constraints(
     let (decl_name, us) = (decl_name.clone(), us.clone());
     let info =
         slean_core::rt::monad_env::get_const_info(crate::handles::meta(g), decl_name.clone())?;
-    let lps = lean_calls::lean::declaration::level_params(&info);
+    let lps = slean_data::vocab::declaration::level_params(&info);
     for cnstr in thm.cnstrs().iter() {
         let ok = match cnstr.view() {
             EMatchTheoremConstraintView::NotDefEq { lhs, rhs } => {
@@ -634,7 +636,7 @@ pub fn collect_guards(
     }
     let info =
         slean_core::rt::monad_env::get_const_info(crate::handles::meta(g), decl_name.clone())?;
-    let lps = lean_calls::lean::declaration::level_params(&info);
+    let lps = slean_data::vocab::declaration::level_params(&info);
     let subst = LArray::from_vec(args.to_vec());
     let mut result = Vec::new();
     for cnstr in thm.cnstrs().iter() {

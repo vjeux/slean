@@ -6,7 +6,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::lean::environment as env_calls;
 use lean_calls::lean::server::code_actions::attr as attr_calls;
 use lean_containers::TreeMapExt as _;
 use lean_containers::name::quick_cmp;
@@ -28,7 +27,7 @@ fn name(parts: &[&str]) -> Name {
 
 /// `env.evalConstCheck <type> opts ``<type> n`: the declaration's value, or why it has another type.
 fn eval_const_check(n: Name, env: LeanEnvironment, opts: &Options, type_name: Name) -> Obj {
-    env_calls::eval_const_check(env, opts, type_name, n)
+    slean_env::environment::eval_const_check(env, opts, type_name, n)
 }
 
 /// `mkHoleCodeAction`'s `unsafe` block.

@@ -481,7 +481,7 @@ impl Check {
 
     /// `check code`.
     fn code(&mut self, m: &mut CompilerM<'_>, code: &Code) -> Res<()> {
-        lean_calls::lean::core_m::check_system(m.inner_mut(), LString::new("LCNF check"))?;
+        slean_env::core_m_ops::check_system(m.inner_mut(), LString::new("LCNF check"))?;
         match code.view() {
             CodeView::Let { decl, k } => {
                 self.let_decl(m, decl)?;

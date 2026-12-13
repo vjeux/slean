@@ -23,8 +23,6 @@ use lean_types::prelude::*;
 use slean_parser::safe::basic as b;
 use slean_parser::safe::types as t;
 
-use lean_calls::lean::parser::basic as pb;
-
 lean_obj::import! {
     /// `Lake.Toml.wsFn` as a `ParserFn`.
     pub pap fn ws_fn_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_wsFn___boxed" / 2;
@@ -1001,26 +999,26 @@ pub fn ml_literal_string() -> Parser {
 
 /// `Lake.Toml.quotedKey`: `basicString <|> literalString`.
 pub fn quoted_key() -> Parser {
-    pb::orelse(BASIC_STRING.get().clone(), LITERAL_STRING.get().clone())
+    slean_parser::safe::entries::orelse(BASIC_STRING.get().clone(), LITERAL_STRING.get().clone())
 }
 
 /// `nodeWithAntiquot name `Lake.Toml.<name> p anonymous`.
 fn toml_node(name: &str, p: Parser, anonymous: bool) -> Parser {
-    pb::node_with_antiquot(LString::new(name), kind(name), p, anonymous)
+    slean_parser::safe::entries::node_with_antiquot(LString::new(name), kind(name), p, anonymous)
 }
 
 /// `p₁ >> p₂ >> … >> pₙ`, associating to the right as Lean's `>>` does for `Parser`.
 fn seq(ps: Vec<Parser>) -> Parser {
     let mut it = ps.into_iter().rev();
     let last = it.next().expect("a sequence of parsers is not empty");
-    it.fold(last, |q, p| pb::andthen(p, q))
+    it.fold(last, |q, p| slean_parser::safe::entries::andthen(p, q))
 }
 
 /// `Lake.Toml.simpleKey`.
 pub fn simple_key() -> Parser {
     toml_node(
         "simpleKey",
-        pb::orelse(UNQUOTED_KEY.get().clone(), QUOTED_KEY.get().clone()),
+        slean_parser::safe::entries::orelse(UNQUOTED_KEY.get().clone(), QUOTED_KEY.get().clone()),
         true,
     )
 }
@@ -1039,9 +1037,14 @@ pub fn key() -> Parser {
     ]);
     toml_node(
         "key",
-        pb::set_expected(
+        slean_parser::safe::entries::set_expected(
             strs(&["key"]),
-            pb::sep_by1(SIMPLE_KEY.get().clone(), LString::new("."), sep, false),
+            slean_parser::safe::entries::sep_by1(
+                SIMPLE_KEY.get().clone(),
+                LString::new("."),
+                sep,
+                false,
+            ),
         ),
         true,
     )
@@ -1049,9 +1052,9 @@ pub fn key() -> Parser {
 
 /// `Lake.Toml.stdTable`.
 pub fn std_table() -> Parser {
-    let open = pb::atomic(pb::andthen(
+    let open = slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
         ch_atom('[', strs(&["table"]), skip_fn_pap().into_obj()),
-        pb::not_followed_by(ch_atom_default('['), LString::new("'['")),
+        slean_parser::safe::entries::not_followed_by(ch_atom_default('['), LString::new("'['")),
     ));
     toml_node(
         "stdTable",
@@ -1068,7 +1071,7 @@ pub fn std_table() -> Parser {
 
 /// `Lake.Toml.arrayTable`.
 pub fn array_table() -> Parser {
-    let open = pb::atomic(pb::andthen(
+    let open = slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
         ch_atom('[', strs(&["table"]), skip_fn_pap().into_obj()),
         ch_atom_default('['),
     ));
@@ -1088,7 +1091,7 @@ pub fn array_table() -> Parser {
 
 /// `Lake.Toml.table`: `stdTable <|> arrayTable`.
 pub fn table() -> Parser {
-    pb::orelse(STD_TABLE.get().clone(), ARRAY_TABLE.get().clone())
+    slean_parser::safe::entries::orelse(STD_TABLE.get().clone(), ARRAY_TABLE.get().clone())
 }
 
 /// `keyvalCore val` (private).
@@ -1108,9 +1111,14 @@ pub fn keyval_core(val: Parser) -> Parser {
 
 /// `expressionCore val` (private).
 pub fn expression_core(val: Parser) -> Parser {
-    pb::with_antiquot(
-        pb::mk_antiquot(LString::new("expression"), kind("expression"), true, true),
-        pb::orelse(keyval_core(val), TABLE.get().clone()),
+    slean_parser::safe::entries::with_antiquot(
+        slean_parser::safe::entries::mk_antiquot(
+            LString::new("expression"),
+            kind("expression"),
+            true,
+            true,
+        ),
+        slean_parser::safe::entries::orelse(keyval_core(val), TABLE.get().clone()),
     )
 }
 
@@ -1121,10 +1129,11 @@ pub fn header() -> Parser {
 
 /// `tomlCore val` (private).
 pub fn toml_core(val: Parser) -> Parser {
-    let line = pb::andthen(expression_core(val), TRAILING_SEP.get().clone());
+    let line =
+        slean_parser::safe::entries::andthen(expression_core(val), TRAILING_SEP.get().clone());
     toml_node(
         "toml",
-        pb::andthen(HEADER.get().clone(), sep_by_linebreak(line, true)),
+        slean_parser::safe::entries::andthen(HEADER.get().clone(), sep_by_linebreak(line, true)),
         true,
     )
 }
@@ -1132,13 +1141,13 @@ pub fn toml_core(val: Parser) -> Parser {
 /// `inlineTableCore val` (private).
 pub fn inline_table_core(val: Parser) -> Parser {
     let open = ch_atom('{', strs(&["inline-table"]), trailing_fn_pap().into_obj());
-    let item = pb::andthen(keyval_core(val), TRAILING_WS.get().clone());
+    let item = slean_parser::safe::entries::andthen(keyval_core(val), TRAILING_WS.get().clone());
     let comma = ch_atom(',', quoted(','), ws_fn_pap().into_obj());
     toml_node(
         "inlineTable",
         seq(vec![
             open,
-            pb::sep_by(item, LString::new(","), comma, false),
+            slean_parser::safe::entries::sep_by(item, LString::new(","), comma, false),
             ch_atom_default('}'),
         ]),
         false,
@@ -1148,13 +1157,13 @@ pub fn inline_table_core(val: Parser) -> Parser {
 /// `arrayCore val` (private).
 pub fn array_core(val: Parser) -> Parser {
     let open = ch_atom('[', strs(&["array"]), trailing_fn_pap().into_obj());
-    let item = pb::andthen(val, TRAILING_SEP.get().clone());
+    let item = slean_parser::safe::entries::andthen(val, TRAILING_SEP.get().clone());
     let comma = ch_atom(',', quoted(','), trailing_fn_pap().into_obj());
     toml_node(
         "array",
         seq(vec![
             open,
-            pb::sep_by(item, LString::new(","), comma, true),
+            slean_parser::safe::entries::sep_by(item, LString::new(","), comma, true),
             ch_atom_default(']'),
         ]),
         false,
@@ -1163,17 +1172,21 @@ pub fn array_core(val: Parser) -> Parser {
 
 /// `Lake.Toml.string`.
 pub fn string() -> Parser {
-    let alts = pb::orelse(
+    let alts = slean_parser::safe::entries::orelse(
         ML_BASIC_STRING.get().clone(),
-        pb::orelse(
+        slean_parser::safe::entries::orelse(
             BASIC_STRING.get().clone(),
-            pb::orelse(
+            slean_parser::safe::entries::orelse(
                 ML_LITERAL_STRING.get().clone(),
                 LITERAL_STRING.get().clone(),
             ),
         ),
     );
-    toml_node("string", pb::set_expected(strs(&["string"]), alts), false)
+    toml_node(
+        "string",
+        slean_parser::safe::entries::set_expected(strs(&["string"]), alts),
+        false,
+    )
 }
 
 /// `lit `Lake.Toml.<name> (strFn name)`.
@@ -1199,24 +1212,33 @@ pub fn false_() -> Parser {
 pub fn boolean() -> Parser {
     toml_node(
         "boolean",
-        pb::orelse(TRUE.get().clone(), FALSE.get().clone()),
+        slean_parser::safe::entries::orelse(TRUE.get().clone(), FALSE.get().clone()),
         false,
     )
 }
 
 /// `Lake.Toml.numeralAntiquot`.
 pub fn numeral_antiquot() -> Parser {
-    let anti = |name: &str| pb::mk_antiquot(LString::new(name), kind(name), false, false);
-    let pseudo = pb::mk_antiquot(LString::new("numeral"), kind("numeral"), true, true);
+    let anti = |name: &str| {
+        slean_parser::safe::entries::mk_antiquot(LString::new(name), kind(name), false, false)
+    };
+    let pseudo = slean_parser::safe::entries::mk_antiquot(
+        LString::new("numeral"),
+        kind("numeral"),
+        true,
+        true,
+    );
     ["float", "decInt", "binNum", "octNum", "hexNum", "dateTime"]
         .iter()
         .rev()
-        .fold(pseudo, |q, name| pb::orelse(anti(name), q))
+        .fold(pseudo, |q, name| {
+            slean_parser::safe::entries::orelse(anti(name), q)
+        })
 }
 
 /// `Lake.Toml.numeral`: a value starting with a numeral (a date-time, a float or an integer).
 pub fn numeral() -> Parser {
-    pb::with_antiquot(
+    slean_parser::safe::entries::with_antiquot(
         NUMERAL_ANTIQUOT.get().clone(),
         dynamic_node(numeral_fn_pap().into_obj()),
     )
@@ -1224,13 +1246,13 @@ pub fn numeral() -> Parser {
 
 /// `Lake.Toml.numeralOfKind name kind`: a numeral of the kind.
 pub fn numeral_of_kind(name: LString, kind: Name) -> Parser {
-    let check = pb::check_stack_top(
+    let check = slean_parser::safe::entries::check_stack_top(
         numeral_of_kind_lam_0_pap(kind.into_obj()).into_obj(),
         LString::new("illegal numeral kind"),
     );
-    pb::andthen(
+    slean_parser::safe::entries::andthen(
         NUMERAL.get().clone(),
-        pb::set_expected(List::from_vec(vec![name]), check),
+        slean_parser::safe::entries::set_expected(List::from_vec(vec![name]), check),
     )
 }
 
@@ -1266,13 +1288,16 @@ pub fn date_time() -> Parser {
 
 /// `valCore val` (private).
 pub fn val_core(val: Parser) -> Parser {
-    pb::orelse(
+    slean_parser::safe::entries::orelse(
         STRING.get().clone(),
-        pb::orelse(
+        slean_parser::safe::entries::orelse(
             BOOLEAN.get().clone(),
-            pb::orelse(
+            slean_parser::safe::entries::orelse(
                 NUMERAL.get().clone(),
-                pb::orelse(array_core(val.clone()), inline_table_core(val)),
+                slean_parser::safe::entries::orelse(
+                    array_core(val.clone()),
+                    inline_table_core(val),
+                ),
             ),
         ),
     )

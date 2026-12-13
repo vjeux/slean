@@ -672,11 +672,7 @@ pub fn get_inductive_val_from_major(
         let ty = m.whnf(ty)?;
         let (f, _) = app_fn_args(&ty);
         if let ExprView::Const { decl_name, .. } = f.view() {
-            let info = lean_calls::lean::environment::environment_find_q_(
-                m.env(),
-                decl_name.clone(),
-                false,
-            );
+            let info = slean_env::environment::find_q(m.env(), decl_name.clone(), false);
             if let Some(ConstantInfoView::InductInfo { val }) = info.get().map(|i| i.view()) {
                 return Ok(val.clone());
             }
@@ -775,7 +771,7 @@ pub fn get_elim_name_info(
 ) -> TacticResult<ElimInfo> {
     let get_base_name = |m: &mut MetaM<'_>, elim_name: &Name| -> Option<Name> {
         let p = slean_data::data::name::get_prefix(elim_name);
-        let info = lean_calls::lean::environment::environment_find_q_(m.env(), p.clone(), false);
+        let info = slean_env::environment::find_q(m.env(), p.clone(), false);
         matches!(
             info.get().map(|i| i.view()),
             Some(ConstantInfoView::InductInfo { .. })
@@ -2434,13 +2430,13 @@ fn push_subst_aliases(
                 crate::meta::tactic::fvar_subst::get(subst, x).view()
             {
                 let decl =
-                    lean_calls::lean::local_context::find_q(meta(t).lctx().clone(), x.clone());
+                    slean_data::vocab::local_context::find_q(meta(t).lctx().clone(), x.clone());
                 if let Some(decl) = decl.get() {
                     calls::push_fvar_alias_info(
                         meta(t),
                         y,
                         x,
-                        lean_calls::lean::local_context::user_name(decl),
+                        slean_data::vocab::local_context::user_name(decl),
                     );
                 }
             }
@@ -2467,7 +2463,7 @@ fn eval_alts_finish_alt(
         t.with_mvar_context_tactic(&g, |t| {
             for (x, y) in env.generalized.iter().zip(generalized2.iter()) {
                 let user_name =
-                    lean_calls::lean::local_context::user_name(&meta(t).get_fvar_decl(y)?);
+                    slean_data::vocab::local_context::user_name(&meta(t).get_fvar_decl(y)?);
                 calls::push_fvar_alias_info(meta(t), y, x, user_name);
             }
             Ok(())

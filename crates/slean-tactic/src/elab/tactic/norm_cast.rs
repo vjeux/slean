@@ -92,7 +92,7 @@ pub fn is_numeral(e: &Expr) -> Option<(Expr, Nat)> {
         ));
     }
     // `OfNat.ofNat α (lit n) ..` (under metadata), with at least the three arguments.
-    let e = lean_calls::lean::expr::consume_m_data(e);
+    let e = slean_data::vocab::expr::consume_mdata(e);
     let ExprView::App { r#fn: f1, .. } = e.view() else {
         return None;
     };
@@ -264,7 +264,6 @@ fn splitting_attempts(
     y: &Expr,
     gamma: &Expr,
 ) -> MetaResult<SimpResult> {
-    use lean_calls::lean::meta::tactic::simp::types::{mk_congr, mk_congr_fun};
     catching(
         m,
         |m| {
@@ -284,8 +283,8 @@ fn splitting_attempts(
                     let Some(x_x2) = prove_eq_using_down(m, x, &x2)? else {
                         return failed(m);
                     };
-                    let c = mk_congr(m, result_of(op.clone()), x_x2)?;
-                    mk_congr_fun(m, c, y.clone())
+                    let c = slean_simp::types::exports::mk_congr(m, result_of(op.clone()), x_x2)?;
+                    slean_simp::types::exports::mk_congr_fun(m, c, y.clone())
                 },
                 |m| {
                     let inner = mk_coe(m, &y1, &alpha)?;
@@ -293,7 +292,11 @@ fn splitting_attempts(
                     let Some(y_y2) = prove_eq_using_down(m, y, &y2)? else {
                         return failed(m);
                     };
-                    mk_congr(m, result_of(Expr::app(op.clone(), x.clone())), y_y2)
+                    slean_simp::types::exports::mk_congr(
+                        m,
+                        result_of(Expr::app(op.clone(), x.clone())),
+                        y_y2,
+                    )
                 },
             )
         },
@@ -313,7 +316,11 @@ fn splitting_attempts(
                     let Some(y_y2) = prove_eq_using_down(m, y, &y2)? else {
                         return failed(m);
                     };
-                    mk_congr(m, result_of(Expr::app(op.clone(), x.clone())), y_y2)
+                    slean_simp::types::exports::mk_congr(
+                        m,
+                        result_of(Expr::app(op.clone(), x.clone())),
+                        y_y2,
+                    )
                 },
                 |m| {
                     catching(
@@ -331,8 +338,12 @@ fn splitting_attempts(
                             let Some(x_x2) = prove_eq_using_down(m, x, &x2)? else {
                                 return failed(m);
                             };
-                            let c = mk_congr(m, result_of(op.clone()), x_x2)?;
-                            mk_congr_fun(m, c, y.clone())
+                            let c = slean_simp::types::exports::mk_congr(
+                                m,
+                                result_of(op.clone()),
+                                x_x2,
+                            )?;
+                            slean_simp::types::exports::mk_congr_fun(m, c, y.clone())
                         },
                         |_| Ok(result_of(expr.clone())),
                     )

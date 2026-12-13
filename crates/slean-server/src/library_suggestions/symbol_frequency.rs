@@ -196,7 +196,7 @@ fn compute_imported_relevant_constants(
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use lean_types::lean::data::s_map::SMapApi as _;
     let env = c.env();
-    let constants = lean_calls::lean::environment::constants(env.clone());
+    let constants = slean_env::environment::constants(env.clone());
     // `env.constants.map₁.keysArray.filter`.
     let keys: Vec<Name> = lean_containers::hash_map::raw::fold(
         constants.map1().as_obj(),
@@ -228,16 +228,13 @@ fn compute_imported_relevant_constants(
                     for n in chunk.iter() {
                         // `getConstInfo name`.
                         let env = slean_meta::basic::MetaOps::env(m);
-                        let Some(ci) = lean_calls::lean::environment::environment_find_q_(
-                            env,
-                            n.clone(),
-                            false,
-                        )
-                        .get()
-                        .cloned() else {
+                        let Some(ci) = slean_env::environment::find_q(env, n.clone(), false)
+                            .get()
+                            .cloned()
+                        else {
                             return slean_meta::imports::throw_unknown_constant(m, n.clone());
                         };
-                        types.push(lean_calls::lean::declaration::r_type(&ci));
+                        types.push(slean_data::vocab::declaration::ci_type(&ci));
                     }
                     let consts = super::basic::relevant_constants_of_each_unsafe(
                         m,

@@ -411,16 +411,15 @@ type Candidate = (Obj, bool, Nat);
 
 /// `(n, s, w)` as `toMessageData` shows it: `(n, (s, w))`.
 fn candidate_message(n: &Name, s: bool, w: &Nat) -> lean_types::lean::message::MessageData {
-    use lean_calls::lean::message::paren;
     use slean_core::rt::message::{of_format, of_name};
     let line = || of_format(lean_types::init::data::format::basic::Format::line());
-    let inner = paren(slean_core::m!(
+    let inner = slean_data::vocab::message::message_paren(slean_core::m!(
         if s { "true" } else { "false" },
         ",",
         line(),
         calls::nat_to_usize(w)
     ));
-    paren(slean_core::m!(of_name(n), ",", line(), inner))
+    slean_data::vocab::message::message_paren(slean_core::m!(of_name(n), ",", line(), inner))
 }
 
 /// `rewriteCandidates hyps moduleRef target forbidden`: the hypotheses, then the lemmas whose
@@ -635,7 +634,6 @@ pub fn find_rewrites(
     max: &Nat,
     leave_percent: &Nat,
 ) -> MetaResult<Vec<RewriteResult>> {
-    use lean_calls::lean::util::heartbeats as hb;
     let mctx = m.mctx();
     let cands = crate::meta::tactic::rewrites::exports::rewrite_candidates(
         m,
@@ -644,11 +642,15 @@ pub fn find_rewrites(
         target.clone(),
         forbidden,
     )?;
-    let max_hb = calls::nat_to_usize(&hb::get_max_heartbeats(m.inner_mut())?);
+    let max_hb = calls::nat_to_usize(&slean_data::util::heartbeats::get_max_heartbeats(
+        m.inner_mut(),
+    )?);
     let min_heartbeats = if max_hb == 0 {
         Nat::from_u64(0)
     } else {
-        let remaining = calls::nat_to_usize(&hb::get_remaining_heartbeats(m.inner_mut())?);
+        let remaining = calls::nat_to_usize(
+            &slean_data::util::heartbeats::get_remaining_heartbeats(m.inner_mut())?,
+        );
         Nat::from_u64((calls::nat_to_usize(leave_percent) * remaining / 100) as u64)
     };
     let cfg = RewriteResultConfig::mk(
@@ -884,7 +886,7 @@ fn add_import(
     use lean_types::lean::declaration::ConstantValApi as _;
     use lean_types::lean::meta::tactic::rewrites::RwDirection;
     use slean_core::rt::core_m::CoreOps as _;
-    if lean_calls::lean::environment::is_unsafe(c.clone()) {
+    if slean_env::environment::aci_is_unsafe(c.clone()) {
         return Ok(LArray::new());
     }
     let env = m.inner().env();
@@ -907,14 +909,14 @@ fn add_import(
         return Ok(LArray::new());
     }
     // Only the signature is needed; this avoids blocking on async theorem bodies (lean4#13705).
-    let ty = lean_calls::lean::environment::to_constant_val(c)
+    let ty = slean_env::environment::aci_to_constant_val(c)
         .r#type()
         .clone();
     let value = |d: RwDirection| RwEntry::new(name.clone(), lean_types::Boxed::new(d)).into_obj();
     m.with_new_mctx_depth(false, |m| {
         m.with_reducible(|m| {
             m.forall_telescope_reducing(ty, false, false, |m, _, ty| {
-                let f = lean_calls::lean::expr::get_app_fn(&ty);
+                let f = slean_data::vocab::expr::get_app_fn(&ty);
                 let args: Vec<Expr> = slean_data::vocab::expr::get_app_args(ty.clone())
                     .iter()
                     .cloned()

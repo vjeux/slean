@@ -42,8 +42,11 @@ pub fn mk_ir_sig_data(env: &Environment) -> IoResult<ModuleData> {
         lean_types::lean::environment::OLeanLevel::Exported,
         &lean_types::Option::none(),
     )?;
-    let extra =
-        lc::compiler::ir::compiler_m::get_ir_extra_const_names(env.clone(), OLEAN_EXPORTED, false);
+    let extra = slean_compiler_ir::compiler::ir::compiler_m::get_ir_extra_const_names(
+        env.clone(),
+        lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_EXPORTED),
+        false,
+    );
     Ok(data.with_extra_const_names(extra))
 }
 
@@ -56,7 +59,7 @@ const OLEAN_PRIVATE: u8 = 2;
 /// constants; every IR-reachable name as an extra constant name.
 pub fn mk_ir_data(env: &Environment) -> IoResult<ModuleData> {
     use lean_types::lean::environment::{EnvironmentHeaderApi as _, ModuleDataApi as _};
-    let ir_entries = lc::compiler::ir::compiler_m::export_ir_entries(env.clone());
+    let ir_entries = slean_compiler_ir::compiler::ir::compiler_m::export_ir_entries(env.clone());
     let ir_ext_names: Vec<Name> = ir_entries.iter().map(|e| e.fst().clone()).collect();
     let data = slean_env::module_data::mk_module_data(
         env.clone(),
@@ -69,9 +72,12 @@ pub fn mk_ir_data(env: &Environment) -> IoResult<ModuleData> {
             entries.push(e.clone());
         }
     }
-    let header = lc::environment::header(env);
-    let extra =
-        lc::compiler::ir::compiler_m::get_ir_extra_const_names(env.clone(), OLEAN_PRIVATE, true);
+    let header = slean_env::environment::header(env);
+    let extra = slean_compiler_ir::compiler::ir::compiler_m::get_ir_extra_const_names(
+        env.clone(),
+        lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_PRIVATE),
+        true,
+    );
     Ok(ModuleData::mk(
         header.is_module(),
         header.imports().clone(),
@@ -98,7 +104,7 @@ pub fn set_config_option(opts: Options, arg: &str) -> IoResult<Options> {
     let val = LString::new(&arg[pos + 1..]);
     use lean_containers::tree_map::TreeMapExt as _;
     let decls = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::from_obj(
-        lc::data::options::get_option_decls()?,
+        slean_data::data::options::get_option_decls()?,
     );
     match decls.get(
         |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b),

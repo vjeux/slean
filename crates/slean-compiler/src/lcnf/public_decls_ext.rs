@@ -177,7 +177,7 @@ pub(crate) fn decl_set_insert(
 
 /// `isDeclPublic env declName`.
 pub fn is_decl_public(env: &LeanEnvironment, decl_name: &Name) -> bool {
-    if !lean_calls::lean::environment::header(env).is_module() {
+    if !slean_env::environment::header(env).is_module() {
         return true;
     }
     // `.str n "_boxed" => n`.

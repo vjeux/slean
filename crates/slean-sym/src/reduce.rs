@@ -9,10 +9,6 @@
 use crate::alpha_share_builder::mk_app_n_s;
 use crate::instantiate_s::{beta_rev_s, instantiate_rev_s};
 use crate::sym_m::{share, share_common};
-use lean_calls::lean::expr::{get_app_rev_args, is_head_beta_target_fn};
-use lean_calls::lean::meta::basic::f_var_id_get_decl;
-use lean_calls::lean::meta::sym::sym_m::fold_projs;
-use lean_calls::lean::meta::whnf::{reduce_proj_q, reduce_rec_matcher_q, unfold_definition_q};
 use lean_calls::lean::proj_fns::environment_get_projection_fn_info_q;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Value};
@@ -34,11 +30,11 @@ pub fn reduce_beta_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<Expr>> {
         return Ok(LOption::none());
     }
     let f = e.get_app_fn();
-    if !is_head_beta_target_fn(false, f) {
+    if !slean_data::vocab::expr2::is_head_beta_target_fn(false, f) {
         return Ok(LOption::none());
     }
     let f = f.clone();
-    let rev = get_app_rev_args(e.clone());
+    let rev = slean_data::vocab::expr::get_app_rev_args(e.clone());
     Ok(LOption::some(beta_rev_s(s, &f, &rev)?))
 }
 
@@ -85,7 +81,7 @@ pub fn reduce_zeta_delta_q(
     if !unfold(fvar_id) {
         return Ok(LOption::none());
     }
-    let decl = f_var_id_get_decl(s.inner_mut(), fvar_id.clone())?;
+    let decl = slean_meta::meta_basic::exports::fvar_id_get_decl(s.inner_mut(), fvar_id.clone())?;
     let value = match decl.view() {
         LocalDeclView::Ldecl { value, .. } => value.clone(),
         _ => return Ok(LOption::none()),
@@ -113,7 +109,7 @@ pub fn reduce_proj_app_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<Expr>> {
     if info.from_class() {
         return Ok(LOption::none());
     }
-    let Some(e) = unfold_definition_q(s.inner_mut(), e.clone(), false)?
+    let Some(e) = slean_meta::whnf::exports::unfold_definition_q(s.inner_mut(), e.clone(), false)?
         .get()
         .cloned()
     else {
@@ -122,7 +118,7 @@ pub fn reduce_proj_app_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<Expr>> {
     let head = e.get_app_fn().clone();
     let Some(f) = s
         .inner_mut()
-        .with_reducible(|m| reduce_proj_q(m, head))?
+        .with_reducible(|m| slean_meta::whnf::exports::reduce_proj_q(m, head))?
         .get()
         .cloned()
     else {
@@ -138,10 +134,13 @@ pub fn reduce_proj_app_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<Expr>> {
 /// `reduceMatcherApp? e`: a `match` or recursor application on constructors, iota-reduced
 /// (with the kernel projections that struct-eta exposes folded).
 pub fn reduce_matcher_app_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<Expr>> {
-    let Some(e2) = reduce_rec_matcher_q(s.inner_mut(), e)?.get().cloned() else {
+    let Some(e2) = slean_meta::whnf::exports::reduce_rec_matcher_q(s.inner_mut(), e)?
+        .get()
+        .cloned()
+    else {
         return Ok(LOption::none());
     };
-    let e2 = fold_projs(s.inner_mut(), e2)?;
+    let e2 = crate::sym_m::entry_fold_projs(s.inner_mut(), e2)?;
     Ok(LOption::some(share(s, e2)?))
 }
 

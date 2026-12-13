@@ -17,7 +17,6 @@ use crate::data::persistent_array as pa;
 use lean_calls::init::prelude::lean_add_macro_scope;
 use lean_calls::lean::expr::{
     abstract_range, equal, eqv, has_loose_b_var, lift_loose_b_vars, lower_loose_b_vars,
-    update_m_data_bang_impl, update_proj_bang_impl,
 };
 use lean_containers::name::quick_cmp;
 use lean_containers::{PersistentHashMapExt, TreeSetExt};
@@ -524,7 +523,7 @@ impl Mk<'_> {
         Ok(match e.view() {
             ExprView::Proj { r#struct, .. } => {
                 let s = self.visit(xs, r#struct)?;
-                update_proj_bang_impl(e.clone(), s)
+                crate::vocab::expr_odb::more_entries::update_proj_bang_impl(e.clone(), s)
             }
             ExprView::ForallE {
                 binder_type, body, ..
@@ -553,7 +552,7 @@ impl Mk<'_> {
             }
             ExprView::Mdata { expr, .. } => {
                 let b = self.visit(xs, expr)?;
-                update_m_data_bang_impl(e.clone(), b)
+                crate::vocab::expr_odb::more_entries::update_mdata_bang_impl(e.clone(), b)
             }
             ExprView::App { .. } => {
                 let f = get_app_fn(e);
@@ -882,13 +881,13 @@ static X: lean_obj::LeanLazy<Name> =
 fn fvar_id_bang(e: &Expr) -> FVarId {
     match e.view() {
         ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => lean_calls::lean::expr::fvar_id_bang(e),
+        _ => crate::vocab::expr::fvar_id_bang(e),
     }
 }
 fn mvar_id_bang(e: &Expr) -> MVarId {
     match e.view() {
         ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => lean_calls::lean::expr::mvar_id_bang(e),
+        _ => crate::vocab::expr::mvar_id_bang(e),
     }
 }
 /// `getLocalDeclWithSmallestIdx lctx xs`.

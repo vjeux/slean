@@ -452,7 +452,8 @@ fn run_alt_ctx(
             hyps_mvars,
             join_prf,
         } => {
-            let alt_lctx_idx = lean_calls::lean::local_context::num_indices(meta(v).lctx().clone());
+            let alt_lctx_idx =
+                slean_data::vocab::local_context::num_indices(meta(v).lctx().clone());
             let info = JumpSiteInfo::mk(
                 Nat::small(*num_join_params),
                 Nat::small(idx),
@@ -1944,7 +1945,7 @@ pub fn with_local_specs<R>(
         let Some(x) = xs.get(i) else {
             return k(v);
         };
-        let fvar = lean_calls::lean::expr::fvar_id_bang(x);
+        let fvar = slean_data::vocab::expr::fvar_id_bang(x);
         // `try … catch ex => match ex with | .internal .. => throw ex | .error .. => loop (i + 1)`
         let r = (|| {
             let thm =

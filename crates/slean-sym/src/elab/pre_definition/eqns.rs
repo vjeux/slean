@@ -41,11 +41,11 @@ pub fn unfold_lhs(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<
                 c(of_str("unfoldLHS: Unexpected target "), of_expr(&target)),
             );
         };
-        if !lean_calls::lean::expr::is_app_of(&lhs, decl_name) {
+        if !slean_data::vocab::expr::is_app_of(&lhs, decl_name) {
             return throw(m, c(of_str("unfoldLHS: Unexpected LHS "), of_expr(&lhs)));
         }
         let (head, args) = get_app(&lhs);
-        let us = lean_calls::lean::expr::const_levels_bang(&head);
+        let us = slean_data::vocab::expr::const_levels_bang(&head);
         let h = mk_app_n(Expr::r#const(unfold_thm, us), &args);
         let ht = m.infer_type(h.clone())?;
         let Some((_, _, lhs_new)) = eq_q(&ht) else {
@@ -66,7 +66,7 @@ pub fn unfold_lhs(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<
         )?;
         let pf = slean_meta::app_builder::exports::mk_eq_trans(m, h, mvar_new.clone())?;
         slean_meta::imports::mvar_id_assign(m, mvar_id.clone(), pf)?;
-        Ok(lean_calls::lean::expr::mvar_id_bang(&mvar_new))
+        Ok(slean_data::vocab::expr::mvar_id_bang(&mvar_new))
     })
 }
 
@@ -145,7 +145,7 @@ pub fn remove_unused_eqn_hypotheses(
         );
         let d = lean_calls::lean::expr::instantiate_rev(&d, &LArray::from_vec(xs.clone()));
         let fvar_id = crate::elab::pre_definition::util::core_mk_fresh_fvar_id(m);
-        ty = lean_calls::lean::expr::binding_body_bang(&ty);
+        ty = slean_data::vocab::expr::binding_body_bang(&ty);
         xs.push(Expr::fvar(fvar_id.clone()));
         lctx = lean_calls::lean::local_context::mk_local_decl(lctx, fvar_id, n, d, bi as u8, 0);
         value = b;
@@ -162,10 +162,10 @@ pub fn remove_unused_eqn_hypotheses(
     );
     let mut xs_new: Vec<Expr> = Vec::new();
     for x in xs.iter().rev() {
-        let id = lean_calls::lean::expr::fvar_id_bang(x);
+        let id = slean_data::vocab::expr::fvar_id_bang(x);
         if crate::elab::pre_definition::util::fvar_state_contains(&s, &id) {
             use lean_types::lean::local_context::LocalDeclView;
-            let d = lean_calls::lean::local_context::get_f_var_bang(lctx.clone(), x);
+            let d = slean_data::vocab::local_context::get_fvar_bang(lctx.clone(), x);
             let dt = match d.view() {
                 LocalDeclView::Cdecl { r#type, .. } => r#type.clone(),
                 LocalDeclView::Ldecl { r#type, .. } => r#type.clone(),
@@ -237,16 +237,16 @@ pub fn unfold_thm_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
         .cloned()
     {
         let env = m.inner().env();
-        return match lean_calls::lean::environment::environment_find_q_(env, thm.clone(), false)
+        return match slean_env::environment::find_q(env, thm.clone(), false)
             .get()
             .cloned()
         {
-            Some(info) => Ok(lean_calls::lean::declaration::r_type(&info)),
+            Some(info) => Ok(slean_data::vocab::declaration::ci_type(&info)),
             None => slean_core::rt::monad_env::throw_unknown_constant(m, thm),
         };
     }
     let env = m.inner().env();
-    let found = lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
+    let found = slean_env::environment::find_q(env, decl_name.clone(), false)
         .get()
         .cloned();
     let Some(info) = found.filter(|i| matches!(i.view(), ConstantInfoView::DefnInfo { .. })) else {
@@ -379,7 +379,7 @@ pub fn find_match_to_split_q(
     use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
     // `FindStep`: 0 = found, 1 = visit, 2 = done.
     let step = |e: &Expr| -> u8 {
-        if lean_calls::lean::expr::has_loose_b_vars(e) || exception_set(e) {
+        if slean_data::vocab::expr::has_loose_bvars(e) || exception_set(e) {
             return 1;
         }
         if let Some(info) =
@@ -434,8 +434,8 @@ pub fn find_match_to_split_q(
                 let hit = crate::sym_m::exists_subterm(&alt, &mut |s: &Expr| {
                     decl_names
                         .iter()
-                        .any(|d| lean_calls::lean::expr::is_app_of(s, d))
-                        && lean_calls::lean::expr::has_loose_b_vars(s)
+                        .any(|d| slean_data::vocab::expr::is_app_of(s, d))
+                        && slean_data::vocab::expr::has_loose_bvars(s)
                 });
                 if hit {
                     return 0;
@@ -514,10 +514,10 @@ crate::name! {
 fn simp_eqn_type_collect(e: &Expr) -> Vec<FVarId> {
     let mut out: Vec<FVarId> = Vec::new();
     let _ = crate::sym_m::exists_subterm(e, &mut |s: &Expr| {
-        if lean_calls::lean::expr::is_app_of_arity(s, NAMED_PATTERN.get(), lean_obj::Nat::small(4))
+        if slean_data::vocab::expr::is_app_of_arity(s, NAMED_PATTERN.get(), lean_obj::Nat::small(4))
         {
             if let ExprView::App { arg, .. } = s.view() {
-                let arg = lean_calls::lean::expr::consume_m_data(arg);
+                let arg = slean_data::vocab::expr::consume_mdata(arg);
                 if let ExprView::Fvar { fvar_id } = arg.view() {
                     if !out.iter().any(|f| f.key_eq(fvar_id)) {
                         out.push(fvar_id.clone());
@@ -657,9 +657,9 @@ pub fn save_eqn_push_decl(
     decl: &lean_types::lean::local_context::LocalDecl,
 ) -> Res<(FVarIdSet, Vec<FVarId>)> {
     use lean_containers::tree_set::TreeSetExt;
-    let ty = m.instantiate_mvars(lean_calls::lean::local_context::r_type(decl));
+    let ty = m.instantiate_mvars(slean_data::vocab::local_context::ty(decl));
     let (set, mut ids) = save_eqn_collect_deps(m, set, ids, ty)?;
-    let id = lean_calls::lean::local_context::fvar_id(decl);
+    let id = slean_data::vocab::local_context::fvar_id(decl);
     ids.push(id.clone());
     Ok((set.insert(fvar_cmp, id), ids))
 }
@@ -769,9 +769,9 @@ fn save_eqn(m: &mut MetaM<'_>, g: &MVarId, out: &mut Vec<Expr>) -> Res<()> {
         let mut st = slean_data::util::collect_fvars::collect_fvars(empty, target.clone());
         let decls = lctx_decls(&m.lctx().clone());
         for decl in decls.iter().rev() {
-            let id = lean_calls::lean::local_context::fvar_id(decl);
+            let id = slean_data::vocab::local_context::fvar_id(decl);
             if st.fvar_set().contains(fvar_cmp, &id) {
-                let dt = m.instantiate_mvars(lean_calls::lean::local_context::r_type(decl));
+                let dt = m.instantiate_mvars(slean_data::vocab::local_context::ty(decl));
                 st = slean_data::util::collect_fvars::collect_fvars(st, dt);
             }
         }
@@ -785,11 +785,11 @@ fn save_eqn(m: &mut MetaM<'_>, g: &MVarId, out: &mut Vec<Expr>) -> Res<()> {
         loop {
             let mut modified = false;
             for decl in lctx_decls(&m.lctx().clone()) {
-                let id = lean_calls::lean::local_context::fvar_id(&decl);
+                let id = slean_data::vocab::local_context::fvar_id(&decl);
                 if set.contains(fvar_cmp, &id) {
                     continue;
                 }
-                let dty = lean_calls::lean::local_context::r_type(&decl);
+                let dty = slean_data::vocab::local_context::ty(&decl);
                 if slean_meta::infer_type::is_prop(m, &dty)? {
                     let t = m.instantiate_mvars(dty);
                     if !save_eqn_is_irrelevant(&set, &t) {
@@ -948,7 +948,7 @@ pub fn realize_eqn_types(
                             target,
                             Name::anonymous(),
                         )?;
-                    let g = lean_calls::lean::expr::mvar_id_bang(&goal);
+                    let g = slean_data::vocab::expr::mvar_id_bang(&goal);
                     m.with_reducible(|m| mk_eqn_types(m, &decl_names, g))
                 })
             })?;
@@ -1070,8 +1070,7 @@ pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Opt
         m.core_mut(),
         decl_name.clone(),
     )? {
-        let info =
-            lean_calls::lean::environment::environment_find_q_(m.env(), decl_name.clone(), false);
+        let info = slean_env::environment::find_q(m.env(), decl_name.clone(), false);
         let all = match info.get().map(|ci| ci.view()) {
             Some(ConstantInfoView::DefnInfo { val }) => val.all().clone(),
             _ => {
@@ -1088,7 +1087,7 @@ pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Opt
         let names = LArray::from_vec(all.iter().cloned().collect());
         return Ok(lean_types::Option::some(mk_eqns(m, decl_name, names)?));
     }
-    if !lean_calls::lean::environment::contains(m.env(), decl_name.clone(), true) {
+    if !slean_env::environment::contains(m.env(), decl_name.clone(), true) {
         return Ok(lean_types::Option::none());
     }
     let opts = slean_env::core_m_ops::checked_options(m.inner().ctx());
@@ -1208,7 +1207,7 @@ pub fn mk_eqn_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr>
                 )?;
                 let r = lean_calls::lean::meta::tactic::intro::intros(
                     m,
-                    lean_calls::lean::expr::mvar_id_bang(&main),
+                    slean_data::vocab::expr::mvar_id_bang(&main),
                 )?;
                 let mvar_id = r.snd().clone();
                 // `rfl` before `deltaLHS`, so that no `id` checkpoint enters the proof

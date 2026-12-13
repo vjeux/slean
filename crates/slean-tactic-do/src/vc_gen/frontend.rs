@@ -504,9 +504,9 @@ pub fn elab_sym_simp_parts(
             if let Some(decl) =
                 slean_data::vocab::local_context::find_from_user_name_q(&lctx, &uname).get()
             {
-                let e = lean_calls::lean::expr::mk_f_var(lean_calls::lean::local_context::fvar_id(
-                    decl,
-                ));
+                let e = slean_data::vocab::expr::mk_fvar(
+                    slean_data::vocab::local_context::fvar_id(decl),
+                );
                 extra_thms.push(slean_sym::simp::theorems::mk_theorem_from_expr(m, &e)?);
             } else {
                 let decl_name = slean_meta::reserved_name_action::realize_global_const_no_overload(
@@ -601,7 +601,7 @@ pub fn elab_prog_pattern(
     lean_types::lean::exception::Exception,
 > {
     let pty = m.inner_mut().infer_type(prog_ty.clone())?;
-    let expected_ty = if lean_calls::lean::expr::is_arrow(&pty) {
+    let expected_ty = if slean_data::vocab::expr::is_arrow(&pty) {
         let t = slean_meta::meta_basic::mk_fresh_type_mvar(
             m.inner_mut(),
             lean_types::lean::metavar_context::MetavarKind::Natural as u8,
@@ -719,7 +719,7 @@ pub fn mk_context(
                         let local = slean_elab::term::term_elab_m::is_local_ident_q(m, id.clone())?;
                         match local.get() {
                         Some(e) => {
-                            let fvar_id = lean_calls::lean::expr::fvar_id_bang(e);
+                            let fvar_id = slean_data::vocab::expr::fvar_id_bang(e);
                             if let Some(thm) = crate::do_::attr::mk_spec_theorem_from_local(m.inner_mut(), &fvar_id, &default_prio)? {
                                 st = crate::do_::attr::spec_theorems_erase(st, thm.proof().clone());
                                 erased = true;
@@ -995,7 +995,7 @@ fn elab_spec_term(
         return Ok(lean_types::Option::none());
     }
     let e = slean_data::vocab::expr3::eta(e);
-    if lean_calls::lean::expr::has_m_var(&e) {
+    if slean_data::vocab::expr::has_mvar(&e) {
         let r = slean_meta::abstract_mvars::exports::abstract_mvars(m.inner_mut(), e, true)?;
         Ok(lean_types::Option::some(lean_types::Prod::new(
             r.param_names().clone(),
@@ -1120,7 +1120,7 @@ fn elab_frame_db_body(
         let (xs, pat) = with_ref_term(m, alt, |m| elab_prog_pattern(m, prog_ty, &prog_pat))?;
         let mut var_names = Vec::with_capacity(xs.len());
         for x in &xs {
-            let mvar_id = lean_calls::lean::expr::mvar_id_bang(x);
+            let mvar_id = slean_data::vocab::expr::mvar_id_bang(x);
             let decl = m.inner_mut().get_mvar_decl(&mvar_id)?;
             let nm = decl.user_name().clone();
             var_names.push(if slean_data::data::name::is_anonymous(&nm) {

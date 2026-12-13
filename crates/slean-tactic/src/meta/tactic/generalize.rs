@@ -8,7 +8,6 @@ use crate::meta::tactic::util::{
 };
 use crate::meta::tactic::{intro, revert};
 use crate::names;
-use lean_calls::lean::meta::k_abstract::kabstract;
 use lean_obj::LeanStatic;
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::meta_types::{Occurrences, OccurrencesApi};
@@ -41,7 +40,9 @@ fn mvar_id_of(e: &Expr) -> MVarId {
 
 /// `kabstract type e` (all occurrences) at transparency `t`.
 fn kabstract_at(m: &mut MetaM<'_>, t: TransparencyMode, ty: Expr, e: Expr) -> MetaResult<Expr> {
-    m.with_transparency(t, |m| kabstract(m, ty, e, Occurrences::all()))
+    m.with_transparency(t, |m| {
+        slean_meta::kabstract::exports::kabstract(m, ty, e, Occurrences::all())
+    })
 }
 
 /// `generalizeCore mvarId args transparency`: abstracts the arguments' terms (by `kabstract`)

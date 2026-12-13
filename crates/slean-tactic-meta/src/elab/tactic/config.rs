@@ -197,7 +197,7 @@ pub fn expand_field(
                 };
             let info = slean_core::rt::monad_env::get_const_info(m, proj_fn)?;
             let body = slean_data::vocab::expr::get_forall_body(
-                &lean_calls::lean::declaration::r_type(&info),
+                &slean_data::vocab::declaration::ci_type(&info),
             );
             let lean_types::lean::expr::ExprView::Const {
                 decl_name: struct_name2,
@@ -442,8 +442,9 @@ fn elab_config_item(
                 slean_tactic::elab::tactic::basic::add_error_message_context_term(t, r, msg)
             },
         )?;
-        let body =
-            lean_calls::lean::expr::binding_body_bang(&lean_calls::lean::declaration::r_type(&ci));
+        let body = slean_data::vocab::expr::binding_body_bang(
+            &slean_data::vocab::declaration::ci_type(&ci),
+        );
         let bool_ty = Expr::r#const(N_BOOL.get().clone(), lean_types::List::nil());
         if !slean_tactic::calls::expr_eqv(&body, &bool_ty) {
             let msg = slean_core::m!(
@@ -574,7 +575,7 @@ fn elab_config_body(
         }
     }
     let stx = mk_struct_inst(t, struct_name, st.source, &st.fields);
-    let ty = lean_calls::lean::expr::mk_const(struct_name.clone(), lean_types::List::nil());
+    let ty = slean_data::vocab::expr::mk_const(struct_name.clone(), lean_types::List::nil());
     let k = elab_term_ensuring_type_pap(
         stx.into_obj(),
         lean_types::Option::some(ty).into_obj(),

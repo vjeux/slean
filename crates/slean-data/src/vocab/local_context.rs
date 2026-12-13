@@ -282,7 +282,7 @@ pub fn set_binder_info(d: LocalDecl, bi: BinderInfo) -> LocalDecl {
 }
 /// `LocalDecl.toExpr d`: its free variable.
 pub fn to_expr(d: LocalDecl) -> Expr {
-    lean_calls::lean::expr::mk_f_var(fvar_id(&d))
+    crate::vocab::expr::mk_fvar(fvar_id(&d))
 }
 /// `LocalDecl.hasExprMVar d`.
 pub fn has_expr_mvar(d: &LocalDecl) -> bool {
@@ -456,7 +456,7 @@ pub fn find_q(l: LocalContext, fvar_id: FVarId) -> LOption<LocalDecl> {
 }
 /// `LocalContext.findFVar? l e`.
 pub fn find_fvar_q(l: LocalContext, e: &Expr) -> LOption<LocalDecl> {
-    find_q(l, lean_calls::lean::expr::fvar_id_bang(e))
+    find_q(l, crate::vocab::expr::fvar_id_bang(e))
 }
 /// `LocalContext.get! l fvarId`; unknown panics as the original does.
 pub fn get_bang(l: LocalContext, fvar_id: FVarId) -> LocalDecl {
@@ -465,12 +465,12 @@ pub fn get_bang(l: LocalContext, fvar_id: FVarId) -> LocalDecl {
 fn get_ref(l: &LocalContext, fvar_id: &FVarId) -> LocalDecl {
     match map(l).find(fvar_id) {
         Some(d) => d.clone(),
-        None => lean_calls::lean::local_context::get_bang(l.clone(), fvar_id.clone()),
+        None => crate::vocab::local_context::get_bang(l.clone(), fvar_id.clone()),
     }
 }
 /// `LocalContext.getFVar! l e`.
 pub fn get_fvar_bang(l: LocalContext, e: &Expr) -> LocalDecl {
-    get_bang(l, lean_calls::lean::expr::fvar_id_bang(e))
+    get_bang(l, crate::vocab::expr::fvar_id_bang(e))
 }
 /// `LocalContext.contains l fvarId`.
 pub fn contains(l: &LocalContext, fvar_id: &FVarId) -> bool {
@@ -478,7 +478,7 @@ pub fn contains(l: &LocalContext, fvar_id: &FVarId) -> bool {
 }
 /// `LocalContext.containsFVar l e`.
 pub fn contains_fvar(l: &LocalContext, e: &Expr) -> bool {
-    contains(l, &lean_calls::lean::expr::fvar_id_bang(e))
+    contains(l, &crate::vocab::expr::fvar_id_bang(e))
 }
 fn decl_list(l: &LocalContext) -> Vec<LocalDecl> {
     parr::elems(as_parr(decls(l)))
@@ -495,7 +495,7 @@ pub fn get_fvars(l: &LocalContext) -> lean_obj::LArray<Expr> {
     lean_obj::LArray::from_vec(
         decl_list(l)
             .iter()
-            .map(|d| lean_calls::lean::expr::mk_f_var(fvar_id(d)))
+            .map(|d| crate::vocab::expr::mk_fvar(fvar_id(d)))
             .collect(),
     )
 }
@@ -680,7 +680,7 @@ pub fn is_sub_prefix_of_aux(
         let f1 = fvar_id_ref(d1);
         if except
             .iter()
-            .any(|x| lean_calls::lean::expr::fvar_id_bang(x) == *f1)
+            .any(|x| crate::vocab::expr::fvar_id_bang(x) == *f1)
         {
             i += 1;
             continue;
@@ -808,9 +808,7 @@ pub fn mk_binding(
                 Expr::forall_e(name.clone(), ty, b, bi)
             }
         };
-        let decl = map(l)
-            .find(&lean_calls::lean::expr::fvar_id_bang(x))
-            .cloned();
+        let decl = map(l).find(&crate::vocab::expr::fvar_id_bang(x)).cloned();
         b = match decl.as_ref().map(|d| d.view()) {
             Some(LocalDeclView::Cdecl {
                 user_name,

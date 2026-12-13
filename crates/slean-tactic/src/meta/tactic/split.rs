@@ -216,7 +216,7 @@ fn with_eqs<R>(
                 ty,
                 move |m, h| {
                     let hty = m.infer_type(h.clone())?;
-                    let rfl = if lean_calls::lean::expr::is_app_of_arity(
+                    let rfl = if slean_data::vocab::expr::is_app_of_arity(
                         &hty,
                         &names::simple("Eq"),
                         Nat::small(3),
@@ -275,7 +275,7 @@ fn with_new_alt_eqs(
             .unwrap_or_else(calls::default_expr);
         let eq_type = m.infer_type(eq.clone())?;
         let alt_eq_type = alt_eq_decl.type_().clone();
-        let user_name = lean_calls::lean::local_context::user_name(&alt_eq_decl);
+        let user_name = slean_data::vocab::local_context::user_name(&alt_eq_decl);
         let next = move |m: &mut MetaM<'_>, ty: Expr, heq: bool| -> MetaResult<Expr> {
             m.with_local_decl(
                 user_name,
@@ -345,7 +345,7 @@ struct NewTarget<'a> {
 fn mk_new_target(m: &mut MetaM<'_>, cx: &NewTarget<'_>, e: &Expr) -> MetaResult<Expr> {
     use slean_meta::transform::Step;
     let mut pre = |m: &mut MetaM<'_>, e: &Expr| -> MetaResult<Step> {
-        if !lean_calls::lean::expr::is_app_of_arity(e, cx.matcher_decl_name, cx.arity.clone()) {
+        if !slean_data::vocab::expr::is_app_of_arity(e, cx.matcher_decl_name, cx.arity.clone()) {
             return Ok(Step::Continue(None));
         }
         let app: Option<MatcherApp> =
@@ -1024,7 +1024,8 @@ pub fn simp_match_pre(
     if !lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core(env, &e) {
         return Ok(Step::r#continue(lean_types::Option::none()));
     }
-    let matcher = lean_calls::lean::expr::const_name_bang(&lean_calls::lean::expr::get_app_fn(&e));
+    let matcher =
+        slean_data::vocab::expr::const_name_bang(&slean_data::vocab::expr::get_app_fn(&e));
     match slean_meta::whnf::exports::reduce_rec_matcher_q(s.inner_mut().inner_mut(), &e)?.get() {
         Some(e2) => Ok(Step::done(SimpResult::mk(
             e2.clone(),
@@ -1112,7 +1113,7 @@ pub fn simp_match_core_pre(
     use lean_types::lean::meta::tactic::simp::types::{
         Result as SimpResult, ResultApi as _, Step, StepApi as _,
     };
-    if !lean_calls::lean::expr::is_app_of(&e, match_decl_name) {
+    if !slean_data::vocab::expr::is_app_of(&e, match_decl_name) {
         return Ok(Step::r#continue(lean_types::Option::none()));
     }
     if let Some(e2) =

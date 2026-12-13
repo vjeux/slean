@@ -53,7 +53,7 @@ fn satisfy_diseqs(goal: &Goal, a: &Model, e: &Expr, v: &Int) -> bool {
         else {
             continue;
         };
-        if !lean_calls::lean::expr::is_const_of(&root, FALSE.get()) {
+        if !slean_data::vocab::expr::is_const_of(&root, FALSE.get()) {
             continue;
         }
         let Some(lhs_root) = crate::goal_types::goal_get_root_q(goal, &args[1])

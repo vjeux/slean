@@ -260,7 +260,7 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
         // Anonymous: ignored (partial elaboration).
         return environment;
     }
-    if env::get_module_idx_for_q(&environment, &decl)
+    if crate::environment::get_module_idx_for_q(&environment, &decl)
         .get()
         .is_some()
     {
@@ -317,7 +317,7 @@ pub fn is_tagged_ref(
     mode: &AsyncMode,
 ) -> bool {
     let pext = simple(ext);
-    match env::get_module_idx_for_q(environment, decl).get() {
+    match crate::environment::get_module_idx_for_q(environment, decl).get() {
         None => {
             read_key(pext, decl);
             let s =
@@ -352,8 +352,8 @@ pub fn map_insert(
 ) -> LeanEnvironment {
     let pext: MapExt = ext.to_persistent_env_extension().clone();
     drop(ext);
-    if let Some(m) = env::get_module_idx_for_q(&environment, &decl).get() {
-        let names = env::all_imported_module_names(&environment);
+    if let Some(m) = crate::environment::get_module_idx_for_q(&environment, &decl).get() {
+        let names = crate::environment::all_imported_module_names(&environment);
         let module = m
             .to_small()
             .and_then(|i| names.get(i))
@@ -434,7 +434,7 @@ pub fn map_find(
 ) -> lean_types::Option<Obj> {
     drop(inst);
     let pext = ext.to_persistent_env_extension();
-    match env::get_module_idx_for_q(&environment, &decl).get() {
+    match crate::environment::get_module_idx_for_q(&environment, &decl).get() {
         None => {
             read_key(pext, &decl);
             let s = get_state_unrecorded(
@@ -481,7 +481,7 @@ pub fn map_contains_ref(
     mode: &AsyncMode,
 ) -> bool {
     let pext = ext.to_persistent_env_extension();
-    match env::get_module_idx_for_q(environment, decl).get() {
+    match crate::environment::get_module_idx_for_q(environment, decl).get() {
         None => {
             read_key(pext, decl);
             let s = get_state_unrecorded(

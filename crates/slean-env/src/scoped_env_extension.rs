@@ -186,7 +186,7 @@ fn modify_scopes(
     let record = changed && tracks_scopes(ext.descr());
     if record && ext.descr().log_writes() {
         for d in changed_decls {
-            env = env::log_decl_change(env, d.clone());
+            env = crate::environment::log_decl_change(env, d.clone());
         }
     }
     let f = Closure::from_fn_local(1, move |mut args| {

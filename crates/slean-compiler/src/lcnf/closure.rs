@@ -5,7 +5,6 @@
 
 use crate::lcnf::basic::{FKey, alt_code};
 use crate::lcnf::compiler_m::find_param;
-use lean_calls::lean::compiler::lcnf::compiler_m;
 use lean_obj::LArray;
 use lean_types::lean::compiler::lcnf::basic::{
     AltView, Arg, ArgView, Code, CodeDecl, CodeDeclView, CodeView, FunDecl, LetValue, LetValueView,
@@ -132,7 +131,14 @@ impl Closure<'_> {
         if !(self.in_scope)(f) {
             return Ok(());
         }
-        if let Some(fd) = compiler_m::find_fun_decl_q(m, PURE, f)?.get().cloned() {
+        if let Some(fd) = crate::lcnf::compiler_m_ports::entries::find_fun_decl_q(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            f,
+        )?
+        .get()
+        .cloned()
+        {
             if (self.abstract_)(fd.fvar_id()) {
                 self.params.push(fun_decl_to_param(&fd, false));
             } else {
@@ -142,7 +148,14 @@ impl Closure<'_> {
         } else if let Some(p) = find_param(m, Purity::Pure, f) {
             self.collect_type(m, p.r#type())?;
             self.params.push(p);
-        } else if let Some(ld) = compiler_m::find_let_decl_q(m, PURE, f)?.get().cloned() {
+        } else if let Some(ld) = crate::lcnf::compiler_m_ports::entries::find_let_decl_q(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            f,
+        )?
+        .get()
+        .cloned()
+        {
             self.collect_type(m, ld.r#type())?;
             if (self.abstract_)(ld.fvar_id()) {
                 // `{ letDecl with borrow := false }`.
@@ -394,9 +407,13 @@ pub mod entries {
         if !holds(ctx.in_scope(), &f) {
             return Ok(());
         }
-        if let Some(fd) = compiler_m::find_fun_decl_q(compiler(c), PURE, &f)?
-            .get()
-            .cloned()
+        if let Some(fd) = crate::lcnf::compiler_m_ports::entries::find_fun_decl_q(
+            compiler(c),
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            &f,
+        )?
+        .get()
+        .cloned()
         {
             if holds(ctx.r#abstract(), fd.fvar_id()) {
                 push_param(c, fun_decl_to_param(&fd, false));
@@ -407,9 +424,13 @@ pub mod entries {
         } else if let Some(p) = find_param(compiler(c), Purity::Pure, &f) {
             collect_type(c, p.r#type().clone())?;
             push_param(c, p);
-        } else if let Some(ld) = compiler_m::find_let_decl_q(compiler(c), PURE, &f)?
-            .get()
-            .cloned()
+        } else if let Some(ld) = crate::lcnf::compiler_m_ports::entries::find_let_decl_q(
+            compiler(c),
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            &f,
+        )?
+        .get()
+        .cloned()
         {
             collect_type(c, ld.r#type().clone())?;
             if holds(ctx.r#abstract(), ld.fvar_id()) {

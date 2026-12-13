@@ -12,17 +12,7 @@ use crate::handles::{
 use crate::meta_calls::get_level;
 use crate::meta_calls::infer_type;
 use crate::meta_calls::mk_eq_refl;
-use lean_calls::lean::core_m::mk_fresh_user_name;
-use lean_calls::lean::expr::get_app_args_n;
-use lean_calls::lean::meta::app_builder::{
-    mk_congr, mk_congr_arg, mk_congr_fun, mk_eq_nd_rec, mk_eq_of_h_eq, mk_eq_symm, mk_eq_trans,
-    mk_h_eq, mk_h_eq_of_eq, mk_h_eq_refl, mk_h_eq_symm, mk_h_eq_trans,
-};
-use lean_calls::lean::meta::basic::{mk_lambda_f_vars, whnf_d};
-use lean_calls::lean::meta::fun_info::{get_arity, get_fun_info};
-use lean_calls::lean::meta::tactic::grind::types::{
-    get_root_e_node, goal_has_same_root, has_same_type, mk_h_congr_with_arity, use_fun_cc,
-};
+use lean_calls::lean::meta::tactic::grind::types::goal_has_same_root;
 use lean_obj::{LArray, Nat};
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::init::prelude::Name;
@@ -95,7 +85,7 @@ fn unreachable_at<T>(decl: &str, line: u32, col: u32) -> Res<T> {
 /// `isEqProof h` (private).
 fn is_eq_proof(g: &mut GoalM<'_>, h: &Expr) -> Res<bool> {
     let t = infer_type(meta(g), h.clone())?;
-    let t = whnf_d(meta(g), t)?;
+    let t = slean_meta::meta_basic::exports::whnf_d(meta(g), t)?;
     let (f, _) = app_fn_num_args(&t);
     Ok(is_const_of(&f, EQ.get()))
 }
@@ -115,13 +105,13 @@ fn find_common_prefix(a: &Expr, b: &Expr) -> Option<(Expr, usize)> {
 fn flip_proof(g: &mut GoalM<'_>, h: Expr, flipped: bool, heq: bool) -> Res<Expr> {
     let mut h2 = h;
     if heq && is_eq_proof(g, &h2)? {
-        h2 = mk_h_eq_of_eq(meta(g), h2)?;
+        h2 = slean_meta::app_builder::exports::mk_heq_of_eq(meta(g), h2)?;
     }
     if flipped {
         if heq {
-            mk_h_eq_symm(meta(g), h2)
+            slean_meta::app_builder::exports::mk_heq_symm(meta(g), h2)
         } else {
-            mk_eq_symm(meta(g), h2)
+            slean_meta::app_builder::exports::mk_eq_symm(meta(g), h2)
         }
     } else {
         Ok(h2)
@@ -130,7 +120,7 @@ fn flip_proof(g: &mut GoalM<'_>, h: Expr, flipped: bool, heq: bool) -> Res<Expr>
 
 fn mk_refl(g: &mut GoalM<'_>, a: Expr, heq: bool) -> Res<Expr> {
     if heq {
-        mk_h_eq_refl(meta(g), a)
+        slean_meta::app_builder::exports::mk_heq_refl(meta(g), a)
     } else {
         mk_eq_refl(meta(g), a)
     }
@@ -138,9 +128,9 @@ fn mk_refl(g: &mut GoalM<'_>, a: Expr, heq: bool) -> Res<Expr> {
 
 fn mk_trans(g: &mut GoalM<'_>, h1: Expr, h2: Expr, heq: bool) -> Res<Expr> {
     if heq {
-        mk_h_eq_trans(meta(g), h1, h2)
+        slean_meta::app_builder::exports::mk_heq_trans(meta(g), h1, h2)
     } else {
-        mk_eq_trans(meta(g), h1, h2)
+        slean_meta::app_builder::exports::mk_eq_trans(meta(g), h1, h2)
     }
 }
 
@@ -156,7 +146,7 @@ fn mk_eq_of_heq_if_needed(g: &mut GoalM<'_>, h: Expr, heq: bool) -> Res<Expr> {
     if heq {
         Ok(h)
     } else {
-        mk_eq_of_h_eq(meta(g), h, false)
+        slean_meta::app_builder::exports::mk_eq_of_heq(meta(g), h, false)
     }
 }
 
@@ -198,7 +188,8 @@ fn is_congr_default_proof_target(
     if !f.ptr_eq(gf) {
         return Ok(false);
     }
-    let info = get_fun_info(meta(g), f.clone(), LOption::none())?;
+    let info =
+        slean_meta::fun_info::exports::get_fun_info_ported(meta(g), f.clone(), LOption::none())?;
     let params = info.param_info().clone();
     let (mut l, mut r, mut i) = (lhs.clone(), rhs.clone(), num_args);
     while let Some((lf, la)) = app_parts(&l) {
@@ -273,9 +264,11 @@ fn mk_eq_congr_proof_core(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, symm: bool)
     };
     let goal = get_goal(g);
     let ok = if symm {
-        goal_has_same_root(&goal, &a1, &b2) && goal_has_same_root(&goal, &b1, &a2)
+        crate::goal_types::goal_has_same_root(&goal, &a1, &b2)
+            && goal_has_same_root(&goal, &b1, &a2)
     } else {
-        goal_has_same_root(&goal, &a1, &a2) && goal_has_same_root(&goal, &b1, &b2)
+        crate::goal_types::goal_has_same_root(&goal, &a1, &a2)
+            && goal_has_same_root(&goal, &b1, &b2)
     };
     if !ok {
         let msg = if symm {
@@ -330,23 +323,35 @@ fn mk_congr_default_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) 
         let (lf, a1) = (lf.clone(), a1.clone());
         if let Some(proof) = go(g, &lf, &rf)? {
             if a1.ptr_eq(&a2) {
-                return Ok(Some(mk_congr_fun(meta(g), proof, a1)?));
+                return Ok(Some(slean_meta::app_builder::exports::mk_congr_fun(
+                    meta(g),
+                    proof,
+                    a1,
+                )?));
             }
             let h = mk_eq_proof_core(g, &a1, &a2, false)?;
-            return Ok(Some(mk_congr(meta(g), proof, h)?));
+            return Ok(Some(slean_meta::app_builder::exports::mk_congr(
+                meta(g),
+                proof,
+                h,
+            )?));
         }
         if a1.ptr_eq(&a2) {
             return Ok(None);
         }
         let h = mk_eq_proof_core(g, &a1, &a2, false)?;
-        Ok(Some(mk_congr_arg(meta(g), lf, h)?))
+        Ok(Some(slean_meta::app_builder::exports::mk_congr_arg(
+            meta(g),
+            lf,
+            h,
+        )?))
     }
     let Some(r) = go(g, lhs, rhs)? else {
         // `(← loop lhs rhs).get!` on `none`.
         return panic_m("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
     };
     if heq {
-        mk_h_eq_of_eq(meta(g), r)
+        slean_meta::app_builder::exports::mk_heq_of_eq(meta(g), r)
     } else {
         Ok(r)
     }
@@ -386,7 +391,7 @@ fn mk_hcongr_proof_prime(
     rhs: &Expr,
     heq: bool,
 ) -> Res<Expr> {
-    let thm = mk_h_congr_with_arity(grind(g), f.clone(), Nat::small(num_args))?;
+    let thm = crate::types_misc::mk_hcongr_with_arity(grind(g), f.clone(), Nat::small(num_args))?;
     if thm.arg_kinds().len() != num_args {
         panic_m::<()>(&format!(
             "PANIC at _private.Lean.Meta.Tactic.Grind.Proof.0.Lean.Meta.Grind.mkHCongrProof' {MODULE}:198:4: assertion violation: thm.argKinds.size == numArgs\n    "
@@ -396,13 +401,19 @@ fn mk_hcongr_proof_prime(
     if f.ptr_eq(gf) {
         return mk_eq_of_heq_if_needed(g, proof, heq);
     }
-    let x_name = mk_fresh_user_name(crate::handles::core(g), X.get().clone())?;
+    let x_name =
+        slean_env::core_m_ops::mk_fresh_user_name(crate::handles::core(g), X.get().clone())?;
     let f_ty = infer_type(meta(g), f.clone())?;
-    let rhs_args = get_app_args_n(rhs.clone(), Nat::small(num_args));
+    let rhs_args =
+        slean_data::vocab::expr_odb::entries::get_app_args_n(rhs.clone(), Nat::small(num_args));
     let lhs2 = lhs.clone();
     let motive = meta(g).with_local_decl(x_name, BinderInfo::Default, f_ty, |m, x| {
-        let body = mk_h_eq(m, lhs2, rhs_args.iter().cloned().fold(x.clone(), Expr::app))?;
-        mk_lambda_f_vars(
+        let body = slean_meta::app_builder::exports::mk_heq(
+            m,
+            lhs2,
+            rhs_args.iter().cloned().fold(x.clone(), Expr::app),
+        )?;
+        slean_meta::binding::exports::mk_lambda_fvars(
             m,
             &LArray::from_vec(vec![x]),
             body,
@@ -410,11 +421,11 @@ fn mk_hcongr_proof_prime(
             true,
             false,
             true,
-            BinderInfo::Implicit as u8,
+            BinderInfo::Implicit,
         )
     })?;
     let f_eq = mk_eq_proof_core(g, f, gf, false)?;
-    let proof = mk_eq_nd_rec(meta(g), motive, proof, f_eq)?;
+    let proof = slean_meta::app_builder::exports::mk_eq_nd_rec(meta(g), motive, proof, f_eq)?;
     mk_eq_of_heq_if_needed(g, proof, heq)
 }
 
@@ -427,8 +438,9 @@ fn mk_hcongr_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<
             "PANIC at _private.Lean.Meta.Tactic.Grind.Proof.0.Lean.Meta.Grind.mkHCongrProof {MODULE}:219:4: assertion violation: rhs.getAppNumArgs == numArgs\n    "
         ))?;
     }
-    let info = get_fun_info(meta(g), f.clone(), LOption::none())?;
-    if get_arity(&info) < Nat::small(num_args) {
+    let info =
+        slean_meta::fun_info::exports::get_fun_info_ported(meta(g), f.clone(), LOption::none())?;
+    if slean_meta::fun_info::exports::get_arity(&info) < Nat::small(num_args) {
         let unsupported = |g: &mut GoalM<'_>| -> Res<Expr> {
             throw_error(
                 g,
@@ -443,7 +455,7 @@ fn mk_hcongr_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<
         let Some((f2, n2)) = find_common_prefix(lhs, rhs) else {
             return unsupported(g);
         };
-        let thm = match mk_h_congr_with_arity(grind(g), f2, Nat::small(n2)) {
+        let thm = match crate::types_misc::mk_hcongr_with_arity(grind(g), f2, Nat::small(n2)) {
             Ok(thm) => thm,
             Err(ex)
                 if slean_env::exception::is_interrupt(&ex)
@@ -473,7 +485,7 @@ fn mk_congr_proof_fun_cc(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -
         };
         let (f, gf) = (f.clone(), gf.clone());
         num_args += 1;
-        if f.ptr_eq(&gf) || has_same_type(meta(g), f.clone(), gf.clone())? {
+        if f.ptr_eq(&gf) || crate::goal_types::has_same_type(meta(g), f.clone(), gf.clone())? {
             return mk_hcongr_proof_prime(g, &f, &gf, num_args, lhs, rhs, heq);
         }
         e1 = f;
@@ -511,7 +523,7 @@ fn mk_congr_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<E
         let c = Expr::r#const(IMPLIES_CONGR.get().clone(), List::from_vec(vec![u, v]));
         return Ok(apps(c, [p1, p2, q1, q2, hp, hq]));
     }
-    if use_fun_cc(g, lhs.clone())? {
+    if crate::goal_types::entry_use_fun_cc(g, lhs.clone())? {
         return mk_congr_proof_fun_cc(g, lhs, rhs, heq);
     }
     let (f, num_args) = app_fn_num_args(lhs);
@@ -532,7 +544,7 @@ fn mk_congr_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<E
     } else if num_args == 3 && is_const_of(&f, EQ.get()) && is_const_of(&gf, EQ.get()) {
         let r = mk_eq_congr_proof(g, lhs.clone(), rhs.clone())?;
         if heq {
-            mk_h_eq_of_eq(meta(g), r)
+            slean_meta::app_builder::exports::mk_heq_of_eq(meta(g), r)
         } else {
             Ok(r)
         }
@@ -559,7 +571,7 @@ fn realize_eq_proof(
     } else if eqv(&h, &crate::types_misc::eq_congr_symm_placeholder_proof()) {
         let r = mk_eq_congr_symm_proof(g, lhs.clone(), rhs.clone())?;
         if heq {
-            mk_h_eq_of_eq(meta(g), r)
+            slean_meta::app_builder::exports::mk_heq_of_eq(meta(g), r)
         } else {
             Ok(r)
         }
@@ -624,7 +636,7 @@ fn mk_eq_proof_core(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res
     if lhs.ptr_eq(rhs) {
         return mk_refl(g, lhs.clone(), heq);
     }
-    let heq_proofs = get_root_e_node(g, lhs.clone())?.heq_proofs();
+    let heq_proofs = crate::goal_types::entry_get_root_enode(g, lhs.clone())?.heq_proofs();
     let n1 = get_enode(g, lhs.clone())?;
     let n2 = get_enode(g, rhs.clone())?;
     if !n1.root().ptr_eq(n2.root()) {
@@ -644,15 +656,15 @@ fn mk_eq_proof_core(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res
     if heq == heq_proofs {
         Ok(lhs_eq_rhs)
     } else if heq {
-        mk_h_eq_of_eq(meta(g), lhs_eq_rhs)
+        slean_meta::app_builder::exports::mk_heq_of_eq(meta(g), lhs_eq_rhs)
     } else {
-        mk_eq_of_h_eq(meta(g), lhs_eq_rhs, false)
+        slean_meta::app_builder::exports::mk_eq_of_heq(meta(g), lhs_eq_rhs, false)
     }
 }
 
 /// `mkEqProof a b` (`mkEqProofImpl`, exported as `lean_grind_mk_eq_proof`).
 pub fn mk_eq_proof(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<Expr> {
-    if !has_same_type(meta(g), a.clone(), b.clone())? {
+    if !crate::goal_types::has_same_type(meta(g), a.clone(), b.clone())? {
         let ta = infer_type(meta(g), a.clone())?;
         let tb = infer_type(meta(g), b.clone())?;
         return throw_error(

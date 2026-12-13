@@ -244,7 +244,7 @@ fn name_of(e: &Expr) -> Option<Name> {
         return name_of(args[0]).map(|n| Name::str(n, v.clone()));
     }
     if head == &s("num") && args.len() == 2 {
-        let i: Nat = lean_calls::lean::expr::raw_nat_lit_q(args[1].clone())
+        let i: Nat = crate::vocab::expr::raw_nat_lit_q(args[1].clone())
             .get()
             .cloned()
             .or_else(|| crate::vocab::expr2::nat_q(args[1].clone()).get().cloned())?;

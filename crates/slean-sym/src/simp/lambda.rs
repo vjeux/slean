@@ -12,7 +12,6 @@ use crate::simp::simp_m::{
     with_fresh_transient_cache,
 };
 use crate::sym_m::share_common;
-use lean_calls::lean::meta::basic::{mk_forall_f_vars, mk_lambda_f_vars};
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -42,12 +41,29 @@ const IMPLICIT: u8 = 1;
 
 /// `mkForallFVars xs e` with its defaults.
 pub(crate) fn mk_forall_fvars(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> Res<Expr> {
-    mk_forall_f_vars(m, xs, e, false, true, true, IMPLICIT)
+    slean_meta::binding::exports::mk_forall_fvars(
+        m,
+        xs,
+        e,
+        false,
+        true,
+        true,
+        lean_types::lean::expr::BinderInfo::from_repr(IMPLICIT),
+    )
 }
 
 /// `mkLambdaFVars xs e` with its defaults.
 pub(crate) fn mk_lambda_fvars(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> Res<Expr> {
-    mk_lambda_f_vars(m, xs, e, false, true, false, true, IMPLICIT)
+    slean_meta::binding::exports::mk_lambda_fvars(
+        m,
+        xs,
+        e,
+        false,
+        true,
+        false,
+        true,
+        lean_types::lean::expr::BinderInfo::from_repr(IMPLICIT),
+    )
 }
 
 /// `mkLambda n .default t b`.

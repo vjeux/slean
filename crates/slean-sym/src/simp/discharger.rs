@@ -8,7 +8,6 @@
 
 use crate::name;
 use crate::simp::simp_m::{Res, get_config, meta, simp, without_modifying_cache};
-use lean_calls::lean::meta::app_builder::mk_of_eq_true_core;
 use lean_containers::PersistentArrayExt;
 use lean_obj::Nat;
 use lean_types::Option as LOption;
@@ -44,7 +43,10 @@ pub fn result_to_discharge_result(e: &Expr, r: &SResult) -> DischargeResult {
         } => {
             if is_true(e_prime) {
                 DischargeResult::solved(
-                    mk_of_eq_true_core(e.clone(), proof.clone()),
+                    slean_meta::app_builder::exports::mk_of_eq_true_core_e(
+                        e.clone(),
+                        proof.clone(),
+                    ),
                     context_dependent,
                 )
             } else {

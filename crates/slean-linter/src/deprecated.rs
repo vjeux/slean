@@ -108,26 +108,20 @@ pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bo
                 });
                 let old_pfx = slean_data::data::name::get_prefix(&decl_name);
                 let new_pfx = slean_data::data::name::get_prefix(&new_name);
-                let found_old = lean_calls::lean::environment::environment_find_q_(
-                    env.clone(),
-                    decl_name.clone(),
-                    false,
-                );
+                let found_old =
+                    slean_env::environment::find_q(env.clone(), decl_name.clone(), false);
                 let Some(old_decl) = found_old.get().cloned() else {
                     break 'build;
                 };
-                let found_new = lean_calls::lean::environment::environment_find_q_(
-                    env.clone(),
-                    new_name.clone(),
-                    false,
-                );
+                let found_new =
+                    slean_env::environment::find_q(env.clone(), new_name.clone(), false);
                 let Some(new_decl) = found_new.get().cloned() else {
                     break 'build;
                 };
                 let defeq = are_types_reducibly_def_eq(m, &old_decl, &new_decl)?;
                 if !defeq {
-                    let new_ty = lean_calls::lean::declaration::r_type(&new_decl);
-                    let old_ty = lean_calls::lean::declaration::r_type(&old_decl);
+                    let new_ty = slean_data::vocab::declaration::ci_type(&new_decl);
+                    let old_ty = slean_data::vocab::declaration::ci_type(&old_decl);
                     msg = MessageData::compose(
                         msg,
                         note(cat(vec![
@@ -387,14 +381,14 @@ pub fn are_types_reducibly_def_eq(
     d2: &lean_types::lean::declaration::ConstantInfo,
 ) -> R<bool> {
     use slean_meta::basic::MetaOps;
-    if lean_calls::lean::declaration::num_level_params(d1)
-        != lean_calls::lean::declaration::num_level_params(d2)
+    if slean_data::vocab::declaration::num_level_params(d1)
+        != slean_data::vocab::declaration::num_level_params(d2)
     {
         return Ok(false);
     }
     let base = name(&["_deprecated"]);
     let levels: Vec<lean_types::lean::level::Level> =
-        lean_calls::lean::declaration::level_params(d1)
+        slean_data::vocab::declaration::level_params(d1)
             .iter()
             .enumerate()
             .map(|(i, _)| {

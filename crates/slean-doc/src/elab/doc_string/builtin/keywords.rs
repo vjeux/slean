@@ -472,7 +472,6 @@ pub fn parser_has_atom_prefix_r(
     atoms: &List<LString>,
     p: &lean_types::lean::parser::types::Parser,
 ) -> R<bool> {
-    use lean_calls::lean::parser::{extension as px, types as pt};
     use lean_types::lean::parser::types::{
         InputContext, InputContextApi, ParserApi, ParserModuleContext, ParserModuleContextApi,
         ParserStateApi,
@@ -487,8 +486,8 @@ pub fn parser_has_atom_prefix_r(
     let s_str = LString::new(&joined);
     let env = t.inner().inner().env();
     let options = ds::term_get_options(t);
-    let s = px::mk_parser_state(&s_str);
-    let s = pt::push_syntax(s, Syntax::missing());
+    let s = slean_parser::safe::entries2::mk_parser_state(&s_str);
+    let s = slean_parser::safe::entries::parser_state_push_syntax(s, Syntax::missing());
     let ictx = InputContext::mk(
         s_str.clone(),
         LString::new(""),
@@ -496,10 +495,16 @@ pub fn parser_has_atom_prefix_r(
         lean_types::init::prelude::PosRaw::mk(Nat::small(joined.len())),
     );
     let pmctx = ParserModuleContext::mk(env.clone(), options, Name::anonymous(), List::nil());
-    let s = pt::run(p.r#fn().clone(), ictx, pmctx, px::get_token_table(env), s);
+    let s = slean_parser::safe::entries::parser_fn_run(
+        p.r#fn().clone(),
+        ictx,
+        pmctx,
+        slean_parser::safe::entries2::get_token_table(env),
+        s,
+    );
     let stack = s.stx_stack();
-    let size = pt::size(stack);
-    let args = pt::syntax_stack_extract(stack, &Nat::small(1), &size);
+    let size = slean_parser::safe::entries::syntax_stack_size(stack);
+    let args = slean_parser::safe::entries::syntax_stack_extract(stack, &Nat::small(1), &size);
     let node = lean_calls::init::prelude::mk_null_node(args);
     Ok(is_atoms_r(&atoms_v, &node))
 }
@@ -667,7 +672,7 @@ pub fn kind_has_atoms_r(t: &mut TermM<'_>, k: Name, atoms: &List<LString>) -> R<
     else {
         return Ok(false);
     };
-    if let Some(d) = lean_calls::lean::declaration::value_q(ci.clone(), false)
+    if let Some(d) = slean_data::vocab::declaration::value_q(ci.clone(), false)
         .get()
         .cloned()
     {
@@ -676,7 +681,7 @@ pub fn kind_has_atoms_r(t: &mut TermM<'_>, k: Name, atoms: &List<LString>) -> R<
             return Ok(true);
         }
     } else {
-        let ty = lean_calls::lean::declaration::r_type(&ci);
+        let ty = slean_data::vocab::declaration::ci_type(&ci);
         if ty == Expr::r#const(PARSER_T.get().clone(), List::nil()) {
             if named_parser_has_atom_prefix_unsafe(t, atoms.clone(), k)? {
                 return Ok(true);
@@ -738,7 +743,7 @@ pub fn with_atom_r(
             .get()
             .cloned()
             .and_then(|ci| {
-                lean_calls::lean::declaration::value_q(ci, false)
+                slean_data::vocab::declaration::value_q(ci, false)
                     .get()
                     .cloned()
             });

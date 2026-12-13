@@ -136,7 +136,7 @@ pub fn mk_injective_theorem(m: &mut MetaM<'_>, decl_name: Name) -> Res<Injective
     let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let proof = crate::theorems::get_proof_for_decl(m, decl_name.clone())?;
     let has_universes = !matches!(
-        lean_calls::lean::declaration::level_params(&info).view(),
+        slean_data::vocab::declaration::level_params(&info).view(),
         lean_types::containers::ListView::Nil
     );
     let symbols = get_symbols(m, &proof, has_universes)?;

@@ -111,7 +111,7 @@ pub fn to_local_context(lctx: &LCtx, pu: Purity) -> LocalContext {
             default_bi,
             lean_types::lean::local_context::LocalDeclKind::Default,
         );
-        lc::add_decl(r, d)
+        slean_data::vocab::local_context::add_decl(r, d)
     });
     result = lets.fold(result, |r, _, d| {
         let v = crate::lcnf::basic_ports::entries::let_value_to_expr(pu, d.value().clone());
@@ -124,7 +124,7 @@ pub fn to_local_context(lctx: &LCtx, pu: Purity) -> LocalContext {
             true,
             lean_types::lean::local_context::LocalDeclKind::Default,
         );
-        lc::add_decl(r, ld)
+        slean_data::vocab::local_context::add_decl(r, ld)
     });
     funs.fold(result, |r, _, d| {
         let ld = LocalDecl::cdecl(
@@ -135,7 +135,7 @@ pub fn to_local_context(lctx: &LCtx, pu: Purity) -> LocalContext {
             default_bi,
             lean_types::lean::local_context::LocalDeclKind::Default,
         );
-        lc::add_decl(r, ld)
+        slean_data::vocab::local_context::add_decl(r, ld)
     })
 }
 

@@ -123,14 +123,17 @@ pub fn add(m: &mut CoreM<'_>, decl: Obj, stx: Obj, _kind: u8) -> Result<Obj, Exc
 /// The attribute's default `erase`: ``throwError m!"Attribute `[{name}]` cannot be erased"``
 /// (`initFn._lam_1`, over the attribute's name).
 pub fn erase(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> Result<Obj, Exception> {
-    use lean_calls::lean::message::{of_name, string_to_message_data};
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     let msg = MessageData::compose(
         MessageData::compose(
-            string_to_message_data(LString::new("Attribute `[")),
-            of_name(Name::from_obj(attr)),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                "Attribute `[",
+            )),
+            slean_data::vocab::message::message_of_name(Name::from_obj(attr)),
         ),
-        string_to_message_data(LString::new("]` cannot be erased")),
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+            "]` cannot be erased",
+        )),
     );
     slean_core::rt::monad_env::throw_error(m, msg)
 }

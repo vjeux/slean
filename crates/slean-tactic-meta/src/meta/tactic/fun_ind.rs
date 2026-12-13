@@ -105,12 +105,12 @@ fn contains_fvar(e: &Expr, fvar: &FVarId) -> bool {
 
 /// `e.isFVarOf fvarId`.
 fn is_fvar_of(e: &Expr, fvar: &FVarId) -> bool {
-    matches!(e.view(), ExprView::Fvar { fvar_id } if lean_calls::lean::expr::inst_b_eq_f_var_id_beq(fvar_id, fvar))
+    matches!(e.view(), ExprView::Fvar { fvar_id } if slean_data::derived::lean_inst_beq_fvar_id_beq(fvar_id, fvar))
 }
 
 /// `e.fvarId!`.
 fn fvar_id_bang(e: &Expr) -> FVarId {
-    lean_calls::lean::expr::fvar_id_bang(e)
+    slean_data::vocab::expr::fvar_id_bang(e)
 }
 
 /// `mkLambdaFVars xs e (usedOnly) (usedLetOnly := true) (etaReduce := false)
@@ -124,7 +124,16 @@ fn mk_lambda_fvars_with(
     if xs.is_empty() {
         return Ok(e);
     }
-    lm::basic::mk_lambda_f_vars(m, &larray(xs), e, used_only, true, false, true, 1)
+    slean_meta::binding::exports::mk_lambda_fvars(
+        m,
+        &larray(xs),
+        e,
+        used_only,
+        true,
+        false,
+        true,
+        lean_types::lean::expr::BinderInfo::from_repr(1),
+    )
 }
 
 fn mk_lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> MetaResult<Expr> {
@@ -146,7 +155,14 @@ fn mk_let_fvars(
     if xs.is_empty() {
         return Ok(e);
     }
-    lm::basic::mk_let_f_vars(m, &larray(xs), e, used_let_only, generalize_nondep_let, 1)
+    slean_meta::binding::exports::mk_let_fvars(
+        m,
+        &larray(xs),
+        e,
+        used_let_only,
+        generalize_nondep_let,
+        lean_types::lean::expr::BinderInfo::from_repr(1),
+    )
 }
 
 /// `lambdaTelescope e k`.
@@ -229,7 +245,7 @@ fn with_erased_fvars<R>(
             let f = fvar_id_bang(li.fvar());
             !fvar_ids
                 .iter()
-                .any(|x| lean_calls::lean::expr::inst_b_eq_f_var_id_beq(x, &f))
+                .any(|x| slean_data::derived::lean_inst_beq_fvar_id_beq(x, &f))
         })
         .cloned()
         .collect();
@@ -293,16 +309,21 @@ pub fn elim_type_annotations(
     c: &mut lean_types::monad::CoreM<'_>,
     ty: &Expr,
 ) -> slean_core::rt::core_m::CoreResult<Expr> {
-    use lean_calls::lean::expr as le;
     use slean_meta::transform::Step;
     slean_meta::transform::core_transform(
         c,
         ty,
         &mut |_, e| {
-            if le::is_opt_param(e) || le::is_auto_param(e) {
-                Ok(Step::Visit(le::app_arg_bang(&le::app_fn_bang(e))))
-            } else if le::is_out_param(e) || le::is_semi_out_param(e) {
-                Ok(Step::Visit(le::app_arg_bang(e)))
+            if slean_data::vocab::expr2::is_opt_param(e)
+                || slean_data::vocab::expr2::is_auto_param(e)
+            {
+                Ok(Step::Visit(slean_data::vocab::expr::app_arg_bang(
+                    &slean_data::vocab::expr::app_fn_bang(e),
+                )))
+            } else if slean_data::vocab::expr2::is_out_param(e)
+                || slean_data::vocab::expr2::is_semi_out_param(e)
+            {
+                Ok(Step::Visit(slean_data::vocab::expr::app_arg_bang(e)))
             } else {
                 Ok(Step::Continue(None))
             }
@@ -517,15 +538,19 @@ fn fold_and_collect_core(
                 let _body = args.pop();
                 let xs = LArray::<Expr>::from_obj(args.pop().expect("two arguments"));
                 // Remove the old IH that was added in mkFix.
-                let e_type = lm::basic::get_type(m, new_ih2.clone())?;
+                let e_type = slean_meta::meta_basic::exports::fvar_id_get_type(m, new_ih2.clone())?;
                 let mut abst = e_type;
                 for i in (0..discrs.len()).rev() {
                     let motive_arg = match xs.get(i) {
                         Some(x) => x.clone(),
                         None => slean_tactic::calls::default_expr(),
                     };
-                    let a =
-                        lm::k_abstract::kabstract(m, abst, discrs[i].clone(), occurrences_all())?;
+                    let a = slean_meta::kabstract::exports::kabstract(
+                        m,
+                        abst,
+                        discrs[i].clone(),
+                        occurrences_all(),
+                    )?;
                     abst = lean_calls::lean::expr::instantiate1(&a, &motive_arg);
                 }
                 // Overridden later by a type that is itself a match and the inferred alt types.
@@ -553,7 +578,11 @@ fn fold_and_collect_core(
                         let alt_ihs = m_exec(m, |m, ihs| {
                             fold_and_collect(m, ihs, &old_ih2, &fvar_id_bang(new_ih2), &r, &alt)
                         })?;
-                        let alt_ih = lm::p_prod_n::mk(m, Level::zero(), LArray::from_vec(alt_ihs))?;
+                        let alt_ih = slean_meta::prod_n::exports::mk(
+                            m,
+                            Level::zero(),
+                            LArray::from_vec(alt_ihs),
+                        )?;
                         mk_lambda_fvars(m, std::slice::from_ref(new_ih2), alt_ih)
                     })
                 })
@@ -627,16 +656,15 @@ fn fold_and_collect_core(
         // looking through theorems.
         if let ExprView::Const { decl_name, us } = e.get_app_fn().view() {
             let env = m.env();
-            if let Some(cinfo) =
-                lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
-                    .get()
-                    .cloned()
+            if let Some(cinfo) = slean_env::environment::find_q(env, decl_name.clone(), false)
+                .get()
+                .cloned()
             {
-                if let Some(val) = lean_calls::lean::declaration::value_q(cinfo.clone(), true)
+                if let Some(val) = slean_data::vocab::declaration::value_q(cinfo.clone(), true)
                     .get()
                     .cloned()
                 {
-                    let lps = lean_calls::lean::declaration::level_params(&cinfo);
+                    let lps = slean_data::vocab::declaration::level_params(&cinfo);
                     let val = slean_meta::imports::expr_instantiate_level_params(&val, &lps, us);
                     let mut rev = args.clone();
                     rev.reverse();
@@ -747,7 +775,7 @@ fn fold_and_collect_core(
             && idx.to_small() == Some(0) =>
         {
             let s = fold(m, ihs, r#struct)?;
-            lm::p_prod_n::mk_p_prod_fst_m(m, s)
+            slean_meta::prod_n::exports::mk_pprod_fst_m(m, s)
         }
         ExprView::Proj {
             type_name,
@@ -757,7 +785,7 @@ fn fold_and_collect_core(
             && idx.to_small() == Some(1) =>
         {
             let s = fold(m, ihs, r#struct)?;
-            lm::p_prod_n::mk_p_prod_snd_m(m, s)
+            slean_meta::prod_n::exports::mk_pprod_snd_m(m, s)
         }
         ExprView::Proj {
             type_name,
@@ -768,7 +796,7 @@ fn fold_and_collect_core(
             Ok(Expr::proj(type_name.clone(), idx.clone(), s))
         }
         ExprView::Fvar { fvar_id } => {
-            if !lean_calls::lean::expr::inst_b_eq_f_var_id_beq(fvar_id, old_ih) {
+            if !slean_data::derived::lean_inst_beq_fvar_id_beq(fvar_id, old_ih) {
                 let _: MetaResult<()> = panic_at(
                     m,
                     "foldAndCollect",
@@ -815,7 +843,8 @@ pub fn assert_ihs(m: &mut MetaM<'_>, vals: &[Expr], mvarid: &MVarId) -> MetaResu
     for (i, v) in vals.iter().rev().enumerate() {
         let ty = m.infer_type(v.clone())?;
         let name = slean_sym::names::make(&format!("ih{}", i + 1));
-        mvarid = lm::tactic::assert::assert(m, mvarid, name, ty, v.clone())?;
+        mvarid =
+            slean_tactic::meta::tactic::assert::exports::assert(m, mvarid, name, ty, v.clone())?;
     }
     Ok(mvarid)
 }
@@ -841,7 +870,7 @@ fn cleanup_after_go(
 }
 
 fn local_decl_index(d: &LocalDecl) -> usize {
-    slean_tactic::calls::nat_to_usize(&lean_calls::lean::local_context::index(d))
+    slean_tactic::calls::nat_to_usize(&slean_data::vocab::local_context::index(d))
 }
 
 /// `cleanupAfter.allHeqToEq mvarId index`.
@@ -850,8 +879,12 @@ fn all_heq_to_eq(m: &mut MetaM<'_>, mvar_id: &MVarId, index: usize) -> MetaResul
         let mut mvar_id = mvar_id.clone();
         for d in slean_tactic::calls::lctx_decls(m.lctx()) {
             if local_decl_index(&d) > index {
-                let r =
-                    lm::tactic::subst::heq_to_eq(m, mvar_id.clone(), d.fvar_id().clone(), true)?;
+                let r = slean_tactic::meta::tactic::subst::exports::heq_to_eq(
+                    m,
+                    mvar_id.clone(),
+                    d.fvar_id().clone(),
+                    true,
+                )?;
                 mvar_id = r.snd().clone();
             }
         }
@@ -884,32 +917,37 @@ fn cleanup_after_q(
 ) -> MetaResult<Option<MVarId>> {
     m.with_mvar_context(mvar_id, |m| {
         for d in slean_tactic::calls::lctx_decls(m.lctx()) {
-            let user_name = lean_calls::lean::local_context::user_name(&d);
+            let user_name = slean_data::vocab::local_context::user_name(&d);
             if local_decl_index(&d) > index
                 && (!first_pass || slean_tactic::calls::has_macro_scopes(&user_name))
             {
-                if lean_calls::lean::local_context::is_let(&d, false) {
+                if slean_data::vocab::local_context::is_let(&d, false) {
                     let fvar = d.fvar_id().clone();
                     if slean_tactic::calls::is_prop(m, d.type_().clone())? {
                         let g = mvar_id.clone();
                         let f = fvar.clone();
-                        if let Some(g2) =
-                            observing_q(m, |m| lm::tactic::replace::clear_value(m, g, f))?
-                        {
+                        if let Some(g2) = observing_q(m, |m| {
+                            slean_tactic::meta::tactic::replace::exports::clear_value(m, g, f)
+                        })? {
                             return Ok(Some(g2));
                         } else {
                             continue;
                         }
                     }
                     let g = mvar_id.clone();
-                    if let Some(g2) = observing_q(m, |m| lm::tactic::clear::clear(m, g, fvar))? {
+                    if let Some(g2) = observing_q(m, |m| {
+                        slean_tactic::meta::tactic::clear::exports::clear(m, g, fvar)
+                    })? {
                         return Ok(Some(g2));
                     }
                 }
-                if let Some(g2) =
-                    lm::tactic::subst::subst_var_q(m, mvar_id.clone(), d.fvar_id().clone())?
-                        .get()
-                        .cloned()
+                if let Some(g2) = slean_tactic::meta::tactic::subst::exports::subst_var_q(
+                    m,
+                    mvar_id.clone(),
+                    d.fvar_id().clone(),
+                )?
+                .get()
+                .cloned()
                 {
                     // After substituting, some HEq might turn into Eqs, to be substituted too.
                     let g2 = all_heq_to_eq(m, &g2, index)?;
@@ -951,14 +989,18 @@ pub fn build_induction_case(
                     goal.clone(),
                     N_HYP.get().clone(),
                 )?;
-                let mvar_id = lean_calls::lean::expr::mvar_id_bang(&mvar);
+                let mvar_id = slean_data::vocab::expr::mvar_id_bang(&mvar);
                 let mvar_id = assert_ihs(m, &ihs, &mvar_id)?;
                 let g = mvar_id.clone();
                 trace(m, TRACE_FUN_IND.get(), || {
                     use lean_types::lean::message::MessageDataApi;
                     m!("Goal before cleanup:", MessageData::of_goal(g))
                 })?;
-                let r = lm::tactic::clear::try_clear_many_prime(m, mvar_id, larray(to_clear))?;
+                let r = slean_tactic::meta::tactic::clear::exports::try_clear_many_prime(
+                    m,
+                    mvar_id,
+                    larray(to_clear),
+                )?;
                 st.cases.push(r.fst().clone());
                 Ok(m.instantiate_mvars(mvar))
             })
@@ -981,7 +1023,8 @@ pub fn mk_lambda_fvars_masked(
     while let Some(discr) = xs.pop() {
         if let ExprView::Fvar { fvar_id } = discr.view() {
             if contains_fvar(&e, fvar_id) {
-                let is_let = lm::basic::is_let_var(m, fvar_id.clone(), false)?;
+                let is_let =
+                    slean_meta::meta_basic::exports::fvar_id_is_let_var(m, fvar_id.clone(), false)?;
                 if !is_let {
                     e = mk_lambda_fvars(m, std::slice::from_ref(&discr), e)?;
                     mask.push(true);
@@ -1013,7 +1056,7 @@ pub fn with_rewritten_motive(
 ) -> MetaResult<Expr> {
     let r = rw(m, goal)?;
     let e = k(m, st, r.expr().clone())?;
-    lm::tactic::simp::types::mk_eq_mpr(m, r, e)
+    slean_simp::types::exports::result_mk_eq_mpr_e(m, r, e)
 }
 
 /// `inLastArg rw goal`.
@@ -1021,7 +1064,7 @@ pub fn in_last_arg(m: &mut MetaM<'_>, rw: Rw<'_>, goal: &Expr) -> MetaResult<Sim
     match goal.view() {
         ExprView::App { r#fn, arg } => {
             let r = rw(m, arg)?;
-            lm::tactic::simp::types::mk_congr_arg(m, r#fn.clone(), r)
+            slean_simp::types::exports::mk_congr_arg(m, r#fn.clone(), r)
         }
         _ => Ok(simp_result(goal.clone())),
     }
@@ -1048,13 +1091,13 @@ pub fn in_prod_lambda_last_arg(
     if let Some(args) = app_args_m(m, goal, P_PROD_MK.get(), 4) {
         let r1 = in_prod_lambda_last_arg(m, rw, &args[2])?;
         let r2 = in_prod_lambda_last_arg(m, rw, &args[3])?;
-        let f = lean_calls::lean::expr::app_fn_bang(&lean_calls::lean::expr::app_fn_bang(goal));
-        let r1 = lm::tactic::simp::types::mk_congr_arg(m, f, r1)?;
-        return lm::tactic::simp::types::mk_congr(m, r1, r2);
+        let f = slean_data::vocab::expr::app_fn_bang(&slean_data::vocab::expr::app_fn_bang(goal));
+        let r1 = slean_simp::types::exports::mk_congr_arg(m, f, r1)?;
+        return slean_simp::types::exports::mk_congr(m, r1, r2);
     }
     lambda_telescope(m, goal.clone(), |m, xs, goal| {
         let r = in_last_arg(m, rw, &goal)?;
-        lm::tactic::simp::types::add_lambdas(m, r, &larray(xs))
+        slean_simp::types::exports::result_add_lambdas(m, r, &larray(xs))
     })
 }
 
@@ -1066,7 +1109,7 @@ pub fn rw_let_with(m: &mut MetaM<'_>, h: &Expr, e: &Expr) -> MetaResult<SimpResu
         }
     }
     trace(m, TRACE_FUN_IND.get(), || {
-        let v = lean_calls::lean::expr::let_value_bang(e);
+        let v = slean_data::vocab::expr::let_value_bang(e);
         m!(
             "rwLetWith failed:",
             slean_data::vocab::message_inline::inline_expr(e.clone(), Nat::small(30)),
@@ -1082,7 +1125,7 @@ pub fn rw_let_with(m: &mut MetaM<'_>, h: &Expr, e: &Expr) -> MetaResult<SimpResu
 
 /// `rwMData e`.
 pub fn rw_m_data(e: &Expr) -> SimpResult {
-    simp_result(lean_calls::lean::expr::consume_m_data(e))
+    simp_result(slean_data::vocab::expr::consume_mdata(e))
 }
 
 /// `rwFun names e`: the unfold equation of the function among `names` heading `e`.
@@ -1099,7 +1142,7 @@ pub fn rw_fun(m: &mut MetaM<'_>, names: &[Name], e: &Expr) -> MetaResult<SimpRes
     let Some(name) = found else {
         return Ok(simp_result(e.clone()));
     };
-    let Some(unfold_thm) = lm::eqns::get_unfold_eqn_for_q(m, name, true)?
+    let Some(unfold_thm) = slean_meta::eqns::exports::get_unfold_eqn_for_q(m, name, true)?
         .get()
         .cloned()
     else {
@@ -1283,7 +1326,7 @@ fn build_induction_body_core(
             c2.clone(),
             |m, h| {
                 m2_branch(m, st, |m, st| {
-                    let t = lm::basic::instantiate_lambda(
+                    let t = slean_meta::basic_misc::exports::instantiate_lambda(
                         m,
                         t.clone(),
                         &larray(std::slice::from_ref(&h)),
@@ -1302,8 +1345,11 @@ fn build_induction_body_core(
         let not_c = slean_data::vocab::expr3::mk_not(c2.clone());
         let f2 = m.with_local_decl(N_H.get().clone(), BinderInfo::Default, not_c, |m, h| {
             m2_branch(m, st, |m, st| {
-                let f =
-                    lm::basic::instantiate_lambda(m, f.clone(), &larray(std::slice::from_ref(&h)))?;
+                let f = slean_meta::basic_misc::exports::instantiate_lambda(
+                    m,
+                    f.clone(),
+                    &larray(std::slice::from_ref(&h)),
+                )?;
                 let f2 = with_rewritten_motive_arg(
                     m,
                     st,
@@ -1356,13 +1402,18 @@ fn build_induction_body_core(
 
     // Unreachable cases, of the kind `by contradiction` produces.
     let num_args = e.get_app_num_args();
-    if lean_calls::lean::expr::is_app_of(e, FALSE_ELIM.get()) && 1 < num_args {
+    if slean_data::vocab::expr::is_app_of(e, FALSE_ELIM.get()) && 1 < num_args {
         let a = e.get_app_args()[1].clone();
         return slean_meta::app_builder::mk_false_elim(m, goal.clone(), a);
     }
-    if lean_calls::lean::expr::is_app_of(e, ABSURD.get()) && 3 < num_args {
+    if slean_data::vocab::expr::is_app_of(e, ABSURD.get()) && 3 < num_args {
         let args = e.get_app_args();
-        return lm::app_builder::mk_absurd(m, goal.clone(), args[2].clone(), args[3].clone());
+        return slean_meta::app_builder::exports::mk_absurd(
+            m,
+            goal.clone(),
+            args[2].clone(),
+            args[3].clone(),
+        );
     }
 
     // `PProd.mk`, of the mutual structural recursion construction.
@@ -1392,7 +1443,7 @@ fn build_induction_body_core(
                 .next()
                 .is_some_and(|r| is_fvar_of(r, old_ih))
         {
-            let e_type = lm::basic::get_type(m, new_ih.clone())?;
+            let e_type = slean_meta::meta_basic::exports::fvar_id_get_type(m, new_ih.clone())?;
             let motive_body = slean_env::core_m_ops::mk_arrow(m.inner_mut(), e_type, goal.clone())?;
             let (mask, abs_motive_body) = mk_lambda_fvars_masked(m, &discrs, &motive_body)?;
             let (te, tc, r) = (to_erase.to_vec(), to_clear.to_vec(), is_rec_call.clone());
@@ -1556,7 +1607,7 @@ fn build_induction_body_core(
             let t2 = fold(m, st, binder_type)?;
             return m.with_local_decl(binder_name.clone(), binder_info, t2, |m, x| {
                 m2_branch(m, st, |m, st| {
-                    let goal2 = lm::basic::instantiate_forall(
+                    let goal2 = slean_meta::basic_misc::exports::instantiate_forall(
                         m,
                         goal.clone(),
                         &larray(std::slice::from_ref(&x)),
@@ -1576,7 +1627,7 @@ fn build_induction_body_core(
     {
         let e1 = e.clone();
         let r = m.with_transparency(slean_meta::basic::TransparencyMode::All, |m| {
-            lm::whnf::unfold_definition_q(m, e1, false)
+            slean_meta::whnf::exports::unfold_definition_q(m, e1, false)
         })?;
         if let Some(e2) = r.get().cloned() {
             return recurse(m, st, goal, &e2);
@@ -1660,7 +1711,7 @@ fn get_const_info(m: &mut MetaM<'_>, n: &Name) -> MetaResult<ConstantInfo> {
 
 /// `(← getEnv).find? n`.
 fn env_find(m: &MetaM<'_>, n: &Name) -> Option<ConstantInfo> {
-    lean_calls::lean::environment::environment_find_q_(m.env(), n.clone(), false)
+    slean_env::environment::find_q(m.env(), n.clone(), false)
         .get()
         .cloned()
 }
@@ -1708,7 +1759,7 @@ fn mk_const_level_params(n: &Name, lps: &List<Name>) -> Expr {
 /// `mkConstWithLevelParams n`.
 fn mk_const_with_level_params(m: &mut MetaM<'_>, n: &Name) -> MetaResult<Expr> {
     let ci = get_const_info(m, n)?;
-    let lps = lean_calls::lean::declaration::level_params(&ci);
+    let lps = slean_data::vocab::declaration::level_params(&ci);
     Ok(mk_const_level_params(n, &lps))
 }
 
@@ -1720,7 +1771,8 @@ fn realize_const(
     realize: impl Fn(&mut MetaM<'_>) -> MetaResult<()> + 'static,
 ) -> MetaResult<()> {
     let c = meta_closure(0, move |m, _| realize(m).map(|()| Obj::boxed(0)));
-    lm::basic::realize_const(m, for_const.clone(), const_name.clone(), c).map(|_| ())
+    slean_meta::realize::exports::realize_const(m, for_const.clone(), const_name.clone(), c)
+        .map(|_| ())
 }
 
 /// `prependError msg x`: an error of `x` becomes `m!"{msg}{indentD e}"` (with the message
@@ -1797,18 +1849,22 @@ fn set_fun_ind_info(
         ),
         LArray::from_vec(params.iter().map(|&p| lean_types::Boxed::new(p)).collect()),
     );
-    lm::tactic::fun_ind_info::set_fun_ind_info(m.inner_mut(), info).map(|_| ())
+    slean_tactic::meta::tactic::fun_ind_info::exports::set_fun_ind_info(m.inner_mut(), info)
+        .map(|_| ())
 }
 
 /// `e.isAppOfArity n k`.
 fn is_app_of_arity(e: &Expr, n: &Name, k: usize) -> bool {
-    lean_calls::lean::expr::is_app_of_arity(e, n, Nat::small(k))
+    slean_data::vocab::expr::is_app_of_arity(e, n, Nat::small(k))
 }
 
 /// `deriveUnaryInduction unfolding name`: `foo.induct` for a unary definition by
 /// `WellFounded.fix`.
 pub fn derive_unary_induction(m: &mut MetaM<'_>, unfolding: bool, name: &Name) -> MetaResult<Name> {
-    let induct_name = lm::tactic::fun_ind_info::get_fun_induct_name(name.clone(), unfolding);
+    let induct_name = slean_tactic::meta::tactic::fun_ind_info::exports::get_fun_induct_name(
+        name.clone(),
+        unfolding,
+    );
     let (n, i) = (name.clone(), induct_name.clone());
     realize_const(m, name, &induct_name, move |m| {
         derive_unary_induction_do_realize(m, unfolding, &n, &i)
@@ -1826,7 +1882,7 @@ fn derive_unary_induction_do_realize(
     let info_type = info.to_constant_val().r#type().clone();
     let var_names = forall_telescope(m, info_type.clone(), |m, xs, _| {
         xs.iter()
-            .map(|x| lm::basic::get_user_name(m, fvar_id_bang(x)))
+            .map(|x| slean_meta::meta_basic::exports::fvar_id_get_user_name(m, fvar_id_bang(x)))
             .collect::<MetaResult<Vec<Name>>>()
     })?;
     // Uses of WellFounded.fix can be partially applied: the body is eta-expanded so that the
@@ -1868,10 +1924,10 @@ fn derive_unary_induction_do_realize(
             if !is_app2 {
                 return throw(m, m!("functional induction: unexpected body ", &fun_body));
             }
-            let body = lean_calls::lean::expr::app_arg_bang(&lean_calls::lean::expr::app_fn_bang(
-                &fun_body,
-            ));
-            let target = lean_calls::lean::expr::app_arg_bang(&fun_body);
+            let body = slean_data::vocab::expr::app_arg_bang(
+                &slean_data::vocab::expr::app_fn_bang(&fun_body),
+            );
+            let target = slean_data::vocab::expr::app_arg_bang(&fun_body);
             let last = params
                 .last()
                 .cloned()
@@ -1888,7 +1944,11 @@ fn derive_unary_induction_do_realize(
             let fixed_param_perms = &params[..params.len() - 1];
             let sort0 = Expr::sort(Level::zero());
             let motive_type = if unfolding {
-                let ty = lm::basic::instantiate_forall(m, info_type.clone(), &larray(params))?;
+                let ty = slean_meta::basic_misc::exports::instantiate_forall(
+                    m,
+                    info_type.clone(),
+                    &larray(params),
+                )?;
                 with_local_decl_d(m, N_R.get().clone(), ty, |m, r| {
                     mk_forall_fvars(m, &[target.clone(), r], sort0.clone())
                 })?
@@ -1943,8 +2003,8 @@ fn derive_unary_induction_do_realize(
                     [args[0].clone(), motive_arg, args[2].clone()]
                         .into_iter()
                         .fold(c, Expr::app)
-                } else if lean_calls::lean::expr::is_app_of(&fun_body, WELL_FOUNDED_FIX.get())
-                    || lean_calls::lean::expr::is_app_of(
+                } else if slean_data::vocab::expr::is_app_of(&fun_body, WELL_FOUNDED_FIX.get())
+                    || slean_data::vocab::expr::is_app_of(
                         &fun_body,
                         WELL_FOUNDED_NAT_FIX_LOWER.get(),
                     )
@@ -1974,7 +2034,7 @@ fn derive_unary_induction_do_realize(
                 };
                 let (body2, mvars) = m2_run(m, |m, st| {
                     let ty = m.infer_type(e3.clone())?;
-                    let dom = lean_calls::lean::expr::binding_domain_bang(&ty);
+                    let dom = slean_data::vocab::expr::binding_domain_bang(&ty);
                     forall_telescope(m, dom, |m, xs, goal| {
                         if xs.len() != 2 {
                             return throw(
@@ -1989,11 +2049,17 @@ fn derive_unary_induction_do_realize(
                         let gen_ih = xs[1].clone();
                         let extra_params = &xs[2..];
                         // Open the body with the same argument.
-                        let body =
-                            lm::basic::instantiate_lambda(m, body.clone(), &larray(targets))?;
+                        let body = slean_meta::basic_misc::exports::instantiate_lambda(
+                            m,
+                            body.clone(),
+                            &larray(targets),
+                        )?;
                         lambda_telescope1(m, &body, |m, old_ih, body| {
-                            let body =
-                                lm::basic::instantiate_lambda(m, body, &larray(extra_params))?;
+                            let body = slean_meta::basic_misc::exports::instantiate_lambda(
+                                m,
+                                body,
+                                &larray(extra_params),
+                            )?;
                             let gen_ih_id = fvar_id_bang(&gen_ih);
                             let names = [name.clone()];
                             let body2 = with_rewritten_motive_arg(
@@ -2100,7 +2166,10 @@ pub fn project_mutual_induct(
     finalize_first_ind: Rc<dyn Fn(&mut MetaM<'_>) -> MetaResult<()>>,
 ) -> MetaResult<()> {
     for (idx, name) in names.iter().enumerate() {
-        let induct_name = lm::tactic::fun_ind_info::get_fun_induct_name(name.clone(), unfolding);
+        let induct_name = slean_tactic::meta::tactic::fun_ind_info::exports::get_fun_induct_name(
+            name.clone(),
+            unfolding,
+        );
         let (mi, fi, i, n) = (
             mutual_induct.clone(),
             finalize_first_ind.clone(),
@@ -2110,13 +2179,18 @@ pub fn project_mutual_induct(
         realize_const(m, &names[0], &induct_name, move |m| {
             let mutual = mi(m)?;
             let ci = get_const_info(m, &mutual)?;
-            let level_params = lean_calls::lean::declaration::level_params(&ci);
-            let ci_name = lean_calls::lean::declaration::name(&ci);
-            let ci_type = lean_calls::lean::declaration::r_type(&ci);
+            let level_params = slean_data::vocab::declaration::level_params(&ci);
+            let ci_name = slean_data::vocab::declaration::ci_name(&ci);
+            let ci_type = slean_data::vocab::declaration::ci_type(&ci);
             let value = forall_telescope(m, ci_type, |m, xs, _body| {
                 let value = mk_const_level_params(&ci_name, &level_params);
                 let value = xs.iter().fold(value, |a, x| Expr::app(a, x.clone()));
-                let value = lm::p_prod_n::proj_m(m, &Nat::small(n), &Nat::small(idx), value)?;
+                let value = slean_meta::prod_n::exports::proj_m(
+                    m,
+                    &Nat::small(n),
+                    &Nat::small(idx),
+                    value,
+                )?;
                 mk_lambda_fvars(m, xs, value)
             })?;
             let ty = m.infer_type(value.clone())?;
@@ -2149,7 +2223,10 @@ pub fn set_nary_fun_ind_info(
             "assertion violated: fixedParamPerms.perms.size = 1 -- only non-mutual for now\n  ",
         );
     }
-    let fun_ind_name = lm::tactic::fun_ind_info::get_fun_induct_name(fun_name.clone(), unfolding);
+    let fun_ind_name = slean_tactic::meta::tactic::fun_ind_info::exports::get_fun_induct_name(
+        fun_name.clone(),
+        unfolding,
+    );
     if slean_tactic::calls::name_beq(&fun_ind_name, unary_induct) {
         return Ok(());
     }
@@ -2273,10 +2350,10 @@ pub fn clean_packed_args(
                 }
             }
             if matches!(f.view(), ExprView::Proj { .. }) {
-                let scrut = lean_calls::lean::expr::proj_expr_bang(e);
+                let scrut = slean_data::vocab::expr::proj_expr_bang(e);
                 if is_app_of_arity(&scrut, P_SIGMA_MK.get(), 4) {
                     let sa = scrut.get_app_args();
-                    let idx = lean_calls::lean::expr::proj_idx_bang(e);
+                    let idx = slean_data::vocab::expr::proj_idx_bang(e);
                     let x = if idx.to_small() == Some(0) {
                         &sa[2]
                     } else {
@@ -2289,11 +2366,11 @@ pub fn clean_packed_args(
             if is_const_of(&f, P_SUM_CASES_ON.get()) && 6 <= args.len() {
                 let (scrut, k1, k2, extra) = (&args[3], &args[4], &args[5], &args[6..]);
                 if is_app_of_arity(scrut, P_SUM_INL.get(), 3) {
-                    let a = lean_calls::lean::expr::app_arg_bang(scrut);
+                    let a = slean_data::vocab::expr::app_arg_bang(scrut);
                     return Ok(Step::Visit(beta(&beta(k1, &[a]), extra)));
                 }
                 if is_app_of_arity(scrut, P_SUM_INR.get(), 3) {
-                    let a = lean_calls::lean::expr::app_arg_bang(scrut);
+                    let a = slean_data::vocab::expr::app_arg_bang(scrut);
                     return Ok(Step::Visit(beta(&beta(k2, &[a]), extra)));
                 }
             }
@@ -2357,10 +2434,16 @@ pub fn unpack_mutual_induction(
         .cloned()
         .unwrap_or_else(crate::ext::anonymous);
     let induct_name = if decl_names.len() > 1 {
-        lm::tactic::fun_ind_info::get_mutual_induct_name(first.clone(), unfolding)
+        slean_tactic::meta::tactic::fun_ind_info::exports::get_mutual_induct_name(
+            first.clone(),
+            unfolding,
+        )
     } else {
         // Without mutual recursion, `foo.induct` directly.
-        lm::tactic::fun_ind_info::get_fun_induct_name(first.clone(), unfolding)
+        slean_tactic::meta::tactic::fun_ind_info::exports::get_fun_induct_name(
+            first.clone(),
+            unfolding,
+        )
     };
     let (ei, i) = (eqn_info.clone(), induct_name.clone());
     realize_const(m, &first, &induct_name, move |m| {
@@ -2384,9 +2467,9 @@ fn unpack_mutual_induction_do_realize(
     );
     prepend_error(m, msg, |m| {
         let ci = get_const_info(m, &unary_induct_name)?;
-        let us = lean_calls::lean::declaration::level_params(&ci);
-        let ci_name = lean_calls::lean::declaration::name(&ci);
-        let ci_type = lean_calls::lean::declaration::r_type(&ci);
+        let us = slean_data::vocab::declaration::level_params(&ci);
+        let ci_name = slean_data::vocab::declaration::ci_name(&ci);
+        let ci_type = slean_data::vocab::declaration::ci_type(&ci);
         let value0 = mk_const_level_params(&ci_name, &us);
         let uin = unary_induct_name.clone();
         let motive_pos = forall_telescope(m, ci_type.clone(), |m, xs, concl| {
@@ -2572,7 +2655,7 @@ fn positions_map_m_with_pack_lambdas(
                         .unwrap_or_else(slean_tactic::calls::default_expr)
                 })
                 .collect();
-            lm::p_prod_n::pack_lambdas(m, y.clone(), LArray::from_vec(es))
+            slean_meta::prod_n::exports::pack_lambdas(m, y.clone(), LArray::from_vec(es))
         })
         .collect()
 }
@@ -2616,9 +2699,15 @@ pub fn derive_induction_structural(
 ) -> MetaResult<Name> {
     let first = names.first().cloned().unwrap_or_else(crate::ext::anonymous);
     let induct_name = if names.len() == 1 {
-        lm::tactic::fun_ind_info::get_fun_induct_name(first.clone(), unfolding)
+        slean_tactic::meta::tactic::fun_ind_info::exports::get_fun_induct_name(
+            first.clone(),
+            unfolding,
+        )
     } else {
-        lm::tactic::fun_ind_info::get_mutual_induct_name(first.clone(), unfolding)
+        slean_tactic::meta::tactic::fun_ind_info::exports::get_mutual_induct_name(
+            first.clone(),
+            unfolding,
+        )
     };
     let (ns, fpp, i) = (
         names.to_vec(),
@@ -2710,11 +2799,11 @@ fn derive_induction_structural_body(
     lambda_telescope(m, body, |m, ys, body| {
         // The body is (brecOn …).2.2.1 extra1 extra2 etc; the projection is ignored here.
         let f2 = body.get_app_fn().clone();
-        let body2 = lm::p_prod_n::strip_projs(&f2);
+        let body2 = slean_meta::prod_n::exports::strip_projs(&f2);
         let f = body2.get_app_fn().clone();
         let mut args = body2.get_app_args();
         args.extend(body.get_app_args());
-        let body = lm::p_prod_n::strip_projs(&body);
+        let body = slean_meta::prod_n::exports::strip_projs(&body);
         let ExprView::Const {
             decl_name: brec_on_name,
             us,
@@ -2829,7 +2918,8 @@ fn derive_induction_structural_body(
                 .params()
                 .iter()
                 .fold(aux, |a, x| Expr::app(a, x.clone()));
-            let motives = lm::infer_type::infer_argument_types_n(m, Nat::small(nm), aux)?;
+            let motives =
+                slean_meta::infer_type::exports::infer_argument_types_n(m, Nat::small(nm), aux)?;
             motives
                 .iter()
                 .map(|motive| {
@@ -2901,11 +2991,14 @@ fn derive_induction_structural_body(
             Level::zero(),
             &Nat::small(0),
         );
-        let brec_motive_types: Vec<Expr> =
-            lm::infer_type::infer_argument_types_n(m, Nat::small(nm), brec0.clone())?
-                .iter()
-                .cloned()
-                .collect();
+        let brec_motive_types: Vec<Expr> = slean_meta::infer_type::exports::infer_argument_types_n(
+            m,
+            Nat::small(nm),
+            brec0.clone(),
+        )?
+        .iter()
+        .cloned()
+        .collect();
         let bmt = brec_motive_types.clone();
         trace(m, TRACE_FUN_IND.get(), || {
             m!("brecMotiveTypes: ", msg_exprs(&bmt))
@@ -3066,10 +3159,14 @@ fn derive_induction_structural_body(
                     .chain(brec_on_targets.iter())
                     .fold(brec0.clone(), |a, x| Expr::app(a, x.clone()));
                 let minor_types: Vec<Expr> =
-                    lm::infer_type::infer_argument_types_n(m, Nat::small(nm), app)?
-                        .iter()
-                        .cloned()
-                        .collect();
+                    slean_meta::infer_type::exports::infer_argument_types_n(
+                        m,
+                        Nat::small(nm),
+                        app,
+                    )?
+                    .iter()
+                    .cloned()
+                    .collect();
                 let mts = minor_types.clone();
                 trace(m, TRACE_FUN_IND.get(), || {
                     m!("minorTypes: ", msg_exprs(&mts))
@@ -3106,7 +3203,7 @@ fn derive_induction_structural_body(
                                 &[][..]
                             };
                             // Open the body with the same argument.
-                            let body = lm::basic::instantiate_lambda(
+                            let body = slean_meta::basic_misc::exports::instantiate_lambda(
                                 m,
                                 brec_on_minor.clone(),
                                 &larray(targets),
@@ -3116,8 +3213,11 @@ fn derive_induction_structural_body(
                                 trace(m, TRACE_FUN_IND.get(), || {
                                     m!("replacing ", &o, " with ", &g)
                                 })?;
-                                let body =
-                                    lm::basic::instantiate_lambda(m, body, &larray(extra_params))?;
+                                let body = slean_meta::basic_misc::exports::instantiate_lambda(
+                                    m,
+                                    body,
+                                    &larray(extra_params),
+                                )?;
                                 let gen_ih_id = fvar_id_bang(&gen_ih);
                                 let body2 = with_rewritten_motive(
                                     m,
@@ -3227,7 +3327,7 @@ fn derive_induction_structural_body(
                                 .fold(e, |a, x| Expr::app(a, x.clone()));
                             let e = indices_major.iter().fold(e, |a, x| Expr::app(a, x.clone()));
                             let e = minors3.iter().fold(e, |a, x| Expr::app(a, x.clone()));
-                            let e = lm::p_prod_n::proj_m(
+                            let e = slean_meta::prod_n::exports::proj_m(
                                 m,
                                 &Nat::small(pos.len()),
                                 &Nat::small(pack_idx),
@@ -3243,8 +3343,11 @@ fn derive_induction_structural_body(
                         })?;
                         brec_on_apps.push(e);
                     }
-                    let packed =
-                        lm::p_prod_n::mk(m, Level::zero(), LArray::from_vec(brec_on_apps))?;
+                    let packed = slean_meta::prod_n::exports::mk(
+                        m,
+                        Level::zero(),
+                        LArray::from_vec(brec_on_apps),
+                    )?;
                     mk_let_fvars(m, minors3, packed, true, true)
                 })?;
                 let last = motives
@@ -3330,7 +3433,7 @@ fn refined_arguments_go(
     e: &Expr,
     mask: &mut Vec<bool>,
 ) -> MetaResult<()> {
-    let e = lean_calls::lean::expr::consume_m_data(e);
+    let e = slean_data::vocab::expr::consume_mdata(e);
     match e.view() {
         // Not strictly tail position, but simpler and no difference in practice.
         ExprView::Lam { body, .. } => return refined_arguments_go(m, xs, body, mask),
@@ -3418,7 +3521,10 @@ fn zip_masked(m: &mut MetaM<'_>, mask: &[bool], xs: &[Expr], ys: &[Expr]) -> Vec
 /// `deriveCases unfolding name`: the functional cases principle `foo.fun_cases`, which splits the
 /// goal as `foo` does, without induction hypotheses; all refined parameters are targets.
 pub fn derive_cases(m: &mut MetaM<'_>, unfolding: bool, name: &Name) -> MetaResult<()> {
-    let cases_name = lm::tactic::fun_ind_info::get_fun_cases_name(name.clone(), unfolding);
+    let cases_name = slean_tactic::meta::tactic::fun_ind_info::exports::get_fun_cases_name(
+        name.clone(),
+        unfolding,
+    );
     let (n, cn) = (name.clone(), cases_name.clone());
     realize_const(m, name, &cases_name, move |m| {
         prepend_error(
@@ -3436,11 +3542,12 @@ fn derive_cases_do_realize(
     cases_name: &Name,
 ) -> MetaResult<()> {
     let info = get_const_info(m, name)?;
-    let info_type = lean_calls::lean::declaration::r_type(&info);
-    let info_lps = lean_calls::lean::declaration::level_params(&info);
-    let Some(unfold_eqn_name) = lm::eqns::get_unfold_eqn_for_q(m, name.clone(), true)?
-        .get()
-        .cloned()
+    let info_type = slean_data::vocab::declaration::ci_type(&info);
+    let info_lps = slean_data::vocab::declaration::level_params(&info);
+    let Some(unfold_eqn_name) =
+        slean_meta::eqns::exports::get_unfold_eqn_for_q(m, name.clone(), true)?
+            .get()
+            .cloned()
     else {
         return throw(
             m,
@@ -3449,7 +3556,7 @@ fn derive_cases_do_realize(
     };
     let value = {
         let eq_info = get_const_info(m, &unfold_eqn_name)?;
-        let ty = lean_calls::lean::declaration::r_type(&eq_info);
+        let ty = slean_data::vocab::declaration::ci_type(&eq_info);
         forall_telescope(m, ty, |m, xs, body| {
             let Some((_, _, rhs)) = slean_tactic::calls::eq_q(&body) else {
                 return throw(
@@ -3495,7 +3602,11 @@ fn derive_cases_do_realize(
             .collect();
         let sort0 = Expr::sort(Level::zero());
         let motive_type = if unfolding {
-            let ty = lm::basic::instantiate_forall(m, info_type.clone(), &larray(xs))?;
+            let ty = slean_meta::basic_misc::exports::instantiate_forall(
+                m,
+                info_type.clone(),
+                &larray(xs),
+            )?;
             with_local_decl_d(m, N_R.get().clone(), ty, |m, r| {
                 let mut ts = targets.clone();
                 ts.push(r);

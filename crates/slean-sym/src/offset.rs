@@ -7,7 +7,6 @@
 use crate::expr_match::safe::{app_of, is_const_of, spine};
 use crate::lit_values::{get_nat_value, lit_nat};
 use crate::name;
-use lean_calls::lean::expr::has_loose_b_vars;
 use lean_obj::{Nat, Obj};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
@@ -126,7 +125,7 @@ pub fn is_offset(e: &Expr) -> bool {
 pub fn is_quasi_offset(p: &Expr) -> bool {
     let (head, args) = spine(p);
     match app_of(&head, &args, HADD.get(), 6) {
-        Some([ty, _, _, _, _, k]) => is_nat_type(ty) && has_loose_b_vars(k),
+        Some([ty, _, _, _, _, k]) => is_nat_type(ty) && slean_data::vocab::expr::has_loose_bvars(k),
         _ => false,
     }
 }

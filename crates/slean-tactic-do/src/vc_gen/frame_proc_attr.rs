@@ -36,8 +36,8 @@ pub fn get_frame_proc_from_decl_impl(decl_name: &Name, ctx: &ImportContext) -> I
             s.as_str()
         ))));
     };
-    if !lean_calls::lean::expr::is_const_of(
-        &lean_calls::lean::declaration::r_type(&info),
+    if !slean_data::vocab::expr::is_const_of(
+        &slean_data::vocab::declaration::ci_type(&info),
         FRAME_PROC_TYPE.get(),
     ) {
         let s = lean_calls::init::data::to_string::name::to_string(decl_name.clone(), true);

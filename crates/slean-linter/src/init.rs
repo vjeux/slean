@@ -224,7 +224,14 @@ pub fn get_env_linter_snapshot_entry_q(
     .clone();
     // `Inhabited EnvLinterSnapshot` (`NameMap Bool`): `{}`
     let inst = Inhabited::mk(lean_obj::Obj::boxed(1));
-    let snap = lean_calls::lean::env_extension::find_q(inst, ext, env, decl_name, &mode, 0);
+    let snap = slean_env::env_extension::map_find(
+        inst,
+        ext,
+        env,
+        decl_name,
+        &mode,
+        lean_types::lean::environment::OLeanLevel::from_repr(0),
+    );
     let Some(snap) = snap.get() else {
         return lean_types::Option::none();
     };

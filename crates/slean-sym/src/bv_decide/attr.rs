@@ -41,7 +41,7 @@ fn is_enum_type(m: &mut CoreM<'_>, n: Name) -> Result<bool, Exception> {
         return Ok(false);
     };
     let info = info.clone();
-    if !(!lean_calls::lean::expr::is_prop(info.to_constant_val().r#type())
+    if !(!slean_data::vocab::expr::is_prop(info.to_constant_val().r#type())
         // `numTypeFormers` = `all.length + numNested`
         && info.num_nested().to_u64().map(|k| info.all().iter().count() as u64 + k) == Some(1)
         && info.num_indices() == &lean_obj::Nat::small(0)

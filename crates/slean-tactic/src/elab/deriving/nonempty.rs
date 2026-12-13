@@ -80,7 +80,7 @@ pub fn mk_nonempty_instance(t: &mut TermM<'_>, decl_name: &Name) -> MetaResult<S
         let mut binders = Vec::new();
         for x in params_indices {
             let decl = m.get_fvar_local_decl(x)?;
-            let user = lean_calls::lean::local_context::user_name(&decl);
+            let user = slean_data::vocab::local_context::user_name(&decl);
             let base = lean_calls::init::prelude::erase_macro_scopes(&user);
             let arg = mk_ident(&slean_env::core_m_ops::mk_fresh_user_name(
                 m.inner_mut(),

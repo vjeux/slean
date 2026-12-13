@@ -433,7 +433,7 @@ impl Using {
         };
         self.solve_mvars_with_default(t, &val)?;
         let val = meta(t).instantiate_mvars(val);
-        if lean_calls::lean::expr::has_m_var(&val) {
+        if slean_data::vocab::expr::has_mvar(&val) {
             return crate::meta::tactic::util::throw_error(
                 meta(t),
                 m!(
@@ -891,7 +891,7 @@ fn with_exporting_term<T>(
     let (is_module, old) = {
         let env = t.inner().env();
         (
-            lean_calls::lean::environment::header(&env).is_module(),
+            slean_env::environment::header(&env).is_module(),
             env.is_exporting(),
         )
     };
@@ -899,11 +899,11 @@ fn with_exporting_term<T>(
         return x(t);
     }
     slean_meta::imports::meta_modify_env(t.inner_mut(), |env| {
-        lean_calls::lean::environment::set_exporting(env, is_exporting)
+        slean_env::environment::set_exporting(env, is_exporting)
     });
     let r = x(t);
     slean_meta::imports::meta_modify_env(t.inner_mut(), |env| {
-        lean_calls::lean::environment::set_exporting(env, old)
+        slean_env::environment::set_exporting(env, old)
     });
     r
 }

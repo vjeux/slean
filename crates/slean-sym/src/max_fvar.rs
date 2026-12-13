@@ -5,8 +5,7 @@
 //! Safe code over lean-types handles and lean-containers, calling compiled Lean through
 //! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
-use lean_calls::lean::local_context::{fvar_id as decl_fvar_id, index as decl_index, last_decl};
-use lean_calls::lean::meta::basic::{f_var_id_get_decl, m_var_id_get_decl};
+use lean_calls::lean::local_context::index as decl_index;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::Value;
 use lean_types::Option as LOption;
@@ -27,13 +26,15 @@ fn max(m: &mut MetaM<'_>, a: LOption<FVarId>, b: LOption<FVarId>) -> Res<LOption
     if x == y {
         return Ok(a);
     }
-    let d1 = f_var_id_get_decl(m, x.clone())?;
-    let d2 = f_var_id_get_decl(m, y.clone())?;
-    Ok(if decl_index(&d1) > decl_index(&d2) {
-        a
-    } else {
-        b
-    })
+    let d1 = slean_meta::meta_basic::exports::fvar_id_get_decl(m, x.clone())?;
+    let d2 = slean_meta::meta_basic::exports::fvar_id_get_decl(m, y.clone())?;
+    Ok(
+        if slean_data::vocab::local_context::index(&d1) > decl_index(&d2) {
+            a
+        } else {
+            b
+        },
+    )
 }
 
 /// `check e k` (private): `k`'s answer for `e`, cached by `e`'s address when `e` has free
@@ -100,17 +101,20 @@ pub fn get_max_fvar(e: &Expr, s: &mut SymM<'_>) -> Res<LOption<FVarId>> {
         // `.mdata _ e => check e do getMaxFVar? e`: the pattern's `e` is the annotated term.
         ExprView::Mdata { expr, .. } => check(s, expr, |s| get_max_fvar(expr, s)),
         ExprView::Mvar { mvar_id } => check(s, e, |s| {
-            let decl = m_var_id_get_decl(s.inner_mut(), mvar_id.clone())?;
+            let decl =
+                slean_meta::meta_basic::exports::mvar_id_get_decl(s.inner_mut(), mvar_id.clone())?;
             let lctx = decl.lctx();
             if lctx.decls().size().is_zero() {
                 return Ok(LOption::none());
             }
             // SymM local contexts have no holes.
-            let last = last_decl(lctx);
+            let last = slean_data::vocab::local_context::last_decl(lctx);
             let last = last
                 .get()
                 .expect("a local context with declarations has a last one");
-            Ok(LOption::some(decl_fvar_id(last)))
+            Ok(LOption::some(slean_data::vocab::local_context::fvar_id(
+                last,
+            )))
         }),
     }
 }

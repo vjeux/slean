@@ -7,9 +7,8 @@
 use super::var::mk_var;
 use crate::handles::{Res, meta, sym};
 use lean_calls::lean::meta::int_inst_testers as int_inst;
-use lean_calls::lean::meta::lit_values::get_int_value_q;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::types::{already_internalized, grind_internalize};
+use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_obj::Nat;
 use lean_types::Option as LOption;
 use lean_types::init::data::int::linear::Expr as LinExpr;
@@ -32,20 +31,20 @@ name! {
 pub fn to_linear_expr(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<LinExpr> {
     let to_var = |g: &mut GoalM<'_>, e: &Expr| -> Res<LinExpr> {
         let e = share_common(sym(g), e.clone())?;
-        if !already_internalized(g, &e)? {
+        if !crate::goal_types::already_internalized(g, &e)? {
             grind_internalize(g, e.clone(), generation.clone(), LOption::none())?;
         }
         Ok(LinExpr::var(mk_var(g, e)?))
     };
     let (head, args) = spine(&e);
     if app_of(&head, &args, OF_NAT.get(), 3).is_some() {
-        return match get_int_value_q(meta(g), e.clone())?.get() {
+        return match slean_meta::lit_values::exports::get_int_value_q(meta(g), e.clone())?.get() {
             Some(n) => Ok(LinExpr::num(n.clone())),
             None => to_var(g, &e),
         };
     }
     if let Some([_, i, a]) = app_of(&head, &args, NEG.get(), 3) {
-        if int_inst::structural_is_inst_neg_int(meta(g), i.clone())? {
+        if slean_meta::inst_testers::exports::int_s_is_inst_neg_int(meta(g), i.clone())? {
             return Ok(LinExpr::neg(to_linear_expr(g, a.clone(), Nat::small(0))?));
         }
         return to_var(g, &e);
@@ -70,16 +69,22 @@ pub fn to_linear_expr(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<LinExp
         }
     }
     if let Some([_, _, _, inst, a, b]) = app_of(&head, &args, HMUL.get(), 6) {
-        if !int_inst::structural_is_inst_h_mul_int(meta(g), inst.clone())? {
+        if !slean_meta::inst_testers::exports::int_s_is_inst_h_mul_int(meta(g), inst.clone())? {
             return to_var(g, &e);
         }
-        if let Some(k) = get_int_value_q(meta(g), a.clone())?.get().cloned() {
+        if let Some(k) = slean_meta::lit_values::exports::get_int_value_q(meta(g), a.clone())?
+            .get()
+            .cloned()
+        {
             return Ok(LinExpr::mul_l(
                 k,
                 to_linear_expr(g, b.clone(), Nat::small(0))?,
             ));
         }
-        if let Some(k) = get_int_value_q(meta(g), b.clone())?.get().cloned() {
+        if let Some(k) = slean_meta::lit_values::exports::get_int_value_q(meta(g), b.clone())?
+            .get()
+            .cloned()
+        {
             return Ok(LinExpr::mul_r(
                 to_linear_expr(g, a.clone(), Nat::small(0))?,
                 k,

@@ -55,7 +55,7 @@ fn impure_fp() -> Fp {
 /// is not imported, or its module's entries lack it, which leaves the result `none` unless the
 /// local state has it.
 fn reads_state<T: Value>(env: &LeanEnvironment, decl_name: &Name, found: &LOption<T>) -> bool {
-    lean_calls::lean::environment::get_module_idx_for_q(env, decl_name)
+    slean_env::environment::get_module_idx_for_q(env, decl_name)
         .get()
         .is_none()
         || found.get().is_none()
@@ -575,7 +575,7 @@ pub fn get_transparency_ext(
 /// phase's transparency set's membership.
 pub fn is_decl_transparent(env: LeanEnvironment, phase: Phase, decl_name: &Name) -> bool {
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
-    if !lean_calls::lean::environment::header(&env).is_module() {
+    if !slean_env::environment::header(&env).is_module() {
         return true;
     }
     crate::lcnf::public_decls_ext::decl_set_contains(&env, &transparency_ext(phase), decl_name)
@@ -689,7 +689,6 @@ fn bin_search_by_name<T: Value>(
     name_of: impl Fn(&T) -> &Name,
     key: &Name,
 ) -> LOption<T> {
-    use lean_calls::lean::data::name::quick_lt;
     let n = xs.len();
     if n == 0 {
         return LOption::none();
@@ -698,13 +697,13 @@ fn bin_search_by_name<T: Value>(
     loop {
         let m = (lo + hi) / 2;
         let a = xs.get(m).expect("binSearchAux's midpoint is in bounds");
-        if quick_lt(name_of(a), key) {
+        if slean_data::data::name::quick_lt(name_of(a), key) {
             if m < hi {
                 lo = m + 1;
             } else {
                 return LOption::none();
             }
-        } else if quick_lt(key, name_of(a)) {
+        } else if slean_data::data::name::quick_lt(key, name_of(a)) {
             if m == 0 || m - 1 < lo {
                 return LOption::none();
             }

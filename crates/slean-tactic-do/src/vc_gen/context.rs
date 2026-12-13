@@ -93,7 +93,7 @@ pub fn scope_collect_local_specs(
         let mut scope = scope.clone();
         for d in decls.iter().skip(start) {
             let Some(decl) = d.get() else { continue };
-            if lean_calls::lean::local_context::is_aux_decl(decl) {
+            if slean_data::vocab::local_context::is_aux_decl(decl) {
                 continue;
             }
             let fvar_id = match decl.view() {

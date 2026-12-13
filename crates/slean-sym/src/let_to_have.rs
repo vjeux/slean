@@ -14,7 +14,7 @@ use crate::alpha_share_builder::{
 use crate::expr_ptr::is_same_expr;
 use crate::replace_s::replace_s;
 use crate::sym_m::{lean_panic, share, share_common, throw_error, with_meta_ctx_sym};
-use lean_calls::lean::expr::{has_loose_b_vars, instantiate1};
+use lean_calls::lean::expr::instantiate1;
 use lean_containers::TreeSetExt;
 use lean_containers::name::quick_cmp;
 use lean_obj::{LArray, Nat};
@@ -135,7 +135,7 @@ fn has_dep_let(st: &mut St, e: &Expr) -> bool {
 
 /// `substEnv e`: the loose bound variables of `e` replaced by the enclosing free variables.
 fn subst_env(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr) -> Res<Expr> {
-    if !has_loose_b_vars(e) {
+    if !slean_data::vocab::expr::has_loose_bvars(e) {
         return Ok(e.clone());
     }
     if let Some(r) = ptr_get(&st.subst, e) {
@@ -228,7 +228,7 @@ fn visit(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr) -> Res<Expr> {
     if (ctx.num_candidates == 0 || is_clean(e, ctx)) && !has_dep_let(st, e) {
         return Ok(e.clone());
     }
-    if !has_loose_b_vars(e) {
+    if !slean_data::vocab::expr::has_loose_bvars(e) {
         return visit_closed(s, st, e);
     }
     if let Some(r) = ptr_get(&st.visited, e) {
@@ -328,7 +328,7 @@ fn visit_core(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr) -> Res<Expr> {
             }
             let vf = subst_env(s, ctx, st, &v2)?;
             let is_dep = !nondep;
-            let is_candidate = is_dep && !lean_calls::lean::expr::has_expr_m_var_ex(e.clone());
+            let is_candidate = is_dep && !slean_data::vocab::expr::has_expr_mvar_ex(e.clone());
             let tainted = is_dep || !is_clean(t, ctx);
             let (n, b) = (decl_name.clone(), b.clone());
             with_binder(
@@ -478,7 +478,7 @@ fn check_app(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, f: &Expr, a: &Expr) -> Re
         return unreachable_at(s, "checkApp", 322, 35);
     };
     let d = d.clone();
-    if !has_loose_b_vars(a) && !d.has_fvar() {
+    if !slean_data::vocab::expr::has_loose_bvars(a) && !d.has_fvar() {
         return Ok(());
     }
     if matches!(a.view(), ExprView::Lam { .. }) {
@@ -522,7 +522,7 @@ fn check_fun(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr, expected: &Expr
                 tainted,
                 false,
                 |s, ctx, st, x| {
-                    let body = if has_loose_b_vars(&body) {
+                    let body = if slean_data::vocab::expr::has_loose_bvars(&body) {
                         share(s, instantiate1(&body, &x))?
                     } else {
                         body
@@ -540,7 +540,7 @@ fn check_fun(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr, expected: &Expr
 
 /// `inferTypeO e`: the type of `e` (in free-variable form), cached per scope.
 fn infer_type_o(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr) -> Res<Expr> {
-    if !has_loose_b_vars(e) {
+    if !slean_data::vocab::expr::has_loose_bvars(e) {
         return crate::infer_type::infer_type(s, e.clone());
     }
     if let Some(t) = ptr_get(&st.types, e) {
@@ -558,7 +558,7 @@ fn infer_type_o(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr) -> Res<Expr>
                 }
             };
             let id = crate::sym_m::fvar_id_bang(&x);
-            let decl = lean_calls::lean::local_context::get_bang(meta(s).lctx().clone(), id);
+            let decl = slean_data::vocab::local_context::get_bang(meta(s).lctx().clone(), id);
             slean_meta::basic::LocalDeclExt::type_(&decl).clone()
         }
         ExprView::Mdata { expr: b, .. } => infer_type_o(s, ctx, st, b)?,
@@ -569,7 +569,7 @@ fn infer_type_o(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr) -> Res<Expr>
                 return unreachable_at(s, "inferTypeO", 367, 44);
             };
             let body = body.clone();
-            if has_loose_b_vars(&body) {
+            if slean_data::vocab::expr::has_loose_bvars(&body) {
                 let af = subst_env(s, ctx, st, a)?;
                 share(s, instantiate1(&body, &af))?
             } else {
@@ -594,7 +594,7 @@ fn infer_type_fallback(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr) -> Re
 /// `letToHave e`: the dependent `let`s of the closed term `e` that type check as `have`s
 /// converted.
 pub fn let_to_have(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
-    if has_loose_b_vars(&e) {
+    if slean_data::vocab::expr::has_loose_bvars(&e) {
         return throw_error(
             s,
             slean_core::m!("`Sym.letToHave` internal error, input term has loose bound variables"),
@@ -672,16 +672,12 @@ fn modify_env(
 fn without_exporting<R>(s: &mut SymM<'_>, x: impl FnOnce(&mut SymM<'_>) -> Res<R>) -> Res<R> {
     let env = meta(s).inner().env();
     let old = env.is_exporting();
-    if !lean_calls::lean::environment::header(&env).is_module() || !old {
+    if !slean_env::environment::header(&env).is_module() || !old {
         return x(s);
     }
-    modify_env(s, |env| {
-        lean_calls::lean::environment::set_exporting(env, false)
-    });
+    modify_env(s, |env| slean_env::environment::set_exporting(env, false));
     let r = x(s);
-    modify_env(s, |env| {
-        lean_calls::lean::environment::set_exporting(env, old)
-    });
+    modify_env(s, |env| slean_env::environment::set_exporting(env, old));
     r
 }
 

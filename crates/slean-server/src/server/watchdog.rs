@@ -7,8 +7,6 @@
 
 use crate::server::file_worker::utils::atomically;
 use lean_calls::init::system::io as io_calls;
-use lean_calls::lean::data::json::printer as printer_calls;
-use lean_calls::lean::data::json_rpc as json_rpc_calls;
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
@@ -29,7 +27,7 @@ type Req = Request<Json>;
 
 /// `compare` of request ids (`instOrdRequestID`).
 pub(crate) fn cmp_id(a: &RequestID, b: &RequestID) -> Ordering {
-    match json_rpc_calls::ord(a.clone(), b.clone()) {
+    match slean_data::derived::lean_json_rpc_inst_ord_request_id_ord(a.clone(), b.clone()) {
         0 => Ordering::Less,
         1 => Ordering::Equal,
         _ => Ordering::Greater,
@@ -53,7 +51,7 @@ pub fn parse_params(inst: FromJson<Obj>, params: Json) -> Result<Obj, IoError> {
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0: inner } => {
-            let c = printer_calls::compress(params);
+            let c = slean_data::data::json::compress(params);
             Err(IoError::user_error(LString::new(&format!(
                 "Got param with wrong structure: {}\n{}",
                 c.as_str(),
@@ -1184,7 +1182,7 @@ pub fn handle_response_special_cases(
                             .clone()
                             .into_obj(),
                     );
-                    Ok(printer_calls::compress(Json::from_obj(
+                    Ok(slean_data::data::json::compress(Json::from_obj(
                         to_json.apply1(msg.into_obj()),
                     )))
                 }
@@ -3024,7 +3022,6 @@ pub fn handle_request(
         inst_to_json_array, inst_to_json_option,
     };
     use lean_calls::lean::data::lsp as lsp_calls;
-    use lean_calls::lean::server::watchdog as wd_calls;
     use lean_types::lean::data::json::from_to_json::basic::ToJson;
     let fj = |inst: Obj| FromJson::<Obj>::from_obj(inst);
     let arr = |inst: Obj| {
@@ -3096,8 +3093,11 @@ pub fn handle_request(
                     .into_obj(),
             ),
             ref_handler(|p, c| {
-                wd_calls::handle_call_hierarchy_incoming_calls(Value::from_obj(p), c)
-                    .map(Value::into_obj)
+                crate::server::watchdog::hashed::handle_call_hierarchy_incoming_calls(
+                    Value::from_obj(p),
+                    c,
+                )
+                .map(Value::into_obj)
             }),
         ),
         "callHierarchy/outgoingCalls" => handle(
@@ -3114,8 +3114,11 @@ pub fn handle_request(
                     .into_obj(),
             ),
             ref_handler(|p, c| {
-                wd_calls::handle_call_hierarchy_outgoing_calls(Value::from_obj(p), c)
-                    .map(Value::into_obj)
+                crate::server::watchdog::hashed::handle_call_hierarchy_outgoing_calls(
+                    Value::from_obj(p),
+                    c,
+                )
+                .map(Value::into_obj)
             }),
         ),
         "$/lean/prepareModuleHierarchy" => handle(
@@ -3145,8 +3148,11 @@ pub fn handle_request(
                 .clone()
                 .into_obj()),
             ref_handler(|p, c| {
-                wd_calls::handle_module_hierarchy_imports(Value::from_obj(p), c)
-                    .map(Value::into_obj)
+                crate::server::watchdog::hashed::handle_module_hierarchy_imports(
+                    Value::from_obj(p),
+                    c,
+                )
+                .map(Value::into_obj)
             }),
         ),
         "$/lean/moduleHierarchy/importedBy" => handle(
@@ -3188,7 +3194,10 @@ pub fn handle_request(
                     .clone()
                     .into_obj(),
             ),
-            ref_handler(|p, c| wd_calls::handle_rename(Value::from_obj(p), c).map(Value::into_obj)),
+            ref_handler(|p, c| {
+                crate::server::watchdog::hashed::handle_rename(Value::from_obj(p), c)
+                    .map(Value::into_obj)
+            }),
         ),
         "$/lean/waitForILeans" => {
             let rd = atomically(ctx.reference_data(), |r| r.get());

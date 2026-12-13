@@ -139,9 +139,9 @@ fn collect(t: &InfoTree, table: &[(&[&str], usize, &[usize])]) -> Vec<(Syntax, N
             .iter()
             .filter_map(|i| match i.view() {
                 ExprView::Fvar { fvar_id } => {
-                    lean_calls::lean::local_context::find_q(ti.lctx().clone(), fvar_id.clone())
+                    slean_data::vocab::local_context::find_q(ti.lctx().clone(), fvar_id.clone())
                         .get()
-                        .map(|ld| (stx.clone(), lean_calls::lean::local_context::user_name(ld)))
+                        .map(|ld| (stx.clone(), slean_data::vocab::local_context::user_name(ld)))
                 }
                 _ => None,
             })
@@ -351,11 +351,11 @@ pub fn binders_rs(
         }
         if let ExprView::Fvar { fvar_id } = ti.expr().view()
             && let Some(ld) =
-                lean_calls::lean::local_context::find_q(ti.lctx().clone(), fvar_id.clone()).get()
+                slean_data::vocab::local_context::find_q(ti.lctx().clone(), fvar_id.clone()).get()
         {
             acc.push((
                 ti.to_elab_info().stx().clone(),
-                lean_calls::lean::local_context::user_name(ld),
+                slean_data::vocab::local_context::user_name(ld),
                 ty,
             ));
         }
@@ -378,12 +378,12 @@ const ALLOWED_ARRAY_NAMES: &[&str] = &["ws", "xs", "ys", "zs", "as", "bs", "cs",
 const ALLOWED_VECTOR_NAMES: &[&str] = &["ws", "xs", "ys", "zs", "as", "bs", "cs", "ds", "acc"];
 
 fn is_app_of(e: &Expr, n: &str) -> bool {
-    lean_calls::lean::expr::is_app_of(e, &name(&[n]))
+    slean_data::vocab::expr::is_app_of(e, &name(&[n]))
 }
 
 /// `ty.getArg! 0`.
 fn first_arg(e: &Expr) -> Expr {
-    let n = lean_calls::lean::expr::get_app_num_args(e);
+    let n = slean_data::vocab::expr::get_app_num_args(e);
     slean_data::vocab::expr_odb::more_entries::get_arg_bang(e, &lean_obj::Nat::small(0), &n)
 }
 

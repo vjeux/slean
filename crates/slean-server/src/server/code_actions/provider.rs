@@ -7,7 +7,6 @@
 #![forbid(unsafe_code)]
 
 use lean_calls::init::prelude as prelude_calls;
-use lean_calls::lean::elab::info_tree::basic as info_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, SourceInfoView, Syntax};
@@ -200,14 +199,17 @@ pub fn find_info_tree_q(
 ) -> Option<(ContextInfo, InfoTree)> {
     match t.view() {
         InfoTreeView::Context { i, t } => {
-            let ctx = info_calls::merge_into_outer_q(i.clone(), LOption::from_option(ctx))
-                .get()
-                .cloned();
+            let ctx = slean_elab::info_tree::basic::merge_into_outer_q(
+                i.clone(),
+                LOption::from_option(ctx),
+            )
+            .get()
+            .cloned();
             find_info_tree_q(kind_name, tgt_range, ctx, t, f, canonical_only)
         }
         InfoTreeView::Node { i, children } => {
             if let Some(c) = &ctx {
-                let stx = info_calls::info_stx(i);
+                let stx = slean_elab::info_tree::basic::info_stx(i);
                 if let Some(range) =
                     slean_data::vocab::syntax::get_range_q(&stx, canonical_only).get()
                 {
@@ -220,9 +222,12 @@ pub fn find_info_tree_q(
                     }
                 }
             }
-            let child_ctx = info_calls::update_context_q(LOption::from_option(ctx.clone()), i)
-                .get()
-                .cloned();
+            let child_ctx = slean_elab::info_tree::basic::update_context_q(
+                LOption::from_option(ctx.clone()),
+                i,
+            )
+            .get()
+            .cloned();
             use lean_containers::PersistentArrayExt as _;
             children.foldl(None, |found, c| {
                 found.or_else(|| {

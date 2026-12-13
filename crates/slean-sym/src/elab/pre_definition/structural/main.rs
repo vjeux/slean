@@ -78,7 +78,7 @@ pub fn with_rec_funs_as_axioms<R>(
     k: impl FnOnce(&mut MetaM<'_>) -> Res<R>,
 ) -> Res<R> {
     let env = m.inner().env();
-    let unlocked = lean_calls::lean::environment::unlock_async(env.clone());
+    let unlocked = slean_env::environment::unlock_async(env.clone());
     let saved = m.inner().env();
     slean_meta::imports::meta_modify_env(m, |_| unlocked);
     let r = (|| -> Res<R> {
@@ -467,7 +467,7 @@ pub(crate) fn fixed_forall_telescope<R>(
                 }
                 let x = super::rec_arg_info::get_bang(xs2, 0);
                 let xt = m.infer_type(x.clone())?;
-                if lean_calls::lean::expr::has_loose_b_vars(&xt) {
+                if slean_data::vocab::expr::has_loose_bvars(&xt) {
                     crate::sym_m::lean_panic(&format!(
                         "{GO}:324:8: assertion violation: !( __do_lift._@.Lean.Elab.PreDefinition.FixedParams.75993854._hygCtx._hyg.102.0 ).hasLooseBVars\n        "
                     ));
@@ -488,7 +488,7 @@ pub(crate) fn fixed_forall_telescope<R>(
                 if !matches!(ty.view(), ExprView::ForallE { .. }) {
                     crate::sym_m::lean_panic(&format!("{GO}:329:6: assertion violation: type.isForall\n      "));
                 }
-                let body = lean_calls::lean::expr::binding_body_bang(&ty);
+                let body = slean_data::vocab::expr::binding_body_bang(&ty);
                 go(m, perm, i + 1, body, xs, k)
             }
             None => k(m, xs),
@@ -628,7 +628,7 @@ pub fn infer_rec_arg_pos(
                         for ind_param in r.ind_group_inst().params().iter() {
                             for y in to_erase.iter() {
                                 if slean_meta::expr_def_eq::expr_depends_on(m, ind_param, y)? {
-                                    let is_fvar_of = matches!(ind_param.view(), ExprView::Fvar { fvar_id } if lean_calls::lean::expr::inst_b_eq_f_var_id_beq(fvar_id, y));
+                                    let is_fvar_of = matches!(ind_param.view(), ExprView::Fvar { fvar_id } if slean_data::derived::lean_inst_beq_fvar_id_beq(fvar_id, y));
                                     let msg = if is_fvar_of {
                                         c(
                                             c(
@@ -675,10 +675,10 @@ pub fn infer_rec_arg_pos(
                     .iter()
                     .filter(|li| {
                         use lean_types::lean::metavar_context::LocalInstanceApi;
-                        let fv = lean_calls::lean::expr::fvar_id_bang(li.fvar());
+                        let fv = slean_data::vocab::expr::fvar_id_bang(li.fvar());
                         !to_erase
                             .iter()
-                            .any(|f| lean_calls::lean::expr::inst_b_eq_f_var_id_beq(f, &fv))
+                            .any(|f| slean_data::derived::lean_inst_beq_fvar_id_beq(f, &fv))
                     })
                     .cloned()
                     .collect();

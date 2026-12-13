@@ -6,7 +6,6 @@
 
 use crate::environment::{contains, find_q, get_module_entries, get_module_idx_for_q};
 use lean_calls::init::prelude::name_append;
-use lean_calls::lean::data::name::is_suffix_of;
 use lean_calls::lean::structure::STRUCTURE_EXT;
 use lean_containers::PersistentHashMapExt;
 use lean_containers::name::quick_cmp;
@@ -233,7 +232,10 @@ pub fn find_parent_proj_struct_q(env: LeanEnvironment, s: Name, proj: &Name) -> 
             return None;
         }
         let parents = info_or_panic(env, s).parent_info().clone();
-        if let Some(p) = parents.iter().find(|p| is_suffix_of(proj, p.proj_fn())) {
+        if let Some(p) = parents
+            .iter()
+            .find(|p| slean_data::data::name::is_suffix_of(proj, p.proj_fn()))
+        {
             return Some(p.struct_name().clone());
         }
         seen.insert(s.clone());
@@ -579,7 +581,10 @@ pub mod exports {
                 return (None, visited);
             }
             let parents = get_structure_parent_info(env.clone(), s.clone());
-            if let Some(p) = parents.iter().find(|p| is_suffix_of(proj, p.proj_fn())) {
+            if let Some(p) = parents
+                .iter()
+                .find(|p| slean_data::data::name::is_suffix_of(proj, p.proj_fn()))
+            {
                 return (Some(p.struct_name().clone()), visited);
             }
             let mut visited = name_set_insert(visited, s.clone());

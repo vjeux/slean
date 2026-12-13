@@ -6,12 +6,8 @@ use crate::support;
 use lean_calls::init::data::format::basic as format_calls;
 use lean_calls::lean::attributes as attr_calls;
 use lean_calls::lean::declaration as decl_calls;
-use lean_calls::lean::elab::info_tree::basic as info_basic;
 use lean_calls::lean::elab::info_tree::main as info_main;
-use lean_calls::lean::environment as env_calls;
 use lean_calls::lean::expr as expr_calls;
-use lean_calls::lean::local_context as lctx_calls;
-use lean_calls::lean::server::completion::completion_info_selection as selection_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Shared, Value};
 use lean_types::Option as LOption;
@@ -77,13 +73,15 @@ pub fn completion_item_resolve(
     if item.detail_q().get().is_none() {
         let type_q = match id.view() {
             CompletionIdentifierView::Const { decl_name } => {
-                env_calls::environment_find_q_(env.clone(), decl_name.clone(), false)
+                slean_env::environment::find_q(env.clone(), decl_name.clone(), false)
                     .get()
                     .map(decl_calls::r_type)
             }
-            CompletionIdentifierView::Fvar { id } => lctx_calls::find_q(lctx, id.clone())
-                .get()
-                .map(support::decl_type),
+            CompletionIdentifierView::Fvar { id } => {
+                slean_data::vocab::local_context::find_q(lctx, id.clone())
+                    .get()
+                    .map(support::decl_type)
+            }
             _ => unreachable!(),
         };
         let detail = match type_q {
@@ -161,7 +159,9 @@ pub fn resolve_completion_item_q(
     id: CompletionIdentifier,
     completion_info_pos: &Nat,
 ) -> Result<CompletionItem, IoError> {
-    let r = selection_calls::find_completion_infos_at(file_map, hover_pos, cmd_stx, info_tree);
+    let r = crate::server::completion::completion_info_selection::find_completion_infos_at(
+        file_map, hover_pos, cmd_stx, info_tree,
+    );
     let (completion_infos, _) = r.view();
     let i = completion_info_pos
         .to_u64()
@@ -170,7 +170,7 @@ pub fn resolve_completion_item_q(
     let Some(i) = i else {
         return Ok(item);
     };
-    let lctx = info_basic::lctx(i.info());
+    let lctx = slean_elab::info_tree::basic::completion_info_lctx(i.info());
     let (item, id) = (Shared::new(item), Shared::new(id));
     let act = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
         completion_item_resolve(m, item.get().clone(), id.get().clone())

@@ -11,13 +11,8 @@ use crate::arith::model_util::is_interpreted_term;
 use crate::handles::{Res, get_goal, meta};
 use crate::meta_calls::{infer_type, is_def_eq};
 use lean_calls::init::data::rat::basic as rat;
-use lean_calls::lean::meta::lit_values::{
-    get_int_value_q, get_lit_value_modulus_q, get_nat_value_q,
-};
 use lean_calls::lean::meta::tactic::grind::arith::cutsat::types::CUTSAT_EXT;
-use lean_calls::lean::meta::tactic::grind::types::{
-    get_parents, goal_get_e_node, goal_get_root, grind_get_root, has_term_at_root, is_eqv,
-};
+use lean_calls::lean::meta::tactic::grind::types::has_term_at_root;
 use lean_obj::{Int, Nat};
 use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::meta_types::TransparencyMode;
@@ -132,16 +127,22 @@ pub fn is_int_nat_enode(m: &mut MetaM<'_>, n: ENode) -> Res<bool> {
 /// `getAssignment? goal e`: `e`'s value: cutsat's assignment of its class's root, else the
 /// root's integer or natural literal.
 pub fn get_assignment_q(m: &mut MetaM<'_>, goal: &Goal, e: Expr) -> Res<LOption<Rat>> {
-    let root = goal_get_root(m, goal, e)?;
-    let node = goal_get_e_node(m, goal, root)?;
+    let root = crate::goal_types::goal_get_root(m, goal, e)?;
+    let node = crate::goal_types::goal_get_enode(m, goal, root)?;
     let cutsat = get_cutsat_assignment_q(goal, &node)?;
     if let Some(v) = cutsat.get().cloned() {
         return Ok(LOption::some(v));
     }
-    if let Some(v) = get_int_value_q(m, node.self_().clone())?.get().cloned() {
+    if let Some(v) = slean_meta::lit_values::exports::get_int_value_q(m, node.self_().clone())?
+        .get()
+        .cloned()
+    {
         return Ok(LOption::some(rat::of_int(v)));
     }
-    if let Some(v) = get_nat_value_q(m, node.self_())?.get().cloned() {
+    if let Some(v) = slean_meta::lit_values::exports::get_nat_value_q(m, node.self_())?
+        .get()
+        .cloned()
+    {
         return Ok(LOption::some(rat::of_int(v.to_int())));
     }
     Ok(LOption::none())
@@ -155,12 +156,16 @@ fn is_signed_type(alpha: &Expr) -> bool {
 /// `getEmbeddedLitValue? e` (private): the embedded value of a numeral of an embedded type.
 fn get_embedded_lit_value_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Rat>> {
     let value = |g: &mut GoalM<'_>, alpha: &Expr, k: &Expr, neg: bool| -> Res<Option<Rat>> {
-        let Some(k) = get_nat_value_q(meta(g), k)?.get().cloned() else {
-            return Ok(None);
-        };
-        let Some(mdl) = get_lit_value_modulus_q(meta(g), alpha.clone())?
+        let Some(k) = slean_meta::lit_values::exports::get_nat_value_q(meta(g), k)?
             .get()
             .cloned()
+        else {
+            return Ok(None);
+        };
+        let Some(mdl) =
+            slean_meta::lit_values::exports::get_lit_value_modulus_q(meta(g), alpha.clone())?
+                .get()
+                .cloned()
         else {
             return Ok(None);
         };
@@ -210,7 +215,7 @@ fn get_assignment_ext_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Rat>> {
         return Ok(None);
     }
     if eqv(&ty, &nat_type()) {
-        let parents = get_parents(g, e)?;
+        let parents = crate::goal_types::get_parents(g, e)?;
         let elems: Vec<Expr> = parents_elems(&parents);
         for parent in elems {
             let (ph, pargs) = spine(&parent);
@@ -225,13 +230,13 @@ fn get_assignment_ext_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Rat>> {
         }
         return Ok(None);
     }
-    let root = grind_get_root(g, e.clone())?;
-    let parents = get_parents(g, &root)?;
+    let root = crate::goal_types::entry_get_root(g, e.clone())?;
+    let parents = crate::goal_types::get_parents(g, &root)?;
     for parent in parents_elems(&parents) {
         if let Some(a) = embedding_arg(&parent)
-            && is_eqv(g, &a, e)?
+            && crate::goal_types::is_eqv(g, &a, e)?
         {
-            let pr = grind_get_root(g, parent.clone())?;
+            let pr = crate::goal_types::entry_get_root(g, parent.clone())?;
             if let Some(v) = get_assignment_ext_q(g, &pr)? {
                 return Ok(Some(v));
             }
@@ -271,9 +276,8 @@ fn is_nonlinear_term(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
         let (a, b) = (a.clone(), b.clone());
         // `getIntValue? a <|> getIntValue? b` is `Meta.orElse`: `b` only when `a`'s call throws (the
         // state restored first; interrupts and runtime exceptions rethrown), not when it is `none`.
-        use lean_calls::lean::meta::basic::{restore, save_state};
-        let saved = save_state(meta(g))?;
-        let r = match get_int_value_q(meta(g), a) {
+        let saved = slean_meta::basic_state::exports::save_state(meta(g))?;
+        let r = match slean_meta::lit_values::exports::get_int_value_q(meta(g), a) {
             Ok(r) => r,
             Err(ex)
                 if slean_env::exception::is_interrupt(&ex)
@@ -282,8 +286,8 @@ fn is_nonlinear_term(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
                 return Err(ex);
             }
             Err(_) => {
-                restore(meta(g), saved)?;
-                get_int_value_q(meta(g), b)?
+                slean_meta::basic_state::exports::saved_state_restore(meta(g), saved)?;
+                slean_meta::lit_values::exports::get_int_value_q(meta(g), b)?
             }
         };
         return Ok(r.get().is_none());
@@ -291,7 +295,11 @@ fn is_nonlinear_term(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     for f in [HDIV.get(), HMOD.get()] {
         if let Some([_, _, _, _, _, b]) = app_of(&head, &args, f, 6) {
             let b = b.clone();
-            return Ok(get_int_value_q(meta(g), b)?.get().is_none());
+            return Ok(
+                slean_meta::lit_values::exports::get_int_value_q(meta(g), b)?
+                    .get()
+                    .is_none(),
+            );
         }
     }
     Ok(false)

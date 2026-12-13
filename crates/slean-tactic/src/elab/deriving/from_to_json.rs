@@ -278,8 +278,7 @@ fn ctor_info(
     m: &mut MetaM<'_>,
     ctor_name: &Name,
 ) -> MetaResult<lean_types::lean::declaration::ConstructorVal> {
-    let info =
-        lean_calls::lean::environment::environment_find_q_(m.env(), ctor_name.clone(), false);
+    let info = slean_env::environment::find_q(m.env(), ctor_name.clone(), false);
     match info.get().map(|i| i.view()) {
         Some(ConstantInfoView::CtorInfo { val }) => Ok(val.clone()),
         _ => crate::meta::tactic::util::throw_error(
@@ -428,7 +427,7 @@ fn ctor_fields(
     for i in 0..num_fields {
         let x = xs[num_params + i].clone();
         let local_decl = m.get_fvar_local_decl(&x)?;
-        let user_name = lean_calls::lean::local_context::user_name(&local_decl);
+        let user_name = slean_data::vocab::local_context::user_name(&local_decl);
         if !crate::calls::has_macro_scopes(&user_name) {
             user_names.push(user_name);
         }
@@ -436,7 +435,7 @@ fn ctor_fields(
             m.inner_mut(),
             N_A.get().clone(),
         )?);
-        binders.push((a, lean_calls::lean::local_context::r_type(&local_decl)));
+        binders.push((a, slean_data::vocab::local_context::ty(&local_decl)));
     }
     Ok((binders, user_names))
 }

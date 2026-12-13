@@ -31,7 +31,6 @@ pub fn inline_proj_inst_q(
     s: &mut LcnfSimpM<'_>,
     e: &LetValue,
 ) -> Res<Option<(Vec<CodeDecl>, FVarId)>> {
-    use lean_calls::lean::compiler::lcnf::{compiler_m, infer_type, types};
     let LetValueView::Proj {
         idx: i,
         r#struct: st,
@@ -40,15 +39,19 @@ pub fn inline_proj_inst_q(
     else {
         return Ok(None);
     };
-    let s_type = compiler_m::get_type(compiler(s), st.clone())?;
-    if types::is_class_q(compiler(s).inner_mut(), &s_type)?
+    let s_type = crate::lcnf::compiler_m_ports::entries::get_type(compiler(s), st.clone())?;
+    if crate::lcnf::types::entries::is_class_q(compiler(s).inner_mut(), &s_type)?
         .get()
         .is_none()
     {
         return Ok(None);
     }
-    let e_type = infer_type::let_value_infer_type(compiler(s), PURE, e.clone())?;
-    if types::is_class_q(compiler(s).inner_mut(), &e_type)?
+    let e_type = crate::lcnf::infer_type::entries::let_value_infer_type(
+        compiler(s),
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+        e.clone(),
+    )?;
+    if crate::lcnf::types::entries::is_class_q(compiler(s).inner_mut(), &e_type)?
         .get()
         .is_some()
     {
@@ -59,7 +62,11 @@ pub fn inline_proj_inst_q(
     match visit(s, st.clone(), vec![nat(i)], &mut decls)? {
         Some(f) => Ok(Some((decls, f))),
         None => {
-            compiler_m::erase_code_decls(compiler(s), PURE, &LArray::from_vec(decls))?;
+            crate::lcnf::compiler_m_ports::entries::erase_code_decls(
+                compiler(s),
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                &LArray::from_vec(decls),
+            )?;
             Ok(None)
         }
     }
@@ -72,7 +79,6 @@ fn visit(
     mut projs: Vec<usize>,
     decls: &mut Vec<CodeDecl>,
 ) -> Res<Option<FVarId>> {
-    use lean_calls::lean::compiler::lcnf::compiler_m;
     let mut fvar_id = fvar_id;
     loop {
         let Some(let_decl) = find_let_decl(compiler(s), &fvar_id)? else {
@@ -102,7 +108,10 @@ fn visit(
                     let f = match arg.view() {
                         ArgView::Fvar { fvar_id } => fvar_id.clone(),
                         ArgView::Erased | ArgView::Type { .. } => {
-                            let aux = compiler_m::mk_let_decl_erased(compiler(s), PURE)?;
+                            let aux = crate::lcnf::compiler_m_ports::entries::mk_let_decl_erased(
+                                compiler(s),
+                                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                            )?;
                             let f = aux.fvar_id().clone();
                             decls.push(CodeDecl::r#let(aux));
                             f
@@ -162,7 +171,13 @@ fn visit(
                                 break;
                             }
                             _ => {
-                                compiler_m::erase_code(compiler(s), PURE, &c)?;
+                                crate::lcnf::compiler_m_ports::entries::erase_code(
+                                    compiler(s),
+                                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(
+                                        PURE,
+                                    ),
+                                    &c,
+                                )?;
                                 return Ok(None);
                             }
                         }

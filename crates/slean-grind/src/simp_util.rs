@@ -306,7 +306,7 @@ pub fn push_not(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     }
     if let Some((f, a)) = match_app(&pd, EQ.get(), 3) {
         let (alpha, x, b) = (a[0].clone(), a[1].clone(), a[2].clone());
-        if lean_calls::lean::expr::is_prop(&alpha) {
+        if slean_data::vocab::expr::is_prop(&alpha) {
             let expr = app_n(f, &[alpha, x.clone(), mk_not(b.clone())]);
             return Ok(visit(expr, Some(app_n(c(NOT_EQ_PROP.get()), &[x, b]))));
         }
@@ -653,7 +653,7 @@ pub fn register_norm_theorems(
         lean_types::lean::data::persistent_hash_map::Node::<lean_obj::Obj, lean_obj::Obj>::cast_ref(
             thms.lemma_names(),
         );
-    if !lean_calls::lean::data::persistent_hash_map::node_is_empty(root) {
+    if !slean_data::data::persistent_hash_map::node_is_empty(root) {
         return slean_meta::synth_instance::throw_error(
             m,
             slean_core::m!("`grind` normalization theorems have already been initialized"),

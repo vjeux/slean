@@ -23,17 +23,6 @@ use lean_calls::init::grind::ordered::linarith::{
     coeff, combine, expr_norm, inst_b_eq_poly_beq, mul,
 };
 use lean_calls::init::grind::ring::comm_solver::to_poly;
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::reify::reify_q as ring_reify_q;
-use lean_calls::lean::meta::tactic::grind::arith::linear::den::{
-    ring_diseq_cnstr_cleanup_denominators, ring_eq_cnstr_cleanup_denominators,
-};
-use lean_calls::lean::meta::tactic::grind::arith::linear::of_nat_module::{
-    get_nat_struct, in_same_nat_struct_q, of_nat_module,
-};
-use lean_calls::lean::meta::tactic::grind::arith::linear::proof::{
-    propagate_imp_eq, set_inconsistent,
-};
-use lean_calls::lean::meta::tactic::grind::types::{grind_get_generation, is_eqv};
 use lean_containers::PersistentArrayExt;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat, Value};
@@ -194,12 +183,14 @@ fn ring_reify(m: &mut LinearM<'_>, e: Expr) -> Res<Option<RingExpr>> {
     };
     let ctx = RingContext::mk(ring_id, false);
     let mut r = RingM::new(&ctx, m.inner_mut().reborrow());
-    Ok(ring_reify_q(&mut r, e, false)?.get().cloned())
+    Ok(crate::arith::comm_ring::reify::reify_q(&mut r, e, false)?
+        .get()
+        .cloned())
 }
 
 fn max_generation(m: &mut LinearM<'_>, a: &Expr, b: &Expr) -> Res<Nat> {
-    let ga = grind_get_generation(m.inner_mut(), a)?;
-    let gb = grind_get_generation(m.inner_mut(), b)?;
+    let ga = crate::goal_types::get_generation(m.inner_mut(), a)?;
+    let gb = crate::goal_types::get_generation(m.inner_mut(), b)?;
     Ok(if ga >= gb { ga } else { gb })
 }
 
@@ -215,7 +206,7 @@ fn process_new_comm_ring_eq_prime(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<
     let generation = max_generation(m, &a, &b)?;
     let p = to_poly(RingExpr::sub(lhs.clone(), rhs.clone()));
     let c = RingEqCnstr::mk(p, RingEqCnstrProof::core(a, b, lhs, rhs));
-    let c = ring_eq_cnstr_cleanup_denominators(m, c)?;
+    let c = crate::arith::linear::den::ring_eq_cnstr_cleanup_denominators(m, c)?;
     let lhs = to_int_module_expr(m, c.p().clone(), generation.clone())?;
     let Some(lhs) = reify_q(m, lhs, false)?.get().cloned() else {
         return Ok(());
@@ -479,7 +470,7 @@ fn diseq_assert(m: &mut LinearM<'_>, c: DiseqCnstr) -> Res<()> {
     };
     let PolyView::Add { v: x, .. } = c.p().view() else {
         trace_diseq(m, CLS_UNSAT.get(), &c)?;
-        set_inconsistent(m, UnsatProof::diseq(c))?;
+        crate::arith::linear::proof::set_inconsistent(m, UnsatProof::diseq(c))?;
         return Ok(());
     };
     let x = x.clone();
@@ -591,7 +582,7 @@ fn is_implied_eq(m: &mut LinearM<'_>, c: &EqCnstr) -> Res<bool> {
     let (x, y) = (x.clone(), y.clone());
     let xe = get_var(m, &x)?;
     let ye = get_var(m, &y)?;
-    Ok(!is_eqv(m.inner_mut(), &xe, &ye)?)
+    Ok(!crate::goal_types::is_eqv(m.inner_mut(), &xe, &ye)?)
 }
 
 /// `ensureLeadCoeffPos c` (private).
@@ -621,7 +612,7 @@ fn eq_cnstr_assert(m: &mut LinearM<'_>, c: EqCnstr) -> Res<()> {
     }
     trace_eq(m, CLS_STORE.get(), &c)?;
     if !get_struct(m)?.case_splits() && is_implied_eq(m, &c)? {
-        propagate_imp_eq(m, ensure_lead_coeff_pos(c.clone()))?;
+        crate::arith::linear::proof::propagate_imp_eq(m, ensure_lead_coeff_pos(c.clone()))?;
     }
     let (x2, c2) = (x.clone(), c.clone());
     modify_struct_with(m, move |s: Struct| {
@@ -663,9 +654,13 @@ fn nat_module_reify(
     b: &Expr,
     k: impl FnOnce(&mut LinearM<'_>, Nat, LinExpr, LinExpr) -> Res<()>,
 ) -> Res<()> {
-    let ns = get_nat_struct(m)?;
-    let a2 = of_nat_module(m, a.clone())?.fst().clone();
-    let b2 = of_nat_module(m, b.clone())?.fst().clone();
+    let ns = crate::arith::linear::of_nat_module::get_nat_struct(m)?;
+    let a2 = crate::arith::linear::of_nat_module::of_nat_module(m, a.clone())?
+        .fst()
+        .clone();
+    let b2 = crate::arith::linear::of_nat_module::of_nat_module(m, b.clone())?
+        .fst()
+        .clone();
     let (sid, nid) = (ns.struct_id().clone(), ns.id().clone());
     run(m.inner_mut(), sid, |m| {
         let Some(lhs) = reify_q(m, a2, false)?.get().cloned() else {
@@ -741,12 +736,15 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
             }
         });
     }
-    let Some(nid) = in_same_nat_struct_q(g, &a, &b)?.get().cloned() else {
+    let Some(nid) = crate::arith::linear::of_nat_module::in_same_nat_struct_q(g, &a, &b)?
+        .get()
+        .cloned()
+    else {
         return Ok(());
     };
     let ctx = NatContext::mk(nid);
     let mut m = OfNatModuleM::new(&ctx, g.reborrow());
-    let ns = get_nat_struct(&mut m)?;
+    let ns = crate::arith::linear::of_nat_module::get_nat_struct(&mut m)?;
     if ns.ordered_add_inst_q().get().is_some() {
         process_new_nat_module_eq_prime(&mut m, a, b)
     } else {
@@ -764,7 +762,7 @@ fn process_new_comm_ring_diseq(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<()>
     };
     let p: RingPoly = to_poly(RingExpr::sub(lhs.clone(), rhs.clone()));
     let c = RingDiseqCnstr::mk(p, RingDiseqCnstrProof::core(a.clone(), b.clone(), lhs, rhs));
-    let c = ring_diseq_cnstr_cleanup_denominators(m, c)?;
+    let c = crate::arith::linear::den::ring_diseq_cnstr_cleanup_denominators(m, c)?;
     let generation = max_generation(m, &a, &b)?;
     let lhs = to_int_module_expr(m, c.p().clone(), generation)?;
     let Some(lhs) = reify_q(m, lhs, false)?.get().cloned() else {
@@ -788,7 +786,7 @@ fn process_new_int_module_diseq(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<()
 
 /// `processNewNatModuleDiseq a b` (private).
 fn process_new_nat_module_diseq(m: &mut OfNatModuleM<'_>, a: Expr, b: Expr) -> Res<()> {
-    let ns = get_nat_struct(m)?;
+    let ns = crate::arith::linear::of_nat_module::get_nat_struct(m)?;
     if ns.add_right_cancel_inst_q().get().is_some() {
         let (a2, b2) = (a.clone(), b.clone());
         return nat_module_reify(m, &a, &b, move |m, nid, lhs, rhs| {
@@ -814,7 +812,10 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
             }
         });
     }
-    let Some(nid) = in_same_nat_struct_q(g, &a, &b)?.get().cloned() else {
+    let Some(nid) = crate::arith::linear::of_nat_module::in_same_nat_struct_q(g, &a, &b)?
+        .get()
+        .cloned()
+    else {
         return Ok(());
     };
     let ctx = NatContext::mk(nid);

@@ -981,7 +981,12 @@ fn fresh_expr_mvar(
     user_name: Name,
 ) -> R<lean_types::lean::expr::Expr> {
     ds::lift(m, |t| {
-        lean_calls::lean::meta::basic::mk_fresh_expr_m_var(t.inner_mut(), ty, 0, user_name)
+        slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
+            t.inner_mut(),
+            ty,
+            lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+            user_name,
+        )
     })
 }
 
@@ -1051,14 +1056,14 @@ pub fn given_r(
                         let uni = Expr::sort(u);
                         let tv = Expr::fvar(fv.clone());
                         let mv = fresh_expr_mvar(m, LOption::some(uni.clone()), xt_id.clone())?;
-                        lctx = lean_calls::lean::local_context::mk_let_decl(
+                        lctx = slean_data::vocab::local_context::mk_let_decl(
                             lctx,
                             fv,
                             xt_id,
                             uni.clone(),
                             mv,
                             false,
-                            0,
+                            lean_types::lean::local_context::LocalDeclKind::from_repr(0),
                         );
                         let (lc, tv2, uni2) = (lctx.clone(), tv.clone(), uni.clone());
                         ds::lift(m, |t| {
@@ -1119,14 +1124,14 @@ pub fn given_r(
         };
         let fv = ds::lift(m, |t| crate::elab::doc_string::mk_fresh_fvar_id_term(t))?;
         lctx = match val {
-            Some(v) => lean_calls::lean::local_context::mk_let_decl(
+            Some(v) => slean_data::vocab::local_context::mk_let_decl(
                 lctx,
                 fv.clone(),
                 x_id.clone(),
                 ty2.clone(),
                 v,
                 false,
-                0,
+                lean_types::lean::local_context::LocalDeclKind::from_repr(0),
             ),
             None => lean_calls::lean::local_context::mk_local_decl(
                 lctx,
@@ -2858,7 +2863,9 @@ pub fn output(
                     let h = ds::lift(m, |t| {
                         ds::message_hint(t, msg::of_str("Update severity:"), suggs, Some(r))
                     })?;
-                    let sev_text = lean_calls::lean::message::message_severity_to_string(sev_u8);
+                    let sev_text = slean_data::vocab::message::severity_to_string(
+                        lean_types::lean::message::MessageSeverity::from_repr(sev_u8),
+                    );
                     let msg = m!(
                         "Mismatched severity. Message has severity `",
                         msg::of_text_string(sev_text),
@@ -3694,15 +3701,13 @@ fn validate_option_value(
     decl: &lean_types::lean::data::options::OptionDecl,
     val: lean_types::lean::data::kv_map::DataValue,
 ) -> R<()> {
-    use lean_calls::lean::message::{
-        indent_d, indent_expr, of_expr, of_name, string_to_message_data,
-    };
     use lean_types::lean::data::options::OptionDeclApi as _;
     let def = decl.def_value().clone();
     if slean_data::data::kv_map::same_ctor(&def, &val) {
         return Ok(());
     }
-    let s = |t: &str| string_to_message_data(LString::new(t));
+    let s =
+        |t: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(t));
     let compose = |parts: Vec<MessageData>| {
         let mut it = parts.into_iter();
         let first = it.next().expect("parts");
@@ -3713,7 +3718,7 @@ fn validate_option_value(
             m,
             compose(vec![
                 s("Invalid `set_option` command: The option `"),
-                of_name(option_name),
+                slean_data::vocab::message::message_of_name(option_name),
                 s("` cannot be configured using `set_option`"),
             ]),
         );
@@ -3746,13 +3751,15 @@ fn validate_option_value(
         m,
         compose(vec![
             s("set_option value type mismatch: The value"),
-            indent_d(found),
+            slean_data::vocab::message::indent_d(found),
             s("\nhas type"),
-            indent_d(of_expr(found_ty)),
+            slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_expr_port(
+                found_ty,
+            )),
             s("\nbut the option `"),
-            of_name(option_name),
+            slean_data::vocab::message::message_of_name(option_name),
             s("` expects a value of type"),
-            indent_expr(def_ty),
+            slean_data::vocab::message_format::indent_expr_port(def_ty),
         ]),
     )
 }

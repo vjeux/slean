@@ -14,7 +14,7 @@ type Res<T> = Result<T, Exception>;
 fn app_arg(f: &Expr) -> Expr {
     match f.view() {
         ExprView::App { arg, .. } => arg.clone(),
-        _ => lean_calls::lean::expr::app_arg_bang(f),
+        _ => slean_data::vocab::expr::app_arg_bang(f),
     }
 }
 

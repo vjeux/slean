@@ -7,15 +7,9 @@
 //! export!.
 
 use crate::handles::{Res, get_goal, meta, sym, trace};
-use lean_calls::lean::expr::eta;
 use lean_calls::lean::head_index::to_head_index;
-use lean_calls::lean::meta::app_builder::{mk_congr_arg, mk_numeral, mk_of_eq_true_core};
-use lean_calls::lean::meta::lit_values::{get_char_value_q, get_nat_value_q};
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::simp::preprocess_light;
-use lean_calls::lean::meta::tactic::grind::types::{
-    get_root_e_node, grind_get_generation, grind_internalize, is_eq_true, mk_eq_true_proof, push_eq,
-};
+use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::PersistentHashMapExt;
 use lean_containers::key::KeyOps;
 use lean_obj::{Nat, Obj, Value};
@@ -108,7 +102,7 @@ fn get_inv_for_q(g: &mut GoalM<'_>, f: &Expr, a: &Expr) -> Res<Option<(Expr, Exp
             non_empty,
         ],
     );
-    let inv = preprocess_light(g, inv)?;
+    let inv = crate::simp::preprocess_light(g, inv)?;
     let mut args = Vec::new();
     let mut h = &inv;
     while let ExprView::App { r#fn, arg } = h.view() {
@@ -136,11 +130,11 @@ pub fn mk_inj_eq(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         return Ok(());
     };
     let inv_app = Expr::app(inv, e.clone());
-    let generation = grind_get_generation(g, &e)?;
+    let generation = crate::goal_types::get_generation(g, &e)?;
     grind_internalize(g, inv_app.clone(), generation, LOption::none())?;
     let (i2, a2) = (inv_app.clone(), a.clone());
     trace(g, CLS_INJ.get(), |_| Ok(m!(i2.clone(), ", ", a2.clone())))?;
-    push_eq(g, inv_app, a.clone(), Expr::app(heq, a))?;
+    crate::goal_types::push_eq(g, inv_app, a.clone(), Expr::app(heq, a))?;
     Ok(())
 }
 
@@ -206,25 +200,34 @@ pub fn propagate_inj(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         return Ok(());
     };
     let us = us.clone();
-    if !is_eq_true(g, e.clone())? {
+    if !crate::goal_types::entry_is_eq_true(g, e.clone())? {
         return Ok(());
     }
-    let f2 = eta(f.clone());
+    let f2 = slean_data::vocab::expr3::eta(f.clone());
     let f = if f.ptr_eq(&f2) {
         f
     } else {
-        let f2 = preprocess_light(g, f2)?;
-        let generation = grind_get_generation(g, &e)?;
+        let f2 = crate::simp::preprocess_light(g, f2)?;
+        let generation = crate::goal_types::get_generation(g, &e)?;
         grind_internalize(g, f2.clone(), generation, LOption::none())?;
         f2
     };
-    let h = mk_eq_true_proof(g, e.clone())?;
-    init_inj_fn(g, us, alpha, beta, f, mk_of_eq_true_core(e, h))
+    let h = crate::goal_types::mk_eq_true_proof(g, e.clone())?;
+    init_inj_fn(
+        g,
+        us,
+        alpha,
+        beta,
+        f,
+        slean_meta::app_builder::exports::mk_of_eq_true_core_e(e, h),
+    )
 }
 
 /// The class root of `x` (`(← getRootENode x).self`).
 fn root_self(g: &mut GoalM<'_>, x: &Expr) -> Res<Expr> {
-    Ok(get_root_e_node(g, x.clone())?.self_().clone())
+    Ok(crate::goal_types::entry_get_root_enode(g, x.clone())?
+        .self_()
+        .clone())
 }
 
 /// `h : e = n` from `h₁ : e = f c` (`Eq.trans h₁ rfl` at type `ty`), then internalizes `n` and
@@ -239,9 +242,9 @@ fn push_char_eq(g: &mut GoalM<'_>, e: Expr, ty: Expr, fc: Expr, n: Expr, h1: Exp
         konst(EQ_TRANS.get(), vec![one]),
         [ty, e.clone(), fc, n.clone(), h1, refl],
     );
-    let generation = grind_get_generation(g, &e)?;
+    let generation = crate::goal_types::get_generation(g, &e)?;
     grind_internalize(g, n.clone(), generation, LOption::some(e.clone()))?;
-    push_eq(g, e, n, h)?;
+    crate::goal_types::push_eq(g, e, n, h)?;
     Ok(())
 }
 
@@ -259,7 +262,10 @@ pub fn propagate_char_to_nat_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     };
     let x = x.clone();
     let c = root_self(g, &x)?;
-    let Some(v) = get_char_value_q(meta(g), c.clone())?.get().cloned() else {
+    let Some(v) = slean_meta::lit_values::exports::get_char_value_q(meta(g), c.clone())?
+        .get()
+        .cloned()
+    else {
         return Ok(());
     };
     let n = share_common(
@@ -268,7 +274,7 @@ pub fn propagate_char_to_nat_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     )?;
     let fun = konst(CHAR_TO_NAT.get(), vec![]);
     let pxc = crate::proof::mk_eq_proof(g, x, c.clone())?;
-    let h1 = mk_congr_arg(meta(g), fun.clone(), pxc)?;
+    let h1 = slean_meta::app_builder::exports::mk_congr_arg(meta(g), fun.clone(), pxc)?;
     push_char_eq(g, e, konst(NAT.get(), vec![]), Expr::app(fun, c), n, h1)
 }
 
@@ -286,15 +292,22 @@ pub fn propagate_char_val_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     };
     let x = x.clone();
     let c = root_self(g, &x)?;
-    let Some(v) = get_char_value_q(meta(g), c.clone())?.get().cloned() else {
+    let Some(v) = slean_meta::lit_values::exports::get_char_value_q(meta(g), c.clone())?
+        .get()
+        .cloned()
+    else {
         return Ok(());
     };
     let u32_ty = konst(UINT32.get(), vec![]);
-    let num = mk_numeral(meta(g), u32_ty.clone(), Nat::small(v.get() as usize))?;
+    let num = slean_meta::app_builder::exports::mk_numeral(
+        meta(g),
+        u32_ty.clone(),
+        Nat::small(v.get() as usize),
+    )?;
     let n = share_common(sym(g), num)?;
     let fun = konst(CHAR_VAL.get(), vec![]);
     let pxc = crate::proof::mk_eq_proof(g, x, c.clone())?;
-    let h1 = mk_congr_arg(meta(g), fun.clone(), pxc)?;
+    let h1 = slean_meta::app_builder::exports::mk_congr_arg(meta(g), fun.clone(), pxc)?;
     push_char_eq(g, e, u32_ty, Expr::app(fun, c), n, h1)
 }
 
@@ -319,22 +332,25 @@ pub fn propagate_char_of_nat_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         return Ok(());
     };
     let n = n.clone();
-    if lean_calls::lean::expr::is_char_lit(&e) {
+    if slean_data::vocab::expr::is_char_lit(&e) {
         return Ok(());
     }
     let k = root_self(g, &n)?;
-    let Some(v) = get_nat_value_q(meta(g), &k)?.get().cloned() else {
+    let Some(v) = slean_meta::lit_values::exports::get_nat_value_q(meta(g), &k)?
+        .get()
+        .cloned()
+    else {
         return Ok(());
     };
     // `toExpr (Char.ofNat v)`: `Char.ofNat (rawNatLit c.toNat)`.
     let fun = konst(CHAR_OF_NAT.get(), vec![]);
     let lit = Expr::app(
         fun.clone(),
-        lean_calls::lean::expr::mk_raw_nat_lit(Nat::small(char_of_nat(&v) as usize)),
+        slean_data::vocab::expr::mk_raw_nat_lit(Nat::small(char_of_nat(&v) as usize)),
     );
     let c = share_common(sym(g), lit)?;
     let pnk = crate::proof::mk_eq_proof(g, n, k.clone())?;
-    let h1 = mk_congr_arg(meta(g), fun.clone(), pnk)?;
+    let h1 = slean_meta::app_builder::exports::mk_congr_arg(meta(g), fun.clone(), pnk)?;
     push_char_eq(g, e, konst(CHAR.get(), vec![]), Expr::app(fun, k), c, h1)
 }
 

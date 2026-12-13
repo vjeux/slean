@@ -7,7 +7,6 @@ use crate::lcnf::basic::{
     code_update_let, map_mono_m,
 };
 use crate::lcnf::compiler_m::{lctx_add_fun_decl, lctx_add_let_decl, lctx_add_param, modify_lctx};
-use lean_calls::lean::compiler::lcnf::compiler_m;
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::Obj;
 use lean_types::init::prelude::Name;
@@ -69,7 +68,14 @@ fn fun_decl_apply(m: &mut CompilerM<'_>, pu: Purity, d: &FunDecl, r: &Renaming) 
     };
     let value = code_apply(m, pu, d.value(), r)?;
     let (ty, params) = (d.r#type().clone(), d.params().clone());
-    compiler_m::update_fun_decl_imp(m, pu as u8, d, ty, params, value)
+    crate::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
+        m,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
+        d,
+        ty,
+        params,
+        value,
+    )
 }
 
 /// `Code.applyRenaming`: a declaration is renamed before its continuation.

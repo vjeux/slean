@@ -105,7 +105,7 @@ fn add_import(
         return Ok(LArray::new());
     }
     // Only the signature is needed; this avoids blocking on async theorem bodies (lean4#13705).
-    let ty = lean_calls::lean::environment::to_constant_val(c)
+    let ty = slean_env::environment::aci_to_constant_val(c)
         .r#type()
         .clone();
     let value = |d: DeclMod| {
@@ -227,15 +227,20 @@ pub fn mk_heartbeat_check(
     m: &mut MetaM<'_>,
     leave_percent: &Nat,
 ) -> MetaResult<Box<dyn Fn(&mut MetaM<'_>) -> MetaResult<bool>>> {
-    use lean_calls::lean::util::heartbeats as hb;
-    let max_hb = calls::nat_to_usize(&hb::get_max_heartbeats(m.inner_mut())?);
-    let remaining = calls::nat_to_usize(&hb::get_remaining_heartbeats(m.inner_mut())?);
+    let max_hb = calls::nat_to_usize(&slean_data::util::heartbeats::get_max_heartbeats(
+        m.inner_mut(),
+    )?);
+    let remaining = calls::nat_to_usize(&slean_data::util::heartbeats::get_remaining_heartbeats(
+        m.inner_mut(),
+    )?);
     let threshold = remaining * calls::nat_to_usize(leave_percent) / 100;
     if max_hb == 0 {
         return Ok(Box::new(|_| Ok(false)));
     }
     Ok(Box::new(move |m| {
-        let now = calls::nat_to_usize(&hb::get_remaining_heartbeats(m.inner_mut())?);
+        let now = calls::nat_to_usize(&slean_data::util::heartbeats::get_remaining_heartbeats(
+            m.inner_mut(),
+        )?);
         Ok(now < threshold)
     }))
 }

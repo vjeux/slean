@@ -4,7 +4,6 @@
 use crate::lcnf::basic::{
     FVarIdHashSet, alt_update_code, code_update_alts, code_update_let, fun_decl_used, map_mono_m,
 };
-use lean_calls::lean::compiler::lcnf::compiler_m;
 use lean_containers::hash_set::HashSetExt;
 use lean_obj::LArray;
 use lean_types::lean::compiler::lcnf::basic::{
@@ -140,9 +139,9 @@ fn add_to_pull(m: &mut CompilerM<'_>, st: &mut PullState, is_fun: bool, decl: &F
         value = attach_jps(st, value);
     }
     // `decl.update' decl.type value`.
-    let decl = compiler_m::update_fun_decl_imp(
+    let decl = crate::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
         m,
-        PURE,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
         decl.clone(),
         decl.r#type().clone(),
         decl.params().clone(),

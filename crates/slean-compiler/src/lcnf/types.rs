@@ -30,17 +30,17 @@ pub fn any_expr() -> Expr {
 
 /// `Expr.isVoid`.
 pub fn is_void(e: &Expr) -> bool {
-    lean_calls::lean::expr::is_app_of(e, &name(&["lcVoid"]))
+    slean_data::vocab::expr::is_app_of(e, &name(&["lcVoid"]))
 }
 
 /// `Expr.isErased`.
 pub fn is_erased(e: &Expr) -> bool {
-    lean_calls::lean::expr::is_app_of(e, &name(&["lcErased"]))
+    slean_data::vocab::expr::is_app_of(e, &name(&["lcErased"]))
 }
 
 /// `Expr.isAny`.
 pub fn is_any(e: &Expr) -> bool {
-    lean_calls::lean::expr::is_app_of(e, &name(&["lcAny"]))
+    slean_data::vocab::expr::is_app_of(e, &name(&["lcAny"]))
 }
 
 fn is_sort_zero(e: &Expr) -> bool {
@@ -200,7 +200,7 @@ pub fn maybe_type_former_type(ty: &Expr) -> bool {
 /// `isClass? type`: the class the LCNF type is an instance of.
 pub fn is_class_q(m: &mut CoreM<'_>, ty: &Expr) -> Option<Name> {
     use slean_core::rt::core_m::CoreOps;
-    let f = lean_calls::lean::expr::get_app_fn(ty);
+    let f = slean_data::vocab::expr::get_app_fn(ty);
     let ExprView::Const { decl_name, .. } = f.view() else {
         return None;
     };
@@ -229,12 +229,11 @@ pub fn get_arrow_arity(e: &Expr) -> Nat {
 pub fn is_inductive_with_no_ctors(m: &mut CoreM<'_>, ty: &Expr) -> bool {
     use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi as _};
     use slean_core::rt::core_m::CoreOps;
-    let f = lean_calls::lean::expr::get_app_fn(ty);
+    let f = slean_data::vocab::expr::get_app_fn(ty);
     let ExprView::Const { decl_name, .. } = f.view() else {
         return false;
     };
-    let found =
-        lean_calls::lean::environment::environment_find_q_(m.env(), decl_name.clone(), false);
+    let found = slean_env::environment::find_q(m.env(), decl_name.clone(), false);
     match found.get().map(|c| c.view()) {
         // `InductiveVal.numCtors` is `ctors.length`.
         Some(ConstantInfoView::InductInfo { val }) => val.ctors().is_nil(),
@@ -440,8 +439,8 @@ fn whnf_all(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
     if m.ctx().keyed_config().config().transparency() == TransparencyMode::All {
         return lean_calls::lean::meta::basic::whnf(m, e);
     }
-    let kc = lean_calls::lean::meta::basic::config_with_key_set_transparency(
-        TransparencyMode::All as u8,
+    let kc = slean_meta::basic_state::exports::config_with_key_set_transparency(
+        TransparencyMode::All,
         m.ctx().keyed_config().clone(),
     );
     let ctx = slean_core::rt::core_m::copy_of(m.ctx()).with_keyed_config(kc);
@@ -551,7 +550,7 @@ fn to_lcnf_type_go(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
         }
         ExprView::ForallE { .. } => visit_forall(m, ty.clone(), Vec::new()),
         ExprView::App { .. } => {
-            let f = lean_calls::lean::expr::get_app_fn(&ty);
+            let f = slean_data::vocab::expr::get_app_fn(&ty);
             let args: Vec<Expr> = slean_data::vocab::expr::get_app_args(ty.clone())
                 .iter()
                 .cloned()
@@ -688,7 +687,7 @@ pub fn to_lcnf_type(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
     use slean_core::rt::core_m::CoreOps;
     let res = to_lcnf_type_go(m, ty.clone())?;
     let env = m.inner().env();
-    if !lean_calls::lean::environment::header(&env).is_module() {
+    if !slean_env::environment::header(&env).is_module() {
         return Ok(res);
     }
     // `observing`: the error is a value, the state kept.

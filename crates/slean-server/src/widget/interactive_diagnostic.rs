@@ -10,7 +10,6 @@ use crate::widget::interactive_goal::{goal_to_interactive, interactive_goal_pret
 use crate::widget::tagged_text::{pretty_tagged, strip_tags};
 use lean_calls::init::data::format::basic as format_calls;
 use lean_calls::init::dynamic as dynamic_calls;
-use lean_calls::lean::data::lsp::utf16;
 use lean_calls::lean::elab::info_tree::main as info_main;
 use lean_calls::lean::expr as expr_calls;
 use lean_calls::lean::linter::deprecated as deprecated_calls;
@@ -286,7 +285,9 @@ fn msg_to_interactive_aux_go_trace(
     );
     if let Some(r) = data.result_q().get() {
         // `f!"{r.toEmoji} {header}"`.
-        let emoji = message_calls::to_emoji(r.get() as u8);
+        let emoji = slean_data::vocab::message::trace_result_to_emoji(
+            lean_types::lean::message::TraceResult::from_repr(r.get() as u8),
+        );
         header = Format::append(Format::append(Format::text(emoji), text(" ")), header);
     }
     if data.start_time() != 0.0 {
@@ -358,7 +359,7 @@ fn msg_to_interactive_aux_chop_up_children(
         let f = Format::append(Format::text(LString::new(&n)), text(" more entries..."));
         out.push(MessageData::trace(
             data,
-            message_calls::of_format(f),
+            slean_data::vocab::message::message_of_format(f),
             LArray::from_vec(more),
         ));
         out
@@ -380,7 +381,7 @@ pub fn msg_to_interactive(
     indent: Nat,
 ) -> Result<InteractiveMessage, IoError> {
     if !has_widgets {
-        let f = message_calls::format(msg_data, LOption::none());
+        let f = slean_data::vocab::message_format::message_format(msg_data, LOption::none());
         let tt = pretty_tagged(f, Nat::small(0), &Nat::small(120));
         return Ok(strip_rewrite(&tt));
     }
@@ -557,8 +558,9 @@ pub fn msg_to_interactive_diagnostic(
     has_widgets: bool,
 ) -> DiagnosticWith<InteractiveMessage> {
     let text = &text;
-    let low: LspPosition = utf16::lean_pos_to_lsp_pos(text.clone(), m.pos().clone());
-    let full_high = utf16::lean_pos_to_lsp_pos(
+    let low: LspPosition =
+        slean_data::data::lsp_utf16::lean_pos_to_lsp_pos(text.clone(), m.pos().clone());
+    let full_high = slean_data::data::lsp_utf16::lean_pos_to_lsp_pos(
         text.clone(),
         m.end_pos()
             .get()
@@ -574,7 +576,7 @@ pub fn msg_to_interactive_diagnostic(
             } else {
                 end_pos.clone()
             };
-            utf16::lean_pos_to_lsp_pos(text.clone(), end_pos)
+            slean_data::data::lsp_utf16::lean_pos_to_lsp_pos(text.clone(), end_pos)
         }
         None => low.clone(),
     };
@@ -623,8 +625,8 @@ pub fn msg_to_interactive_diagnostic(
             )))
         }
     };
-    let kind = message_calls::message_kind(&m);
-    let code = match message_calls::error_name_of_kind_q(&kind).get() {
+    let kind = slean_data::vocab::message_inline::misc::message_kind(&m);
+    let code = match slean_data::vocab::message::error_name_of_kind_q(&kind).get() {
         Some(n) => LOption::some(DiagnosticCode::string(support::name_to_string(n))),
         None => LOption::none(),
     };
@@ -659,7 +661,7 @@ fn has_tag(m: &BaseMessage<MessageData>, n: &'static Name) -> bool {
     let p = Closure::from_fn_with(vec![n.clone().into_obj()], 1, |caps, a| {
         support::of_bool(Name::cast_ref(&a[0]) == Name::cast_ref(&caps[0]))
     });
-    message_calls::has_tag(p.into_obj(), m.data().clone())
+    slean_data::vocab::message::has_tag(p.into_obj(), m.data().clone())
 }
 
 #[allow(dead_code)]

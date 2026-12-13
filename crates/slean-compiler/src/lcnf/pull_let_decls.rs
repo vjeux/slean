@@ -213,7 +213,7 @@ pub fn decl_pull_instances(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
             _ => {}
         }
         let decidable = Name::str(Name::anonymous(), LString::new("Decidable"));
-        if lean_calls::lean::expr::is_app_of(let_decl.r#type(), &decidable) {
+        if slean_data::vocab::expr::is_app_of(let_decl.r#type(), &decidable) {
             return Ok(false);
         }
         if crate::lcnf::types::is_class_q(m.inner_mut(), let_decl.r#type()).is_some() {

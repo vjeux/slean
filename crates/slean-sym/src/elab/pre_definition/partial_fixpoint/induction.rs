@@ -622,22 +622,20 @@ pub fn is_option_fixpoint(
     if !name.key_eq(&first_decl_name(&info)) {
         return false;
     }
-    let Some(defn) = lean_calls::lean::environment::environment_find_q_(
-        env.clone(),
-        info.decl_name_non_rec().clone(),
-        false,
-    )
-    .get()
-    .cloned() else {
+    let Some(defn) =
+        slean_env::environment::find_q(env.clone(), info.decl_name_non_rec().clone(), false)
+            .get()
+            .cloned()
+    else {
         return false;
     };
-    if !lean_calls::lean::declaration::has_value(&defn, false) {
+    if !slean_data::vocab::declaration::has_value(&defn, false) {
         crate::sym_m::lean_panic(&format!(
             "PANIC at {IS_OPTION_FIXPOINT} Lean.Elab.PreDefinition.PartialFixpoint.Induction:430:2: assertion violation: defnInfo.hasValue\n  "
         ));
         return false;
     }
-    let mut value = lean_calls::lean::declaration::value_bang(&defn, false);
+    let mut value = slean_data::vocab::declaration::value_bang(&defn, false);
     while let ExprView::Lam { body, .. } = value.view() {
         let b = body.clone();
         value = b;
@@ -656,15 +654,15 @@ pub fn is_option_fixpoint(
     let insts = ccpo_prod_projs(&Nat::from_u64(info.decl_names().len() as u64), &a[1]);
     for inst in insts.iter() {
         let mut inst = inst.clone();
-        while lean_calls::lean::expr::is_app_of_arity(&inst, INST_CCPO_PI.get(), Nat::small(3)) {
-            let arg = lean_calls::lean::expr::app_arg_bang(&inst);
+        while slean_data::vocab::expr::is_app_of_arity(&inst, INST_CCPO_PI.get(), Nat::small(3)) {
+            let arg = slean_data::vocab::expr::app_arg_bang(&inst);
             let ExprView::Lam { body, .. } = arg.view() else {
                 return false;
             };
             let b = body.clone();
             inst = b;
         }
-        if !lean_calls::lean::expr::is_app_of_arity(&inst, INST_CCPO_OPTION.get(), Nat::small(1)) {
+        if !slean_data::vocab::expr::is_app_of_arity(&inst, INST_CCPO_OPTION.get(), Nat::small(1)) {
             return false;
         }
     }
@@ -728,7 +726,7 @@ fn get_const_info_defn(
     use lean_types::lean::declaration::ConstantInfoView;
     use slean_core::rt::core_m::CoreOps;
     let env = m.inner().env();
-    match lean_calls::lean::environment::environment_find_q_(env, n.clone(), false)
+    match slean_env::environment::find_q(env, n.clone(), false)
         .get()
         .cloned()
     {
@@ -899,7 +897,7 @@ fn derive_partial_correctness_act(
     };
     let fixpoint_induct_thm = lean_calls::init::prelude::name_append(name.clone(), suffix.clone());
     let env = m.inner().env();
-    if !lean_calls::lean::environment::contains(env, fixpoint_induct_thm.clone(), true) {
+    if !slean_env::environment::contains(env, fixpoint_induct_thm.clone(), true) {
         derive_induction(m, name.clone(), is_conclusion_mutual, false)?;
     }
     let msg = of_str("Cannot derive partial correctness theorem (please report this issue)");
@@ -937,7 +935,7 @@ fn derive_partial_correctness_body(
     let mut infos = Vec::new();
     for n in eqn_info.decl_names().iter() {
         let info = get_const_info_defn(m, n)?;
-        infos.push(lean_calls::lean::declaration::to_constant_val(&info));
+        infos.push(slean_data::vocab::declaration::to_constant_val(&info));
     }
     let perms: Vec<LArray<lean_types::Option<Nat>>> = eqn_info
         .fixed_param_perms()
@@ -1156,12 +1154,12 @@ fn mk_const_with_level_params(m: &mut MetaM<'_>, n: &Name) -> Res<Expr> {
     use lean_types::lean::level::{Level, LevelApi};
     use slean_core::rt::core_m::CoreOps;
     let env = m.inner().env();
-    match lean_calls::lean::environment::environment_find_q_(env, n.clone(), false)
+    match slean_env::environment::find_q(env, n.clone(), false)
         .get()
         .cloned()
     {
         Some(info) => {
-            let cval = lean_calls::lean::declaration::to_constant_val(&info);
+            let cval = slean_data::vocab::declaration::to_constant_val(&info);
             let us: Vec<Level> = cval
                 .level_params()
                 .iter()
@@ -1200,7 +1198,7 @@ struct DefInfo {
 fn def_info(m: &mut MetaM<'_>, n: &Name) -> Res<DefInfo> {
     use lean_types::lean::declaration::{ConstantInfoView, ConstantValApi, DefinitionValApi};
     let info = get_const_info_defn(m, n)?;
-    let cval = lean_calls::lean::declaration::to_constant_val(&info);
+    let cval = slean_data::vocab::declaration::to_constant_val(&info);
     let value = match info.view() {
         ConstantInfoView::DefnInfo { val } => val.value().clone(),
         _ => unreachable!("getConstInfoDefn returns a definition"),
@@ -1454,7 +1452,7 @@ fn derive_induction_body(
                             let pv = at(pred_vars, i, sort0);
                             let fi = at(&f_insts, i, sort0);
                             let body = mk_app_n(
-                                lean_calls::lean::expr::mk_const(conn.clone(), lean_types::List::nil()),
+                                slean_data::vocab::expr::mk_const(conn.clone(), lean_types::List::nil()),
                                 &[mk_app_n(pv, ts), slean_data::vocab::expr2::beta(fi, LArray::from_vec(ts.to_vec()))],
                             );
                             mk_lambda_fvars(m, ts, body)
@@ -1767,7 +1765,7 @@ fn derive_induction_body(
                                         use lean_types::BoxedApi;
                                         lean_types::Boxed::new(slean_data::vocab::expr2::contains_fvar(
                                             &t,
-                                            &lean_calls::lean::expr::fvar_id_bang(a),
+                                            &slean_data::vocab::expr::fvar_id_bang(a),
                                         ))
                                     })
                                     .collect();

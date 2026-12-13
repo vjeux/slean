@@ -269,7 +269,7 @@ fn find_fun_decl_follow_pu(m: &mut CompilerM<'_>, pu: u8, f: &FVarId) -> Res<Opt
 /// `env.find? n` as a constructor.
 pub(crate) fn find_ctor_val(m: &CompilerM<'_>, n: &Name) -> Option<ConstructorVal> {
     let env = m.inner().env();
-    let c = lean_calls::lean::environment::environment_find_q_(env, n.clone(), false);
+    let c = slean_env::environment::find_q(env, n.clone(), false);
     match c.get()?.view() {
         ConstantInfoView::CtorInfo { val } => Some(val.clone()),
         _ => None,
@@ -959,7 +959,7 @@ pub(crate) fn get_ind_info(
     ind: &Name,
 ) -> Res<Option<(List<lean_types::lean::level::Level>, Vec<Arg>)>> {
     let ty = slean_data::vocab::expr2::head_beta(ty.clone());
-    let f = lean_calls::lean::expr::get_app_fn(&ty);
+    let f = slean_data::vocab::expr::get_app_fn(&ty);
     let ExprView::Const { decl_name, us } = f.view() else {
         return Ok(None);
     };

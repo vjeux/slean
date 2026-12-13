@@ -6,11 +6,6 @@
 //! and lean-containers, calling compiled Lean through lean-calls; its C entries are generated
 //! (`ports.txt`, `gen/exports.rs`).
 
-use lean_calls::lean::meta::congr_theorems::{
-    get_congr_simp_kinds, mk_congr_simp_core_q, mk_congr_simp_for_const_q,
-};
-use lean_calls::lean::meta::fun_info::get_fun_info;
-use lean_calls::lean::meta::infer_type::is_proof;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::Option as LOption;
@@ -65,11 +60,16 @@ pub fn is_fixed_prefix_q(arg_kinds: &[usize]) -> Option<usize> {
 
 /// `mkCongrInfo f` (private).
 pub fn mk_congr_info(s: &mut SymM<'_>, f: &Expr) -> Res<CongrInfo> {
-    if is_proof(s.inner_mut(), f.clone())? {
+    if slean_meta::infer_type::exports::is_proof(s.inner_mut(), f.clone())? {
         return Ok(CongrInfo::none());
     }
-    let info = get_fun_info(s.inner_mut(), f.clone(), LOption::none())?;
-    let arg_kinds = get_congr_simp_kinds(s.inner_mut(), f.clone(), &info)?;
+    let info = slean_meta::fun_info::exports::get_fun_info_ported(
+        s.inner_mut(),
+        f.clone(),
+        LOption::none(),
+    )?;
+    let arg_kinds =
+        slean_meta::congr_theorems::exports::get_congr_simp_kinds(s.inner_mut(), f.clone(), &info)?;
     let kinds: Vec<usize> = arg_kinds.iter().map(kind).collect();
     if kinds.iter().all(|&k| k == FIXED || k == EQ) {
         if kinds.iter().all(|&k| k == FIXED) {
@@ -84,9 +84,13 @@ pub fn mk_congr_info(s: &mut SymM<'_>, f: &Expr) -> Res<CongrInfo> {
             return Ok(CongrInfo::interlaced(LArray::from_vec(mask)));
         }
     } else if let ExprView::Const { decl_name, us } = f.view() {
-        if let Some(thm) = mk_congr_simp_for_const_q(s.inner_mut(), decl_name.clone(), us.clone())?
-            .get()
-            .cloned()
+        if let Some(thm) = slean_meta::congr_theorems::exports::mk_congr_simp_for_const_q(
+            s.inner_mut(),
+            decl_name.clone(),
+            us.clone(),
+        )?
+        .get()
+        .cloned()
         {
             let same = {
                 let a: Vec<usize> = thm.arg_kinds().iter().map(kind).collect();
@@ -97,9 +101,15 @@ pub fn mk_congr_info(s: &mut SymM<'_>, f: &Expr) -> Res<CongrInfo> {
             }
         }
     }
-    match mk_congr_simp_core_q(s.inner_mut(), f.clone(), info, arg_kinds, true)?
-        .get()
-        .cloned()
+    match slean_meta::congr_theorems::exports::mk_congr_simp_core_q(
+        s.inner_mut(),
+        f.clone(),
+        info,
+        arg_kinds,
+        true,
+    )?
+    .get()
+    .cloned()
     {
         Some(thm) => Ok(CongrInfo::congr_theorem(thm)),
         None => Ok(CongrInfo::none()),

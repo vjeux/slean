@@ -41,7 +41,7 @@ pub(crate) fn command_quot(m: &mut CommandM<'_>) -> Quot {
     let scope = m.ctx().curr_macro_scope().clone();
     let main = match m.ctx().quot_context_q().get() {
         Some(n) => n.clone(),
-        None => m.with_state(|s| lean_calls::lean::environment::main_module(s.env())),
+        None => m.with_state(|s| slean_env::environment::main_module(s.env())),
     };
     Quot::new(&r, main, scope)
 }

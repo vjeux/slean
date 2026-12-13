@@ -6,8 +6,6 @@
 //! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use lean_calls::lean::data::persistent_array::{pop as parray_pop, push as parray_push};
-use lean_calls::lean::expr::f_var_id_set_insert;
-use lean_calls::lean::message::{aquote, of_expr as msg_of_expr};
 use lean_containers::{HashSetExt, PersistentArrayExt, TreeSetExt};
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, Nat, Obj, Value};
@@ -190,9 +188,11 @@ fn arith_term(e: &Expr) -> bool {
 /// `quoteIfArithTerm e`: `e` as a message, in `「…」` when it is an arithmetic term.
 pub fn quote_if_arith_term(e: Expr) -> MessageData {
     if arith_term(&e) {
-        aquote(msg_of_expr(e))
+        slean_data::vocab::message_format::aquote(slean_data::vocab::message_format::of_expr_port(
+            e,
+        ))
     } else {
-        msg_of_expr(e)
+        slean_data::vocab::message_format::of_expr_port(e)
     }
 }
 
@@ -262,7 +262,8 @@ pub fn already_visited(c: &Obj, _dec_vars: &TreeSet<FVarId>, s: State) -> Obj {
 
 /// `CollectDecVars.markAsFound fvarId`: `fvarId` added to `found`.
 pub fn mark_as_found(fvar_id: FVarId, _dec_vars: &TreeSet<FVarId>, s: State) -> Obj {
-    let found = f_var_id_set_insert(s.found().clone(), fvar_id);
+    let found =
+        slean_data::vocab::expr_odb::entries::fvar_id_set_insert(s.found().clone(), fvar_id);
     let s = s.with_found(found);
     Prod::new(Obj::boxed(0), s).into_obj()
 }

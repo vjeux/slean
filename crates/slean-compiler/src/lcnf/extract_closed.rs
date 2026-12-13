@@ -9,7 +9,6 @@ use crate::lcnf::basic::{
 };
 use crate::lcnf::depends_on::{FVarSet, code_depends_on};
 use crate::lcnf::internalize::Internalize;
-use lean_calls::lean::compiler::lcnf::{compiler_m, phase_ext, to_expr};
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::key::Key;
 use lean_obj::{LArray, LString, Nat};
@@ -67,7 +66,14 @@ fn extract_from(m: &mut CompilerM<'_>, fvars: Vec<FVarId>) -> Res<Vec<CodeDecl>>
     let mut out = Vec::new();
     let mut stack: Vec<FVarId> = fvars.into_iter().rev().collect();
     while let Some(f) = stack.pop() {
-        if let Some(ld) = compiler_m::find_let_decl_q(m, PURE, &f)?.get().cloned() {
+        if let Some(ld) = crate::lcnf::compiler_m_ports::entries::find_let_decl_q(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            &f,
+        )?
+        .get()
+        .cloned()
+        {
             stack.extend(value_fvars(ld.value()).into_iter().rev());
             out.push(CodeDecl::r#let(ld));
         }
@@ -355,11 +361,8 @@ impl Extract<'_> {
                     return Ok(false);
                 }
                 if is_root {
-                    let info = lean_calls::lean::environment::environment_find_q_(
-                        m.inner().env(),
-                        decl_name.clone(),
-                        false,
-                    );
+                    let info =
+                        slean_env::environment::find_q(m.inner().env(), decl_name.clone(), false);
                     if let Some(info) = info.get() {
                         let should_extract = match info.view() {
                             ConstantInfoView::DefnInfo { val } => {
@@ -378,7 +381,8 @@ impl Extract<'_> {
                         }
                     }
                     if let Some(d) =
-                        phase_ext::get_mono_decl_q(m.inner_mut(), decl_name.clone())?.get()
+                        crate::lcnf::phase_ext::get_mono_decl(m.inner_mut(), decl_name.clone())?
+                            .get()
                     {
                         if d.to_signature().params().is_empty() {
                             return Ok(false);
@@ -429,7 +433,14 @@ impl Extract<'_> {
 
     /// `shouldExtractFVar.go`: the variable's `let` value, not a root.
     fn should_extract_fvar_go(&mut self, m: &mut CompilerM<'_>, f: &FVarId) -> Res<bool> {
-        match compiler_m::find_let_decl_q(m, PURE, f)?.get().cloned() {
+        match crate::lcnf::compiler_m_ports::entries::find_let_decl_q(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            f,
+        )?
+        .get()
+        .cloned()
+        {
             Some(ld) => self.should_extract_let_value(m, false, ld.value()),
             None => Ok(false),
         }
@@ -455,10 +466,13 @@ impl Extract<'_> {
         let ArgView::Fvar { fvar_id: parent_id } = args_at(args, 1).view() else {
             return Ok(None);
         };
-        let Some(parent) = compiler_m::find_let_decl_q(m, PURE, parent_id)?
-            .get()
-            .cloned()
-        else {
+        let Some(parent) = crate::lcnf::compiler_m_ports::entries::find_let_decl_q(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            parent_id,
+        )?
+        .get()
+        .cloned() else {
             return Ok(None);
         };
         let LetValueView::Const {
@@ -599,7 +613,11 @@ impl Extract<'_> {
         let last = code_decl_fvar_id(decls.last().expect("the extracted declaration"));
         let closed_code =
             attach_code_decls(Purity::Pure, &LArray::from_vec(decls), Code::r#return(last));
-        let closed_expr = to_expr::code_to_expr(PURE, closed_code.clone(), &LArray::new());
+        let closed_expr = crate::lcnf::to_expr::entries::code_to_expr(
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            closed_code.clone(),
+            &LArray::new(),
+        );
         let env = m.inner().env().clone();
         if let Some(n) = slean_compiler_ir::compiler::closed_term_cache::get_closed_term_name_q(
             env.clone(),
@@ -608,7 +626,11 @@ impl Extract<'_> {
         .get()
         .cloned()
         {
-            compiler_m::erase_code(m, PURE, &closed_code)?;
+            crate::lcnf::compiler_m_ports::entries::erase_code(
+                m,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                &closed_code,
+            )?;
             return Ok(n);
         }
         let closed = crate::closed!(Name, Name::str(Name::anonymous(), LString::new("_closed")));
@@ -644,9 +666,9 @@ impl Extract<'_> {
     /// `decl.updateValue (.const name [] #[])`.
     fn replace_with_const(m: &mut CompilerM<'_>, decl: LetDecl, name: Name) -> Res<LetDecl> {
         let ty = decl.r#type().clone();
-        compiler_m::update_let_decl_imp(
+        crate::lcnf::compiler_m_ports::entries::update_let_decl_imp(
             m,
-            PURE,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
             decl,
             ty,
             LetValue::r#const(name, List::nil(), empty_args()),
@@ -713,8 +735,14 @@ impl Extract<'_> {
                 CodeView::Fun { decl, k } | CodeView::Jp { decl, k } => {
                     let value = self.visit_code(m, decl.value())?;
                     let (ty, params) = (decl.r#type().clone(), decl.params().clone());
-                    let d =
-                        compiler_m::update_fun_decl_imp(m, PURE, decl.clone(), ty, params, value)?;
+                    let d = crate::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
+                        m,
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                        decl.clone(),
+                        ty,
+                        params,
+                        value,
+                    )?;
                     pending.push(Pending::Fun(c.clone(), d));
                     let k = k.clone();
                     c = k;
@@ -761,7 +789,13 @@ fn is_const_name(n: &Name, parts: &[&str]) -> bool {
 
 /// `findLetValue?` as a `Nat` literal.
 fn nat_lit(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<Nat>> {
-    let Some(ld) = compiler_m::find_let_decl_q(m, PURE, f)?.get().cloned() else {
+    let Some(ld) = crate::lcnf::compiler_m_ports::entries::find_let_decl_q(
+        m,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+        f,
+    )?
+    .get()
+    .cloned() else {
         return Ok(None);
     };
     if let LetValueView::Lit { value } = ld.value().view() {
@@ -811,7 +845,7 @@ pub fn extract_closed_lam_0(
 ) -> Res<lean_obj::Obj> {
     use lean_obj::Value;
     use lean_types::lean::compiler::lcnf::config_options::ConfigOptionsApi;
-    if !compiler_m::get_config(m)?.extract_closed() {
+    if !crate::lcnf::compiler_m_ports::entries::get_config(m)?.extract_closed() {
         return Ok(decls);
     }
     let capacity = Nat::cast_ref(capacity).to_u64().map_or(0, |n| n as usize);

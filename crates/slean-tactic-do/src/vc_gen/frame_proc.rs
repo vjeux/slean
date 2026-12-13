@@ -90,7 +90,7 @@ pub fn frame_decision_of_frame(
                     lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque,
                     lean_types::init::prelude::Name::anonymous(),
                 )?;
-                let mv_id = lean_calls::lean::expr::mvar_id_bang(&mv);
+                let mv_id = slean_data::vocab::expr::mvar_id_bang(&mv);
                 let split = <lean_obj::closure::Closure as Value>::from_obj(
                     goal.split_lattice_op_q().clone(),
                 );
@@ -118,7 +118,7 @@ pub fn frame_decision_of_frame(
                 for sg in gs.iter() {
                     let m = super::handles::meta_s(s);
                     let ty = slean_tactic::meta::tactic::util::get_type(m, sg)?;
-                    if super::wp_app::is_wp_app_q(&lean_calls::lean::expr::app_arg_bang(&ty))
+                    if super::wp_app::is_wp_app_q(&slean_data::vocab::expr::app_arg_bang(&ty))
                         .is_some()
                     {
                         slean_tactic::calls::assign(m, sg, goal.spec_proof().clone());

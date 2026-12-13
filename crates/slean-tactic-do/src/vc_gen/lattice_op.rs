@@ -337,7 +337,7 @@ pub fn mk_lattice_op_rule(
             let congr = slean_meta::app_builder::mk_congr_arg(m, rel_pre, eq_proof)?;
             let symm = slean_meta::app_builder::mk_eq_symm(m, congr)?;
             let eq_mp = slean_meta::app_builder::mk_app_m(m, EQ_MP.get(), &[symm])?;
-            lean_calls::lean::expr::mk_app(eq_mp, term_proof)
+            slean_data::vocab::expr::mk_app(eq_mp, term_proof)
         }
     };
     let res = slean_meta::imports::abstract_mvars(m, prf, true)?;

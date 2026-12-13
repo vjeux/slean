@@ -797,7 +797,7 @@ pub fn wa_lam_1(
         decl.def_value().to_u64().unwrap_or(512),
     );
     let inherited = st_ref_get_c(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
-    let flags = lean_calls::lean::core_m::of_options(&opts);
+    let flags = crate::core_m::option_flags_of_options(&opts);
     let cold = Cold::mk(
         lean_obj::LString::from_obj(file_name),
         lean_types::lean::data::position::FileMap::from_obj(file_map),
@@ -1322,12 +1322,13 @@ pub fn throw_max_heartbeat(
     option_name: Name,
     max: &Nat,
 ) -> Result<(), Exception> {
-    use lean_calls::lean::message::{note, of_format, of_name, string_to_message_data as s2m};
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::core_m::{ColdApi, ContextApi};
     use lean_types::lean::exception::ExceptionApi;
     use lean_types::lean::message::{MessageData, MessageDataApi};
-    let s = |t: &str| s2m(lean_obj::LString::new(t));
+    let s = |t: &str| {
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
+    };
     // unrestricted: message rendering only
     let include = slean_data::data::options::get_bool(
         m.ctx().to_cold().options(),
@@ -1343,11 +1344,14 @@ pub fn throw_max_heartbeat(
         String::new()
     };
     let c = MessageData::compose;
-    let limit = of_format(Format::text(lean_obj::LString::new(
-        &max.div(&Nat::small(1000)).to_string(),
-    )));
+    let limit = slean_data::vocab::message::message_of_format(Format::text(
+        lean_obj::LString::new(&max.div(&Nat::small(1000)).to_string()),
+    ));
     let set_option = c(
-        c(s("Use `set_option "), of_name(option_name)),
+        c(
+            s("Use `set_option "),
+            slean_data::vocab::message::message_of_name(option_name),
+        ),
         s(" <num>` to set the limit."),
     );
     let msg = c(
@@ -1362,7 +1366,7 @@ pub fn throw_max_heartbeat(
                 ),
                 s(") has been reached"),
             ),
-            note(set_option),
+            slean_data::vocab::message::message_note(set_option),
         ),
         lean_calls::lean::core_m::USE_DIAGNOSTIC_MSG.get().clone(),
     );
@@ -1448,7 +1452,7 @@ pub fn import_m_run_core_m(
     };
     let empty = lean_calls::lean::data::options::EMPTY.get().clone();
     // `{ fileName := "<ImportM>", fileMap := default }` with every other field its default
-    let flags = lean_calls::lean::core_m::of_options(&empty);
+    let flags = crate::core_m::option_flags_of_options(&empty);
     core_sync_diag(&st, flags);
     // `withOptions (fun _ => ctx.opts)`
     let opts = ictx.opts().clone();
@@ -1462,7 +1466,7 @@ pub fn import_m_run_core_m(
         Name::anonymous(),
         lean_types::List::nil(),
         init_heartbeats,
-        lean_calls::lean::core_m::get_max_heartbeats(&empty),
+        crate::core_m::get_max_heartbeats(&empty),
         Name::anonymous(),
         lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -1470,7 +1474,7 @@ pub fn import_m_run_core_m(
         lean_types::Option::none(),
         lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
     );
-    let flags = lean_calls::lean::core_m::of_options(&opts);
+    let flags = crate::core_m::option_flags_of_options(&opts);
     let ctx = Context::mk(
         cold,
         Nat::small(0),

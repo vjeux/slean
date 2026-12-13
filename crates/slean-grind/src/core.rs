@@ -19,8 +19,6 @@ use crate::types_solvers::{
     pending_solver_propagations_propagate as propagate_pending, solvers_internalize,
     solvers_merge_terms, solvers_new_diseq, solvers_new_eq,
 };
-use lean_calls::lean::meta::app_builder::{mk_decide, mk_eq_false, mk_eq_true, mk_h_eq};
-use lean_calls::lean::meta::sym::sym_m::{get_false_expr, get_true_expr, is_false_expr};
 use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mk_eq_proof};
 use lean_containers::key::KeyOps;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
@@ -218,10 +216,10 @@ pub fn close_goal_with_true_eq_false(g: &mut GoalM<'_>) -> Res<()> {
     if is_assigned(g)? {
         return Ok(());
     }
-    let t = get_true_expr(sym(g))?;
+    let t = slean_sym::sym_m::get_true_expr(sym(g))?;
     let true_eq_false = crate::goal_types::mk_eq_false_proof(g, t)?;
-    let t = get_true_expr(sym(g))?;
-    let f = get_false_expr(sym(g))?;
+    let t = slean_sym::sym_m::get_true_expr(sym(g))?;
+    let f = slean_sym::sym_m::get_false_expr(sym(g))?;
     let false_proof = eq_mp(
         t,
         f,
@@ -236,7 +234,7 @@ pub fn close_goal_with_true_eq_false(g: &mut GoalM<'_>) -> Res<()> {
 pub fn close_goal_with_values_eq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<()> {
     let p = mk_eq(meta(g), lhs.clone(), rhs.clone())?;
     let hp = mk_eq_proof(g, lhs, rhs)?;
-    let d = mk_decide(meta(g), p.clone())?;
+    let d = slean_meta::app_builder::exports::mk_decide(meta(g), p.clone())?;
     let d_inst = match d.view() {
         ExprView::App { arg, .. } => arg.clone(),
         _ => d.clone(),
@@ -246,7 +244,7 @@ pub fn close_goal_with_values_eq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res
         Expr::r#const(EQ_FALSE_OF_DECIDE.get().clone(), List::nil()),
         Expr::app,
     );
-    let f = get_false_expr(sym(g))?;
+    let f = slean_sym::sym_m::get_false_expr(sym(g))?;
     let false_proof = eq_mp(p, f, p_eq_false, hp);
     close_goal(g, false_proof)?;
     Ok(())
@@ -275,7 +273,7 @@ fn expr_is_true(e: &Expr) -> bool {
 /// `addEqStep.updateRoots lhs rootNew`: `lhs`'s class rooted at `rootNew`; an equality that
 /// becomes false replaces a congruent one in the table unless that one is false already.
 fn update_roots(g: &mut GoalM<'_>, lhs: &Expr, root_new: &Expr) -> Res<()> {
-    let is_false_root = is_false_expr(sym(g), root_new)?;
+    let is_false_root = slean_sym::sym_m::is_false_expr(sym(g), root_new)?;
     let mut curr = lhs.clone();
     loop {
         let n0 = get_enode(g, &curr)?;
@@ -293,7 +291,7 @@ fn update_roots(g: &mut GoalM<'_>, lhs: &Expr, root_new: &Expr) -> Res<()> {
         };
         if is_false_root && is_eq3 && !n.self_().ptr_eq(n.congr()) {
             if let Some(e) = congr_table_find(g, &self_) {
-                if !is_false_expr(sym(g), &e)? {
+                if !slean_sym::sym_m::is_false_expr(sym(g), &e)? {
                     congr_table_insert(g, &self_);
                     set_enode(g, self_.clone(), n.clone().with_congr(self_.clone()))?;
                     let ne = get_enode(g, &e)?;
@@ -476,7 +474,7 @@ pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq:
     }
     if is_tracing_enabled(g, CLS_EQC.get()) {
         let eq = if is_heq {
-            mk_h_eq(meta(g), lhs.clone(), rhs.clone())?
+            slean_meta::app_builder::exports::mk_heq(meta(g), lhs.clone(), rhs.clone())?
         } else {
             mk_eq(meta(g), lhs.clone(), rhs.clone())?
         };
@@ -572,7 +570,7 @@ pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
             reset_to_process(g);
             return Ok(());
         }
-        lean_calls::lean::core_m::check_system(core(g), LString::new("grind"))?;
+        slean_env::core_m_ops::check_system(core(g), LString::new("grind"))?;
         let Some(next) = pop_to_process(g) else {
             return Ok(());
         };
@@ -661,12 +659,12 @@ pub fn add_new_eq(
 fn go_fact(g: &mut GoalM<'_>, p: Expr, is_neg: bool, proof: &Expr, generation: &Nat) -> Res<()> {
     grind_internalize(g, p.clone(), generation.clone(), LOption::none())?;
     if is_neg {
-        let f = get_false_expr(sym(g))?;
-        let h = mk_eq_false(meta(g), proof.clone())?;
+        let f = slean_sym::sym_m::get_false_expr(sym(g))?;
+        let h = slean_meta::app_builder::exports::mk_eq_false(meta(g), proof.clone())?;
         add_eq_core(g, p, f, h, false)
     } else {
-        let t = get_true_expr(sym(g))?;
-        let h = mk_eq_true(meta(g), proof.clone())?;
+        let t = slean_sym::sym_m::get_true_expr(sym(g))?;
+        let h = slean_meta::app_builder::exports::mk_eq_true(meta(g), proof.clone())?;
         add_eq_core(g, p, t, h, false)
     }
 }
@@ -713,8 +711,8 @@ fn go_eq(
 ) -> Res<()> {
     if is_neg {
         grind_internalize(g, p.clone(), generation.clone(), LOption::none())?;
-        let f = get_false_expr(sym(g))?;
-        let h = mk_eq_false(meta(g), proof.clone())?;
+        let f = slean_sym::sym_m::get_false_expr(sym(g))?;
+        let h = slean_meta::app_builder::exports::mk_eq_false(meta(g), proof.clone())?;
         return add_eq_core(g, p, f, h, false);
     }
     grind_internalize(g, lhs.clone(), generation.clone(), LOption::some(p.clone()))?;

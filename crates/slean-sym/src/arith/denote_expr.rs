@@ -12,7 +12,6 @@ use crate::arith::functions::{
 };
 use crate::arith::monad::ArithM;
 use crate::name;
-use lean_calls::lean::expr::{mk_int_lit, mk_nat_lit, mk_raw_nat_lit};
 use lean_obj::{Int, Nat};
 use lean_types::init::grind::ring::comm_solver::{
     Expr as RingExpr, ExprView, Mon, MonView, Poly, PolyView, Power,
@@ -37,7 +36,7 @@ fn of_nat_lit<'a, A: ArithM<'a>>(
     semiring_inst: &Expr,
     n: &Nat,
 ) -> Res<Expr> {
-    let n = mk_raw_nat_lit(n.clone());
+    let n = slean_data::vocab::expr::mk_raw_nat_lit(n.clone());
     let inst = match d.synth_instance_q(app(cl(OF_NAT.get(), &[u]), &[ty, &n]))? {
         Some(i) => i,
         None => app(cl(SEMIRING_OF_NAT.get(), &[u]), &[ty, semiring_inst, &n]),
@@ -68,7 +67,10 @@ pub fn denote_power<'a, A: ArithM<'a>>(d: &mut A, pw: &Power) -> Res<Expr> {
     if pw.k() == &Nat::small(1) {
         return Ok(x);
     }
-    Ok(app(get_pow_fn(d)?, &[&x, &mk_nat_lit(pw.k().clone())]))
+    Ok(app(
+        get_pow_fn(d)?,
+        &[&x, &slean_data::vocab::expr::mk_nat_lit(pw.k().clone())],
+    ))
 }
 
 /// `denoteMon mn`.
@@ -147,8 +149,13 @@ fn denote_ring_expr_core<'a, A: ArithM<'a>>(
 ) -> Res<Expr> {
     Ok(match e.view() {
         ExprView::Num { k } => denote_num(d, k)?,
-        ExprView::NatCast { k } => Expr::app(get_nat_cast_fn(d)?, mk_nat_lit(k.clone())),
-        ExprView::IntCast { k } => Expr::app(get_int_cast_fn(d)?, mk_int_lit(k)),
+        ExprView::NatCast { k } => Expr::app(
+            get_nat_cast_fn(d)?,
+            slean_data::vocab::expr::mk_nat_lit(k.clone()),
+        ),
+        ExprView::IntCast { k } => {
+            Expr::app(get_int_cast_fn(d)?, slean_data::vocab::expr3::mk_int_lit(k))
+        }
         ExprView::Var { i } => var(d, i)?,
         ExprView::Add { a, b } => {
             let f = get_add_fn(d)?;
@@ -177,7 +184,7 @@ fn denote_ring_expr_core<'a, A: ArithM<'a>>(
         ExprView::Pow { a, k } => {
             let f = get_pow_fn(d)?;
             let x = denote_ring_expr_core(d, var, a)?;
-            app(f, &[&x, &mk_nat_lit(k.clone())])
+            app(f, &[&x, &slean_data::vocab::expr::mk_nat_lit(k.clone())])
         }
         ExprView::Neg { a } => {
             let f = get_neg_fn(d)?;
@@ -235,7 +242,10 @@ pub fn denote_semiring_expr_prime<'a, A: ArithM<'a>>(
             }
             denote_nat_num(d, &k.nat_abs())?
         }
-        ExprView::NatCast { k } => Expr::app(get_nat_cast_fn_p(d)?, mk_nat_lit(k.clone())),
+        ExprView::NatCast { k } => Expr::app(
+            get_nat_cast_fn_p(d)?,
+            slean_data::vocab::expr::mk_nat_lit(k.clone()),
+        ),
         ExprView::Var { i } => {
             let i = i.to_u64().map_or(usize::MAX, |v| v as usize);
             match vars.get(i) {
@@ -265,7 +275,7 @@ pub fn denote_semiring_expr_prime<'a, A: ArithM<'a>>(
         ExprView::Pow { a, k } => {
             let f = get_pow_fn_p(d)?;
             let x = denote_semiring_expr_prime(d, vars, a)?;
-            app(f, &[&x, &mk_nat_lit(k.clone())])
+            app(f, &[&x, &slean_data::vocab::expr::mk_nat_lit(k.clone())])
         }
         ExprView::Sub { .. } | ExprView::Neg { .. } | ExprView::IntCast { .. } => {
             let msg = slean_core::m!("internal error: ring operation in semiring expression");
@@ -297,7 +307,7 @@ pub mod dict {
             use lean_types::lean::meta::sym::arith::types::RingApi as _;
             let r = Ring::cast_ref(&ring);
             let k = int_of(&c[0]);
-            let n = mk_raw_nat_lit(k.nat_abs());
+            let n = slean_data::vocab::expr::mk_raw_nat_lit(k.nat_abs());
             let (u, ty, sr) = (r.u().clone(), r.r#type().clone(), r.semiring_inst().clone());
             let q = d.synth_instance_q(app(cl(OF_NAT.get(), &[&u]), &[&ty, &n]));
             d.bind(
@@ -352,7 +362,7 @@ pub mod dict {
                     Expr::from_obj(f),
                     &[
                         Expr::cast_ref(&c[0]),
-                        &mk_nat_lit(Nat::cast_ref(&c[1]).clone()),
+                        &slean_data::vocab::expr::mk_nat_lit(Nat::cast_ref(&c[1]).clone()),
                     ],
                 );
                 d.pure(e.into_obj())
@@ -523,14 +533,20 @@ pub mod dict {
             ExprView::NatCast { k } => {
                 let x = getter(d, Kind::Ring, F::NatCast);
                 d.bind(x, vec![k.clone().into_obj()], |d, c, f| {
-                    let e = Expr::app(Expr::from_obj(f), mk_nat_lit(Nat::cast_ref(&c[0]).clone()));
+                    let e = Expr::app(
+                        Expr::from_obj(f),
+                        slean_data::vocab::expr::mk_nat_lit(Nat::cast_ref(&c[0]).clone()),
+                    );
                     d.pure(e.into_obj())
                 })
             }
             ExprView::IntCast { k } => {
                 let x = getter(d, Kind::Ring, F::IntCast);
                 d.bind(x, vec![k.clone().into_obj()], |d, c, f| {
-                    let e = Expr::app(Expr::from_obj(f), mk_int_lit(Int::cast_ref(&c[0])));
+                    let e = Expr::app(
+                        Expr::from_obj(f),
+                        slean_data::vocab::expr3::mk_int_lit(Int::cast_ref(&c[0])),
+                    );
                     d.pure(e.into_obj())
                 })
             }
@@ -555,7 +571,9 @@ pub mod dict {
                                 Expr::cast_ref(&c[0]).clone(),
                                 &[
                                     Expr::cast_ref(&ea),
-                                    &mk_nat_lit(Nat::cast_ref(&c[1]).clone()),
+                                    &slean_data::vocab::expr::mk_nat_lit(
+                                        Nat::cast_ref(&c[1]).clone(),
+                                    ),
                                 ],
                             );
                             d.pure(e.into_obj())

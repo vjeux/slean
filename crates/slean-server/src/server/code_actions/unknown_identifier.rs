@@ -6,8 +6,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::lean::data::lsp::utf16 as utf16_calls;
-use lean_calls::lean::server::completion::completion_utils as completion_utils_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Value};
 use lean_types::List;
@@ -108,12 +106,13 @@ pub fn compute_id_query_q(
         1,
         |caps, mut args| {
             let decl = Name::from_obj(args.remove(0));
-            let minimized = completion_utils_calls::minimize_global_identifier_in_context(
-                Name::cast_ref(&caps[0]).clone(),
-                List::<OpenDecl>::cast_ref(&caps[1]),
-                decl,
-            );
-            let range = utf16_calls::utf8_range_to_lsp_range(
+            let minimized =
+                crate::server::completion::completion_utils::minimize_global_identifier_in_context(
+                    Name::cast_ref(&caps[0]).clone(),
+                    List::<OpenDecl>::cast_ref(&caps[1]),
+                    decl,
+                );
+            let range = slean_data::data::lsp_utf16::utf8_range_to_lsp_range(
                 lean_types::lean::data::position::FileMap::cast_ref(&caps[2]).clone(),
                 Range::mk(
                     lean_types::init::prelude::PosRaw::cast_ref(&caps[3]).clone(),
@@ -149,7 +148,7 @@ fn dot_insertion(
     let caps = vec![text.into_obj(), pos.into_obj(), tail_pos.into_obj()];
     Closure::from_fn_with(caps, 1, |caps, mut args| {
         let decl = Name::from_obj(args.remove(0));
-        let range = utf16_calls::utf8_range_to_lsp_range(
+        let range = slean_data::data::lsp_utf16::utf8_range_to_lsp_range(
             lean_types::lean::data::position::FileMap::cast_ref(&caps[0]).clone(),
             Range::mk(
                 lean_types::init::prelude::PosRaw::cast_ref(&caps[1]).clone(),
@@ -218,7 +217,10 @@ pub fn compute_dot_query_q(
                     use slean_meta::prelude::MetaOps as _;
                     let ty = slean_meta::imports::infer_type(m, e.clone())?;
                     let ty = m.instantiate_mvars(ty);
-                    let names = completion_utils_calls::get_dot_completion_type_names(m, ty)?;
+                    let names =
+                        crate::server::completion::completion_utils::get_dot_completion_type_names(
+                            m, ty,
+                        )?;
                     Ok(lean_types::Option::some(names))
                 },
                 |_, _| Ok(lean_types::Option::none()),
@@ -276,7 +278,7 @@ pub fn compute_dot_id_query_q(
         vec![expected_type.into_obj()],
         0,
         |m, caps, _| {
-            completion_utils_calls::get_dot_id_completion_type_names(
+            crate::server::completion::completion_utils::get_dot_id_completion_type_names(
                 m,
                 lean_types::lean::expr::Expr::cast_ref(&caps[0]).clone(),
             )
@@ -463,7 +465,7 @@ fn add_auto_implicit_usage(
     else {
         return acc;
     };
-    if !lean_calls::lean::expr::is_f_var(ti.expr()) {
+    if !slean_data::vocab::expr::is_fvar(ti.expr()) {
         return acc;
     }
     if !ctx
@@ -707,7 +709,7 @@ fn import_insertion_range(doc: &EditableDocument) -> lean_types::lean::data::lsp
         .get()
     {
         Some(tail) => {
-            let p = utf16_calls::utf8_pos_to_lsp_pos(text, tail);
+            let p = slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(text, tail);
             Position::mk(
                 p.line().add(&lean_obj::Nat::small(1)),
                 lean_obj::Nat::small(0),
@@ -834,8 +836,8 @@ pub fn handle_unknown_identifier_code_action(
         let env = env_of(query.ctx());
         for ident in result.iter() {
             let (module, decl) = (ident.module(), ident.decl());
-            let in_env = lean_calls::lean::environment::contains(env.clone(), decl.clone(), true);
-            if !in_env && *module == lean_calls::lean::environment::main_module(&env) {
+            let in_env = slean_env::environment::contains(env.clone(), decl.clone(), true);
+            if !in_env && *module == slean_env::environment::main_module(&env) {
                 continue;
             }
             let insertion = Insertion::from_obj(
@@ -910,12 +912,12 @@ pub fn handle_resolve_import_all_unknown_identifiers_code_action_q(
         let env = env_of(q.ctx());
         let Some(ident) = result.iter().find(|i| {
             i.is_exact_match()
-                && !lean_calls::lean::environment::contains(env.clone(), i.decl().clone(), true)
+                && !slean_env::environment::contains(env.clone(), i.decl().clone(), true)
         }) else {
             continue;
         };
         let (module, decl) = (ident.module().clone(), ident.decl().clone());
-        if module == lean_calls::lean::environment::main_module(&env) {
+        if module == slean_env::environment::main_module(&env) {
             continue;
         }
         let insertion = Insertion::from_obj(

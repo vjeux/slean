@@ -16,7 +16,6 @@ use super::var::{diseq_cnstr_denote_expr, eq_cnstr_denote_expr, ineq_cnstr_denot
 use crate::handles::{Res, panic_m, throw_error, trace};
 use lean_calls::init::data::rat::basic as rat;
 use lean_calls::init::grind::ordered::linarith::{combine, mul};
-use lean_calls::lean::meta::tactic::grind::arith::util::quote_if_arith_term;
 use lean_containers::PersistentArrayExt;
 use lean_obj::{Int, LArray, Nat, Value};
 use lean_types::init::data::rat::basic::Rat;
@@ -119,7 +118,7 @@ fn trace_assignment(m: &mut LinearM<'_>, x: &Nat, v: &Rat) -> Res<()> {
         return Ok(());
     }
     let xe = get_var(m, x)?;
-    let q = quote_if_arith_term(xe);
+    let q = crate::arith::util::quote_if_arith_term(xe);
     let vs = rat_to_string(v);
     trace(m.inner_mut(), CLS_ASSIGN.get(), |_| {
         Ok(m!(q, " := ", of_text(&vs)))
@@ -826,7 +825,7 @@ fn assign_elim_vars(m: &mut LinearSearchM<'_>) -> Res<()> {
 fn search_assignment_main(m: &mut LinearSearchM<'_>) -> Res<()> {
     loop {
         trace_s(m, CLS_SEARCH.get(), |_| Ok(m!("main loop")))?;
-        lean_calls::lean::core_m::check_system(
+        slean_env::core_m_ops::check_system(
             crate::handles::core(m.inner_mut().inner_mut()),
             lean_obj::LString::new("linarith"),
         )?;

@@ -140,7 +140,7 @@ impl Q {
         let ctx = c.ctx();
         let quot_context = match ctx.quot_context_q().get() {
             Some(n) => n.clone(),
-            None => lean_calls::lean::environment::main_module(&c.with_state(|s| s.env().clone())),
+            None => slean_env::environment::main_module(&c.with_state(|s| s.env().clone())),
         };
         Q {
             info: lean_calls::init::prelude::from_ref(ctx.r#ref(), false),

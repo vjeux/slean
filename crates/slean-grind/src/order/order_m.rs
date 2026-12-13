@@ -7,7 +7,6 @@
 //! export!.
 
 use crate::handles::{Res, panic_m, sym, throw_error};
-use lean_calls::lean::meta::sym::arith::types::get_arith_state;
 use lean_calls::lean::meta::tactic::grind::order::types::ORDER_EXT;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::closure::Closure;
@@ -82,7 +81,7 @@ fn struct_idx(m: &OrderM<'_>) -> usize {
 
 /// `getOrder`: the order structure's description in `Sym.Arith`'s state.
 pub fn get_order(m: &mut OrderM<'_>) -> Res<Order> {
-    let s = get_arith_state(sym(m.inner_mut()))?;
+    let s = slean_sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     let i = struct_idx(m);
     match s.orders().get(i) {
         Some(o) => Ok(o.clone()),

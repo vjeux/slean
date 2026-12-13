@@ -407,15 +407,14 @@ pub fn analyze_e_match_theorem(
         use slean_core::rt::core_m::CoreOps;
         m.inner().env()
     };
-    let Some(info) =
-        lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
-            .get()
-            .cloned()
+    let Some(info) = slean_env::environment::find_q(env, decl_name.clone(), false)
+        .get()
+        .cloned()
     else {
         return slean_meta::imports::throw_unknown_constant::<Obj>(m, decl_name).map(|_| false);
     };
     let mvar_id = m.forall_telescope(
-        lean_calls::lean::declaration::r_type(&info),
+        slean_data::vocab::declaration::ci_type(&info),
         false,
         |m, _xs, ty| {
             m.with_local_decl(
@@ -624,16 +623,13 @@ pub fn get_theorems(
             continue;
         };
         if in_module {
-            let Some(mod_idx) =
-                lean_calls::lean::environment::get_module_idx_for_q(&env, decl_name)
-                    .get()
-                    .cloned()
+            let Some(mod_idx) = slean_env::environment::get_module_idx_for_q(&env, decl_name)
+                .get()
+                .cloned()
             else {
                 continue;
             };
-            let mod_names = lean_calls::lean::environment::header(&env)
-                .module_names()
-                .clone();
+            let mod_names = slean_env::environment::header(&env).module_names().clone();
             let mod_name = match mod_idx
                 .to_small()
                 .and_then(|i| mod_names.iter().nth(i).cloned())

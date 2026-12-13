@@ -975,7 +975,7 @@ pub fn check_struct(
         trace_goal_m(m, CLS_DEBUG_AC_CHECK.get(), m!(op))?;
     }
     loop {
-        lean_calls::lean::core_m::check_system(
+        slean_env::core_m_ops::check_system(
             crate::handles::core(goal(m)),
             lean_obj::LString::new("ac"),
         )?;

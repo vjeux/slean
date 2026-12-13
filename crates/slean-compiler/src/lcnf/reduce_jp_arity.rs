@@ -7,7 +7,6 @@ use crate::lcnf::basic::{
     FKey, FVarIdHashSet, alt_code, alt_update_code, code_update_alts, code_update_fun,
     code_update_let, code_used, collect_used_at_expr, map_mono_m,
 };
-use lean_calls::lean::compiler::lcnf::{compiler_m, infer_type};
 use lean_containers::hash_set::HashSetExt;
 use lean_obj::LArray;
 use lean_types::lean::compiler::lcnf::basic::{
@@ -36,7 +35,13 @@ fn reduce(m: &mut CompilerM<'_>, masks: &mut FxHashMap<FKey, Vec<bool>>, code: &
             CodeView::Fun { decl, k } => {
                 let value = reduce(m, masks, decl.value())?;
                 let ty = decl.r#type().clone();
-                let decl2 = compiler_m::update_prime(m, PURE, decl.clone(), ty, value)?;
+                let decl2 = crate::lcnf::compiler_m_ports::entries::fun_decl_update_prime(
+                    m,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                    decl.clone(),
+                    ty,
+                    value,
+                )?;
                 let k2 = reduce(m, masks, k)?;
                 break code_update_fun(&c, decl2, k2);
             }
@@ -52,7 +57,11 @@ fn reduce(m: &mut CompilerM<'_>, masks: &mut FxHashMap<FKey, Vec<bool>>, code: &
                         mask.push(true);
                         params_new.push(param.clone());
                     } else {
-                        compiler_m::erase_param(m, PURE, param)?;
+                        crate::lcnf::compiler_m_ports::entries::erase_param(
+                            m,
+                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                            param,
+                        )?;
                         mask.push(false);
                     }
                 }
@@ -60,12 +69,16 @@ fn reduce(m: &mut CompilerM<'_>, masks: &mut FxHashMap<FKey, Vec<bool>>, code: &
                 params_new.reverse();
                 if params_new.len() != params.len() {
                     let params_new = LArray::from_vec(params_new);
-                    let value_type = infer_type::code_infer_type(m, PURE, value.clone())?;
+                    let value_type = crate::lcnf::infer_type::entries::code_infer_type(
+                        m,
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                        value.clone(),
+                    )?;
                     let ty =
                         crate::lcnf::reduce_arity::mk_forall_params(m, &params_new, value_type)?;
-                    let decl2 = compiler_m::update_fun_decl_imp(
+                    let decl2 = crate::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
                         m,
-                        PURE,
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
                         decl.clone(),
                         ty,
                         params_new,
@@ -82,7 +95,13 @@ fn reduce(m: &mut CompilerM<'_>, masks: &mut FxHashMap<FKey, Vec<bool>>, code: &
                     break Code::jp(decl2, k2?);
                 }
                 let ty = decl.r#type().clone();
-                let decl2 = compiler_m::update_prime(m, PURE, decl.clone(), ty, value)?;
+                let decl2 = crate::lcnf::compiler_m_ports::entries::fun_decl_update_prime(
+                    m,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                    decl.clone(),
+                    ty,
+                    value,
+                )?;
                 let k2 = reduce(m, masks, k)?;
                 break code_update_fun(&c, decl2, k2);
             }

@@ -408,11 +408,11 @@ fn pre_node(
                     }
                     if ti.is_binder() {
                         let found =
-                            lean_calls::lean::local_context::find_q(ti.lctx().clone(), id.clone());
+                            slean_data::vocab::local_context::find_q(ti.lctx().clone(), id.clone());
                         let Some(ldecl) = found.get() else {
                             return true;
                         };
-                        let user_name = lean_calls::lean::local_context::user_name(ldecl);
+                        let user_name = slean_data::vocab::local_context::user_name(ldecl);
                         use lean_types::lean::syntax::RangeApi;
                         if !range_contains(&cx.cmd_stx_range, range.start())
                             || lean_calls::init::prelude::has_macro_scopes(&user_name)
@@ -1081,19 +1081,16 @@ pub fn mk_ignore_fn_impl(
     let user_error =
         |s: String| lean_types::init::system::io_error::Error::user_error(LString::new(&s));
     let shown = || lean_calls::init::data::to_string::name::to_string(const_name.clone(), true);
-    let Some(info) = lean_calls::lean::environment::environment_find_q_(
-        ctx.env().clone(),
-        const_name.clone(),
-        false,
-    )
-    .get()
-    .cloned() else {
+    let Some(info) = slean_env::environment::find_q(ctx.env().clone(), const_name.clone(), false)
+        .get()
+        .cloned()
+    else {
         return Err(user_error(format!(
             "Unknown constant `{}`",
             shown().as_str()
         )));
     };
-    let ty = lean_calls::lean::declaration::r_type(&info);
+    let ty = slean_data::vocab::declaration::ci_type(&info);
     let ignore_fn = Name::str(
         Name::str(
             Name::str(Name::anonymous(), LString::new("Lean")),

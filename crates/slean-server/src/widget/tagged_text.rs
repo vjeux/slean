@@ -152,7 +152,7 @@ pub fn inst_rpc_encodable(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
             .rpc_encode()
             .clone();
         let (t, st) = map_state_m(&Closure::from_obj(enc), TT::cast_ref(&t), st);
-        let j = tt_calls::to_json(
+        let j = crate::derived::lean_widget_inst_to_json_tagged_text_to_json(
             lean_types::lean::data::json::from_to_json::basic::ToJson::<Obj>::from_obj(
                 fj::INST_TO_JSON_JSON.get().clone().into_obj(),
             ),

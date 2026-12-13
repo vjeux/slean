@@ -2,8 +2,6 @@
 //! derived option reads, and the runtime-exception tests. The `CoreM` actions themselves run on
 //! slean-core's monad runtime (`rt::core_m`).
 
-use lean_calls::lean::exception::is_max_rec_depth;
-use lean_calls::lean::message::{message_data_kind, strip_nested_tags};
 use lean_obj::{LeanLazy, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi};
@@ -102,7 +100,9 @@ pub fn option_flags_of_options(opts: &Options) -> u16 {
 fn is_max_heartbeat_u(ex: &Exception) -> bool {
     match ex.view() {
         ExceptionView::Error { msg, .. } => {
-            message_data_kind(&strip_nested_tags(msg.clone())) == *RUNTIME_MAX_HEARTBEATS.get()
+            slean_data::vocab::message::kind(&slean_data::vocab::message::strip_nested_tags(
+                msg.clone(),
+            )) == *RUNTIME_MAX_HEARTBEATS.get()
         }
         _ => false,
     }
@@ -113,7 +113,7 @@ pub fn is_max_heartbeat(ex: Exception) -> bool {
 }
 /// `Exception.isRuntime ex`: a heartbeat or recursion-depth limit.
 pub fn is_runtime(ex: Exception) -> bool {
-    is_max_heartbeat_u(&ex) || is_max_rec_depth(ex)
+    is_max_heartbeat_u(&ex) || crate::exception::is_max_rec_depth(ex)
 }
 
 // ----- `OptionFlags`' accessors (Lean source: src/Lean/CoreM.lean): one bit each of `bits` -----

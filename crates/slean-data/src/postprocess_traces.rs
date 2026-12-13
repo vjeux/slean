@@ -712,7 +712,7 @@ pub fn eval_postprocessor(
     let post = Syntax::from_obj(post.into_obj());
     use lean_types::lean::core_m::StateApi as _;
     let stx = postprocessor_syntax(m, post);
-    let ty: Expr = lean_calls::lean::expr::mk_const(
+    let ty: Expr = crate::vocab::expr::mk_const(
         name_of(&["Lean", "PostprocessTraces", "TracePostprocessor"]),
         lean_types::List::nil(),
     );
@@ -734,7 +734,7 @@ pub fn eval_postprocessor(
             m, false,
         )?;
         // `instantiateMVars e`
-        let e = if lean_calls::lean::expr::has_m_var(&e) {
+        let e = if crate::vocab::expr::has_mvar(&e) {
             use lean_types::lean::meta::basic::StateApi as _;
             let mctx = m.inner().with_state(|s| s.mctx().clone());
             let r = crate::vocab::metavar_context::instantiate::instantiate_mvars_core(mctx, e);

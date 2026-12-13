@@ -65,7 +65,7 @@ pub fn run_for_used_consts<E>(
     }
     f(Name::cast_ref(field(cv, 0)))?;
     if let Some(v) =
-        lean_calls::lean::declaration::value_q(ConstantInfo::cast_ref(info).clone(), true).get()
+        slean_data::vocab::declaration::value_q(ConstantInfo::cast_ref(info).clone(), true).get()
     {
         for n in used_constants(v.as_obj()) {
             f(&n)?;
@@ -248,7 +248,7 @@ pub fn definition_hole_matches(challenge: &Obj, solution: &Obj) -> bool {
     use lean_calls::lean::declaration as d;
     let cv = |o: &Obj| lean_types::lean::declaration::ConstantVal::cast_ref(field(o, 0)).clone();
     let safety = |o: &Obj| o.ctor().expect("a DefinitionVal").u8(0);
-    d::inst_b_eq_constant_val_beq(&cv(challenge), &cv(solution))
+    slean_data::derived::lean_inst_beq_constant_val_beq(&cv(challenge), &cv(solution))
         && d::inst_b_eq_definition_safety_beq(safety(challenge), safety(solution))
 }
 

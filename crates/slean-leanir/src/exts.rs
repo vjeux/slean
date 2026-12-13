@@ -29,7 +29,7 @@ fn get_state(inst: &Obj, ext: &Obj, env: &Environment) -> Obj {
     use lean_types::lean::environment::EnvExtensionApi as _;
     let e = to_env_ext(ext);
     let mode = e.async_mode().clone();
-    lc::environment::get_state_unsafe(
+    slean_env::environment::get_state_unsafe(
         &lean_types::init::prelude::Inhabited::from_obj(inst.clone()),
         &e,
         env.clone(),
@@ -43,7 +43,7 @@ fn get_state(inst: &Obj, ext: &Obj, env: &Environment) -> Obj {
 fn set_state_sync(ext: &Obj, env: Environment, s: Obj) -> Environment {
     let s = lean_obj::Shared::new(s);
     let f = Closure::from_fn(1, move |_| s.get().clone()).into_obj();
-    lc::environment::modify_state_core(
+    slean_env::environment::modify_state_core(
         to_env_ext(ext),
         env,
         f,
@@ -59,7 +59,7 @@ fn set_state_sync_missing_log(ext: &Obj, env: Environment, s: Obj) -> Environmen
     use lean_types::lean::environment::EnvExtensionApi as _;
     let e = to_env_ext(ext);
     let env = if e.log_writes() {
-        lc::environment::panic_unlogged_write(e, &env)
+        slean_env::environment::panic_unlogged_write(e, &env)
     } else {
         env
     };
@@ -143,11 +143,19 @@ pub(crate) fn add_extern_sigs(env: Environment, mod_idx: &Nat) -> Environment {
         lc::compiler::lcnf::phase_ext::IMPURE_SIG_EXT.get().clone(),
     );
     let inst = lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0));
-    let decls = lc::environment::get_module_entries(inst, &ext, &env, mod_idx, OLEAN_EXPORTED);
+    let decls = slean_env::environment::get_module_entries(
+        inst,
+        &ext,
+        &env,
+        mod_idx,
+        lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_EXPORTED),
+    );
     let decls: Vec<lean_types::lean::compiler::lcnf::basic::Signature> = decls
         .iter()
         .map(|d| lean_types::lean::compiler::lcnf::basic::Signature::cast_ref(d).clone())
-        .filter(|d| lc::compiler::extern_attr::is_extern(env.clone(), d.name().clone()))
+        .filter(|d| {
+            slean_compiler_ir::compiler::extern_attr::is_extern(env.clone(), d.name().clone())
+        })
         .collect();
     let mode = {
         use lean_types::lean::environment::EnvExtensionApi as _;
@@ -155,7 +163,7 @@ pub(crate) fn add_extern_sigs(env: Environment, mod_idx: &Nat) -> Environment {
     };
     let mut env = env;
     for d in &decls {
-        env = lc::environment::add_entry(
+        env = slean_env::environment::add_entry(
             ext.clone(),
             env,
             d.clone().into_obj(),
@@ -195,7 +203,7 @@ pub(crate) fn fill_decl_map(env: Environment, mod_idx: &Nat) -> Environment {
         );
     for d in entries.iter() {
         let name = Name::cast_ref(ir_decl_name(d)).clone();
-        if lc::compiler::extern_attr::is_extern(env.clone(), unbox_name(&name)) {
+        if slean_compiler_ir::compiler::extern_attr::is_extern(env.clone(), unbox_name(&name)) {
             decls = Obj::new_ctor(1, [d.clone(), decls], 0).finish();
             map = map.insert(name, d.clone());
         }
@@ -229,7 +237,7 @@ pub(crate) fn with_module_imports(env: Environment, mod_idx: &Nat) -> Environmen
         EnvironmentHeaderApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
         ModuleDataApi as _, VisibilityMapApi as _,
     };
-    let header = lc::environment::header(&env);
+    let header = slean_env::environment::header(&env);
     let i = usize::try_from(mod_idx.to_u64().unwrap_or(u64::MAX)).unwrap_or(usize::MAX);
     let Some(m) = header.module_data().get(i).cloned() else {
         unreachable!("the module's index is in the header")

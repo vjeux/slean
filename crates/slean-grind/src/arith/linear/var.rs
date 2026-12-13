@@ -10,7 +10,6 @@
 
 use super::linear_m::{get_one, get_struct, modify_struct_with, set_term_struct_id};
 use crate::handles::{Res, panic_m, throw_error};
-use lean_calls::lean::expr::{mk_int_lit, mk_nat_lit, mk_not};
 use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
 use lean_calls::lean::meta::tactic::grind::types::mark_term;
 use lean_containers::TreeSetExt;
@@ -105,7 +104,13 @@ fn denote_term(s: &Struct, k: &Int, x: &Nat) -> Res<Expr> {
     if *k == Int::from_i64(1) {
         return Ok(v);
     }
-    Ok(Expr::app(Expr::app(s.zsmul_fn().clone(), mk_int_lit(k)), v))
+    Ok(Expr::app(
+        Expr::app(
+            s.zsmul_fn().clone(),
+            slean_data::vocab::expr3::mk_int_lit(k),
+        ),
+        v,
+    ))
 }
 
 /// `Poly.denoteExpr p`.
@@ -141,10 +146,16 @@ fn lin_denote(s: &Struct, e: &LinExpr) -> Res<Expr> {
         LinExprView::Var { i } => var_of(s, i)?,
         LinExprView::Add { a, b } => app2(s.add_fn(), lin_denote(s, a)?, lin_denote(s, b)?),
         LinExprView::Sub { a, b } => app2(s.sub_fn(), lin_denote(s, a)?, lin_denote(s, b)?),
-        LinExprView::NatMul { k, a } => {
-            app2(s.nsmul_fn(), mk_nat_lit(k.clone()), lin_denote(s, a)?)
-        }
-        LinExprView::IntMul { k, a } => app2(s.zsmul_fn(), mk_int_lit(k), lin_denote(s, a)?),
+        LinExprView::NatMul { k, a } => app2(
+            s.nsmul_fn(),
+            slean_data::vocab::expr::mk_nat_lit(k.clone()),
+            lin_denote(s, a)?,
+        ),
+        LinExprView::IntMul { k, a } => app2(
+            s.zsmul_fn(),
+            slean_data::vocab::expr3::mk_int_lit(k),
+            lin_denote(s, a)?,
+        ),
         LinExprView::Neg { a } => Expr::app(s.neg_fn().clone(), lin_denote(s, a)?),
         LinExprView::_Phantom(..) => return panic_m("unreachable"),
     })
@@ -163,7 +174,11 @@ fn mk_eq(s: &Struct, a: Expr, b: Expr) -> Expr {
 pub fn diseq_cnstr_denote_expr(m: &mut LinearM<'_>, c: &DiseqCnstr) -> Res<Expr> {
     let s = get_struct(m)?;
     let p = poly_denote(&s, c.p())?;
-    Ok(mk_not(mk_eq(&s, p, s.of_nat_zero().clone())))
+    Ok(slean_data::vocab::expr3::mk_not(mk_eq(
+        &s,
+        p,
+        s.of_nat_zero().clone(),
+    )))
 }
 
 /// `denoteIneq p strict` (private): `p < 0` or `p ≤ 0`.
@@ -211,7 +226,10 @@ pub fn denote_num(m: &mut LinearM<'_>, k: &Int) -> Res<Expr> {
     let s = get_struct(m)?;
     let one = get_one(m)?;
     Ok(Expr::app(
-        Expr::app(s.zsmul_fn().clone(), mk_int_lit(k)),
+        Expr::app(
+            s.zsmul_fn().clone(),
+            slean_data::vocab::expr3::mk_int_lit(k),
+        ),
         one,
     ))
 }
@@ -233,7 +251,10 @@ pub fn poly_denote_as_int_module_expr(
             let zsmul = get_struct(m)?.zsmul_fn().clone();
             let mon = slean_sym::arith::denote_expr::denote_mon(&mut LinearArith(m), &v)?;
             let rest = poly_denote_as_int_module_expr(m, p)?;
-            let term = Expr::app(Expr::app(zsmul, mk_int_lit(&k)), mon);
+            let term = Expr::app(
+                Expr::app(zsmul, slean_data::vocab::expr3::mk_int_lit(&k)),
+                mon,
+            );
             Ok(Expr::app(Expr::app(add, term), rest))
         }
         _ => unreachable!(),

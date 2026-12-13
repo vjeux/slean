@@ -6,7 +6,6 @@
 
 use crate::d_simp::d_simp_m::{Res, dsimp, meta, sym, with_let_decl_s};
 use crate::instantiate_s::instantiate_rev_beta_s;
-use lean_calls::lean::meta::basic::mk_let_f_vars;
 use lean_obj::LArray;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::sym::d_simp::d_simp_m::{Result as DResult, ResultView};
@@ -69,7 +68,14 @@ fn go(d: &mut DSimpM<'_>, e: Expr, mut fvars: Vec<Expr>, modified: bool) -> Res<
                 ResultView::_Phantom(..) => unreachable!(),
             };
             // `mkLetFVars (generalizeNondepLet := false) (usedLetOnly := false) fvars e`.
-            let r = mk_let_f_vars(meta(d), &xs, e2, false, false, IMPLICIT)?;
+            let r = slean_meta::binding::exports::mk_let_fvars(
+                meta(d),
+                &xs,
+                e2,
+                false,
+                false,
+                lean_types::lean::expr::BinderInfo::from_repr(IMPLICIT),
+            )?;
             Ok(DResult::step(r, false))
         }
     }

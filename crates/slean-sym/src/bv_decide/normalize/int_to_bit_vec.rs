@@ -54,7 +54,7 @@ fn match_eq(e: &lean_types::lean::expr::Expr) -> Option<(Expr, Expr, Expr)> {
     let ExprView::App { r#fn: f3, arg: ty } = f2.view() else {
         return None;
     };
-    if !lean_calls::lean::expr::is_const_of(&clean(f3.clone()), EQ.get()) {
+    if !slean_data::vocab::expr::is_const_of(&clean(f3.clone()), EQ.get()) {
         return None;
     }
     Some((ty.clone(), lhs.clone(), rhs.clone()))
@@ -76,7 +76,7 @@ fn find_num_bits_eq(
                 continue;
             };
             let num_bits = NUM_BITS.get();
-            if lean_calls::lean::expr::is_const_of(&lhs, num_bits) {
+            if slean_data::vocab::expr::is_const_of(&lhs, num_bits) {
                 let v = slean_meta::lit_values::exports::get_nat_value_q(
                     slean_core::rt::trace::MetaStack::meta_m_mut(m),
                     &rhs,
@@ -85,7 +85,7 @@ fn find_num_bits_eq(
                     return Ok(None);
                 };
                 return Ok(Some((val, hyp.value().clone())));
-            } else if lean_calls::lean::expr::is_const_of(&rhs, num_bits) {
+            } else if slean_data::vocab::expr::is_const_of(&rhs, num_bits) {
                 let v = slean_meta::lit_values::exports::get_nat_value_q(
                     slean_core::rt::trace::MetaStack::meta_m_mut(m),
                     &lhs,
@@ -128,7 +128,7 @@ fn num_bits_discharger(
     let Some((_, lhs, rhs)) = match_eq(&prop) else {
         return failed();
     };
-    if !lean_calls::lean::expr::is_const_of(&lhs, NUM_BITS.get()) {
+    if !slean_data::vocab::expr::is_const_of(&lhs, NUM_BITS.get()) {
         return failed();
     }
     let Some(val) = crate::lit_values::get_nat_value(&rhs) else {

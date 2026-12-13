@@ -65,11 +65,11 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
 }
 
 fn app_fn(e: &Expr) -> Expr {
-    lean_calls::lean::expr::app_fn_bang(e)
+    slean_data::vocab::expr::app_fn_bang(e)
 }
 
 fn app_arg(e: &Expr) -> Expr {
-    lean_calls::lean::expr::app_arg_bang(e)
+    slean_data::vocab::expr::app_arg_bang(e)
 }
 
 /// `e.isAppOfArity n k`.

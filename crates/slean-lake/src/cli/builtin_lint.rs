@@ -511,20 +511,18 @@ fn find_declaration_ranges_q(m: &mut CoreM<'_>, decl: &Name) -> Result<Option<Ob
 fn find_module_of_q(m: &mut CoreM<'_>, decl: &Name) -> Result<Option<Name>, Obj> {
     let env = lean_types::lean::environment::LeanEnvironment::from_obj(core_env(m));
     // `discard <| getConstInfo declName`: the declaration exists.
-    if !lean_calls::lean::environment::contains(env.clone(), decl.clone(), false) {
+    if !slean_env::environment::contains(env.clone(), decl.clone(), false) {
         let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             &format!("unknown constant '{}'", name_string(decl)),
         ));
         return Err(error_exception(msg.into_obj()));
     }
-    Ok(
-        lean_calls::lean::environment::get_module_idx_for_q(&env, decl)
-            .get()
-            .and_then(|i| {
-                let names = lean_calls::lean::environment::all_imported_module_names(&env);
-                names.get(i.to_u64()? as usize).cloned()
-            }),
-    )
+    Ok(slean_env::environment::get_module_idx_for_q(&env, decl)
+        .get()
+        .and_then(|i| {
+            let names = slean_env::environment::all_imported_module_names(&env);
+            names.get(i.to_u64()? as usize).cloned()
+        }))
 }
 
 /// `Lake.BuiltinLint.runTextLinters args linterOpts env mod` (private): the recorded text-linter
@@ -797,10 +795,7 @@ pub fn run_deferred_checks(
     let mut checked =
         lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::from_obj(doc_checked);
     let env = lean_types::lean::environment::LeanEnvironment::from_obj(env);
-    for n in lean_calls::lean::environment::header(&env)
-        .module_names()
-        .iter()
-    {
+    for n in slean_env::environment::header(&env).module_names().iter() {
         if slean_data::data::name::is_prefix_of(&pkg_root, n) {
             checked = slean_data::data::name_map::basic::name_set_insert(checked, n.clone());
         }
@@ -853,7 +848,7 @@ pub fn run_environment_linters(
         let failed = results.iter().any(|p| hash_map_size(field(p, 1)) != 0);
         let main = {
             let env = lean_types::lean::environment::LeanEnvironment::from_obj(core_env(cm));
-            lean_calls::lean::environment::main_module(&env)
+            slean_env::environment::main_module(&env)
         };
         match mode {
             REPORT => {
@@ -1088,7 +1083,7 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
         compacted_region_free(data.snd().as_obj().clone())?;
         let mut imports = vec![import_of(m.clone()), env_linter_module.clone()];
         imports.extend(check_imports.iter().cloned());
-        let env = lean_calls::lean::environment::import_modules(
+        let env = slean_env::module_data::import_modules(
             LArray::from_vec(
                 imports
                     .into_iter()
@@ -1100,7 +1095,7 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
             LArray::new(),
             false,
             true,
-            level,
+            lean_types::lean::environment::OLeanLevel::from_repr(level),
             Obj::boxed(1),
         )?
         .into_obj();

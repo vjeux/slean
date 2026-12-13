@@ -292,7 +292,7 @@ pub fn decl_modifiers_doc_status(m: &mut CommandM<'_>, mods: &Syntax) -> R<Optio
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     let env = m.with_state(|s| s.env().clone());
-    let is_module = lean_calls::lean::environment::header(&env).is_module();
+    let is_module = slean_env::environment::header(&env).is_module();
     let scope_public = m.with_state(|s| {
         s.scopes()
             .iter()
@@ -1051,17 +1051,16 @@ pub fn mk_handler_unsafe(
     let env = ctx.env().clone();
     let opts = ctx.opts().clone();
     let shown = lean_calls::init::data::to_string::name::to_string(const_name.clone(), true);
-    let Some(info) =
-        lean_calls::lean::environment::environment_find_q_(env.clone(), const_name.clone(), false)
-            .get()
-            .cloned()
+    let Some(info) = slean_env::environment::find_q(env.clone(), const_name.clone(), false)
+        .get()
+        .cloned()
     else {
         return Err(IoError::user_error(LString::new(&format!(
             "Unknown constant `{}`",
             shown.as_str()
         ))));
     };
-    let ty = lean_calls::lean::declaration::r_type(&info);
+    let ty = slean_data::vocab::declaration::ci_type(&info);
     let simple = name(&["Lean", "Linter", "MissingDocs", "SimpleHandler"]);
     let handler = name(&["Lean", "Linter", "MissingDocs", "Handler"]);
     let eval = || -> Result<Obj, IoError> {

@@ -9,7 +9,7 @@
 
 use crate::goal_types::push_new_fact_core;
 use crate::handles::{Res, core, grind, instantiate_mvars, meta, sym, trace, trace_goal};
-use lean_calls::lean::meta::sym::sym_m::{share_common, unfold_reducible};
+use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::simp::types::mk_eq_trans as result_mk_eq_trans;
 use lean_obj::Nat;
 use lean_types::List;
@@ -63,7 +63,7 @@ pub fn preprocess_impl(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
     let e = instantiate_mvars(meta(g), e);
     let r = simp_core(grind(g), e.clone())?;
     let e2 = instantiate_mvars(meta(g), r.expr().clone());
-    let e2 = unfold_reducible(meta(g), e2)?;
+    let e2 = slean_sym::sym_m::entry_unfold_reducible(meta(g), e2)?;
     let e2 = crate::types_misc2::grind_abstract_nested_proofs(grind(g), e2)?;
     let e2 = crate::mark_nested_subsingletons::mark_nested_subsingletons(grind(g), e2)?;
     let e2 = crate::util::erase_irrelevant_mdata(core(g), e2)?;
@@ -122,7 +122,7 @@ pub fn push_new_fact(g: &mut GoalM<'_>, proof: Expr, generation: Nat) -> Res<()>
 /// `preprocessLight e`: the light pipeline (no normalizer).
 pub fn preprocess_light(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let e = instantiate_mvars(meta(g), e);
-    let e = unfold_reducible(meta(g), e)?;
+    let e = slean_sym::sym_m::entry_unfold_reducible(meta(g), e)?;
     let e = crate::mark_nested_subsingletons::mark_nested_subsingletons(grind(g), e)?;
     let e = crate::util::erase_irrelevant_mdata(core(g), e)?;
     let e = crate::util::fold_projs(meta(g), e)?;
@@ -393,13 +393,10 @@ pub fn sym_d_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
 /// `normSym e` (`NormSym.lean`): `e` through [`sym_norm`] with the normalizer's `Sym` theorem set
 /// (derived from the legacy one on demand) and methods, from empty simplifier states.
 pub fn norm_sym(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
-    use lean_calls::lean::meta::tactic::grind::norm_sym::{
-        mk_norm_sym_d_simp_methods, mk_norm_sym_methods, mk_norm_sym_theorems,
-    };
-    let thms = mk_norm_sym_theorems(m.inner_mut().inner_mut().inner_mut())?;
+    let thms = crate::norm_sym::mk_norm_sym_theorems(m.inner_mut().inner_mut().inner_mut())?;
     let config = crate::grind_m::get_config(m)?;
-    let methods = mk_norm_sym_methods(&config, thms.clone());
-    let dmethods = mk_norm_sym_d_simp_methods(&config, thms);
+    let methods = crate::norm_sym::mk_norm_sym_methods(&config, thms.clone());
+    let dmethods = crate::norm_sym::mk_norm_sym_d_simp_methods(&config, thms);
     let (r, _, _) = sym_norm(
         m.inner_mut().inner_mut(),
         e,

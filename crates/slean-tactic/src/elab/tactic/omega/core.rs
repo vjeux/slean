@@ -999,15 +999,21 @@ pub fn fourier_motzkin_select(
     m: &mut MetaM<'_>,
     data: Vec<FourierMotzkinData>,
 ) -> MetaResult<FourierMotzkinData> {
-    use lean_calls::lean::message::{of_format, of_list, paren};
     use lean_types::init::data::format::basic::{Format, FormatApi};
     let data: Vec<FourierMotzkinData> = data.into_iter().filter(|d| !fm_is_empty(d)).collect();
     // `ToMessageData (α × β)`: `.paren (a ++ "," ++ Format.line ++ b)`, nested for triples.
     let pair = |a: lean_types::lean::message::MessageData,
                 b: lean_types::lean::message::MessageData| {
-        paren(m!(a, ",", of_format(Format::line()), b))
+        slean_data::vocab::message::message_paren(m!(
+            a,
+            ",",
+            slean_data::vocab::message::message_of_format(Format::line()),
+            b
+        ))
     };
-    let fmt = |s: String| of_format(Format::text(lean_obj::LString::new(&s)));
+    let fmt = |s: String| {
+        slean_data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(&s)))
+    };
     let triples: Vec<lean_types::lean::message::MessageData> = data
         .iter()
         .map(|d| {
@@ -1020,7 +1026,7 @@ pub fn fourier_motzkin_select(
     slean_core::rt::trace::trace(m, NAME_TRACE_OMEGA.get(), || {
         m!(
             "Selecting variable to eliminate from (idx, size, exact) triples:\n",
-            of_list(lean_types::List::from_vec(triples))
+            slean_data::vocab::message::message_of_list(lean_types::List::from_vec(triples))
         )
     })?;
     let get = |i: usize| -> FourierMotzkinData {

@@ -8,7 +8,6 @@
 use super::ConstName;
 use crate::calls;
 use crate::meta::tactic::util::throw_error;
-use lean_calls::lean::elab::tactic::omega::frontend as orig;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, Nat, Obj, Value};
 use lean_types::init::meta::defs::OmegaConfigApi;
@@ -397,7 +396,7 @@ fn expr_hashable() -> Hashable<Expr> {
         Closure::from_fn(1, |mut args| {
             use lean_types::BoxedApi;
             let a = Expr::from_obj(args.pop().unwrap());
-            lean_types::Boxed::<u64>::new(lean_calls::lean::expr::hash_ex(a)).into_obj()
+            lean_types::Boxed::<u64>::new(slean_data::vocab::expr::hash_ex(a)).into_obj()
         })
         .into_obj(),
     )
@@ -450,7 +449,7 @@ pub fn add_int_equality(
     h: Expr,
     x: Expr,
 ) -> MetaResult<MetaProblem> {
-    let r = orig::as_linear_combo(m, x)?;
+    let r = crate::elab::tactic::omega::frontend::exports::as_linear_combo(m, x)?;
     let (lc, prf, facts) = (
         r.fst().clone(),
         r.snd().fst().clone(),
@@ -496,7 +495,7 @@ pub fn add_int_inequality(
     h: Expr,
     y: Expr,
 ) -> MetaResult<MetaProblem> {
-    let r = orig::as_linear_combo(m, y)?;
+    let r = crate::elab::tactic::omega::frontend::exports::as_linear_combo(m, y)?;
     let (lc, prf, facts) = (
         r.fst().clone(),
         r.snd().fst().clone(),
@@ -558,7 +557,7 @@ pub fn add_fact(m: &mut OmegaM<'_>, p: MetaProblem, h: Expr) -> MetaResult<(Meta
             binder_type, body, ..
         } => {
             let (x, y) = (binder_type.clone(), body.clone());
-            let ok = lean_calls::lean::expr::is_arrow(&t)
+            let ok = slean_data::vocab::expr::is_arrow(&t)
                 && is_prop(meta(m), &x)?
                 && is_prop(meta(m), &y)?;
             if ok {
@@ -1918,9 +1917,9 @@ pub fn omega_tactic(
     // `recordExtraModUse `Init.Omega false`: unless it is the main module.
     {
         let module = N_INIT_OMEGA.get().clone();
-        let main = lean_calls::lean::environment::main_module(
-            &slean_core::rt::core_m::CoreOps::env(t.inner().inner().inner()),
-        );
+        let main = slean_env::environment::main_module(&slean_core::rt::core_m::CoreOps::env(
+            t.inner().inner().inner(),
+        ));
         if !lean_calls::init::prelude::name_beq(&module, &main) {
             let before = slean_core::rt::core_m::CoreOps::env(t.inner().inner().inner());
             slean_env::extra_mod_uses::record_extra_mod_use_core(
@@ -1972,7 +1971,7 @@ pub fn omega_tactic(
             omega(
                 m,
                 List::from_vec(hyps),
-                &lean_calls::lean::expr::mvar_id_bang(&g_new),
+                &slean_data::vocab::expr::mvar_id_bang(&g_new),
                 cfg,
             )?;
             let value = slean_meta::basic_misc::exports::instantiate_mvars_profiling(m, g_new)?;

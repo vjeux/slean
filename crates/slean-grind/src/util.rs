@@ -8,21 +8,11 @@
 //! lean-calls; entries from export!.
 
 use crate::handles::Res;
-use lean_calls::lean::core_m::mk_arrow;
-use lean_calls::lean::expr::{is_false, mk_not};
-use lean_calls::lean::local_context::{
-    fvar_id as local_decl_fvar_id, is_aux_decl, is_implementation_detail,
-    user_name as local_decl_user_name,
-};
-use lean_calls::lean::meta::sym::sym_m::{
-    fold_projs as sym_fold_projs, unfold_reducible as sym_unfold_reducible,
-};
+use lean_calls::lean::meta::sym::sym_m::unfold_reducible as sym_unfold_reducible;
 use lean_calls::lean::meta::tactic::clear::clear;
 use lean_calls::lean::meta::tactic::util::{
     check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_m_var, throw_tactic_ex,
 };
-use lean_calls::lean::meta::transform::beta_reduce;
-use lean_calls::lean::metavar_context::assign_exp;
 use lean_containers::PersistentArrayExt;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Value};
@@ -62,7 +52,7 @@ fn new_mvar_id(e: &Expr) -> MVarId {
 
 fn assign(m: &mut MetaM<'_>, id: &MVarId, val: Expr) {
     let id = id.clone();
-    m.modify_mctx(|mctx| assign_exp(mctx, id, val));
+    m.modify_mctx(|mctx| slean_data::vocab::metavar_context::assign_exp(mctx, id, val));
 }
 
 /// `mvarId.ensureNoMVar`: the tactic error "goal contains metavariables" when the target has some.
@@ -119,7 +109,9 @@ pub fn mvar_id_unfold_reducible(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarI
 
 /// `mvarId.betaReduce`.
 pub fn mvar_id_beta_reduce(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
-    transform_target_with(m, mvar_id, |m, ty| beta_reduce(m.inner_mut(), ty))
+    transform_target_with(m, mvar_id, |m, ty| {
+        slean_meta::transform::exports::beta_reduce(m.inner_mut(), ty)
+    })
 }
 
 /// `mvarId.byContra?`: the goal `¬target → False` by `Classical.byContradiction`, unless the
@@ -129,10 +121,14 @@ pub fn mvar_id_by_contra_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<LOption<MV
     m.with_mvar_context(&id, |m| {
         check_not_assigned(m, mvar_id.clone(), GRIND_BY_CONTRA.get().clone())?;
         let target = get_type(m, mvar_id.clone())?;
-        if is_false(target.clone()) {
+        if slean_data::vocab::expr2::is_false(target.clone()) {
             return Ok(LOption::none());
         }
-        let target_new = mk_arrow(m.inner_mut(), mk_not(target.clone()), konst(FALSE.get()))?;
+        let target_new = slean_env::core_m_ops::mk_arrow(
+            m.inner_mut(),
+            slean_data::vocab::expr3::mk_not(target.clone()),
+            konst(FALSE.get()),
+        )?;
         let tag = get_tag(m, mvar_id.clone())?;
         let mvar_new = mk_fresh_expr_synthetic_opaque_m_var(m, target_new, tag)?;
         let val = Expr::app(
@@ -155,9 +151,9 @@ pub fn mvar_id_clear_impl_details(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVa
         let decls = lctx.decls().clone();
         decls.foldl((), |(), d| {
             if let Some(d) = d.get()
-                && is_implementation_detail(d)
+                && slean_data::vocab::local_context::is_implementation_detail(d)
             {
-                to_clear.push(local_decl_fvar_id(d));
+                to_clear.push(slean_data::vocab::local_context::fvar_id(d));
             }
         });
         if to_clear.is_empty() {
@@ -173,8 +169,8 @@ pub fn mvar_id_clear_impl_details(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVa
                 Err(ex) if slean_env::exception::is_interrupt(&ex) || slean_env::core_m::is_runtime(ex.clone()) => return Err(ex),
                 Err(_) => {
                     let decl = m.get_fvar_decl(&fvar_id)?;
-                    if is_aux_decl(&decl) {
-                        let user_name = local_decl_user_name(&decl);
+                    if slean_data::vocab::local_context::is_aux_decl(&decl) {
+                        let user_name = slean_data::vocab::local_context::user_name(&decl);
                         let msg = m!(
                             "the goal mentions the declaration `",
                             user_name.clone(),
@@ -193,7 +189,7 @@ pub fn mvar_id_clear_impl_details(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVa
 
 /// `foldProjs e` (`Sym.foldProjs`).
 pub fn fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
-    sym_fold_projs(m, e)
+    slean_sym::sym_m::entry_fold_projs(m, e)
 }
 
 /// `e.isAppOfArity n k`.

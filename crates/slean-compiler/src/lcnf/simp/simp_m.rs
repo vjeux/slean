@@ -91,20 +91,23 @@ fn modify_fun_decl_info_map(
 
 /// `addMustInline fvarId`.
 pub fn add_must_inline(s: &mut LcnfSimpM<'_>, fvar_id: &FVarId) {
-    use lean_calls::lean::compiler::lcnf::simp::fun_decl_info as fdi;
-    modify_fun_decl_info_map(s, |m| fdi::add_must_inline(m, fvar_id.clone()))
+    modify_fun_decl_info_map(s, |m| {
+        crate::lcnf::simp::fun_decl_info::entries::add_must_inline(m, fvar_id.clone())
+    })
 }
 
 /// `addFunOcc fvarId`.
 pub fn add_fun_occ(s: &mut LcnfSimpM<'_>, fvar_id: &FVarId) {
-    use lean_calls::lean::compiler::lcnf::simp::fun_decl_info as fdi;
-    modify_fun_decl_info_map(s, |m| fdi::add(m, fvar_id.clone()))
+    modify_fun_decl_info_map(s, |m| {
+        crate::lcnf::simp::fun_decl_info::entries::add(m, fvar_id.clone())
+    })
 }
 
 /// `addFunHoOcc fvarId`.
 pub fn add_fun_ho_occ(s: &mut LcnfSimpM<'_>, fvar_id: &FVarId) {
-    use lean_calls::lean::compiler::lcnf::simp::fun_decl_info as fdi;
-    modify_fun_decl_info_map(s, |m| fdi::add_ho(m, fvar_id.clone()))
+    modify_fun_decl_info_map(s, |m| {
+        crate::lcnf::simp::fun_decl_info::entries::add_ho(m, fvar_id.clone())
+    })
 }
 
 /// `updateFunDeclInfo code mustInline`.

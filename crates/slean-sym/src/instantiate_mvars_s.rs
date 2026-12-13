@@ -5,7 +5,6 @@
 //! generated (`ports.txt`, `gen/exports.rs`).
 
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::metavar_context::instantiate_m_vars_core;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{MetaM, SymM};
@@ -19,7 +18,7 @@ fn instantiate_mvars(m: &mut MetaM<'_>, e: Expr) -> Expr {
         return e;
     }
     let mctx = m.with_state(|st| st.mctx().clone());
-    let r = instantiate_m_vars_core(mctx, e);
+    let r = slean_data::vocab::metavar_context::instantiate::instantiate_mvars_core(mctx, e);
     let (e, mctx) = (r.fst().clone(), r.snd().clone());
     m.state().update(|st| st.with_mctx(mctx));
     e

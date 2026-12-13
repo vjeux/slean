@@ -149,7 +149,7 @@ fn delab_hypotheses(m: &mut DelabM<'_>, acc: HypAcc) -> R<HypAcc> {
 /// `MGoalEntails` application with at least three arguments.
 pub fn delab_mgoal(m: &mut DelabM<'_>) -> R<TSyntax> {
     let e = get_expr(m);
-    if lean_calls::lean::expr::get_app_num_args(&e) < Nat::small(3) {
+    if slean_data::vocab::expr::get_app_num_args(&e) < Nat::small(3) {
         return failure();
     }
     let acc0 = HypAcc {

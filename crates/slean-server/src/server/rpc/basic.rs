@@ -8,7 +8,6 @@
 //! `Except String α`. `RpcRef` is a structure of one `USize`: a `usize`, boxed in maps.
 
 use lean_calls::init::dynamic as dynamic_calls;
-use lean_calls::lean::data::json::basic as json_calls;
 use lean_calls::lean::data::json::from_to_json::basic as fj;
 use lean_calls::lean::data::persistent_hash_map as phm;
 use lean_calls::lean::server::rpc::basic as rpc_calls;
@@ -448,8 +447,8 @@ pub fn inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_encode(
     let (rf, st) = pr.view();
     let field = rpc_wire_format_ref_field_name(st.wire_format());
     // `toJson ref.p`: `bignumToJson`, the number as a string.
-    let p = fj::bignum_to_json(Nat::from_u64(rf.get() as u64));
-    let j = json_calls::mk_obj(&lean_types::List::from_vec(vec![Prod::new(field, p)]));
+    let p = slean_data::data::json_from_to::bignum_to_json(Nat::from_u64(rf.get() as u64));
+    let j = slean_data::data::json::mk_obj(&lean_types::List::from_vec(vec![Prod::new(field, p)]));
     state_pair(j, st.clone())
 }
 
@@ -462,8 +461,8 @@ pub fn inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_decode(
 ) -> Obj {
     let field = rpc_wire_format_ref_field_name(st.wire_format());
     // `j.getObjValAs? USize fieldName`: `USize.fromJson? (j.getObjValD fieldName)`.
-    let v = json_calls::get_obj_val_d(j, &field);
-    match fj::u_size_from_json_q(v).view() {
+    let v = slean_data::data::json::get_obj_val_d(j, &field);
+    match slean_data::data::json_from_to::usize_from_json_q(v).view() {
         ExceptView::Ok { a0 } => rpc_get_ref(inst, a0.get(), st),
         ExceptView::Error { a0 } => Except::<LString, Obj>::error(a0.clone()).into_obj(),
         _ => unreachable!(),

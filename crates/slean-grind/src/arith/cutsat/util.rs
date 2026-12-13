@@ -11,12 +11,6 @@ use crate::handles::{Res, config, meta, throw_error};
 use lean_calls::init::data::int::linear as poly_ops;
 use lean_calls::init::data::rat::basic as rat;
 use lean_calls::lean::data::persistent_array::set as parray_set;
-use lean_calls::lean::expr::{
-    mk_int_add, mk_int_dvd, mk_int_eq, mk_int_le, mk_int_lit, mk_int_mul, mk_not,
-};
-use lean_calls::lean::message::indent_d;
-use lean_calls::lean::meta::lit_values::get_nat_value_q;
-use lean_calls::lean::meta::tactic::grind::types::is_inconsistent;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
 use lean_obj::closure::Closure;
 use lean_obj::{Int, Nat, Obj, Value};
@@ -178,10 +172,18 @@ pub fn is_cutsat_type(g: &mut GoalM<'_>, ty: Expr) -> Res<bool> {
 pub fn can_be_evaluated(g: &mut GoalM<'_>, ty: Expr) -> Res<bool> {
     let (head, args) = spine(&ty);
     if let Some([n]) = app_of(&head, &args, FIN.get(), 1) {
-        return Ok(get_nat_value_q(meta(g), n)?.get().is_some());
+        return Ok(
+            slean_meta::lit_values::exports::get_nat_value_q(meta(g), n)?
+                .get()
+                .is_some(),
+        );
     }
     if let Some([w]) = app_of(&head, &args, BIT_VEC.get(), 1) {
-        return Ok(get_nat_value_q(meta(g), w)?.get().is_some());
+        return Ok(
+            slean_meta::lit_values::exports::get_nat_value_q(meta(g), w)?
+                .get()
+                .is_some(),
+        );
     }
     Ok([
         UINT8.get(),
@@ -199,7 +201,7 @@ pub fn can_be_evaluated(g: &mut GoalM<'_>, ty: Expr) -> Res<bool> {
 
 /// `inconsistent`: the goal or cutsat's state is inconsistent.
 pub fn inconsistent(g: &mut GoalM<'_>) -> Res<bool> {
-    if is_inconsistent(g)? {
+    if crate::goal_types::is_inconsistent(g)? {
         return Ok(true);
     }
     Ok(get(g)?.conflict_q().get().is_some())
@@ -294,19 +296,22 @@ pub fn denote_poly(vars: &Vars, p: &Poly) -> Expr {
     let (mut r, mut p) = match p.view() {
         PolyView::Num { k } => return int_to_expr(k),
         PolyView::Add { k, v, p } if *k == one => (var(v), p),
-        PolyView::Add { k, v, p } => (mk_int_mul(int_to_expr(k), var(v)), p),
+        PolyView::Add { k, v, p } => (
+            slean_data::vocab::expr3::mk_int_mul(int_to_expr(k), var(v)),
+            p,
+        ),
     };
     loop {
         match p.view() {
             PolyView::Num { k } if *k == Int::from_i64(0) => return r,
-            PolyView::Num { k } => return mk_int_add(r, int_to_expr(k)),
+            PolyView::Num { k } => return slean_data::vocab::expr3::mk_int_add(r, int_to_expr(k)),
             PolyView::Add { k, v, p: rest } => {
                 let m = if *k == one {
                     var(v)
                 } else {
-                    mk_int_mul(int_to_expr(k), var(v))
+                    slean_data::vocab::expr3::mk_int_mul(int_to_expr(k), var(v))
                 };
-                r = mk_int_add(r, m);
+                r = slean_data::vocab::expr3::mk_int_add(r, m);
                 p = rest;
             }
         }
@@ -319,7 +324,10 @@ pub fn poly_denote_expr(g: &mut GoalM<'_>, p: Poly) -> Res<Expr> {
 }
 
 fn throw_unexpected<T>(g: &mut GoalM<'_>, pp: MessageData) -> Res<T> {
-    let msg = m!("`grind` internal error, unexpected", indent_d(pp));
+    let msg = m!(
+        "`grind` internal error, unexpected",
+        slean_data::vocab::message::indent_d(pp)
+    );
     throw_error(g, msg)
 }
 
@@ -340,13 +348,17 @@ pub fn dvd_pp(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<MessageData> {
 /// `DvdCnstr.denoteExpr c`.
 pub fn dvd_denote_expr(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<Expr> {
     let p = poly_denote_expr(g, c.p().clone())?;
-    Ok(mk_int_dvd(int_to_expr(c.d()), p))
+    Ok(slean_data::vocab::expr3::mk_int_dvd(int_to_expr(c.d()), p))
 }
 
 /// `DvdCnstr.throwUnexpected c`.
 pub fn dvd_throw_unexpected(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<Obj> {
     let pp = dvd_pp(g, c)?;
-    let msg = m!("`grind` internal error, unexpected", indent_d(pp), " ");
+    let msg = m!(
+        "`grind` internal error, unexpected",
+        slean_data::vocab::message::indent_d(pp),
+        " "
+    );
     throw_error(g, msg)
 }
 
@@ -373,7 +385,12 @@ pub fn diseq_throw_unexpected(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<Obj> {
 /// `DiseqCnstr.denoteExpr c`.
 pub fn diseq_denote_expr(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<Expr> {
     let p = poly_denote_expr(g, c.p().clone())?;
-    Ok(mk_not(mk_int_eq(p, mk_int_lit(&Int::from_i64(0)))))
+    Ok(slean_data::vocab::expr3::mk_not(
+        slean_data::vocab::expr3::mk_int_eq(
+            p,
+            slean_data::vocab::expr3::mk_int_lit(&Int::from_i64(0)),
+        ),
+    ))
 }
 
 /// `LeCnstr.isTrivial c`.
@@ -390,7 +407,10 @@ pub fn le_pp(g: &mut GoalM<'_>, c: LeCnstr) -> Res<MessageData> {
 /// `LeCnstr.denoteExpr c`.
 pub fn le_denote_expr(g: &mut GoalM<'_>, c: LeCnstr) -> Res<Expr> {
     let p = poly_denote_expr(g, c.p().clone())?;
-    Ok(mk_int_le(p, mk_int_lit(&Int::from_i64(0))))
+    Ok(slean_data::vocab::expr3::mk_int_le(
+        p,
+        slean_data::vocab::expr3::mk_int_lit(&Int::from_i64(0)),
+    ))
 }
 
 /// `LeCnstr.throwUnexpected c`.
@@ -413,7 +433,10 @@ pub fn eq_pp(g: &mut GoalM<'_>, c: EqCnstr) -> Res<MessageData> {
 /// `EqCnstr.denoteExpr c`.
 pub fn eq_denote_expr(g: &mut GoalM<'_>, c: EqCnstr) -> Res<Expr> {
     let p = poly_denote_expr(g, c.p().clone())?;
-    Ok(mk_int_eq(p, mk_int_lit(&Int::from_i64(0))))
+    Ok(slean_data::vocab::expr3::mk_int_eq(
+        p,
+        slean_data::vocab::expr3::mk_int_lit(&Int::from_i64(0)),
+    ))
 }
 
 /// `EqCnstr.throwUnexpected c`.

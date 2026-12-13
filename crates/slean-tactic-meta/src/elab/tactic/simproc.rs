@@ -79,7 +79,7 @@ pub fn check_simproc_type(c: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     use lean_types::lean::declaration::ConstantValApi as _;
     use lean_types::lean::expr::ExprView;
     let decl = slean_core::rt::monad_env::get_const_info(c, decl_name.clone())?;
-    let ty = lean_calls::lean::declaration::to_constant_val(&decl)
+    let ty = slean_data::vocab::declaration::to_constant_val(&decl)
         .r#type()
         .clone();
     if let ExprView::Const { decl_name: n, .. } = ty.view() {
@@ -170,7 +170,7 @@ pub fn command_elab_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: &Syntax) 
                 N_REGISTER_BUILTIN_SIMPROC.get()
             };
             let mk_const = |n: &Name, us: lean_types::List<lean_types::lean::level::Level>| {
-                lean_calls::lean::expr::mk_const(n.clone(), us)
+                slean_data::vocab::expr::mk_const(n.clone(), us)
             };
             let level_zero = || {
                 lean_types::List::cons(
@@ -190,7 +190,7 @@ pub fn command_elab_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: &Syntax) 
                 cons,
                 lean_types::List::from_vec(keys.iter().cloned().collect()),
             );
-            let keys_expr = lean_calls::lean::expr::mk_app_b(
+            let keys_expr = slean_data::vocab::expr::mk_app_b(
                 mk_const(N_LIST_TO_ARRAY.get(), level_zero()),
                 key_ty,
                 list,

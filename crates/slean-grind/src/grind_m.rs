@@ -7,7 +7,6 @@
 
 use crate::cases::{cases_types_is_eager_split, cases_types_is_split};
 use crate::handles::Res;
-use lean_calls::lean::data::name_map::basic::name_set_contains;
 use lean_containers::PersistentHashSetExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::Option as LOption;
@@ -64,7 +63,9 @@ fn any_ext(m: &GrindM<'_>, f: impl Fn(&ExtensionState) -> bool) -> bool {
 
 /// `hasFunCCModifier declName`.
 pub fn has_fun_cc_modifier(m: &mut GrindM<'_>, decl_name: &Name) -> Res<bool> {
-    Ok(any_ext(m, |ext| name_set_contains(ext.fun_cc(), decl_name)))
+    Ok(any_ext(m, |ext| {
+        slean_data::data::name_map::basic::name_set_contains(ext.fun_cc(), decl_name)
+    }))
 }
 
 /// `isSplit declName`.

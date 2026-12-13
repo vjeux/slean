@@ -85,11 +85,8 @@ fn process_new_hyps_body(d: &mut CegarM<'_>) -> Res<ProcessHypResult> {
     super::basic::set_pre_process_caches(d, state.caches().clone());
     let mut sats: Vec<SatAtBVLogical> = Vec::new();
     for hyp in state.hypotheses().iter() {
-        lean_calls::lean::core_m::check_system(
-            d.meta_m_mut().inner_mut(),
-            LString::new("bv_decide"),
-        )?;
-        if lean_calls::lean::expr::is_const_of(hyp.r#type(), TRUE.get()) {
+        slean_env::core_m_ops::check_system(d.meta_m_mut().inner_mut(), LString::new("bv_decide"))?;
+        if slean_data::vocab::expr::is_const_of(hyp.r#type(), TRUE.get()) {
             continue;
         }
         let l = d.inner_mut();

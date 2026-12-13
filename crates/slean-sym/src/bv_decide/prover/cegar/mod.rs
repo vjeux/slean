@@ -76,7 +76,7 @@ pub fn cegar_m_run<R>(
 /// consumed.
 fn check_termination(d: &mut CegarM<'_>) -> Res<()> {
     use slean_core::rt::trace::MetaStack;
-    lean_calls::lean::core_m::check_system(d.meta_m_mut().inner_mut(), LString::new("bv_decide"))?;
+    slean_env::core_m_ops::check_system(d.meta_m_mut().inner_mut(), LString::new("bv_decide"))?;
     if basic::get_rounds(d).is_zero() {
         return slean_meta::imports::throw_error_meta(
             d.meta_m_mut(),

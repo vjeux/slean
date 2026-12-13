@@ -399,7 +399,7 @@ fn get_simp_context_prime(
 /// `getNumIndices mvarId`: the size of the goal's local context.
 fn get_num_indices(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<lean_obj::Nat> {
     m.with_mvar_context(mvar_id, |m| {
-        Ok(lean_calls::lean::local_context::num_indices(
+        Ok(slean_data::vocab::local_context::num_indices(
             m.lctx().clone(),
         ))
     })
@@ -424,7 +424,6 @@ pub fn simp_if_target(
     use_decide: bool,
     use_new: bool,
 ) -> MetaResult<MVarId> {
-    use lean_calls::lean::meta::tactic::split_if as si;
     let r = if use_new_semantics(m, use_new) {
         let ctx = get_simp_context_prime(m)?;
         let num_indices = get_num_indices(m, mvar_id)?;
@@ -439,8 +438,10 @@ pub fn simp_if_target(
             default_stats(),
         )?
     } else {
-        let ctx = si::get_simp_context(m)?;
-        let d = m.with_mvar_context(mvar_id, |m| si::mk_discharge_q(m, use_decide))?;
+        let ctx = crate::meta::tactic::split_if::exports::get_simp_context(m)?;
+        let d = m.with_mvar_context(mvar_id, |m| {
+            crate::meta::tactic::split_if::exports::mk_discharge_q(m, use_decide)
+        })?;
         slean_simp::main::exports::simp_target(
             m,
             mvar_id.clone(),
@@ -464,7 +465,6 @@ pub fn simp_if_local_decl(
     fvar_id: &FVarId,
     use_new: bool,
 ) -> MetaResult<MVarId> {
-    use lean_calls::lean::meta::tactic::split_if as si;
     let r = if use_new_semantics(m, use_new) {
         let ctx = get_simp_context_prime(m)?;
         let num_indices = get_num_indices(m, mvar_id)?;
@@ -480,8 +480,10 @@ pub fn simp_if_local_decl(
             default_stats(),
         )?
     } else {
-        let ctx = si::get_simp_context(m)?;
-        let d = m.with_mvar_context(mvar_id, |m| si::mk_discharge_q(m, false))?;
+        let ctx = crate::meta::tactic::split_if::exports::get_simp_context(m)?;
+        let d = m.with_mvar_context(mvar_id, |m| {
+            crate::meta::tactic::split_if::exports::mk_discharge_q(m, false)
+        })?;
         slean_simp::main::exports::simp_local_decl(
             m,
             mvar_id.clone(),
@@ -679,18 +681,18 @@ pub fn discharge(
                 lean_types::init::meta_types::TransparencyMode::Default,
                 |m| m.whnf(d.clone()),
             )?;
-            if lean_calls::lean::expr::is_const_of(&r, N_TRUE_BOOL.get()) {
+            if slean_data::vocab::expr::is_const_of(&r, N_TRUE_BOOL.get()) {
                 let tru = Expr::r#const(N_TRUE_BOOL.get().clone(), lean_types::List::nil());
                 let rfl = slean_meta::app_builder::exports::mk_eq_refl(m, tru)?;
                 let f = Expr::r#const(N_OF_DECIDE_EQ_TRUE.get().clone(), lean_types::List::nil());
-                let arg = lean_calls::lean::expr::app_arg_bang(&d);
-                return Ok(Some(lean_calls::lean::expr::mk_app3(f, p, arg, rfl)));
+                let arg = slean_data::vocab::expr::app_arg_bang(&d);
+                return Ok(Some(slean_data::vocab::expr::mk_app3(f, p, arg, rfl)));
             }
         }
     }
     for decl in calls::lctx_decls(m.lctx()).iter().rev() {
-        if lean_calls::lean::local_context::index(decl) >= *num_indices
-            || lean_calls::lean::local_context::is_aux_decl(decl)
+        if slean_data::vocab::local_context::index(decl) >= *num_indices
+            || slean_data::vocab::local_context::is_aux_decl(decl)
         {
             continue;
         }
@@ -704,7 +706,7 @@ pub fn discharge(
         {
             if m.is_def_eq(arg.clone(), ty)? {
                 let f = Expr::r#const(N_NOT_NOT_INTRO.get().clone(), lean_types::List::nil());
-                return Ok(Some(lean_calls::lean::expr::mk_app2(
+                return Ok(Some(slean_data::vocab::expr::mk_app2(
                     f,
                     arg,
                     Expr::fvar(decl.fvar_id().clone()),
@@ -719,7 +721,7 @@ pub fn discharge(
 /// current local context), as a `Simp.Discharge` closure.
 pub fn mk_discharge_q(m: &mut MetaM<'_>, use_decide: bool) -> MetaResult<lean_obj::Obj> {
     use lean_obj::Value as _;
-    let num_indices = lean_calls::lean::local_context::num_indices(m.lctx().clone());
+    let num_indices = slean_data::vocab::local_context::num_indices(m.lctx().clone());
     let num_indices = lean_obj::Shared::new(num_indices);
     Ok(
         lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaSimpFamily>(
@@ -1084,7 +1086,7 @@ fn let_expr_const(
     n: usize,
 ) -> Option<(lean_types::List<lean_types::lean::level::Level>, Vec<Expr>)> {
     let e = slean_meta::offset::instantiate_mvars_if_mvar_app(m, e);
-    let f = lean_calls::lean::expr::get_app_fn(&e);
+    let f = slean_data::vocab::expr::get_app_fn(&e);
     let lean_types::lean::expr::ExprView::Const { decl_name, us } = f.view() else {
         return None;
     };

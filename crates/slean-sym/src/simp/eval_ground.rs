@@ -19,9 +19,7 @@ use crate::name;
 use crate::simp::simp_m::{Res, meta, mk_rfl_result_cd, sym};
 use crate::sym_m::{get_false_expr, get_true_expr, share};
 use lean_calls::init::data::bit_vec::basic as bv;
-use lean_calls::lean::expr::{
-    EAGER_REFL_BOOL_FALSE, EAGER_REFL_BOOL_TRUE, mk_nat_lit, mk_raw_nat_lit,
-};
+use lean_calls::lean::expr::{EAGER_REFL_BOOL_FALSE, EAGER_REFL_BOOL_TRUE};
 use lean_obj::{Int, LString, Nat};
 use lean_types::init::prelude::{BitVec, Name};
 use lean_types::lean::expr::{Expr, ExprView, LiteralView};
@@ -105,8 +103,8 @@ fn mk_bitvec_lit(d: &mut SimpM<'_>, cfg: &Cfg, n: &Nat, a: &Nat) -> Res<Expr> {
     if cfg.bit_vec_of_nat() {
         return share(sym(d), to_expr(&Val::BitVec(n.clone(), a.clone())));
     }
-    let n_e = mk_nat_lit(n.clone());
-    let v = mk_raw_nat_lit(a.clone());
+    let n_e = slean_data::vocab::expr::mk_nat_lit(n.clone());
+    let v = slean_data::vocab::expr::mk_raw_nat_lit(a.clone());
     let ty = Expr::app(c0(BITVEC.get()), n_e.clone());
     let inst = Expr::app(Expr::app(c0(BITVEC_INST_OF_NAT.get()), n_e), v.clone());
     let z = Expr::r#const(OF_NAT.get().clone(), lvls(&[Level::zero()]));
@@ -116,7 +114,10 @@ fn mk_bitvec_lit(d: &mut SimpM<'_>, cfg: &Cfg, n: &Nat, a: &Nat) -> Res<Expr> {
 /// A `BitVec` step: the literal and `Eq.refl (BitVec n)` (`mkRflBitVec`).
 fn step_bv(d: &mut SimpM<'_>, cfg: &Cfg, n: &Nat, a: &Nat) -> Res<SResult> {
     let e = mk_bitvec_lit(d, cfg, n, a)?;
-    let ty = Expr::app(c0(BITVEC.get()), mk_nat_lit(n.clone()));
+    let ty = Expr::app(
+        c0(BITVEC.get()),
+        slean_data::vocab::expr::mk_nat_lit(n.clone()),
+    );
     Ok(done(e.clone(), refl(ty, &e)))
 }
 
@@ -868,7 +869,7 @@ fn fin_result(d: &mut SimpM<'_>, m: Nat, v: Nat) -> Res<SResult> {
 fn char_expr(c: u32) -> Expr {
     Expr::app(
         c0(CHAR_OF_NAT.get()),
-        mk_raw_nat_lit(Nat::from_u64(c as u64)),
+        slean_data::vocab::expr::mk_raw_nat_lit(Nat::from_u64(c as u64)),
     )
 }
 
@@ -988,7 +989,7 @@ fn eval_to_string(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr) -> Res<SResult> {
     let Some(c) = get_char_value(a) else {
         return Ok(rfl());
     };
-    let s = lean_calls::lean::expr::mk_str_lit(LString::new(&char_string(c)));
+    let s = slean_data::vocab::expr::mk_str_lit(LString::new(&char_string(c)));
     step_expr(d, s, c0(STRING.get()))
 }
 
@@ -1001,7 +1002,7 @@ fn eval_string_push(d: &mut SimpM<'_>, s: &Expr, c: &Expr) -> Res<SResult> {
         return Ok(rfl());
     };
     let s = LString::new(&format!("{}{}", s.as_str(), char_string(c)));
-    step_expr(d, lean_calls::lean::expr::mk_str_lit(s), c0(STRING.get()))
+    step_expr(d, slean_data::vocab::expr::mk_str_lit(s), c0(STRING.get()))
 }
 
 /// `mkBitVecType w`: the type `BitVec w` of a width expression.
@@ -1428,7 +1429,7 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
                 let s = LString::new(&format!("{}{}", a.as_str(), b.as_str()));
                 r!(step_expr(
                     d,
-                    lean_calls::lean::expr::mk_str_lit(s),
+                    slean_data::vocab::expr::mk_str_lit(s),
                     c0(STRING.get())
                 ));
             }
@@ -1594,7 +1595,7 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             let Some(c) = get_char_value(&x[0]) else {
                 r!(Ok(rfl()))
             };
-            let s = lean_calls::lean::expr::mk_str_lit(LString::new(&char_string(c)));
+            let s = slean_data::vocab::expr::mk_str_lit(LString::new(&char_string(c)));
             r!(step_expr(d, s, c0(STRING.get())))
         }
         ("Int.toNat" | "Int.natAbs", 1) => {
@@ -1657,7 +1658,7 @@ fn eval_bv_of_nat(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -> Res<SResu
     if cfg.bit_vec_of_nat() {
         return Ok(rfl());
     }
-    let v = mk_raw_nat_lit(av);
+    let v = slean_data::vocab::expr::mk_raw_nat_lit(av);
     let ty = mk_bit_vec_type(n);
     let inst = Expr::app(
         Expr::app(c0(BITVEC_INST_OF_NAT.get()), n.clone()),

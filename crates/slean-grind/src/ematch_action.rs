@@ -388,7 +388,7 @@ pub fn instantiate_prime(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> R
     let (all_thms, ids) = get_all_theorems(&map);
     let init_mask = mk_mask(m, &ids, &used)?;
     let mut test = |m: &mut GrindM<'_>, mask: &[bool]| -> Res<bool> {
-        lean_calls::lean::core_m::check_system(
+        slean_env::core_m_ops::check_system(
             grind_core(m),
             lean_obj::LString::new("`grind` `instantiate` tactic parameter optimizer"),
         )?;

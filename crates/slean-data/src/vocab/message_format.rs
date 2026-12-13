@@ -1,7 +1,6 @@
 //! Lean/Message.lean: rendering (`MessageData.formatAux`, `format`, `toString`, `mkPPContext`) and
 //! the kernel's error messages (`Kernel.Exception.toMessageData`).
 
-use lean_calls::lean::message::{of_const_name, of_expr, string_to_message_data, to_emoji};
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LString, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi};
@@ -129,7 +128,9 @@ fn format_aux_u(
             let header_fmt = format_aux_u(n_ctx, ctx, header);
             let header_fmt = match data.result_q().get() {
                 Some(r) => {
-                    let e = to_emoji(r.get() as u8);
+                    let e = crate::vocab::message::trace_result_to_emoji(
+                        lean_types::lean::message::TraceResult::from_repr(r.get() as u8),
+                    );
                     app(app(Format::text(e), text(" ")), header_fmt)
                 }
                 None => header_fmt,
@@ -202,7 +203,7 @@ enum Piece {
 }
 fn m_bang(pieces: Vec<Piece>) -> MessageData {
     let mut it = pieces.into_iter().map(|p| match p {
-        Piece::S(s) => string_to_message_data(LString::new(s)),
+        Piece::S(s) => crate::vocab::message_format::string_to_message_data_port(LString::new(s)),
         Piece::M(m) => m,
     });
     let first = it.next().expect("m! with a piece");
@@ -215,7 +216,7 @@ fn indent_expr(e: &Expr) -> MessageData {
     let line = crate::vocab::message::message_of_format(Format::line());
     MessageData::nest(
         Nat::small(2),
-        MessageData::compose(line, of_expr(e.clone())),
+        MessageData::compose(line, crate::vocab::message_format::of_expr_port(e.clone())),
     )
 }
 /// `Kernel.Exception.mkCtx env lctx opts msg`.
@@ -245,7 +246,7 @@ pub fn kernel_exception_to_message_data(
     use lean_types::lean::declaration::{ConstantValApi, DeclarationView};
     use lean_types::lean::environment::ExceptionView as K;
     let name = |n: &Name| crate::vocab::message::message_of_name(n.clone());
-    let cname = |n: &Name| of_const_name(n.clone(), true);
+    let cname = |n: &Name| crate::vocab::message_format::of_const_name_port(n.clone(), true);
     match e.view() {
         K::UnknownConstant { env, name: n } => mk_ctx(
             env,
@@ -385,8 +386,8 @@ pub fn kernel_exception_to_message_data(
             ]),
         ),
         K::Other { msg } => MessageData::compose(
-            string_to_message_data(LString::new("(kernel) ")),
-            string_to_message_data(msg.clone()),
+            crate::vocab::message_format::string_to_message_data_port(LString::new("(kernel) ")),
+            crate::vocab::message_format::string_to_message_data_port(msg.clone()),
         ),
         K::DeterministicTimeout => lit("(kernel) deterministic timeout"),
         K::ExcessiveMemory => lit("(kernel) excessive memory consumption detected"),
@@ -738,7 +739,7 @@ pub fn aquote(msg: MessageData) -> MessageData {
 pub fn to_message_list(msgs: lean_obj::LArray<MessageData>) -> MessageData {
     let joined = crate::vocab::message::message_join_sep(
         lean_types::List::from_vec(msgs.iter().cloned().collect()),
-        string_to_message_data(LString::new("\n\n")),
+        crate::vocab::message_format::string_to_message_data_port(LString::new("\n\n")),
     );
     let line = crate::vocab::message::message_of_format(Format::line());
     MessageData::nest(Nat::small(2), MessageData::compose(line, joined))

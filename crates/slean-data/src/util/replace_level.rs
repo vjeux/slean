@@ -2,8 +2,6 @@
 //! `replaceUnsafe`, caches results by subterm address: a subterm seen again returns its first
 //! result, so shared subterms stay shared).
 
-use lean_calls::lean::expr as lexpr;
-use lean_calls::lean::level as llevel;
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::List;
@@ -21,12 +19,12 @@ fn replace_level_(f: &Closure, u: &Level) -> Level {
     }
     match u.view() {
         LevelView::Max { a0, a1 } => {
-            llevel::mk_level_max_prime(replace_level_(f, a0), replace_level_(f, a1))
+            crate::vocab::level::mk_level_max_prime(replace_level_(f, a0), replace_level_(f, a1))
         }
         LevelView::Imax { a0, a1 } => {
-            llevel::mk_level_i_max_prime(replace_level_(f, a0), replace_level_(f, a1))
+            crate::vocab::level::mk_level_imax_prime(replace_level_(f, a0), replace_level_(f, a1))
         }
-        LevelView::Succ { a0 } => llevel::mk_level_succ(replace_level_(f, a0)),
+        LevelView::Succ { a0 } => crate::vocab::level::mk_level_succ(replace_level_(f, a0)),
         _ => u.clone(),
     }
 }
@@ -52,18 +50,18 @@ impl Replacer<'_> {
             } => {
                 let d = self.visit(binder_type);
                 let b = self.visit(body);
-                lexpr::update_forall_e_bang(e.clone(), d, b)
+                crate::vocab::expr3::update_forall_e_bang(e.clone(), d, b)
             }
             ExprView::Lam {
                 binder_type, body, ..
             } => {
                 let d = self.visit(binder_type);
                 let b = self.visit(body);
-                lexpr::update_lambda_e_bang(e.clone(), d, b)
+                crate::vocab::expr3::update_lambda_e_bang(e.clone(), d, b)
             }
             ExprView::Mdata { expr, .. } => {
                 let b = self.visit(expr);
-                lexpr::update_m_data_bang_impl(e.clone(), b)
+                crate::vocab::expr_odb::more_entries::update_mdata_bang_impl(e.clone(), b)
             }
             ExprView::LetE {
                 r#type,
@@ -74,21 +72,27 @@ impl Replacer<'_> {
                 let t = self.visit(r#type);
                 let v = self.visit(value);
                 let b = self.visit(body);
-                lexpr::update_let_e_bang(e.clone(), t, v, b)
+                crate::vocab::expr3::update_let_e_bang(e.clone(), t, v, b)
             }
             ExprView::App { r#fn, arg } => {
                 let f = self.visit(r#fn);
                 let a = self.visit(arg);
-                lexpr::update_app_bang_impl(e, f, a)
+                crate::vocab::expr_odb::app_spine_entries::update_app_bang_impl(e, f, a)
             }
             ExprView::Proj { r#struct, .. } => {
                 let b = self.visit(r#struct);
-                lexpr::update_proj_bang_impl(e.clone(), b)
+                crate::vocab::expr_odb::more_entries::update_proj_bang_impl(e.clone(), b)
             }
-            ExprView::Sort { u } => lexpr::update_sort_bang_impl(e, replace_level_(self.f, u)),
+            ExprView::Sort { u } => crate::vocab::expr_odb::more_entries::update_sort_bang_impl(
+                e,
+                replace_level_(self.f, u),
+            ),
             ExprView::Const { us, .. } => {
                 let us: Vec<Level> = us.iter().map(|u| replace_level_(self.f, u)).collect();
-                lexpr::update_const_bang_impl(e.clone(), List::from_vec(us))
+                crate::vocab::expr_odb::more_entries::update_const_bang_impl(
+                    e.clone(),
+                    List::from_vec(us),
+                )
             }
             _ => return e.clone(),
         };
@@ -146,7 +150,7 @@ pub mod impl_entries {
         static CELL: std::sync::OnceLock<lean_obj::Shared<State>> = std::sync::OnceLock::new();
         closed(&CELL, || {
             let key = Expr::from_obj(not_an_expr());
-            let dummy = lexpr::mk_const(
+            let dummy = crate::vocab::expr::mk_const(
                 lean_calls::init::prelude::mk_str1(lean_obj::LString::new("_inhabitedExprDummy")),
                 List::nil(),
             );
@@ -185,18 +189,18 @@ pub mod impl_entries {
             } => {
                 let d = visit_r(f, size, binder_type, s);
                 let b = visit_r(f, size, body, s);
-                lexpr::update_forall_e_bang(e.clone(), d, b)
+                crate::vocab::expr3::update_forall_e_bang(e.clone(), d, b)
             }
             ExprView::Lam {
                 binder_type, body, ..
             } => {
                 let d = visit_r(f, size, binder_type, s);
                 let b = visit_r(f, size, body, s);
-                lexpr::update_lambda_e_bang(e.clone(), d, b)
+                crate::vocab::expr3::update_lambda_e_bang(e.clone(), d, b)
             }
             ExprView::Mdata { expr, .. } => {
                 let b = visit_r(f, size, expr, s);
-                lexpr::update_m_data_bang_impl(e.clone(), b)
+                crate::vocab::expr_odb::more_entries::update_mdata_bang_impl(e.clone(), b)
             }
             ExprView::LetE {
                 r#type,
@@ -207,21 +211,26 @@ pub mod impl_entries {
                 let t = visit_r(f, size, r#type, s);
                 let v = visit_r(f, size, value, s);
                 let b = visit_r(f, size, body, s);
-                lexpr::update_let_e_bang(e.clone(), t, v, b)
+                crate::vocab::expr3::update_let_e_bang(e.clone(), t, v, b)
             }
             ExprView::App { r#fn, arg } => {
                 let g = visit_r(f, size, r#fn, s);
                 let a = visit_r(f, size, arg, s);
-                lexpr::update_app_bang_impl(e, g, a)
+                crate::vocab::expr_odb::app_spine_entries::update_app_bang_impl(e, g, a)
             }
             ExprView::Proj { r#struct, .. } => {
                 let b = visit_r(f, size, r#struct, s);
-                lexpr::update_proj_bang_impl(e.clone(), b)
+                crate::vocab::expr_odb::more_entries::update_proj_bang_impl(e.clone(), b)
             }
-            ExprView::Sort { u } => lexpr::update_sort_bang_impl(e, replace_level_(f, u)),
+            ExprView::Sort { u } => {
+                crate::vocab::expr_odb::more_entries::update_sort_bang_impl(e, replace_level_(f, u))
+            }
             ExprView::Const { us, .. } => {
                 let us: Vec<Level> = us.iter().map(|u| replace_level_(f, u)).collect();
-                lexpr::update_const_bang_impl(e.clone(), List::from_vec(us))
+                crate::vocab::expr_odb::more_entries::update_const_bang_impl(
+                    e.clone(),
+                    List::from_vec(us),
+                )
             }
             _ => return e.clone(),
         };

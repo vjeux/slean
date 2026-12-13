@@ -7,9 +7,6 @@ use crate::expr_util::mk_app_n;
 use crate::meta::tactic::apply::{append_parent_tag, postprocess_app_mvars};
 use crate::meta::tactic::util::{check_not_assigned, throw_error, throw_tactic_ex};
 use crate::names;
-use lean_calls::lean::meta::binder_name_hint::{has_binder_name_hint, resolve_binder_name_hint};
-use lean_calls::lean::meta::check::{add_pp_explicit_to_expose_diff, meta_check};
-use lean_calls::lean::meta::k_abstract::kabstract;
 use lean_obj::{LeanStatic, Nat};
 use lean_types::List;
 use lean_types::expr_data::ExprDataApi;
@@ -148,11 +145,11 @@ pub fn rewrite(
         let e = m.instantiate_mvars(e);
         let ctx = rewrite_ctx(m, config);
         let e_abst = m.with_ctx(&ctx, |m| {
-            kabstract(m, e.clone(), lhs.clone(), config.occs().clone())
+            slean_meta::kabstract::exports::kabstract(m, e.clone(), lhs.clone(), config.occs().clone())
         })?;
         if e_abst.loose_bvar_range() == 0 {
             let ctx = rewrite_ctx(m, config);
-            let p = m.with_ctx(&ctx, |m| add_pp_explicit_to_expose_diff(m, e.clone(), lhs.clone()))?;
+            let p = m.with_ctx(&ctx, |m| slean_meta::check::exports::add_pp_explicit_to_expose_diff(m, e.clone(), lhs.clone()))?;
             let (tgt, pat) = (p.fst().clone(), p.snd().clone());
             let msg = m!(
                 "Did not find an occurrence of the pattern",
@@ -165,8 +162,8 @@ pub fn rewrite(
         // The rewrite proof.
         let e_new = calls::instantiate1(&e_abst, &rhs);
         let e_new = m.instantiate_mvars(e_new);
-        let e_new = if has_binder_name_hint(&rhs) {
-            resolve_binder_name_hint(m.inner_mut(), e_new)?
+        let e_new = if slean_meta::binder_name_hint::exports::has_binder_name_hint(&rhs) {
+            slean_meta::binder_name_hint::exports::resolve_binder_name_hint(m.inner_mut(), e_new)?
         } else {
             e_new
         };
@@ -179,7 +176,7 @@ pub fn rewrite(
         );
         lean_obj::except::try_catch(
             m,
-            |m| meta_check(m, motive.clone(), TransparencyMode::All as u8).map(drop),
+            |m| slean_meta::check::exports::check(m, motive.clone(), TransparencyMode::All).map(drop),
             |m, ex| {
                 let msg = m!(
                     "motive is not type correct:",

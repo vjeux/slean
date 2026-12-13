@@ -43,10 +43,9 @@ fn find_fvar(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<FVarId>> {
         };
     }
     // `matchConstRec f (fun _ => return none) …` (MonadEnv's `matchConst`: `env.find?`).
-    let Some(cinfo) =
-        lean_calls::lean::environment::environment_find_q_(m.env().clone(), decl_name, false)
-            .get()
-            .cloned()
+    let Some(cinfo) = slean_env::environment::find_q(m.env().clone(), decl_name, false)
+        .get()
+        .cloned()
     else {
         return Ok(None);
     };
@@ -57,7 +56,7 @@ fn find_fvar(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<FVarId>> {
     if major_idx >= args.len() {
         return Ok(None);
     }
-    let major = lean_calls::lean::expr::consume_m_data(&args[major_idx]);
+    let major = slean_data::vocab::expr::consume_mdata(&args[major_idx]);
     match major.view() {
         ExprView::Fvar { fvar_id } => Ok(Some(fvar_id.clone())),
         _ => Ok(None),

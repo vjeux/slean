@@ -36,7 +36,7 @@ fn env(m: &mut CoreM<'_>) -> LeanEnvironment {
 
 /// The declarations of the current module, in `map₂`'s fold order.
 fn decls_in_curr_module(env: &LeanEnvironment) -> Vec<Name> {
-    let consts = lean_calls::lean::environment::constants(env.clone());
+    let consts = slean_env::environment::constants(env.clone());
     let map2 = PersistentHashMap::<Name, ConstantInfo>::from_obj(consts.map2().clone());
     map2.foldl(Vec::new(), |mut r, k, _| {
         r.push(k.clone());
@@ -53,7 +53,7 @@ pub fn get_decls_in_curr_module(m: &mut CoreM<'_>) -> Vec<Name> {
 pub fn get_all_decls(m: &mut CoreM<'_>) -> Vec<Name> {
     let env = env(m);
     let init = decls_in_curr_module(&env);
-    let consts = lean_calls::lean::environment::constants(env);
+    let consts = slean_env::environment::constants(env);
     consts.map1().fold(init, |mut r, k, _| {
         r.push(k.clone());
         r
@@ -65,14 +65,14 @@ pub fn get_all_decls(m: &mut CoreM<'_>) -> Vec<Name> {
 pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
     let env = env(m);
     let init = decls_in_curr_module(&env);
-    let header = lean_calls::lean::environment::header(&env);
+    let header = slean_env::environment::header(&env);
     let modules: Vec<bool> = header
         .module_names()
         .iter()
         .map(|n| slean_data::data::name::is_prefix_of(pkg, n))
         .collect();
-    let c2m = lean_calls::lean::environment::const2_mod_idx(env.clone());
-    let consts = lean_calls::lean::environment::constants(env);
+    let c2m = slean_env::environment::const2_mod_idx(env.clone());
+    let consts = slean_env::environment::constants(env);
     consts.map1().fold(init, |mut decls, k, _| {
         // `modules[env.const2ModIdx[declName]?.get!]!`.
         let idx = c2m.get(k).cloned().unwrap_or_else(|| Nat::small(0));
@@ -148,7 +148,7 @@ pub(crate) fn add_message_context_partial(m: &CoreM<'_>, msg: MessageData) -> Me
 fn mk_const_with_level_params(m: &mut CoreM<'_>, n: &Name) -> R<Expr> {
     use lean_types::lean::declaration::ConstantValApi as _;
     let env = core_env(m);
-    match lean_calls::lean::environment::find_const_val_q(env, n.clone(), false).get() {
+    match slean_env::environment::find_const_val_q(env, n.clone(), false).get() {
         Some(v) => {
             let us: Vec<lean_types::lean::level::Level> = v
                 .level_params()
@@ -216,7 +216,7 @@ fn find_declaration_ranges_q(m: &CoreM<'_>, decl: &Name) -> Option<DeclarationRa
 fn find_module_of_q(m: &mut CoreM<'_>, decl: &Name) -> R<Option<Name>> {
     let env = core_env(m);
     // `discard <| getConstInfo declName`.
-    if lean_calls::lean::environment::environment_find_q_(env.clone(), decl.clone(), false)
+    if slean_env::environment::find_q(env.clone(), decl.clone(), false)
         .get()
         .is_none()
     {
@@ -225,15 +225,13 @@ fn find_module_of_q(m: &mut CoreM<'_>, decl: &Name) -> R<Option<Name>> {
             decl.clone(),
         )?;
     }
-    Ok(
-        lean_calls::lean::environment::get_module_idx_for_q(&env, decl)
-            .get()
-            .map(|i| {
-                let names = lean_calls::lean::environment::all_imported_module_names(&env);
-                let i = i.to_u64().unwrap_or(u64::MAX) as usize;
-                names.get(i).cloned().unwrap_or_else(Name::anonymous)
-            }),
-    )
+    Ok(slean_env::environment::get_module_idx_for_q(&env, decl)
+        .get()
+        .map(|i| {
+            let names = slean_env::environment::all_imported_module_names(&env);
+            let i = i.to_u64().unwrap_or(u64::MAX) as usize;
+            names.get(i).cloned().unwrap_or_else(Name::anonymous)
+        }))
 }
 
 /// `Array.qsort as lt` (Init/Data/Array/QSort/Basic.lean): Lean's quicksort, so that elements
@@ -395,7 +393,7 @@ pub fn grouped_by_filename(
     for (decl, w) in to_vec(results) {
         let module = match find_module_of_q(m, &decl)? {
             Some(n) => n,
-            None => lean_calls::lean::environment::main_module(&core_env(m)),
+            None => slean_env::environment::main_module(&core_env(m)),
         };
         let entry = match grouped.get(&module).cloned() {
             Some(p) => Prod::new(p.fst().clone(), p.snd().clone().insert(decl, w)),
@@ -960,7 +958,7 @@ pub mod builtin_env_linter_attr {
         };
         // `mkConstWithLevelParams n`: `getConstVal n` first (its unknown-constant error).
         let env = c.with_state(|st| st.env().clone());
-        let Some(val) = lean_calls::lean::environment::find_const_val_q(env, n.clone(), false)
+        let Some(val) = slean_env::environment::find_const_val_q(env, n.clone(), false)
             .get()
             .cloned()
         else {
@@ -1031,7 +1029,7 @@ pub mod builtin_env_linter_attr {
             lean_calls::init::prelude::get_id(&id)
         };
         let env = c.with_state(|st| st.env().clone());
-        if !lean_calls::lean::environment::contains(env.clone(), opt_name.clone(), true) {
+        if !slean_env::environment::contains(env.clone(), opt_name.clone(), true) {
             return throw_core(
                 c,
                 cat(vec![

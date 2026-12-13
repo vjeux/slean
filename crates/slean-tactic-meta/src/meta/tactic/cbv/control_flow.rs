@@ -152,7 +152,7 @@ pub fn with_cbv_opaque_guard<R>(
         let prev_custom = caps.first();
         let info = ConstantInfo::from_obj(args.pop().expect("two arguments"));
         let cfg = Config::from_obj(args.pop().expect("two arguments"));
-        let name = lean_calls::lean::declaration::name(&info);
+        let name = slean_data::vocab::declaration::ci_name(&info);
         if super::opaque::is_cbv_opaque(c, &name).map_err(|e| e.into_obj())? {
             return Ok(Boxed::new(false).into_obj());
         }

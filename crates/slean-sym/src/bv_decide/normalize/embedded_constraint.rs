@@ -34,7 +34,7 @@ pub fn embedded_constraint_proc(
     hyp_map: &PersistentHashMap<ExprPtr, HypInfo>,
     e: &Expr,
 ) -> Res<R> {
-    if lean_calls::lean::expr::expr_approx_depth(e) < min_depth {
+    if slean_data::vocab::expr::approx_depth(e) < min_depth {
         return Ok(R::rfl(true, false));
     }
     let Some(info) = hyp_map.find(&ExprPtr::mk(e.clone())) else {
@@ -111,7 +111,7 @@ pub fn embedded_constraint_body(m: &mut lean_types::monad::PreProcessM<'_>) -> R
         };
         if seen.insert(lhs.obj().addr()) {
             idx_map.insert(idx, ExprPtr::mk(lhs.clone()));
-            min_depth = min_depth.min(lean_calls::lean::expr::expr_approx_depth(&lhs) as u64);
+            min_depth = min_depth.min(slean_data::vocab::expr::approx_depth(&lhs) as u64);
             map = map.insert(
                 ExprPtr::mk(lhs.clone()),
                 HypInfo::mk(hyp.value().clone(), negated),

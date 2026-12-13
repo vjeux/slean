@@ -65,7 +65,7 @@ pub fn get_type(t: &mut TermM<'_>, stx: &Syntax) -> MetaResult<Expr> {
         if let Some(ldecl) =
             slean_data::vocab::local_context::find_from_user_name_q(&lctx, &id).get()
         {
-            return Ok(lean_calls::lean::local_context::r_type(ldecl));
+            return Ok(slean_data::vocab::local_context::ty(ldecl));
         }
         let core = t.inner_mut().inner_mut();
         let n = slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(

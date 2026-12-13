@@ -211,7 +211,7 @@ pub fn elab_contract_e_posts(
     )?;
     if let Some(et) = expected_type_q {
         let et = m.inner_mut().instantiate_mvars(et.clone());
-        if lean_calls::lean::expr::expr_has_expr_m_var(&et) {
+        if slean_data::vocab::expr::has_expr_mvar(&et) {
             slean_elab::term::term_elab_m::try_postpone(m)?;
         }
     }
@@ -236,7 +236,7 @@ pub fn elab_contract_e_posts(
         &e,
         &mut slean_meta::transform::meta_continue,
         &mut |m, e| {
-            if lean_calls::lean::expr::is_app_of(e, EPOST_SLOT_SET.get()) {
+            if slean_data::vocab::expr::is_app_of(e, EPOST_SLOT_SET.get()) {
                 let r = slean_meta::whnf::exports::unfold_proj_inst_q(m, e.clone())?;
                 if let Some(e2) = r.get() {
                     return Ok(slean_meta::transform::Step::Visit(e2.clone()));

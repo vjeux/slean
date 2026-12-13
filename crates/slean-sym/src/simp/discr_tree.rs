@@ -8,11 +8,6 @@
 
 use crate::eta::eta_reduce;
 use crate::offset::{is_offset2, is_quasi_offset};
-use lean_calls::lean::expr::{beta_rev, consume_m_data, get_app_rev_args};
-use lean_calls::lean::meta::discr_tree::basic::{
-    has_noindex_annotation, insert_key_value, lt as key_lt,
-};
-use lean_calls::lean::metavar_context::get_expr_assignment_core_q;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::Prod;
@@ -97,7 +92,7 @@ fn push_args(
     todo: &mut Vec<Expr>,
     e: &Expr,
 ) -> Key {
-    if has_noindex_annotation(e) {
+    if slean_meta::discr_tree::basic::exports::has_noindex_annotation(e) {
         return Key::star();
     }
     let f = get_app_fn(e);
@@ -155,7 +150,7 @@ pub fn mk_discr_tree_keys(p: Pattern) -> LArray<Key> {
 /// `insertPattern d p v`.
 pub fn insert_pattern(inst: BEq<Obj>, d: DiscrTree<Obj>, p: Pattern, v: Obj) -> DiscrTree<Obj> {
     let keys = mk_discr_tree_keys(p);
-    insert_key_value(inst, d, keys, v)
+    slean_meta::discr_tree::basic::exports::insert_key_value(inst, d, keys, v)
 }
 
 /// `findKey? cs k`: `Array.binSearch` by `Key.lt` (the children are sorted).
@@ -167,9 +162,9 @@ fn find_key<'a>(cs: &'a LArray<Prod<Key, Trie<Obj>>>, k: &Key) -> Option<&'a Pro
     while lo <= hi {
         let m = (lo + hi) / 2;
         let a = cs.get(m)?;
-        if key_lt(a.fst(), k) {
+        if slean_meta::discr_tree::basic::exports::lt(a.fst(), k) {
             lo = m + 1;
-        } else if key_lt(k, a.fst()) {
+        } else if slean_meta::discr_tree::basic::exports::lt(k, a.fst()) {
             if m == 0 {
                 return None;
             }
@@ -215,12 +210,12 @@ fn resolve_assigned_mvars(mctx: &MetavarContext, e: Expr) -> Expr {
         let ExprView::Mvar { mvar_id } = get_app_fn(&e).view() else {
             return e;
         };
-        let v = get_expr_assignment_core_q(mctx, mvar_id);
+        let v = slean_data::vocab::metavar_context::get_expr_assignment_core_q(mctx, mvar_id);
         let Some(v) = v.get() else {
             return e;
         };
-        let args = get_app_rev_args(e.clone());
-        e = beta_rev(v.clone(), &args, false, false);
+        let args = slean_data::vocab::expr::get_app_rev_args(e.clone());
+        e = slean_data::vocab::expr2::beta_rev(v.clone(), &args, false, false);
     }
 }
 
@@ -356,7 +351,7 @@ pub fn get_match_with_extra(
     e: &Expr,
 ) -> LArray<Prod<Obj, Nat>> {
     let e = resolve_assigned_mvars(mctx, eta_reduce(e));
-    let e = consume_m_data(&e);
+    let e = slean_data::vocab::expr::consume_mdata(&e);
     let mut result: Vec<Prod<Obj, Nat>> = get_match_vec(mctx, d, &e)
         .into_iter()
         .map(|v| Prod::new(v, Nat::small(0)))
@@ -373,7 +368,7 @@ pub fn get_match_with_extra(
                 .into_iter()
                 .map(|v| Prod::new(v, Nat::small(extra))),
         );
-        let c = consume_m_data(&e);
+        let c = slean_data::vocab::expr::consume_mdata(&e);
         if !matches!(c.view(), ExprView::App { .. }) {
             return LArray::from_vec(result);
         }

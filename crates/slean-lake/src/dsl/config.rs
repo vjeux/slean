@@ -85,7 +85,7 @@ fn mk_str_lit(s: LString, info: lean_types::init::prelude::SourceInfo) -> Syntax
 pub fn elab_name_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<Expr> {
     let expected = expected.into_obj();
     let env = term_env(m);
-    if !lean_calls::lean::environment::contains(env.clone(), package_decl_name(), true) {
+    if !slean_env::environment::contains(env.clone(), package_decl_name(), true) {
         let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "`__name__` can only be used after the `package` declaration",
         ));

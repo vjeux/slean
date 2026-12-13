@@ -63,7 +63,7 @@ fn expr_text(e: &Expr) -> Format {
 }
 /// `formatRawGoal mvarId`: `goal ?m`.
 pub fn format_raw_goal(mvar_id: MVarId) -> Format {
-    let e = lean_calls::lean::expr::mk_m_var(mvar_id);
+    let e = slean_data::vocab::expr::mk_mvar(mvar_id);
     app(text("goal "), expr_text(&e))
 }
 /// The extension's printers in the context's environment.

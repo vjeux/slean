@@ -96,7 +96,7 @@ pub fn get_spred_goal_hyps_and_target(
         )));
     }
     let lctx = m.lctx().clone();
-    let Some(decl) = lean_calls::lean::local_context::last_decl(&lctx)
+    let Some(decl) = slean_data::vocab::local_context::last_decl(&lctx)
         .get()
         .cloned()
     else {
@@ -386,7 +386,7 @@ pub fn revert_fvars_in_type_except(
     let mut e = lean_calls::lean::expr::r_abstract(e, &xs_arr);
     for i in (0..xs.len()).rev() {
         let x = &xs[i];
-        let decl = lean_calls::lean::local_context::get_f_var_bang(lctx.clone(), x);
+        let decl = slean_data::vocab::local_context::get_fvar_bang(lctx.clone(), x);
         let ni = Nat::small(i);
         match decl.view() {
             LocalDeclView::Cdecl {
@@ -519,7 +519,7 @@ pub fn collect_invariant_hints(
                     let tuple_id = fvar_id_of(&tuple);
                     let dont_revert = |id: &lean_types::lean::expr::FVarId| {
                         crate::util::name_eq(id.name(), tuple_id.name())
-                            || lean_calls::lean::local_context::contains(&lctx, id)
+                            || slean_data::vocab::local_context::contains(&lctx, id)
                     };
                     let eq_let_muts = m.with_mvar_context(vc, |m| {
                         revert_fvars_in_type_except(m, &spred_target, &dont_revert)
@@ -1043,8 +1043,8 @@ pub fn suggest_invariant(
     let vcs = vcs2;
     let m = t.inner_mut().inner_mut();
     m.with_mvar_context(inv, |m| {
-        let cursor_ty = lean_calls::lean::expr::mk_app_b(
-            lean_calls::lean::expr::mk_const(NAME_LIST_CURSOR.get().clone(), List::from_vec(us.clone())),
+        let cursor_ty = slean_data::vocab::expr::mk_app_b(
+            slean_data::vocab::expr::mk_const(NAME_LIST_CURSOR.get().clone(), List::from_vec(us.clone())),
             alpha.clone(),
             l.clone(),
         );

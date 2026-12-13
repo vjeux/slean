@@ -461,7 +461,7 @@ pub fn norm_nat_of_nat_inst(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep
     else {
         return Ok(TransformStep::r#continue(LOption::none()));
     };
-    Ok(TransformStep::done(lx::mk_nat_lit(v)))
+    Ok(TransformStep::done(slean_data::vocab::expr::mk_nat_lit(v)))
 }
 
 /// `isNormIntNum α n inst` (private).
@@ -496,7 +496,9 @@ pub fn norm_int_of_nat_inst(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep
     else {
         return Ok(TransformStep::r#continue(LOption::none()));
     };
-    Ok(TransformStep::done(lx::mk_int_lit(&v)))
+    Ok(TransformStep::done(slean_data::vocab::expr3::mk_int_lit(
+        &v,
+    )))
 }
 
 /// `normNatCastNum e`: `↑n` of a `Nat` numeral as a numeral of the semiring.

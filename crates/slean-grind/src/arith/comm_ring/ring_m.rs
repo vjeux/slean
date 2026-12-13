@@ -9,11 +9,9 @@
 //! export!.
 
 use crate::handles::{Res, config, report_issue, sym, throw_error};
-use lean_calls::lean::meta::sym::arith::poly::degree as poly_degree;
-use lean_calls::lean::meta::sym::arith::types::get_arith_state;
 use lean_calls::lean::meta::sym::canon::sym_canon;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::{RING_EXT, get_ring};
+use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT;
 use lean_containers::{PersistentHashMapExt, TreeSetExt};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::Poly;
@@ -65,7 +63,7 @@ pub fn check_max_steps(g: &mut GoalM<'_>) -> Res<bool> {
 
 /// `checkMaxDegree p`: `p` reached `ringMaxDegree`, reported once per goal.
 pub fn check_max_degree(g: &mut GoalM<'_>, p: &Poly) -> Res<bool> {
-    let d = poly_degree(p);
+    let d = slean_sym::arith::poly::poly_degree(p);
     if d < *config(g).ring_max_degree() {
         return Ok(false);
     }
@@ -102,7 +100,7 @@ pub fn get_ring_id(m: &mut RingM<'_>) -> Res<Nat> {
 
 /// `RingM.getCommRing`: the ring's record in the arithmetic state.
 pub fn get_comm_ring(m: &mut RingM<'_>) -> Res<CommRing> {
-    let s = get_arith_state(sym(m.inner_mut()))?;
+    let s = slean_sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     let i = m.ctx().ring_id().to_small().unwrap_or(usize::MAX);
     match s.rings().get(i) {
         Some(r) => Ok(r.clone()),
@@ -113,7 +111,10 @@ pub fn get_comm_ring(m: &mut RingM<'_>) -> Res<CommRing> {
 /// `RingM.getCommRingState`: the ring's solver state (empty before first use).
 pub fn get_comm_ring_state(m: &mut RingM<'_>) -> Res<CommRingState> {
     let s = get_prime(m.inner_mut())?;
-    Ok(get_ring(&s, m.ctx().ring_id()))
+    Ok(crate::arith::comm_ring::types::state_get_ring(
+        &s,
+        m.ctx().ring_id(),
+    ))
 }
 
 /// `checkCoeffDvd`.
@@ -190,7 +191,7 @@ pub fn set_term_ring_id(m: &mut RingM<'_>, e: Expr) -> Res<()> {
 
 /// `mkOne u type semiringInst` (private): the canonical `OfNat.ofNat 1`.
 pub fn mk_one(m: &mut RingM<'_>, u: Level, ty: Expr, semiring_inst: Expr) -> Res<Expr> {
-    let n = lean_calls::lean::expr::mk_raw_nat_lit(Nat::small(1));
+    let n = slean_data::vocab::expr::mk_raw_nat_lit(Nat::small(1));
     let us = || List::from_vec(vec![u.clone()]);
     let of_nat_inst = [ty.clone(), semiring_inst, n.clone()].into_iter().fold(
         Expr::r#const(SEMIRING_OF_NAT.get().clone(), us()),

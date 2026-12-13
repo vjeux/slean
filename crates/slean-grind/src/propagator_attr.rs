@@ -168,7 +168,7 @@ fn resolve_global_const_no_overload(
     let consts: Vec<String> = cs
         .iter()
         .map(|c| {
-            let e = lean_calls::lean::expr::mk_const(c.clone(), lean_types::List::nil());
+            let e = slean_data::vocab::expr::mk_const(c.clone(), lean_types::List::nil());
             lean_calls::lean::expr::dbg_to_string(&e)
                 .as_str()
                 .to_owned()
@@ -214,10 +214,10 @@ pub fn add_builtin(c: &mut CoreM<'_>, propagator_name: Name, stx: &Syntax) -> Re
         slean_meta::imports::without_exporting(m, |m| {
             let decl_name = resolve_global_const_no_overload(m, &id)?;
             let nil = || lean_types::List::nil();
-            let f = lean_calls::lean::expr::mk_const(add_decl_name.clone(), nil());
+            let f = slean_data::vocab::expr::mk_const(add_decl_name.clone(), nil());
             let args = LArray::from_vec(vec![
                 slean_data::vocab::to_expr::name_to_expr_aux(decl_name),
-                lean_calls::lean::expr::mk_const(propagator_name.clone(), nil()),
+                slean_data::vocab::expr::mk_const(propagator_name.clone(), nil()),
             ]);
             let val: Expr = slean_data::vocab::expr::mk_app_n(f, &args);
             let core = m.inner_mut();

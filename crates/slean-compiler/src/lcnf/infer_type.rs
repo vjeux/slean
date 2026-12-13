@@ -78,7 +78,7 @@ fn lctx_find(
     lctx: &LocalContext,
     fvar_id: &FVarId,
 ) -> Option<lean_types::lean::local_context::LocalDecl> {
-    lean_calls::lean::local_context::find_q(lctx.clone(), fvar_id.clone())
+    slean_data::vocab::local_context::find_q(lctx.clone(), fvar_id.clone())
         .get()
         .cloned()
 }
@@ -86,7 +86,7 @@ fn lctx_find(
 /// `getBinderName fvarId` (InferTypeM).
 fn get_binder_name(m: &mut CompilerM<'_>, lctx: &LocalContext, fvar_id: &FVarId) -> Res<Name> {
     match lctx_find(lctx, fvar_id) {
-        Some(d) => Ok(lean_calls::lean::local_context::user_name(&d)),
+        Some(d) => Ok(slean_data::vocab::local_context::user_name(&d)),
         None => crate::lcnf::compiler_m_ports::entries::get_binder_name(m, fvar_id.clone()),
     }
 }
@@ -94,7 +94,7 @@ fn get_binder_name(m: &mut CompilerM<'_>, lctx: &LocalContext, fvar_id: &FVarId)
 /// `getType fvarId` (InferTypeM).
 fn get_type(m: &mut CompilerM<'_>, lctx: &LocalContext, fvar_id: &FVarId) -> Res<Expr> {
     match lctx_find(lctx, fvar_id) {
-        Some(d) => Ok(lean_calls::lean::local_context::r_type(&d)),
+        Some(d) => Ok(slean_data::vocab::local_context::ty(&d)),
         None => crate::lcnf::compiler_m_ports::entries::get_type(m, fvar_id.clone()),
     }
 }
@@ -202,7 +202,7 @@ pub fn infer_type_in(m: &mut CompilerM<'_>, lctx: &LocalContext, e: &Expr) -> Re
         ExprView::Const { decl_name, us } => infer_const_type(m, decl_name, us),
         ExprView::App { .. } => infer_app_type(m, lctx, e),
         ExprView::Fvar { fvar_id } => get_type(m, lctx, fvar_id),
-        ExprView::Sort { u } => Ok(Expr::sort(lean_calls::lean::level::mk_level_succ(
+        ExprView::Sort { u } => Ok(Expr::sort(slean_data::vocab::level::mk_level_succ(
             u.clone(),
         ))),
         ExprView::ForallE { .. } => infer_forall_type(m, lctx, e),
@@ -293,7 +293,7 @@ pub fn infer_app_type_core(
 /// `inferAppType e`.
 pub fn infer_app_type(m: &mut CompilerM<'_>, lctx: &LocalContext, e: &Expr) -> Res<Expr> {
     let mut j = 0usize;
-    let mut f_type = infer_type_in(m, lctx, &lean_calls::lean::expr::get_app_fn(e))?;
+    let mut f_type = infer_type_in(m, lctx, &slean_data::vocab::expr::get_app_fn(e))?;
     let args = slean_data::vocab::expr::get_app_args(e.clone());
     let n = args.len();
     let range = |t: &Expr, b: usize, en: usize| {
@@ -363,13 +363,12 @@ pub fn infer_proj_type(
         return Ok(any_expr());
     }
     // `matchConstStructure structType.getAppFn failed fun structVal structLvls ctorVal => …`.
-    let f = lean_calls::lean::expr::get_app_fn(&struct_type);
+    let f = slean_data::vocab::expr::get_app_fn(&struct_type);
     let ExprView::Const { decl_name, us } = f.view() else {
         return Err(failed(m));
     };
     let env = slean_core::rt::core_m::CoreOps::env(m.inner());
-    let found =
-        lean_calls::lean::environment::environment_find_q_(env.clone(), decl_name.clone(), false);
+    let found = slean_env::environment::find_q(env.clone(), decl_name.clone(), false);
     let Some(ConstantInfoView::InductInfo { val: struct_val }) = found.get().map(|c| c.view())
     else {
         return Err(failed(m));
@@ -378,7 +377,7 @@ pub fn infer_proj_type(
     let [ctor] = ctors.as_slice() else {
         return Err(failed(m));
     };
-    let found_ctor = lean_calls::lean::environment::environment_find_q_(env, ctor.clone(), false);
+    let found_ctor = slean_env::environment::find_q(env, ctor.clone(), false);
     let Some(ConstantInfoView::CtorInfo { val: ctor_val }) = found_ctor.get().map(|c| c.view())
     else {
         return Err(failed(m));
@@ -405,7 +404,7 @@ pub fn infer_proj_type(
         };
         match next {
             Some(body) => {
-                ctor_type = if lean_calls::lean::expr::has_loose_b_vars(&body) {
+                ctor_type = if slean_data::vocab::expr::has_loose_bvars(&body) {
                     lean_calls::lean::expr::instantiate1(&body, &any_expr())
                 } else {
                     body

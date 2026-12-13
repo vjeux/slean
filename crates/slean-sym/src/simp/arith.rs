@@ -10,7 +10,6 @@ use crate::lit_values::get_nat_value;
 use crate::name;
 use crate::simp::simp_m::{Res, mk_app_n, mk_const, sym};
 use crate::sym_m::{get_false_expr, get_true_expr};
-use lean_calls::lean::expr::mk_raw_nat_lit;
 use lean_obj::Nat;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::sym::simp::simp_m::Result as SResult;
@@ -66,7 +65,7 @@ pub fn simp_nat_rel(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                 let fl = get_false_expr(sym(d))?;
                 let h = mk_app_n(
                     mk_const(ADD_SUCC_EQ_ZERO_EQ_FALSE.get(), vec![]),
-                    vec![a, mk_raw_nat_lit(k)],
+                    vec![a, slean_data::vocab::expr::mk_raw_nat_lit(k)],
                 );
                 return Ok(SResult::step(fl, h, true, false));
             }
@@ -76,7 +75,7 @@ pub fn simp_nat_rel(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
             let fl = get_false_expr(sym(d))?;
             let h = mk_app_n(
                 mk_const(ZERO_EQ_ADD_SUCC_EQ_FALSE.get(), vec![]),
-                vec![a, mk_raw_nat_lit(k)],
+                vec![a, slean_data::vocab::expr::mk_raw_nat_lit(k)],
             );
             return Ok(SResult::step(fl, h, true, false));
         }
@@ -96,7 +95,7 @@ pub fn simp_nat_rel(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
             let fl = get_false_expr(sym(d))?;
             let h = mk_app_n(
                 mk_const(ADD_SUCC_LE_ZERO_EQ_FALSE.get(), vec![]),
-                vec![a, mk_raw_nat_lit(k)],
+                vec![a, slean_data::vocab::expr::mk_raw_nat_lit(k)],
             );
             return Ok(SResult::step(fl, h, true, false));
         }

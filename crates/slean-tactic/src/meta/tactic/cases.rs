@@ -153,8 +153,7 @@ pub(crate) fn match_const_induct(
     };
     let us = us.clone();
     // `matchConstInduct` (MonadEnv): `env.find?`, whatever the transparency.
-    let info =
-        lean_calls::lean::environment::environment_find_q_(m.env(), decl_name.clone(), false);
+    let info = slean_env::environment::find_q(m.env(), decl_name.clone(), false);
     Ok(match info.get().map(|i| i.view()) {
         Some(ConstantInfoView::InductInfo { val }) => Some((val.clone(), us)),
         _ => None,
@@ -400,7 +399,7 @@ struct Context {
 /// `mkCasesContext? majorFVarId`.
 fn mk_cases_context_q(m: &mut MetaM<'_>, major_fvar_id: &FVarId) -> MetaResult<Option<Context>> {
     let env = m.env();
-    let contains = |n: &Name| lean_calls::lean::environment::contains(env.clone(), n.clone(), true);
+    let contains = |n: &Name| slean_env::environment::contains(env.clone(), n.clone(), true);
     if !contains(NAME_EQ.get()) || !contains(NAME_HEQ.get()) {
         return Ok(None);
     }
@@ -626,12 +625,12 @@ fn induction_cases_on(
         let ctors: Vec<Name> = ival.ctors.iter().cloned().collect();
         if let Some(interesting) = interesting_ctors {
             let env = m.env();
-            let has_ne = lean_calls::lean::environment::contains(
+            let has_ne = slean_env::environment::contains(
                 env.clone(),
                 NAME_NAT_HAS_NOT_BIT.get().clone(),
                 true,
             );
-            let has_ctor_idx = lean_calls::lean::environment::contains(
+            let has_ctor_idx = slean_env::environment::contains(
                 env,
                 slean_meta_match::constructions::ctor_idx::exports::mk_ctor_idx_name(
                     ind_name.clone(),
@@ -658,11 +657,8 @@ fn induction_cases_on(
         }
         let cases_on = if use_nat_cases_aux_on
             && calls::name_beq(&ind_name, NAME_NAT.get())
-            && lean_calls::lean::environment::contains(
-                m.env(),
-                NAME_NAT_CASES_AUX_ON.get().clone(),
-                true,
-            ) {
+            && slean_env::environment::contains(m.env(), NAME_NAT_CASES_AUX_ON.get().clone(), true)
+        {
             NAME_NAT_CASES_AUX_ON.get().clone()
         } else {
             lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name)

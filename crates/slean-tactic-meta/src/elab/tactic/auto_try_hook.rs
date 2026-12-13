@@ -206,7 +206,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
     use lean_types::lean::elab::command::ContextApi as _;
     use lean_types::lean::message::NamingContextApi as _;
     let cmd_ctx = m.ctx().clone();
-    let env = lean_calls::lean::environment::set_exporting(env.clone(), false);
+    let env = slean_env::environment::set_exporting(env.clone(), false);
     let empty_opts = lean_calls::lean::data::options::EMPTY.get().clone();
     let inherited = lean_calls::lean_std::data::hash_set::basic::empty_with_capacity::<Name>(
         lean_calls::init::prelude::INST_B_EQ.get(),
@@ -221,7 +221,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
         naming_ctx.curr_namespace().clone(),
         naming_ctx.open_decls().clone(),
         Nat::from_u64(0),
-        lean_calls::lean::core_m::get_max_heartbeats(&empty_opts),
+        slean_env::core_m::get_max_heartbeats(&empty_opts),
         Name::anonymous(),
         lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -233,7 +233,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
         cold,
         Nat::from_u64(0),
         Syntax::missing(),
-        lean_calls::lean::core_m::of_options(&empty_opts),
+        slean_env::core_m::option_flags_of_options(&empty_opts),
         false,
         false,
     );

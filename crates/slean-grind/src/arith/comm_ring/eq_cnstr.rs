@@ -40,14 +40,7 @@ use crate::meta_calls::mk_eq;
 use lean_calls::init::grind::ring::comm_solver as cs;
 use lean_calls::lean::meta::sym::canon::sym_canon;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::ring_m::{get_next_q, get_one};
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::safe_poly::{
-    simp_m_q, spol_m, to_poly_m_q,
-};
-use lean_calls::lean::meta::tactic::grind::diseq::mk_diseq_proof;
-use lean_calls::lean::meta::tactic::grind::types::{
-    grind_get_generation, grind_internalize, is_eqv, is_inconsistent, push_eq,
-};
+use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::containers::ListView;
@@ -341,10 +334,13 @@ pub fn poly_derivation_simplify_with(
     d: PolyDerivation,
     c: EqCnstr,
 ) -> Res<PolyDerivation> {
-    let Some(r) = simp_m_q(m, poly_derivation_p(&d), c.p().clone())?
-        .get()
-        .cloned()
-    else {
+    let Some(r) = crate::arith::comm_ring::safe_poly::entry_poly_simp_m_q(
+        m,
+        poly_derivation_p(&d),
+        c.p().clone(),
+    )?
+    .get()
+    .cloned() else {
         return Ok(d);
     };
     inc_steps(goal(m), poly_num_terms(r.p()))?;
@@ -397,7 +393,11 @@ pub fn poly_derivation_simplify(m: &mut RingM<'_>, d: PolyDerivation) -> Res<Pol
 
 /// `EqCnstr.simplifyWithCore c₁ c₂`: `c₁` simplified by `c₂`, if `c₂` applies.
 pub fn simplify_with_core(m: &mut RingM<'_>, c1: EqCnstr, c2: EqCnstr) -> Res<LOption<EqCnstr>> {
-    let Some(r) = simp_m_q(m, c1.p().clone(), c2.p().clone())?.get().cloned() else {
+    let Some(r) =
+        crate::arith::comm_ring::safe_poly::entry_poly_simp_m_q(m, c1.p().clone(), c2.p().clone())?
+            .get()
+            .cloned()
+    else {
         return Ok(LOption::none());
     };
     let h = EqCnstrProof::simp(
@@ -615,7 +615,11 @@ pub fn superpose_with(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
             _ => continue,
         };
         if shares {
-            let r = spol_m(m, c.p().clone(), c2.p().clone())?;
+            let r = crate::arith::comm_ring::safe_poly::entry_poly_spol_m(
+                m,
+                c.p().clone(),
+                c2.p().clone(),
+            )?;
             trace_goal_lazy!(
                 goal(m),
                 CLS_SUPERPOSE.get(),
@@ -881,10 +885,12 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
             let Some(rb) = ring_to_ring_expr_q(m, &b)? else {
                 return Ok(());
             };
-            let Some(p) = to_poly_m_q(m, ring_sub(ra.clone(), rb.clone()))?
-                .get()
-                .cloned()
-            else {
+            let Some(p) = crate::arith::comm_ring::safe_poly::expr_to_poly_m_q(
+                m,
+                ring_sub(ra.clone(), rb.clone()),
+            )?
+            .get()
+            .cloned() else {
                 return Ok(());
             };
             let c = mk_eq_cnstr(m, p, EqCnstrProof::core(a, b, ra, rb))?;
@@ -905,9 +911,9 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
             let Some(sb) = to_semiring_expr_q(s.inner_mut(), &st, &b)? else {
                 return Ok(());
             };
-            let ga = grind_get_generation(s.inner_mut(), &a)?;
+            let ga = crate::goal_types::get_generation(s.inner_mut(), &a)?;
             let lhs = denote_as_ring_expr(s, sa.clone(), ga)?;
-            let gb = grind_get_generation(s.inner_mut(), &b)?;
+            let gb = crate::goal_types::get_generation(s.inner_mut(), &b)?;
             let rhs = denote_as_ring_expr(s, sb.clone(), gb)?;
             let ring_id = get_comm_semiring(s)?.ring_id().clone();
             ring_m_run(s.inner_mut(), ring_id, |m| {
@@ -917,10 +923,12 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
                 let Some(rb) = reify_q(m, rhs, false)?.get().cloned() else {
                     return Ok(());
                 };
-                let Some(p) = to_poly_m_q(m, ring_sub(ra.clone(), rb.clone()))?
-                    .get()
-                    .cloned()
-                else {
+                let Some(p) = crate::arith::comm_ring::safe_poly::expr_to_poly_m_q(
+                    m,
+                    ring_sub(ra.clone(), rb.clone()),
+                )?
+                .get()
+                .cloned() else {
                     return Ok(());
                 };
                 let c = mk_eq_cnstr(m, p, EqCnstrProof::core_s(a, b, sa, sb, ra, rb))?;
@@ -942,8 +950,8 @@ pub fn pre(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
 /// `diseqToEq a b` (private): the Rabinowitsch transformation of `a ≠ b` in a field,
 /// `(a - b) * (a - b)⁻¹ = 1`.
 pub fn diseq_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
-    let ga = grind_get_generation(goal(m), &a)?;
-    let gb = grind_get_generation(goal(m), &b)?;
+    let ga = crate::goal_types::get_generation(goal(m), &a)?;
+    let gb = crate::goal_types::get_generation(goal(m), &b)?;
     let generation = std::cmp::max(ga, gb);
     let ring = get_comm_ring(m)?;
     let Some(field_inst) = ring.field_inst_q().get().cloned() else {
@@ -970,8 +978,8 @@ pub fn diseq_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
     let lhs = pre(goal(m), Expr::app(Expr::app(mul_fn, e), e_inv))?;
     grind_internalize(goal(m), lhs.clone(), generation, LOption::none())?;
     trace(goal(m), CLS_RABINOWITSCH.get(), |_| Ok(m!(lhs)))?;
-    let one = get_one(m)?;
-    let h = mk_diseq_proof(goal(m), a.clone(), b.clone())?;
+    let one = crate::arith::comm_ring::ring_m::get_one(m)?;
+    let h = crate::diseq::mk_diseq_proof(goal(m), a.clone(), b.clone())?;
     let ring = ring.to_ring().clone();
     let proof = [ring.r#type().clone(), field_inst, a, b, h]
         .into_iter()
@@ -982,12 +990,12 @@ pub fn diseq_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
             ),
             Expr::app,
         );
-    push_eq(goal(m), lhs, one, proof).map(|_| ())
+    crate::goal_types::push_eq(goal(m), lhs, one, proof).map(|_| ())
 }
 
 /// `diseqZeroToEq a b` (private): the Rabinowitsch transformation of `a ≠ 0`, `a * a⁻¹ = 1`.
 pub fn diseq_zero_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
-    let generation = grind_get_generation(goal(m), &a)?;
+    let generation = crate::goal_types::get_generation(goal(m), &a)?;
     let ring = get_comm_ring(m)?;
     let Some(field_inst) = ring.field_inst_q().get().cloned() else {
         return unreachable_at(
@@ -1011,8 +1019,8 @@ pub fn diseq_zero_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
     let lhs = pre(goal(m), Expr::app(Expr::app(mul_fn, a.clone()), a_inv))?;
     grind_internalize(goal(m), lhs.clone(), generation, LOption::none())?;
     trace(goal(m), CLS_RABINOWITSCH.get(), |_| Ok(m!(lhs)))?;
-    let one = get_one(m)?;
-    let h = mk_diseq_proof(goal(m), a.clone(), b)?;
+    let one = crate::arith::comm_ring::ring_m::get_one(m)?;
+    let h = crate::diseq::mk_diseq_proof(goal(m), a.clone(), b)?;
     let ring = ring.to_ring().clone();
     let proof = [ring.r#type().clone(), field_inst, a, h].into_iter().fold(
         Expr::r#const(
@@ -1021,7 +1029,7 @@ pub fn diseq_zero_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
         ),
         Expr::app,
     );
-    push_eq(goal(m), lhs, one, proof).map(|_| ())
+    crate::goal_types::push_eq(goal(m), lhs, one, proof).map(|_| ())
 }
 
 /// `mkNot (← mkEq a b)` for the assertion traces.
@@ -1039,9 +1047,10 @@ pub fn process_new_diseq_comm_ring(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<(
     let Some(rb) = ring_to_ring_expr_q(m, &b)? else {
         return Ok(());
     };
-    let Some(p) = to_poly_m_q(m, ring_sub(ra.clone(), rb.clone()))?
-        .get()
-        .cloned()
+    let Some(p) =
+        crate::arith::comm_ring::safe_poly::expr_to_poly_m_q(m, ring_sub(ra.clone(), rb.clone()))?
+            .get()
+            .cloned()
     else {
         return Ok(());
     };
@@ -1083,9 +1092,9 @@ pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) 
         let Some(sb) = to_semiring_expr_q(s.inner_mut(), &st, &b)? else {
             return Ok(());
         };
-        let ga = grind_get_generation(s.inner_mut(), &a)?;
+        let ga = crate::goal_types::get_generation(s.inner_mut(), &a)?;
         let lhs = denote_as_ring_expr(s, sa.clone(), ga)?;
-        let gb = grind_get_generation(s.inner_mut(), &b)?;
+        let gb = crate::goal_types::get_generation(s.inner_mut(), &b)?;
         let rhs = denote_as_ring_expr(s, sb.clone(), gb)?;
         let ring_id = get_comm_semiring(s)?.ring_id().clone();
         ring_m_run(s.inner_mut(), ring_id, |m| {
@@ -1095,10 +1104,12 @@ pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) 
             let Some(rb) = reify_q(m, rhs, false)?.get().cloned() else {
                 return Ok(());
             };
-            let Some(p) = to_poly_m_q(m, ring_sub(ra.clone(), rb.clone()))?
-                .get()
-                .cloned()
-            else {
+            let Some(p) = crate::arith::comm_ring::safe_poly::expr_to_poly_m_q(
+                m,
+                ring_sub(ra.clone(), rb.clone()),
+            )?
+            .get()
+            .cloned() else {
                 return Ok(());
             };
             add_new_diseq(
@@ -1210,7 +1221,7 @@ pub fn check_diseqs(m: &mut RingM<'_>) -> Res<()> {
             break;
         };
         add_new_diseq(m, d)?;
-        if is_inconsistent(goal(m))? {
+        if crate::goal_types::is_inconsistent(goal(m))? {
             return Ok(());
         }
     }
@@ -1255,7 +1266,7 @@ struct PropState {
 /// `propagateEqs` (private): equalities between terms (variables and reified terms) whose
 /// polynomials simplify to the same normal form.
 pub fn propagate_eqs(m: &mut RingM<'_>) -> Res<bool> {
-    if is_inconsistent(goal(m))? {
+    if crate::goal_types::is_inconsistent(goal(m))? {
         return Ok(false);
     }
     let mut st = PropState {
@@ -1306,7 +1317,10 @@ fn propagate_eqs_go(m: &mut RingM<'_>, st: &mut PropState) -> Res<()> {
 
 /// `propagateEqs.process a ra`.
 fn propagate_eqs_process(m: &mut RingM<'_>, st: &mut PropState, a: Expr, ra: RingExpr) -> Res<()> {
-    let Some(p) = to_poly_m_q(m, ra.clone())?.get().cloned() else {
+    let Some(p) = crate::arith::comm_ring::safe_poly::expr_to_poly_m_q(m, ra.clone())?
+        .get()
+        .cloned()
+    else {
         return Ok(());
     };
     let d = poly_derivation_simplify(m, PolyDerivation::input(p))?;
@@ -1320,11 +1334,13 @@ fn propagate_eqs_process(m: &mut RingM<'_>, st: &mut PropState, a: Expr, ra: Rin
     );
     let key = PropKey::new(k.clone(), dp);
     if let Some((b, rb)) = st.map.get(&key).cloned() {
-        if !is_eqv(goal(m), &a, &b)? {
-            let Some(p) = to_poly_m_q(m, ring_sub(ra.clone(), rb.clone()))?
-                .get()
-                .cloned()
-            else {
+        if !crate::goal_types::is_eqv(goal(m), &a, &b)? {
+            let Some(p) = crate::arith::comm_ring::safe_poly::expr_to_poly_m_q(
+                m,
+                ring_sub(ra.clone(), rb.clone()),
+            )?
+            .get()
+            .cloned() else {
                 return Ok(());
             };
             let d = poly_derivation_simplify(m, PolyDerivation::input(p))?;
@@ -1392,12 +1408,15 @@ pub fn check_ring(m: &mut RingM<'_>) -> Res<CheckResult> {
     trace_goal(goal(m), CLS_DEBUG_CHECK.get(), |_| Ok(m!(ty)))?;
     loop {
         core(goal(m)).check_system("ring")?;
-        let Some(c) = get_next_q(m)?.get().cloned() else {
+        let Some(c) = crate::arith::comm_ring::ring_m::entry_get_next_q(m)?
+            .get()
+            .cloned()
+        else {
             break;
         };
         trace_goal_lazy!(goal(m), CLS_DEBUG_CHECK.get(), m!(eq_denote(m, &c)?));
         add_to_basis(m, c)?;
-        if is_inconsistent(goal(m))? {
+        if crate::goal_types::is_inconsistent(goal(m))? {
             return Ok(CheckResult::Closed);
         }
         if check_max_steps(goal(m))? {
@@ -1426,7 +1445,7 @@ fn check_body(g: &mut GoalM<'_>) -> Res<CheckResult> {
             for ring_id in 0..n {
                 let r = ring_m_run(g, Nat::small(ring_id), check_ring)?;
                 result = join(result, r);
-                if is_inconsistent(g)? {
+                if crate::goal_types::is_inconsistent(g)? {
                     return Ok(CheckResult::Closed);
                 }
             }

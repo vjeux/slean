@@ -10,7 +10,6 @@ use crate::arith::comm_ring::ring_id::{
 };
 use crate::goal_types::{get_root, push_eq};
 use crate::handles::{Res, meta, sym};
-use lean_calls::lean::meta::lit_values::get_nat_value_q;
 use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mk_eq_proof};
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
@@ -97,12 +96,18 @@ pub fn propagate_nat_bin_op(
     }
     let a = args[4].clone();
     let a_root = get_root(g, &a)?;
-    let Some(k1) = get_nat_value_q(meta(g), &a_root)?.get().cloned() else {
+    let Some(k1) = slean_meta::lit_values::exports::get_nat_value_q(meta(g), &a_root)?
+        .get()
+        .cloned()
+    else {
         return Ok(());
     };
     let b = args[5].clone();
     let b_root = get_root(g, &b)?;
-    let Some(k2) = get_nat_value_q(meta(g), &b_root)?.get().cloned() else {
+    let Some(k2) = slean_meta::lit_values::exports::get_nat_value_q(meta(g), &b_root)?
+        .get()
+        .cloned()
+    else {
         return Ok(());
     };
     let k = op(&k1, &k2);
@@ -252,7 +257,7 @@ pub fn is_of_nat_q(m: &mut MetaM<'_>, a: &Expr) -> Res<LOption<Nat>> {
         return Ok(LOption::none());
     };
     let n = n.clone();
-    get_nat_value_q(m, &n)
+    slean_meta::lit_values::exports::get_nat_value_q(m, &n)
 }
 
 /// `propagateMul e` (`↑HMul.hMul`): `0 * b`, `1 * b`, `a * 0` and `a * 1` in such a semiring.

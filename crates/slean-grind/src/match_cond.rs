@@ -13,21 +13,9 @@ use crate::handles::{
 use crate::meta_calls::mk_eq;
 use crate::meta_calls::{infer_type, is_def_eq, is_def_eq_d};
 use lean_calls::init::meta::defs::append_index_after;
-use lean_calls::lean::expr::update_forall_e_bang;
-use lean_calls::lean::meta::app_builder::{
-    mk_decide_proof, mk_eq_of_h_eq, mk_eq_trans, mk_eq_true_core, mk_h_eq_trans, mk_no_confusion,
-    mk_of_eq_true_core,
-};
-use lean_calls::lean::meta::basic::{forall_meta_telescope, mk_lambda_f_vars, whnf_d};
-use lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q;
-use lean_calls::lean::meta::has_assignable_m_var::has_assignable_m_var;
-use lean_calls::lean::meta::lit_values::{is_lit_value, norm_lit_value};
-use lean_calls::lean::meta::sym::sym_m::{get_false_expr, share_common};
+use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::contradiction::mk_gen_diseq_mask;
-use lean_calls::lean::meta::tactic::grind::types::{
-    close_goal, get_root_e_node, get_root_e_node_q, has_same_type, is_eq_true, is_eqv,
-    mk_eq_true_proof, mk_h_eq_proof, push_eq_true,
-};
+use lean_calls::lean::meta::tactic::grind::types::mk_h_eq_proof;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
@@ -151,9 +139,17 @@ fn replace_lhss(e: &Expr, i: usize, xs: &[Expr], tys: &[Option<Expr>]) -> Expr {
     if i < xs.len() {
         let ty = tys.get(i).and_then(|t| t.as_ref());
         if let Some(d_new) = replace_lhs(d, &xs[i], ty) {
-            update_forall_e_bang(e.clone(), d_new, replace_lhss(b, i + 1, xs, tys))
+            slean_data::vocab::expr3::update_forall_e_bang(
+                e.clone(),
+                d_new,
+                replace_lhss(b, i + 1, xs, tys),
+            )
         } else {
-            update_forall_e_bang(e.clone(), d.clone(), replace_lhss(b, i, xs, tys))
+            slean_data::vocab::expr3::update_forall_e_bang(
+                e.clone(),
+                d.clone(),
+                replace_lhss(b, i, xs, tys),
+            )
         }
     } else {
         e.clone()
@@ -214,7 +210,7 @@ pub fn collect_match_cond_lhss_and_abstract(
             });
         }
         let e_abst = replace_lhss(e, 0, &xs, &tys);
-        let e_lam = mk_lambda_f_vars(
+        let e_lam = slean_meta::binding::exports::mk_lambda_fvars(
             meta(g),
             &LArray::from_vec(tysxs),
             e_abst,
@@ -222,7 +218,7 @@ pub fn collect_match_cond_lhss_and_abstract(
             true,
             false,
             true,
-            BinderInfo::Implicit as u8,
+            BinderInfo::Implicit,
         )?;
         let e2 = args.iter().cloned().fold(e_lam, Expr::app);
         let e2 = share_common(sym(g), e2)?;
@@ -243,13 +239,17 @@ pub fn collect_match_cond_lhss_and_abstract(
 /// The constructor of a constructor application (`isConstructorApp?`), with its parameter and
 /// field counts.
 fn ctor_info(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<(Name, usize, usize)>> {
-    Ok(is_constructor_app_q(meta(g), e.clone())?.get().map(|c| {
-        (
-            c.to_constant_val().name().clone(),
-            c.num_params().to_small().unwrap_or(0),
-            c.num_fields().to_small().unwrap_or(0),
-        )
-    }))
+    Ok(
+        slean_meta::dec_level::exports::is_constructor_app_q(meta(g), e.clone())?
+            .get()
+            .map(|c| {
+                (
+                    c.to_constant_val().name().clone(),
+                    c.num_params().to_small().unwrap_or(0),
+                    c.num_fields().to_small().unwrap_or(0),
+                )
+            }),
+    )
 }
 
 /// `isMatchCondFalseHyp.isFalse lhs rhs`.
@@ -257,7 +257,7 @@ fn is_false(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr) -> Res<bool> {
     if has_loose_bvars(lhs) {
         return Ok(false);
     }
-    let root = get_root_e_node(g, lhs.clone())?;
+    let root = crate::goal_types::entry_get_root_enode(g, lhs.clone())?;
     if root.ctor() {
         let rs = root.self_().clone();
         let Some((n1, params, fields)) = ctor_info(g, &rs)? else {
@@ -286,11 +286,11 @@ fn is_false(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr) -> Res<bool> {
         if has_loose_bvars(rhs) {
             return Ok(false);
         }
-        if !is_lit_value(meta(g), rhs.clone())? {
+        if !slean_meta::lit_values::exports::is_lit_value(meta(g), rhs.clone())? {
             return Ok(false);
         }
-        let a = norm_lit_value(meta(g), root.self_().clone())?;
-        let b = norm_lit_value(meta(g), rhs.clone())?;
+        let a = slean_meta::lit_values::exports::norm_lit_value(meta(g), root.self_().clone())?;
+        let b = slean_meta::lit_values::exports::norm_lit_value(meta(g), rhs.clone())?;
         Ok(!lean_glue::instances::lean_expr_eqv(a.obj(), b.obj()))
     } else {
         Ok(false)
@@ -356,7 +356,7 @@ fn mk_proof_go(g: &mut GoalM<'_>, outer: &Expr, h: Expr) -> Res<Option<Expr>> {
         return Ok(None);
     };
     let lhs = share_common(sym(g), lhs)?;
-    let Some(root) = get_root_e_node_q(g, &lhs)?.get().cloned() else {
+    let Some(root) = crate::goal_types::get_root_enode_q(g, &lhs)?.get().cloned() else {
         report_issue(
             g,
             m!(
@@ -370,16 +370,16 @@ fn mk_proof_go(g: &mut GoalM<'_>, outer: &Expr, h: Expr) -> Res<Option<Expr>> {
     };
     let is_heq = alpha.is_some();
     let rs = root.self_().clone();
-    if !has_same_type(meta(g), rs.clone(), rhs.clone())? {
+    if !crate::goal_types::has_same_type(meta(g), rs.clone(), rhs.clone())? {
         return Ok(None);
     }
     let h = if is_heq {
         let p = mk_h_eq_proof(g, rs.clone(), lhs.clone())?;
-        let t = mk_h_eq_trans(meta(g), p, h)?;
-        mk_eq_of_h_eq(meta(g), t, false)?
+        let t = slean_meta::app_builder::exports::mk_heq_trans(meta(g), p, h)?;
+        slean_meta::app_builder::exports::mk_eq_of_heq(meta(g), t, false)?
     } else {
         let p = crate::proof::mk_eq_proof(g, rs.clone(), lhs.clone())?;
-        mk_eq_trans(meta(g), p, h)?
+        slean_meta::app_builder::exports::mk_eq_trans(meta(g), p, h)?
     };
     if root.ctor() {
         let Some((n1, _, _)) = ctor_info(g, &rs)? else {
@@ -388,13 +388,13 @@ fn mk_proof_go(g: &mut GoalM<'_>, outer: &Expr, h: Expr) -> Res<Option<Expr>> {
         let Some((n2, _, _)) = ctor_info(g, &rhs)? else {
             return Ok(None);
         };
-        let f = get_false_expr(sym(g))?;
-        let h = mk_no_confusion(meta(g), f, h)?;
+        let f = slean_sym::sym_m::get_false_expr(sym(g))?;
+        let h = slean_meta::app_builder::exports::mk_no_confusion(meta(g), f, h)?;
         if n1 != n2 {
             return Ok(Some(h));
         }
         let ht = infer_type(meta(g), h.clone())?;
-        let ht = whnf_d(meta(g), ht)?;
+        let ht = slean_meta::meta_basic::exports::whnf_d(meta(g), ht)?;
         let ExprView::ForallE { binder_type: k, .. } = ht.view() else {
             return Ok(None);
         };
@@ -404,7 +404,7 @@ fn mk_proof_go(g: &mut GoalM<'_>, outer: &Expr, h: Expr) -> Res<Option<Expr>> {
                 let Some(hx) = mk_proof_go(g, outer, x.clone())? else {
                     continue;
                 };
-                let lam = mk_lambda_f_vars(
+                let lam = slean_meta::binding::exports::mk_lambda_fvars(
                     meta(g),
                     &LArray::from_vec(xs.clone()),
                     hx,
@@ -412,7 +412,7 @@ fn mk_proof_go(g: &mut GoalM<'_>, outer: &Expr, h: Expr) -> Res<Option<Expr>> {
                     true,
                     false,
                     true,
-                    BinderInfo::Implicit as u8,
+                    BinderInfo::Implicit,
                 )?;
                 return Ok(Some(Expr::app(h.clone(), lam)));
             }
@@ -420,11 +420,11 @@ fn mk_proof_go(g: &mut GoalM<'_>, outer: &Expr, h: Expr) -> Res<Option<Expr>> {
         });
     }
     if root.interpreted() {
-        let a = norm_lit_value(meta(g), rs.clone())?;
-        let b = norm_lit_value(meta(g), rhs.clone())?;
+        let a = slean_meta::lit_values::exports::norm_lit_value(meta(g), rs.clone())?;
+        let b = slean_meta::lit_values::exports::norm_lit_value(meta(g), rhs.clone())?;
         if !lean_glue::instances::lean_expr_eqv(a.obj(), b.obj()) {
             let eq = mk_eq(meta(g), rs, rhs)?;
-            let hne = mk_decide_proof(
+            let hne = slean_meta::app_builder::exports::mk_decide_proof(
                 meta(g),
                 Expr::app(Expr::r#const(NOT.get().clone(), List::nil()), eq),
             )?;
@@ -450,7 +450,7 @@ fn mk_match_cond_proof_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Expr>> {
                 let Some(h) = mk_proof_go(g, &outer, x.clone())? else {
                     continue;
                 };
-                let lam = mk_lambda_f_vars(
+                let lam = slean_meta::binding::exports::mk_lambda_fvars(
                     meta(g),
                     &LArray::from_vec(xs.clone()),
                     h,
@@ -458,7 +458,7 @@ fn mk_match_cond_proof_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Expr>> {
                     true,
                     false,
                     true,
-                    BinderInfo::Implicit as u8,
+                    BinderInfo::Implicit,
                 )?;
                 return Ok(Some(lam));
             }
@@ -472,15 +472,18 @@ fn is_pattern_like(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     if matches!(app_fn(e).view(), ExprView::Mvar { .. }) {
         return Ok(true);
     }
-    if is_constructor_app_q(meta(g), e.clone())?.get().is_some() {
+    if slean_meta::dec_level::exports::is_constructor_app_q(meta(g), e.clone())?
+        .get()
+        .is_some()
+    {
         return Ok(true);
     }
-    is_lit_value(meta(g), e.clone())
+    slean_meta::lit_values::exports::is_lit_value(meta(g), e.clone())
 }
 
 /// `tryToProveFalse.go e`: a term equal to `e` built from constructor applications and literals.
 fn prove_false_go(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
-    let root = get_root_e_node(g, e.clone())?;
+    let root = crate::goal_types::entry_get_root_enode(g, e.clone())?;
     if root.ctor() {
         let ctor = root.self_().clone();
         let Some((_, params, fields)) = ctor_info(g, &ctor)? else {
@@ -521,7 +524,11 @@ pub fn try_to_prove_false(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         return Ok(());
     };
     let proof = with_new_mctx_depth(g, false, |g| -> Res<Option<Expr>> {
-        let r = forall_meta_telescope(meta(g), body.clone(), 0)?;
+        let r = slean_meta::meta_telescope::exports::forall_meta_telescope(
+            meta(g),
+            body.clone(),
+            lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+        )?;
         let args: Vec<Expr> = r.fst().iter().cloned().collect();
         let mask: Vec<bool> = mk_gen_diseq_mask(&body).iter().map(|b| b.get()).collect();
         for (arg, target) in args.iter().zip(mask.iter()) {
@@ -534,7 +541,7 @@ pub fn try_to_prove_false(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             };
             let is_heq = alpha.is_some();
             let rhs = meta(g).instantiate_mvars(rhs);
-            let lhs2 = if !rhs.has_expr_mvar() && is_eqv(g, &lhs, &rhs)? {
+            let lhs2 = if !rhs.has_expr_mvar() && crate::goal_types::is_eqv(g, &lhs, &rhs)? {
                 rhs.clone()
             } else {
                 let lhs2 = prove_false_go(g, &lhs)?;
@@ -562,11 +569,14 @@ pub fn try_to_prove_false(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                 return Ok(None);
             }
         }
-        let he = mk_eq_true_proof(g, e.clone())?;
-        let he = mk_of_eq_true_core(e.clone(), he);
+        let he = crate::goal_types::mk_eq_true_proof(g, e.clone())?;
+        let he = slean_meta::app_builder::exports::mk_of_eq_true_core_e(e.clone(), he);
         let false_proof = args.iter().cloned().fold(he, Expr::app);
         let false_proof = meta(g).instantiate_mvars(false_proof);
-        if has_assignable_m_var(meta(g), false_proof.clone())? {
+        if slean_meta::has_assignable_mvar::exports::has_assignable_mvar(
+            meta(g),
+            false_proof.clone(),
+        )? {
             return Ok(None);
         }
         let fp = false_proof.clone();
@@ -577,7 +587,7 @@ pub fn try_to_prove_false(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         Ok(Some(false_proof))
     })?;
     if let Some(p) = proof {
-        close_goal(g, p)?;
+        crate::types_misc::close_goal(g, p)?;
     }
     Ok(())
 }
@@ -592,7 +602,7 @@ pub fn try_to_prove_false(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 pub fn propagate_match_cond_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let e2 = e.clone();
     trace_goal(g, CLS.get(), |_| Ok(m!("visiting", indent_expr(&e2))))?;
-    if is_eq_true(g, e.clone())? {
+    if crate::goal_types::entry_is_eq_true(g, e.clone())? {
         if !is_satisfied(g, &e)? {
             try_to_prove_false(g, e)?;
         }
@@ -609,7 +619,11 @@ pub fn propagate_match_cond_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         let t = infer_type(meta(g), h2.clone())?;
         Ok(m!(t))
     })?;
-    push_eq_true(g, e.clone(), mk_eq_true_core(e, h))?;
+    crate::goal_types::push_eq_true(
+        g,
+        e.clone(),
+        slean_meta::app_builder::exports::mk_eq_true_core_e(e, h),
+    )?;
     Ok(())
 }
 
@@ -621,7 +635,7 @@ pub fn propagate_match_cond_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     down
 )]
 pub fn propagate_match_cond_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    if is_eq_true(g, e.clone())? && !is_satisfied(g, &e)? {
+    if crate::goal_types::entry_is_eq_true(g, e.clone())? && !is_satisfied(g, &e)? {
         try_to_prove_false(g, e)?;
     }
     Ok(())

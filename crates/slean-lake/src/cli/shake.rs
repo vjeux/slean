@@ -417,7 +417,7 @@ pub struct State {
 impl State {
     /// `{ env }`: the state's defaults over an environment.
     pub fn new(env: LeanEnvironment, indirect_mod_uses: Obj) -> State {
-        let mod_names = lean_calls::lean::environment::header(&env)
+        let mod_names = slean_env::environment::header(&env)
             .module_names()
             .iter()
             .cloned()
@@ -437,7 +437,7 @@ impl State {
     /// `State.mods`: the environment's module data.
     pub fn mods(&self) -> LArray<Obj> {
         LArray::from_obj(
-            lean_calls::lean::environment::header(&self.env)
+            slean_env::environment::header(&self.env)
                 .module_data()
                 .clone()
                 .into_obj(),
@@ -450,7 +450,7 @@ impl State {
         if let Some(b) = self.reserved.borrow().get(&key) {
             return *b;
         }
-        let b = lean_calls::lean::environment::contains(self.env.clone(), c.clone(), false)
+        let b = slean_env::environment::contains(self.env.clone(), c.clone(), false)
             && lean_calls::lean::environment::is_reserved_name(self.env.clone(), c.clone());
         self.reserved.borrow_mut().insert(key, b);
         b
@@ -474,7 +474,7 @@ impl State {
 
     /// `env.getModuleIdx? m |>.get!`.
     fn module_idx(&self, m: &Name) -> usize {
-        lean_calls::lean::environment::get_module_idx_q(&self.env, m)
+        slean_env::environment::get_module_idx_q(&self.env, m)
             .get()
             .and_then(|n| n.to_u64())
             .expect("an imported module") as usize
@@ -482,7 +482,7 @@ impl State {
 
     /// `env.getModuleIdxFor? c`.
     fn module_idx_for(&self, c: &Name) -> Option<usize> {
-        lean_calls::lean::environment::get_module_idx_for_q(&self.env, c)
+        slean_env::environment::get_module_idx_for_q(&self.env, c)
             .get()
             .and_then(|n| n.to_u64())
             .map(|n| n as usize)
@@ -524,30 +524,26 @@ fn module_constants(
     Option<(NeedsKind, lean_types::lean::expr::Expr)>,
 )> {
     let env = &s.env;
-    let exporting = lean_calls::lean::environment::set_exporting(env.clone(), true);
+    let exporting = slean_env::environment::set_exporting(env.clone(), true);
     let mods = s.mods();
     let m = mods.get(i).expect("a module");
     let mut out = Vec::new();
     for ci in LArray::<lean_types::lean::declaration::ConstantInfo>::cast_ref(field(m, 2)).iter() {
-        let name = lean_calls::lean::declaration::name(ci);
+        let name = slean_data::vocab::declaration::ci_name(ci);
         // `structure`s are exported even when private: hence the guard.
         let pub_ci = if lean_calls::lean::private_name::is_private_name(&name) {
             None
         } else {
-            lean_calls::lean::environment::environment_find_q_(
-                exporting.clone(),
-                name.clone(),
-                false,
-            )
-            .get()
-            .cloned()
+            slean_env::environment::find_q(exporting.clone(), name.clone(), false)
+                .get()
+                .cloned()
         };
         let k = NeedsKind {
             is_exported: pub_ci.is_some(),
             is_meta: is_decl_meta_prime(env, &name),
         };
-        let ty = lean_calls::lean::declaration::r_type(ci);
-        let value = lean_calls::lean::declaration::value_q(ci.clone(), true)
+        let ty = slean_data::vocab::declaration::ci_type(ci);
+        let value = slean_data::vocab::declaration::value_q(ci.clone(), true)
             .get()
             .cloned()
             .map(|e| {
@@ -556,7 +552,7 @@ fn module_constants(
                     k
                 } else if pub_ci
                     .as_ref()
-                    .is_some_and(|c| lean_calls::lean::declaration::has_value(c, true))
+                    .is_some_and(|c| slean_data::vocab::declaration::has_value(c, true))
                 {
                     NeedsKind::PUB
                 } else {
@@ -1552,7 +1548,7 @@ fn try_prefix(s: &State, i: usize, k: NeedsKind, j: usize, m: &Name) -> Option<u
     if let Some(r) = try_prefix(s, i, k, j, &p) {
         return Some(r);
     }
-    let j2 = lean_calls::lean::environment::get_module_idx_q(&s.env, &p)
+    let j2 = slean_env::environment::get_module_idx_q(&s.env, &p)
         .get()
         .and_then(|n| n.to_u64())? as usize;
     // `j'` must be reachable from `i` (downgrading from `meta` allowed)
@@ -1677,21 +1673,28 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
             .clone(),
     ));
     // `OLeanLevel.private` (2), no artifacts, exported, no IR signatures
-    lean_calls::lean::environment::import_modules_core(&imps, 2, Obj::boxed(1), true, false, &st)?;
+    slean_env::module_data::import_modules_core(
+        &imps,
+        lean_types::lean::environment::OLeanLevel::from_repr(2),
+        Obj::boxed(1),
+        true,
+        false,
+        &st,
+    )?;
     let s = lean_types::lean::environment::ImportState::from_obj(ref_get(st.as_obj()));
     let s = slean_env::module_data::mark_all_exported(s);
-    let env = lean_calls::lean::environment::finalize_import(
+    let env = slean_env::module_data::finalize_import(
         &s,
         imps,
         lean_calls::lean::data::options::EMPTY.get().clone(),
         0,
         true,
         false,
-        2,
+        lean_types::lean::environment::OLeanLevel::from_repr(2),
         true,
         false,
     )?;
-    let header = lean_calls::lean::environment::header(&env);
+    let header = slean_env::environment::header(&env);
     if header
         .module_data()
         .iter()
@@ -1700,7 +1703,7 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
         return user_error("`lake shake` only works with `module`s currently");
     }
     if let Some(imp) = &args.add_downstream {
-        if lean_calls::lean::environment::get_module_idx_q(&env, &imp.module)
+        if slean_env::environment::get_module_idx_q(&env, &imp.module)
             .get()
             .is_none()
         {

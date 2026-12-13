@@ -51,7 +51,7 @@ pub fn get_other_decl_base_type(
     let ty = match cache_find_q(m, &ext, decl_name)?.get().cloned() {
         Some(t) => t,
         None => {
-            let info_ty = lean_calls::lean::declaration::r_type(&info);
+            let info_ty = slean_data::vocab::declaration::ci_type(&info);
             let t = run_meta(m, |mm| crate::lcnf::types::to_lcnf_type(mm, info_ty))?;
             cache_insert(m, ext, decl_name.clone(), t.clone())?;
             t
@@ -59,7 +59,7 @@ pub fn get_other_decl_base_type(
     };
     Ok(instantiate_level_params_no_cache(
         ty,
-        lean_calls::lean::declaration::level_params(&info),
+        slean_data::vocab::declaration::level_params(&info),
         us,
     ))
 }

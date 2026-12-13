@@ -404,14 +404,12 @@ pub fn elab_deriving(
         };
         let mut any_def = false;
         for n in decl_names.iter() {
-            let info = lean_calls::lean::environment::environment_find_q_(
-                env.clone(),
-                n.clone(),
-                false,
-            )
-            .get()
-            .cloned()
-            .expect("realizeGlobalConstNoOverloadWithInfo names a declaration of the environment");
+            let info = slean_env::environment::find_q(env.clone(), n.clone(), false)
+                .get()
+                .cloned()
+                .expect(
+                    "realizeGlobalConstNoOverloadWithInfo names a declaration of the environment",
+                );
             if matches!(info.view(), ConstantInfoView::DefnInfo { .. }) {
                 any_def = true;
             }
@@ -702,7 +700,7 @@ mod delta {
         val: &Expr,
     ) -> R<MkInstResult> {
         let class_expr = slean_meta::whnf::whnf_core(m.inner_mut(), class_expr.clone())?;
-        let cls = lean_calls::lean::expr::get_app_fn(&class_expr);
+        let cls = slean_data::vocab::expr::get_app_fn(&class_expr);
         let cls_ty = m.inner_mut().infer_type(cls.clone())?;
         let (xs, bis, _) = slean_meta::meta_telescope::forall_meta_telescope_reducing_aux(
             m.inner_mut(),
@@ -714,7 +712,7 @@ mod delta {
         for (x, y) in xs.iter().zip(get_app_args(&class_expr)) {
             slean_meta::imports::mvar_id_assign(
                 m.inner_mut(),
-                lean_calls::lean::expr::mvar_id_bang(x),
+                slean_data::vocab::expr::mvar_id_bang(x),
                 y,
             )?;
         }
@@ -734,7 +732,7 @@ mod delta {
         };
         let mut inst_mvars = Vec::new();
         for (x, bi) in xs.iter().zip(&bis) {
-            let id = lean_calls::lean::expr::mvar_id_bang(x);
+            let id = slean_data::vocab::expr::mvar_id_bang(x);
             if !is_assigned(m.inner_mut(), &id) && *bi == BinderInfo::InstImplicit {
                 slean_meta::meta_basic::exports::mvar_id_set_kind(
                     m.inner_mut(),
@@ -750,7 +748,7 @@ mod delta {
             MetavarKind::Synthetic as u8,
             Name::anonymous(),
         );
-        inst_mvars.push(lean_calls::lean::expr::mvar_id_bang(&inst_val));
+        inst_mvars.push(slean_data::vocab::expr::mvar_id_bang(&inst_val));
         let inst_mvars = LArray::from_vec(inst_mvars);
         let g = Go {
             class_expr: &class_expr,
@@ -779,7 +777,7 @@ mod delta {
 
     fn slean_data_mk_app_n(f: &Expr, xs: &[Expr]) -> Expr {
         xs.iter().fold(f.clone(), |f, x| {
-            lean_calls::lean::expr::mk_app(f, x.clone())
+            slean_data::vocab::expr::mk_app(f, x.clone())
         })
     }
 
@@ -808,7 +806,7 @@ mod delta {
             if *bi != BinderInfo::Default {
                 continue;
             }
-            let id = lean_calls::lean::expr::mvar_id_bang(x);
+            let id = slean_data::vocab::expr::mvar_id_bang(x);
             let decl = m.inner_mut().get_mvar_decl(&id)?;
             let decl_ty = {
                 use lean_types::lean::metavar_context::MetavarDeclApi as _;
@@ -1185,7 +1183,7 @@ mod process {
     fn mk_unused_base_name(m: &mut TermM<'_>, ns: &Name, base: Name) -> Name {
         let env = m.inner().inner().env();
         let has = |n: &Name| {
-            lean_calls::lean::environment::contains(
+            slean_env::environment::contains(
                 env.clone(),
                 lean_calls::init::prelude::name_append_core(ns, n.clone()),
                 true,
@@ -1216,7 +1214,7 @@ mod process {
     ) -> R<()> {
         let class_stx = Syntax::from_obj(view.cls().clone().into_obj());
         let decl = slean_meta::whnf::whnf_core(m.inner_mut(), decl.clone())?;
-        let decl_name = match lean_calls::lean::expr::get_app_fn(&decl).view() {
+        let decl_name = match slean_data::vocab::expr::get_app_fn(&decl).view() {
             ExprView::Const { decl_name, .. } => decl_name.clone(),
             _ => {
                 let msg = m!(
@@ -1261,14 +1259,16 @@ mod process {
                 |m, xs, value| {
                     without_err_to_sorry(m, |m| {
                         let decl = xs.iter().fold(decl.clone(), |f, x| {
-                            lean_calls::lean::expr::mk_app(f, x.clone())
+                            slean_data::vocab::expr::mk_app(f, x.clone())
                         });
                         let mut lctx = m.inner().lctx().clone();
                         for x in &xs {
-                            let fvar = lean_calls::lean::expr::fvar_id_bang(x);
-                            let found =
-                                lean_calls::lean::local_context::find_q(lctx.clone(), fvar.clone());
-                            let user_name = lean_calls::lean::local_context::user_name(
+                            let fvar = slean_data::vocab::expr::fvar_id_bang(x);
+                            let found = slean_data::vocab::local_context::find_q(
+                                lctx.clone(),
+                                fvar.clone(),
+                            );
+                            let user_name = slean_data::vocab::local_context::user_name(
                                 found.get().expect("a telescope's local"),
                             );
                             let fresh = slean_env::core_m_ops::mk_fresh_user_name(

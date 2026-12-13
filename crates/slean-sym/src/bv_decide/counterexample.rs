@@ -198,7 +198,7 @@ fn ofnat0() -> Expr {
 
 /// `toExpr (a : UIntN)` (`UInt8` … `USize`): `OfNat.ofNat T (lit n) (T.instOfNat (lit n))`.
 fn uint_to_expr(ty: &str, n: &Nat) -> Expr {
-    let r = lean_calls::lean::expr::mk_raw_nat_lit(n.clone());
+    let r = slean_data::vocab::expr::mk_raw_nat_lit(n.clone());
     app(
         ofnat0(),
         &[
@@ -212,7 +212,7 @@ fn uint_to_expr(ty: &str, n: &Nat) -> Expr {
 /// `toExpr (i : IntN)` (`Int8` … `ISize`): a numeral, negated with `Neg.neg` below zero.
 fn int_to_expr(ty: &str, i: &Int) -> Expr {
     let mk_nat = |n: Nat| {
-        let r = lean_calls::lean::expr::mk_raw_nat_lit(n);
+        let r = slean_data::vocab::expr::mk_raw_nat_lit(n);
         app(
             ofnat0(),
             &[

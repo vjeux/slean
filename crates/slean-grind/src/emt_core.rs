@@ -216,7 +216,7 @@ pub(crate) fn check_coverage(
                     continue;
                 }
                 let decl = slean_meta::imports::fvar_id_get_decl(m, FVarId::mk(fid.clone()))?;
-                let x_type = lean_calls::lean::local_context::r_type(&decl);
+                let x_type = slean_data::vocab::local_context::ty(&decl);
                 if fvars_found.contains(&fid) {
                     update(&mut fvars_found, &x_type);
                     processed.insert(fid);

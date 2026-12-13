@@ -25,12 +25,6 @@ use crate::meta_calls::{get_level, is_prop, type_former_type_level};
 use crate::meta_calls::{infer_type, is_def_eq_d, whnf};
 use crate::split_info::{add_lookahead_candidate, add_split_candidate};
 use crate::types_solvers::solvers_internalize;
-use lean_calls::lean::meta::basic::is_inductive_predicate;
-use lean_calls::lean::meta::lit_values::{
-    get_bit_vec_value_q, get_char_value_q, get_fin_value_q, get_int_value_q, get_nat_value_q,
-    get_string_value_q, get_u_int8_value_q, get_u_int16_value_q, get_u_int32_value_q,
-    get_u_int64_value_q,
-};
 use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::Key;
 use lean_containers::key::KeyOps;
@@ -247,7 +241,8 @@ pub fn check_and_add_split_candidate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             if [EQ.get(), HEQ.get(), TRUE.get(), FALSE.get()].contains(&&decl_name) {
                 return Ok(());
             }
-            if !is_inductive_predicate(meta(g), decl_name.clone())? {
+            if !slean_meta::basic_misc::exports::is_inductive_predicate(meta(g), decl_name.clone())?
+            {
                 return Ok(());
             }
             if is_split(grind(g), &decl_name)? || cfg.split_ind_pred() {
@@ -402,28 +397,52 @@ pub fn use_fun_congr_at_fn(g: &mut GoalM<'_>, f: &Expr) -> Res<bool> {
 /// `isNonParametricLitValue e` (private): a `Nat`, `Int`, `String`, `Char` or fixed-width
 /// unsigned literal.
 pub fn is_non_parametric_lit_value(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
-    if get_nat_value_q(m, e)?.get().is_some() {
+    if slean_meta::lit_values::exports::get_nat_value_q(m, e)?
+        .get()
+        .is_some()
+    {
         return Ok(true);
     }
-    if get_int_value_q(m, e.clone())?.get().is_some() {
+    if slean_meta::lit_values::exports::get_int_value_q(m, e.clone())?
+        .get()
+        .is_some()
+    {
         return Ok(true);
     }
-    if get_string_value_q(e.clone()).get().is_some() {
+    if slean_meta::lit_values::exports::get_string_value_q_e(e.clone())
+        .get()
+        .is_some()
+    {
         return Ok(true);
     }
-    if get_char_value_q(m, e.clone())?.get().is_some() {
+    if slean_meta::lit_values::exports::get_char_value_q(m, e.clone())?
+        .get()
+        .is_some()
+    {
         return Ok(true);
     }
-    if get_u_int8_value_q(m, e.clone())?.get().is_some() {
+    if slean_meta::lit_values::exports::get_uint8_value_q(m, e.clone())?
+        .get()
+        .is_some()
+    {
         return Ok(true);
     }
-    if get_u_int16_value_q(m, e.clone())?.get().is_some() {
+    if slean_meta::lit_values::exports::get_uint16_value_q(m, e.clone())?
+        .get()
+        .is_some()
+    {
         return Ok(true);
     }
-    if get_u_int32_value_q(m, e.clone())?.get().is_some() {
+    if slean_meta::lit_values::exports::get_uint32_value_q(m, e.clone())?
+        .get()
+        .is_some()
+    {
         return Ok(true);
     }
-    if get_u_int64_value_q(m, e.clone())?.get().is_some() {
+    if slean_meta::lit_values::exports::get_uint64_value_q(m, e.clone())?
+        .get()
+        .is_some()
+    {
         return Ok(true);
     }
     Ok(false)
@@ -437,10 +456,18 @@ pub fn is_of_nat_fin_bit_vec_literal(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
     };
     let (ah, aa) = spine(alpha);
     if app_of(&ah, &aa, BIT_VEC.get(), 1).is_some() {
-        return Ok(get_bit_vec_value_q(m, e.clone())?.get().is_some());
+        return Ok(
+            slean_meta::lit_values::exports::get_bit_vec_value_q_e(m, e.clone())?
+                .get()
+                .is_some(),
+        );
     }
     if app_of(&ah, &aa, FIN.get(), 1).is_some() {
-        return Ok(get_fin_value_q(m, e.clone())?.get().is_some());
+        return Ok(
+            slean_meta::lit_values::exports::get_fin_value_q_e(m, e.clone())?
+                .get()
+                .is_some(),
+        );
     }
     Ok(false)
 }
@@ -1088,7 +1115,7 @@ pub fn internalize_match_cond(g: &mut GoalM<'_>, match_cond: Expr, generation: N
     push_propagate_up(g, match_cond.clone())?;
     internalize_impl(g, e2.clone(), generation.clone(), LOption::none())?;
     {
-        let f = lean_calls::lean::expr::get_app_fn(&e2);
+        let f = slean_data::vocab::expr::get_app_fn(&e2);
         trace_goal(g, CLS_MATCH_COND_LAMBDA.get(), |g| {
             use lean_types::lean::meta::tactic::grind::types::ENodeApi as _;
             let idx = crate::handles::get_enode(g, f.clone())?.idx().clone();
@@ -1131,7 +1158,7 @@ fn internalize_simple_match_cond_imp(
     else {
         return Ok(());
     };
-    if lean_calls::lean::expr::has_loose_b_vars(b) {
+    if slean_data::vocab::expr::has_loose_bvars(b) {
         return Ok(());
     }
     let d = d.clone();
@@ -1248,10 +1275,9 @@ fn match_const_non_rec_structure(
         return Ok(None);
     };
     let env = slean_core::rt::core_m::CoreOps::env(core(g));
-    let Some(info) =
-        lean_calls::lean::environment::environment_find_q_(env.clone(), decl_name.clone(), false)
-            .get()
-            .cloned()
+    let Some(info) = slean_env::environment::find_q(env.clone(), decl_name.clone(), false)
+        .get()
+        .cloned()
     else {
         return Ok(None);
     };

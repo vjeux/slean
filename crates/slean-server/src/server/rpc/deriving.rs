@@ -232,7 +232,7 @@ pub fn derive_structure_instance(
     let mut param_ids = Vec::with_capacity(params.len());
     for p in params.iter() {
         let d = slean_meta::meta_basic::exports::get_fvar_local_decl(m.inner_mut(), p)?;
-        let user_name = lean_calls::lean::local_context::user_name(&d);
+        let user_name = slean_data::vocab::local_context::user_name(&d);
         param_ids.push(Syntax::from_obj(
             lean_calls::init::meta::defs::lean_mk_ident(user_name).into_obj(),
         ));
@@ -714,7 +714,7 @@ fn derive_inductive_ctor(
     let mut field_stxs = Vec::with_capacity(arg_vars.len());
     for arg in arg_vars.iter() {
         let d = slean_meta::meta_basic::exports::get_fvar_local_decl(m.inner_mut(), arg)?;
-        let n = lean_calls::lean::local_context::user_name(&d);
+        let n = slean_data::vocab::local_context::user_name(&d);
         if name_beq(&n, &name(&["__rpcref"])) {
             return slean_elab::log::term_throw_error(
                 m,
@@ -889,7 +889,7 @@ pub fn derive_inductive_instance(
     let mut param_ids = Vec::with_capacity(params.len());
     for p in params.iter() {
         let d = slean_meta::meta_basic::exports::get_fvar_local_decl(m.inner_mut(), p)?;
-        param_ids.push(mk_ident(lean_calls::lean::local_context::user_name(&d)));
+        param_ids.push(mk_ident(slean_data::vocab::local_context::user_name(&d)));
     }
     let q = quot(m);
     // `(@$(mkCIdent indVal.name) $paramIds*)`
@@ -1242,7 +1242,7 @@ fn derive_instance_body(
     for p in &types {
         let d = slean_meta::meta_basic::exports::get_fvar_local_decl(m.inner_mut(), p)?;
         let q = quot(m);
-        let b = inst_binder(&q, lean_calls::lean::local_context::user_name(&d));
+        let b = inst_binder(&q, slean_data::vocab::local_context::user_name(&d));
         enc_inst_binders.push(TSyntax::from_obj(b.into_obj()));
     }
     let enc_inst_binders = LArray::from_vec(enc_inst_binders);

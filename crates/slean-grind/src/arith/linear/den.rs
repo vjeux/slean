@@ -8,7 +8,6 @@
 use super::linear_m::get_struct;
 use crate::handles::Res;
 use lean_calls::init::grind::ring::comm_solver::{cancel_var_prime, max_degree_of, mul_const};
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::safe_poly::poly_find_inv_numeral_var_q;
 use lean_calls::lean::meta::tactic::grind::arith::linear::linear_m::throw_not_comm_ring;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat};
@@ -47,10 +46,12 @@ fn cleanup<A: Clone>(
     let mut c = c;
     loop {
         let p = get_poly(&c);
-        let Some(vx) = poly_find_inv_numeral_var_q(&mut r, p.clone())?
-            .get()
-            .cloned()
-        else {
+        let Some(vx) = crate::arith::comm_ring::safe_poly::entry_poly_find_inv_numeral_var_q(
+            &mut r,
+            p.clone(),
+        )?
+        .get()
+        .cloned() else {
             return Ok(c);
         };
         let (val, x) = (vx.fst().clone(), vx.snd().clone());

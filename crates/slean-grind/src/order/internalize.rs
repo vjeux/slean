@@ -18,17 +18,9 @@ use super::order_m::{
 };
 use crate::handles::{Res, grind, grind_ctx, meta, sym, trace};
 use crate::meta_calls::mk_eq_refl;
-use lean_calls::lean::expr::{mk_int_le, mk_int_lt};
-use lean_calls::lean::meta::check::meta_check;
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::nat::nat_to_int;
-use lean_calls::lean::meta::tactic::grind::arith::util::{
-    is_arith_term, is_int_module_virtual_parent,
-};
-use lean_calls::lean::meta::tactic::grind::order::proof::mk_ord_ring_prefix;
+use lean_calls::lean::meta::tactic::grind::arith::util::is_arith_term;
 use lean_calls::lean::meta::tactic::grind::order::types::ORDER_EXT;
-use lean_calls::lean::meta::tactic::grind::types::{
-    already_internalized, is_debug_enabled, mark_term,
-};
+use lean_calls::lean::meta::tactic::grind::types::mark_term;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat, Value};
@@ -98,7 +90,7 @@ fn get_bang(o: &LOption<Expr>) -> Res<Expr> {
 pub fn get_type_q(e: &Expr) -> Option<Expr> {
     let (head, args) = spine(e);
     if let Some([alpha, lhs, rhs]) = app_of(&head, &args, EQ.get(), 3) {
-        return if is_arith_term(lhs.clone()) || is_arith_term(rhs.clone()) {
+        return if crate::arith::util::is_arith_term(lhs.clone()) || is_arith_term(rhs.clone()) {
             Some(alpha.clone())
         } else {
             None
@@ -126,7 +118,7 @@ pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
 /// `isForbiddenParent parent?`: linarith's virtual parent, an arithmetic parent other than an
 /// equality, or `•`/casts/`OfNatModule.toQ`.
 pub fn is_forbidden_parent(parent: LOption<Expr>) -> bool {
-    if is_int_module_virtual_parent(&parent) {
+    if crate::arith::util::is_int_module_virtual_parent(&parent) {
         return true;
     }
     let Some(p) = parent.get() else {
@@ -280,7 +272,7 @@ pub fn get_original_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Expr>> {
         return Ok(LOption::none());
     };
     let (alpha, a) = (alpha.clone(), a.clone());
-    if already_internalized(g, &a)? {
+    if crate::goal_types::already_internalized(g, &a)? {
         let h = mk_eq_refl(meta(g), e.clone())?;
         update_term_map(g, a.clone(), e, h, alpha)?;
         return Ok(LOption::some(a));
@@ -324,7 +316,7 @@ pub fn mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
             .with_proofs(prf.into_obj())
     });
     set_struct_id(m, e.clone())?;
-    if already_internalized(m.inner_mut(), &e)? {
+    if crate::goal_types::already_internalized(m.inner_mut(), &e)? {
         mark_term(m.inner_mut(), ORDER_EXT.get().clone(), e.clone())?;
     }
     if let Some(e2) = get_original_q(m.inner_mut(), e)?.get().cloned() {
@@ -355,11 +347,15 @@ pub fn internalize_cnstr(
             slean_core::rt::message::of_text(&c2.k().to_string())
         ))
     })?;
-    if is_debug_enabled(grind(m.inner_mut()))?
+    if crate::types_misc::is_debug_enabled(grind(m.inner_mut()))?
         && let Some(h) = c.h_q().get()
     {
         // `check h` (`transparency := .all`, `TransparencyMode.all` = 0).
-        meta_check(meta(m.inner_mut()), h.clone(), 0)?;
+        slean_meta::check::exports::check(
+            meta(m.inner_mut()),
+            h.clone(),
+            lean_types::init::meta_types::TransparencyMode::from_repr(0),
+        )?;
     }
     let u = mk_node(m, c.u().clone())?;
     let v = mk_node(m, c.v().clone())?;
@@ -441,7 +437,7 @@ pub fn internalize_term(m: &mut OrderM<'_>, e: Expr) -> Res<()> {
     let x = mk_node(m, e.clone())?;
     let y = mk_node(m, r.a().clone())?;
     let k = slean_sym::arith::to_expr::int_to_expr(r.k());
-    let p1 = mk_ord_ring_prefix(m, LE_OF_OFFSET_EQ_1_K.get().clone())?;
+    let p1 = crate::order::proof::mk_ord_ring_prefix(m, LE_OF_OFFSET_EQ_1_K.get().clone())?;
     let h1 = app_n(p1, [e.clone(), r.a().clone(), k.clone(), r.h().clone()]);
     add_edge(
         m,
@@ -450,21 +446,21 @@ pub fn internalize_term(m: &mut OrderM<'_>, e: Expr) -> Res<()> {
         Weight::mk(r.k().clone(), false),
         h1,
     )?;
-    let p2 = mk_ord_ring_prefix(m, LE_OF_OFFSET_EQ_2_K.get().clone())?;
+    let p2 = crate::order::proof::mk_ord_ring_prefix(m, LE_OF_OFFSET_EQ_2_K.get().clone())?;
     let h2 = app_n(p2, [e, r.a().clone(), k, r.h().clone()]);
     add_edge(m, y, x, Weight::mk(r.k().neg(), false), h2)
 }
 
 /// `adaptNat.adaptCnstr lhs rhs isLT`.
 pub fn adapt_cnstr(g: &mut GoalM<'_>, e: Expr, lhs: Expr, rhs: Expr, is_lt: bool) -> Res<Expr> {
-    let r1 = nat_to_int(g, lhs.clone())?;
+    let r1 = crate::arith::cutsat::nat::nat_to_int(g, lhs.clone())?;
     let (lhs2, h1) = (r1.fst().clone(), r1.snd().clone());
-    let r2 = nat_to_int(g, rhs.clone())?;
+    let r2 = crate::arith::cutsat::nat::nat_to_int(g, rhs.clone())?;
     let (rhs2, h2) = (r2.fst().clone(), r2.snd().clone());
     let e_new = if is_lt {
-        mk_int_lt(lhs2.clone(), rhs2.clone())
+        slean_data::vocab::expr3::mk_int_lt(lhs2.clone(), rhs2.clone())
     } else {
-        mk_int_le(lhs2.clone(), rhs2.clone())
+        slean_data::vocab::expr3::mk_int_le(lhs2.clone(), rhs2.clone())
     };
     let thm = if is_lt {
         TOINT_LT_EQ.get()
@@ -479,7 +475,7 @@ pub fn adapt_cnstr(g: &mut GoalM<'_>, e: Expr, lhs: Expr, rhs: Expr, is_lt: bool
 
 /// `adaptNat.adaptTerm`.
 pub fn adapt_term(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
-    let r = nat_to_int(g, e.clone())?;
+    let r = crate::arith::cutsat::nat::nat_to_int(g, e.clone())?;
     let (e_new, h) = (r.fst().clone(), r.snd().clone());
     let int = slean_sym::sym_m::get_int_expr(sym(g))?;
     update_term_map(g, e, e_new.clone(), h, int)?;
@@ -659,7 +655,7 @@ pub fn mk_comm_ring_cnstr_q(
 ) -> Res<LOption<Cnstr<Expr>>> {
     use crate::arith::comm_ring::arith_insts::RingArith;
     use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
-    if !is_arith_term(lhs.clone()) && !is_arith_term(rhs.clone()) {
+    if !crate::arith::util::is_arith_term(lhs.clone()) && !is_arith_term(rhs.clone()) {
         return non_arith_cnstr(&mut RingArith(m), &s, kind, lhs, rhs);
     }
     let Some(lhs) = crate::arith::comm_ring::reify::reify_q(m, lhs, false)?
@@ -739,7 +735,7 @@ pub fn mk_non_comm_ring_cnstr_q(
 ) -> Res<LOption<Cnstr<Expr>>> {
     use crate::arith::comm_ring::arith_insts::NcRingArith;
     use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
-    if !is_arith_term(lhs.clone()) && !is_arith_term(rhs.clone()) {
+    if !crate::arith::util::is_arith_term(lhs.clone()) && !is_arith_term(rhs.clone()) {
         return non_arith_cnstr(&mut NcRingArith(m), &s, kind, lhs, rhs);
     }
     let Some(lhs) = crate::arith::comm_ring::reify::ncreify_q(m, lhs, false)?

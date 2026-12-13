@@ -22,7 +22,7 @@ lean_obj::global! {
 
 /// `env.header.moduleNames.mapIdx fun i mod => (mod, ext.getModuleEntries env i (level := .server))`.
 fn all_module_entries<T: Value>(env: &LeanEnvironment, ext: &Obj) -> LArray<Prod<Name, LArray<T>>> {
-    let header = lean_calls::lean::environment::header(env);
+    let header = slean_env::environment::header(env);
     let ext = PersistentEnvExtension::<T, Obj, Obj>::from_obj(ext.clone());
     // The state's `Inhabited` instance, as compiled `getAllLints` passes it: `#[]`.
     let inst = || Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj());

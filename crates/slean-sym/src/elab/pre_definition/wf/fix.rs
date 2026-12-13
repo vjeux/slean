@@ -53,7 +53,7 @@ fn mk_decreasing_proof(m: &mut MetaM<'_>, decreasing_prop: Expr) -> Res<Expr> {
         lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque,
         Name::anonymous(),
     )?;
-    let id = lean_calls::lean::expr::mvar_id_bang(&mvar);
+    let id = slean_data::vocab::expr::mvar_id_bang(&mvar);
     lean_calls::lean::meta::tactic::cleanup::cleanup(m, id, LArray::from_vec(Vec::new()), true)?;
     Ok(mvar)
 }
@@ -61,18 +61,18 @@ fn mk_decreasing_proof(m: &mut MetaM<'_>, decreasing_prop: Expr) -> Res<Expr> {
 /// `getLCtxId`: the last declaration of the local context.
 pub fn get_lctx_id(m: &mut MetaM<'_>) -> Res<FVarId> {
     let lctx = m.lctx().clone();
-    if lean_calls::lean::local_context::is_empty(&lctx) {
+    if slean_data::vocab::local_context::is_empty(&lctx) {
         return throw(m, of_str("unexpected empty local context"));
     }
-    let size = lean_calls::lean::local_context::size(&lctx);
+    let size = slean_data::vocab::local_context::lctx_size(&lctx);
     let i = size.sub(&Nat::small(1));
-    match lean_calls::lean::local_context::get_at_q(&lctx, &i).get() {
-        Some(d) => Ok(lean_calls::lean::local_context::fvar_id(d)),
+    match slean_data::vocab::local_context::get_at_q(&lctx, &i).get() {
+        Some(d) => Ok(slean_data::vocab::local_context::fvar_id(d)),
         None => {
             crate::sym_m::lean_panic(
                 "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
             );
-            Ok(lean_calls::lean::local_context::fvar_id(
+            Ok(slean_data::vocab::local_context::fvar_id(
                 lean_calls::lean::local_context::INST_INHABITED_LOCAL_DECL
                     .get()
                     .default(),
@@ -92,7 +92,7 @@ impl PartialEq for Key {
 impl Eq for Key {}
 impl std::hash::Hash for Key {
     fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-        h.write_u64(lean_calls::lean::expr::expr_hash(&self.0));
+        h.write_u64(slean_data::vocab::expr::hash(&self.0));
     }
 }
 
@@ -163,7 +163,7 @@ impl Rec<'_> {
         let r = Expr::app(f.clone(), a);
         let t = m.infer_type(r.clone())?;
         let w = m.whnf(t)?;
-        let decreasing_prop = lean_calls::lean::expr::binding_domain_bang(&w);
+        let decreasing_prop = slean_data::vocab::expr::binding_domain_bang(&w);
         let r = Expr::app(r, mk_decreasing_proof(m, decreasing_prop)?);
         let mut rest = Vec::with_capacity(args.len() - self.fixed_prefix_size - 1);
         for a in &args[self.fixed_prefix_size + 1..] {
@@ -194,7 +194,7 @@ impl Rec<'_> {
         }
         if let Some((new_e, lctx_id)) = self.cache.get(&Key(e.clone())) {
             // Only valid in the context it was made in or a sub-context.
-            if lean_calls::lean::local_context::contains(m.lctx(), lctx_id) {
+            if slean_data::vocab::local_context::contains(m.lctx(), lctx_id) {
                 return Ok(new_e.clone());
             }
         }
@@ -554,7 +554,7 @@ pub fn group_goals_by_function(
 /// `isNatLtWF wfRel`: the measure `f` of `invImage f Nat.lt_wfRel`.
 pub fn is_nat_lt_wf(m: &mut MetaM<'_>, wf_rel: &Expr) -> Res<Option<Expr>> {
     let w = if matches!(
-        lean_calls::lean::expr::get_app_fn(wf_rel).view(),
+        slean_data::vocab::expr::get_app_fn(wf_rel).view(),
         ExprView::Mvar { .. }
     ) {
         m.instantiate_mvars(wf_rel.clone())
@@ -631,7 +631,7 @@ use lean_obj::Obj;
 /// `LCtxId.isValid lctxid`: whether the declaration is still in the local context.
 pub fn lctx_id_is_valid(m: &mut MetaM<'_>, id: &FVarId) -> bool {
     let lctx = m.lctx().clone();
-    lean_calls::lean::local_context::contains(&lctx, id)
+    slean_data::vocab::local_context::contains(&lctx, id)
 }
 
 /// `getLCtxId`.
@@ -695,7 +695,7 @@ pub fn process_sum_cases_on(
 ) -> Res<Expr> {
     let (_, args) = get_app(&val);
     let matches_cases_on = matches!(x.view(), ExprView::Fvar { .. })
-        && lean_calls::lean::expr::is_app_of_arity(&val, PSUM_CASES_ON.get(), Nat::small(6))
+        && slean_data::vocab::expr::is_app_of_arity(&val, PSUM_CASES_ON.get(), Nat::small(6))
         && eqv(&args[3], &x)
         && is_lambda(&args[4])
         && is_lambda(&args[5]);
@@ -706,8 +706,8 @@ pub fn process_sum_cases_on(
     let alpha = get_bang(&args, 0);
     let beta = get_bang(&args, 1);
     let f_decl = crate::elab::pre_definition::util::get_fvar_local_decl(m, &f)?;
-    let f_type = lean_calls::lean::local_context::r_type(&f_decl);
-    let f_user_name = lean_calls::lean::local_context::user_name(&f_decl);
+    let f_type = slean_data::vocab::local_context::ty(&f_decl);
+    let f_user_name = slean_data::vocab::local_context::user_name(&f_decl);
     let (motive_new, u) = refine_motive(m, get_bang(&args, 2), &f_type, &x)?;
     let mut mk_minor_new = |m: &mut MetaM<'_>, ctor_name: &Name, minor: Expr| -> Res<Expr> {
         lambda_bounded_telescope(m, minor, 1, |m, xs, body| {
@@ -759,17 +759,17 @@ pub fn process_psigma_cases_on(
 ) -> Res<Expr> {
     let (fun, args) = get_app(&val);
     let matches_cases_on = matches!(x.view(), ExprView::Fvar { .. })
-        && lean_calls::lean::expr::is_app_of_arity(&val, PSIGMA_CASES_ON.get(), Nat::small(5))
+        && slean_data::vocab::expr::is_app_of_arity(&val, PSIGMA_CASES_ON.get(), Nat::small(5))
         && eqv(&args[3], &x)
         && is_lambda(&args[4])
-        && is_lambda(&lean_calls::lean::expr::binding_body_bang(&args[4]));
+        && is_lambda(&slean_data::vocab::expr::binding_body_bang(&args[4]));
     if !matches_cases_on {
         return k(m, f, val);
     }
     use lean_types::ListApi;
 
     let levels: Vec<lean_types::lean::level::Level> =
-        lean_calls::lean::expr::const_levels_bang(&fun)
+        slean_data::vocab::expr::const_levels_bang(&fun)
             .iter()
             .cloned()
             .collect();
@@ -786,8 +786,8 @@ pub fn process_psigma_cases_on(
     let alpha = get_bang(&args, 0);
     let beta = get_bang(&args, 1);
     let f_decl = crate::elab::pre_definition::util::get_fvar_local_decl(m, &f)?;
-    let f_type = lean_calls::lean::local_context::r_type(&f_decl);
-    let f_user_name = lean_calls::lean::local_context::user_name(&f_decl);
+    let f_type = slean_data::vocab::local_context::ty(&f_decl);
+    let f_user_name = slean_data::vocab::local_context::user_name(&f_decl);
     let (motive_new, w) = refine_motive(m, get_bang(&args, 2), &f_type, &x)?;
     let minor = crate::elab::pre_definition::structural::b_rec_on::lambda_telescope(
         m,
@@ -857,7 +857,7 @@ pub fn mk_fix(
         |m, xs, ty| -> Res<(Expr, Name)> {
             let x = get_bang(xs, 0);
             // the variable's name, kept in the decreasing goals below
-            let var_name = lean_calls::lean::local_context::user_name(
+            let var_name = slean_data::vocab::local_context::user_name(
                 &crate::elab::pre_definition::util::get_fvar_local_decl(m, &x)?,
             );
             let alpha = m.infer_type(x.clone())?;
@@ -882,14 +882,14 @@ pub fn mk_fix(
     )?;
     let fix_ty = m.infer_type(wf_fix.clone())?;
     let fix_ty = m.whnf(fix_ty)?;
-    let domain = lean_calls::lean::expr::binding_domain_bang(&fix_ty);
+    let domain = slean_data::vocab::expr::binding_domain_bang(&fix_ty);
     m.forall_telescope_reducing_aux(domain, Some(2), false, false, |m, xs, _| -> Res<Expr> {
         let x = get_bang(xs, 0);
         // `x` renamed, so the decreasing goals keep the variable's name when the function has
         // one varying argument (the `process*` functions rename it otherwise)
         let lctx = slean_data::vocab::local_context::lctx_set_user_name(
             m.lctx().clone(),
-            lean_calls::lean::expr::fvar_id_bang(&x),
+            slean_data::vocab::expr::fvar_id_bang(&x),
             var_name.clone(),
         );
         m.with_lctx(lctx, |m| {
@@ -1057,7 +1057,7 @@ fn strip_goal_mdata(m: &mut MetaM<'_>, goal: &MVarId) -> Res<Expr> {
     slean_meta::meta_basic::exports::mvar_id_set_type(
         m,
         goal.clone(),
-        lean_calls::lean::expr::mdata_expr_bang(&ty),
+        slean_data::vocab::expr::mdata_expr_bang(&ty),
     )?;
     Ok(ty)
 }
@@ -1094,7 +1094,7 @@ fn solve_decreasing_goals_fn(
                 slean_meta::meta_basic::exports::mvar_id_set_type(
                     m.inner_mut(),
                     goal.clone(),
-                    lean_calls::lean::expr::mdata_expr_bang(&ty),
+                    slean_data::vocab::expr::mdata_expr_bang(&ty),
                 )?;
                 with_ref_t(m, &r, |m| apply_default_decr_tactic(m, goal.clone()))?;
             }

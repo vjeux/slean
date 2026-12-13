@@ -178,8 +178,7 @@ fn ctor_info(
     m: &mut MetaM<'_>,
     ctor_name: &Name,
 ) -> MetaResult<lean_types::lean::declaration::ConstructorVal> {
-    let info =
-        lean_calls::lean::environment::environment_find_q_(m.env(), ctor_name.clone(), false);
+    let info = slean_env::environment::find_q(m.env(), ctor_name.clone(), false);
     match info.get().map(|i| i.view()) {
         Some(ConstantInfoView::CtorInfo { val }) => Ok(val.clone()),
         _ => crate::meta::tactic::util::throw_error(

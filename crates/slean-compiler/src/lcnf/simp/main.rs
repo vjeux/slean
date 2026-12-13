@@ -806,16 +806,13 @@ impl Simp {
             return Ok(None);
         };
         let env = m.inner().env();
-        let Some(info) = lean_calls::lean::environment::environment_find_q_(
-            env.clone(),
-            decl_name.clone(),
-            false,
-        )
-        .get()
-        .cloned() else {
+        let Some(info) = slean_env::environment::find_q(env.clone(), decl_name.clone(), false)
+            .get()
+            .cloned()
+        else {
             return Ok(None);
         };
-        let info_type = lean_calls::lean::declaration::r_type(&info);
+        let info_type = slean_data::vocab::declaration::ci_type(&info);
         if !crate::lcnf::basic_ports::entries::has_local_inst(m.inner_mut(), info_type)? {
             return Ok(None);
         }

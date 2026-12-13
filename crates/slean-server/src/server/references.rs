@@ -295,13 +295,13 @@ pub fn ilean_load(path: &lean_types::init::system::file_path::FilePath) -> Resul
 
 /// `Lean.Server.getModuleContainingDecl? env declName`.
 pub fn get_module_containing_decl_q(env: &LeanEnvironment, decl_name: &Name) -> LOption<Name> {
-    let Some(idx) = lean_calls::lean::environment::get_module_idx_for_q(env, decl_name)
+    let Some(idx) = slean_env::environment::get_module_idx_for_q(env, decl_name)
         .get()
         .cloned()
     else {
-        return LOption::some(lean_calls::lean::environment::main_module(env));
+        return LOption::some(slean_env::environment::main_module(env));
     };
-    let names = lean_calls::lean::environment::all_imported_module_names(env);
+    let names = slean_env::environment::all_imported_module_names(env);
     LOption::from_option(idx.to_small().and_then(|i| names.get(i)).cloned())
 }
 
@@ -331,9 +331,7 @@ pub fn ident_of(ci: &ContextInfo, i: Info) -> LOption<Prod<RefIdent, lean_types:
             ExprView::Const { decl_name, .. } => const_ident(env, decl_name, ti.is_binder()),
             ExprView::Fvar { fvar_id } => LOption::some(Prod::new(
                 RefIdent::fvar(
-                    crate::support::name_to_string(&lean_calls::lean::environment::main_module(
-                        env,
-                    )),
+                    crate::support::name_to_string(&slean_env::environment::main_module(env)),
                     crate::support::name_to_string(fvar_id.name()),
                 ),
                 lean_types::Boxed::new(ti.is_binder()),
@@ -1291,7 +1289,7 @@ pub mod combine {
                     CommandContextInfoApi, ContextInfoApi,
                 };
                 use lean_types::lean::environment::EnvironmentHeaderApi;
-                let m = lean_calls::lean::environment::header(ci.to_command_context_info().env())
+                let m = slean_env::environment::header(ci.to_command_context_info().env())
                     .main_module()
                     .clone();
                 let ms = name_to_string(&m);

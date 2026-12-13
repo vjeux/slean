@@ -17,7 +17,6 @@ use crate::simp::simp_m::{Res, meta, mk_app_n, mk_const, mk_rfl_result, simp, sy
 use crate::sym_m::{
     get_bool_false_expr, get_bool_true_expr, is_false_expr, is_true_expr, share, share_common,
 };
-use lean_calls::lean::expr::{beta_rev, get_bounded_app_fn, mk_not, replace_fn};
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::l_option::LOptionView;
@@ -57,7 +56,7 @@ name! {
 
 /// `f.constLevels!` as a vector.
 fn const_levels(f: &Expr) -> Vec<lean_types::lean::level::Level> {
-    lean_calls::lean::expr::const_levels_bang(f)
+    slean_data::vocab::expr::const_levels_bang(f)
         .iter()
         .cloned()
         .collect()
@@ -70,7 +69,7 @@ fn rfl() -> SResult {
 
 /// `a.betaRev #[x]`.
 fn beta_rev1(a: &Expr, x: Expr) -> Expr {
-    beta_rev(a.clone(), &LArray::from_vec(vec![x]), false, false)
+    slean_data::vocab::expr2::beta_rev(a.clone(), &LArray::from_vec(vec![x]), false, false)
 }
 
 /// `mkAppS e' a₁ … aₙ` (`mkAppS₃`, `mkAppS₄`).
@@ -125,13 +124,19 @@ pub fn simp_ite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                 let (c2, h) = (c2.clone(), h.clone());
                 if is_true_expr(sym(d), &c2)? {
                     let p = Expr::app(
-                        replace_fn(e.clone(), ITE_EQ_LEFT_OF_EQ_TRUE.get().clone()),
+                        slean_data::vocab::expr3::replace_fn(
+                            e.clone(),
+                            ITE_EQ_LEFT_OF_EQ_TRUE.get().clone(),
+                        ),
                         h,
                     );
                     Ok(SResult::step(a, p, false, cd))
                 } else if is_false_expr(sym(d), &c2)? {
                     let p = Expr::app(
-                        replace_fn(e.clone(), ITE_EQ_RIGHT_OF_EQ_FALSE.get().clone()),
+                        slean_data::vocab::expr3::replace_fn(
+                            e.clone(),
+                            ITE_EQ_RIGHT_OF_EQ_FALSE.get().clone(),
+                        ),
                         h,
                     );
                     Ok(SResult::step(b, p, false, cd))
@@ -146,10 +151,13 @@ pub fn simp_ite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                         return Ok(rfl());
                     };
                     let inst2 = share_common(sym(d), a0.clone())?;
-                    let f4 = get_bounded_app_fn(Nat::small(4), e);
+                    let f4 = slean_data::vocab::expr::get_bounded_app_fn(Nat::small(4), e);
                     let e2 = mk_apps_s(d, f4, vec![c2.clone(), inst2.clone(), a, b])?;
                     let h2 = mk_app_n(
-                        replace_fn(e.clone(), SYM_ITE_COND_CONGR.get().clone()),
+                        slean_data::vocab::expr3::replace_fn(
+                            e.clone(),
+                            SYM_ITE_COND_CONGR.get().clone(),
+                        ),
                         vec![c2, inst2, h],
                     );
                     Ok(SResult::step(e2, h2, true, cd))
@@ -211,7 +219,10 @@ pub fn simp_dite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                     let h2 = share_common(sym(d), hc)?;
                     let a2 = share(sym(d), beta_rev1(&a, h2))?;
                     let p = Expr::app(
-                        replace_fn(e.clone(), DITE_EQ_LEFT_OF_EQ_TRUE.get().clone()),
+                        slean_data::vocab::expr3::replace_fn(
+                            e.clone(),
+                            DITE_EQ_LEFT_OF_EQ_TRUE.get().clone(),
+                        ),
                         h,
                     );
                     Ok(SResult::step(a2, p, false, cd))
@@ -223,7 +234,10 @@ pub fn simp_dite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                     let h2 = share_common(sym(d), hc)?;
                     let b2 = share(sym(d), beta_rev1(&b, h2))?;
                     let p = Expr::app(
-                        replace_fn(e.clone(), DITE_EQ_RIGHT_OF_EQ_FALSE.get().clone()),
+                        slean_data::vocab::expr3::replace_fn(
+                            e.clone(),
+                            DITE_EQ_RIGHT_OF_EQ_FALSE.get().clone(),
+                        ),
                         h,
                     );
                     Ok(SResult::step(b2, p, false, cd))
@@ -238,7 +252,7 @@ pub fn simp_dite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                         return Ok(rfl());
                     };
                     let inst2 = share_common(sym(d), a0.clone())?;
-                    let f4 = get_bounded_app_fn(Nat::small(4), e);
+                    let f4 = slean_data::vocab::expr::get_bounded_app_fn(Nat::small(4), e);
                     let h = share_common(sym(d), h)?;
                     let bv0 = Expr::bvar(Nat::small(0));
                     let a_body = beta_rev1(
@@ -263,14 +277,17 @@ pub fn simp_dite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                         sym(d),
                         Expr::lam(
                             N_H.get().clone(),
-                            mk_not(c2.clone()),
+                            slean_data::vocab::expr3::mk_not(c2.clone()),
                             b_body,
                             BinderInfo::Default,
                         ),
                     )?;
                     let e2 = mk_apps_s(d, f4, vec![c2.clone(), inst2.clone(), a2, b2])?;
                     let h2 = mk_app_n(
-                        replace_fn(e.clone(), SYM_DITE_COND_CONGR.get().clone()),
+                        slean_data::vocab::expr3::replace_fn(
+                            e.clone(),
+                            SYM_DITE_COND_CONGR.get().clone(),
+                        ),
                         vec![c2, inst2, h],
                     );
                     Ok(SResult::step(e2, h2, true, cd))
@@ -327,7 +344,10 @@ pub fn simp_cond(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                 let t = get_bool_true_expr(sym(d))?;
                 if is_same_expr(&c2, &t) {
                     let p = Expr::app(
-                        replace_fn(e.clone(), SYM_COND_COND_EQ_TRUE.get().clone()),
+                        slean_data::vocab::expr3::replace_fn(
+                            e.clone(),
+                            SYM_COND_COND_EQ_TRUE.get().clone(),
+                        ),
                         h,
                     );
                     return Ok(SResult::step(a, p, false, cd));
@@ -335,15 +355,21 @@ pub fn simp_cond(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                 let fl = get_bool_false_expr(sym(d))?;
                 if is_same_expr(&c2, &fl) {
                     let p = Expr::app(
-                        replace_fn(e.clone(), SYM_COND_COND_EQ_FALSE.get().clone()),
+                        slean_data::vocab::expr3::replace_fn(
+                            e.clone(),
+                            SYM_COND_COND_EQ_FALSE.get().clone(),
+                        ),
                         h,
                     );
                     return Ok(SResult::step(b, p, false, cd));
                 }
-                let f3 = get_bounded_app_fn(Nat::small(3), e);
+                let f3 = slean_data::vocab::expr::get_bounded_app_fn(Nat::small(3), e);
                 let e2 = mk_apps_s(d, f3, vec![c2.clone(), a, b])?;
                 let h2 = mk_app_n(
-                    replace_fn(e.clone(), SYM_COND_COND_CONGR.get().clone()),
+                    slean_data::vocab::expr3::replace_fn(
+                        e.clone(),
+                        SYM_COND_COND_CONGR.get().clone(),
+                    ),
                     vec![c2, h],
                 );
                 Ok(SResult::step(e2, h2, true, cd))

@@ -22,8 +22,7 @@ use super::semiring_m::{get_comm_semiring, get_semiring_state};
 use super::types::{poly_derivation_p, semiring_m_run};
 use crate::handles::{Res, meta, panic_m, throw_error};
 use crate::var_rename::{found_vars_to_array, mk_var_rename};
-use lean_calls::lean::meta::tactic::grind::diseq::mk_diseq_proof;
-use lean_calls::lean::meta::tactic::grind::types::{close_goal, mk_eq_proof, push_eq};
+use lean_calls::lean::meta::tactic::grind::types::mk_eq_proof;
 use lean_containers::key::Instances;
 use lean_containers::{HashMapExt, HashSetExt, PersistentArrayExt};
 use lean_obj::monad::{MonadHandle, ReaderLayer, StateLayer};
@@ -908,7 +907,7 @@ pub fn eq_cnstr_set_unsat(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
             )
         }
     })?;
-    close_goal(m.inner_mut(), h).map(|_| ())
+    crate::types_misc::close_goal(m.inner_mut(), h).map(|_| ())
 }
 
 /// `DiseqCnstr.setUnsat c`: `c.d.p` is `0`: `lhs = rhs` contradicts the disequality.
@@ -919,14 +918,14 @@ pub fn diseq_cnstr_set_unsat(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<()> {
             let h = mk_semiring_add_right_cancel_prefix(pm, OF_DISEQ.get().clone())?;
             let a1 = mk_s_expr_decl(pm, sab.fst().clone())?;
             let a2 = mk_s_expr_decl(pm, sab.snd().clone())?;
-            let a3 = mk_diseq_proof(goal_of(pm), c.lhs().clone(), c.rhs().clone())?;
+            let a3 = crate::diseq::mk_diseq_proof(goal_of(pm), c.lhs().clone(), c.rhs().clone())?;
             apps(h, [a1, a2, a3])
         } else {
-            mk_diseq_proof(goal_of(pm), c.lhs().clone(), c.rhs().clone())?
+            crate::diseq::mk_diseq_proof(goal_of(pm), c.lhs().clone(), c.rhs().clone())?
         };
         Ok(Expr::app(hne, heq))
     })?;
-    close_goal(m.inner_mut(), h).map(|_| ())
+    crate::types_misc::close_goal(m.inner_mut(), h).map(|_| ())
 }
 
 /// `propagateEq a b ra rb d`: the implied equality `a = b` (`d` derives `ra - rb = 0`).
@@ -949,7 +948,7 @@ pub fn propagate_eq(
         [r.r#type().clone(), a.clone(), b.clone()],
     );
     let h = expected(heq, eq);
-    push_eq(m.inner_mut(), a, b, h).map(|_| ())
+    crate::goal_types::push_eq(m.inner_mut(), a, b, h).map(|_| ())
 }
 
 /// The renamed variables and terms of a proof by normalization (`collectVars`, `mkVarRename`).
@@ -973,7 +972,7 @@ pub fn set_semiring_diseq_unsat(
     sb: RingExpr,
 ) -> Res<()> {
     let semiring = get_comm_semiring(s)?;
-    let hne = mk_diseq_proof(s.inner_mut(), a, b)?;
+    let hne = crate::diseq::mk_diseq_proof(s.inner_mut(), a, b)?;
     let vars = PersistentArray::<Expr>::cast_ref(get_semiring_state(s)?.vars()).clone();
     let (vs, r) = rename_all(&vars, &[&sa, &sb])?;
     let sa = expr_rename_vars(&sa, &r);
@@ -989,7 +988,7 @@ pub fn set_semiring_diseq_unsat(
         ],
     );
     let h = apps(h, [of_ring_expr(sa), of_ring_expr(sb), refl_true()]);
-    close_goal(s.inner_mut(), Expr::app(hne, h)).map(|_| ())
+    crate::types_misc::close_goal(s.inner_mut(), Expr::app(hne, h)).map(|_| ())
 }
 
 /// `setNonCommRingDiseqUnsat a b ra rb`.
@@ -1001,7 +1000,7 @@ pub fn set_non_comm_ring_diseq_unsat(
     rb: RingExpr,
 ) -> Res<()> {
     let ring = nc_get_ring(n)?;
-    let hne = mk_diseq_proof(n.inner_mut(), a, b)?;
+    let hne = crate::diseq::mk_diseq_proof(n.inner_mut(), a, b)?;
     let vars = PersistentArray::<Expr>::cast_ref(nc_get_ring_state(n)?.vars()).clone();
     let (vs, r) = rename_all(&vars, &[&ra, &rb])?;
     let ra = expr_rename_vars(&ra, &r);
@@ -1025,7 +1024,7 @@ pub fn set_non_comm_ring_diseq_unsat(
         )
     };
     let h = apps(h, [of_ring_expr(ra), of_ring_expr(rb), refl_true()]);
-    close_goal(n.inner_mut(), Expr::app(hne, h)).map(|_| ())
+    crate::types_misc::close_goal(n.inner_mut(), Expr::app(hne, h)).map(|_| ())
 }
 
 /// `setNonCommSemiringDiseqUnsat a b sa sb`.
@@ -1037,7 +1036,7 @@ pub fn set_non_comm_semiring_diseq_unsat(
     sb: RingExpr,
 ) -> Res<()> {
     let semiring = nc_get_semiring(n)?;
-    let hne = mk_diseq_proof(n.inner_mut(), a, b)?;
+    let hne = crate::diseq::mk_diseq_proof(n.inner_mut(), a, b)?;
     let vars = PersistentArray::<Expr>::cast_ref(nc_get_semiring_state(n)?.vars()).clone();
     let (vs, r) = rename_all(&vars, &[&sa, &sb])?;
     let sa = expr_rename_vars(&sa, &r);
@@ -1052,7 +1051,7 @@ pub fn set_non_comm_semiring_diseq_unsat(
         ],
     );
     let h = apps(h, [of_ring_expr(sa), of_ring_expr(sb), refl_true()]);
-    close_goal(n.inner_mut(), Expr::app(hne, h)).map(|_| ())
+    crate::types_misc::close_goal(n.inner_mut(), Expr::app(hne, h)).map(|_| ())
 }
 
 /// `norm vars lhs rhs lhs' rhs'` (private): the four terms over densely renamed variables.

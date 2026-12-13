@@ -268,7 +268,7 @@ pub fn analyze_structure(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
             .forall_telescope(ctor_ty, false, |mm, args, _| {
                 let mut v = Vec::with_capacity(args.len());
                 for a in args {
-                    let fvar = lean_calls::lean::expr::fvar_id_bang(a);
+                    let fvar = slean_data::vocab::expr::fvar_id_bang(a);
                     let decl = slean_meta::imports::fvar_id_get_decl(mm, fvar)?;
                     use lean_types::lean::local_context::LocalDeclView;
                     let ty = match decl.view() {
@@ -276,7 +276,7 @@ pub fn analyze_structure(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
                         | LocalDeclView::Ldecl { r#type, .. } => r#type.clone(),
                         LocalDeclView::_Phantom(..) => unreachable!(),
                     };
-                    let f = lean_calls::lean::expr::get_app_fn(&ty);
+                    let f = slean_data::vocab::expr::get_app_fn(&ty);
                     v.push(match f.view() {
                         ExprView::Const { decl_name, .. } => Some(decl_name.clone()),
                         _ => None,
@@ -298,7 +298,7 @@ pub fn analyze_structure(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
 
 /// `typeAnalysisPass.typeCasesRelevant expr`.
 pub fn type_cases_relevant(m: &mut AnalysisM<'_>, e: &Expr) -> Res<bool> {
-    let f = lean_calls::lean::expr::get_app_fn(e);
+    let f = slean_data::vocab::expr::get_app_fn(e);
     let ExprView::Const { decl_name, .. } = f.view() else {
         return Ok(false);
     };

@@ -18,18 +18,7 @@ use super::util::{
 use crate::handles::{Res, meta, panic_m, throw_error, trace};
 use crate::meta_calls::mk_eq_refl;
 use lean_calls::init::data::int::linear as poly_ops;
-use lean_calls::lean::expr::{mk_int_le, mk_int_lit, r_abstract};
-use lean_calls::lean::meta::app_builder::{
-    mk_of_eq_false, mk_of_eq_false_core, mk_of_eq_true, mk_of_eq_true_core,
-};
-use lean_calls::lean::meta::int_inst_testers::structural_is_inst_h_mul_int;
-use lean_calls::lean::meta::lit_values::get_int_value_q;
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::util::{
-    dvd_cnstr_pp, eq_cnstr_pp, le_cnstr_pp, num_cases,
-};
-use lean_calls::lean::meta::tactic::grind::arith::util::gcd_ext;
-use lean_calls::lean::meta::tactic::grind::diseq::mk_diseq_proof;
-use lean_calls::lean::meta::tactic::grind::types::{mk_eq_false_proof, mk_eq_true_proof};
+use lean_calls::lean::expr::r_abstract;
 use lean_containers::key::Instances;
 use lean_containers::{HashMapExt, PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{Int, LArray, LString, Nat, Value};
@@ -501,7 +490,7 @@ fn mul_go(
         return mul_go_var(m, a, cs, e);
     };
     let (inst, x, y) = (inst.clone(), x.clone(), y.clone());
-    if !structural_is_inst_h_mul_int(meta(goal(m)), inst)? {
+    if !slean_meta::inst_testers::exports::int_s_is_inst_h_mul_int(meta(goal(m)), inst)? {
         return mul_go_var(m, a, cs, e);
     }
     let zero = Int::from_i64(0);
@@ -639,7 +628,10 @@ fn mk_div_mod_eq_proof(
         ));
     }
     let b2 = k.clone();
-    let Some(a_val) = get_int_value_q(meta(goal(m)), a.clone())?.get().cloned() else {
+    let Some(a_val) = slean_meta::lit_values::exports::get_int_value_q(meta(goal(m)), a.clone())?
+        .get()
+        .cloned()
+    else {
         let (decl, line) = if div {
             ("mkDivEqProof", 297)
         } else {
@@ -701,7 +693,7 @@ fn mk_pow_eq_proof(
         }
         None => apps(
             Expr::r#const(EQ_REFL.get().clone(), one.clone()),
-            [int_type(), mk_int_lit(ka)],
+            [int_type(), slean_data::vocab::expr3::mk_int_lit(ka)],
         ),
     };
     let kb_int = kb.to_int();
@@ -718,7 +710,7 @@ fn mk_pow_eq_proof(
         }
         None => apps(
             Expr::r#const(EQ_REFL.get().clone(), one),
-            [int_type(), mk_int_lit(&kb_int)],
+            [int_type(), slean_data::vocab::expr3::mk_int_lit(&kb_int)],
         ),
     };
     let k = int_pow(ka, kb);
@@ -739,7 +731,9 @@ pub fn eq_to_expr_proof(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
     let key = c2.as_obj().clone();
     caching(m, &key, |m| {
         let c3 = c2.clone();
-        trace(goal(m), CLS_PROOF.get(), |g| eq_cnstr_pp(g, c3))?;
+        trace(goal(m), CLS_PROOF.get(), |g| {
+            crate::arith::cutsat::util::eq_pp(g, c3)
+        })?;
         let p2 = c2.p().clone();
         match c2.h().view() {
             EqCnstrProofView::Core0 { a, zero } => {
@@ -917,16 +911,18 @@ fn dvd_to_expr_proof(m: &mut PM<'_>, c2: DvdCnstr) -> Res<Expr> {
     let key = c2.as_obj().clone();
     caching(m, &key, |m| {
         let c3 = c2.clone();
-        trace(goal(m), CLS_PROOF.get(), |g| dvd_cnstr_pp(g, c3))?;
+        trace(goal(m), CLS_PROOF.get(), |g| {
+            crate::arith::cutsat::util::dvd_pp(g, c3)
+        })?;
         let (d2, p2) = (c2.d().clone(), c2.p().clone());
         match c2.h().view() {
             DvdCnstrProofView::Core { e } => {
-                let h = mk_eq_true_proof(goal(m), e.clone())?;
-                mk_of_eq_true(meta(goal(m)), h)
+                let h = crate::goal_types::mk_eq_true_proof(goal(m), e.clone())?;
+                slean_meta::app_builder::exports::mk_of_eq_true(meta(goal(m)), h)
             }
             DvdCnstrProofView::CoreOfNat { e, thm, d, a } => {
-                let he = mk_eq_true_proof(goal(m), e.clone())?;
-                let he = mk_of_eq_true(meta(goal(m)), he)?;
+                let he = crate::goal_types::mk_eq_true_proof(goal(m), e.clone())?;
+                let he = slean_meta::app_builder::exports::mk_of_eq_true(meta(goal(m)), he)?;
                 let h = Expr::app(thm.clone(), he);
                 let ctx = get_context(m)?;
                 let ad = mk_expr_decl(m, a)?;
@@ -975,7 +971,7 @@ fn dvd_to_expr_proof(m: &mut PM<'_>, c2: DvdCnstr) -> Res<Expr> {
             DvdCnstrProofView::SolveCombine { c1, c2: c22 } => {
                 let (dd1, a1) = dvd_get_d_a(goal(m), c1)?;
                 let (dd2, a2) = dvd_get_d_a(goal(m), c22)?;
-                let r = gcd_ext(&a1.mul(&dd2), &a2.mul(&dd1));
+                let r = crate::arith::util::gcd_ext(&a1.mul(&dd2), &a2.mul(&dd1));
                 let (g, alpha, beta) = (
                     r.fst().clone(),
                     r.snd().fst().clone(),
@@ -1160,16 +1156,18 @@ fn le_to_expr_proof(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
     let key = c2.as_obj().clone();
     caching(m, &key, |m| {
         let c3 = c2.clone();
-        trace(goal(m), CLS_PROOF.get(), |g| le_cnstr_pp(g, c3))?;
+        trace(goal(m), CLS_PROOF.get(), |g| {
+            crate::arith::cutsat::util::le_pp(g, c3)
+        })?;
         let p2 = c2.p().clone();
         match c2.h().view() {
             LeCnstrProofView::Core { e } => {
-                let h = mk_eq_true_proof(goal(m), e.clone())?;
-                mk_of_eq_true(meta(goal(m)), h)
+                let h = crate::goal_types::mk_eq_true_proof(goal(m), e.clone())?;
+                slean_meta::app_builder::exports::mk_of_eq_true(meta(goal(m)), h)
             }
             LeCnstrProofView::CoreNeg { e, p } => {
-                let he = mk_eq_false_proof(goal(m), e.clone())?;
-                let h = mk_of_eq_false(meta(goal(m)), he)?;
+                let he = crate::goal_types::mk_eq_false_proof(goal(m), e.clone())?;
+                let h = slean_meta::app_builder::exports::mk_of_eq_false(meta(goal(m)), he)?;
                 let ctx = get_context(m)?;
                 let d1 = mk_poly_decl(m, p)?;
                 let d2 = mk_poly_decl(m, &p2)?;
@@ -1183,11 +1181,11 @@ fn le_to_expr_proof(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                 rhs,
             } => {
                 let h = if pos {
-                    let he = mk_eq_true_proof(goal(m), e.clone())?;
-                    mk_of_eq_true_core(e.clone(), he)
+                    let he = crate::goal_types::mk_eq_true_proof(goal(m), e.clone())?;
+                    slean_meta::app_builder::exports::mk_of_eq_true_core_e(e.clone(), he)
                 } else {
-                    let he = mk_eq_false_proof(goal(m), e.clone())?;
-                    mk_of_eq_false_core(e.clone(), he)
+                    let he = crate::goal_types::mk_eq_false_proof(goal(m), e.clone())?;
+                    slean_meta::app_builder::exports::mk_of_eq_false_core_e(e.clone(), he)
                 };
                 let h = Expr::app(to_int_thm.clone(), h);
                 let ctx = get_context(m)?;
@@ -1294,7 +1292,10 @@ fn le_to_expr_proof(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                 let q2 = poly_ops::add_const(c1.p().clone(), &Int::from_i64(1));
                 let h_false = unsat_to_expr_proof_core(m, h.clone())?;
                 let lhs = denote_expr_using_curr_vars(m, &q2)?;
-                let ty = mk_int_le(lhs, mk_int_lit(&Int::from_i64(0)));
+                let ty = slean_data::vocab::expr3::mk_int_le(
+                    lhs,
+                    slean_data::vocab::expr3::mk_int_lit(&Int::from_i64(0)),
+                );
                 let body = r_abstract(
                     &h_false,
                     &LArray::from_vec(vec![Expr::fvar(dec_var.clone())]),
@@ -1389,10 +1390,10 @@ fn diseq_to_expr_proof(m: &mut PM<'_>, c2: DiseqCnstr) -> Res<Expr> {
         let p2 = c2.p().clone();
         match c2.h().view() {
             DiseqCnstrProofView::Core0 { a, zero } => {
-                mk_diseq_proof(goal(m), a.clone(), zero.clone())
+                crate::diseq::mk_diseq_proof(goal(m), a.clone(), zero.clone())
             }
             DiseqCnstrProofView::Core { a, b, p1, p2: q2 } => {
-                let h = mk_diseq_proof(goal(m), a.clone(), b.clone())?;
+                let h = crate::diseq::mk_diseq_proof(goal(m), a.clone(), b.clone())?;
                 let ctx = get_context(m)?;
                 let d1 = mk_poly_decl(m, p1)?;
                 let d2 = mk_poly_decl(m, q2)?;
@@ -1409,7 +1410,7 @@ fn diseq_to_expr_proof(m: &mut PM<'_>, c2: DiseqCnstr) -> Res<Expr> {
                 lhs,
                 rhs,
             } => {
-                let he = mk_diseq_proof(goal(m), a.clone(), b.clone())?;
+                let he = crate::diseq::mk_diseq_proof(goal(m), a.clone(), b.clone())?;
                 let h = Expr::app(to_int_thm.clone(), he);
                 let ctx = get_context(m)?;
                 let el = mk_expr_decl(m, lhs)?;
@@ -1480,12 +1481,12 @@ fn cooper_to_expr_proof(m: &mut PM<'_>, s: CooperSplit) -> Res<Expr> {
         CooperSplitProofView::Last { hs, .. } => {
             let hs = hs.clone();
             let (c1, c22, c3, left) = pred_parts(&s);
-            let n = num_cases(s.pred());
+            let n = crate::arith::cutsat::util::cooper_num_cases(s.pred());
             if Nat::small(hs.len() + 1) != n {
-                let pp1 = le_cnstr_pp(goal(m), c1.clone())?;
-                let pp2 = le_cnstr_pp(goal(m), c22.clone())?;
+                let pp1 = crate::arith::cutsat::util::le_pp(goal(m), c1.clone())?;
+                let pp2 = crate::arith::cutsat::util::le_pp(goal(m), c22.clone())?;
                 let pp3 = match &c3 {
-                    Some(c3) => dvd_cnstr_pp(goal(m), c3.clone())?,
+                    Some(c3) => crate::arith::cutsat::util::dvd_pp(goal(m), c3.clone())?,
                     None => m!(""),
                 };
                 return throw_error(
@@ -1625,7 +1626,7 @@ fn unsat_to_expr_proof_core(m: &mut PM<'_>, h: UnsatProof) -> Res<Expr> {
                 return Ok(refl_true());
             };
             let d = c3.d().clone();
-            let r = gcd_ext(cc, &d);
+            let r = crate::arith::util::gcd_ext(cc, &d);
             let (alpha, beta) = (r.snd().fst().clone(), r.snd().snd().clone());
             let ctx = get_context(m)?;
             let d1 = mk_poly_decl(m, c1.p())?;

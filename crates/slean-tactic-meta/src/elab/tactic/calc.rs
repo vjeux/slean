@@ -152,7 +152,7 @@ pub fn eval_calc(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                         TSyntax::from_obj(steps_stx.into_obj()),
                     )?;
                     let target = meta(t).instantiate_mvars(target);
-                    let target = lean_calls::lean::expr::consume_m_data(&target);
+                    let target = slean_data::vocab::expr::consume_mdata(&target);
                     let tag2 = tag.clone();
                     let (val, mvar_ids) =
                         slean_tactic::elab::tactic::elab_term::with_collecting_new_goals_from(

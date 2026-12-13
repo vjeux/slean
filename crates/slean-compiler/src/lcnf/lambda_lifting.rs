@@ -9,9 +9,7 @@ use crate::lcnf::basic::{
 };
 use crate::lcnf::compiler_m::{lctx_add_let_decl, modify_lctx};
 use crate::lcnf::internalize::Internalize;
-use lean_calls::lean::compiler::lcnf::{
-    aux_decl_cache, compiler_m, infer_type, level, phase_ext, types,
-};
+use lean_calls::lean::compiler::lcnf::aux_decl_cache;
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::key::Key;
 use lean_obj::{LArray, Nat};
@@ -79,7 +77,7 @@ impl Lift<'_> {
     /// `hasInstParam`.
     fn has_inst_param(m: &mut CompilerM<'_>, decl: &FunDecl) -> Res<bool> {
         for p in decl.params().iter() {
-            if types::is_arrow_class_q(m.inner_mut(), p.r#type().clone())?
+            if crate::lcnf::types::entries::is_arrow_class_q(m.inner_mut(), p.r#type().clone())?
                 .get()
                 .is_some()
             {
@@ -113,7 +111,10 @@ impl Lift<'_> {
                 self.main_decl.to_signature().name().clone(),
                 suffix,
             );
-            if phase_ext::get_decl_q(m, name_new.clone())?.get().is_none() {
+            if crate::lcnf::phase_ext::get_decl_q(m, name_new.clone())?
+                .get()
+                .is_none()
+            {
                 return Ok(name_new);
             }
         }
@@ -129,7 +130,12 @@ impl Lift<'_> {
         );
         let d2 = decl_new.clone();
         modify_lctx(m, |lctx| lctx_add_let_decl(lctx, Purity::Pure, d2));
-        compiler_m::erase_fun_decl(m, PURE, decl, true)?;
+        crate::lcnf::compiler_m_ports::entries::erase_fun_decl(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            decl,
+            true,
+        )?;
         Ok(decl_new)
     }
 
@@ -162,10 +168,19 @@ impl Lift<'_> {
             (LArray::from_vec(params), code)
         };
         let aux_decl = {
-            let ty = infer_type::code_infer_type(m, PURE, code.clone())?;
+            let ty = crate::lcnf::infer_type::entries::code_infer_type(
+                m,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                code.clone(),
+            )?;
             let ty = crate::lcnf::reduce_arity::mk_forall_params(m, &params, ty)?;
             let sig = Signature::mk(name_new, List::nil(), ty, params, safe);
-            level::set_level_params(Decl::mk(sig, DeclValue::code(code), false, inline_attr))
+            crate::lcnf::level::entries::decl_set_level_params(Decl::mk(
+                sig,
+                DeclValue::code(code),
+                false,
+                inline_attr,
+            ))
         };
         // `auxDecl.levelParams.map mkLevelParam`.
         let level_params: Vec<Level> = aux_decl
@@ -181,7 +196,11 @@ impl Lift<'_> {
         let aux_decl_name = match aux_decl_cache::cache_aux_decl(m, PURE, aux_decl.clone())?.view()
         {
             CacheAuxDeclResultView::New => {
-                phase_ext::save(m, PURE, aux_decl.clone())?;
+                crate::lcnf::phase_ext::decl_save(
+                    m,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                    aux_decl.clone(),
+                )?;
                 let name = aux_decl.to_signature().name().clone();
                 self.decls.push(aux_decl);
                 // `modify fun { decls, .. } => { decls := decls.push auxDecl }` rebuilds the state
@@ -191,7 +210,11 @@ impl Lift<'_> {
             }
             CacheAuxDeclResultView::AlreadyCached { decl_name } => {
                 let decl_name = decl_name.clone();
-                compiler_m::erase_decl(m, PURE, aux_decl)?;
+                crate::lcnf::compiler_m_ports::entries::erase_decl(
+                    m,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                    aux_decl,
+                )?;
                 decl_name
             }
         };
@@ -228,7 +251,10 @@ impl Lift<'_> {
         if args.len() != decl.params().len() {
             return Ok(None);
         }
-        if phase_ext::get_decl_q(m, decl_name.clone())?.get().is_none() {
+        if crate::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?
+            .get()
+            .is_none()
+        {
             return Ok(None);
         }
         for (arg, param) in args.iter().zip(decl.params().iter()) {
@@ -248,7 +274,13 @@ impl Lift<'_> {
     fn visit_fun_decl(&mut self, m: &mut CompilerM<'_>, decl: &FunDecl) -> Res<FunDecl> {
         let value = self.with_params(decl.params(), |s| s.visit_code(m, decl.value()))?;
         let ty = decl.r#type().clone();
-        compiler_m::update_prime(m, PURE, decl.clone(), ty, value)
+        crate::lcnf::compiler_m_ports::entries::fun_decl_update_prime(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            decl.clone(),
+            ty,
+            value,
+        )
     }
 
     /// `visitCode`.

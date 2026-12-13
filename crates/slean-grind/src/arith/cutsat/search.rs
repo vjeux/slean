@@ -22,10 +22,6 @@ use crate::arith::cutsat::proof::{
 use crate::handles::{Res, config, core, panic_m, throw_error, trace};
 use lean_calls::init::data::int::linear as poly_ops;
 use lean_calls::init::data::rat::basic as rat;
-use lean_calls::lean::core_m::check_system;
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::util::{num_cases, unsat_proof_pp};
-use lean_calls::lean::meta::tactic::grind::arith::util::{gcd_ext, quote_if_arith_term};
-use lean_calls::lean::meta::tactic::grind::types::{close_goal, is_inconsistent};
 use lean_containers::{PersistentArrayExt, TreeSetExt};
 use lean_obj::{Int, LArray, LString, Nat, Value};
 use lean_types::init::data::int::linear::{Poly, PolyView};
@@ -173,7 +169,11 @@ fn check_is_next_var(g: &mut GoalM<'_>, x: &Nat) -> Res<()> {
 fn trace_assignment(g: &mut GoalM<'_>, x: &Nat, v: &Rat) -> Res<()> {
     trace(g, CLS_ASSIGN.get(), |g| {
         let e = get_var(g, x)?;
-        Ok(m!(quote_if_arith_term(e), " := ", rat_msg(v)))
+        Ok(m!(
+            crate::arith::util::quote_if_arith_term(e),
+            " := ",
+            rat_msg(v)
+        ))
     })
 }
 
@@ -441,7 +441,7 @@ pub fn dvd_get_solutions_q(m: &mut SearchM<'_>, c: DvdCnstr) -> Res<LOption<DvdS
         return Ok(LOption::none());
     }
     let (d, a, b) = (d.ediv(&gg), a.ediv(&gg), b.ediv(&gg));
-    let r = gcd_ext(&a, &d);
+    let r = crate::arith::util::gcd_ext(&a, &d);
     let alpha = r.snd().fst().clone();
     let a2 = if alpha < int(0) {
         alpha.emod(&d)
@@ -640,7 +640,7 @@ pub fn resolve_cooper_unary(m: &mut SearchM<'_>, pred: CooperSplitPred) -> Res<b
         return Ok(false);
     };
     let d = c3.d().clone();
-    let r = gcd_ext(&c, &d);
+    let r = crate::arith::util::gcd_ext(&c, &d);
     if *r.fst() != int(1) {
         return Ok(false);
     }
@@ -659,7 +659,7 @@ pub fn resolve_cooper_unary(m: &mut SearchM<'_>, pred: CooperSplitPred) -> Res<b
 
 /// `resolveCooperPred pred`: a Cooper case split on `pred`, first case asserted.
 pub fn resolve_cooper_pred(m: &mut SearchM<'_>, pred: CooperSplitPred) -> Res<()> {
-    let n = num_cases(&pred);
+    let n = crate::arith::cutsat::util::cooper_num_cases(&pred);
     {
         let g = goal(m);
         let (p2, n2) = (pred.clone(), n.clone());
@@ -851,7 +851,7 @@ pub fn process_var(m: &mut SearchM<'_>, x: &Nat) -> Res<()> {
                 Ok(m!(
                     int_msg(&lower),
                     " ≤ ",
-                    quote_if_arith_term(e),
+                    crate::arith::util::quote_if_arith_term(e),
                     " := ",
                     int_msg(&v)
                 ))
@@ -864,7 +864,7 @@ pub fn process_var(m: &mut SearchM<'_>, x: &Nat) -> Res<()> {
             trace(g, CLS_SEARCH.get(), |g| {
                 let e = get_var(g, x)?;
                 Ok(m!(
-                    quote_if_arith_term(e),
+                    crate::arith::util::quote_if_arith_term(e),
                     " := ",
                     int_msg(&v),
                     " ≤ ",
@@ -885,7 +885,7 @@ pub fn process_var(m: &mut SearchM<'_>, x: &Nat) -> Res<()> {
                     " ≤ ",
                     int_msg(&lc),
                     " ≤ ",
-                    quote_if_arith_term(e),
+                    crate::arith::util::quote_if_arith_term(e),
                     " ≤ ",
                     int_msg(&uf),
                     " ≤ ",
@@ -1024,11 +1024,11 @@ pub fn resolve_conflict(m: &mut SearchM<'_>, h: UnsatProof) -> Res<()> {
     if dec_vars.is_empty() {
         let g = goal(m);
         trace(g, CLS_BACKTRACK.get(), |g| {
-            let pp = unsat_proof_pp(g, h.clone())?;
+            let pp = crate::arith::cutsat::util::unsat_pp(g, h.clone())?;
             Ok(m!("close goal: ", pp))
         })?;
         let p = unsat_proof_to_expr_proof(g, h)?;
-        close_goal(g, p)?;
+        crate::types_misc::close_goal(g, p)?;
         return Ok(());
     }
     let c = find_case(m, &dec_vars)?;
@@ -1065,7 +1065,7 @@ pub fn resolve_conflict(m: &mut SearchM<'_>, h: UnsatProof) -> Res<()> {
             let merged = set_to_vec(dv2)
                 .into_iter()
                 .fold(dec_vars, |acc, f| acc.insert(fvar_cmp, f));
-            let n = num_cases(pred);
+            let n = crate::arith::cutsat::util::cooper_num_cases(pred);
             let mut hs_v: Vec<Prod<FVarId, UnsatProof>> = hs.iter().cloned().collect();
             hs_v.push(Prod::new(c.fvar_id().clone(), h));
             let hs = LArray::from_vec(hs_v);
@@ -1121,11 +1121,11 @@ pub fn search_assignment_main(m: &mut SearchM<'_>) -> Res<()> {
     loop {
         let g = goal(m);
         trace(g, CLS_SEARCH.get(), |_| Ok(m!("main loop")))?;
-        check_system(core(g), LString::new("cutsat"))?;
+        slean_env::core_m_ops::check_system(core(g), LString::new("cutsat"))?;
         if has_assignment(g)? {
             return Ok(());
         }
-        if is_inconsistent(g)? {
+        if crate::goal_types::is_inconsistent(g)? {
             return Ok(());
         }
         if let Some(c) = get(g)?.conflict_q().get().cloned() {
@@ -1220,7 +1220,7 @@ pub fn trace_active_cnstrs(g: &mut GoalM<'_>) -> Res<()> {
 /// model with Cooper resolution; then the eliminated variables.
 pub fn search_assignment(g: &mut GoalM<'_>) -> Res<()> {
     let precise = search_q_lia_assignment(g)?;
-    if is_inconsistent(g)? {
+    if crate::goal_types::is_inconsistent(g)? {
         return Ok(());
     }
     if !config(g).qlia() && !precise {
@@ -1230,13 +1230,13 @@ pub fn search_assignment(g: &mut GoalM<'_>) -> Res<()> {
         modify(g, |s| s.with_assignment(Assignment::empty().into_obj()));
         search_lia_assignment(g)?;
         trace(g, CLS_SEARCH.get(), |g| {
-            let b = is_inconsistent(g)?;
+            let b = crate::goal_types::is_inconsistent(g)?;
             Ok(m!(
                 "after search int model, inconsistent: ",
                 of_text(if b { "true" } else { "false" })
             ))
         })?;
-        if is_inconsistent(g)? {
+        if crate::goal_types::is_inconsistent(g)? {
             return Ok(());
         }
     }

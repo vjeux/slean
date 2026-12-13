@@ -62,7 +62,7 @@ impl<V: Clone> NameMap<V> {
 }
 
 fn decl_parts(lctx: &LocalContext, f: &FVarId) -> (Name, usize, lean_types::lean::expr::Expr) {
-    let d = lean_calls::lean::local_context::find_q(lctx.clone(), f.clone())
+    let d = slean_data::vocab::local_context::find_q(lctx.clone(), f.clone())
         .get()
         .cloned()
         .expect("a declared local");

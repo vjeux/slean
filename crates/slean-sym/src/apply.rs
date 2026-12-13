@@ -7,7 +7,7 @@
 
 use crate::pattern::pattern_unify_q;
 use crate::sym_m::lean_panic;
-use lean_calls::lean::expr::{contains_f_var, instantiate_rev, instantiate_rev_range};
+use lean_calls::lean::expr::{instantiate_rev, instantiate_rev_range};
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::exception::Exception;
@@ -69,7 +69,9 @@ pub fn mk_result_pos(pattern: &Pattern) -> Vec<usize> {
         };
         let mut is_dep = false;
         for j in (i + 1)..num_args {
-            if !found.get(j).copied().unwrap_or(false) && contains_f_var(&arg_types[j], &aux_id) {
+            if !found.get(j).copied().unwrap_or(false)
+                && slean_data::vocab::expr2::contains_fvar(&arg_types[j], &aux_id)
+            {
                 is_dep = true;
                 break;
             }
@@ -273,7 +275,7 @@ pub fn mk_backward_rule_from_decl(
 ) -> Res<BackwardRule> {
     let pattern = crate::pattern::mk_pattern_from_decl(m, &decl_name, num_bound(num))?;
     let result_pos = entry_mk_result_pos(pattern.clone());
-    let expr = lean_calls::lean::expr::mk_const(decl_name, lean_types::List::nil());
+    let expr = slean_data::vocab::expr::mk_const(decl_name, lean_types::List::nil());
     Ok(BackwardRule::mk(expr, pattern, result_pos))
 }
 

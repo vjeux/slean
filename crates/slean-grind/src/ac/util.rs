@@ -9,16 +9,8 @@
 use crate::handles::{Res, config, grind_ctx, meta, sym, throw_error, trace};
 use crate::meta_calls::get_level;
 use crate::meta_calls::{infer_type, is_def_eq, whnf};
-use lean_calls::lean::meta::basic::mk_fresh_expr_m_var;
-use lean_calls::lean::meta::sym::synth_instance::synth_instance_q;
 use lean_calls::lean::meta::tactic::grind::ac::types::AC_EXT;
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::ring_id::{
-    get_comm_ring_id_q, get_comm_semiring_id_q,
-};
-use lean_calls::lean::meta::tactic::grind::simp::preprocess_light;
-use lean_calls::lean::meta::tactic::grind::types::{
-    grind_get_generation, grind_internalize, mark_term,
-};
+use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mark_term};
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
@@ -214,10 +206,16 @@ pub fn is_arith_op_in_other_modules(g: &mut GoalM<'_>, op: &Expr, f: &Expr) -> R
             },
             _ => return Ok(false),
         };
-        if get_comm_ring_id_q(g, alpha.clone())?.get().is_some() {
+        if crate::arith::comm_ring::ring_id::get_comm_ring_id(g, alpha.clone())?
+            .get()
+            .is_some()
+        {
             return Ok(true);
         }
-        if get_comm_semiring_id_q(g, alpha)?.get().is_some() {
+        if crate::arith::comm_ring::ring_id::get_comm_semiring_id(g, alpha)?
+            .get()
+            .is_some()
+        {
             return Ok(true);
         }
     }
@@ -385,7 +383,10 @@ pub fn get_op_id_q_go(g: &mut GoalM<'_>, op: Expr) -> Res<LOption<Nat>> {
         ),
         op.clone(),
     );
-    let Some(assoc_inst) = synth_instance_q(sym(g), assoc_type)?.get().cloned() else {
+    let Some(assoc_inst) = slean_sym::synth_instance::synth_instance_q(sym(g), assoc_type)?
+        .get()
+        .cloned()
+    else {
         return Ok(LOption::none());
     };
     let comm_type = Expr::app(
@@ -395,7 +396,7 @@ pub fn get_op_id_q_go(g: &mut GoalM<'_>, op: Expr) -> Res<LOption<Nat>> {
         ),
         op.clone(),
     );
-    let comm_inst = synth_instance_q(sym(g), comm_type)?;
+    let comm_inst = slean_sym::synth_instance::synth_instance_q(sym(g), comm_type)?;
     let idem_type = Expr::app(
         Expr::app(
             Expr::r#const(IDEMPOTENT_OP.get().clone(), us.clone()),
@@ -403,21 +404,30 @@ pub fn get_op_id_q_go(g: &mut GoalM<'_>, op: Expr) -> Res<LOption<Nat>> {
         ),
         op.clone(),
     );
-    let idem_inst = synth_instance_q(sym(g), idem_type)?;
-    let neutral = mk_fresh_expr_m_var(meta(g), LOption::some(alpha.clone()), 0, Name::anonymous())?;
+    let idem_inst = slean_sym::synth_instance::synth_instance_q(sym(g), idem_type)?;
+    let neutral = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
+        meta(g),
+        LOption::some(alpha.clone()),
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+        Name::anonymous(),
+    )?;
     let identity_type = [alpha.clone(), op.clone(), neutral.clone()]
         .into_iter()
         .fold(Expr::r#const(LAWFUL_IDENTITY.get().clone(), us), Expr::app);
-    let (neutral_inst, neutral_q) = match synth_instance_q(sym(g), identity_type)?.get().cloned() {
-        Some(identity_inst) => {
-            let neutral = meta(g).instantiate_mvars(neutral);
-            let neutral = preprocess_light(g, neutral)?;
-            let generation = grind_get_generation(g, &op)?;
-            grind_internalize(g, neutral.clone(), generation, LOption::none())?;
-            (LOption::some(identity_inst), LOption::some(neutral))
-        }
-        None => (LOption::none(), LOption::none()),
-    };
+    let (neutral_inst, neutral_q) =
+        match slean_sym::synth_instance::synth_instance_q(sym(g), identity_type)?
+            .get()
+            .cloned()
+        {
+            Some(identity_inst) => {
+                let neutral = meta(g).instantiate_mvars(neutral);
+                let neutral = crate::simp::preprocess_light(g, neutral)?;
+                let generation = crate::goal_types::get_generation(g, &op)?;
+                grind_internalize(g, neutral.clone(), generation, LOption::none())?;
+                (LOption::some(identity_inst), LOption::some(neutral))
+            }
+            None => (LOption::none(), LOption::none()),
+        };
     let id = Nat::small(get_prime(g)?.structs().len());
     let st = struct_template()
         .with_id(id.clone())

@@ -7,9 +7,6 @@ use lean_calls::init::data::string::extra as string_extra;
 use lean_calls::init::system::file_path as file_path_calls;
 use lean_calls::init::system::io as io_calls;
 use lean_calls::init::system::uri as uri_calls;
-use lean_calls::lean::data::lsp::utf16;
-use lean_calls::lean::data::position as position_calls;
-use lean_calls::lean::util::path as path_calls;
 use lean_obj::closure::{Closure, decode_est_out, est_out};
 use lean_obj::{Int, LArray, LString, LeanLazy, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::{Name, NameView, PosRaw};
@@ -176,15 +173,15 @@ pub fn document_meta_mk_input_context(doc: DocumentMeta) -> InputContext {
 /// `Lean.Server.replaceLspRange text r newText`: `text` with the range `r` (LSP UTF-16
 /// positions) replaced by `newText` (line endings normalized).
 pub fn replace_lsp_range(text: &FileMap, r: Range, new_text: &LString) -> FileMap {
-    let start = utf16::lsp_pos_to_utf8_pos(text, r.start().clone());
-    let end = utf16::lsp_pos_to_utf8_pos(text, r.end().clone());
+    let start = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(text, r.start().clone());
+    let end = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(text, r.end().clone());
     let src = text.source();
     let pre = string_calls::raw_extract(src, &PosRaw::mk(Nat::small(0)), &start);
     let post = string_calls::raw_extract(src, &end, &PosRaw::mk(Nat::small(src.as_bytes().len())));
     let s = pre
         .append(string_extra::crlf_to_lf(new_text).as_str())
         .append(post.as_str());
-    position_calls::to_file_map(s)
+    slean_data::data::position::string_to_file_map(s)
 }
 
 /// `Lean.Server.applyDocumentChange oldText change`.
@@ -197,7 +194,7 @@ pub fn apply_document_change(
             replace_lsp_range(old_text, range.clone(), text)
         }
         TextDocumentContentChangeEventView::FullChange { text } => {
-            position_calls::to_file_map(string_extra::crlf_to_lf(text))
+            slean_data::data::position::string_to_file_map(string_extra::crlf_to_lf(text))
         }
         _ => unreachable!(),
     }
@@ -253,8 +250,8 @@ pub fn mk_file_progress_at_pos_notification(
     let text = m.text();
     let end = PosRaw::mk(Nat::small(text.source().as_bytes().len()));
     let range = Range::mk(
-        utf16::utf8_pos_to_lsp_pos(text.clone(), pos),
-        utf16::utf8_pos_to_lsp_pos(text.clone(), &end),
+        slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), pos),
+        slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), &end),
     );
     let info = LeanFileProgressProcessingInfo::mk(range, kind);
     mk_file_progress_notification(&m, LArray::from_vec(vec![info]))
@@ -303,9 +300,9 @@ pub fn document_uri_from_module_q(mod_name: Name) -> Result<LOption<LString>, Io
     if let Some(uri) = external_name_to_uri_q(mod_name.clone()).get() {
         return Ok(LOption::some(uri.clone()));
     }
-    let sp = path_calls::get_src_search_path()?;
+    let sp = slean_data::util::path::get_src_search_path()?;
     static LEAN: LeanLazy<LString> = LeanLazy::new(|| LString::new("lean"));
-    let Some(path) = path_calls::find_module_with_ext(sp, LEAN.get(), mod_name)?
+    let Some(path) = slean_data::util::path::find_module_with_ext(sp, LEAN.get(), mod_name)?
         .get()
         .cloned()
     else {
@@ -329,8 +326,8 @@ pub fn module_from_document_uri(uri: LString) -> Result<Name, IoError> {
     if !is_lean {
         return Ok(external_uri_to_name(&uri));
     }
-    let sp = path_calls::get_src_search_path()?;
-    match path_calls::search_module_name_of_file_name(path, &sp)?.get() {
+    let sp = slean_data::util::path::get_src_search_path()?;
+    match slean_data::util::path::search_module_name_of_file_name(path, &sp)?.get() {
         Some(m) => Ok(m.clone()),
         None => Ok(external_uri_to_name(&uri)),
     }
@@ -339,8 +336,8 @@ pub fn module_from_document_uri(uri: LString) -> Result<Name, IoError> {
 /// `Lean.Syntax.Range.toLspRange text r`.
 pub fn syntax_range_to_lsp_range(text: FileMap, r: SyntaxRange) -> Range {
     Range::mk(
-        utf16::utf8_pos_to_lsp_pos(text.clone(), r.start()),
-        utf16::utf8_pos_to_lsp_pos(text, r.stop()),
+        slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), r.start()),
+        slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(text, r.stop()),
     )
 }
 

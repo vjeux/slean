@@ -508,7 +508,7 @@ pub fn mk_spec_theorem_from_local(
     fvar: &FVarId,
     prio: &Nat,
 ) -> MetaResult<Option<VCGenSpecAttrSpecTheorem>> {
-    let decl = lean_calls::lean::local_context::find_q(m.lctx().clone(), fvar.clone());
+    let decl = slean_data::vocab::local_context::find_q(m.lctx().clone(), fvar.clone());
     let Some(decl) = decl.get().cloned() else {
         return throw_error(
             m,
@@ -770,7 +770,7 @@ pub fn do_mk_spec_theorem_from_local(
     fvar: &FVarId,
     prio: &Nat,
 ) -> MetaResult<DoSpecAttrSpecTheorem> {
-    let decl = lean_calls::lean::local_context::find_q(m.lctx().clone(), fvar.clone());
+    let decl = slean_data::vocab::local_context::find_q(m.lctx().clone(), fvar.clone());
     let Some(decl) = decl.get().cloned() else {
         return throw_error(
             m,
@@ -945,7 +945,7 @@ pub fn compute_m_var_beta_potential_for_s_pred(
                     )?;
                 if count < bound_assignments
                     || matches!(
-                        lean_calls::lean::expr::get_app_fn_prime(&e).view(),
+                        slean_data::vocab::expr::get_app_fn_prime(&e).view(),
                         lean_types::lean::expr::ExprView::Mvar { .. }
                     )
                 {
@@ -1304,7 +1304,7 @@ pub fn do_spec_proof_to_message_data(
         ),
         DoSpecAttrSpecProofView::Local { fvar_id } => slean_core::m!(
             "SpecProof.local ",
-            slean_data::vocab::message_format::of_expr_port(lean_calls::lean::expr::mk_f_var(
+            slean_data::vocab::message_format::of_expr_port(slean_data::vocab::expr::mk_fvar(
                 fvar_id.clone()
             ))
         ),
@@ -1330,7 +1330,7 @@ pub fn spec_proof_to_message_data(
         ),
         VCGenSpecAttrSpecProofView::Local { fvar_id } => slean_core::m!(
             "SpecProof.local ",
-            slean_data::vocab::message_format::of_expr_port(lean_calls::lean::expr::mk_f_var(
+            slean_data::vocab::message_format::of_expr_port(slean_data::vocab::expr::mk_fvar(
                 fvar_id.clone()
             ))
         ),

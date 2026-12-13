@@ -22,7 +22,7 @@ use lean_calls::init::data::bit_vec::basic as bv;
 use lean_calls::init::data::bit_vec::basic_aux as bva;
 use lean_calls::init::data::fin::basic as fin;
 use lean_calls::init::data::rat::basic as rat;
-use lean_calls::lean::expr::{mk_nat_lit, mk_raw_nat_lit};
+use lean_calls::lean::expr::mk_nat_lit;
 use lean_obj::{Int, Nat};
 use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::prelude::{BitVec, Fin, Name};
@@ -311,7 +311,7 @@ fn app(f: Expr, args: &[Expr]) -> Expr {
 
 /// `OfNat.ofNat ty (lit n) (inst (lit n))`, the `mkNat` of the integer instances.
 fn of_nat_lit(ty: Expr, inst: &Name, n: Nat) -> Expr {
-    let r = mk_raw_nat_lit(n);
+    let r = slean_data::vocab::expr::mk_raw_nat_lit(n);
     app(
         c_zero(OF_NAT.get()),
         &[ty, r.clone(), Expr::app(c0(inst), r)],
@@ -341,7 +341,7 @@ pub(crate) fn to_expr(v: &Val) -> Expr {
         } else {
             BOOL_FALSE.get()
         }),
-        Val::Nat(n) => mk_nat_lit(n.clone()),
+        Val::Nat(n) => slean_data::vocab::expr::mk_nat_lit(n.clone()),
         Val::Int(i) => {
             let neg = i < &Int::from_i64(0);
             signed_lit(
@@ -404,21 +404,31 @@ pub(crate) fn to_expr(v: &Val) -> Expr {
             }
         }
         Val::Fin(n, a) => {
-            let r = mk_raw_nat_lit(a.clone());
-            let ty = Expr::app(c0(FIN.get()), mk_nat_lit(n.clone()));
+            let r = slean_data::vocab::expr::mk_raw_nat_lit(a.clone());
+            let ty = Expr::app(
+                c0(FIN.get()),
+                slean_data::vocab::expr::mk_nat_lit(n.clone()),
+            );
             let ne_zero = Expr::app(
                 c0(NAT_INST_NE_ZERO_SUCC.get()),
-                mk_nat_lit(n.sub(&Nat::small(1))),
+                slean_data::vocab::expr::mk_nat_lit(n.sub(&Nat::small(1))),
             );
             let inst = app(
                 c0(FIN_INST_OF_NAT.get()),
-                &[mk_nat_lit(n.clone()), ne_zero, r.clone()],
+                &[
+                    slean_data::vocab::expr::mk_nat_lit(n.clone()),
+                    ne_zero,
+                    r.clone(),
+                ],
             );
             app(c_zero(OF_NAT.get()), &[ty, r, inst])
         }
         Val::BitVec(n, a) => app(
             c0(BITVEC_OF_NAT.get()),
-            &[mk_nat_lit(n.clone()), mk_nat_lit(a.clone())],
+            &[
+                slean_data::vocab::expr::mk_nat_lit(n.clone()),
+                mk_nat_lit(a.clone()),
+            ],
         ),
         Val::U8(a) => of_nat_lit(
             c0(UINT8.get()),
@@ -490,8 +500,14 @@ pub(crate) fn type_expr(v: &Val) -> Expr {
         Val::Nat(_) => c0(NAT.get()),
         Val::Int(_) => c0(INT.get()),
         Val::Rat(_) => c0(RAT.get()),
-        Val::Fin(n, _) => Expr::app(c0(FIN.get()), mk_nat_lit(n.clone())),
-        Val::BitVec(n, _) => Expr::app(c0(BITVEC.get()), mk_nat_lit(n.clone())),
+        Val::Fin(n, _) => Expr::app(
+            c0(FIN.get()),
+            slean_data::vocab::expr::mk_nat_lit(n.clone()),
+        ),
+        Val::BitVec(n, _) => Expr::app(
+            c0(BITVEC.get()),
+            slean_data::vocab::expr::mk_nat_lit(n.clone()),
+        ),
         Val::U8(_) => c0(UINT8.get()),
         Val::U16(_) => c0(UINT16.get()),
         Val::U32(_) => c0(UINT32.get()),

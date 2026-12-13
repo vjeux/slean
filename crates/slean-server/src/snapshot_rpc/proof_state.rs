@@ -11,7 +11,6 @@
 
 use super::protocol::{CandidateOut, MessageOut, ms};
 use crate::server::file_worker::request_handling::handlers::{find_goals_at_q, format_to_string};
-use lean_calls::lean::data::lsp::utf16;
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::PosRaw;
 use lean_types::init::prelude::{Except, ExceptView, Name};
@@ -220,7 +219,7 @@ pub fn capture(
     let text = meta.text().clone();
     let version = meta.version().to_small().map_or(0, |v| v as i64);
     let lsp_pos = LspPosition::mk(Nat::small(line as usize), Nat::small(character as usize));
-    let pos = utf16::lsp_pos_to_utf8_pos(&text, lsp_pos);
+    let pos = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, lsp_pos);
     let at = format!("{}:{}", line, character);
     // A term-mode `sorry` at the position (`:= sorry`, or `exact f sorry` inside a tactic
     // block), else the tactic goals there (spec 032 FR2): a candidate replaces the `sorry` as a
@@ -354,16 +353,15 @@ pub fn capture(
     let env0_usable = env0.filter(|e| {
         c.constants
             .iter()
-            .all(|n| lean_calls::lean::environment::contains(e.clone(), n.get().clone(), false))
+            .all(|n| slean_env::environment::contains(e.clone(), n.get().clone(), false))
     });
     match env0_usable {
         Some(e) => {
-            core_state =
-                core_state.with_env(lean_calls::lean::environment::set_exporting(e, false));
+            core_state = core_state.with_env(slean_env::environment::set_exporting(e, false));
         }
         None => {
             if let Some(d) = parent_decl.clone()
-                && lean_calls::lean::environment::contains(ctx_env, d.clone(), false)
+                && slean_env::environment::contains(ctx_env, d.clone(), false)
             {
                 guard = Some(Shared::new(d));
             }
@@ -602,7 +600,7 @@ fn kernel_check(
     let target = m.instantiate_mvars(decl.r#type().clone());
     let xs: Vec<Expr> = crate::support::lctx_decls(&lctx)
         .into_iter()
-        .filter(|d| !lean_calls::lean::local_context::is_aux_decl(d))
+        .filter(|d| !slean_data::vocab::local_context::is_aux_decl(d))
         .map(lean_calls::lean::local_context::to_expr)
         .collect();
     let xs = LArray::from_vec(xs);
@@ -797,13 +795,13 @@ fn recursive_reference(
 ) -> Result<Option<String>, lean_types::lean::exception::Exception> {
     let decl = m.get_mvar_decl(g)?;
     for d in crate::support::lctx_decls(decl.lctx()) {
-        if lean_calls::lean::local_context::is_aux_decl(&d)
+        if slean_data::vocab::local_context::is_aux_decl(&d)
             && slean_data::vocab::expr2::contains_fvar(
                 proof,
-                &lean_calls::lean::local_context::fvar_id(&d),
+                &slean_data::vocab::local_context::fvar_id(&d),
             )
         {
-            let n = lean_calls::lean::local_context::user_name(&d);
+            let n = slean_data::vocab::local_context::user_name(&d);
             return Ok(Some(
                 crate::support::name_to_string(&n).as_str().to_string(),
             ));

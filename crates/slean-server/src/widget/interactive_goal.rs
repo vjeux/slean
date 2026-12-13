@@ -11,8 +11,6 @@ use crate::widget::tagged_text::strip_tags;
 use lean_calls::init::prelude as prelude_calls;
 use lean_calls::lean::expr as expr_calls;
 use lean_calls::lean::local_context as lctx_calls;
-use lean_calls::lean::meta::pp_goal as pp_goal_calls;
-use lean_calls::lean::metavar_context as mctx_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatView};
@@ -234,7 +232,7 @@ pub fn add_interactive_hypothesis_bundle_pp_let_value_expr_tagged(
     tactic: bool,
     value: Expr,
 ) -> Result<CodeWithInfos, Exception> {
-    if pp_goal_calls::should_show_let_value(m, tactic, &value)? {
+    if slean_meta::pp_goal::exports::should_show_let_value(m, tactic, &value)? {
         pp_expr_tagged(m, value, default_delab())
     } else {
         let reason = if tactic {
@@ -254,7 +252,10 @@ pub(crate) fn with_goal_ctx<R>(
     goal: &MVarId,
     action: impl FnOnce(&mut MetaM<'_>, LocalContext, MetavarDecl) -> Result<R, Exception>,
 ) -> Result<R, Exception> {
-    let Some(mvar_decl) = mctx_calls::find_decl_q(&m.mctx(), goal).get().cloned() else {
+    let Some(mvar_decl) = slean_data::vocab::metavar_context::find_decl_q(&m.mctx(), goal)
+        .get()
+        .cloned()
+    else {
         // `throwError "unknown goal {goal.name}"`.
         let msg = lean_types::lean::message::MessageData::compose(
             support::msg("unknown goal "),
@@ -407,7 +408,7 @@ pub fn goal_to_interactive(
         Ok(InteractiveGoal::mk(
             core,
             user_name_q,
-            pp_goal_calls::get_goal_prefix(&mvar_decl),
+            slean_meta::pp_goal::exports::get_goal_prefix(&mvar_decl),
             mvar_id,
             LOption::none(),
             LOption::none(),

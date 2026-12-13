@@ -664,9 +664,10 @@ fn request_(
 ) -> R<Obj> {
     let req_no = s.request_no().clone();
     let req = Request::<Obj>::mk(request_id(&req_no), method.clone(), p.clone());
-    ipc::write_request(to_json.clone(), req, child)?;
+    slean_data::data::lsp_ipc::write_request(to_json.clone(), req, child)?;
     advance_request_no_(s);
-    let r: Response<Obj> = ipc::read_response_as(request_id(&req_no), from_json.clone(), child)?;
+    let r: Response<Obj> =
+        slean_data::data::lsp_ipc::read_response_as(request_id(&req_no), from_json.clone(), child)?;
     Ok(r.result().clone())
 }
 
@@ -1043,7 +1044,7 @@ fn write_notification(child: &Child, method: &str, params: Json) -> R<()> {
 /// `processCollectDiagnostics`.
 fn process_collect_diagnostics_(s: &mut St, child: &Child) -> R<()> {
     use lean_types::lean::data::json_rpc::NotificationApi;
-    let r = ipc::collect_diagnostics(
+    let r = slean_data::data::lsp_ipc::collect_diagnostics(
         request_id(s.request_no()),
         s.uri().clone(),
         s.version_no().sub(&Nat::small(1)),
@@ -1065,7 +1066,7 @@ fn process_collect_diagnostics_(s: &mut St, child: &Child) -> R<()> {
 
 /// `processWaitForILeans`.
 fn process_wait_for_i_leans_(s: &mut St, child: &Child) -> R<()> {
-    ipc::wait_for_i_leans(
+    slean_data::data::lsp_ipc::wait_for_i_leans(
         request_id(s.request_no()),
         s.uri().clone(),
         s.version_no().sub(&Nat::small(1)),
@@ -1077,7 +1078,7 @@ fn process_wait_for_i_leans_(s: &mut St, child: &Child) -> R<()> {
 
 /// `processSync`.
 fn process_sync_(s: &mut St, child: &Child) -> R<()> {
-    ipc::collect_diagnostics(
+    slean_data::data::lsp_ipc::collect_diagnostics(
         request_id(s.request_no()),
         s.uri().clone(),
         s.version_no().sub(&Nat::small(1)),
@@ -1096,7 +1097,7 @@ pub fn wait_for_message(msg: LString, child: &Child) -> R<()> {
     };
     use lean_types::lean::data::lsp::extra::{LeanFileProgressParams, LeanFileProgressParamsApi};
     loop {
-        let m = ipc::read_message(child)?;
+        let m = slean_data::data::lsp_ipc::read_message(child)?;
         let MessageView::Notification { method, params_q } = m.view() else {
             continue;
         };
@@ -1613,7 +1614,7 @@ fn process_completion_(s: &mut St, child: &Child) -> R<()> {
 
 /// `processIncomingCallHierarchy`.
 fn process_incoming_call_hierarchy_(s: &mut St, child: &Child) -> R<()> {
-    let r = ipc::expand_incoming_call_hierarchy(
+    let r = slean_data::data::lsp_ipc::expand_incoming_call_hierarchy(
         s.request_no().clone(),
         s.uri().clone(),
         s.pos().clone(),
@@ -1633,7 +1634,7 @@ fn process_incoming_call_hierarchy_(s: &mut St, child: &Child) -> R<()> {
 
 /// `processOutgoingCallHierarchy`.
 fn process_outgoing_call_hierarchy_(s: &mut St, child: &Child) -> R<()> {
-    let r = ipc::expand_outgoing_call_hierarchy(
+    let r = slean_data::data::lsp_ipc::expand_outgoing_call_hierarchy(
         s.request_no().clone(),
         s.uri().clone(),
         s.pos().clone(),
@@ -1692,7 +1693,11 @@ fn process_symbols_(s: &mut St, child: &Child) -> R<()> {
 
 /// `processModuleHierarchyImports`.
 fn process_module_hierarchy_imports_(s: &mut St, child: &Child) -> R<()> {
-    let r = ipc::expand_module_hierarchy_imports(s.request_no().clone(), s.uri().clone(), child)?;
+    let r = slean_data::data::lsp_ipc::expand_module_hierarchy_imports(
+        s.request_no().clone(),
+        s.uri().clone(),
+        child,
+    )?;
     print_module_hierarchy(&r.fst().clone())?;
     let n = r.snd().clone();
     modify(s, |s| s.with_request_no(n));
@@ -1701,8 +1706,11 @@ fn process_module_hierarchy_imports_(s: &mut St, child: &Child) -> R<()> {
 
 /// `processModuleHierarchyImportedBy`.
 fn process_module_hierarchy_imported_by_(s: &mut St, child: &Child) -> R<()> {
-    let r =
-        ipc::expand_module_hierarchy_imported_by(s.request_no().clone(), s.uri().clone(), child)?;
+    let r = slean_data::data::lsp_ipc::expand_module_hierarchy_imported_by(
+        s.request_no().clone(),
+        s.uri().clone(),
+        child,
+    )?;
     print_module_hierarchy(&r.fst().clone())?;
     let n = r.snd().clone();
     modify(s, |s| s.with_request_no(n));
@@ -1900,7 +1908,8 @@ pub fn main(args: lean_types::List<LString>) -> R<()> {
                 .map_err(Value::into_obj),
         )
     });
-    let _: Obj = ipc::run_with(LString::new(ipc_cmd), ipc_args, body.into_obj())?;
+    let _: Obj =
+        slean_data::data::lsp_ipc::run_with(LString::new(ipc_cmd), ipc_args, body.into_obj())?;
     Ok(())
 }
 
@@ -1934,18 +1943,18 @@ fn run_main(child: &Child, path: &LString, uri: &LString) -> R<()> {
         LString::new("initialize"),
         init_params.into_obj(),
     );
-    ipc::write_request(
+    slean_data::data::lsp_ipc::write_request(
         erased(is_::INST_TO_JSON_INITIALIZE_PARAMS.get()),
         req,
         child,
     )?;
-    let _: Response<Obj> = ipc::read_response_as(
+    let _: Response<Obj> = slean_data::data::lsp_ipc::read_response_as(
         request_id(&Nat::small(0)),
         erased(is_::INST_FROM_JSON_INITIALIZE_RESULT.get()),
         child,
     )?;
     // `InitializedParams.mk` (a structure without fields).
-    ipc::write_notification(
+    slean_data::data::lsp_ipc::write_notification(
         erased::<_, ToJson<Obj>>(is_::INST_TO_JSON_INITIALIZED_PARAMS.get()),
         Notification::mk(LString::new("initialized"), Obj::boxed(0)),
         child,
@@ -1971,7 +1980,7 @@ fn run_main(child: &Child, path: &LString, uri: &LString) -> R<()> {
             Nat::small(1),
             LString::new(part),
         ));
-        ipc::write_notification(
+        slean_data::data::lsp_ipc::write_notification(
             erased::<_, ToJson<Obj>>(ts::INST_TO_JSON_DID_OPEN_TEXT_DOCUMENT_PARAMS.get()),
             Notification::mk(LString::new("textDocument/didOpen"), open.into_obj()),
             child,
@@ -1980,7 +1989,7 @@ fn run_main(child: &Child, path: &LString, uri: &LString) -> R<()> {
         for line in part.split('\n') {
             process_line_(s, child, line)?;
         }
-        ipc::collect_diagnostics(
+        slean_data::data::lsp_ipc::collect_diagnostics(
             request_id(s.request_no()),
             uri.clone(),
             s.version_no().sub(&Nat::small(1)),
@@ -1988,14 +1997,14 @@ fn run_main(child: &Child, path: &LString, uri: &LString) -> R<()> {
         )?;
         advance_request_no_(s);
         let close = DidCloseTextDocumentParams::mk(TextDocumentIdentifier::mk(uri.clone()));
-        ipc::write_notification(
+        slean_data::data::lsp_ipc::write_notification(
             erased::<_, ToJson<Obj>>(ts::INST_TO_JSON_DID_CLOSE_TEXT_DOCUMENT_PARAMS.get()),
             Notification::mk(LString::new("textDocument/didClose"), close.into_obj()),
             child,
         )?;
     }
-    ipc::shutdown(s.request_no().clone(), child)?;
-    ipc::wait_for_exit(child)?;
+    slean_data::data::lsp_ipc::shutdown(s.request_no().clone(), child)?;
+    slean_data::data::lsp_ipc::wait_for_exit(child)?;
     Ok(())
 }
 

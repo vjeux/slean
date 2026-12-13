@@ -23,19 +23,8 @@ use crate::handles::{
 };
 use lean_calls::init::data::int::linear as poly_ops;
 use lean_calls::lean::data::persistent_array::set as parray_set;
-use lean_calls::lean::expr::{
-    mk_int_div, mk_int_lit, mk_int_mod, mk_int_nat_cast, mk_int_neg, mk_nat_add, mk_nat_lit,
-};
-use lean_calls::lean::meta::int_inst_testers as int_inst;
-use lean_calls::lean::meta::lit_values::{get_int_value_q, get_nat_value_q};
-use lean_calls::lean::meta::nat_inst_testers as nat_inst;
-use lean_calls::lean::meta::sym::arith::types::get_exp_threshold;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::proof::set_inconsistent;
-use lean_calls::lean::meta::tactic::grind::simp::push_new_fact;
-use lean_calls::lean::meta::tactic::grind::types::{
-    already_internalized, grind_get_generation, grind_internalize, mark_term, push_eq,
-};
+use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mark_term};
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::{Expr as LinExpr, Poly, PolyView};
@@ -294,7 +283,7 @@ pub fn diseq_assert(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<()> {
     let c = diseq_apply_substs(g, diseq_norm(c))?;
     if poly_ops::is_unsat_diseq(c.p()) {
         trace(g, CLS_UNSAT.get(), |g| diseq_pp(g, c.clone()))?;
-        set_inconsistent(g, UnsatProof::diseq(c))?;
+        crate::arith::cutsat::proof::set_inconsistent_safe(g, UnsatProof::diseq(c))?;
         return Ok(());
     }
     if diseq_is_trivial(&c) {
@@ -579,7 +568,7 @@ fn mul_go(g: &mut GoalM<'_>, e: &Expr, st: &mut MulState) -> Res<()> {
     let Some([_, _, _, i, a, b]) = app_of(&head, &args, HMUL.get(), 6) else {
         return mul_go_var(g, e, st);
     };
-    if int_inst::structural_is_inst_h_mul_int(meta(g), i.clone())? {
+    if slean_meta::inst_testers::exports::int_s_is_inst_h_mul_int(meta(g), i.clone())? {
         mul_go(g, a, st)?;
         mul_go(g, b, st)
     } else {
@@ -597,9 +586,9 @@ fn propagate_nonlinear_div_mod(g: &mut GoalM<'_>, x: &Nat, div: bool) -> Res<boo
         return Ok(false);
     };
     let ok = if div {
-        int_inst::is_inst_h_div_int(meta(g), i.clone())?
+        slean_meta::inst_testers::exports::int_s_is_inst_h_div_int(meta(g), i.clone())?
     } else {
-        int_inst::is_inst_h_mod_int(meta(g), i.clone())?
+        slean_meta::inst_testers::exports::int_s_is_inst_h_mod_int(meta(g), i.clone())?
     };
     if !ok {
         return Ok(false);
@@ -614,7 +603,10 @@ fn propagate_nonlinear_div_mod(g: &mut GoalM<'_>, x: &Nat, div: bool) -> Res<boo
             EqCnstrProof::r#mod(k.clone(), y, c)
         }
     };
-    let c2 = if let Some(av) = get_int_value_q(meta(g), a.clone())?.get().cloned() {
+    let c2 = if let Some(av) = slean_meta::lit_values::exports::get_int_value_q(meta(g), a.clone())?
+        .get()
+        .cloned()
+    {
         let v = if div { av.ediv(&k) } else { av.emod(&k) };
         EqCnstr::mk(
             Poly::add(int(1), x.clone(), Poly::num(v.neg())),
@@ -622,12 +614,18 @@ fn propagate_nonlinear_div_mod(g: &mut GoalM<'_>, x: &Nat, div: bool) -> Res<boo
         )
     } else {
         let t = if div {
-            mk_int_div(a.clone(), mk_int_lit(&k))
+            slean_data::vocab::expr3::mk_int_div(
+                a.clone(),
+                slean_data::vocab::expr3::mk_int_lit(&k),
+            )
         } else {
-            mk_int_mod(a.clone(), mk_int_lit(&k))
+            slean_data::vocab::expr3::mk_int_mod(
+                a.clone(),
+                slean_data::vocab::expr3::mk_int_lit(&k),
+            )
         };
         let t = share_common(sym(g), t)?;
-        let generation = grind_get_generation(g, &e)?;
+        let generation = crate::goal_types::get_generation(g, &e)?;
         grind_internalize(g, t.clone(), generation, LOption::none())?;
         let y = mk_var(g, t)?;
         let p = Poly::add(
@@ -644,7 +642,7 @@ fn propagate_nonlinear_div_mod(g: &mut GoalM<'_>, x: &Nat, div: bool) -> Res<boo
 /// `Sym.Arith.checkExp k` (Lean/Meta/Sym/Arith/EvalNum.lean), `OptionT SymM Unit` run: false
 /// (after reporting) when `k` exceeds the exponent threshold.
 fn check_exp(g: &mut GoalM<'_>, k: &Nat) -> Res<bool> {
-    let exp = get_exp_threshold(sym(g))?;
+    let exp = slean_sym::arith::types::get_exp_threshold(sym(g))?;
     if *k > exp {
         let msg = m!(
             "exponent ",
@@ -666,17 +664,24 @@ fn propagate_nonlinear_pow(g: &mut GoalM<'_>, x: &Nat) -> Res<bool> {
     let Some([_, _, _, i, a, b]) = app_of(&head, &args, HPOW.get(), 6) else {
         return Ok(false);
     };
-    if !int_inst::is_inst_h_pow_int(meta(g), i.clone())? {
+    if !slean_meta::inst_testers::exports::int_s_is_inst_h_pow_int(meta(g), i.clone())? {
         return Ok(false);
     }
-    let (ka, ca) = if let Some(ka) = get_int_value_q(meta(g), a.clone())?.get().cloned() {
+    let (ka, ca) = if let Some(ka) =
+        slean_meta::lit_values::exports::get_int_value_q(meta(g), a.clone())?
+            .get()
+            .cloned()
+    {
         (ka, LOption::none())
     } else if let Some((ka, ca)) = is_expr_eq_const(g, a)? {
         (ka, LOption::some(ca))
     } else {
         return Ok(false);
     };
-    let (kb, cb) = if let Some(kb) = get_nat_value_q(meta(g), b)?.get().cloned() {
+    let (kb, cb) = if let Some(kb) = slean_meta::lit_values::exports::get_nat_value_q(meta(g), b)?
+        .get()
+        .cloned()
+    {
         (kb, LOption::none())
     } else {
         let b2 = mk_nat_var(g, b.clone())?.fst().clone();
@@ -836,7 +841,7 @@ pub fn eq_assert(g: &mut GoalM<'_>, c: EqCnstr) -> Res<()> {
     let c = eq_apply_substs(g, eq_norm(c))?;
     if poly_ops::is_unsat_eq(c.p()) {
         trace(g, CLS_UNSAT.get(), |g| eq_pp(g, c.clone()))?;
-        set_inconsistent(g, UnsatProof::eq(c))?;
+        crate::arith::cutsat::proof::set_inconsistent_safe(g, UnsatProof::eq(c))?;
         return Ok(());
     }
     if eq_is_trivial(&c) {
@@ -845,7 +850,7 @@ pub fn eq_assert(g: &mut GoalM<'_>, c: EqCnstr) -> Res<()> {
     }
     let k = gcd_coeffs_prime(c.p()).to_int();
     if poly_ops::get_const(c.p()).emod(&k) > int(0) {
-        set_inconsistent(g, UnsatProof::eq(c))?;
+        crate::arith::cutsat::proof::set_inconsistent_safe(g, UnsatProof::eq(c))?;
         return Ok(());
     }
     let c = if k == int(1) {
@@ -904,7 +909,10 @@ pub fn eq_assert(g: &mut GoalM<'_>, c: EqCnstr) -> Res<()> {
 
 /// `exprAsPoly a` (private): a numeral or an existing variable as a polynomial.
 fn expr_as_poly(g: &mut GoalM<'_>, a: &Expr) -> Res<Poly> {
-    if let Some(k) = get_int_value_q(meta(g), a.clone())?.get().cloned() {
+    if let Some(k) = slean_meta::lit_values::exports::get_int_value_q(meta(g), a.clone())?
+        .get()
+        .cloned()
+    {
         return Ok(Poly::num(k));
     }
     if let Some(var) = var_map(&get(g)?).find(&ExprPtr::mk(a.clone())).cloned() {
@@ -955,8 +963,8 @@ fn nat_cnstr(
     b: &Expr,
     thm: &Name,
 ) -> Res<(Poly, Expr, LinExpr, LinExpr)> {
-    let ga = grind_get_generation(g, a)?;
-    let gb = grind_get_generation(g, b)?;
+    let ga = crate::goal_types::get_generation(g, a)?;
+    let gb = crate::goal_types::get_generation(g, b)?;
     let generation = if ga > gb { ga } else { gb };
     let (a2, h1) = nat_to_int_ext(g, a)?;
     let (b2, h2) = nat_to_int_ext(g, b)?;
@@ -996,7 +1004,8 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 /// `processNewIntDiseq a b` (private).
 fn process_new_int_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
     let p1 = expr_as_poly(g, &a)?;
-    let c = if matches!(get_int_value_q(meta(g), b.clone())?.get(), Some(k) if *k == int(0)) {
+    let c = if matches!(slean_meta::lit_values::exports::get_int_value_q(meta(g), b.clone())?.get(), Some(k) if *k == int(0))
+    {
         DiseqCnstr::mk(p1, DiseqCnstrProof::core0(a, b))
     } else {
         let p2 = expr_as_poly(g, &b)?;
@@ -1103,7 +1112,10 @@ fn get_kind_and_type(e: &Expr) -> Option<(Kind, Expr)> {
         return Some((Kind::FinMk, Expr::app(konst(FIN.get()), n.clone())));
     }
     if let Some([n, _]) = app_of(&head, &args, FIN_SUCC.get(), 2) {
-        let n1 = mk_nat_add(n.clone(), mk_nat_lit(Nat::small(1)));
+        let n1 = slean_data::vocab::expr3::mk_nat_add(
+            n.clone(),
+            slean_data::vocab::expr::mk_nat_lit(Nat::small(1)),
+        );
         return Some((Kind::FinMk, Expr::app(konst(FIN.get()), n1)));
     }
     None
@@ -1198,39 +1210,45 @@ fn expand_div_mod(g: &mut GoalM<'_>, a: &Expr, b: &Int) -> Res<()> {
         let d = DivMod::from_obj(s.div_mod().clone()).insert(key);
         s.with_div_mod(d.into_obj())
     });
-    let b2 = share_common(sym(g), mk_int_lit(b))?;
+    let b2 = share_common(sym(g), slean_data::vocab::expr3::mk_int_lit(b))?;
     if *b == int(0) || *b == int(1) || *b == int(-1) {
-        let generation = grind_get_generation(g, a)?;
+        let generation = crate::goal_types::get_generation(g, a)?;
         let internalize = |g: &mut GoalM<'_>, t: Expr| -> Res<Expr> {
             let t = share_common(sym(g), t)?;
             grind_internalize(g, t.clone(), generation.clone(), LOption::none())?;
             Ok(t)
         };
         grind_internalize(g, b2.clone(), generation.clone(), LOption::none())?;
-        let ediv = internalize(g, mk_int_div(a.clone(), b2.clone()))?;
-        let emod = internalize(g, mk_int_mod(a.clone(), b2.clone()))?;
+        let ediv = internalize(
+            g,
+            slean_data::vocab::expr3::mk_int_div(a.clone(), b2.clone()),
+        )?;
+        let emod = internalize(
+            g,
+            slean_data::vocab::expr3::mk_int_mod(a.clone(), b2.clone()),
+        )?;
         let thm = |n: &Name| Expr::app(konst(n), a.clone());
         if *b == int(0) {
-            push_eq(g, emod, a.clone(), thm(EMOD_ZERO.get()))?;
-            push_eq(g, ediv, b2, thm(EDIV_ZERO.get()))?;
+            crate::goal_types::push_eq(g, emod, a.clone(), thm(EMOD_ZERO.get()))?;
+            crate::goal_types::push_eq(g, ediv, b2, thm(EDIV_ZERO.get()))?;
         } else if *b == int(1) {
-            let zero = internalize(g, mk_int_lit(&int(0)))?;
-            push_eq(g, emod, zero, thm(EMOD_ONE.get()))?;
-            push_eq(g, ediv, a.clone(), thm(EDIV_ONE.get()))?;
+            let zero = internalize(g, slean_data::vocab::expr3::mk_int_lit(&int(0)))?;
+            crate::goal_types::push_eq(g, emod, zero, thm(EMOD_ONE.get()))?;
+            crate::goal_types::push_eq(g, ediv, a.clone(), thm(EDIV_ONE.get()))?;
         } else {
-            let zero = internalize(g, mk_int_lit(&int(0)))?;
-            let neg_a = internalize(g, mk_int_neg(a.clone()))?;
-            push_eq(g, emod, zero, thm(EMOD_MINUS_ONE.get()))?;
-            push_eq(g, ediv, neg_a, thm(EDIV_MINUS_ONE.get()))?;
+            let zero = internalize(g, slean_data::vocab::expr3::mk_int_lit(&int(0)))?;
+            let neg_a = internalize(g, slean_data::vocab::expr3::mk_int_neg(a.clone()))?;
+            crate::goal_types::push_eq(g, emod, zero, thm(EMOD_MINUS_ONE.get()))?;
+            crate::goal_types::push_eq(g, ediv, neg_a, thm(EDIV_MINUS_ONE.get()))?;
         }
     } else {
         let n = int(1).sub(&b.nat_abs().to_int());
-        push_new_fact(
+        crate::simp::push_new_fact(
             g,
             apps(konst(EDIV_EMOD.get()), [a.clone(), b2.clone()]),
             Nat::small(0),
         )?;
-        push_new_fact(
+        crate::simp::push_new_fact(
             g,
             apps(
                 konst(EMOD_NONNEG.get()),
@@ -1239,7 +1257,7 @@ fn expand_div_mod(g: &mut GoalM<'_>, a: &Expr, b: &Int) -> Res<()> {
             Nat::small(0),
         )?;
         let n = slean_sym::arith::to_expr::int_to_expr(&n);
-        push_new_fact(
+        crate::simp::push_new_fact(
             g,
             apps(
                 konst(EMOD_LE.get()),
@@ -1260,12 +1278,15 @@ fn propagate_div_mod(g: &mut GoalM<'_>, e: &Expr, div: bool) -> Res<()> {
         return Ok(());
     };
     let ok = if div {
-        int_inst::is_inst_h_div_int(meta(g), inst.clone())?
+        slean_meta::inst_testers::exports::int_s_is_inst_h_div_int(meta(g), inst.clone())?
     } else {
-        int_inst::is_inst_h_mod_int(meta(g), inst.clone())?
+        slean_meta::inst_testers::exports::int_s_is_inst_h_mod_int(meta(g), inst.clone())?
     };
     if ok {
-        match get_int_value_q(meta(g), b.clone())?.get().cloned() {
+        match slean_meta::lit_values::exports::get_int_value_q(meta(g), b.clone())?
+            .get()
+            .cloned()
+        {
             Some(b) => expand_div_mod(g, a, &b)?,
             None => {
                 mk_var(g, e.clone())?;
@@ -1302,12 +1323,12 @@ fn propagate_nat_sub(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     let Some([_, _, _, inst, a, b]) = app_of(&head, &args, HSUB.get(), 6) else {
         return Ok(());
     };
-    if !nat_inst::is_inst_h_sub_nat(meta(g), inst.clone())? {
+    if !slean_meta::inst_testers::exports::nat_s_is_inst_h_sub_nat(meta(g), inst.clone())? {
         return Ok(());
     }
     mk_nat_var(g, a.clone())?;
     mk_nat_var(g, b.clone())?;
-    push_new_fact(
+    crate::simp::push_new_fact(
         g,
         apps(konst(NAT_CAST_SUB.get()), [a.clone(), b.clone()]),
         Nat::small(0),
@@ -1361,8 +1382,8 @@ fn internalize_nat_term(
     }
     let e2 = to_linear_expr(g, eh.fst().clone(), Nat::small(0))?;
     let p = poly_ops::expr_norm(&e2);
-    let nat_cast_e = share_common(sym(g), mk_int_nat_cast(e.clone()))?;
-    let generation = grind_get_generation(g, e)?;
+    let nat_cast_e = share_common(sym(g), slean_data::vocab::expr3::mk_int_nat_cast(e.clone()))?;
+    let generation = crate::goal_types::get_generation(g, e)?;
     grind_internalize(g, nat_cast_e.clone(), generation, LOption::none())?;
     let x = mk_var(g, nat_cast_e)?;
     let x2 = x.clone();
@@ -1467,7 +1488,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()
         return Ok(());
     }
     let (head, args) = spine(&ty);
-    let lit = |n: u64| mk_nat_lit(Nat::small(n as usize));
+    let lit = |n: u64| slean_data::vocab::expr::mk_nat_lit(Nat::small(n as usize));
     let marker = if let Some([n]) = app_of(&head, &args, FIN.get(), 1) {
         apps(konst(FIN_VAL.get()), [n.clone(), e.clone()])
     } else if let Some([n]) = app_of(&head, &args, BIT_VEC.get(), 1) {
@@ -1492,8 +1513,8 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()
         m
     };
     let marker = share_common(sym(g), marker)?;
-    if !already_internalized(g, &marker)? {
-        let generation = grind_get_generation(g, &e)?;
+    if !crate::goal_types::already_internalized(g, &marker)? {
+        let generation = crate::goal_types::get_generation(g, &e)?;
         grind_internalize(g, marker, generation, LOption::none())?;
     }
     Ok(())
@@ -1539,7 +1560,7 @@ pub fn entry_split_diseqs(
 pub fn propagate_nat_abs(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     let (head, args) = spine(e);
     if let Some([a]) = app_of(&head, &args, NAT_ABS.get(), 1) {
-        push_new_fact(
+        crate::simp::push_new_fact(
             g,
             Expr::app(konst(OF_NAT_NAT_ABS.get()), a.clone()),
             Nat::small(0),
@@ -1552,7 +1573,7 @@ pub fn propagate_nat_abs(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
 pub fn propagate_to_nat(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     let (head, args) = spine(e);
     if let Some([a]) = app_of(&head, &args, TO_NAT.get(), 1) {
-        push_new_fact(
+        crate::simp::push_new_fact(
             g,
             Expr::app(konst(OF_NAT_TO_NAT.get()), a.clone()),
             Nat::small(0),

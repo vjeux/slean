@@ -123,14 +123,14 @@ fn import_env(setup: &ModuleSetup, mod_name: &Name, opts: &Options) -> IoResult<
     let s = lean_calls::init::system::st::r_ref_get_(&st);
     let s = crate::exts::set_ir_phases_runtime(s, mod_name);
     // `isModule := level != .private`, so true at the exported level.
-    lc::environment::finalize_import(
+    slean_env::module_data::finalize_import(
         &s,
         imports,
         opts.clone(),
         0,
         true,
         false,
-        OLEAN_EXPORTED,
+        lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_EXPORTED),
         true,
         true,
     )
@@ -157,7 +157,7 @@ pub(crate) fn run(
     }
     opts = set_bool(opts, lc::compiler::options::IN_LEAN_IR.get().as_obj(), true);
     opts = set_nat(opts, lc::core_m::MAX_HEARTBEATS.get().as_obj(), 0);
-    lc::util::path::init_search_path_internal()?;
+    slean_data::util::path::init_search_path_internal()?;
     let env = {
         let (setup, mod_name, opts2) = (
             Shared::new(setup.clone()),
@@ -168,10 +168,13 @@ pub(crate) fn run(
             with_importing(move || import_env(setup.get(), mod_name.get(), opts2.get()))
         })?
     };
-    let env = lc::environment::set_main_module(env, mod_name.clone());
-    let env = lc::compiler::mod_pkg_ext::set_module_package(setup.package_q().clone(), env);
+    let env = slean_env::environment::set_main_module(env, mod_name.clone());
+    let env = slean_compiler_ir::compiler::mod_pkg_ext::environment_set_module_package(
+        setup.package_q().clone(),
+        env,
+    );
     let env = crate::exts::init_extensions(env)?;
-    let Some(mod_idx) = lc::environment::get_module_idx_q(&env, &mod_name)
+    let Some(mod_idx) = slean_env::environment::get_module_idx_q(&env, &mod_name)
         .get()
         .cloned()
     else {
@@ -193,7 +196,7 @@ pub(crate) fn run(
         &LString::new("sig"),
     );
     let main_ir = lean_calls::init::prelude::name_append(
-        lc::environment::main_module(&env),
+        slean_env::environment::main_module(&env),
         Name::str(Name::anonymous(), LString::new("ir")),
     );
     let parts = LArray::from_vec(vec![
@@ -229,7 +232,7 @@ pub(crate) fn run(
     }
     lc::util::profile::display_cumulative_profiling_times();
     if print_stats {
-        lc::environment::display_stats(env)?;
+        slean_env::environment::display_stats(env)?;
     }
     Ok(0)
 }

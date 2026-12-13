@@ -21,8 +21,8 @@ use crate::offset::{is_nat_value, is_offset_opt, is_offset_opt2, to_offset};
 use crate::sym_m::{
     is_def_eq_i, lean_panic, share, share_common, share_common_without_checks_fresh, throw_error,
 };
-use lean_calls::lean::expr::{eqv, has_loose_b_vars, mk_nat_add, mk_nat_lit};
-use lean_calls::lean::level::{level_beq, mk_level_max_prime, normalize};
+use lean_calls::lean::expr::eqv;
+use lean_calls::lean::level::level_beq;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::Option as LOption;
@@ -277,7 +277,7 @@ fn subst_assigned_uvars_and_normalize(u: &Unify<'_>, l: &Level) -> Level {
     if !has_assigned_uvars(&u.u_assignment, l) {
         return l.clone();
     }
-    normalize(&subst_assigned_uvars(&u.u_assignment, l))
+    slean_data::vocab::level::normalize(&subst_assigned_uvars(&u.u_assignment, l))
 }
 
 /// `tryApproxSelfMax u v`: `max v ?m =?= v` (or `max ?m v`) solved by `?m := v`.
@@ -309,7 +309,7 @@ fn dec_level_q(u: &Level) -> Option<Level> {
         LevelView::Max { a0, a1 } | LevelView::Imax { a0, a1 } => {
             let a = dec_level_q(a0)?;
             let b = dec_level_q(a1)?;
-            Some(mk_level_max_prime(a, b))
+            Some(slean_data::vocab::level::mk_level_max_prime(a, b))
         }
         LevelView::_Phantom(..) => unreachable!(),
     }
@@ -342,7 +342,7 @@ fn try_postpone_max_cnstr(u: &mut Unify<'_>, l: &Level, v: &Level) -> bool {
 /// `processLevel u v`.
 fn process_level(s: &mut SymM<'_>, u: &mut Unify<'_>, l: &Level, v: &Level) -> Res<bool> {
     let l = subst_assigned_uvars_and_normalize(u, l);
-    process_level_go(s, u, &l, &normalize(v))
+    process_level_go(s, u, &l, &slean_data::vocab::level::normalize(v))
 }
 
 /// `processLevel.go u v`.
@@ -451,7 +451,8 @@ fn is_quasi_offset_cnstr(p: &Expr, e: &Expr) -> bool {
     let (f, args) = spine(p);
     match app_of(&f, &args, HADD.get(), 6) {
         Some([_, _, _, _, _, k]) => {
-            has_loose_b_vars(k) && (is_nat_value(e).is_some() || is_offset_opt(e).is_some())
+            slean_data::vocab::expr::has_loose_bvars(k)
+                && (is_nat_value(e).is_some() || is_offset_opt(e).is_some())
         }
         _ => false,
     }
@@ -573,13 +574,13 @@ fn process_offset(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Offset, e: &Offset) -
             if k1 < k2 {
                 return Ok(false);
             }
-            process(s, u, &mk_nat_lit(k1.sub(&k2)), &e)
+            process(s, u, &slean_data::vocab::expr::mk_nat_lit(k1.sub(&k2)), &e)
         }
         ((Some(p), k1), (None, k2)) => {
             if k2 < k1 {
                 return Ok(false);
             }
-            let lit = share(s, mk_nat_lit(k2.sub(&k1)))?;
+            let lit = share(s, slean_data::vocab::expr::mk_nat_lit(k2.sub(&k1)))?;
             process(s, u, &p, &lit)
         }
         ((Some(p), k1), (Some(e), k2)) => {
@@ -589,13 +590,27 @@ fn process_offset(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Offset, e: &Offset) -
                 if k1.is_zero() {
                     return Ok(false);
                 }
-                let t = share(s, mk_nat_add(e, mk_nat_lit(k2.sub(&k1))))?;
+                let t = share(
+                    s,
+                    slean_data::vocab::expr3::mk_nat_add(
+                        e,
+                        slean_data::vocab::expr::mk_nat_lit(k2.sub(&k1)),
+                    ),
+                )?;
                 process(s, u, &p, &t)
             } else {
                 if k2.is_zero() {
                     return Ok(false);
                 }
-                process(s, u, &mk_nat_add(p, mk_nat_lit(k1.sub(&k2))), &e)
+                process(
+                    s,
+                    u,
+                    &slean_data::vocab::expr3::mk_nat_add(
+                        p,
+                        slean_data::vocab::expr::mk_nat_lit(k1.sub(&k2)),
+                    ),
+                    &e,
+                )
             }
         }
     }
@@ -784,10 +799,10 @@ fn try_assign_level_mvar(m: &mut MetaM<'_>, u: &Level, v: &Level) -> bool {
 /// `substAssignedMVarsAndNormalize u`.
 fn subst_assigned_mvars_and_normalize(m: &mut MetaM<'_>, u: &Level) -> Level {
     if !has_assigned_level_mvar(m, u) {
-        return normalize(u);
+        return slean_data::vocab::level::normalize(u);
     }
     let u = slean_meta::imports::instantiate_level_mvars(m, u.clone());
-    normalize(&u)
+    slean_data::vocab::level::normalize(&u)
 }
 
 /// `isLevelDefEqS u v`: structural definitional equality of universe levels.
@@ -1209,7 +1224,7 @@ fn is_def_eq_offset(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<LBoo
                 return Ok(LBool::Undef);
             };
             if k2 <= v1 {
-                let lit = share(s, mk_nat_lit(v1.sub(&k2)))?;
+                let lit = share(s, slean_data::vocab::expr::mk_nat_lit(v1.sub(&k2)))?;
                 Ok(to_lbool(is_def_eq_main(s, d, &lit, &s2)?))
             } else {
                 Ok(LBool::False)
@@ -1220,7 +1235,7 @@ fn is_def_eq_offset(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<LBoo
                 return Ok(LBool::Undef);
             };
             if k1 <= v2 {
-                let lit = share(s, mk_nat_lit(v2.sub(&k1)))?;
+                let lit = share(s, slean_data::vocab::expr::mk_nat_lit(v2.sub(&k1)))?;
                 Ok(to_lbool(is_def_eq_main(s, d, &t2, &lit)?))
             } else {
                 Ok(LBool::False)
@@ -1239,13 +1254,25 @@ fn is_def_eq_offset(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<LBoo
                 if k1.is_zero() {
                     return Ok(LBool::Undef);
                 }
-                let r = share(s, mk_nat_add(s2, mk_nat_lit(k2.sub(&k1))))?;
+                let r = share(
+                    s,
+                    slean_data::vocab::expr3::mk_nat_add(
+                        s2,
+                        slean_data::vocab::expr::mk_nat_lit(k2.sub(&k1)),
+                    ),
+                )?;
                 Ok(to_lbool(is_def_eq_main(s, d, &t2, &r)?))
             } else {
                 if k2.is_zero() {
                     return Ok(LBool::Undef);
                 }
-                let l = share(s, mk_nat_add(t2, mk_nat_lit(k1.sub(&k2))))?;
+                let l = share(
+                    s,
+                    slean_data::vocab::expr3::mk_nat_add(
+                        t2,
+                        slean_data::vocab::expr::mk_nat_lit(k1.sub(&k2)),
+                    ),
+                )?;
                 Ok(to_lbool(is_def_eq_main(s, d, &l, &s2)?))
             }
         }
@@ -1824,7 +1851,7 @@ pub fn preprocess_decl_pattern(
     zeta_reduce_lhs_only: bool,
 ) -> Res<(Vec<Name>, Expr)> {
     let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-    let cv = lean_calls::lean::declaration::to_constant_val(&info);
+    let cv = slean_data::vocab::declaration::to_constant_val(&info);
     let n = cv.level_params().iter().count();
     let level_params: Vec<Name> = (0..n).map(uvar).collect();
     let us = list_of(

@@ -12,8 +12,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::lean::data::name as name_calls;
-use lean_calls::lean::server::completion::completion_utils as utils_calls;
 use lean_containers::TreeSetExt as _;
 use lean_obj::{LArray, LString, Value};
 use lean_types::init::prelude::{Name, NameView};
@@ -58,15 +56,16 @@ pub fn match_decl_q(
     let Some(decl_name) = norm_private_name_q(m, decl_name)? else {
         return Ok(None);
     };
-    if !name_calls::is_prefix_of(ns, &decl_name) {
+    if !slean_data::data::name::is_prefix_of(ns, &decl_name) {
         return Ok(None);
     }
     let decl_name = lean_calls::init::meta::defs::replace_prefix(decl_name, ns, &Name::anonymous());
     if dangling_dot {
-        if name_calls::is_prefix_of(id, &decl_name) {
+        if slean_data::data::name::is_prefix_of(id, &decl_name) {
             let decl_name =
                 lean_calls::init::meta::defs::replace_prefix(decl_name, id, &Name::anonymous());
-            if name_calls::is_atomic(&decl_name) && !matches!(decl_name.view(), NameView::Anonymous)
+            if slean_data::data::name::is_atomic(&decl_name)
+                && !matches!(decl_name.view(), NameView::Anonymous)
             {
                 return Ok(Some(decl_name));
             }
@@ -75,17 +74,21 @@ pub fn match_decl_q(
         (id.view(), decl_name.view())
     {
         if p1 == p2 {
-            return Ok(if utils_calls::characters_in(s1, s2) {
-                Some(mk_simple(s2))
-            } else {
-                None
-            });
+            return Ok(
+                if crate::server::completion::completion_utils::string_characters_in(s1, s2) {
+                    Some(mk_simple(s2))
+                } else {
+                    None
+                },
+            );
         } else if matches!(p1.view(), NameView::Anonymous) {
-            return Ok(if utils_calls::characters_in(s1, s2) {
-                Some(decl_name.clone())
-            } else {
-                None
-            });
+            return Ok(
+                if crate::server::completion::completion_utils::string_characters_in(s1, s2) {
+                    Some(decl_name.clone())
+                } else {
+                    None
+                },
+            );
         }
     }
     Ok(None)
@@ -101,7 +104,7 @@ pub fn match_atomic(id: &Name, decl_name: &Name, dangling_dot: bool) -> bool {
             if matches!(p1.view(), NameView::Anonymous)
                 && matches!(p2.view(), NameView::Anonymous) =>
         {
-            utils_calls::characters_in(s1, s2)
+            crate::server::completion::completion_utils::string_characters_in(s1, s2)
         }
         _ => false,
     }
@@ -206,7 +209,7 @@ pub fn name_set_mod_private_of_array(names: &LArray<Name>) -> TreeSet<Name> {
 
 /// `getDotCompletionTypeNameSet type`.
 pub fn get_dot_completion_type_name_set(m: &mut MetaM<'_>, ty: Expr) -> R<TreeSet<Name>> {
-    let names = utils_calls::get_dot_completion_type_names(m, ty)?;
+    let names = crate::server::completion::completion_utils::get_dot_completion_type_names(m, ty)?;
     Ok(name_set_mod_private_of_array(&names))
 }
 
@@ -214,7 +217,7 @@ pub fn get_dot_completion_type_name_set(m: &mut MetaM<'_>, ty: Expr) -> R<TreeSe
 pub fn is_def_eq_to_app_of(m: &mut MetaM<'_>, e: Expr, decl_name: &Name) -> R<bool> {
     let mut e = e;
     loop {
-        let is_const_of = match lean_calls::lean::expr::get_app_fn(&e).view() {
+        let is_const_of = match slean_data::vocab::expr::get_app_fn(&e).view() {
             ExprView::Const {
                 decl_name: name, ..
             } => {
@@ -228,7 +231,8 @@ pub fn is_def_eq_to_app_of(m: &mut MetaM<'_>, e: Expr, decl_name: &Name) -> R<bo
         if is_const_of {
             return Ok(true);
         }
-        match utils_calls::unfold_definition_guarded_q(m, e)?.get() {
+        match crate::server::completion::completion_utils::unfold_definition_guarded_q(m, e)?.get()
+        {
             Some(e2) => e = e2.clone(),
             None => return Ok(false),
         }
@@ -241,14 +245,14 @@ pub fn is_dot_completion_method(
     type_name: &Name,
     info: &ConstantInfo,
 ) -> R<bool> {
-    let ty = lean_calls::lean::declaration::r_type(info);
+    let ty = slean_data::vocab::declaration::ci_type(info);
     m.forall_telescope_reducing(ty, false, false, |m, xs, _| {
         for x in xs {
-            let fvar_id = lean_calls::lean::expr::fvar_id_bang(x);
+            let fvar_id = slean_data::vocab::expr::fvar_id_bang(x);
             let decl = slean_meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id)?;
-            let ty = lean_calls::lean::expr::consume_m_data(
-                &lean_calls::lean::local_context::r_type(&decl),
-            );
+            let ty = slean_data::vocab::expr::consume_mdata(&slean_data::vocab::local_context::ty(
+                &decl,
+            ));
             if is_def_eq_to_app_of(m, ty, type_name)? {
                 return Ok(true);
             }
@@ -275,7 +279,7 @@ fn is_dot_id_completion_method_visit(
         });
     }
     let ty = m.instantiate_mvars(ty);
-    let head = lean_calls::lean::expr::get_app_fn(&ty);
+    let head = slean_data::vocab::expr::get_app_fn(&ty);
     let ExprView::Const {
         decl_name: type_name,
         ..
@@ -286,7 +290,7 @@ fn is_dot_id_completion_method_visit(
     if type_name_set.contains(cmp_mod_private, type_name) {
         return Ok(true);
     }
-    match utils_calls::unfold_definition_guarded_q(m, ty)?.get() {
+    match crate::server::completion::completion_utils::unfold_definition_guarded_q(m, ty)?.get() {
         Some(t) => is_dot_id_completion_method_visit(m, type_name_set, t.clone()),
         None => Ok(false),
     }
@@ -298,7 +302,7 @@ pub fn is_dot_id_completion_method(
     type_name_set: &TreeSet<Name>,
     info: &ConstantInfo,
 ) -> R<bool> {
-    let ty = lean_calls::lean::declaration::r_type(info);
+    let ty = slean_data::vocab::declaration::ci_type(info);
     is_dot_id_completion_method_visit(m, type_name_set, ty)
 }
 
@@ -350,7 +354,10 @@ pub fn find_end_section_completion_candidates(
         let Some(partial_scope) = scope_names.get(i + n - 1) else {
             continue;
         };
-        if !utils_calls::characters_in(&LString::new(partial_id), &LString::new(partial_scope)) {
+        if !crate::server::completion::completion_utils::string_characters_in(
+            &LString::new(partial_id),
+            &LString::new(partial_scope),
+        ) {
             continue;
         }
         let mut is_prefix_match = true;
@@ -381,7 +388,7 @@ pub fn end_section_completion(
     scope_names: &[String],
 ) -> Vec<ResolvableCompletionItem> {
     let mut id_components: Vec<String> = match id {
-        Some(id) => name_calls::components(id.clone())
+        Some(id) => slean_data::data::name::components(id.clone())
             .iter()
             .map(|c| {
                 lean_calls::init::data::to_string::name::to_string(c.clone(), true)
@@ -617,7 +624,7 @@ pub fn best_label_for_decl_q(
             *best = Some(match best.take() {
                 None => label,
                 Some(b) => {
-                    if name_calls::is_suffix_of(&label, &b) {
+                    if slean_data::data::name::is_suffix_of(&label, &b) {
                         label
                     } else {
                         b
@@ -736,7 +743,7 @@ pub fn field_id_completion(
             let NameView::Str { str: field, .. } = field_name.view() else {
                 continue;
             };
-            if !utils_calls::characters_in(&id_str, field) {
+            if !crate::server::completion::completion_utils::string_characters_in(&id_str, field) {
                 continue;
             }
             let item = completion_item(
@@ -797,7 +804,6 @@ fn for_eligible_decls_with_cancellation(
     m: &mut CompletionM<'_>,
     mut f: impl FnMut(&mut CompletionM<'_>, &Name, &EligibleDecl) -> CR<Unit>,
 ) -> CR<Unit> {
-    use lean_calls::lean::server::completion::eligible_header_decls as ehd_calls;
     use lean_types::lean::data::persistent_hash_map::{
         PersistentHashMap, PersistentHashMapApi as _,
     };
@@ -813,7 +819,10 @@ fn for_eligible_decls_with_cancellation(
         }
         f(m, name, decl)
     };
-    let header = ehd_calls::get_eligible_header_decls(meta(m), env.clone())?;
+    let header = crate::server::completion::eligible_header_decls::get_eligible_header_decls(
+        meta(m),
+        env.clone(),
+    )?;
     let entries: Vec<(Name, EligibleDecl)> =
         lean_containers::hash_map::raw::fold(header.as_obj(), Vec::new(), |mut v, k, d| {
             v.push((Name::from_obj(k.clone()), EligibleDecl::from_obj(d.clone())));
@@ -822,7 +831,7 @@ fn for_eligible_decls_with_cancellation(
     for (n, d) in &entries {
         tri!(step(m, n, d));
     }
-    let constants = lean_calls::lean::environment::constants(env.clone());
+    let constants = slean_env::environment::constants(env.clone());
     let map2: PersistentHashMap<Name, ConstantInfo> =
         PersistentHashMap::from_obj(constants.map2().clone());
     let locals: Vec<(Name, ConstantInfo)> =
@@ -839,18 +848,24 @@ fn for_eligible_decls_with_cancellation(
             vec![c.clone().into_obj()],
             0,
             |mm, kaps, _| {
-                ehd_calls::get_completion_kind_for_decl(mm, ConstantInfo::cast_ref(&kaps[0]))
-                    .map(|k| lean_obj::Obj::boxed(k as usize))
-                    .map_err(Value::into_obj)
+                crate::server::completion::eligible_header_decls::get_completion_kind_for_decl(
+                    mm,
+                    ConstantInfo::cast_ref(&kaps[0]),
+                )
+                .map(|k| lean_obj::Obj::boxed(k as usize))
+                .map_err(Value::into_obj)
             },
         );
         let tags = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
             vec![name.clone().into_obj()],
             0,
             |mm, kaps, _| {
-                ehd_calls::get_completion_tags_for_decl(mm, Name::cast_ref(&kaps[0]).clone())
-                    .map(Value::into_obj)
-                    .map_err(Value::into_obj)
+                crate::server::completion::eligible_header_decls::get_completion_tags_for_decl(
+                    mm,
+                    Name::cast_ref(&kaps[0]).clone(),
+                )
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
             },
         );
         let d = EligibleDecl::mk(c, kind.into_obj(), tags.into_obj());
@@ -876,7 +891,6 @@ pub fn id_completion_core(
     hover_info: &lean_types::lean::server::completion::completion_utils::HoverInfo,
     dangling_dot: bool,
 ) -> CR<Unit> {
-    use lean_calls::lean::server::completion::eligible_header_decls as ehd_calls;
     use lean_types::lean::data::open_decl::OpenDeclView;
     use lean_types::lean::elab::info_tree::types::{
         CommandContextInfoApi as _, ContextInfoApi as _,
@@ -910,9 +924,9 @@ pub fn id_completion_core(
                 v
             });
         for d in decls {
-            let user_name = lean_calls::lean::local_context::user_name(&d);
+            let user_name = slean_data::vocab::local_context::user_name(&d);
             if match_atomic(&id, &user_name, dangling_dot) {
-                let fvar = lean_calls::lean::local_context::fvar_id(&d);
+                let fvar = slean_data::vocab::local_context::fvar_id(&d);
                 tri!(add_unresolved_completion_item(
                     m,
                     &user_name,
@@ -955,8 +969,17 @@ pub fn id_completion_core(
             false
         }
     };
-    let eligible = ehd_calls::get_eligible_header_decls(meta(m), env.clone())?;
-    let allow = |decl: &Name| ehd_calls::allow_completion(&eligible, env.clone(), decl.clone());
+    let eligible = crate::server::completion::eligible_header_decls::get_eligible_header_decls(
+        meta(m),
+        env.clone(),
+    )?;
+    let allow = |decl: &Name| {
+        crate::server::completion::eligible_header_decls::allow_completion(
+            &eligible,
+            env.clone(),
+            decl.clone(),
+        )
+    };
     let mk_simple = |n: &Name| {
         Name::str(
             Name::anonymous(),
@@ -1053,7 +1076,7 @@ pub fn id_completion_core(
 
 /// `.mkSimple c.name.getString!`.
 fn simple_label(c: &ConstantInfo) -> Name {
-    let n = lean_calls::lean::declaration::name(c);
+    let n = slean_data::vocab::declaration::ci_name(c);
     Name::str(
         Name::anonymous(),
         slean_data::data::name::get_string_bang(&n),
@@ -1090,7 +1113,7 @@ pub fn dot_completion(
             return Ok(Except::ok(unit()));
         }
         for_eligible_decls_with_cancellation(m, |m, decl_name, decl| {
-            let unnormed_type_name = name_calls::get_prefix(decl_name);
+            let unnormed_type_name = slean_data::data::name::get_prefix(decl_name);
             if !name_set.contains(cmp_mod_private, &unnormed_type_name) {
                 return Ok(Except::ok(unit()));
             }
@@ -1098,7 +1121,7 @@ pub fn dot_completion(
                 return Ok(Except::ok(unit()));
             };
             let c = decl.info();
-            let type_name = name_calls::get_prefix(&decl_name);
+            let type_name = slean_data::data::name::get_prefix(&decl_name);
             if !is_dot_completion_method(meta(m), &type_name, c)? {
                 return Ok(Except::ok(unit()));
             }
@@ -1107,7 +1130,7 @@ pub fn dot_completion(
             let tags = run_meta_action(m, decl.tags())?;
             let kind =
                 completion_item_kind_of(kind.unbox().expect("a CompletionItemKind is boxed") as u8);
-            let id = CompletionIdentifier::r#const(lean_calls::lean::declaration::name(c));
+            let id = CompletionIdentifier::r#const(slean_data::vocab::declaration::ci_name(c));
             add_unresolved_completion_item(m, &label, id, kind, LArray::from_obj(tags))
         })
     })
@@ -1130,13 +1153,17 @@ pub fn dot_id_completion(
         let Some(expected_type) = expected_type_q else {
             return Ok(Except::ok(unit()));
         };
-        let type_names = utils_calls::get_dot_id_completion_type_names(meta(m), expected_type)?;
+        let type_names =
+            crate::server::completion::completion_utils::get_dot_id_completion_type_names(
+                meta(m),
+                expected_type,
+            )?;
         if type_names.is_empty() {
             return Ok(Except::ok(unit()));
         }
         let name_set = name_set_mod_private_of_array(&type_names);
         for_eligible_decls_with_cancellation(m, |m, decl_name, decl| {
-            let unnormed_type_name = name_calls::get_prefix(decl_name);
+            let unnormed_type_name = slean_data::data::name::get_prefix(decl_name);
             if !name_set.contains(cmp_mod_private, &unnormed_type_name) {
                 return Ok(Except::ok(unit()));
             }
@@ -1152,13 +1179,13 @@ pub fn dot_id_completion(
             let kind =
                 completion_item_kind_of(kind.unbox().expect("a CompletionItemKind is boxed") as u8);
             let tags = LArray::<CompletionItemTag>::from_obj(tags);
-            let cid = CompletionIdentifier::r#const(lean_calls::lean::declaration::name(c));
+            let cid = CompletionIdentifier::r#const(slean_data::vocab::declaration::ci_name(c));
             if matches!(id.view(), NameView::Anonymous) {
                 return add_unresolved_completion_item(m, &simple_label(c), cid, kind, tags);
             }
             let Some(label) = match_decl_q(
                 meta(m),
-                &name_calls::get_prefix(&decl_name),
+                &slean_data::data::name::get_prefix(&decl_name),
                 &id,
                 false,
                 &decl_name,
@@ -1234,7 +1261,10 @@ fn trailing_dot_completion<T>(
     let mut items = Vec::new();
     for (name, value) in entries {
         let name_str = name_string(name);
-        if !utils_calls::characters_in(&partial_name, &name_str) {
+        if !crate::server::completion::completion_utils::string_characters_in(
+            &partial_name,
+            &name_str,
+        ) {
             continue;
         }
         let text_edit = if !supports {
@@ -1506,8 +1536,8 @@ pub fn complete_namespaces(
         v
     });
     for ns in names {
-        if name_calls::is_internal(&ns)
-            || lean_calls::lean::environment::contains(env.clone(), ns.clone(), true)
+        if slean_data::data::name::is_internal(&ns)
+            || slean_env::environment::contains(env.clone(), ns.clone(), true)
         {
             continue;
         }

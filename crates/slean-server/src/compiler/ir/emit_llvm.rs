@@ -122,12 +122,12 @@ fn is_scalar(t: &IRType) -> bool {
 
 /// `LLVM.size_tType ctx`: `i64`.
 pub fn size_t_type(llvmctx: usize) -> LLVMType {
-    llvm::i64_type(llvmctx)
+    slean_compiler_ir::compiler::ir::llvm_bindings::i64_type(llvmctx)
 }
 
 /// `LLVM.unsignedType ctx`: `i32`.
 pub fn unsigned_type(llvmctx: usize) -> LLVMType {
-    llvm::i32_type(llvmctx)
+    slean_compiler_ir::compiler::ir::llvm_bindings::i32_type(llvmctx)
 }
 
 /// `LLVM.getOrAddFunction m name type`: the module's function `name`, else a new one (with
@@ -224,7 +224,7 @@ const LINKAGE_INTERNAL: u64 = 8;
 
 impl M {
     fn void_ptr(&self) -> LLVMType {
-        llvm::void_ptr_type(self.llvmctx)
+        slean_compiler_ir::compiler::ir::llvm_bindings::void_ptr_type(self.llvmctx)
     }
 
     /// `addVarToState x v ty`.
@@ -275,22 +275,22 @@ impl M {
 
     /// `constInt8 n`.
     pub fn const_int8(&self, n: u64) -> LLVMValue {
-        llvm::const_int8(self.llvmctx, n, false)
+        slean_compiler_ir::compiler::ir::llvm_bindings::const_int8(self.llvmctx, n, false)
     }
 
     /// `constInt64 n`.
     pub fn const_int64(&self, n: u64) -> LLVMValue {
-        llvm::const_int64(self.llvmctx, n, false)
+        slean_compiler_ir::compiler::ir::llvm_bindings::const_int64(self.llvmctx, n, false)
     }
 
     /// `constIntSizeT n`.
     pub fn const_int_size_t(&self, n: u64) -> LLVMValue {
-        llvm::const_int_size_t(self.llvmctx, n, false)
+        slean_compiler_ir::compiler::ir::llvm_bindings::const_int_size_t(self.llvmctx, n, false)
     }
 
     /// `constIntUnsigned n`.
     pub fn const_int_unsigned(&self, n: u64) -> LLVMValue {
-        llvm::const_int_unsigned(self.llvmctx, n, false)
+        slean_compiler_ir::compiler::ir::llvm_bindings::const_int_unsigned(self.llvmctx, n, false)
     }
 
     /// `getOrCreateFunctionPrototype mod retty name args`.
@@ -384,7 +384,9 @@ impl M {
             builder,
             llvm::void_type(self.llvmctx),
             "lean_dec_ref",
-            &[llvm::i8_ptr_type(self.llvmctx)],
+            &[slean_compiler_ir::compiler::ir::llvm_bindings::i8_ptr_type(
+                self.llvmctx,
+            )],
             &[res],
             "",
         );
@@ -398,7 +400,9 @@ impl M {
         name: &str,
     ) -> LLVMValue {
         let m = self.get_llvm_module();
-        let argtys = [llvm::i32_type(self.llvmctx)];
+        let argtys = [slean_compiler_ir::compiler::ir::llvm_bindings::i32_type(
+            self.llvmctx,
+        )];
         let retty = self.void_ptr();
         let f = self.get_or_create_function_prototype(m, retty, "lean_unsigned_to_nat", &argtys);
         let fnty = llvm::function_type(self.llvmctx, retty, &handles(&argtys), false);
@@ -498,7 +502,7 @@ impl M {
     ) -> LLVMValue {
         self.call_runtime(
             builder,
-            llvm::i1_type(self.llvmctx),
+            slean_compiler_ir::compiler::ir::llvm_bindings::i1_type(self.llvmctx),
             "lean_io_result_is_error",
             &[self.void_ptr()],
             &[arg],
@@ -515,7 +519,7 @@ impl M {
         scalar_sz: u64,
         name: &str,
     ) -> LLVMValue {
-        let i32 = llvm::i32_type(self.llvmctx);
+        let i32 = slean_compiler_ir::compiler::ir::llvm_bindings::i32_type(self.llvmctx);
         let retty = self.void_ptr();
         let argtys = [i32, i32, i32];
         let f = self.get_or_create_function_prototype(
@@ -625,7 +629,7 @@ impl M {
     ) -> LLVMValue {
         let out = self.call_runtime(
             builder,
-            llvm::i32_type(self.llvmctx),
+            slean_compiler_ir::compiler::ir::llvm_bindings::i32_type(self.llvmctx),
             "lean_obj_tag",
             &[self.void_ptr()],
             &[closure],
@@ -635,7 +639,7 @@ impl M {
             self.llvmctx,
             builder,
             out,
-            llvm::i64_type(self.llvmctx),
+            slean_compiler_ir::compiler::ir::llvm_bindings::i64_type(self.llvmctx),
             LString::new(""),
         )
     }
@@ -687,7 +691,10 @@ impl M {
             builder,
             llvm::void_type(self.llvmctx),
             "lean_ctor_set_tag",
-            &[self.void_ptr(), llvm::i8_type(self.llvmctx)],
+            &[
+                self.void_ptr(),
+                slean_compiler_ir::compiler::ir::llvm_bindings::i8_type(self.llvmctx),
+            ],
             &[closure, i],
             ret_name,
         );
@@ -719,7 +726,10 @@ impl M {
             | IRTypeView::Tagged
             | IRTypeView::Tobject
             | IRTypeView::Erased
-            | IRTypeView::Void => llvm::pointer_type(c, llvm::i8_type(c)),
+            | IRTypeView::Void => llvm::pointer_type(
+                c,
+                slean_compiler_ir::compiler::ir::llvm_bindings::i8_type(c),
+            ),
             IRTypeView::Struct { .. } => return panic(344),
             _ => return panic(345),
         })
@@ -1572,7 +1582,10 @@ impl M {
     ) -> LLVMValue {
         let c = self.llvmctx;
         let retty = self.void_ptr();
-        let argtys = [self.void_ptr(), llvm::i32_type(c)];
+        let argtys = [
+            self.void_ptr(),
+            slean_compiler_ir::compiler::ir::llvm_bindings::i32_type(c),
+        ];
         let fnty = llvm::function_type(c, retty, &handles(&argtys), false);
         let f = self.get_or_create_function_prototype(
             self.get_llvm_module(),
@@ -1580,7 +1593,13 @@ impl M {
             "lean_ctor_get",
             &argtys,
         );
-        let i = llvm::build_sext_or_trunc(c, builder, i, llvm::i32_type(c), LString::new(""));
+        let i = llvm::build_sext_or_trunc(
+            c,
+            builder,
+            i,
+            slean_compiler_ir::compiler::ir::llvm_bindings::i32_type(c),
+            LString::new(""),
+        );
         llvm::build_call2(
             c,
             builder,
@@ -1658,10 +1677,22 @@ impl M {
         let (fn_name, retty) = match t.view() {
             IRTypeView::Float => ("lean_ctor_get_float", llvm::double_type_in_context(c)),
             IRTypeView::Float32 => ("lean_ctor_get_float32", llvm::float_type_in_context(c)),
-            IRTypeView::Uint8 => ("lean_ctor_get_uint8", llvm::i8_type(c)),
-            IRTypeView::Uint16 => ("lean_ctor_get_uint16", llvm::i16_type(c)),
-            IRTypeView::Uint32 => ("lean_ctor_get_uint32", llvm::i32_type(c)),
-            IRTypeView::Uint64 => ("lean_ctor_get_uint64", llvm::i64_type(c)),
+            IRTypeView::Uint8 => (
+                "lean_ctor_get_uint8",
+                slean_compiler_ir::compiler::ir::llvm_bindings::i8_type(c),
+            ),
+            IRTypeView::Uint16 => (
+                "lean_ctor_get_uint16",
+                slean_compiler_ir::compiler::ir::llvm_bindings::i16_type(c),
+            ),
+            IRTypeView::Uint32 => (
+                "lean_ctor_get_uint32",
+                slean_compiler_ir::compiler::ir::llvm_bindings::i32_type(c),
+            ),
+            IRTypeView::Uint64 => (
+                "lean_ctor_get_uint64",
+                slean_compiler_ir::compiler::ir::llvm_bindings::i64_type(c),
+            ),
             _ => {
                 return Err(format!(
                     "Invalid type for lean_ctor_get: '{}'",
@@ -1695,7 +1726,7 @@ impl M {
     ) -> LLVMValue {
         let out = self.call_runtime(
             builder,
-            llvm::i1_type(self.llvmctx),
+            slean_compiler_ir::compiler::ir::llvm_bindings::i1_type(self.llvmctx),
             "lean_is_exclusive",
             &[self.void_ptr()],
             &[closure],
@@ -1705,7 +1736,7 @@ impl M {
             self.llvmctx,
             builder,
             out,
-            llvm::i8_type(self.llvmctx),
+            slean_compiler_ir::compiler::ir::llvm_bindings::i8_type(self.llvmctx),
             LString::new(""),
         )
     }
@@ -1719,7 +1750,7 @@ impl M {
     ) -> LLVMValue {
         self.call_runtime(
             builder,
-            llvm::i8_type(self.llvmctx),
+            slean_compiler_ir::compiler::ir::llvm_bindings::i8_type(self.llvmctx),
             "lean_is_scalar",
             &[self.void_ptr()],
             &[closure],
@@ -1732,10 +1763,21 @@ impl M {
         let c = self.llvmctx;
         let xv = self.emit_lhs_val(builder, x, "")?;
         let exclusive = self.call_lean_is_exclusive(builder, xv, "");
-        let exclusive =
-            llvm::build_sext_or_trunc(c, builder, exclusive, llvm::i1_type(c), LString::new(""));
+        let exclusive = llvm::build_sext_or_trunc(
+            c,
+            builder,
+            exclusive,
+            slean_compiler_ir::compiler::ir::llvm_bindings::i1_type(c),
+            LString::new(""),
+        );
         let shared = llvm::build_not(c, builder, exclusive, LString::new(""));
-        let shared = llvm::build_sext(c, builder, shared, llvm::i8_type(c), LString::new(""));
+        let shared = llvm::build_sext(
+            c,
+            builder,
+            shared,
+            slean_compiler_ir::compiler::ir::llvm_bindings::i8_type(c),
+            LString::new(""),
+        );
         self.emit_lhs_slot_store(builder, z, shared)
     }
 
@@ -1745,7 +1787,11 @@ impl M {
         let xv = self.emit_lhs_val(builder, x, "")?;
         let (fn_name, arg_ty, xv) = match x_type.view() {
             IRTypeView::Usize => ("lean_box_usize", size_t_type(c), xv),
-            IRTypeView::Uint32 => ("lean_box_uint32", llvm::i32_type(c), xv),
+            IRTypeView::Uint32 => (
+                "lean_box_uint32",
+                slean_compiler_ir::compiler::ir::llvm_bindings::i32_type(c),
+                xv,
+            ),
             IRTypeView::Uint64 => ("lean_box_uint64", size_t_type(c), xv),
             IRTypeView::Float => ("lean_box_float", llvm::double_type_in_context(c), xv),
             IRTypeView::Float32 => ("lean_box_float32", llvm::float_type_in_context(c), xv),
@@ -2066,10 +2112,22 @@ impl M {
         let (fn_name, setty) = match t.view() {
             IRTypeView::Float => ("lean_ctor_set_float", llvm::double_type_in_context(c)),
             IRTypeView::Float32 => ("lean_ctor_set_float32", llvm::float_type_in_context(c)),
-            IRTypeView::Uint8 => ("lean_ctor_set_uint8", llvm::i8_type(c)),
-            IRTypeView::Uint16 => ("lean_ctor_set_uint16", llvm::i16_type(c)),
-            IRTypeView::Uint32 => ("lean_ctor_set_uint32", llvm::i32_type(c)),
-            IRTypeView::Uint64 => ("lean_ctor_set_uint64", llvm::i64_type(c)),
+            IRTypeView::Uint8 => (
+                "lean_ctor_set_uint8",
+                slean_compiler_ir::compiler::ir::llvm_bindings::i8_type(c),
+            ),
+            IRTypeView::Uint16 => (
+                "lean_ctor_set_uint16",
+                slean_compiler_ir::compiler::ir::llvm_bindings::i16_type(c),
+            ),
+            IRTypeView::Uint32 => (
+                "lean_ctor_set_uint32",
+                slean_compiler_ir::compiler::ir::llvm_bindings::i32_type(c),
+            ),
+            IRTypeView::Uint64 => (
+                "lean_ctor_set_uint64",
+                slean_compiler_ir::compiler::ir::llvm_bindings::i64_type(c),
+            ),
             _ => {
                 return Err(format!(
                     "invalid type for 'lean_ctor_set': '{}'",
@@ -2116,7 +2174,10 @@ impl M {
     /// `emitSetTag builder x i`.
     pub fn emit_set_tag(&self, builder: LLVMBuilder, x: &VarId, i: &Nat) -> R<()> {
         let c = self.llvmctx;
-        let argtys = [self.void_ptr(), llvm::i8_type(c)];
+        let argtys = [
+            self.void_ptr(),
+            slean_compiler_ir::compiler::ir::llvm_bindings::i8_type(c),
+        ];
         let retty = llvm::void_type(c);
         let f = self.get_or_create_function_prototype(
             self.get_llvm_module(),
@@ -2181,7 +2242,13 @@ impl M {
         let c = self.llvmctx;
         let old_bb = llvm::get_insert_block(Obj::boxed(0), builder);
         let tag = self.emit_tag(builder, x, x_type)?;
-        let tag = llvm::build_zext(c, builder, tag, llvm::i64_type(c), LString::new(""));
+        let tag = llvm::build_zext(
+            c,
+            builder,
+            tag,
+            slean_compiler_ir::compiler::ir::llvm_bindings::i64_type(c),
+            LString::new(""),
+        );
         let alts = ensure_has_default_prime(alts.clone());
         let ty = ir_type_str(x_type);
         let default_bb = self.builder_append_basic_block(builder, &format!("case_{ty}_default"));
@@ -2690,7 +2757,10 @@ impl M {
             builder,
             self.void_ptr(),
             fn_name.as_str(),
-            &[llvm::i8_type(self.llvmctx), self.void_ptr()],
+            &[
+                slean_compiler_ir::compiler::ir::llvm_bindings::i8_type(self.llvmctx),
+                self.void_ptr(),
+            ],
             &[input, world],
             ret_name,
         )
@@ -2708,7 +2778,10 @@ impl M {
         let init_fn_ty = llvm::function_type(
             c,
             self.void_ptr(),
-            &handles(&[llvm::i8_type(c), self.void_ptr()]),
+            &handles(&[
+                slean_compiler_ir::compiler::ir::llvm_bindings::i8_type(c),
+                self.void_ptr(),
+            ]),
             false,
         );
         let init_fn_name =
@@ -2721,7 +2794,7 @@ impl M {
         llvm::set_dll_storage_class(c, init_fn, DLL_STORAGE_CLASS_EXPORT);
         let entry_bb = llvm::append_basic_block_in_context(c, init_fn, &LString::new("entry"));
         llvm::position_builder_at_end(Obj::boxed(0), builder, entry_bb);
-        let ginit_ty = llvm::i1_type(c);
+        let ginit_ty = slean_compiler_ir::compiler::ir::llvm_bindings::i1_type(c);
         let mangled = slean_compiler_ir::compiler::name_mangling::name_mangle(
             mod_name.clone(),
             LString::new("l_"),
@@ -2733,7 +2806,11 @@ impl M {
             ginit_ty,
         );
         llvm::set_visibility(c, ginit_slot, VISIBILITY_HIDDEN);
-        llvm::set_initializer(c, ginit_slot, llvm::const_false(c));
+        llvm::set_initializer(
+            c,
+            ginit_slot,
+            slean_compiler_ir::compiler::ir::llvm_bindings::const_false(c),
+        );
         let ginit_v = llvm::build_load2(c, builder, ginit_ty, ginit_slot, LString::new("init_v"));
         self.build_if_then_(builder, "isGInitialized", ginit_v, &mut |m, builder| {
             let box0 = m.call_lean_box(builder, m.const_int_size_t(0), "box0");
@@ -2741,12 +2818,17 @@ impl M {
             llvm::build_ret(m.llvmctx, builder, out);
             Ok(ShouldForwardControlFlow::No)
         })?;
-        llvm::build_store(c, builder, llvm::const_true(c), ginit_slot);
-        for import_ in lean_calls::lean::environment::imports(&env).iter() {
+        llvm::build_store(
+            c,
+            builder,
+            slean_compiler_ir::compiler::ir::llvm_bindings::const_true(c),
+            ginit_slot,
+        );
+        for import_ in slean_env::environment::imports(&env).iter() {
             let module = import_.module().clone();
             let builtin = llvm::get_param(c, init_fn, 0);
             let world = self.call_lean_io_mk_world(builder);
-            let Some(idx) = lean_calls::lean::environment::get_module_idx_q(&env, &module)
+            let Some(idx) = slean_env::environment::get_module_idx_q(&env, &module)
                 .get()
                 .cloned()
             else {
@@ -2818,8 +2900,14 @@ impl M {
         argv: LLVMValue,
     ) -> LLVMValue {
         let c = self.llvmctx;
-        let int_ty = llvm::i32_type(c);
-        let char_ptr_ptr_ty = llvm::pointer_type(c, llvm::pointer_type(c, llvm::i8_type(c)));
+        let int_ty = slean_compiler_ir::compiler::ir::llvm_bindings::i32_type(c);
+        let char_ptr_ptr_ty = llvm::pointer_type(
+            c,
+            llvm::pointer_type(
+                c,
+                slean_compiler_ir::compiler::ir::llvm_bindings::i8_type(c),
+            ),
+        );
         let argtys = [int_ty, char_ptr_ptr_ty];
         let fnty = llvm::function_type(c, char_ptr_ptr_ty, &handles(&argtys), false);
         let f = self.get_or_create_function_prototype(
@@ -2856,7 +2944,9 @@ impl M {
             builder,
             llvm::void_type(self.llvmctx),
             "lean_set_panic_messages",
-            &[llvm::i1_type(self.llvmctx)],
+            &[slean_compiler_ir::compiler::ir::llvm_bindings::i1_type(
+                self.llvmctx,
+            )],
             &[enable],
             "",
         );
@@ -2883,7 +2973,7 @@ impl M {
     ) -> LLVMValue {
         self.call_runtime(
             builder,
-            llvm::i1_type(self.llvmctx),
+            slean_compiler_ir::compiler::ir::llvm_bindings::i1_type(self.llvmctx),
             "lean_io_result_is_ok",
             &[self.void_ptr()],
             &[arg],
@@ -2924,7 +3014,7 @@ impl M {
     ) -> LLVMValue {
         self.call_runtime(
             builder,
-            llvm::i32_type(self.llvmctx),
+            slean_compiler_ir::compiler::ir::llvm_bindings::i32_type(self.llvmctx),
             "lean_unbox_uint32",
             &[self.void_ptr()],
             &[v],
@@ -2998,8 +3088,11 @@ impl M {
         );
         let main_ty = llvm::function_type(
             c,
-            llvm::i64_type(c),
-            &handles(&[llvm::i64_type(c), llvm::pointer_type(c, self.void_ptr())]),
+            slean_compiler_ir::compiler::ir::llvm_bindings::i64_type(c),
+            &handles(&[
+                slean_compiler_ir::compiler::ir::llvm_bindings::i64_type(c),
+                llvm::pointer_type(c, self.void_ptr()),
+            ]),
             false,
         );
         let main = get_or_add_function(c, m, &LString::new("main"), main_ty);
@@ -3011,8 +3104,13 @@ impl M {
         let res = self.build_prologue_alloca(builder, llvm::pointer_type(c, resty), "res")?;
         let argcval = llvm::get_param(c, main, 0);
         let argvval = llvm::get_param(c, main, 1);
-        let trunc_argcval =
-            llvm::build_sext_or_trunc(c, builder, argcval, llvm::i32_type(c), LString::new(""));
+        let trunc_argcval = llvm::build_sext_or_trunc(
+            c,
+            builder,
+            argcval,
+            slean_compiler_ir::compiler::ir::llvm_bindings::i32_type(c),
+            LString::new(""),
+        );
         let argvval = self.call_lean_setup_lib_uv(builder, trunc_argcval, argvval);
         if uses_lean_api {
             self.call_lean_initialize(builder);
@@ -3020,7 +3118,10 @@ impl M {
             self.call_lean_initialize_runtime_module(builder);
         }
         // Panic messages are off while initializing (issue #534).
-        self.call_lean_set_panic_messages(builder, llvm::const_false(c));
+        self.call_lean_set_panic_messages(
+            builder,
+            slean_compiler_ir::compiler::ir::llvm_bindings::const_false(c),
+        );
         let world = self.call_lean_io_mk_world(builder);
         let mod_name = self.get_mod_name();
         let pkg =
@@ -3034,7 +3135,10 @@ impl M {
             &format!("{}_init_out", name_str(&mod_name)),
         );
         llvm::build_store(c, builder, resv, res);
-        self.call_lean_set_panic_messages(builder, llvm::const_true(c));
+        self.call_lean_set_panic_messages(
+            builder,
+            slean_compiler_ir::compiler::ir::llvm_bindings::const_true(c),
+        );
         self.call_lean_io_mark_end_initialization(builder);
         let resv = llvm::build_load2(c, builder, resty, res, LString::new("resv"));
         let res_is_ok = self.call_lean_io_result_is_ok(builder, resv, "res_is_ok");
@@ -3115,13 +3219,7 @@ impl M {
             }
         })?;
         // `IO _`: `UInt32` or `(P)Unit` (`env.find? `main |>.get!`).
-        let ci = match lean_calls::lean::environment::environment_find_q_(
-            env.clone(),
-            main_name.clone(),
-            false,
-        )
-        .get()
-        {
+        let ci = match slean_env::environment::find_q(env.clone(), main_name.clone(), false).get() {
             Some(ci) => ci.clone(),
             None => lean_calls::init::prelude::panic_core(
                 &lean_calls::lean::declaration::INST_INHABITED_CONSTANT_INFO
@@ -3131,13 +3229,13 @@ impl M {
             ),
         };
         let ret_ty =
-            slean_data::vocab::expr::get_forall_body(&lean_calls::lean::declaration::r_type(&ci));
-        let ret_ty = lean_calls::lean::expr::app_arg_bang(&ret_ty);
+            slean_data::vocab::expr::get_forall_body(&slean_data::vocab::declaration::ci_type(&ci));
+        let ret_ty = slean_data::vocab::expr::app_arg_bang(&ret_ty);
         self.call_lean_finalize_task_manager(builder);
         let resv = llvm::build_load2(c, builder, resty, res, LString::new("resv"));
         let res_is_ok = self.call_lean_io_result_is_ok(builder, resv, "res_is_ok");
         let uint32 = Name::str(Name::anonymous(), LString::new("UInt32"));
-        let returns_uint32 = lean_calls::lean::expr::const_name_q(&ret_ty).get() == Some(&uint32);
+        let returns_uint32 = slean_data::vocab::expr::const_name_q(&ret_ty).get() == Some(&uint32);
         self.build_if_then_else_(
             builder,
             "res.is.ok",
@@ -3151,7 +3249,7 @@ impl M {
                         c,
                         builder,
                         retv,
-                        llvm::i64_type(c),
+                        slean_compiler_ir::compiler::ir::llvm_bindings::i64_type(c),
                         LString::new("retv_sext"),
                     );
                     me.call_lean_dec_ref(builder, resv);
@@ -3224,7 +3322,7 @@ pub fn get_module_globals(
 fn module_globals(llvmctx: usize, m: LLVMModule) -> Vec<LLVMValue> {
     let mut acc = Vec::new();
     let mut v = llvm::get_first_global(llvmctx, m);
-    while !llvm::is_null(llvmctx, v) {
+    while !slean_compiler_ir::compiler::ir::llvm_bindings::value_is_null(llvmctx, v) {
         acc.push(v);
         v = llvm::get_next_global(llvmctx, v);
     }
@@ -3242,7 +3340,7 @@ pub fn get_module_functions(
 fn module_functions(llvmctx: usize, m: LLVMModule) -> Vec<LLVMValue> {
     let mut acc = Vec::new();
     let mut v = llvm::get_first_function(llvmctx, m);
-    while !llvm::is_null(llvmctx, v) {
+    while !slean_compiler_ir::compiler::ir::llvm_bindings::value_is_null(llvmctx, v) {
         acc.push(v);
         v = llvm::get_next_function(llvmctx, v);
     }

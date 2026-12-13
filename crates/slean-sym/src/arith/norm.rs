@@ -862,7 +862,7 @@ pub fn mk_context(
             branch.clone(),
             &[
                 ty,
-                &lean_calls::lean::expr::mk_raw_nat_lit(Nat::from_u64(mid as u64)),
+                &slean_data::vocab::expr::mk_raw_nat_lit(Nat::from_u64(mid as u64)),
                 &l,
                 &r,
             ],
@@ -2749,8 +2749,8 @@ crate::name! {
 /// cast of a numeral, or a numeral).
 pub fn is_interpreted(e: &Expr) -> bool {
     get_arith_type_q(e).is_some()
-        || lean_calls::lean::expr::is_app_of_arity(e, OF_NAT_OF_NAT_N.get(), Nat::small(3))
-        || lean_calls::lean::expr::is_app_of_arity(e, BIT_VEC_OF_NAT.get(), Nat::small(2))
+        || slean_data::vocab::expr::is_app_of_arity(e, OF_NAT_OF_NAT_N.get(), Nat::small(3))
+        || slean_data::vocab::expr::is_app_of_arity(e, BIT_VEC_OF_NAT.get(), Nat::small(2))
 }
 
 /// `chainResults e e₁ r₁ r₂` (private).
@@ -2999,8 +2999,8 @@ impl Visit<'_> {
     /// another instance becomes the atom with the canonical cast.
     fn mk_atom(&mut self, d: &mut SimpM<'_>, e1: Expr, r: SResult, kept: bool) -> Res<Node> {
         let (e1, r) =
-            if lean_calls::lean::expr::is_app_of_arity(&e1, V_NAT_CAST.get(), Nat::small(3))
-                || lean_calls::lean::expr::is_app_of_arity(&e1, V_INT_CAST.get(), Nat::small(3))
+            if slean_data::vocab::expr::is_app_of_arity(&e1, V_NAT_CAST.get(), Nat::small(3))
+                || slean_data::vocab::expr::is_app_of_arity(&e1, V_INT_CAST.get(), Nat::small(3))
             {
                 self.norm(d, |n| {
                     let fn0 = v_app_fn(&e1);

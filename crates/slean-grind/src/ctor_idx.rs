@@ -7,19 +7,8 @@
 use crate::handles::{Res, core, meta, panic_m, sym};
 use crate::meta_calls::infer_type;
 use crate::meta_calls::{mk_eq, mk_expected_prop_hint};
-use lean_calls::lean::environment::contains_on_branch;
-use lean_calls::lean::expr::mk_nat_lit;
-use lean_calls::lean::meta::app_builder::mk_congr_arg;
-use lean_calls::lean::meta::basic::whnf_d;
-use lean_calls::lean::meta::constructions::ctor_idx::is_ctor_idx_q;
-use lean_calls::lean::meta::ctor_idx_h_inj::mk_ctor_idx_h_inj_theorem_name_for;
-use lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::types::{
-    add_new_raw_fact, get_root_e_node, grind_get_generation, grind_internalize, has_same_type,
-    mk_eq_proof, push_eq,
-};
-use lean_calls::lean::reserved_name_action::execute_reserved_name_action;
+use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mk_eq_proof};
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -55,7 +44,12 @@ pub fn propagate_ctor_idx_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     else {
         return Ok(());
     };
-    let Some(ind_info) = is_ctor_idx_q(meta(g), fn_name.clone())?.get().cloned() else {
+    let Some(ind_info) = slean_meta_match::constructions::ctor_idx::exports::is_ctor_idx_q(
+        meta(g),
+        fn_name.clone(),
+    )?
+    .get()
+    .cloned() else {
         return Ok(());
     };
     let arity = ind_info.num_params().add(ind_info.num_indices());
@@ -63,25 +57,28 @@ pub fn propagate_ctor_idx_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         return Ok(());
     }
     let a = xs.last().cloned().expect("an application");
-    let a_node = get_root_e_node(g, a.clone())?;
+    let a_node = crate::goal_types::entry_get_root_enode(g, a.clone())?;
     if !a_node.ctor() {
         return Ok(());
     }
-    let Some(con_info) = is_constructor_app_q(meta(g), a_node.self_().clone())?
-        .get()
-        .cloned()
+    let Some(con_info) =
+        slean_meta::dec_level::exports::is_constructor_app_q(meta(g), a_node.self_().clone())?
+            .get()
+            .cloned()
     else {
         return Ok(());
     };
-    if a_node.heq_proofs() && !has_same_type(meta(g), a.clone(), a_node.self_().clone())? {
+    if a_node.heq_proofs()
+        && !crate::goal_types::has_same_type(meta(g), a.clone(), a_node.self_().clone())?
+    {
         let b = a_node.self_().clone();
-        let ga = grind_get_generation(g, &a)?;
-        let gb = grind_get_generation(g, &b)?;
+        let ga = crate::goal_types::get_generation(g, &a)?;
+        let gb = crate::goal_types::get_generation(g, &b)?;
         let generation = if ga > gb { ga } else { gb };
         let a_ty = infer_type(meta(g), a.clone())?;
-        let a_type = whnf_d(meta(g), a_ty)?;
+        let a_type = slean_meta::meta_basic::exports::whnf_d(meta(g), a_ty)?;
         let b_ty = infer_type(meta(g), b.clone())?;
-        let b_type = whnf_d(meta(g), b_ty)?;
+        let b_type = slean_meta::meta_basic::exports::whnf_d(meta(g), b_ty)?;
         let ind_name = ind_info.to_constant_val().name().clone();
         let k = arity.to_small().unwrap_or(usize::MAX);
         if !is_app_of_arity(&a_type, &ind_name, k) {
@@ -97,9 +94,16 @@ pub fn propagate_ctor_idx_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             unreachable!("constLevels! of an inductive application");
         };
         let us: List<lean_types::lean::level::Level> = us.clone();
-        let hinj_name = mk_ctor_idx_h_inj_theorem_name_for(ind_name);
-        if !contains_on_branch(&slean_core::rt::core_m::CoreOps::env(core(g)), &hinj_name) {
-            execute_reserved_name_action(core(g), hinj_name.clone())?;
+        let hinj_name =
+            slean_meta::ctor_idx_hinj::exports::mk_ctor_idx_hinj_theorem_name_for(ind_name);
+        if !slean_env::environment::contains_on_branch(
+            &slean_core::rt::core_m::CoreOps::env(core(g)),
+            &hinj_name,
+        ) {
+            slean_meta::reserved_name_action::execute_reserved_name_action(
+                core(g),
+                hinj_name.clone(),
+            )?;
         }
         let proof = Expr::r#const(hinj_name.clone(), us);
         let proof = Expr::app(a_args.into_iter().fold(proof, Expr::app), a.clone());
@@ -107,7 +111,7 @@ pub fn propagate_ctor_idx_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         let proof = Expr::app(b_args.into_iter().fold(proof, Expr::app), b);
         let prop = infer_type(meta(g), proof.clone())?;
         let origin = TheoremOrigin::decl(hinj_name);
-        add_new_raw_fact(
+        crate::goal_limits::add_new_raw_fact(
             g,
             proof,
             prop,
@@ -117,14 +121,17 @@ pub fn propagate_ctor_idx_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         )?;
         return Ok(());
     }
-    let e2 = share_common(sym(g), mk_nat_lit(con_info.cidx().clone()))?;
+    let e2 = share_common(
+        sym(g),
+        slean_data::vocab::expr::mk_nat_lit(con_info.cidx().clone()),
+    )?;
     grind_internalize(g, e2.clone(), Nat::small(0), LOption::none())?;
     let ExprView::App { r#fn: e_fn, .. } = e.view() else {
         unreachable!("an application");
     };
     let h = mk_eq_proof(g, a, a_node.self_().clone())?;
-    let h = mk_congr_arg(meta(g), e_fn.clone(), h)?;
+    let h = slean_meta::app_builder::exports::mk_congr_arg(meta(g), e_fn.clone(), h)?;
     let eq = mk_eq(meta(g), e.clone(), e2.clone())?;
-    push_eq(g, e, e2, mk_expected_prop_hint(h, eq))?;
+    crate::goal_types::push_eq(g, e, e2, mk_expected_prop_hint(h, eq))?;
     Ok(())
 }

@@ -384,7 +384,7 @@ fn with_protected_mctx_main(
                     ty,
                     lean_types::init::prelude::Name::anonymous(),
                 )?;
-                let id2 = lean_calls::lean::expr::mvar_id_bang(&mvar2);
+                let id2 = slean_data::vocab::expr::mvar_id_bang(&mvar2);
                 let a = k
                     .call(t, vec![lean_obj::Value::into_obj(id2)])
                     .map_err(lean_types::lean::exception::Exception::from_obj)?;
@@ -1495,7 +1495,7 @@ pub fn elab_grind_pattern_find_lhs(
         };
         let decl =
             slean_meta::meta_basic::exports::fvar_id_get_decl(m.inner_mut(), fvar_id.clone())?;
-        if lean_calls::lean::local_context::user_name(&decl) == lhs_id {
+        if slean_data::vocab::local_context::user_name(&decl) == lhs_id {
             return Ok((decl, Nat::small(xs.len() - i - 1)));
         }
     }
@@ -1747,7 +1747,7 @@ fn elab_grind_pattern_go_term(
     )?;
     // `getConstVal declName`
     let env = m.inner().inner().env();
-    let info = match lean_calls::lean::environment::find_const_val_q(env, decl_name.clone(), false)
+    let info = match slean_env::environment::find_const_val_q(env, decl_name.clone(), false)
         .get()
         .cloned()
     {

@@ -4,7 +4,6 @@
 
 use crate::lcnf::basic::{FKey, alt_code};
 use crate::lcnf::compiler_m::throw_error;
-use lean_calls::lean::compiler::lcnf::{compiler_m, infer_type, types};
 use lean_obj::{LArray, LString};
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, Cases, Code, CodeView, FunDecl, LetValue, Param, Purity,
@@ -42,9 +41,19 @@ fn bind_go(
         CodeView::Fun { decl, k } => Ok(Code::fun(decl.clone(), bind_go(m, pu, k, f, jps)?)),
         CodeView::Jp { decl, k } => {
             let value = bind_go(m, pu, decl.value(), f, jps)?;
-            let ty =
-                infer_type::infer_param_type(m, pu as u8, decl.params().clone(), value.clone())?;
-            let decl = compiler_m::update_prime(m, pu as u8, decl.clone(), ty, value)?;
+            let ty = crate::lcnf::infer_type::entries::code_infer_param_type(
+                m,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
+                decl.params().clone(),
+                value.clone(),
+            )?;
+            let decl = crate::lcnf::compiler_m_ports::entries::fun_decl_update_prime(
+                m,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
+                decl.clone(),
+                ty,
+                value,
+            )?;
             // `withReader (·.insert decl.fvarId)`.
             let key = FKey(decl.fvar_id().clone());
             let added = jps.insert(key.clone());
@@ -75,7 +84,11 @@ fn bind_go(
             if alts.is_empty() {
                 return throw_error(m, "`Code.bind` failed, empty `cases` found");
             }
-            let result_type = infer_type::mk_cases_result_type(m, pu as u8, alts.clone())?;
+            let result_type = crate::lcnf::infer_type::entries::mk_cases_result_type(
+                m,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
+                alts.clone(),
+            )?;
             Ok(Code::cases(Cases::mk(
                 cases.type_name().clone(),
                 result_type,
@@ -95,11 +108,28 @@ fn bind_go(
         }
         CodeView::Unreach { r#type } => {
             // An auxiliary parameter gives `f`'s result a type.
-            let aux = compiler_m::mk_aux_param(m, pu as u8, r#type.clone(), false)?;
+            let aux = crate::lcnf::compiler_m_ports::entries::mk_aux_param(
+                m,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
+                r#type.clone(),
+                false,
+            )?;
             let k = f(m, aux.fvar_id().clone())?;
-            let type_new = infer_type::code_infer_type(m, pu as u8, k.clone())?;
-            compiler_m::erase_code(m, pu as u8, &k)?;
-            compiler_m::erase_param(m, pu as u8, &aux)?;
+            let type_new = crate::lcnf::infer_type::entries::code_infer_type(
+                m,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
+                k.clone(),
+            )?;
+            crate::lcnf::compiler_m_ports::entries::erase_code(
+                m,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
+                &k,
+            )?;
+            crate::lcnf::compiler_m_ports::entries::erase_param(
+                m,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
+                &aux,
+            )?;
             Ok(Code::unreach(type_new))
         }
         CodeView::Oset { k, .. }
@@ -143,7 +173,12 @@ fn mk_new_params_go(
             let d =
                 lean_calls::lean::expr::instantiate_rev(binder_type, &LArray::from_vec(xs.clone()));
             let borrowed = slean_compiler_ir::compiler::borrowed_annotation::is_marked_borrowed(&d);
-            let p = compiler_m::mk_aux_param(m, pu as u8, d, borrowed)?;
+            let p = crate::lcnf::compiler_m_ports::entries::mk_aux_param(
+                m,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
+                d,
+                borrowed,
+            )?;
             xs.push(Expr::fvar(p.fvar_id().clone()));
             ps.push(p);
             let b = body.clone();
@@ -163,7 +198,7 @@ fn mk_new_params_go(
 
 /// `isEtaExpandCandidateCore`.
 pub(crate) fn is_eta_expand_candidate(ty: &Expr, params: &LArray<Param>) -> bool {
-    let arity = types::get_arrow_arity(ty.clone());
+    let arity = crate::lcnf::types::entries::get_arrow_arity(ty.clone());
     arity.to_u64().map_or(true, |a| a as usize > params.len())
 }
 
@@ -179,7 +214,8 @@ fn eta_expand_core(
         .iter()
         .map(|p| Expr::fvar(p.fvar_id().clone()))
         .collect();
-    let value_type = types::instantiate_forall(m.inner_mut(), ty.clone(), &xs0)?;
+    let value_type =
+        crate::lcnf::types::entries::instantiate_forall(m.inner_mut(), ty.clone(), &xs0)?;
     let ps_new = mk_new_params(m, Purity::Pure, &value_type)?;
     let params: LArray<Param> = params
         .iter()
@@ -192,7 +228,12 @@ fn eta_expand_core(
         .collect();
     let value = code_bind(m, Purity::Pure, value, &mut |m, fvar_id| {
         let value = LetValue::fvar(fvar_id, xs.clone());
-        let aux = infer_type::mk_aux_let_decl(m, Purity::Pure as u8, value, eta_prefix())?;
+        let aux = crate::lcnf::infer_type::entries::mk_aux_let_decl(
+            m,
+            Purity::Pure,
+            value,
+            eta_prefix(),
+        )?;
         Ok(Code::r#let(
             aux.clone(),
             Code::r#return(aux.fvar_id().clone()),
@@ -222,7 +263,14 @@ pub(crate) fn fun_decl_eta_expand(m: &mut CompilerM<'_>, decl: FunDecl) -> Res<F
         return Ok(decl);
     };
     let ty = decl.r#type().clone();
-    compiler_m::update_fun_decl_imp(m, Purity::Pure as u8, decl, ty, params, value)
+    crate::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
+        m,
+        Purity::Pure,
+        decl,
+        ty,
+        params,
+        value,
+    )
 }
 
 /// `Decl.etaExpand`.

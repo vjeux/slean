@@ -7,12 +7,6 @@ use super::expr2::head_beta;
 use super::expr3::{update_forall_e_bang, update_lambda_e_bang, update_let_e_bang};
 use super::mk_binding::StructCache;
 use lean_calls::init::meta::defs::append_index_after;
-use lean_calls::lean::expr::{
-    update_const_bang_impl, update_m_data_bang_impl, update_proj_bang_impl, update_sort_bang_impl,
-};
-use lean_calls::lean::level::{
-    update_i_max_bang_impl, update_max_bang_impl, update_succ_bang_impl,
-};
 use lean_containers::PersistentHashMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
@@ -51,17 +45,17 @@ impl M<'_> {
         match u.view() {
             LevelView::Succ { a0 } => {
                 let v = self.visit_level(a0);
-                update_succ_bang_impl(u, v)
+                crate::vocab::level::update_succ_bang_impl(u, v)
             }
             LevelView::Max { a0, a1 } => {
                 let v1 = self.visit_level(a0);
                 let v2 = self.visit_level(a1);
-                update_max_bang_impl(u, v1, v2)
+                crate::vocab::level::update_max_bang_impl(u, v1, v2)
             }
             LevelView::Imax { a0, a1 } => {
                 let v1 = self.visit_level(a0);
                 let v2 = self.visit_level(a1);
-                update_i_max_bang_impl(u, v1, v2)
+                crate::vocab::level::update_imax_bang_impl(u, v1, v2)
             }
             LevelView::Mvar { a0 } => match self.mctx.l_assignment().find(a0).cloned() {
                 Some(v) => self.visit_level(&v),
@@ -97,7 +91,7 @@ impl M<'_> {
         let v = match e.view() {
             ExprView::Proj { r#struct, .. } => {
                 let s = self.main(r#struct);
-                update_proj_bang_impl(e.clone(), s)
+                crate::vocab::expr_odb::more_entries::update_proj_bang_impl(e.clone(), s)
             }
             ExprView::ForallE {
                 binder_type, body, ..
@@ -131,15 +125,18 @@ impl M<'_> {
             }
             ExprView::Mdata { expr, .. } => {
                 let b = self.main(expr);
-                update_m_data_bang_impl(e.clone(), b)
+                crate::vocab::expr_odb::more_entries::update_mdata_bang_impl(e.clone(), b)
             }
             ExprView::Const { us, .. } => {
                 let us: Vec<Level> = us.iter().map(|u| self.visit_level(u)).collect();
-                update_const_bang_impl(e.clone(), List::from_vec(us))
+                crate::vocab::expr_odb::more_entries::update_const_bang_impl(
+                    e.clone(),
+                    List::from_vec(us),
+                )
             }
             ExprView::Sort { u } => {
                 let u2 = self.visit_level(u);
-                update_sort_bang_impl(e, u2)
+                crate::vocab::expr_odb::more_entries::update_sort_bang_impl(e, u2)
             }
             ExprView::Mvar { .. } => self.visit_app(e.clone(), &[]),
             _ => e.clone(),

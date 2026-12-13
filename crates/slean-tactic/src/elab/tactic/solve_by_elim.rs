@@ -328,7 +328,7 @@ fn suggestion_terms(t: &mut TacticM<'_>) -> TacticResult<Vec<Syntax>> {
     let mut out = Vec::new();
     for s in suggestions.iter() {
         let m = t.inner_mut().inner_mut();
-        if lean_calls::lean::environment::contains(m.env(), s.name().clone(), false) {
+        if slean_env::environment::contains(m.env(), s.name().clone(), false) {
             let r = slean_core::rt::core_m::CoreOps::ref_(m.inner());
             let id = lean_calls::init::meta::defs::mk_c_ident_from(&r, s.name().clone(), true);
             out.push(Syntax::from_obj(id.into_obj()));

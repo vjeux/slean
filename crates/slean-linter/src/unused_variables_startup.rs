@@ -601,9 +601,9 @@ pub fn attr_add(
         return slean_env::attributes::throw_attr_must_be_global(m, &attr, kind);
     }
     let info = slean_core::rt::monad_env::get_const_info(m, decl.clone())?;
-    let ty = lean_calls::lean::declaration::r_type(&info);
+    let ty = slean_data::vocab::declaration::ci_type(&info);
     let ignore_function = name(&["Lean", "Linter", "IgnoreFunction"]);
-    if !lean_calls::lean::expr::is_const_of(&ty, &ignore_function) {
+    if !slean_data::vocab::expr::is_const_of(&ty, &ignore_function) {
         let s = |x: &str| {
             slean_data::vocab::message_format::string_to_message_data_port(LString::new(x))
         };

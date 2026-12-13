@@ -1,7 +1,6 @@
 //! Lean/Util/Sorry.lean: recognizing `sorryAx` applications.
 
 use crate::vocab::closed;
-use lean_calls::lean::expr as lexpr;
 use lean_obj::{Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -23,9 +22,12 @@ fn is_sorry_with(e: &Expr, c: &'static lean_obj::LeanLazy<Name>) -> bool {
     if !is_sorry_app(e) {
         return false;
     }
-    let n = lexpr::get_app_num_args(e);
+    let n = crate::vocab::expr::get_app_num_args(e);
     n >= Nat::from_u64(2)
-        && lexpr::is_const_of(&lexpr::get_arg_bang(e, &Nat::from_u64(1), &n), c.get())
+        && crate::vocab::expr::is_const_of(
+            &crate::vocab::expr_odb::more_entries::get_arg_bang(e, &Nat::from_u64(1), &n),
+            c.get(),
+        )
 }
 
 /// `Expr.isSorry e`.

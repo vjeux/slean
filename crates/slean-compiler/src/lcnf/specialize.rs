@@ -12,7 +12,6 @@ use crate::lcnf::closure::{self, params_array};
 use crate::lcnf::compiler_m::{CompilerTrace, find_param};
 use crate::lcnf::fvar_util::{arg_for_fvar, code_for_fvar, let_value_for_fvar};
 use crate::lcnf::internalize::Internalize;
-use lean_calls::lean::compiler::lcnf::{compiler_m, infer_type, phase_ext, types};
 use lean_containers::hash_map::HashMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Value};
@@ -147,13 +146,13 @@ impl Spec {
     fn let_decl_scope(&mut self, m: &mut CompilerM<'_>, decl: &LetDecl, u: &mut Undo) -> Res<()> {
         // `isGround decl.value <||> (isArrowClass? decl.type).isSome`.
         let grd = self.is_ground_let_value(decl.value())
-            || types::is_arrow_class_q(m.inner_mut(), decl.r#type().clone())?
+            || crate::lcnf::types::entries::is_arrow_class_q(m.inner_mut(), decl.r#type().clone())?
                 .get()
                 .is_some();
         let under = match decl.value().view() {
             LetValueView::Const {
                 decl_name, args, ..
-            } => match phase_ext::get_decl_q(m, decl_name.clone())?.get() {
+            } => match crate::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?.get() {
                 Some(s) => {
                     args.len()
                         < <Decl as Value>::cast_ref(s.snd())
@@ -164,7 +163,13 @@ impl Spec {
                 None => false,
             },
             LetValueView::Fvar { fvar_id, args } => {
-                match compiler_m::find_fun_decl_q(m, PURE, fvar_id)?.get() {
+                match crate::lcnf::compiler_m_ports::entries::find_fun_decl_q(
+                    m,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                    fvar_id,
+                )?
+                .get()
+                {
                     Some(fd) => args.len() < fd.params().len(),
                     None => false,
                 }
@@ -322,7 +327,11 @@ impl Spec {
             level_params_new,
             name_new,
         );
-        compiler_m::erase_decl(m, PURE, decl)?;
+        crate::lcnf::compiler_m_ports::entries::erase_decl(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            decl,
+        )?;
         r
     }
 
@@ -395,7 +404,11 @@ impl Spec {
         } else {
             LArray::from_vec(params_new)
         };
-        let ty = infer_type::code_infer_type(m, PURE, code.clone())?;
+        let ty = crate::lcnf::infer_type::entries::code_infer_type(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            code.clone(),
+        )?;
         let ty = crate::lcnf::reduce_arity::mk_forall_params(m, &params_new, ty)?;
         let sig_new = Signature::mk(name_new, level_params_new, ty, params_new, sig.safe());
         let d = Decl::mk(
@@ -432,7 +445,10 @@ impl Spec {
         if !self.should_specialize(m, &entry, args) {
             return Ok(None);
         }
-        let Some(sigma) = phase_ext::get_decl_q(m, decl_name.clone())?.get().cloned() else {
+        let Some(sigma) = crate::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?
+            .get()
+            .cloned()
+        else {
             return Ok(None);
         };
         if !matches!(sigma.fst().get(), Purity::Pure) {
@@ -506,18 +522,21 @@ impl Spec {
                 ArgView::Fvar { fvar_id } => match find_param(m, Purity::Pure, fvar_id) {
                     Some(p) => {
                         matches!(p.r#type().view(), ExprView::ForallE { .. })
-                            && types::is_arrow_class_q(m.inner_mut(), p.r#type().clone())?
-                                .get()
-                                .is_none()
+                            && crate::lcnf::types::entries::is_arrow_class_q(
+                                m.inner_mut(),
+                                p.r#type().clone(),
+                            )?
+                            .get()
+                            .is_none()
                     }
                     None => false,
                 },
             });
         }
         cache_spec(m.inner_mut(), key, spec_decl.to_signature().name().clone());
-        phase_ext::save_base(m.inner_mut(), spec_decl.clone())?;
+        crate::lcnf::phase_ext::decl_save_base(m.inner_mut(), spec_decl.clone())?;
         let spec_decl = crate::lcnf::bind::entries::decl_eta_expand(m, spec_decl)?;
-        phase_ext::save_base(m.inner_mut(), spec_decl.clone())?;
+        crate::lcnf::phase_ext::decl_save_base(m.inner_mut(), spec_decl.clone())?;
         let spec_decl =
             crate::lcnf::simp::decl_simp(m, spec_decl, Config::mk(false, false, false, true))?;
         let spec_decl =
@@ -551,7 +570,13 @@ impl Spec {
     fn visit_fun_decl(&mut self, m: &mut CompilerM<'_>, d: &FunDecl) -> Res<FunDecl> {
         let value = self.with_params(d.params(), |s| s.visit_code(m, d.value()))?;
         let ty = d.r#type().clone();
-        compiler_m::update_prime(m, PURE, d.clone(), ty, value)
+        crate::lcnf::compiler_m_ports::entries::fun_decl_update_prime(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            d.clone(),
+            ty,
+            value,
+        )
     }
 
     /// `visitCode`: each declaration is in scope for the rest of the spine.
@@ -571,7 +596,13 @@ impl Spec {
                         if let Some(value) = self.specialize_app(m, decl.value())? {
                             self.changed = true;
                             let ty = decl.r#type().clone();
-                            decl = compiler_m::update_let_decl_imp(m, PURE, decl, ty, value)?;
+                            decl = crate::lcnf::compiler_m_ports::entries::update_let_decl_imp(
+                                m,
+                                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                                decl,
+                                ty,
+                                value,
+                            )?;
                         }
                         self.let_decl_scope(m, &decl, &mut undo)?;
                         pending.push(Pending::Let(c.clone(), decl));
@@ -820,10 +851,13 @@ impl Spec {
                 // `paramsToGroundVars`.
                 let mut ground = FxHashSet::default();
                 for p in decl.to_signature().params().iter() {
-                    if types::is_type_former_type(p.r#type().clone())
-                        || types::is_arrow_class_q(m.inner_mut(), p.r#type().clone())?
-                            .get()
-                            .is_some()
+                    if crate::lcnf::types::entries::is_type_former_type(p.r#type().clone())
+                        || crate::lcnf::types::entries::is_arrow_class_q(
+                            m.inner_mut(),
+                            p.r#type().clone(),
+                        )?
+                        .get()
+                        .is_some()
                     {
                         ground.insert(FKey(p.fvar_id().clone()));
                     }

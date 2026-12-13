@@ -5,7 +5,6 @@
 use crate::lcnf::basic::{
     FVarIdHashSet, alt_code, alt_update_code, attach, code_decl_used, code_used, map_mono_m,
 };
-use lean_calls::lean::compiler::lcnf::{compiler_m, internalize};
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::hash_set::HashSetExt;
 use lean_obj::LArray;
@@ -116,9 +115,9 @@ pub fn cases_push_projs(m: &mut CompilerM<'_>, c: Cases, decls: LArray<CodeDecl>
 /// `FunDecl.updateValue` (`updateFunDeclImp`, which records a changed declaration in the local
 /// context).
 fn update_value(m: &mut CompilerM<'_>, decl: &FunDecl, value: Code) -> Res<FunDecl> {
-    compiler_m::update_fun_decl_imp(
+    crate::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
         m,
-        IMPURE,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
         decl.clone(),
         decl.r#type().clone(),
         decl.params().clone(),
@@ -227,7 +226,13 @@ pub fn decl_push_proj(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let decl = decl.with_value(value);
     // `decl.internalize` with its defaults: an empty substitution, `uniqueIdents := false`.
     let subst: HashMap<FVarId, Arg> = HashMapExt::empty();
-    internalize::decl_internalize(m, IMPURE, decl, subst.into_obj(), false)
+    crate::lcnf::internalize::decl_internalize(
+        m,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+        decl,
+        subst.into_obj(),
+        false,
+    )
 }
 
 // C entry signatures of `PushProj`'s forwarded declarations.

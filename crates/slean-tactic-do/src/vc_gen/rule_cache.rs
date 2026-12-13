@@ -126,7 +126,7 @@ pub fn mk_lattice_op_rule_cached(
     let prefix = slean_data::vocab::expr::get_app_prefix(rhs, op.num_const());
     let key = Prod::new(
         expr_ptr(&prefix),
-        lean_calls::lean::expr::get_app_num_args(rhs),
+        slean_data::vocab::expr::get_app_num_args(rhs),
     );
     if let Some(rule) = v.with_state(|s| s.lattice_backward_rule_cache().get(&key).cloned()) {
         return Ok(rule);

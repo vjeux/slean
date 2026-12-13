@@ -208,7 +208,7 @@ pub fn m_goal_pure_trivial(m: &mut MetaM<'_>, goal: &MGoal) -> MetaResult<Option
     use lean_types::lean::core_m::ContextApi as CoreContextApi;
     let r = m_pure_intro_core(m, goal, |m, φ| {
         let mv = mk_fresh_expr_mvar(m, φ)?;
-        let id = lean_calls::lean::expr::mvar_id_bang(&mv);
+        let id = slean_data::vocab::expr::mvar_id_bang(&mv);
         let closed = match mvar_apply_rfl_and_and_intro(m, &id) {
             Ok(()) => true,
             Err(ex) => {

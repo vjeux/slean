@@ -21,11 +21,17 @@ pub fn code_action_get_file_source_bang(ca: CodeAction) -> LString {
             "no data param on code action {}",
             ca.title().as_str()
         ))),
-        Some(data) => match ca_calls::from_json(data.clone()).view() {
-            ExceptView::Ok { a0 } => Ok(a0.params().text_document().uri().clone()),
-            ExceptView::Error { a0 } => Err(a0.clone()),
-            _ => unreachable!(),
-        },
+        Some(data) => {
+            match crate::derived::lean_server_inst_from_json_code_action_resolve_data_from_json(
+                data.clone(),
+            )
+            .view()
+            {
+                ExceptView::Ok { a0 } => Ok(a0.params().text_document().uri().clone()),
+                ExceptView::Error { a0 } => Err(a0.clone()),
+                _ => unreachable!(),
+            }
+        }
     };
     match r {
         Ok(uri) => uri,

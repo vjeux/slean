@@ -158,7 +158,7 @@ fn mul_go(s: &mut SymM<'_>, cfg: &PolyConfig, p2: &Poly, p1: &Poly, acc: Poly) -
             combine(s, cfg, &acc, &q)
         }
         PolyView::Add { k, v: m, p: q1 } => {
-            lean_calls::lean::core_m::check_system(
+            slean_env::core_m_ops::check_system(
                 s.inner_mut().inner_mut(),
                 lean_obj::LString::new("sym arith poly"),
             )?;

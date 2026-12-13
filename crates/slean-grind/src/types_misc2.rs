@@ -85,7 +85,7 @@ pub fn save_ematch_theorem(m: &mut GrindM<'_>, thm: &EMatchTheorem) -> Res<()> {
         if !names.contains(&fvar_id) {
             let meta: &mut lean_types::monad::MetaM<'_> = m.inner_mut().inner_mut().inner_mut();
             let user_name = slean_meta::basic::MetaOps::get_fvar_decl(meta, &fvar_id)?;
-            let user_name = lean_calls::lean::local_context::user_name(&user_name);
+            let user_name = slean_data::vocab::local_context::user_name(&user_name);
             update_counters(m, move |c| {
                 let names = PersistentHashMap::<lean_types::lean::expr::FVarId, Name>::from_obj(
                     c.fvar_user_names().clone(),

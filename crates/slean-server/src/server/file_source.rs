@@ -1,9 +1,7 @@
 //! Port of `Lean.Server.FileSource` (`src/Lean/Server/FileSource.lean`): which document a request
 //! is about, and its `FileSource` instances (built here, spec 002 FR16).
 
-use lean_calls::lean::data::json::basic as json_calls;
 use lean_calls::lean::data::json::from_to_json::basic as fj;
-use lean_calls::lean::data::json::printer as printer_calls;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::ExceptView;
 use lean_types::lean::data::json::basic::{Json, JsonView};
@@ -23,20 +21,22 @@ pub fn completion_item_get_file_source_bang(item: CompletionItem) -> LString {
         match data.view() {
             JsonView::Obj { .. } => {
                 // `data.getObjValAs? DocumentUri "uri"`.
-                let v = json_calls::get_obj_val_d(data.clone(), &LString::new("uri"));
-                match json_calls::get_str_q(v).view() {
+                let v = slean_data::data::json::get_obj_val_d(data.clone(), &LString::new("uri"));
+                match slean_data::data::json::get_str_q(v).view() {
                     ExceptView::Ok { a0 } => Ok(a0.clone()),
                     ExceptView::Error { a0 } => Err(a0.clone()),
                     _ => unreachable!(),
                 }
             }
             JsonView::Arr { .. } => {
-                let v = match json_calls::get_arr_val_q(data.clone(), Nat::small(0)).view() {
+                let v = match slean_data::data::json::get_arr_val_q(data.clone(), Nat::small(0))
+                    .view()
+                {
                     ExceptView::Ok { a0 } => a0.clone(),
                     ExceptView::Error { a0 } => return Err(a0.clone()),
                     _ => unreachable!(),
                 };
-                match json_calls::get_str_q(v).view() {
+                match slean_data::data::json::get_str_q(v).view() {
                     ExceptView::Ok { a0 } => Ok(a0.clone()),
                     ExceptView::Error { a0 } => Err(a0.clone()),
                     _ => unreachable!(),
@@ -44,7 +44,7 @@ pub fn completion_item_get_file_source_bang(item: CompletionItem) -> LString {
             }
             _ => {
                 // `s!"unexpected completion item data: {data}"` (`toString` is `Json.pretty`).
-                let s = printer_calls::pretty(data.clone(), &Nat::small(80));
+                let s = slean_data::data::json::pretty(data.clone(), &Nat::small(80));
                 Err(LString::new(&format!(
                     "unexpected completion item data: {}",
                     s.as_str()

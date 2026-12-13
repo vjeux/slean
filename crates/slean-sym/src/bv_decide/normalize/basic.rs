@@ -454,7 +454,7 @@ fn fixpoint_go(
     passes: &lean_types::List<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass>,
 ) -> Res<bool> {
     loop {
-        lean_calls::lean::core_m::check_system(
+        slean_env::core_m_ops::check_system(
             slean_core::rt::trace::MetaStack::meta_m_mut(m).inner_mut(),
             lean_obj::LString::new("bv_decide"),
         )?;
@@ -953,7 +953,7 @@ pub fn inst_beq_hyp() -> Obj {
 /// `instHashableHyp._lam_0`: the type's hash.
 pub fn hash_hyp(hyp: &Obj) -> u64 {
     let hyp = Hyp::cast_ref(hyp);
-    lean_calls::lean::expr::expr_hash(hyp.r#type())
+    slean_data::vocab::expr::hash(hyp.r#type())
 }
 
 /// `instance : Hashable Hyp`.

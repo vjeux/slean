@@ -22,8 +22,7 @@ use crate::simp::simp_m::{
     simp, sym, with_fresh_transient_cache, with_local_decl_s,
 };
 use crate::sym_m::{get_true_expr, is_false_expr, is_true_expr, share_common};
-use lean_calls::lean::expr::{const_levels_bang, has_loose_b_var, has_loose_b_vars, is_arrow};
-use lean_calls::lean::level::{is_zero, mk_level_i_max_prime};
+use lean_calls::lean::expr::has_loose_b_var;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
@@ -235,7 +234,7 @@ pub fn to_arrow(s: &mut SymM<'_>, e: &Expr) -> Res<ToArrowResult> {
         body,
         binder_info,
     } = e.view()
-        && !has_loose_b_vars(body)
+        && !slean_data::vocab::expr::has_loose_bvars(body)
     {
         let (n, alpha) = (binder_name.clone(), binder_type.clone());
         let ToArrowResult { arrow, infos, v } = to_arrow(s, body)?;
@@ -260,7 +259,7 @@ pub fn to_arrow(s: &mut SymM<'_>, e: &Expr) -> Res<ToArrowResult> {
         all.extend(infos);
         return Ok(ToArrowResult {
             arrow,
-            v: mk_level_i_max_prime(u, v),
+            v: slean_data::vocab::level::mk_level_imax_prime(u, v),
             infos: all,
         });
     }
@@ -288,7 +287,10 @@ pub fn to_forall(s: &mut SymM<'_>, e: &Expr, infos: &[ArrowInfo]) -> Res<Expr> {
 
 /// The levels of a constant (`f.constLevels!`) as a vector.
 fn const_levels(f: &Expr) -> Vec<Level> {
-    const_levels_bang(f).iter().cloned().collect()
+    slean_data::vocab::expr::const_levels_bang(f)
+        .iter()
+        .cloned()
+        .collect()
 }
 
 /// `mkAppS₂ f a b`.
@@ -315,7 +317,9 @@ pub fn simp_arrows(
     };
     let (p, q) = (p.clone(), q.clone());
     let p_r = simp(d, p.clone())?;
-    if is_false_expr(sym(d), &result_get_result_expr(&p, &p_r))? && is_zero(&info.v) {
+    if is_false_expr(sym(d), &result_get_result_expr(&p, &p_r))?
+        && slean_data::vocab::level::is_zero(&info.v)
+    {
         return Ok(match p_r.view() {
             ResultView::Rfl {
                 context_dependent, ..
@@ -382,7 +386,7 @@ pub fn simp_arrows(
             ResultView::_Phantom(..) => unreachable!(),
         });
     }
-    let v_zero = is_zero(&info.v);
+    let v_zero = slean_data::vocab::level::is_zero(&info.v);
     let with_info = |infos2: Vec<ArrowInfo>| {
         let mut v = vec![info.clone()];
         v.extend(infos2);
@@ -534,7 +538,7 @@ pub fn simp_arrow_telescope(
     simp_body: &mut dyn FnMut(&mut SimpM<'_>, Expr) -> Res<SResult>,
     e: &Expr,
 ) -> Res<SResult> {
-    if !is_arrow(e) {
+    if !slean_data::vocab::expr::is_arrow(e) {
         return Ok(SResult::rfl(false, false));
     }
     let ToArrowResult { arrow, infos, v } = to_arrow(sym(d), e)?;
@@ -717,7 +721,7 @@ pub fn simp_forall_prime(
     simp_body: &mut dyn FnMut(&mut SimpM<'_>, Expr) -> Res<SResult>,
     e: &Expr,
 ) -> Res<SResult> {
-    if is_arrow(e) {
+    if slean_data::vocab::expr::is_arrow(e) {
         simp_arrow_fn(d, e.clone())
     } else if slean_meta::infer_type::is_prop(meta(d), e)? {
         forall_go(d, simp_body, Vec::new(), e.clone(), false)
@@ -737,7 +741,7 @@ fn under<R>(d: &mut SimpM<'_>, xs: &[Expr], k: impl FnOnce(&mut SimpM<'_>) -> Re
 
 /// `simpForall'.close xs e`.
 fn close(d: &mut SimpM<'_>, xs: &[Expr], e: &Expr) -> Res<Expr> {
-    if has_loose_b_vars(e) {
+    if slean_data::vocab::expr::has_loose_bvars(e) {
         instantiate_rev_s(sym(d), e, &LArray::from_vec(xs.to_vec()))
     } else {
         Ok(e.clone())

@@ -145,7 +145,7 @@ pub fn is_constructor_app(m: &CompilerM<'_>, pu: Purity, f: &FVarId) -> bool {
     };
     let env = m.inner().env().clone();
     matches!(
-        lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
+        slean_env::environment::find_q(env, decl_name.clone(), false)
             .get()
             .map(|c| c.view()),
         Some(ConstantInfoView::CtorInfo { .. })
@@ -1411,7 +1411,7 @@ pub mod m_entries {
     ) -> Obj {
         use lean_types::prelude::*;
         let (beq, hash) = (BEq::<Obj>::from_obj(beq), Hashable::<Obj>::from_obj(hash));
-        let found = lean_calls::lean::data::persistent_hash_map::find_q(
+        let found = slean_data::data::persistent_hash_map::find_q(
             beq.clone(),
             hash.clone(),
             PHashMap::cast_ref(new_map),
@@ -1427,7 +1427,7 @@ pub mod m_entries {
             ),
         };
         let list = Obj::new_ctor(1, [x.clone(), field(&s, 0)], 0).finish();
-        let map = lean_calls::lean::data::persistent_hash_map::insert(
+        let map = slean_data::data::persistent_hash_map::insert(
             beq,
             hash,
             PHashMap::from_obj(field(&s, 1)),
@@ -1472,7 +1472,7 @@ pub mod m_entries {
     /// `CacheExtension.insert._redArg._lam_0 a beq hash b s`: `(a :: s.1, s.2.insert a b)`.
     pub fn cache_extension_insert_lam_0(a: Obj, beq: Obj, hash: Obj, b: Obj, s: Obj) -> Obj {
         let list = Obj::new_ctor(1, [a.clone(), field(&s, 0)], 0).finish();
-        let map = lean_calls::lean::data::persistent_hash_map::insert(
+        let map = slean_data::data::persistent_hash_map::insert(
             BEq::<Obj>::from_obj(beq),
             Hashable::<Obj>::from_obj(hash),
             PHashMap::from_obj(field(&s, 1)),
@@ -1502,7 +1502,7 @@ pub mod m_entries {
             Name::anonymous(),
             false,
         );
-        Ok(lean_calls::lean::data::persistent_hash_map::find_q(
+        Ok(slean_data::data::persistent_hash_map::find_q(
             beq,
             hash,
             PHashMap::cast_ref(&field(&s, 1)),

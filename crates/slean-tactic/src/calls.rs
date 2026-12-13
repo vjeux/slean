@@ -4,14 +4,9 @@
 
 use lean_calls::init::meta::defs as init_meta_defs;
 use lean_calls::init::prelude as init_prelude;
-use lean_calls::lean::core_m;
 use lean_calls::lean::expr as expr_calls;
 use lean_calls::lean::local_context as lctx_calls;
-use lean_calls::lean::message as message_calls;
 use lean_calls::lean::meta::basic as meta_basic;
-use lean_calls::lean::meta::{app_builder, check, infer_type, let_to_have as let_to_have_calls};
-use lean_calls::lean::meta::{match_util, sorry};
-use lean_calls::lean::metavar_context as mctx_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -31,7 +26,7 @@ fn larray<T: Value + Clone>(xs: &[T]) -> LArray<T> {
 
 /// `stringToMessageData s` (a closed term's value, at initialization).
 pub fn string_to_message_data(s: &str) -> MessageData {
-    message_calls::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `a == b` (`Expr.eqv`).
@@ -56,7 +51,7 @@ pub fn abstract_(e: &Expr, xs: &[Expr]) -> Expr {
 
 /// `lctx.contains fvarId`.
 pub fn lctx_contains(lctx: &LocalContext, id: &FVarId) -> bool {
-    lctx_calls::contains(lctx, id)
+    slean_data::vocab::local_context::contains(lctx, id)
 }
 
 /// The declarations of `lctx` in order (`lctx.decls`, the `none`s of deleted ones skipped), as
@@ -81,33 +76,38 @@ pub fn lctx_decls(lctx: &LocalContext) -> Vec<LocalDecl> {
 
 /// `mkFreshUserName n`.
 pub fn mk_fresh_user_name(m: &mut MetaM<'_>, n: Name) -> MetaResult<Name> {
-    core_m::mk_fresh_user_name(m.inner_mut(), n)
+    slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), n)
 }
 
 /// `isProof e`.
 pub fn is_proof(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
-    infer_type::is_proof(m, e)
+    slean_meta::infer_type::exports::is_proof(m, e)
 }
 
 /// `isType e`.
 pub fn is_type(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
-    infer_type::is_type(m, e)
+    slean_meta::infer_type::exports::is_type(m, e)
 }
 
 /// `isProp e`.
 pub fn is_prop(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
-    infer_type::is_prop(m, e)
+    slean_meta::infer_type::exports::is_prop(m, e)
 }
 
 /// `getLevel type`.
 pub fn get_level(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<lean_types::lean::level::Level> {
-    infer_type::get_level(m, ty)
+    slean_meta::infer_type::exports::get_level(m, ty)
 }
 
 /// `(← instantiateForallWithParamInfos ty args).1.map (·.binderInfo.isExplicit)`: which of
 /// `args` are explicit (`cleanupAnnotations := false`).
 pub fn explicit_params(m: &mut MetaM<'_>, ty: Expr, args: &[Expr]) -> MetaResult<Vec<bool>> {
-    let r = meta_basic::instantiate_forall_with_param_infos(m, ty, &larray(args), false)?;
+    let r = slean_meta::basic_misc::exports::instantiate_forall_with_param_infos(
+        m,
+        ty,
+        &larray(args),
+        false,
+    )?;
     Ok(r.fst()
         .iter()
         .map(|p| p.binder_info() == BinderInfo::Default)
@@ -130,7 +130,12 @@ pub fn mk_fresh_expr_mvar(
     kind: MetavarKind,
     user_name: Name,
 ) -> MetaResult<Expr> {
-    meta_basic::mk_fresh_expr_m_var(m, lean_types::Option::some(ty), kind as u8, user_name)
+    slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
+        m,
+        lean_types::Option::some(ty),
+        lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
+        user_name,
+    )
 }
 
 /// `mkFreshExprMVarAt lctx localInsts type kind userName` (`numScopeArgs := 0`).
@@ -142,12 +147,12 @@ pub fn mk_fresh_expr_mvar_at(
     kind: MetavarKind,
     user_name: Name,
 ) -> MetaResult<Expr> {
-    meta_basic::mk_fresh_expr_m_var_at(
+    slean_meta::meta_basic::exports::mk_fresh_expr_mvar_at(
         m,
         lctx,
         local_insts,
         ty,
-        kind as u8,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
         user_name,
         Nat::small(0),
     )
@@ -166,7 +171,7 @@ pub fn mk_let_fvars(
     if xs.is_empty() {
         return Ok(e);
     }
-    meta_basic::mk_lambda_f_vars(
+    slean_meta::binding::exports::mk_lambda_fvars(
         m,
         &larray(xs),
         e,
@@ -174,7 +179,7 @@ pub fn mk_let_fvars(
         used_let_only,
         false,
         generalize_nondep_let,
-        bi as u8,
+        lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
     )
 }
 
@@ -184,7 +189,7 @@ pub fn mk_lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> MetaResult<Ex
     if xs.is_empty() {
         return Ok(e);
     }
-    meta_basic::mk_lambda_f_vars(
+    slean_meta::binding::exports::mk_lambda_fvars(
         m,
         &larray(xs),
         e,
@@ -192,30 +197,34 @@ pub fn mk_lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> MetaResult<Ex
         true,
         false,
         true,
-        BinderInfo::Implicit as u8,
+        BinderInfo::Implicit,
     )
 }
 
 /// `mvarId.assign val` (`modifyMCtx (·.assignExp mvarId val)`).
 pub fn assign(m: &mut MetaM<'_>, id: &MVarId, val: Expr) {
-    m.modify_mctx(|mctx| mctx_calls::assign_exp(mctx, id.clone(), val));
+    m.modify_mctx(|mctx| slean_data::vocab::metavar_context::assign_exp(mctx, id.clone(), val));
 }
 
 /// `mctx.setMVarUserName mvarId userName`.
 pub fn set_mvar_user_name(mctx: MetavarContext, id: &MVarId, user_name: Name) -> MetavarContext {
-    mctx_calls::set_m_var_user_name(mctx, id.clone(), user_name)
+    slean_data::vocab::metavar_context::set_mvar_user_name(mctx, id.clone(), user_name)
 }
 
 /// `mvarId.setKind kind`.
 pub fn set_kind(m: &mut MetaM<'_>, id: &MVarId, kind: MetavarKind) {
     // `setKind` only updates the metavariable context.
-    let _ = meta_basic::set_kind(m, id.clone(), kind as u8);
+    let _ = slean_meta::meta_basic::exports::mvar_id_set_kind(
+        m,
+        id.clone(),
+        lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
+    );
 }
 
 /// `mvarId.setType type`.
 pub fn set_type(m: &mut MetaM<'_>, id: &MVarId, ty: Expr) {
     // `setType` only updates the metavariable context.
-    let _ = meta_basic::set_type(m, id.clone(), ty);
+    let _ = slean_meta::meta_basic::exports::mvar_id_set_type(m, id.clone(), ty);
 }
 
 /// `n.eraseMacroScopes`.
@@ -247,7 +256,7 @@ pub fn name_beq(a: &Name, b: &Name) -> bool {
 
 /// `MessageData.note msg`.
 pub fn message_data_note(msg: MessageData) -> MessageData {
-    message_calls::note(msg)
+    slean_data::vocab::message::message_note(msg)
 }
 
 /// `ex.toMessageData`.
@@ -262,17 +271,17 @@ pub fn mk_labeled_sorry(
     synthetic: bool,
     unique: bool,
 ) -> MetaResult<Expr> {
-    sorry::mk_labeled_sorry(m, ty, synthetic, unique)
+    slean_meta::sorry::exports::mk_labeled_sorry(m, ty, synthetic, unique)
 }
 
 /// `e.headBeta`.
 pub fn head_beta(e: Expr) -> Expr {
-    expr_calls::head_beta(e)
+    slean_data::vocab::expr2::head_beta(e)
 }
 
 /// `e.cleanupAnnotations`.
 pub fn cleanup_annotations(e: Expr) -> Expr {
-    expr_calls::cleanup_annotations(e)
+    slean_data::vocab::expr2::cleanup_annotations(e)
 }
 
 /// `e.instantiateRevRange beginIdx endIdx subst`.
@@ -282,7 +291,7 @@ pub fn instantiate_rev_range(e: &Expr, begin: usize, end: usize, subst: &[Expr])
 
 /// `e.replaceFVarId fvarId v`.
 pub fn replace_fvar_id(e: &Expr, fvar: &FVarId, v: &Expr) -> Expr {
-    expr_calls::replace_f_var_id(e, fvar.clone(), v)
+    slean_data::vocab::expr2::replace_fvar_id(e, fvar.clone(), v)
 }
 
 /// `synthInstance type`.
@@ -293,53 +302,55 @@ pub fn synth_instance(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Expr> {
 
 /// `mkAppM constName args`.
 pub fn mk_app_m(m: &mut MetaM<'_>, c: &Name, args: &[Expr]) -> MetaResult<Expr> {
-    app_builder::mk_app_m(m, c.clone(), larray(args))
+    slean_meta::app_builder::exports::mk_app_m(m, c.clone(), larray(args))
 }
 
 /// `mkEq a b`.
 pub fn mk_eq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<Expr> {
-    app_builder::mk_eq(m, a, b)
+    slean_meta::app_builder::exports::mk_eq(m, a, b)
 }
 
 /// `mkEqRefl a`.
 pub fn mk_eq_refl(m: &mut MetaM<'_>, a: Expr) -> MetaResult<Expr> {
-    app_builder::mk_eq_refl(m, a)
+    slean_meta::app_builder::exports::mk_eq_refl(m, a)
 }
 
 /// `mkEqMP eqProof pr`.
 pub fn mk_eq_mp(m: &mut MetaM<'_>, eq: Expr, pr: Expr) -> MetaResult<Expr> {
-    app_builder::mk_eq_mp(m, eq, pr)
+    slean_meta::app_builder::exports::mk_eq_mp(m, eq, pr)
 }
 
 /// `mkExpectedPropHint e expectedProp`.
 pub fn mk_expected_prop_hint(e: Expr, expected: Expr) -> Expr {
-    app_builder::mk_expected_prop_hint(e, expected)
+    slean_meta::app_builder::exports::mk_expected_prop_hint_e(e, expected)
 }
 
 /// `mkExpectedTypeHint e expectedType`.
 pub fn mk_expected_type_hint(m: &mut MetaM<'_>, e: Expr, expected: Expr) -> MetaResult<Expr> {
-    app_builder::mk_expected_type_hint(m, e, expected)
+    slean_meta::app_builder::exports::mk_expected_type_hint(m, e, expected)
 }
 
 /// `matchEq? e`: the type and sides of an equality.
 pub fn match_eq(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Option<(Expr, Expr, Expr)>> {
-    Ok(match_util::match_eq_q(m, e)?.get().map(|p| {
-        (
-            p.fst().clone(),
-            p.snd().fst().clone(),
-            p.snd().snd().clone(),
-        )
-    }))
+    Ok(slean_meta::match_util::exports::match_eq_q(m, e)?
+        .get()
+        .map(|p| {
+            (
+                p.fst().clone(),
+                p.snd().fst().clone(),
+                p.snd().snd().clone(),
+            )
+        }))
 }
 
 /// `isTypeCorrect e`.
 pub fn is_type_correct(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
-    check::is_type_correct(m, e)
+    slean_meta::check::exports::is_type_correct(m, e)
 }
 
 /// `Meta.letToHave e`.
 pub fn let_to_have(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    let_to_have_calls::let_to_have(m, e)
+    slean_meta::let_to_have::exports::let_to_have(m, e)
 }
 
 /// `localDeclDependsOn localDecl fvarId` (`generalizeNondepLet := true`).
@@ -356,32 +367,36 @@ pub fn expr_depends_on(m: &mut MetaM<'_>, e: &Expr, fvar: &FVarId) -> MetaResult
 
 /// `lctx.erase fvarId`.
 pub fn lctx_erase(lctx: LocalContext, fvar: &FVarId) -> LocalContext {
-    lctx_calls::erase(lctx, fvar)
+    slean_data::vocab::local_context::erase(lctx, fvar)
 }
 
 /// `lctx.setUserName fvarId userName`.
 pub fn lctx_set_user_name(lctx: LocalContext, fvar: &FVarId, user_name: Name) -> LocalContext {
-    lctx_calls::local_context_set_user_name(lctx, fvar.clone(), user_name)
+    slean_data::vocab::local_context::lctx_set_user_name(lctx, fvar.clone(), user_name)
 }
 
 /// `lctx.setType fvarId type`.
 pub fn lctx_set_type(lctx: LocalContext, fvar: &FVarId, ty: Expr) -> LocalContext {
-    lctx_calls::local_context_set_type(lctx, fvar.clone(), ty)
+    slean_data::vocab::local_context::lctx_set_type(lctx, fvar.clone(), ty)
 }
 
 /// `lctx.setKind fvarId kind`.
 pub fn lctx_set_kind(lctx: LocalContext, fvar: &FVarId, kind: LocalDeclKind) -> LocalContext {
-    lctx_calls::local_context_set_kind(lctx, fvar.clone(), kind as u8)
+    slean_data::vocab::local_context::lctx_set_kind(
+        lctx,
+        fvar.clone(),
+        lean_types::lean::local_context::LocalDeclKind::from_repr(kind as u8),
+    )
 }
 
 /// `lctx.get! fvarId`.
 pub fn lctx_get(lctx: &LocalContext, fvar: &FVarId) -> LocalDecl {
-    lctx_calls::get_bang(lctx.clone(), fvar.clone())
+    slean_data::vocab::local_context::get_bang(lctx.clone(), fvar.clone())
 }
 
 /// `lctx.sortFVarsByContextOrder fvarIds`.
 pub fn lctx_sort_fvars_by_context_order(lctx: &LocalContext, fvars: &[FVarId]) -> Vec<FVarId> {
-    lctx_calls::sort_f_vars_by_context_order(lctx, larray(fvars))
+    slean_data::vocab::local_context::sort_fvars_by_context_order(lctx, larray(fvars))
         .iter()
         .cloned()
         .collect()
@@ -389,7 +404,7 @@ pub fn lctx_sort_fvars_by_context_order(lctx: &LocalContext, fvars: &[FVarId]) -
 
 /// `lctx.getUnusedName suggestion`.
 pub fn lctx_get_unused_name(lctx: &LocalContext, n: &Name) -> Name {
-    lctx_calls::get_unused_name(lctx, n)
+    slean_data::vocab::local_context::odb_entries::get_unused_name(lctx, n)
 }
 
 /// `lctx.mkLetDecl fvarId userName type value` (`nondep := false`, `kind := .default`).
@@ -400,14 +415,14 @@ pub fn lctx_mk_let_decl(
     ty: Expr,
     val: Expr,
 ) -> LocalContext {
-    lctx_calls::mk_let_decl(
+    slean_data::vocab::local_context::mk_let_decl(
         lctx,
         fvar,
         user_name,
         ty,
         val,
         false,
-        LocalDeclKind::Default as u8,
+        LocalDeclKind::Default,
     )
 }
 
@@ -425,7 +440,7 @@ pub fn lctx_mk_local_decl(
         user_name,
         ty,
         bi as u8,
-        LocalDeclKind::Default as u8,
+        LocalDeclKind::Default as u8 as u8,
     )
 }
 
@@ -445,7 +460,7 @@ pub fn collect_forward_deps(
     preserve_order: bool,
 ) -> MetaResult<Vec<Expr>> {
     Ok(
-        meta_basic::collect_forward_deps(m, larray(fvars), preserve_order, true)?
+        slean_meta::binding::exports::collect_forward_deps(m, larray(fvars), preserve_order, true)?
             .iter()
             .cloned()
             .collect(),
@@ -468,7 +483,8 @@ pub fn metavar_context_revert(
         let ctx = lean_types::lean::metavar_context::MkBindingMContext::from_obj(ctx);
         let st = lean_types::lean::metavar_context::MkBindingState::from_obj(st);
         let (xs, id) = (LArray::<Expr>::cast_ref(&c[0]), MVarId::cast_ref(&c[1]));
-        mctx_calls::metavar_context_revert(xs, id.clone(), preserve_order, &ctx, st).into_obj()
+        slean_data::vocab::mk_binding::mctx_revert(xs, id.clone(), preserve_order, &ctx, st)
+            .into_obj()
     });
     let r: Prod<Expr, LArray<Expr>> = meta_basic::lift_mk_binding_m(m, x.into_obj())?;
     Ok((r.fst().clone(), r.snd().iter().cloned().collect()))
@@ -499,19 +515,24 @@ pub fn push_fvar_alias_info(m: &mut MetaM<'_>, id: &FVarId, base_id: &FVarId, us
 /// declared local context, which is what `modifyExprMVarLCtx` hands it; nothing happens for an
 /// undeclared metavariable.
 pub fn modify_lctx(m: &mut MetaM<'_>, id: &MVarId, f: impl FnOnce(LocalContext) -> LocalContext) {
-    let Some(decl) = m.with_mctx_ref(|mctx| mctx_calls::find_decl_q(mctx, id).get().cloned())
-    else {
+    let Some(decl) = m.with_mctx_ref(|mctx| {
+        slean_data::vocab::metavar_context::find_decl_q(mctx, id)
+            .get()
+            .cloned()
+    }) else {
         return;
     };
     let new = f(decl.lctx().clone());
     let set = Closure::from_fn_with(vec![new.into_obj()], 1, |c, _| c[0].clone());
-    m.modify_mctx(|mctx| mctx_calls::modify_expr_m_var_l_ctx(mctx, id.clone(), set.into_obj()));
+    m.modify_mctx(|mctx| {
+        slean_data::vocab::metavar_context::modify_expr_mvar_lctx(mctx, id.clone(), set.into_obj())
+    });
 }
 
 /// `mvarId.setFVarType fvarId type`.
 pub fn set_fvar_type(m: &mut MetaM<'_>, id: &MVarId, fvar: &FVarId, ty: Expr) {
     m.modify_mctx(|mctx| {
-        mctx_calls::metavar_context_set_f_var_type(mctx, id.clone(), fvar.clone(), ty)
+        slean_data::vocab::metavar_context::set_fvar_type(mctx, id.clone(), fvar.clone(), ty)
     });
 }
 
@@ -536,12 +557,14 @@ pub fn forall_meta_telescope_reducing(
         Some(n) => lean_types::Option::some(Nat::small(n)),
         None => lean_types::Option::none(),
     };
-    Ok(telescope(meta_basic::forall_meta_telescope_reducing(
-        m,
-        e,
-        max,
-        MetavarKind::Natural as u8,
-    )?))
+    Ok(telescope(
+        slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
+            m,
+            e,
+            max,
+            MetavarKind::Natural,
+        )?,
+    ))
 }
 
 /// `forallMetaBoundedTelescope e maxMVars` (`kind := .natural`).
@@ -550,12 +573,14 @@ pub fn forall_meta_bounded_telescope(
     e: Expr,
     max_mvars: Nat,
 ) -> MetaResult<(Vec<Expr>, Vec<BinderInfo>, Expr)> {
-    Ok(telescope(meta_basic::forall_meta_bounded_telescope(
-        m,
-        e,
-        max_mvars,
-        MetavarKind::Natural as u8,
-    )?))
+    Ok(telescope(
+        slean_meta::meta_telescope::exports::forall_meta_bounded_telescope(
+            m,
+            e,
+            max_mvars,
+            MetavarKind::Natural,
+        )?,
+    ))
 }
 
 /// `getMVarsNoDelayed e`.
@@ -570,17 +595,17 @@ pub fn get_mvars_no_delayed(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Vec<MVarId
 
 /// `mkConstWithFreshMVarLevels c`.
 pub fn mk_const_with_fresh_mvar_levels(m: &mut MetaM<'_>, c: Name) -> MetaResult<Expr> {
-    meta_basic::mk_const_with_fresh_m_var_levels(m, c)
+    slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(m, c)
 }
 
 /// `.ofConstName c` (`fullNames := false`).
 pub fn message_data_of_const_name(c: &Name) -> MessageData {
-    message_calls::of_const_name(c.clone(), false)
+    slean_data::vocab::message_format::of_const_name_port(c.clone(), false)
 }
 
 /// `e.beta args`.
 pub fn beta(e: Expr, args: &[Expr]) -> Expr {
-    expr_calls::beta(e, larray(args))
+    slean_data::vocab::expr2::beta(e, larray(args))
 }
 
 /// `n.appendIndexAfter idx`.
@@ -628,7 +653,7 @@ pub fn expr_heq_q(e: &Expr) -> Option<(Expr, Expr, Expr, Expr)> {
 /// `(← getEnv).find? c`.
 fn env_find(m: &mut MetaM<'_>, c: &Name) -> Option<lean_types::lean::declaration::ConstantInfo> {
     let env = m.env();
-    lean_calls::lean::environment::environment_find_q_(env, c.clone(), false)
+    slean_env::environment::find_q(env, c.clone(), false)
         .get()
         .cloned()
 }
@@ -669,7 +694,7 @@ pub fn match_const_structure(
 
 /// `checkApp f a`.
 pub fn check_app(m: &mut MetaM<'_>, f: Expr, a: Expr) -> MetaResult<()> {
-    check::check_app(m, f, a).map(|_| ())
+    slean_meta::check::exports::check_app(m, f, a).map(|_| ())
 }
 
 /// `(← getMCtx).findDecl? mvarId`.
@@ -677,7 +702,11 @@ pub fn find_mvar_decl(
     m: &MetaM<'_>,
     id: &MVarId,
 ) -> Option<lean_types::lean::metavar_context::MetavarDecl> {
-    m.with_mctx_ref(|mctx| mctx_calls::find_decl_q(mctx, id).get().cloned())
+    m.with_mctx_ref(|mctx| {
+        slean_data::vocab::metavar_context::find_decl_q(mctx, id)
+            .get()
+            .cloned()
+    })
 }
 
 /// `mvarId.checkedAssign val`: assigns unless the occurs check or the local context forbids it.
@@ -715,7 +744,9 @@ fn assignable_synthetic_opaque_ctx(
         .clone()
         .with_assign_synthetic_opaque(true);
     ctx.clone()
-        .with_keyed_config(meta_basic::to_config_with_key(cfg))
+        .with_keyed_config(slean_meta::basic_state::exports::config_to_config_with_key(
+            cfg,
+        ))
 }
 
 /// `withAssignableSyntheticOpaque <| isDefEq a b`.
@@ -808,10 +839,12 @@ pub fn add_local_var_info(
 
 /// `sortFVarIds fvarIds`: by position in the local context.
 pub fn sort_fvar_ids(m: &mut MetaM<'_>, fvars: &[FVarId]) -> MetaResult<Vec<FVarId>> {
-    Ok(meta_basic::sort_f_var_ids(m, larray(fvars))?
-        .iter()
-        .cloned()
-        .collect())
+    Ok(
+        slean_meta::basic_misc::exports::sort_fvar_ids(m, larray(fvars))?
+            .iter()
+            .cloned()
+            .collect(),
+    )
 }
 
 /// `Meta.subst mvarId h`.
@@ -868,34 +901,36 @@ pub fn message_of_name_array(names: &[Name]) -> MessageData {
 
 /// `mkEqSymm h`.
 pub fn mk_eq_symm(m: &mut MetaM<'_>, h: Expr) -> MetaResult<Expr> {
-    app_builder::mk_eq_symm(m, h)
+    slean_meta::app_builder::exports::mk_eq_symm(m, h)
 }
 
 /// `mkEqRec motive h1 h2`.
 pub fn mk_eq_rec(m: &mut MetaM<'_>, motive: Expr, h1: Expr, h2: Expr) -> MetaResult<Expr> {
-    app_builder::mk_eq_rec(m, motive, h1, h2)
+    slean_meta::app_builder::exports::mk_eq_rec(m, motive, h1, h2)
 }
 
 /// `mkEqNDRec motive h1 h2`.
 pub fn mk_eq_nd_rec(m: &mut MetaM<'_>, motive: Expr, h1: Expr, h2: Expr) -> MetaResult<Expr> {
-    app_builder::mk_eq_nd_rec(m, motive, h1, h2)
+    slean_meta::app_builder::exports::mk_eq_nd_rec(m, motive, h1, h2)
 }
 
 /// `mkEqOfHEq h` (`check := true`).
 pub fn mk_eq_of_heq(m: &mut MetaM<'_>, h: Expr) -> MetaResult<Expr> {
-    app_builder::mk_eq_of_h_eq(m, h, true)
+    slean_meta::app_builder::exports::mk_eq_of_heq(m, h, true)
 }
 
 /// `matchHEq? e`.
 pub fn match_heq(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Option<(Expr, Expr, Expr, Expr)>> {
-    Ok(match_util::match_h_eq_q(m, e)?.get().map(|p| {
-        (
-            p.fst().clone(),
-            p.snd().fst().clone(),
-            p.snd().snd().fst().clone(),
-            p.snd().snd().snd().clone(),
-        )
-    }))
+    Ok(slean_meta::match_util::exports::match_heq_q(m, e)?
+        .get()
+        .map(|p| {
+            (
+                p.fst().clone(),
+                p.snd().fst().clone(),
+                p.snd().snd().fst().clone(),
+                p.snd().snd().snd().clone(),
+            )
+        }))
 }
 
 /// `commitIfNoEx x`: the state before `x` restored when it throws (then rethrown).
@@ -933,17 +968,17 @@ pub fn is_tracing_enabled_for(m: &MetaM<'_>, cls: &Name) -> bool {
 
 /// `mkNoConfusion target h`.
 pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<Expr> {
-    app_builder::mk_no_confusion(m, target, h)
+    slean_meta::app_builder::exports::mk_no_confusion(m, target, h)
 }
 
 /// `mkHEq a b`.
 pub fn mk_heq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<Expr> {
-    app_builder::mk_h_eq(m, a, b)
+    slean_meta::app_builder::exports::mk_heq(m, a, b)
 }
 
 /// `mkHEqRefl a`.
 pub fn mk_heq_refl(m: &mut MetaM<'_>, a: Expr) -> MetaResult<Expr> {
-    app_builder::mk_h_eq_refl(m, a)
+    slean_meta::app_builder::exports::mk_heq_refl(m, a)
 }
 
 /// `mkForallFVars xs e` (the defaults: `usedOnly := false`, `usedLetOnly := true`,
@@ -952,20 +987,20 @@ pub fn mk_forall_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> MetaResult<Ex
     if xs.is_empty() {
         return Ok(e);
     }
-    meta_basic::mk_forall_f_vars(
+    slean_meta::binding::exports::mk_forall_fvars(
         m,
         &larray(xs),
         e,
         false,
         true,
         true,
-        BinderInfo::Implicit as u8,
+        BinderInfo::Implicit,
     )
 }
 
 /// `mkFreshLevelMVar`.
 pub fn mk_fresh_level_mvar(m: &mut MetaM<'_>) -> MetaResult<lean_types::lean::level::Level> {
-    meta_basic::mk_fresh_level_m_var(m)
+    slean_meta::meta_basic::exports::mk_fresh_level_mvar(m)
 }
 
 /// `a ++ b` on messages (`MessageData.compose`).
@@ -1007,7 +1042,7 @@ pub fn depends_on_fvar_set(
 
 /// `mkAdd a b`.
 pub fn mk_add(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<Expr> {
-    app_builder::mk_add(m, a, b)
+    slean_meta::app_builder::exports::mk_add(m, a, b)
 }
 
 /// `synthInstance? type`.
@@ -1021,7 +1056,7 @@ pub fn synth_instance_q(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Option<Expr>>
 
 /// `u.isZero`.
 pub fn level_is_zero(u: &lean_types::lean::level::Level) -> bool {
-    lean_calls::lean::level::is_zero(u)
+    slean_data::vocab::level::is_zero(u)
 }
 
 /// `findLocalDeclDependsOn localDecl pf`: whether the declaration's type (or value) mentions a
@@ -1044,7 +1079,7 @@ pub fn has_macro_scopes(n: &Name) -> bool {
 /// `(← getConstInfo c).type` for a constant known to exist.
 pub fn const_type(m: &MetaM<'_>, c: &Name) -> MetaResult<Expr> {
     use lean_types::lean::declaration::ConstantInfoView;
-    let info = lean_calls::lean::environment::environment_find_q_(m.env(), c.clone(), false);
+    let info = slean_env::environment::find_q(m.env(), c.clone(), false);
     let info = info.get().cloned().expect("a declared constant");
     let cv = match info.view() {
         ConstantInfoView::AxiomInfo { val } => val.view().to_constant_val.clone(),
@@ -1077,7 +1112,11 @@ pub fn with_assignable_synthetic_opaque_term<R>(
 /// `mvarId.setKind kind`.
 pub fn set_mvar_kind(m: &mut MetaM<'_>, g: &MVarId, kind: MetavarKind) {
     // `setKind` only modifies the metavariable context; it does not throw.
-    let _ = meta_basic::set_kind(m, g.clone(), kind as u8);
+    let _ = slean_meta::meta_basic::exports::mvar_id_set_kind(
+        m,
+        g.clone(),
+        lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
+    );
 }
 
 /// `isDefEqGuarded a b`: `isDefEq`, `false` on an exception.
@@ -1149,10 +1188,9 @@ pub fn with_meta_config<R>(
     x: impl FnOnce(&mut MetaM<'_>) -> R,
 ) -> R {
     use lean_types::lean::meta::basic::ContextApi;
-    let ctx = m
-        .ctx()
-        .clone()
-        .with_keyed_config(meta_basic::to_config_with_key(config.clone()));
+    let ctx = m.ctx().clone().with_keyed_config(
+        slean_meta::basic_state::exports::config_to_config_with_key(config.clone()),
+    );
     m.with_ctx(&ctx, x)
 }
 
@@ -1191,11 +1229,9 @@ pub fn forall_meta_telescope(
     m: &mut MetaM<'_>,
     e: Expr,
 ) -> MetaResult<(Vec<Expr>, Vec<BinderInfo>, Expr)> {
-    Ok(telescope(meta_basic::forall_meta_telescope(
-        m,
-        e,
-        MetavarKind::Natural as u8,
-    )?))
+    Ok(telescope(
+        slean_meta::meta_telescope::exports::forall_meta_telescope(m, e, MetavarKind::Natural)?,
+    ))
 }
 
 /// `info.toConstantVal.name` for a constructor.

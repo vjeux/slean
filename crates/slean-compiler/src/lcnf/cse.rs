@@ -11,7 +11,6 @@ use crate::lcnf::compiler_m::{
     NormFVarResult, mk_return_erased, norm_args_imp, norm_expr_imp, norm_fvar_imp, norm_let_decl,
     norm_params,
 };
-use lean_calls::lean::compiler::lcnf::compiler_m;
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::key::Key;
 use lean_types::lean::compiler::lcnf::basic::{
@@ -149,7 +148,14 @@ impl Cse {
         let ty = norm_expr_imp(&self.subst, decl.r#type(), false);
         let params = norm_params(m, &self.subst, decl.params(), false)?;
         let value = self.with_new_scope(|s| s.go(m, decl.value()))?;
-        compiler_m::update_fun_decl_imp(m, PURE, decl.clone(), ty, params, value)
+        crate::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            decl.clone(),
+            ty,
+            params,
+            value,
+        )
     }
 
     /// `go`: a declaration is handled before its continuation.
@@ -174,7 +180,13 @@ impl Cse {
                         match self.map.get(&key) {
                             Some(f) => {
                                 // `replaceLet`.
-                                compiler_m::erase_let_decl(m, PURE, &decl)?;
+                                crate::lcnf::compiler_m_ports::entries::erase_let_decl(
+                                    m,
+                                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(
+                                        PURE,
+                                    ),
+                                    &decl,
+                                )?;
                                 self.add_fvar_subst(decl.fvar_id(), &f);
                             }
                             None => {
@@ -196,7 +208,14 @@ impl Cse {
                         match self.map.get(&value) {
                             Some(f) => {
                                 // `replaceFun`.
-                                compiler_m::erase_fun_decl(m, PURE, &decl, true)?;
+                                crate::lcnf::compiler_m_ports::entries::erase_fun_decl(
+                                    m,
+                                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(
+                                        PURE,
+                                    ),
+                                    &decl,
+                                    true,
+                                )?;
                                 self.add_fvar_subst(decl.fvar_id(), &f);
                             }
                             None => {
@@ -384,7 +403,11 @@ pub mod entries {
 
     /// `CSE.replaceLet decl fvarId`: `decl` erased, its variable replaced by `fvarId`.
     pub fn replace_let(m: &mut CseM<'_>, decl: LetDecl, fvar_id: FVarId) -> Res<()> {
-        compiler_m::erase_let_decl(m.inner_mut(), PURE, &decl)?;
+        crate::lcnf::compiler_m_ports::entries::erase_let_decl(
+            m.inner_mut(),
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            &decl,
+        )?;
         with_cse(m, false, |cse, _| {
             cse.add_fvar_subst(decl.fvar_id(), &fvar_id);
             Ok(())
@@ -394,7 +417,12 @@ pub mod entries {
     /// `CSE.replaceFun decl fvarId`: `decl` erased (with its body), its variable replaced by
     /// `fvarId`.
     pub fn replace_fun(m: &mut CseM<'_>, decl: FunDecl, fvar_id: FVarId) -> Res<()> {
-        compiler_m::erase_fun_decl(m.inner_mut(), PURE, &decl, true)?;
+        crate::lcnf::compiler_m_ports::entries::erase_fun_decl(
+            m.inner_mut(),
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            &decl,
+            true,
+        )?;
         with_cse(m, false, |cse, _| {
             cse.add_fvar_subst(decl.fvar_id(), &fvar_id);
             Ok(())

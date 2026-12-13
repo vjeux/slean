@@ -260,9 +260,9 @@ pub fn count_uses_lctx(
         let (ty, val_q, fvs) =
             count_uses_decl(m, decl.fvar_id(), decl.type_(), value.as_ref(), uses, &[])?;
         let decl = match val_q {
-            None => lean_calls::lean::local_context::local_decl_set_type(decl.clone(), ty),
+            None => slean_data::vocab::local_context::set_type(decl.clone(), ty),
             Some(val) => local_decl_set_value(
-                lean_calls::lean::local_context::local_decl_set_type(decl.clone(), ty),
+                slean_data::vocab::local_context::set_type(decl.clone(), ty),
                 val,
             ),
         };

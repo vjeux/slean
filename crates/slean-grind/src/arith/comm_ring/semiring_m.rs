@@ -9,8 +9,6 @@
 
 use super::ring_m::{get_prime, modify_with};
 use crate::handles::{Res, report_issue, sym, throw_error};
-use lean_calls::lean::meta::sym::arith::types::get_arith_state;
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::get_semiring;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{Nat, Value};
 use lean_types::Option as LOption;
@@ -31,7 +29,7 @@ pub fn get_semiring_id(m: &mut SemiringM<'_>) -> Res<Nat> {
 
 /// `SemiringM.getCommSemiring`.
 pub fn get_comm_semiring(m: &mut SemiringM<'_>) -> Res<CommSemiring> {
-    let s = get_arith_state(sym(m.inner_mut()))?;
+    let s = slean_sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     let i = m.ctx().semiring_id().to_small().unwrap_or(usize::MAX);
     match s.semirings().get(i) {
         Some(r) => Ok(r.clone()),
@@ -44,7 +42,7 @@ pub fn get_comm_semiring(m: &mut SemiringM<'_>) -> Res<CommSemiring> {
 
 /// `SemiringM.getCommRing`: the ring of the semiring's envelope.
 pub fn get_comm_ring(m: &mut SemiringM<'_>) -> Res<CommRing> {
-    let s = get_arith_state(sym(m.inner_mut()))?;
+    let s = slean_sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     let ring_id = get_comm_semiring(m)?.ring_id().clone();
     match ring_id.to_small().and_then(|i| s.rings().get(i)) {
         Some(r) => Ok(r.clone()),
@@ -55,7 +53,10 @@ pub fn get_comm_ring(m: &mut SemiringM<'_>) -> Res<CommRing> {
 /// `SemiringM.getSemiringState`.
 pub fn get_semiring_state(m: &mut SemiringM<'_>) -> Res<SemiringState> {
     let s = get_prime(m.inner_mut())?;
-    Ok(get_semiring(&s, m.ctx().semiring_id()))
+    Ok(crate::arith::comm_ring::types::state_get_semiring(
+        &s,
+        m.ctx().semiring_id(),
+    ))
 }
 
 /// `getTermSemiringId? e`.

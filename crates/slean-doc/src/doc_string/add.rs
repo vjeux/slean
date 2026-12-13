@@ -65,13 +65,16 @@ pub fn mk_verso_parse_message(
     pos: PosRaw,
     e: lean_types::lean::parser::types::Error,
 ) -> Message {
-    use lean_calls::lean::data::position::to_position;
     let r = slean_parser::safe::doc::locate_error(&ictx, pos, e);
     let (pos, rest) = (r.fst().clone(), r.snd().clone());
     let (end_pos_q, e) = (rest.fst().clone(), rest.snd().clone());
     let file_map = ictx.file_map().clone();
-    let p = to_position(file_map.clone(), &pos);
-    let end_pos = LOption::from_option(end_pos_q.get().map(|ep| to_position(file_map, ep)));
+    let p = slean_data::data::position::to_position(file_map.clone(), &pos);
+    let end_pos = LOption::from_option(
+        end_pos_q
+            .get()
+            .map(|ep| slean_data::data::position::to_position(file_map, ep)),
+    );
     let data = msg::of_text_string(slean_parser::safe::entries::error_to_string(e));
     Message::mk(
         ictx.file_name().clone(),
@@ -214,7 +217,6 @@ pub fn parse_verso_doc_string_at(
     start_pos: PosRaw,
     end_pos: PosRaw,
 ) -> R<LOption<TSyntax>> {
-    use lean_calls::lean::parser::{extension as px, types as pt};
     use lean_types::lean::data::position::FileMapApi;
     use slean_core::rt::CoreOps;
     let text = core.ctx().to_cold().file_map().clone();
@@ -239,17 +241,22 @@ pub fn parse_verso_doc_string_at(
         start_pos.clone(),
         end_pos,
     );
-    let s = pt::set_pos(px::mk_parser_state(text.source()), start_pos);
-    let s = pt::run(
+    let s = slean_parser::safe::entries::parser_state_set_pos(
+        slean_parser::safe::entries2::mk_parser_state(text.source()),
+        start_pos,
+    );
+    let s = slean_parser::safe::entries::parser_fn_run(
         document_fn(block_ctxt),
         ictx.clone(),
         pmctx,
-        px::get_token_table(env),
+        slean_parser::safe::entries2::get_token_table(env),
         s,
     );
-    let errors = pt::all_errors(s.clone());
+    let errors = slean_parser::safe::entries::parser_state_all_errors(s.clone());
     if errors.is_empty() {
-        return Ok(LOption::some(TSyntax::mk(pt::back(s.stx_stack()))));
+        return Ok(LOption::some(TSyntax::mk(
+            slean_parser::safe::entries::syntax_stack_back(s.stx_stack()),
+        )));
     }
     for e in errors.iter() {
         let (pos, err) = (e.fst().clone(), e.snd().snd().clone());
@@ -370,7 +377,7 @@ pub fn verso_doc_string_of_text(
     binders: Syntax,
     doc_comment: LString,
 ) -> R<VersoDocResult> {
-    use lean_calls::lean::parser::{extension as px, types as pt};
+    use lean_calls::lean::parser::types as pt;
     use slean_core::rt::CoreOps;
     let env = t.inner().inner().env();
     let file_name = t.inner().inner().ctx().to_cold().file_name().clone();
@@ -382,15 +389,15 @@ pub fn verso_doc_string_of_text(
         raw_end_pos(&doc_comment),
     );
     let pmctx = parser_module_context(t.inner().inner(), env.clone());
-    let s = px::mk_parser_state(&doc_comment);
-    let s = pt::run(
+    let s = slean_parser::safe::entries2::mk_parser_state(&doc_comment);
+    let s = slean_parser::safe::entries::parser_fn_run(
         default_document_fn(),
         ictx,
         pmctx,
-        px::get_token_table(env),
+        slean_parser::safe::entries2::get_token_table(env),
         s,
     );
-    let errors = pt::all_errors(s.clone());
+    let errors = slean_parser::safe::entries::parser_state_all_errors(s.clone());
     if !errors.is_empty() {
         for e in errors.iter() {
             let err = e.snd().snd().clone();

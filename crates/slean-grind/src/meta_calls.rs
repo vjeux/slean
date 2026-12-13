@@ -3,7 +3,6 @@
 //! When `SLEAN_RUST` switches a module off, the call goes through lean-calls to the original, as
 //! slean_meta's `MetaOps` does.
 
-use lean_calls::lean::meta as lc;
 use lean_types::OptionApi as _;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
@@ -28,7 +27,7 @@ pub fn is_def_eq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
     if enabled("Lean.Meta.Basic") {
         slean_meta::basic_misc::exports::is_def_eq(m, a, b)
     } else {
-        lc::basic::is_def_eq(m, a, b)
+        slean_meta::basic_misc::exports::is_def_eq(m, a, b)
     }
 }
 
@@ -37,7 +36,7 @@ pub fn is_def_eq_d(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
     if enabled("Lean.Meta.Basic") {
         slean_meta::meta_basic::exports::is_def_eq_d(m, a, b)
     } else {
-        lc::basic::is_def_eq_d(m, a, b)
+        slean_meta::meta_basic::exports::is_def_eq_d(m, a, b)
     }
 }
 
@@ -46,7 +45,7 @@ pub fn get_level(m: &mut MetaM<'_>, ty: Expr) -> Res<Level> {
     if enabled("Lean.Meta.InferType") {
         slean_meta::infer_type::get_level(m, &ty)
     } else {
-        lc::infer_type::get_level(m, ty)
+        slean_meta::infer_type::exports::get_level(m, ty)
     }
 }
 
@@ -55,7 +54,7 @@ pub fn is_prop(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
     if enabled("Lean.Meta.InferType") {
         slean_meta::infer_type::is_prop(m, &e)
     } else {
-        lc::infer_type::is_prop(m, e)
+        slean_meta::infer_type::exports::is_prop(m, e)
     }
 }
 
@@ -64,7 +63,7 @@ pub fn is_proof(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
     if enabled("Lean.Meta.InferType") {
         slean_meta::infer_type::is_proof(m, &e)
     } else {
-        lc::infer_type::is_proof(m, e)
+        slean_meta::infer_type::exports::is_proof(m, e)
     }
 }
 
@@ -75,7 +74,7 @@ pub fn type_former_type_level(m: &mut MetaM<'_>, ty: Expr) -> Res<lean_types::Op
             slean_meta::infer_type::type_former_type_level(m, &ty)?,
         ))
     } else {
-        lc::infer_type::type_former_type_level(m, ty)
+        slean_meta::infer_type::exports::type_former_type_level(m, ty)
     }
 }
 
@@ -84,7 +83,7 @@ pub fn mk_eq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<Expr> {
     if enabled("Lean.Meta.AppBuilder") {
         slean_meta::app_builder::mk_eq(m, a, b)
     } else {
-        lc::app_builder::mk_eq(m, a, b)
+        slean_meta::app_builder::exports::mk_eq(m, a, b)
     }
 }
 
@@ -93,7 +92,7 @@ pub fn mk_eq_refl(m: &mut MetaM<'_>, a: Expr) -> Res<Expr> {
     if enabled("Lean.Meta.AppBuilder") {
         slean_meta::app_builder::mk_eq_refl(m, a)
     } else {
-        lc::app_builder::mk_eq_refl(m, a)
+        slean_meta::app_builder::exports::mk_eq_refl(m, a)
     }
 }
 
@@ -102,6 +101,6 @@ pub fn mk_expected_prop_hint(proof: Expr, expected_prop: Expr) -> Expr {
     if enabled("Lean.Meta.AppBuilder") {
         slean_meta::app_builder::mk_expected_prop_hint(proof, expected_prop)
     } else {
-        lc::app_builder::mk_expected_prop_hint(proof, expected_prop)
+        slean_meta::app_builder::exports::mk_expected_prop_hint_e(proof, expected_prop)
     }
 }

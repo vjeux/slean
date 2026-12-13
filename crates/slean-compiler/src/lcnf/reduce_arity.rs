@@ -8,7 +8,7 @@ use crate::lcnf::basic::{
 };
 use crate::lcnf::compiler_m::CompilerTrace;
 use crate::lcnf::internalize::Internalize;
-use lean_calls::lean::compiler::lcnf::{compiler_m, infer_type, types};
+use lean_calls::lean::compiler::lcnf::types;
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::hash_set::HashSetExt;
 use lean_containers::key::Key;
@@ -218,7 +218,12 @@ impl Reduce {
                                 List::nil(),
                                 args_new,
                             );
-                            compiler_m::let_decl_update_value(m, PURE, decl.clone(), value)?
+                            crate::lcnf::compiler_m_ports::entries::let_decl_update_value(
+                                m,
+                                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                                decl.clone(),
+                                value,
+                            )?
                         }
                         _ => decl.clone(),
                     };
@@ -227,9 +232,9 @@ impl Reduce {
                 }
                 CodeView::Fun { decl, k } | CodeView::Jp { decl, k } => {
                     let value = self.reduce(m, decl.value())?;
-                    let decl2 = compiler_m::update_fun_decl_imp(
+                    let decl2 = crate::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
                         m,
-                        PURE,
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
                         decl.clone(),
                         decl.r#type().clone(),
                         decl.params().clone(),
@@ -276,8 +281,8 @@ pub(crate) fn mk_forall_params(
     let mut b = lean_calls::lean::expr::abstract_range(&ty, &n, &xs);
     let ps: Vec<Param> = params.iter().cloned().collect();
     for (i, p) in ps.iter().enumerate().rev() {
-        let name = compiler_m::get_binder_name(m, p.fvar_id().clone())?;
-        let t = compiler_m::get_type(m, p.fvar_id().clone())?;
+        let name = crate::lcnf::compiler_m_ports::entries::get_binder_name(m, p.fvar_id().clone())?;
+        let t = crate::lcnf::compiler_m_ports::entries::get_type(m, p.fvar_id().clone())?;
         let t = lean_calls::lean::expr::abstract_range(&t, &Nat::from_u64(i as u64), &xs);
         b = Expr::forall_e(name, t, b, BinderInfo::Default);
     }
@@ -335,7 +340,13 @@ pub fn decl_reduce_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<LArray<Decl>>
     let aux_decl = {
         let params: LArray<Param> = if all_unused {
             let dummy = crate::closed!(Name, Name::str(Name::anonymous(), LString::new("_dummy")));
-            let p = compiler_m::mk_param(m, PURE, dummy, types::VOID.get().clone(), false)?;
+            let p = crate::lcnf::compiler_m_ports::entries::mk_param(
+                m,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                dummy,
+                types::VOID.get().clone(),
+                false,
+            )?;
             LArray::from_vec(vec![p])
         } else {
             sig.params()
@@ -351,7 +362,11 @@ pub fn decl_reduce_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<LArray<Decl>>
             all_unused,
         };
         let value = DeclValue::code(reduce.reduce(m, &code)?);
-        let ty = infer_type::code_infer_type(m, PURE, code.clone())?;
+        let ty = crate::lcnf::infer_type::entries::code_infer_type(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            code.clone(),
+        )?;
         let ty = mk_forall_params(m, &params, ty)?;
         let aux_sig = sig
             .clone()
@@ -386,9 +401,9 @@ pub fn decl_reduce_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<LArray<Decl>>
                 .collect()
         };
         let x = crate::closed!(Name, Name::str(Name::anonymous(), LString::new("_x")));
-        let let_decl = infer_type::mk_aux_let_decl(
+        let let_decl = crate::lcnf::infer_type::entries::mk_aux_let_decl(
             m,
-            PURE,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
             LetValue::r#const(aux_name.clone(), List::nil(), args),
             x,
         )?;
@@ -408,7 +423,11 @@ pub fn decl_reduce_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<LArray<Decl>>
         crate::lcnf::phase_ext::decl_save_mono(m.inner_mut(), decl.clone())?;
         decl
     };
-    compiler_m::erase_params(m, PURE, &unused_params)?;
+    crate::lcnf::compiler_m_ports::entries::erase_params(
+        m,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+        &unused_params,
+    )?;
     Ok(LArray::from_vec(vec![aux_decl, decl]))
 }
 

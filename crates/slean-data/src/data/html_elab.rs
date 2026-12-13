@@ -59,15 +59,15 @@ fn unsupported() -> Exception {
     )
 }
 fn str_const() -> Expr {
-    lean_calls::lean::expr::mk_const(name(&["String"]), lean_types::List::nil())
+    crate::vocab::expr::mk_const(name(&["String"]), lean_types::List::nil())
 }
 fn level_zero() -> lean_types::lean::level::Level {
     crate::vocab::level::of_nat(&Nat::small(0))
 }
 /// `Prod String String`.
 fn pair_type() -> Expr {
-    lean_calls::lean::expr::mk_app2(
-        lean_calls::lean::expr::mk_const(
+    crate::vocab::expr::mk_app2(
+        crate::vocab::expr::mk_const(
             name(&["Prod"]),
             lean_types::List::from_vec(vec![level_zero(), level_zero()]),
         ),
@@ -400,7 +400,7 @@ pub fn elab_attr_val(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Expr> {
     with_ref(m, &raw.clone(), |m| match attr_val_view(&raw)? {
         AttrValView::Str(s) => {
             let v = crate::data::html_syntax::decode_character_references(core(m), ts(&s))?;
-            Ok(lean_calls::lean::expr::mk_str_lit(v))
+            Ok(crate::vocab::expr::mk_str_lit(v))
         }
         AttrValView::Interp(stx) => {
             let t = interp_term(&stx, false)?;
@@ -453,7 +453,7 @@ pub fn elab_attr(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Sum<Expr, Expr>
     let raw = Syntax::cast_ref(stx.as_obj()).clone();
     with_ref(m, &raw.clone(), |m| {
         let prod_mk = || {
-            lean_calls::lean::expr::mk_const(
+            crate::vocab::expr::mk_const(
                 name(&["Prod", "mk"]),
                 lean_types::List::from_vec(vec![level_zero(), level_zero()]),
             )
@@ -462,22 +462,22 @@ pub fn elab_attr(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Sum<Expr, Expr>
             AttrView::Val { name: n, val } => {
                 let n = view_node_atom(&n)?;
                 let val = elab_attr_val(m, &ts(&val))?;
-                Ok(Sum::inl(lean_calls::lean::expr::mk_app4(
+                Ok(Sum::inl(crate::vocab::expr::mk_app4(
                     prod_mk(),
                     str_const(),
                     str_const(),
-                    lean_calls::lean::expr::mk_str_lit(n),
+                    crate::vocab::expr::mk_str_lit(n),
                     val,
                 )))
             }
             AttrView::Bool(n) => {
                 let n = view_node_atom(&n)?;
-                Ok(Sum::inl(lean_calls::lean::expr::mk_app4(
+                Ok(Sum::inl(crate::vocab::expr::mk_app4(
                     prod_mk(),
                     str_const(),
                     str_const(),
-                    lean_calls::lean::expr::mk_str_lit(n),
-                    lean_calls::lean::expr::mk_str_lit(LString::new("")),
+                    crate::vocab::expr::mk_str_lit(n),
+                    crate::vocab::expr::mk_str_lit(LString::new("")),
                 )))
             }
             AttrView::Interp(false, stx) => {
@@ -523,8 +523,8 @@ pub fn elab_attr(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Sum<Expr, Expr>
                     name(&["Lean", "Parser", "Term", "app"]),
                     vec![f, q.node(name(&["null"]), vec![named, t])],
                 );
-                let array_type = lean_calls::lean::expr::mk_app(
-                    lean_calls::lean::expr::mk_const(
+                let array_type = crate::vocab::expr::mk_app(
+                    crate::vocab::expr::mk_const(
                         name(&["Array"]),
                         lean_types::List::from_vec(vec![level_zero()]),
                     ),
@@ -546,7 +546,7 @@ pub fn elab_attrs(m: &mut TermM<'_>, stxs: &LArray<TSyntax>) -> CoreResult<Expr>
         lean_types::List::nil(),
     )?;
     let array_fn = |f: &str| {
-        lean_calls::lean::expr::mk_const(
+        crate::vocab::expr::mk_const(
             name(&["Array", f]),
             lean_types::List::from_vec(vec![level_zero()]),
         )
@@ -555,14 +555,11 @@ pub fn elab_attrs(m: &mut TermM<'_>, stxs: &LArray<TSyntax>) -> CoreResult<Expr>
         let e = elab_attr(m, attr)?;
         attrs = match e.view() {
             SumView::Inl { val } => {
-                lean_calls::lean::expr::mk_app3(array_fn("push"), pair.clone(), attrs, val.clone())
+                crate::vocab::expr::mk_app3(array_fn("push"), pair.clone(), attrs, val.clone())
             }
-            SumView::Inr { val } => lean_calls::lean::expr::mk_app3(
-                array_fn("append"),
-                pair.clone(),
-                attrs,
-                val.clone(),
-            ),
+            SumView::Inr { val } => {
+                crate::vocab::expr::mk_app3(array_fn("append"), pair.clone(), attrs, val.clone())
+            }
             _ => unreachable!("Sum: two constructors"),
         };
     }
@@ -570,7 +567,7 @@ pub fn elab_attrs(m: &mut TermM<'_>, stxs: &LArray<TSyntax>) -> CoreResult<Expr>
 }
 
 fn html_const(c: &str) -> Expr {
-    lean_calls::lean::expr::mk_const(name(&["Lean", "Html", c]), lean_types::List::nil())
+    crate::vocab::expr::mk_const(name(&["Lean", "Html", c]), lean_types::List::nil())
 }
 
 /// `elabContent stx` (private): the content as an `Html` term.
@@ -593,9 +590,9 @@ pub fn elab_content(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Expr> {
                         Some(c) => Some(elab_content(m, &ts(c))?),
                         None => None,
                     };
-                    es.push(lean_calls::lean::expr::mk_app3(
+                    es.push(crate::vocab::expr::mk_app3(
                         html_const("element"),
-                        lean_calls::lean::expr::mk_str_lit(tag_name),
+                        crate::vocab::expr::mk_str_lit(tag_name),
                         attrs,
                         children.unwrap_or_else(|| html_const("empty")),
                     ));
@@ -607,9 +604,9 @@ pub fn elab_content(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Expr> {
                     with_ref(m, &r, |m| {
                         let val = crate::data::html_syntax::get_text(core(m), &tcs)?;
                         if !val.as_str().is_empty() {
-                            es.push(lean_calls::lean::expr::mk_app(
+                            es.push(crate::vocab::expr::mk_app(
                                 html_const("text"),
-                                lean_calls::lean::expr::mk_str_lit(val),
+                                crate::vocab::expr::mk_str_lit(val),
                             ));
                         }
                         Ok::<(), Exception>(())
@@ -635,7 +632,7 @@ pub fn elab_content(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Expr> {
                     } else {
                         t
                     };
-                    let html = lean_calls::lean::expr::mk_const(
+                    let html = crate::vocab::expr::mk_const(
                         name(&["Lean", "Html"]),
                         lean_types::List::nil(),
                     );
@@ -647,17 +644,13 @@ pub fn elab_content(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Expr> {
         if es.is_empty() {
             return Ok(html_const("empty"));
         }
-        let html =
-            lean_calls::lean::expr::mk_const(name(&["Lean", "Html"]), lean_types::List::nil());
+        let html = crate::vocab::expr::mk_const(name(&["Lean", "Html"]), lean_types::List::nil());
         let children = lean_calls::lean::meta::app_builder::mk_array_lit(
             m.inner_mut(),
             html,
             lean_types::List::from_vec(es),
         )?;
-        Ok(lean_calls::lean::expr::mk_app(
-            html_const("ofArray"),
-            children,
-        ))
+        Ok(crate::vocab::expr::mk_app(html_const("ofArray"), children))
     })
 }
 

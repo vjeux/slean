@@ -8,11 +8,7 @@
 use crate::handles::Res;
 use crate::meta_calls::mk_eq_refl;
 use crate::meta_calls::{infer_type, is_def_eq};
-use lean_calls::lean::meta::basic::{
-    checked_assign, forall_meta_telescope_reducing, mk_forall_f_vars, mk_fresh_expr_m_var,
-    mk_lambda_f_vars,
-};
-use lean_calls::lean::meta::match_util::match_not_q;
+use lean_calls::lean::meta::basic::checked_assign;
 use lean_containers::{HashSetExt, PersistentHashMapExt};
 use lean_obj::LArray;
 use lean_types::expr_data::ExprDataApi;
@@ -43,14 +39,22 @@ fn forall_meta_telescope_reducing_and_unfolding_not(
     m: &mut MetaM<'_>,
     prop: Expr,
 ) -> Res<(Vec<Expr>, Expr)> {
-    let r = forall_meta_telescope_reducing(m, prop, LOption::none(), 0)?;
+    let r = slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
+        m,
+        prop,
+        LOption::none(),
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+    )?;
     let mut ms: Vec<Expr> = r.fst().iter().cloned().collect();
     let ty = r.snd().snd().clone();
-    if let Some(p) = match_not_q(m, ty.clone())?.get().cloned() {
-        let mv = mk_fresh_expr_m_var(
+    if let Some(p) = slean_meta::match_util::exports::match_not_q(m, ty.clone())?
+        .get()
+        .cloned()
+    {
+        let mv = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
             m,
             LOption::some(p),
-            0,
+            lean_types::lean::metavar_context::MetavarKind::from_repr(0),
             lean_types::init::prelude::Name::anonymous(),
         )?;
         ms.push(mv);
@@ -210,8 +214,16 @@ fn eq_res_core(m: &mut MetaM<'_>, prop: Expr, proof: Expr) -> Res<Option<(Expr, 
             return Ok(None);
         };
         let xs = LArray::from_vec(sorted);
-        let prop2 = mk_forall_f_vars(m, &xs, prop2, false, true, true, BinderInfo::Default as u8)?;
-        let proof2 = mk_lambda_f_vars(
+        let prop2 = slean_meta::binding::exports::mk_forall_fvars(
+            m,
+            &xs,
+            prop2,
+            false,
+            true,
+            true,
+            BinderInfo::Default,
+        )?;
+        let proof2 = slean_meta::binding::exports::mk_lambda_fvars(
             m,
             &xs,
             proof2,
@@ -219,7 +231,7 @@ fn eq_res_core(m: &mut MetaM<'_>, prop: Expr, proof: Expr) -> Res<Option<(Expr, 
             true,
             false,
             true,
-            BinderInfo::Implicit as u8,
+            BinderInfo::Implicit,
         )?;
         Ok(Some((prop2, proof2)))
     })
@@ -235,7 +247,7 @@ pub fn eq_resolution(m: &mut MetaM<'_>, prop: Expr) -> Res<LOption<Prod<Expr, Ex
             let Some((prop2, proof2)) = eq_res_core(m, prop, h.clone())? else {
                 return Ok(LOption::none());
             };
-            let proof2 = mk_lambda_f_vars(
+            let proof2 = slean_meta::binding::exports::mk_lambda_fvars(
                 m,
                 &LArray::from_vec(vec![h]),
                 proof2,
@@ -243,7 +255,7 @@ pub fn eq_resolution(m: &mut MetaM<'_>, prop: Expr) -> Res<LOption<Prod<Expr, Ex
                 true,
                 false,
                 true,
-                BinderInfo::Implicit as u8,
+                BinderInfo::Implicit,
             )?;
             Ok(LOption::some(Prod::new(prop2, proof2)))
         },

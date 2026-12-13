@@ -9,12 +9,9 @@
 use super::linear_m::{get_prime, get_struct, modify_with, run};
 use crate::handles::{Res, meta, report_issue, sym, throw_error};
 use crate::meta_calls::is_def_eq_d;
-use lean_calls::lean::meta::app_builder::mk_eq_trans;
 use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
-use lean_calls::lean::meta::tactic::grind::types::{
-    grind_get_generation, grind_internalize, mark_term, preprocess,
-};
+use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mark_term, preprocess};
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -152,7 +149,7 @@ fn mk_of_nat_module_var(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<(Expr, Expr)> 
         sym(m.inner_mut()),
         Expr::app(s.to_q_fn().clone(), e.clone()),
     )?;
-    let generation = grind_get_generation(m.inner_mut(), &e)?;
+    let generation = crate::goal_types::get_generation(m.inner_mut(), &e)?;
     grind_internalize(m.inner_mut(), to_qe.clone(), generation, LOption::none())?;
     let h = Expr::app(s.rfl_q().clone(), to_qe.clone());
     insert_term(m, e.clone(), Prod::new(to_qe.clone(), h.clone()));
@@ -286,12 +283,12 @@ pub fn of_nat_module(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<Prod<Expr, Expr>>
             let proof = proof.clone();
             (
                 r.expr().clone(),
-                mk_eq_trans(meta(m.inner_mut()), h, proof)?,
+                slean_meta::app_builder::exports::mk_eq_trans(meta(m.inner_mut()), h, proof)?,
             )
         }
         None => (r.expr().clone(), h),
     };
-    let generation = grind_get_generation(m.inner_mut(), &e)?;
+    let generation = crate::goal_types::get_generation(m.inner_mut(), &e)?;
     grind_internalize(
         m.inner_mut(),
         e2.clone(),

@@ -27,12 +27,11 @@ pub fn line_comment_position_q(s: LString) -> LOption<StringPos> {
 
 /// `isPositionInLineComment text pos`: whether `pos` is after a `--` on its line.
 pub fn is_position_in_line_comment(text: FileMap, pos: &PosRaw) -> bool {
-    use lean_calls::lean::data::position as position_calls;
-    let line = position_calls::to_position(text.clone(), pos)
+    let line = slean_data::data::position::to_position(text.clone(), pos)
         .line()
         .clone();
-    let line_start = position_calls::line_start(&text, &line);
-    let line_end = position_calls::line_start(&text, &line.clone().add(&Nat::small(1)));
+    let line_start = slean_data::data::position::line_start(&text, &line);
+    let line_end = slean_data::data::position::line_start(&text, &line.clone().add(&Nat::small(1)));
     let line_text =
         lean_calls::init::data::string::basic::raw_extract(text.source(), &line_start, &line_end);
     let Some(comment) = line_comment_position_q(line_text).get().cloned() else {

@@ -11,9 +11,6 @@
 use crate::alpha_share_common_safe::{Set, find};
 use crate::expr_ptr::is_same_expr;
 use crate::sym_m::{panic_default, share_common};
-use lean_calls::lean::level::is_already_normalized_cheap;
-use lean_calls::lean::meta::basic::{m_var_id_get_decl, mk_fresh_expr_m_var_at};
-use lean_calls::lean::metavar_context::assign_exp;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{LString, Nat, Value};
 use lean_types::Option as LOption;
@@ -118,22 +115,22 @@ pub fn preprocess_lctx(s: &mut SymM<'_>, lctx: &LocalContext) -> Res<LocalContex
 /// `preprocessMVar mvarId`: a new synthetic opaque goal, assigned to `mvarId`, whose local
 /// context and type are preprocessed.
 pub fn preprocess_mvar(s: &mut SymM<'_>, mvar_id: MVarId) -> Res<MVarId> {
-    let decl = m_var_id_get_decl(s.inner_mut(), mvar_id.clone())?;
+    let decl = slean_meta::meta_basic::exports::mvar_id_get_decl(s.inner_mut(), mvar_id.clone())?;
     let lctx = preprocess_lctx(s, decl.lctx())?;
     let ty = preprocess_expr(s, decl.r#type().clone())?;
     // `MetavarKind.syntheticOpaque` is constructor 2.
-    let mvar_new = mk_fresh_expr_m_var_at(
+    let mvar_new = slean_meta::meta_basic::exports::mk_fresh_expr_mvar_at(
         s.inner_mut(),
         lctx,
         decl.local_instances().clone(),
         ty,
-        2,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(2),
         decl.user_name().clone(),
         Nat::small(0),
     )?;
     let v = mvar_new.clone();
     s.inner_mut()
-        .modify_mctx(|mctx| assign_exp(mctx, mvar_id, v));
+        .modify_mctx(|mctx| slean_data::vocab::metavar_context::assign_exp(mctx, mvar_id, v));
     match mvar_new.view() {
         ExprView::Mvar { mvar_id } => Ok(mvar_id.clone()),
         _ => unreachable!("mkFreshExprMVarAt returns a metavariable"),
@@ -206,7 +203,7 @@ pub fn expr_check_max_shared(s: &mut SymM<'_>, e: &Expr, msg: &str) -> Res<()> {
 
 /// `mvarId.checkMaxShared msg`: [`expr_check_max_shared`] on the goal's type.
 pub fn mvar_id_check_max_shared(s: &mut SymM<'_>, mvar_id: MVarId, msg: &str) -> Res<()> {
-    let decl = m_var_id_get_decl(s.inner_mut(), mvar_id)?;
+    let decl = slean_meta::meta_basic::exports::mvar_id_get_decl(s.inner_mut(), mvar_id)?;
     expr_check_max_shared(s, decl.r#type(), msg)
 }
 
@@ -220,12 +217,15 @@ pub fn levels_already_normalized(e: &Expr) -> bool {
         }
         match e.view() {
             ExprView::Const { us, .. } => {
-                if us.iter().any(|u| !is_already_normalized_cheap(u)) {
+                if us
+                    .iter()
+                    .any(|u| !slean_data::vocab::level::is_already_normalized_cheap(u))
+                {
                     return false;
                 }
             }
             ExprView::Sort { u } => {
-                if !is_already_normalized_cheap(u) {
+                if !slean_data::vocab::level::is_already_normalized_cheap(u) {
                     return false;
                 }
             }

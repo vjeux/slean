@@ -71,7 +71,7 @@ pub fn elab_meta_if(
     let eval = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
         1,
         move |m, _vars| {
-            let bool_ty = lean_calls::lean::expr::mk_const(name("Bool"), {
+            let bool_ty = slean_data::vocab::expr::mk_const(name("Bool"), {
                 use lean_types::ListApi;
                 lean_types::List::nil()
             });
@@ -145,7 +145,7 @@ pub fn elab_run_io(
                 lean_types::List::nil()
             };
             // `← mkFreshExprMVar <| mkSort <| .succ .zero` (made whether or not it is used)
-            let sort = lean_calls::lean::expr::mk_sort(lean_calls::lean::level::mk_level_succ(
+            let sort = slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(
                 lean_calls::lean::level::LEVEL_ZERO.get().clone(),
             ));
             let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
@@ -157,9 +157,9 @@ pub fn elab_run_io(
                     Name::anonymous()
                 },
             )?;
-            let io_const = lean_calls::lean::expr::mk_const(name("IO"), nil());
+            let io_const = slean_data::vocab::expr::mk_const(name("IO"), nil());
             let ty = expected.get().cloned().unwrap_or(mvar);
-            let expected_type = lean_calls::lean::expr::mk_app(io_const.clone(), ty);
+            let expected_type = slean_data::vocab::expr::mk_app(io_const.clone(), ty);
             // `(do $t)`
             let info = lean_calls::init::prelude::from_ref(&r, false);
             use lean_types::init::prelude::SyntaxApi;
@@ -195,9 +195,9 @@ pub fn elab_run_io(
                 name("Lake.DSL.toExprIO"),
                 LArray::from_vec(vec![v]),
             )?;
-            let io_expr_ty = lean_calls::lean::expr::mk_app(
+            let io_expr_ty = slean_data::vocab::expr::mk_app(
                 io_const,
-                lean_calls::lean::expr::mk_const(name("Lean.Expr"), nil()),
+                slean_data::vocab::expr::mk_const(name("Lean.Expr"), nil()),
             );
             // `DefinitionSafety.safe`, `checkMeta := true`
             let io: Obj =
@@ -243,7 +243,7 @@ fn instantiate_mvars(
 ) -> lean_types::lean::expr::Expr {
     use lean_types::containers::ProdApi;
     use lean_types::lean::meta::basic::StateApi;
-    if !lean_calls::lean::expr::has_m_var(&e) {
+    if !slean_data::vocab::expr::has_mvar(&e) {
         return e;
     }
     let mut out = None;

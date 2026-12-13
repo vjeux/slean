@@ -56,7 +56,7 @@ fn const_info(
 ) -> Res<lean_types::lean::declaration::ConstantInfo> {
     use slean_core::rt::core_m::CoreOps;
     let env = sym(m).inner().inner().env();
-    let found = lean_calls::lean::environment::environment_find_q_(env, n.clone(), false)
+    let found = slean_env::environment::find_q(env, n.clone(), false)
         .get()
         .cloned();
     match found {
@@ -116,18 +116,18 @@ pub fn structures_run(m: &mut PreProcessM<'_>) -> Res<bool> {
         let mut worklist: Vec<Item> = Vec::new();
         let lctx = sym(m).inner().lctx().clone();
         for decl in crate::elab::pre_definition::eqns::lctx_decls_pub(&lctx) {
-            if lean_calls::lean::local_context::is_let(&decl, false)
-                || lean_calls::lean::local_context::is_implementation_detail(&decl)
+            if slean_data::vocab::local_context::is_let(&decl, false)
+                || slean_data::vocab::local_context::is_implementation_detail(&decl)
             {
                 continue;
             }
-            let ty = lean_calls::lean::local_context::r_type(&decl);
+            let ty = slean_data::vocab::local_context::ty(&decl);
             let (f, args) = get_app(&ty);
             let ExprView::Const { decl_name, us } = f.view() else {
                 continue;
             };
             if interesting.contains(decl_name) {
-                let fv = Expr::fvar(lean_calls::lean::local_context::fvar_id(&decl));
+                let fv = Expr::fvar(slean_data::vocab::local_context::fvar_id(&decl));
                 let v = crate::sym_m::share(sym(m), fv)?;
                 worklist.push((v, decl_name.clone(), us.clone(), args));
             }
@@ -254,7 +254,7 @@ fn get_const_val(
 ) -> Result<lean_types::lean::declaration::ConstantVal, Exception> {
     use slean_core::rt::trace::TraceM as _;
     let env = m.trace_core().with_state(|s| s.env().clone());
-    match lean_calls::lean::environment::find_const_val_q(env, n.clone(), false).get() {
+    match slean_env::environment::find_const_val_q(env, n.clone(), false).get() {
         Some(v) => Ok(v.clone()),
         None => slean_core::rt::monad_env::throw_unknown_constant(m, n),
     }
@@ -297,7 +297,7 @@ fn find_ext_iff_thms(
             root.clone(),
             lean_obj::LString::new(&format!("{}_iff", s.as_str())),
         );
-        if lean_calls::lean::environment::contains(env.clone(), ext_iff.clone(), true) {
+        if slean_env::environment::contains(env.clone(), ext_iff.clone(), true) {
             out.push(ext_iff);
         }
     }

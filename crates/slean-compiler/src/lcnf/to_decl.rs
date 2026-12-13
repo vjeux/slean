@@ -34,7 +34,7 @@ lean_obj::import! {
 pub fn get_decl_info_q(m: &CoreM<'_>, decl_name: &Name) -> Option<ConstantInfo> {
     let env = m.env().clone();
     let find = |n: Name| {
-        lean_calls::lean::environment::environment_find_q_(env.clone(), n, false)
+        slean_env::environment::find_q(env.clone(), n, false)
             .get()
             .cloned()
     };
@@ -44,24 +44,19 @@ pub fn get_decl_info_q(m: &CoreM<'_>, decl_name: &Name) -> Option<ConstantInfo> 
 /// `declIsNotUnsafe declName`.
 pub fn decl_is_not_unsafe(m: &CoreM<'_>, decl_name: &Name) -> bool {
     let env = m.env().clone();
-    let Some(info) =
-        lean_calls::lean::environment::environment_find_q_(env.clone(), decl_name.clone(), false)
-            .get()
-            .cloned()
+    let Some(info) = slean_env::environment::find_q(env.clone(), decl_name.clone(), false)
+        .get()
+        .cloned()
     else {
         return true;
     };
-    if lean_calls::lean::declaration::is_unsafe(&info) {
+    if slean_data::vocab::declaration::is_unsafe(&info) {
         return false;
     }
     if let ConstantInfoView::OpaqueInfo { .. } = info.view() {
-        return lean_calls::lean::environment::environment_find_q_(
-            env,
-            mk_unsafe_rec_name(decl_name.clone()),
-            false,
-        )
-        .get()
-        .is_none();
+        return slean_env::environment::find_q(env, mk_unsafe_rec_name(decl_name.clone()), false)
+            .get()
+            .is_none();
     }
     true
 }
@@ -162,8 +157,8 @@ pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
         env.clone(),
         decl_name.clone(),
     );
-    let level_params = lean_calls::lean::declaration::level_params(&info);
-    let info_type = lean_calls::lean::declaration::r_type(&info);
+    let level_params = slean_data::vocab::declaration::level_params(&info);
+    let info_type = slean_data::vocab::declaration::ci_type(&info);
     if let Some(extern_data) = get_extern_attr_data_q(env.clone(), decl_name.clone())
         .get()
         .cloned()
@@ -199,7 +194,7 @@ pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
             inline_attr,
         ));
     }
-    let Some(value) = lean_calls::lean::declaration::value_q(info.clone(), true)
+    let Some(value) = slean_data::vocab::declaration::value_q(info.clone(), true)
         .get()
         .cloned()
     else {
@@ -225,8 +220,15 @@ pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
             |mm, xs, body| {
                 let body = slean_meta::basic_misc::exports::eta_expand(mm, body)?;
                 let xs = LArray::from_vec(xs.to_vec());
-                lean_calls::lean::meta::basic::mk_lambda_f_vars(
-                    mm, &xs, body, false, true, false, true, 1,
+                slean_meta::binding::exports::mk_lambda_fvars(
+                    mm,
+                    &xs,
+                    body,
+                    false,
+                    true,
+                    false,
+                    true,
+                    lean_types::lean::expr::BinderInfo::from_repr(1),
                 )
             },
         )?;

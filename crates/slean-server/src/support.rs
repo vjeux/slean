@@ -1,7 +1,6 @@
 //! Helpers the server's ports share (not a Lean module): building names, reading options the
 //! way `Lean.Option.get` does, and running `IO` action closures.
 
-use lean_calls::lean::data::options as options_calls;
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -16,7 +15,7 @@ pub fn name(parts: &[&str]) -> Name {
 
 /// `opts.get name defValue` at `Bool` (`Lean.Option.get` of a `Bool` option).
 pub fn get_bool(opts: &Options, n: &Name, def: bool) -> bool {
-    match options_calls::find_q(opts, n).get() {
+    match slean_data::data::options::find_q(opts, n).get() {
         Some(v) => match v.view() {
             DataValueView::OfBool { v } => v,
             _ => def,
@@ -27,7 +26,7 @@ pub fn get_bool(opts: &Options, n: &Name, def: bool) -> bool {
 
 /// `opts.get name defValue` at `Nat`.
 pub fn get_nat(opts: &Options, n: &Name, def: &Nat) -> Nat {
-    match options_calls::find_q(opts, n).get() {
+    match slean_data::data::options::find_q(opts, n).get() {
         Some(v) => match v.view() {
             DataValueView::OfNat { v } => v.clone(),
             _ => def.clone(),

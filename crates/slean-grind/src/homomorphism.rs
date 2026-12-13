@@ -645,7 +645,7 @@ pub fn validate_homo_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name: &N
     use slean_meta::basic::MetaOps;
     use slean_meta::expr_match::safe::app_args;
     let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-    let ty = lean_calls::lean::declaration::r_type(&info);
+    let ty = slean_data::vocab::declaration::ci_type(&info);
     let dn = decl_name.clone();
     m.forall_telescope(ty, false, move |m, xs, concl| {
         let lhs = if let Some(a) = app_args(&concl, VH_EQ.get(), 3) {
@@ -739,7 +739,7 @@ pub fn check_eq_injection_q(
     use slean_meta::basic::MetaOps;
     use slean_meta::expr_match::safe::app_args;
     let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-    let ty = lean_calls::lean::declaration::r_type(&info);
+    let ty = slean_data::vocab::declaration::ci_type(&info);
     let dn = decl_name.clone();
     m.forall_telescope(ty, false, move |m, _, concl| {
         let lhs = if let Some(a) = app_args(&concl, VH_EQ.get(), 3) {
@@ -844,7 +844,7 @@ pub fn add_homo_pred_attr(
     use lean_obj::closure::Closure;
     use slean_meta::basic::{LocalDeclExt as _, MetaOps as _};
     let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-    let ty = lean_calls::lean::declaration::r_type(&info);
+    let ty = slean_data::vocab::declaration::ci_type(&info);
     if !crate::meta_calls::is_prop(m, ty.clone())? {
         return slean_meta::synth_instance::throw_error(
             m,

@@ -6,7 +6,6 @@
 
 use lean_calls::init::meta::defs as meta_defs_calls;
 use lean_calls::lean::data::name as name_calls;
-use lean_calls::lean::meta::whnf as whnf_calls;
 use lean_calls::lean::structure as structure_calls;
 use lean_obj::closure::Closure;
 use lean_obj::except::try_catch;
@@ -186,7 +185,8 @@ pub fn minimize_global_identifier_in_context(
             _ => unreachable!(),
         };
         if let Some(candidate) = candidate
-            && name_calls::get_num_parts(&candidate) < name_calls::get_num_parts(&minimized)
+            && slean_data::data::name::get_num_parts(&candidate)
+                < name_calls::get_num_parts(&minimized)
         {
             minimized = candidate;
         }
@@ -235,7 +235,7 @@ pub fn minimize_global_identifier_in_context_shorten_in_open_namespace(
 pub fn unfold_definition_guarded_q(m: &mut MetaM<'_>, e: Expr) -> Result<LOption<Expr>, Exception> {
     try_catch(
         m,
-        |m| whnf_calls::unfold_definition_q(m, e, false),
+        |m| slean_meta::whnf::exports::unfold_definition_q(m, e, false),
         |_, _| Ok(LOption::none()),
     )
 }
@@ -269,7 +269,7 @@ pub fn get_dot_completion_type_names(
     let mut names: Vec<Name> = Vec::new();
     let mut ty = r#type;
     loop {
-        let head = lean_calls::lean::expr::get_app_fn(&ty);
+        let head = slean_data::vocab::expr::get_app_fn(&ty);
         let ExprView::Const {
             decl_name: type_name,
             ..
@@ -279,7 +279,7 @@ pub fn get_dot_completion_type_names(
         };
         let type_name = type_name.clone();
         names.push(type_name.clone());
-        if structure_calls::is_structure(m.env(), type_name.clone()) {
+        if slean_env::structure::is_structure(m.env(), type_name.clone()) {
             for parent_name in get_all_parent_structures(m, type_name)?.iter() {
                 names.push(parent_name.clone());
             }
@@ -299,14 +299,14 @@ fn dot_id_visit(m: &mut MetaM<'_>, r#type: Expr, names: &mut Vec<Name>) -> Resul
         |m| {
             let ty = try_catch(
                 m,
-                |m| whnf_calls::whnf_core_unfolding_annotations(m, r#type.clone()),
+                |m| slean_meta::whnf::exports::whnf_core_unfolding_annotations(m, r#type.clone()),
                 |_, _| Ok(r#type.clone()),
             )?;
             if matches!(ty.view(), ExprView::ForallE { .. }) {
                 m.forall_telescope(ty, false, |m, _, ty| dot_id_visit(m, ty, names))
             } else {
                 let ty = m.instantiate_mvars(ty);
-                let head = lean_calls::lean::expr::get_app_fn(&ty);
+                let head = slean_data::vocab::expr::get_app_fn(&ty);
                 let ExprView::Const {
                     decl_name: type_name,
                     ..

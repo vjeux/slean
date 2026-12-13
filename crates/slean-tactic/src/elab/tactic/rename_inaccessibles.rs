@@ -54,7 +54,7 @@ pub fn rename_inaccessibles(
     let mut hs: Vec<Syntax> = hs.to_vec();
     let mut info: Vec<(FVarId, Syntax)> = Vec::new();
     let mut found: Vec<Name> = Vec::new();
-    let n = calls::nat_to_usize(&lean_calls::lean::local_context::num_indices(lctx.clone()));
+    let n = calls::nat_to_usize(&slean_data::vocab::local_context::num_indices(lctx.clone()));
     let Some(caller_scopes) = hs.iter().find_map(|h| {
         binder_ident(h).map(|h| {
             lean_calls::init::prelude::extract_macro_scopes(lean_calls::init::prelude::get_id(&h))
@@ -64,16 +64,16 @@ pub fn rename_inaccessibles(
     };
     for i in 0..n {
         let j = n - i - 1;
-        let Some(local_decl) = lean_calls::lean::local_context::get_at_q(&lctx, &Nat::small(j))
+        let Some(local_decl) = slean_data::vocab::local_context::get_at_q(&lctx, &Nat::small(j))
             .get()
             .cloned()
         else {
             continue;
         };
-        if lean_calls::lean::local_context::is_implementation_detail(&local_decl) {
+        if slean_data::vocab::local_context::is_implementation_detail(&local_decl) {
             continue;
         }
-        let user_name = lean_calls::lean::local_context::user_name(&local_decl);
+        let user_name = slean_data::vocab::local_context::user_name(&local_decl);
         let inaccessible = !slean_elab::util::macro_scopes_view_equal_scope(
             &lean_calls::init::prelude::extract_macro_scopes(user_name.clone()),
             &caller_scopes,
@@ -85,7 +85,7 @@ pub fn rename_inaccessibles(
                 Syntax::missing()
             });
             if let Some(h) = binder_ident(&back) {
-                let fvar_id = lean_calls::lean::local_context::fvar_id(&local_decl);
+                let fvar_id = slean_data::vocab::local_context::fvar_id(&local_decl);
                 lctx = slean_data::vocab::local_context::lctx_set_user_name(
                     lctx,
                     fvar_id.clone(),
@@ -115,7 +115,7 @@ pub fn rename_inaccessibles(
         mvar_decl.user_name().clone(),
         Nat::small(0),
     );
-    let new_id = lean_calls::lean::expr::mvar_id_bang(&mvar_new);
+    let new_id = slean_data::vocab::expr::mvar_id_bang(&mvar_new);
     // The info pairs as Lean arrays (the closure's captures).
     let fvars = LArray::from_vec(info.iter().map(|(f, _)| f.clone()).collect::<Vec<_>>());
     let stxs = LArray::from_vec(info.into_iter().map(|(_, s)| s).collect::<Vec<Syntax>>());

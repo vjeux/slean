@@ -18,12 +18,7 @@ use super::var::to_poly;
 use crate::handles::{Res, config, meta, report_issue, trace, with_inc_rec_depth};
 use lean_calls::init::data::int::linear as poly_ops;
 use lean_calls::lean::data::persistent_array::set as parray_set;
-use lean_calls::lean::expr::{mk_int_add, mk_int_lit};
-use lean_calls::lean::meta::int_inst_testers as int_inst;
-use lean_calls::lean::meta::lit_values::get_int_value_q;
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::proof::set_inconsistent;
 use lean_calls::lean::meta::tactic::grind::arith::cutsat::util::eq_cnstr_assert;
-use lean_calls::lean::meta::tactic::grind::types::grind_get_generation;
 use lean_containers::PersistentArrayExt;
 use lean_obj::{Int, Nat, Value};
 use lean_types::List;
@@ -258,7 +253,7 @@ pub fn assert(g: &mut GoalM<'_>, c: LeCnstr) -> Res<()> {
     let c = apply_substs(g, norm(c))?;
     if le_is_unsat(&c) {
         trace(g, CLS_UNSAT.get(), |g| le_pp(g, c.clone()))?;
-        set_inconsistent(g, UnsatProof::le(c))?;
+        crate::arith::cutsat::proof::set_inconsistent_safe(g, UnsatProof::le(c))?;
         return Ok(());
     }
     if le_is_trivial(&c) {
@@ -310,10 +305,13 @@ fn to_poly_le_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Poly>> {
     let Some([_, inst, a, b]) = app_of(&head, &args, LE.get(), 4) else {
         return Ok(None);
     };
-    if !int_inst::structural_is_inst_le_int(meta(g), inst.clone())? {
+    if !slean_meta::inst_testers::exports::int_s_is_inst_l_e_int(meta(g), inst.clone())? {
         return Ok(None);
     }
-    let Some(k) = get_int_value_q(meta(g), b.clone())?.get().cloned() else {
+    let Some(k) = slean_meta::lit_values::exports::get_int_value_q(meta(g), b.clone())?
+        .get()
+        .cloned()
+    else {
         report_non_normalized(g, e)?;
         return Ok(None);
     };
@@ -366,7 +364,7 @@ pub fn propagate_nat_le(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
     } else {
         OF_NOT_LE.get()
     });
-    let generation = grind_get_generation(g, &e)?;
+    let generation = crate::goal_types::get_generation(g, &e)?;
     let ra = nat_to_int(g, a.clone())?;
     let rb = nat_to_int(g, b.clone())?;
     let (a2, h1) = (ra.fst().clone(), ra.snd().clone());
@@ -377,7 +375,10 @@ pub fn propagate_nat_le(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
     let (a2, b2) = if eq_true {
         (a2, b2)
     } else {
-        (mk_int_add(b2, mk_int_lit(&int(1))), a2)
+        (
+            slean_data::vocab::expr3::mk_int_add(b2, slean_data::vocab::expr3::mk_int_lit(&int(1))),
+            a2,
+        )
     };
     let lhs = to_linear_expr(g, a2, generation.clone())?;
     let rhs = to_linear_expr(g, b2, generation)?;

@@ -188,7 +188,7 @@ pub fn get_cbv_simproc_decl_keys_q(
     decl_name: &Name,
 ) -> CoreResult<Option<Keys>> {
     let env = c.env();
-    let keys = match lean_calls::lean::environment::get_module_idx_for_q(&env, decl_name)
+    let keys = match slean_env::environment::get_module_idx_for_q(&env, decl_name)
         .get()
         .cloned()
     {
@@ -233,7 +233,7 @@ pub fn is_builtin_cbv_simproc(c: &mut CoreM<'_>, decl_name: &Name) -> CoreResult
 /// `registerCbvSimproc declName keys`: a cbv simproc declared in this module.
 pub fn register_cbv_simproc(c: &mut CoreM<'_>, decl_name: &Name, keys: Keys) -> CoreResult<()> {
     let env = c.env();
-    if lean_calls::lean::environment::get_module_idx_for_q(&env, decl_name)
+    if slean_env::environment::get_module_idx_for_q(&env, decl_name)
         .get()
         .is_some()
     {
@@ -477,17 +477,16 @@ fn get_cbv_simproc_from_decl(
     use lean_types::lean::environment::ContextApi as _;
     use lean_types::lean::expr::ExprView;
     let (env, opts) = (ctx.env(), ctx.opts());
-    let Some(info) =
-        lean_calls::lean::environment::environment_find_q_(env.clone(), decl_name.clone(), false)
-            .get()
-            .cloned()
+    let Some(info) = slean_env::environment::find_q(env.clone(), decl_name.clone(), false)
+        .get()
+        .cloned()
     else {
         return crate::helpers::io_user_error(&format!(
             "Unknown constant `{}`",
             crate::helpers::name_to_string(decl_name)
         ));
     };
-    let ty = lean_calls::lean::declaration::r_type(&info);
+    let ty = slean_data::vocab::declaration::ci_type(&info);
     if let ExprView::Const { decl_name: n, .. } = ty.view()
         && lean_containers::name::quick_cmp(n, N_SYM_SIMPROC.get()) == std::cmp::Ordering::Equal
     {

@@ -6,9 +6,6 @@
 //! generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::name;
-use lean_calls::lean::expr::mk_nat_lit;
-use lean_calls::lean::level::of_nat as level_of_nat;
-use lean_calls::lean::to_expr::inst_to_expr_int_mk_nat;
 use lean_obj::{Int, Nat};
 use lean_types::List;
 use lean_types::init::grind::ring::comm_solver::{
@@ -50,16 +47,19 @@ fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
 
 /// `toExpr n` for `n : Nat`: `mkNatLit n`.
 pub fn nat_to_expr(n: &Nat) -> Expr {
-    mk_nat_lit(n.clone())
+    slean_data::vocab::expr::mk_nat_lit(n.clone())
 }
 
 /// `toExpr i` for `i : Int` (`Lean/ToExpr.lean`): `OfNat.ofNat` of `i`, negated when `i < 0`.
 pub fn int_to_expr(i: &Int) -> Expr {
     if *i >= Int::from_i64(0) {
-        return inst_to_expr_int_mk_nat(i.to_nat());
+        return slean_data::vocab::to_expr::inst_to_expr_int_mk_nat(i.to_nat());
     }
-    let n = inst_to_expr_int_mk_nat(i.neg().to_nat());
-    let levels: List<Level> = List::cons(level_of_nat(&Nat::small(0)), List::nil());
+    let n = slean_data::vocab::to_expr::inst_to_expr_int_mk_nat(i.neg().to_nat());
+    let levels: List<Level> = List::cons(
+        slean_data::vocab::level::of_nat(&Nat::small(0)),
+        List::nil(),
+    );
     let neg_fn = Expr::r#const(NEG_NEG.get().clone(), levels);
     apps(neg_fn, [konst(INT.get()), konst(INT_INST_NEG.get()), n])
 }

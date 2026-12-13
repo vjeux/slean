@@ -14,8 +14,6 @@ use crate::alpha_share_common_safe::{
     is_unfold_reducible_candidate, share_common_alpha, share_common_alpha_inc,
 };
 use crate::name;
-use lean_calls::lean::meta::basic::is_def_eq_i as meta_is_def_eq_i;
-use lean_calls::lean::meta::whnf::unfold_definition_q;
 use lean_containers::{HashMapExt, PersistentHashMapExt};
 use lean_obj::{Nat, Value};
 use lean_types::ProdApi;
@@ -78,7 +76,7 @@ pub fn unfold_reducible_step(m: &mut MetaM<'_>, e: Expr) -> Res<TransformStep> {
     if !is_unfold_reducible_candidate(m.inner().env(), decl_name) {
         return Ok(TransformStep::r#continue(lean_types::Option::none()));
     }
-    match unfold_definition_q(m, e, false)?.get() {
+    match slean_meta::whnf::exports::unfold_definition_q(m, e, false)?.get() {
         Some(v) => Ok(TransformStep::visit(v.clone())),
         None => Ok(TransformStep::r#continue(lean_types::Option::none())),
     }
@@ -449,7 +447,7 @@ pub fn is_def_eq_i(s: &mut SymM<'_>, a: Expr, b: Expr) -> Res<bool> {
     }) {
         return Ok(r);
     }
-    let r = meta_is_def_eq_i(meta(s), a, b)?;
+    let r = slean_meta::meta_basic::exports::is_def_eq_i(meta(s), a, b)?;
     s.state().update(|st| {
         let cache =
             DefEqCache::from_obj(st.def_eq_i().clone()).insert(key, lean_types::Boxed::new(r));
@@ -527,9 +525,9 @@ pub fn lctx_index_bang(
     lctx: &lean_types::lean::local_context::LocalContext,
     fvar_id: &lean_types::lean::expr::FVarId,
 ) -> Nat {
-    let d = lean_calls::lean::local_context::find_q(lctx.clone(), fvar_id.clone());
+    let d = slean_data::vocab::local_context::find_q(lctx.clone(), fvar_id.clone());
     match d.get() {
-        Some(d) => lean_calls::lean::local_context::index(d),
+        Some(d) => slean_data::vocab::local_context::index(d),
         None => {
             lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
             Nat::small(0)

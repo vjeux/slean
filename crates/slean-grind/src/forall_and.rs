@@ -7,11 +7,7 @@
 
 use crate::handles::Res;
 use crate::meta_calls::get_level;
-use lean_calls::lean::expr::{
-    get_forall_body, has_loose_b_var, instantiate1, mk_and, mk_forall, mk_lambda,
-};
-use lean_calls::lean::meta::app_builder::mk_eq_trans_core_prop;
-use lean_calls::lean::meta::basic::{mk_forall_f_vars, mk_lambda_f_vars};
+use lean_calls::lean::expr::{has_loose_b_var, instantiate1};
 use lean_obj::{LArray, Nat};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
@@ -55,7 +51,7 @@ fn is_candidate(e: &Expr) -> bool {
     if !matches!(e.view(), ExprView::ForallE { .. }) {
         return false;
     }
-    let body = get_forall_body(e);
+    let body = slean_data::vocab::expr::get_forall_body(e);
     // `isAppOfArity` looks through no annotation.
     let plain = {
         let mut n = 0;
@@ -74,11 +70,19 @@ fn xs(x: &Expr) -> LArray<Expr> {
 }
 
 fn mk_forall_fvars(m: &mut MetaM<'_>, x: &Expr, e: Expr) -> Res<Expr> {
-    mk_forall_f_vars(m, &xs(x), e, false, true, true, BinderInfo::Implicit as u8)
+    slean_meta::binding::exports::mk_forall_fvars(
+        m,
+        &xs(x),
+        e,
+        false,
+        true,
+        true,
+        BinderInfo::Implicit,
+    )
 }
 
 fn mk_lambda_fvars(m: &mut MetaM<'_>, x: &Expr, e: Expr) -> Res<Expr> {
-    mk_lambda_f_vars(
+    slean_meta::binding::exports::mk_lambda_fvars(
         m,
         &xs(x),
         e,
@@ -86,7 +90,7 @@ fn mk_lambda_fvars(m: &mut MetaM<'_>, x: &Expr, e: Expr) -> Res<Expr> {
         true,
         false,
         true,
-        BinderInfo::Implicit as u8,
+        BinderInfo::Implicit,
     )
 }
 
@@ -128,17 +132,21 @@ fn go(m: &mut MetaM<'_>, t: &Expr) -> Res<GoResult> {
                 return Ok(Some((lhs, rhs, Some(h_and), true)));
             };
             let lrest = mk_lambda_fvars(m, &x, rest.clone())?;
-            let land = mk_lambda_fvars(m, &x, mk_and(a.clone(), b.clone()))?;
+            let land = mk_lambda_fvars(
+                m,
+                &x,
+                slean_data::vocab::expr3::mk_and(a.clone(), b.clone()),
+            )?;
             let lh = mk_lambda_fvars(m, &x, h)?;
             let h_congr = apps(
                 konst(FORALL_CONGR.get(), vec![u.clone()]),
                 [p.clone(), lrest, land, lh],
             );
-            let mid = mk_forall_fvars(m, &x, mk_and(a, b))?;
-            let r = mk_eq_trans_core_prop(
+            let mid = mk_forall_fvars(m, &x, slean_data::vocab::expr3::mk_and(a, b))?;
+            let r = slean_meta::app_builder::exports::mk_eq_trans_core_prop_e(
                 t.clone(),
                 mid,
-                mk_and(lhs.clone(), rhs.clone()),
+                slean_data::vocab::expr3::mk_and(lhs.clone(), rhs.clone()),
                 h_congr,
                 h_and,
             );
@@ -148,10 +156,30 @@ fn go(m: &mut MetaM<'_>, t: &Expr) -> Res<GoResult> {
         let Some((a, b, h, dep)) = go(m, &rest)? else {
             return Ok(None);
         };
-        let lhs = mk_forall(n.clone(), bi as u8, p.clone(), a.clone());
-        let rhs = mk_forall(n.clone(), bi as u8, p.clone(), b.clone());
-        let la = mk_lambda(n.clone(), bi as u8, p.clone(), a.clone());
-        let lb = mk_lambda(n.clone(), bi as u8, p.clone(), b.clone());
+        let lhs = slean_data::vocab::expr::mk_forall(
+            n.clone(),
+            lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
+            p.clone(),
+            a.clone(),
+        );
+        let rhs = slean_data::vocab::expr::mk_forall(
+            n.clone(),
+            lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
+            p.clone(),
+            b.clone(),
+        );
+        let la = slean_data::vocab::expr::mk_lambda(
+            n.clone(),
+            lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
+            p.clone(),
+            a.clone(),
+        );
+        let lb = slean_data::vocab::expr::mk_lambda(
+            n.clone(),
+            lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
+            p.clone(),
+            b.clone(),
+        );
         let h_and = apps(
             konst(FORALL_AND.get(), vec![u.clone()]),
             [p.clone(), la, lb],
@@ -161,13 +189,23 @@ fn go(m: &mut MetaM<'_>, t: &Expr) -> Res<GoResult> {
         };
         let h_congr = apps(
             konst(IMPLIES_CONGR_RIGHT.get(), vec![u.clone(), Level::zero()]),
-            [p.clone(), rest.clone(), mk_and(a.clone(), b.clone()), h],
+            [
+                p.clone(),
+                rest.clone(),
+                slean_data::vocab::expr3::mk_and(a.clone(), b.clone()),
+                h,
+            ],
         );
-        let mid = mk_forall(n, bi as u8, p, mk_and(a, b));
-        let r = mk_eq_trans_core_prop(
+        let mid = slean_data::vocab::expr::mk_forall(
+            n,
+            lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
+            p,
+            slean_data::vocab::expr3::mk_and(a, b),
+        );
+        let r = slean_meta::app_builder::exports::mk_eq_trans_core_prop_e(
             t.clone(),
             mid,
-            mk_and(lhs.clone(), rhs.clone()),
+            slean_data::vocab::expr3::mk_and(lhs.clone(), rhs.clone()),
             h_congr,
             h_and,
         );

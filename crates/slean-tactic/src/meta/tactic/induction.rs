@@ -10,9 +10,6 @@ use crate::meta::tactic::util::{
 };
 use crate::meta::tactic::{clear, intro, revert};
 use crate::names;
-use lean_calls::lean::meta::basic::{normalize_level, whnf_forall};
-use lean_calls::lean::meta::recursor_info::mk_recursor_info;
-use lean_calls::lean::meta::whnf::whnf_until;
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -105,7 +102,7 @@ fn add_rec_params(
             }
             None => {
                 let ty = m.infer_type(recursor.clone())?;
-                let ty = whnf_forall(m, ty)?;
+                let ty = slean_meta::meta_basic::exports::whnf_forall(m, ty)?;
                 let ExprView::ForallE { binder_type, .. } = ty.view() else {
                     return throw_tactic_ex(
                         m,
@@ -129,7 +126,7 @@ fn add_rec_params(
 
 /// `getTypeBody mvarId type x`: the body of the `∀` `type` instantiated with `x`.
 fn get_type_body(m: &mut MetaM<'_>, mvar_id: &MVarId, ty: Expr, x: &Expr) -> MetaResult<Expr> {
-    let ty = whnf_forall(m, ty)?;
+    let ty = slean_meta::meta_basic::exports::whnf_forall(m, ty)?;
     match ty.view() {
         ExprView::ForallE { body, .. } => Ok(calls::instantiate1(body, x)),
         _ => throw_tactic_ex(m, NAME_INDUCTION.get(), mvar_id, Some(MSG_ILL_FORMED.get())),
@@ -206,7 +203,7 @@ fn finalize(
     let mut consumed_major = false;
     let mut subgoals: Vec<InductionSubgoal> = Vec::new();
     loop {
-        recursor_type = whnf_forall(m, recursor_type)?;
+        recursor_type = slean_meta::meta_basic::exports::whnf_forall(m, recursor_type)?;
         let is_forall = matches!(recursor_type.view(), ExprView::ForallE { .. });
         if !(is_forall && pos < ri.num_args) {
             break;
@@ -411,12 +408,13 @@ pub fn mk_recursor_app_prefix(
     let major = Expr::fvar(major_fvar_id.clone());
     let target = get_type(m, mvar_id)?;
     let target_level = calls::get_level(m, target.clone())?;
-    let target_level = normalize_level(m, target_level)?;
+    let target_level = slean_meta::meta_basic::exports::normalize_level(m, target_level)?;
     let major_decl = m.get_fvar_decl(major_fvar_id)?;
     let major_decl_type = decl_type(&major_decl);
-    let Some(major_type) = whnf_until(m, major_decl_type.clone(), &ri.type_name)?
-        .get()
-        .cloned()
+    let Some(major_type) =
+        slean_meta::whnf::exports::whnf_until(m, major_decl_type.clone(), &ri.type_name)?
+            .get()
+            .cloned()
     else {
         return throw_unexpected_major_type(m, tactic_name, mvar_id, &major_decl_type);
     };
@@ -497,11 +495,16 @@ pub fn induction(
         check_not_assigned(m, mvar_id, NAME_INDUCTION.get())?;
         let major_decl = m.get_fvar_decl(major_fvar_id)?;
         let major_decl_type = decl_type(&major_decl);
-        let info = mk_recursor_info(m, recursor_name.clone(), lean_types::Option::none())?;
+        let info = slean_meta::recursor_info::exports::mk_recursor_info(
+            m,
+            recursor_name.clone(),
+            lean_types::Option::none(),
+        )?;
         let ri = RecInfo::of(&info);
-        let Some(major_type) = whnf_until(m, major_decl_type.clone(), &ri.type_name)?
-            .get()
-            .cloned()
+        let Some(major_type) =
+            slean_meta::whnf::exports::whnf_until(m, major_decl_type.clone(), &ri.type_name)?
+                .get()
+                .cloned()
         else {
             return throw_unexpected_major_type(m, NAME_INDUCTION.get(), mvar_id, &major_decl_type);
         };

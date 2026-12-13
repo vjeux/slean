@@ -7,7 +7,6 @@
 
 use super::order_m::{get_order, get_struct, is_ring, nodes};
 use crate::handles::{Res, panic_m};
-use lean_calls::lean::meta::app_builder::mk_eq_true;
 use lean_containers::PersistentArrayExt;
 use lean_obj::{Int, Nat};
 use lean_types::init::prelude::Name;
@@ -280,7 +279,10 @@ pub fn mk_propagate_eq_true_proof_core(
     k2: &Weight,
 ) -> Res<Expr> {
     if k.strict() == k2.strict() {
-        return mk_eq_true(crate::handles::meta(m.inner_mut()), huv);
+        return slean_meta::app_builder::exports::mk_eq_true(
+            crate::handles::meta(m.inner_mut()),
+            huv,
+        );
     }
     if !(k.strict() && !k2.strict()) {
         return panic_m(&format!(

@@ -289,7 +289,7 @@ pub fn lifted_pre_for_q(
         return Ok(None);
     };
     let lctx = meta_v(v).lctx().clone();
-    let Some(hyp) = lean_calls::lean::local_context::find_q(lctx, fvar_id)
+    let Some(hyp) = slean_data::vocab::local_context::find_q(lctx, fvar_id)
         .get()
         .cloned()
     else {
@@ -1109,7 +1109,7 @@ pub fn commit_frame_rule(
     let r = super::util::backward_rule_apply_checked(
         v,
         frule.rule(),
-        &lean_calls::lean::expr::mvar_id_bang(&copy),
+        &slean_data::vocab::expr::mvar_id_bang(&copy),
         Some(m!("frame rule for", indent_expr_port(prog.clone()))),
     )?;
     let ApplyResultView::Goals { mvar_ids } = r.view() else {
@@ -1135,7 +1135,7 @@ pub fn commit_frame_rule(
         );
     };
     let rhs = args[3].clone();
-    let w = lean_calls::lean::expr::app_arg_bang(&slean_data::vocab::expr::strip_args_n(
+    let w = slean_data::vocab::expr::app_arg_bang(&slean_data::vocab::expr::strip_args_n(
         &rhs,
         Nat::small(info.excess_args().len()),
     ));
@@ -1163,7 +1163,7 @@ pub fn apply_spec_to_footprint(
     use lean_types::lean::elab::tactic::vc_gen::frame_proc::{FrameGoal, FrameGoalApi};
     use slean_data::vocab::message_format::indent_expr_port;
     let s = g.inner_mut().inner_mut();
-    let fp_ty = lean_calls::lean::expr::app_arg_bang(&lean_calls::lean::expr::app_fn_bang(le));
+    let fp_ty = slean_data::vocab::expr::app_arg_bang(&slean_data::vocab::expr::app_fn_bang(le));
     let fp = crate::do_::proof_mode::basic::mk_fresh_expr_mvar(super::handles::meta_s(s), fp_ty)?;
     let rhs = mk_app_n_s(s, w.clone(), excess_states)?;
     let tgt_ty = mk_app_n_s(
@@ -1179,7 +1179,7 @@ pub fn apply_spec_to_footprint(
     )?;
     let r = slean_sym::apply::backward_rule_apply(
         s,
-        &lean_calls::lean::expr::mvar_id_bang(&target),
+        &slean_data::vocab::expr::mvar_id_bang(&target),
         spec_rule,
     )?;
     let ApplyResultView::Goals { mvar_ids } = r.view() else {
@@ -1189,7 +1189,7 @@ pub fn apply_spec_to_footprint(
     let mut pre_vc = None;
     for sg in &sgs {
         let ty = slean_tactic::meta::tactic::util::get_type(super::handles::meta_s(s), sg)?;
-        if lean_calls::lean::expr::is_app_of(&ty, SOLVE_PARTIAL_ORDER_REL.get()) {
+        if slean_data::vocab::expr::is_app_of(&ty, SOLVE_PARTIAL_ORDER_REL.get()) {
             pre_vc = Some(sg.clone());
             break;
         }
@@ -1216,9 +1216,9 @@ pub fn apply_spec_to_footprint(
     let pre_ty = slean_tactic::meta::tactic::util::get_type(super::handles::meta_s(s), &pre_vc)?;
     let goal = FrameGoal::mk(
         frame.clone(),
-        lean_calls::lean::expr::mvar_id_bang(&fp),
+        slean_data::vocab::expr::mvar_id_bang(&fp),
         framed_app,
-        lean_calls::lean::expr::app_arg_bang(&pre_ty),
+        slean_data::vocab::expr::app_arg_bang(&pre_ty),
         pre_vc,
         target,
         split_lattice_op_q.clone(),
@@ -1627,7 +1627,7 @@ pub fn apply_spec(
         let target = slean_tactic::meta::tactic::util::get_type(meta_v(v), goal)?;
         let le = slean_data::vocab::expr::strip_args_n(&target, Nat::small(2));
         let pre =
-            lean_calls::lean::expr::app_arg_bang(&lean_calls::lean::expr::app_fn_bang(&target));
+            slean_data::vocab::expr::app_arg_bang(&slean_data::vocab::expr::app_fn_bang(&target));
         let mk_op_app_m = <lean_obj::closure::Closure as Value>::from_obj(fp.mk_op_app_m().clone());
         let info2 = info.clone();
         let mk_op_app = lean_obj::closure::Closure::from_monadic_fn_local::<

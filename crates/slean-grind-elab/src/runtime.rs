@@ -407,13 +407,13 @@ pub fn command_with_exporting<R>(
     use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
     let env = c.with_state(|s| s.env().clone());
     let old = env.is_exporting();
-    if !lean_calls::lean::environment::header(&env).is_module() || old == is_exporting {
+    if !slean_env::environment::header(&env).is_module() || old == is_exporting {
         return x(c);
     }
     let set = |c: &mut lean_types::monad::CommandM<'_>, b: bool| {
         c.state().update(|s| {
             let env = s.env().clone();
-            s.with_env(lean_calls::lean::environment::set_exporting(env, b))
+            s.with_env(slean_env::environment::set_exporting(env, b))
         });
     };
     set(c, is_exporting);

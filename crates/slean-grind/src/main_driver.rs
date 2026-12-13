@@ -160,7 +160,7 @@ fn propagate_up(
     use lean_types::lean::expr::ExprView;
     crate::forall_prop::propagate_forall_prop_up(g, e.clone())?;
     crate::refl_cmp::propagate_refl_cmp(g, e.clone())?;
-    let f = lean_calls::lean::expr::get_app_fn(e);
+    let f = slean_data::vocab::expr::get_app_fn(e);
     let ExprView::Const { decl_name, .. } = f.view() else {
         return Ok(());
     };
@@ -186,7 +186,7 @@ fn propagate_down(
     use lean_types::lean::expr::ExprView;
     crate::forall_prop::propagate_forall_prop_down(g, e.clone())?;
     crate::refl_cmp::propagate_lawful_eq_cmp(g, e.clone())?;
-    let f = lean_calls::lean::expr::get_app_fn(e);
+    let f = slean_data::vocab::expr::get_app_fn(e);
     let ExprView::Const { decl_name, .. } = f.view() else {
         return Ok(());
     };

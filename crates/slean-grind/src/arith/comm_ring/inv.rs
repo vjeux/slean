@@ -9,7 +9,6 @@ use super::ring_m::{get_comm_ring_state, get_prime};
 use super::types::{poly_derivation_p, ring_m_run};
 use crate::handles::{Res, grind};
 use lean_calls::init::grind::ring::comm_solver::is_sorted;
-use lean_calls::lean::meta::tactic::grind::types::is_debug_enabled;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
 use lean_obj::{Nat, Value};
 use lean_types::init::grind::ring::comm_solver::{Poly, PolyView};
@@ -153,7 +152,7 @@ pub fn check_ring_invs(m: &mut RingM<'_>) -> Res<()> {
 
 /// `checkInvariants`: every ring's invariants, when `grind.debug` is set.
 pub fn check_invariants(g: &mut GoalM<'_>) -> Res<()> {
-    if is_debug_enabled(grind(g))? {
+    if crate::types_misc::is_debug_enabled(grind(g))? {
         let n = get_prime(g)?.rings().len();
         for ring_id in 0..n {
             ring_m_run(g, Nat::small(ring_id), |m| {

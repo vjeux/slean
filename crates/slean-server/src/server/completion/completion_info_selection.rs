@@ -6,11 +6,7 @@
 
 use crate::support;
 use lean_calls::init::prelude as prelude_calls;
-use lean_calls::lean::data::position as position_calls;
-use lean_calls::lean::elab::info_tree::util as info_util;
 use lean_calls::lean::expr as expr_calls;
-use lean_calls::lean::server::completion::synthetic_completion as synthetic_calls;
-use lean_calls::lean::syntax as syntax_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::{PosRaw, Syntax};
@@ -25,7 +21,7 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};
 
 fn eq_with_info(a: &Syntax, b: &Syntax) -> bool {
-    syntax_calls::eq_with_info(a.clone(), b.clone())
+    slean_data::vocab::syntax::eq_with_info(a.clone(), b.clone())
 }
 
 /// `Lean.Server.Completion.filterDuplicateCompletionInfos.eq i₁ i₂`: whether two completion infos
@@ -138,7 +134,7 @@ pub fn find_completion_infos_at(
     cmd_stx: Syntax,
     info_tree: InfoTree,
 ) -> Prod<LArray<ContextualizedCompletionInfo>, Boxed<bool>> {
-    let hover_line = position_calls::to_position(file_map.clone(), &hover_pos)
+    let hover_line = slean_data::data::position::to_position(file_map.clone(), &hover_pos)
         .line()
         .clone();
     let mut is_complete = true;
@@ -165,7 +161,9 @@ pub fn find_completion_infos_at(
         );
     if candidates.is_empty() {
         candidates =
-            synthetic_calls::find_synthetic_completions(file_map, hover_pos, cmd_stx, info_tree);
+            crate::server::completion::synthetic_completion::exports::find_synthetic_completions(
+                file_map, hover_pos, cmd_stx, info_tree,
+            );
         is_complete = false;
     }
     Prod::new(
@@ -190,19 +188,22 @@ pub fn find_completion_infos_at_go(
     if !find_completion_infos_at_contains_hover_pos(hover_pos, completion_info.clone()) {
         return best;
     }
-    let head_pos = get_bang(info_util::pos_q(&info));
-    let tail_pos = get_bang(info_util::tail_pos_q(&info));
+    let head_pos = get_bang(slean_elab::info_tree::util::pos_q(&info));
+    let tail_pos = get_bang(slean_elab::info_tree::util::tail_pos_q(&info));
     let hover_info = if hover_pos.byte_idx() < tail_pos.byte_idx() {
         HoverInfo::inside(hover_pos.byte_idx().sub(head_pos.byte_idx()))
     } else {
         HoverInfo::after()
     };
-    let head_line = position_calls::to_position(file_map.clone(), &head_pos)
+    let head_line = slean_data::data::position::to_position(file_map.clone(), &head_pos)
         .line()
         .clone();
-    let tail_line = position_calls::to_position(file_map, &get_bang(info_util::tail_pos_q(&info)))
-        .line()
-        .clone();
+    let tail_line = slean_data::data::position::to_position(
+        file_map,
+        &get_bang(slean_elab::info_tree::util::tail_pos_q(&info)),
+    )
+    .line()
+    .clone();
     if head_line != *hover_line || head_line != tail_line {
         return best;
     }
@@ -220,26 +221,26 @@ pub fn find_completion_infos_at_contains_hover_pos(hover_pos: &PosRaw, i: Comple
         CompletionInfoView::Option { stx }
             if prelude_calls::is_missing(&prelude_calls::get_arg(stx, &Nat::small(1))) =>
         {
-            let Some(range) = syntax_calls::syntax_get_range_with_trailing_q(stx, true)
+            let Some(range) = slean_data::vocab::syntax::get_range_with_trailing_q(stx, true)
                 .get()
                 .cloned()
             else {
                 return false;
             };
-            return syntax_calls::contains(&range, hover_pos, false);
+            return slean_data::vocab::syntax::range_contains(&range, hover_pos, false);
         }
         CompletionInfoView::EndSection { stx, id_q, .. } if id_q.get().is_none() => {
-            let Some(range) = syntax_calls::syntax_get_range_with_trailing_q(stx, true)
+            let Some(range) = slean_data::vocab::syntax::get_range_with_trailing_q(stx, true)
                 .get()
                 .cloned()
             else {
                 return false;
             };
-            return syntax_calls::contains(&range, hover_pos, false);
+            return slean_data::vocab::syntax::range_contains(&range, hover_pos, false);
         }
         _ => {}
     }
-    info_util::occurs_in_or_on_boundary(&Info::of_completion_info(i), hover_pos)
+    slean_elab::info_tree::util::occurs_in_or_on_boundary(&Info::of_completion_info(i), hover_pos)
 }
 
 #[allow(dead_code)]
@@ -263,7 +264,7 @@ fn compute_prioritized_completion_partitions(
     for item in items {
         let info = item.fst().info().clone();
         let is_id = matches!(info.view(), CompletionInfoView::Id { .. });
-        let size_q = info_util::size_q(&Info::of_completion_info(info))
+        let size_q = slean_elab::info_tree::util::size_q(&Info::of_completion_info(info))
             .get()
             .map(|p| p.byte_idx().clone());
         let key = (is_id, size_q);

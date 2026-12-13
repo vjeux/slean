@@ -145,8 +145,7 @@ fn mk_alts(m: &mut MetaM<'_>, ctx: &Context, ind_val: &InductiveVal) -> MetaResu
     let num_indices = crate::calls::nat_to_usize(ind_val.num_indices());
     let num_params = crate::calls::nat_to_usize(ind_val.num_params());
     for (ctor_idx, ctor_name) in ind_val.ctors().iter().enumerate() {
-        let info =
-            lean_calls::lean::environment::environment_find_q_(m.env(), ctor_name.clone(), false);
+        let info = slean_env::environment::find_q(m.env(), ctor_name.clone(), false);
         let Some(ConstantInfoView::CtorInfo { val: ctor_info }) = info.get().map(|i| i.view())
         else {
             return crate::meta::tactic::util::throw_error(

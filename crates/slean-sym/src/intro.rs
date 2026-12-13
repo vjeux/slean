@@ -10,12 +10,6 @@ use crate::alpha_share_builder::mk_fvar_s;
 use crate::instantiate_s::instantiate_rev_s;
 use crate::is_class::is_class;
 use crate::sym_m::fvar_id_bang;
-use lean_calls::lean::core_m::mk_fresh_user_name;
-use lean_calls::lean::local_context::{
-    get_unused_name, mk_let_decl, mk_local_decl, of_binder_name,
-};
-use lean_calls::lean::meta::basic::{m_var_id_get_decl, mk_fresh_expr_m_var_at};
-use lean_calls::lean::metavar_context::assign_exp;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
@@ -46,9 +40,9 @@ fn mk_fresh_binder_name_for_tactic_core(
     hygienic: bool,
 ) -> Res<Name> {
     if hygienic {
-        mk_fresh_user_name(m.inner_mut(), binder_name.clone())
+        slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), binder_name.clone())
     } else {
-        Ok(get_unused_name(lctx, binder_name))
+        Ok(slean_data::vocab::local_context::odb_entries::get_unused_name(lctx, binder_name))
     }
 }
 
@@ -122,12 +116,12 @@ fn mk_value_and_assign(
     fvars: &[Expr],
     new_mvar_id: MVarId,
 ) -> Res<()> {
-    let aux = mk_fresh_expr_m_var_at(
+    let aux = slean_meta::meta_basic::exports::mk_fresh_expr_mvar_at(
         m,
         mvar_decl.lctx().clone(),
         mvar_decl.local_instances().clone(),
         mvar_decl.r#type().clone(),
-        SYNTHETIC_OPAQUE,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(SYNTHETIC_OPAQUE),
         Name::anonymous(),
         Nat::small(0),
     )?;
@@ -158,7 +152,7 @@ fn mk_value_and_assign(
         )
     });
     let id = mvar_id.clone();
-    m.modify_mctx(|mctx| assign_exp(mctx, id, val));
+    m.modify_mctx(|mctx| slean_data::vocab::metavar_context::assign_exp(mctx, id, val));
     Ok(())
 }
 
@@ -188,7 +182,8 @@ pub fn intro_core(
         return Ok((Vec::new(), mvar_id));
     }
     let env = s.inner().inner().env();
-    let mvar_decl = m_var_id_get_decl(s.inner_mut(), mvar_id.clone())?;
+    let mvar_decl =
+        slean_meta::meta_basic::exports::mvar_id_get_decl(s.inner_mut(), mvar_id.clone())?;
     let mut lctx = mvar_decl.lctx().clone();
     let mut local_insts: Vec<LocalInstance> = mvar_decl.local_instances().iter().cloned().collect();
     let mut fvars: Vec<Expr> = Vec::new();
@@ -211,13 +206,13 @@ pub fn intro_core(
                 let t = instantiate_rev_s(s, &binder_type, &LArray::from_vec(fvars.clone()))?;
                 let fvar_id = s.inner_mut().mk_fresh_fvar_id();
                 let user_name = mk_name(s, names, &lctx, &binder_name, i, hygienic)?;
-                let kind = of_binder_name(&user_name);
-                lctx = mk_local_decl(
+                let kind = slean_data::vocab::local_context::kind_of_binder_name(&user_name);
+                lctx = slean_data::vocab::local_context::mk_local_decl(
                     lctx,
                     fvar_id.clone(),
                     user_name,
                     t.clone(),
-                    binder_info as u8,
+                    lean_types::lean::expr::BinderInfo::from_repr(binder_info as u8),
                     kind,
                 );
                 let fvar = mk_fvar_s(s, fvar_id)?;
@@ -244,8 +239,16 @@ pub fn intro_core(
                 let v = instantiate_rev_s(s, &value, &subst)?;
                 let fvar_id = s.inner_mut().mk_fresh_fvar_id();
                 let user_name = mk_name(s, names, &lctx, &decl_name, i, hygienic)?;
-                let kind = of_binder_name(&user_name);
-                lctx = mk_let_decl(lctx, fvar_id.clone(), user_name, t.clone(), v, false, kind);
+                let kind = slean_data::vocab::local_context::kind_of_binder_name(&user_name);
+                lctx = slean_data::vocab::local_context::mk_let_decl(
+                    lctx,
+                    fvar_id.clone(),
+                    user_name,
+                    t.clone(),
+                    v,
+                    false,
+                    kind,
+                );
                 let fvar = mk_fvar_s(s, fvar_id)?;
                 fvars.push(fvar.clone());
                 local_insts = update_local_insts(&env, local_insts, &fvar, &t);
@@ -260,12 +263,12 @@ pub fn intro_core(
         return Ok((Vec::new(), mvar_id));
     }
     let ty = instantiate_rev_s(s, &ty, &LArray::from_vec(fvars.clone()))?;
-    let new_mvar = mk_fresh_expr_m_var_at(
+    let new_mvar = slean_meta::meta_basic::exports::mk_fresh_expr_mvar_at(
         s.inner_mut(),
         lctx,
         LArray::from_vec(local_insts),
         ty,
-        SYNTHETIC_OPAQUE,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(SYNTHETIC_OPAQUE),
         mvar_decl.user_name().clone(),
         Nat::small(0),
     )?;

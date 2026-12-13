@@ -17,7 +17,6 @@ use crate::lcnf::compiler_m::{
     CompilerTrace, FVarSubst, lctx_add_fun_decl, modify_lctx, norm_code,
 };
 use crate::lcnf::fvar_util::{arg_for_fvar, let_value_for_fvar};
-use lean_calls::lean::compiler::lcnf::{basic as lcnf_basic, compiler_m, infer_type};
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::key::Key;
 use lean_obj::{LArray, Nat, Value};
@@ -50,7 +49,14 @@ fn map_decl_code(decl: &Decl, f: impl FnOnce(&Code) -> Res<Code>) -> Res<Decl> {
 /// `decl.updateValue value` (`updateFunDeclImp` with the same type and parameters).
 fn fun_decl_update_value(m: &mut CompilerM<'_>, decl: &FunDecl, value: Code) -> Res<FunDecl> {
     let (ty, params) = (decl.r#type().clone(), decl.params().clone());
-    compiler_m::update_fun_decl_imp(m, PURE, decl.clone(), ty, params, value)
+    crate::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
+        m,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+        decl.clone(),
+        ty,
+        params,
+        value,
+    )
 }
 
 // --- FVarUtil's `mapFVarM` (the extender's `goFVar`), with Lean's `update!` identities.
@@ -345,7 +351,11 @@ fn replace_go(m: &mut CompilerM<'_>, ctx: &FxHashMap<FKey, Name>, code: &Code) -
                 ) = (k.view(), decl.value().view())
                 {
                     if val_id.key_eq(decl.fvar_id()) && ctx.contains_key(&FKey(fvar_id.clone())) {
-                        compiler_m::erase_let_decl(m, PURE, decl)?;
+                        crate::lcnf::compiler_m_ports::entries::erase_let_decl(
+                            m,
+                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                            decl,
+                        )?;
                         break Code::jmp(fvar_id.clone(), args.clone());
                     }
                     break c.clone();
@@ -446,7 +456,7 @@ pub fn decl_find_join_points(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     });
     let mut ctx: FxHashMap<FKey, Name> = FxHashMap::default();
     for k in names {
-        let n = compiler_m::mk_fresh_jp_name(m)?;
+        let n = crate::lcnf::compiler_m_ports::entries::mk_fresh_jp_name(m)?;
         ctx.insert(FKey(k), n);
     }
     map_decl_code(&decl, |code| replace_go(m, &ctx, code))
@@ -496,8 +506,13 @@ impl Extend {
             && translator.get(f).is_none()
             && self.candidates.contains(&key)
         {
-            let ty = compiler_m::get_type(m, f.clone())?;
-            let p = compiler_m::mk_aux_param(m, PURE, ty, false)?;
+            let ty = crate::lcnf::compiler_m_ports::entries::get_type(m, f.clone())?;
+            let p = crate::lcnf::compiler_m_ports::entries::mk_aux_param(
+                m,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                ty,
+                false,
+            )?;
             let translator = translator.insert(f.clone(), p);
             self.fvar_map.insert(FKey(jp), translator);
         }
@@ -605,7 +620,13 @@ impl Extend {
                 CodeView::Let { decl, k } => {
                     let value = let_value_map_fvar(decl.value(), &mut |f| self.go_fvar(m, f))?;
                     let ty = decl.r#type().clone();
-                    let decl2 = compiler_m::update_let_decl_imp(m, PURE, decl.clone(), ty, value)?;
+                    let decl2 = crate::lcnf::compiler_m_ports::entries::update_let_decl_imp(
+                        m,
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                        decl.clone(),
+                        ty,
+                        value,
+                    )?;
                     self.new_candidate(decl2.fvar_id(), added);
                     pending.push(SpinePending::Let(c.clone(), decl2));
                     let k = k.clone();
@@ -642,9 +663,9 @@ impl Extend {
                             // `additionalParams ++ decl.params`: a new array.
                             let mut new_params = additional;
                             new_params.extend(decl.params().iter().cloned());
-                            compiler_m::update_fun_decl_imp(
+                            crate::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
                                 m,
-                                PURE,
+                                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
                                 decl.clone(),
                                 new_type,
                                 LArray::from_vec(new_params),
@@ -838,13 +859,17 @@ impl Analysis {
 
     /// `goAnalyze`'s `jmp` case.
     fn jmp(&mut self, m: &mut CompilerM<'_>, f: &FVarId, args: &LArray<Arg>) -> Res<()> {
-        let decl = compiler_m::get_fun_decl(m, PURE, f.clone())?;
+        let decl = crate::lcnf::compiler_m_ports::entries::get_fun_decl(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            f.clone(),
+        )?;
         let key = FKey(f.clone());
         if let Some(known) = self.jp_jmp_args.get(&key).cloned() {
             let mut new_args = known;
             for (param, arg) in decl.params().iter().zip(args.iter()) {
                 if let Some(known_val) = new_args.get(param.fvar_id()) {
-                    if !lcnf_basic::inst_b_eq_arg_beq(PURE, arg, known_val) {
+                    if !crate::derived::lean_compiler_lcnf_inst_beq_arg_beq(PURE, arg, known_val) {
                         new_args = new_args.erase(param.fvar_id());
                     }
                 }
@@ -896,7 +921,11 @@ fn reduce_go(m: &mut CompilerM<'_>, a: &FxHashMap<FKey, FVarSubst>, code: &Code)
                 let mut kept: Vec<Param> = Vec::new();
                 for p in decl.params().iter() {
                     if reducible.get(p.fvar_id()).is_some() {
-                        compiler_m::erase_param(m, PURE, p)?;
+                        crate::lcnf::compiler_m_ports::entries::erase_param(
+                            m,
+                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                            p,
+                        )?;
                     } else {
                         kept.push(p.clone());
                     }
@@ -909,7 +938,11 @@ fn reduce_go(m: &mut CompilerM<'_>, a: &FxHashMap<FKey, FVarSubst>, code: &Code)
                 let new_value = reduce_go(m, a, decl.value())?;
                 let new_value = norm_code(m, reducible, &new_value, false)?;
                 let new_type = if new_params.len() != decl.params().len() {
-                    let ty = infer_type::code_infer_type(m, PURE, new_value.clone())?;
+                    let ty = crate::lcnf::infer_type::entries::code_infer_type(
+                        m,
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                        new_value.clone(),
+                    )?;
                     crate::lcnf::reduce_arity::mk_forall_params(m, &new_params, ty)?
                 } else {
                     decl.r#type().clone()
@@ -928,7 +961,11 @@ fn reduce_go(m: &mut CompilerM<'_>, a: &FxHashMap<FKey, FVarSubst>, code: &Code)
                 // `jpJmpArgs.get!`.
                 let empty: FVarSubst = HashMapExt::empty();
                 let reducible = a.get(&FKey(fvar_id.clone())).unwrap_or(&empty);
-                let decl = compiler_m::get_fun_decl(m, PURE, fvar_id.clone())?;
+                let decl = crate::lcnf::compiler_m_ports::entries::get_fun_decl(
+                    m,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                    fvar_id.clone(),
+                )?;
                 // `decl.params.zip args |>.filter … |>.map Prod.snd`: the module's `#[]` when
                 // none is kept.
                 let kept: Vec<Arg> = decl
@@ -977,8 +1014,13 @@ fn reduce_go(m: &mut CompilerM<'_>, a: &FxHashMap<FKey, FVarSubst>, code: &Code)
             Pending::Let(node, decl) => code_update_let(&node, decl, k),
             Pending::Fun(node, decl) => code_update_fun(&node, decl, k),
             Pending::Jp(node, decl, new_type, new_params, new_value) => {
-                let decl = compiler_m::update_fun_decl_imp(
-                    m, PURE, decl, new_type, new_params, new_value,
+                let decl = crate::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
+                    m,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                    decl,
+                    new_type,
+                    new_params,
+                    new_value,
                 )?;
                 code_update_fun(&node, decl, k)
             }
@@ -1416,7 +1458,7 @@ pub mod finder_entries {
         });
         let mut ctx: FxHashMap<FKey, Name> = FxHashMap::default();
         for k in names {
-            let n = compiler_m::mk_fresh_jp_name(m)?;
+            let n = crate::lcnf::compiler_m_ports::entries::mk_fresh_jp_name(m)?;
             ctx.insert(FKey(k), n);
         }
         map_decl_code(&decl, |code| replace_go(m, &ctx, code))
@@ -1621,8 +1663,13 @@ pub mod extender_entries {
         let in_scope = scope_contains(e, fvar);
         if !in_scope && t.get(fvar).is_none() && e.ctx().candidates().contains(fcmp, fvar) {
             let m = e.inner_mut().inner_mut();
-            let ty = compiler_m::get_type(m, fvar.clone())?;
-            let p = compiler_m::mk_aux_param(m, PURE, ty, false)?;
+            let ty = crate::lcnf::compiler_m_ports::entries::get_type(m, fvar.clone())?;
+            let p = crate::lcnf::compiler_m_ports::entries::mk_aux_param(
+                m,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                ty,
+                false,
+            )?;
             let t = t.insert(fvar.clone(), p);
             e.state()
                 .update(|s| ExtendState::mk(s.fvar_map().clone().insert(jp, t)));
@@ -1725,9 +1772,9 @@ pub mod extender_entries {
         match code.view() {
             CodeView::Let { decl, k } => {
                 let value = let_value_map_fvar(decl.value(), &mut |f| go_fvar(e, f.clone()))?;
-                let decl2 = compiler_m::update_let_decl_imp(
+                let decl2 = crate::lcnf::compiler_m_ports::entries::update_let_decl_imp(
                     e.inner_mut().inner_mut(),
-                    PURE,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
                     decl.clone(),
                     decl.r#type().clone(),
                     value,
@@ -1757,9 +1804,9 @@ pub mod extender_entries {
                         });
                     let mut new_params = additional;
                     new_params.extend(decl.params().iter().cloned());
-                    compiler_m::update_fun_decl_imp(
+                    crate::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
                         e.inner_mut().inner_mut(),
-                        PURE,
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
                         decl.clone(),
                         new_type,
                         LArray::from_vec(new_params),
@@ -1950,14 +1997,19 @@ pub mod common_args_entries {
                 Ok(())
             }
             CodeView::Jmp { fvar_id, args } => {
-                let decl =
-                    compiler_m::get_fun_decl(a.inner_mut().inner_mut(), PURE, fvar_id.clone())?;
+                let decl = crate::lcnf::compiler_m_ports::entries::get_fun_decl(
+                    a.inner_mut().inner_mut(),
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                    fvar_id.clone(),
+                )?;
                 let jmp_args = a.with_state(|s| JmpArgs::cast_ref(s.jp_jmp_args()).clone());
                 let new = if let Some(known) = jmp_args.get(fcmp, fvar_id).cloned() {
                     let mut new_args = known;
                     for (param, arg) in decl.params().iter().zip(args.iter()) {
                         if let Some(known_val) = new_args.get(param.fvar_id()) {
-                            if !lcnf_basic::inst_b_eq_arg_beq(PURE, arg, known_val) {
+                            if !crate::derived::lean_compiler_lcnf_inst_beq_arg_beq(
+                                PURE, arg, known_val,
+                            ) {
                                 new_args = new_args.erase(param.fvar_id());
                             }
                         }

@@ -6,12 +6,7 @@
 
 use crate::handles::{Res, get_enode, grind, meta, trace_goal};
 use crate::meta_calls::mk_eq;
-use lean_calls::lean::expr::beta;
-use lean_calls::lean::meta::app_builder::mk_congr_fun;
-use lean_calls::lean::meta::tactic::grind::types::{
-    add_new_raw_fact, get_max_generation, get_root_e_node_q, grind_get_generation,
-    grind_get_root_q, has_same_type, mk_eq_proof,
-};
+use lean_calls::lean::meta::tactic::grind::types::mk_eq_proof;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::types::{EMatchDiagSource, ENode, SplitSource};
@@ -70,7 +65,10 @@ fn app_fn(e: &Expr) -> &Expr {
 pub fn get_fn_roots(g: &mut GoalM<'_>, e: Expr) -> Res<LArray<Expr>> {
     let fns = fold_eqc(g, &e, Vec::new(), |g, n, mut fns: Vec<Expr>| {
         let f = app_fn(n.self_()).clone();
-        let root = grind_get_root_q(g, &f)?.get().cloned().unwrap_or(f);
+        let root = crate::goal_types::get_root_q(g, &f)?
+            .get()
+            .cloned()
+            .unwrap_or(f);
         if !fns.iter().any(|x| x.ptr_eq(&root)) {
             fns.push(root);
         }
@@ -91,34 +89,34 @@ pub fn propagate_beta_eqs(
         return Ok(());
     }
     for lam in lams.iter() {
-        let rhs = beta(lam.clone(), args.clone());
+        let rhs = slean_data::vocab::expr2::beta(lam.clone(), args.clone());
         if matches!(rhs.view(), ExprView::Lam { .. }) {
             continue;
         }
-        let gl = grind_get_generation(g, lam)?;
-        let gf = grind_get_generation(g, &f)?;
+        let gl = crate::goal_types::get_generation(g, lam)?;
+        let gf = crate::goal_types::get_generation(g, &f)?;
         let mut generation = if gl > gf { gl } else { gf };
         for arg in args.iter() {
-            let ga = grind_get_generation(g, arg)?;
+            let ga = crate::goal_types::get_generation(g, arg)?;
             if ga > generation {
                 generation = ga;
             }
         }
         let generation = generation.add(&Nat::small(1));
-        if generation >= get_max_generation(grind(g))? {
+        if generation >= crate::grind_m::get_max_generation(grind(g))? {
             return Ok(());
         }
         let lhs = args.iter().cloned().fold(f.clone(), Expr::app);
-        if has_same_type(meta(g), f.clone(), lam.clone())? {
+        if crate::goal_types::has_same_type(meta(g), f.clone(), lam.clone())? {
             let mut h = mk_eq_proof(g, f.clone(), lam.clone())?;
             for arg in args.iter() {
-                h = mk_congr_fun(meta(g), h, arg.clone())?;
+                h = slean_meta::app_builder::exports::mk_congr_fun(meta(g), h, arg.clone())?;
             }
             let eq = mk_eq(meta(g), lhs, rhs)?;
             trace_goal(g, CLS_BETA.get(), |_| {
                 Ok(m!(eq.clone(), ", using ", lam.clone()))
             })?;
-            add_new_raw_fact(
+            crate::goal_limits::add_new_raw_fact(
                 g,
                 h,
                 eq,
@@ -139,7 +137,7 @@ fn is_propagate_beta_target(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     };
     let mut f = r#fn.clone();
     loop {
-        if let Some(root) = get_root_e_node_q(g, &f)?.get()
+        if let Some(root) = crate::goal_types::get_root_enode_q(g, &f)?.get()
             && root.has_lambdas()
         {
             return Ok(true);
@@ -160,7 +158,7 @@ pub fn propagate_beta_for_new_app(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let mut args: Vec<Expr> = Vec::new();
     loop {
         if !args.is_empty()
-            && let Some(root) = get_root_e_node_q(g, &e)?.get().cloned()
+            && let Some(root) = crate::goal_types::get_root_enode_q(g, &e)?.get().cloned()
             && root.has_lambdas()
         {
             let lams = get_eqc_lambdas(g, &root)?;

@@ -602,8 +602,8 @@ pub fn selector_filter_grind_annotated(
     let env = m.env();
     let out = suggestions
         .into_iter()
-        .filter(|s| {
-            match lean_calls::lean::environment::get_module_idx_for_q(&env, s.name()).get() {
+        .filter(
+            |s| match slean_env::environment::get_module_idx_for_q(&env, s.name()).get() {
                 None => true,
                 Some(idx) => {
                     !lean_calls::lean::elab::tactic::grind::annotated::is_grind_annotated_module(
@@ -611,8 +611,8 @@ pub fn selector_filter_grind_annotated(
                         idx,
                     )
                 }
-            }
-        })
+            },
+        )
         .collect();
     Ok(to_array(out))
 }
@@ -761,8 +761,8 @@ pub fn is_denied_premise(
     {
         return true;
     }
-    if let Some(idx) = lean_calls::lean::environment::get_module_idx_for_q(&env, &name).get() {
-        let header = lean_calls::lean::environment::header(&env);
+    if let Some(idx) = slean_env::environment::get_module_idx_for_q(&env, &name).get() {
+        let header = slean_env::environment::header(&env);
         use lean_types::lean::environment::{EffectiveImportApi as _, EnvironmentHeaderApi as _};
         use lean_types::lean::setup::ImportApi as _;
         let modules = header.modules();
@@ -776,14 +776,13 @@ pub fn is_denied_premise(
             return true;
         }
     }
-    let Some(ci) =
-        lean_calls::lean::environment::environment_find_q_(env.clone(), name.clone(), false)
-            .get()
-            .cloned()
+    let Some(ci) = slean_env::environment::find_q(env.clone(), name.clone(), false)
+        .get()
+        .cloned()
     else {
         return true;
     };
-    let ty = lean_calls::lean::declaration::r_type(&ci);
+    let ty = slean_data::vocab::declaration::ci_type(&ci);
     let head = slean_data::vocab::expr::get_app_fn(&slean_data::vocab::expr::get_forall_body(&ty));
     if let ExprView::Const { decl_name, .. } = head.view() {
         let prefixes = lean_types::List::<Name>::from_obj(simple_ext_state(
@@ -833,7 +832,7 @@ pub fn random(
         .to_u64()
         .map_or(usize::MAX, |v| v as usize);
     // `env.const2ModIdx.keysArray`.
-    let c2m = lean_calls::lean::environment::const2_mod_idx(env.clone());
+    let c2m = slean_env::environment::const2_mod_idx(env.clone());
     let consts: Vec<Name> =
         lean_containers::hash_map::raw::fold(c2m.as_obj(), Vec::new(), |mut v, k, _| {
             v.push(Name::cast_ref(k).clone());
@@ -874,7 +873,7 @@ pub fn current_file(
     use lean_types::lean::data::s_map::SMapApi as _;
     let env = m.env();
     let max = max_count(&cfg);
-    let constants = lean_calls::lean::environment::constants(env.clone());
+    let constants = slean_env::environment::constants(env.clone());
     let mut names: Vec<Name> = Vec::new();
     // `for (name, _) in env.constants.map₂`, in the map's order.
     lean_containers::phash_map::raw::foldl(constants.map2(), (), |(), k, _| {
@@ -1055,7 +1054,7 @@ pub fn elab_set_library_suggestions(
     let selector = lean_calls::init::prelude::get_arg(&stx, &Nat::small(1));
     let env = m.with_state(|s| s.env().clone());
     let basic = qn(&["Lean", "LibrarySuggestions", "Basic"]);
-    let imported = lean_calls::lean::environment::header(&env)
+    let imported = slean_env::environment::header(&env)
         .module_names()
         .iter()
         .any(|n| n == &basic);
@@ -1074,7 +1073,7 @@ pub fn elab_set_library_suggestions(
     let r = m.ctx().r#ref().clone();
     let main_module = match m.ctx().quot_context_q().get() {
         Some(q) => q.clone(),
-        None => lean_calls::lean::environment::main_module(&env),
+        None => slean_env::environment::main_module(&env),
     };
     let name = lean_calls::init::prelude::lean_add_macro_scope(
         main_module.clone(),

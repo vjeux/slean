@@ -13,9 +13,8 @@ use crate::meta_calls::get_level;
 use crate::meta_calls::infer_type;
 use lean_calls::init::meta::defs::append_index_after;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::simp::preprocess_light;
 use lean_calls::lean::meta::tactic::grind::types::{
-    already_internalized, grind_internalize, has_same_type, is_eqv, mk_h_eq_proof, process_to_do,
+    already_internalized, grind_internalize, mk_h_eq_proof, process_to_do,
 };
 use lean_containers::HashMapExt;
 use lean_obj::{LArray, Nat};
@@ -36,11 +35,11 @@ name! {
 
 /// `ensureInternalized e` (private): `e`, or its light preprocessing internalized.
 fn ensure_internalized(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
-    if already_internalized(g, &e)? {
+    if crate::goal_types::already_internalized(g, &e)? {
         return Ok(e);
     }
     let e = meta(g).instantiate_mvars(e);
-    let e = preprocess_light(g, e)?;
+    let e = crate::simp::preprocess_light(g, e)?;
     grind_internalize(g, e.clone(), Nat::small(0), LOption::none())?;
     Ok(e)
 }
@@ -86,7 +85,9 @@ fn go_core(
         let l = ensure_internalized(g, lhs.clone())?;
         let r = ensure_internalized(g, rhs.clone())?;
         process_to_do(g)?;
-        if is_eqv(g, &l, &r)? && has_same_type(meta(g), l.clone(), r.clone())? {
+        if crate::goal_types::is_eqv(g, &l, &r)?
+            && crate::goal_types::has_same_type(meta(g), l.clone(), r.clone())?
+        {
             let var_type = infer_type(meta(g), l.clone())?;
             let var_idx = s.var_types.len() + offset;
             s.var_types.push(var_type);
@@ -275,7 +276,7 @@ fn try_abstract(g: &mut GoalM<'_>, lhs0: Expr, rhs0: Expr) -> Res<Option<Expr>> 
     let lhs = ensure_internalized(g, lhs)?;
     let rhs = ensure_internalized(g, rhs)?;
     process_to_do(g)?;
-    if is_eqv(g, &lhs, &rhs)? {
+    if crate::goal_types::is_eqv(g, &lhs, &rhs)? {
         return Ok(Some(crate::proof::mk_eq_proof(g, lhs, rhs)?));
     }
     Ok(None)
@@ -288,11 +289,11 @@ pub fn prove_eq_q(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, abstract_: bool) -> R
     trace(g, CLS.get(), |_| {
         Ok(m!("(", l2.clone(), ") = (", r2.clone(), ")"))
     })?;
-    if !has_same_type(meta(g), lhs.clone(), rhs.clone())? {
+    if !crate::goal_types::has_same_type(meta(g), lhs.clone(), rhs.clone())? {
         return Ok(LOption::none());
     }
-    let r = if already_internalized(g, &lhs)? && already_internalized(g, &rhs)? {
-        if is_eqv(g, &lhs, &rhs)? {
+    let r = if crate::goal_types::already_internalized(g, &lhs)? && already_internalized(g, &rhs)? {
+        if crate::goal_types::is_eqv(g, &lhs, &rhs)? {
             Some(crate::proof::mk_eq_proof(g, lhs, rhs)?)
         } else if abstract_ {
             without_modifying_state(g, |g| try_abstract(g, lhs, rhs))?
@@ -304,7 +305,7 @@ pub fn prove_eq_q(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, abstract_: bool) -> R
             let lhs = ensure_internalized(g, lhs)?;
             let rhs = ensure_internalized(g, rhs)?;
             process_to_do(g)?;
-            if is_eqv(g, &lhs, &rhs)? {
+            if crate::goal_types::is_eqv(g, &lhs, &rhs)? {
                 Ok(Some(crate::proof::mk_eq_proof(g, lhs, rhs)?))
             } else if abstract_ {
                 try_abstract(g, lhs, rhs)
@@ -318,8 +319,8 @@ pub fn prove_eq_q(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, abstract_: bool) -> R
 
 /// `proveHEq? lhs rhs`: as `proveEq?`, for `lhs ≍ rhs`.
 pub fn prove_heq_q(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<LOption<Expr>> {
-    if already_internalized(g, &lhs)? && already_internalized(g, &rhs)? {
-        if is_eqv(g, &lhs, &rhs)? {
+    if crate::goal_types::already_internalized(g, &lhs)? && already_internalized(g, &rhs)? {
+        if crate::goal_types::is_eqv(g, &lhs, &rhs)? {
             return Ok(LOption::some(mk_h_eq_proof(g, lhs, rhs)?));
         }
         return Ok(LOption::none());
@@ -328,7 +329,7 @@ pub fn prove_heq_q(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<LOption<Expr>
         let lhs = ensure_internalized(g, lhs)?;
         let rhs = ensure_internalized(g, rhs)?;
         process_to_do(g)?;
-        if !is_eqv(g, &lhs, &rhs)? {
+        if !crate::goal_types::is_eqv(g, &lhs, &rhs)? {
             return Ok(LOption::none());
         }
         Ok(LOption::some(mk_h_eq_proof(g, lhs, rhs)?))

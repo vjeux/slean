@@ -44,7 +44,7 @@ fn with_ref_term<R>(m: &mut TermM<'_>, r: &Syntax, f: impl FnOnce(&mut TermM<'_>
 }
 
 fn konst(n: &lean_types::init::prelude::Name, us: Vec<Level>) -> Expr {
-    lean_calls::lean::expr::mk_const(n.clone(), List::from_vec(us))
+    slean_data::vocab::expr::mk_const(n.clone(), List::from_vec(us))
 }
 
 /// What `elabTriple` learns about the program: its levels, monad, value type, the postcondition
@@ -79,7 +79,7 @@ pub fn elab_triple(
         let ty = m.inner_mut().infer_type(x_e.clone())?;
         slean_elab::term::term_elab_m::try_postpone_if_mvar(m, ty.clone())?;
         let ty = m.inner_mut().instantiate_mvars(ty);
-        let (mon, alpha) = match lean_calls::lean::expr::consume_m_data(&ty).view() {
+        let (mon, alpha) = match slean_data::vocab::expr::consume_mdata(&ty).view() {
             ExprView::App { r#fn, arg } => (r#fn.clone(), arg.clone()),
             _ => {
                 return slean_tactic::meta::tactic::util::throw_error(
@@ -144,7 +144,7 @@ pub fn elab_triple(
         pi.ps.clone(),
     );
     let q_e = slean_elab::term::term_elab_m::elab_term(m, q, LOption::some(q_ty), true, true)?;
-    Ok(lean_calls::lean::expr::mk_app7(
+    Ok(slean_data::vocab::expr::mk_app7(
         konst(TRIPLE.get(), vec![pi.u, pi.v]),
         pi.mon,
         pi.ps,

@@ -24,7 +24,7 @@ pub fn init_fn_lam_1(
 /// `initFn._lam_2 b env declName _`: the extension's `filterExport`, `env.contains declName`
 /// (`skipRealize := b`).
 pub fn init_fn_lam_2(b: u8, env: Obj, decl_name: Obj, _entry: &Obj) -> u8 {
-    u8::from(lean_calls::lean::environment::contains(
+    u8::from(slean_env::environment::contains(
         lean_types::lean::environment::LeanEnvironment::from_obj(env),
         lean_types::init::prelude::Name::from_obj(decl_name),
         b != 0,
@@ -242,12 +242,8 @@ pub fn init_fn_lam_3(
                     }
                 }
             }
-            let old = lean_calls::lean::environment::environment_find_q_(
-                env.clone(),
-                decl_name.clone(),
-                b,
-            );
-            let new = lean_calls::lean::environment::environment_find_q_(env, new_name.clone(), b);
+            let old = slean_env::environment::find_q(env.clone(), decl_name.clone(), b);
+            let new = slean_env::environment::find_q(env, new_name.clone(), b);
             if let (Some(old_decl), Some(new_decl)) = (old.get().cloned(), new.get().cloned()) {
                 let same = run_meta_defaults(c, |mm| {
                     crate::deprecated::are_types_reducibly_def_eq(mm, &old_decl, &new_decl)
@@ -300,11 +296,11 @@ pub fn init_fn_lam_3(
                         cat(vec![
                             m("The updated constant has a different type:"),
                             slean_data::vocab::message_format::indent_expr_port(
-                                lean_calls::lean::declaration::r_type(&new_decl),
+                                slean_data::vocab::declaration::ci_type(&new_decl),
                             ),
                             m("\ninstead of"),
                             slean_data::vocab::message_format::indent_expr_port(
-                                lean_calls::lean::declaration::r_type(&old_decl),
+                                slean_data::vocab::declaration::ci_type(&old_decl),
                             ),
                             m(
                                 "\n\nThis suggests that addressing the deprecation might be more involved than simply replacing the old name with the new name. This is often expected, but sometimes it indicates that the deprecation is in favor of the wrong declaration, or that there is a mistake in one of the statements.\n\nIf the type difference is intentional, use `+typeChanged` to silence this warning.",

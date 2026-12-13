@@ -15,9 +15,7 @@ use crate::expr_ptr::is_same_expr;
 use crate::name;
 use crate::sym_m::{is_def_eq_i, report_issue_if_verbose};
 use crate::synth_instance::synth_instance_q;
-use lean_calls::lean::expr::{
-    head_beta, is_bool_false, is_bool_true, mk_nat_add, mk_nat_lit, mk_raw_nat_lit,
-};
+use lean_calls::lean::expr::is_bool_true;
 use lean_containers::HashMapExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::Option as LOption;
@@ -81,7 +79,7 @@ pub fn norm_of_nat_args_q(m: &mut MetaM<'_>, args: &[Expr]) -> Res<Option<Vec<Ex
             .get()
             .cloned()
         {
-            args[1] = mk_raw_nat_lit(val);
+            args[1] = slean_data::vocab::expr::mk_raw_nat_lit(val);
             modified = true;
         }
     }
@@ -107,52 +105,81 @@ pub fn norm_of_nat_args_q(m: &mut MetaM<'_>, args: &[Expr]) -> Res<Option<Vec<Ex
 /// `normNumLit? e`: a numeral of a wrapping type in its canonical `OfNat.ofNat` form (or a
 /// character literal).
 pub fn norm_num_lit_q(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<Expr>> {
-    use lean_calls::lean::meta::app_builder::mk_numeral;
-    use lean_calls::lean::meta::lit_values::{get_lit_value_modulus_q, get_nat_value_q};
     let (f, args) = spine(e);
     if let Some([w, a]) = app_of(&f, &args, BITVEC_OF_NAT.get(), 2) {
         if let Some(r) = bit_vec_of_nat_form(m, e)? {
             return Ok(Some(r));
         }
-        let Some(v) = get_nat_value_q(m, a)?.get().cloned() else {
+        let Some(v) = slean_meta::lit_values::exports::get_nat_value_q(m, a)?
+            .get()
+            .cloned()
+        else {
             return Ok(None);
         };
         let ty = Expr::app(mk_const0(BITVEC.get()), w.clone());
-        return Ok(Some(mk_numeral(m, ty, v)?));
+        return Ok(Some(slean_meta::app_builder::exports::mk_numeral(
+            m, ty, v,
+        )?));
     }
     if app_of(&f, &args, BITVEC_OF_NAT_LT.get(), 3).is_some() {
         return bit_vec_of_nat_form(m, e);
     }
     if let Some([n, _, a]) = app_of(&f, &args, FIN_OF_NAT.get(), 3) {
-        let Some(n) = get_nat_value_q(m, n)?.get().cloned() else {
+        let Some(n) = slean_meta::lit_values::exports::get_nat_value_q(m, n)?
+            .get()
+            .cloned()
+        else {
             return Ok(None);
         };
-        let Some(a) = get_nat_value_q(m, a)?.get().cloned() else {
+        let Some(a) = slean_meta::lit_values::exports::get_nat_value_q(m, a)?
+            .get()
+            .cloned()
+        else {
             return Ok(None);
         };
         if n.is_zero() {
             return Ok(None);
         }
-        let ty = Expr::app(mk_const0(FIN.get()), mk_nat_lit(n.clone()));
-        return Ok(Some(mk_numeral(m, ty, a.modulo(&n))?));
+        let ty = Expr::app(
+            mk_const0(FIN.get()),
+            slean_data::vocab::expr::mk_nat_lit(n.clone()),
+        );
+        return Ok(Some(slean_meta::app_builder::exports::mk_numeral(
+            m,
+            ty,
+            a.modulo(&n),
+        )?));
     }
     if let Some([alpha, n, _]) = app_of(&f, &args, OF_NAT.get(), 3) {
-        let Some(md) = get_lit_value_modulus_q(m, alpha.clone())?.get().cloned() else {
+        let Some(md) = slean_meta::lit_values::exports::get_lit_value_modulus_q(m, alpha.clone())?
+            .get()
+            .cloned()
+        else {
             return Ok(None);
         };
-        let Some(v) = get_nat_value_q(m, n)?.get().cloned() else {
+        let Some(v) = slean_meta::lit_values::exports::get_nat_value_q(m, n)?
+            .get()
+            .cloned()
+        else {
             return Ok(None);
         };
         if md.is_zero() || v < md {
             return Ok(None);
         }
-        return Ok(Some(mk_numeral(m, alpha.clone(), v.modulo(&md))?));
+        return Ok(Some(slean_meta::app_builder::exports::mk_numeral(
+            m,
+            alpha.clone(),
+            v.modulo(&md),
+        )?));
     }
     if let Some([n]) = app_of(&f, &args, CHAR_OF_NAT.get(), 1) {
-        if lean_calls::lean::expr::is_char_lit(e) {
+        if slean_data::vocab::expr::is_char_lit(e) {
             return Ok(None);
         }
-        let Some(v) = get_nat_value_q(m, n)?.get().cloned() else {
+        let Some(v) = slean_meta::lit_values::exports::get_nat_value_q(m, n)?
+            .get()
+            .cloned()
+        else {
             return Ok(None);
         };
         return Ok(Some(char_to_expr(&v)));
@@ -169,7 +196,7 @@ fn char_to_expr(v: &Nat) -> Expr {
     };
     Expr::app(
         mk_const0(CHAR_OF_NAT.get()),
-        mk_raw_nat_lit(Nat::from_u64(c)),
+        slean_data::vocab::expr::mk_raw_nat_lit(Nat::from_u64(c)),
     )
 }
 
@@ -182,7 +209,10 @@ fn bit_vec_of_nat_form(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<Expr>> {
     let w = sig.fst().clone();
     // A `BitVec w` is its `Nat` at run time.
     let v = Nat::from_obj(sig.snd().clone());
-    let ty = Expr::app(mk_const0(BITVEC.get()), mk_nat_lit(w));
+    let ty = Expr::app(
+        mk_const0(BITVEC.get()),
+        slean_data::vocab::expr::mk_nat_lit(w),
+    );
     Ok(Some(slean_meta::app_builder::exports::mk_numeral(
         m, ty, v,
     )?))
@@ -253,7 +283,7 @@ pub fn is_true_cond(e: &Expr) -> bool {
         return true;
     }
     if let Some([_, a, b]) = app_of(&f, &args, EQ.get(), 3) {
-        return is_bool_true(a.clone()) && is_bool_true(b.clone());
+        return slean_data::vocab::expr2::is_bool_true(a.clone()) && is_bool_true(b.clone());
     }
     false
 }
@@ -265,7 +295,8 @@ pub fn is_false_cond(e: &Expr) -> bool {
         return true;
     }
     if let Some([_, a, b]) = app_of(&f, &args, EQ.get(), 3) {
-        return is_bool_false(a.clone()) && is_bool_true(b.clone());
+        return slean_data::vocab::expr2::is_bool_false(a.clone())
+            && slean_data::vocab::expr2::is_bool_true(b.clone());
     }
     false
 }
@@ -327,7 +358,7 @@ fn mk_offset(e: Expr, offset: &Nat) -> Expr {
     if offset.is_zero() {
         e
     } else {
-        mk_nat_add(e, mk_nat_lit(offset.clone()))
+        slean_data::vocab::expr3::mk_nat_add(e, slean_data::vocab::expr::mk_nat_lit(offset.clone()))
     }
 }
 
@@ -785,9 +816,9 @@ fn canon_cond(
     b: &Expr,
 ) -> Res<Expr> {
     let c = canon(s, it, c)?;
-    if is_bool_true(c.clone()) {
+    if slean_data::vocab::expr2::is_bool_true(c.clone()) {
         canon(s, it, a)
-    } else if is_bool_false(c.clone()) {
+    } else if slean_data::vocab::expr2::is_bool_false(c.clone()) {
         canon(s, it, b)
     } else {
         let alpha = canon_inside_type(s, it, alpha)?;
@@ -804,7 +835,7 @@ fn canon_cond(
 fn post_reduce(s: &mut SymM<'_>, it: bool, e: Expr) -> Res<Expr> {
     if is_nat_arith_app(&e) {
         if let Some(v) = eval_nat_q(s, &e)? {
-            return Ok(mk_nat_lit(v));
+            return Ok(slean_data::vocab::expr::mk_nat_lit(v));
         } else if let Some((t, k)) = is_offset_q(s, &e)? {
             return Ok(mk_offset(t, &k));
         } else {
@@ -874,7 +905,7 @@ fn canon_app(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
     }
     let f = e.get_app_fn().clone();
     if matches!(f.view(), ExprView::Lam { .. }) && it {
-        return canon(s, it, &head_beta(e.clone()));
+        return canon(s, it, &slean_data::vocab::expr2::head_beta(e.clone()));
     }
     let ExprView::Const { decl_name, .. } = f.view() else {
         return canon_app_and_post(s, it, e);
@@ -889,7 +920,7 @@ fn canon_app(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
 
 /// `canon.canonProj e`.
 fn canon_proj(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
-    let pe = lean_calls::lean::expr::proj_expr_bang(e);
+    let pe = slean_data::vocab::expr::proj_expr_bang(e);
     let pe2 = canon(s, it, &pe)?;
     let e = slean_data::vocab::expr_odb::more_entries::update_proj_bang_impl(e.clone(), pe2);
     Ok(

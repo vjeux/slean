@@ -152,7 +152,7 @@ pub fn eval_impossible(
         let ty = slean_tactic::meta::tactic::util::get_type(meta(t), &main_goal)?;
         Ok(meta(t).instantiate_mvars(ty))
     })?;
-    if lean_calls::lean::expr::expr_has_level_m_var(&goal_type) {
+    if slean_data::vocab::expr::has_level_mvar(&goal_type) {
         return slean_tactic::calls::throw_error_at(
             meta(t),
             &kw,
@@ -177,7 +177,7 @@ pub fn eval_impossible(
         slean_tactic::names::anonymous(),
         lean_obj::Nat::small(0),
     );
-    let neg_mvar_id = lean_calls::lean::expr::mvar_id_bang(&neg_mvar);
+    let neg_mvar_id = slean_data::vocab::expr::mvar_id_bang(&neg_mvar);
     let (_, inner_mvar_id) = slean_tactic::meta::tactic::intro::intro_n(
         meta(t),
         &neg_mvar_id,

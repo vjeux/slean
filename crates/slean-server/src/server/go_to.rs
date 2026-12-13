@@ -9,17 +9,11 @@ use crate::server::utils::{document_uri_from_module_q, syntax_range_to_lsp_range
 use crate::support;
 use lean_calls::init::prelude as prelude_calls;
 use lean_calls::lean::aux_recursor as aux_calls;
-use lean_calls::lean::data::lsp::utf16;
 use lean_calls::lean::declaration_range as range_calls;
-use lean_calls::lean::elab::info_tree::basic as info_basic;
 use lean_calls::lean::elab::info_tree::main as info_main;
-use lean_calls::lean::elab::info_tree::util as info_util;
 use lean_calls::lean::env_extension as ext_calls;
-use lean_calls::lean::environment as env_calls;
 use lean_calls::lean::expr as expr_calls;
-use lean_calls::lean::monad_env as monad_env_calls;
 use lean_calls::lean::proj_fns as proj_calls;
-use lean_calls::lean::syntax as syntax_calls;
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::monad::{LeanRef, MonadHandle, ReaderLayer};
@@ -95,7 +89,7 @@ fn for_each_visit(
     cache: &mut std::collections::HashMap<u64, Vec<Expr>>,
     g: &mut dyn FnMut(&Expr),
 ) {
-    let h = expr_calls::expr_hash(e);
+    let h = slean_data::vocab::expr::hash(e);
     let bucket = cache.entry(h).or_default();
     if bucket.iter().any(|x| expr_calls::eqv(x, e)) {
         return;
@@ -148,7 +142,7 @@ pub fn get_instance_projection_arg_q(m: &mut MetaM<'_>, e: Expr) -> MResult<LOpt
         .num_params()
         .to_u64()
         .map_or(usize::MAX, |n| n as usize);
-    let app_args = expr_calls::get_app_args(e.clone());
+    let app_args = slean_data::vocab::expr::get_app_args(e.clone());
     Ok(LOption::from_option(app_args.get(inst_idx).cloned()))
 }
 
@@ -159,7 +153,7 @@ pub fn get_instance_projection_arg_reduce_to_projection_q(
     e: Expr,
 ) -> MResult<LOption<Prod<Expr, ProjectionFunctionInfo>>> {
     let env = m.env();
-    let head = expr_calls::get_app_fn_prime(&e);
+    let head = slean_data::vocab::expr::get_app_fn_prime(&e);
     let ExprView::Const { decl_name: n, .. } = head.view() else {
         return Ok(LOption::none());
     };
@@ -210,8 +204,8 @@ pub fn is_instance_projection_info_for(
         return Ok(false);
     }
     Ok(expr_calls::eqv(
-        &expr_calls::get_app_fn_prime(&e1),
-        &expr_calls::get_app_fn_prime(&e2),
+        &slean_data::vocab::expr::get_app_fn_prime(&e1),
+        &slean_data::vocab::expr::get_app_fn_prime(&e2),
     ))
 }
 
@@ -223,7 +217,7 @@ pub fn go_to_m_run(
     act: Obj,
 ) -> Result<Obj, IoError> {
     let act = Closure::from_obj(act).apply1(ctx.into_obj());
-    info_main::context_info_run_meta_m(ci, lctx, act)
+    slean_elab::info_tree::main::context_info_run_meta_m(ci, lctx, act)
 }
 
 /// `findDeclarationRanges? declName` at `GoToM`: the ranges of the declaration (of the
@@ -233,7 +227,7 @@ fn find_declaration_ranges_q(m: &mut GoToM<'_>, decl_name: &Name) -> Option<Decl
     let env = m.inner().env();
     let target = if aux_calls::is_aux_recursor(env.clone(), decl_name.clone())
         || aux_calls::is_no_confusion(env.clone(), decl_name.clone())
-        || monad_env_calls::is_rec_core(env.clone(), decl_name.clone())
+        || slean_env::monad_env::is_rec_core(env.clone(), decl_name.clone())
     {
         match decl_name.view() {
             lean_types::init::prelude::NameView::Str { pre, .. }
@@ -272,7 +266,7 @@ fn origin_selection_range(ctx: &GoToContext) -> LOption<Range> {
     let Some(i) = ctx.origin_info_q().get() else {
         return LOption::none();
     };
-    match info_util::range_q(i).get() {
+    match slean_elab::info_tree::util::range_q(i).get() {
         Some(r) => LOption::some(syntax_range_to_lsp_range(
             ctx.doc().text().clone(),
             r.clone(),
@@ -299,7 +293,7 @@ fn link(
 /// `Lean.Server.locationLinksFromDecl declName`: the declaration's location.
 pub fn location_links_from_decl(m: &mut GoToM<'_>, decl_name: Name) -> MResult<Links> {
     let env = m.inner().env();
-    if !env_calls::contains(env, decl_name.clone(), true) {
+    if !slean_env::environment::contains(env, decl_name.clone(), true) {
         return Ok(LArray::new());
     }
     let Some(pr) = location_links_from_decl_decl_mod_q(m, decl_name.clone())?
@@ -316,8 +310,8 @@ pub fn location_links_from_decl(m: &mut GoToM<'_>, decl_name: Name) -> MResult<L
     let ll = link(
         origin_selection_range(ctx),
         decl_mod_uri.clone(),
-        utf16::to_lsp_range(ranges.range().clone()),
-        utf16::to_lsp_range(ranges.selection_range().clone()),
+        slean_data::data::lsp_utf16::to_lsp_range(ranges.range().clone()),
+        slean_data::data::lsp_utf16::to_lsp_range(ranges.selection_range().clone()),
         LOption::some(LeanDeclIdent::mk(
             decl_mod_name.clone(),
             prelude_calls::erase_macro_scopes(&decl_name),
@@ -362,7 +356,10 @@ pub fn location_links_from_binder(m: &mut GoToM<'_>, id: FVarId) -> MResult<Link
     else {
         return Ok(LArray::new());
     };
-    let Some(range) = info_util::range_q(&binder_info).get().cloned() else {
+    let Some(range) = slean_elab::info_tree::util::range_q(&binder_info)
+        .get()
+        .cloned()
+    else {
         return Ok(LArray::new());
     };
     let range = syntax_range_to_lsp_range(doc.text().clone(), range);
@@ -397,7 +394,10 @@ pub fn location_links_from_binder_binder_info_q(
         };
         support::of_bool(r)
     });
-    Ok(info_basic::find_info_q(p.into_obj(), info_tree))
+    Ok(slean_elab::info_tree::basic::find_info_q(
+        p.into_obj(),
+        info_tree,
+    ))
 }
 
 /// `Lean.Server.locationLinksDefault`: the elaborator of the origin info (and its syntax kind's
@@ -420,7 +420,7 @@ pub fn location_links_default_default_decl_names(m: &mut GoToM<'_>) -> MResult<L
     let Some(origin_info) = ctx.origin_info_q().get() else {
         return Ok(LArray::new());
     };
-    let Some(ei) = info_basic::to_elab_info_q(origin_info.clone())
+    let Some(ei) = slean_elab::info_tree::basic::to_elab_info_q(origin_info.clone())
         .get()
         .cloned()
     else {
@@ -436,11 +436,13 @@ pub fn location_links_default_default_decl_names(m: &mut GoToM<'_>) -> MResult<L
         return Ok(LArray::new());
     }
     let mut names = Vec::new();
-    if env_calls::contains(env.clone(), e.clone(), true) {
+    if slean_env::environment::contains(env.clone(), e.clone(), true) {
         names.push(e.clone());
     }
     let kind = prelude_calls::get_kind(ei.stx().clone());
-    if ctx.kind() == GoToKind::Declaration && env_calls::contains(env, kind.clone(), true) {
+    if ctx.kind() == GoToKind::Declaration
+        && slean_env::environment::contains(env, kind.clone(), true)
+    {
         names.push(kind);
     }
     Ok(LArray::from_vec(names))
@@ -467,9 +469,9 @@ pub fn location_links_from_error_name_info(
     else {
         return Ok(LArray::new());
     };
-    let range = utf16::to_lsp_range(loc.range().clone());
+    let range = slean_data::data::lsp_utf16::to_lsp_range(loc.range().clone());
     let ctx = m.ctx();
-    let origin = match syntax_calls::syntax_get_range_q(eni.stx(), true).get() {
+    let origin = match slean_data::vocab::syntax::get_range_q(eni.stx(), true).get() {
         Some(r) => LOption::some(syntax_range_to_lsp_range(
             ctx.doc().text().clone(),
             r.clone(),
@@ -490,7 +492,7 @@ pub fn location_links_from_error_name_info(
 /// `Lean.Server.locationLinksFromInstanceProjection e`: the instances in the projection's
 /// instance argument, then the projection.
 pub fn location_links_from_instance_projection(m: &mut GoToM<'_>, e: Expr) -> MResult<Links> {
-    let head = expr_calls::consume_m_data(&expr_calls::get_app_fn(&e));
+    let head = slean_data::vocab::expr::consume_mdata(&slean_data::vocab::expr::get_app_fn(&e));
     let ExprView::Const { decl_name: n, .. } = head.view() else {
         return Ok(LArray::new());
     };
@@ -543,7 +545,7 @@ pub fn location_links_from_term_info(m: &mut GoToM<'_>, ti: TermInfo) -> MResult
     let mut ll: Vec<LeanLocationLink> = Vec::new();
     let exprs = go_to_kind_determine_target_exprs(m.inner_mut(), kind, ti)?;
     for expr in exprs.iter() {
-        let new_ll = match expr_calls::consume_m_data(expr).view() {
+        let new_ll = match slean_data::vocab::expr::consume_mdata(expr).view() {
             ExprView::Const { decl_name: n, .. } => location_links_from_decl(m, n.clone())?,
             ExprView::Fvar { fvar_id } => location_links_from_binder(m, fvar_id.clone())?,
             _ => location_links_from_instance_projection(m, expr.clone())?,
@@ -571,15 +573,16 @@ pub fn location_links_from_delab_term_info(
     .cloned() else {
         return location_links_from_term_info(m, ti);
     };
-    let range = utf16::to_lsp_range(location.range().clone());
+    let range = slean_data::data::lsp_utf16::to_lsp_range(location.range().clone());
     let ctx = m.ctx();
-    let origin = match info_util::range_q(&Info::of_delab_term_info(dti.clone())).get() {
-        Some(r) => LOption::some(syntax_range_to_lsp_range(
-            ctx.doc().text().clone(),
-            r.clone(),
-        )),
-        None => LOption::none(),
-    };
+    let origin =
+        match slean_elab::info_tree::util::range_q(&Info::of_delab_term_info(dti.clone())).get() {
+            Some(r) => LOption::some(syntax_range_to_lsp_range(
+                ctx.doc().text().clone(),
+                r.clone(),
+            )),
+            None => LOption::none(),
+        };
     let result = link(
         origin,
         target_uri,
@@ -599,9 +602,10 @@ pub fn location_links_from_field_info(m: &mut GoToM<'_>, fi: FieldInfo) -> MResu
     }
     let ty = m.inner_mut().infer_type(fi.val().clone())?;
     let expr = m.inner_mut().instantiate_mvars(ty);
-    let Some(n) = expr_calls::const_name_q(&expr_calls::get_app_fn(&expr))
-        .get()
-        .cloned()
+    let Some(n) =
+        slean_data::vocab::expr::const_name_q(&slean_data::vocab::expr::get_app_fn(&expr))
+            .get()
+            .cloned()
     else {
         return Ok(LArray::new());
     };
@@ -659,7 +663,7 @@ pub fn location_links_from_import(m: &mut GoToM<'_>, i: CommandInfo) -> MResult<
     };
     let zero = LspPosition::mk(lean_obj::Nat::small(0), lean_obj::Nat::small(0));
     let range = Range::mk(zero.clone(), zero);
-    let origin_selection_range = match syntax_calls::syntax_get_range_q(&r#mod, true).get() {
+    let origin_selection_range = match slean_data::vocab::syntax::get_range_q(&r#mod, true).get() {
         Some(r) => LOption::some(syntax_range_to_lsp_range(
             m.ctx().doc().text().clone(),
             r.clone(),
@@ -690,7 +694,7 @@ pub fn location_links_of_info(
         LOption::some(info.clone()),
         ictx.children().clone(),
     );
-    let lctx = info_util::lctx(&info);
+    let lctx = slean_elab::info_tree::util::lctx(&info);
     let (ctx_s, info_s) = (Shared::new(ctx.clone()), Shared::new(info));
     let act =
         crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {

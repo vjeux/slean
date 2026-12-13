@@ -109,7 +109,7 @@ pub fn mk_induct_arg_names(m: &mut MetaM<'_>, ind_val: &InductiveVal) -> MetaRes
         let mut arg_names = Vec::with_capacity(xs.len());
         for x in xs {
             let decl = m.get_fvar_local_decl(x)?;
-            let user = lean_calls::lean::local_context::user_name(&decl);
+            let user = slean_data::vocab::local_context::user_name(&decl);
             let base = lean_calls::init::prelude::erase_macro_scopes(&user);
             arg_names.push(slean_env::core_m_ops::mk_fresh_user_name(
                 m.inner_mut(),
@@ -816,13 +816,13 @@ pub(crate) mod cmd {
         use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
         let e = env(c);
         let old = e.is_exporting();
-        if !lean_calls::lean::environment::header(&e).is_module() || old == is_exporting {
+        if !slean_env::environment::header(&e).is_module() || old == is_exporting {
             return x(c);
         }
         let set = |c: &mut CommandM<'_>, b: bool| {
             c.state().update(|s| {
                 let e = s.env().clone();
-                s.with_env(lean_calls::lean::environment::set_exporting(e, b))
+                s.with_env(slean_env::environment::set_exporting(e, b))
             })
         };
         set(c, is_exporting);
@@ -869,9 +869,7 @@ pub(crate) mod cmd {
         };
         use lean_types::prelude::*;
         let env = env(c);
-        let find = |n: &Name| {
-            lean_calls::lean::environment::environment_find_q_(env.clone(), n.clone(), false)
-        };
+        let find = |n: &Name| slean_env::environment::find_q(env.clone(), n.clone(), false);
         let Some(info) = find(decl_name).get().cloned() else {
             return false;
         };
@@ -879,7 +877,7 @@ pub(crate) mod cmd {
             return false;
         };
         let ty = val.to_constant_val().r#type().clone();
-        let is_prop = matches!(lean_calls::lean::expr::is_prop(&ty), true);
+        let is_prop = matches!(slean_data::vocab::expr::is_prop(&ty), true);
         let num_type_formers =
             val.all().iter().count() + crate::calls::nat_to_usize(val.num_nested());
         if is_prop

@@ -289,16 +289,16 @@ pub fn missing_docs_handler_attr_add(
         return slean_env::attributes::throw_attr_must_be_global(m, &attr, kind);
     }
     if !builtin {
-        lean_calls::lean::attributes::ensure_attr_decl_is_meta(
+        slean_env::attributes::ensure_attr_decl_is_meta(
             m,
             attr.clone(),
             decl_name.clone(),
-            kind,
+            lean_types::lean::attributes::AttributeKind::from_repr(kind),
         )?;
     }
     let env = m.env();
     if !builtin
-        && lean_calls::lean::environment::get_module_idx_for_q(&env, &decl_name)
+        && slean_env::environment::get_module_idx_for_q(&env, &decl_name)
             .get()
             .is_some()
     {
@@ -313,7 +313,7 @@ pub fn missing_docs_handler_attr_add(
         lean_types::Option::none(),
     )?;
     slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, &key, false)?;
-    let ty = lean_calls::lean::declaration::r_type(&decl);
+    let ty = slean_data::vocab::declaration::ci_type(&decl);
     let handler = md("Handler");
     let simple = md("SimpleHandler");
     let is_const = |n: &Name| {
@@ -321,39 +321,41 @@ pub fn missing_docs_handler_attr_add(
     };
     let no_levels = {
         use lean_types::containers::ListApi as _;
-        lean_calls::lean::declaration::level_params(&decl)
+        slean_data::vocab::declaration::level_params(&decl)
             .iter()
             .next()
             .is_none()
     };
     let (is_handler, is_simple) = (is_const(&handler), is_const(&simple));
     if !(no_levels && (is_handler || is_simple)) {
-        use lean_calls::lean::message::of_const_name;
         use slean_core::rt::message::{indent_expr, of_name, of_str};
         let c = lean_types::lean::message::MessageData::compose;
         let msg = c(
             of_str("Unexpected type for missing docs handler: Expected `"),
-            of_const_name(handler, false),
+            slean_data::vocab::message_format::of_const_name_port(handler, false),
         );
-        let msg = c(c(msg, of_str("` or `")), of_const_name(simple, false));
+        let msg = c(
+            c(msg, of_str("` or `")),
+            slean_data::vocab::message_format::of_const_name_port(simple, false),
+        );
         let msg = c(c(msg, of_str("`, but `")), of_name(&decl_name));
         let msg = c(c(msg, of_str("` has type")), indent_expr(&ty));
         return slean_core::rt::monad_env::throw_error(m, msg);
     }
     if builtin {
         let h = if is_simple {
-            lean_calls::lean::expr::mk_app(
-                lean_calls::lean::expr::mk_const(
+            slean_data::vocab::expr::mk_app(
+                slean_data::vocab::expr::mk_const(
                     Name::str(simple.clone(), lean_obj::LString::new("toHandler")),
                     lean_types::List::nil(),
                 ),
-                lean_calls::lean::expr::mk_const(decl_name.clone(), lean_types::List::nil()),
+                slean_data::vocab::expr::mk_const(decl_name.clone(), lean_types::List::nil()),
             )
         } else {
-            lean_calls::lean::expr::mk_const(decl_name.clone(), lean_types::List::nil())
+            slean_data::vocab::expr::mk_const(decl_name.clone(), lean_types::List::nil())
         };
-        let v = lean_calls::lean::expr::mk_app_b(
-            lean_calls::lean::expr::mk_const(md("addBuiltinHandler"), lean_types::List::nil()),
+        let v = slean_data::vocab::expr::mk_app_b(
+            slean_data::vocab::expr::mk_const(md("addBuiltinHandler"), lean_types::List::nil()),
             slean_data::vocab::to_expr::name_to_expr_aux(key),
             h,
         );

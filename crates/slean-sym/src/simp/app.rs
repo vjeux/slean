@@ -17,8 +17,7 @@ use crate::simp::simp_m::{
     result_with_context_dependent, simp, sym,
 };
 use crate::sym_m::{is_def_eq_i, lean_panic, share, throw_error};
-use lean_calls::lean::expr::{has_loose_b_vars, instantiate_rev};
-use lean_calls::lean::meta::synth_instance::try_synth_instance;
+use lean_calls::lean::expr::instantiate_rev;
 use lean_calls::lean::meta::tactic::simp::types::remove_unnecessary_casts;
 use lean_obj::{LArray, Nat};
 use lean_types::Boxed;
@@ -292,7 +291,7 @@ pub fn simp_over_applied(
                 else {
                     return unreachable_simp(d, "simpOverApplied.visit", 139, 55);
                 };
-                if !has_loose_b_vars(beta) {
+                if !slean_data::vocab::expr::has_loose_bvars(beta) {
                     if slean_meta::infer_type::is_prop(meta(d), alpha)? {
                         mk_congr(sym(d), e, f, a, &fr, &rfl())
                     } else {
@@ -753,7 +752,13 @@ fn mk_non_rfl_result(
                 let inst_new = if is_def_eq_i(sym(d), arg_ty, cls_new.clone())? {
                     arg
                 } else {
-                    match try_synth_instance(meta(d), cls_new, lean_types::Option::none())?.view() {
+                    match slean_meta::synth_instance::exports::try_synth_instance(
+                        meta(d),
+                        cls_new,
+                        lean_types::Option::none(),
+                    )?
+                    .view()
+                    {
                         LOptionView::Some { a0 } => a0.clone(),
                         _ => return Ok(rfl()),
                     }
@@ -889,7 +894,7 @@ fn arg_range_visit(d: &mut SimpM<'_>, e: &Expr, i: usize, stop: usize) -> Res<SR
         else {
             return unreachable_simp(d, "simpAppArgRange.visit", 505, 55);
         };
-        if !has_loose_b_vars(beta) {
+        if !slean_data::vocab::expr::has_loose_bvars(beta) {
             if slean_meta::infer_type::is_prop(meta(d), alpha)? {
                 mk_congr(sym(d), e, f, a, &fr, &rfl())
             } else {

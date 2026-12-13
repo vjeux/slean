@@ -348,7 +348,7 @@ pub fn push_not(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     }
     if let Some([alpha, x, y]) = app_of(&ph, &pa, EQ.get(), 3) {
         let (alpha, x, y) = (alpha.clone(), x.clone(), y.clone());
-        if lean_calls::lean::expr::is_prop(&alpha) {
+        if slean_data::vocab::expr::is_prop(&alpha) {
             let ny = mk_not_s(d, y.clone())?;
             let e2 = app_s(d, ph.clone(), &[alpha, x.clone(), ny])?;
             return Ok(step(
@@ -606,8 +606,6 @@ name! {
 /// `reduceCtorEq e`: `c₁ … = c₂ …` for distinct constructors `c₁` and `c₂` is `False`, by
 /// `noConfusion`. Only `mkEqFalse'` runs under `withDefault` (the nested actions run first).
 pub fn reduce_ctor_eq(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    use lean_calls::lean::meta::app_builder::{mk_eq_false_prime, mk_no_confusion};
-    use lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q;
     use lean_types::init::meta_types::TransparencyMode;
     use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi};
     use slean_meta::basic::MetaOps;
@@ -616,17 +614,27 @@ pub fn reduce_ctor_eq(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         return Ok(rfl());
     };
     let (lhs, rhs) = (lhs.clone(), rhs.clone());
-    let Some(c1) = is_constructor_app_q(meta(d), lhs)?.get().cloned() else {
+    let Some(c1) = slean_meta::dec_level::exports::is_constructor_app_q(meta(d), lhs)?
+        .get()
+        .cloned()
+    else {
         return Ok(rfl());
     };
-    let Some(c2) = is_constructor_app_q(meta(d), rhs)?.get().cloned() else {
+    let Some(c2) = slean_meta::dec_level::exports::is_constructor_app_q(meta(d), rhs)?
+        .get()
+        .cloned()
+    else {
         return Ok(rfl());
     };
     if c1.to_constant_val().name() == c2.to_constant_val().name() {
         return Ok(rfl());
     }
     let h = meta(d).with_local_decl(H_NAME.get().clone(), BinderInfo::Default, e, |m, h| {
-        let nc = mk_no_confusion(m, konst(FALSE.get(), List::nil()), h.clone())?;
+        let nc = slean_meta::app_builder::exports::mk_no_confusion(
+            m,
+            konst(FALSE.get(), List::nil()),
+            h.clone(),
+        )?;
         let lam = slean_meta::binding::mk_lambda_fvars(
             m,
             &LArray::from_vec(vec![h]),
@@ -637,7 +645,9 @@ pub fn reduce_ctor_eq(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
             true,
             BinderInfo::Implicit,
         )?;
-        m.with_transparency(TransparencyMode::Default, |m| mk_eq_false_prime(m, lam))
+        m.with_transparency(TransparencyMode::Default, |m| {
+            slean_meta::app_builder::exports::mk_eq_false_prime(m, lam)
+        })
     })?;
     let fls = get_false_expr(sym(d))?;
     Ok(step_done(fls, h))

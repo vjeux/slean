@@ -2977,7 +2977,7 @@ pub mod is_well_formed {
         match e.view() {
             ExprView::Fvar { fvar_id } => pure_bool(
                 &pure,
-                lean_calls::lean::local_context::contains(LocalContext::cast_ref(lctx), fvar_id),
+                crate::vocab::local_context::contains(LocalContext::cast_ref(lctx), fvar_id),
             ),
             ExprView::Mvar { mvar_id } => {
                 let get = MonadMCtx::<Obj>::cast_ref(mctx).get_m_ctx().clone();

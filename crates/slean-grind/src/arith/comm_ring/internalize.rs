@@ -26,10 +26,8 @@ use super::types::{
 use crate::arith::util::is_int_module_virtual_parent;
 use crate::handles::{Res, config, meta, trace_goal};
 use crate::meta_calls::{mk_eq, mk_expected_prop_hint};
-use lean_calls::lean::meta::lit_values::get_nat_value_q;
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT;
-use lean_calls::lean::meta::tactic::grind::simp::push_new_fact;
-use lean_calls::lean::meta::tactic::grind::types::{mark_term, push_eq, push_new_fact_core};
+use lean_calls::lean::meta::tactic::grind::types::mark_term;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
@@ -176,7 +174,10 @@ pub fn to_int_q(m: &mut RingM<'_>, e: Expr) -> Res<LOption<Int>> {
         let Some(b) = match_app(&a, OF_NAT.get(), 3) else {
             return Ok(LOption::none());
         };
-        let Some(v) = get_nat_value_q(meta(goal(m)), &b[1])?.get().cloned() else {
+        let Some(v) = slean_meta::lit_values::exports::get_nat_value_q(meta(goal(m)), &b[1])?
+            .get()
+            .cloned()
+        else {
             return Ok(LOption::none());
         };
         if v.is_zero() {
@@ -185,7 +186,10 @@ pub fn to_int_q(m: &mut RingM<'_>, e: Expr) -> Res<LOption<Int>> {
         return Ok(LOption::some(Int::of_nat(&v).neg()));
     }
     if let Some(a) = match_app(&e, OF_NAT.get(), 3) {
-        let Some(v) = get_nat_value_q(meta(goal(m)), &a[1])?.get().cloned() else {
+        let Some(v) = slean_meta::lit_values::exports::get_nat_value_q(meta(goal(m)), &a[1])?
+            .get()
+            .cloned()
+        else {
             return Ok(LOption::none());
         };
         return Ok(LOption::some(Int::of_nat(&v)));
@@ -199,7 +203,7 @@ pub fn is_inv_inst(m: &mut RingM<'_>, inst: &Expr) -> Res<bool> {
         return Ok(false);
     }
     let inv_fn = slean_sym::arith::functions::get_inv_fn(&mut super::arith_insts::RingArith(m))?;
-    Ok(lean_calls::lean::expr::app_arg_bang(&inv_fn).ptr_eq(inst))
+    Ok(slean_data::vocab::expr::app_arg_bang(&inv_fn).ptr_eq(inst))
 }
 
 /// `pushInvFact expected proof` (private): a fact about a numeral inverse asserted without
@@ -207,7 +211,7 @@ pub fn is_inv_inst(m: &mut RingM<'_>, inst: &Expr) -> Res<bool> {
 pub fn push_inv_fact(m: &mut RingM<'_>, expected: Expr, proof: Expr) -> Res<()> {
     let expected = pre(goal(m), expected)?;
     let h = mk_expected_prop_hint(proof, expected.clone());
-    push_new_fact_core(goal(m), expected, h, Nat::small(0)).map(|_| ())
+    crate::goal_types::push_new_fact_core(goal(m), expected, h, Nat::small(0)).map(|_| ())
 }
 
 /// `processInv e inst a` (private): for `e = a⁻¹`, `a * a⁻¹ = 1` when `a` is a numeral, otherwise
@@ -235,7 +239,7 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
     if let Some(k) = to_int_q(m, a.clone())?.get().cloned() {
         if k == Int::from_i64(0) {
             let h = apps(cnst(INV_ZERO.get(), &u), [ty, field_inst]);
-            return push_eq(goal(m), e, a, h).map(|_| ());
+            return crate::goal_types::push_eq(goal(m), e, a, h).map(|_| ());
         }
         if has_char(m)? {
             let ci = get_char_inst(m)?;
@@ -303,7 +307,7 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
         }
     }
     let h = apps(cnst(INV_SPLIT.get(), &u), [ty, field_inst, a]);
-    push_new_fact(goal(m), h, Nat::small(0)).map(|_| ())
+    crate::simp::push_new_fact(goal(m), h, Nat::small(0)).map(|_| ())
 }
 
 /// `processPowIdentityVars` (private): `x ^ p = x` for each new variable of a ring with
@@ -354,7 +358,7 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
                 x,
             ],
         );
-        push_new_fact(goal(m), proof, Nat::small(0))?;
+        crate::simp::push_new_fact(goal(m), proof, Nat::small(0))?;
     }
     modify_comm_ring_state(m, move |s| s.with_pow_identity_var_count(Nat::small(size)));
     Ok(())

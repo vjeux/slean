@@ -146,7 +146,7 @@ pub fn with_location(
                         .inner_mut()
                         .inner_mut()
                         .get_fvar_local_decl(&lean_types::lean::expr::Expr::fvar(f.clone()))?;
-                    if lean_calls::lean::local_context::is_implementation_detail(&decl) {
+                    if slean_data::vocab::local_context::is_implementation_detail(&decl) {
                         continue;
                     }
                     let w = try_tactic(t, |t| {

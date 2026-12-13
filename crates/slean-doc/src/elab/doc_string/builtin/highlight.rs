@@ -208,7 +208,7 @@ fn to_doc_info(m: &mut DocM<'_>, infos: Vec<(ContextInfo, Info)>) -> R<LOption<D
                                         lean_types::lean::expr::FVarId::from_obj(caps[0].clone());
                                     use slean_meta::basic::{LocalDeclExt as _, MetaOps as _};
                                     let lctx = m.lctx().clone();
-                                    match lean_calls::lean::local_context::find_q(
+                                    match slean_data::vocab::local_context::find_q(
                                         lctx,
                                         fvid.clone(),
                                     )
@@ -221,7 +221,7 @@ fn to_doc_info(m: &mut DocM<'_>, infos: Vec<(ContextInfo, Info)>) -> R<LOption<D
                                                 ldecl.type_().clone(),
                                             )?;
                                             Ok(LOption::some(DocHighlight::var(
-                                                lean_calls::lean::local_context::user_name(&ldecl),
+                                                slean_data::vocab::local_context::user_name(&ldecl),
                                                 fvid.clone(),
                                                 ty,
                                             )))

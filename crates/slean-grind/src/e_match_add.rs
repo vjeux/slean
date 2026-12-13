@@ -401,7 +401,7 @@ pub fn assign_unassigned_level_mvars(
         if let Some(apps) = apps {
             let mut set = lean_types::lean_std::data::hash_set::basic::HashSet::<Expr>::empty();
             for a in apps.iter() {
-                set = set.insert(lean_calls::lean::expr::get_app_fn(a));
+                set = set.insert(slean_data::vocab::expr::get_app_fn(a));
             }
             let consts: Vec<Expr> = set.fold(Vec::new(), |mut v, k| {
                 v.push(k.clone());

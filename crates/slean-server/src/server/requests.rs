@@ -17,12 +17,8 @@ use crate::server::snapshots::{
 use crate::support;
 use lean_calls::init::prelude as prelude_calls;
 use lean_calls::init::system::io as io_calls;
-use lean_calls::lean::data::json::printer as printer_calls;
 
-use lean_calls::lean::data::lsp::utf16;
 use lean_calls::lean::data::persistent_hash_map as phm;
-use lean_calls::lean::exception as exception_calls;
-use lean_calls::lean::message as message_calls;
 use lean_calls::lean::server::requests as req_calls;
 use lean_obj::closure::{Closure, decode_est_out, est_out};
 use lean_obj::monad::LeanRef;
@@ -72,7 +68,9 @@ pub fn request_error_internal_error(message: LString) -> RequestError {
 
 /// `Lean.Server.RequestError.ofException e` (IO): an internal error with the exception's message.
 pub fn request_error_of_exception(e: Exception) -> Result<RequestError, IoError> {
-    let msg = message_calls::message_data_to_string(exception_calls::to_message_data(e));
+    let msg = slean_data::vocab::message_format::message_to_string(
+        slean_env::exception::to_message_data(e),
+    );
     Ok(request_error_internal_error(msg))
 }
 
@@ -95,7 +93,7 @@ pub fn parse_request_params(inst: FromJson<Obj>, params: Json) -> Except<Request
     match r.view() {
         ExceptView::Ok { a0 } => Except::ok(a0.clone()),
         ExceptView::Error { a0: inner } => {
-            let compressed = printer_calls::compress(params);
+            let compressed = slean_data::data::json::compress(params);
             Except::error(RequestError::mk(
                 ErrorCode::InvalidParams,
                 LString::new(&format!(
@@ -369,7 +367,7 @@ pub fn request_m_with_wait_find_snap_at_pos(
 ) -> Result<Obj, RequestError> {
     let doc = rc.doc().clone();
     let text = doc.to_editable_document_core().meta().text().clone();
-    let pos = utf16::lsp_pos_to_utf8_pos(&text, lsp_pos.clone());
+    let pos = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, lsp_pos.clone());
     let pos = Shared::new(pos);
     let p = crate::support::closure_fn(1, move |a| {
         let s = Snapshot::from_obj(support::arg1(a));
@@ -453,7 +451,7 @@ pub fn serialized_lsp_response_to_serialized_message(
         lean_types::lean::data::json_rpc::RequestIDView::Num { n } => Json::num(n.clone()),
         _ => Json::null(),
     };
-    let id_json = printer_calls::compress(id_json);
+    let id_json = slean_data::data::json::compress(id_json);
     LString::new(&format!(
         "{{\"id\":{},\"jsonrpc\":\"2.0\",\"result\":{}}}",
         id_json.as_str(),
@@ -663,7 +661,11 @@ fn file_source_closure(from_json: Shared<Obj>, file_source: Shared<Obj>) -> Obj 
 /// `{ response? := some j, serialized := j.compress, isComplete := true }` of `j := toJson r`.
 fn serialize_json(to_json: &Obj, r: Obj) -> SerializedLspResponse {
     let j = to_json_with(to_json, r);
-    SerializedLspResponse::mk(LOption::some(j.clone()), printer_calls::compress(j), true)
+    SerializedLspResponse::mk(
+        LOption::some(j.clone()),
+        slean_data::data::json::compress(j),
+        true,
+    )
 }
 
 /// `t.mapCheap (Except.map f)` for a request task.
@@ -951,7 +953,7 @@ pub fn override_stateful_lsp_request_handler(
                 let j = to_json_with(to_json.get(), resp.response().clone());
                 let s = SerializedLspResponse::mk(
                     LOption::some(j.clone()),
-                    printer_calls::compress(j),
+                    slean_data::data::json::compress(j),
                     resp.is_complete(),
                 );
                 let dyn_ = lean_calls::init::dynamic::mk_impl(tn.clone(), state2.clone());
@@ -1238,7 +1240,7 @@ pub fn request_m_send_server_request(
                         ServerRequestResponse::<Obj>::success(a0.clone()).into_obj()
                     }
                     ExceptView::Error { a0: err } => {
-                        let c = printer_calls::compress(response.clone());
+                        let c = slean_data::data::json::compress(response.clone());
                         ServerRequestResponse::<Obj>::failure(
                             ErrorCode::ParseError,
                             LString::new(&format!(

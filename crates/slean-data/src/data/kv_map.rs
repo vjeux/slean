@@ -2,7 +2,6 @@
 //! `DataValue`'s constructors are `ofString`, `ofBool`, `ofName`, `ofNat`, `ofInt`, `ofSyntax`.
 //! `DataValue`'s derived `BEq` and `toString` stay Lean's.
 
-use lean_calls::lean::data::kv_map as lean_kv;
 use lean_containers::key::Key;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LString, Nat, Obj, Value};
@@ -210,7 +209,7 @@ pub fn update_syntax(m: KVMap, k: Name, f: Obj) -> KVMap {
 }
 /// `DataValue`'s derived `==` (Lean's).
 fn data_value_eq(a: &DataValue, b: &DataValue) -> bool {
-    lean_kv::beq(a, b)
+    crate::derived::lean_inst_beq_data_value_beq(a, b)
 }
 /// `KVMap.subsetAux m₁ m₂`.
 pub fn subset_aux(m1: &Entries, m2: &KVMap) -> bool {

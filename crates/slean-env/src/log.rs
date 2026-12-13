@@ -62,7 +62,16 @@ pub fn log_info_at(
     msg: MessageData,
 ) -> Obj {
     // `MessageSeverity.information` is constructor 0
-    lean_calls::lean::log::log_at(monad, mlog, ctx, opts, r, msg, 0, false)
+    crate::log::log_at(
+        monad,
+        mlog,
+        ctx,
+        opts,
+        r,
+        msg,
+        lean_types::lean::message::MessageSeverity::from_repr(0),
+        false,
+    )
 }
 
 /// `logUnknownDecl declName`: `logError m!"unknown declaration '{declName}'"`.
@@ -73,13 +82,14 @@ pub fn log_unknown_decl(
     opts: MonadOptions<Obj>,
     decl_name: Name,
 ) -> Obj {
-    use lean_calls::lean::message::{of_name, string_to_message_data};
     let msg = MessageData::compose(
         MessageData::compose(
-            string_to_message_data(LString::new("unknown declaration '")),
-            of_name(decl_name),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                "unknown declaration '",
+            )),
+            slean_data::vocab::message::message_of_name(decl_name),
         ),
-        string_to_message_data(LString::new("'")),
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new("'")),
     );
     crate::log::log_error(monad, mlog, ctx, opts, msg)
 }
@@ -93,7 +103,15 @@ pub fn log_warning(
     msg: MessageData,
 ) -> Obj {
     // `MessageSeverity`: information 0, warning 1, error 2
-    lean_calls::lean::log::log(monad, mlog, ctx, opts, msg, 1, false)
+    crate::log::log(
+        monad,
+        mlog,
+        ctx,
+        opts,
+        msg,
+        lean_types::lean::message::MessageSeverity::from_repr(1),
+        false,
+    )
 }
 
 /// `logError msgData`: `log msgData .error`.
@@ -104,7 +122,15 @@ pub fn log_error(
     opts: MonadOptions<Obj>,
     msg: MessageData,
 ) -> Obj {
-    lean_calls::lean::log::log(monad, mlog, ctx, opts, msg, 2, false)
+    crate::log::log(
+        monad,
+        mlog,
+        ctx,
+        opts,
+        msg,
+        lean_types::lean::message::MessageSeverity::from_repr(2),
+        false,
+    )
 }
 
 /// `logInfo msgData`: `log msgData .information`.
@@ -115,7 +141,15 @@ pub fn log_info(
     opts: MonadOptions<Obj>,
     msg: MessageData,
 ) -> Obj {
-    lean_calls::lean::log::log(monad, mlog, ctx, opts, msg, 0, false)
+    crate::log::log(
+        monad,
+        mlog,
+        ctx,
+        opts,
+        msg,
+        lean_types::lean::message::MessageSeverity::from_repr(0),
+        false,
+    )
 }
 
 /// `logWarningAt ref msgData`: `logAt ref msgData .warning`.
@@ -127,7 +161,16 @@ pub fn log_warning_at(
     r: Syntax,
     msg: MessageData,
 ) -> Obj {
-    lean_calls::lean::log::log_at(monad, mlog, ctx, opts, r, msg, 1, false)
+    crate::log::log_at(
+        monad,
+        mlog,
+        ctx,
+        opts,
+        r,
+        msg,
+        lean_types::lean::message::MessageSeverity::from_repr(1),
+        false,
+    )
 }
 
 /// `logErrorAt ref msgData`: `logAt ref msgData .error`.
@@ -139,7 +182,16 @@ pub fn log_error_at(
     r: Syntax,
     msg: MessageData,
 ) -> Obj {
-    lean_calls::lean::log::log_at(monad, mlog, ctx, opts, r, msg, 2, false)
+    crate::log::log_at(
+        monad,
+        mlog,
+        ctx,
+        opts,
+        r,
+        msg,
+        lean_types::lean::message::MessageSeverity::from_repr(2),
+        false,
+    )
 }
 
 /// `logNamedErrorAt ref name msgData`: `logAt ref (msgData.tagWithErrorName name) .error`.
@@ -153,7 +205,16 @@ pub fn log_named_error_at(
     msg: MessageData,
 ) -> Obj {
     let msg = slean_data::vocab::message::tag_with_error_name(msg, name);
-    lean_calls::lean::log::log_at(monad, mlog, ctx, opts, r, msg, 2, false)
+    crate::log::log_at(
+        monad,
+        mlog,
+        ctx,
+        opts,
+        r,
+        msg,
+        lean_types::lean::message::MessageSeverity::from_repr(2),
+        false,
+    )
 }
 
 /// `logNamedWarningAt ref name msgData`: `logAt ref (msgData.tagWithErrorName name) .warning`.
@@ -167,7 +228,16 @@ pub fn log_named_warning_at(
     msg: MessageData,
 ) -> Obj {
     let msg = slean_data::vocab::message::tag_with_error_name(msg, name);
-    lean_calls::lean::log::log_at(monad, mlog, ctx, opts, r, msg, 1, false)
+    crate::log::log_at(
+        monad,
+        mlog,
+        ctx,
+        opts,
+        r,
+        msg,
+        lean_types::lean::message::MessageSeverity::from_repr(1),
+        false,
+    )
 }
 
 /// `logNamedError name msgData`: `log (msgData.tagWithErrorName name) .error`.
@@ -180,7 +250,15 @@ pub fn log_named_error(
     msg: MessageData,
 ) -> Obj {
     let msg = slean_data::vocab::message::tag_with_error_name(msg, name);
-    lean_calls::lean::log::log(monad, mlog, ctx, opts, msg, 2, false)
+    crate::log::log(
+        monad,
+        mlog,
+        ctx,
+        opts,
+        msg,
+        lean_types::lean::message::MessageSeverity::from_repr(2),
+        false,
+    )
 }
 
 /// `logNamedWarning name msgData`: `log (msgData.tagWithErrorName name) .warning`.
@@ -193,7 +271,15 @@ pub fn log_named_warning(
     msg: MessageData,
 ) -> Obj {
     let msg = slean_data::vocab::message::tag_with_error_name(msg, name);
-    lean_calls::lean::log::log(monad, mlog, ctx, opts, msg, 1, false)
+    crate::log::log(
+        monad,
+        mlog,
+        ctx,
+        opts,
+        msg,
+        lean_types::lean::message::MessageSeverity::from_repr(1),
+        false,
+    )
 }
 
 slean_data::builtin_options! {

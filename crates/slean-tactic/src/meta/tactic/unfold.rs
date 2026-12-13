@@ -173,7 +173,7 @@ pub fn unfold_pre(
     let thm = SimpTheorem::mk(
         LArray::new(),
         LArray::new(),
-        lean_calls::lean::expr::mk_const(unfold_thm.clone(), lean_types::List::nil()),
+        slean_data::vocab::expr::mk_const(unfold_thm.clone(), lean_types::List::nil()),
         lean_obj::Nat::small(1000),
         true,
         false,

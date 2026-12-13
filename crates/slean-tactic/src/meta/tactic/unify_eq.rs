@@ -11,7 +11,6 @@ use crate::meta::tactic::util::{
 use crate::meta::tactic::{assert, clear};
 use crate::names;
 use lean_calls::lean::meta::ctor_recognizer::is_constructor_app;
-use lean_calls::lean::meta::offset::{eval_nat, is_offset_q};
 use lean_obj::{LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -84,13 +83,13 @@ fn heq_to_eq_prime(m: &mut MetaM<'_>, mvar_id: &MVarId, eq_decl: &LocalDecl) -> 
 
 /// `toOffset? e`: `(0, k)` for a numeral `k`, else `isOffset? e`.
 fn to_offset_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Option<(Expr, Nat)>> {
-    if let Some(k) = eval_nat(m, e.clone())?.get() {
+    if let Some(k) = slean_meta::offset::exports::eval_nat(m, e.clone())?.get() {
         return Ok(Some((
             slean_data::vocab::expr::mk_nat_lit(Nat::small(0)),
             k.clone(),
         )));
     }
-    Ok(is_offset_q(m, e)?
+    Ok(slean_meta::offset::exports::is_offset_q(m, e)?
         .get()
         .map(|p| (p.fst().clone(), p.snd().clone())))
 }
@@ -164,7 +163,9 @@ pub fn unify_eq_q(
         if let Some(g) = injection_offset_q(m, mvar_id, eq_fvar_id, &a2, &b2)? {
             return Ok(Some(result(g, subst, 1)));
         }
-        if is_constructor_app(m, a2.clone())? && is_constructor_app(m, b2.clone())? {
+        if slean_meta::dec_level::exports::is_constructor_app(m, a2.clone())?
+            && is_constructor_app(m, b2.clone())?
+        {
             let r = injection_core(m, mvar_id, eq_fvar_id)?;
             return match r.view() {
                 InjectionResultCoreView::Solved => Ok(None),
@@ -213,7 +214,7 @@ fn injection_offset_q(
     b: &Expr,
 ) -> MetaResult<Option<MVarId>> {
     let env = m.env();
-    if !lean_calls::lean::environment::contains(env, ELIM_OFFSET.get().clone(), true) {
+    if !slean_env::environment::contains(env, ELIM_OFFSET.get().clone(), true) {
         return Ok(None);
     }
     let Some((xa, ka)) = to_offset_q(m, a.clone())? else {

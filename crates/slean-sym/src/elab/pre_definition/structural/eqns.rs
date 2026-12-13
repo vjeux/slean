@@ -115,7 +115,7 @@ pub fn delta_rhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId, decl_name: &Name) -> Res
         let Some((_, lhs, rhs)) = eq_q(&target) else {
             return Ok(None);
         };
-        let rhs = lean_calls::lean::expr::consume_m_data(&rhs);
+        let rhs = slean_data::vocab::expr::consume_mdata(&rhs);
         let p = lean_obj::closure::Closure::from_fn_with(
             vec![decl_name.clone().into_obj()],
             1,
@@ -158,7 +158,7 @@ pub fn mk_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr> {
                     lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque,
                     Name::anonymous(),
                 )?;
-                let id = lean_calls::lean::expr::mvar_id_bang(&main);
+                let id = slean_data::vocab::expr::mvar_id_bang(&main);
                 let p = lean_calls::lean::meta::tactic::intro::intros(m, id)?;
                 let mvar_id = p.snd().clone();
                 if !lean_calls::lean::elab::pre_definition::eqns_utils::try_u_refl(
@@ -209,12 +209,12 @@ fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
                 };
                 let (brec_on_app, context) = find_brec_on_lhs(m, &goal)?;
                 let (head, brec_on_app_args) = get_app(&brec_on_app);
-                let brec_on_name = lean_calls::lean::expr::const_name_bang(&head);
-                let us = lean_calls::lean::expr::const_levels_bang(&head);
+                let brec_on_name = slean_data::vocab::expr::const_name_bang(&head);
+                let us = slean_data::vocab::expr::const_levels_bang(&head);
                 let brec_on_thm_name = Name::str(brec_on_name, lean_obj::LString::new("eq"));
                 use slean_core::rt::core_m::CoreOps;
                 let env = m.inner().env();
-                if !lean_calls::lean::environment::contains(env, brec_on_thm_name.clone(), true) {
+                if !slean_env::environment::contains(env, brec_on_thm_name.clone(), true) {
                     let msg = c(
                         c(
                             c(
@@ -288,7 +288,7 @@ fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
                 let (r, mvar_id3) = (p.fst().clone(), p.snd().clone());
                 with_context(m, &mvar_id3, |m| {
                     let goal2 = Expr::app(
-                        lean_calls::lean::expr::app_fn_bang(&rw_rhs),
+                        slean_data::vocab::expr::app_fn_bang(&rw_rhs),
                         Expr::fvar(r.clone()),
                     );
                     let thm_app = mk_app_n(thm.clone(), &brec_on_app_args);
@@ -588,7 +588,7 @@ fn mk_unfold_eq_do_realize(
                 let us = lean_types::List::from_vec(
                     info.level_params()
                         .iter()
-                        .map(|n| lean_calls::lean::level::mk_level_param(n.clone()))
+                        .map(|n| slean_data::vocab::level::mk_level_param(n.clone()))
                         .collect(),
                 );
                 let lhs = mk_app_n(Expr::r#const(decl_name.clone(), us), xs);

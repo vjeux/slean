@@ -813,7 +813,7 @@ pub mod handlers {
         let doc = rc.doc().clone();
         let core = doc.to_editable_document_core();
         let text = core.meta().text().clone();
-        let pos = utf16::lsp_pos_to_utf8_pos(
+        let pos = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(
             &text,
             p.to_text_document_position_params().position().clone(),
         );
@@ -872,7 +872,7 @@ pub mod handlers {
         let Some(c_pos) = data.c_pos_q().get().cloned() else {
             return Ok(pure_item());
         };
-        let pos = utf16::lsp_pos_to_utf8_pos(&text, data.pos().clone());
+        let pos = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, data.pos().clone());
         let task = ServerTask::<Obj>::from_obj(find_completion_cmd_data_at_pos(doc, pos.clone()));
         let (text, pos, item, id, c_pos) = (
             Shared::new(text),
@@ -904,7 +904,7 @@ pub mod handlers {
     pub fn handle_hover(p: HoverParams, rc: &RequestContext) -> Result<Obj, RequestError> {
         let doc = rc.doc().clone();
         let text = doc.to_editable_document_core().meta().text().clone();
-        let hover_pos = utf16::lsp_pos_to_utf8_pos(
+        let hover_pos = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(
             &text,
             p.to_text_document_position_params().position().clone(),
         );
@@ -1031,7 +1031,8 @@ pub mod handlers {
         let kind = kind as u8;
         let doc = rc.doc().clone();
         let text = doc.to_editable_document_core().meta().text().clone();
-        let hover_pos = utf16::lsp_pos_to_utf8_pos(&text, p.position().clone());
+        let hover_pos =
+            slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, p.position().clone());
         let hp = Shared::new(hover_pos.clone());
         let pred = crate::support::closure_fn(1, move |args| {
             let s = Snapshot::from_obj(support::arg1(args));
@@ -1072,7 +1073,7 @@ pub mod handlers {
         let core = doc.to_editable_document_core();
         let text = core.meta().text().clone();
         let position = p.to_text_document_position_params().position().clone();
-        let hover_pos = utf16::lsp_pos_to_utf8_pos(&text, position.clone());
+        let hover_pos = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, position.clone());
         let task = slean_elab::language::lean::util::find_info_tree_at_pos(
             core.init_snap().clone(),
             text.clone(),
@@ -1227,7 +1228,7 @@ pub mod handlers {
         let doc = rc.doc().clone();
         let core = doc.to_editable_document_core();
         let text = core.meta().text().clone();
-        let requested_pos = utf16::lsp_pos_to_utf8_pos(
+        let requested_pos = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(
             &text,
             p.to_text_document_position_params().position().clone(),
         );
@@ -1388,7 +1389,7 @@ pub mod handlers {
     ) -> Result<Obj, RequestError> {
         let doc = rc.doc().clone();
         let text = doc.to_editable_document_core().meta().text().clone();
-        let hover_pos = utf16::lsp_pos_to_utf8_pos(
+        let hover_pos = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(
             &text,
             p.to_text_document_position_params().position().clone(),
         );
@@ -1521,7 +1522,7 @@ pub mod handlers {
         let doc = rc.doc().clone();
         let text = doc.to_editable_document_core().meta().text().clone();
         let position = p.to_text_document_position_params().position().clone();
-        let pos = utf16::lsp_pos_to_utf8_pos(&text, position.clone());
+        let pos = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, position.clone());
         let pp = Shared::new(pos.clone());
         let pred = crate::support::closure_fn(1, move |args| {
             let s = Snapshot::from_obj(support::arg1(args));

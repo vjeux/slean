@@ -233,11 +233,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
             if !seen.insert(decl_name.clone()) {
                 continue;
             }
-            let found = lean_calls::lean::environment::environment_find_q_(
-                env.clone(),
-                decl_name.clone(),
-                false,
-            );
+            let found = slean_env::environment::find_q(env.clone(), decl_name.clone(), false);
             let Some(info) = found.get().cloned() else {
                 continue;
             };
@@ -245,17 +241,13 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
             if let ConstantInfoView::InductInfo { val } = info.view() {
                 self_names.extend(val.all().iter().cloned());
             }
-            let ty = lean_calls::lean::declaration::r_type(&info);
+            let ty = slean_data::vocab::declaration::ci_type(&info);
             let mut grouped = univ_params_grouped(&ty, &self_names, raw::empty(8));
             if let ConstantInfoView::InductInfo { val } = info.view() {
                 for ctor in val.ctors().iter() {
-                    let found = lean_calls::lean::environment::environment_find_q_(
-                        env.clone(),
-                        ctor.clone(),
-                        false,
-                    );
+                    let found = slean_env::environment::find_q(env.clone(), ctor.clone(), false);
                     if let Some(cv) = found.get() {
-                        let cty = lean_calls::lean::declaration::r_type(cv);
+                        let cty = slean_data::vocab::declaration::ci_type(cv);
                         let g = univ_params_grouped(&cty, &self_names, raw::empty(8));
                         for a in set_to_array(&g) {
                             grouped = set_insert(grouped, a);

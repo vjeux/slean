@@ -40,7 +40,7 @@ pub fn get_main_module(m: &mut CommandM<'_>) -> Result<Name, Exception> {
     use lean_types::lean::elab::command::StateApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     Ok(m.with_state(|s| {
-        lean_calls::lean::environment::header(s.env())
+        slean_env::environment::header(s.env())
             .main_module()
             .clone()
     }))

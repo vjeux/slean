@@ -1546,7 +1546,7 @@ pub fn eval_instantiate_elab_e_match_theorem(
     use slean_core::rt::core_m::CoreOps;
     let params = t.ctx().params().clone();
     let env = crate::runtime::core(t).env();
-    let info = match lean_calls::lean::environment::find_async_q(env, decl_name.clone(), false)
+    let info = match slean_env::environment::find_async_q(env, decl_name.clone(), false)
         .get()
         .cloned()
     {

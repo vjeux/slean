@@ -9,7 +9,6 @@ use crate::server::request_cancellation::request_cancellation_token_cancellation
 use crate::server::requests::{request_m_check_cancelled, request_m_map_task_costly};
 use crate::server::snapshots::{snapshot_end_pos, snapshot_info_tree};
 use crate::support;
-use lean_calls::lean::data::lsp::utf16;
 use lean_calls::lean::server::file_worker::semantic_highlighting as sh_calls;
 use lean_obj::closure::est_out;
 use lean_obj::{LArray, Nat, Obj, Shared, Value};
@@ -80,8 +79,9 @@ pub fn compute_absolute_lsp_semantic_tokens(
         if !(byte(&pos) < byte(&tail_pos)) {
             continue;
         }
-        let lsp_pos = utf16::utf8_pos_to_lsp_pos(text.clone(), &pos);
-        let lsp_tail_pos = utf16::utf8_pos_to_lsp_pos(text.clone(), &tail_pos);
+        let lsp_pos = slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), &pos);
+        let lsp_tail_pos =
+            slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), &tail_pos);
         out.push(Tok::mk(
             lsp_pos,
             lsp_tail_pos,
@@ -324,9 +324,14 @@ pub fn compute_semantic_tokens(
             continue;
         }
         let syntax_based =
-            sh_calls::collect_syntax_based_semantic_tokens(text.clone(), s.stx().clone());
+            crate::server::file_worker::semantic_highlighting::collect_syntax_based_semantic_tokens(
+                text.clone(),
+                s.stx().clone(),
+            );
         let info_based =
-            sh_calls::collect_info_based_semantic_tokens(snapshot_info_tree(s.clone()));
+            crate::server::file_worker::semantic_highlighting::collect_info_based_semantic_tokens(
+                snapshot_info_tree(s.clone()),
+            );
         lean_tokens.extend(syntax_based.iter().cloned());
         lean_tokens.extend(info_based.iter().cloned());
         request_m_check_cancelled(rc)?;
@@ -392,8 +397,9 @@ pub fn handle_semantic_tokens_range(
 ) -> Result<Obj, RequestError> {
     let doc = rc.doc().clone();
     let text = doc.to_editable_document_core().meta().text().clone();
-    let begin_pos = utf16::lsp_pos_to_utf8_pos(&text, p.range().start().clone());
-    let end_pos = utf16::lsp_pos_to_utf8_pos(&text, p.range().end().clone());
+    let begin_pos =
+        slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, p.range().start().clone());
+    let end_pos = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, p.range().end().clone());
     let ep = Shared::new(end_pos.clone());
     let pred = crate::support::closure_fn(1, move |a| {
         let s = Snapshot::from_obj(support::arg1(a));
@@ -483,7 +489,7 @@ pub fn collect_syntax_based_semantic_tokens(
                 )
                 .into_obj()
             });
-            return sh_calls::collect_verso_tokens(body, get_tokens.into_obj());
+            return crate::server::file_worker::semantic_highlighting::verso::collect_verso_tokens_entry(body, get_tokens.into_obj());
         }
         return LArray::new();
     }
@@ -562,14 +568,14 @@ fn collect_info_based_semantic_tokens_lam_0(
     if p::is_of_kind(stx.clone(), &support::name(&["ident"]))
         && let lean_types::lean::expr::ExprView::Fvar { fvar_id } = ti.expr().view()
         && let Some(local_decl) =
-            lean_calls::lean::local_context::find_q(ti.lctx().clone(), fvar_id.clone()).get()
+            slean_data::vocab::local_context::find_q(ti.lctx().clone(), fvar_id.clone()).get()
     {
         // `isAuxDecl`: an auxiliary declaration for elaborating a recursive definition.
-        if lean_calls::lean::local_context::is_aux_decl(local_decl) {
+        if slean_data::vocab::local_context::is_aux_decl(local_decl) {
             if ti.is_binder() {
                 return lean_types::Option::some(semantic_token(stx, SemanticTokenType::Function));
             }
-        } else if !lean_calls::lean::local_context::is_implementation_detail(local_decl) {
+        } else if !slean_data::vocab::local_context::is_implementation_detail(local_decl) {
             return lean_types::Option::some(semantic_token(stx, SemanticTokenType::Variable));
         }
     }
@@ -1092,9 +1098,10 @@ pub fn dbg_show_tokens(
     // `byLine`, its keys in first-seen order (sorted below, and keys are distinct).
     let mut by_line: Vec<(Nat, Vec<Entry>)> = Vec::new();
     for tok in toks.iter() {
-        let Some(r) = utf16::lsp_range_of_stx_q(text.clone(), tok.stx(), false)
-            .get()
-            .cloned()
+        let Some(r) =
+            slean_data::data::lsp_utf16::lsp_range_of_stx_q(text.clone(), tok.stx(), false)
+                .get()
+                .cloned()
         else {
             continue;
         };

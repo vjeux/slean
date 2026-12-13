@@ -7,9 +7,6 @@
 
 use lean_calls::init::meta::defs as defs_calls;
 use lean_calls::init::prelude as prelude_calls;
-use lean_calls::lean::data::position as position_calls;
-use lean_calls::lean::elab::info_tree::basic as info_calls;
-use lean_calls::lean::elab::info_tree::util as util_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, Syntax, SyntaxView};
@@ -85,7 +82,7 @@ fn get_id(stx: &Syntax) -> Name {
 }
 
 fn to_position(file_map: &FileMap, p: &PosRaw) -> Position {
-    position_calls::to_position(file_map.clone(), p)
+    slean_data::data::position::to_position(file_map.clone(), p)
 }
 
 // String.Pos.Raw on the file's source.
@@ -147,9 +144,12 @@ fn find_best_visit<T: Clone>(
 ) -> Option<Option<T>> {
     match t.view() {
         InfoTreeView::Context { i, t } => {
-            let ctx = info_calls::merge_into_outer_q(i.clone(), LOption::from_option(ctx))
-                .get()
-                .cloned();
+            let ctx = slean_elab::info_tree::basic::merge_into_outer_q(
+                i.clone(),
+                LOption::from_option(ctx),
+            )
+            .get()
+            .cloned();
             find_best_visit(gt, f, ctx, t)
         }
         InfoTreeView::Node { i, children } => {
@@ -164,9 +164,10 @@ fn find_best_visit<T: Clone>(
                 return None;
             };
             use lean_containers::PersistentArrayExt as _;
-            let child_ctx = info_calls::update_context_q(LOption::some(c.clone()), i)
-                .get()
-                .cloned();
+            let child_ctx =
+                slean_elab::info_tree::basic::update_context_q(LOption::some(c.clone()), i)
+                    .get()
+                    .cloned();
             let child_values: Vec<Option<Option<T>>> = children.foldl(Vec::new(), |mut v, ch| {
                 v.push(find_best_visit(gt, f, child_ctx.clone(), ch));
                 v
@@ -207,15 +208,15 @@ fn find_best_q<T: Clone>(
 
 /// `findClosestInfoWithLocalContextAt?.isBetter (_, ia) (_, ib)`.
 fn closest_is_better(ia: &Info, ib: &Info) -> bool {
-    let ea = lean_calls::lean::local_context::is_empty(&util_calls::lctx(ia));
-    let eb = lean_calls::lean::local_context::is_empty(&util_calls::lctx(ib));
+    let ea = slean_data::vocab::local_context::is_empty(&slean_elab::info_tree::util::lctx(ia));
+    let eb = slean_data::vocab::local_context::is_empty(&slean_elab::info_tree::util::lctx(ib));
     if !ea && eb {
         true
     } else if ea && !eb {
         false
     } else {
         // `ib.isSmaller ia` and the fallback both answer `false`.
-        util_calls::is_smaller(ia, ib)
+        slean_elab::info_tree::util::is_smaller(ia, ib)
     }
 }
 
@@ -231,7 +232,7 @@ pub fn find_closest_info_with_local_context_at_q(
              info: &Info,
              _: &PersistentArray<InfoTree>|
      -> Option<(ContextInfo, Info)> {
-        if util_calls::occurs_in_or_on_boundary(info, hover_pos) {
+        if slean_elab::info_tree::util::occurs_in_or_on_boundary(info, hover_pos) {
             Some((ctx.clone(), info.clone()))
         } else {
             None
@@ -289,7 +290,7 @@ pub fn find_synthetic_identifier_completion_q(
 ) -> Option<ContextualizedCompletionInfo> {
     let (ctx, info) = find_closest_info_with_local_context_at_q(hover_pos, info_tree)?;
     let hover = idx(hover_pos);
-    let stack = find_stack(&info_calls::info_stx(&info), hover)?;
+    let stack = find_stack(&slean_elab::info_tree::basic::info_stx(&info), hover)?;
     let stack: Vec<(Syntax, usize)> = stack
         .into_iter()
         .skip_while(|(stx, _)| !(is_ident(stx) || is_ident_dot(stx)))
@@ -320,7 +321,7 @@ pub fn find_synthetic_identifier_completion_q(
     } else {
         HoverInfo::after()
     };
-    let lctx = util_calls::lctx(&info);
+    let lctx = slean_elab::info_tree::util::lctx(&info);
     Some(ContextualizedCompletionInfo::mk(
         hover_info,
         ctx,
@@ -446,7 +447,8 @@ impl TacticCompletion<'_> {
         if hover_file_pos.line() == token_tail_file_pos.line() {
             return self.hover >= token_tail_pos;
         }
-        let line_start = position_calls::line_start(self.file_map, token_tail_file_pos.line());
+        let line_start =
+            slean_data::data::position::line_start(self.file_map, token_tail_file_pos.line());
         let expected_column = self.count_leading_spaces(idx(&line_start)) + 2;
         nat_u64(hover_file_pos.column()) == expected_column
     }
@@ -554,8 +556,8 @@ pub fn find_expected_type_at(
     let p = Closure::from_fn(1, move |mut a| {
         let i = Info::from_obj(a.remove(0));
         let r = (|| {
-            let p = util_calls::pos_q(&i).get().cloned()?;
-            let tail = util_calls::tail_pos_q(&i).get().cloned()?;
+            let p = slean_elab::info_tree::util::pos_q(&i).get().cloned()?;
+            let tail = slean_elab::info_tree::util::tail_pos_q(&i).get().cloned()?;
             let InfoView::OfTermInfo { i: ti } = i.view() else {
                 return None;
             };
@@ -564,7 +566,7 @@ pub fn find_expected_type_at(
         .unwrap_or(false);
         lean_obj::Obj::boxed(r as usize)
     });
-    let r = util_calls::smallest_info_q(p.into_obj(), info_tree.clone())
+    let r = slean_elab::info_tree::util::smallest_info_q(p.into_obj(), info_tree.clone())
         .get()
         .cloned()?;
     let (ctx, info) = (r.fst().clone(), r.snd().clone());
@@ -574,7 +576,7 @@ pub fn find_expected_type_at(
     let expected = match i.expected_type_q().get() {
         Some(e) => e.clone(),
         None => lean_calls::init::prelude::panic_core(
-            &lean_types::init::prelude::Inhabited::mk(lean_calls::lean::expr::mk_b_var(
+            &lean_types::init::prelude::Inhabited::mk(slean_data::vocab::expr::mk_bvar(
                 Nat::small(0),
             )),
             LString::new("PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none"),
@@ -730,7 +732,7 @@ pub fn find_synthetic_field_completion_q(
         return None;
     }
     let (ctx, expected_type) = find_expected_type_at(info_tree, hover_pos)?;
-    let head = lean_calls::lean::expr::get_app_fn(&expected_type);
+    let head = slean_data::vocab::expr::get_app_fn(&expected_type);
     let ExprView::Const {
         decl_name: type_name,
         ..

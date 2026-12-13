@@ -247,7 +247,7 @@ pub fn handle_app(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                     |d, e| {
                         guard_simproc(
                             d,
-                            |_| lean_calls::lean::declaration::has_value(&info, false),
+                            |_| slean_data::vocab::declaration::has_value(&info, false),
                             handle_const_app,
                             e,
                         )
@@ -594,19 +594,19 @@ pub fn handle_const(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     };
     let (n, lvls) = (decl_name.clone(), us.clone());
     let info = get_const_info(meta(d), &n)?;
-    if !lean_calls::lean::declaration::is_definition(&info) {
+    if !slean_data::vocab::declaration::is_definition(&info) {
         return Ok(rfl());
     }
     if is_partial_app(sym(d), e)? {
         return Ok(rfl());
     }
-    let lps = lean_calls::lean::declaration::level_params(&info);
-    if !(lean_calls::lean::declaration::has_value(&info, false)
+    let lps = slean_data::vocab::declaration::level_params(&info);
+    if !(slean_data::vocab::declaration::has_value(&info, false)
         && lps.iter().count() == lvls.iter().count())
     {
         return Ok(rfl());
     }
-    let f_body = lean_calls::lean::core_m::instantiate_value_level_params(
+    let f_body = slean_env::core_m_ops::instantiate_value_level_params(
         slean_sym::simp::simp_m::core(d),
         &info,
         lvls,
@@ -876,7 +876,7 @@ pub fn cbv_hyp(
         let local_decl = m.get_fvar_decl(fvar_id)?;
         let ty = m.instantiate_mvars(local_decl.type_().clone());
         let config = simp_config(max_steps(m));
-        let user_name = lean_calls::lean::local_context::user_name(&local_decl);
+        let user_name = slean_data::vocab::local_context::user_name(&local_decl);
         let (ty0, un) = (ty.clone(), user_name.clone());
         let result = with_trace_node(
             m,
@@ -920,7 +920,7 @@ pub fn cbv_hyp(
                     let h = slean_meta::app_builder::mk_eq_mp(
                         m,
                         proof,
-                        lean_calls::lean::local_context::to_expr(local_decl.clone()),
+                        slean_data::vocab::local_context::to_expr(local_decl.clone()),
                     )?;
                     let pf = slean_meta::app_builder::mk_false_elim(m, goal_ty, h)?;
                     slean_tactic::calls::assign(m, mvar_id, pf);

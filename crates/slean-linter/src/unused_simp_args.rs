@@ -157,7 +157,6 @@ pub fn warn_unused(
     stx: Syntax,
     i: Nat,
 ) -> Result<(), Exception> {
-    use lean_calls::lean::message::{indent_d, note, of_format, of_syntax};
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     use lean_types::init::prelude::TSyntax;
     use lean_types::lean::meta::hint::{DiffGranularity, SuggestionApi as _};
@@ -170,11 +169,13 @@ pub fn warn_unused(
             MessageData::compose(
                 MessageData::compose(
                     s("Index "),
-                    of_format(Format::text(LString::new(&i.to_string()))),
+                    slean_data::vocab::message::message_of_format(Format::text(LString::new(
+                        &i.to_string(),
+                    ))),
                 ),
                 s(" out of bounds for simp arguments of "),
             ),
-            of_syntax(stx),
+            slean_data::vocab::message_format::of_syntax(stx),
         );
         return slean_core::rt::monad_env::throw_error(m, msg);
     };
@@ -185,7 +186,9 @@ pub fn warn_unused(
         .expect("an index below the size");
     let msg = MessageData::compose(
         s("This simp argument is unused:"),
-        indent_d(of_syntax(arg_stx.clone())),
+        slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(
+            arg_stx.clone(),
+        )),
     );
     let others: Vec<Syntax> = simp_args
         .iter()
@@ -211,7 +214,7 @@ pub fn warn_unused(
     );
     let mut hint = slean_meta::hint::exports::message_data_hint(
         m,
-        of_format(Format::text(LString::new(
+        slean_data::vocab::message::message_of_format(Format::text(LString::new(
             "Omit it from the simp argument list.",
         ))),
         &LArray::from_vec(vec![suggestion]),
@@ -228,7 +231,7 @@ pub fn warn_unused(
     if is_inv {
         hint = MessageData::compose(
             hint,
-            note(s(
+            slean_data::vocab::message::message_note(s(
                 "Simp arguments with `←` have the additional effect of removing the other direction from the simp set, even if the simp argument itself is unused. If the hint above does not work, try replacing `←` with `-` to only get that effect and silence this warning.",
             )),
         );

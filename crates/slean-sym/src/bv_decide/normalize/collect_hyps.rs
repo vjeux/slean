@@ -147,7 +147,7 @@ fn with_fixed_int(c: &Collect<'_>, x: impl FnOnce() -> Option<Expr>) -> Option<E
 
 /// `match_expr`'s test for `C` (the type with its annotations cleaned up).
 fn is_const_of(e: &Expr, n: &Name) -> bool {
-    lean_calls::lean::expr::is_const_of(e, n)
+    slean_data::vocab::expr::is_const_of(e, n)
 }
 
 /// `collectGoalHyps.analyzeClass root`: the representative the class of `root` is collected
@@ -204,7 +204,7 @@ fn analyze_class(g: &mut GoalM<'_>, c: &Collect<'_>, root: &Expr) -> Res<Option<
             handle_eqc_with_const_type(g, root, int_const)
         }));
     }
-    let f = lean_calls::lean::expr::get_app_fn_prime(&ty);
+    let f = slean_data::vocab::expr::get_app_fn_prime(&ty);
     let ExprView::Const { decl_name, .. } = f.view() else {
         return Ok(None);
     };

@@ -43,7 +43,7 @@ pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     // `isCompIrrelevant |>.run'`.
     let irrelevant = run_meta(m, |mm| {
         let info = crate::lcnf::types::get_const_info(mm, decl_name.clone())?;
-        let ty = lean_calls::lean::declaration::r_type(&info);
+        let ty = slean_data::vocab::declaration::ci_type(&info);
         if slean_meta::infer_type::exports::is_prop(mm, ty.clone())? {
             return Ok(true);
         }
@@ -56,11 +56,11 @@ pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     if is_extern(env.clone(), decl_name.clone()) {
         return Ok(true);
     }
-    let constants = lean_calls::lean::environment::constants(env.clone());
+    let constants = slean_env::environment::constants(env.clone());
     let Some(info) = constants.find(decl_name).cloned() else {
         return Ok(false);
     };
-    if !lean_calls::lean::declaration::has_value(&info, true) {
+    if !slean_data::vocab::declaration::has_value(&info, true) {
         return Ok(false);
     }
     if slean_compiler_ir::compiler::inline_attrs::has_macro_inline_attribute(
@@ -727,7 +727,7 @@ fn run_body(
     };
     let is_module = |m: &CompilerM<'_>| {
         use lean_types::lean::environment::EnvironmentHeaderApi as _;
-        lean_calls::lean::environment::header(&m.inner().env()).is_module()
+        slean_env::environment::header(&m.inner().env()).is_module()
     };
     // `if (← declNames.anyM isInductive) then compileInductives declNames; return`
     for n in decl_names.iter() {
@@ -808,7 +808,7 @@ fn run_body(
     for n in &names {
         if *n == main_name {
             if let Some(info) = crate::lcnf::to_decl::get_decl_info_q(m.inner(), n) {
-                if !is_valid_main_type(&lean_calls::lean::declaration::r_type(&info)) {
+                if !is_valid_main_type(&slean_data::vocab::declaration::ci_type(&info)) {
                     return crate::lcnf::compiler_m::throw_error(
                         m,
                         "`main` function must have type `(List String →)? IO (UInt32 | Unit | PUnit)`",

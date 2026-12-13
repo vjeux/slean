@@ -16,7 +16,6 @@ use crate::arith::model_util::is_interpreted_term;
 use crate::handles::Res;
 use crate::meta_calls::{infer_type, is_def_eq};
 use lean_calls::init::data::rat::basic as rat;
-use lean_calls::lean::meta::lit_values::{get_int_value_q, get_nat_value_q};
 use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
 use lean_calls::lean::meta::tactic::grind::types::has_term_at_root;
 use lean_containers::{HashMapExt, PersistentArrayExt, PersistentHashMapExt};
@@ -139,12 +138,18 @@ fn eval_go(
     if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HSMUL.get(), 6) {
         let (i, a, b) = (i.clone(), a.clone(), b.clone());
         let k = if is_smul_int_inst(s, &i) {
-            let Some(k) = get_int_value_q(m, a)?.get().cloned() else {
+            let Some(k) = slean_meta::lit_values::exports::get_int_value_q(m, a)?
+                .get()
+                .cloned()
+            else {
                 return Ok(None);
             };
             rat::of_int(k)
         } else if is_smul_nat_inst(s, &i) {
-            let Some(k) = get_nat_value_q(m, &a)?.get().cloned() else {
+            let Some(k) = slean_meta::lit_values::exports::get_nat_value_q(m, &a)?
+                .get()
+                .cloned()
+            else {
                 return Ok(None);
             };
             rat::of_int(k.to_int())
@@ -165,7 +170,7 @@ fn eval_go(
     }
     if let Some([_, n, _]) = app_of(&head, &args, OF_NAT.get(), 3) {
         let n = n.clone();
-        return Ok(get_nat_value_q(m, &n)?
+        return Ok(slean_meta::lit_values::exports::get_nat_value_q(m, &n)?
             .get()
             .map(|k| rat::of_int(k.to_int())));
     }

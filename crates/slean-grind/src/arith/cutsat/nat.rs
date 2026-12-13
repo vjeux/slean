@@ -8,18 +8,11 @@
 
 use super::util::{get, modify};
 use crate::handles::{Res, meta, sym};
-use lean_calls::lean::expr::{
-    mk_int_add, mk_int_div, mk_int_lit, mk_int_mod, mk_int_mul, mk_int_nat_cast, mk_int_pow_nat,
-};
 use lean_calls::lean::meta::int_inst_testers as int_inst;
-use lean_calls::lean::meta::lit_values::{get_int_value_q, get_nat_value_q};
 use lean_calls::lean::meta::nat_inst_testers as nat_inst;
 use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::grind::arith::cutsat::util::le_cnstr_assert;
-use lean_calls::lean::meta::tactic::grind::simp::push_new_fact;
-use lean_calls::lean::meta::tactic::grind::types::{
-    grind_get_generation, grind_internalize, mark_term,
-};
+use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mark_term};
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::Poly;
@@ -104,7 +97,7 @@ pub fn mk_nat_var(g: &mut GoalM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
     if let Some(p) = nat_to_int_map(&get(g)?).find(&key) {
         return Ok(p.clone());
     }
-    let e2 = share_common(sym(g), mk_int_nat_cast(e.clone()))?;
+    let e2 = share_common(sym(g), slean_data::vocab::expr3::mk_int_nat_cast(e.clone()))?;
     let refl = Expr::r#const(
         EQ_REFL.get().clone(),
         List::cons(Level::succ(Level::zero()), List::nil()),
@@ -116,7 +109,7 @@ pub fn mk_nat_var(g: &mut GoalM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
         let m = NatToIntMap::from_obj(s.nat_to_int_map().clone()).insert(key, r2);
         s.with_nat_to_int_map(m.into_obj())
     });
-    let generation = grind_get_generation(g, &e)?;
+    let generation = crate::goal_types::get_generation(g, &e)?;
     grind_internalize(g, e2, generation, LOption::none())?;
     mark_term(g, super::util::CUTSAT_EXT.get().clone(), e)?;
     Ok(r)
@@ -125,7 +118,7 @@ pub fn mk_nat_var(g: &mut GoalM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
 /// `natImage e e'` (private): `e'` maximally shared and internalized at `e`'s generation.
 fn nat_image(g: &mut GoalM<'_>, e: &Expr, e2: Expr) -> Res<Expr> {
     let e2 = share_common(sym(g), e2)?;
-    let generation = grind_get_generation(g, e)?;
+    let generation = crate::goal_types::get_generation(g, e)?;
     grind_internalize(g, e2.clone(), generation, LOption::none())?;
     Ok(e2)
 }
@@ -164,25 +157,25 @@ fn nat_to_int_aux(g: &mut GoalM<'_>, e: &Expr) -> Res<(Expr, Expr)> {
                 [a.clone(), b.clone(), a2.clone(), b2.clone(), h1, h2],
             );
             let r = match i {
-                0 => mk_int_add(a2, b2),
-                1 => mk_int_mul(a2, b2),
-                2 => nat_image(g, e, mk_int_div(a2, b2))?,
-                _ => nat_image(g, e, mk_int_mod(a2, b2))?,
+                0 => slean_data::vocab::expr3::mk_int_add(a2, b2),
+                1 => slean_data::vocab::expr3::mk_int_mul(a2, b2),
+                2 => nat_image(g, e, slean_data::vocab::expr3::mk_int_div(a2, b2))?,
+                _ => nat_image(g, e, slean_data::vocab::expr3::mk_int_mod(a2, b2))?,
             };
             return Ok((r, h));
         }
     }
     if app_of(&head, &args, OF_NAT.get(), 3).is_some() {
-        return match get_nat_value_q(meta(g), e)?.get() {
+        return match slean_meta::lit_values::exports::get_nat_value_q(meta(g), e)?.get() {
             Some(n) => {
                 let h = Expr::app(konst(NAT_CAST_OF_NAT.get()), e.clone());
-                Ok((mk_int_lit(&n.to_int()), h))
+                Ok((slean_data::vocab::expr3::mk_int_lit(&n.to_int()), h))
             }
             None => var(g),
         };
     }
     if let Some([_, _, _, inst, a, k]) = app_of(&head, &args, HPOW.get(), 6) {
-        if !nat_inst::is_inst_h_pow_nat(meta(g), inst.clone())? {
+        if !slean_meta::inst_testers::exports::nat_s_is_inst_h_pow_nat(meta(g), inst.clone())? {
             return var(g);
         }
         let (a2, h1) = nat_to_int_aux(g, a)?;
@@ -190,7 +183,11 @@ fn nat_to_int_aux(g: &mut GoalM<'_>, e: &Expr) -> Res<(Expr, Expr)> {
             konst(POW_CONGR.get()),
             [a.clone(), k.clone(), a2.clone(), h1],
         );
-        let r = nat_image(g, e, mk_int_pow_nat(a2, k.clone()))?;
+        let r = nat_image(
+            g,
+            e,
+            slean_data::vocab::expr3::mk_int_pow_nat(a2, k.clone()),
+        )?;
         return Ok((r, h));
     }
     if let Some([n, a]) = app_of(&head, &args, FIN_VAL.get(), 2) {
@@ -198,7 +195,7 @@ fn nat_to_int_aux(g: &mut GoalM<'_>, e: &Expr) -> Res<(Expr, Expr)> {
         let r = var(g)?;
         if !already {
             let fact = apps(konst(FIN_IS_LT.get()), [n.clone(), a.clone()]);
-            push_new_fact(g, fact, Nat::small(0))?;
+            crate::simp::push_new_fact(g, fact, Nat::small(0))?;
         }
         return Ok(r);
     }
@@ -253,7 +250,7 @@ fn is_nonneg(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Res<bool> {
     let (head, args) = spine(e);
     if app_of(&head, &args, OF_NAT.get(), 3).is_some() {
         return Ok(
-            matches!(get_int_value_q(m, e.clone())?.get(), Some(n) if *n >= Int::from_i64(0)),
+            matches!(slean_meta::lit_values::exports::get_int_value_q(m, e.clone())?.get(), Some(n) if *n >= Int::from_i64(0)),
         );
     }
     type Tester = fn(&mut lean_types::monad::MetaM<'_>, Expr) -> Res<bool>;

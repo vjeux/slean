@@ -121,7 +121,7 @@ fn contains(tacs: &[TSyntax], t: &TSyntax) -> bool {
 /// shadowed).
 fn is_accessible(m: &mut MetaM<'_>, fvar_id: &FVarId) -> MetaResult<bool> {
     let local_decl = m.get_fvar_decl(fvar_id)?;
-    let user_name = lean_calls::lean::local_context::user_name(&local_decl);
+    let user_name = slean_data::vocab::local_context::user_name(&local_decl);
     if slean_tactic::calls::has_macro_scopes(&user_name) {
         return Ok(false);
     }
@@ -634,17 +634,22 @@ fn merge_params(ps1: &[Syntax], ps2: &[Syntax]) -> Vec<Syntax> {
 
 /// `mergeSimp? tac1 tac2`: one `simp` with both parameter lists, when the calls differ only there.
 fn merge_simp_q(tac1: &TSyntax, tac2: &TSyntax) -> Option<TSyntax> {
-    use lean_calls::lean::elab::tactic::simp as s;
     let empty = LArray::new();
     if !tsyntax_beq(
-        &s::set_simp_params(tac1.clone(), &empty),
-        &s::set_simp_params(tac2.clone(), &empty),
+        &slean_tactic::elab::tactic::simp::exports::set_simp_params(tac1.clone(), &empty),
+        &slean_tactic::elab::tactic::simp::exports::set_simp_params(tac2.clone(), &empty),
     ) {
         return None;
     }
-    let ps1: Vec<Syntax> = s::get_simp_params(tac1).iter().cloned().collect();
-    let ps2: Vec<Syntax> = s::get_simp_params(tac2).iter().cloned().collect();
-    Some(s::set_simp_params(
+    let ps1: Vec<Syntax> = slean_tactic::elab::tactic::simp::exports::get_simp_params(tac1)
+        .iter()
+        .cloned()
+        .collect();
+    let ps2: Vec<Syntax> = slean_tactic::elab::tactic::simp::exports::get_simp_params(tac2)
+        .iter()
+        .cloned()
+        .collect();
+    Some(slean_tactic::elab::tactic::simp::exports::set_simp_params(
         tac1.clone(),
         &LArray::from_vec(merge_params(&ps1, &ps2)),
     ))
@@ -684,7 +689,6 @@ fn merge_q(tac1: &TSyntax, tac2: &TSyntax) -> Option<TSyntax> {
 /// (or `grind only` with `grind`), a suboptimal combination.
 fn is_only_and_non_only(tacs2: &[TSyntax]) -> bool {
     use lean_calls::lean::elab::tactic::grind::main::is_grind_only;
-    use lean_calls::lean::elab::tactic::simp::is_simp_only;
     let Some(first) = tacs2.first() else {
         return false;
     };
@@ -696,8 +700,12 @@ fn is_only_and_non_only(tacs2: &[TSyntax]) -> bool {
         return false;
     }
     if slean_tactic::calls::name_beq(&k, SIMP.get()) {
-        tacs2.iter().any(|t| is_simp_only(t.clone()))
-            && tacs2.iter().any(|t| !is_simp_only(t.clone()))
+        tacs2
+            .iter()
+            .any(|t| slean_tactic::elab::tactic::simp::exports::is_simp_only(t.clone()))
+            && tacs2
+                .iter()
+                .any(|t| !slean_tactic::elab::tactic::simp::exports::is_simp_only(t.clone()))
     } else if slean_tactic::calls::name_beq(&k, GRIND.get()) {
         tacs2.iter().any(|t| is_grind_only(t.clone()))
             && tacs2.iter().any(|t| !is_grind_only(t.clone()))
@@ -2191,7 +2199,7 @@ fn mk_fun_ind_stx(
     expr: &Expr,
     cont: &TSyntax,
 ) -> MetaResult<TSyntax> {
-    let f = lean_calls::lean::expr::const_name_bang(&lean_calls::lean::expr::get_app_fn(expr));
+    let f = slean_data::vocab::expr::const_name_bang(&slean_data::vocab::expr::get_app_fn(expr));
     if slean_data::data::name_map::basic::name_set_contains(uniques, &f) {
         let id = to_ident(m, &f)?;
         let i = ref_info(m.inner());
@@ -3445,7 +3453,7 @@ pub fn elab_register_try_tactic(
         .fold(slean_tactic::names::anonymous(), |n, s| {
             Name::str(n, lean_obj::LString::new(s))
         });
-    let mods = lean_calls::lean::environment::all_imported_module_names(&env);
+    let mods = slean_env::environment::all_imported_module_names(&env);
     if !mods
         .iter()
         .any(|n| slean_tactic::calls::name_beq(n, &try_module))

@@ -5,7 +5,6 @@
 //! export!.
 
 use crate::handles::Res;
-use lean_calls::lean::meta::tactic::grind::types::{already_internalized, grind_get_generation};
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Value};
 use lean_types::init::prelude::Name;
@@ -23,14 +22,14 @@ name! {
 /// `getGen e`: `e`'s generation, or the larger of an equality's sides' when `e` is not
 /// internalized.
 pub fn get_gen(g: &mut GoalM<'_>, e: Expr) -> Res<Nat> {
-    if already_internalized(g, &e)? {
-        return grind_get_generation(g, &e);
+    if crate::goal_types::already_internalized(g, &e)? {
+        return crate::goal_types::get_generation(g, &e);
     }
     let (head, args) = spine(&e);
     match app_of(&head, &args, EQ.get(), 3) {
         Some([_, lhs, rhs]) => {
-            let a = grind_get_generation(g, lhs)?;
-            let b = grind_get_generation(g, rhs)?;
+            let a = crate::goal_types::get_generation(g, lhs)?;
+            let b = crate::goal_types::get_generation(g, rhs)?;
             Ok(if a > b { a } else { b })
         }
         _ => Ok(Nat::small(0)),

@@ -16,7 +16,6 @@ use crate::names;
 use crate::runtime::{TacticCtxOps, TacticOps, TacticResult};
 use crate::syntax;
 use lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID;
-use lean_calls::lean::elab::synthetic_m_vars as synth_calls;
 use lean_calls::lean::elab::term::term_elab_m as term_calls;
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
@@ -138,7 +137,11 @@ pub fn run_term_elab<R>(
             let r = k(t.inner_mut())?;
             // `PostponeBehavior.ofBool`: `.yes` (0) or `.no` (1).
             let postpone = if may_postpone { 0 } else { 1 };
-            synth_calls::synthesize_synthetic_m_vars(t.inner_mut(), postpone, false)?;
+            slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
+                t.inner_mut(),
+                lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(postpone),
+                false,
+            )?;
             Ok(r)
         };
         if t.recover() {
@@ -166,7 +169,7 @@ pub fn elab_term(
                     Some(e) => lean_types::Option::some(e),
                     None => lean_types::Option::none(),
                 };
-                term_calls::elab_term(term, stx, expected, true, true)
+                slean_elab::term::term_elab_m::elab_term(term, stx, expected, true, true)
             },
             may_postpone,
         )?;
@@ -325,7 +328,7 @@ pub fn with_collecting_new_goals_from(
         let (val, new_ids) = collect_fresh_mvars(t, k)?;
         let mut kept = Vec::new();
         for g in new_ids {
-            if !term_calls::is_let_rec_aux_m_var(t.inner_mut(), g.clone())? {
+            if !slean_elab::term::term_elab_m::is_let_rec_aux_mvar(t.inner_mut(), g.clone())? {
                 kept.push(g);
             }
         }
@@ -489,7 +492,7 @@ pub fn elab_term_for_apply(
     may_postpone: bool,
 ) -> TacticResult<Expr> {
     if syntax::is_ident(stx) {
-        let r = term_calls::resolve_id_q(
+        let r = slean_elab::term::term_elab_m::resolve_id_q(
             t.inner_mut(),
             stx.clone(),
             lean_obj::LString::new("term"),
@@ -537,12 +540,18 @@ pub fn eval_apply_like_tactic(
         let val = elab_term_for_apply(t, e, true)?;
         let mut val = meta(t).instantiate_mvars(val);
         if matches!(val.view(), ExprView::Mvar { .. }) {
-            synth_calls::synthesize_synthetic_m_vars_no_postponing(t.inner_mut(), false)?;
+            slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(
+                t.inner_mut(),
+                false,
+            )?;
             val = meta(t).instantiate_mvars(val);
         }
         let g = get_main_goal(t)?;
         let new_ids = tac(meta(t), g, val)?;
-        synth_calls::synthesize_synthetic_m_vars_no_postponing(t.inner_mut(), false)?;
+        slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(
+            t.inner_mut(),
+            false,
+        )?;
         replace_main_goal(t, &new_ids)
     })
 }

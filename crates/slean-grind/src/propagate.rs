@@ -8,24 +8,8 @@
 
 use crate::handles::{Res, get_enode, meta, sym};
 use crate::meta_calls::{mk_eq, mk_eq_refl};
-use lean_calls::lean::meta::app_builder::{
-    mk_congr_fun, mk_eq_of_h_eq, mk_eq_trans, mk_eq_true_core, mk_h_eq_of_eq, mk_h_eq_trans,
-    mk_no_confusion, mk_of_eq_false_core, mk_of_eq_true_core,
-};
-use lean_calls::lean::meta::basic::mk_lambda_f_vars;
-use lean_calls::lean::meta::sym::sym_m::{
-    get_bool_false_expr, get_bool_true_expr, get_false_expr, get_true_expr, share_common,
-};
-use lean_calls::lean::meta::synth_instance::synth_instance_q;
-use lean_calls::lean::meta::tactic::grind::diseq::{mk_diseq_proof_q, mk_diseq_proof_using};
-use lean_calls::lean::meta::tactic::grind::simp::preprocess_light;
-use lean_calls::lean::meta::tactic::grind::types::{
-    close_goal, get_ext_theorems, get_root_e_node, grind_get_generation, grind_get_root,
-    grind_internalize, has_same_type, is_eq_bool_false, is_eq_bool_true, is_eq_false, is_eq_true,
-    is_eqv, mark_case_split_as_resolved, mk_eq_bool_false_proof, mk_eq_bool_true_proof,
-    mk_eq_false_proof, mk_eq_true_proof, mk_h_eq_proof, preprocess, propagate_diseqs, push_eq,
-    push_eq_bool_false, push_eq_bool_true, push_eq_false, push_eq_true, push_h_eq, register_parent,
-};
+use lean_calls::lean::meta::sym::sym_m::share_common;
+use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mk_h_eq_proof, preprocess};
 use lean_obj::LArray;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::Level;
@@ -176,28 +160,28 @@ pub fn propagate_and_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([a, b]) = args_of(&e, AND.get()) else {
         return Ok(());
     };
-    if is_eq_true(g, a.clone())? {
-        let h = mk_eq_true_proof(g, a.clone())?;
-        push_eq(
+    if crate::goal_types::entry_is_eq_true(g, a.clone())? {
+        let h = crate::goal_types::mk_eq_true_proof(g, a.clone())?;
+        crate::goal_types::push_eq(
             g,
             e,
             b.clone(),
             apps(c(AND_EQ_OF_EQ_TRUE_LEFT.get()), [a, b, h]),
         )?;
-    } else if is_eq_true(g, b.clone())? {
-        let h = mk_eq_true_proof(g, b.clone())?;
-        push_eq(
+    } else if crate::goal_types::entry_is_eq_true(g, b.clone())? {
+        let h = crate::goal_types::mk_eq_true_proof(g, b.clone())?;
+        crate::goal_types::push_eq(
             g,
             e,
             a.clone(),
             apps(c(AND_EQ_OF_EQ_TRUE_RIGHT.get()), [a, b, h]),
         )?;
-    } else if is_eq_false(g, a.clone())? {
-        let h = mk_eq_false_proof(g, a.clone())?;
-        push_eq_false(g, e, apps(c(AND_EQ_OF_EQ_FALSE_LEFT.get()), [a, b, h]))?;
-    } else if is_eq_false(g, b.clone())? {
-        let h = mk_eq_false_proof(g, b.clone())?;
-        push_eq_false(g, e, apps(c(AND_EQ_OF_EQ_FALSE_RIGHT.get()), [a, b, h]))?;
+    } else if crate::goal_types::entry_is_eq_false(g, a.clone())? {
+        let h = crate::goal_types::mk_eq_false_proof(g, a.clone())?;
+        crate::goal_types::push_eq_false(g, e, apps(c(AND_EQ_OF_EQ_FALSE_LEFT.get()), [a, b, h]))?;
+    } else if crate::goal_types::entry_is_eq_false(g, b.clone())? {
+        let h = crate::goal_types::mk_eq_false_proof(g, b.clone())?;
+        crate::goal_types::push_eq_false(g, e, apps(c(AND_EQ_OF_EQ_FALSE_RIGHT.get()), [a, b, h]))?;
     }
     Ok(())
 }
@@ -210,12 +194,12 @@ pub fn propagate_and_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     down
 )]
 pub fn propagate_and_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    if is_eq_true(g, e.clone())? {
+    if crate::goal_types::entry_is_eq_true(g, e.clone())? {
         let Some([a, b]) = args_of(&e, AND.get()) else {
             return Ok(());
         };
-        let h = mk_eq_true_proof(g, e.clone())?;
-        push_eq_true(
+        let h = crate::goal_types::mk_eq_true_proof(g, e.clone())?;
+        crate::goal_types::push_eq_true(
             g,
             a.clone(),
             apps(
@@ -223,7 +207,7 @@ pub fn propagate_and_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                 [a.clone(), b.clone(), h.clone()],
             ),
         )?;
-        push_eq_true(
+        crate::goal_types::push_eq_true(
             g,
             b.clone(),
             apps(c(EQ_TRUE_OF_AND_EQ_TRUE_RIGHT.get()), [a, b, h]),
@@ -243,28 +227,28 @@ pub fn propagate_or_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([a, b]) = args_of(&e, OR.get()) else {
         return Ok(());
     };
-    if is_eq_false(g, a.clone())? {
-        let h = mk_eq_false_proof(g, a.clone())?;
-        push_eq(
+    if crate::goal_types::entry_is_eq_false(g, a.clone())? {
+        let h = crate::goal_types::mk_eq_false_proof(g, a.clone())?;
+        crate::goal_types::push_eq(
             g,
             e,
             b.clone(),
             apps(c(OR_EQ_OF_EQ_FALSE_LEFT.get()), [a, b, h]),
         )?;
-    } else if is_eq_false(g, b.clone())? {
-        let h = mk_eq_false_proof(g, b.clone())?;
-        push_eq(
+    } else if crate::goal_types::entry_is_eq_false(g, b.clone())? {
+        let h = crate::goal_types::mk_eq_false_proof(g, b.clone())?;
+        crate::goal_types::push_eq(
             g,
             e,
             a.clone(),
             apps(c(OR_EQ_OF_EQ_FALSE_RIGHT.get()), [a, b, h]),
         )?;
-    } else if is_eq_true(g, a.clone())? {
-        let h = mk_eq_true_proof(g, a.clone())?;
-        push_eq_true(g, e, apps(c(OR_EQ_OF_EQ_TRUE_LEFT.get()), [a, b, h]))?;
-    } else if is_eq_true(g, b.clone())? {
-        let h = mk_eq_true_proof(g, b.clone())?;
-        push_eq_true(g, e, apps(c(OR_EQ_OF_EQ_TRUE_RIGHT.get()), [a, b, h]))?;
+    } else if crate::goal_types::entry_is_eq_true(g, a.clone())? {
+        let h = crate::goal_types::mk_eq_true_proof(g, a.clone())?;
+        crate::goal_types::push_eq_true(g, e, apps(c(OR_EQ_OF_EQ_TRUE_LEFT.get()), [a, b, h]))?;
+    } else if crate::goal_types::entry_is_eq_true(g, b.clone())? {
+        let h = crate::goal_types::mk_eq_true_proof(g, b.clone())?;
+        crate::goal_types::push_eq_true(g, e, apps(c(OR_EQ_OF_EQ_TRUE_RIGHT.get()), [a, b, h]))?;
     }
     Ok(())
 }
@@ -277,12 +261,12 @@ pub fn propagate_or_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     down
 )]
 pub fn propagate_or_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    if is_eq_false(g, e.clone())? {
+    if crate::goal_types::entry_is_eq_false(g, e.clone())? {
         let Some([a, b]) = args_of(&e, OR.get()) else {
             return Ok(());
         };
-        let h = mk_eq_false_proof(g, e.clone())?;
-        push_eq_false(
+        let h = crate::goal_types::mk_eq_false_proof(g, e.clone())?;
+        crate::goal_types::push_eq_false(
             g,
             a.clone(),
             apps(
@@ -290,7 +274,7 @@ pub fn propagate_or_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                 [a.clone(), b.clone(), h.clone()],
             ),
         )?;
-        push_eq_false(
+        crate::goal_types::push_eq_false(
             g,
             b.clone(),
             apps(c(EQ_FALSE_OF_OR_EQ_FALSE_RIGHT.get()), [a, b, h]),
@@ -310,15 +294,15 @@ pub fn propagate_not_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([a]) = args_of(&e, NOT.get()) else {
         return Ok(());
     };
-    if is_eq_false(g, a.clone())? {
-        let h = mk_eq_false_proof(g, a.clone())?;
-        push_eq_true(g, e, apps(c(NOT_EQ_OF_EQ_FALSE.get()), [a, h]))?;
-    } else if is_eq_true(g, a.clone())? {
-        let h = mk_eq_true_proof(g, a.clone())?;
-        push_eq_false(g, e, apps(c(NOT_EQ_OF_EQ_TRUE.get()), [a, h]))?;
-    } else if is_eqv(g, &e, &a)? {
+    if crate::goal_types::entry_is_eq_false(g, a.clone())? {
+        let h = crate::goal_types::mk_eq_false_proof(g, a.clone())?;
+        crate::goal_types::push_eq_true(g, e, apps(c(NOT_EQ_OF_EQ_FALSE.get()), [a, h]))?;
+    } else if crate::goal_types::entry_is_eq_true(g, a.clone())? {
+        let h = crate::goal_types::mk_eq_true_proof(g, a.clone())?;
+        crate::goal_types::push_eq_false(g, e, apps(c(NOT_EQ_OF_EQ_TRUE.get()), [a, h]))?;
+    } else if crate::goal_types::is_eqv(g, &e, &a)? {
         let h = crate::proof::mk_eq_proof(g, e.clone(), a.clone())?;
-        close_goal(g, apps(c(FALSE_OF_NOT_EQ_SELF.get()), [a, h]))?;
+        crate::types_misc::close_goal(g, apps(c(FALSE_OF_NOT_EQ_SELF.get()), [a, h]))?;
     }
     Ok(())
 }
@@ -334,47 +318,55 @@ pub fn propagate_not_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([a]) = args_of(&e, NOT.get()) else {
         return Ok(());
     };
-    if is_eq_false(g, e.clone())? {
-        let h = mk_eq_false_proof(g, e.clone())?;
-        push_eq_true(g, a.clone(), apps(c(EQ_TRUE_OF_NOT_EQ_FALSE.get()), [a, h]))?;
-    } else if is_eq_true(g, e.clone())? {
-        let h = mk_eq_true_proof(g, e.clone())?;
-        push_eq_false(g, a.clone(), apps(c(EQ_FALSE_OF_NOT_EQ_TRUE.get()), [a, h]))?;
-    } else if is_eqv(g, &e, &a)? {
+    if crate::goal_types::entry_is_eq_false(g, e.clone())? {
+        let h = crate::goal_types::mk_eq_false_proof(g, e.clone())?;
+        crate::goal_types::push_eq_true(
+            g,
+            a.clone(),
+            apps(c(EQ_TRUE_OF_NOT_EQ_FALSE.get()), [a, h]),
+        )?;
+    } else if crate::goal_types::entry_is_eq_true(g, e.clone())? {
+        let h = crate::goal_types::mk_eq_true_proof(g, e.clone())?;
+        crate::goal_types::push_eq_false(
+            g,
+            a.clone(),
+            apps(c(EQ_FALSE_OF_NOT_EQ_TRUE.get()), [a, h]),
+        )?;
+    } else if crate::goal_types::is_eqv(g, &e, &a)? {
         let h = crate::proof::mk_eq_proof(g, e.clone(), a.clone())?;
-        close_goal(g, apps(c(FALSE_OF_NOT_EQ_SELF.get()), [a, h]))?;
+        crate::types_misc::close_goal(g, apps(c(FALSE_OF_NOT_EQ_SELF.get()), [a, h]))?;
     }
     Ok(())
 }
 
 /// `propagateBoolDiseq eq a b`: `a ≠ b` for booleans, one side known.
 pub fn propagate_bool_diseq(g: &mut GoalM<'_>, eq: Expr, a: Expr, b: Expr) -> Res<()> {
-    let tt = get_bool_true_expr(sym(g))?;
-    let ff = get_bool_false_expr(sym(g))?;
-    if is_eqv(g, &b, &ff)? {
-        let h = mk_diseq_proof_using(g, a.clone(), ff, eq)?;
-        push_eq_bool_true(
+    let tt = slean_sym::sym_m::get_bool_true_expr(sym(g))?;
+    let ff = slean_sym::sym_m::get_bool_false_expr(sym(g))?;
+    if crate::goal_types::is_eqv(g, &b, &ff)? {
+        let h = crate::diseq::mk_diseq_proof_using(g, a.clone(), ff, eq)?;
+        crate::goal_types::push_eq_bool_true(
             g,
             a.clone(),
             apps(c(B_EQ_TRUE_OF_NOT_EQ_FALSE_P.get()), [a, h]),
         )?;
-    } else if is_eqv(g, &b, &tt)? {
-        let h = mk_diseq_proof_using(g, a.clone(), tt, eq)?;
-        push_eq_bool_false(
+    } else if crate::goal_types::is_eqv(g, &b, &tt)? {
+        let h = crate::diseq::mk_diseq_proof_using(g, a.clone(), tt, eq)?;
+        crate::goal_types::push_eq_bool_false(
             g,
             a.clone(),
             apps(c(B_EQ_FALSE_OF_NOT_EQ_TRUE_P.get()), [a, h]),
         )?;
-    } else if is_eqv(g, &a, &ff)? {
-        let h = mk_diseq_proof_using(g, b.clone(), ff, eq)?;
-        push_eq_bool_true(
+    } else if crate::goal_types::is_eqv(g, &a, &ff)? {
+        let h = crate::diseq::mk_diseq_proof_using(g, b.clone(), ff, eq)?;
+        crate::goal_types::push_eq_bool_true(
             g,
             b.clone(),
             apps(c(B_EQ_TRUE_OF_NOT_EQ_FALSE_P.get()), [b, h]),
         )?;
-    } else if is_eqv(g, &a, &tt)? {
-        let h = mk_diseq_proof_using(g, b.clone(), tt, eq)?;
-        push_eq_bool_false(
+    } else if crate::goal_types::is_eqv(g, &a, &tt)? {
+        let h = crate::diseq::mk_diseq_proof_using(g, b.clone(), tt, eq)?;
+        crate::goal_types::push_eq_bool_false(
             g,
             b.clone(),
             apps(c(B_EQ_FALSE_OF_NOT_EQ_TRUE_P.get()), [b, h]),
@@ -388,24 +380,24 @@ fn mk_ne(g: &mut GoalM<'_>, a: &Expr, b: &Expr, a_ctor: &Expr, b_ctor: &Expr) ->
     let ty = mk_eq(meta(g), a.clone(), b.clone())?;
     let (a, b, a_ctor, b_ctor) = (a.clone(), b.clone(), a_ctor.clone(), b_ctor.clone());
     crate::handles::with_local_decl_goal(g, H.get().clone(), BinderInfo::Default, ty, |g, hab| {
-        let same_a = has_same_type(meta(g), a.clone(), a_ctor.clone())?;
-        let same_b = has_same_type(meta(g), b.clone(), b_ctor.clone())?;
+        let same_a = crate::goal_types::has_same_type(meta(g), a.clone(), a_ctor.clone())?;
+        let same_b = crate::goal_types::has_same_type(meta(g), b.clone(), b_ctor.clone())?;
         let hf = if same_a && same_b {
             let h1 = crate::proof::mk_eq_proof(g, a_ctor.clone(), a.clone())?;
-            let hf = mk_eq_trans(meta(g), h1, hab.clone())?;
+            let hf = slean_meta::app_builder::exports::mk_eq_trans(meta(g), h1, hab.clone())?;
             let h2 = crate::proof::mk_eq_proof(g, b.clone(), b_ctor.clone())?;
-            mk_eq_trans(meta(g), hf, h2)?
+            slean_meta::app_builder::exports::mk_eq_trans(meta(g), hf, h2)?
         } else {
             let h1 = crate::proof::mk_heq_proof(g, a_ctor.clone(), a.clone())?;
-            let h2 = mk_h_eq_of_eq(meta(g), hab.clone())?;
-            let hf = mk_h_eq_trans(meta(g), h1, h2)?;
+            let h2 = slean_meta::app_builder::exports::mk_heq_of_eq(meta(g), hab.clone())?;
+            let hf = slean_meta::app_builder::exports::mk_heq_trans(meta(g), h1, h2)?;
             let h3 = crate::proof::mk_heq_proof(g, b.clone(), b_ctor.clone())?;
-            let hf = mk_h_eq_trans(meta(g), hf, h3)?;
-            mk_eq_of_h_eq(meta(g), hf, true)?
+            let hf = slean_meta::app_builder::exports::mk_heq_trans(meta(g), hf, h3)?;
+            slean_meta::app_builder::exports::mk_eq_of_heq(meta(g), hf, true)?
         };
-        let false_expr = get_false_expr(sym(g))?;
-        let hf = mk_no_confusion(meta(g), false_expr, hf)?;
-        mk_lambda_f_vars(
+        let false_expr = slean_sym::sym_m::get_false_expr(sym(g))?;
+        let hf = slean_meta::app_builder::exports::mk_no_confusion(meta(g), false_expr, hf)?;
+        slean_meta::binding::exports::mk_lambda_fvars(
             meta(g),
             &LArray::from_vec(vec![hab]),
             hf,
@@ -413,7 +405,7 @@ fn mk_ne(g: &mut GoalM<'_>, a: &Expr, b: &Expr, a_ctor: &Expr, b_ctor: &Expr) ->
             true,
             false,
             true,
-            BinderInfo::Implicit as u8,
+            BinderInfo::Implicit,
         )
     })
 }
@@ -429,15 +421,15 @@ pub fn propagate_eq_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([alpha, a, b]) = args_of(&e, EQ.get()) else {
         return Ok(());
     };
-    let a_root = get_root_e_node(g, a.clone())?;
-    let b_root = get_root_e_node(g, b.clone())?;
+    let a_root = crate::goal_types::entry_get_root_enode(g, a.clone())?;
+    let b_root = crate::goal_types::entry_get_root_enode(g, b.clone())?;
     let a2 = a_root.self_().clone();
     let b2 = b_root.self_().clone();
-    let true_expr = get_true_expr(sym(g))?;
+    let true_expr = slean_sym::sym_m::get_true_expr(sym(g))?;
     if a2.ptr_eq(&true_expr) {
-        if !grind_get_root(g, e.clone())?.ptr_eq(&b2) {
+        if !crate::goal_types::entry_get_root(g, e.clone())?.ptr_eq(&b2) {
             let h = crate::proof::mk_eq_proof(g, a.clone(), true_expr.clone())?;
-            push_eq(
+            crate::goal_types::push_eq(
                 g,
                 e.clone(),
                 b.clone(),
@@ -445,56 +437,57 @@ pub fn propagate_eq_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             )?;
         }
     } else if b2.ptr_eq(&true_expr) {
-        if !grind_get_root(g, e.clone())?.ptr_eq(&a2) {
+        if !crate::goal_types::entry_get_root(g, e.clone())?.ptr_eq(&a2) {
             let h = crate::proof::mk_eq_proof(g, b.clone(), true_expr.clone())?;
-            push_eq(
+            crate::goal_types::push_eq(
                 g,
                 e.clone(),
                 a.clone(),
                 apps(c(EQ_EQ_OF_EQ_TRUE_RIGHT.get()), [a.clone(), b.clone(), h]),
             )?;
         }
-    } else if a2.ptr_eq(&b2) && !grind_get_root(g, e.clone())?.ptr_eq(&true_expr) {
+    } else if a2.ptr_eq(&b2) && !crate::goal_types::entry_get_root(g, e.clone())?.ptr_eq(&true_expr)
+    {
         let h = crate::proof::mk_eq_proof(g, a.clone(), b.clone())?;
-        push_eq(
+        crate::goal_types::push_eq(
             g,
             e.clone(),
             true_expr.clone(),
-            mk_eq_true_core(e.clone(), h),
+            slean_meta::app_builder::exports::mk_eq_true_core_e(e.clone(), h),
         )?;
     }
     if is_const_of(&alpha, BOOL.get()) {
-        if is_eq_false(g, e.clone())? {
+        if crate::goal_types::entry_is_eq_false(g, e.clone())? {
             propagate_bool_diseq(g, e, a, b)?;
         } else {
-            let tt = get_bool_true_expr(sym(g))?;
-            let ff = get_bool_false_expr(sym(g))?;
+            let tt = slean_sym::sym_m::get_bool_true_expr(sym(g))?;
+            let ff = slean_sym::sym_m::get_bool_false_expr(sym(g))?;
             if a2.ptr_eq(&tt) && b2.ptr_eq(&ff) {
-                let ha = mk_eq_bool_true_proof(g, a.clone())?;
-                let hb = mk_eq_bool_false_proof(g, b.clone())?;
-                push_eq_false(
+                let ha = crate::goal_types::mk_eq_bool_true_proof(g, a.clone())?;
+                let hb = crate::goal_types::mk_eq_bool_false_proof(g, b.clone())?;
+                crate::goal_types::push_eq_false(
                     g,
                     e,
                     apps(c(B_NE_OF_EQ_TRUE_OF_EQ_FALSE.get()), [a, b, ha, hb]),
                 )?;
             } else if a2.ptr_eq(&ff) && b2.ptr_eq(&tt) {
-                let ha = mk_eq_bool_false_proof(g, a.clone())?;
-                let hb = mk_eq_bool_true_proof(g, b.clone())?;
-                push_eq_false(
+                let ha = crate::goal_types::mk_eq_bool_false_proof(g, a.clone())?;
+                let hb = crate::goal_types::mk_eq_bool_true_proof(g, b.clone())?;
+                crate::goal_types::push_eq_false(
                     g,
                     e,
                     apps(c(B_NE_OF_EQ_FALSE_OF_EQ_TRUE.get()), [a, b, ha, hb]),
                 )?;
             }
         }
-    } else if !is_eq_false(g, e.clone())?
+    } else if !crate::goal_types::entry_is_eq_false(g, e.clone())?
         && a_root.ctor()
         && b_root.ctor()
         && !lean_glue::instances::lean_expr_eqv(app_fn(&a2).obj(), app_fn(&b2).obj())
     {
-        if has_same_type(meta(g), a2.clone(), b2.clone())? {
+        if crate::goal_types::has_same_type(meta(g), a2.clone(), b2.clone())? {
             let hne = mk_ne(g, &a, &b, &a2, &b2)?;
-            push_eq_false(g, e.clone(), apps(c(EQ_FALSE.get()), [e, hne]))?;
+            crate::goal_types::push_eq_false(g, e.clone(), apps(c(EQ_FALSE.get()), [e, hne]))?;
         } else {
             // `findEqc a fun aNode' => … findEqc b fun bNode' => …`.
             let mut curr_a = a.clone();
@@ -509,10 +502,18 @@ pub fn propagate_eq_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                                 app_fn(na.self_()).obj(),
                                 app_fn(nb.self_()).obj(),
                             )
-                            && has_same_type(meta(g), na.self_().clone(), nb.self_().clone())?
+                            && crate::goal_types::has_same_type(
+                                meta(g),
+                                na.self_().clone(),
+                                nb.self_().clone(),
+                            )?
                         {
                             let hne = mk_ne(g, &a, &b, na.self_(), nb.self_())?;
-                            push_eq_false(g, e.clone(), apps(c(EQ_FALSE.get()), [e.clone(), hne]))?;
+                            crate::goal_types::push_eq_false(
+                                g,
+                                e.clone(),
+                                apps(c(EQ_FALSE.get()), [e.clone(), hne]),
+                            )?;
                             break 'outer;
                         }
                         if nb.next().ptr_eq(&b) {
@@ -539,31 +540,36 @@ pub fn propagate_eq_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     down
 )]
 pub fn propagate_eq_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    if is_eq_true(g, e.clone())? {
+    if crate::goal_types::entry_is_eq_true(g, e.clone())? {
         let Some([_, a, b]) = args_of(&e, EQ.get()) else {
             return Ok(());
         };
-        if !is_eqv(g, &a, &b)? {
-            let h = mk_eq_true_proof(g, e.clone())?;
-            push_eq(g, a, b, mk_of_eq_true_core(e, h))?;
+        if !crate::goal_types::is_eqv(g, &a, &b)? {
+            let h = crate::goal_types::mk_eq_true_proof(g, e.clone())?;
+            crate::goal_types::push_eq(
+                g,
+                a,
+                b,
+                slean_meta::app_builder::exports::mk_of_eq_true_core_e(e, h),
+            )?;
         }
-    } else if is_eq_false(g, e.clone())? {
+    } else if crate::goal_types::entry_is_eq_false(g, e.clone())? {
         let Some([alpha, lhs, rhs]) = args_of(&e, EQ.get()) else {
             return Ok(());
         };
         if is_const_of(&alpha, BOOL.get()) {
             propagate_bool_diseq(g, e.clone(), lhs.clone(), rhs.clone())?;
         }
-        propagate_diseqs(g, lhs.clone(), rhs.clone())?;
-        let thms = get_ext_theorems(g, alpha.clone())?;
+        crate::types_solvers::entry_solvers_propagate_diseqs(g, lhs.clone(), rhs.clone())?;
+        let thms = crate::types_misc::get_ext_theorems(g, alpha.clone())?;
         if !thms.is_empty() {
             if is_const_of(app_fn(&alpha), LIST.get())
-                && (get_root_e_node(g, lhs.clone())?.ctor()
-                    || get_root_e_node(g, rhs.clone())?.ctor())
+                && (crate::goal_types::entry_get_root_enode(g, lhs.clone())?.ctor()
+                    || crate::goal_types::entry_get_root_enode(g, rhs.clone())?.ctor())
             {
                 return Ok(());
             }
-            let thms = get_ext_theorems(g, alpha)?;
+            let thms = crate::types_misc::get_ext_theorems(g, alpha)?;
             for thm in thms.iter() {
                 crate::ext::instantiate_ext_theorem(g, thm, e.clone())?;
             }
@@ -583,9 +589,11 @@ fn get_lawful_beq_inst_q(
         cu(LAWFUL_BEQ.get(), u.clone()),
         [alpha.clone(), binst.clone()],
     );
-    Ok(synth_instance_q(meta(g), ty, LOption::none())?
-        .get()
-        .cloned())
+    Ok(
+        slean_meta::synth_instance::exports::synth_instance_q(meta(g), ty, LOption::none())?
+            .get()
+            .cloned(),
+    )
 }
 
 /// `propagateBEqUp` (`↑BEq.beq`).
@@ -600,12 +608,12 @@ pub fn propagate_beq_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         return Ok(());
     };
     let u = head_levels(&e);
-    if is_eqv(g, &a, &b)? {
+    if crate::goal_types::is_eqv(g, &a, &b)? {
         let Some(linst) = get_lawful_beq_inst_q(g, &u, &alpha, &binst)? else {
             return Ok(());
         };
         let h = crate::proof::mk_eq_proof(g, a.clone(), b.clone())?;
-        push_eq_bool_true(
+        crate::goal_types::push_eq_bool_true(
             g,
             e,
             apps(
@@ -613,11 +621,14 @@ pub fn propagate_beq_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                 [alpha, binst, linst, a, b, h],
             ),
         )?;
-    } else if let Some(h) = mk_diseq_proof_q(g, a.clone(), b.clone())?.get().cloned() {
+    } else if let Some(h) = crate::diseq::mk_diseq_proof_q(g, a.clone(), b.clone())?
+        .get()
+        .cloned()
+    {
         let Some(linst) = get_lawful_beq_inst_q(g, &u, &alpha, &binst)? else {
             return Ok(());
         };
-        push_eq_bool_false(
+        crate::goal_types::push_eq_bool_false(
             g,
             e,
             apps(
@@ -641,13 +652,13 @@ pub fn propagate_beq_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         return Ok(());
     };
     let u = head_levels(&e);
-    if is_eq_bool_true(g, e.clone())? {
+    if crate::goal_types::entry_is_eq_bool_true(g, e.clone())? {
         let Some(linst) = get_lawful_beq_inst_q(g, &u, &alpha, &binst)? else {
             return Ok(());
         };
-        let tt = get_bool_true_expr(sym(g))?;
+        let tt = slean_sym::sym_m::get_bool_true_expr(sym(g))?;
         let h = crate::proof::mk_eq_proof(g, e.clone(), tt)?;
-        push_eq(
+        crate::goal_types::push_eq(
             g,
             a.clone(),
             b.clone(),
@@ -656,7 +667,7 @@ pub fn propagate_beq_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                 [alpha, binst, linst, a, b, h],
             ),
         )?;
-    } else if is_eq_bool_false(g, e.clone())? {
+    } else if crate::goal_types::entry_is_eq_bool_false(g, e.clone())? {
         let Some(linst) = get_lawful_beq_inst_q(g, &u, &alpha, &binst)? else {
             return Ok(());
         };
@@ -671,11 +682,11 @@ pub fn propagate_beq_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             [alpha.clone(), a.clone(), b.clone()],
         );
         let eq = share_common(sym(g), eq)?;
-        let gen_a = grind_get_generation(g, &a)?;
+        let gen_a = crate::goal_types::get_generation(g, &a)?;
         grind_internalize(g, eq.clone(), gen_a, LOption::none())?;
-        let ff = get_bool_false_expr(sym(g))?;
+        let ff = slean_sym::sym_m::get_bool_false_expr(sym(g))?;
         let h = crate::proof::mk_eq_proof(g, e.clone(), ff)?;
-        push_eq_false(
+        crate::goal_types::push_eq_false(
             g,
             eq,
             apps(
@@ -695,13 +706,18 @@ pub fn propagate_beq_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     down
 )]
 pub fn propagate_eq_match_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    if is_eq_true(g, e.clone())? {
+    if crate::goal_types::entry_is_eq_true(g, e.clone())? {
         let Some([_, a, b, origin]) = args_of(&e, EQ_MATCH.get()) else {
             return Ok(());
         };
-        mark_case_split_as_resolved(g, origin)?;
-        let h = mk_eq_true_proof(g, e.clone())?;
-        push_eq(g, a, b, mk_of_eq_true_core(e, h))?;
+        crate::split_info::mark_case_split_as_resolved(g, origin)?;
+        let h = crate::goal_types::mk_eq_true_proof(g, e.clone())?;
+        crate::goal_types::push_eq(
+            g,
+            a,
+            b,
+            slean_meta::app_builder::exports::mk_of_eq_true_core_e(e, h),
+        )?;
     }
     Ok(())
 }
@@ -714,12 +730,17 @@ pub fn propagate_eq_match_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     down
 )]
 pub fn propagate_heq_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    if is_eq_true(g, e.clone())? {
+    if crate::goal_types::entry_is_eq_true(g, e.clone())? {
         let Some([_, a, _, b]) = args_of(&e, HEQ.get()) else {
             return Ok(());
         };
-        let h = mk_eq_true_proof(g, e.clone())?;
-        push_h_eq(g, a, b, mk_of_eq_true_core(e, h))?;
+        let h = crate::goal_types::mk_eq_true_proof(g, e.clone())?;
+        crate::goal_types::push_heq(
+            g,
+            a,
+            b,
+            slean_meta::app_builder::exports::mk_of_eq_true_core_e(e, h),
+        )?;
     }
     Ok(())
 }
@@ -735,9 +756,13 @@ pub fn propagate_heq_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([_, a, _, b]) = args_of(&e, HEQ.get()) else {
         return Ok(());
     };
-    if is_eqv(g, &a, &b)? {
+    if crate::goal_types::is_eqv(g, &a, &b)? {
         let h = mk_h_eq_proof(g, a, b)?;
-        push_eq_true(g, e.clone(), mk_eq_true_core(e, h))?;
+        crate::goal_types::push_eq_true(
+            g,
+            e.clone(),
+            slean_meta::app_builder::exports::mk_eq_true_core_e(e, h),
+        )?;
     }
     Ok(())
 }
@@ -757,16 +782,16 @@ fn apply_congr_fun(
     if prefix_size != args.len() {
         for arg in &args[prefix_size..] {
             rhs = Expr::app(rhs, arg.clone());
-            h = mk_congr_fun(meta(g), h, arg.clone())?;
+            h = slean_meta::app_builder::exports::mk_congr_fun(meta(g), h, arg.clone())?;
         }
-        rhs = preprocess_light(g, rhs)?;
+        rhs = crate::simp::preprocess_light(g, rhs)?;
     }
-    let generation = grind_get_generation(g, e)?;
+    let generation = crate::goal_types::get_generation(g, e)?;
     grind_internalize(g, rhs.clone(), generation, LOption::some(e.clone()))?;
     if ite {
-        register_parent(g, e.clone(), rhs.clone())?;
+        crate::goal_types::entry_register_parent(g, e.clone(), rhs.clone())?;
     }
-    push_eq(g, e.clone(), rhs, h)?;
+    crate::goal_types::push_eq(g, e.clone(), rhs, h)?;
     Ok(())
 }
 
@@ -798,9 +823,9 @@ pub fn propagate_ite(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     }
     let cond = args[1].clone();
     let f = app_fn(&e).clone();
-    if is_eq_true(g, cond.clone())? {
+    if crate::goal_types::entry_is_eq_true(g, cond.clone())? {
         let rhs = arg_bang(&args, 3)?;
-        let hc = mk_eq_true_proof(g, cond)?;
+        let hc = crate::goal_types::mk_eq_true_proof(g, cond)?;
         let h = Expr::app(
             app_range(
                 cu(ITE_EQ_LEFT_OF_EQ_TRUE.get(), const_levels(&f)),
@@ -811,9 +836,9 @@ pub fn propagate_ite(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             hc,
         );
         apply_congr_fun(g, &e, rhs, h, 5, &args, true)?;
-    } else if is_eq_false(g, cond.clone())? {
+    } else if crate::goal_types::entry_is_eq_false(g, cond.clone())? {
         let rhs = arg_bang(&args, 4)?;
-        let hc = mk_eq_false_proof(g, cond)?;
+        let hc = crate::goal_types::mk_eq_false_proof(g, cond)?;
         let h = Expr::app(
             app_range(
                 cu(ITE_EQ_RIGHT_OF_EQ_FALSE.get(), const_levels(&f)),
@@ -855,9 +880,12 @@ pub fn propagate_dite(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     }
     let cond = args[1].clone();
     let f = app_fn(&e).clone();
-    if is_eq_true(g, cond.clone())? {
-        let h1 = mk_eq_true_proof(g, cond.clone())?;
-        let ah1 = Expr::app(arg_bang(&args, 3)?, mk_of_eq_true_core(cond, h1.clone()));
+    if crate::goal_types::entry_is_eq_true(g, cond.clone())? {
+        let h1 = crate::goal_types::mk_eq_true_proof(g, cond.clone())?;
+        let ah1 = Expr::app(
+            arg_bang(&args, 3)?,
+            slean_meta::app_builder::exports::mk_of_eq_true_core_e(cond, h1.clone()),
+        );
         let p = preprocess(g, ah1)?;
         let (r, h2) = simp_result_parts(g, &p)?;
         let h = apps(
@@ -865,9 +893,12 @@ pub fn propagate_dite(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             [r.clone(), h1, h2],
         );
         apply_congr_fun(g, &e, r, h, 5, &args, false)?;
-    } else if is_eq_false(g, cond.clone())? {
-        let h1 = mk_eq_false_proof(g, cond.clone())?;
-        let bh1 = Expr::app(arg_bang(&args, 4)?, mk_of_eq_false_core(cond, h1.clone()));
+    } else if crate::goal_types::entry_is_eq_false(g, cond.clone())? {
+        let h1 = crate::goal_types::mk_eq_false_proof(g, cond.clone())?;
+        let bh1 = Expr::app(
+            arg_bang(&args, 4)?,
+            slean_meta::app_builder::exports::mk_of_eq_false_core_e(cond, h1.clone()),
+        );
         let p = preprocess(g, bh1)?;
         let (r, h2) = simp_result_parts(g, &p)?;
         let h = apps(
@@ -887,7 +918,7 @@ pub fn propagate_dite(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     down
 )]
 pub fn propagate_decide_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    let root = get_root_e_node(g, e.clone())?;
+    let root = crate::goal_types::entry_get_root_enode(g, e.clone())?;
     if !root.ctor() {
         return Ok(());
     }
@@ -897,10 +928,18 @@ pub fn propagate_decide_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let r = root.self_().clone();
     if is_const_of(&r, TRUE.get()) {
         let pr = crate::proof::mk_eq_proof(g, e.clone(), r)?;
-        push_eq_true(g, p.clone(), apps(c(OF_DECIDE_EQ_TRUE.get()), [p, h, pr]))?;
+        crate::goal_types::push_eq_true(
+            g,
+            p.clone(),
+            apps(c(OF_DECIDE_EQ_TRUE.get()), [p, h, pr]),
+        )?;
     } else if is_const_of(&r, FALSE.get()) {
         let pr = crate::proof::mk_eq_proof(g, e.clone(), r)?;
-        push_eq_false(g, p.clone(), apps(c(OF_DECIDE_EQ_FALSE.get()), [p, h, pr]))?;
+        crate::goal_types::push_eq_false(
+            g,
+            p.clone(),
+            apps(c(OF_DECIDE_EQ_FALSE.get()), [p, h, pr]),
+        )?;
     }
     Ok(())
 }
@@ -916,14 +955,14 @@ pub fn propagate_decide_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([p, h]) = args_of(&e, DECIDE.get()) else {
         return Ok(());
     };
-    if is_eq_true(g, p.clone())? {
-        let tt = get_bool_true_expr(sym(g))?;
-        let hp = mk_eq_true_proof(g, p.clone())?;
-        push_eq(g, e, tt, apps(c(DECIDE_EQ_TRUE.get()), [p, h, hp]))?;
-    } else if is_eq_false(g, p.clone())? {
-        let ff = get_bool_false_expr(sym(g))?;
-        let hp = mk_eq_false_proof(g, p.clone())?;
-        push_eq(g, e, ff, apps(c(DECIDE_EQ_FALSE.get()), [p, h, hp]))?;
+    if crate::goal_types::entry_is_eq_true(g, p.clone())? {
+        let tt = slean_sym::sym_m::get_bool_true_expr(sym(g))?;
+        let hp = crate::goal_types::mk_eq_true_proof(g, p.clone())?;
+        crate::goal_types::push_eq(g, e, tt, apps(c(DECIDE_EQ_TRUE.get()), [p, h, hp]))?;
+    } else if crate::goal_types::entry_is_eq_false(g, p.clone())? {
+        let ff = slean_sym::sym_m::get_bool_false_expr(sym(g))?;
+        let hp = crate::goal_types::mk_eq_false_proof(g, p.clone())?;
+        crate::goal_types::push_eq(g, e, ff, apps(c(DECIDE_EQ_FALSE.get()), [p, h, hp]))?;
     }
     Ok(())
 }
@@ -939,28 +978,36 @@ pub fn propagate_bool_and_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([a, b]) = args_of(&e, BOOL_AND.get()) else {
         return Ok(());
     };
-    if is_eq_bool_true(g, a.clone())? {
-        let h = mk_eq_bool_true_proof(g, a.clone())?;
-        push_eq(
+    if crate::goal_types::entry_is_eq_bool_true(g, a.clone())? {
+        let h = crate::goal_types::mk_eq_bool_true_proof(g, a.clone())?;
+        crate::goal_types::push_eq(
             g,
             e,
             b.clone(),
             apps(c(B_AND_EQ_OF_EQ_TRUE_LEFT.get()), [a, b, h]),
         )?;
-    } else if is_eq_bool_true(g, b.clone())? {
-        let h = mk_eq_bool_true_proof(g, b.clone())?;
-        push_eq(
+    } else if crate::goal_types::entry_is_eq_bool_true(g, b.clone())? {
+        let h = crate::goal_types::mk_eq_bool_true_proof(g, b.clone())?;
+        crate::goal_types::push_eq(
             g,
             e,
             a.clone(),
             apps(c(B_AND_EQ_OF_EQ_TRUE_RIGHT.get()), [a, b, h]),
         )?;
-    } else if is_eq_bool_false(g, a.clone())? {
-        let h = mk_eq_bool_false_proof(g, a.clone())?;
-        push_eq_bool_false(g, e, apps(c(B_AND_EQ_OF_EQ_FALSE_LEFT.get()), [a, b, h]))?;
-    } else if is_eq_bool_false(g, b.clone())? {
-        let h = mk_eq_bool_false_proof(g, b.clone())?;
-        push_eq_bool_false(g, e, apps(c(B_AND_EQ_OF_EQ_FALSE_RIGHT.get()), [a, b, h]))?;
+    } else if crate::goal_types::entry_is_eq_bool_false(g, a.clone())? {
+        let h = crate::goal_types::mk_eq_bool_false_proof(g, a.clone())?;
+        crate::goal_types::push_eq_bool_false(
+            g,
+            e,
+            apps(c(B_AND_EQ_OF_EQ_FALSE_LEFT.get()), [a, b, h]),
+        )?;
+    } else if crate::goal_types::entry_is_eq_bool_false(g, b.clone())? {
+        let h = crate::goal_types::mk_eq_bool_false_proof(g, b.clone())?;
+        crate::goal_types::push_eq_bool_false(
+            g,
+            e,
+            apps(c(B_AND_EQ_OF_EQ_FALSE_RIGHT.get()), [a, b, h]),
+        )?;
     }
     Ok(())
 }
@@ -973,12 +1020,12 @@ pub fn propagate_bool_and_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     down
 )]
 pub fn propagate_bool_and_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    if is_eq_bool_true(g, e.clone())? {
+    if crate::goal_types::entry_is_eq_bool_true(g, e.clone())? {
         let Some([a, b]) = args_of(&e, BOOL_AND.get()) else {
             return Ok(());
         };
-        let h = mk_eq_bool_true_proof(g, e.clone())?;
-        push_eq_bool_true(
+        let h = crate::goal_types::mk_eq_bool_true_proof(g, e.clone())?;
+        crate::goal_types::push_eq_bool_true(
             g,
             a.clone(),
             apps(
@@ -986,7 +1033,7 @@ pub fn propagate_bool_and_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                 [a.clone(), b.clone(), h.clone()],
             ),
         )?;
-        push_eq_bool_true(
+        crate::goal_types::push_eq_bool_true(
             g,
             b.clone(),
             apps(c(B_EQ_TRUE_OF_AND_EQ_TRUE_RIGHT.get()), [a, b, h]),
@@ -1006,28 +1053,36 @@ pub fn propagate_bool_or_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([a, b]) = args_of(&e, BOOL_OR.get()) else {
         return Ok(());
     };
-    if is_eq_bool_false(g, a.clone())? {
-        let h = mk_eq_bool_false_proof(g, a.clone())?;
-        push_eq(
+    if crate::goal_types::entry_is_eq_bool_false(g, a.clone())? {
+        let h = crate::goal_types::mk_eq_bool_false_proof(g, a.clone())?;
+        crate::goal_types::push_eq(
             g,
             e,
             b.clone(),
             apps(c(B_OR_EQ_OF_EQ_FALSE_LEFT.get()), [a, b, h]),
         )?;
-    } else if is_eq_bool_false(g, b.clone())? {
-        let h = mk_eq_bool_false_proof(g, b.clone())?;
-        push_eq(
+    } else if crate::goal_types::entry_is_eq_bool_false(g, b.clone())? {
+        let h = crate::goal_types::mk_eq_bool_false_proof(g, b.clone())?;
+        crate::goal_types::push_eq(
             g,
             e,
             a.clone(),
             apps(c(B_OR_EQ_OF_EQ_FALSE_RIGHT.get()), [a, b, h]),
         )?;
-    } else if is_eq_bool_true(g, a.clone())? {
-        let h = mk_eq_bool_true_proof(g, a.clone())?;
-        push_eq_bool_true(g, e, apps(c(B_OR_EQ_OF_EQ_TRUE_LEFT.get()), [a, b, h]))?;
-    } else if is_eq_bool_true(g, b.clone())? {
-        let h = mk_eq_bool_true_proof(g, b.clone())?;
-        push_eq_bool_true(g, e, apps(c(B_OR_EQ_OF_EQ_TRUE_RIGHT.get()), [a, b, h]))?;
+    } else if crate::goal_types::entry_is_eq_bool_true(g, a.clone())? {
+        let h = crate::goal_types::mk_eq_bool_true_proof(g, a.clone())?;
+        crate::goal_types::push_eq_bool_true(
+            g,
+            e,
+            apps(c(B_OR_EQ_OF_EQ_TRUE_LEFT.get()), [a, b, h]),
+        )?;
+    } else if crate::goal_types::entry_is_eq_bool_true(g, b.clone())? {
+        let h = crate::goal_types::mk_eq_bool_true_proof(g, b.clone())?;
+        crate::goal_types::push_eq_bool_true(
+            g,
+            e,
+            apps(c(B_OR_EQ_OF_EQ_TRUE_RIGHT.get()), [a, b, h]),
+        )?;
     }
     Ok(())
 }
@@ -1040,12 +1095,12 @@ pub fn propagate_bool_or_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     down
 )]
 pub fn propagate_bool_or_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    if is_eq_bool_false(g, e.clone())? {
+    if crate::goal_types::entry_is_eq_bool_false(g, e.clone())? {
         let Some([a, b]) = args_of(&e, BOOL_OR.get()) else {
             return Ok(());
         };
-        let h = mk_eq_bool_false_proof(g, e.clone())?;
-        push_eq_bool_false(
+        let h = crate::goal_types::mk_eq_bool_false_proof(g, e.clone())?;
+        crate::goal_types::push_eq_bool_false(
             g,
             a.clone(),
             apps(
@@ -1053,7 +1108,7 @@ pub fn propagate_bool_or_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                 [a.clone(), b.clone(), h.clone()],
             ),
         )?;
-        push_eq_bool_false(
+        crate::goal_types::push_eq_bool_false(
             g,
             b.clone(),
             apps(c(B_EQ_FALSE_OF_OR_EQ_FALSE_RIGHT.get()), [a, b, h]),
@@ -1073,15 +1128,15 @@ pub fn propagate_bool_not_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([a]) = args_of(&e, BOOL_NOT.get()) else {
         return Ok(());
     };
-    if is_eq_bool_false(g, a.clone())? {
-        let h = mk_eq_bool_false_proof(g, a.clone())?;
-        push_eq_bool_true(g, e, apps(c(B_NOT_EQ_OF_EQ_FALSE.get()), [a, h]))?;
-    } else if is_eq_bool_true(g, a.clone())? {
-        let h = mk_eq_bool_true_proof(g, a.clone())?;
-        push_eq_bool_false(g, e, apps(c(B_NOT_EQ_OF_EQ_TRUE.get()), [a, h]))?;
-    } else if is_eqv(g, &e, &a)? {
+    if crate::goal_types::entry_is_eq_bool_false(g, a.clone())? {
+        let h = crate::goal_types::mk_eq_bool_false_proof(g, a.clone())?;
+        crate::goal_types::push_eq_bool_true(g, e, apps(c(B_NOT_EQ_OF_EQ_FALSE.get()), [a, h]))?;
+    } else if crate::goal_types::entry_is_eq_bool_true(g, a.clone())? {
+        let h = crate::goal_types::mk_eq_bool_true_proof(g, a.clone())?;
+        crate::goal_types::push_eq_bool_false(g, e, apps(c(B_NOT_EQ_OF_EQ_TRUE.get()), [a, h]))?;
+    } else if crate::goal_types::is_eqv(g, &e, &a)? {
         let h = crate::proof::mk_eq_proof(g, e.clone(), a.clone())?;
-        close_goal(g, apps(c(B_FALSE_OF_NOT_EQ_SELF.get()), [a, h]))?;
+        crate::types_misc::close_goal(g, apps(c(B_FALSE_OF_NOT_EQ_SELF.get()), [a, h]))?;
     }
     Ok(())
 }
@@ -1097,23 +1152,23 @@ pub fn propagate_bool_not_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([a]) = args_of(&e, BOOL_NOT.get()) else {
         return Ok(());
     };
-    if is_eq_bool_false(g, e.clone())? {
-        let h = mk_eq_bool_false_proof(g, e.clone())?;
-        push_eq_bool_true(
+    if crate::goal_types::entry_is_eq_bool_false(g, e.clone())? {
+        let h = crate::goal_types::mk_eq_bool_false_proof(g, e.clone())?;
+        crate::goal_types::push_eq_bool_true(
             g,
             a.clone(),
             apps(c(B_EQ_TRUE_OF_NOT_EQ_FALSE.get()), [a, h]),
         )?;
-    } else if is_eq_bool_true(g, e.clone())? {
-        let h = mk_eq_bool_true_proof(g, e.clone())?;
-        push_eq_bool_false(
+    } else if crate::goal_types::entry_is_eq_bool_true(g, e.clone())? {
+        let h = crate::goal_types::mk_eq_bool_true_proof(g, e.clone())?;
+        crate::goal_types::push_eq_bool_false(
             g,
             a.clone(),
             apps(c(B_EQ_FALSE_OF_NOT_EQ_TRUE.get()), [a, h]),
         )?;
-    } else if is_eqv(g, &e, &a)? {
+    } else if crate::goal_types::is_eqv(g, &e, &a)? {
         let h = crate::proof::mk_eq_proof(g, e.clone(), a.clone())?;
-        close_goal(g, apps(c(B_FALSE_OF_NOT_EQ_SELF.get()), [a, h]))?;
+        crate::types_misc::close_goal(g, apps(c(B_FALSE_OF_NOT_EQ_SELF.get()), [a, h]))?;
     }
     Ok(())
 }

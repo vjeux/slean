@@ -388,7 +388,7 @@ fn map_declaration_export(env: Obj, s: &Obj) -> Obj {
     use lean_types::lean::environment::{LeanEnvironment, OLeanEntries, OLeanEntriesApi as _};
     use lean_types::{Prod, ProdApi as _};
     let env = LeanEnvironment::from_obj(env);
-    let exporting = lean_calls::lean::environment::set_exporting(env.clone(), true);
+    let exporting = slean_env::environment::set_exporting(env.clone(), true);
     let pairs: Vec<(Obj, Obj)> =
         lean_containers::tree_map::raw::foldl(s, Vec::new(), |mut acc, k, v| {
             acc.push((k.clone(), v.clone()));
@@ -397,7 +397,7 @@ fn map_declaration_export(env: Obj, s: &Obj) -> Obj {
     let all: Vec<Obj> = pairs
         .into_iter()
         .filter(|(n, _)| {
-            lean_calls::lean::environment::contains(env.clone(), Name::cast_ref(n).clone(), false)
+            slean_env::environment::contains(env.clone(), Name::cast_ref(n).clone(), false)
         })
         .map(|(n, v)| Prod::<Obj, Obj>::new(n, v).into_obj())
         .collect();
@@ -405,7 +405,7 @@ fn map_declaration_export(env: Obj, s: &Obj) -> Obj {
         .iter()
         .filter(|p| {
             let n = Prod::<Obj, Obj>::cast_ref(p).fst().clone();
-            lean_calls::lean::environment::contains(exporting.clone(), Name::from_obj(n), false)
+            slean_env::environment::contains(exporting.clone(), Name::from_obj(n), false)
         })
         .cloned()
         .collect();
@@ -1000,7 +1000,7 @@ pub fn go_to_location_lam_1(kind: u8, i: Obj, rc: &Obj) -> Obj {
             return Ok(empty());
         };
         let Some(nm) =
-            lean_calls::lean::expr::const_name_q(&lean_calls::lean::expr::get_app_fn(ti.expr()))
+            slean_data::vocab::expr::const_name_q(&slean_data::vocab::expr::get_app_fn(ti.expr()))
                 .get()
                 .cloned()
         else {
@@ -1222,7 +1222,7 @@ pub fn widget_module_add_body(
     let env = m.env();
     if builtin {
         let h = Expr::r#const(decl.clone(), lean_types::List::nil());
-        let value = lean_calls::lean::expr::mk_app_b(
+        let value = slean_data::vocab::expr::mk_app_b(
             Expr::r#const(
                 slean_core::rt::names::name(&[&lean, &widget, "addBuiltinModule"]),
                 lean_types::List::nil(),

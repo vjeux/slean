@@ -134,8 +134,8 @@ pub(crate) fn core_context(file_name: Obj, file_map: Obj) -> Obj {
         1,
     )
     .clone();
-    let max_heartbeats = lean_calls::lean::core_m::get_max_heartbeats(&options);
-    let flags = lean_calls::lean::core_m::of_options(&options);
+    let max_heartbeats = slean_env::core_m::get_max_heartbeats(&options);
+    let flags = slean_env::core_m::option_flags_of_options(&options);
     let inherited = ref_get(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
     let cold = Obj::new_ctor(
         0,
@@ -240,9 +240,10 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
     );
     let sref = mk_ref(core_state(env.into_obj()));
     // `CoreM.run`: the kernel's diagnostics follow the options' `diagnostics`.
-    let diag = lean_calls::lean::core_m::of_options(lean_calls::lean::data::options::EMPTY.get())
-        & 512
-        != 0;
+    let diag =
+        slean_env::core_m::option_flags_of_options(lean_calls::lean::data::options::EMPTY.get())
+            & 512
+            != 0;
     let st = ref_get(&sref);
     let st_env = lean_types::lean::environment::LeanEnvironment::cast_ref(field(&st, 0)).clone();
     if slean_env::environment::kernel_is_diagnostics_enabled(&st_env) != diag {

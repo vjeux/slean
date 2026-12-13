@@ -37,19 +37,18 @@ pub fn delta_q(
         return Ok(None);
     };
     let env = m.env();
-    let Some(info) =
-        lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
-            .get()
-            .cloned()
+    let Some(info) = slean_env::environment::find_q(env, decl_name.clone(), false)
+        .get()
+        .cloned()
     else {
         return Ok(None);
     };
-    let cval = lean_calls::lean::declaration::to_constant_val(&info);
+    let cval = slean_data::vocab::declaration::to_constant_val(&info);
     if p(cval.name())
-        && lean_calls::lean::declaration::has_value(&info, allow_opaque)
+        && slean_data::vocab::declaration::has_value(&info, allow_opaque)
         && cval.level_params().iter().count() == us.iter().count()
     {
-        let fv = lean_calls::lean::core_m::instantiate_value_level_params(
+        let fv = slean_env::core_m_ops::instantiate_value_level_params(
             m,
             &info,
             us.clone(),

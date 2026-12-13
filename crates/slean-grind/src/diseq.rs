@@ -6,9 +6,8 @@
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from export!.
 
 use crate::handles::{Res, panic_m, throw_error};
-use lean_calls::lean::meta::app_builder::mk_of_eq_false_core;
 
-use lean_calls::lean::meta::tactic::grind::types::{is_eqv, mk_eq_false_proof, mk_eq_proof};
+use lean_calls::lean::meta::tactic::grind::types::{is_eqv, mk_eq_proof};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::GoalM;
@@ -49,9 +48,9 @@ pub fn mk_diseq_proof_using(g: &mut GoalM<'_>, a: Expr, b: Expr, eq: Expr) -> Re
         }
     };
     let konst = |n: &Name| Expr::r#const(n.clone(), us.clone());
-    let hf = mk_eq_false_proof(g, eq.clone())?;
-    let h = mk_of_eq_false_core(eq, hf);
-    let (c, d, h) = if is_eqv(g, &a, &c)? && is_eqv(g, &b, &d)? {
+    let hf = crate::goal_types::mk_eq_false_proof(g, eq.clone())?;
+    let h = slean_meta::app_builder::exports::mk_of_eq_false_core_e(eq, hf);
+    let (c, d, h) = if crate::goal_types::is_eqv(g, &a, &c)? && is_eqv(g, &b, &d)? {
         (c, d, h)
     } else {
         let h = apps(

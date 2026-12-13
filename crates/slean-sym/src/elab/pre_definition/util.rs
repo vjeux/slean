@@ -113,7 +113,7 @@ pub(crate) fn get_const_info_induct(m: &mut MetaM<'_>, n: &Name) -> Res<Inductiv
 
 /// `getFVarLocalDecl x` (`x.fvarId!.getDecl`).
 pub(crate) fn get_fvar_local_decl(m: &mut MetaM<'_>, x: &Expr) -> Res<LocalDecl> {
-    let id = lean_calls::lean::expr::fvar_id_bang(x);
+    let id = slean_data::vocab::expr::fvar_id_bang(x);
     slean_meta::imports::fvar_id_get_decl(m, id)
 }
 
@@ -144,7 +144,7 @@ pub(crate) fn without_modifying_env<R>(
 ) -> Res<R> {
     use slean_core::rt::core_m::CoreOps;
     let saved = m.inner().env();
-    let unlocked = lean_calls::lean::environment::unlock_async(saved.clone());
+    let unlocked = slean_env::environment::unlock_async(saved.clone());
     slean_meta::imports::meta_modify_env(m, |_| unlocked);
     let r = x(m);
     slean_meta::imports::meta_modify_env(m, |_| saved);
@@ -213,7 +213,7 @@ pub(crate) fn get_const_info_defn(
     use lean_types::lean::declaration::ConstantInfoView;
     use slean_core::rt::core_m::CoreOps;
     let env = m.inner().env();
-    match lean_calls::lean::environment::environment_find_q_(env, n.clone(), false)
+    match slean_env::environment::find_q(env, n.clone(), false)
         .get()
         .cloned()
     {

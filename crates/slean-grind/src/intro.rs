@@ -407,7 +407,7 @@ fn intro_next_step(
             crate::handles::with_meta_ctx(g, &ctx, |g| {
                 let decl =
                     slean_meta::meta_basic::exports::fvar_id_get_decl(meta(g), fvar_id.clone())?;
-                let ty = lean_calls::lean::local_context::r_type(&decl);
+                let ty = slean_data::vocab::local_context::ty(&decl);
                 if is_prop(g, &ty)? {
                     let n = mk_clean_name(g, H.get().clone(), &ty)?;
                     let mid = get_goal(g).mvar_id().clone();
@@ -424,7 +424,7 @@ fn intro_next_step(
                         meta(g),
                         fvar_id.clone(),
                     )?;
-                    let v = lean_calls::lean::local_context::value(&decl, false);
+                    let v = slean_data::vocab::local_context::value(&decl, false);
                     let r = preprocess_hypothesis(g, v)?;
                     let x = lean_calls::lean::meta::sym::sym_m::share_common(
                         crate::handles::sym(g),
@@ -862,7 +862,7 @@ pub fn goal_last_decl_q(
     use lean_types::lean::metavar_context::MetavarDeclApi;
     use slean_meta::basic::MetaOps;
     let d = m.get_mvar_decl(goal.mvar_id())?;
-    Ok(lean_calls::lean::local_context::last_decl(d.lctx()))
+    Ok(slean_data::vocab::local_context::last_decl(d.lctx()))
 }
 
 /// `hugeNumber` (private, `Intro.lean`): `1000000`, the loop bound of `intros`/`assertAll`.

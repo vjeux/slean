@@ -5,9 +5,7 @@
 use crate::support;
 use lean_calls::init::prelude as prelude_calls;
 use lean_calls::init::system::io as io_calls;
-use lean_calls::lean::data::lsp::utf16;
 use lean_calls::lean::data::name_trie as trie_calls;
-use lean_calls::lean::util::lake_path as lake_path_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
@@ -24,7 +22,7 @@ use lean_types::prelude::*;
 
 /// `Lean.Lsp.ImportCompletion.AvailableImports.toImportTrie imports`.
 pub fn available_imports_to_import_trie(imports: &LArray<Name>) -> Obj {
-    let mut trie = trie_calls::empty();
+    let mut trie = slean_data::data::name_trie::empty();
     for i in imports.iter() {
         trie = trie_calls::insert(trie, i, i.clone());
     }
@@ -43,7 +41,7 @@ pub fn is_import_completion_request(
     header_stx: &TSyntax,
     params: CompletionParams,
 ) -> bool {
-    let completion_pos = utf16::lsp_pos_to_utf8_pos(
+    let completion_pos = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(
         text,
         params.to_text_document_position_params().position().clone(),
     );
@@ -63,7 +61,7 @@ pub fn is_import_completion_request(
 /// `Lean.Lsp.ImportCompletion.collectAvailableImportsFromLake` (IO): `lake available-imports`'s
 /// modules, `none` when it fails.
 pub fn collect_available_imports_from_lake() -> Result<LOption<LArray<Name>>, IoError> {
-    let lake_path = lake_path_calls::determine_lake_path()?;
+    let lake_path = slean_data::util::misc::determine_lake_path()?;
     let cfg = StdioConfig::mk(Stdio::Null, Stdio::Piped, Stdio::Piped);
     let spawn_args = SpawnArgs::mk(
         cfg.clone(),
@@ -167,7 +165,7 @@ pub fn find(
     available_imports: &LArray<Name>,
 ) -> CompletionList {
     let trie = available_imports_to_import_trie(available_imports);
-    let completion_pos = utf16::lsp_pos_to_utf8_pos(text, pos.clone());
+    let completion_pos = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(text, pos.clone());
     let items: Vec<CompletionItem> =
         if is_import_name_completion_request(header_stx.clone(), &completion_pos) {
             trie_calls::to_array::<Name>(trie)

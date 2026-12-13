@@ -286,7 +286,7 @@ fn old_collect(m: &mut MetaM<'_>, c: &mut Coll<'_>, e: &Expr) -> Res<()> {
 
 /// `e.isArrow <&&> isProp d <&&> isProp b` (short-circuiting).
 fn is_arrow_props(m: &mut MetaM<'_>, e: &Expr, d: &Expr, b: &Expr) -> Res<bool> {
-    if !lean_calls::lean::expr::is_arrow(e) {
+    if !slean_data::vocab::expr::is_arrow(e) {
         return Ok(false);
     }
     if !crate::meta_calls::is_prop(m, d.clone())? {
@@ -1013,7 +1013,7 @@ pub fn get_pattern_arg_kinds(
                 if lean_calls::lean::local_context::binder_info(&decl) == 3 {
                     PatternArgKind::InstImplicit
                 } else {
-                    let ty = lean_calls::lean::local_context::r_type(&decl);
+                    let ty = slean_data::vocab::local_context::ty(&decl);
                     if slean_meta::basic_misc::exports::is_class_q(m, ty.clone())?
                         .get()
                         .is_some()

@@ -24,7 +24,7 @@ lean_obj::import! {
 }
 
 fn expr_hash(e: &Expr) -> u64 {
-    lean_calls::lean::expr::expr_hash(e)
+    slean_data::vocab::expr::hash(e)
 }
 
 /// `hash n` for a `Name`: its cached hash (1723 for `.anonymous`).

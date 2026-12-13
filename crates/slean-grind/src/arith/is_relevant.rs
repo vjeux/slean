@@ -4,8 +4,6 @@
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries are
 //! generated (`ports.txt`, `gen/exports.rs`).
 
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::util::is_supported_type as cutsat_supported;
-use lean_calls::lean::meta::tactic::grind::arith::linear::struct_id::get_struct_id_q;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::monad::GoalM;
@@ -27,10 +25,12 @@ name! {
 
 /// `isSupportedType α`: a type cutsat handles or a linarith structure.
 pub fn is_supported_type(g: &mut GoalM<'_>, a: Expr) -> Res<bool> {
-    if cutsat_supported(g, a.clone())? {
+    if crate::arith::cutsat::util::is_supported_type(g, a.clone())? {
         return Ok(true);
     }
-    Ok(get_struct_id_q(g, a)?.get().is_some())
+    Ok(crate::arith::linear::struct_id::get_struct_id_q(g, a)?
+        .get()
+        .is_some())
 }
 
 /// `isRelevantPred e`: whether `e` is built with `¬`, `∧` and `∨` from (in)equalities and

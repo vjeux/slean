@@ -5,10 +5,6 @@ use crate::server::server_task::{io_as_task, wait};
 use crate::support;
 use lean_calls::init::system::io as io_calls;
 use lean_calls::init::system::uri as uri_calls;
-use lean_calls::lean::data::json::printer as printer_calls;
-use lean_calls::lean::load_dynlib as dynlib_calls;
-use lean_calls::lean::setup as setup_calls;
-use lean_calls::lean::util::lake_path as lake_path_calls;
 use lean_obj::closure::est_out;
 use lean_obj::{LArray, LString, Obj, Shared, Value};
 use lean_types::init::prelude::{Except, ExceptView};
@@ -63,8 +59,8 @@ pub fn run_lake_setup_file(
         (stdin.clone(), lake_proc.clone())
     };
     drop(pr);
-    let j = setup_calls::inst_to_json_module_header_to_json(header);
-    io_calls::handle_put_str_ln(&stdin, printer_calls::compress(j))?;
+    let j = slean_env::derived::lean_inst_to_json_module_header_to_json(header);
+    io_calls::handle_put_str_ln(&stdin, slean_data::data::json::compress(j))?;
     // The last reference to the pipe: dropping it closes it, so that `lake` sees the end of its
     // input (Lean frees it here too).
     drop(stdin);
@@ -141,7 +137,7 @@ pub fn setup_file(
         // Untitled files have no lakefile.
         return Ok(FileSetupResult::no_lakefile());
     };
-    let lake_path = lake_path_calls::determine_lake_path()?;
+    let lake_path = slean_data::util::misc::determine_lake_path()?;
     if !io_calls::path_exists(&lake_path) {
         return Ok(FileSetupResult::no_lakefile());
     }
@@ -155,7 +151,9 @@ pub fn setup_file(
             let parsed = slean_data::data::json_parse::parse(result.stdout().clone());
             let setup = match parsed.view() {
                 ExceptView::Ok { a0: j } => {
-                    match setup_calls::inst_from_json_module_setup_from_json(j.clone()).view() {
+                    match slean_env::derived::lean_inst_from_json_module_setup_from_json(j.clone())
+                        .view()
+                    {
                         ExceptView::Ok { a0 } => Some(a0.clone()),
                         _ => None,
                     }
@@ -171,7 +169,7 @@ pub fn setup_file(
                 ))));
             };
             for lib in setup.dynlibs().iter() {
-                dynlib_calls::load_dynlib(lib.clone())?;
+                slean_env::load_dynlib::load_dynlib(lib.clone())?;
             }
             Ok(FileSetupResult::success(setup))
         }

@@ -7,7 +7,6 @@ use crate::lcnf::basic::{
     code_update_jmp, code_update_let, code_update_return, let_value_update_args,
     let_value_update_fvar, map_mono_m,
 };
-use lean_calls::lean::compiler::lcnf::{compiler_m, infer_type, mono_types};
 use lean_obj::{LArray, Nat};
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, Arg, ArgView, Cases, Code, CodeView, Decl, DeclValue, DeclValueView, LetValue,
@@ -162,7 +161,11 @@ fn visit_code(m: &mut CompilerM<'_>, st: &mut State, code: &Code) -> Res<Code> {
                 idx,
                 r#struct: base,
             } => {
-                compiler_m::erase_let_decl(m, PURE, decl)?;
+                crate::lcnf::compiler_m_ports::entries::erase_let_decl(
+                    m,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                    decl,
+                )?;
                 let base = remap_fvar(st, base);
                 let i = idx.to_u64().map_or(usize::MAX, |i| i as usize);
                 if let Some(proj_vars) = st.proj_get(&base) {
@@ -188,8 +191,13 @@ fn visit_code(m: &mut CompilerM<'_>, st: &mut State, code: &Code) -> Res<Code> {
                     st.proj_insert(base.clone(), fvars);
                     let k = visit_code(m, st, k)?;
                     st.proj_erase(&base);
-                    let ty = infer_type::code_infer_type(m, PURE, k.clone())?;
-                    let result_type = mono_types::to_mono_type(m.inner_mut(), ty)?;
+                    let ty = crate::lcnf::infer_type::entries::code_infer_type(
+                        m,
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                        k.clone(),
+                    )?;
+                    let result_type =
+                        crate::lcnf::mono_types::to_mono_type_entry(m.inner_mut(), ty)?;
                     let name = ctor_info.to_constant_val().name().clone();
                     let alts = LArray::from_vec(vec![Alt::alt(name, params, k)]);
                     Ok(Code::cases(Cases::mk(
@@ -202,16 +210,21 @@ fn visit_code(m: &mut CompilerM<'_>, st: &mut State, code: &Code) -> Res<Code> {
             }
             _ => {
                 let value = visit_let_value(st, decl.value());
-                let decl2 = compiler_m::let_decl_update_value(m, PURE, decl.clone(), value)?;
+                let decl2 = crate::lcnf::compiler_m_ports::entries::let_decl_update_value(
+                    m,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                    decl.clone(),
+                    value,
+                )?;
                 let k2 = visit_code(m, st, k)?;
                 Ok(code_update_let(code, decl2, k2))
             }
         },
         CodeView::Fun { decl, k } | CodeView::Jp { decl, k } => {
             let value = visit_code(m, st, decl.value())?;
-            let decl2 = compiler_m::update_fun_decl_imp(
+            let decl2 = crate::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
                 m,
-                PURE,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
                 decl.clone(),
                 decl.r#type().clone(),
                 decl.params().clone(),
@@ -251,7 +264,11 @@ fn visit_code(m: &mut CompilerM<'_>, st: &mut State, code: &Code) -> Res<Code> {
                     }
                     for (param, proj_var) in params.iter().zip(proj_vars) {
                         st.fvar_insert(param.fvar_id().clone(), proj_var);
-                        compiler_m::erase_param(m, PURE, param)?;
+                        crate::lcnf::compiler_m_ports::entries::erase_param(
+                            m,
+                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                            param,
+                        )?;
                     }
                     visit_code(m, st, &k)
                 } else {
@@ -417,11 +434,7 @@ pub mod entries {
     ) -> Res<lean_types::Option<ConstructorVal>> {
         use slean_core::rt::core_m::CoreOps;
         let env = m.env().clone();
-        let found = lean_calls::lean::environment::environment_find_q_(
-            env.clone(),
-            type_name.clone(),
-            false,
-        );
+        let found = slean_env::environment::find_q(env.clone(), type_name.clone(), false);
         let info = match found.get() {
             Some(info) => info.clone(),
             // `getConstInfo`'s unknown-constant error
@@ -434,8 +447,7 @@ pub mod entries {
         let [ctor_name] = ctors.as_slice() else {
             return Ok(lean_types::Option::none());
         };
-        let ctor =
-            lean_calls::lean::environment::environment_find_q_(env, ctor_name.clone(), false);
+        let ctor = slean_env::environment::find_q(env, ctor_name.clone(), false);
         Ok(match ctor.get().map(|c| c.view()) {
             Some(ConstantInfoView::CtorInfo { val }) => lean_types::Option::some(val.clone()),
             _ => lean_types::Option::none(),

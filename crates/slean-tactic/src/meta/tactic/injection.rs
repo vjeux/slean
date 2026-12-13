@@ -9,7 +9,6 @@ use crate::meta::tactic::util::{
 };
 use crate::meta::tactic::{clear, intro};
 use crate::names;
-use lean_calls::lean::meta::ctor_recognizer::is_constructor_app_prime_q;
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::containers::ListView;
@@ -131,8 +130,8 @@ fn injection_go(
         );
     };
     let target = get_type(m, mvar_id)?;
-    let a_ctor = is_constructor_app_prime_q(m, a)?;
-    let b_ctor = is_constructor_app_prime_q(m, b)?;
+    let a_ctor = slean_meta::dec_level::exports::is_constructor_app_prime_q(m, a)?;
+    let b_ctor = slean_meta::dec_level::exports::is_constructor_app_prime_q(m, b)?;
     let (Some(a_ctor), Some(b_ctor)) = (a_ctor.get().cloned(), b_ctor.get().cloned()) else {
         return throw_tactic_ex(
             m,
@@ -355,8 +354,8 @@ pub fn injections_go(
         };
         let lhs = m.whnf(lhs)?;
         let rhs = m.whnf(rhs)?;
-        if lean_calls::lean::expr::is_raw_nat_lit(&lhs)
-            && lean_calls::lean::expr::is_raw_nat_lit(&rhs)
+        if slean_data::vocab::expr::is_raw_nat_lit(&lhs)
+            && slean_data::vocab::expr::is_raw_nat_lit(&rhs)
         {
             continue;
         }

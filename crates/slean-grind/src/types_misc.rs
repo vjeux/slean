@@ -134,7 +134,7 @@ pub fn close_goal(g: &mut GoalM<'_>, false_proof: Expr) -> Res<()> {
 
 /// `internalizeLocalDecl localDecl`.
 pub fn internalize_local_decl(g: &mut GoalM<'_>, local_decl: LocalDecl) -> Res<()> {
-    let e = lean_calls::lean::local_context::to_expr(local_decl);
+    let e = slean_data::vocab::local_context::to_expr(local_decl);
     let e = lean_calls::lean::meta::sym::sym_m::share_common(sym(g), e)?;
     lean_calls::lean::meta::tactic::grind::types::grind_internalize(
         g,
@@ -337,7 +337,7 @@ pub fn goal_mk_aux_mvar(
         let ty = lean_calls::lean::meta::tactic::util::get_type(m, mvar_id)?;
         let mv =
             lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(m, ty, tag)?;
-        Ok(lean_calls::lean::expr::mvar_id_bang(&mv))
+        Ok(slean_data::vocab::expr::mvar_id_bang(&mv))
     })
 }
 

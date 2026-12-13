@@ -102,7 +102,7 @@ pub fn simp_ctor_discr_q(s: &mut LcnfSimpM<'_>, e: &LetValue) -> Res<Option<LetV
     let is_ctor = {
         let env = s.inner_mut().inner_mut().inner().env().clone();
         matches!(
-            lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
+            slean_env::environment::find_q(env, decl_name.clone(), false)
                 .get()
                 .map(|c| matches!(c.view(), ConstantInfoView::CtorInfo { .. })),
             Some(true)

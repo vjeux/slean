@@ -73,7 +73,6 @@ pub fn partial_fixpoint_monotone_add(
     _stx: &Obj,
     kind: u8,
 ) -> Result<Obj, Exception> {
-    use lean_calls::lean::expr::{app_fn_cleanup, cleanup_annotations, is_const_of};
     use lean_types::OptionApi as _;
     use lean_types::ProdApi as _;
     use lean_types::lean::expr::ExprView;
@@ -81,7 +80,7 @@ pub fn partial_fixpoint_monotone_add(
     let decl = lean_types::init::prelude::Name::from_obj(decl);
     slean_meta::startup::run_meta(m, |mm| {
         let info = slean_core::rt::monad_env::get_const_info(mm, decl.clone())?;
-        let ty = lean_calls::lean::declaration::r_type(&info);
+        let ty = slean_data::vocab::declaration::ci_type(&info);
         let r = mm.with_reducible(|mm| {
             slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
                 mm,
@@ -100,7 +99,7 @@ pub fn partial_fixpoint_monotone_add(
                 lean_obj::LString::new("monotone"),
             )
         };
-        let mut e = cleanup_annotations(target);
+        let mut e = slean_data::vocab::expr2::cleanup_annotations(target);
         let mut f = None;
         let mut ok = true;
         for i in 0..5 {
@@ -111,9 +110,9 @@ pub fn partial_fixpoint_monotone_add(
             if i == 0 {
                 f = Some(arg.clone());
             }
-            e = app_fn_cleanup(e);
+            e = slean_data::vocab::expr::app_fn_cleanup(e);
         }
-        if !ok || !is_const_of(&e, &monotone) {
+        if !ok || !slean_data::vocab::expr::is_const_of(&e, &monotone) {
             return partial_fixpoint_monotone_not_monotone(mm, lean.clone(), Obj::boxed(0))
                 .map(|_| ());
         }

@@ -11,11 +11,6 @@ use crate::widget::interactive_goal::sanitize_names;
 use lean_calls::init::data::list::basic as list_calls;
 use lean_calls::init::prelude as prelude_calls;
 use lean_calls::lean::expr as expr_calls;
-use lean_calls::lean::local_context as lctx_calls;
-use lean_calls::lean::meta::basic as meta_basic;
-use lean_calls::lean::meta::collect_m_vars as collect_calls;
-use lean_calls::lean::metavar_context as mctx_calls;
-use lean_calls::lean::sub_expr as pos_calls;
 use lean_containers::tree_map::raw as tree_raw;
 use lean_obj::except::try_catch;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -138,8 +133,8 @@ fn eqv(a: &Expr, b: &Expr) -> bool {
 /// `e.withApp Prod.mk`: the head and the arguments.
 fn with_app(e: &Expr) -> (Expr, LArray<Expr>) {
     (
-        expr_calls::get_app_fn(e),
-        expr_calls::get_app_args(e.clone()),
+        slean_data::vocab::expr::get_app_fn(e),
+        slean_data::vocab::expr::get_app_args(e.clone()),
     )
 }
 
@@ -176,11 +171,11 @@ pub fn expr_diff_core(
                 let i = Nat::small(i);
                 let b = SubExpr::mk(
                     before_arg.clone(),
-                    pos_calls::push_nary_arg(&n, &i, before.pos()),
+                    slean_data::vocab::sub_expr::push_nary_arg(&n, &i, before.pos()),
                 );
                 let a = SubExpr::mk(
                     after_arg.clone(),
-                    pos_calls::push_nary_arg(&n, &i, after.pos()),
+                    slean_data::vocab::sub_expr::push_nary_arg(&n, &i, after.pos()),
                 );
                 diffs.push(expr_diff_core(m, b, a)?);
             }
@@ -209,19 +204,31 @@ pub fn expr_diff_core(
             }
             let dd = expr_diff_core(
                 m,
-                SubExpr::mk(d0.clone(), pos_calls::push_binding_domain(before.pos())),
-                SubExpr::mk(d1.clone(), pos_calls::push_binding_domain(after.pos())),
+                SubExpr::mk(
+                    d0.clone(),
+                    slean_data::vocab::sub_expr::push_binding_domain(before.pos()),
+                ),
+                SubExpr::mk(
+                    d1.clone(),
+                    slean_data::vocab::sub_expr::push_binding_domain(after.pos()),
+                ),
             )?;
             if expr_diff_is_empty(&dd) {
                 expr_diff_core(
                     m,
-                    SubExpr::mk(b0.clone(), pos_calls::push_binding_body(before.pos())),
-                    SubExpr::mk(b1.clone(), pos_calls::push_binding_body(after.pos())),
+                    SubExpr::mk(
+                        b0.clone(),
+                        slean_data::vocab::sub_expr::push_binding_body(before.pos()),
+                    ),
+                    SubExpr::mk(
+                        b1.clone(),
+                        slean_data::vocab::sub_expr::push_binding_body(after.pos()),
+                    ),
                 )
             } else {
                 let w = expr_diff_with_change_pos(
-                    pos_calls::push_binding_body(before.pos()),
-                    pos_calls::push_binding_body(after.pos()),
+                    slean_data::vocab::sub_expr::push_binding_body(before.pos()),
+                    slean_data::vocab::sub_expr::push_binding_body(after.pos()),
                     ExprDiffTag::Change,
                 );
                 Ok(expr_diff_append(dd, &w))
@@ -244,8 +251,14 @@ pub fn expr_diff_core(
             } else {
                 expr_diff_core(
                     m,
-                    SubExpr::mk(e0.clone(), pos_calls::push_proj(before.pos())),
-                    SubExpr::mk(e1.clone(), pos_calls::push_proj(after.pos())),
+                    SubExpr::mk(
+                        e0.clone(),
+                        slean_data::vocab::sub_expr::push_proj(before.pos()),
+                    ),
+                    SubExpr::mk(
+                        e1.clone(),
+                        slean_data::vocab::sub_expr::push_proj(after.pos()),
+                    ),
                 )
             }
         }
@@ -281,15 +294,21 @@ pub fn expr_diff_core_pi_diff(
             // Assume that these are the same binders.
             let dd = expr_diff_core(
                 m,
-                SubExpr::mk(d0.clone(), pos_calls::push_binding_domain(before.pos())),
-                SubExpr::mk(d1.clone(), pos_calls::push_binding_domain(after.pos())),
+                SubExpr::mk(
+                    d0.clone(),
+                    slean_data::vocab::sub_expr::push_binding_domain(before.pos()),
+                ),
+                SubExpr::mk(
+                    d1.clone(),
+                    slean_data::vocab::sub_expr::push_binding_domain(after.pos()),
+                ),
             )?;
             if expr_diff_is_empty(&dd) {
                 // The types have changed, so we can no longer meaningfully compare the targets.
                 let (b0, b1) = (b0.clone(), b1.clone());
                 let (bp, ap) = (
-                    pos_calls::push_binding_body(before.pos()),
-                    pos_calls::push_binding_body(after.pos()),
+                    slean_data::vocab::sub_expr::push_binding_body(before.pos()),
+                    slean_data::vocab::sub_expr::push_binding_body(after.pos()),
                 );
                 return m.with_local_decl(n0.clone(), i0, d0.clone(), |m, x| {
                     expr_diff_core(
@@ -300,8 +319,8 @@ pub fn expr_diff_core_pi_diff(
                 });
             } else {
                 let w = expr_diff_with_change_pos(
-                    pos_calls::push_binding_body(before.pos()),
-                    pos_calls::push_binding_body(after.pos()),
+                    slean_data::vocab::sub_expr::push_binding_body(before.pos()),
+                    slean_data::vocab::sub_expr::push_binding_body(after.pos()),
                     ExprDiffTag::Change,
                 );
                 return Ok(expr_diff_append(dd, &w));
@@ -310,8 +329,8 @@ pub fn expr_diff_core_pi_diff(
     }
     // In this case, the after expression does not match the before expression; a special case
     // is intros.
-    let names_after = expr_calls::get_forall_binder_names(after.expr());
-    let names_before = expr_calls::get_forall_binder_names(before.expr());
+    let names_after = slean_data::vocab::expr::get_forall_binder_names(after.expr());
+    let names_before = slean_data::vocab::expr::get_forall_binder_names(before.expr());
     let beq = prelude_calls::INST_B_EQ.get().clone();
     if let Some(s) = list_calls::is_suffix_of_q(beq, names_after, names_before)
         .get()
@@ -322,7 +341,8 @@ pub fn expr_diff_core_pi_diff(
             static MSG: LeanLazy<MessageData> = LeanLazy::new(|| support::msg("should not happen"));
             return throw_error(m, MSG.get().clone());
         }
-        let body0 = expr_calls::get_forall_body_max_depth(Nat::small(s.len()), before.expr());
+        let body0 =
+            slean_data::vocab::expr::get_forall_body_max_depth(Nat::small(s.len()), before.expr());
         // This can fail when we use `before`'s mvar context, in which case we skip the diff.
         let saved = m.save_state()?;
         let after2 = after.clone();
@@ -333,14 +353,20 @@ pub fn expr_diff_core_pi_diff(
             move |m| {
                 let mut fvars = Vec::with_capacity(s2.len());
                 for n in &s2 {
-                    fvars.push(meta_basic::get_f_var_from_user_name(m, n.clone())?);
+                    fvars.push(slean_meta::basic_misc::exports::get_fvar_from_user_name(
+                        m,
+                        n.clone(),
+                    )?);
                 }
                 let body = expr_calls::instantiate_rev(&body0, &LArray::from_vec(fvars));
                 expr_diff_core(
                     m,
                     SubExpr::mk(
                         body,
-                        pos_calls::push_nth_binding_body(Nat::small(s2.len()), before_pos),
+                        slean_data::vocab::sub_expr::push_nth_binding_body(
+                            Nat::small(s2.len()),
+                            before_pos,
+                        ),
                     ),
                     after2,
                 )
@@ -351,7 +377,10 @@ pub fn expr_diff_core_pi_diff(
             },
         )?;
         for i in 0..s.len() {
-            let p = pos_calls::push_nth_binding_domain(Nat::small(i), before.pos().clone());
+            let p = slean_data::vocab::sub_expr::push_nth_binding_domain(
+                Nat::small(i),
+                before.pos().clone(),
+            );
             delta = expr_diff_insert_before_change(p, ExprDiffTag::Delete, delta);
         }
         return Ok(delta);
@@ -427,9 +456,11 @@ pub fn diff_hypotheses_bundle(
     h1: InteractiveHypothesisBundle,
 ) -> Result<InteractiveHypothesisBundle, Exception> {
     for (pp_name, fvid) in h1.names().iter().zip(h1.fvar_ids().iter()) {
-        if !lctx_calls::contains(ctx0, fvid) {
+        if !slean_data::vocab::local_context::contains(ctx0, fvid) {
             let n = prelude_calls::mk_simple(pp_name.clone());
-            if let Some(decl0) = lctx_calls::find_from_user_name_q(ctx0, &n).get() {
+            if let Some(decl0) =
+                slean_data::vocab::local_context::find_from_user_name_q(ctx0, &n).get()
+            {
                 // On `ctx₀` there is an fvar with the same name as this one.
                 let t0 = m.instantiate_mvars(crate::support::decl_type(decl0));
                 return diff_hypotheses_bundle_with_type_diff(m, use_after, t0, h1.clone());
@@ -494,7 +525,10 @@ pub fn diff_interactive_goal(
     g0: MVarId,
     i1: InteractiveGoal,
 ) -> Result<InteractiveGoal, Exception> {
-    let Some(md0) = mctx_calls::find_decl_q(&m.mctx(), &g0).get().cloned() else {
+    let Some(md0) = slean_data::vocab::metavar_context::find_decl_q(&m.mctx(), &g0)
+        .get()
+        .cloned()
+    else {
         let msg = MessageData::compose(
             MessageData::compose(support::msg("Failed to find decl for "), of_goal(&g0)),
             support::msg("."),
@@ -513,7 +547,10 @@ pub fn diff_interactive_goal(
     let g1 = i1.mvar_id().clone();
     let ty = m.infer_type(Expr::mvar(g0))?;
     let t0 = m.instantiate_mvars(ty);
-    let Some(md1) = mctx_calls::find_decl_q(&m.mctx(), &g1).get().cloned() else {
+    let Some(md1) = slean_data::vocab::metavar_context::find_decl_q(&m.mctx(), &g1)
+        .get()
+        .cloned()
+    else {
         let msg = MessageData::compose(support::msg("Unknown goal "), of_goal(&g1));
         return throw_error(m, msg);
     };
@@ -557,7 +594,7 @@ pub fn diff_interactive_goals(
     // goal replaces the earlier one.
     let mut parent_map: Vec<(MVarId, Vec<MVarId>)> = Vec::new();
     for g in info.goals_before().iter() {
-        let ms = collect_calls::get_m_vars(m, Expr::mvar(g.clone()))?;
+        let ms = slean_meta::collect_mvars::exports::get_mvars(m, Expr::mvar(g.clone()))?;
         let ms: Vec<MVarId> = ms.iter().cloned().collect();
         match parent_map.iter_mut().find(|(k, _)| k.name() == g.name()) {
             Some(e) => e.1 = ms,
@@ -632,7 +669,7 @@ pub fn inst_to_string_expr_diff() -> Obj {
     fn f(p: &PosMap) -> String {
         let mut entries = Vec::new();
         tree_raw::foldl(p, (), |(), k, v| {
-            let k = pos_calls::to_string(Nat::cast_ref(k));
+            let k = slean_data::vocab::sub_expr::to_string(Nat::cast_ref(k));
             let v = expr_diff_tag_to_string(Boxed::<ExprDiffTag>::from_obj(v.clone()).get());
             entries.push(format!("({}:{})", k.as_str(), v.as_str()));
         });

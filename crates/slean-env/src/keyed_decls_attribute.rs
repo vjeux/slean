@@ -260,11 +260,11 @@ pub fn kda_add_lam(
     use lean_types::lean::exception::Exception;
     use lean_types::lean::keyed_decls_attribute::OLeanEntry;
     let decl = Name::from_obj(decl);
-    lean_calls::lean::attributes::ensure_attr_decl_is_meta(
+    crate::attributes::ensure_attr_decl_is_meta(
         m,
         Name::from_obj(attr_decl_name),
         decl.clone(),
-        kind,
+        lean_types::lean::attributes::AttributeKind::from_repr(kind),
     )?;
     let key = lean_obj::closure::Closure::cast_ref(&eval_key)
         .call(m, vec![Obj::boxed(b0 as usize), stx])
@@ -430,7 +430,7 @@ pub fn kda_builtin_add_lam(
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let decl_name = Name::from_obj(decl);
     let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-    let ty = lean_calls::lean::declaration::r_type(&info);
+    let ty = slean_data::vocab::declaration::ci_type(&info);
     let value_type = Name::from_obj(value_type_name);
     let cnst = |n: Name| Expr::r#const(n, List::nil());
     let expected = cnst(value_type.clone());

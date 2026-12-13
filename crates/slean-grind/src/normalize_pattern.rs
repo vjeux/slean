@@ -254,11 +254,7 @@ fn get_pattern_fn_q(
                     PatternArgKind::TypeFormer | PatternArgKind::Relevant
                 ) {
                     let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
-                    let info = lean_calls::lean::environment::environment_find_q_(
-                        env,
-                        decl_name.clone(),
-                        false,
-                    );
+                    let info = slean_env::environment::find_q(env, decl_name.clone(), false);
                     if matches!(
                         info.get().map(|i| i.view()),
                         Some(lean_types::lean::declaration::ConstantInfoView::InductInfo { .. })

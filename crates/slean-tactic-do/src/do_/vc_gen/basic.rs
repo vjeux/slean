@@ -412,7 +412,7 @@ pub fn mk_spec_context(
                     let local = slean_elab::term::term_elab_m::is_local_ident_q(term_t(t), id.clone())?;
                     let thm = match local.get() {
                         Some(e) => {
-                            let fvar_id = lean_calls::lean::expr::fvar_id_bang(e);
+                            let fvar_id = slean_data::vocab::expr::fvar_id_bang(e);
                             crate::do_::attr::do_mk_spec_theorem_from_local(meta_t(t), &fvar_id, &prio)?
                         }
                         None => {
@@ -583,7 +583,7 @@ pub fn mk_spec_context(
         }
     }
     let lctx = meta_t(t).ctx().lctx().clone();
-    let initial_ctx_size = lean_calls::lean::local_context::num_indices(lctx);
+    let initial_ctx_size = slean_data::vocab::local_context::num_indices(lctx);
     Ok(DoContext::mk(
         config,
         spec_thms,

@@ -7,9 +7,6 @@
 //! export!.
 
 use crate::handles::Res;
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::le_cnstr::propagate_le as cutsat_propagate_le;
-use lean_calls::lean::meta::tactic::grind::arith::linear::ineq_cnstr::propagate_ineq;
-use lean_calls::lean::meta::tactic::grind::types::{is_eq_false, is_eq_true};
 use lean_types::lean::expr::Expr;
 use lean_types::monad::GoalM;
 
@@ -21,12 +18,12 @@ use lean_types::monad::GoalM;
     down
 )]
 pub fn propagate_le(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    if is_eq_true(g, e.clone())? {
-        cutsat_propagate_le(g, e.clone(), true)?;
-        propagate_ineq(g, e, true)?;
-    } else if is_eq_false(g, e.clone())? {
-        cutsat_propagate_le(g, e.clone(), false)?;
-        propagate_ineq(g, e, false)?;
+    if crate::goal_types::entry_is_eq_true(g, e.clone())? {
+        crate::arith::cutsat::le_cnstr::propagate_le(g, e.clone(), true)?;
+        crate::arith::linear::ineq_cnstr::propagate_ineq(g, e, true)?;
+    } else if crate::goal_types::entry_is_eq_false(g, e.clone())? {
+        crate::arith::cutsat::le_cnstr::propagate_le(g, e.clone(), false)?;
+        crate::arith::linear::ineq_cnstr::propagate_ineq(g, e, false)?;
     }
     Ok(())
 }
@@ -39,10 +36,10 @@ pub fn propagate_le(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     down
 )]
 pub fn propagate_lt(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    if is_eq_true(g, e.clone())? {
-        propagate_ineq(g, e, true)?;
-    } else if is_eq_false(g, e.clone())? {
-        propagate_ineq(g, e, false)?;
+    if crate::goal_types::entry_is_eq_true(g, e.clone())? {
+        crate::arith::linear::ineq_cnstr::propagate_ineq(g, e, true)?;
+    } else if crate::goal_types::entry_is_eq_false(g, e.clone())? {
+        crate::arith::linear::ineq_cnstr::propagate_ineq(g, e, false)?;
     }
     Ok(())
 }

@@ -9,9 +9,6 @@
 use crate::handles::Res;
 use crate::meta_calls::get_level;
 use crate::meta_calls::{infer_type, is_def_eq};
-use lean_calls::lean::expr::{mvar_id_bang, update_forall_e_bang};
-use lean_calls::lean::meta::basic::{mk_forall_f_vars, mk_lambda_f_vars};
-use lean_calls::lean::meta::tactic::grind::util::mark_as_pre_match_cond;
 use lean_calls::lean::meta::tactic::util::{get_tag, get_type, set_tag};
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
@@ -70,11 +67,11 @@ fn add_match_conds_to_alt(alt: &Expr) -> Expr {
         return alt.clone();
     };
     let d = if is_match_cond_candidate(d) {
-        mark_as_pre_match_cond(d.clone())
+        crate::util::mark_as_pre_match_cond(d.clone())
     } else {
         d.clone()
     };
-    update_forall_e_bang(alt.clone(), d, add_match_conds_to_alt(b))
+    slean_data::vocab::expr3::update_forall_e_bang(alt.clone(), d, add_match_conds_to_alt(b))
 }
 
 /// `addMatchCondsToSplitter splitterType numAlts` (private).
@@ -90,7 +87,7 @@ fn add_match_conds_to_splitter(splitter_type: &Expr, num_alts: usize) -> Expr {
     else {
         return splitter_type.clone();
     };
-    update_forall_e_bang(
+    slean_data::vocab::expr3::update_forall_e_bang(
         splitter_type.clone(),
         add_match_conds_to_alt(alt),
         add_match_conds_to_splitter(b, num_alts - 1),
@@ -194,16 +191,16 @@ pub fn mk_motive_and_refls(
         let xs = xs.to_vec();
         with_new_eqs(m, &discrs, &xs, |m, eqs, eq_refls| {
             let ty = get_type(m, mvar_id.clone())?;
-            let ty = mk_forall_f_vars(
+            let ty = slean_meta::binding::exports::mk_forall_fvars(
                 m,
                 &LArray::from_vec(eqs),
                 ty,
                 false,
                 true,
                 true,
-                BinderInfo::Implicit as u8,
+                BinderInfo::Implicit,
             )?;
-            let motive = mk_lambda_f_vars(
+            let motive = slean_meta::binding::exports::mk_lambda_fvars(
                 m,
                 &LArray::from_vec(xs.clone()),
                 ty,
@@ -211,7 +208,7 @@ pub fn mk_motive_and_refls(
                 true,
                 false,
                 true,
-                BinderInfo::Implicit as u8,
+                BinderInfo::Implicit,
             )?;
             Ok(Prod::new(motive, LArray::from_vec(eq_refls)))
         })
@@ -224,12 +221,12 @@ pub fn update_tags(m: &mut MetaM<'_>, mvar_id: MVarId, mvars: &LArray<Expr>) -> 
     let tag: Name = get_tag(m, mvar_id)?;
     let all: Vec<&Expr> = mvars.iter().collect();
     if let [only] = all.as_slice() {
-        set_tag(m, mvar_id_bang(only), tag)?;
+        set_tag(m, slean_data::vocab::expr::mvar_id_bang(only), tag)?;
     } else {
         for (idx, mvar) in all.into_iter().enumerate() {
             set_tag(
                 m,
-                mvar_id_bang(mvar),
+                slean_data::vocab::expr::mvar_id_bang(mvar),
                 Name::num(tag.clone(), Nat::small(idx + 1)),
             )?;
         }
@@ -315,7 +312,10 @@ pub fn cases_match(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<Vec<MVarI
         }
         slean_meta::imports::mvar_id_assign(m, mvar_id.clone(), val)?;
         update_tags(m, mvar_id.clone(), &mvars)?;
-        Ok(mvars.iter().map(|x| mvar_id_bang(x)).collect())
+        Ok(mvars
+            .iter()
+            .map(|x| slean_data::vocab::expr::mvar_id_bang(x))
+            .collect())
     })
 }
 

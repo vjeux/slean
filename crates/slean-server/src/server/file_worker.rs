@@ -1783,12 +1783,12 @@ pub fn handle_pre_request_special_cases_q(
                     let rc = RequestContext::from_obj(args.into_iter().next().unwrap());
                     let r: Result<SerializedLspResponse, RequestError> = (|| {
                         let ranges =
-                            ui::wait_all_unknown_identifier_message_ranges(doc.get().clone());
+                            crate::server::code_actions::unknown_identifier::exports::wait_all_unknown_identifier_message_ranges(doc.get().clone());
                         if ranges.is_empty() {
                             return Ok(serialized(code_action_json(action.get()), true));
                         }
                         let resolved =
-                            ui::handle_resolve_import_all_unknown_identifiers_code_action_q(
+                            crate::server::code_actions::unknown_identifier::exports::handle_resolve_import_all_unknown_identifiers_code_action_q(
                                 id.get().clone(),
                                 action.get().clone(),
                                 &ranges,
@@ -1843,7 +1843,6 @@ pub fn handle_post_request_special_cases(
         let r = SerializedLspResponse::from_obj(a.next().unwrap());
         let rc = RequestContext::from_obj(a.next().unwrap());
         let out: Result<SerializedLspResponse, RequestError> = (|| {
-            use lean_calls::lean::server::code_actions::unknown_identifier as ui;
             let Some(response) = r.response_q().get().cloned() else {
                 return Ok(r.clone());
             };
@@ -1866,7 +1865,7 @@ pub fn handle_post_request_special_cases(
                     .any(|s| s.as_str() == "source" || s.as_str() == "source.organizeImports")
             });
             if is_source_action {
-                let ranges = ui::wait_all_unknown_identifier_message_ranges(doc.clone());
+                let ranges = crate::server::code_actions::unknown_identifier::exports::wait_all_unknown_identifier_message_ranges(doc.clone());
                 if ranges.is_empty() {
                     return Ok(r.clone());
                 }
@@ -1875,7 +1874,7 @@ pub fn handle_post_request_special_cases(
                     return Ok(r.clone());
                 };
                 let mut v: Vec<CodeAction> = code_actions.iter().cloned().collect();
-                v.push(ui::import_all_unknown_identifiers_code_action(
+                v.push(crate::server::code_actions::unknown_identifier::exports::import_all_unknown_identifiers_code_action(
                     params.clone(),
                     LString::new("source.organizeImports"),
                 ));
@@ -1889,7 +1888,7 @@ pub fn handle_post_request_special_cases(
             let text = doc.to_editable_document_core().meta().text().clone();
             let requested_range =
                 slean_data::data::lsp_utf16::lsp_range_to_utf8_range(&text, params.range().clone());
-            let pr = ui::wait_unknown_identifier_ranges(doc.clone(), requested_range.clone());
+            let pr = crate::server::code_actions::unknown_identifier::exports::wait_unknown_identifier_ranges(doc.clone(), requested_range.clone());
             let (ranges, any_unknown) = pr.view();
             if ranges.is_empty() {
                 return Ok(r.clone());
@@ -1906,7 +1905,7 @@ pub fn handle_post_request_special_cases(
             crate::server::requests::request_m_check_cancelled(&rc)?;
             let _ = lean_calls::init::system::io::sleep(1000);
             crate::server::requests::request_m_check_cancelled(&rc)?;
-            let extra = ui::handle_unknown_identifier_code_action(
+            let extra = crate::server::code_actions::unknown_identifier::exports::handle_unknown_identifier_code_action(
                 id.clone(),
                 params.clone(),
                 requested_range,
@@ -2454,7 +2453,7 @@ pub fn initialize_worker_get_import_closure_q(
     let Some(result) = processed.result_q().get() else {
         return lean_obj::LArray::new();
     };
-    lean_calls::lean::environment::all_imported_module_names(result.cmd_state().env())
+    slean_env::environment::all_imported_module_names(result.cmd_state().env())
 }
 
 /// `Lean.Server.FileWorker.initializeWorker doc o e initParams opts` (IO): the worker's context

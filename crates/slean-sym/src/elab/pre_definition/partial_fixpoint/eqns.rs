@@ -48,7 +48,7 @@ fn unreachable_at<T>(decl: &str, pos: &str) -> Res<T> {
 }
 
 fn levels_of_head(e: &Expr) -> lean_types::List<lean_types::lean::level::Level> {
-    lean_calls::lean::expr::const_levels_bang(&lean_calls::lean::expr::get_app_fn(e))
+    slean_data::vocab::expr::const_levels_bang(&slean_data::vocab::expr::get_app_fn(e))
 }
 
 /// `deltaLHSUntilFix declName declNameNonRec mvarId`: the left side's `declName` and
@@ -95,13 +95,13 @@ pub fn delta_lhs_until_fix(
 /// `rwFixUnder lhs`: the fixpoint equation of the `Order.fix`/`lfp_monotone` application under
 /// `lhs`'s applications and projections.
 pub fn rw_fix_under(m: &mut MetaM<'_>, lhs: &Expr) -> Res<Expr> {
-    if lean_calls::lean::expr::is_app_of_arity(lhs, ORDER_FIX.get(), Nat::small(4)) {
+    if slean_data::vocab::expr::is_app_of_arity(lhs, ORDER_FIX.get(), Nat::small(4)) {
         return Ok(mk_app_n(
             Expr::r#const(ORDER_FIX_EQ.get().clone(), levels_of_head(lhs)),
             &get_app(lhs).1,
         ));
     }
-    if lean_calls::lean::expr::is_app_of_arity(lhs, LFP_MONO.get(), Nat::small(4)) {
+    if slean_data::vocab::expr::is_app_of_arity(lhs, LFP_MONO.get(), Nat::small(4)) {
         return Ok(mk_app_n(
             Expr::r#const(LFP_MONO_FIX.get().clone(), levels_of_head(lhs)),
             &get_app(lhs).1,
@@ -162,7 +162,7 @@ pub fn rw_fix_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<MVarId> {
         )?;
         let pf = slean_meta::app_builder::exports::mk_eq_trans(m, h, mvar_new.clone())?;
         slean_meta::imports::mvar_id_assign(m, mvar_id.clone(), pf)?;
-        Ok(lean_calls::lean::expr::mvar_id_bang(&mvar_new))
+        Ok(slean_data::vocab::expr::mvar_id_bang(&mvar_new))
     })
 }
 
@@ -188,7 +188,7 @@ pub fn rw_fix_eq_with(
         let p = lean_obj::closure::Closure::from_fn_with(captures, 1, |caps, args| {
             let (n, k) = (Name::cast_ref(&caps[0]), Nat::cast_ref(&caps[1]).clone());
             let e = Expr::from_obj(args[0].clone());
-            lean_types::Boxed::new(lean_calls::lean::expr::is_app_of_arity(&e, n, k)).into_obj()
+            lean_types::Boxed::new(slean_data::vocab::expr::is_app_of_arity(&e, n, k)).into_obj()
         });
         let found = slean_data::util::find_expr::find_q(&p.into_obj(), &lhs);
         let Some(packed) = found.get().cloned() else {
@@ -237,7 +237,7 @@ pub fn rw_fix_eq_with(
         )?;
         let pf = slean_meta::app_builder::exports::mk_eq_trans(m, h, mvar_new.clone())?;
         slean_meta::imports::mvar_id_assign(m, mvar_id.clone(), pf)?;
-        Ok(lean_calls::lean::expr::mvar_id_bang(&mvar_new))
+        Ok(slean_data::vocab::expr::mvar_id_bang(&mvar_new))
     })
 }
 
@@ -368,7 +368,7 @@ pub fn get_unfold_for_q(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Option<Name>
         decl_name.clone(),
         lean_obj::LString::new("eq_def"),
     );
-    if lean_calls::lean::environment::contains(env.clone(), name.clone(), true) {
+    if slean_env::environment::contains(env.clone(), name.clone(), true) {
         return Ok(Some(name));
     }
     let ext = lean_calls::lean::elab::pre_definition::partial_fixpoint::eqns::EQN_INFO_EXT
@@ -413,7 +413,7 @@ pub fn mk_fix_eq(m: &mut MetaM<'_>, decl_name_non_rec: &Name) -> Res<Name> {
         let lps = info.to_constant_val().level_params().clone();
         let us = lean_types::List::from_vec(
             lps.iter()
-                .map(|n| lean_calls::lean::level::mk_level_param(n.clone()))
+                .map(|n| slean_data::vocab::level::mk_level_param(n.clone()))
                 .collect(),
         );
         let value = info.value().clone();
@@ -422,11 +422,11 @@ pub fn mk_fix_eq(m: &mut MetaM<'_>, decl_name_non_rec: &Name) -> Res<Name> {
                 m,
                 value.clone(),
                 |m, xs, body| {
-                    if !(lean_calls::lean::expr::is_app_of_arity(
+                    if !(slean_data::vocab::expr::is_app_of_arity(
                         &body,
                         ORDER_FIX.get(),
                         Nat::small(4),
-                    ) || lean_calls::lean::expr::is_app_of_arity(
+                    ) || slean_data::vocab::expr::is_app_of_arity(
                         &body,
                         LFP_MONO.get(),
                         Nat::small(4),
@@ -448,8 +448,8 @@ pub fn mk_fix_eq(m: &mut MetaM<'_>, decl_name_non_rec: &Name) -> Res<Name> {
                             ),
                         );
                     }
-                    let f = lean_calls::lean::expr::app_arg_bang(
-                        &lean_calls::lean::expr::app_fn_bang(&body),
+                    let f = slean_data::vocab::expr::app_arg_bang(
+                        &slean_data::vocab::expr::app_fn_bang(&body),
                     );
                     let fty = m.infer_type(f.clone())?;
                     let ty = crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(
@@ -484,7 +484,7 @@ pub fn mk_fix_eq(m: &mut MetaM<'_>, decl_name_non_rec: &Name) -> Res<Name> {
                     mk_app_n(Expr::r#const(functional_name.clone(), us.clone()), xs),
                     lhs.clone(),
                 );
-                let thm = if lean_calls::lean::expr::is_app_of(&body, ORDER_FIX.get()) {
+                let thm = if slean_data::vocab::expr::is_app_of(&body, ORDER_FIX.get()) {
                     ORDER_FIX_EQ.get().clone()
                 } else {
                     LFP_MONO_FIX.get().clone()
@@ -568,7 +568,7 @@ fn mk_unfold_eq_do_realize(
                 let us = lean_types::List::from_vec(
                     info.level_params()
                         .iter()
-                        .map(|n| lean_calls::lean::level::mk_level_param(n.clone()))
+                        .map(|n| slean_data::vocab::level::mk_level_param(n.clone()))
                         .collect(),
                 );
                 let lhs = mk_app_n(Expr::r#const(decl_name.clone(), us), xs);
@@ -581,7 +581,7 @@ fn mk_unfold_eq_do_realize(
                                 ty.clone(),
                                 Name::anonymous(),
                             )?;
-                        let mvar_id = lean_calls::lean::expr::mvar_id_bang(&goal);
+                        let mvar_id = slean_data::vocab::expr::mvar_id_bang(&goal);
                         let g = mvar_id.clone();
                         trace_pf(m, || c(of_str("mkUnfoldEq start:"), MessageData::of_goal(g)))?;
                         let mvar_id = match info.fix_eq_q().get().cloned() {

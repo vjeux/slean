@@ -80,9 +80,9 @@ fn should_export_body(m: &mut CompilerM<'_>, pu: Purity, decl: &Decl) -> Res<boo
     let Some(code) = decl_code(decl) else {
         return Ok(false);
     };
-    let env = lean_calls::lean::environment::set_exporting(m.inner().env().clone(), true);
+    let env = slean_env::environment::set_exporting(m.inner().env().clone(), true);
     let is_defn =
-        lean_calls::lean::environment::find_async_q(env, decl.to_signature().name().clone(), false)
+        slean_env::environment::find_async_q(env, decl.to_signature().name().clone(), false)
             .get()
             .is_some_and(|c| c.kind() == lean_types::lean::environment::ConstantKind::Defn);
     let small =
@@ -151,7 +151,7 @@ fn of_const_name(n: &Name) -> lean_types::lean::message::MessageData {
 
 /// `env.header.modules[modIdx]?.any (!·.isExported)`.
 fn module_not_exported(env: &LeanEnvironment, mod_idx: &Nat) -> bool {
-    let header = lean_calls::lean::environment::header(env);
+    let header = slean_env::environment::header(env);
     let i = mod_idx.to_small();
     i.and_then(|i| {
         header
@@ -165,7 +165,7 @@ fn module_not_exported(env: &LeanEnvironment, mod_idx: &Nat) -> bool {
 
 /// `env.header.moduleNames[modIdx]!`.
 fn module_name(env: &LeanEnvironment, mod_idx: &Nat) -> Name {
-    let header = lean_calls::lean::environment::header(env);
+    let header = slean_env::environment::header(env);
     mod_idx
         .to_small()
         .and_then(|i| header.module_names().iter().nth(i).cloned())
@@ -180,7 +180,7 @@ fn throw<T>(m: &mut CompilerM<'_>, msg: lean_types::lean::message::MessageData) 
 pub fn check_meta(m: &mut CompilerM<'_>, pu: Purity, orig_decl: &Decl) -> Res<()> {
     let env = m.inner().env().clone();
     let opts = m.inner().options().clone();
-    if !lean_calls::lean::environment::header(&env).is_module()
+    if !slean_env::environment::header(&env).is_module()
         || slean_core::rt::options::get_bool(&opts, &name(&["compiler", "inLeanIR"]), false)
         || !slean_core::rt::options::get_bool(&opts, &name(&["compiler", "checkMeta"]), true)
     {
@@ -228,7 +228,7 @@ fn check_meta_go(
         visited.push(r.clone());
         let env = m.inner().env().clone();
         if is_meta && is_public {
-            if let Some(mod_idx) = lean_calls::lean::environment::get_module_idx_for_q(&env, &r)
+            if let Some(mod_idx) = slean_env::environment::get_module_idx_for_q(&env, &r)
                 .get()
                 .cloned()
             {
@@ -351,14 +351,10 @@ pub fn infer_visibility_run(
     } else {
         Purity::Pure
     };
-    if lean_calls::lean::environment::header(&m.inner().env().clone()).is_module() {
+    if slean_env::environment::header(&m.inner().env().clone()).is_module() {
         for decl in decls.iter() {
-            let env = lean_calls::lean::environment::set_exporting(m.inner().env().clone(), true);
-            if lean_calls::lean::environment::contains(
-                env,
-                decl.to_signature().name().clone(),
-                true,
-            ) {
+            let env = slean_env::environment::set_exporting(m.inner().env().clone(), true);
+            if slean_env::environment::contains(env, decl.to_signature().name().clone(), true) {
                 let cls = name(&["Compiler", "inferVisibility"]);
                 let dn = decl.to_signature().name().clone();
                 slean_core::rt::trace::trace(&mut CompilerTrace(m), &cls, || {
@@ -440,7 +436,7 @@ pub fn check_template_visibility_run(
     m: &mut CompilerM<'_>,
     decls: LArray<Decl>,
 ) -> Res<LArray<Decl>> {
-    if lean_calls::lean::environment::header(&m.inner().env().clone()).is_module() {
+    if slean_env::environment::header(&m.inner().env().clone()).is_module() {
         for decl in decls.iter() {
             let dn = decl.to_signature().name().clone();
             if !slean_lean_core::private_name::is_private_name(&dn)
@@ -495,7 +491,7 @@ fn check_template_visibility_go(
             continue;
         }
         let env = m.inner().env().clone();
-        let Some(mod_idx) = lean_calls::lean::environment::get_module_idx_for_q(&env, &r)
+        let Some(mod_idx) = slean_env::environment::get_module_idx_for_q(&env, &r)
             .get()
             .cloned()
         else {
@@ -537,16 +533,16 @@ fn with_exporting_core<T>(
     let (is_module, old) = {
         let env = m.env();
         (
-            lean_calls::lean::environment::header(&env).is_module(),
+            slean_env::environment::header(&env).is_module(),
             env.is_exporting(),
         )
     };
     if !is_module || old == is_exporting {
         return x(m);
     }
-    m.modify_env(|env| lean_calls::lean::environment::set_exporting(env, is_exporting));
+    m.modify_env(|env| slean_env::environment::set_exporting(env, is_exporting));
     let r = x(m);
-    m.modify_env(|env| lean_calls::lean::environment::set_exporting(env, old));
+    m.modify_env(|env| slean_env::environment::set_exporting(env, old));
     r
 }
 

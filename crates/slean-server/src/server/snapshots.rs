@@ -3,7 +3,6 @@
 
 use lean_calls::init::prelude as prelude_calls;
 use lean_calls::lean::elab::command as command_calls;
-use lean_calls::lean::elab::info_tree::basic as info_basic;
 use lean_calls::lean::parser::module as module_calls;
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::monad::LeanRef;
@@ -37,7 +36,9 @@ pub fn snapshot_msg_log(s: &Snapshot) -> MessageLog {
 /// `Lean.Server.Snapshots.Snapshot.infoTree s`: the command's one info tree, its lazy parts
 /// substituted.
 pub fn snapshot_info_tree(s: Snapshot) -> InfoTree {
-    let st = info_basic::substitute_lazy(s.cmd_state().info_state().clone());
+    let st = slean_elab::info_tree::basic::info_state_substitute_lazy(
+        s.cmd_state().info_state().clone(),
+    );
     let info_state = st.get().clone();
     let trees = info_state.trees();
     if PersistentArrayExt::size(trees) != 1 {

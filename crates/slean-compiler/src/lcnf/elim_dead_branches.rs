@@ -9,7 +9,7 @@ use crate::lcnf::basic::{
     map_mono_m,
 };
 use crate::lcnf::compiler_m::CompilerTrace;
-use lean_calls::lean::compiler::lcnf::{compiler_m, elim_dead_branches as lean_edb, infer_type};
+use lean_calls::lean::compiler::lcnf::elim_dead_branches as lean_edb;
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::key::Key;
 use lean_obj::{LArray, LString, Nat};
@@ -82,7 +82,7 @@ struct Induct {
 }
 
 fn find(env: &LeanEnvironment, n: &Name) -> Option<lean_types::lean::declaration::ConstantInfo> {
-    lean_calls::lean::environment::environment_find_q_(env.clone(), n.clone(), false)
+    slean_env::environment::find_q(env.clone(), n.clone(), false)
         .get()
         .cloned()
 }
@@ -158,7 +158,7 @@ fn add_choice(env: &LeanEnvironment, vs: &List<Value>, v: &Value) -> List<Value>
 /// `toString (repr v)`: `Value.toFormat`, pretty-printed at the default width.
 fn repr_value(v: &Value) -> String {
     lean_calls::init::data::format::basic::pretty(
-        lean_edb::to_format(v.clone()),
+        crate::lcnf::elim_dead_branches::entries::value_to_format(v.clone()),
         &Nat::from_u64(120),
         Nat::from_u64(0),
         Nat::from_u64(0),
@@ -414,14 +414,24 @@ fn get_literal_go(m: &mut CompilerM<'_>, v: &Value) -> Res<(Vec<CodeDecl>, FVarI
     };
     if is_nat(i, "zero") && vs.is_empty() {
         let zero = crate::closed!(LetValue, LetValue::lit(LitValue::nat(Nat::from_u64(0))));
-        let decl = infer_type::mk_aux_let_decl(m, PURE, zero, lit_prefix())?;
+        let decl = crate::lcnf::infer_type::entries::mk_aux_let_decl(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            zero,
+            lit_prefix(),
+        )?;
         let fvar = decl.fvar_id().clone();
         return Ok((vec![CodeDecl::r#let(decl)], fvar));
     }
     if is_nat(i, "succ") && vs.len() == 1 {
         let val = get_nat_constant(vs.iter().next().expect("one field")) + 1;
         let value = LetValue::lit(LitValue::nat(Nat::from_u64(val)));
-        let decl = infer_type::mk_aux_let_decl(m, PURE, value, lit_prefix())?;
+        let decl = crate::lcnf::infer_type::entries::mk_aux_let_decl(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            value,
+            lit_prefix(),
+        )?;
         let fvar = decl.fvar_id().clone();
         return Ok((vec![CodeDecl::r#let(decl)], fvar));
     }
@@ -443,7 +453,12 @@ fn get_literal_go(m: &mut CompilerM<'_>, v: &Value) -> Res<(Vec<CodeDecl>, FVarI
         args.push(Arg::fvar(var));
     }
     let let_val = LetValue::r#const(i.clone(), List::nil(), LArray::from_vec(args));
-    let let_decl = infer_type::mk_aux_let_decl(m, PURE, let_val, lit_prefix())?;
+    let let_decl = crate::lcnf::infer_type::entries::mk_aux_let_decl(
+        m,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+        let_val,
+        lit_prefix(),
+    )?;
     let fvar = let_decl.fvar_id().clone();
     decls.push(CodeDecl::r#let(let_decl));
     Ok((decls, fvar))
@@ -572,7 +587,13 @@ impl Interp<'_> {
                     let val = self.interp_let_value(m, decl.value())?;
                     self.update_var_assignment(decl.fvar_id(), &val);
                     if let LetValueView::Fvar { fvar_id, args } = decl.value().view()
-                        && let Some(fun_decl) = compiler_m::find_fun_decl_q(m, PURE, fvar_id)?.get()
+                        && let Some(fun_decl) =
+                            crate::lcnf::compiler_m_ports::entries::find_fun_decl_q(
+                                m,
+                                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                                fvar_id,
+                            )?
+                            .get()
                     {
                         let fun_decl = fun_decl.clone();
                         self.interp_fun_call(m, &fun_decl, args)?;
@@ -584,7 +605,11 @@ impl Interp<'_> {
                     code = k;
                 }
                 CodeView::Jmp { fvar_id, args } => {
-                    let jp = compiler_m::get_fun_decl(m, PURE, fvar_id.clone())?;
+                    let jp = crate::lcnf::compiler_m_ports::entries::get_fun_decl(
+                        m,
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                        fvar_id.clone(),
+                    )?;
                     for a in args.iter() {
                         self.handle_fun_arg(m, a)?;
                     }
@@ -646,7 +671,7 @@ impl Interp<'_> {
                         // `⟨_, decl⟩`: the pair's second component is a `Decl` of its purity.
                         let decl = <Decl as lean_obj::Value>::cast_ref(sig.snd());
                         if decl.to_signature().params().len() == args.len() {
-                            match lean_edb::get_function_summary_q(
+                            match crate::lcnf::elim_dead_branches::entries::get_function_summary_q(
                                 self.env.clone(),
                                 decl_name.clone(),
                             )
@@ -700,7 +725,13 @@ impl Interp<'_> {
 
     /// `interpCode.handleFunVar`: a function passed along may get any arguments.
     fn handle_fun_var(&mut self, m: &mut CompilerM<'_>, var: &FVarId) -> Res<()> {
-        if let Some(fun_decl) = compiler_m::find_fun_decl_q(m, PURE, var)?.get() {
+        if let Some(fun_decl) = crate::lcnf::compiler_m_ports::entries::find_fun_decl_q(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            var,
+        )?
+        .get()
+        {
             let fun_decl = fun_decl.clone();
             if self.update_fun_decl_params_top(fun_decl.params()) {
                 self.reset_nested_fun_decl_params(fun_decl.value());
@@ -823,7 +854,7 @@ fn assignment_repr(m: &mut CompilerM<'_>, assignment: &Assignment) -> Res<String
     } else {
         let mut items = Vec::new();
         for (x, v) in entries {
-            let name = compiler_m::get_binder_name(m, x)?;
+            let name = crate::lcnf::compiler_m_ports::entries::get_binder_name(m, x)?;
             let s = LString::new(&name_to_string(&name));
             let quoted = Format::text(lean_calls::init::data::repr::string_quote(s));
             let pair = join(vec![quoted, entries::value_to_format(v)]);
@@ -850,9 +881,9 @@ fn elim_dead_go(m: &mut CompilerM<'_>, assignment: &Assignment, code: &Code) -> 
             }
             CodeView::Jp { decl, k } | CodeView::Fun { decl, k } => {
                 let value = elim_dead_go(m, assignment, decl.value())?;
-                let decl2 = compiler_m::update_fun_decl_imp(
+                let decl2 = crate::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
                     m,
-                    PURE,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
                     decl.clone(),
                     decl.r#type().clone(),
                     decl.params().clone(),
@@ -895,7 +926,10 @@ fn process_alt(
         } => {
             if !contains_ctor(discr_val, ctor_name) {
                 if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), &cls()) {
-                    let discr = compiler_m::get_binder_name(m, discr_fvar.clone())?;
+                    let discr = crate::lcnf::compiler_m_ports::entries::get_binder_name(
+                        m,
+                        discr_fvar.clone(),
+                    )?;
                     let msg = format!(
                         "Threw away cases {} branch {}",
                         name_to_string(&discr),
@@ -907,7 +941,11 @@ fn process_alt(
                         slean_core::rt::message::of_str(&msg),
                     )?;
                 }
-                compiler_m::erase_code(m, PURE, alt_code(alt))?;
+                crate::lcnf::compiler_m_ports::entries::erase_code(
+                    m,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                    alt_code(alt),
+                )?;
                 return Ok(alt_update_code(alt, Code::unreach(typ.clone())));
             }
             let mut constant_infos = Vec::new();
@@ -929,7 +967,13 @@ fn process_alt(
                 subst = subst.insert(param.fvar_id().clone(), Arg::fvar(var));
             }
             let subst = lean_obj::Value::as_obj(&subst);
-            let body = compiler_m::replace_f_vars(m, PURE, body, subst, false)?;
+            let body = crate::lcnf::compiler_m_ports::entries::replace_fvars(
+                m,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                body,
+                subst,
+                false,
+            )?;
             Ok(alt_update_code(alt, body))
         }
         AltView::Default { code: body } => {
@@ -1022,7 +1066,11 @@ pub fn decl_elim_dead_branches(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Re
     } = interp;
     m.inner_mut().modify_env(|mut env| {
         for (d, v) in decls.iter().zip(fun_vals.iter()) {
-            env = lean_edb::add_function_summary(env, d.to_signature().name().clone(), v.clone());
+            env = crate::lcnf::elim_dead_branches::entries::add_function_summary(
+                env,
+                d.to_signature().name().clone(),
+                v.clone(),
+            );
         }
         env
     });

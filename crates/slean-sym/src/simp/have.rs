@@ -17,9 +17,6 @@ use crate::replace_s::replace_s;
 use crate::simp::lambda::{mk_forall_fvars, mk_lambda_fvars, simp_lambda};
 use crate::simp::simp_m::{Res, meta, mk_app_n, mk_const, mk_rfl_result_cd, simp, sym};
 use crate::sym_m::{lean_panic, share, with_let_decl_sym, with_local_decl_sym};
-use lean_calls::lean::expr::beta;
-use lean_calls::lean::level::{mk_level_i_max_prime, normalize};
-use lean_calls::lean::meta::app_builder::mk_expected_prop_hint;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId};
@@ -249,7 +246,7 @@ fn to_beta_app_go(
         mk_const(EQ_REFL.get(), vec![u.clone()]),
         vec![alpha.clone(), have_expr.clone()],
     );
-    let h = mk_expected_prop_hint(h, eq);
+    let h = slean_meta::app_builder::exports::mk_expected_prop_hint_e(h, eq);
     Ok(ToBetaAppResult {
         alpha,
         u,
@@ -362,7 +359,10 @@ fn to_have_go(
             })
             .collect();
         let ty = consume_forall_n(&t, var_pos.len());
-        let val = share(s, beta(args[i].clone(), LArray::from_vec(ys)))?;
+        let val = share(
+            s,
+            slean_data::vocab::expr2::beta(args[i].clone(), LArray::from_vec(ys)),
+        )?;
         return with_let_decl_sym(s, n, ty, val, true, |s, x| {
             let x = share(s, x)?;
             let mut xs = xs.clone();
@@ -408,7 +408,10 @@ fn get_univs(s: &mut SymM<'_>, f_type: &Expr) -> Res<GetUnivsResult> {
     let mut v = get_level(s, ty)?;
     let mut fn_univs = Vec::new();
     for u in arg_univs.iter().rev() {
-        v = normalize(&mk_level_i_max_prime(u.clone(), v));
+        v = slean_data::vocab::level::normalize(&slean_data::vocab::level::mk_level_imax_prime(
+            u.clone(),
+            v,
+        ));
         fn_univs.push(v.clone());
     }
     fn_univs.reverse();
@@ -644,7 +647,7 @@ pub fn simp_have_core(
                 mk_const(EQ_REFL.get(), vec![u.clone()]),
                 vec![alpha.clone(), e3.clone()],
             );
-            let h2 = mk_expected_prop_hint(h2, eq);
+            let h2 = slean_meta::app_builder::exports::mk_expected_prop_hint_e(h2, eq);
             let h = mk_app_n(
                 mk_const(EQ_TRANS.get(), vec![u.clone()]),
                 vec![alpha.clone(), e1, e3.clone(), e4.clone(), h1, h2],
@@ -728,7 +731,7 @@ pub fn simp_let_prime(
     simp_body: &mut dyn FnMut(&mut SimpM<'_>, Expr) -> Res<SResult>,
     e: &Expr,
 ) -> Res<SResult> {
-    if !lean_calls::lean::expr::let_nondep_bang(e) {
+    if !slean_data::vocab::expr::let_nondep_bang(e) {
         Ok(SResult::rfl(false, false))
     } else {
         simp_have_and_zeta_unused(d, e, simp_body)

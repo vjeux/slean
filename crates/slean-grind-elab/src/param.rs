@@ -423,7 +423,7 @@ pub fn is_fact_decl(m: &mut MetaM<'_>, decl_name: Name, sym_prios: SymbolPriorit
     ) {
         return Ok(false);
     }
-    let cv = lean_calls::lean::environment::to_constant_val(info);
+    let cv = slean_env::environment::aci_to_constant_val(info);
     let ty = cv.r#type().clone();
     if !matches!(cv.level_params().view(), ListView::Nil) {
         return Ok(false);

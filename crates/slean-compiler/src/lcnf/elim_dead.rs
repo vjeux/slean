@@ -6,7 +6,6 @@ use crate::lcnf::basic::{
     FKey, alt_code, alt_update_code, code_update_alts, code_update_cont, code_update_fun,
     map_mono_m,
 };
-use lean_calls::lean::compiler::lcnf::compiler_m;
 use lean_obj::LArray;
 use lean_types::lean::compiler::lcnf::basic::{
     Arg, ArgView, Code, CodeView, Decl, DeclValue, DeclValueView, FunDecl, LetValue, LetValueView,
@@ -156,7 +155,11 @@ impl ElimDead {
                         self.let_value(decl.value());
                         code_update_cont(&node, k)
                     } else {
-                        compiler_m::erase_let_decl(m, pu, decl)?;
+                        crate::lcnf::compiler_m_ports::entries::erase_let_decl(
+                            m,
+                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
+                            decl,
+                        )?;
                         k
                     }
                 }
@@ -165,7 +168,12 @@ impl ElimDead {
                         let decl = self.fun_decl(m, decl)?;
                         code_update_fun(&node, decl, k)
                     } else {
-                        compiler_m::erase_fun_decl(m, pu, decl, true)?;
+                        crate::lcnf::compiler_m_ports::entries::erase_fun_decl(
+                            m,
+                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
+                            decl,
+                            true,
+                        )?;
                         k
                     }
                 }
@@ -202,7 +210,14 @@ impl ElimDead {
     fn fun_decl(&mut self, m: &mut CompilerM<'_>, decl: &FunDecl) -> Res<FunDecl> {
         let value = self.code(m, decl.value())?;
         let (ty, params) = (decl.r#type().clone(), decl.params().clone());
-        compiler_m::update_fun_decl_imp(m, self.pu as u8, decl.clone(), ty, params, value)
+        crate::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(self.pu as u8),
+            decl.clone(),
+            ty,
+            params,
+            value,
+        )
     }
 }
 

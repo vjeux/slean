@@ -7,9 +7,7 @@
 use crate::handles::{Res, get_enode, meta, sym, trace_goal};
 use crate::meta_calls::{mk_eq, mk_eq_refl, mk_expected_prop_hint};
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::types::{
-    e_node_is_congr_root, get_root_e_node, grind_get_generation, grind_internalize, push_eq,
-};
+use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_calls::lean::proj_fns::environment_get_projection_fn_info_q;
 use lean_obj::Nat;
 use lean_types::Option as LOption;
@@ -57,11 +55,11 @@ pub fn propagate_proj_eq(g: &mut GoalM<'_>, parent: Expr) -> Res<()> {
     if num_params.checked_add(1) != Some(args.len()) {
         return Ok(());
     }
-    if !e_node_is_congr_root(&get_enode(g, parent.clone())?) {
+    if !crate::types_misc::enode_is_congr_root(&get_enode(g, parent.clone())?) {
         return Ok(());
     }
     let arg = args.last().cloned().expect("an application");
-    let ctor_node = get_root_e_node(g, arg.clone())?;
+    let ctor_node = crate::goal_types::entry_get_root_enode(g, arg.clone())?;
     let ctor = ctor_node.self_().clone();
     if !is_app_of(&ctor, info.ctor_name()) {
         return Ok(());
@@ -80,7 +78,7 @@ pub fn propagate_proj_eq(g: &mut GoalM<'_>, parent: Expr) -> Res<()> {
             };
             share_common(sym(g), Expr::app(r#fn.clone(), ctor.clone()))?
         };
-        let generation = grind_get_generation(g, &parent)?;
+        let generation = crate::goal_types::get_generation(g, &parent)?;
         grind_internalize(g, parent_new.clone(), generation, LOption::none())?;
         parent_new
     };
@@ -93,7 +91,7 @@ pub fn propagate_proj_eq(g: &mut GoalM<'_>, parent: Expr) -> Res<()> {
     let h = mk_eq_refl(meta(g), v.clone())?;
     let eq = mk_eq(meta(g), parent_new.clone(), v.clone())?;
     let h = mk_expected_prop_hint(h, eq);
-    push_eq(g, parent_new, v, h)?;
+    crate::goal_types::push_eq(g, parent_new, v, h)?;
     Ok(())
 }
 

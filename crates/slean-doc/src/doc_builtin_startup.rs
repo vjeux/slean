@@ -295,7 +295,7 @@ pub fn builtin_deferred_doc_check_attr_add(
     let add_builtin_handler =
         slean_core::rt::names::name(&[&lean, &doc, &deferred_check, "addBuiltinHandler"]);
     let decl = Name::from_obj(decl);
-    let value = lean_calls::lean::expr::mk_app_b(
+    let value = slean_data::vocab::expr::mk_app_b(
         Expr::r#const(add_builtin_handler, lean_types::List::nil()),
         slean_data::vocab::to_expr::name_to_expr_aux(key),
         Expr::r#const(decl.clone(), lean_types::List::nil()),
