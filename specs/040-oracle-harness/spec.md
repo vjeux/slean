@@ -109,7 +109,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR44 | `long_logs_keep_their_head_and_tail` | unit |
 | FR43 | `link_check::stub_visibility_tests::stubs_resolve_link_time_references_only` (an executable linked with the stubs exports them; under the version script it does not), `version_script_lists_the_hidden_stubs`; `a_hidden_forward_is_not_found_by_dlsym` (a Lake module's forwarder is missed by dlsym under the script and still linked, a Std one's found), `originals::tests::forwarders_of_modules_without_originals_are_listed` | unit, integration |
 | FR30 | `all_held_switches_entries_of_marked_declarations`; `compiled_markers_are_classified`; `performance_offs_are_told_apart`; `xtask perf-ports` | unit |
-| FR36 | `delegations_to_originals_are_found`; `modules_without_init_steps_are_found`; `registry_entries_come_from_the_attributes`; `shared_globals_skip_a_missing_original` (slean-leanobj); `startup_gap_reads_aliases_and_shared_globals`; `xtask link-check --startup-gap` | unit |
+| FR36 | `a_clean_link_still_reports_the_run_time_lookups`; `delegations_to_originals_are_found`; `modules_without_init_steps_are_found`; `registry_entries_come_from_the_attributes`; `shared_globals_skip_a_missing_original` (slean-leanobj); `startup_gap_reads_aliases_and_shared_globals`; `xtask link-check --startup-gap` | unit |
 
 ## Decision log
 

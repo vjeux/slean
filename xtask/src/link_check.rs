@@ -1148,7 +1148,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .unwrap_or_default();
     if ok && undefined.is_empty() {
         println!("link-check at {head}: slean links without Lean's compiled implementation");
-        return Ok(());
+        // spec 040 FR36: a clean link still leaves the run-time lookups (init steps, alias
+        // statics, delegations to originals), which --startup-gap reports and --discover and
+        // --run-tests reach by running the binary (the link went clean at 1ddb61cf, Dec 12).
+        if !continue_after_clean_link(startup_gap, discover, run_tests) {
+            return Ok(());
+        }
     }
     let index = symbol_index(&[lib.join("libLean.rsp"), lib.join("libLeanOriginals.rsp")])?;
     let owner_of = |s: &str| {
@@ -2265,5 +2270,24 @@ mod stub_visibility_tests {
         let out = Command::new(&bin).output().expect("the probe runs");
         let _ = std::fs::remove_dir_all(&tmp);
         assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "false true 3");
+    }
+}
+
+/// spec 040 FR36: whether link-check goes on after slean links cleanly: only to report or reach
+/// the run-time lookups (--startup-gap, --discover, --run-tests).
+fn continue_after_clean_link(startup_gap: bool, discover: bool, run_tests: bool) -> bool {
+    startup_gap || discover || run_tests
+}
+
+#[cfg(test)]
+mod clean_link_tests {
+    /// spec 040 FR36: a clean link still reports the start-up gap and runs --discover and
+    /// --run-tests; a plain link-check stops there (positive control).
+    #[test]
+    fn a_clean_link_still_reports_the_run_time_lookups() {
+        assert!(super::continue_after_clean_link(true, false, false));
+        assert!(super::continue_after_clean_link(false, true, false));
+        assert!(super::continue_after_clean_link(false, false, true));
+        assert!(!super::continue_after_clean_link(false, false, false));
     }
 }
