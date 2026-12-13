@@ -194,8 +194,7 @@ pub fn check_meta(m: &mut CompilerM<'_>, pu: Purity, orig_decl: &Decl) -> Res<()
     if ir_phases == lean_types::lean::setup::IRPhases::All {
         return Ok(());
     }
-    let is_public =
-        !slean_lean_core::private_name::is_private_name(orig_decl.to_signature().name());
+    let is_public = !slean_core::private_name::is_private_name(orig_decl.to_signature().name());
     let mut visited: Vec<Name> = Vec::new();
     check_meta_go(
         m,
@@ -439,7 +438,7 @@ pub fn check_template_visibility_run(
     if slean_env::environment::header(&m.inner().env().clone()).is_module() {
         for decl in decls.iter() {
             let dn = decl.to_signature().name().clone();
-            if !slean_lean_core::private_name::is_private_name(&dn)
+            if !slean_core::private_name::is_private_name(&dn)
                 && crate::lcnf::basic_ports::entries::decl_is_template_like(
                     m.inner_mut(),
                     lean_types::lean::compiler::lcnf::basic::Purity::Pure,
@@ -479,7 +478,7 @@ fn check_template_visibility_go(
             lean_types::lean::compiler::lcnf::compiler_m::Phase::Base,
         )?;
         if let Some(local_decl) = local.get().cloned() {
-            if slean_lean_core::private_name::is_private_name(local_decl.to_signature().name())
+            if slean_core::private_name::is_private_name(local_decl.to_signature().name())
                 && crate::lcnf::basic_ports::entries::decl_is_template_like(
                     m.inner_mut(),
                     lean_types::lean::compiler::lcnf::basic::Purity::Pure,

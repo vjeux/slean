@@ -115,7 +115,7 @@ Every stage below runs in parallel across disjoint crates except where a depende
    - Unify `slean-export` + `slean-leanexport` onto one NDJSON codec (`kernel-perf`, `perf-kernel`) + upstream `#16705` peak-RAM cut (1,076 → 363 MB).
    - Wire `slean-build`'s daemon/action-cache directly onto `slean-lake` and delete `slean-build`'s duplicate Lake TOML/manifest/DAG parser (`IR`, `perf-daemon`).
    - Memoize `slean_record::keyed::ext_fp` (`perf-daemon`; `slean-hooks`, superseded by `slean-record`, was deleted on Dec 13, `frontend`).
-   - Consolidate `slean-core` into `lean-containers` + `slean-lean-core` (`frontend`, `olean/db`).
+   - Consolidate `slean-core` (`frontend`, `olean/db`): `slean-lean-core` was merged into `slean-core` on Dec 13 (`frontend`).
    - Replace remaining ~170 local `fn name(...)` helpers with `slean_core::rt::names::name` (`perf-rt`), sweep ~19 remaining monad-generic dictionary call sites (`tactics`), retire 136 inline-reached marks (`oracle`), and delete stray `main.rs` in `slean-ir`/`slean-simp`.
 6. **Finish in-flight spec tracks:** `slean repl` FR6 (`cargo xtask repl bench` + pipelined parallelism, `perf-snapshot`, spec 034 → 11/11 FRs) and Reservoir (175) + Lean law (247) + Mega (5/5) corpora (`perf-corpus-lake`, spec 041).
 7. **Build-time & generated-code reduction (vjeux, Dec 12):**

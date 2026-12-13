@@ -173,10 +173,10 @@ pub fn do_entry_points() -> Vec<*const ()> {
     slean_elab_do::entry_points()
 }
 
-/// The first attempt's module ports (slean-elab's `legacy`) and slean-lean-core's, referenced so
+/// The first attempt's module ports (slean-elab's `legacy`) and slean-core's, referenced so
 /// the linker keeps them.
 pub fn legacy_entry_points() -> Vec<*const ()> {
     let mut v = slean_elab::entry_points();
-    v.extend(slean_lean_core::entry_points());
+    v.extend(slean_core::entry_points());
     v
 }

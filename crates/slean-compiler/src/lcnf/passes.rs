@@ -452,7 +452,7 @@ fn mk_unknown_identifier_message_core(
                 .nth(i)
                 .cloned()
                 .unwrap_or_else(Name::anonymous);
-            if slean_lean_core::private_name::is_private_name(decl_hint) {
+            if slean_core::private_name::is_private_name(decl_hint) {
                 slean_core::m!(
                     "A private declaration `",
                     c,

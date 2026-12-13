@@ -571,7 +571,6 @@ The pilots of PORT-DESIGN.md section 6 and spec 002 DEC-7, ported on the safe AP
 | slean-kernel | 1 | 11 | 4 | 11 | 0 |
 | slean-kernel-lean | pending | 176 | 25 | 176 | 0 |
 | slean-lake | pending | 1 | 0 | 362 | 361 |
-| slean-lean-core | 3 (forbid) | 0 | 0 | 0 | 0 |
 | slean-leanobj | pending | 262 | 153 | 262 | 0 |
 | slean-linter | 3 (forbid) | 0 | 0 | 0 | 0 |
 | slean-meta | pending | 0 | 0 | 324 | 324 |

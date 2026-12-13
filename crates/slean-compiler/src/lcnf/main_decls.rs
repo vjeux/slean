@@ -90,7 +90,7 @@ pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     ) {
         return Ok(false);
     }
-    if slean_lean_core::aux_recursor::is_cases_on_like(env, decl_name.clone()) {
+    if slean_core::aux_recursor::is_cases_on_like(env, decl_name.clone()) {
         return Ok(false);
     }
     Ok(true)

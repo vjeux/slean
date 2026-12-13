@@ -626,7 +626,7 @@ fn visit_app(m: &mut MetaM<'_>, f: Expr, args: Vec<Expr>) -> R<Expr> {
     let f_new = match f.view() {
         ExprView::Const { decl_name, us } => {
             let env = m.inner().env();
-            if env.is_exporting() && slean_lean_core::private_name::is_private_name(decl_name) {
+            if env.is_exporting() && slean_core::private_name::is_private_name(decl_name) {
                 let msg = slean_data::vocab::message_format::string_to_message_data_port(
                     LString::new("internal compiler error: private in public"),
                 );
@@ -758,7 +758,7 @@ fn module_mismatch_error(m: &mut MetaM<'_>, ty: &Expr, res: &Expr, res2: &Expr) 
         let before = orig.find(&n).cloned().unwrap_or_else(|| Nat::small(0));
         let count = count.sub(&before);
         let kind =
-            slean_lean_core::original_const_kind::get_original_const_kind_q(env.clone(), n.clone());
+            slean_core::original_const_kind::get_original_const_kind_q(env.clone(), n.clone());
         let is_defn = kind
             .get()
             .map(|k| k.get() == lean_types::lean::environment::ConstantKind::Defn)

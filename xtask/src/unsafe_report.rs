@@ -325,7 +325,6 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-leanchecker-bin",
     "slean-elab",
     "slean-doc",
-    "slean-lean-core",
     "lean-types",
     "slean-grammar",
     "slean-parser",

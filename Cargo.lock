@@ -1013,7 +1013,6 @@ dependencies = [
  "slean-core",
  "slean-data",
  "slean-env",
- "slean-lean-core",
  "slean-leanobj",
  "slean-meta",
  "slean-meta-match",
@@ -1046,6 +1045,7 @@ dependencies = [
  "lean-containers",
  "lean-obj",
  "lean-types",
+ "slean-data",
  "slean-leanobj",
  "slean-record",
  "slean-rt",
@@ -1236,7 +1236,6 @@ dependencies = [
  "slean-image",
  "slean-ir",
  "slean-kernel-lean",
- "slean-lean-core",
  "slean-leanobj",
  "slean-linter",
  "slean-meta",
@@ -1426,19 +1425,6 @@ dependencies = [
  "slean-leanexport",
  "slean-leanobj",
  "slean-panic",
- "slean-rt",
-]
-
-[[package]]
-name = "slean-lean-core"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "slean-data",
- "slean-leanobj",
  "slean-rt",
 ]
 

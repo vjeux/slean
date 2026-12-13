@@ -293,9 +293,9 @@ pub fn must_eta_expand(env: lean_types::lean::environment::LeanEnvironment, e: &
             | ConstantInfoView::QuotInfo { .. },
         ) => true,
         _ => {
-            slean_lean_core::aux_recursor::is_cases_on_like(env.clone(), decl_name.clone())
-                || slean_lean_core::aux_recursor::is_no_confusion(env.clone(), decl_name.clone())
-                || slean_lean_core::proj_fns::is_projection_fn(env, decl_name.clone())
+            slean_core::aux_recursor::is_cases_on_like(env.clone(), decl_name.clone())
+                || slean_core::aux_recursor::is_no_confusion(env.clone(), decl_name.clone())
+                || slean_core::proj_fns::is_projection_fn(env, decl_name.clone())
                 || decl_name.key_eq(&crate::closed!(
                     Name,
                     Name::str(
@@ -886,7 +886,7 @@ pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
         };
         return throw_depends_on_noncomputable(m, msg);
     }
-    let kind = slean_lean_core::original_const_kind::get_original_const_kind_q(env, r.clone());
+    let kind = slean_core::original_const_kind::get_original_const_kind_q(env, r.clone());
     if matches!(
         kind.get().map(|k| k.get()),
         Some(ConstantKind::Axiom | ConstantKind::Quot | ConstantKind::Induct | ConstantKind::Thm)
@@ -1072,11 +1072,10 @@ pub fn visit_app_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
             return crate::lcnf::to_lcnf::visit_ctor(m, arity, e);
         }
         let env = m.inner().inner().env();
-        if slean_lean_core::aux_recursor::is_no_confusion(env.clone(), decl_name.clone()) {
+        if slean_core::aux_recursor::is_no_confusion(env.clone(), decl_name.clone()) {
             return crate::lcnf::to_lcnf::visit_no_confusion(m, e);
         }
-        if let Some(pi) = slean_lean_core::proj_fns::get_projection_fn_info_q(env, decl_name).get()
-        {
+        if let Some(pi) = slean_core::proj_fns::get_projection_fn_info_q(env, decl_name).get() {
             return crate::lcnf::to_lcnf::visit_proj_fn(m, pi, e);
         }
         let args = LArray::from_vec(e.get_app_args());
@@ -2648,7 +2647,7 @@ pub fn visit_no_confusion(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     };
     let decl_name = decl_name.clone();
     let env = m.inner().inner().env();
-    let info = slean_lean_core::aux_recursor::get_no_confusion_info(env, decl_name.clone());
+    let info = slean_core::aux_recursor::get_no_confusion_info(env, decl_name.clone());
     let arity = match info.view() {
         NoConfusionInfoView::Regular { arity, .. } | NoConfusionInfoView::PerCtor { arity, .. } => {
             idx(arity)

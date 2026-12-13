@@ -15,7 +15,6 @@ slean-core = { path = "../slean-core" }
 slean-elab = { path = "../slean-elab" }
 slean-elab-do = { path = "../slean-elab-do" }
 slean-elab-decl = { path = "../slean-elab-decl" }
-slean-lean-core = { path = "../slean-lean-core" }
 slean-kernel-lean = { path = "../slean-kernel-lean" }
 slean-grind = { path = "../slean-grind" }
 slean-grind-elab = { path = "../slean-grind-elab" }

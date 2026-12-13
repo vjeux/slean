@@ -198,7 +198,7 @@ pub fn init_fn_linter_sets_ext() -> Result<
 /// `envLinterSnapshotExt`'s `exportEntriesFn`, `mkMapDeclarationExtension`'s default
 /// (Lean/EnvExtension.lean, `initFn._lam_0`): the entries of declarations the environment has,
 /// exported (and to the server) only those it has when exporting. It is the same rule as
-/// slean-lean-core's `default_export`.
+/// slean-core's `default_export`.
 pub fn env_linter_snapshot_export(env: Obj, s: &Obj) -> Obj {
     use lean_obj::Value as _;
     use lean_types::ProdApi as _;
