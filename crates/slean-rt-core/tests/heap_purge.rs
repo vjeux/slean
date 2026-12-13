@@ -2,7 +2,7 @@
 //! allocates from slean-rt-core's heap explicitly (its global allocator is the C library's) and
 //! reads the process's resident set. A binary of its own: it measures the whole process.
 
-use slean_rt_core::alloc::{PURGE_DELAY_MS, alloc_small, collect, free_small};
+use slean_rt_core::alloc::{FRAGMENT_DELAYS, alloc_small, collect, free_small, purge_delay_ms};
 use slean_rt_core::lean::lean_object;
 
 /// The process's resident memory in bytes (`/proc/self/statm`'s second field, in 4 KiB pages).
@@ -16,21 +16,36 @@ fn resident() -> usize {
     pages * 4096
 }
 
+/// A purge delay short enough for a test (`SLEAN_PURGE_DELAY_MS`, read at the first purge).
+fn short_purge_delay() {
+    // SAFETY: set before any thread of this binary reads the environment for it.
+    unsafe { std::env::set_var("SLEAN_PURGE_DELAY_MS", "200") };
+}
+
 fn after_the_purge_delay() {
     std::thread::sleep(std::time::Duration::from_millis(
-        PURGE_DELAY_MS as u64 + 200,
+        purge_delay_ms() as u64 + 200,
+    ));
+}
+
+/// Past the delay after which free pages sharing a 2 MiB range with live ones go back too.
+fn after_the_fragment_delay() {
+    std::thread::sleep(std::time::Duration::from_millis(
+        (purge_delay_ms() * FRAGMENT_DELAYS) as u64 + 200,
     ));
 }
 
 /// spec 010 FR18: a thread that allocated 128 MiB of small blocks and freed them keeps that memory
 /// when it collects at once (a daemon's next request reuses it) and gives it back to the system
-/// when it collects after the purge delay, as an idle worker does: first the free pages of segments
-/// that keep one live block per MiB of blocks (15 of every 16 pages free), then the whole empty
-/// segments once those go too. The positive control, `collect` without purging: the resident set
+/// when it collects later, as an idle worker does: first the free pages of segments that keep one
+/// live block per MiB of blocks (15 of every 16 pages free, every 2 MiB range partly used), which go
+/// back only after `FRAGMENT_DELAYS` purge delays (not after one), then the whole empty segments
+/// once those go too. The positive control, `collect` without purging: the resident set
 /// stayed at its peak.
 #[cfg(target_os = "linux")]
 #[test]
 fn idle_heaps_give_free_pages_back() {
+    short_purge_delay();
     std::thread::spawn(|| {
         // 64-byte blocks: 128 MiB of them, one kept per 16,384 (per MiB)
         const N: usize = 2 * 1024 * 1024;
@@ -66,6 +81,15 @@ fn idle_heaps_give_free_pages_back() {
             grown >> 20
         );
         after_the_purge_delay();
+        assert!(collect(), "partly used ranges: kept for the fragment delay");
+        let kept_later = resident();
+        assert!(
+            kept_later > base + grown / 2,
+            "free pages of partly used ranges went back after one purge delay ({} MiB of {} MiB left)",
+            (kept_later - base) >> 20,
+            grown >> 20
+        );
+        after_the_fragment_delay();
         assert!(!collect(), "nothing younger than the delay is left");
         let partly = resident();
         assert!(

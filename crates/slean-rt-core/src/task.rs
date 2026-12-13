@@ -310,8 +310,8 @@ impl TaskManager {
             // FR18: what was freed too recently to go back to the system then goes back after the
             // purge delay, if the worker is still idle.
             const COLLECT_AFTER: std::time::Duration = std::time::Duration::from_millis(100);
-            const PURGE_AFTER: std::time::Duration =
-                std::time::Duration::from_millis(crate::alloc::PURGE_DELAY_MS as u64 + 50);
+            let purge_after =
+                std::time::Duration::from_millis(crate::alloc::purge_delay_ms() as u64 + 50);
             // how long to stay idle before collecting (none: nothing to collect)
             let mut collect_in: Option<std::time::Duration> = None;
             // and on `collect_all`: once per request, between tasks
@@ -323,7 +323,7 @@ impl TaskManager {
                     lock.unlock();
                     let pending = crate::alloc::collect();
                     lock.lock();
-                    collect_in = pending.then_some(PURGE_AFTER);
+                    collect_in = pending.then_some(purge_after);
                     continue;
                 }
                 let st = self.st();
@@ -336,7 +336,7 @@ impl TaskManager {
                             lock.unlock();
                             let pending = crate::alloc::collect();
                             lock.lock();
-                            collect_in = pending.then_some(PURGE_AFTER);
+                            collect_in = pending.then_some(purge_after);
                         }
                         continue;
                     }

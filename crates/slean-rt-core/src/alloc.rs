@@ -168,12 +168,37 @@ const fn empty_page() -> *mut Page {
     &EMPTY_PAGE.0 as *const Page as *mut Page
 }
 
-/// spec 010 FR18: how long a free page (or a pooled empty segment) keeps its memory before a sweep
-/// may give it back to the system. A daemon serving back-to-back requests (half a second each on
-/// 166 CPUs) reuses its heaps' free pages from one request to the next: purging them at every
-/// `collect` made each request fault them back in (722 ms instead of 500 ms); only memory that
-/// stays unused this long goes back, as mimalloc's purge delay does.
-pub const PURGE_DELAY_MS: u32 = 1000;
+/// spec 010 FR18: how long a wholly free 2 MiB range of a segment (or a pooled empty segment) keeps
+/// its memory before a sweep may give it back to the system. A daemon serving back-to-back requests
+/// (half a second each on 166 CPUs) reuses its heaps' free pages from one request to the next:
+/// purging them at every `collect` made each request fault them back in (722 ms instead of 500 ms);
+/// only memory that stays unused this long goes back, as mimalloc's purge delay does. 5 s: with 1 s,
+/// a process running heavy jobs 1 to 2 s apart purged between them and faulted their pages back,
+/// 4 KiB at a time where they had been huge pages (perf-snapshot: 4.6 times the page faults, 1.94 M
+/// against 0.42 M, and 1.9 s more system time). `SLEAN_PURGE_DELAY_MS` overrides it
+/// ([`purge_delay_ms`]).
+pub const PURGE_DELAY_MS: u32 = 5000;
+
+/// spec 010 FR18: free pages in a 2 MiB range that also holds live ones (or segment headers) go back
+/// only after this many purge delays: giving them back splits the range's transparent huge page,
+/// which then faults back 4 KiB at a time, so only memory that stays unused much longer is worth it
+/// (an LSP file worker's free pages, spread over partly used segments).
+pub const FRAGMENT_DELAYS: u32 = 6;
+
+/// The pages of a 2 MiB range, the transparent huge page a segment's memory is made of.
+const RANGE_PAGES: usize = (2 << 20) / PAGE_SIZE;
+
+/// The purge delay in effect: `SLEAN_PURGE_DELAY_MS` (milliseconds), else [`PURGE_DELAY_MS`];
+/// read once.
+pub fn purge_delay_ms() -> u32 {
+    static DELAY: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *DELAY.get_or_init(|| {
+        std::env::var("SLEAN_PURGE_DELAY_MS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(PURGE_DELAY_MS)
+    })
+}
 
 /// Milliseconds of a monotonic clock since the first call (wrapping), for the purge delay.
 fn now_ms() -> u32 {
@@ -956,9 +981,10 @@ pub unsafe fn fork_with_allocator() -> libc::pid_t {
 /// other threads freed into it (which only its thread collects, as it allocates), its empty pages,
 /// and its empty segments, which any thread's heap takes before mapping new ones. For threads that
 /// stay (a worker pool) between bursts of work whose results other threads free: without it, each
-/// such thread kept the memory of the heaviest work it had ever done. The memory of its pages free
-/// for at least [`PURGE_DELAY_MS`], and of the pool's segments empty that long, goes back to the
-/// system (spec 010 FR18): a thread calls it when it goes idle. Returns whether free memory younger
+/// such thread kept the memory of the heaviest work it had ever done. The memory of its wholly free
+/// 2 MiB ranges and of the pool's segments, empty for at least the purge delay
+/// ([`purge_delay_ms`]), and of its other free pages, free for [`FRAGMENT_DELAYS`] of them, goes
+/// back to the system (spec 010 FR18): a thread calls it when it goes idle. Returns whether free memory younger
 /// than that stays, for a later call (an idle worker collects again after the delay). Does nothing
 /// on a thread that has not allocated.
 pub fn collect() -> bool {
@@ -991,7 +1017,8 @@ pub fn trim_system_heap() {
 enum Purge {
     /// Nothing: a heap that grows, or a thread that adopts a heap, is about to use its pages.
     No,
-    /// The pages free (and the pool's segments empty) for at least [`PURGE_DELAY_MS`].
+    /// Wholly free 2 MiB ranges (and the pool's segments) empty for at least the purge delay
+    /// ([`purge_delay_ms`]), other free pages for [`FRAGMENT_DELAYS`] of them.
     Old,
     /// Every free page: a thread that exits.
     All,
@@ -1012,7 +1039,7 @@ static SEGMENT_POOL: WordLock = WordLock::new(0);
 /// spec 010 FR18: with `purge` (a thread going idle: `collect`, a thread's exit), the memory of
 /// the heap's free pages and of the pool's empty segments also goes back to the system
 /// (`MADV_DONTNEED`; it faults back in, zeroed, when a page is assigned again): with
-/// `Purge::Old`, only what stayed unused for [`PURGE_DELAY_MS`]. Without it the process kept the
+/// `Purge::Old`, only what stayed unused long enough (`Purge::Old`). Without it the process kept the
 /// sum of its threads' peaks: an LSP file worker whose edits each ran on other threads held 142 MiB
 /// of free pages over a flat 170 MiB live heap. A growing heap never purges: it is about to use
 /// those pages, and a purge splits a segment's transparent huge pages. Returns whether free memory
@@ -1027,12 +1054,14 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
     // page headers live); the pool's segments are no heap's, touched only under the pool's lock.
     unsafe {
         let now = now_ms();
-        // whether memory free since `since` may go back
-        let old = |since: u32| match purge {
+        // whether memory free since `since` may go back: a wholly free 2 MiB range or a pooled
+        // segment after the purge delay (`old`), other free pages after `FRAGMENT_DELAYS` of them
+        let old_by = |since: u32, delays: u32| match purge {
             Purge::No => false,
-            Purge::Old => now.wrapping_sub(since) >= PURGE_DELAY_MS,
+            Purge::Old => now.wrapping_sub(since) >= purge_delay_ms().saturating_mul(delays),
             Purge::All => true,
         };
+        let old = |since: u32| old_by(since, 1);
         let mut pending = false;
         // the memory of `[start, end)` back to the system, from the first whole system page
         let give_back = |start: usize, end: usize| {
@@ -1112,15 +1141,40 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
             (*heap).segments = seg;
             (*heap).seg_count += 1;
             if purge != Purge::No {
-                // the blocks of the pages free long enough (page 0's start after the segment
-                // header), one call per run of adjacent ones
+                // each wholly free 2 MiB range after the purge delay, as one call: its huge page goes
+                // whole and faults back whole (range 0, which holds the segment's header, never is)
+                for r in 1..PAGES_PER_SEG / RANGE_PAGES {
+                    let range = r * RANGE_PAGES..(r + 1) * RANGE_PAGES;
+                    let page = |i: usize| (&raw const (*seg).pages[i]) as *const Page;
+                    if range.clone().any(|i| (*page(i)).assigned)
+                        || range.clone().all(|i| (*page(i)).purged)
+                    {
+                        continue;
+                    }
+                    if range
+                        .clone()
+                        .all(|i| (*page(i)).purged || old((*page(i)).free_since))
+                    {
+                        give_back(
+                            seg as usize + range.start * PAGE_SIZE,
+                            seg as usize + range.end * PAGE_SIZE,
+                        );
+                        for i in range {
+                            (*seg).pages[i].purged = true;
+                        }
+                    } else {
+                        pending = true;
+                    }
+                }
+                // the other free pages (page 0's blocks start after the segment header) after
+                // `FRAGMENT_DELAYS` purge delays, one call per run of adjacent ones
                 let mut run: Option<usize> = None;
                 for i in 0..=PAGES_PER_SEG {
                     let mut take = false;
                     if i < PAGES_PER_SEG {
                         let pg = (&raw mut (*seg).pages[i]) as *mut Page;
                         if !(*pg).assigned && !(*pg).purged {
-                            take = old((*pg).free_since);
+                            take = old_by((*pg).free_since, FRAGMENT_DELAYS);
                             pending |= !take;
                         }
                     }
