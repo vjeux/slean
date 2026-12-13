@@ -9,3 +9,4 @@
 <=4.33 Lean.Linter.CheckUnivs.checkUnivsLinter._lam_0 = hold
 <=4.33 Lean.Linter.getAllLints = hold
 <=4.33 Lean.Linter.EnvLinter.formatLinterResults = hold
+<=4.33 Lean.withSetOptionIn = hold

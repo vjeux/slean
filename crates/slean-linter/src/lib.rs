@@ -15,7 +15,9 @@ pub mod ambiguous_open;
 pub mod basic;
 pub mod builtin;
 pub mod check_univs;
-pub mod code_quality_frontend;
+slean_version::if_ge_4_35! {
+    pub mod code_quality_frontend;
+}
 pub mod coe;
 pub mod compiler_ir_startup;
 pub mod constants;
