@@ -352,6 +352,9 @@ pub(crate) mod region {
         /// `CompactedRegion.read (α := ModuleData) fname depRegions` (Lean source:
         /// src/Lean/CompactedRegion.lean; an extern of the runtime).
         pub fn read(fname: &lean_types::init::system::file_path::FilePath, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>) -> core::result::Result<lean_types::Prod<lean_types::lean::environment::ModuleData, lean_types::lean::compacted_region::CompactedRegion>, lean_types::init::system::io_error::Error> = "lean_compacted_region_read";
+        /// spec 038 FR1: `CompactedRegion.read` of a region given as its file's bytes, which `fname` only
+        /// names (slean-olean-abi's).
+        pub fn read_bytes(fname: &lean_types::init::system::file_path::FilePath, bytes: &lean_obj::LByteArray, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>) -> core::result::Result<lean_types::Prod<lean_types::lean::environment::ModuleData, lean_types::lean::compacted_region::CompactedRegion>, lean_types::init::system::io_error::Error> = "slean_compacted_region_read_bytes";
         /// `Array.set!` out of range: the runtime's index panic, the array unchanged.
         pub fn array_set_panic(a: lean_obj::Obj, v: lean_obj::Obj) -> lean_obj::Obj = "lean_array_set_panic";
         /// `CompactedRegion.save fname key data depRegions prev allowClosures`.
@@ -477,6 +480,10 @@ pub fn read_module_data_parts_of_mod(
     m: Name,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
     let m_file = slean_data::util::path::find_olean(m.clone())?;
+    // spec 038 FR1: a module read from its own `.slean`, in memory.
+    if let Some(parts) = crate::native_slean::read_parts(&m, &m_file, false) {
+        return parts;
+    }
     crate::db_import::hydrate_if_missing(&m_file);
     // spec 018 FR9: a `SLEAN_DB` database serving this `.olean` maps its parts.
     if let Some(parts) = crate::db_import::read_parts(&m, &m_file, false) {
@@ -505,6 +512,9 @@ pub fn read_module_data_parts_of_mod(
 /// `readIRPartsOfMod mod`: the `.ir.sig` and `.ir` when the signature file exists.
 pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
     let m_file = slean_data::util::path::find_olean(m.clone())?;
+    if let Some(parts) = crate::native_slean::read_parts(&m, &m_file, true) {
+        return parts;
+    }
     crate::db_import::hydrate_if_missing(&m_file);
     if let Some(parts) = crate::db_import::read_parts(&m, &m_file, true) {
         return parts;
@@ -518,7 +528,7 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
     let ir = region::read(&ir_file, &LArray::from_vec(vec![ir_sig.snd().clone()]))?;
     Ok(LArray::from_vec(vec![ir_sig, ir]))
 }
-fn user_error(msg: &str) -> IoError {
+pub(crate) fn user_error(msg: &str) -> IoError {
     IoError::user_error(lean_obj::LString::new(msg))
 }
 
@@ -681,6 +691,11 @@ impl Core<'_> {
     /// `loadData i`.
     fn load_data(&self, i: &Import) -> Result<Parts, IoError> {
         match self.find_arts(i.module()) {
+            // spec 038 FR1: `--setup` naming the module's `.slean`.
+            Some(a) if crate::native_slean::setup_slean(art(&a, 0, 0).as_ref()).is_some() => {
+                let p = crate::native_slean::setup_slean(art(&a, 0, 0).as_ref()).expect("checked");
+                crate::native_slean::read_setup(&p, i.module(), false)
+            }
             Some(a) => {
                 let in_server = self.global_level as u8 >= OLeanLevel::Server as u8;
                 read_module_data_parts(&import_artifacts_olean_parts(in_server, &a))
@@ -691,7 +706,10 @@ impl Core<'_> {
     /// `loadIR i`.
     fn load_ir(&self, i: &Import) -> Result<Parts, IoError> {
         match self.find_arts(i.module()) {
-            Some(a) => read_module_data_parts(&import_artifacts_ir_parts(&a)),
+            Some(a) => match crate::native_slean::setup_slean(art(&a, 0, 0).as_ref()) {
+                Some(p) => crate::native_slean::read_setup(&p, i.module(), true),
+                None => read_module_data_parts(&import_artifacts_ir_parts(&a)),
+            },
             None => read_ir_parts_of_mod(i.module().clone()),
         }
     }

@@ -40,6 +40,7 @@ pub mod log;
 pub mod module_data;
 pub mod monad_env;
 pub mod namespace;
+pub mod native_slean;
 pub mod olean_db_startup;
 pub mod parallel_import;
 pub mod pp_attributes;

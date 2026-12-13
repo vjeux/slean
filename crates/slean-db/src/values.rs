@@ -2125,6 +2125,14 @@ pub fn set_written_hook(hook: fn(&std::path::Path)) {
     let _ = WRITTEN_HOOK.set(hook);
 }
 
+/// Announces a module file written from a store elsewhere than [`Decoded::write_module`] (spec 038
+/// FR1's region cache), as that does: the written-file hook called with it, once it is in place.
+pub fn announce_written(path: &std::path::Path) {
+    if let Some(hook) = WRITTEN_HOOK.get() {
+        hook(path);
+    }
+}
+
 impl Decoder<'_> {
     /// Writes module `i`'s files under `dir` ([`Decoded::write_module`]), decoding first as far as
     /// the module needs (a prefix of the store).
@@ -2636,4 +2644,115 @@ mod tests {
             ("/t/lib/lean".to_owned(), String::new())
         );
     }
+}
+
+/// How many segments past a module's [`StoreReader`] decodes with it.
+const READ_AHEAD: usize = 15;
+
+/// spec 038 FR1: a store read in memory, module by module (a directory's `.store.slean`, a CDN
+/// store, the toolchain's core store): decoded as far as each module asked for needs, once per
+/// process, each module continuing where the last stopped; a delta store over its base, which
+/// `find_base` names by content id.
+pub struct StoreReader {
+    dec: Mutex<Decoder<'static>>,
+}
+
+impl StoreReader {
+    /// Opens the store file at `path` (its columns read now, decoded on demand; a delta's base
+    /// decoded whole). Not checked against its content id here: a fetched store is checked by the
+    /// fetcher (spec 037), and each region read from it is validated (spec 017 FR22).
+    pub fn open(
+        path: &std::path::Path,
+        find_base: impl Fn([u8; 16]) -> Option<std::path::PathBuf>,
+    ) -> Result<StoreReader> {
+        let enc = of_path(path)?.ok_or_else(|| corrupt("no value store"))?;
+        // Kept for the life of the process: the decoder reads it as it goes.
+        let enc: &'static Encoded = Box::leak(Box::new(enc));
+        let dec = match enc.base {
+            None => Decoder::new(enc)?,
+            Some(b) => {
+                let bp = find_base(b.id).ok_or_else(|| {
+                    corrupt(format!(
+                        "a delta store whose base {} is not on the search path",
+                        hex(&b.id)
+                    ))
+                })?;
+                let base = of_path(&bp)?.ok_or_else(|| corrupt("the base has no value store"))?;
+                if base.content_id_bytes() != b.id {
+                    return Err(corrupt("the base found is not the delta store's"));
+                }
+                Decoder::with_base(enc, decode(&base)?, b.id)?
+            }
+        };
+        Ok(StoreReader {
+            dec: Mutex::new(dec),
+        })
+    }
+
+    /// The module `name`'s own content id ([`module_id`]), if the store holds it.
+    pub fn id_of(&self, name: &str) -> Option<[u8; 16]> {
+        let d = self.dec.lock().unwrap();
+        d.module(name).map(|i| d.d.modules[i].id)
+    }
+
+    /// Whether the store holds the module `name` (dotted).
+    pub fn has(&self, name: &str) -> bool {
+        self.dec.lock().unwrap().module(name).is_some()
+    }
+
+    /// The modules' names, in store order.
+    pub fn names(&self) -> Vec<String> {
+        let d = self.dec.lock().unwrap();
+        d.d.modules.iter().map(|m| m.name.clone()).collect()
+    }
+
+    /// Calls `f` with the name, own content id and part files of every module whose objects are
+    /// decoded once the store is decoded as far as module `name` needs (and the segments read
+    /// ahead with it), except those `skip` declines, the modules' files built in parallel (spec
+    /// 038 DEC-2: a store's modules written to the region cache together, rather than as each is
+    /// asked for). Nothing when the store does not hold `name`.
+    pub fn for_each_ready(
+        &self,
+        name: &str,
+        skip: impl Fn(&[u8; 16]) -> bool + Sync,
+        f: impl Fn(&str, [u8; 16], Vec<(&'static str, Vec<u8>)>) -> Result<()> + Sync,
+    ) -> Result<()> {
+        use rayon::prelude::*;
+        let mut d = self.dec.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(i) = d.module(name) else {
+            return Ok(());
+        };
+        let end = d.d.modules[i].end as usize;
+        let ahead = READ_AHEAD * (d.enc.segment as usize).max(1);
+        d.advance_to(end + ahead)?;
+        let decoded = d.d.tags.len();
+        let dec = &d.d;
+        dec.modules
+            .par_iter()
+            .enumerate()
+            .filter(|(_, m)| (m.end as usize) <= decoded && !skip(&m.id))
+            .try_for_each(|(k, m)| f(&m.name, m.id, dec.module_files(k)?))
+    }
+
+    /// The part files of the module `name` (`(suffix, bytes)` per part), decoding as far as it
+    /// needs; `None` when the store does not hold it.
+    pub fn module_files(&self, name: &str) -> Result<Option<Vec<(&'static str, Vec<u8>)>>> {
+        let mut d = self.dec.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(i) = d.module(name) else {
+            return Ok(None);
+        };
+        // Read ahead: the segments the module needs and the next ones with them, decoded in
+        // parallel (modules are asked for one at a time, in closure order: a segment at a time
+        // would decode them one after another).
+        let end = d.d.modules[i].end as usize;
+        let ahead = READ_AHEAD * (d.enc.segment as usize).max(1);
+        d.advance_to(end + ahead)?;
+        Ok(Some(d.d.module_files(i)?))
+    }
+}
+
+/// The content id of the store file at `path`, read from its module table alone.
+pub fn store_id_of_path(path: &std::path::Path) -> Result<Option<[u8; 16]>> {
+    let m = crate::map_file(path)?;
+    Ok(table_of_file(m.as_ref())?.map(|(id, _)| id))
 }

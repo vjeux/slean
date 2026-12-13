@@ -120,6 +120,8 @@ pub fn main(ported: &'static str) {
     slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
     // spec 018 FR13: `SLEAN_DB`'s hydrated module files on the search path (olean/db's hook).
     slean_env::db_import::install_search_path_hook();
+    // spec 038 FR1: modules found in a search-path directory's `.store.slean`.
+    slean_env::native_slean::install_store_hook();
     // spec 017 FR22: a file hydrated from a value store is the compactor's own output, recorded as
     // validated when written, so that the next process does not walk it.
     slean_env::db_import::set_written_hook(|p| {

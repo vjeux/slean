@@ -1,0 +1,246 @@
+//! spec 038: modules held in `.slean` files, slean's native format, as readers find and load
+//! them: a search-path directory's store (`<dir>/.store.slean`, holding many modules, a delta
+//! over its base found among the search path's stores), a module's own `M.slean`, and the
+//! machine-local region cache (DEC-2), where a module's regions are kept under its own content id
+//! for mapping. `lean` (slean-env's `native_slean`) and the Rust readers (spec 038 FR3) share it.
+
+use crate::error::{Error, Result};
+use crate::values::{StoreReader, ids_of_path};
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// A search-path directory's store.
+pub const STORE_FILE: &str = ".store.slean";
+
+/// Whether only `.olean` files are read and written (`SLEAN_OLEAN=1`, set by `--olean`).
+pub fn olean_only() -> bool {
+    static O: OnceLock<bool> = OnceLock::new();
+    *O.get_or_init(|| std::env::var_os("SLEAN_OLEAN").is_some_and(|v| v == "1"))
+}
+
+/// A module's part files: `(suffix, bytes)` per part.
+pub type Files = Arc<Vec<(&'static str, Vec<u8>)>>;
+
+/// A store opened in this process, with its modules' root packages.
+pub struct Store {
+    pub reader: StoreReader,
+    pub roots: HashSet<String>,
+}
+
+fn stores() -> &'static Mutex<HashMap<PathBuf, Option<Arc<Store>>>> {
+    static S: OnceLock<Mutex<HashMap<PathBuf, Option<Arc<Store>>>>> = OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// The store at `path`, opened once per process, its delta base found among `search`'s stores
+/// (a store that cannot be read is reported once on stderr, and is none).
+pub fn store_at(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<Store>> {
+    if let Some(s) = stores().lock().unwrap().get(path) {
+        return s.clone();
+    }
+    let opened = if path.is_file() {
+        let find_base = |id: [u8; 16]| {
+            search().into_iter().map(|d| d.join(STORE_FILE)).find(|p| {
+                p.is_file() && crate::values::store_id_of_path(p).ok().flatten() == Some(id)
+            })
+        };
+        match StoreReader::open(path, find_base) {
+            Ok(reader) => {
+                let roots = reader
+                    .names()
+                    .iter()
+                    .filter_map(|n| n.split('.').next().map(str::to_owned))
+                    .collect();
+                Some(Arc::new(Store { reader, roots }))
+            }
+            Err(e) => {
+                eprintln!("slean: {}: {e}; its modules are not read", path.display());
+                None
+            }
+        }
+    } else {
+        None
+    };
+    stores()
+        .lock()
+        .unwrap()
+        .insert(path.to_path_buf(), opened.clone());
+    opened
+}
+
+/// Where a module is held natively: a directory's store, or its own `.slean`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Held {
+    Store(PathBuf),
+    Own(PathBuf),
+}
+
+impl Held {
+    pub fn path(&self) -> &Path {
+        match self {
+            Held::Store(p) | Held::Own(p) => p,
+        }
+    }
+}
+
+/// spec 038 FR1: where the module `name` (dotted) of the search-path directory `dir` is held
+/// natively: the directory's store when it holds the module, else the module's own `.slean` when
+/// its `.olean` does not exist; `None` for its `.olean` files (and always with `SLEAN_OLEAN=1`).
+pub fn find(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Held> {
+    if olean_only() {
+        return None;
+    }
+    let store = dir.join(STORE_FILE);
+    if store_at(&store, search).is_some_and(|s| s.reader.has(name)) {
+        return Some(Held::Store(store));
+    }
+    let mut olean = dir.to_path_buf();
+    olean.extend(name.split('.'));
+    let olean = olean.with_extension("olean");
+    if olean.exists() {
+        return None;
+    }
+    let own = olean.with_extension("slean");
+    own.is_file().then_some(Held::Own(own))
+}
+
+/// The module `name`'s own content id where it is held.
+pub fn module_id(held: &Held, name: &str, search: &dyn Fn() -> Vec<PathBuf>) -> Option<[u8; 16]> {
+    match held {
+        Held::Store(p) => store_at(p, search)?.reader.id_of(name),
+        Held::Own(p) => {
+            let (_, modules) = ids_of_path(p).ok()??;
+            modules
+                .into_iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, id)| id)
+        }
+    }
+}
+
+/// The part files of the module `name` where it is held, decoded (from a store, as far as the
+/// module needs, once per process).
+pub fn module_files(held: &Held, name: &str, search: &dyn Fn() -> Vec<PathBuf>) -> Result<Files> {
+    let corrupt = |m: String| Error::Corrupt(format!("{}: {m}", held.path().display()));
+    match held {
+        Held::Store(p) => {
+            let store =
+                store_at(p, search).ok_or_else(|| corrupt("not a readable store".into()))?;
+            Ok(Arc::new(store.reader.module_files(name)?.ok_or_else(
+                || corrupt(format!("the store holds no module {name}")),
+            )?))
+        }
+        Held::Own(p) => {
+            let enc =
+                crate::values::of_path(p)?.ok_or_else(|| corrupt("not a .slean store".into()))?;
+            let dec = crate::values::decode(&enc)?;
+            if dec.modules.len() != 1 {
+                return Err(corrupt(format!(
+                    "a module's .slean holds one module, not {}",
+                    dec.modules.len()
+                )));
+            }
+            Ok(Arc::new(dec.module_files(0)?))
+        }
+    }
+}
+
+/// spec 038 DEC-2: the machine-local region cache: `$SLEAN_REGION_CACHE`, else
+/// `$XDG_CACHE_HOME/slean/regions`, else `~/.cache/slean/regions`; none with
+/// `SLEAN_REGION_CACHE=0`. A module's regions are kept there under its own content id, written
+/// from its `.slean` the first time it is read and mapped from there afterwards (its pages shared
+/// between processes, nothing decoded), recorded as validated when written (spec 017 FR22: the
+/// compactor's output). Nothing is kept beside a project's files.
+pub fn cache_root() -> Option<&'static PathBuf> {
+    static R: OnceLock<Option<PathBuf>> = OnceLock::new();
+    R.get_or_init(
+        || match std::env::var_os("SLEAN_REGION_CACHE").filter(|v| !v.is_empty()) {
+            Some(v) if v == "0" => None,
+            Some(v) => Some(PathBuf::from(v)),
+            None => std::env::var_os("XDG_CACHE_HOME")
+                .filter(|v| !v.is_empty())
+                .map(PathBuf::from)
+                .or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".cache")))
+                .map(|c| c.join("slean").join("regions")),
+        },
+    )
+    .as_ref()
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// The cache directory of the module with content id `id`, and whether it is complete.
+fn entry(id: &[u8; 16]) -> Option<(PathBuf, bool)> {
+    let dir = cache_root()?.join(hex(id));
+    let complete = dir.join(".complete").is_file();
+    Some((dir, complete))
+}
+
+/// Writes a module's part files into its cache directory: each under a temporary name, renamed
+/// into place and announced as written, the marker last (two processes writing the same entry
+/// write the same bytes). `None` when the cache cannot be written.
+fn write_entry(dir: &Path, files: &[(&'static str, Vec<u8>)]) -> Option<()> {
+    std::fs::create_dir_all(dir).ok()?;
+    let stem = dir.join("m");
+    for (suffix, bytes) in files {
+        let path = PathBuf::from(format!("{}{suffix}", stem.display()));
+        let tmp = PathBuf::from(format!("{}.tmp.{}", path.display(), std::process::id()));
+        std::fs::write(&tmp, bytes).ok()?;
+        std::fs::rename(&tmp, &path).ok()?;
+        crate::values::announce_written(&path);
+    }
+    std::fs::write(dir.join(".complete"), b"").ok()
+}
+
+/// spec 038 DEC-2: the stem of the module `name`'s cached part files (`<cache>/<id>/m.olean` and
+/// the like: `.olean` files as Lean writes them), written from its decoded files when the cache
+/// does not hold them yet; from a store, every module decoded with it is written too, the
+/// modules' files built and written in parallel (the modules after it are asked for next).
+/// `None` when there is no cache, the module has no id, or the cache cannot be written (a
+/// read-only home: the module is then read in memory).
+pub fn ensure_cached(
+    held: &Held,
+    name: &str,
+    search: &dyn Fn() -> Vec<PathBuf>,
+) -> Option<Result<PathBuf>> {
+    let id = module_id(held, name, search)?;
+    let (dir, complete) = entry(&id)?;
+    if complete {
+        return Some(Ok(dir.join("m")));
+    }
+    match held {
+        Held::Store(p) => {
+            let store = store_at(p, search)?;
+            let unwritable = std::sync::atomic::AtomicBool::new(false);
+            let r = store.reader.for_each_ready(
+                name,
+                |id| entry(id).is_none_or(|(_, c)| c),
+                |_, id, files| {
+                    if let Some((d, _)) = entry(&id)
+                        && write_entry(&d, &files).is_none()
+                    {
+                        unwritable.store(true, std::sync::atomic::Ordering::Relaxed);
+                    }
+                    Ok(())
+                },
+            );
+            if let Err(e) = r {
+                return Some(Err(e));
+            }
+            if unwritable.load(std::sync::atomic::Ordering::Relaxed) {
+                return None;
+            }
+        }
+        Held::Own(_) => {
+            let files = match module_files(held, name, search) {
+                Ok(f) => f,
+                Err(e) => return Some(Err(e)),
+            };
+            write_entry(&dir, &files)?;
+        }
+    }
+    entry(&id).filter(|(_, c)| *c).map(|(d, _)| Ok(d.join("m")))
+}
