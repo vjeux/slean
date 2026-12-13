@@ -107,7 +107,7 @@ pub(crate) fn compile_postponed(
     });
     r?;
     eprint_messages(s.messages())?;
-    let failed = lean_calls::lean::message::has_errors(s.messages());
+    let failed = slean_data::vocab::message::has_errors(s.messages());
     Ok((s.env().clone(), failed))
 }
 
