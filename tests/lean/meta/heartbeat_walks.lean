@@ -105,3 +105,16 @@ set_option maxRecDepth 100000 in
       let used ← heartbeatsOf do
         let _ ← zetaReduce t
       report "zetaReduce" n used 4
+
+-- `DiscrTree.mkPath` of `y + (y + (… + y))`: Lean about 16.5 per key, slean before its per-key
+-- charge about 3.3 (the bound is per key here).
+#eval show MetaM Unit from do
+  for n in [100, 400] do
+    withLocalDeclD `y (mkConst ``Nat) fun y => do
+      let mut t := y
+      for _ in [0:n] do
+        t ← mkAppM ``HAdd.hAdd #[y, t]
+      let keys ← DiscrTree.mkPath t
+      let used ← heartbeatsOf do
+        let _ ← DiscrTree.mkPath t
+      report "mkPath (per key)" keys.size used 8

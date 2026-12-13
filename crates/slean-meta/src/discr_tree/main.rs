@@ -353,6 +353,11 @@ fn push_args(
 }
 
 /// `mkPathAux root todo keys noIndexAtArgs`.
+///
+/// spec 001 FR5: Lean's loop allocates per key it computes (the `Key`, `getKeyArgs`'s arrays,
+/// `pushArgs`'s closures and the `todo`/`keys` steps), 16 to 22 small objects measured on sums,
+/// pairs and list literals, of which this loop allocates 3 to 9; each key charges 10 more
+/// (`KEY_HEARTBEATS`), under Lean's counts.
 pub fn mk_path_aux(
     m: &mut MetaM<'_>,
     mut root: bool,
@@ -360,11 +365,14 @@ pub fn mk_path_aux(
     mut keys: Vec<Key>,
     no_index_at_args: bool,
 ) -> MetaResult<Vec<Key>> {
+    const KEY_HEARTBEATS: u64 = 10;
+    let start = keys.len();
     while let Some(e) = todo.pop() {
         let k = push_args(m, root, &mut todo, e, no_index_at_args)?;
         keys.push(k);
         root = false;
     }
+    slean_leanobj::abi::add_heartbeats(KEY_HEARTBEATS * (keys.len() - start) as u64);
     Ok(keys)
 }
 
