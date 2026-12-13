@@ -1391,9 +1391,9 @@ pub fn inst_singleton_fvar_id_fvar_id_set_lam_0(id: lean_obj::Obj) -> lean_obj::
 }
 
 /// `Expr.appFnCleanup e h`: the function of an application, without annotations.
-pub fn app_fn_cleanup(e: Expr) -> Expr {
+pub fn app_fn_cleanup(e: impl std::borrow::Borrow<Expr>) -> Expr {
     // `h : e.isApp`: an application (tag 5), its function in field 0
-    let o = e.as_obj();
+    let o = e.borrow().as_obj();
     assert_eq!(o.tag(), Some(5), "appFnCleanup of a non-application");
     let f = o.ctor().expect("an application").field(0);
     super::expr2::cleanup_annotations(Expr::cast_ref(f).clone())

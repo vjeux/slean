@@ -1,3 +1,6 @@
+# v4.37's RefIdent JSON encoding, redone (perf-elab-kernel)
+>=4.37 Lean.Lsp.RefIdent.fromJson? = data::lsp::ref_ident_from_json_q
+>=4.37 Lean.Lsp.RefIdent.toJson = data::lsp::ref_ident_to_json
 # ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
 >=4.37 Lean.CollectFVars.instInhabitedState = pending
 >=4.37 Lean.CollectFVars.instInhabitedState.default = pending
@@ -24,8 +27,6 @@
 >=4.37 Lean.Literal.hash = pending
 >=4.37 Lean.LocalInstances.erase = pending
 >=4.37 Lean.Lsp.FoldingRangeKind.ctorElim = pending
->=4.37 Lean.Lsp.RefIdent.fromJson? = pending
->=4.37 Lean.Lsp.RefIdent.toJson = pending
 >=4.37 Lean.Lsp.SemanticTokenModifier.ctorElim = pending
 >=4.37 Lean.Lsp.SemanticTokenModifier.documentation.elim = pending
 >=4.37 Lean.Lsp.SemanticTokenModifier.names = pending

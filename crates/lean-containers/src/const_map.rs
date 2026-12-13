@@ -5,7 +5,6 @@
 //! `Std.HashMap` then a `PersistentHashMap`. Both answer the same questions, which the ports ask
 //! through [`ConstMapExt`].
 
-use crate::hash_map::HashMapExt;
 use crate::phash_map::PersistentHashMapExt;
 use lean_obj::Value;
 use lean_types::compat::KernelConstants;
@@ -62,6 +61,7 @@ impl ConstMapExt for KernelConstants {
             }
         } else {
             {
+                use crate::hash_map::HashMapExt as _;
                 use lean_types::lean::data::s_map::SMapApi as _;
                 lean_types::lean_std::data::hash_map::basic::HashMap::<Name, ConstantInfo>::cast_ref(
                     self.map1().as_obj(),
@@ -114,6 +114,7 @@ pub fn empty() -> KernelConstants {
         }
     } else {
         {
+            use crate::hash_map::HashMapExt as _;
             use lean_types::lean::data::s_map::SMapApi as _;
             KernelConstants::mk(
                 false,
@@ -147,7 +148,10 @@ pub fn empty_const_mod_idx() -> lean_types::compat::KernelConstModIdx {
     slean_version::if_else_ge_4_37!({
         Value::from_obj(empty_imported_obj())
     } else {
-        lean_types::lean_std::data::hash_map::basic::HashMap::<Name, lean_obj::Nat>::empty()
+        {
+            use crate::hash_map::HashMapExt as _;
+            lean_types::lean_std::data::hash_map::basic::HashMap::<Name, lean_obj::Nat>::empty()
+        }
     })
 }
 

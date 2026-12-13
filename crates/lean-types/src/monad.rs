@@ -444,8 +444,8 @@ slean_version::if_ge_4_36! {
     pub struct PolyFamily;
     pub struct NormFamily;
 }
-/// `ReifyM`: `ReaderT Context (StateRefT State Grind.GrindM)` in >= v4.36,
-/// `ReaderT Context (StateRefT State Sym.SymM)` in <= v4.35 (spec 036 FR4).
+// `ReifyM`: `ReaderT Context (StateRefT State Grind.GrindM)` in >= v4.36,
+// `ReaderT Context (StateRefT State Sym.SymM)` in <= v4.35 (spec 036 FR4).
 slean_version::if_else_ge_4_36!({
     pub type ReifyM<'a> = Layer<
         'a,

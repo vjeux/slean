@@ -244,14 +244,22 @@ fn name_of(e: &Expr) -> Option<Name> {
         return name_of(args[0]).map(|n| Name::str(n, v.clone()));
     }
     if head == &s("num") && args.len() == 2 {
-        let i: Nat = lean_calls::lean::expr::raw_nat_lit_q(args[1].clone())
-            .get()
-            .cloned()
-            .or_else(|| {
-                lean_calls::lean::expr::nat_q(args[1].clone())
-                    .get()
-                    .cloned()
-            })?;
+        // v4.37's compiled `Expr.nat?` borrows its argument.
+        let i: Nat = slean_version::if_else_ge_4_37!({
+            lean_calls::lean::expr::raw_nat_lit_q(args[1].clone())
+                .get()
+                .cloned()
+                .or_else(|| lean_calls::lean::expr::nat_q(args[1]).get().cloned())?
+        } else {
+            lean_calls::lean::expr::raw_nat_lit_q(args[1].clone())
+                .get()
+                .cloned()
+                .or_else(|| {
+                    lean_calls::lean::expr::nat_q(args[1].clone())
+                        .get()
+                        .cloned()
+                })?
+        });
         return name_of(args[0]).map(|n| Name::num(n, i));
     }
     let k = args.len();

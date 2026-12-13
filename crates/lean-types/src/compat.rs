@@ -901,12 +901,12 @@ pub fn ir_decl_info_with_sorry_dep_q(
     info: crate::lean::compiler::ir::basic::DeclInfo,
     sorry_dep_q: crate::Option<Name>,
 ) -> crate::lean::compiler::ir::basic::DeclInfo {
-    use crate::lean::compiler::ir::basic::{DeclInfo, DeclInfoApi as _};
+    use crate::lean::compiler::ir::basic::DeclInfoApi as _;
     let _ = &info;
     slean_version::if_else_ge_4_36!({
         info.with_sorry_dep_q(sorry_dep_q)
     } else {
-        DeclInfo::mk(sorry_dep_q)
+        crate::lean::compiler::ir::basic::DeclInfo::mk(sorry_dep_q)
     })
 }
 

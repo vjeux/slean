@@ -10,7 +10,6 @@ use crate::util::{self, Args};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const LEAN_TAG: &str = "v4.36.0";
 const LEAN_REPO: &str = "https://github.com/leanprover/lean4";
 /// Source tarballs: unpacked directory name and download URLs, tried in order.
 const GMP: (&str, &[&str]) = (
@@ -24,10 +23,37 @@ const LIBUV: (&str, &[&str]) = (
     "libuv-1.48.0",
     &["https://github.com/libuv/libuv/archive/refs/tags/v1.48.0.tar.gz"],
 );
+/// v4.37's runtime uses libuv 1.53.0's API (`UV_ENOEXEC`; its CMake pins v1.53.0).
+const LIBUV_4_37: (&str, &[&str]) = (
+    "libuv-1.53.0",
+    &["https://github.com/libuv/libuv/archive/refs/tags/v1.53.0.tar.gz"],
+);
 
-pub const USAGE: &str = "  lean-deps [--prefix DIR] [--jobs N]
+/// The libuv `minor`'s build needs.
+fn libuv_for(minor: slean_version::LeanMinor) -> (&'static str, &'static [&'static str]) {
+    if minor >= slean_version::LeanMinor::V4_37 {
+        LIBUV_4_37
+    } else {
+        LIBUV
+    }
+}
+
+/// `lean-deps`' default prefix for `minor`: target/lean-deps, or target/lean-deps-4.37 from
+/// v4.37 (its libuv).
+fn deps_dir_for(minor: slean_version::LeanMinor) -> PathBuf {
+    let root = util::repo_root();
+    if minor >= slean_version::LeanMinor::V4_37 {
+        root.join(format!("target/lean-deps-{}", minor.minor_str()))
+    } else {
+        root.join("target/lean-deps")
+    }
+}
+
+pub const USAGE: &str = "  lean-deps [--prefix DIR] [--jobs N] [--lean-version V]
       Build GMP and libuv (static, PIC, clang) into DIR (default target/lean-deps): the
       libraries Lean's CMake build needs, for machines without their development packages.
+      From v4.37 (libuv 1.53.0 instead of 1.48.0) the default DIR is target/lean-deps-<minor>,
+      which `lean-build --lean-version` then uses.
   lean-build [--src DIR] [--deps DIR] [--patches DIR | --no-patches] [--recording] [--jobs N]
       [--cmake-arg ARG]...
       Clone Lean v4.36.0 into DIR (default target/lean4) if missing, bring its working tree
@@ -93,13 +119,16 @@ fn fetch_tarball(dir: &Path, name: &str, urls: &[&str]) -> Result<PathBuf, Strin
 }
 
 pub fn deps(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["prefix", "jobs"])?;
-    args.check(&["prefix", "jobs"])?;
-    let root = util::repo_root();
+    let args = Args::parse(args, &["prefix", "jobs", "lean-version"])?;
+    args.check(&["prefix", "jobs", "lean-version"])?;
+    let minor = match args.value("lean-version") {
+        Some(v) => slean_version::LeanMinor::parse(v)?,
+        None => slean_version::LeanMinor::V4_36,
+    };
     let prefix = args
         .value("prefix")
         .map(PathBuf::from)
-        .unwrap_or_else(|| root.join("target/lean-deps"));
+        .unwrap_or_else(|| deps_dir_for(minor));
     let jobs = util::jobs(&args).to_string();
     let work = prefix.join("src");
 
@@ -119,7 +148,7 @@ pub fn deps(args: impl Iterator<Item = String>) -> Result<(), String> {
         .iter()
         .any(|l| prefix.join(l).join("libuv.a").exists());
     if !uv_installed {
-        let uv = fetch_tarball(&work, LIBUV.0, LIBUV.1)?;
+        let uv = fetch_tarball(&work, libuv_for(minor).0, libuv_for(minor).1)?;
         run_cmd(
             Command::new("cmake")
                 .current_dir(&uv)
@@ -213,7 +242,7 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     });
     let deps = args.value("deps").map(PathBuf::from).or_else(|| {
-        let d = root.join("target/lean-deps");
+        let d = deps_dir_for(minor);
         d.exists().then_some(d)
     });
     let jobs = util::jobs(&args).to_string();
