@@ -150,5 +150,6 @@ Every stage below runs in parallel across disjoint crates except where a depende
 ### Phase 5 — Ecosystem, platforms, AI-for-math & Lean v4.37.0
 - **`linux_aarch64` packaging + macOS single-range `mmap` reservation** (`perf-db`, spec 035); Windows if requested.
 - **AI-for-math prover benchmarks** (`perf-snapshot`, `perf-corpus-lake`): `slean repl` + `verify-batch` on Goedel-Prover, Kimina, Pantograph, LeanDojo, MiniF2F, PutnamBench, OpenAI math (`EffectiveABC`), `grh-lean`.
-- **Branding & Lean v4.37.0 readiness** (`coordinator`, all tracks): reserve `slean` on crates.io / org / domain on go-ahead; rebase onto v4.37.0 on release.
+- **Multi-version Lean API compatibility (`v4.33`–`v4.37`, `multi-version`, spec 036):** single `main` codebase with compile-time version features (`lean_4_33`..`lean_4_37`, default `lean_4_36`), version-parameterized `xtask abi-gen`/`slean`, thin version-adapter modules for the ~20 core layout/wire breaks and ~15 C-ABI shims, rolling out `v4.35.0` → `v4.37.0` → `v4.34.1` → `v4.33.1` with zero regressions on `v4.36.0`.
+- **Branding & ecosystem readiness** (`coordinator`, all tracks): reserve `slean` on crates.io / org / domain on go-ahead.
 - **Long-horizon bets (after Phases 1–3):** `NativeHeap`/lazy `CompatHeap` membrane, compiled `simp` automata, cross-build proof cache, deterministic parallel elaboration + pure-Rust `Float` transcendentals, defunctionalized scheduler.
