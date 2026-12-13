@@ -576,7 +576,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     crate::byname::check(&crate::util::repo_root())?;
     // spec 016 FR55: lean-calls crossings into Lean/Lake only go down (seconds).
     eprintln!("pre-push: direct-calls --check");
-    crate::direct_calls::check(&crate::util::repo_root())?;
+    crate::direct_calls::check_crossings(&crate::util::repo_root(), &base_ref)?;
     // spec 004 FR20: `xtask slean`'s ports consistency check, without compiling: a check-only push
     // cannot otherwise catch a union that `xtask slean` refuses (the coordinator, Dec 12).
     if crate::util::repo_root().join("target/slean/obj").is_dir() {

@@ -7,7 +7,7 @@ use crate::util;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check | --update
+pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check [--base REV]
       The crate's fully qualified calls `lean_calls::<module>::<fn>` whose Lean declaration (the
       lean-calls function's doc line) a ports.txt ports (an active line, not a generated
       constant's) are listed with the Rust function they would call: the crate's own ports as
@@ -18,8 +18,8 @@ pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--re
       reverted, until it builds; then it formats the crate and reports what stayed.
       --record also merges the kept calls (declaration = Rust path) into crates/NAME/direct-calls.txt,
       which the crate's generators read (grammar-gen for slean-grammar), so regenerating keeps them.
-      --check (pre-push, spec 016 FR55): every crate within its budget of lean-calls references
-      into Lean and Lake in porting/lean-calls-crossings.tsv; --update lowers the budgets.";
+      --check (pre-push, spec 016 FR55): no crate holds more lean-calls references into Lean and
+      Lake than at --base (default origin/main); a line marked `// lean-calls: <why>` is not counted.";
 
 /// The lean-calls functions: (`<module path>::<fn>` under `lean_calls::`) → Lean declaration.
 pub fn lean_calls_decls(root: &Path) -> BTreeMap<String, String> {
@@ -470,15 +470,15 @@ fn write_record(
     Ok(all.len())
 }
 
-/// The crossings budget file: per crate, the most `lean_calls::{lean,lake,lean_export}::`
-/// references its sources may hold (spec 016 FR55). Budgets only go down.
-pub const BUDGETS: &str = "porting/lean-calls-crossings.tsv";
+/// The marker a necessary lean-calls crossing carries on its line, with its reason, so the
+/// ratchet does not count it (`// lean-calls: the Rust entry takes an untyped array`).
+pub const MARKER: &str = "// lean-calls:";
 
 /// The lean-calls references into Lean and Lake (not Init/Std) in one source text, comment lines
-/// left out.
+/// and lines carrying [`MARKER`] left out.
 pub fn crossings_in(text: &str) -> usize {
     text.lines()
-        .filter(|l| !l.trim_start().starts_with("//"))
+        .filter(|l| !l.trim_start().starts_with("//") && !l.contains(MARKER))
         .map(|l| {
             [
                 "lean_calls::lean::",
@@ -492,127 +492,144 @@ pub fn crossings_in(text: &str) -> usize {
         .sum()
 }
 
-/// Every workspace crate's crossings (lean-calls itself and abi-gen's regenerated `src/gen/`
-/// left out: the lander regenerates those from ports.txt).
+/// Whether a path (relative to the repository) is a counted source: a `.rs` file under a
+/// crate's `src/`, not lean-calls itself, not abi-gen's regenerated `src/gen/`.
+pub fn counted(path: &str) -> Option<String> {
+    let rest = path.strip_prefix("crates/")?;
+    let (krate, inner) = rest.split_once('/')?;
+    let inner = inner.strip_prefix("src/")?;
+    (krate != "lean-calls" && !inner.starts_with("gen/") && inner.ends_with(".rs"))
+        .then(|| krate.to_string())
+}
+
+/// Every crate's crossings in the working tree.
 pub fn crossings(root: &Path) -> BTreeMap<String, usize> {
+    let mut files = vec![];
+    util::walk(&root.join("crates"), &mut files);
     let mut out = BTreeMap::new();
-    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
-        return out;
-    };
-    for d in dirs.flatten().map(|e| e.path()) {
-        let name = d
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_string();
-        if name == "lean-calls" || !d.join("Cargo.toml").exists() {
+    for f in files {
+        let Ok(rel) = f.strip_prefix(root) else {
             continue;
-        }
-        let mut files = vec![];
-        util::walk(&d.join("src"), &mut files);
-        let n: usize = files
-            .iter()
-            .filter(|f| f.extension().is_some_and(|e| e == "rs"))
-            .filter(|f| {
-                !f.strip_prefix(d.join("src")).is_ok_and(|r| {
-                    r.components()
-                        .next()
-                        .is_some_and(|c| c.as_os_str() == "gen")
-                })
-            })
-            .map(|f| crossings_in(&std::fs::read_to_string(f).unwrap_or_default()))
-            .sum();
-        out.insert(name, n);
+        };
+        let Some(krate) = counted(&rel.to_string_lossy()) else {
+            continue;
+        };
+        *out.entry(krate).or_default() +=
+            crossings_in(&std::fs::read_to_string(&f).unwrap_or_default());
     }
     out
 }
 
-/// The budgets file's crates and counts (`crate<TAB>count`, `#` comments).
-pub fn parse_budgets(text: &str) -> BTreeMap<String, usize> {
-    text.lines()
-        .filter(|l| !l.trim_start().starts_with('#'))
-        .filter_map(|l| {
-            let (c, n) = l.split_once('\t')?;
-            Some((c.trim().to_string(), n.trim().parse().ok()?))
-        })
-        .collect()
+/// Every crate's crossings at a revision (its files read through git).
+pub fn crossings_at(root: &Path, rev: &str) -> Result<BTreeMap<String, usize>, String> {
+    let ls = std::process::Command::new("git")
+        .args(["ls-tree", "-r", "--name-only", rev, "--", "crates"])
+        .current_dir(root)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !ls.status.success() {
+        return Err(format!(
+            "git ls-tree {rev}: {}",
+            String::from_utf8_lossy(&ls.stderr)
+        ));
+    }
+    let paths: Vec<(String, String)> = String::from_utf8_lossy(&ls.stdout)
+        .lines()
+        .filter_map(|p| counted(p).map(|k| (p.to_string(), k)))
+        .collect();
+    use std::io::{Read, Write};
+    let mut child = std::process::Command::new("git")
+        .args(["cat-file", "--batch"])
+        .current_dir(root)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let mut stdin = child.stdin.take().ok_or("git cat-file: no stdin")?;
+    let requests: String = paths.iter().map(|(p, _)| format!("{rev}:{p}\n")).collect();
+    let writer = std::thread::spawn(move || stdin.write_all(requests.as_bytes()));
+    let mut data = Vec::new();
+    child
+        .stdout
+        .take()
+        .ok_or("git cat-file: no stdout")?
+        .read_to_end(&mut data)
+        .map_err(|e| e.to_string())?;
+    writer
+        .join()
+        .map_err(|_| "git cat-file: writer panicked")?
+        .map_err(|e| e.to_string())?;
+    child.wait().map_err(|e| e.to_string())?;
+    // Each answer: "<sha> blob <size>\n" + content + "\n".
+    let mut out: BTreeMap<String, usize> = BTreeMap::new();
+    let mut at = 0;
+    for (_, krate) in &paths {
+        let Some(nl) = data[at..].iter().position(|b| *b == b'\n') else {
+            break;
+        };
+        let header = String::from_utf8_lossy(&data[at..at + nl]).to_string();
+        at += nl + 1;
+        let size: usize = header
+            .split(' ')
+            .nth(2)
+            .and_then(|s| s.parse().ok())
+            .ok_or_else(|| format!("git cat-file: unexpected answer {header:?}"))?;
+        let text = String::from_utf8_lossy(&data[at..at + size]);
+        *out.entry(krate.clone()).or_default() += crossings_in(&text);
+        at += size + 1;
+    }
+    Ok(out)
 }
 
-/// The crates over their budget (a crate the file does not list has none): (crate, count, budget).
-pub fn over_budget(
-    counts: &BTreeMap<String, usize>,
-    budgets: &BTreeMap<String, usize>,
+/// The crates whose crossings grew from `base` to `head`: (crate, head count, base count).
+pub fn increases(
+    base: &BTreeMap<String, usize>,
+    head: &BTreeMap<String, usize>,
 ) -> Vec<(String, usize, usize)> {
-    counts
-        .iter()
+    head.iter()
         .filter_map(|(c, &n)| {
-            let b = budgets.get(c).copied().unwrap_or(0);
+            let b = base.get(c).copied().unwrap_or(0);
             (n > b).then(|| (c.clone(), n, b))
         })
         .collect()
 }
 
-fn budgets_text(budgets: &BTreeMap<String, usize>) -> String {
-    let mut text = String::from(
-        "# spec 016 FR55: per crate, the most lean-calls references into Lean and Lake\n# (`lean_calls::{lean,lake,lean_export}::`, abi-gen's src/gen/ left out) its sources may hold.\n# Budgets only go down: `cargo xtask direct-calls --crate X --write` makes calls direct,\n# `cargo xtask direct-calls --update` lowers the budgets to the counts. Checked by\n# `cargo xtask direct-calls --check` (pre-push). A crate not listed may hold none.\n",
-    );
-    for (c, n) in budgets.iter().filter(|(_, n)| **n > 0) {
-        text.push_str(&format!("{c}\t{n}\n"));
+/// `--check` (pre-push, spec 016 FR55): no crate holds more crossings than at `base` (the
+/// commit the push lands on), so they only go down whatever lands meanwhile.
+pub fn check_crossings(root: &Path, base: &str) -> Result<(), String> {
+    // Against what the tree branched from: a base that moved on (crossings removed there) is
+    // not growth here. In pre-push the base is an ancestor of HEAD, its own merge base.
+    let mb = std::process::Command::new("git")
+        .args(["merge-base", "HEAD", base])
+        .current_dir(root)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !mb.status.success() {
+        return Err(format!(
+            "git merge-base HEAD {base}: {}",
+            String::from_utf8_lossy(&mb.stderr)
+        ));
     }
-    text
-}
-
-/// `--check` (pre-push): every crate within its crossings budget.
-pub fn check(root: &Path) -> Result<(), String> {
-    ratchet(root, false)
-}
-
-/// `--check` / `--update`.
-fn ratchet(root: &Path, update: bool) -> Result<(), String> {
-    let path = root.join(BUDGETS);
-    let counts = crossings(root);
-    // The first --update writes the counts as the budgets.
-    let budgets = if update && !path.exists() {
-        counts.clone()
-    } else {
-        parse_budgets(&std::fs::read_to_string(&path).unwrap_or_default())
-    };
-    let over = over_budget(&counts, &budgets);
-    if !over.is_empty() {
-        let lines: Vec<String> = over
+    let mb = String::from_utf8_lossy(&mb.stdout).trim().to_string();
+    let at_base = crossings_at(root, &mb)?;
+    let head = crossings(root);
+    let grew = increases(&at_base, &head);
+    if !grew.is_empty() {
+        let lines: Vec<String> = grew
             .iter()
-            .map(|(c, n, b)| format!("  {c}: {n} lean-calls crossings into Lean/Lake, budget {b}"))
+            .map(|(c, n, b)| {
+                format!("  {c}: {n} lean-calls crossings into Lean/Lake, {b} at {base}")
+            })
             .collect();
         return Err(format!(
-            "direct-calls --check (spec 016 FR55): over budget:\n{}\ncall the Rust functions directly (`cargo xtask direct-calls --crate <crate> --write`); raising a budget in {BUDGETS} is a reviewed change",
+            "direct-calls --check (spec 016 FR55): crossings grew:\n{}\ncall the Rust functions directly (`cargo xtask direct-calls --crate <crate> --write`), or mark a crossing that must stay with `{MARKER} <why>` on its line",
             lines.join("\n")
         ));
     }
-    let total: usize = counts.values().sum();
-    if update {
-        let lowered: BTreeMap<String, usize> = counts
-            .iter()
-            .map(|(c, &n)| (c.clone(), n.min(budgets.get(c).copied().unwrap_or(n))))
-            .collect();
-        std::fs::write(&path, budgets_text(&lowered))
-            .map_err(|e| format!("{}: {e}", path.display()))?;
-        println!(
-            "direct-calls --update: {total} crossings; budgets lowered to the counts in {BUDGETS}"
-        );
-    } else {
-        let slack: usize = counts
-            .iter()
-            .map(|(c, &n)| budgets.get(c).copied().unwrap_or(0) - n)
-            .sum();
-        println!(
-            "direct-calls --check: {total} lean-calls crossings into Lean/Lake, all within budget{}",
-            if slack > 0 {
-                format!(" ({slack} below: `cargo xtask direct-calls --update` lowers the budgets)")
-            } else {
-                String::new()
-            }
-        );
-    }
+    let (h, b): (usize, usize) = (head.values().sum(), at_base.values().sum());
+    println!(
+        "direct-calls --check: {h} lean-calls crossings into Lean/Lake ({b} at {base}), none grew"
+    );
     Ok(())
 }
 
@@ -622,7 +639,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut own_only = false;
     let mut record = false;
     let mut check = false;
-    let mut update = false;
+    let mut base = "origin/main".to_string();
     let mut args = args;
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -631,12 +648,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--own-only" => own_only = true,
             "--record" => record = true,
             "--check" => check = true,
-            "--update" => update = true,
+            "--base" => base = args.next().ok_or("--base needs a revision")?,
             _ => return Err(format!("unknown argument {a}\n{USAGE}")),
         }
     }
-    if check || update {
-        return ratchet(&util::repo_root(), update);
+    if check {
+        return check_crossings(&util::repo_root(), &base);
     }
     let krate = krate.ok_or(USAGE)?;
     let root = util::repo_root();
@@ -846,14 +863,24 @@ mod tests {
         assert_eq!(call_extent(text, 2, "crate::a::f"), None);
     }
 
-    /// spec 016 FR55: crossings into Lean and Lake are counted (not Init's, not in comments); a
-    /// crate over its budget, or holding crossings without one, fails the check; budgets round
-    /// trip through their file, which lists only crates with crossings.
+    /// spec 016 FR55: crossings into Lean and Lake are counted (not Init's, not in comments, not
+    /// on a line marked as necessary) in crates' sources outside lean-calls and abi-gen's
+    /// src/gen/; a crate holding more than at the base fails the check, whatever its count.
     #[test]
     fn crossings_only_go_down() {
-        let src = "let a = lean_calls::lean::expr::app(f, x);\n// lean_calls::lean::expr::app\nlet b = lean_calls::init::prelude::hash(s) + lean_calls::lake::a::b(c);\nlet c = lean_calls::lean_export::x::y();\n";
+        let src = "let a = lean_calls::lean::expr::app(f, x);\n// lean_calls::lean::expr::app\nlet b = lean_calls::init::prelude::hash(s) + lean_calls::lake::a::b(c);\nlet c = lean_calls::lean_export::x::y();\nlet d = lean_calls::lean::e::f(x); // lean-calls: untyped entry\n";
         assert_eq!(crossings_in(src), 3);
-        let counts: BTreeMap<String, usize> = [
+        assert_eq!(
+            counted("crates/slean-elab/src/a/b.rs").as_deref(),
+            Some("slean-elab")
+        );
+        assert_eq!(counted("crates/slean-elab/src/gen/constants.rs"), None);
+        assert_eq!(counted("crates/lean-calls/src/lean/expr.rs"), None);
+        assert_eq!(counted("crates/slean-elab/tests/t.rs"), None);
+        let base: BTreeMap<String, usize> = [("a".to_string(), 3), ("b".to_string(), 4)]
+            .into_iter()
+            .collect();
+        let head: BTreeMap<String, usize> = [
             ("a".to_string(), 3),
             ("b".to_string(), 5),
             ("c".to_string(), 1),
@@ -861,16 +888,10 @@ mod tests {
         ]
         .into_iter()
         .collect();
-        let budgets = parse_budgets("# comment\na\t3\nb\t4\n");
         assert_eq!(
-            over_budget(&counts, &budgets),
+            increases(&base, &head),
             vec![("b".to_string(), 5, 4), ("c".to_string(), 1, 0)]
         );
-        assert_eq!(parse_budgets(&budgets_text(&counts)), {
-            let mut m = counts.clone();
-            m.remove("d");
-            m
-        });
     }
 
     /// spec 016 FR54 (PLAN.md Phase 2): reverting a rewrite also restores the index its
