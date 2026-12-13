@@ -394,10 +394,18 @@ pub fn get_rev_aliases(env: LeanEnvironment, e: Name) -> List<Name> {
 }
 
 /// `registerReservedNamePredicate p`: appended to `reservedNamePredicatesRef`, only during
-/// initialization (otherwise an IO error).
+/// initialization (otherwise an IO error). From v4.37 Lean also files each predicate with a filter
+/// on the name's last component (`isCandidate`) in its private `reservedNamePredsRef`, which name
+/// resolution reads: this registration goes through v4.37's own function with a filter every
+/// component passes, so `p` alone decides as before. A port of a v4.37 registration passes its
+/// filter to `register_reserved_name_predicate_with`.
 pub fn register_reserved_name_predicate(
     p: Obj,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    slean_version::if_ge_4_37! {
+        return register_reserved_name_predicate_with(always_candidate(), p);
+    }
+    #[allow(unreachable_code)]
     if !lean_calls::lean::importing_flag::initializing() {
         use lean_types::init::system::io_error::{Error, ErrorApi as _};
         let _ = p;
@@ -414,6 +422,22 @@ pub fn register_reserved_name_predicate(
     let ps = lean_obj::LArray::<Obj>::from_obj(r.get());
     r.set(ps.push(p).into_obj());
     Ok(Obj::boxed(0))
+}
+
+slean_version::if_ge_4_37! {
+    /// v4.37's `registerReservedNamePredicate isCandidate isReserved` (src/Lean/ResolveName.lean):
+    /// Lean's own function, which also files the pair in the private `reservedNamePredsRef`.
+    pub fn register_reserved_name_predicate_with(
+        is_candidate: Obj,
+        is_reserved: Obj,
+    ) -> Result<Obj, lean_types::init::system::io_error::Error> {
+        lean_calls::lean::resolve_name::register_reserved_name_predicate(is_candidate, is_reserved)
+    }
+
+    /// `fun _ => true : String → Bool`: an `isCandidate` filter every last component passes.
+    pub fn always_candidate() -> Obj {
+        lean_obj::closure::Closure::from_fn(1, |_args| Obj::boxed(1)).into_obj()
+    }
 }
 
 /// `addAlias env a e`: `aliasExtension.addEntry env (a, e)` (its async mode, no declaration, no
