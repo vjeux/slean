@@ -219,14 +219,23 @@ pub fn session_loop(
     let max_running = std::thread::available_parallelism()
         .map(|p| p.get())
         .unwrap_or(4);
-    let max_ahead = max_running * 8;
+    // Checks started ahead of the answers: enough to keep every core busy behind a slow request.
+    // On PutnamBench (attempts of 0.26 s on average, some running 10-20 s to the heartbeat limit)
+    // 8 per core drained in 2 s and left 25 of 30 cores idle until the slow one was answered.
+    // Every answered outcome stays in the session's state, so holding outcomes before their turn
+    // costs nothing the session would not hold once they are answered.
+    let max_ahead = max_running * 128;
+    // Checks started and not done, and started and not answered.
+    let mut running = 0usize;
+    let mut ahead = 0usize;
     let mut queue: VecDeque<Entry> = VecDeque::new();
     let mut ended = false;
     let mut read_error: Option<String> = None;
     let handle = |ev: Event,
                   queue: &mut VecDeque<Entry>,
                   ended: &mut bool,
-                  read_error: &mut Option<String>| match ev {
+                  read_error: &mut Option<String>,
+                  running: &mut usize| match ev {
         Event::Query(q) if !*ended => {
             if q.is_empty() {
                 *ended = true;
@@ -241,49 +250,37 @@ pub fn session_loop(
             *ended = true;
             *read_error = Some(e);
         }
+        Event::Done => *running = running.saturating_sub(1),
         _ => {}
     };
     loop {
         // Everything read so far.
         while let Ok(ev) = rx.try_recv() {
-            handle(ev, &mut queue, &mut ended, &mut read_error);
+            handle(ev, &mut queue, &mut ended, &mut read_error, &mut running);
         }
         // Checks to start: requests after the first, up to the first that must run alone. At most
         // `max_running` run at once; finished ones wait for their turn to be answered without
         // counting (a slow request at the front must not hold back the ones behind it), up to
-        // `max_ahead` started in all, which bounds the memory their outcomes hold.
-        if queue.len() > 1 {
-            let mut running = 0;
-            let mut started = 0;
-            for e in queue.iter() {
-                if let (Some(job), Some(_)) = (&e.job, &e.input) {
-                    started += 1;
-                    if job
-                        .outcome
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .is_none()
-                    {
-                        running += 1;
-                    }
-                }
-            }
+        // `max_ahead` started and not answered.
+        if queue.len() > 1 && running < max_running && ahead < max_ahead {
             for k in 1..queue.len() {
-                if running >= max_running || started >= max_ahead {
+                if running >= max_running || ahead >= max_ahead {
                     break;
                 }
-                let e = &queue[k];
-                let Some(Ok(input)) = &e.input else { break };
+                // Started already (a parallel kind): the cheap check first.
+                if queue[k].job.is_some() {
+                    continue;
+                }
+                let Some(Ok(input)) = &queue[k].input else {
+                    break;
+                };
                 if !parallel_kind(input) {
                     break;
-                }
-                if e.job.is_some() {
-                    continue;
                 }
                 if let Some(job) = try_start(state, input, &tx) {
                     queue[k].job = Some(job);
                     running += 1;
-                    started += 1;
+                    ahead += 1;
                 }
             }
         }
@@ -296,7 +293,7 @@ pub fn session_loop(
                 };
             }
             let ev = rx.recv().map_err(|e| Uncaught(e.to_string()))?;
-            handle(ev, &mut queue, &mut ended, &mut read_error);
+            handle(ev, &mut queue, &mut ended, &mut read_error, &mut running);
             continue;
         };
         if let Some(job) = &front.job {
@@ -304,15 +301,17 @@ pub fn session_loop(
             match done {
                 None => {
                     let ev = rx.recv().map_err(|e| Uncaught(e.to_string()))?;
-                    handle(ev, &mut queue, &mut ended, &mut read_error);
+                    handle(ev, &mut queue, &mut ended, &mut read_error, &mut running);
                     continue;
                 }
                 Some(Outcome::Command(c)) => {
                     queue.pop_front();
+                    ahead = ahead.saturating_sub(1);
                     print(out, &command::emit_command(state, c.get())?);
                 }
                 Some(Outcome::Step(s)) => {
                     queue.pop_front();
+                    ahead = ahead.saturating_sub(1);
                     let j = match super::tactic::emit_step(state, s.get()) {
                         Ok(j) => j,
                         Err(Uncaught(e)) => error_value(&format!("Lean error:\n{e}")),
