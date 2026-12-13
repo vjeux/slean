@@ -135,6 +135,12 @@ struct OracleArgs {
     /// Do not run the reference kernel on kernel items.
     #[arg(long)]
     no_reference_kernel: bool,
+    /// Olean-check items (the `lean-core` and `mathlib` corpora): slean's side runs its own
+    /// `leanchecker --fresh <root>`, compared with the reference's by exit code and output (spec
+    /// 040 FR51), instead of `slean check --olean`. Use with `--slean-env SLEAN_KERNEL=nbe` for
+    /// leanchecker's fast path.
+    #[arg(long)]
+    olean_leanchecker: bool,
     /// Ignore cached results (and replace them).
     #[arg(long)]
     rerun: bool,
@@ -613,6 +619,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         )
         .map(|mut c| {
             c.keep_outputs = a.keep_outputs.clone();
+            c.olean_leanchecker = a.olean_leanchecker;
             c
         })
     };

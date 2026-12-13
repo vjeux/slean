@@ -158,6 +158,21 @@ impl OleanCheckTask {
             .timeout(self.timeout))
     }
 
+    /// spec 040 FR51: slean's own `leanchecker --fresh <root>` (its toolchain's `bin/leanchecker`),
+    /// with the reference's search path and slean's environment.
+    pub fn slean_leanchecker_spec(&self, ctx: &Ctx, sl: &Slean) -> Result<Spec, String> {
+        let bin = sl.bin.with_file_name("leanchecker");
+        Ok(sl
+            .apply(toolchain::clean_env(Spec::new(&bin, &ctx.work)))
+            .arg("--fresh")
+            .arg(&self.root)
+            .env(
+                "LEAN_PATH",
+                std::env::join_paths(&self.search).map_err(|e| e.to_string())?,
+            )
+            .timeout(self.timeout))
+    }
+
     pub fn slean_spec(&self, ctx: &Ctx, sl: &Slean) -> Spec {
         let mut spec = sl
             .apply(toolchain::clean_env(Spec::new(&sl.bin, &ctx.work)))
@@ -350,6 +365,10 @@ pub struct Ctx {
     /// `--keep-outputs`: each compiled module's output files are copied under
     /// `<dir>/<module>/<side>/` (spec 040 FR22).
     pub keep_outputs: Option<PathBuf>,
+    /// `--olean-leanchecker` (spec 040 FR51): olean-check items run slean's own `leanchecker
+    /// --fresh <root>` and compare its exit code and output with the reference's, instead of
+    /// `slean check --olean` (spec 001 FR8: the same CLI on both sides).
+    pub olean_leanchecker: bool,
 }
 
 impl Ctx {
@@ -387,6 +406,7 @@ impl Ctx {
             coverage: None,
             item_logs: None,
             keep_outputs: None,
+            olean_leanchecker: false,
         };
         ctx.load_file_hashes();
         Ok(ctx)
@@ -571,6 +591,30 @@ fn matches(expected: Outcome, v: Verdict) -> Option<bool> {
 }
 
 /// An import closure checked from its `.olean` files by both kernels; both must accept.
+/// spec 040 FR51 (spec 001 FR8): two runs of `leanchecker --fresh` agree when they exit the same way
+/// and print the same output; otherwise why not.
+fn leanchecker_outcomes_match(
+    ref_exit: &Exit,
+    ref_out: &str,
+    sl_exit: &Exit,
+    sl_out: &str,
+) -> Result<(), String> {
+    if ref_exit != sl_exit {
+        return Err(format!(
+            "leanchecker --fresh exits {sl_exit} on slean, {ref_exit} on the reference: {}",
+            slean::truncate(sl_out.trim(), 400)
+        ));
+    }
+    if ref_out.trim() != sl_out.trim() {
+        return Err(format!(
+            "leanchecker --fresh prints otherwise on slean: {} (reference: {})",
+            slean::truncate(sl_out.trim(), 300),
+            slean::truncate(ref_out.trim(), 300)
+        ));
+    }
+    Ok(())
+}
+
 fn check_olean_kernel(ctx: &Ctx, item: &Item, t: &OleanCheckTask) -> Result<ItemResult, String> {
     let mut res = ItemResult {
         id: item.id.clone(),
@@ -590,6 +634,7 @@ fn check_olean_kernel(ctx: &Ctx, item: &Item, t: &OleanCheckTask) -> Result<Item
         k.str(&p.to_string_lossy());
     }
     let base = k.finish();
+    let mut reference_run: Option<KernelRun> = None;
     if ctx.reference_kernel {
         let key = KeyBuilder::new("leanchecker-fresh")
             .hash(ctx.reference_id)
@@ -617,10 +662,45 @@ fn check_olean_kernel(ctx: &Ctx, item: &Item, t: &OleanCheckTask) -> Result<Item
                 slean::truncate(r.output.trim(), 300)
             );
         }
+        reference_run = Some(r);
     }
     let Some(sl) = &ctx.slean else {
         return Ok(res);
     };
+    if ctx.olean_leanchecker {
+        // spec 040 FR51: slean's own leanchecker, compared with the reference's by exit code and
+        // output.
+        let key = KeyBuilder::new("slean-leanchecker-fresh")
+            .hash(sl.id)
+            .hash(base)
+            .finish()
+            .hex();
+        let r = run_kernel_cmd(
+            ctx,
+            "slean-kernel",
+            &key,
+            t.slean_leanchecker_spec(ctx, sl)?,
+            ctx.log("slean-kernel", &item.id),
+        )?;
+        res.slean_usage = Some(r.usage);
+        res.status = match &reference_run {
+            Some(rr) => {
+                match leanchecker_outcomes_match(&rr.exit, &rr.output, &r.exit, &r.output) {
+                    Ok(()) => Status::Pass,
+                    Err(why) => {
+                        res.detail = why;
+                        Status::Fail
+                    }
+                }
+            }
+            None if verdict(r.exit) == Verdict::Accepted => Status::Pass,
+            None => {
+                res.detail = format!("{}: {}", r.exit, slean::truncate(r.output.trim(), 600));
+                Status::Fail
+            }
+        };
+        return Ok(res);
+    }
     let key = KeyBuilder::new("slean-check-olean")
         .hash(sl.id)
         .hash(ctx.reference_id)
@@ -2430,6 +2510,21 @@ mod tests {
         assert!(!transient(true, &run(Exit::Code(1), Some(""), 3.0)));
         assert!(!transient(true, &run(Exit::Code(0), Some(""), 0.099)));
         assert!(!transient(true, &run(Exit::Timeout, Some(""), 0.099)));
+    }
+
+    /// spec 040 FR51: in `--olean-leanchecker` mode, slean's `leanchecker --fresh` agrees with
+    /// the reference's only on the same exit code and the same output (positive control: two
+    /// identical runs agree).
+    #[test]
+    fn leanchecker_runs_agree_on_exit_and_output() {
+        let ok = Exit::Code(0);
+        let bad = Exit::Code(1);
+        assert!(leanchecker_outcomes_match(&ok, "", &ok, "\n").is_ok());
+        assert!(leanchecker_outcomes_match(&bad, "error: x", &bad, "error: x").is_ok());
+        let e = leanchecker_outcomes_match(&ok, "", &bad, "error: (kernel) y").unwrap_err();
+        assert!(e.contains("exits"), "{e}");
+        let e = leanchecker_outcomes_match(&bad, "error: x", &bad, "error: y").unwrap_err();
+        assert!(e.contains("prints otherwise"), "{e}");
     }
 
     /// spec 040 FR49: each oracle run copies command items into a directory of its own process
