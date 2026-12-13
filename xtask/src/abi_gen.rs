@@ -1713,6 +1713,8 @@ fn write_calls(
         })
     };
     let pruned = usage.is_some() || listed.is_some();
+    // The declarations crates' generated code calls directly (their direct-calls.txt records).
+    let recorded: BTreeSet<String> = crate::direct_calls::recorded_decls(std::path::Path::new("."));
     let kept: std::cell::RefCell<BTreeSet<String>> = Default::default();
     let search = vec![sysroot.join("lib").join("lean")];
     let mut tdb = TypeDb::load(&search[0])?;
@@ -1760,13 +1762,17 @@ fn write_calls(
             !(m.starts_with("Init.") || m.starts_with("Std.")),
         );
         let mpath = lean_abi_gen::types::module_path(m);
-        let keep = |name: &str| {
+        let keep = |name: &str, lean: &str| {
             let item = format!("{mpath}::{name}");
-            let k = match (&usage, &listed) {
-                (Some(u), _) => u.reaches(&mpath, name),
-                (None, Some(l)) => l.contains(&item),
-                (None, None) => true,
-            };
+            // spec 016 FR54: a declaration a crate's generated code calls directly (its
+            // direct-calls.txt record) keeps its item: its generator reads the callee's signature
+            // here (grammar-gen's `lean_calls_paths`), even though no Rust names it any more.
+            let k = recorded.contains(lean)
+                || match (&usage, &listed) {
+                    (Some(u), _) => u.reaches(&mpath, name),
+                    (None, Some(l)) => l.contains(&item),
+                    (None, None) => true,
+                };
             if k && prune {
                 kept.borrow_mut().insert(item);
             }

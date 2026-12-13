@@ -414,7 +414,7 @@ pub fn module_imports(
     decls: &[Decl],
     inline: &rustc_hash::FxHashSet<String>,
 ) -> Skeleton {
-    module_imports_kept(tdb, env, st, decls, inline, &|_| true)
+    module_imports_kept(tdb, env, st, decls, inline, &|_, _| true)
 }
 
 /// [`module_imports`] restricted to the items whose Rust names `keep` accepts (spec 016 FR47:
@@ -425,7 +425,7 @@ pub fn module_imports_kept(
     st: &mut Local,
     decls: &[Decl],
     inline: &rustc_hash::FxHashSet<String>,
-    keep: &dyn Fn(&str) -> bool,
+    keep: &dyn Fn(&str, &str) -> bool,
 ) -> Skeleton {
     let mut sk = module_render(tdb, env, st, decls, Render::Import(inline, keep));
     if sk.functions > 0 {
@@ -458,8 +458,12 @@ pub fn lean_h_inline_functions(lean_h: &str) -> rustc_hash::FxHashSet<String> {
 #[derive(Clone, Copy)]
 enum Render<'a> {
     Skeleton,
-    /// lean.h's inline functions, and which item names to generate (spec 016 FR47).
-    Import(&'a rustc_hash::FxHashSet<String>, &'a dyn Fn(&str) -> bool),
+    /// lean.h's inline functions, and which items to generate, by item name and Lean declaration
+    /// (spec 016 FR47).
+    Import(
+        &'a rustc_hash::FxHashSet<String>,
+        &'a dyn Fn(&str, &str) -> bool,
+    ),
 }
 
 fn module_render(
@@ -517,7 +521,7 @@ fn module_render(
             } else {
                 name.clone()
             };
-            if !keep(&item) {
+            if !keep(&item, &lean) {
                 continue;
             }
         }

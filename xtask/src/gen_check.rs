@@ -43,7 +43,8 @@ pub fn generators(root: &Path) -> Vec<Generator> {
         Generator {
             name: "lean-calls".into(),
             args: strs(&["abi-gen", "--calls"]),
-            inputs: with(&[]),
+            // spec 016 FR54: the declarations generated code calls directly keep their items.
+            inputs: with(&["/direct-calls.txt"]),
             outputs: strs(&["crates/lean-calls/src/"]),
         },
         Generator {

@@ -550,6 +550,21 @@ pub fn read_record(root: &Path, krate: &str) -> BTreeMap<String, String> {
 /// The file name of a crate's recorded direct calls.
 pub const RECORD: &str = "direct-calls.txt";
 
+/// Every crate's recorded declarations (spec 016 FR54): lean-calls keeps their items, whose
+/// signatures the crates' generators read, even when no Rust calls them through lean-calls.
+pub fn recorded_decls(root: &Path) -> BTreeSet<String> {
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return BTreeSet::new();
+    };
+    dirs.flatten()
+        .filter(|e| e.path().join(RECORD).is_file())
+        .flat_map(|e| {
+            let krate = e.file_name().to_string_lossy().to_string();
+            read_record(root, &krate).into_keys()
+        })
+        .collect()
+}
+
 /// Writes `entries` merged into the crate's record, sorted.
 fn write_record(
     root: &Path,
