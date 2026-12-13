@@ -14,7 +14,8 @@ use std::time::{Duration, Instant};
 pub const USAGE: &str = "\
   repl bench --repl DIR --mathlib DIR [--reference-toolchain TC] [--candidate 'PROGRAM ARGS…']
              [--rounds N] [--pool K] [--workloads W,…] [--prover N] [--verify-batch]
-             [--problems FILE|DIR [--problems-n N] [--clients K]] [--json FILE] [--keep DIR]
+             [--problems FILE|DIR [--problems-n N] [--clients K]] [--candidate-only] [--json FILE]
+             [--keep DIR]
       spec 034 FR6: the reference REPL (DIR's .lake/build/bin/repl, built with TC, default elan's
       v4.36.0) against the candidate (default `<repo>/target/slean-toolchain/bin/lean repl`) on
       sessions over the Mathlib project DIR (its LEAN_PATH from TC's `lake env`): `import
@@ -36,7 +37,11 @@ pub const USAGE: &str = "\
       sequential, pipelined, and with cheat checks), problems-search (each statement's proof
       state, then the portfolio: one tactic a request against one batch a proof state), and
       problems-clients (K workers at once, default 16: K reference processes against K clients of
-      one `slean repl --serve`, each a share of the attempts; peak PSS of all of them). --keep: each workload's requests and best responses in DIR.";
+      one `slean repl --serve`, each a share of the attempts; peak PSS of all of them).
+      Responses are compared as JSON, also with the ids of new proof states masked (a tactic
+      that makes a proof state on one side only shifts every later new id); the differing ones
+      are printed. --candidate-only: the workloads on the candidate alone, timed, nothing
+      compared. --keep: each workload's requests, best responses and differences in DIR.";
 
 /// The theorems of the `theorems` workloads: short goals across Mathlib's usual tactics.
 pub const THEOREMS: &[&str] = &[
@@ -726,6 +731,7 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
         println!("repl bench: workloads written to {dir}");
         return Ok(());
     }
+    let candidate_only = a.has("candidate-only");
     for w in all {
         if only
             .as_ref()
@@ -737,6 +743,9 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
         for round in 0..rounds {
             let order: [usize; 2] = if round % 2 == 0 { [0, 1] } else { [1, 0] };
             for s in order {
+                if candidate_only && s == 0 {
+                    continue;
+                }
                 let reqs = match (s, &w.candidate) {
                     (1, Some(c)) => c,
                     _ => &w.requests,
@@ -762,6 +771,22 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
                 .unwrap_or_default()
         };
         let (rb, cb) = (best(&runs[0]), best(&runs[1]));
+        if candidate_only {
+            let walls: Vec<String> = runs[1].iter().map(|r| format!("{:.2}", r.wall_s)).collect();
+            println!(
+                "{:<20} {:>10} {:>10.2} {:>10.2} {:>10.2} {:>10.0}  {}{}",
+                w.name,
+                sides[1].name,
+                cb.import_s,
+                cb.rest_s,
+                cb.cpu_s,
+                cb.rss_kb as f64 / 1024.0,
+                walls.join(" "),
+                cb.ended_at
+                    .map_or(String::new(), |k| format!("  ENDED at request {}", k + 1))
+            );
+            continue;
+        }
         for (s, b) in [(0, &rb), (1, &cb)] {
             if let Some(k) = b.ended_at {
                 let reqs = match (s, &w.candidate) {
@@ -805,6 +830,77 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
             .zip(&candidate)
             .filter(|(a, b)| a == b)
             .count();
+        // The same with the ids of new proof states masked: a tactic that creates a proof state on
+        // one side only shifts every later new id, which would count every later response again.
+        let named = named_proof_states(&w.requests);
+        let masked_ref: Vec<serde_json::Value> = reference
+            .iter()
+            .map(|v| mask_new_proof_states(v, &named))
+            .collect();
+        let masked_cand: Vec<serde_json::Value> = candidate
+            .iter()
+            .map(|v| mask_new_proof_states(v, &named))
+            .collect();
+        let identical_masked = masked_ref
+            .iter()
+            .zip(&masked_cand)
+            .filter(|(a, b)| a == b)
+            .count();
+        // The requests whose responses differ (new proof-state ids masked): the first few printed
+        // (request and both responses, shortened), all of them in full under --keep.
+        let differing: Vec<usize> = (0..masked_ref.len().max(masked_cand.len()))
+            .filter(|&i| masked_ref.get(i) != masked_cand.get(i))
+            .collect();
+        if !differing.is_empty() {
+            let short = |v: Option<&serde_json::Value>, n: usize| -> String {
+                v.map_or("(none)".to_string(), |v| v.to_string())
+                    .chars()
+                    .take(n)
+                    .collect()
+            };
+            println!(
+                "{:<20} {} response(s) differ: requests {}",
+                "",
+                differing.len(),
+                differing
+                    .iter()
+                    .take(20)
+                    .map(|i| (i + 1).to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+            for &i in differing.iter().take(3) {
+                println!(
+                    "{:<20}   request {}: {}\n{:<20}     reference: {}\n{:<20}     slean:     {}",
+                    "",
+                    i + 1,
+                    w.requests
+                        .get(i)
+                        .map_or("", |r| r.as_str())
+                        .chars()
+                        .take(120)
+                        .collect::<String>(),
+                    "",
+                    short(reference.get(i), 400),
+                    "",
+                    short(candidate.get(i), 400)
+                );
+            }
+            if let Some(dir) = a.value("keep") {
+                let mut text = String::new();
+                for &i in &differing {
+                    text.push_str(&format!(
+                        "== request {}\n{}\n-- reference\n{}\n-- slean\n{}\n\n",
+                        i + 1,
+                        w.requests.get(i).map_or("", |r| r.as_str()),
+                        short(reference.get(i), usize::MAX),
+                        short(candidate.get(i), usize::MAX)
+                    ));
+                }
+                let p = Path::new(dir).join(format!("{}.diff", w.name));
+                std::fs::write(&p, text).map_err(|e| e.to_string())?;
+            }
+        }
         let mut entry = serde_json::Map::new();
         for (s, b) in [(0, &rb), (1, &cb)] {
             let walls: Vec<String> = runs[s].iter().map(|r| format!("{:.2}", r.wall_s)).collect();
@@ -828,11 +924,12 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
             );
         }
         println!(
-            "{:<20} after the import: {:.1}x faster; responses identical: {}/{}",
+            "{:<20} after the import: {:.1}x faster; responses identical: {}/{} ({} with new proof-state ids masked)",
             "",
             rb.rest_s / cb.rest_s.max(1e-9),
             identical,
-            reference.len().max(candidate.len())
+            reference.len().max(candidate.len()),
+            identical_masked
         );
         // The requests where the candidate is most behind (sequential workloads).
         if w.pipelined_from.is_none()
@@ -880,6 +977,10 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
             );
         }
         entry.insert("identical".into(), serde_json::json!(identical));
+        entry.insert(
+            "identical_masked".into(),
+            serde_json::json!(identical_masked),
+        );
         entry.insert("requests".into(), serde_json::json!(w.requests.len()));
         report.insert(w.name.into(), serde_json::Value::Object(entry));
     }
@@ -1461,10 +1562,20 @@ fn clients_run(
             bin: side.bin.clone(),
         },
     };
+    // Whole problems round-robin (a problem's portfolio stays with one worker, as harnesses hand out
+    // problems): attempts round-robin would give each worker one tactic only (16 workers, 8
+    // tactics a problem), so the workers of the slowest tactic would set the time.
     let shares: Vec<Vec<String>> = (0..k)
         .map(|w| {
             std::iter::once(header.to_string())
-                .chain(commands.iter().skip(w).step_by(k).cloned())
+                .chain(
+                    commands
+                        .chunks(PORTFOLIO.len())
+                        .skip(w)
+                        .step_by(k)
+                        .flatten()
+                        .cloned(),
+                )
                 .collect()
         })
         .collect();
@@ -1629,4 +1740,38 @@ fn unbounded_attempts(
         }
     }
     Ok(out)
+}
+
+/// The proof-state ids the requests name (their `proofState` fields).
+fn named_proof_states(requests: &[String]) -> std::collections::BTreeSet<u64> {
+    requests
+        .iter()
+        .filter_map(|r| serde_json::from_str::<serde_json::Value>(r).ok())
+        .filter_map(|v| v.get("proofState").and_then(|p| p.as_u64()))
+        .collect()
+}
+
+/// `v` with every `proofState` id that no request names (the id of a new proof state) replaced
+/// by `"new"`, at any depth.
+fn mask_new_proof_states(
+    v: &serde_json::Value,
+    named: &std::collections::BTreeSet<u64>,
+) -> serde_json::Value {
+    match v {
+        serde_json::Value::Object(o) => serde_json::Value::Object(
+            o.iter()
+                .map(|(k, x)| {
+                    if k == "proofState" && x.as_u64().is_some_and(|n| !named.contains(&n)) {
+                        (k.clone(), serde_json::Value::String("new".into()))
+                    } else {
+                        (k.clone(), mask_new_proof_states(x, named))
+                    }
+                })
+                .collect(),
+        ),
+        serde_json::Value::Array(a) => {
+            serde_json::Value::Array(a.iter().map(|x| mask_new_proof_states(x, named)).collect())
+        }
+        other => other.clone(),
+    }
 }

@@ -219,6 +219,7 @@ pub fn session_loop(
     let max_running = std::thread::available_parallelism()
         .map(|p| p.get())
         .unwrap_or(4);
+    let max_ahead = max_running * 8;
     let mut queue: VecDeque<Entry> = VecDeque::new();
     let mut ended = false;
     let mut read_error: Option<String> = None;
@@ -247,14 +248,28 @@ pub fn session_loop(
         while let Ok(ev) = rx.try_recv() {
             handle(ev, &mut queue, &mut ended, &mut read_error);
         }
-        // Checks to start: requests after the first, up to the first that must run alone.
+        // Checks to start: requests after the first, up to the first that must run alone. At most
+        // `max_running` run at once; finished ones wait for their turn to be answered without
+        // counting (a slow request at the front must not hold back the ones behind it), up to
+        // `max_ahead` started in all, which bounds the memory their outcomes hold.
         if queue.len() > 1 {
-            let mut running = queue
-                .iter()
-                .filter(|e| e.job.is_some() && e.input.is_some())
-                .count();
+            let mut running = 0;
+            let mut started = 0;
+            for e in queue.iter() {
+                if let (Some(job), Some(_)) = (&e.job, &e.input) {
+                    started += 1;
+                    if job
+                        .outcome
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .is_none()
+                    {
+                        running += 1;
+                    }
+                }
+            }
             for k in 1..queue.len() {
-                if running >= max_running {
+                if running >= max_running || started >= max_ahead {
                     break;
                 }
                 let e = &queue[k];
@@ -268,6 +283,7 @@ pub fn session_loop(
                 if let Some(job) = try_start(state, input, &tx) {
                     queue[k].job = Some(job);
                     running += 1;
+                    started += 1;
                 }
             }
         }
