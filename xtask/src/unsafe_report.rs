@@ -270,8 +270,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // (port.rs: compiled originals called by address, local ELF symbols, module initializers and
     // their static aliases; statics.rs: static Lean objects in Rust memory), kept apart from
     // lean-obj's object core. 62 -> 21 (Dec 13, frontend, PLAN Phase 1 #4): check mode's
-    // run-both driver (crosscheck, crosscheck_m) and port.rs's comparisons deleted.
-    ("slean-leanobj", 21),
+    // run-both driver (crosscheck, crosscheck_m) and port.rs's comparisons deleted; -1, ObjOnce's
+    // adoption of an original's closed term (check mode's once aliases).
+    ("slean-leanobj", 20),
     // spec 003 DEC-4 (Dec 12, the coordinator's sweep): mimalloc as Rust's global allocator in
     // builds linking Lean's C runtime (the `GlobalAlloc` impl and its 3 calls).
     ("slean-cli", 4),

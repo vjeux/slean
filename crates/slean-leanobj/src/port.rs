@@ -204,9 +204,7 @@ pub fn original_global(symbol: &str) -> *mut lean_object {
 /// (`SyncPtr` globals of static objects) at the original's object, so that objects built by the
 /// port and by compiled code share one identity, as in Lean, where there is one copy (sharing is
 /// visible in .olean files); after the initializers ran, the listed `globals` are shared into
-/// the originals that stay linked ([`set_original_global`]). `local_aliases` and `once_aliases`
-/// (the closed-term objects the deleted cross-check adopted from the originals) are accepted and
-/// ignored until the glue stops passing them.
+/// the originals that stay linked ([`set_original_global`]).
 ///
 /// ```ignore
 /// slean_leanobj::module_init! {
@@ -233,8 +231,6 @@ macro_rules! module_init {
         $(scalar_globals: $sg:tt;)?
         $(ported_globals: $pg:tt;)?
         aliases: $aliases:tt;
-        $(local_aliases: $la:tt;)?
-        $(once_aliases: $oa:tt;)?
         runtime: $runtime:expr;
         meta: $meta_body:expr;
     ) => {
@@ -247,8 +243,6 @@ macro_rules! module_init {
             $(scalar_globals: $sg;)?
             $(ported_globals: $pg;)?
             aliases: $aliases;
-            $(local_aliases: $la;)?
-            $(once_aliases: $oa;)?
             runtime: $runtime;
             meta: $meta_body;
         }
@@ -266,8 +260,6 @@ macro_rules! module_init {
         // Constants a port defines (export!'s `global`): set by the port's body (spec 016 FR13).
         $(ported_globals: [$($pg:ident),* $(,)?];)?
         aliases: [$($alias:ident),* $(,)?];
-        $(local_aliases: [$($la:ident = $lsym:expr),* $(,)?];)?
-        $(once_aliases: [$($oa:ident = $osym:expr),* $(,)?];)?
         runtime: $runtime:expr;
         meta: $meta_body:expr;
     ) => {
@@ -610,7 +602,7 @@ fn exe_symbols() -> &'static ExeSymbols {
     static SYMS: OnceLock<ExeSymbols> = OnceLock::new();
     SYMS.get_or_init(|| {
         let fail = |what: &str| -> ! {
-            eprintln!("slean: cannot read the executable's symbol table ({what}); local aliases need an unstripped binary");
+            eprintln!("slean: cannot read the executable's symbol table ({what}); the registrations check needs an unstripped binary");
             std::process::abort();
         };
         use std::io::{Read, Seek, SeekFrom};
@@ -656,50 +648,6 @@ fn exe_symbols() -> &'static ExeSymbols {
         let Some(bias) = bias.filter(|_| now != 0) else { fail("no lean_initialize_runtime_module") };
         ExeSymbols { symtab, strtab, bias }
     })
-}
-
-/// The run-time addresses of the executable's local symbols `names` (closed terms of `module`'s
-/// original, for [`module_init!`]'s `local_aliases` and `once_aliases`). Aborts listing those
-/// it lacks.
-pub fn local_symbols(module: &str, names: &[String]) -> Vec<*mut c_void> {
-    let syms = exe_symbols();
-    let mut want: std::collections::HashMap<&[u8], usize> = names
-        .iter()
-        .enumerate()
-        .map(|(i, n)| (n.as_bytes(), i))
-        .collect();
-    let mut found = vec![std::ptr::null_mut(); names.len()];
-    for e in syms.symtab.chunks_exact(24) {
-        // STB_LOCAL symbols with a value.
-        let value = u64::from_le_bytes(e[8..16].try_into().unwrap());
-        if e[4] >> 4 != 0 || value == 0 {
-            continue;
-        }
-        let start = u32::from_le_bytes(e[0..4].try_into().unwrap()) as usize;
-        let len = syms.strtab[start..]
-            .iter()
-            .position(|&b| b == 0)
-            .unwrap_or(0);
-        if let Some(i) = want.remove(&syms.strtab[start..start + len]) {
-            found[i] = (value as usize).wrapping_add(syms.bias) as *mut c_void;
-            if want.is_empty() {
-                break;
-            }
-        }
-    }
-    if !want.is_empty() {
-        let mut missing: Vec<&str> = want
-            .keys()
-            .map(|n| std::str::from_utf8(n).unwrap())
-            .collect();
-        missing.sort();
-        eprintln!(
-            "slean: {module}: local symbols of the original not found: {}",
-            missing.join(", ")
-        );
-        std::process::abort();
-    }
-    found
 }
 
 #[cfg(test)]
