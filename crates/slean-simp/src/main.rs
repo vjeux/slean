@@ -1469,7 +1469,7 @@ fn mvar_type(m: &mut MetaM<'_>, id: &MVarId) -> R<Expr> {
 
 /// `e.isFalse`: `False` up to annotations (`cleanupAnnotations`).
 fn is_false(e: &Expr) -> bool {
-    lc::expr::is_false(e.clone())
+    slean_meta::imports::expr_is_false(&e)
 }
 
 /// `applySimpResultToTarget mvarId target r`: the goal with its target replaced by `r.expr`,
@@ -1788,7 +1788,7 @@ slean_core::static_name! {
 /// `e.isTrue`: `True` up to annotations (`cleanupAnnotations`), as a simplified target wrapped in
 /// metadata still closes the goal.
 fn is_true(e: &Expr) -> bool {
-    lc::expr::is_true(e.clone())
+    slean_meta::imports::expr_is_true(&e)
 }
 
 type Stats = lean_types::lean::meta::tactic::simp::types::Stats;

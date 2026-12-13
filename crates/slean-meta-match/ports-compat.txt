@@ -21,3 +21,10 @@
 >=4.37 _private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.trySubstVarsAndContradiction = pending
 >=4.37 _private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.injectionAny = pending
 # ---- end of port-drift 4.37 ----
+# ---- elaborator core: v4.37 holds port-drift does not see (spec 036 FR2) ----
+# v4.37's `registerReservedNamePredicate` takes an `isCandidate` filter first: these initFns pass one, and their `_lam_0` is now that filter (`String → Bool`), so the v4.36 ports are held and the compiled originals register Lean's own predicates.
+>=4.37 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Match.MatchEqs.136844199._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Match.MatchEqs.1597551399._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.136844199._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.1597551399._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOnEq.3147303576._hygCtx._hyg.2 = pending

@@ -759,9 +759,7 @@ fn solve_cnstrs_go(m: &mut MetaM<'_>, mvar_id: &MVarId, alt: Alt, st: &mut State
 
 /// `isCtorIdxHasNotBit? e`: `x` of a `ctorIdx x ≠ k`-style hypothesis.
 fn is_ctor_idx_has_not_bit_q(e: &Expr) -> Option<FVarId> {
-    let app = lean_calls::lean::meta::has_not_bit::is_has_not_bit_q(e.clone())
-        .get()?
-        .clone();
+    let app = slean_meta::imports::is_has_not_bit_q(e).get()?.clone();
     if !is_app(&app) {
         return None;
     }
@@ -1616,7 +1614,7 @@ pub fn is_ex_falso_transition(m: &mut MetaM<'_>, p: &Problem) -> R<bool> {
     if p.alts().is_nil() {
         with_goal_of(m, p, |m| {
             let target_type = get_mvar_type(m, p.mvar_id())?;
-            Ok(!lean_calls::lean::expr::is_false(target_type))
+            Ok(!slean_meta::imports::expr_is_false(&target_type))
         })
     } else {
         Ok(false)
@@ -1950,9 +1948,7 @@ fn collect_local_decl(m: &mut MetaM<'_>, s: CollectState, d: &LocalDecl) -> Coll
 
 /// `input.collectDependencies`: the free variables `input` depends on.
 pub fn collect_dependencies(m: &mut MetaM<'_>, input: &MkMatcherInput) -> R<TreeSet<FVarId>> {
-    let mut s = lean_calls::lean::util::collect_f_vars::DEFAULT
-        .get()
-        .clone();
+    let mut s = slean_meta::imports::collect_fvars_state_default();
     s = collect_expr(m, s, input.match_type());
     for lhs in input.lhss().iter() {
         for d in lhs.fvar_decls().iter() {
@@ -2824,8 +2820,9 @@ pub mod private_entries {
             super::solve_some_local_fvar_id_cnstr_q(m, &alt)?,
         ))
     }
-    pub fn is_ctor_idx_has_not_bit_q_e(e: Expr) -> LOption<FVarId> {
-        LOption::from_option(super::is_ctor_idx_has_not_bit_q(&e))
+    /// `e` is borrowed by v4.37's compiled signature and owned before.
+    pub fn is_ctor_idx_has_not_bit_q_e(e: impl std::borrow::Borrow<Expr>) -> LOption<FVarId> {
+        LOption::from_option(super::is_ctor_idx_has_not_bit_q(e.borrow()))
     }
     pub fn contradiction_e(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<bool> {
         super::contradiction(m, &mvar_id)

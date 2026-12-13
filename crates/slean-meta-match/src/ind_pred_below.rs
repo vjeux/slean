@@ -432,10 +432,10 @@ pub fn mk_below(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
             let large_elim = rec_val.to_constant_val().level_params().len() > level_params.len();
             let t = if large_elim {
                 let c = rec_val.to_constant_val();
-                lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
+                slean_meta::imports::instantiate_level_params_call(
                     c.r#type(),
-                    c.level_params().clone(),
-                    List::cons(Level::zero(), List::nil()),
+                    c.level_params(),
+                    &List::cons(Level::zero(), List::nil()),
                 )
             } else {
                 rec_val.to_constant_val().r#type().clone()
@@ -641,12 +641,11 @@ fn convert_to_below(
                         &name_append(below_ind_name, &short_ctor_name),
                     )?;
                     let bc = below_ctor.to_constant_val().clone();
-                    let ty =
-                        lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
-                            bc.r#type(),
-                            bc.level_params().clone(),
-                            us.clone(),
-                        );
+                    let ty = slean_meta::imports::instantiate_level_params_call(
+                        bc.r#type(),
+                        bc.level_params(),
+                        &us,
+                    );
                     let mut field_exprs = Vec::new();
                     for f in &fields {
                         field_exprs.push(pattern_to_expr(m, f, false)?);
