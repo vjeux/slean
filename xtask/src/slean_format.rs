@@ -1,6 +1,7 @@
-//! `cargo xtask slean-format-check` (spec 038 FR1): the gated toolchain's `lean` writes a module
-//! as one `.slean` file holding exactly what it writes as `.olean` files, and `SLEAN_OLEAN=1` keeps
-//! the `.olean` files.
+//! `cargo xtask slean-format-check` (spec 038 FR1, FR3): the gated toolchain's `lean` writes a
+//! module as one `.slean` file holding exactly what it writes as `.olean` files, `SLEAN_OLEAN=1`
+//! keeps the `.olean` files, and `leanchecker` finds and replays a module held in its own `.slean`
+//! or in a directory's store.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -9,7 +10,9 @@ pub const USAGE: &str = "  slean-format-check [--lean PATH]
       spec 038 FR1: compiles a `module` file and a plain one with `lean -o M.olean` and with
       `lean -o M.slean`, and checks that each `.slean` is a one-module value store whose files,
       rebuilt, are the `.olean` files byte for byte, and that `SLEAN_OLEAN=1` writes `.olean`
-      files for `-o M.slean`. PATH defaults to target/slean-toolchain/bin/lean.
+      files for `-o M.slean`; spec 038 FR3: `leanchecker` replays each module from its own
+      `.slean` alone and from a directory's `.store.slean`. PATH defaults to
+      target/slean-toolchain/bin/lean.
 ";
 
 /// What `lean -o` writes for a module, besides the `.ilean`.
@@ -163,6 +166,64 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             ));
         }
         println!("ok: {stem}.lean: SLEAN_OLEAN=1 writes the .olean files");
+        // spec 038 FR3: `leanchecker` finds and replays the module from its own `.slean`, with no
+        // `.olean` beside it, and from a directory's store.
+        let own = dir.join(format!("{stem}-own"));
+        std::fs::create_dir_all(&own).map_err(|e| e.to_string())?;
+        std::fs::copy(&file, own.join(format!("{stem}.slean"))).map_err(|e| e.to_string())?;
+        leanchecker(lean, dir, &own, stem)?;
+        println!("ok: {stem}.lean: leanchecker {stem} replays it from {stem}.slean alone");
+        let held = dir.join(format!("{stem}-store"));
+        std::fs::create_dir_all(&held).map_err(|e| e.to_string())?;
+        // The module's own files, with the toolchain's library for its imports (left out of the store).
+        let toolchain_lib = lean
+            .parent()
+            .and_then(Path::parent)
+            .map(|t| t.join("lib/lean"))
+            .unwrap_or_default();
+        let search = slean_olean::closure::SearchPath::new(vec![dir.to_path_buf(), toolchain_lib]);
+        let closure = slean_olean::closure::open_closure(&search, &[vec![stem.to_string()]])
+            .map_err(|e| format!("{stem}.olean: {e}"))?;
+        let module: Vec<_> = closure
+            .into_iter()
+            .filter(|m| m.name == [stem.to_string()])
+            .collect();
+        let store = slean_db::values::encode(&module)
+            .and_then(slean_db::values::to_file)
+            .map_err(|e| format!("{stem}: {e}"))?;
+        std::fs::write(held.join(slean_db::native::STORE_FILE), store)
+            .map_err(|e| e.to_string())?;
+        leanchecker(lean, dir, &held, stem)?;
+        println!(
+            "ok: {stem}.lean: leanchecker {stem} replays it from a directory's {}",
+            slean_db::native::STORE_FILE
+        );
+    }
+    Ok(())
+}
+
+/// `leanchecker module` with `lib` on `LEAN_PATH` and the region cache under `dir`.
+fn leanchecker(lean: &Path, dir: &Path, lib: &Path, module: &str) -> Result<(), String> {
+    let checker = lean.with_file_name("leanchecker");
+    // leanchecker runs `lean` itself: the toolchain's, first on PATH.
+    let bin = lean.parent().unwrap_or(Path::new("."));
+    let o = Command::new(&checker)
+        .arg(module)
+        .current_dir(dir)
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .env("LEAN_PATH", lib)
+        .env("SLEAN_REGION_CACHE", dir.join("regions"))
+        .env_remove("SLEAN_OLEAN")
+        .output()
+        .map_err(|e| format!("{}: {e}", checker.display()))?;
+    if !o.status.success() {
+        return Err(format!(
+            "leanchecker {module} (LEAN_PATH={}): {}\n{}{}",
+            lib.display(),
+            o.status,
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        ));
     }
     Ok(())
 }
