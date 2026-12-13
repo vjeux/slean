@@ -5,7 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn with_purity_check<T0: lean_obj::Value>(inst1: &lean_types::init::prelude::Inhabited<T0>, pp2: u8, ip3: u8, x4: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_Phase_withPurityCheck"(_, inst1, pp2, ip3, x4);
 }
-lean_obj::global! {
-    /// `Lean.Compiler.LCNF.instInhabitedPass`
-    pub static INST_INHABITED_PASS: lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::pass_manager::Pass> = "l_Lean_Compiler_LCNF_instInhabitedPass";
-}

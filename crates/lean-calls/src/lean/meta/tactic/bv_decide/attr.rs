@@ -8,11 +8,3 @@ lean_obj::import! {
     #[slot]
     pub fn elab_bv_decide_config(m: &mut lean_types::monad::TacticM<'_>, cfg0: lean_types::init::prelude::Syntax, init1: lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig, log_exceptions2: bool) -> core::result::Result<lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_elabBVDecideConfig"(cfg0, init1, log_exceptions2, m..8);
 }
-lean_obj::global! {
-    /// `Lean.Meta.Tactic.BVDecide.bvNormalizeExt`
-    pub static BV_NORMALIZE_EXT: lean_obj::Obj = "l_Lean_Meta_Tactic_BVDecide_bvNormalizeExt";
-    /// `Lean.Meta.Tactic.BVDecide.symIntToBitVecExt`
-    pub static SYM_INT_TO_BIT_VEC_EXT: lean_obj::Obj = "l_Lean_Meta_Tactic_BVDecide_symIntToBitVecExt";
-    /// `Lean.Meta.Tactic.BVDecide.sat.solver`
-    pub static SOLVER: lean_types::lean::data::options::Option<lean_obj::LString> = "l_Lean_Meta_Tactic_BVDecide_sat_solver";
-}

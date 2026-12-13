@@ -8,10 +8,6 @@ lean_obj::import! {
 lean_obj::global! {
     /// `Lean.Meta.instInhabitedSparseCasesOnInfo`
     pub static INST_INHABITED_SPARSE_CASES_ON_INFO: lean_types::init::prelude::Inhabited<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo> = "l_Lean_Meta_instInhabitedSparseCasesOnInfo";
-    /// `_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.sparseCasesOnCacheExt`
-    pub static SPARSE_CASES_ON_CACHE_EXT: lean_types::lean::environment::EnvExtension<lean_obj::Obj> = "l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_sparseCasesOnCacheExt";
-    /// `_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.sparseCasesOnInfoExt`
-    pub static SPARSE_CASES_ON_INFO_EXT: lean_types::lean::env_extension::MapDeclarationExtension<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo> = "l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_sparseCasesOnInfoExt";
     /// `_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instBEqSparseCasesOnKey`
     pub static INST_B_EQ_SPARSE_CASES_ON_KEY: lean_types::init::prelude::BEq<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey> = "l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instBEqSparseCasesOnKey";
     /// `_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCasesOnKey`

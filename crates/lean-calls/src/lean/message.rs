@@ -42,14 +42,6 @@ lean_obj::import! {
     pub fn add(msg0: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>, log1: lean_types::lean::message::MessageLog) -> lean_types::lean::message::MessageLog = "l_Lean_MessageLog_add";
 }
 lean_obj::global! {
-    /// `Lean.instInhabitedMessageData.default`
-    pub static INST_INHABITED_MESSAGE_DATA_DEFAULT: lean_types::lean::message::MessageData = "l_Lean_instInhabitedMessageData_default";
-    /// `Lean.instTypeNameMessageData`
-    pub static INST_TYPE_NAME_MESSAGE_DATA: lean_types::init::dynamic::TypeName<lean_types::lean::message::MessageData> = "l_Lean_instTypeNameMessageData";
     /// `Lean.MessageData.nil`
     pub static NIL: lean_types::lean::message::MessageData = "l_Lean_MessageData_nil";
-    /// `Lean.MessageLog.empty`
-    pub static EMPTY: lean_types::lean::message::MessageLog = "l_Lean_MessageLog_empty";
-    /// `Lean.MessageData.maxTraceChildren`
-    pub static MAX_TRACE_CHILDREN: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_MessageData_maxTraceChildren";
 }

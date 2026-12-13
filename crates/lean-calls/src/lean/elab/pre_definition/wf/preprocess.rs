@@ -5,7 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn wf_preprocess(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::exception::Exception> = "l_Lean_Elab_WF_preprocess"(e0, m..4);
 }
-lean_obj::global! {
-    /// `Lean.Elab.WF.wfPreprocessSimpExtension`
-    pub static WF_PREPROCESS_SIMP_EXTENSION: lean_obj::Obj = "l_Lean_Elab_WF_wfPreprocessSimpExtension";
-}

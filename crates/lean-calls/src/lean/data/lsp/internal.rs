@@ -6,40 +6,10 @@ lean_obj::import! {
     pub fn inst_to_json_lean_i_lean_header_setup_info_params_to_json(x0: lean_types::lean::data::lsp::internal::LeanILeanHeaderSetupInfoParams) -> lean_types::lean::data::json::basic::Json = "l_Lean_Lsp_instToJsonLeanILeanHeaderSetupInfoParams_toJson";
 }
 lean_obj::global! {
-    /// `Lean.Lsp.instOrdRefIdent`
-    pub static INST_ORD_REF_IDENT: lean_types::init::data::ord::basic::Ord<lean_types::lean::data::lsp::internal::RefIdent> = "l_Lean_Lsp_instOrdRefIdent";
-    /// `Lean.Lsp.RefIdent.instToJsonRefIdentJsonRepr`
-    pub static INST_TO_JSON_REF_IDENT_JSON_REPR: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::internal::RefIdentJsonRepr> = "l_Lean_Lsp_RefIdent_instToJsonRefIdentJsonRepr";
-    /// `Lean.Lsp.instInhabitedLeanQueryModuleResponse`
-    pub static INST_INHABITED_LEAN_QUERY_MODULE_RESPONSE: lean_types::init::prelude::Inhabited<lean_types::lean::data::lsp::internal::LeanQueryModuleResponse> = "l_Lean_Lsp_instInhabitedLeanQueryModuleResponse";
     /// `Lean.Lsp.instFromJsonLeanIleanInfoParams`
     pub static INST_FROM_JSON_LEAN_ILEAN_INFO_PARAMS: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::internal::LeanIleanInfoParams> = "l_Lean_Lsp_instFromJsonLeanIleanInfoParams";
-    /// `Lean.Lsp.instFromJsonLeanQueryModuleParams`
-    pub static INST_FROM_JSON_LEAN_QUERY_MODULE_PARAMS: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::internal::LeanQueryModuleParams> = "l_Lean_Lsp_instFromJsonLeanQueryModuleParams";
-    /// `Lean.Lsp.instFromJsonLeanStaleDependencyParams`
-    pub static INST_FROM_JSON_LEAN_STALE_DEPENDENCY_PARAMS: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::internal::LeanStaleDependencyParams> = "l_Lean_Lsp_instFromJsonLeanStaleDependencyParams";
-    /// `Lean.Lsp.instFromJsonLeanQueryModuleResponse`
-    pub static INST_FROM_JSON_LEAN_QUERY_MODULE_RESPONSE: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::internal::LeanQueryModuleResponse> = "l_Lean_Lsp_instFromJsonLeanQueryModuleResponse";
-    /// `Lean.Lsp.instToJsonLeanStaleDependencyParams`
-    pub static INST_TO_JSON_LEAN_STALE_DEPENDENCY_PARAMS: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::internal::LeanStaleDependencyParams> = "l_Lean_Lsp_instToJsonLeanStaleDependencyParams";
     /// `Lean.Lsp.instFromJsonLeanLocationLink`
     pub static INST_FROM_JSON_LEAN_LOCATION_LINK: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::internal::LeanLocationLink> = "l_Lean_Lsp_instFromJsonLeanLocationLink";
-    /// `Lean.Lsp.instToJsonLeanQueryModuleParams`
-    pub static INST_TO_JSON_LEAN_QUERY_MODULE_PARAMS: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::internal::LeanQueryModuleParams> = "l_Lean_Lsp_instToJsonLeanQueryModuleParams";
-    /// `Lean.Lsp.instToJsonLeanIleanInfoParams`
-    pub static INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::internal::LeanIleanInfoParams> = "l_Lean_Lsp_instToJsonLeanIleanInfoParams";
     /// `Lean.Lsp.instFromJsonLeanILeanHeaderSetupInfoParams`
     pub static INST_FROM_JSON_LEAN_I_LEAN_HEADER_SETUP_INFO_PARAMS: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::internal::LeanILeanHeaderSetupInfoParams> = "l_Lean_Lsp_instFromJsonLeanILeanHeaderSetupInfoParams";
-    /// `Lean.Lsp.instToJsonLeanQueryModuleResponse`
-    pub static INST_TO_JSON_LEAN_QUERY_MODULE_RESPONSE: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::internal::LeanQueryModuleResponse> = "l_Lean_Lsp_instToJsonLeanQueryModuleResponse";
-    /// `Lean.Lsp.instHashableRefIdent`
-    pub static INST_HASHABLE_REF_IDENT: lean_types::init::prelude::Hashable<lean_types::lean::data::lsp::internal::RefIdent> = "l_Lean_Lsp_instHashableRefIdent";
-    /// `Lean.Lsp.RefIdent.instFromJsonRefIdentJsonRepr`
-    pub static INST_FROM_JSON_REF_IDENT_JSON_REPR: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::internal::RefIdentJsonRepr> = "l_Lean_Lsp_RefIdent_instFromJsonRefIdentJsonRepr";
-    /// `Lean.Lsp.instBEqRefIdent`
-    pub static INST_B_EQ_REF_IDENT: lean_types::init::prelude::BEq<lean_types::lean::data::lsp::internal::RefIdent> = "l_Lean_Lsp_instBEqRefIdent";
-    /// `Lean.Lsp.instFromJsonLeanImportClosureParams`
-    pub static INST_FROM_JSON_LEAN_IMPORT_CLOSURE_PARAMS: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::internal::LeanImportClosureParams> = "l_Lean_Lsp_instFromJsonLeanImportClosureParams";
-    /// `Lean.Lsp.instToJsonLeanImportClosureParams`
-    pub static INST_TO_JSON_LEAN_IMPORT_CLOSURE_PARAMS: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::internal::LeanImportClosureParams> = "l_Lean_Lsp_instToJsonLeanImportClosureParams";
 }

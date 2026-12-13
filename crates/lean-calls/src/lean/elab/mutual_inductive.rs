@@ -12,24 +12,6 @@ lean_obj::import! {
     pub fn elab_mutual_inductive(m: &mut lean_types::monad::CommandM<'_>, elems0: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_elabMutualInductive"(elems0, m..2);
 }
 lean_obj::global! {
-    /// `Lean.Elab.Command.instInhabitedInductiveElabStep2.default`
-    pub static INST_INHABITED_INDUCTIVE_ELAB_STEP2_DEFAULT: lean_types::lean::elab::mutual_inductive::InductiveElabStep2 = "l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default";
-    /// `Lean.Elab.Command.instInhabitedInductiveView.default`
-    pub static INST_INHABITED_INDUCTIVE_VIEW_DEFAULT: lean_types::lean::elab::mutual_inductive::InductiveView = "l_Lean_Elab_Command_instInhabitedInductiveView_default";
     /// `Lean.Elab.Command.inductiveElabAttr`
     pub static INDUCTIVE_ELAB_ATTR: lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_types::lean::elab::mutual_inductive::InductiveElabDescr> = "l_Lean_Elab_Command_inductiveElabAttr";
-    /// `Lean.Elab.Command.instInhabitedCtorView.default`
-    pub static INST_INHABITED_CTOR_VIEW_DEFAULT: lean_types::lean::elab::mutual_inductive::CtorView = "l_Lean_Elab_Command_instInhabitedCtorView_default";
-    /// `Lean.Elab.Command.instInhabitedPreElabHeaderResult.default`
-    pub static INST_INHABITED_PRE_ELAB_HEADER_RESULT_DEFAULT: lean_types::lean::elab::mutual_inductive::PreElabHeaderResult = "l_Lean_Elab_Command_instInhabitedPreElabHeaderResult_default";
-    /// `Lean.Elab.Command.instInhabitedInductiveElabStep1.default`
-    pub static INST_INHABITED_INDUCTIVE_ELAB_STEP1_DEFAULT: lean_types::lean::elab::mutual_inductive::InductiveElabStep1 = "l_Lean_Elab_Command_instInhabitedInductiveElabStep1_default";
-    /// `Lean.Elab.Command.instInhabitedElabHeaderResult.default`
-    pub static INST_INHABITED_ELAB_HEADER_RESULT_DEFAULT: lean_types::lean::elab::mutual_inductive::ElabHeaderResult = "l_Lean_Elab_Command_instInhabitedElabHeaderResult_default";
-    /// `Lean.Elab.Command.instInhabitedInductiveView`
-    pub static INST_INHABITED_INDUCTIVE_VIEW: lean_types::init::prelude::Inhabited<lean_types::lean::elab::mutual_inductive::InductiveView> = "l_Lean_Elab_Command_instInhabitedInductiveView";
-    /// `Lean.Elab.Command.inductive.autoPromoteIndices`
-    pub static AUTO_PROMOTE_INDICES: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Command_inductive_autoPromoteIndices";
-    /// `Lean.Elab.Command.bootstrap.inductiveCheckResultingUniverse`
-    pub static INDUCTIVE_CHECK_RESULTING_UNIVERSE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Command_bootstrap_inductiveCheckResultingUniverse";
 }

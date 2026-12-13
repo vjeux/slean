@@ -45,6 +45,10 @@ pub mod builtin_do {
 #[path = "gen/exports.rs"]
 pub mod exports;
 slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-elab-do.rs";);
+#[cfg(not(slean_non_default_abi))]
+#[path = "gen/lean_globals.rs"]
+pub mod lean_globals;
+slean_version::abi_non_default_leaf_mod!(pub mod lean_globals = "lean_globals/slean-elab-do.rs";);
 pub mod options_startup;
 pub mod trace_startup;
 

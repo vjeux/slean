@@ -3,14 +3,10 @@
 lean_obj::global! {
     /// `Lean.KVMap.instValueString`
     pub static INST_VALUE_STRING: lean_types::lean::data::kv_map::Value<lean_obj::LString> = "l_Lean_KVMap_instValueString";
-    /// `Lean.instBEqDataValue`
-    pub static INST_B_EQ_DATA_VALUE: lean_types::init::prelude::BEq<lean_types::lean::data::kv_map::DataValue> = "l_Lean_instBEqDataValue";
     /// `Lean.KVMap.instValueBool`
     pub static INST_VALUE_BOOL: lean_types::lean::data::kv_map::Value<lean_types::Boxed<bool>> = "l_Lean_KVMap_instValueBool";
     /// `Lean.KVMap.instValueNat`
     pub static INST_VALUE_NAT: lean_types::lean::data::kv_map::Value<lean_obj::Nat> = "l_Lean_KVMap_instValueNat";
     /// `Lean.KVMap.empty`
     pub static EMPTY: lean_types::lean::data::kv_map::KVMap = "l_Lean_KVMap_empty";
-    /// `Lean.instToStringDataValue`
-    pub static INST_TO_STRING_DATA_VALUE: lean_types::init::data::to_string::basic::ToString<lean_types::lean::data::kv_map::DataValue> = "l_Lean_instToStringDataValue";
 }

@@ -147,48 +147,8 @@ lean_obj::import! {
     pub fn implicit_binder_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_Term_implicitBinder_formatter"(_0, m..4);
 }
 lean_obj::global! {
-    /// `Lean.Parser.Term.strictImplicitLeftBracket`
-    pub static STRICT_IMPLICIT_LEFT_BRACKET: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_strictImplicitLeftBracket";
-    /// `Lean.Parser.Term.binderDefault`
-    pub static BINDER_DEFAULT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_binderDefault";
-    /// `Lean.Parser.Term.hole`
-    pub static HOLE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_hole";
-    /// `Lean.Parser.Term.typeSpec`
-    pub static TYPE_SPEC: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_typeSpec";
     /// `Lean.Parser.Term.structInstField`
     pub static STRUCT_INST_FIELD: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_structInstField";
-    /// `Lean.Parser.Term.binderTactic`
-    pub static BINDER_TACTIC: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_binderTactic";
-    /// `Lean.Parser.Term.binderIdent`
-    pub static BINDER_IDENT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_binderIdent";
-    /// `Lean.Parser.Tactic.seq1`
-    pub static SEQ1: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Tactic_seq1";
-    /// `Lean.Parser.Tactic.tacticSeq`
-    pub static TACTIC_SEQ: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Tactic_tacticSeq";
-    /// `Lean.Parser.Term.optIdent`
-    pub static OPT_IDENT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_optIdent";
-    /// `Lean.Parser.Tactic.tacticSeqBracketed`
-    pub static TACTIC_SEQ_BRACKETED: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Tactic_tacticSeqBracketed";
-    /// `Lean.Parser.Term.structInstFieldBinder`
-    pub static STRUCT_INST_FIELD_BINDER: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_structInstFieldBinder";
-    /// `Lean.Parser.Term.strictImplicitRightBracket`
-    pub static STRICT_IMPLICIT_RIGHT_BRACKET: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_strictImplicitRightBracket";
-    /// `Lean.Parser.Term.optEllipsis`
-    pub static OPT_ELLIPSIS: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_optEllipsis";
-    /// `Lean.Parser.Term.syntheticHole`
-    pub static SYNTHETIC_HOLE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_syntheticHole";
-    /// `Lean.Parser.Term.structInstLVal`
-    pub static STRUCT_INST_L_VAL: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_structInstLVal";
-    /// `Lean.Parser.Term.optTypeForStructInst`
-    pub static OPT_TYPE_FOR_STRUCT_INST: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_optTypeForStructInst";
-    /// `Lean.Parser.Tactic.tacticSeqIndentGt`
-    pub static TACTIC_SEQ_INDENT_GT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Tactic_tacticSeqIndentGt";
-    /// `Lean.Parser.Term.optType`
-    pub static OPT_TYPE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_optType";
     /// `Lean.Parser.Term.instBinder`
     pub static INST_BINDER: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_instBinder";
-    /// `Lean.Parser.Term.structInstArrayRef`
-    pub static STRUCT_INST_ARRAY_REF: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_structInstArrayRef";
-    /// `Lean.Parser.Tactic.tacticSeq1Indented`
-    pub static TACTIC_SEQ1_INDENTED: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Tactic_tacticSeq1Indented";
 }

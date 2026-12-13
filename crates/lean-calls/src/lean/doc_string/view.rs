@@ -11,9 +11,3 @@ lean_obj::import! {
     #[slot]
     pub fn arg_view_of(stx0: lean_types::init::prelude::TSyntax) -> lean_types::Option<lean_types::lean::doc_string::view::ArgView> = "l_Lean_Doc_ArgView_of";
 }
-lean_obj::global! {
-    /// `Lean.Doc.instInhabitedInlineView.default`
-    pub static INST_INHABITED_INLINE_VIEW_DEFAULT: lean_types::lean::doc_string::view::InlineView = "l_Lean_Doc_instInhabitedInlineView_default";
-    /// `Lean.Doc.instInhabitedBlockView.default`
-    pub static INST_INHABITED_BLOCK_VIEW_DEFAULT: lean_types::lean::doc_string::view::BlockView = "l_Lean_Doc_instInhabitedBlockView_default";
-}

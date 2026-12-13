@@ -11,7 +11,3 @@ lean_obj::import! {
     #[slot]
     pub fn is_ctor_idx_core_q(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::declaration::InductiveVal> = "l_Lean_isCtorIdxCore_x3f";
 }
-lean_obj::global! {
-    /// `_private.Lean.Meta.Constructions.CtorIdx.0.Lean.genCtorIdx`
-    pub static GEN_CTOR_IDX: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l___private_Lean_Meta_Constructions_CtorIdx_0__Lean_genCtorIdx";
-}

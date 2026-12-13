@@ -20,7 +20,3 @@ lean_obj::import! {
     #[slot]
     pub fn attr_parser_parenthesizer(m: &mut lean_types::monad::ParenthesizerM<'_>, _0: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_attrParser_parenthesizer"(_0, m..4);
 }
-lean_obj::global! {
-    /// `Lean.Parser.Attr.externEntry`
-    pub static EXTERN_ENTRY: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Attr_externEntry";
-}

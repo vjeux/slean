@@ -27,7 +27,9 @@ pub fn term_do_loop_decreasing() -> Parser {
                 name(&["Lean", "Parser", "Term", "doLoopDecreasing"]),
                 Nat::small(1024),
                 crate::extra::pp_indent_entry(&slean_parser::safe::entries::andthen(
-                    lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                    crate::lean_globals::lean::parser::extra::PP_LINE
+                        .get()
+                        .clone(),
                     slean_parser::safe::entries::andthen(
                         slean_parser::safe::entries::non_reserved_symbol(
                             LString::new("decreasing"),
@@ -37,10 +39,14 @@ pub fn term_do_loop_decreasing() -> Parser {
                             LString::new("do"),
                             slean_parser::safe::entries::orelse(
                                 slean_parser::safe::entries::atomic(
-                                    lean_calls::lean::parser::term::BASIC_FUN.get().clone(),
+                                    crate::lean_globals::lean::parser::term::BASIC_FUN
+                                        .get()
+                                        .clone(),
                                 ),
                                 slean_parser::safe::entries::andthen(
-                                    lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                                    crate::lean_globals::lean::parser::extra::PP_SPACE
+                                        .get()
+                                        .clone(),
                                     slean_parser::safe::entries::term_parser(Nat::small(0)),
                                 ),
                             ),
@@ -77,26 +83,30 @@ pub fn term_term_for() -> Parser {
                     slean_parser::safe::entries::symbol(LString::new("for ")),
                     slean_parser::safe::entries::andthen(
                         slean_parser::safe::entries::sep_by1(
-                            lean_calls::lean::parser::r#do::DO_FOR_DECL.get().clone(),
+                            crate::lean_globals::lean::parser::r#do::DO_FOR_DECL
+                                .get()
+                                .clone(),
                             LString::new(", "),
                             slean_parser::safe::entries::symbol(LString::new(", ")),
                             false,
                         ),
                         slean_parser::safe::entries::andthen(
                             crate::extra::optional(
-                                lean_calls::lean::parser::r#do::DO_LOOP_INVARIANT
+                                crate::lean_globals::lean::parser::r#do::DO_LOOP_INVARIANT
                                     .get()
                                     .clone(),
                             ),
                             slean_parser::safe::entries::andthen(
                                 crate::extra::optional(
-                                    lean_calls::lean::parser::r#do::DO_LOOP_DECREASING
+                                    crate::lean_globals::lean::parser::r#do::DO_LOOP_DECREASING
                                         .get()
                                         .clone(),
                                 ),
                                 slean_parser::safe::entries::andthen(
                                     slean_parser::safe::entries::symbol(LString::new(" do ")),
-                                    lean_calls::lean::parser::r#do::DO_SEQ.get().clone(),
+                                    crate::lean_globals::lean::parser::r#do::DO_SEQ
+                                        .get()
+                                        .clone(),
                                 ),
                             ),
                         ),
@@ -151,7 +161,7 @@ pub fn term_do_expr() -> Parser {
                 name(&["Lean", "Parser", "Term", "doExpr"]),
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
-                    lean_calls::lean::parser::r#do::NOT_FOLLOWED_BY_REDEFINED_TERM_TOKEN
+                    crate::lean_globals::lean::parser::r#do::NOT_FOLLOWED_BY_REDEFINED_TERM_TOKEN
                         .get()
                         .clone(),
                     slean_parser::safe::entries::andthen(
@@ -159,7 +169,9 @@ pub fn term_do_expr() -> Parser {
                         slean_parser::safe::entries::not_followed_by(
                             slean_parser::safe::entries::orelse(
                                 slean_parser::safe::entries::symbol(LString::new(":=")),
-                                lean_calls::lean::parser::r#do::LEFT_ARROW.get().clone(),
+                                crate::lean_globals::lean::parser::r#do::LEFT_ARROW
+                                    .get()
+                                    .clone(),
                             ),
                             LString::new("unexpected token after 'expr' in 'do' block"),
                         ),
@@ -192,7 +204,9 @@ pub fn term_do_dbg_trace() -> Parser {
             ),
             slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "doDbgTrace"]),
-                lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+                slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+                    .get()
+                    .clone(),
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("dbg_trace ")),
                     slean_parser::safe::entries::orelse(
@@ -293,26 +307,30 @@ pub fn term_do_for() -> Parser {
                     slean_parser::safe::entries::symbol(LString::new("for ")),
                     slean_parser::safe::entries::andthen(
                         slean_parser::safe::entries::sep_by1(
-                            lean_calls::lean::parser::r#do::DO_FOR_DECL.get().clone(),
+                            crate::lean_globals::lean::parser::r#do::DO_FOR_DECL
+                                .get()
+                                .clone(),
                             LString::new(", "),
                             slean_parser::safe::entries::symbol(LString::new(", ")),
                             false,
                         ),
                         slean_parser::safe::entries::andthen(
                             crate::extra::optional(
-                                lean_calls::lean::parser::r#do::DO_LOOP_INVARIANT
+                                crate::lean_globals::lean::parser::r#do::DO_LOOP_INVARIANT
                                     .get()
                                     .clone(),
                             ),
                             slean_parser::safe::entries::andthen(
                                 crate::extra::optional(
-                                    lean_calls::lean::parser::r#do::DO_LOOP_DECREASING
+                                    crate::lean_globals::lean::parser::r#do::DO_LOOP_DECREASING
                                         .get()
                                         .clone(),
                                 ),
                                 slean_parser::safe::entries::andthen(
                                     slean_parser::safe::entries::symbol(LString::new(" do ")),
-                                    lean_calls::lean::parser::r#do::DO_SEQ.get().clone(),
+                                    crate::lean_globals::lean::parser::r#do::DO_SEQ
+                                        .get()
+                                        .clone(),
                                 ),
                             ),
                         ),
@@ -347,7 +365,9 @@ pub fn term_do_let_expr() -> Parser {
                 slean_parser::safe::entries::with_position(slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("let_expr ")),
                     slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::term::MATCH_EXPR_PAT.get().clone(),
+                        crate::lean_globals::lean::parser::term::MATCH_EXPR_PAT
+                            .get()
+                            .clone(),
                         slean_parser::safe::entries::andthen(
                             slean_parser::safe::entries::symbol(LString::new(" := ")),
                             slean_parser::safe::entries::andthen(
@@ -361,7 +381,7 @@ pub fn term_do_let_expr() -> Parser {
                                             slean_parser::safe::entries::symbol(LString::new(
                                                 " | ",
                                             )),
-                                            lean_calls::lean::parser::r#do::DO_SEQ_INDENT
+                                            crate::lean_globals::lean::parser::r#do::DO_SEQ_INDENT
                                                 .get()
                                                 .clone(),
                                         ),
@@ -370,7 +390,9 @@ pub fn term_do_let_expr() -> Parser {
                                         slean_parser::safe::entries::check_col_ge(LString::new(
                                             "checkColGe",
                                         )),
-                                        lean_calls::lean::parser::r#do::DO_SEQ_INDENT.get().clone(),
+                                        crate::lean_globals::lean::parser::r#do::DO_SEQ_INDENT
+                                            .get()
+                                            .clone(),
                                     )),
                                 ),
                             ),
@@ -391,106 +413,7 @@ pub fn term_do_let_expr() -> Parser {
     selection = "136:29-136:33"
 )]
 pub fn term_do_if() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Term", "doIf"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("doIf"),
-                name(&["Lean", "Parser", "Term", "doIf"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Term", "doIf"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::with_reset_cache(
-                    slean_parser::safe::entries::with_position_after_linebreak(
-                        crate::extra::pp_real_group_entry(&slean_parser::safe::entries::andthen(
-                            crate::extra::pp_real_fill_entry(
-                                &slean_parser::safe::entries::andthen(
-                                    crate::extra::pp_indent_entry(
-                                        &slean_parser::safe::entries::andthen(
-                                            slean_parser::safe::entries::symbol(LString::new(
-                                                "if ",
-                                            )),
-                                            slean_parser::safe::entries::andthen(
-                                                lean_calls::lean::parser::r#do::DO_IF_COND
-                                                    .get()
-                                                    .clone(),
-                                                slean_parser::safe::entries::symbol(LString::new(
-                                                    " then",
-                                                )),
-                                            ),
-                                        ),
-                                    ),
-                                    slean_parser::safe::entries::andthen(
-                                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
-                                        lean_calls::lean::parser::r#do::DO_SEQ.get().clone(),
-                                    ),
-                                ),
-                            ),
-                            slean_parser::safe::entries::andthen(
-                                crate::extra::many(slean_parser::safe::entries::andthen(
-                                    slean_parser::safe::entries::check_col_ge(LString::new(
-                                        "'else if' in 'do' must be indented",
-                                    )),
-                                    crate::extra::group(slean_parser::safe::entries::andthen(
-                                        crate::extra::pp_dedent_entry(
-                                            &lean_calls::lean::parser::extra::PP_SPACE
-                                                .get()
-                                                .clone(),
-                                        ),
-                                        crate::extra::pp_real_fill_entry(
-                                            &slean_parser::safe::entries::andthen(
-                                                lean_calls::lean::parser::r#do::ELSE_IF
-                                                    .get()
-                                                    .clone(),
-                                                slean_parser::safe::entries::andthen(
-                                                    lean_calls::lean::parser::r#do::DO_IF_COND
-                                                        .get()
-                                                        .clone(),
-                                                    slean_parser::safe::entries::andthen(
-                                                        slean_parser::safe::entries::symbol(
-                                                            LString::new(" then "),
-                                                        ),
-                                                        lean_calls::lean::parser::r#do::DO_SEQ
-                                                            .get()
-                                                            .clone(),
-                                                    ),
-                                                ),
-                                            ),
-                                        ),
-                                    )),
-                                )),
-                                crate::extra::optional(slean_parser::safe::entries::andthen(
-                                    slean_parser::safe::entries::check_col_ge(LString::new(
-                                        "'else' in 'do' must be indented",
-                                    )),
-                                    slean_parser::safe::entries::andthen(
-                                        crate::extra::pp_dedent_entry(
-                                            &lean_calls::lean::parser::extra::PP_SPACE
-                                                .get()
-                                                .clone(),
-                                        ),
-                                        crate::extra::pp_real_fill_entry(
-                                            &slean_parser::safe::entries::andthen(
-                                                slean_parser::safe::entries::symbol(LString::new(
-                                                    "else ",
-                                                )),
-                                                lean_calls::lean::parser::r#do::DO_SEQ
-                                                    .get()
-                                                    .clone(),
-                                            ),
-                                        ),
-                                    ),
-                                )),
-                            ),
-                        )),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doIf"]), slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("doIf"), name(&["Lean", "Parser", "Term", "doIf"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Term", "doIf"]), Nat::small(1024), slean_parser::safe::entries::with_reset_cache(slean_parser::safe::entries::with_position_after_linebreak(crate::extra::pp_real_group_entry(&slean_parser::safe::entries::andthen(crate::extra::pp_real_fill_entry(&slean_parser::safe::entries::andthen(crate::extra::pp_indent_entry(&slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("if ")), slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::r#do::DO_IF_COND.get().clone(), slean_parser::safe::entries::symbol(LString::new(" then"))))), slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), crate::lean_globals::lean::parser::r#do::DO_SEQ.get().clone()))), slean_parser::safe::entries::andthen(crate::extra::many(slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_ge(LString::new("'else if' in 'do' must be indented")), crate::extra::group(slean_parser::safe::entries::andthen(crate::extra::pp_dedent_entry(&crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone()), crate::extra::pp_real_fill_entry(&slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::r#do::ELSE_IF.get().clone(), slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::r#do::DO_IF_COND.get().clone(), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(" then ")), crate::lean_globals::lean::parser::r#do::DO_SEQ.get().clone())))))))), crate::extra::optional(slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_ge(LString::new("'else' in 'do' must be indented")), slean_parser::safe::entries::andthen(crate::extra::pp_dedent_entry(&crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone()), crate::extra::pp_real_fill_entry(&slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("else ")), crate::lean_globals::lean::parser::r#do::DO_SEQ.get().clone())))))))))))))
 }
 
 /// `erased x := e` declares a verification-only variable; `mut` allows reassignment.
@@ -520,7 +443,7 @@ pub fn term_do_erased() -> Parser {
                         crate::extra::optional(slean_parser::safe::entries::symbol(LString::new(
                             "mut ",
                         ))),
-                        lean_calls::lean::parser::r#do::LET_ID_DECL_NO_BINDERS
+                        crate::lean_globals::lean::parser::r#do::LET_ID_DECL_NO_BINDERS
                             .get()
                             .clone(),
                     ),
@@ -546,11 +469,15 @@ pub fn term_do_catch_match() -> Parser {
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
                     crate::extra::pp_dedent_entry(
-                        &lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                        &crate::lean_globals::lean::parser::extra::PP_LINE
+                            .get()
+                            .clone(),
                     ),
                     slean_parser::safe::entries::andthen(
                         slean_parser::safe::entries::symbol(LString::new("catch ")),
-                        lean_calls::lean::parser::r#do::DO_MATCH_ALTS.get().clone(),
+                        crate::lean_globals::lean::parser::r#do::DO_MATCH_ALTS
+                            .get()
+                            .clone(),
                     ),
                 ),
             ),
@@ -576,10 +503,12 @@ pub fn term_do_seq() -> Parser {
             true,
         ),
         slean_parser::safe::entries::orelse(
-            lean_calls::lean::parser::r#do::DO_SEQ_BRACKETED
+            crate::lean_globals::lean::parser::r#do::DO_SEQ_BRACKETED
                 .get()
                 .clone(),
-            lean_calls::lean::parser::r#do::DO_SEQ_INDENT.get().clone(),
+            crate::lean_globals::lean::parser::r#do::DO_SEQ_INDENT
+                .get()
+                .clone(),
         ),
     )
 }
@@ -614,7 +543,9 @@ pub fn term_do_unless() -> Parser {
                         ),
                         slean_parser::safe::entries::andthen(
                             slean_parser::safe::entries::symbol(LString::new(" do ")),
-                            lean_calls::lean::parser::r#do::DO_SEQ.get().clone(),
+                            crate::lean_globals::lean::parser::r#do::DO_SEQ
+                                .get()
+                                .clone(),
                         ),
                     ),
                 ),
@@ -645,11 +576,15 @@ pub fn term_term_return() -> Parser {
             ),
             slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "termReturn"]),
-                lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+                slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+                    .get()
+                    .clone(),
                 slean_parser::safe::entries::with_position(slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("return")),
                     crate::extra::optional(slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                        crate::lean_globals::lean::parser::extra::PP_SPACE
+                            .get()
+                            .clone(),
                         slean_parser::safe::entries::andthen(
                             slean_parser::safe::entries::check_line_eq(LString::new("checkLineEq")),
                             slean_parser::safe::entries::term_parser(Nat::small(0)),
@@ -685,8 +620,12 @@ pub fn term_do_have() -> Parser {
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("have")),
                     slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::term::LET_CONFIG.get().clone(),
-                        lean_calls::lean::parser::term::LET_DECL.get().clone(),
+                        crate::lean_globals::lean::parser::term::LET_CONFIG
+                            .get()
+                            .clone(),
+                        crate::lean_globals::lean::parser::term::LET_DECL
+                            .get()
+                            .clone(),
                     ),
                 ),
             ),
@@ -718,9 +657,13 @@ pub fn term_do_let_meta_expr() -> Parser {
                 slean_parser::safe::entries::with_position(slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("let_expr ")),
                     slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::term::MATCH_EXPR_PAT.get().clone(),
+                        crate::lean_globals::lean::parser::term::MATCH_EXPR_PAT
+                            .get()
+                            .clone(),
                         slean_parser::safe::entries::andthen(
-                            lean_calls::lean::parser::r#do::LEFT_ARROW.get().clone(),
+                            crate::lean_globals::lean::parser::r#do::LEFT_ARROW
+                                .get()
+                                .clone(),
                             slean_parser::safe::entries::andthen(
                                 slean_parser::safe::entries::term_parser(Nat::small(0)),
                                 slean_parser::safe::entries::andthen(
@@ -732,7 +675,7 @@ pub fn term_do_let_meta_expr() -> Parser {
                                             slean_parser::safe::entries::symbol(LString::new(
                                                 " | ",
                                             )),
-                                            lean_calls::lean::parser::r#do::DO_SEQ_INDENT
+                                            crate::lean_globals::lean::parser::r#do::DO_SEQ_INDENT
                                                 .get()
                                                 .clone(),
                                         ),
@@ -741,7 +684,9 @@ pub fn term_do_let_meta_expr() -> Parser {
                                         slean_parser::safe::entries::check_col_ge(LString::new(
                                             "checkColGe",
                                         )),
-                                        lean_calls::lean::parser::r#do::DO_SEQ_INDENT.get().clone(),
+                                        crate::lean_globals::lean::parser::r#do::DO_SEQ_INDENT
+                                            .get()
+                                            .clone(),
                                     )),
                                 ),
                             ),
@@ -773,16 +718,20 @@ pub fn term_do_match_expr() -> Parser {
             ),
             slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "doMatchExpr"]),
-                lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+                slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+                    .get()
+                    .clone(),
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("match_expr ")),
                     slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::r#do::OPT_META_FALSE.get().clone(),
+                        crate::lean_globals::lean::parser::r#do::OPT_META_FALSE
+                            .get()
+                            .clone(),
                         slean_parser::safe::entries::andthen(
                             slean_parser::safe::entries::term_parser(Nat::small(0)),
                             slean_parser::safe::entries::andthen(
                                 slean_parser::safe::entries::symbol(LString::new(" with")),
-                                lean_calls::lean::parser::r#do::DO_MATCH_EXPR_ALTS
+                                crate::lean_globals::lean::parser::r#do::DO_MATCH_EXPR_ALTS
                                     .get()
                                     .clone(),
                             ),
@@ -810,14 +759,18 @@ pub fn term_do_id_decl() -> Parser {
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::term::IDENT.get().clone(),
+                        crate::lean_globals::lean::parser::term::IDENT.get().clone(),
                         slean_parser::safe::entries::andthen(
-                            lean_calls::lean::parser::term::basic::OPT_TYPE
+                            crate::lean_globals::lean::parser::term::basic::OPT_TYPE
                                 .get()
                                 .clone(),
                             slean_parser::safe::entries::andthen(
-                                lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
-                                lean_calls::lean::parser::r#do::LEFT_ARROW.get().clone(),
+                                crate::lean_globals::lean::parser::extra::PP_SPACE
+                                    .get()
+                                    .clone(),
+                                crate::lean_globals::lean::parser::r#do::LEFT_ARROW
+                                    .get()
+                                    .clone(),
                             ),
                         ),
                     )),
@@ -838,8 +791,12 @@ pub fn term_do_if_cond() -> Parser {
             true,
         ),
         slean_parser::safe::entries::orelse(
-            lean_calls::lean::parser::r#do::DO_IF_LET.get().clone(),
-            lean_calls::lean::parser::r#do::DO_IF_PROP.get().clone(),
+            crate::lean_globals::lean::parser::r#do::DO_IF_LET
+                .get()
+                .clone(),
+            crate::lean_globals::lean::parser::r#do::DO_IF_PROP
+                .get()
+                .clone(),
         ),
     )
 }
@@ -862,10 +819,14 @@ pub fn term_do_seq_bracketed() -> Parser {
                     slean_parser::safe::entries::symbol(LString::new("{")),
                     slean_parser::safe::entries::andthen(
                         slean_parser::safe::entries::without_position(crate::extra::many1(
-                            lean_calls::lean::parser::r#do::DO_SEQ_ITEM.get().clone(),
+                            crate::lean_globals::lean::parser::r#do::DO_SEQ_ITEM
+                                .get()
+                                .clone(),
                         )),
                         slean_parser::safe::entries::andthen(
-                            lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                            crate::lean_globals::lean::parser::extra::PP_LINE
+                                .get()
+                                .clone(),
                             slean_parser::safe::entries::symbol(LString::new("}")),
                         ),
                     ),
@@ -890,7 +851,9 @@ pub fn term_do_seq_item() -> Parser {
                 name(&["Lean", "Parser", "Term", "doSeqItem"]),
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
-                    lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                    crate::lean_globals::lean::parser::extra::PP_LINE
+                        .get()
+                        .clone(),
                     slean_parser::safe::entries::andthen(
                         do_elem_parser(Nat::small(0)),
                         crate::extra::optional(slean_parser::safe::entries::symbol(LString::new(
@@ -924,7 +887,9 @@ pub fn term_do_assert() -> Parser {
             ),
             slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "doAssert"]),
-                lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+                slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+                    .get()
+                    .clone(),
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("assert! ")),
                     slean_parser::safe::entries::term_parser(Nat::small(0)),
@@ -942,7 +907,9 @@ pub fn do_elem_parser(rbp: Nat) -> Parser {
 /// `Lean.Parser.Term.doMatchExprAlts`
 pub fn term_do_match_expr_alts() -> Parser {
     crate::extra::pp_dedent_entry(&crate::term::term_match_expr_alts(
-        lean_calls::lean::parser::r#do::DO_SEQ.get().clone(),
+        crate::lean_globals::lean::parser::r#do::DO_SEQ
+            .get()
+            .clone(),
     ))
 }
 
@@ -964,12 +931,14 @@ pub fn term_let_id_decl_no_binders() -> Parser {
                     slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
                         slean_parser::safe::entries::node(
                             name(&["Lean", "Parser", "Term", "letId"]),
-                            lean_calls::lean::parser::term::IDENT.get().clone(),
+                            crate::lean_globals::lean::parser::term::IDENT.get().clone(),
                         ),
                         slean_parser::safe::entries::andthen(
-                            lean_calls::lean::parser::basic::PUSH_NONE.get().clone(),
+                            slean_parser::lean_globals::lean::parser::basic::PUSH_NONE
+                                .get()
+                                .clone(),
                             slean_parser::safe::entries::andthen(
-                                lean_calls::lean::parser::term::basic::OPT_TYPE
+                                crate::lean_globals::lean::parser::term::basic::OPT_TYPE
                                     .get()
                                     .clone(),
                                 slean_parser::safe::entries::symbol(LString::new(" := ")),
@@ -986,7 +955,9 @@ pub fn term_let_id_decl_no_binders() -> Parser {
 /// `Lean.Parser.Term.doMatchAlts`
 pub fn term_do_match_alts() -> Parser {
     crate::extra::pp_dedent_entry(&crate::term::term_match_alts(
-        lean_calls::lean::parser::r#do::DO_SEQ.get().clone(),
+        crate::lean_globals::lean::parser::r#do::DO_SEQ
+            .get()
+            .clone(),
     ))
 }
 
@@ -1018,23 +989,27 @@ pub fn term_do_while() -> Parser {
                                 LString::new("invariant"),
                                 LString::new("decreasing"),
                             ]),
-                            lean_calls::lean::parser::r#do::DO_IF_COND.get().clone(),
+                            crate::lean_globals::lean::parser::r#do::DO_IF_COND
+                                .get()
+                                .clone(),
                         ),
                         slean_parser::safe::entries::andthen(
                             crate::extra::optional(
-                                lean_calls::lean::parser::r#do::DO_LOOP_INVARIANT
+                                crate::lean_globals::lean::parser::r#do::DO_LOOP_INVARIANT
                                     .get()
                                     .clone(),
                             ),
                             slean_parser::safe::entries::andthen(
                                 crate::extra::optional(
-                                    lean_calls::lean::parser::r#do::DO_LOOP_DECREASING
+                                    crate::lean_globals::lean::parser::r#do::DO_LOOP_DECREASING
                                         .get()
                                         .clone(),
                                 ),
                                 slean_parser::safe::entries::andthen(
                                     slean_parser::safe::entries::symbol(LString::new(" do ")),
-                                    lean_calls::lean::parser::r#do::DO_SEQ.get().clone(),
+                                    crate::lean_globals::lean::parser::r#do::DO_SEQ
+                                        .get()
+                                        .clone(),
                                 ),
                             ),
                         ),
@@ -1063,12 +1038,16 @@ pub fn term_do_pat_decl() -> Parser {
                     slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
                         slean_parser::safe::entries::term_parser(Nat::small(0)),
                         slean_parser::safe::entries::andthen(
-                            lean_calls::lean::parser::term::basic::OPT_TYPE
+                            crate::lean_globals::lean::parser::term::basic::OPT_TYPE
                                 .get()
                                 .clone(),
                             slean_parser::safe::entries::andthen(
-                                lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
-                                lean_calls::lean::parser::r#do::LEFT_ARROW.get().clone(),
+                                crate::lean_globals::lean::parser::extra::PP_SPACE
+                                    .get()
+                                    .clone(),
+                                crate::lean_globals::lean::parser::r#do::LEFT_ARROW
+                                    .get()
+                                    .clone(),
                             ),
                         ),
                     )),
@@ -1081,14 +1060,18 @@ pub fn term_do_pat_decl() -> Parser {
                                 )),
                                 slean_parser::safe::entries::andthen(
                                     slean_parser::safe::entries::symbol(LString::new(" | ")),
-                                    lean_calls::lean::parser::r#do::DO_SEQ_INDENT.get().clone(),
+                                    crate::lean_globals::lean::parser::r#do::DO_SEQ_INDENT
+                                        .get()
+                                        .clone(),
                                 ),
                             ),
                             crate::extra::optional(slean_parser::safe::entries::andthen(
                                 slean_parser::safe::entries::check_col_ge(LString::new(
                                     "checkColGe",
                                 )),
-                                lean_calls::lean::parser::r#do::DO_SEQ_INDENT.get().clone(),
+                                crate::lean_globals::lean::parser::r#do::DO_SEQ_INDENT
+                                    .get()
+                                    .clone(),
                             )),
                         )),
                     ),
@@ -1134,21 +1117,25 @@ pub fn term_do_repeat_until() -> Parser {
                     slean_parser::safe::entries::symbol(LString::new("repeat ")),
                     slean_parser::safe::entries::andthen(
                         crate::extra::optional(
-                            lean_calls::lean::parser::r#do::DO_LOOP_INVARIANT
+                            crate::lean_globals::lean::parser::r#do::DO_LOOP_INVARIANT
                                 .get()
                                 .clone(),
                         ),
                         slean_parser::safe::entries::andthen(
                             crate::extra::optional(
-                                lean_calls::lean::parser::r#do::DO_LOOP_DECREASING
+                                crate::lean_globals::lean::parser::r#do::DO_LOOP_DECREASING
                                     .get()
                                     .clone(),
                             ),
                             slean_parser::safe::entries::andthen(
-                                lean_calls::lean::parser::r#do::DO_SEQ.get().clone(),
+                                crate::lean_globals::lean::parser::r#do::DO_SEQ
+                                    .get()
+                                    .clone(),
                                 slean_parser::safe::entries::andthen(
                                     crate::extra::pp_dedent_entry(
-                                        &lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                                        &crate::lean_globals::lean::parser::extra::PP_LINE
+                                            .get()
+                                            .clone(),
                                     ),
                                     slean_parser::safe::entries::andthen(
                                         slean_parser::safe::entries::symbol(LString::new("until ")),
@@ -1190,12 +1177,18 @@ pub fn term_dependent_param() -> Parser {
                         slean_parser::safe::entries::symbol(LString::new(" := ")),
                         slean_parser::safe::entries::andthen(
                             slean_parser::safe::entries::orelse(
-                                lean_calls::lean::parser::term::TRUE_VAL.get().clone(),
-                                lean_calls::lean::parser::term::FALSE_VAL.get().clone(),
+                                crate::lean_globals::lean::parser::term::TRUE_VAL
+                                    .get()
+                                    .clone(),
+                                crate::lean_globals::lean::parser::term::FALSE_VAL
+                                    .get()
+                                    .clone(),
                             ),
                             slean_parser::safe::entries::andthen(
                                 slean_parser::safe::entries::symbol(LString::new(")")),
-                                lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                                crate::lean_globals::lean::parser::extra::PP_SPACE
+                                    .get()
+                                    .clone(),
                             ),
                         ),
                     ),
@@ -1246,10 +1239,14 @@ pub fn term_do_forward() -> Parser {
                             slean_parser::safe::entries::check_no_ws_before(LString::new(
                                 "no space before",
                             )),
-                            lean_calls::lean::parser::r#do::LEFT_ARROW.get().clone(),
+                            crate::lean_globals::lean::parser::r#do::LEFT_ARROW
+                                .get()
+                                .clone(),
                         ),
                     )),
-                    lean_calls::lean::parser::r#do::DO_SEQ.get().clone(),
+                    crate::lean_globals::lean::parser::r#do::DO_SEQ
+                        .get()
+                        .clone(),
                 ),
             ),
         ),
@@ -1265,66 +1262,7 @@ pub fn term_do_forward() -> Parser {
     selection = "59:29-59:38"
 )]
 pub fn term_do_let_else() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Term", "doLetElse"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("doLetElse"),
-                name(&["Lean", "Parser", "Term", "doLetElse"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Term", "doLetElse"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::with_position(slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("let ")),
-                    slean_parser::safe::entries::andthen(
-                        crate::extra::optional(slean_parser::safe::entries::symbol(LString::new(
-                            "mut ",
-                        ))),
-                        slean_parser::safe::entries::andthen(
-                            lean_calls::lean::parser::term::LET_CONFIG.get().clone(),
-                            slean_parser::safe::entries::andthen(
-                                slean_parser::safe::entries::term_parser(Nat::small(0)),
-                                slean_parser::safe::entries::andthen(
-                                    slean_parser::safe::entries::symbol(LString::new(" := ")),
-                                    slean_parser::safe::entries::andthen(
-                                        slean_parser::safe::entries::term_parser(Nat::small(0)),
-                                        slean_parser::safe::entries::andthen(
-                                            slean_parser::safe::entries::andthen(
-                                                slean_parser::safe::entries::check_col_ge(
-                                                    LString::new("checkColGe"),
-                                                ),
-                                                slean_parser::safe::entries::andthen(
-                                                    slean_parser::safe::entries::symbol(
-                                                        LString::new(" | "),
-                                                    ),
-                                                    lean_calls::lean::parser::r#do::DO_SEQ_INDENT
-                                                        .get()
-                                                        .clone(),
-                                                ),
-                                            ),
-                                            crate::extra::optional(
-                                                slean_parser::safe::entries::andthen(
-                                                    slean_parser::safe::entries::check_col_ge(
-                                                        LString::new("checkColGe"),
-                                                    ),
-                                                    lean_calls::lean::parser::r#do::DO_SEQ_INDENT
-                                                        .get()
-                                                        .clone(),
-                                                ),
-                                            ),
-                                        ),
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
-                )),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doLetElse"]), slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("doLetElse"), name(&["Lean", "Parser", "Term", "doLetElse"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Term", "doLetElse"]), Nat::small(1024), slean_parser::safe::entries::with_position(slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("let ")), slean_parser::safe::entries::andthen(crate::extra::optional(slean_parser::safe::entries::symbol(LString::new("mut "))), slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::term::LET_CONFIG.get().clone(), slean_parser::safe::entries::andthen(slean_parser::safe::entries::term_parser(Nat::small(0)), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(" := ")), slean_parser::safe::entries::andthen(slean_parser::safe::entries::term_parser(Nat::small(0)), slean_parser::safe::entries::andthen(slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_ge(LString::new("checkColGe")), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(" | ")), crate::lean_globals::lean::parser::r#do::DO_SEQ_INDENT.get().clone())), crate::extra::optional(slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_ge(LString::new("checkColGe")), crate::lean_globals::lean::parser::r#do::DO_SEQ_INDENT.get().clone())))))))))))))
 }
 
 /// `Lean.Parser.Term.doLoopInvariant`
@@ -1342,7 +1280,9 @@ pub fn term_do_loop_invariant() -> Parser {
                 name(&["Lean", "Parser", "Term", "doLoopInvariant"]),
                 Nat::small(1024),
                 crate::extra::pp_indent_entry(&slean_parser::safe::entries::andthen(
-                    lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                    crate::lean_globals::lean::parser::extra::PP_LINE
+                        .get()
+                        .clone(),
                     slean_parser::safe::entries::andthen(
                         slean_parser::safe::entries::non_reserved_symbol(
                             LString::new("invariant"),
@@ -1353,7 +1293,9 @@ pub fn term_do_loop_invariant() -> Parser {
                                 LString::new("do"),
                                 LString::new("decreasing"),
                             ]),
-                            lean_calls::lean::parser::term::BASIC_FUN.get().clone(),
+                            crate::lean_globals::lean::parser::term::BASIC_FUN
+                                .get()
+                                .clone(),
                         ),
                     ),
                 )),
@@ -1389,7 +1331,9 @@ pub fn term_do_erased_arrow() -> Parser {
                         crate::extra::optional(slean_parser::safe::entries::symbol(LString::new(
                             "mut ",
                         ))),
-                        lean_calls::lean::parser::r#do::DO_ID_DECL.get().clone(),
+                        crate::lean_globals::lean::parser::r#do::DO_ID_DECL
+                            .get()
+                            .clone(),
                     ),
                 ),
             ),
@@ -1419,15 +1363,21 @@ pub fn term_do_assertion() -> Parser {
             ),
             slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "doAssertion"]),
-                lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+                slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+                    .get()
+                    .clone(),
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::non_reserved_symbol(LString::new("assert"), true),
                     slean_parser::safe::entries::orelse(
                         slean_parser::safe::entries::atomic(
-                            lean_calls::lean::parser::term::BASIC_FUN.get().clone(),
+                            crate::lean_globals::lean::parser::term::BASIC_FUN
+                                .get()
+                                .clone(),
                         ),
                         slean_parser::safe::entries::andthen(
-                            lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                            crate::lean_globals::lean::parser::extra::PP_SPACE
+                                .get()
+                                .clone(),
                             slean_parser::safe::entries::term_parser(Nat::small(0)),
                         ),
                     ),
@@ -1468,7 +1418,9 @@ pub fn term_term_unless() -> Parser {
                         ),
                         slean_parser::safe::entries::andthen(
                             slean_parser::safe::entries::symbol(LString::new(" do ")),
-                            lean_calls::lean::parser::r#do::DO_SEQ.get().clone(),
+                            crate::lean_globals::lean::parser::r#do::DO_SEQ
+                                .get()
+                                .clone(),
                         ),
                     ),
                 ),
@@ -1505,11 +1457,15 @@ pub fn term_do_return() -> Parser {
             ),
             slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "doReturn"]),
-                lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+                slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+                    .get()
+                    .clone(),
                 slean_parser::safe::entries::with_position(slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("return")),
                     crate::extra::optional(slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                        crate::lean_globals::lean::parser::extra::PP_SPACE
+                            .get()
+                            .clone(),
                         slean_parser::safe::entries::andthen(
                             slean_parser::safe::entries::check_line_eq(LString::new("checkLineEq")),
                             slean_parser::safe::entries::term_parser(Nat::small(0)),
@@ -1550,7 +1506,9 @@ pub fn term_do_let_rec() -> Parser {
                             false,
                         ),
                     )),
-                    lean_calls::lean::parser::term::LET_REC_DECLS.get().clone(),
+                    crate::lean_globals::lean::parser::term::LET_REC_DECLS
+                        .get()
+                        .clone(),
                 ),
             ),
         ),
@@ -1575,9 +1533,13 @@ pub fn term_nested_action() -> Parser {
             ),
             slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "nestedAction"]),
-                lean_calls::lean::parser::types::MIN_PREC.get().clone(),
+                slean_parser::lean_globals::lean::parser::types::MIN_PREC
+                    .get()
+                    .clone(),
                 slean_parser::safe::entries::andthen(
-                    lean_calls::lean::parser::r#do::LEFT_ARROW.get().clone(),
+                    crate::lean_globals::lean::parser::r#do::LEFT_ARROW
+                        .get()
+                        .clone(),
                     do_elem_parser(Nat::small(0)),
                 ),
             ),
@@ -1605,14 +1567,18 @@ pub fn term_do() -> Parser {
             ),
             slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "do"]),
-                lean_calls::lean::parser::types::ARG_PREC.get().clone(),
+                slean_parser::lean_globals::lean::parser::types::ARG_PREC
+                    .get()
+                    .clone(),
                 slean_parser::safe::entries::andthen(
-                    lean_calls::lean::parser::extra::PP_ALLOW_UNGROUPED
+                    crate::lean_globals::lean::parser::extra::PP_ALLOW_UNGROUPED
                         .get()
                         .clone(),
                     slean_parser::safe::entries::andthen(
                         slean_parser::safe::entries::symbol(LString::new("do ")),
-                        lean_calls::lean::parser::r#do::DO_SEQ.get().clone(),
+                        crate::lean_globals::lean::parser::r#do::DO_SEQ
+                            .get()
+                            .clone(),
                     ),
                 ),
             ),
@@ -1637,7 +1603,7 @@ pub fn term_do_for_decl() -> Parser {
                 slean_parser::safe::entries::andthen(
                     crate::extra::optional(slean_parser::safe::entries::atomic(
                         slean_parser::safe::entries::andthen(
-                            lean_calls::lean::parser::term::IDENT.get().clone(),
+                            crate::lean_globals::lean::parser::term::IDENT.get().clone(),
                             slean_parser::safe::entries::symbol(LString::new(" : ")),
                         ),
                     )),
@@ -1680,8 +1646,12 @@ pub fn term_do_if_let() -> Parser {
                     slean_parser::safe::entries::andthen(
                         slean_parser::safe::entries::term_parser(Nat::small(0)),
                         slean_parser::safe::entries::orelse(
-                            lean_calls::lean::parser::r#do::DO_IF_LET_PURE.get().clone(),
-                            lean_calls::lean::parser::r#do::DO_IF_LET_BIND.get().clone(),
+                            crate::lean_globals::lean::parser::r#do::DO_IF_LET_PURE
+                                .get()
+                                .clone(),
+                            crate::lean_globals::lean::parser::r#do::DO_IF_LET_BIND
+                                .get()
+                                .clone(),
                         ),
                     ),
                 ),
@@ -1714,14 +1684,22 @@ pub fn term_do_try() -> Parser {
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("try ")),
                     slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::r#do::DO_SEQ.get().clone(),
+                        crate::lean_globals::lean::parser::r#do::DO_SEQ
+                            .get()
+                            .clone(),
                         slean_parser::safe::entries::andthen(
                             crate::extra::many(slean_parser::safe::entries::orelse(
-                                lean_calls::lean::parser::r#do::DO_CATCH.get().clone(),
-                                lean_calls::lean::parser::r#do::DO_CATCH_MATCH.get().clone(),
+                                crate::lean_globals::lean::parser::r#do::DO_CATCH
+                                    .get()
+                                    .clone(),
+                                crate::lean_globals::lean::parser::r#do::DO_CATCH_MATCH
+                                    .get()
+                                    .clone(),
                             )),
                             crate::extra::optional(
-                                lean_calls::lean::parser::r#do::DO_FINALLY.get().clone(),
+                                crate::lean_globals::lean::parser::r#do::DO_FINALLY
+                                    .get()
+                                    .clone(),
                             ),
                         ),
                     ),
@@ -1748,7 +1726,7 @@ pub fn term_do_if_prop() -> Parser {
                 slean_parser::safe::entries::andthen(
                     crate::extra::optional(slean_parser::safe::entries::atomic(
                         slean_parser::safe::entries::andthen(
-                            lean_calls::lean::parser::term::basic::BINDER_IDENT
+                            crate::lean_globals::lean::parser::term::basic::BINDER_IDENT
                                 .get()
                                 .clone(),
                             slean_parser::safe::entries::symbol(LString::new(" : ")),
@@ -1777,12 +1755,14 @@ pub fn term_do_catch() -> Parser {
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
                     crate::extra::pp_dedent_entry(
-                        &lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                        &crate::lean_globals::lean::parser::extra::PP_LINE
+                            .get()
+                            .clone(),
                     ),
                     slean_parser::safe::entries::andthen(
                         slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
                             slean_parser::safe::entries::symbol(LString::new("catch ")),
-                            lean_calls::lean::parser::term::basic::BINDER_IDENT
+                            crate::lean_globals::lean::parser::term::basic::BINDER_IDENT
                                 .get()
                                 .clone(),
                         )),
@@ -1792,8 +1772,12 @@ pub fn term_do_catch() -> Parser {
                                 slean_parser::safe::entries::term_parser(Nat::small(0)),
                             )),
                             slean_parser::safe::entries::andthen(
-                                lean_calls::lean::parser::term::DARROW.get().clone(),
-                                lean_calls::lean::parser::r#do::DO_SEQ.get().clone(),
+                                crate::lean_globals::lean::parser::term::DARROW
+                                    .get()
+                                    .clone(),
+                                crate::lean_globals::lean::parser::r#do::DO_SEQ
+                                    .get()
+                                    .clone(),
                             ),
                         ),
                     ),
@@ -1825,12 +1809,16 @@ pub fn term_do_reassign_arrow() -> Parser {
                 name(&["Lean", "Parser", "Term", "doReassignArrow"]),
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
-                    lean_calls::lean::parser::r#do::NOT_FOLLOWED_BY_REDEFINED_TERM_TOKEN
+                    crate::lean_globals::lean::parser::r#do::NOT_FOLLOWED_BY_REDEFINED_TERM_TOKEN
                         .get()
                         .clone(),
                     slean_parser::safe::entries::orelse(
-                        lean_calls::lean::parser::r#do::DO_ID_DECL.get().clone(),
-                        lean_calls::lean::parser::r#do::DO_PAT_DECL.get().clone(),
+                        crate::lean_globals::lean::parser::r#do::DO_ID_DECL
+                            .get()
+                            .clone(),
+                        crate::lean_globals::lean::parser::r#do::DO_PAT_DECL
+                            .get()
+                            .clone(),
                     ),
                 ),
             ),
@@ -1884,10 +1872,16 @@ pub fn term_do_let_arrow() -> Parser {
                             "mut ",
                         ))),
                         slean_parser::safe::entries::andthen(
-                            lean_calls::lean::parser::term::LET_CONFIG.get().clone(),
+                            crate::lean_globals::lean::parser::term::LET_CONFIG
+                                .get()
+                                .clone(),
                             slean_parser::safe::entries::orelse(
-                                lean_calls::lean::parser::r#do::DO_ID_DECL.get().clone(),
-                                lean_calls::lean::parser::r#do::DO_PAT_DECL.get().clone(),
+                                crate::lean_globals::lean::parser::r#do::DO_ID_DECL
+                                    .get()
+                                    .clone(),
+                                crate::lean_globals::lean::parser::r#do::DO_PAT_DECL
+                                    .get()
+                                    .clone(),
                             ),
                         ),
                     ),
@@ -1920,17 +1914,19 @@ pub fn term_do_repeat() -> Parser {
                     slean_parser::safe::entries::symbol(LString::new("repeat ")),
                     slean_parser::safe::entries::andthen(
                         crate::extra::optional(
-                            lean_calls::lean::parser::r#do::DO_LOOP_INVARIANT
+                            crate::lean_globals::lean::parser::r#do::DO_LOOP_INVARIANT
                                 .get()
                                 .clone(),
                         ),
                         slean_parser::safe::entries::andthen(
                             crate::extra::optional(
-                                lean_calls::lean::parser::r#do::DO_LOOP_DECREASING
+                                crate::lean_globals::lean::parser::r#do::DO_LOOP_DECREASING
                                     .get()
                                     .clone(),
                             ),
-                            lean_calls::lean::parser::r#do::DO_SEQ.get().clone(),
+                            crate::lean_globals::lean::parser::r#do::DO_SEQ
+                                .get()
+                                .clone(),
                         ),
                     ),
                 ),
@@ -1959,7 +1955,9 @@ pub fn term_do_debug_assert() -> Parser {
             ),
             slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "doDebugAssert"]),
-                lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+                slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+                    .get()
+                    .clone(),
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("debug_assert! ")),
                     slean_parser::safe::entries::term_parser(Nat::small(0)),
@@ -1984,7 +1982,9 @@ pub fn term_do_if_let_bind() -> Parser {
                 name(&["Lean", "Parser", "Term", "doIfLetBind"]),
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
-                    lean_calls::lean::parser::r#do::LEFT_ARROW.get().clone(),
+                    crate::lean_globals::lean::parser::r#do::LEFT_ARROW
+                        .get()
+                        .clone(),
                     slean_parser::safe::entries::term_parser(Nat::small(0)),
                 ),
             ),
@@ -2015,7 +2015,9 @@ pub fn term_do_nested() -> Parser {
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("do ")),
-                    lean_calls::lean::parser::r#do::DO_SEQ.get().clone(),
+                    crate::lean_globals::lean::parser::r#do::DO_SEQ
+                        .get()
+                        .clone(),
                 ),
             ),
         ),
@@ -2050,8 +2052,12 @@ pub fn term_do_let() -> Parser {
                             "mut ",
                         ))),
                         slean_parser::safe::entries::andthen(
-                            lean_calls::lean::parser::term::LET_CONFIG.get().clone(),
-                            lean_calls::lean::parser::term::LET_DECL.get().clone(),
+                            crate::lean_globals::lean::parser::term::LET_CONFIG
+                                .get()
+                                .clone(),
+                            crate::lean_globals::lean::parser::term::LET_DECL
+                                .get()
+                                .clone(),
                         ),
                     ),
                 ),
@@ -2104,7 +2110,9 @@ pub fn term_do_idbg() -> Parser {
             ),
             slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "doIdbg"]),
-                lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+                slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+                    .get()
+                    .clone(),
                 slean_parser::safe::entries::with_position(slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("idbg ")),
                     slean_parser::safe::entries::term_parser(Nat::small(0)),
@@ -2134,35 +2142,43 @@ pub fn term_do_match() -> Parser {
             ),
             slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "doMatch"]),
-                lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+                slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+                    .get()
+                    .clone(),
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("match ")),
                     slean_parser::safe::entries::andthen(
                         crate::extra::optional(
-                            lean_calls::lean::parser::r#do::DEPENDENT_PARAM
+                            crate::lean_globals::lean::parser::r#do::DEPENDENT_PARAM
                                 .get()
                                 .clone(),
                         ),
                         slean_parser::safe::entries::andthen(
                             crate::extra::optional(
-                                lean_calls::lean::parser::term::GENERALIZING_PARAM
+                                crate::lean_globals::lean::parser::term::GENERALIZING_PARAM
                                     .get()
                                     .clone(),
                             ),
                             slean_parser::safe::entries::andthen(
                                 crate::extra::optional(
-                                    lean_calls::lean::parser::term::MOTIVE.get().clone(),
+                                    crate::lean_globals::lean::parser::term::MOTIVE
+                                        .get()
+                                        .clone(),
                                 ),
                                 slean_parser::safe::entries::andthen(
                                     slean_parser::safe::entries::sep_by1(
-                                        lean_calls::lean::parser::term::MATCH_DISCR.get().clone(),
+                                        crate::lean_globals::lean::parser::term::MATCH_DISCR
+                                            .get()
+                                            .clone(),
                                         LString::new(", "),
                                         slean_parser::safe::entries::symbol(LString::new(", ")),
                                         false,
                                     ),
                                     slean_parser::safe::entries::andthen(
                                         slean_parser::safe::entries::symbol(LString::new(" with")),
-                                        lean_calls::lean::parser::r#do::DO_MATCH_ALTS.get().clone(),
+                                        crate::lean_globals::lean::parser::r#do::DO_MATCH_ALTS
+                                            .get()
+                                            .clone(),
                                     ),
                                 ),
                             ),
@@ -2189,7 +2205,9 @@ pub fn term_do_seq_indent() -> Parser {
                 name(&["Lean", "Parser", "Term", "doSeqIndent"]),
                 Nat::small(1024),
                 crate::extra::many1_indent(
-                    lean_calls::lean::parser::r#do::DO_SEQ_ITEM.get().clone(),
+                    crate::lean_globals::lean::parser::r#do::DO_SEQ_ITEM
+                        .get()
+                        .clone(),
                 ),
             ),
         ),
@@ -2220,14 +2238,22 @@ pub fn term_term_try() -> Parser {
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("try ")),
                     slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::r#do::DO_SEQ.get().clone(),
+                        crate::lean_globals::lean::parser::r#do::DO_SEQ
+                            .get()
+                            .clone(),
                         slean_parser::safe::entries::andthen(
                             crate::extra::many(slean_parser::safe::entries::orelse(
-                                lean_calls::lean::parser::r#do::DO_CATCH.get().clone(),
-                                lean_calls::lean::parser::r#do::DO_CATCH_MATCH.get().clone(),
+                                crate::lean_globals::lean::parser::r#do::DO_CATCH
+                                    .get()
+                                    .clone(),
+                                crate::lean_globals::lean::parser::r#do::DO_CATCH_MATCH
+                                    .get()
+                                    .clone(),
                             )),
                             crate::extra::optional(
-                                lean_calls::lean::parser::r#do::DO_FINALLY.get().clone(),
+                                crate::lean_globals::lean::parser::r#do::DO_FINALLY
+                                    .get()
+                                    .clone(),
                             ),
                         ),
                     ),
@@ -2276,11 +2302,15 @@ pub fn term_do_finally() -> Parser {
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
                     crate::extra::pp_dedent_entry(
-                        &lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                        &crate::lean_globals::lean::parser::extra::PP_LINE
+                            .get()
+                            .clone(),
                     ),
                     slean_parser::safe::entries::andthen(
                         slean_parser::safe::entries::symbol(LString::new("finally ")),
-                        lean_calls::lean::parser::r#do::DO_SEQ.get().clone(),
+                        crate::lean_globals::lean::parser::r#do::DO_SEQ
+                            .get()
+                            .clone(),
                     ),
                 ),
             ),
@@ -2310,11 +2340,11 @@ pub fn term_do_reassign() -> Parser {
                 name(&["Lean", "Parser", "Term", "doReassign"]),
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
-                    lean_calls::lean::parser::r#do::NOT_FOLLOWED_BY_REDEFINED_TERM_TOKEN
+                    crate::lean_globals::lean::parser::r#do::NOT_FOLLOWED_BY_REDEFINED_TERM_TOKEN
                         .get()
                         .clone(),
                     slean_parser::safe::entries::orelse(
-                        lean_calls::lean::parser::r#do::LET_ID_DECL_NO_BINDERS
+                        crate::lean_globals::lean::parser::r#do::LET_ID_DECL_NO_BINDERS
                             .get()
                             .clone(),
                         crate::term::term_let_pat_decl(false),

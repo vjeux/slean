@@ -37,7 +37,7 @@ pub fn term_strict_implicit_left_bracket() -> Parser {
 pub fn term_opt_type_for_struct_inst() -> Parser {
     crate::extra::optional(slean_parser::safe::entries::atomic(
         slean_parser::safe::entries::andthen(
-            lean_calls::lean::parser::term::basic::TYPE_SPEC
+            crate::lean_globals::lean::parser::term::basic::TYPE_SPEC
                 .get()
                 .clone(),
             slean_parser::safe::entries::not_followed_by(
@@ -89,7 +89,7 @@ pub fn tactic_parser(rbp: Nat) -> Parser {
 /// `Lean.Parser.Term.optType`
 pub fn term_opt_type() -> Parser {
     crate::extra::optional(
-        lean_calls::lean::parser::term::basic::TYPE_SPEC
+        crate::lean_globals::lean::parser::term::basic::TYPE_SPEC
             .get()
             .clone(),
     )
@@ -123,7 +123,7 @@ pub fn term_inst_binder() -> Parser {
                     slean_parser::safe::entries::andthen(
                         slean_parser::safe::entries::without_position(
                             slean_parser::safe::entries::andthen(
-                                lean_calls::lean::parser::term::basic::OPT_IDENT
+                                crate::lean_globals::lean::parser::term::basic::OPT_IDENT
                                     .get()
                                     .clone(),
                                 slean_parser::safe::entries::term_parser(Nat::small(0)),
@@ -166,7 +166,7 @@ pub fn term_implicit_binder(require_type: bool) -> Parser {
                     slean_parser::safe::entries::without_position(
                         slean_parser::safe::entries::andthen(
                             crate::extra::many1(
-                                lean_calls::lean::parser::term::basic::BINDER_IDENT
+                                crate::lean_globals::lean::parser::term::basic::BINDER_IDENT
                                     .get()
                                     .clone(),
                             ),
@@ -231,7 +231,7 @@ pub fn term_struct_inst_field_binder() -> Parser {
             true,
         ),
         slean_parser::safe::entries::orelse(
-            lean_calls::lean::parser::term::basic::BINDER_IDENT
+            crate::lean_globals::lean::parser::term::basic::BINDER_IDENT
                 .get()
                 .clone(),
             term_bracketed_binder(false),
@@ -293,8 +293,12 @@ pub fn tactic_sep_by_indent_semicolon(p: Parser) -> Parser {
 /// `Lean.Parser.Term.binderIdent`
 pub fn term_binder_ident() -> Parser {
     slean_parser::safe::entries::orelse(
-        lean_calls::lean::parser::extra::IDENT.get().clone(),
-        lean_calls::lean::parser::term::basic::HOLE.get().clone(),
+        crate::lean_globals::lean::parser::extra::IDENT
+            .get()
+            .clone(),
+        crate::lean_globals::lean::parser::term::basic::HOLE
+            .get()
+            .clone(),
     )
 }
 
@@ -365,7 +369,7 @@ pub fn term_bracketed_binder(require_type: bool) -> Parser {
                 term_strict_implicit_binder(require_type.clone()),
                 slean_parser::safe::entries::orelse(
                     term_implicit_binder(require_type.clone()),
-                    lean_calls::lean::parser::term::basic::INST_BINDER
+                    crate::lean_globals::lean::parser::term::basic::INST_BINDER
                         .get()
                         .clone(),
                 ),
@@ -400,7 +404,9 @@ pub fn tactic_tactic_seq_bracketed() -> Parser {
                         tactic_sep_by_indent_semicolon(tactic_parser(Nat::small(0))),
                         slean_parser::safe::entries::andthen(
                             crate::extra::pp_dedent_entry(
-                                &lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                                &crate::lean_globals::lean::parser::extra::PP_LINE
+                                    .get()
+                                    .clone(),
                             ),
                             slean_parser::safe::entries::symbol(LString::new("}")),
                         ),
@@ -430,7 +436,7 @@ pub fn term_binder_tactic() -> Parser {
                         slean_parser::safe::entries::symbol(LString::new(" := ")),
                         slean_parser::safe::entries::symbol(LString::new(" by ")),
                     )),
-                    lean_calls::lean::parser::term::basic::TACTIC_SEQ
+                    crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ
                         .get()
                         .clone(),
                 ),
@@ -463,17 +469,17 @@ pub fn term_explicit_binder(require_type: bool) -> Parser {
                     slean_parser::safe::entries::without_position(
                         slean_parser::safe::entries::andthen(
                             crate::extra::many1(
-                                lean_calls::lean::parser::term::basic::BINDER_IDENT
+                                crate::lean_globals::lean::parser::term::basic::BINDER_IDENT
                                     .get()
                                     .clone(),
                             ),
                             slean_parser::safe::entries::andthen(
                                 term_binder_type(require_type.clone()),
                                 crate::extra::optional(slean_parser::safe::entries::orelse(
-                                    lean_calls::lean::parser::term::basic::BINDER_TACTIC
+                                    crate::lean_globals::lean::parser::term::basic::BINDER_TACTIC
                                         .get()
                                         .clone(),
-                                    lean_calls::lean::parser::term::basic::BINDER_DEFAULT
+                                    crate::lean_globals::lean::parser::term::basic::BINDER_DEFAULT
                                         .get()
                                         .clone(),
                                 )),
@@ -520,45 +526,7 @@ pub fn tactic_seq1() -> Parser {
 
 /// `Lean.Parser.Term.structInstField`
 pub fn term_struct_inst_field() -> Parser {
-    crate::extra::pp_group_entry(&slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Term", "structInstField"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("structInstField"),
-                name(&["Lean", "Parser", "Term", "structInstField"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Term", "structInstField"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    lean_calls::lean::parser::term::basic::STRUCT_INST_L_VAL
-                        .get()
-                        .clone(),
-                    crate::extra::optional(slean_parser::safe::entries::andthen(
-                        crate::extra::many(slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
-                            slean_parser::safe::entries::andthen(
-                                lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
-                                lean_calls::lean::parser::term::basic::STRUCT_INST_FIELD_BINDER
-                                    .get()
-                                    .clone(),
-                            ),
-                        )),
-                        slean_parser::safe::entries::andthen(
-                            lean_calls::lean::parser::term::basic::OPT_TYPE_FOR_STRUCT_INST
-                                .get()
-                                .clone(),
-                            crate::extra::pp_dedent_entry(&term_struct_inst_field_decl_parser(
-                                Nat::small(0),
-                            )),
-                        ),
-                    )),
-                ),
-            ),
-        ),
-    ))
+    crate::extra::pp_group_entry(&slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "structInstField"]), slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("structInstField"), name(&["Lean", "Parser", "Term", "structInstField"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Term", "structInstField"]), Nat::small(1024), slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::term::basic::STRUCT_INST_L_VAL.get().clone(), crate::extra::optional(slean_parser::safe::entries::andthen(crate::extra::many(slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")), slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), crate::lean_globals::lean::parser::term::basic::STRUCT_INST_FIELD_BINDER.get().clone()))), slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::term::basic::OPT_TYPE_FOR_STRUCT_INST.get().clone(), crate::extra::pp_dedent_entry(&term_struct_inst_field_decl_parser(Nat::small(0)))))))))))
 }
 
 /// A sequence of tactics in brackets, or a delimiter-free indented sequence of tactics.
@@ -582,10 +550,10 @@ pub fn tactic_tactic_seq() -> Parser {
                 name(&["Lean", "Parser", "Tactic", "tacticSeq"]),
                 Nat::small(1024),
                 slean_parser::safe::entries::orelse(
-                    lean_calls::lean::parser::term::basic::TACTIC_SEQ_BRACKETED
+                    crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ_BRACKETED
                         .get()
                         .clone(),
-                    lean_calls::lean::parser::term::basic::TACTIC_SEQ1_INDENTED
+                    crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ1_INDENTED
                         .get()
                         .clone(),
                 ),
@@ -613,7 +581,7 @@ pub fn tactic_tactic_seq_indent_gt() -> Parser {
         slean_parser::safe::entries::node(
             name(&["Lean", "Parser", "Tactic", "tacticSeq"]),
             slean_parser::safe::entries::orelse(
-                lean_calls::lean::parser::term::basic::TACTIC_SEQ_BRACKETED
+                crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ_BRACKETED
                     .get()
                     .clone(),
                 slean_parser::safe::entries::orelse(
@@ -621,13 +589,15 @@ pub fn tactic_tactic_seq_indent_gt() -> Parser {
                         slean_parser::safe::entries::check_col_gt(LString::new(
                             "indented tactic sequence",
                         )),
-                        lean_calls::lean::parser::term::basic::TACTIC_SEQ1_INDENTED
+                        crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ1_INDENTED
                             .get()
                             .clone(),
                     ),
                     slean_parser::safe::entries::node(
                         name(&["Lean", "Parser", "Tactic", "tacticSeq1Indented"]),
-                        lean_calls::lean::parser::basic::PUSH_NONE.get().clone(),
+                        slean_parser::lean_globals::lean::parser::basic::PUSH_NONE
+                            .get()
+                            .clone(),
                     ),
                 ),
             ),
@@ -639,7 +609,9 @@ pub fn tactic_tactic_seq_indent_gt() -> Parser {
 pub fn term_opt_ident() -> Parser {
     crate::extra::optional(slean_parser::safe::entries::atomic(
         slean_parser::safe::entries::andthen(
-            lean_calls::lean::parser::extra::IDENT.get().clone(),
+            crate::lean_globals::lean::parser::extra::IDENT
+                .get()
+                .clone(),
             slean_parser::safe::entries::symbol(LString::new(" : ")),
         ),
     ))
@@ -707,10 +679,14 @@ pub fn term_struct_inst_l_val() -> Parser {
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::orelse(
-                        lean_calls::lean::parser::extra::IDENT.get().clone(),
+                        crate::lean_globals::lean::parser::extra::IDENT
+                            .get()
+                            .clone(),
                         slean_parser::safe::entries::orelse(
-                            lean_calls::lean::parser::basic::FIELD_IDX.get().clone(),
-                            lean_calls::lean::parser::term::basic::STRUCT_INST_ARRAY_REF
+                            slean_parser::lean_globals::lean::parser::basic::FIELD_IDX
+                                .get()
+                                .clone(),
+                            crate::lean_globals::lean::parser::term::basic::STRUCT_INST_ARRAY_REF
                                 .get()
                                 .clone(),
                         ),
@@ -719,11 +695,15 @@ pub fn term_struct_inst_l_val() -> Parser {
                         crate::extra::group(slean_parser::safe::entries::andthen(
                             slean_parser::safe::entries::symbol(LString::new(".")),
                             slean_parser::safe::entries::orelse(
-                                lean_calls::lean::parser::extra::IDENT.get().clone(),
-                                lean_calls::lean::parser::basic::FIELD_IDX.get().clone(),
+                                crate::lean_globals::lean::parser::extra::IDENT
+                                    .get()
+                                    .clone(),
+                                slean_parser::lean_globals::lean::parser::basic::FIELD_IDX
+                                    .get()
+                                    .clone(),
                             ),
                         )),
-                        lean_calls::lean::parser::term::basic::STRUCT_INST_ARRAY_REF
+                        crate::lean_globals::lean::parser::term::basic::STRUCT_INST_ARRAY_REF
                             .get()
                             .clone(),
                     )),
@@ -799,7 +779,9 @@ pub fn term_synthetic_hole() -> Parser {
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("?")),
                     slean_parser::safe::entries::orelse(
-                        lean_calls::lean::parser::extra::IDENT.get().clone(),
+                        crate::lean_globals::lean::parser::extra::IDENT
+                            .get()
+                            .clone(),
                         slean_parser::safe::entries::symbol(LString::new("_")),
                     ),
                 ),
@@ -825,36 +807,7 @@ pub fn term_synthetic_hole() -> Parser {
     doc
 )]
 pub fn term_strict_implicit_binder(require_type: bool) -> Parser {
-    slean_parser::safe::entries::with_antiquot(
-        slean_parser::safe::entries::mk_antiquot(
-            LString::new("strictImplicitBinder"),
-            name(&["Lean", "Parser", "Term", "strictImplicitBinder"]),
-            true,
-            false,
-        ),
-        slean_parser::safe::entries::leading_node(
-            name(&["Lean", "Parser", "Term", "strictImplicitBinder"]),
-            Nat::small(1024),
-            crate::extra::pp_group_entry(&slean_parser::safe::entries::andthen(
-                lean_calls::lean::parser::term::basic::STRICT_IMPLICIT_LEFT_BRACKET
-                    .get()
-                    .clone(),
-                slean_parser::safe::entries::andthen(
-                    crate::extra::many1(
-                        lean_calls::lean::parser::term::basic::BINDER_IDENT
-                            .get()
-                            .clone(),
-                    ),
-                    slean_parser::safe::entries::andthen(
-                        term_binder_type(require_type.clone()),
-                        lean_calls::lean::parser::term::basic::STRICT_IMPLICIT_RIGHT_BRACKET
-                            .get()
-                            .clone(),
-                    ),
-                ),
-            )),
-        ),
-    )
+    slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("strictImplicitBinder"), name(&["Lean", "Parser", "Term", "strictImplicitBinder"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Term", "strictImplicitBinder"]), Nat::small(1024), crate::extra::pp_group_entry(&slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::term::basic::STRICT_IMPLICIT_LEFT_BRACKET.get().clone(), slean_parser::safe::entries::andthen(crate::extra::many1(crate::lean_globals::lean::parser::term::basic::BINDER_IDENT.get().clone()), slean_parser::safe::entries::andthen(term_binder_type(require_type.clone()), crate::lean_globals::lean::parser::term::basic::STRICT_IMPLICIT_RIGHT_BRACKET.get().clone()))))))
 }
 
 /// `sepBy1IndentSemicolon(p)` parses a (nonempty) sequence of `p` optionally followed by `;`,

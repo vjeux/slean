@@ -36,7 +36,9 @@ pub fn attr_instance() -> Parser {
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("instance")),
                     crate::extra::optional(slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                        crate::lean_globals::lean::parser::extra::PP_SPACE
+                            .get()
+                            .clone(),
                         priority_parser(Nat::small(0)),
                     )),
                 ),
@@ -77,7 +79,9 @@ pub fn attr_default_instance() -> Parser {
                         false,
                     ),
                     crate::extra::optional(slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                        crate::lean_globals::lean::parser::extra::PP_SPACE
+                            .get()
+                            .clone(),
                         priority_parser(Nat::small(0)),
                     )),
                 ),
@@ -113,10 +117,16 @@ pub fn attr_specialize() -> Parser {
                         false,
                     ),
                     crate::extra::many(slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                        crate::lean_globals::lean::parser::extra::PP_SPACE
+                            .get()
+                            .clone(),
                         slean_parser::safe::entries::orelse(
-                            lean_calls::lean::parser::extra::IDENT.get().clone(),
-                            lean_calls::lean::parser::extra::NUM_LIT.get().clone(),
+                            crate::lean_globals::lean::parser::extra::IDENT
+                                .get()
+                                .clone(),
+                            crate::lean_globals::lean::parser::extra::NUM_LIT
+                                .get()
+                                .clone(),
                         ),
                     )),
                 ),
@@ -152,12 +162,18 @@ pub fn attr_simple() -> Parser {
                 name(&["Lean", "Parser", "Attr", "simple"]),
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
-                    lean_calls::lean::parser::extra::IDENT.get().clone(),
+                    crate::lean_globals::lean::parser::extra::IDENT
+                        .get()
+                        .clone(),
                     crate::extra::optional(slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                        crate::lean_globals::lean::parser::extra::PP_SPACE
+                            .get()
+                            .clone(),
                         slean_parser::safe::entries::orelse(
                             priority_parser(Nat::small(0)),
-                            lean_calls::lean::parser::extra::IDENT.get().clone(),
+                            crate::lean_globals::lean::parser::extra::IDENT
+                                .get()
+                                .clone(),
                         ),
                     )),
                 ),
@@ -189,7 +205,9 @@ pub fn attr_export() -> Parser {
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("export ")),
-                    lean_calls::lean::parser::extra::IDENT.get().clone(),
+                    crate::lean_globals::lean::parser::extra::IDENT
+                        .get()
+                        .clone(),
                 ),
             ),
         ),
@@ -220,8 +238,12 @@ pub fn attr_extern() -> Parser {
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::non_reserved_symbol(LString::new("extern"), false),
                     crate::extra::many(slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
-                        lean_calls::lean::parser::attr::EXTERN_ENTRY.get().clone(),
+                        crate::lean_globals::lean::parser::extra::PP_SPACE
+                            .get()
+                            .clone(),
+                        crate::lean_globals::lean::parser::attr::EXTERN_ENTRY
+                            .get()
+                            .clone(),
                     )),
                 ),
             ),
@@ -252,7 +274,9 @@ pub fn attr_macro() -> Parser {
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("macro ")),
-                    lean_calls::lean::parser::extra::IDENT.get().clone(),
+                    crate::lean_globals::lean::parser::extra::IDENT
+                        .get()
+                        .clone(),
                 ),
             ),
         ),
@@ -286,8 +310,12 @@ pub fn attr_tactic_tag() -> Parser {
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("tactic_tag")),
                     crate::extra::many1(slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
-                        lean_calls::lean::parser::extra::IDENT.get().clone(),
+                        crate::lean_globals::lean::parser::extra::PP_SPACE
+                            .get()
+                            .clone(),
+                        crate::lean_globals::lean::parser::extra::IDENT
+                            .get()
+                            .clone(),
                     )),
                 ),
             ),
@@ -311,15 +339,21 @@ pub fn attr_extern_entry() -> Parser {
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
                     crate::extra::optional(slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::IDENT.get().clone(),
-                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                        crate::lean_globals::lean::parser::extra::IDENT
+                            .get()
+                            .clone(),
+                        crate::lean_globals::lean::parser::extra::PP_SPACE
+                            .get()
+                            .clone(),
                     )),
                     slean_parser::safe::entries::andthen(
                         crate::extra::optional(slean_parser::safe::entries::non_reserved_symbol(
                             LString::new("inline "),
                             false,
                         )),
-                        lean_calls::lean::parser::extra::STR_LIT.get().clone(),
+                        crate::lean_globals::lean::parser::extra::STR_LIT
+                            .get()
+                            .clone(),
                     ),
                 ),
             ),
@@ -384,10 +418,16 @@ pub fn attr_tactic_name() -> Parser {
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("tactic_name")),
                     slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                        crate::lean_globals::lean::parser::extra::PP_SPACE
+                            .get()
+                            .clone(),
                         slean_parser::safe::entries::orelse(
-                            lean_calls::lean::parser::extra::IDENT.get().clone(),
-                            lean_calls::lean::parser::extra::STR_LIT.get().clone(),
+                            crate::lean_globals::lean::parser::extra::IDENT
+                                .get()
+                                .clone(),
+                            crate::lean_globals::lean::parser::extra::STR_LIT
+                                .get()
+                                .clone(),
                         ),
                     ),
                 ),
@@ -422,7 +462,9 @@ pub fn attr_recursor() -> Parser {
                         LString::new("recursor "),
                         false,
                     ),
-                    lean_calls::lean::parser::extra::NUM_LIT.get().clone(),
+                    crate::lean_globals::lean::parser::extra::NUM_LIT
+                        .get()
+                        .clone(),
                 ),
             ),
         ),
@@ -458,8 +500,12 @@ pub fn attr_tactic_alt() -> Parser {
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::symbol(LString::new("tactic_alt")),
                     slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
-                        lean_calls::lean::parser::extra::IDENT.get().clone(),
+                        crate::lean_globals::lean::parser::extra::PP_SPACE
+                            .get()
+                            .clone(),
+                        crate::lean_globals::lean::parser::extra::IDENT
+                            .get()
+                            .clone(),
                     ),
                 ),
             ),
@@ -478,8 +524,12 @@ pub fn attr_tactic_alt() -> Parser {
 pub fn priority_num_prio() -> Parser {
     slean_parser::safe::entries::andthen(
         slean_parser::safe::entries::check_prec(
-            lean_calls::lean::parser::types::MAX_PREC.get().clone(),
+            slean_parser::lean_globals::lean::parser::types::MAX_PREC
+                .get()
+                .clone(),
         ),
-        lean_calls::lean::parser::extra::NUM_LIT.get().clone(),
+        crate::lean_globals::lean::parser::extra::NUM_LIT
+            .get()
+            .clone(),
     )
 }

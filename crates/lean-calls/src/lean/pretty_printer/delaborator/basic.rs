@@ -24,10 +24,6 @@ lean_obj::import! {
     pub fn with_option_at_curr_pos<T0: lean_obj::Value>(m: &mut lean_types::monad::DelabM<'_>, k1: lean_types::init::prelude::Name, v2: lean_types::lean::data::kv_map::DataValue, x3: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_Delaborator_withOptionAtCurrPos"(_, k1, v2, x3, m..6);
 }
 lean_obj::global! {
-    /// `Lean.PrettyPrinter.Delaborator.delabFailureId`
-    pub static DELAB_FAILURE_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_PrettyPrinter_Delaborator_delabFailureId";
-    /// `Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute`
-    pub static APP_UNEXPANDER_ATTRIBUTE: lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj> = "l_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute";
     /// `Lean.PrettyPrinter.Delaborator.delabAttribute`
     pub static DELAB_ATTRIBUTE: lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj> = "l_Lean_PrettyPrinter_Delaborator_delabAttribute";
 }

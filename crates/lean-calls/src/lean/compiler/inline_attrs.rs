@@ -8,7 +8,3 @@ lean_obj::import! {
     #[slot]
     pub fn get_inline_attribute_q(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>> = "l_Lean_Compiler_getInlineAttribute_x3f";
 }
-lean_obj::global! {
-    /// `Lean.Compiler.inlineAttrs`
-    pub static INLINE_ATTRS: lean_types::lean::attributes::EnumAttributes<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>> = "l_Lean_Compiler_inlineAttrs";
-}

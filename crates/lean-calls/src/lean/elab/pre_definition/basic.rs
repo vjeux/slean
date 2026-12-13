@@ -31,8 +31,4 @@ lean_obj::global! {
     pub static INST_INHABITED_PRE_DEFINITION: lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::basic::PreDefinition> = "l_Lean_Elab_instInhabitedPreDefinition";
     /// `Lean.Elab.instInhabitedPreDefinition.default`
     pub static DEFAULT: lean_types::lean::elab::pre_definition::basic::PreDefinition = "l_Lean_Elab_instInhabitedPreDefinition_default";
-    /// `Lean.Elab.diagnostics.threshold.proofSize`
-    pub static PROOF_SIZE: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Elab_diagnostics_threshold_proofSize";
-    /// `Lean.Elab.cleanup.letToHave`
-    pub static LET_TO_HAVE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_cleanup_letToHave";
 }

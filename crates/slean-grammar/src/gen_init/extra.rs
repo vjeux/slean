@@ -128,7 +128,11 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
     slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("ppHardSpace")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("ppHardSpace")]),
-        AliasValue::r#const(lean_calls::lean::parser::extra::PP_HARD_SPACE.get().clone()),
+        AliasValue::r#const(
+            crate::lean_globals::lean::parser::extra::PP_HARD_SPACE
+                .get()
+                .clone(),
+        ),
         lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("ppHardSpace")])),
         ParserAliasInfo::mk(
             name(&[]),
@@ -147,7 +151,11 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
     slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("ppSpace")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("ppSpace")]),
-        AliasValue::r#const(lean_calls::lean::parser::extra::PP_SPACE.get().clone()),
+        AliasValue::r#const(
+            crate::lean_globals::lean::parser::extra::PP_SPACE
+                .get()
+                .clone(),
+        ),
         lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("ppSpace")])),
         ParserAliasInfo::mk(
             name(&[]),
@@ -166,7 +174,11 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
     slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("ppLine")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("ppLine")]),
-        AliasValue::r#const(lean_calls::lean::parser::extra::PP_LINE.get().clone()),
+        AliasValue::r#const(
+            crate::lean_globals::lean::parser::extra::PP_LINE
+                .get()
+                .clone(),
+        ),
         lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("ppLine")])),
         ParserAliasInfo::mk(
             name(&[]),
@@ -280,7 +292,7 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("ppAllowUngrouped")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("ppAllowUngrouped")]),
         AliasValue::r#const(
-            lean_calls::lean::parser::extra::PP_ALLOW_UNGROUPED
+            crate::lean_globals::lean::parser::extra::PP_ALLOW_UNGROUPED
                 .get()
                 .clone(),
         ),
@@ -311,7 +323,7 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
             P::S("ppHardLineUnlessUngrouped"),
         ]),
         AliasValue::r#const(
-            lean_calls::lean::parser::extra::PP_HARD_LINE_UNLESS_UNGROUPED
+            crate::lean_globals::lean::parser::extra::PP_HARD_LINE_UNLESS_UNGROUPED
                 .get()
                 .clone(),
         ),

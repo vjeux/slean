@@ -62,6 +62,10 @@ pub mod structure_startup;
 #[path = "gen/exports.rs"]
 pub mod exports;
 slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-env.rs";);
+#[cfg(not(slean_non_default_abi))]
+#[path = "gen/lean_globals.rs"]
+pub mod lean_globals;
+slean_version::abi_non_default_leaf_mod!(pub mod lean_globals = "lean_globals/slean-env.rs";);
 
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
 #[cfg(not(slean_non_default_abi))]

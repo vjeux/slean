@@ -135,7 +135,9 @@ fn pp_c1(m: &mut FormatterM<'_>) -> Result<(), Exception> {
         lean_calls::lean::parser::command::decl_sig_formatter(m).map(drop)?;
         lean_calls::lean::parser::extra::term_parser_formatter(
             m,
-            &lean_calls::lean::parser::types::MAX_PREC.get().clone(),
+            &slean_parser::lean_globals::lean::parser::types::MAX_PREC
+                .get()
+                .clone(),
         )
         .map(drop)
     }
@@ -183,7 +185,9 @@ fn pp_c5(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
         lean_calls::lean::parser::command::decl_sig_parenthesizer(m).map(drop)?;
         lean_calls::lean::parser::extra::term_parser_parenthesizer(
             m,
-            lean_calls::lean::parser::types::MAX_PREC.get().clone(),
+            slean_parser::lean_globals::lean::parser::types::MAX_PREC
+                .get()
+                .clone(),
         )
         .map(drop)
     }

@@ -68,29 +68,39 @@ pub fn module_header() -> Parser {
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
                     crate::extra::optional(slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::module::syntax::MODULE_TK
+                        crate::lean_globals::lean::parser::module::syntax::MODULE_TK
                             .get()
                             .clone(),
                         slean_parser::safe::entries::andthen(
-                            lean_calls::lean::parser::extra::PP_LINE.get().clone(),
-                            lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                            crate::lean_globals::lean::parser::extra::PP_LINE
+                                .get()
+                                .clone(),
+                            crate::lean_globals::lean::parser::extra::PP_LINE
+                                .get()
+                                .clone(),
                         ),
                     )),
                     slean_parser::safe::entries::andthen(
                         crate::extra::optional(slean_parser::safe::entries::andthen(
-                            lean_calls::lean::parser::module::syntax::PRELUDE
+                            crate::lean_globals::lean::parser::module::syntax::PRELUDE
                                 .get()
                                 .clone(),
-                            lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                            crate::lean_globals::lean::parser::extra::PP_LINE
+                                .get()
+                                .clone(),
                         )),
                         slean_parser::safe::entries::andthen(
                             crate::extra::many(slean_parser::safe::entries::andthen(
-                                lean_calls::lean::parser::module::syntax::IMPORT
+                                crate::lean_globals::lean::parser::module::syntax::IMPORT
                                     .get()
                                     .clone(),
-                                lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                                crate::lean_globals::lean::parser::extra::PP_LINE
+                                    .get()
+                                    .clone(),
                             )),
-                            lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                            crate::lean_globals::lean::parser::extra::PP_LINE
+                                .get()
+                                .clone(),
                         ),
                     ),
                 ),
@@ -136,22 +146,26 @@ pub fn module_import() -> Parser {
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
                         crate::extra::optional(
-                            lean_calls::lean::parser::module::syntax::PUBLIC
+                            crate::lean_globals::lean::parser::module::syntax::PUBLIC
                                 .get()
                                 .clone(),
                         ),
                         slean_parser::safe::entries::andthen(
                             crate::extra::optional(
-                                lean_calls::lean::parser::module::syntax::META.get().clone(),
+                                crate::lean_globals::lean::parser::module::syntax::META
+                                    .get()
+                                    .clone(),
                             ),
                             slean_parser::safe::entries::symbol(LString::new("import ")),
                         ),
                     )),
                     slean_parser::safe::entries::andthen(
                         crate::extra::optional(
-                            lean_calls::lean::parser::module::syntax::ALL.get().clone(),
+                            crate::lean_globals::lean::parser::module::syntax::ALL
+                                .get()
+                                .clone(),
                         ),
-                        lean_calls::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT
+                        crate::lean_globals::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT
                             .get()
                             .clone(),
                     ),
@@ -216,14 +230,18 @@ pub fn module_module() -> Parser {
                 name(&["Lean", "Parser", "Module", "module"]),
                 Nat::small(1024),
                 slean_parser::safe::entries::andthen(
-                    lean_calls::lean::parser::module::syntax::HEADER
+                    crate::lean_globals::lean::parser::module::syntax::HEADER
                         .get()
                         .clone(),
                     crate::extra::many(slean_parser::safe::entries::andthen(
                         slean_parser::safe::extension::wrap_entries::command_parser(Nat::small(0)),
                         slean_parser::safe::entries::andthen(
-                            lean_calls::lean::parser::extra::PP_LINE.get().clone(),
-                            lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                            crate::lean_globals::lean::parser::extra::PP_LINE
+                                .get()
+                                .clone(),
+                            crate::lean_globals::lean::parser::extra::PP_LINE
+                                .get()
+                                .clone(),
                         ),
                     )),
                 ),

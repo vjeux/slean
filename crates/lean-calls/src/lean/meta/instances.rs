@@ -8,12 +8,4 @@ lean_obj::import! {
 lean_obj::global! {
     /// `Lean.Meta.instanceExtension`
     pub static INSTANCE_EXTENSION: lean_obj::Obj = "l_Lean_Meta_instanceExtension";
-    /// `Lean.Meta.instInhabitedInstances`
-    pub static INST_INHABITED_INSTANCES: lean_types::init::prelude::Inhabited<lean_types::lean::meta::instances::Instances> = "l_Lean_Meta_instInhabitedInstances";
-    /// `Lean.Meta.instInhabitedDefaultInstances`
-    pub static INST_INHABITED_DEFAULT_INSTANCES: lean_types::init::prelude::Inhabited<lean_types::lean::meta::instances::DefaultInstances> = "l_Lean_Meta_instInhabitedDefaultInstances";
-    /// `Lean.Meta.defaultInstanceExtension`
-    pub static DEFAULT_INSTANCE_EXTENSION: lean_obj::Obj = "l_Lean_Meta_defaultInstanceExtension";
-    /// `Lean.Meta.synthInstance.checkSynthOrder`
-    pub static CHECK_SYNTH_ORDER: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_synthInstance_checkSynthOrder";
 }

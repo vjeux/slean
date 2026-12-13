@@ -14,7 +14,3 @@ lean_obj::import! {
     #[slot]
     pub fn get_leanc_internal_flags(a0: lean_obj::Obj) -> lean_obj::LString = "lean_get_leanc_internal_flags";
 }
-lean_obj::global! {
-    /// `Lean.Compiler.FFI.getCFlags'`
-    pub static GET_C_FLAGS_PRIME: lean_obj::LArray<lean_obj::LString> = "l_Lean_Compiler_FFI_getCFlags_x27";
-}

@@ -407,7 +407,9 @@ fn pp_c16(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     slean_pp::paren_entries::leading_node_parenthesizer(
         m,
         PP_N2.get().clone(),
-        lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+            .get()
+            .clone(),
         PP_C15.get().clone(),
     )
     .map(drop)
@@ -528,7 +530,9 @@ fn pp_c27(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     crate::gen_pp::extra::leading_node_formatter_entry(
         m,
         PP_N2.get().clone(),
-        &lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        &slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+            .get()
+            .clone(),
         PP_C26.get().clone(),
     )
     .map(drop)

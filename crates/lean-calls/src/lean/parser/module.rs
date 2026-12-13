@@ -9,7 +9,3 @@ lean_obj::import! {
     #[slot]
     pub fn parse_header(input_ctx0: lean_types::lean::parser::types::InputContext) -> core::result::Result<lean_types::Prod<lean_types::init::prelude::TSyntax, lean_types::Prod<lean_types::lean::parser::module::ModuleParserState, lean_types::lean::message::MessageLog>>, lean_types::init::system::io_error::Error> = "l_Lean_Parser_parseHeader";
 }
-lean_obj::global! {
-    /// `Lean.Parser.instInhabitedModuleParserState.default`
-    pub static DEFAULT: lean_types::lean::parser::module::ModuleParserState = "l_Lean_Parser_instInhabitedModuleParserState_default";
-}

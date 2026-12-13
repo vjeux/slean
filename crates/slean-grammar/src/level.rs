@@ -69,8 +69,14 @@ pub fn level_max() -> Parser {
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::non_reserved_symbol(LString::new("max"), true),
                     crate::extra::many1(slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
-                        level_parser(lean_calls::lean::parser::types::MAX_PREC.get().clone()),
+                        crate::lean_globals::lean::parser::extra::PP_SPACE
+                            .get()
+                            .clone(),
+                        level_parser(
+                            slean_parser::lean_globals::lean::parser::types::MAX_PREC
+                                .get()
+                                .clone(),
+                        ),
                     )),
                 ),
             ),
@@ -89,9 +95,13 @@ pub fn level_max() -> Parser {
 pub fn level_num() -> Parser {
     slean_parser::safe::entries::andthen(
         slean_parser::safe::entries::check_prec(
-            lean_calls::lean::parser::types::MAX_PREC.get().clone(),
+            slean_parser::lean_globals::lean::parser::types::MAX_PREC
+                .get()
+                .clone(),
         ),
-        lean_calls::lean::parser::extra::NUM_LIT.get().clone(),
+        crate::lean_globals::lean::parser::extra::NUM_LIT
+            .get()
+            .clone(),
     )
 }
 
@@ -143,7 +153,9 @@ pub fn level_add_lit() -> Parser {
         Nat::small(0),
         slean_parser::safe::entries::andthen(
             slean_parser::safe::entries::symbol(LString::new(" + ")),
-            lean_calls::lean::parser::extra::NUM_LIT.get().clone(),
+            crate::lean_globals::lean::parser::extra::NUM_LIT
+                .get()
+                .clone(),
         ),
     )
 }
@@ -159,9 +171,13 @@ pub fn level_add_lit() -> Parser {
 pub fn level_ident() -> Parser {
     slean_parser::safe::entries::andthen(
         slean_parser::safe::entries::check_prec(
-            lean_calls::lean::parser::types::MAX_PREC.get().clone(),
+            slean_parser::lean_globals::lean::parser::types::MAX_PREC
+                .get()
+                .clone(),
         ),
-        lean_calls::lean::parser::extra::IDENT.get().clone(),
+        crate::lean_globals::lean::parser::extra::IDENT
+            .get()
+            .clone(),
     )
 }
 
@@ -189,8 +205,14 @@ pub fn level_imax() -> Parser {
                 slean_parser::safe::entries::andthen(
                     slean_parser::safe::entries::non_reserved_symbol(LString::new("imax"), true),
                     crate::extra::many1(slean_parser::safe::entries::andthen(
-                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
-                        level_parser(lean_calls::lean::parser::types::MAX_PREC.get().clone()),
+                        crate::lean_globals::lean::parser::extra::PP_SPACE
+                            .get()
+                            .clone(),
+                        level_parser(
+                            slean_parser::lean_globals::lean::parser::types::MAX_PREC
+                                .get()
+                                .clone(),
+                        ),
                     )),
                 ),
             ),

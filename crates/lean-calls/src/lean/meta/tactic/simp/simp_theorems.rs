@@ -51,20 +51,6 @@ lean_obj::global! {
     pub static INST_HASHABLE_ORIGIN: lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::simp::simp_theorems::Origin> = "l_Lean_Meta_instHashableOrigin";
     /// `Lean.Meta.instBEqOrigin`
     pub static INST_B_EQ_ORIGIN: lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::simp::simp_theorems::Origin> = "l_Lean_Meta_instBEqOrigin";
-    /// `Lean.Meta.simp.rfl.checkTransparency`
-    pub static CHECK_TRANSPARENCY: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_simp_rfl_checkTransparency";
-    /// `Lean.Meta.backward.dsimp.useDefEqAttr`
-    pub static USE_DEF_EQ_ATTR: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_dsimp_useDefEqAttr";
-    /// `Lean.Meta.debug.tactic.simp.checkDefEqAttr`
-    pub static CHECK_DEF_EQ_ATTR: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_debug_tactic_simp_checkDefEqAttr";
     /// `Lean.Meta.simpGlobalConfig`
     pub static SIMP_GLOBAL_CONFIG: lean_types::lean::meta::basic::ConfigWithKey = "l_Lean_Meta_simpGlobalConfig";
-    /// `Lean.Meta.warning.simp.otherHead`
-    pub static OTHER_HEAD: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_warning_simp_otherHead";
-    /// `Lean.Meta.instInhabitedSimpTheorems`
-    pub static INST_INHABITED_SIMP_THEOREMS: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> = "l_Lean_Meta_instInhabitedSimpTheorems";
-    /// `Lean.Meta.warning.simp.varHead`
-    pub static VAR_HEAD: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_warning_simp_varHead";
-    /// `Lean.Meta.simpExtensionMapRef`
-    pub static SIMP_EXTENSION_MAP_REF: lean_obj::Obj = "l_Lean_Meta_simpExtensionMapRef";
 }

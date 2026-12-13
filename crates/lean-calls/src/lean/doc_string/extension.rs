@@ -5,27 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn add_builtin_doc_string(decl_name0: lean_types::init::prelude::Name, doc_string1: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_addBuiltinDocString";
 }
-lean_obj::global! {
-    /// `_private.Lean.DocString.Extension.0.Lean.inheritDocStringExt`
-    pub static INHERIT_DOC_STRING_EXT: lean_types::lean::env_extension::MapDeclarationExtension<lean_types::init::prelude::Name> = "l___private_Lean_DocString_Extension_0__Lean_inheritDocStringExt";
-    /// `_private.Lean.DocString.Extension.0.Lean.moduleDocExt`
-    pub static MODULE_DOC_EXT: lean_obj::Obj = "l___private_Lean_DocString_Extension_0__Lean_moduleDocExt";
-    /// `_private.Lean.DocString.Extension.0.Lean.builtinDocStrings`
-    pub static BUILTIN_DOC_STRINGS: lean_obj::Obj = "l___private_Lean_DocString_Extension_0__Lean_builtinDocStrings";
-    /// `_private.Lean.DocString.Extension.0.Lean.builtinVersoDocStrings`
-    pub static BUILTIN_VERSO_DOC_STRINGS: lean_obj::Obj = "l___private_Lean_DocString_Extension_0__Lean_builtinVersoDocStrings";
-    /// `Lean.instInhabitedVersoModuleDocs.default`
-    pub static INST_INHABITED_VERSO_MODULE_DOCS_DEFAULT: lean_types::lean::doc_string::extension::VersoModuleDocs = "l_Lean_instInhabitedVersoModuleDocs_default";
-    /// `Lean.docStringExt`
-    pub static DOC_STRING_EXT: lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::LString> = "l_Lean_docStringExt";
-    /// `Lean.instInhabitedVersoModuleDocs`
-    pub static INST_INHABITED_VERSO_MODULE_DOCS: lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::extension::VersoModuleDocs> = "l_Lean_instInhabitedVersoModuleDocs";
-    /// `Lean.versoDocStringExt`
-    pub static VERSO_DOC_STRING_EXT: lean_types::lean::env_extension::MapDeclarationExtension<lean_types::lean::doc_string::extension::VersoDocString> = "l_Lean_versoDocStringExt";
-    /// `Lean.instInhabitedVersoDocString.default`
-    pub static INST_INHABITED_VERSO_DOC_STRING_DEFAULT: lean_types::lean::doc_string::extension::VersoDocString = "l_Lean_instInhabitedVersoDocString_default";
-    /// `Lean.VersoModuleDocs.instReprSnippet`
-    pub static INST_REPR_SNIPPET: lean_types::init::data::repr::Repr<lean_types::lean::doc_string::extension::Snippet> = "l_Lean_VersoModuleDocs_instReprSnippet";
-    /// `_private.Lean.DocString.Extension.0.Lean.versoModuleDocExt`
-    pub static VERSO_MODULE_DOC_EXT: lean_obj::Obj = "l___private_Lean_DocString_Extension_0__Lean_versoModuleDocExt";
-}

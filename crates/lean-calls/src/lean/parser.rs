@@ -8,7 +8,6 @@ pub mod extra;
 pub mod level;
 pub mod module;
 pub mod str_interpolation;
-pub mod syntax;
 pub mod tactic;
 pub mod term;
 pub mod types;

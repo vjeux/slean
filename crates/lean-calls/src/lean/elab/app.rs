@@ -6,8 +6,6 @@ lean_obj::import! {
     pub fn merge_failures<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, failures1: lean_obj::LArray<lean_obj::Obj>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_App_0__Lean_Elab_Term_mergeFailures"(_, failures1, m..6);
 }
 lean_obj::global! {
-    /// `Lean.Elab.Term.elabWithoutExpectedTypeAttr`
-    pub static ELAB_WITHOUT_EXPECTED_TYPE_ATTR: lean_types::lean::attributes::TagAttribute = "l_Lean_Elab_Term_elabWithoutExpectedTypeAttr";
     /// `Lean.Elab.Term.elabAsElim`
     pub static ELAB_AS_ELIM: lean_types::lean::attributes::TagAttribute = "l_Lean_Elab_Term_elabAsElim";
 }
@@ -21,16 +19,10 @@ lean_obj::import! {
     pub fn mk_fresh_binder_name_at_mk_motive(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_mkFreshBinderName___at___00Lean_Elab_Term_ElabElim_mkMotive_spec__2___redArg"(m..2);
     /// `Lean.Meta.forallTelescopeReducing._at_._private.Lean.Elab.App.0.Lean.Elab.Term.elabAppArgs.elabAsElim?.spec_2._redArg` (calls-aux.txt)
     pub fn forall_telescope_reducing_at_elab_as_elim_q(m: &mut lean_types::monad::TermM<'_>, ty: lean_types::lean::expr::Expr, k: lean_obj::Obj, whnf_type: bool, cleanup_annotations: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_forallTelescopeReducing___at___00__private_Lean_Elab_App_0__Lean_Elab_Term_elabAppArgs_elabAsElim_x3f_spec__2___redArg"(ty, k, whnf_type, cleanup_annotations, m..6);
-    /// `Lean.throwError._at_.Lean.Elab.Term.getElabElimExprInfo.spec_1._redArg` (calls-aux.txt)
-    pub fn throw_error_at_get_elab_elim_expr_info(m: &mut lean_types::monad::MetaM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00Lean_Elab_Term_getElabElimExprInfo_spec__1___redArg"(msg, m..4);
     /// `Lean.throwErrorAt._at_.Lean.Elab.Term.throwInvalidNamedArg.spec_0._redArg` (calls-aux.txt)
     pub fn throw_error_at_throw_invalid_named_arg(m: &mut lean_types::monad::TermM<'_>, r: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwErrorAt___at___00Lean_Elab_Term_throwInvalidNamedArg_spec__0___redArg"(r, msg, m..6);
     /// `Lean.withoutExporting._at_._private.Lean.Elab.App.0.Lean.Elab.Term.resolveLValAux.spec_5._redArg` (calls-aux.txt)
     pub fn without_exporting_at_resolve_lval_aux(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj, when: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_withoutExporting___at___00__private_Lean_Elab_App_0__Lean_Elab_Term_resolveLValAux_spec__5___redArg"(x, when, m..6);
-    /// `_private.Lean.Elab.App.0.Lean.Elab.Term.mkTupleHint` (calls-aux.txt)
-    pub fn mk_tuple_hint_at_resolve_lval_aux(m: &mut lean_types::monad::TermM<'_>, e_type: &lean_types::lean::expr::Expr, idx: lean_obj::Nat, r: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_App_0__Lean_Elab_Term_mkTupleHint"(e_type, idx, r, m..6);
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.resolveLValAux.throwInvalidFieldAt._redArg` (calls-aux.txt)
     pub fn resolve_lval_aux_throw_invalid_field_at(m: &mut lean_types::monad::TermM<'_>, e: lean_types::lean::expr::Expr, e_type: lean_types::lean::expr::Expr, r: lean_types::init::prelude::Syntax, field_name: lean_obj::LString, full_name: lean_types::init::prelude::Name, decl_hint: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_App_0__Lean_Elab_Term_resolveLValAux_throwInvalidFieldAt___redArg"(e, e_type, r, field_name, full_name, decl_hint, m..6);
-    /// `Lean.Elab.addCompletionInfo._at_._private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.spec_0` (calls-aux.txt)
-    pub fn add_completion_info_at_resolve_dotted_ident_fn(m: &mut lean_types::monad::TermM<'_>, info: lean_types::lean::elab::info_tree::types::CompletionInfo) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_addCompletionInfo___at___00__private_Lean_Elab_App_0__Lean_Elab_Term_resolveDottedIdentFn_spec__0"(info, m..6);
 }

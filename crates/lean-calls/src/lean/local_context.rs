@@ -47,11 +47,3 @@ lean_obj::import! {
     #[slot]
     pub fn find_f_var_q(lctx0: lean_types::lean::local_context::LocalContext, e1: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::local_context::LocalDecl> = "l_Lean_LocalContext_findFVar_x3f";
 }
-lean_obj::global! {
-    /// `Lean.LocalContext.empty`
-    pub static EMPTY: lean_types::lean::local_context::LocalContext = "l_Lean_LocalContext_empty";
-    /// `Lean.instInhabitedLocalDecl`
-    pub static INST_INHABITED_LOCAL_DECL: lean_types::init::prelude::Inhabited<lean_types::lean::local_context::LocalDecl> = "l_Lean_instInhabitedLocalDecl";
-    /// `Lean.instInhabitedLocalContext.default`
-    pub static INST_INHABITED_LOCAL_CONTEXT_DEFAULT: lean_types::lean::local_context::LocalContext = "l_Lean_instInhabitedLocalContext_default";
-}
