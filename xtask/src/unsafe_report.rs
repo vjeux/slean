@@ -310,7 +310,7 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),
 /// and the porting crates migrating onto lean-types: budgets that may only go down (spec 003 FR2,
 /// FR1). A crate leaves this list for TIER1_BUDGETS once audited, or for FORBID once at zero.
-pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[("slean-hooks", 46), ("lean-abi-gen", 26)];
+pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[("slean-hooks", 46)];
 
 /// Tier-3 crates: their lib.rs (a bin-only crate's main.rs) MUST say `#![forbid(unsafe_code)]`
 /// (spec 003 FR1).
@@ -356,6 +356,9 @@ pub(crate) const FORBID: &[&str] = &[
     // forbid(unsafe_code) (now checked), and slean-panic, slean-rt-macros and lean-obj-macros do now
     // (the proc-macro crates' own code is safe; the `unsafe` in their expansions belongs to the crate
     // they expand in).
+    // lean-abi-gen: its 26 counted blocks were code it writes, in string literals; the generator
+    // itself has no unsafe code.
+    "lean-abi-gen",
     "lean-derive",
     "lean-obj-macros",
     "slean-kcheck",

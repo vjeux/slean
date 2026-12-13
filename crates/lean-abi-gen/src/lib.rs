@@ -5,6 +5,8 @@
 //!   layouts Lean's compiler stores in the .olean files, and the views generated from them.
 //! - [`calls`] (IR track): typed calls, skeletons and symbol forms from the compiled IR.
 
+#![forbid(unsafe_code)]
+
 pub mod builtins;
 pub mod calls;
 pub mod derive_attrs;
