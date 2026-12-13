@@ -219,7 +219,17 @@ pub extern "C" fn cxx_get_num_heartbeats() -> u64 {
 }
 
 #[cfg(feature = "abi")]
-#[unsafe(export_name = "_ZN4lean14set_heartbeatsEm")]
+// `uint64_t` mangles as `unsigned long` (`m`) on Linux and `unsigned long long` (`y`) on macOS,
+// where the stock libleanshared.dylib exports `_ZN4lean14set_heartbeatsEy` and slean-ir looks
+// that up (spec 035 FR7).
+#[cfg_attr(
+    not(target_vendor = "apple"),
+    unsafe(export_name = "_ZN4lean14set_heartbeatsEm")
+)]
+#[cfg_attr(
+    target_vendor = "apple",
+    unsafe(export_name = "_ZN4lean14set_heartbeatsEy")
+)]
 pub extern "C" fn cxx_set_heartbeats(count: u64) {
     set_heartbeats(count)
 }
