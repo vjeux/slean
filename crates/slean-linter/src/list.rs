@@ -26,10 +26,19 @@ lean_obj::global! {
     pub static LINTER_INDEX_VARIABLES: Obj = "l_Lean_Linter_List_linter_indexVariables";
 }
 
+/// `Expr.cleanupAnnotations e` (borrowed since v4.37).
+fn cleanup_annotations(e: &Expr) -> Expr {
+    slean_version::if_else_ge_4_37!({
+        lean_calls::lean::expr::cleanup_annotations(e)
+    } else {
+        lean_calls::lean::expr::cleanup_annotations(e.clone())
+    })
+}
+
 /// `match_expr e with | f a₁ … aₙ => …`: `e`'s arguments when it is (after cleaning up
 /// annotations at each application) `f` applied to exactly `n` arguments.
 fn match_app(e: &Expr, f: &[&str], n: usize) -> Option<Vec<Expr>> {
-    let mut e = lean_calls::lean::expr::cleanup_annotations(e.clone());
+    let mut e = cleanup_annotations(e);
     let mut args = Vec::with_capacity(n);
     for _ in 0..n {
         let (fun, arg) = match e.view() {
@@ -37,7 +46,7 @@ fn match_app(e: &Expr, f: &[&str], n: usize) -> Option<Vec<Expr>> {
             _ => return None,
         };
         args.push(arg);
-        e = lean_calls::lean::expr::cleanup_annotations(fun);
+        e = cleanup_annotations(&fun);
     }
     match e.view() {
         ExprView::Const { decl_name, .. } if *decl_name == name(f) => {
@@ -343,7 +352,7 @@ pub fn binders_rs(
             ti.lctx().clone(),
             lean_obj::Value::into_obj(x),
         )?;
-        if !p(&lean_calls::lean::expr::cleanup_annotations(ty.clone())) {
+        if !p(&cleanup_annotations(&ty)) {
             return Ok(acc);
         }
         if let ExprView::Fvar { fvar_id } = ti.expr().view()

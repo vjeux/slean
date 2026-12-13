@@ -91,8 +91,13 @@ lean_obj::global! {
     pub static LINTER_UNUSED_DECIDABLE_IN_TYPE: Obj = "l_Lean_Linter_Extra_linter_extra_unusedDecidableInType";
 }
 
+/// `Expr.cleanupAnnotations e` (borrowed since v4.37).
 fn cleanup(e: &Expr) -> Expr {
-    lean_calls::lean::expr::cleanup_annotations(e.clone())
+    slean_version::if_else_ge_4_37!({
+        lean_calls::lean::expr::cleanup_annotations(e)
+    } else {
+        lean_calls::lean::expr::cleanup_annotations(e.clone())
+    })
 }
 
 /// `isAppOrForallOfConstP p type`: `type` (or the result of its foralls) applies a constant
