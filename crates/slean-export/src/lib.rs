@@ -200,6 +200,9 @@ struct Chunk {
     expr_end: u64,
     /// Fast path: a record the fast path cannot place (the slow path must run).
     fallback: bool,
+    /// Fast path: the placed expressions [`fix_up`] translates (all but applications,
+    /// variables and small literals, which refer to nothing chunk-local), in id order.
+    fix: Vec<u32>,
 }
 
 /// Where the fast path writes expression records while parsing.
@@ -283,6 +286,11 @@ fn place(p: Placer<'_>, id: u64, e: ERec, chunk: &mut Chunk) {
         );
     }
     chunk.n_exprs += 1;
+    if !(matches!(kind, ExprKind::App | ExprKind::BVar)
+        || (kind == ExprKind::NatLit && bits & 8 == 0))
+    {
+        chunk.fix.push(id as u32);
+    }
     chunk.expr_min = chunk.expr_min.min(id);
     chunk.expr_end = chunk.expr_end.max(id + 1);
 }
@@ -343,6 +351,7 @@ fn parse_chunk(
         expr_min: u64::MAX,
         expr_end: 0,
         fallback: false,
+        fix: Vec::new(),
     };
     let read_start = start.saturating_sub(1);
     // The fast path interns names as it parses them (see below), while the thread interning
@@ -745,7 +754,11 @@ fn read_fast_with(
 fn fix_up(store: &Store, maps: &Maps, c: &Chunk, k: u32, start: u32, stop: u32) -> bool {
     let mut b = store.builder();
     let mut lv: Vec<LevelId> = Vec::new();
-    for id in start..stop {
+    for &id in &c.fix {
+        debug_assert!(
+            start <= id && id < stop,
+            "a chunk's expression outside its range"
+        );
         // SAFETY: bulk mode; this thread owns ids `start..stop` during the pass: their
         // writers sent their chunk before this thread received it, and they are not
         // published yet.
