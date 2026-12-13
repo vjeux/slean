@@ -265,29 +265,31 @@ pub fn note(id: &FileId, policy: Policy) {
     }
     // One write per entry with `O_APPEND`: concurrent processes' entries do not interleave. In this
     // process, appends and the start of a merge (which moves the log aside) take turns, so that no
-    // entry lands in a log already moved.
+    // entry lands in a log already moved; the rest of the merge runs after the turn, other threads
+    // appending to a fresh log meanwhile.
     static APPEND: Mutex<()> = Mutex::new(());
-    let _turn = APPEND.lock().unwrap_or_else(|e| e.into_inner());
-    if let Ok(mut f) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .mode(0o600)
-        .open(&path)
-    {
+    let pending = {
+        let _turn = APPEND.lock().unwrap_or_else(|e| e.into_inner());
+        let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .mode(0o600)
+            .open(&path)
+        else {
+            return;
+        };
         let _ = f.write_all(&entry);
-        if f.metadata().is_ok_and(|m| m.len() > LOG_MAX) {
-            drop(f);
-            // The rest of the merge (reading, sorting and writing an index of up to INDEX_MAX
-            // entries) on a thread of its own, so that the process does not wait for it. Without a
-            // thread, the moved log stays for the next merge and the lock goes stale.
-            if let Ok(Some(p)) = begin_merge(&path, &index_path(&path)) {
-                let _ = std::thread::Builder::new()
-                    .name("slean-valid-merge".into())
-                    .spawn(move || {
-                        let _ = finish_merge(p, INDEX_MAX);
-                    });
-            }
+        if !f.metadata().is_ok_and(|m| m.len() > LOG_MAX) {
+            return;
         }
+        drop(f);
+        begin_merge(&path, &index_path(&path))
+    };
+    // The rest of the merge here, on the thread that noted: a merge on a thread of its own was
+    // mostly cut short by the exit of the short processes that started it (a `lean` on a small
+    // file lasts less than the merge), its moved log left for the next one.
+    if let Ok(Some(p)) = pending {
+        let _ = finish_merge(p, INDEX_MAX);
     }
 }
 
