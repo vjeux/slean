@@ -71,9 +71,17 @@ pub(crate) fn state_flags(s: &Obj) -> (u8, bool, bool) {
 pub fn job_state_merge(a: Obj, b: Obj) -> Obj {
     let (aa, aw, ac) = state_flags(&a);
     let (ba, bw, bc) = state_flags(&b);
-    let log = crate::util::log::log_append(field(&a, 0).clone(), field(&b, 0));
-    let trace = crate::build::trace::build_trace_mix(field(&a, 1).clone(), field(&b, 1).clone());
     let time = Nat::cast_ref(field(&a, 2)).add(Nat::cast_ref(field(&b, 2)));
+    // `a`'s log and trace moved out when `a` is exclusive, so that appending to them does not
+    // copy them (Lean's compiled `merge` reuses `a`'s fields the same way).
+    let mut a = a;
+    let (a_log, a_trace) = {
+        let mut m = a.make_mut().expect("a JobState");
+        (m.take(0), m.take(1))
+    };
+    drop(a);
+    let log = crate::util::log::log_append(a_log, field(&b, 0));
+    let trace = crate::build::trace::build_trace_mix(a_trace, field(&b, 1).clone());
     job_state(
         log.into_obj(),
         trace,

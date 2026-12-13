@@ -722,12 +722,9 @@ pub fn fetch_import_info(
             let import_job = c.field(0).clone();
             let f = Closure::from_fn(2, move |args| {
                 let imp = lean_types::lean::setup::Import::cast_ref(imp_s.get()).clone();
-                crate::build::module_misc::add_import(
-                    args[0].clone(),
-                    non_module,
-                    imp,
-                    args[1].clone(),
-                )
+                // The import info moved in (spec 031 FR21): exclusive, `addImport` grows it in place.
+                let [info, exp]: [Obj; 2] = args.try_into().expect("two arguments");
+                crate::build::module_misc::add_import(info, non_module, imp, exp)
             })
             .into_obj();
             s = crate::build::job_monad::zip_with(

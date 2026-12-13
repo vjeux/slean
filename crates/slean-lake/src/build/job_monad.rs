@@ -354,6 +354,14 @@ fn job_field(j: &Obj, i: usize) -> Obj {
     j.ctor().expect("a Job").field(i).clone()
 }
 
+/// The task of an owned job, moved out when the job is exclusive (as Lean's compiled code projects
+/// a consumed structure): a job whose task only it holds hands its result over unshared.
+fn take_task(j: Obj) -> Obj {
+    let mut j = j;
+    let mut m = j.make_mut().expect("a Job");
+    m.take(0)
+}
+
 /// `Job.ofTask task` with the kind (caption `""`, not optional).
 fn job_of_task(task: Obj, kind: Obj) -> Obj {
     Obj::new_ctor(0, [task, kind, LString::new("").into_obj()], 1)
@@ -376,10 +384,30 @@ fn zip_tasks(
 ) -> Obj {
     let other = lean_obj::Shared::new(other_task);
     let f = std::sync::Arc::new(f);
+    // Both results reach `f` owned, as Lean's compiled closures move what they captured and the
+    // runtime passes a finished task's value: a result only this job holds stays exclusive, so
+    // `f` updates it in place (spec 031 FR21; a clone per step copied the import info's and
+    // the state's arrays at every import).
     let bind = Closure::from_fn(1, move |args| {
-        let rx = lean_obj::Shared::new(args[0].clone());
+        let rx = only_arg(args);
+        // A `sync` map of a finished task runs at once (`lean_task_map_core`): `f` then gets `rx`
+        // unmarked, still exclusive when only this job held it.
+        let other_task = lean_types::Task::<Obj>::cast_ref(other.get());
+        if sync && lean_calls::init::system::io::get_task_state(other_task) == 2 {
+            let ry = lean_obj::LTask::<Obj>::cast_ref(other.get()).get().clone();
+            return lean_obj::LTask::pure(f(rx, ry)).into_obj();
+        }
+        let rx = std::sync::Mutex::new(Some(lean_obj::Shared::new(rx)));
         let f = f.clone();
-        let map = Closure::from_fn(1, move |args| f(rx.get().clone(), args[0].clone()));
+        let map = Closure::from_fn(1, move |args| {
+            let rx = rx
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .take()
+                .expect("a task map runs once")
+                .into_inner();
+            f(rx, only_arg(args))
+        });
         task_map_core(map.into_obj(), other.get().clone(), prio, u8::from(sync), 0)
     });
     task_bind_core(self_task, bind.into_obj(), prio, 1, 0)
@@ -388,6 +416,19 @@ fn zip_tasks(
 fn result_parts(r: &Obj) -> (u8, Obj, Obj) {
     let c = r.ctor().expect("a JobResult");
     (c.tag(), c.field(0).clone(), c.field(1).clone())
+}
+
+/// A closure's single argument, owned.
+fn only_arg(args: Vec<Obj>) -> Obj {
+    args.into_iter().next().expect("one argument")
+}
+
+/// [`result_parts`] of an owned result: the value and state moved out when `r` is exclusive.
+fn take_result_parts(r: Obj) -> (u8, Obj, Obj) {
+    let tag = r.ctor().expect("a JobResult").tag();
+    let mut r = r;
+    let mut m = r.make_mut().expect("a JobResult");
+    (tag, m.take(0), m.take(1))
 }
 
 fn merge(a: Obj, b: Obj) -> Obj {
@@ -403,8 +444,8 @@ fn with_trace(s: Obj, trace: Obj) -> Obj {
 
 /// `zipWith`'s combination: both values under `f` and the merged states, else an error at 0.
 fn zip_with_result(f: &Obj, rx: Obj, ry: Obj) -> Obj {
-    let (tx, a, sa) = result_parts(&rx);
-    let (ty, b, sb) = result_parts(&ry);
+    let (tx, a, sa) = take_result_parts(rx);
+    let (ty, b, sb) = take_result_parts(ry);
     if tx == 0 && ty == 0 {
         eresult(0, Closure::cast_ref(f).apply2(a, b), merge(sa, sb))
     } else {
@@ -416,7 +457,7 @@ fn zip_with_result(f: &Obj, rx: Obj, ry: Obj) -> Obj {
 pub fn zip_result_with(kind: Obj, f: Obj, x: Obj, y: Obj, prio: Nat, sync: bool) -> Obj {
     let f = lean_obj::Shared::new(f);
     let t = zip_tasks(
-        job_field(&x, 0),
+        take_task(x),
         job_field(&y, 0),
         prio_u32(&prio),
         sync,
@@ -441,9 +482,9 @@ pub fn zip_with(kind: Obj, f: Obj, x: Obj, y: Obj, prio: Nat, sync: bool) -> Obj
 /// `Lake.Job.add self other`: `self`'s value and trace, after both jobs.
 pub fn add(x: Obj, y: Obj) -> Obj {
     let kind = job_field(&x, 1);
-    let t = zip_tasks(job_field(&x, 0), job_field(&y, 0), 0, false, |rx, ry| {
-        let (tx, a, sa) = result_parts(&rx);
-        let (ty, _, sb) = result_parts(&ry);
+    let t = zip_tasks(take_task(x), job_field(&y, 0), 0, false, |rx, ry| {
+        let (tx, a, sa) = take_result_parts(rx);
+        let (ty, _, sb) = take_result_parts(ry);
         let trace = sa.ctor().expect("a JobState").field(1).clone();
         let s = with_trace(merge(sa, sb), trace);
         if tx == 0 && ty == 0 {
@@ -456,10 +497,10 @@ pub fn add(x: Obj, y: Obj) -> Obj {
 }
 
 /// `self.zipWith (sync := true) f other` with the unit kind and the value `()`.
-fn mix_core(x: &Obj, y: &Obj) -> Obj {
-    let t = zip_tasks(job_field(x, 0), job_field(y, 0), 0, true, |rx, ry| {
-        let (tx, _, sa) = result_parts(&rx);
-        let (ty, _, sb) = result_parts(&ry);
+fn mix_core(x: Obj, y: &Obj) -> Obj {
+    let t = zip_tasks(take_task(x), job_field(y, 0), 0, true, |rx, ry| {
+        let (tx, _, sa) = take_result_parts(rx);
+        let (ty, _, sb) = take_result_parts(ry);
         if tx == 0 && ty == 0 {
             eresult(0, Obj::boxed(0), merge(sa, sb))
         } else {
@@ -471,7 +512,7 @@ fn mix_core(x: &Obj, y: &Obj) -> Obj {
 
 /// `Lake.Job.mix self other`.
 pub fn mix(x: Obj, y: Obj) -> Obj {
-    mix_core(&x, &y)
+    mix_core(x, &y)
 }
 
 /// `Job.traceRoot a caption`: a finished job of `a` with a nil trace of the caption (anonymous
@@ -495,7 +536,7 @@ pub fn mix_list(jobs: lean_types::List<Obj>, caption: LString) -> Obj {
     all.iter()
         .rev()
         .fold(trace_root(Obj::boxed(0), caption), |acc, j| {
-            mix_core(j, &acc)
+            mix_core(j.clone(), &acc)
         })
 }
 
@@ -503,15 +544,15 @@ pub fn mix_list(jobs: lean_types::List<Obj>, caption: LString) -> Obj {
 pub fn mix_array(jobs: &LArray<Obj>, caption: LString) -> Obj {
     jobs.iter()
         .fold(trace_root(Obj::boxed(0), caption), |acc, j| {
-            mix_core(&acc, j)
+            mix_core(acc, j)
         })
 }
 
 /// `zipWith (sync := true) g acc job` of a collection step (anonymous kind).
-fn collect_step(x: &Obj, y: &Obj, g: fn(Obj, Obj) -> Obj) -> Obj {
-    let t = zip_tasks(job_field(x, 0), job_field(y, 0), 0, true, move |rx, ry| {
-        let (tx, a, sa) = result_parts(&rx);
-        let (ty, b, sb) = result_parts(&ry);
+fn collect_step(x: Obj, y: &Obj, g: fn(Obj, Obj) -> Obj) -> Obj {
+    let t = zip_tasks(take_task(x), job_field(y, 0), 0, true, move |rx, ry| {
+        let (tx, a, sa) = take_result_parts(rx);
+        let (ty, b, sb) = take_result_parts(ry);
         if tx == 0 && ty == 0 {
             eresult(0, g(a, b), merge(sa, sb))
         } else {
@@ -528,7 +569,7 @@ pub fn collect_list(jobs: lean_types::List<Obj>, caption: LString) -> Obj {
     all.iter()
         .rev()
         .fold(trace_root(Obj::boxed(0), caption), |acc, j| {
-            collect_step(j, &acc, |a, l| Obj::new_ctor(1, [a, l], 0).finish())
+            collect_step(j.clone(), &acc, |a, l| Obj::new_ctor(1, [a, l], 0).finish())
         })
 }
 
@@ -537,7 +578,7 @@ pub fn collect_list(jobs: lean_types::List<Obj>, caption: LString) -> Obj {
 pub fn collect_array(jobs: &LArray<Obj>, caption: LString) -> Obj {
     let init = trace_root(LArray::<Obj>::new().into_obj(), caption);
     jobs.iter().fold(init, |acc, j| {
-        collect_step(&acc, j, |arr, a| {
+        collect_step(acc, j, |arr, a| {
             LArray::<Obj>::from_obj(arr).push(a).into_obj()
         })
     })

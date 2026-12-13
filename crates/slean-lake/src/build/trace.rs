@@ -302,7 +302,7 @@ fn mtime_cmp(a: &Obj, b: &Obj) -> std::cmp::Ordering {
 /// `Lake.BuildTrace.mix t1 t2`: `t1`'s caption, `t1.inputs.push t2`, mixed hashes and the later
 /// time (`max` = `maxOfLe`: `if a ≤ b then b else a`).
 pub fn build_trace_mix(t1: Obj, t2: Obj) -> Obj {
-    let (caption, inputs, m1, h1) = fields(&t1);
+    let (_, _, m1, h1) = fields(&t1);
     let (_, _, m2, h2) = fields(&t2);
     let mtime = if mtime_cmp(m1, m2).is_le() {
         m2.clone()
@@ -310,9 +310,16 @@ pub fn build_trace_mix(t1: Obj, t2: Obj) -> Obj {
         m1.clone()
     };
     let hash = mix(h1, h2);
-    let caption = LString::cast_ref(caption).clone();
-    let inputs = LArray::<Obj>::cast_ref(inputs).clone().push(t2.clone());
-    trace(caption, inputs.into_obj(), hash, mtime)
+    // In place when `t1` is exclusive, as Lean's compiled `mix` reuses its cell: a push on a
+    // shared `inputs` copies the whole array, which made a fold of traces quadratic.
+    let mut t = t1;
+    let mut m = t.make_mut().expect("a BuildTrace is a structure");
+    let inputs = LArray::<Obj>::from_obj(m.take(1));
+    m.set(1, inputs.push(t2).into_obj());
+    m.set(2, mtime);
+    m.set_u64(0, hash);
+    drop(m);
+    t
 }
 
 /// `Lake.Hash.ofByteArray bytes`: `ofHashable bytes`.
@@ -324,6 +331,39 @@ pub fn hash_of_byte_array(bytes: &lean_types::ByteArray) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 031 FR21: mixing into an exclusive trace grows its `inputs` in place, as Lean's compiled
+    /// `BuildTrace.mix` does (a copy per push made a fold over a module's imports quadratic: 361M
+    /// elements copied in one Mathlib no-op); a shared trace is left as it was.
+    #[test]
+    fn mixing_into_an_exclusive_trace_reuses_its_inputs() {
+        let leaf = |h: u64| {
+            trace(
+                LString::new("leaf"),
+                LArray::<Obj>::new().into_obj(),
+                h,
+                mtime_zero(),
+            )
+        };
+        let t1 = trace(
+            LString::new("t1"),
+            LArray::<Obj>::with_capacity(8).into_obj(),
+            1,
+            mtime_zero(),
+        );
+        let inputs_addr = fields(&t1).1.addr();
+        let t = build_trace_mix(build_trace_mix(t1, leaf(2)), leaf(3));
+        let (caption, inputs, _, _) = fields(&t);
+        assert_eq!(inputs.addr(), inputs_addr, "the same array, grown in place");
+        assert_eq!(LArray::<Obj>::cast_ref(inputs).len(), 2);
+        assert_eq!(LString::cast_ref(caption).as_str(), "t1");
+        // A shared trace keeps its inputs: the mix gets a copy.
+        let kept = t.clone();
+        let mixed = build_trace_mix(t, leaf(4));
+        assert_eq!(LArray::<Obj>::cast_ref(fields(&kept).1).len(), 2);
+        assert_eq!(LArray::<Obj>::cast_ref(fields(&mixed).1).len(), 3);
+        assert_eq!(fields(&mixed).3, mix(fields(&kept).3, 4));
+    }
 
     #[test]
     fn hex_and_text_as_lake_reads_them() {
