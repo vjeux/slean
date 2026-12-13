@@ -343,8 +343,55 @@ fn process_constructors(
 // ---------------------------------------------------------------------------------------------
 // Matching.
 
+/// The variable substitutions of the `cases` and `subst` steps of an `rcases` run, in order
+/// (upstream's open lean4#15481 `SubstHistory`). An expression obtained when there were `since`
+/// steps is translated into the current goal by the steps from `since` on. v4.36.0 composes the
+/// steps into one `FVarSubst` with `FVarSubst.append`, whose every `insert` maps all the earlier
+/// values through the new binding, so a tuple pattern with n names took Θ(n⁴) time. Applying the
+/// steps in order gives the same expressions: an expression obtained after a step mentions none of
+/// the variables that step eliminated (fresh variables are never reused), and `substCore`/`cases`
+/// only `insert` into the substitution they are given, so each step can start from `{}`.
+#[derive(Clone, Default)]
+struct SubstHistory {
+    steps: Vec<FVarSubst>,
+}
+
+impl SubstHistory {
+    fn size(&self) -> usize {
+        self.steps.len()
+    }
+
+    fn push(mut self, s: FVarSubst) -> Self {
+        self.steps.push(s);
+        self
+    }
+
+    /// `e`, obtained when the history had `since` steps, in the current goal: each later step
+    /// applied in order (`FVarSubst.get` on a free variable, which is what `FVarSubst.apply` gives
+    /// it, else `FVarSubst.apply`).
+    fn apply(&self, since: usize, e: Expr) -> Expr {
+        let mut e = e;
+        for s in self.steps.iter().skip(since) {
+            e = match fvar_of(&e) {
+                Some(x) => fvar_subst::get(s, &x),
+                None => fvar_subst::apply(s, &e),
+            };
+        }
+        e
+    }
+}
+
+/// A variable that `RCases.finish` clears, with the history size when it was recorded.
+type PendingClear = (FVarId, usize);
+
 /// The continuation of `rcasesCore` (`α := Array MVarId`).
-type Cont<'c> = dyn FnMut(&mut TermM<'_>, MVarId, FVarSubst, Vec<FVarId>, Vec<MVarId>) -> MetaResult<Vec<MVarId>>
+type Cont<'c> = dyn FnMut(
+        &mut TermM<'_>,
+        MVarId,
+        SubstHistory,
+        Vec<PendingClear>,
+        Vec<MVarId>,
+    ) -> MetaResult<Vec<MVarId>>
     + 'c;
 
 /// One subgoal of the case split (`CasesSubgoal`'s fields).
@@ -369,24 +416,26 @@ fn not_fvar(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<FVarId> {
     }
 }
 
-/// `rcasesCore g fs clears e a pat cont`.
+/// `rcasesCore g fs clears e a pat cont`, with the substitutions kept per step: `e` was obtained
+/// when `hist` had `since` steps.
 #[allow(clippy::too_many_arguments)]
 fn rcases_core(
     t: &mut TermM<'_>,
     g: MVarId,
-    fs: FVarSubst,
-    clears: Vec<FVarId>,
+    hist: SubstHistory,
+    clears: Vec<PendingClear>,
     e: Expr,
+    since: usize,
     a: Vec<MVarId>,
     pat: &RCasesPatt,
     cont: &mut Cont<'_>,
 ) -> MetaResult<Vec<MVarId>> {
-    let e = fvar_subst::apply(&fs, &e);
+    let e = hist.apply(since, e);
     let r = patt_ref(pat);
     with_ref_term(t, &r, |t| {
         let g2 = g.clone();
         with_mvar_context_term(t, &g2, |t| {
-            rcases_core_body(t, g, fs, clears, e, a, pat, cont)
+            rcases_core_body(t, g, hist, clears, e, a, pat, cont)
         })
     })
 }
@@ -395,8 +444,8 @@ fn rcases_core(
 fn rcases_core_body(
     t: &mut TermM<'_>,
     g: MVarId,
-    fs: FVarSubst,
-    mut clears: Vec<FVarId>,
+    hist: SubstHistory,
+    mut clears: Vec<PendingClear>,
     e: Expr,
     a: Vec<MVarId>,
     pat: &RCasesPatt,
@@ -407,21 +456,21 @@ fn rcases_core_body(
             synthesize_no_postponing(t)?;
             add_term_info_mdata(t, r#ref, &e)?;
             let h = not_fvar(t.inner_mut(), &e)?;
-            let (fs, g) = subst_eq(t.inner_mut(), &g, &h, fs)?;
-            cont(t, g, fs, clears, a)
+            let (s, g) = subst_eq(t.inner_mut(), &g, &h, fvar_subst::empty())?;
+            cont(t, g, hist.push(s), clears, a)
         }
         RCasesPattView::One { r#ref, .. } => {
             if fvar_of(&e).is_some() {
                 calls::add_local_var_info(t, r#ref.clone(), e.clone())?;
             }
-            cont(t, g, fs, clears, a)
+            cont(t, g, hist, clears, a)
         }
         RCasesPattView::Clear { r#ref } => {
             add_term_info_mdata(t, r#ref, &e)?;
             if let Some(f) = fvar_of(&e) {
-                clears.push(f);
+                clears.push((f, hist.size()));
             }
-            cont(t, g, fs, clears, a)
+            cont(t, g, hist, clears, a)
         }
         RCasesPattView::Typed { r#ref, a1, a2 } => {
             add_term_info_mdata(t, r#ref, &e)?;
@@ -451,18 +500,21 @@ fn rcases_core_body(
                 Some(f) => replace_local_decl_def_eq(t.inner_mut(), &g, &f, expected)?,
                 None => g,
             };
-            rcases_core(t, g, fs, clears, e, a, a1, cont)
+            let since = hist.size();
+            rcases_core(t, g, hist, clears, e, since, a, a1, cont)
         }
         RCasesPattView::Paren { r#ref, a1 } => {
             add_term_info_mdata(t, r#ref, &e)?;
-            rcases_core(t, g, fs, clears, e, a, a1, cont)
+            let since = hist.size();
+            rcases_core(t, g, hist, clears, e, since, a, a1, cont)
         }
         RCasesPattView::Alts { r#ref, a1 } if a1.len() == 1 => {
             add_term_info_mdata(t, r#ref, &e)?;
             let p = a1.iter().next().expect("one alternative").clone();
-            rcases_core(t, g, fs, clears, e, a, &p, cont)
+            let since = hist.size();
+            rcases_core(t, g, hist, clears, e, since, a, &p, cont)
         }
-        _ => rcases_split(t, g, fs, clears, e, a, pat, cont),
+        _ => rcases_split(t, g, hist, clears, e, a, pat, cont),
     }
 }
 
@@ -471,8 +523,8 @@ fn rcases_core_body(
 fn rcases_split(
     t: &mut TermM<'_>,
     g: MVarId,
-    fs: FVarSubst,
-    clears: Vec<FVarId>,
+    hist: SubstHistory,
+    clears: Vec<PendingClear>,
     e: Expr,
     a: Vec<MVarId>,
     pat: &RCasesPatt,
@@ -550,7 +602,7 @@ fn rcases_split(
                 let fs2 = vars
                     .iter()
                     .zip(vars_out.iter())
-                    .fold(fs.clone(), |s, (v, w)| {
+                    .fold(fvar_subst::empty(), |s, (v, w)| {
                         fvar_subst::insert(s, v.clone(), Expr::fvar(w.clone()))
                     });
                 Ok((
@@ -615,10 +667,14 @@ fn rcases_split(
         }
         match matched {
             Some(ps) => {
-                let fs2 = fvar_subst::append(&fs, &sg.subst);
-                let pats: Vec<(RCasesPatt, Expr)> =
-                    ps.into_iter().zip(sg.fields.iter().cloned()).collect();
-                a = rcases_continue(t, sg.mvar_id, fs2, clears.clone(), a, &pats, cont)?;
+                let hist2 = hist.clone().push(sg.subst);
+                let since = hist2.size();
+                let pats: Vec<(RCasesPatt, Expr, usize)> = ps
+                    .into_iter()
+                    .zip(sg.fields.iter().cloned())
+                    .map(|(p, e)| (p, e, since))
+                    .collect();
+                a = rcases_continue(t, sg.mvar_id, hist2, clears.clone(), a, &pats, cont)?;
                 r = rest.collect();
             }
             None => r = Vec::new(),
@@ -627,27 +683,28 @@ fn rcases_split(
     Ok(a)
 }
 
-/// `rcasesContinue g fs clears a pats cont`.
+/// `rcasesContinue g fs clears a pats cont`: each pattern with its hypothesis and the history
+/// size when the hypothesis was obtained.
 fn rcases_continue(
     t: &mut TermM<'_>,
     g: MVarId,
-    fs: FVarSubst,
-    clears: Vec<FVarId>,
+    hist: SubstHistory,
+    clears: Vec<PendingClear>,
     a: Vec<MVarId>,
-    pats: &[(RCasesPatt, Expr)],
+    pats: &[(RCasesPatt, Expr, usize)],
     cont: &mut Cont<'_>,
 ) -> MetaResult<Vec<MVarId>> {
     match pats.split_first() {
-        None => cont(t, g, fs, clears, a),
-        Some(((pat, e), ps)) => {
+        None => cont(t, g, hist, clears, a),
+        Some(((pat, e, since), ps)) => {
             let mut k = |t: &mut TermM<'_>,
                          g: MVarId,
-                         fs: FVarSubst,
-                         clears: Vec<FVarId>,
+                         hist: SubstHistory,
+                         clears: Vec<PendingClear>,
                          a: Vec<MVarId>| {
-                rcases_continue(t, g, fs, clears, a, ps, &mut *cont)
+                rcases_continue(t, g, hist, clears, a, ps, &mut *cont)
             };
-            rcases_core(t, g, fs, clears, e.clone(), a, pat, &mut k)
+            rcases_core(t, g, hist, clears, e.clone(), *since, a, pat, &mut k)
         }
     }
 }
@@ -675,18 +732,18 @@ fn finish(
     to_tag: &[(Syntax, FVarId)],
     t: &mut TermM<'_>,
     g: MVarId,
-    fs: FVarSubst,
-    clears: Vec<FVarId>,
+    hist: SubstHistory,
+    clears: Vec<PendingClear>,
     mut gs: Vec<MVarId>,
 ) -> MetaResult<Vec<MVarId>> {
     let cs: Vec<FVarId> = clears
         .iter()
-        .filter_map(|c| fvar_of(&fvar_subst::get(&fs, c)))
+        .filter_map(|(c, since)| fvar_of(&hist.apply(*since, Expr::fvar(c.clone()))))
         .collect();
     let g = try_clear_many_dependents(t.inner_mut(), &g, &cs)?;
     with_mvar_context_term(t, &g, |t| {
         for (stx, fvar) in to_tag {
-            calls::add_local_var_info(t, stx.clone(), fvar_subst::get(&fs, fvar))?;
+            calls::add_local_var_info(t, stx.clone(), hist.apply(0, Expr::fvar(fvar.clone())))?;
         }
         Ok(())
     })?;
@@ -841,15 +898,18 @@ pub fn rcases(
         let (vs, hs, g) = generalize_except_fvar(t.inner_mut(), &g, &args)?;
         let to_tag: Vec<(Syntax, FVarId)> =
             tgts.iter().filter_map(|(h, _)| h.clone()).zip(hs).collect();
-        let pats: Vec<(RCasesPatt, Expr)> = pats2.into_iter().zip(vs).collect();
+        let pats: Vec<(RCasesPatt, Expr, usize)> =
+            pats2.into_iter().zip(vs).map(|(p, e)| (p, e, 0)).collect();
         let mut k =
-            |t: &mut TermM<'_>, g: MVarId, fs: FVarSubst, clears: Vec<FVarId>, gs: Vec<MVarId>| {
-                finish(&to_tag, t, g, fs, clears, gs)
-            };
+            |t: &mut TermM<'_>,
+             g: MVarId,
+             hist: SubstHistory,
+             clears: Vec<PendingClear>,
+             gs: Vec<MVarId>| { finish(&to_tag, t, g, hist, clears, gs) };
         rcases_continue(
             t,
             g,
-            fvar_subst::empty(),
+            SubstHistory::default(),
             Vec::new(),
             Vec::new(),
             &pats,
@@ -876,16 +936,18 @@ fn obtain_none(
         let name = patt_name_q(&pat).unwrap_or_else(names::anonymous);
         let g = crate::meta::tactic::assert::assert(t.inner_mut(), &g, name, ty, g1.clone())?;
         let (v, g2) = intro1(t.inner_mut(), &g)?;
-        let mut k =
-            |t: &mut TermM<'_>, g: MVarId, fs: FVarSubst, clears: Vec<FVarId>, gs: Vec<MVarId>| {
-                finish(&[], t, g, fs, clears, gs)
-            };
+        let mut k = |t: &mut TermM<'_>,
+                     g: MVarId,
+                     hist: SubstHistory,
+                     clears: Vec<PendingClear>,
+                     gs: Vec<MVarId>| { finish(&[], t, g, hist, clears, gs) };
         let gs = rcases_core(
             t,
             g2,
-            fvar_subst::empty(),
+            SubstHistory::default(),
             Vec::new(),
             Expr::fvar(v),
+            0,
             Vec::new(),
             &pat,
             &mut k,
@@ -901,8 +963,8 @@ fn obtain_none(
 fn rintro_core(
     t: &mut TermM<'_>,
     g: MVarId,
-    fs: FVarSubst,
-    clears: Vec<FVarId>,
+    hist: SubstHistory,
+    clears: Vec<PendingClear>,
     a: Vec<MVarId>,
     r: &Syntax,
     pat: &Syntax,
@@ -915,7 +977,8 @@ fn rintro_core(
         let p = typed_q(r, p, ty.cloned());
         let name = patt_name_q(&p).unwrap_or_else(|| NAME_UNDERSCORE.get().clone());
         let (v, g) = with_ref_term(t, &patt_ref(&p), |t| intro(t.inner_mut(), &g, name))?;
-        return rcases_core(t, g, fs, clears, Expr::fvar(v), a, &p, cont);
+        let since = hist.size();
+        return rcases_core(t, g, hist, clears, Expr::fvar(v), since, a, &p, cont);
     }
     if calls::name_beq(&k, KIND_RINTRO_BINDER.get()) && syntax::num_args(pat) == 4 {
         let pats: Vec<Syntax> = syntax::args(&syntax::arg(pat, 1)).iter().cloned().collect();
@@ -930,7 +993,7 @@ fn rintro_core(
         } else {
             syntax::missing()
         };
-        return rintro_continue(t, g, fs, clears, &r2, &pats, ty2.as_ref(), a, cont);
+        return rintro_continue(t, g, hist, clears, &r2, &pats, ty2.as_ref(), a, cont);
     }
     throw_unsupported_syntax()
 }
@@ -940,8 +1003,8 @@ fn rintro_core(
 fn rintro_continue(
     t: &mut TermM<'_>,
     g: MVarId,
-    fs: FVarSubst,
-    clears: Vec<FVarId>,
+    hist: SubstHistory,
+    clears: Vec<PendingClear>,
     r: &Syntax,
     pats: &[Syntax],
     ty: Option<&TSyntax>,
@@ -950,7 +1013,7 @@ fn rintro_continue(
 ) -> MetaResult<Vec<MVarId>> {
     let g2 = g.clone();
     with_mvar_context_term(t, &g2, |t| {
-        rintro_loop(t, 0, g, fs, clears, a, r, pats, ty, cont)
+        rintro_loop(t, 0, g, hist, clears, a, r, pats, ty, cont)
     })
 }
 
@@ -960,8 +1023,8 @@ fn rintro_loop(
     t: &mut TermM<'_>,
     i: usize,
     g: MVarId,
-    fs: FVarSubst,
-    clears: Vec<FVarId>,
+    hist: SubstHistory,
+    clears: Vec<PendingClear>,
     a: Vec<MVarId>,
     r: &Syntax,
     pats: &[Syntax],
@@ -969,13 +1032,16 @@ fn rintro_loop(
     cont: &mut Cont<'_>,
 ) -> MetaResult<Vec<MVarId>> {
     if i < pats.len() {
-        let mut k =
-            |t: &mut TermM<'_>, g: MVarId, fs: FVarSubst, clears: Vec<FVarId>, a: Vec<MVarId>| {
-                rintro_loop(t, i + 1, g, fs, clears, a, r, pats, ty, &mut *cont)
-            };
-        rintro_core(t, g, fs, clears, a, r, &pats[i], ty, &mut k)
+        let mut k = |t: &mut TermM<'_>,
+                     g: MVarId,
+                     hist: SubstHistory,
+                     clears: Vec<PendingClear>,
+                     a: Vec<MVarId>| {
+            rintro_loop(t, i + 1, g, hist, clears, a, r, pats, ty, &mut *cont)
+        };
+        rintro_core(t, g, hist, clears, a, r, &pats[i], ty, &mut k)
     } else {
-        cont(t, g, fs, clears, a)
+        cont(t, g, hist, clears, a)
     }
 }
 
@@ -987,14 +1053,15 @@ pub fn rintro(
     g: MVarId,
 ) -> MetaResult<Vec<MVarId>> {
     with_synthesize_term(t, |t| {
-        let mut k =
-            |t: &mut TermM<'_>, g: MVarId, fs: FVarSubst, clears: Vec<FVarId>, gs: Vec<MVarId>| {
-                finish(&[], t, g, fs, clears, gs)
-            };
+        let mut k = |t: &mut TermM<'_>,
+                     g: MVarId,
+                     hist: SubstHistory,
+                     clears: Vec<PendingClear>,
+                     gs: Vec<MVarId>| { finish(&[], t, g, hist, clears, gs) };
         rintro_continue(
             t,
             g,
-            fvar_subst::empty(),
+            SubstHistory::default(),
             Vec::new(),
             &syntax::missing(),
             pats,
