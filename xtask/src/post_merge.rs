@@ -305,6 +305,9 @@ fn image_check(root: &Path, work: &Path) -> Result<String, String> {
             .env("LEAN_PATH", &lean_path)
             .env("SLEAN_IMAGE_DIR", dir.join("images"))
             .env("SLEAN_IMAGES", "always")
+            // The save stays in the process, so the image is on disk when the first run exits
+            // (runtime's background saves land about 1.5 s later).
+            .env("SLEAN_IMAGE_SYNC", "1")
             .env("SLEAN_IMAGE_LOG", &log)
             .output()
             .map_err(|e| format!("{}: {e}", lean.display()))?;

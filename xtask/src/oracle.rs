@@ -210,6 +210,23 @@ pub fn niceness_of(stat: &str) -> Option<i64> {
     rest.split_whitespace().nth(16)?.parse().ok()
 }
 
+/// The environment of `--images`' saving or loading pass (spec 040 FR17) over image directory
+/// `dir`: images always, and saved in the process (`SLEAN_IMAGE_SYNC=1`), so that a saving
+/// process's image is on disk when it exits (runtime, Dec 13: images are otherwise written by a
+/// background child about 1.5 s after the importing process exits, and the loading pass could
+/// miss them).
+fn image_pass_env(pass: &str, dir: &str, nonce: &str) -> Vec<(String, String)> {
+    [
+        ("SLEAN_IMAGES", "always".to_string()),
+        ("SLEAN_IMAGE_SYNC", "1".to_string()),
+        ("SLEAN_IMAGE_DIR", dir.to_string()),
+        ("SLEAN_IMAGE_PASS", format!("{pass}-{nonce}")),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), v))
+    .collect()
+}
+
 /// The exclusive lock of a corpus's run tree in `work` (`runs/<corpus>.lock`), held while the
 /// returned file lives; a second run prints that it waits, then waits (spec 040 FR29).
 pub fn lock_corpus(work: &std::path::Path, name: &str) -> Result<std::fs::File, String> {
@@ -965,20 +982,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             ("off".to_string(), vec![var("SLEAN_IMAGES", "0")], None),
             (
                 "save".to_string(),
-                vec![
-                    var("SLEAN_IMAGES", "always"),
-                    var("SLEAN_IMAGE_DIR", &dir_s),
-                    var("SLEAN_IMAGE_PASS", &format!("save-{nonce}")),
-                ],
+                image_pass_env("save", &dir_s, &nonce),
                 Some((log_var.clone(), save_logs.clone())),
             ),
             (
                 "hit".to_string(),
-                vec![
-                    var("SLEAN_IMAGES", "always"),
-                    var("SLEAN_IMAGE_DIR", &dir_s),
-                    var("SLEAN_IMAGE_PASS", &format!("hit-{nonce}")),
-                ],
+                image_pass_env("hit", &dir_s, &nonce),
                 Some((log_var.clone(), hit_logs.clone())),
             ),
         ];
@@ -1203,6 +1212,23 @@ pub fn canary_modules(text: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR17: both `--images` passes always use images and save in the process
+    /// (`SLEAN_IMAGE_SYNC=1`: a background save could land after its process exits and the
+    /// loading pass miss it), each with a pass name of its own.
+    #[test]
+    fn image_passes_save_in_the_process() {
+        let has =
+            |e: &[(String, String)], k: &str, v: &str| e.iter().any(|(a, b)| a == k && b == v);
+        let save = image_pass_env("save", "/tmp/img", "7");
+        let hit = image_pass_env("hit", "/tmp/img", "7");
+        for e in [&save, &hit] {
+            assert!(has(e, "SLEAN_IMAGE_SYNC", "1"));
+            assert!(has(e, "SLEAN_IMAGES", "always"));
+            assert!(has(e, "SLEAN_IMAGE_DIR", "/tmp/img"));
+        }
+        assert!(has(&save, "SLEAN_IMAGE_PASS", "save-7") && has(&hit, "SLEAN_IMAGE_PASS", "hit-7"));
+    }
 
     /// spec 040 FR29: a corpus's run tree is locked while a run uses it; a second lock of it
     /// spec 040 FR29: Lean's tests refuse a niceness above 3 (async_systems_info sets priority
