@@ -79,10 +79,13 @@ pub(crate) struct HeadIndexOps;
 
 impl KeyOps for HeadIndexOps {
     fn hash(&self, k: &Obj) -> u64 {
-        lean_calls::lean::head_index::hash(HeadIndex::cast_ref(k))
+        slean_core::head_index::hash(HeadIndex::cast_ref(k))
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        lean_calls::lean::head_index::beq(HeadIndex::cast_ref(a), HeadIndex::cast_ref(b))
+        slean_core::derived::lean_inst_beq_head_index_beq(
+            HeadIndex::cast_ref(a),
+            HeadIndex::cast_ref(b),
+        )
     }
 }
 
@@ -156,7 +159,7 @@ pub fn update_indices_found(g: &mut GoalM<'_>, k: HeadIndex) -> Res<()> {
 
 /// `updateAppMap e` (private): `e` recorded under its head index.
 pub fn update_app_map(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    let key = lean_calls::lean::head_index::to_head_index(e.clone());
+    let key = slean_core::head_index::to_head_index(e.clone());
     update_indices_found(g, key.clone())?;
     if is_tracing_enabled(g, CLS_DEBUG_APP_MAP.get()) {
         let r = lean_calls::init::data::repr::repr(
@@ -1231,12 +1234,11 @@ pub fn use_fun_congr_at_decl(m: &mut GrindM<'_>, decl_name: Name) -> Res<bool> {
     if slean_env::reducibility_attrs::is_instance_reducible_core(env.clone(), decl_name.clone()) {
         return Ok(false);
     }
-    let Some(proj_info) = lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(
-        env.clone(),
-        decl_name.clone(),
-    )
-    .get()
-    .cloned() else {
+    let Some(proj_info) =
+        slean_core::proj_fns::get_projection_fn_info_q(env.clone(), decl_name.clone())
+            .get()
+            .cloned()
+    else {
         return Ok(false);
     };
     if proj_info.from_class() {

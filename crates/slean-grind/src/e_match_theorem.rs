@@ -767,7 +767,7 @@ pub fn add_grind_eq_attr(
     use lean_types::lean::meta::tactic::grind::extension::{Entry, EntryApi as _};
     use slean_core::rt::core_m::CoreOps as _;
     let env = m.inner_mut().env();
-    if lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
+    if slean_core::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
         let thm = crate::emt_eq::mk_ematch_eq_theorem(
             m,
             decl_name,

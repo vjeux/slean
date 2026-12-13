@@ -269,7 +269,7 @@ pub fn get_proof_for_decl(
     use lean_types::lean::level::Level;
     let info = slean_meta::imports::get_const_val(m, decl_name.clone())?;
     let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
-    if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone())
+    if !slean_core::original_const_kind::was_originally_theorem(env, decl_name.clone())
         && !crate::meta_calls::is_prop(m, info.r#type().clone())?
     {
         let msg = slean_core::m!(
@@ -317,7 +317,7 @@ pub fn erase_decl(
         Err(lean_types::lean::exception::Exception::error(r, msg))
     };
     let env = m.inner_mut().env();
-    if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
+    if !slean_core::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
         let Some(eqns) = slean_meta::eqns::exports::get_eqns_for_q(m, decl_name.clone())?
             .get()
             .cloned()

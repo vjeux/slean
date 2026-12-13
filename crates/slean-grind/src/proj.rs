@@ -8,7 +8,6 @@ use crate::handles::{Res, get_enode, meta, sym, trace_goal};
 use crate::meta_calls::{mk_eq, mk_eq_refl, mk_expected_prop_hint};
 use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
-use lean_calls::lean::proj_fns::environment_get_projection_fn_info_q;
 use lean_obj::Nat;
 use lean_types::Option as LOption;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -45,7 +44,7 @@ pub fn propagate_proj_eq(g: &mut GoalM<'_>, parent: Expr) -> Res<()> {
         return Ok(());
     };
     let env = slean_core::rt::core_m::CoreOps::env(crate::handles::core(g));
-    let Some(info) = environment_get_projection_fn_info_q(env, decl_name.clone())
+    let Some(info) = slean_core::proj_fns::get_projection_fn_info_q(env, decl_name.clone())
         .get()
         .cloned()
     else {

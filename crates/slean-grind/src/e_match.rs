@@ -554,10 +554,10 @@ pub fn get_apps_of(g: &mut GoalM<'_>, p: &Expr) -> Res<LOption<List<Expr>>> {
         }
         return Ok(LOption::none());
     }
-    let key = lean_calls::lean::head_index::to_head_index(p.clone());
+    let key = slean_core::head_index::to_head_index(p.clone());
     Ok(g.with_state(|goal| {
         let map = goal.to_goal_state().app_map();
-        let h = lean_calls::lean::head_index::hash(&key);
+        let h = slean_core::head_index::hash(&key);
         lean_containers::phash_map::raw::find_entry_aux(
             &crate::internalize::HeadIndexOps,
             map,

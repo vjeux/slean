@@ -155,7 +155,7 @@ pub fn mk_extension_lam_0(_env: &Obj, e: Obj) -> Obj {
     };
     // `.uniform (some e)`: one `some e` at every level, as Lean builds it.
     let some_e = lean_types::Option::<Obj>::some(e);
-    if lean_calls::lean::private_name::is_private_name(&decl_name) {
+    if slean_core::private_name::is_private_name(&decl_name) {
         OLeanEntries::mk(
             lean_types::Option::none(),
             lean_types::Option::none(),

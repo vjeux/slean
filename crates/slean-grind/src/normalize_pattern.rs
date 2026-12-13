@@ -347,7 +347,7 @@ fn go(
     };
     let parent_kind = to_parent_kind(&f);
     if parent_kind == ParentKind::Regular {
-        save_symbol(st, lean_calls::lean::head_index::to_head_index(f.clone()));
+        save_symbol(st, slean_core::head_index::to_head_index(f.clone()));
     }
     let mut args = app_args(pattern);
     let kinds =

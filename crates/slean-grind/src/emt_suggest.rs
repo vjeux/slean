@@ -357,7 +357,7 @@ pub fn extension_add_ematch_attr_and_suggest(
         info.view(),
         ConstantInfoView::CtorInfo { .. } | ConstantInfoView::AxiomInfo { .. }
     );
-    if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone())
+    if !slean_core::original_const_kind::was_originally_theorem(env, decl_name.clone())
         && !is_ctor_or_axiom
     {
         crate::emt_misc::ensure_no_min_indexable(m, min_indexable)?;

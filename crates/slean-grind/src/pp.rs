@@ -309,11 +309,8 @@ pub fn is_support_app(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
         return Ok(false);
     };
     let env = slean_core::rt::core_m::CoreOps::env(m.inner());
-    if let Some(info) = lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(
-        env.clone(),
-        decl_name.clone(),
-    )
-    .get()
+    if let Some(info) =
+        slean_core::proj_fns::get_projection_fn_info_q(env.clone(), decl_name.clone()).get()
     {
         use lean_types::lean::proj_fns::ProjectionFunctionInfoApi;
         if Nat::from_u64(num_args as u64) == info.num_params().add(&Nat::small(1)) {

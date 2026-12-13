@@ -1329,9 +1329,12 @@ dependencies = [
  "slean-core",
  "slean-data",
  "slean-env",
+ "slean-grammar",
  "slean-leanobj",
  "slean-meta",
  "slean-meta-match",
+ "slean-parser",
+ "slean-pp",
  "slean-rt",
  "slean-sym",
 ]

@@ -10,7 +10,6 @@ use crate::handles::Res;
 use lean_calls::init::meta::defs::is_inaccessible_user_name;
 use lean_calls::init::prelude::has_macro_scopes;
 use lean_calls::lean::meta::r#match::matcher_info::is_matcher_core;
-use lean_calls::lean::private_name::{is_private_name, private_to_user_name};
 use lean_containers::{Key, PersistentHashMapExt};
 use lean_obj::{Nat, Value};
 use lean_types::expr_data::ExprDataApi;
@@ -44,8 +43,8 @@ pub fn hash_name(n: &Name) -> u64 {
         || slean_data::data::name::is_implementation_detail(n)
     {
         0
-    } else if is_private_name(n) {
-        private_to_user_name(n.clone()).key_hash()
+    } else if slean_core::private_name::is_private_name(n) {
+        slean_core::private_name::private_to_user_name(n.clone()).key_hash()
     } else if slean_data::data::name::is_internal(n) {
         0
     } else {

@@ -329,7 +329,7 @@ fn get_proof_for(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
     // of its own proof (Init/Data/List/Lemmas.lean: 5.3 s wall against 2.9 s with the ports off).
     let info = slean_meta::imports::get_const_val(m, decl_name.clone())?;
     let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
-    if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
+    if !slean_core::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
         let ty = info.r#type().clone();
         if !crate::meta_calls::is_prop(m, ty)? {
             return slean_meta::synth_instance::throw_error(

@@ -7,7 +7,6 @@
 //! export!.
 
 use crate::handles::{Res, get_goal, meta, sym, trace};
-use lean_calls::lean::head_index::to_head_index;
 use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::PersistentHashMapExt;
@@ -143,10 +142,13 @@ struct HeadIndexOps;
 
 impl KeyOps for HeadIndexOps {
     fn hash(&self, k: &Obj) -> u64 {
-        lean_calls::lean::head_index::hash(HeadIndex::cast_ref(k))
+        slean_core::head_index::hash(HeadIndex::cast_ref(k))
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        lean_calls::lean::head_index::beq(HeadIndex::cast_ref(a), HeadIndex::cast_ref(b))
+        slean_core::derived::lean_inst_beq_head_index_beq(
+            HeadIndex::cast_ref(a),
+            HeadIndex::cast_ref(b),
+        )
     }
 }
 
@@ -162,7 +164,7 @@ pub fn init_inj_fn(
 ) -> Res<()> {
     let info = InjectiveInfo::mk(us, alpha, beta, h, LOption::none());
     insert_inj_fn(g, ExprPtr::mk(f.clone()), info);
-    let hidx = to_head_index(f.clone());
+    let hidx = slean_core::head_index::to_head_index(f.clone());
     let goal = get_goal(g);
     let app_map = goal.to_goal_state().app_map().clone();
     let es: Vec<Expr> = lean_containers::phash_map::raw::find_entry_aux(

@@ -7,6 +7,11 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+# spec 016 FR56: the crates whose ports slean-grind calls directly (its generated parsers'
+# combinators, formatters and parenthesizers among them).
+slean-grammar = { path = "../slean-grammar" }
+slean-parser = { path = "../slean-parser" }
+slean-pp = { path = "../slean-pp" }
 lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
 lean-glue = { path = "../lean-glue" }
