@@ -132,6 +132,12 @@ impl Engine for LakeEngine {
                     json!({"path": "native", "load_ms": load_ms, "plan_ms": plan_ms, "build_ms": ms(t)}),
                 )
             }
+            // Lake's own build ends a `--no-build` that needs building with `IO.Process.exit 3`
+            // (`finalizeBuild`), which would end the daemon: such a request runs cold (nothing has
+            // been printed yet).
+            Err(why) if args.iter().any(|a| a == "--no-build") => {
+                CheckResult::Unsupported(format!("--no-build through Lake's own build ({why})"))
+            }
             Err(why) => {
                 let code = load.lake_runs();
                 self.lake += 1;

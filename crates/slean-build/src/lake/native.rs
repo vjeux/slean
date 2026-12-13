@@ -10,24 +10,39 @@ use std::path::PathBuf;
 /// Whether every package of the manifest in `dir` has a `lakefile.toml` and no `lakefile.lean`
 /// (path packages at their `dir`, others under the manifest's `packagesDir`).
 fn all_packages_toml(dir: &std::path::Path) -> bool {
-    let Ok(text) = std::fs::read_to_string(dir.join("lake-manifest.json")) else {
-        return false;
-    };
-    let Ok(m) = serde_json::from_str::<serde_json::Value>(&text) else {
-        return false;
-    };
+    manifest_packages(dir).is_some_and(|pkgs| {
+        pkgs.iter()
+            .all(|p| p.join("lakefile.toml").is_file() && !p.join("lakefile.lean").exists())
+    })
+}
+
+/// Whether every package the manifest in `dir` lists is present, configured by `lakefile.lean` or
+/// `lakefile.toml`.
+fn all_packages_present(dir: &std::path::Path) -> bool {
+    manifest_packages(dir).is_some_and(|pkgs| {
+        pkgs.iter()
+            .all(|p| p.join("lakefile.toml").is_file() || p.join("lakefile.lean").is_file())
+    })
+}
+
+/// The directories of the packages the manifest in `dir` lists (`None` without a readable
+/// manifest, or with an entry naming no directory).
+fn manifest_packages(dir: &std::path::Path) -> Option<Vec<PathBuf>> {
+    let text = std::fs::read_to_string(dir.join("lake-manifest.json")).ok()?;
+    let m: serde_json::Value = serde_json::from_str(&text).ok()?;
     let packages_dir = m["packagesDir"].as_str().unwrap_or(".lake/packages");
     let Some(pkgs) = m["packages"].as_array() else {
-        return true;
+        return Some(Vec::new());
     };
-    pkgs.iter().all(|p| {
-        let pdir = match (p["type"].as_str(), p["dir"].as_str(), p["name"].as_str()) {
-            (Some("path"), Some(d), _) => dir.join(d),
-            (_, _, Some(n)) => dir.join(packages_dir).join(n),
-            _ => return false,
-        };
-        pdir.join("lakefile.toml").is_file() && !pdir.join("lakefile.lean").exists()
-    })
+    pkgs.iter()
+        .map(
+            |p| match (p["type"].as_str(), p["dir"].as_str(), p["name"].as_str()) {
+                (Some("path"), Some(d), _) => Some(dir.join(d)),
+                (_, _, Some(n)) => Some(dir.join(packages_dir).join(n)),
+                _ => None,
+            },
+        )
+        .collect()
 }
 
 /// What slean's `lake` does with an invocation.
@@ -43,11 +58,11 @@ pub enum Lake {
 
 /// Whether `lake <args>` may go to a warm daemon (spec 030 FR19), as far as can be told without
 /// loading the workspace: a `build` the native path takes (its options, slean's `lake` on, no
-/// terminal on standard output or error), of a workspace configured by `lakefile.toml` only (the
-/// root, and every package its manifest lists, which must be present), with its manifest, without
-/// Lake's artifact cache. Loading such a workspace only reads (no manifest is written, no
-/// dependency fetched, no `lakefile.lean` elaborated), so a request the daemon declines runs cold
-/// with the same result. `Err` names why not.
+/// terminal on standard output or error), of a workspace with its manifest and every package the
+/// manifest lists present, without Lake's artifact cache. Loading such a workspace fetches no
+/// dependency and writes no manifest; it writes only what a cold `lake` writes as it loads (a
+/// `lakefile.lean` elaborated into its `.olean`), so a request the daemon declines runs cold with
+/// the same result. `Err` names why not.
 pub fn daemon_routable(args: &[String]) -> Result<(), String> {
     if std::env::var_os("SLEAN_LAKE_NATIVE").is_some_and(|v| v == "0") {
         return Err("SLEAN_LAKE_NATIVE=0".into());
@@ -73,27 +88,29 @@ pub fn daemon_routable(args: &[String]) -> Result<(), String> {
         }
     }
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
-    toml_workspace_present(&dir)
+    workspace_present(&dir)
 }
 
-/// [`daemon_routable`]'s conditions on the workspace in `dir`.
-pub fn toml_workspace_present(dir: &std::path::Path) -> Result<(), String> {
-    toml_workspace_present_with(dir, &env_var)
+/// [`daemon_routable`]'s conditions on the workspace in `dir`: configured (by `lakefile.lean` or
+/// `lakefile.toml`), with its manifest, every package it lists present, Lake's artifact cache
+/// unused.
+pub fn workspace_present(dir: &std::path::Path) -> Result<(), String> {
+    workspace_present_with(dir, &env_var)
 }
 
-/// [`toml_workspace_present`] with `env_var` as the environment.
-fn toml_workspace_present_with(
+/// [`workspace_present`] with `env_var` as the environment.
+fn workspace_present_with(
     dir: &std::path::Path,
     env_var: &dyn Fn(&str) -> Option<String>,
 ) -> Result<(), String> {
-    if dir.join("lakefile.lean").exists() || !dir.join("lakefile.toml").is_file() {
-        return Err("not lakefile.toml".into());
+    if !dir.join("lakefile.toml").is_file() && !dir.join("lakefile.lean").is_file() {
+        return Err("no configuration file".into());
     }
     if !dir.join("lake-manifest.json").is_file() {
         return Err("no manifest".into());
     }
-    if !all_packages_toml(dir) {
-        return Err("a dependency is missing or not lakefile.toml".into());
+    if !all_packages_present(dir) {
+        return Err("a dependency is missing".into());
     }
     if artifact_cache_in_use_with(dir, env_var) {
         return Err("artifact cache".into());
@@ -1032,35 +1049,33 @@ mod tests {
     use super::*;
 
     /// spec 030 FR19: a `lake build` goes to the warm daemon only for a workspace whose loading
-    /// only reads: the root and every package of its manifest configured by `lakefile.toml` and
-    /// present, the manifest there, Lake's artifact cache unused.
+    /// fetches nothing and writes no manifest: configured (by `lakefile.lean` or `lakefile.toml`),
+    /// every package of its manifest present, the manifest there, Lake's artifact cache unused.
     #[test]
-    fn the_lake_daemon_takes_present_toml_workspaces() {
+    fn the_lake_daemon_takes_present_workspaces() {
         let d = std::env::temp_dir().join(format!("slean-lake-routable-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("dep")).unwrap();
         let env = |_: &str| -> Option<String> { None };
-        let present = || toml_workspace_present_with(&d, &env);
-        assert_eq!(present(), Err("not lakefile.toml".into()));
+        let present = || workspace_present_with(&d, &env);
+        assert_eq!(present(), Err("no configuration file".into()));
         std::fs::write(d.join("lakefile.toml"), "name = \"a\"\n").unwrap();
         assert_eq!(present(), Err("no manifest".into()));
         let manifest = r#"{"version": "1.1.0", "packagesDir": ".lake/packages", "packages": [{"type": "path", "name": "dep", "dir": "dep", "inherited": false, "scope": "", "manifestFile": "lake-manifest.json", "configFile": "lakefile.toml"}]}"#;
         std::fs::write(d.join("lake-manifest.json"), manifest).unwrap();
-        assert_eq!(
-            present(),
-            Err("a dependency is missing or not lakefile.toml".into())
-        );
+        assert_eq!(present(), Err("a dependency is missing".into()));
+        std::fs::write(d.join("dep/lakefile.lean"), "").unwrap();
+        assert_eq!(present(), Ok(()));
+        std::fs::remove_file(d.join("dep/lakefile.lean")).unwrap();
         std::fs::write(d.join("dep/lakefile.toml"), "name = \"dep\"\n").unwrap();
         assert_eq!(present(), Ok(()));
-        std::fs::write(d.join("dep/lakefile.lean"), "").unwrap();
-        assert!(present().is_err());
-        std::fs::remove_file(d.join("dep/lakefile.lean")).unwrap();
         std::fs::create_dir_all(d.join(".lake/cache/artifacts")).unwrap();
         std::fs::write(d.join(".lake/cache/artifacts/a"), "").unwrap();
         assert_eq!(present(), Err("artifact cache".into()));
         std::fs::remove_dir_all(d.join(".lake/cache")).unwrap();
+        std::fs::remove_file(d.join("lakefile.toml")).unwrap();
         std::fs::write(d.join("lakefile.lean"), "").unwrap();
-        assert_eq!(present(), Err("not lakefile.toml".into()));
+        assert_eq!(present(), Ok(()));
         // Not a build, or the child of an offer.
         let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(daemon_routable(&args(&["env"])), Err("not a build".into()));

@@ -21,8 +21,9 @@ pub const USAGE: &str = "  daemon-check --lake [--slean BIN] [--modules N] [--ru
   daemon-check --lake --custom [--slean BIN] [--reference LAKE]
       Checks slean's `lake build` against Lean's (--reference, default /bin/lake)
       in a generated `lakefile.lean` workspace whose library `needs` a custom `target` (spec 031
-      FR20): each in its own copy through the same steps (first build, no-op, `-v` no-op, the
-      target's input edited, no-op again). Exit codes, stdout and stderr (each copy's directory
+      FR20), and through the warm daemon (SLEAN_DAEMON=1, spec 030 FR19): each in its own copy
+      through the same steps (first build, no-op, `-v` no-op, the target's input edited under
+      `--no-build`, then built, no-op again). Exit codes, stdout and stderr (each copy's directory
       as `<ws>`, durations aside, lines in any order) must be identical, and the no-op steps must
       have run natively (SLEAN_LAKE_NATIVE_LOG); a library no step builds needs a target that
       writes on every fetch, which must never run.
@@ -380,13 +381,14 @@ fn generate_custom(dir: &Path) -> Result<(), String> {
     write(&dir.join("Other.lean"), "def o : Nat := 0\n")
 }
 
-/// Runs `lake <args>` (`lake` at `exe`) in `dir`: its outcome, and the last line slean's native
-/// path logged (`native: …` or `delegated …`), if any.
+/// Runs `lake <args>` (`lake` at `exe`) in `dir`, with `env` set: its outcome, and the last line
+/// slean's native path logged (`native: …` or `delegated …`), if any.
 fn run_lake(
     exe: &Path,
     dir: &Path,
     args: &[&str],
     log: &Path,
+    env: &[(&str, &Path)],
 ) -> Result<(Outcome, String), String> {
     let _ = std::fs::remove_file(log);
     let o = Command::new(exe)
@@ -395,6 +397,7 @@ fn run_lake(
         .env("SLEAN_LAKE_NATIVE_LOG", log)
         .env_remove("SLEAN_DAEMON")
         .env_remove("SLEAN_LAKE_NATIVE")
+        .envs(env.iter().copied())
         .stdin(Stdio::null())
         .output()
         .map_err(|e| format!("{}: {e}", exe.display()))?;
@@ -438,7 +441,9 @@ const CUSTOM_STEPS: &[(&str, fn(&Path) -> Result<(), String>, bool, &[&str])] = 
     ("first build", keep, false, &["build"]),
     ("no-op", keep, true, &["build"]),
     ("verbose no-op", keep, true, &["build", "-v"]),
-    ("input edited", edit_data, false, &["build"]),
+    // Lake ends a stale `--no-build` with `IO.Process.exit 3`, which a daemon must not run.
+    ("stale no-build", edit_data, false, &["build", "--no-build"]),
+    ("input edited", keep, false, &["build"]),
     ("no-op again", keep, true, &["build"]),
 ];
 
@@ -457,47 +462,86 @@ pub fn run_custom(args: &Args) -> Result<(), String> {
     };
     let scratch = repo_root().join("target/daemon-check-lake-custom");
     let _ = std::fs::remove_dir_all(&scratch);
-    let (ours, theirs) = (scratch.join("slean"), scratch.join("lean"));
-    generate_custom(&ours)?;
-    generate_custom(&theirs)?;
+    let (ours, served, theirs) = (
+        scratch.join("slean"),
+        scratch.join("served"),
+        scratch.join("lean"),
+    );
+    for dir in [&ours, &served, &theirs] {
+        generate_custom(dir)?;
+    }
     let log = scratch.join("native.log");
+    let (sockets, requests) = (scratch.join("sockets"), scratch.join("requests.jsonl"));
+    // The warm daemon (spec 030 FR19): a lakefile.lean workspace, Lake's probes in-process.
+    let daemon_env = [
+        ("SLEAN_DAEMON", Path::new("1")),
+        ("SLEAN_DAEMON_DIR", sockets.as_path()),
+        ("SLEAN_DAEMON_LOG", requests.as_path()),
+        ("SLEAN_DAEMON_IDLE", Path::new("300")),
+    ];
     let mut failures = Vec::new();
     for (i, (name, edit, native, step_args)) in CUSTOM_STEPS.iter().enumerate() {
-        edit(&ours)?;
-        edit(&theirs)?;
-        let (s, path) = run_lake(&lake, &ours, step_args, &log)?;
-        let (r, _) = run_lake(&reference, &theirs, step_args, &log)?;
-        let same = s.code == r.code
-            && comparable(&s.out) == comparable(&r.out)
-            && comparable(&s.err) == comparable(&r.err);
-        let ran_native = path.starts_with("native");
+        for dir in [&ours, &served, &theirs] {
+            edit(dir)?;
+        }
+        let (s, path) = run_lake(&lake, &ours, step_args, &log, &[])?;
+        let (d, _) = run_lake(&lake, &served, step_args, &log, &daemon_env)?;
+        let (r, _) = run_lake(&reference, &theirs, step_args, &log, &[])?;
+        let same = |a: &Outcome| {
+            a.code == r.code
+                && comparable(&a.out) == comparable(&r.out)
+                && comparable(&a.err) == comparable(&r.err)
+        };
+        let (cold_same, served_same) = (same(&s), same(&d));
         println!(
-            "{:>2}. {name:<14} lake {:<10} exit {} {}  slean: {}",
+            "{:>2}. {name:<14} lake {:<10} exit {}  cold {}, served {}  slean: {}",
             i + 1,
             step_args.join(" "),
             s.code,
-            if same { "same as Lean's" } else { "DIFFERENT" },
+            if cold_same {
+                "same as Lean's"
+            } else {
+                "DIFFERENT"
+            },
+            if served_same { "same" } else { "DIFFERENT" },
             if path.is_empty() { "?" } else { &path }
         );
-        if !same {
-            let dir = scratch.join(format!("step{}", i + 1));
-            write(&dir.join("slean.out"), &s.out)?;
-            write(&dir.join("slean.err"), &s.err)?;
-            write(&dir.join("lean.out"), &r.out)?;
-            write(&dir.join("lean.err"), &r.err)?;
-            failures.push(format!(
-                "step {} ({name}): texts in {}",
-                i + 1,
-                dir.display()
-            ));
+        for (side, o, ok) in [("slean", &s, cold_same), ("served", &d, served_same)] {
+            if !ok {
+                let dir = scratch.join(format!("step{}", i + 1));
+                write(&dir.join(format!("{side}.out")), &o.out)?;
+                write(&dir.join(format!("{side}.err")), &o.err)?;
+                write(&dir.join("lean.out"), &r.out)?;
+                write(&dir.join("lean.err"), &r.err)?;
+                failures.push(format!(
+                    "step {} ({name}), {side}: texts in {}",
+                    i + 1,
+                    dir.display()
+                ));
+            }
         }
-        if *native && !ran_native {
+        if *native && !path.starts_with("native") {
             failures.push(format!("step {} ({name}): not native ({path})", i + 1));
         }
     }
+    // The daemon served every step once the manifest existed: the no-ops natively, the edited
+    // input through Lake's own build of the workspace it loaded (its probe stale).
+    let log_text = std::fs::read_to_string(&requests).unwrap_or_default();
+    let paths: Vec<String> = log_text
+        .lines()
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .map(|r| r["stats"]["path"].as_str().unwrap_or("?").to_string())
+        .collect();
+    println!("served by the daemon: {}", paths.join(", "));
+    if paths != ["native", "native", "lake", "native"] {
+        failures.push(format!(
+            "the daemon served {paths:?}, expected native, native, lake, native"
+        ));
+    }
+    let _ = std::fs::remove_dir_all(&sockets);
     // No step built `Other`, so nothing may have fetched `mark` (spec 031 FR20: only the plan's
     // libraries are probed).
-    for (side, dir) in [("slean", &ours), ("Lean", &theirs)] {
+    for (side, dir) in [("slean", &ours), ("served", &served), ("Lean", &theirs)] {
         if dir.join("mark.txt").exists() {
             failures.push(format!(
                 "{side}: mark.txt exists: a library no build needed was fetched"

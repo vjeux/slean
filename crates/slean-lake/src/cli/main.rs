@@ -2116,6 +2116,155 @@ lean_obj::import! {
     fn st_ref_get_d(r: &Obj) -> Obj = "lean_st_ref_get";
 }
 
+/// A file's stamp: size, modification time and inode (`None` when it does not exist).
+type Stamp = Option<(u64, i64, i64, u64)>;
+
+fn stamps(paths: &[std::path::PathBuf]) -> Vec<Stamp> {
+    use std::os::unix::fs::MetadataExt;
+    paths
+        .iter()
+        .map(|p| {
+            std::fs::metadata(p)
+                .ok()
+                .map(|m| (m.len(), m.mtime(), m.mtime_nsec(), m.ino()))
+        })
+        .collect()
+}
+
+/// A workspace a warm daemon keeps between requests (spec 030 FR19): the request it was loaded
+/// for (working directory and command line), the files its load read with their stamps, and
+/// the workspace.
+struct KeptLoad {
+    request: String,
+    inputs: Vec<std::path::PathBuf>,
+    stamps: Vec<Stamp>,
+    ws: Obj,
+}
+
+thread_local! {
+    static KEPT: std::cell::RefCell<Option<KeptLoad>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The working directory's configuration, manifest and toolchain files.
+fn root_inputs() -> Vec<std::path::PathBuf> {
+    let dir = std::env::current_dir().unwrap_or_default();
+    [
+        "lakefile.lean",
+        "lakefile.toml",
+        "lake-manifest.json",
+        "lean-toolchain",
+    ]
+    .iter()
+    .map(|f| dir.join(f))
+    .collect()
+}
+
+/// The files Lake's load of `ws` read: each package's configuration (`lakefile.lean` or
+/// `lakefile.toml`), manifest, toolchain file and packages directory, and the configurations
+/// Lake compiled (`.lake/config`); `None` when a `lakefile.lean` imports modules other than
+/// Lean's and Lake's own, which Lake would recompile it after (the load is then not kept).
+fn load_inputs(ws: &Obj) -> Option<Vec<std::path::PathBuf>> {
+    let mut out = Vec::new();
+    let packages = LArray::<Obj>::cast_ref(field(ws, 4));
+    for pkg in packages.iter() {
+        let dir = std::path::PathBuf::from(LString::cast_ref(field(pkg, 4)).as_str());
+        for f in [
+            "lakefile.lean",
+            "lakefile.toml",
+            "lake-manifest.json",
+            "lean-toolchain",
+            ".lake/packages",
+        ] {
+            out.push(dir.join(f));
+        }
+        // A dependency's repository: Lake's load checks its revision, remote and local changes
+        // (`Lake.updateGitRepo`: `git rev-parse HEAD`, `git diff --exit-code HEAD`), so every file
+        // of its working tree counts, but its build outputs.
+        if !crate::config::package::is_root(pkg) {
+            out.push(dir.clone());
+            for f in [".git", ".git/HEAD", ".git/config", ".git/index"] {
+                out.push(dir.join(f));
+            }
+            working_tree_files(&dir, &mut out);
+        }
+        if let Ok(text) = std::fs::read_to_string(dir.join("lakefile.lean")) {
+            for line in text.lines() {
+                if let Some(m) = line.trim().strip_prefix("import ") {
+                    let root = m.trim().split('.').next().unwrap_or("");
+                    if !matches!(root, "Lake" | "Lean" | "Init" | "Std") {
+                        return None;
+                    }
+                }
+            }
+        }
+    }
+    // `LoadConfig.configDir`: `<root>/.lake/config/<package index>`.
+    if let Some(root) = packages.get(0) {
+        let config = std::path::PathBuf::from(LString::cast_ref(field(root, 4)).as_str())
+            .join(".lake/config");
+        out.push(config.clone());
+        if let Ok(dirs) = std::fs::read_dir(&config) {
+            let mut dirs: Vec<_> = dirs.flatten().map(|e| e.path()).collect();
+            dirs.sort();
+            for d in dirs {
+                for f in ["lakefile.olean", "lakefile.olean.trace"] {
+                    out.push(d.join(f));
+                }
+            }
+        }
+    }
+    Some(out)
+}
+
+/// The files of the working tree at `dir`, but `.git`, `.lake` and `node_modules`, sorted.
+fn working_tree_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut entries: Vec<std::fs::DirEntry> = entries.flatten().collect();
+    entries.sort_by_key(std::fs::DirEntry::file_name);
+    for e in entries {
+        let name = e.file_name();
+        if name == ".git" || name == ".lake" || name == "node_modules" {
+            continue;
+        }
+        match e.file_type() {
+            Ok(t) if t.is_dir() => {
+                out.push(e.path());
+                working_tree_files(&e.path(), out);
+            }
+            Ok(_) => out.push(e.path()),
+            Err(_) => {}
+        }
+    }
+}
+
+/// The workspace kept for `request`, if nothing its load read changed since.
+fn kept_load(request: &str) -> Option<Obj> {
+    KEPT.with(|k| {
+        let k = k.borrow();
+        let kept = k.as_ref()?;
+        (kept.request == request && stamps(&kept.inputs) == kept.stamps).then(|| kept.ws.clone())
+    })
+}
+
+/// Keeps the workspace `ws` just loaded for `request`, when its load logged nothing (a kept load
+/// prints nothing when reused), read only the files [`load_inputs`] names, and the working
+/// directory's files did not change while it loaded (`root_before`).
+fn keep_load(request: &str, ws: &Obj, log: &Obj, root_before: Vec<Stamp>) {
+    let inputs = load_inputs(ws).filter(|_| {
+        LArray::<Obj>::cast_ref(log).is_empty() && stamps(&root_inputs()) == root_before
+    });
+    KEPT.with(|k| {
+        *k.borrow_mut() = inputs.map(|inputs| KeptLoad {
+            request: request.to_string(),
+            stamps: stamps(&inputs),
+            inputs,
+            ws: ws.clone(),
+        });
+    });
+}
+
 /// Loads `lake <args>` for a warm daemon (spec 030 FR19) when it is a `build`, as `Lake.cli` and
 /// `Lake.lake.build` do up to the load: the leading options, the command, its options, the load
 /// configuration, then `loadWorkspace` with a logger that keeps the entries (an `IO.Ref` of a
@@ -2158,6 +2307,17 @@ pub fn load_for_daemon(args: &[String]) -> Result<DaemonOutcome, String> {
         Ok(cfg) => cfg,
         Err(h) => return Ok(DaemonOutcome::Exited(exit_code(Err(h)))),
     };
+    // The workspace a previous request loaded, while nothing its load read changed.
+    let request = format!(
+        "{}\0{}",
+        std::env::current_dir().unwrap_or_default().display(),
+        args.join("\0")
+    );
+    if let Some(ws) = kept_load(&request) {
+        let log = LArray::<Obj>::new().into_obj();
+        return Ok(DaemonOutcome::Loaded(DaemonLoad { c, opts, ws, log }));
+    }
+    let root_before = stamps(&root_inputs());
     let log_ref = st_mk_ref_d(LArray::<Obj>::new().into_obj());
     let logger = Closure::from_fn_with(vec![log_ref.clone()], 2, |captured, a| {
         let r = &captured[0];
@@ -2175,7 +2335,10 @@ pub fn load_for_daemon(args: &[String]) -> Result<DaemonOutcome, String> {
         log,
     };
     match result {
-        Ok(ws) => Ok(DaemonOutcome::Loaded(DaemonLoad { ws, ..load })),
+        Ok(ws) => {
+            keep_load(&request, &ws, &load.log, root_before);
+            Ok(DaemonOutcome::Loaded(DaemonLoad { ws, ..load }))
+        }
         // `CliStateM.runLoggerIO`: the entries were printed as they came, the failure an exit 1.
         Err(_) => {
             load.replay();
