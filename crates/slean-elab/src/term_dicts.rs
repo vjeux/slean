@@ -158,50 +158,6 @@ pub fn run(t: &mut TermM<'_>, action: Obj) -> R<Obj> {
         .map_err(Exception::from_obj)
 }
 
-/// `unresolveNameGlobalAvoidingLocals n fullNames` at `TermElabM` (the generic declaration over
-/// these dictionaries).
-pub fn unresolve_name_global_avoiding_locals(
-    t: &mut TermM<'_>,
-    n: lean_types::init::prelude::Name,
-    full_names: bool,
-) -> R<lean_types::init::prelude::Name> {
-    let a = slean_env::resolve_name::unresolve::unresolve_name_global_avoiding_locals(
-        monad(),
-        resolve_name(),
-        env(),
-        options(),
-        log(),
-        add_message_context(),
-        lctx(),
-        n,
-        full_names,
-    );
-    run(t, a).map(lean_types::init::prelude::Name::from_obj)
-}
-
-/// `resolveLocalName n` at `TermElabM` (the generic declaration over these dictionaries): the
-/// local the name refers to, with the projections that follow it, if any.
-pub fn resolve_local_name(
-    t: &mut TermM<'_>,
-    n: lean_types::init::prelude::Name,
-) -> R<
-    lean_types::Option<
-        lean_types::Prod<lean_types::lean::expr::Expr, lean_types::List<lean_obj::LString>>,
-    >,
-> {
-    let a = slean_env::resolve_name::local_name::resolve_local_name(
-        monad(),
-        resolve_name(),
-        env(),
-        options(),
-        log(),
-        add_message_context(),
-        lctx(),
-        n,
-    );
-    run(t, a).map(lean_types::Option::from_obj)
-}
-
 /// `MonadError TermElabM`: [`except_of`], [`monad_ref`] and [`add_error_message_context`].
 pub fn error() -> lean_types::lean::exception::MonadError<Obj> {
     use lean_types::lean::exception::MonadErrorApi as _;

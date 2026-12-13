@@ -1,0 +1,64 @@
+/-!
+Name resolution and unresolution on the elaborator's monads (`resolveGlobalName`,
+`resolveLocalName`, `unresolveNameGlobalAvoidingLocals`), as Lean v4.36.0 prints them:
+suggestions that avoid a local declaration with the same short name, `_root_`, aliases,
+projections of locals, and fresh variable names that avoid global ones. slean runs these
+declarations directly on the monads (slean-env's resolve_name::direct) instead of on instance
+dictionaries.
+-/
+
+-- spec 001 FR1: slean's output is Lean v4.36.0's.
+
+namespace A
+def myf (n : Nat) : Nat := n
+theorem myf_eq (n : Nat) : myf n = n := rfl
+def bar : Nat := 3
+theorem bar_eq : bar = 3 := rfl
+end A
+
+open A in
+example (n : Nat) : myf n = n := by simp? [myf_eq]
+
+-- A local `myf_eq` shadows the global: the suggestion keeps the namespace.
+open A in
+example (n : Nat) (myf_eq : True) : myf n = n := by simp? [A.myf_eq]
+
+namespace B
+export A (bar_eq)
+end B
+
+open B in
+example : A.bar = 3 := by simp? [bar_eq]
+
+def baz (x : Nat) : Nat := x + 1
+@[deprecated baz (since := "2026-01-01")]
+def oldBaz (x : Nat) : Nat := x + 1
+
+example : oldBaz 1 = 2 := rfl
+
+section
+variable (baz : Nat)
+-- the replacement suggestion avoids the local `baz`
+example : oldBaz 1 = 2 := rfl
+end
+
+theorem uses_try (a b : Nat) (h : a = b) : b = a := by try? (max := 1)
+
+example (xs : List Nat) (h : xs ≠ []) : xs.length > 0 := by
+  grind? [List.length_pos_iff]
+
+-- a local hypothesis as a `grind` parameter
+example (p q : Prop) (hp : p) (h : p → q) : q := by grind [h]
+
+-- a projection of a local through `resolveLocalName`
+example (s : Nat × Nat) (h : s.1 = 2) : s.fst + 0 = 2 := by simp [h]
+
+-- the suggested measure's variables avoid the global `x1`
+def x1 : Nat := 0
+def ack : Nat → Nat → Nat
+  | 0, n => n + 1
+  | m+1, 0 => ack m 1
+  | m+1, n+1 => ack m (ack (m+1) n)
+termination_by?
+
+example (x y : Nat) (h : x < y) : y < x := by omega

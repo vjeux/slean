@@ -1966,8 +1966,9 @@ fn pos_config(i: &lean_types::init::prelude::SourceInfo, items: &[&str]) -> Synt
 
 /// `toIdent declName`: the shortest unambiguous name for `declName`, avoiding locals.
 fn to_ident(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Syntax> {
-    let n =
-        slean_meta::dicts::unresolve_name_global_avoiding_locals_meta(m, decl_name.clone(), false)?;
+    let n = slean_env::resolve_name::direct::unresolve_name_global_avoiding_locals(
+        m, decl_name, false,
+    )?;
     Ok(lean_calls::init::meta::defs::lean_mk_ident(n).raw().clone())
 }
 

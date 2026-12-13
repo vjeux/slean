@@ -206,11 +206,11 @@ pub fn init_fn_lam_3(
                             {
                                 let next = next.clone();
                                 let replacement = run_meta_defaults(c, |mm| {
-                                    slean_meta::dicts::unresolve_name_global_avoiding_locals_q_meta(
-                                        mm, next, b,
+                                    slean_env::resolve_name::direct::unresolve_name_global_avoiding_locals_q(
+                                        mm, &next, b,
                                     )
                                 })?;
-                                if let Some(replacement) = replacement.get() {
+                                if let Some(replacement) = replacement.as_ref() {
                                     let sugg = crate::deprecated::hint_suggestion(
                                         lean_calls::init::data::to_string::name::to_string(
                                             replacement.clone(),

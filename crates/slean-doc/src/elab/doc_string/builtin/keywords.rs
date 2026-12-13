@@ -924,7 +924,8 @@ pub fn kw_impl_r(
     let (cat_name, k) = candidates.swap_remove(0);
     crate::elab::doc_string::add_const_info(t, |t| t, s.raw().clone(), k.clone(), LOption::none())?;
     if anonymous(&of_q) && suggest {
-        let k2 = crate::term_dicts::unresolve_name_global_avoiding_locals(t, k.clone(), false)?;
+        let k2 =
+            slean_env::resolve_name::direct::unresolve_name_global_avoiding_locals(t, &k, false)?;
         let sugg = format!(" (of := {})", ds::name_to_string(&k2).as_str());
         if let Some(h) = kw_impl_make_hint_r(
             t,
@@ -991,7 +992,8 @@ pub fn kw_impl_of_suggestions_r(
     ds::qsort(&mut keyed, &mut |x, y| x.0.as_str() < y.0.as_str());
     let mut out = Vec::new();
     for (_, k) in keyed {
-        let k = crate::term_dicts::unresolve_name_global_avoiding_locals(t, k, false)?;
+        let k =
+            slean_env::resolve_name::direct::unresolve_name_global_avoiding_locals(t, &k, false)?;
         out.push(LString::new(&format!(
             " (of := {})",
             ds::name_to_string(&k).as_str()
@@ -1157,16 +1159,18 @@ pub fn kw_bang_r(
         {
             Some(InlineViewView::Role { view_ }) => {
                 let name = view_.name().clone();
-                let kw_name = crate::term_dicts::unresolve_name_global_avoiding_locals(
-                    crate::elab::doc_string::term(m),
-                    KW.get().clone(),
-                    false,
-                )?;
-                let kw_q_name = crate::term_dicts::unresolve_name_global_avoiding_locals(
-                    crate::elab::doc_string::term(m),
-                    KW_Q.get().clone(),
-                    false,
-                )?;
+                let kw_name =
+                    slean_env::resolve_name::direct::unresolve_name_global_avoiding_locals(
+                        crate::elab::doc_string::term(m),
+                        &KW.get(),
+                        false,
+                    )?;
+                let kw_q_name =
+                    slean_env::resolve_name::direct::unresolve_name_global_avoiding_locals(
+                        crate::elab::doc_string::term(m),
+                        &KW_Q.get(),
+                        false,
+                    )?;
                 let sugg = |s: &Name, post: &str| {
                     let base = ds::hint_suggestion(ds::name_to_string(s));
                     let tt = base.to_try_this_suggestion().clone();

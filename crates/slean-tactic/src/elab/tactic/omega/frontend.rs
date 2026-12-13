@@ -1499,7 +1499,7 @@ fn in_scope(m: &mut MetaM<'_>, s: &str) -> MetaResult<bool> {
         lean_types::init::prelude::Name::anonymous(),
         lean_obj::LString::new(s),
     );
-    let res = slean_meta::dicts::resolve_global_name_meta(m, n.clone(), true)?;
+    let res = slean_env::resolve_name::direct::resolve_global_name(m, &n, true)?;
     if res.iter().next().is_none()
         && slean_data::vocab::local_context::find_from_user_name_q(m.lctx(), &n)
             .get()

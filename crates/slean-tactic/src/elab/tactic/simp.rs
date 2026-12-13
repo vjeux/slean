@@ -1491,10 +1491,8 @@ pub fn mk_simp_only(
                         decl_name.clone(),
                     )
                 {
-                    let n = slean_meta::dicts::unresolve_name_global_avoiding_locals_meta(
-                        m,
-                        decl_name.clone(),
-                        false,
+                    let n = slean_env::resolve_name::direct::unresolve_name_global_avoiding_locals(
+                        m, &decl_name, false,
                     )?;
                     let decl = lean_calls::init::meta::defs::lean_mk_ident(n).raw().clone();
                     args.push(simp_lemma(m, post, inv, decl));

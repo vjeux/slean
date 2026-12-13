@@ -25,4 +25,5 @@ slean-core = { path = "../slean-core" }
 slean-parser = { path = "../slean-parser" }
 # The info-tree API (InfoTreeM) and TermElabM helpers.
 slean-elab = { path = "../slean-elab" }
+slean-env = { path = "../slean-env" }
 slean-meta = { path = "../slean-meta" }

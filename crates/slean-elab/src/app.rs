@@ -6551,38 +6551,9 @@ pub fn elab_app_fn(
     }
 }
 
-/// `resolveGlobalName id enableLog` (Lean/ResolveName.lean) in any monad over `CoreM`: the
-/// interpretations of `id` from the environment, options, namespace and open declarations; with
-/// `enableLog`, a private result read from the exporting view goes through
-/// `checkPrivateInPublic`.
-pub fn resolve_global_name<'a, H: slean_core::rt::trace::TraceM<'a>>(
-    h: &mut H,
-    id: &Name,
-    enable_log: bool,
-) -> Result<List<lean_types::Prod<Name, List<LString>>>> {
-    use lean_types::ProdApi as _;
-    use lean_types::lean::core_m::StateApi as _;
-    let core = h.trace_core();
-    let env = core.with_state(|s| s.env().clone());
-    let core_ctx = core.ctx().clone();
-    let opts = slean_env::core_m_ops::checked_options(&core_ctx);
-    let res = slean_env::resolve_name::resolve_global_name(
-        env.clone(),
-        &opts,
-        core_ctx.to_cold().curr_namespace().clone(),
-        core_ctx.to_cold().open_decls().clone(),
-        id.clone(),
-    );
-    if enable_log && env.is_exporting() {
-        if let Some(prv) = res
-            .iter()
-            .find(|p| slean_core::private_name::is_private_name(p.fst()))
-        {
-            slean_core::rt::monad_env::check_private_in_public(h, &prv.fst().clone())?;
-        }
-    }
-    Ok(res)
-}
+/// `resolveGlobalName id enableLog` (Lean/ResolveName.lean) in any monad over `CoreM`: slean-env's
+/// direct form.
+pub use slean_env::resolve_name::direct::resolve_global_name;
 
 /// `forallTelescopeReducing type k whnfType cleanupAnnotations` as `elabAppArgs.elabAsElim?`'s
 /// compiled specialization (`TermElabM`; other crates' Rust calls the symbol):

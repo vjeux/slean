@@ -2883,3 +2883,6 @@ pub fn alias_extension_lam_1(es: &Obj) -> Obj {
     });
     s.switch().into_obj()
 }
+
+/// The monad-generic declarations over the scope, run directly on a `CoreM`-based handle.
+pub mod direct;

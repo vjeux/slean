@@ -425,7 +425,7 @@ pub fn mk_deprecation_hint_q(
     {
         return Ok(None);
     }
-    let res = slean_meta::dicts::resolve_global_name_meta(m, written, true)?;
+    let res = slean_env::resolve_name::direct::resolve_global_name(m, &written, true)?;
     let only = res.iter().count() == 1
         && res
             .iter()
@@ -434,13 +434,11 @@ pub fn mk_deprecation_hint_q(
     if !only {
         return Ok(None);
     }
-    let Some(replacement) = slean_meta::dicts::unresolve_name_global_avoiding_locals_q_meta(
-        m,
-        new_name.clone(),
-        false,
-    )?
-    .get()
-    .cloned() else {
+    let Some(replacement) =
+        slean_env::resolve_name::direct::unresolve_name_global_avoiding_locals_q(
+            m, new_name, false,
+        )?
+    else {
         return Ok(None);
     };
     let text = lean_calls::init::data::to_string::name::to_string(replacement, true);

@@ -1216,7 +1216,7 @@ pub fn nary_var_names_freshen(m: &mut MetaM<'_>, ns: &LArray<Name>, n: Name) -> 
     use lean_types::ListApi;
     let mut n = n;
     loop {
-        let resolved = slean_meta::dicts::resolve_global_name_meta(m, n.clone(), true)?;
+        let resolved = slean_env::resolve_name::direct::resolve_global_name(m, &n, true)?;
         let elem = ns
             .iter()
             .any(|x| lean_calls::init::prelude::name_beq(x, &n));

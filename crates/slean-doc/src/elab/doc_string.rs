@@ -1067,7 +1067,8 @@ pub fn severity_hint(t: &mut TermM<'_>, r: Syntax) -> R<MessageData> {
     }
     let mut suggestions = Vec::new();
     for n in [INFORMATION.get(), WARNING.get(), ERROR.get()] {
-        let n = crate::term_dicts::unresolve_name_global_avoiding_locals(t, n.clone(), false)?;
+        let n =
+            slean_env::resolve_name::direct::unresolve_name_global_avoiding_locals(t, &n, false)?;
         suggestions.push(hint_suggestion(name_to_string(&n)));
     }
     message_hint(
@@ -1366,7 +1367,7 @@ pub fn suggestion_name(t: &mut TermM<'_>, name: Name) -> R<Name> {
         if let NameView::Str { str: s, .. } = name.view() {
             let simple_name = Name::str(Name::anonymous(), s.clone());
             let qualified_builtin = name_append(LEAN_DOC.get(), &simple_name);
-            if crate::term_dicts::resolve_local_name(t, simple_name.clone())?
+            if slean_elab::term::term_elab_m::resolve_local_name(t, simple_name.clone())?
                 .get()
                 .is_some()
             {
@@ -1392,7 +1393,7 @@ pub fn suggestion_name(t: &mut TermM<'_>, name: Name) -> R<Name> {
     use slean_core::rt::CoreOps;
     let env = t.inner().inner().env();
     if lean_calls::lean::environment::contains(env, name.clone(), false) {
-        crate::term_dicts::unresolve_name_global_avoiding_locals(t, name, false)
+        slean_env::resolve_name::direct::unresolve_name_global_avoiding_locals(t, &name, false)
     } else {
         Ok(name)
     }
@@ -3371,11 +3372,11 @@ pub fn from_doc_arg_data_value(
             } else {
                 let mut bools = Vec::new();
                 for n in [TRUE_CONST.get(), FALSE_CONST.get()] {
-                    bools.push(crate::term_dicts::unresolve_name_global_avoiding_locals(
-                        t,
-                        n.clone(),
-                        false,
-                    )?);
+                    bools.push(
+                        slean_env::resolve_name::direct::unresolve_name_global_avoiding_locals(
+                            t, &n, false,
+                        )?,
+                    );
                 }
                 let suggs = bools
                     .iter()

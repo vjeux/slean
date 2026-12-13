@@ -3125,7 +3125,12 @@ fn unresolve_name_global_avoiding_locals_q_uncached(
     n: Name,
     full_names: bool,
 ) -> Result<lean_types::Option<Name>, Exception> {
-    slean_meta::dicts::unresolve_name_global_avoiding_locals_q_meta(m.inner_mut(), n, full_names)
+    slean_env::resolve_name::direct::unresolve_name_global_avoiding_locals_q(
+        m.inner_mut(),
+        &n,
+        full_names,
+    )
+    .map(lean_types::Option::from_option)
 }
 
 /// `Name.modifyBase n privateToUserName`.
