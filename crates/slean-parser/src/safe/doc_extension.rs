@@ -689,8 +689,12 @@ pub fn get_doc_string_text(
         return pure.apply2(Obj::boxed(0), text.into_obj());
     }
     let msg = lean_types::lean::message::MessageData::compose(
-        lean_calls::lean::message::string_to_message_data(LString::new("unexpected doc string")),
-        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(raw.clone())),
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+            "unexpected doc string",
+        )),
+        slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(
+            raw.clone(),
+        )),
     );
     lean_calls::lean::exception::throw_error_at(inst_monad, inst_error, raw, msg)
 }

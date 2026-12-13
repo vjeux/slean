@@ -643,7 +643,7 @@ fn with_set_option_value_fn_core(
             adapt_uncacheable(
                 |core| {
                     let m = module_ctx(&core).clone();
-                    let opts = lean_calls::lean::data::options::insert(m.options().clone(), key, v);
+                    let opts = slean_data::data::options::insert(m.options().clone(), key, v);
                     core.with_to_parser_module_context(m.with_options(opts))
                 },
                 p,
@@ -762,7 +762,7 @@ pub fn resolve_parser_name_core(
         Name::anonymous(),
         false,
     );
-    let found: LOption<Obj> = lean_calls::lean::data::name_map::basic::find_q(&aliases, &erased);
+    let found: LOption<Obj> = slean_data::data::name_map::basic::name_map_find_q(&aliases, &erased);
     match found.get() {
         Some(a) => vec![ParserResolution::alias(Value::from_obj(a.clone()))],
         None => Vec::new(),
@@ -833,7 +833,7 @@ pub fn parser_of_stack_fn(offset: usize, ctx: &ParserContext, s: ParserState) ->
                     |c, s| {
                         let core = c.to_parser_context_core().clone();
                         let m = module_ctx(&core).clone();
-                        let o = lean_calls::lean::data::options::set_bool(
+                        let o = slean_data::data::options::set_bool(
                             m.options().clone(),
                             b::name(&["interpreter", "prefer_native"]),
                             prefer,
@@ -869,7 +869,7 @@ pub fn parser_of_stack_fn(offset: usize, ctx: &ParserContext, s: ParserState) ->
 /// `opt.get opts` at `Bool`: the option's Boolean value, else `def`.
 fn opt_bool(opts: &lean_types::lean::data::options::Options, n: &Name, def: bool) -> bool {
     use lean_types::lean::data::kv_map::DataValueView;
-    match lean_calls::lean::data::options::find_q(opts, n).get() {
+    match slean_data::data::options::find_q(opts, n).get() {
         Some(v) => match v.view() {
             DataValueView::OfBool { v } => v,
             _ => def,
@@ -1525,7 +1525,7 @@ pub fn add_builtin_parser(
     prio: Nat,
 ) -> IoResult<()> {
     use lean_types::lean::parser::types::{ParserApi, ParserInfoApi};
-    let p = lean_calls::lean::parser::extension::eval_inside_quot(decl_name.clone(), p);
+    let p = crate::safe::extension::eval_inside_quot(decl_name.clone(), p);
     let r: lean_obj::monad::LeanRef<ParserCategories> =
         builtin_ref(lean_calls::lean::parser::extension::BUILTIN_PARSER_CATEGORIES_REF.get())?;
     let categories = r.get();
@@ -1679,7 +1679,7 @@ pub fn is_valid_syntax_node_kind(env: &LeanEnvironment, k: &Name) -> bool {
 
 /// `commandParser rbp`: `categoryParser `command rbp`.
 pub fn command_parser(rbp: Nat) -> Parser {
-    lean_calls::lean::parser::basic::category_parser(b::name(&["command"]), rbp)
+    crate::safe::entries::category_parser(b::name(&["command"]), rbp)
 }
 
 fn wrap_fn(p: Parser, f: impl FnOnce(Obj) -> lean_obj::closure::Closure) -> Parser {
@@ -1778,7 +1778,7 @@ mod token_imports {
             ExceptView::Ok { a0 } => Ok(a0.clone()),
             ExceptView::Error { a0 } => slean_core::rt::monad_env::throw_error(
                 m,
-                lean_calls::lean::message::string_to_message_data(a0.clone()),
+                slean_data::vocab::message_format::string_to_message_data_port(a0.clone()),
             ),
         }
     }
@@ -2108,13 +2108,13 @@ mod attr_imports {
 }
 
 fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `↑s : MessageData` (`ofFormat (format s)`).
 fn msg_of_string(s: LString) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    lean_calls::lean::message::of_format(Format::text(s))
+    slean_data::vocab::message::message_of_format(Format::text(s))
 }
 
 /// `ParserAttribute.add attrName catName declName stx attrKind` (private): the parser `declName`
@@ -2160,7 +2160,10 @@ pub fn parser_attribute_add(
                 if let ExceptionView::Error { msg, .. } = ex.view() {
                     let msg = [
                         msg_text("invalid parser `"),
-                        lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(
+                            decl_name.clone(),
+                            false,
+                        ),
                         msg_text("`, "),
                         msg.clone(),
                     ]
@@ -2627,7 +2630,8 @@ fn builtin_parser_attribute_add(
 ) -> Result<(), lean_types::lean::exception::Exception> {
     use lean_types::lean::expr::ExprView;
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    let s = |x: &str| lean_calls::lean::message::string_to_message_data(LString::new(x));
+    let s =
+        |x: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(x));
     let prio = lean_calls::lean::attributes::get_prio(m, stx)?;
     // `AttributeKind`: global 0, local 1, scoped 2
     if kind != 0 {
@@ -2640,11 +2644,11 @@ fn builtin_parser_attribute_add(
                 MessageData::compose(
                     MessageData::compose(
                         s("Invalid attribute scope: Attribute `["),
-                        lean_calls::lean::message::of_name(attr_name),
+                        slean_data::vocab::message::message_of_name(attr_name),
                     ),
                     s("]` must be global, not `"),
                 ),
-                lean_calls::lean::message::of_format(
+                slean_data::vocab::message::message_of_format(
                     lean_types::init::data::format::basic::Format::text(LString::new(k)),
                 ),
             ),
@@ -2685,11 +2689,11 @@ fn builtin_parser_attribute_add(
                         s(
                             "Unexpected type for parser declaration: Parsers must have type `Parser` or `TrailingParser`, but `",
                         ),
-                        lean_calls::lean::message::of_const_name(decl_name, false),
+                        slean_data::vocab::message_format::of_const_name_port(decl_name, false),
                     ),
                     s("` has type"),
                 ),
-                lean_calls::lean::message::indent_expr(ty),
+                slean_data::vocab::message_format::indent_expr_port(ty),
             );
             return slean_core::rt::monad_env::throw_error(m, msg);
         }
@@ -2713,11 +2717,13 @@ pub mod attr_lams {
         _decl: &Obj,
     ) -> Result<Obj, Exception> {
         let attr_name = Name::from_obj(attr_name);
-        let s = |x: &str| lean_calls::lean::message::string_to_message_data(LString::new(x));
+        let s = |x: &str| {
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(x))
+        };
         let msg = MessageData::compose(
             MessageData::compose(
                 s("Attribute `["),
-                lean_calls::lean::message::of_name(attr_name),
+                slean_data::vocab::message::message_of_name(attr_name),
             ),
             s("]` cannot be erased"),
         );
@@ -2790,7 +2796,7 @@ pub fn eval_inside_quot_lam_1(f: Obj, decl_name: Obj, c: Obj, s: Obj) -> Obj {
     let mctx = core.to_parser_module_context();
     let go = !cc.quot_depth().is_zero()
         && !cc.suppress_inside_quot()
-        && lean_calls::lean::data::options::options_get_bool(
+        && slean_data::data::options::get_bool(
             mctx.options(),
             PARSE_QUOT_WITH_CURRENT_STAGE.get(),
             false,
@@ -2804,7 +2810,7 @@ pub fn eval_inside_quot_lam_1(f: Obj, decl_name: Obj, c: Obj, s: Obj) -> Obj {
             let core = c.to_parser_context_core().clone();
             let opts = core.to_parser_module_context().options().clone();
             let mctx = core.to_parser_module_context().clone().with_options(
-                lean_calls::lean::data::options::set_bool(
+                slean_data::data::options::set_bool(
                     opts,
                     INTERPRETER_PREFER_NATIVE.get().clone(),
                     false,

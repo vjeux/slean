@@ -1116,7 +1116,7 @@ pub mod render {
         cancel_tk: LOption<lean_types::init::system::cancel_token::CancelToken>,
     ) -> Result<LOption<LString>, IoError> {
         use lean_types::init::core::SumView;
-        let r = lean_calls::lean::doc_string::extension::find_internal_doc_string_q(
+        let r = crate::safe::doc_extension::rest::find_internal_doc_string_q(
             env.clone(),
             decl_name,
             include_builtin,

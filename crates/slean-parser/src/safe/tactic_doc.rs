@@ -459,7 +459,7 @@ pub mod enumerate_entries {
             let mut found = empty_name_set();
             for (src, tgt) in ext_entries(TACTIC_ALTERNATIVE_EXT.get(), env) {
                 if Name::cast_ref(&tgt) == tac {
-                    found = lean_calls::lean::data::name_map::basic::name_set_insert(found, src);
+                    found = slean_data::data::name_map::basic::name_set_insert(found, src);
                 }
             }
             found.into_obj()
@@ -481,7 +481,7 @@ pub mod enumerate_entries {
     pub fn all_tags_in(env: LeanEnvironment) -> Vec<Name> {
         let mut found = empty_name_set();
         for (tag, _) in ext_entries(KNOWN_TACTIC_TAG_EXT.get(), env) {
-            found = lean_calls::lean::data::name_map::basic::name_set_insert(found, tag);
+            found = slean_data::data::name_map::basic::name_set_insert(found, tag);
         }
         // `found.toArray` (in order), `qsort (·.toString < ·.toString)`
         let set =

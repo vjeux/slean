@@ -24,9 +24,7 @@ pub fn update_tokens(tokens: Trie<LString>) -> Trie<LString> {
     let header = lean_calls::lean::parser::module::syntax::HEADER
         .get()
         .clone();
-    match lean_calls::lean::parser::extension::add_parser_tokens(tokens, header.info().clone())
-        .view()
-    {
+    match crate::safe::entries2::add_parser_tokens(tokens, header.info().clone()).view() {
         ExceptView::Ok { a0 } => a0.clone(),
         ExceptView::Error { .. } => panic!("unreachable code has been reached"),
     }
@@ -59,7 +57,7 @@ pub fn mk_error_message(
     let tk = e.unexpected_tk().clone();
     if !matches!(tk.view(), SyntaxView::Missing) {
         // calculate error parts too costly to do eagerly
-        if let Some(r) = lean_calls::lean::syntax::syntax_get_range_q(&tk, false).get() {
+        if let Some(r) = slean_data::vocab::syntax::get_range_q(&tk, false).get() {
             pos = r.start().clone();
             end_pos = Some(r.stop().clone());
         }
@@ -77,8 +75,7 @@ pub fn mk_error_message(
             pos = trailing.start_pos().clone();
         }
     }
-    let to_position =
-        |p: &PosRaw| lean_calls::lean::data::position::to_position(c.file_map().clone(), p);
+    let to_position = |p: &PosRaw| slean_data::data::position::to_position(c.file_map().clone(), p);
     BaseMessage::mk(
         c.file_name().clone(),
         to_position(&pos),
@@ -90,7 +87,9 @@ pub fn mk_error_message(
         MessageSeverity::Error,
         false,
         LString::new(""),
-        lean_calls::lean::message::string_to_message_data(LString::new(&error_to_string(&e))),
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+            &error_to_string(&e),
+        )),
     )
 }
 
@@ -166,7 +165,7 @@ fn run_context(
 
 /// `consumeInput inputCtx pmctx pos`: the position after the next token, or one byte on.
 fn consume_input(c: &InputContext, pmctx: &ParserModuleContext, p: &PosRaw) -> PosRaw {
-    let tokens = lean_calls::lean::parser::extension::get_token_table(pmctx.env().clone());
+    let tokens = crate::safe::entries2::get_token_table(pmctx.env().clone());
     let ctx = run_context(c, pmctx, tokens);
     let s = b::token_fn(&List::nil(), &ctx, initial_state(c, p.clone()));
     match s.error_msg().get() {
@@ -192,24 +191,24 @@ pub fn parse_command(
             break;
         }
         let p0 = p.clone();
-        let tokens = lean_calls::lean::parser::extension::get_token_table(pmctx.env().clone());
+        let tokens = crate::safe::entries2::get_token_table(pmctx.env().clone());
         let ctx = run_context(c, pmctx, tokens);
         // `andthenFn whitespace topLevelCommandParserFn`
         let s = b::whitespace(&ctx, initial_state(c, p.clone()));
         let s = if has_error(&s) {
             s
         } else {
-            lean_calls::lean::parser::module::top_level_command_parser_fn(ctx.clone(), s)
+            crate::safe::extension::top_level_command_parser_fn(ctx.clone(), s)
         };
         for r in s.recovered_errors().iter() {
             let r: &Prod<PosRaw, Prod<SyntaxStack, Error>> = r;
             let m = mk_error_message(c, r.fst(), r.snd().fst(), r.snd().snd());
-            messages = lean_calls::lean::message::add(m, messages);
+            messages = slean_data::vocab::message::add(m, messages);
         }
         p = s.pos().clone();
         if recovering
             && state_stack_size(&s) != 0
-            && lean_calls::lean::syntax::is_antiquot(&stack_back(s.stx_stack()))
+            && slean_data::vocab::syntax::is_antiquot(&stack_back(s.stx_stack()))
         {
             continue;
         }
@@ -237,7 +236,7 @@ pub fn parse_command(
                     .is_none();
                 if !(recovering && ignore) {
                     let m = mk_error_message(c, s.pos(), s.stx_stack(), error_msg);
-                    messages = lean_calls::lean::message::add(m, messages);
+                    messages = slean_data::vocab::message::add(m, messages);
                 }
                 recovering = true;
                 if ignore {
@@ -275,8 +274,7 @@ fn header_error(
         .get()
         .cloned()
         .unwrap_or_else(|| p.clone());
-    let to_position =
-        |p: &PosRaw| lean_calls::lean::data::position::to_position(c.file_map().clone(), p);
+    let to_position = |p: &PosRaw| slean_data::data::position::to_position(c.file_map().clone(), p);
     BaseMessage::mk(
         c.file_name().clone(),
         to_position(&p),
@@ -285,7 +283,7 @@ fn header_error(
         MessageSeverity::Error,
         false,
         LString::new(""),
-        lean_calls::lean::message::string_to_message_data(LString::new(msg)),
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(msg)),
     )
 }
 
@@ -311,9 +309,7 @@ pub fn parse_header(
 > {
     use lean_types::ProdApi as _;
     let dummy_env = lean_calls::lean::environment::mk_empty_environment(0)?;
-    let tokens = update_tokens(lean_calls::lean::parser::extension::get_token_table(
-        dummy_env.clone(),
-    ));
+    let tokens = update_tokens(crate::safe::entries2::get_token_table(dummy_env.clone()));
     let pmctx = ParserModuleContext::mk(
         dummy_env,
         lean_calls::lean::data::options::EMPTY.get().clone(),
@@ -338,13 +334,13 @@ pub fn parse_header(
     // `s.allErrors`: the recovered errors, then the final one
     for r in s.recovered_errors().iter() {
         let r: &Prod<PosRaw, Prod<SyntaxStack, Error>> = r;
-        messages = lean_calls::lean::message::add(
+        messages = slean_data::vocab::message::add(
             mk_error_message(&c, r.fst(), r.snd().fst(), r.snd().snd()),
             messages,
         );
     }
     if let Some(e) = s.error_msg().get() {
-        messages = lean_calls::lean::message::add(
+        messages = slean_data::vocab::message::add(
             mk_error_message(&c, s.pos(), s.stx_stack(), e),
             messages,
         );
@@ -360,7 +356,7 @@ pub fn parse_header(
             };
             let (pub_tk, meta_tk, all_tk) = (opt_tk(&i[0]), opt_tk(&i[1]), opt_tk(&i[3]));
             let add = |messages: MessageLog, tk: &Syntax, msg: &str| {
-                lean_calls::lean::message::add(header_error(&c, tk, msg), messages)
+                slean_data::vocab::message::add(header_error(&c, tk, msg), messages)
             };
             if module_tk.is_none() {
                 if let Some(tk) = &pub_tk {
@@ -429,7 +425,8 @@ pub fn test_parse_module_aux(
             let mut err = None;
             unreported.foldl((), |(), m| {
                 if err.is_none() {
-                    let s = lean_calls::lean::message::message_to_string(m.clone(), false);
+                    let s =
+                        slean_data::vocab::message_format::message_to_string_full(m.clone(), false);
                     if let Err(e) = lean_calls::init::system::io::println(inst.clone(), s) {
                         err = Some(e);
                     }

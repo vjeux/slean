@@ -60,7 +60,7 @@ fn ident_kind() -> Name {
 
 /// `TSyntax.getVersoDelimiter`: the atom of the delimiter node.
 fn verso_delimiter(stx: &Syntax) -> String {
-    lean_calls::lean::syntax::get_atom_val(&arg(stx, 0))
+    slean_data::vocab::syntax::get_atom_val(&arg(stx, 0))
         .as_str()
         .to_owned()
 }

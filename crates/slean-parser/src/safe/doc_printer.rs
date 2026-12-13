@@ -649,7 +649,8 @@ impl Printer {
                         self.out(&reindented(i, text));
                     }
                     None => {
-                        let raw = lean_calls::lean::syntax::reprint(view_.contents().raw().clone());
+                        let raw =
+                            slean_data::vocab::syntax::reprint(view_.contents().raw().clone());
                         let src = raw.get().map(|l| l.as_str().to_owned()).unwrap_or_default();
                         let contents = reindented(i, &src);
                         self.out("%%%\n");
@@ -948,7 +949,7 @@ pub mod document_formatter {
     fn go_left(m: &mut FormatterM<'_>) {
         let t = m.with_state(|st| st.stx_trav().clone());
         m.state()
-            .update(|st| st.with_stx_trav(lean_calls::lean::syntax::left(t.clone())));
+            .update(|st| st.with_stx_trav(slean_data::vocab::syntax::traverser_left(t.clone())));
     }
 
     /// `document.formatter`.

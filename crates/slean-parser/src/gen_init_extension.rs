@@ -29,7 +29,7 @@ fn name(parts: &[P]) -> Name {
 
 /// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3431364690._hygCtx._hyg.2`
 pub fn init_fn_3431364690_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_builtin_dynamic_parser_attribute(
+    crate::safe::extension::register_builtin_dynamic_parser_attribute(
         name(&[P::S("term_parser")]),
         name(&[P::S("term")]),
         name(&[
@@ -56,34 +56,34 @@ pub fn init_fn_3431364690_2() -> Result<(), lean_types::init::system::io_error::
 
 /// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3496418232._hygCtx._hyg.2`
 pub fn init_fn_3496418232_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_builtin_node_kind(
+    crate::safe::extension::alias_entries::register_builtin_node_kind(
         lean_calls::init::prelude::CHOICE_KIND.get().clone(),
     )?;
-    lean_calls::lean::parser::extension::register_builtin_node_kind(
+    crate::safe::extension::alias_entries::register_builtin_node_kind(
         lean_calls::init::prelude::IDENT_KIND.get().clone(),
     )?;
-    lean_calls::lean::parser::extension::register_builtin_node_kind(
+    crate::safe::extension::alias_entries::register_builtin_node_kind(
         lean_calls::init::prelude::STR_LIT_KIND.get().clone(),
     )?;
-    lean_calls::lean::parser::extension::register_builtin_node_kind(
+    crate::safe::extension::alias_entries::register_builtin_node_kind(
         lean_calls::init::prelude::NUM_LIT_KIND.get().clone(),
     )?;
-    lean_calls::lean::parser::extension::register_builtin_node_kind(
+    crate::safe::extension::alias_entries::register_builtin_node_kind(
         lean_calls::init::prelude::SCIENTIFIC_LIT_KIND.get().clone(),
     )?;
-    lean_calls::lean::parser::extension::register_builtin_node_kind(
+    crate::safe::extension::alias_entries::register_builtin_node_kind(
         lean_calls::init::prelude::CHAR_LIT_KIND.get().clone(),
     )?;
-    lean_calls::lean::parser::extension::register_builtin_node_kind(
+    crate::safe::extension::alias_entries::register_builtin_node_kind(
         lean_calls::init::prelude::NAME_LIT_KIND.get().clone(),
     )?;
-    lean_calls::lean::parser::extension::register_builtin_node_kind(
+    crate::safe::extension::alias_entries::register_builtin_node_kind(
         lean_calls::init::prelude::FIELD_IDX_KIND.get().clone(),
     )?;
-    lean_calls::lean::parser::extension::register_builtin_node_kind(
+    crate::safe::extension::alias_entries::register_builtin_node_kind(
         lean_calls::init::prelude::HEXNUM_KIND.get().clone(),
     )?;
-    lean_calls::lean::parser::extension::register_builtin_node_kind(
+    crate::safe::extension::alias_entries::register_builtin_node_kind(
         lean_calls::init::prelude::INTERPOLATED_STR_KIND
             .get()
             .clone(),
@@ -93,7 +93,7 @@ pub fn init_fn_3496418232_2() -> Result<(), lean_types::init::system::io_error::
 
 /// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3226070615._hygCtx._hyg.2`
 pub fn init_fn_3226070615_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_builtin_dynamic_parser_attribute(
+    crate::safe::extension::register_builtin_dynamic_parser_attribute(
         name(&[P::S("command_parser")]),
         name(&[P::S("command")]),
         name(&[

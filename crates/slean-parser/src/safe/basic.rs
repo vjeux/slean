@@ -438,7 +438,7 @@ impl OrElseOnAntiquotBehavior {
 
 /// `stx.isAntiquots`.
 pub fn is_antiquots(stx: &Syntax) -> bool {
-    lean_calls::lean::syntax::is_antiquots(stx.clone())
+    slean_data::vocab::syntax::is_antiquots(stx.clone())
 }
 
 /// `stx.isOfKind k`.
@@ -2450,7 +2450,7 @@ pub fn merge_errors(s: ParserState, old_stack_size: usize, old_error: &Error) ->
     let Some(err) = s.error_msg().get().cloned() else {
         return s;
     };
-    let new_error = if lean_calls::lean::parser::types::inst_b_eq_error_beq(old_error, &err) {
+    let new_error = if crate::derived::lean_parser_inst_beq_error_beq(old_error, &err) {
         err
     } else {
         error_merge(old_error, &err)
@@ -2648,7 +2648,7 @@ pub fn any_of_fn(ps: &List<Parser>, c: &ParserContext, s: ParserState) -> Parser
 /// `(line, column)` of `c.fileMap.toPosition p`.
 fn to_position(c: &ParserContext, p: &lean_types::init::prelude::PosRaw) -> (usize, usize) {
     use lean_types::lean::data::position::PositionApi;
-    let position = lean_calls::lean::data::position::to_position(input_of(c).file_map().clone(), p);
+    let position = slean_data::data::position::to_position(input_of(c).file_map().clone(), p);
     (nat_usize(position.line()), nat_usize(position.column()))
 }
 

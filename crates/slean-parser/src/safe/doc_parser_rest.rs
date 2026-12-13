@@ -116,12 +116,7 @@ static ADD_PERCENTS: LeanLazy<Obj> = LeanLazy::new(|| {
 
 /// `withPercents p`: `p` with `%%%` a token.
 pub fn with_percents(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
-    lean_calls::lean::parser::types::adapt_uncacheable_context_fn(
-        ADD_PERCENTS.get().clone(),
-        p,
-        c,
-        s,
-    )
+    crate::safe::entries::adapt_uncacheable_context_fn(ADD_PERCENTS.get().clone(), p, c, s)
 }
 
 /// `documentKinds`: the syntax kinds that the Verso parser produces.
@@ -198,7 +193,7 @@ fn collect_document_kinds(s: PersistentHashMap<Name, Obj>) -> PersistentHashMap<
         if s.contains(k) {
             s
         } else {
-            lean_calls::lean::parser::types::insert(s, k.clone())
+            crate::safe::entries::syntax_node_kind_set_insert(s, k.clone())
         }
     })
 }

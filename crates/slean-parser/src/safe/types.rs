@@ -728,9 +728,8 @@ pub fn to_error_msg(ctx: &InputContext, s: &ParserState) -> LString {
         if !out.is_empty() {
             out.push('\n');
         }
-        let position =
-            lean_calls::lean::data::position::to_position(ctx.file_map().clone(), &pos(p));
-        let msg = lean_calls::lean::message::mk_error_string_with_pos(
+        let position = slean_data::data::position::to_position(ctx.file_map().clone(), &pos(p));
+        let msg = slean_data::vocab::message_format::mk_error_string_with_pos(
             ctx.file_name().clone(),
             position,
             &LString::new(&error_to_string(&err)),

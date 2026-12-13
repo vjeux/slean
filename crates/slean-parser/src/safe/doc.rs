@@ -549,16 +549,14 @@ pub fn as_token_fn(
 
 /// `ParserContext.currentColumn c s`.
 pub fn current_column(c: &ParserContext, s: &ParserState) -> usize {
-    let p = lean_calls::lean::data::position::to_position(
-        input(c).file_map().clone(),
-        &pos(state_pos(s)),
-    );
+    let p =
+        slean_data::data::position::to_position(input(c).file_map().clone(), &pos(state_pos(s)));
     p.column().to_small().unwrap_or(usize::MAX)
 }
 
 /// The column of a position.
 fn column_of(c: &ParserContext, p: &PosRaw) -> usize {
-    let p = lean_calls::lean::data::position::to_position(input(c).file_map().clone(), p);
+    let p = slean_data::data::position::to_position(input(c).file_map().clone(), p);
     p.column().to_small().unwrap_or(usize::MAX)
 }
 
@@ -692,7 +690,7 @@ pub fn with_start_pos(p: &Closure, c: &ParserContext, s: ParserState) -> ParserS
 // Part 2: errors for unterminated constructs, block starts, list markers (lines 470-690)
 
 fn line_of(c: &ParserContext, p: &PosRaw) -> usize {
-    let p = lean_calls::lean::data::position::to_position(input(c).file_map().clone(), p);
+    let p = slean_data::data::position::to_position(input(c).file_map().clone(), p);
     p.line().to_small().unwrap_or(usize::MAX)
 }
 
@@ -3163,7 +3161,7 @@ pub fn min_content_indent(text: &FileMap, start: usize, end: usize, init: usize)
 }
 
 fn to_position(text: &FileMap, p: usize) -> Position {
-    lean_calls::lean::data::position::to_position(text.clone(), &pos(p))
+    slean_data::data::position::to_position(text.clone(), &pos(p))
 }
 
 /// `BlockCtxt.forDocString text openPos startPos endPos`.
@@ -3215,7 +3213,7 @@ pub fn at_doc_start(ctxt: &BlockCtxt, c: &ParserContext, p: usize) -> bool {
 pub fn at_bol_at(ctxt: &BlockCtxt, c: &ParserContext, p: usize) -> bool {
     let fm = input(c).file_map();
     let line = to_position(fm, p).line().clone();
-    let line_start = pos_usize(&lean_calls::lean::data::position::line_start(fm, &line));
+    let line_start = pos_usize(&slean_data::data::position::line_start(fm, &line));
     let text = input_str(c);
     let only_spaces = text
         .as_str()
@@ -4902,7 +4900,7 @@ fn options_bool(c: &ParserContext, path: &[&str]) -> Option<bool> {
         .to_parser_module_context()
         .options()
         .clone();
-    lean_calls::lean::data::options::find_q(&opts, &name)
+    slean_data::data::options::find_q(&opts, &name)
         .get()
         .map(|v| matches!(v.view(), DataValueView::OfBool { v: true }))
 }
@@ -4986,7 +4984,7 @@ pub fn locate_error(
     use lean_types::lean::syntax::RangeApi as _;
     use lean_types::{Option as LOption, Prod, ProdApi as _};
     let tk = e.unexpected_tk().clone();
-    if let Some(r) = lean_calls::lean::syntax::syntax_get_range_q(&tk, false).get() {
+    if let Some(r) = slean_data::vocab::syntax::get_range_q(&tk, false).get() {
         let unexpected = if !e.unexpected().as_str().is_empty() {
             e.unexpected().clone()
         } else {
@@ -5121,7 +5119,7 @@ pub fn without_verso_syntax_lam_0(c: lean_obj::Obj) -> lean_obj::Obj {
     let core = c.to_parser_context_core().clone();
     let m = core.to_parser_module_context().clone();
     let name = Name::str(Name::str(Name::anonymous(), ls("doc")), ls("verso"));
-    let opts = lean_calls::lean::data::options::insert(
+    let opts = slean_data::data::options::insert(
         m.options().clone(),
         name,
         lean_types::lean::data::kv_map::DataValue::of_bool(false),

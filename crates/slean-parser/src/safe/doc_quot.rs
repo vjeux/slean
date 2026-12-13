@@ -384,7 +384,7 @@ pub fn metadata_contents_lit() -> Parser {
         |caps, mut args| {
             let st = ParserState::from_obj(args.pop().expect("the parser state"));
             let c = ParserContext::from_obj(args.pop().expect("the parser context"));
-            lean_calls::lean::parser::types::adapt_uncacheable_context_fn(
+            crate::safe::entries::adapt_uncacheable_context_fn(
                 caps[0].clone(),
                 METADATA_CONTENTS.get().r#fn().clone(),
                 c,

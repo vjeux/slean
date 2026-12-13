@@ -158,7 +158,7 @@ pub fn with_antiquot_suffix_splice_lam_0(fun: Obj, kind: Obj, suffix: Obj, c: Ob
         let st = ParserState::cast_ref(&s);
         let no_error = st.error_msg().get().is_none();
         let antiquots = no_error
-            && lean_calls::lean::syntax::is_antiquots(super::entries::syntax_stack_back(
+            && slean_data::vocab::syntax::is_antiquots(super::entries::syntax_stack_back(
                 st.stx_stack(),
             ));
         (no_error, antiquots)

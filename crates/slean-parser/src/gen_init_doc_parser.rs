@@ -38,7 +38,7 @@ lean_obj::import! {
 
 /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.initFn._@.Lean.DocString.Parser.1665750511._hygCtx._hyg.2`
 pub fn init_fn_1665750511_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_alias(
+    crate::safe::extension::alias_entries::register_alias(
         name(&[P::S("withoutVersoSyntax")]),
         name(&[
             P::S("Lean"),
