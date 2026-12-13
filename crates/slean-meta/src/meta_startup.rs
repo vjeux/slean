@@ -120,7 +120,7 @@ pub fn init_fn_is_def_eq_stuck_exception_id() -> Result<
     lean_types::lean::internal_exception_id::InternalExceptionId,
     lean_types::init::system::io_error::Error,
 > {
-    lean_calls::lean::internal_exception_id::register_internal_exception_id(
+    slean_env::internal_exception_id::register_internal_exception_id(
         lean_obj::Shared::new(slean_core::rt::names::name(&["isDefEqStuck"])).into_inner(),
     )
 }
@@ -382,7 +382,7 @@ fn realize_theorem(
         move |m, caps, _| {
             let thm = mk(m, caps).map_err(lean_obj::Value::into_obj)?;
             let decl = crate::eqns::mk_thm_or_unsafe_def(&m.env(), thm);
-            lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, false)
+            slean_env::add_decl::add_decl(m.inner_mut(), decl, false)
                 .map_err(lean_obj::Value::into_obj)?;
             Ok(lean_obj::Obj::boxed(0))
         },
@@ -495,7 +495,7 @@ pub fn init_fn_eqns_reserved_name_action()
             move |_, _| {
                 Ok(slean_core::m!(
                     "Lean.Meta.Eqns reserved name action for ",
-                    lean_calls::lean::message::of_name(n2.clone())
+                    slean_data::vocab::message::message_of_name(n2.clone())
                 ))
             },
             |c| {
@@ -620,10 +620,7 @@ pub fn unification_hint_attr_add(
     stx: lean_obj::Obj,
     kind: u8,
 ) -> CoreR<lean_obj::Obj> {
-    lean_calls::lean::attributes::ensure_no_args(
-        c,
-        lean_types::init::prelude::Syntax::from_obj(stx),
-    )?;
+    slean_env::attributes::ensure_no_args(c, lean_types::init::prelude::Syntax::from_obj(stx))?;
     let decl = lean_types::init::prelude::Name::from_obj(decl);
     run_meta(c, |m| {
         crate::unification_hint::add_unification_hint(m, &decl, kind)
@@ -819,7 +816,7 @@ pub fn instance_attr_add(
     use lean_obj::Value as _;
     let decl = lean_types::init::prelude::Name::from_obj(decl);
     let stx = lean_types::init::prelude::Syntax::cast_ref(stx);
-    let prio = lean_calls::lean::attributes::get_attr_param_opt_prio(
+    let prio = slean_env::attributes::get_attr_param_opt_prio(
         c,
         lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::small(1)),
     )?;
@@ -853,7 +850,7 @@ pub fn instance_attr_erase(
     if !names.contains(&name) {
         let msg = slean_core::m!(
             "`",
-            lean_calls::lean::message::of_const_name(name, false),
+            slean_data::vocab::message_format::of_const_name_port(name, false),
             "` does not have [instance] attribute"
         );
         let r = slean_core::rt::core_m::CoreOps::ref_(c);
@@ -864,7 +861,7 @@ pub fn instance_attr_erase(
     let f =
         lean_obj::closure::Closure::from_fn_with(vec![s.into_obj()], 1, |caps, _| caps[0].clone());
     slean_core::rt::core_m::CoreOps::modify_env(c, |env| {
-        lean_calls::lean::scoped_env_extension::modify_state(
+        slean_env::scoped_env_extension::modify_state(
             lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
                 lean_obj::Obj,
                 lean_obj::Obj,
@@ -989,7 +986,7 @@ pub fn init_fn_default_instance_extension()
         lean_types::Option::none(),
         false,
     );
-    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+    slean_env::env_extension::register_simple_persistent_env_extension(
         &lean_types::init::prelude::Inhabited::mk(empty().into_obj()),
         lean_obj::Shared::new(descr).into_inner(),
     )
@@ -1010,7 +1007,7 @@ pub fn default_instance_attr_add(
     use lean_obj::Value as _;
     let decl = lean_types::init::prelude::Name::from_obj(decl);
     let stx = lean_types::init::prelude::Syntax::cast_ref(stx);
-    let prio = lean_calls::lean::attributes::get_attr_param_opt_prio(
+    let prio = slean_env::attributes::get_attr_param_opt_prio(
         c,
         lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::small(1)),
     )?;
@@ -1290,7 +1287,7 @@ fn realize_congr_theorem(
                 lean_types::List::cons(name.clone(), lean_types::List::nil()),
             );
             let decl = crate::eqns::mk_thm_or_unsafe_def(&m.env(), val);
-            lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, false)
+            slean_env::add_decl::add_decl(m.inner_mut(), decl, false)
                 .map_err(lean_obj::Value::into_obj)?;
             if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), C_CONGR_THM_STARTUP.get()) {
                 let msg =

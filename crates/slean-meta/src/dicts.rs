@@ -370,14 +370,14 @@ pub fn get_declaration_range_q<M: DeclRangeM>(
 ) -> lean_types::Option<lean_types::lean::data::declaration_range::DeclarationRange> {
     use lean_types::OptionApi as _;
     use lean_types::lean::syntax::RangeApi as _;
-    let Some(range) = lean_calls::lean::syntax::syntax_get_range_q(stx, false)
+    let Some(range) = slean_data::vocab::syntax::get_range_q(stx, false)
         .get()
         .cloned()
     else {
         return lean_types::Option::none();
     };
     let file_map = m.decl_range_file_map();
-    lean_types::Option::some(lean_calls::lean::data::lsp::utf16::of_string_positions(
+    lean_types::Option::some(slean_data::data::lsp_utf16::of_string_positions(
         file_map,
         range.start(),
         range.stop(),

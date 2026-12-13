@@ -98,7 +98,7 @@ pub fn init_fn_trace_classes() -> Result<Obj, IoError> {
         ("Meta.synthInstance.cache", false),
     ] {
         let parts: Vec<&str> = class.split('.').collect();
-        lean_calls::lean::util::trace::register_trace_class(
+        slean_data::util::trace::register_trace_class(
             lean_obj::Shared::new(slean_core::rt::names::name(&parts)).into_inner(),
             inherited,
             r.clone(),

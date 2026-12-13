@@ -310,7 +310,7 @@ pub fn mk_diff_json(ds: &[(Action, String)]) -> lean_types::lean::data::json::ba
                 Prod::new(LString::new("type"), Json::str(LString::new(ty))),
                 Prod::new(LString::new("text"), Json::str(LString::new(s))),
             ]);
-            lean_calls::lean::data::json::basic::mk_obj(&fields)
+            slean_data::data::json::mk_obj(&fields)
         })
         .collect();
     Json::arr(LArray::from_vec(items))
@@ -379,7 +379,7 @@ fn widget_message(
 /// `MessageData.ofFormat (Format.text s)`: a string as a widget's alternative text.
 fn of_text(s: LString) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    lean_calls::lean::message::of_format(Format::text(s))
+    slean_data::vocab::message::message_of_format(Format::text(s))
 }
 
 /// `(key, v)` of a `json%` object.
@@ -410,8 +410,9 @@ pub fn mk_suggestions_message(
     use lean_types::lean::meta::hint::{DiffGranularity, SuggestionApi as _};
     use lean_types::lean::meta::try_this::{SuggestionApi as _, TryThisInfo, TryThisInfoApi as _};
     use lean_types::lean::syntax::RangeApi as _;
-    let smd = |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
-    let ref_range = lean_calls::lean::syntax::syntax_get_range_q(&r#ref, false);
+    let smd =
+        |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
+    let ref_range = slean_data::vocab::syntax::get_range_q(&r#ref, false);
     let mut msg = smd("");
     for suggestion in suggestions.iter() {
         let span = suggestion
@@ -419,16 +420,16 @@ pub fn mk_suggestions_message(
             .get()
             .cloned()
             .unwrap_or_else(|| r#ref.clone());
-        let Some(range) = lean_calls::lean::syntax::syntax_get_range_q(&span, false)
+        let Some(range) = slean_data::vocab::syntax::get_range_q(&span, false)
             .get()
             .cloned()
         else {
             continue;
         };
         let tts = suggestion.to_try_this_suggestion().clone();
-        let edit = lean_calls::lean::meta::try_this::process_edit(m, tts.clone(), range.clone())?;
+        let edit = crate::try_this::exports::process_edit(m, tts.clone(), range.clone())?;
         let suggestion_text = edit.new_text().clone();
-        let info_ref = lean_calls::lean::syntax::of_range(
+        let info_ref = slean_data::vocab::syntax::of_range(
             ref_range.get().cloned().unwrap_or_else(|| range.clone()),
             true,
         );
@@ -462,7 +463,10 @@ pub fn mk_suggestions_message(
         };
         let mut edits: Vec<(Action, String)> = match tts.message_data_q().get() {
             Some(md) => {
-                let f = lean_calls::lean::message::format(md.clone(), lean_types::Option::none());
+                let f = slean_data::vocab::message_format::message_format(
+                    md.clone(),
+                    lean_types::Option::none(),
+                );
                 let s = lean_calls::init::data::format::basic::pretty(
                     f,
                     lean_calls::init::data::format::basic::DEF_WIDTH.get(),
@@ -485,10 +489,10 @@ pub fn mk_suggestions_message(
             }
         };
         if let Some(preview) = suggestion.preview_span_q().get().and_then(|s| {
-            lean_calls::lean::syntax::syntax_get_range_q(s, false)
+            slean_data::vocab::syntax::get_range_q(s, false)
                 .get()
                 .cloned()
-        }) && lean_calls::lean::syntax::includes(&preview, &range, false, false)
+        }) && slean_data::vocab::syntax::range_includes(&preview, &range, false, false)
         {
             let src = source();
             if preview.start().byte_idx() < range.start().byte_idx() {
@@ -521,22 +525,19 @@ pub fn mk_suggestions_message(
         let granularity_none = suggestion.diff_granularity() == DiffGranularity::None;
         let is_diff = (!granularity_none && tts.message_data_q().get().is_none())
             || suggestion.preview_span_q().get().is_some();
-        let range_json = lean_calls::lean::data::lsp::basic_aux::inst_to_json_range_to_json(
-            edit.range().clone(),
-        );
+        let range_json =
+            slean_data::derived::lean_lsp_inst_to_json_range_to_json(edit.range().clone());
         let suggestion_msg = if !is_diff {
-            let accept =
-                lean_calls::lean::data::json::basic::mk_obj(&lean_types::List::from_vec(vec![
-                    json_field("kind", Json::str(LString::new("text"))),
-                    json_field("hoverText", Json::str(LString::new("Apply suggestion"))),
-                    json_field("linkText", Json::str(LString::new("[apply]"))),
-                ]));
-            let json =
-                lean_calls::lean::data::json::basic::mk_obj(&lean_types::List::from_vec(vec![
-                    json_field("range", range_json),
-                    json_field("suggestion", Json::str(suggestion_text.clone())),
-                    json_field("acceptSuggestionProps", accept),
-                ]));
+            let accept = slean_data::data::json::mk_obj(&lean_types::List::from_vec(vec![
+                json_field("kind", Json::str(LString::new("text"))),
+                json_field("hoverText", Json::str(LString::new("Apply suggestion"))),
+                json_field("linkText", Json::str(LString::new("[apply]"))),
+            ]));
+            let json = slean_data::data::json::mk_obj(&lean_types::List::from_vec(vec![
+                json_field("range", range_json),
+                json_field("suggestion", Json::str(suggestion_text.clone())),
+                json_field("acceptSuggestionProps", accept),
+            ]));
             let apply = widget_message(
                 mk_name(&["Lean", "Meta", "Hint", "textInsertionWidget"]),
                 TEXT_INSERTION_WIDGET.get(),
@@ -547,7 +548,7 @@ pub fn mk_suggestions_message(
             out = MessageData::compose(out, smd(" "));
             out = MessageData::compose(
                 out,
-                lean_calls::lean::message::string_to_message_data(pre_info),
+                slean_data::vocab::message_format::string_to_message_data_port(pre_info),
             );
             out = MessageData::compose(
                 out,
@@ -555,16 +556,15 @@ pub fn mk_suggestions_message(
             );
             MessageData::compose(
                 out,
-                lean_calls::lean::message::string_to_message_data(post_info),
+                slean_data::vocab::message_format::string_to_message_data_port(post_info),
             )
         } else {
             let diff_json = mk_diff_json(&edits);
-            let json =
-                lean_calls::lean::data::json::basic::mk_obj(&lean_types::List::from_vec(vec![
-                    json_field("diff", diff_json),
-                    json_field("suggestion", Json::str(suggestion_text.clone())),
-                    json_field("range", range_json),
-                ]));
+            let json = slean_data::data::json::mk_obj(&lean_types::List::from_vec(vec![
+                json_field("diff", diff_json),
+                json_field("suggestion", Json::str(suggestion_text.clone())),
+                json_field("range", range_json),
+            ]));
             let diff_string = if granularity_none {
                 LString::new(&edits.iter().map(|(_, s)| s.as_str()).collect::<String>())
             } else {
@@ -578,10 +578,10 @@ pub fn mk_suggestions_message(
             );
             let inner = MessageData::compose(
                 MessageData::compose(
-                    lean_calls::lean::message::string_to_message_data(pre_info),
+                    slean_data::vocab::message_format::string_to_message_data_port(pre_info),
                     widget,
                 ),
-                lean_calls::lean::message::string_to_message_data(post_info),
+                slean_data::vocab::message_format::string_to_message_data_port(post_info),
             );
             if suggestions.len() == 1 && !force_list {
                 MessageData::compose(smd("\n"), inner)
@@ -595,7 +595,7 @@ pub fn mk_suggestions_message(
                 )
             }
         };
-        msg = MessageData::compose(msg, lean_calls::lean::message::nest_d(suggestion_msg));
+        msg = MessageData::compose(msg, slean_data::vocab::message::nest_d(suggestion_msg));
     }
     Ok(msg)
 }

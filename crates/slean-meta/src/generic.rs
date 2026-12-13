@@ -1675,12 +1675,15 @@ pub fn with_replace_fvar_id(
     x: Obj,
 ) -> MetaResult<Obj> {
     use lean_types::lean::meta::basic::ContextApi as _;
-    let lctx = lean_calls::lean::local_context::local_context_replace_f_var_id(
+    let lctx = slean_data::vocab::local_context::lctx_replace_fvar_id(
         fvar_id.clone(),
         e,
         m.lctx().clone(),
     );
-    let insts = lean_calls::lean::metavar_context::erase(m.local_instances().clone(), fvar_id);
+    let insts = slean_data::vocab::metavar_context::local_instances_erase(
+        m.local_instances().clone(),
+        fvar_id,
+    );
     with_ctx_mod(
         m,
         |ctx| ctx.with_lctx(lctx).with_local_instances(insts),
@@ -1749,7 +1752,7 @@ pub fn with_erased_fvars(
                     let lctx = ids
                         .iter()
                         .fold(LocalContext::cast_ref(&caps[4]).clone(), |l, id| {
-                            lean_calls::lean::local_context::erase(l, id)
+                            slean_data::vocab::local_context::erase(l, id)
                         });
                     use lean_types::lean::metavar_context::LocalInstanceApi as _;
                     let kept: Vec<LocalInstance> = insts
@@ -1934,9 +1937,9 @@ fn freshen_user_names_since_idx(
         };
         let user_name = lean_calls::lean::local_context::user_name(&decl);
         if !lean_calls::init::prelude::has_macro_scopes(&user_name) {
-            let fresh = lean_calls::lean::core_m::mk_fresh_user_name(m.core_mut(), user_name)?;
+            let fresh = slean_env::core_m_ops::mk_fresh_user_name(m.core_mut(), user_name)?;
             use crate::basic::LocalDeclExt as _;
-            lctx = lean_calls::lean::local_context::local_context_set_user_name(
+            lctx = slean_data::vocab::local_context::lctx_set_user_name(
                 lctx,
                 decl.fvar_id().clone(),
                 fresh,
@@ -1970,7 +1973,7 @@ pub fn freshen_lctx_user_names_since_idx(
             let mctx = MetavarContext::from_obj(args.into_iter().next().expect("the mctx"));
             let lift = lean_types::init::prelude::MonadLiftT::<Obj, Obj>::cast_ref(&caps[2]);
             let mvar_id = lean_types::lean::expr::MVarId::cast_ref(&caps[3]).clone();
-            let decl = lean_calls::lean::metavar_context::find_decl_q(&mctx, &mvar_id);
+            let decl = slean_data::vocab::metavar_context::find_decl_q(&mctx, &mvar_id);
             let Some(decl) = decl.get().cloned() else {
                 let action = Closure::from_monadic_fn_with::<MetaFamily>(
                     vec![mvar_id.into_obj()],
@@ -2057,11 +2060,9 @@ pub fn with_instances_type_check_note(
             |_, ex: Exception| {
                 let msg = slean_core::m!(
                     "The target expression is not type-correct under the `implicit` transparency level, which may have triggered the failure. This is usually caused by unfolding of semireducible definitions in prior tactic steps. Use `set_option linter.tacticCheckInstances true` to investigate the source of the issue.\nFull error:",
-                    slean_core::rt::message::indent_d(
-                        lean_calls::lean::exception::to_message_data(ex)
-                    )
+                    slean_core::rt::message::indent_d(slean_env::exception::to_message_data(ex))
                 );
-                Ok(lean_calls::lean::message::note(msg))
+                Ok(slean_data::vocab::message::message_note(msg))
             },
         );
         r.map(Value::into_obj).map_err(Value::into_obj)
@@ -2171,7 +2172,7 @@ pub fn instances_erase(
     } else {
         let msg = slean_core::m!(
             "`",
-            lean_calls::lean::message::of_const_name(decl_name, false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name, false),
             "` does not have [instance] attribute"
         );
         lean_calls::lean::exception::throw_error::<Obj>(monad.clone(), err, msg)
@@ -2349,7 +2350,7 @@ pub fn abstract_proof(
         m.infer_type(Expr::cast_ref(&caps[0]).clone())
             .map(Value::into_obj)
     });
-    let step1 = lean_calls::lean::environment::without_exporting(
+    let step1 = slean_env::environment::without_exporting(
         monad.clone(),
         env_inst,
         fin,
@@ -2538,8 +2539,7 @@ pub fn instantiate_struct_default_value_fn_q(
     params: lean_obj::LArray<Expr>,
     field_val: Obj,
 ) -> Obj {
-    let get_info =
-        lean_calls::lean::monad_env::get_const_info(monad.clone(), env_inst, err, default_fn);
+    let get_info = slean_env::monad_env::get_const_info(monad.clone(), env_inst, err, default_fn);
     let cont = Closure::from_fn_with(
         vec![
             monad.clone().into_obj(),
@@ -3283,7 +3283,7 @@ pub fn view_subexpr(
     p: &Nat,
     root: Expr,
 ) -> Obj {
-    let coords = lean_calls::lean::sub_expr::to_array(p);
+    let coords = slean_data::vocab::sub_expr::to_array(p);
     let ctx = lean_obj::LArray::from_vec(vec![
         monad.into_obj(),
         lift.into_obj(),
@@ -3386,7 +3386,7 @@ fn vs_coord_aux(
     e: Expr,
 ) -> Obj {
     let throw = |msg: slean_core::rt::message::MessageData| {
-        lean_calls::lean::exception::throw_error(vs_monad(ctx).clone(), vs_err(ctx).clone(), msg)
+        slean_env::exception::throw_error(vs_monad(ctx).clone(), vs_err(ctx).clone(), msg)
     };
     let c = n.to_small();
     if c == Some(3) {

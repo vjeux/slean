@@ -256,7 +256,7 @@ pub mod exports {
         mvar_decl: &lean_types::lean::metavar_context::MetavarDecl,
     ) -> lean_obj::LString {
         use lean_types::lean::metavar_context::MetavarDeclApi as _;
-        if lean_calls::lean::expr::is_lhs_goal_q(mvar_decl.r#type())
+        if slean_data::vocab::expr3::is_lhs_goal_q(mvar_decl.r#type())
             .get()
             .is_some()
         {

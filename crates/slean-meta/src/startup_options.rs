@@ -12,7 +12,7 @@ fn trace_classes(module: &[&str], ctx: u64, classes: &[(&str, bool)]) -> Result<
         slean_core::rt::names::hygienic_private_name(module, &["Lean", "Meta", "initFn"], ctx, 2);
     for (class, inherited) in classes {
         let parts: Vec<&str> = class.split('.').collect();
-        lean_calls::lean::util::trace::register_trace_class(
+        slean_data::util::trace::register_trace_class(
             lean_obj::Shared::new(slean_core::rt::names::name(&parts)).into_inner(),
             *inherited,
             r.clone(),
@@ -46,7 +46,7 @@ slean_data::builtin_options! {
 /// registerInternalExceptionId `checkAssignment`: its `initFn`.
 pub fn init_fn_check_assignment_exception_id()
 -> Result<lean_types::lean::internal_exception_id::InternalExceptionId, IoError> {
-    lean_calls::lean::internal_exception_id::register_internal_exception_id(
+    slean_env::internal_exception_id::register_internal_exception_id(
         lean_obj::Shared::new(slean_core::rt::names::name(&["checkAssignment"])).into_inner(),
     )
 }
@@ -55,7 +55,7 @@ pub fn init_fn_check_assignment_exception_id()
 /// `outOfScope`: its `initFn`.
 pub fn init_fn_out_of_scope_exception_id()
 -> Result<lean_types::lean::internal_exception_id::InternalExceptionId, IoError> {
-    lean_calls::lean::internal_exception_id::register_internal_exception_id(
+    slean_env::internal_exception_id::register_internal_exception_id(
         lean_obj::Shared::new(slean_core::rt::names::name(&["outOfScope"])).into_inner(),
     )
 }

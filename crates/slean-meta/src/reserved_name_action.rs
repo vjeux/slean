@@ -47,7 +47,7 @@ fn run_core(core: &mut CoreM<'_>, action: Obj) -> CoreResult<Obj> {
 /// `registerReservedNameAction act`: appended to `reservedNameActionsRef`, only during
 /// initialization.
 pub fn register_reserved_name_action(act: Obj) -> Result<(), IoError> {
-    if !lean_calls::lean::importing_flag::initializing() {
+    if !slean_data::util::importing_flag::initializing() {
         return Err(IoError::user_error(LString::new(
             "failed to register reserved name action, this kind of extension can only be registered during initialization",
         )));
@@ -129,10 +129,7 @@ pub fn realize_global_name(
                 core,
                 |core| {
                     execute_reserved_name_action(core, n.clone())?;
-                    Ok(lean_calls::lean::environment::contains_on_branch(
-                        &core.env(),
-                        &n,
-                    ))
+                    Ok(slean_env::environment::contains_on_branch(&core.env(), &n))
                 },
                 |core, ex: Exception| {
                     let msg = slean_core::m!(

@@ -1861,11 +1861,11 @@ pub mod exports {
         if k == lean_obj::Nat::small(0) {
             Ok(b)
         } else if k == lean_obj::Nat::small(1) {
-            Ok(lean_calls::lean::expr::mk_nat_succ(b))
+            Ok(slean_data::vocab::expr3::mk_nat_succ(b))
         } else {
             let k1 = k.sub(&lean_obj::Nat::small(1));
-            Ok(lean_calls::lean::expr::mk_nat_succ(
-                lean_calls::lean::expr::mk_nat_add(b, slean_data::vocab::expr::mk_nat_lit(k1)),
+            Ok(slean_data::vocab::expr3::mk_nat_succ(
+                slean_data::vocab::expr3::mk_nat_add(b, slean_data::vocab::expr::mk_nat_lit(k1)),
             ))
         }
     }
@@ -1893,7 +1893,7 @@ pub mod exports {
             match sub.view() {
                 ExprView::Const { decl_name, us } if decl_name == N_DITE.get() => {
                     let info = lean_types::lean::declaration::ConstantInfo::cast_ref(&caps[0]);
-                    let v = lean_calls::lean::environment::instantiate_value_level_params_bang(
+                    let v = slean_env::environment::instantiate_value_level_params_bang(
                         info,
                         us.clone(),
                         true,

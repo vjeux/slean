@@ -207,10 +207,8 @@ pub fn register_builtin_attribute(
     };
     let core = AttributeImplCore::mk(r#ref, name, lean_obj::LString::new(descr), time);
     let attr = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
-    lean_calls::lean::attributes::register_builtin_attribute(
-        lean_obj::Shared::new(attr).into_inner(),
-    )
-    .map(lean_obj::Value::into_obj)
+    slean_env::attributes::register_builtin_attribute(lean_obj::Shared::new(attr).into_inner())
+        .map(lean_obj::Value::into_obj)
 }
 
 /// The default `erase` of an attribute named `attr` (a captured argument):
@@ -224,7 +222,9 @@ pub fn attr_cannot_be_erased(
     use slean_core::rt::trace::TraceM as _;
     let msg = slean_core::m!(
         "Attribute `[",
-        lean_calls::lean::message::of_name(lean_types::init::prelude::Name::cast_ref(attr).clone()),
+        slean_data::vocab::message::message_of_name(
+            lean_types::init::prelude::Name::cast_ref(attr).clone()
+        ),
         "]` cannot be erased"
     );
     let r = slean_core::rt::core_m::CoreOps::ref_(c);
@@ -260,7 +260,7 @@ pub fn register_reserved_name_action(
 pub fn register_reserved_name_predicate(
     p: lean_obj::closure::Closure,
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    lean_calls::lean::resolve_name::register_reserved_name_predicate(
+    slean_env::resolve_name::register_reserved_name_predicate(
         lean_obj::Shared::new(lean_obj::Value::into_obj(p)).into_inner(),
     )
 }
@@ -293,7 +293,7 @@ pub fn throw_attr_must_be_global<T>(
         m,
         slean_core::m!(
             "Invalid attribute scope: Attribute `[",
-            lean_calls::lean::message::of_name(attr.clone()),
+            slean_data::vocab::message::message_of_name(attr.clone()),
             "]` must be global, not `",
             k,
             "`"

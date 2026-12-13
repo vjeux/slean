@@ -98,7 +98,7 @@ fn c(a: MessageData, b: MessageData) -> MessageData {
 }
 
 fn of_name(n: &Name) -> MessageData {
-    lean_calls::lean::message::of_name(n.clone())
+    slean_data::vocab::message::message_of_name(n.clone())
 }
 
 fn of_nat(n: usize) -> MessageData {
@@ -373,7 +373,7 @@ pub fn find_rec_arg_candidates(
             };
             c(
                 of_str("recArgInfos:"),
-                indent_d(lean_calls::lean::message::of_format(joined)),
+                indent_d(slean_data::vocab::message::message_of_format(joined)),
             )
         })?;
     }
@@ -393,7 +393,7 @@ pub fn find_rec_arg_candidates(
             });
             c(
                 of_str("inductive groups: "),
-                lean_calls::lean::message::of_list(list),
+                slean_data::vocab::message::message_of_list(list),
             )
         })?;
     }
@@ -519,7 +519,7 @@ pub fn try_candidates<R>(
                     LArray::from_vec(values.to_vec()),
                     candidate.comb().clone(),
                 )?;
-                let em = lean_calls::lean::exception::to_message_data(ex);
+                let em = slean_env::exception::to_message_data(ex);
                 report = c(
                     report,
                     c(

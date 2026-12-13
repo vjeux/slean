@@ -166,7 +166,7 @@ pub fn local_context_add_decl(lctx: LocalContext, d: LocalDecl) -> LocalContext 
 
 /// `Lean.isClass env n`.
 pub fn is_class(env: &Environment, n: &Name) -> bool {
-    lean_calls::lean::class::is_class(env.clone(), n)
+    slean_env::class::is_class(env.clone(), n)
 }
 
 /// `Lean.Meta.ConfigWithKey.setTransparency mode cfg`.

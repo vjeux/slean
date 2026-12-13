@@ -40,7 +40,7 @@ pub fn add_zeta_delta_fvar_id(m: &mut MetaM<'_>, fvar_id: FVarId) {
 /// `getLocalDeclFromUserName userName`.
 pub fn get_local_decl_from_user_name(m: &mut MetaM<'_>, user_name: &Name) -> MetaResult<LocalDecl> {
     let lctx = m.ctx().lctx().clone();
-    match lean_calls::lean::local_context::find_from_user_name_q(&lctx, user_name)
+    match slean_data::vocab::local_context::find_from_user_name_q(&lctx, user_name)
         .get()
         .cloned()
     {
@@ -106,7 +106,7 @@ pub fn instantiate_lambda_aux(
 
 /// `mkFunUnit a`: `fun (x : Unit) => a` with a fresh user name `x`.
 pub fn mk_fun_unit(m: &mut MetaM<'_>, a: Expr) -> MetaResult<Expr> {
-    let x = lean_calls::lean::core_m::mk_fresh_user_name(
+    let x = slean_env::core_m_ops::mk_fresh_user_name(
         m.core_mut(),
         Name::str(Name::anonymous(), LString::new("x")),
     )?;
@@ -200,7 +200,7 @@ pub fn get_param_names(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Vec<Na
         let mut out = Vec::new();
         for x in xs {
             let fvar_id = lean_calls::lean::expr::fvar_id_bang(x);
-            let decl = lean_calls::lean::meta::basic::f_var_id_get_decl(m, fvar_id)?;
+            let decl = crate::meta_basic::exports::fvar_id_get_decl(m, fvar_id)?;
             out.push(lean_calls::lean::local_context::user_name(&decl));
         }
         Ok(LArray::from_vec(out))
@@ -345,7 +345,7 @@ pub fn pp_expr_with_infos(
     e: Expr,
 ) -> lean_types::lean::util::pp_ext::FormatWithInfos {
     let ctx = get_pp_context(m);
-    lean_calls::lean::util::pp_ext::pp_expr_with_infos(ctx, e)
+    slean_env::pp_ext::pp_expr_with_infos(ctx, e)
 }
 
 /// `ppExpr e` in `MetaM`: the format of `ppExprWithInfos e`.
@@ -366,7 +366,7 @@ pub fn set_inline_attribute(m: &mut MetaM<'_>, decl_name: Name, kind: u8) -> Met
             Ok(())
         }
         ExceptView::Error { a0 } => {
-            let msg = lean_calls::lean::message::string_to_message_data(a0.clone());
+            let msg = slean_data::vocab::message_format::string_to_message_data_port(a0.clone());
             crate::imports::throw_error_meta(m, msg)
         }
         _ => unreachable!(),
@@ -739,7 +739,7 @@ fn instantiate_with_param_infos(
         };
         let ty = crate::imports::instantiate_rev_range_slice(&ty, j, i, args.as_slice());
         let ty = if cleanup_annotations {
-            lean_calls::lean::expr::cleanup_annotations(ty)
+            slean_data::vocab::expr2::cleanup_annotations(ty)
         } else {
             ty
         };

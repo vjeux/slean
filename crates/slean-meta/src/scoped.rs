@@ -122,7 +122,8 @@ pub fn with_primed_names_imp<R>(
             decl.into_obj()
         }
     });
-    let lctx = lean_calls::lean::local_context::modify_local_decls(m.lctx().clone(), f.into_obj());
+    let lctx =
+        slean_data::vocab::local_context::modify_local_decls_entry(m.lctx().clone(), f.into_obj());
     m.with_lctx(lctx, k)
 }
 
@@ -234,7 +235,7 @@ pub mod exports {
     ) -> MetaResult<Obj> {
         let c = Closure::from_obj(k);
         let fvar_id = m.mk_fresh_fvar_id();
-        let lctx = lean_calls::lean::local_context::mk_aux_decl(
+        let lctx = slean_data::vocab::local_context::mk_aux_decl(
             m.lctx().clone(),
             fvar_id.clone(),
             short_decl_name,

@@ -495,7 +495,7 @@ pub fn coerce_q(m: &mut MetaM<'_>, expr: &Expr, expected_type: &Expr) -> R<LOpti
 
 /// `isCoeDecl env declName`: tagged `@[coe_decl]`.
 pub fn is_coe_decl(env: lean_types::lean::environment::LeanEnvironment, decl_name: Name) -> bool {
-    lean_calls::lean::attributes::has_tag(lc::meta::coe::COE_DECL_ATTR.get(), env, decl_name)
+    slean_env::attributes::has_tag(lc::meta::coe::COE_DECL_ATTR.get(), env, decl_name)
 }
 
 /// The compiled entries.

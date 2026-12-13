@@ -301,7 +301,7 @@ pub fn mk_exists_list(m: &mut MetaM<'_>, args: &[Expr], inner: &Expr) -> R<Expr>
         let t = m.infer_type(arg.clone())?;
         let tt = m.infer_type(t.clone())?;
         let l = sort_level(&tt);
-        if lean_calls::lean::util::find_expr::occurs(arg.clone(), &i) || l != Level::zero() {
+        if slean_data::util::find_expr::occurs(arg.clone(), &i) || l != Level::zero() {
             let lam = lambda_fvars(m, &[arg.clone()], i.clone())?;
             i = app_n(
                 konst(N_EXISTS.get(), List::cons(l, List::nil())),

@@ -1394,7 +1394,7 @@ pub fn create_tree_ctx(ctx: &CoreContext) -> CoreContext {
 
 /// `(← getOptions)` in `MetaM`.
 fn meta_options(m: &MetaM<'_>) -> lean_types::lean::data::options::Options {
-    lean_calls::lean::core_m::checked_options(m.inner().ctx())
+    slean_env::core_m_ops::checked_options(m.inner().ctx())
 }
 
 /// The dropped keys' entries taken out of `t` and appended to `droppedRef`'s, or (without a
