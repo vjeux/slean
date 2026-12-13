@@ -158,7 +158,7 @@ fn discr(m: &mut MetaSimpM<'_>, e: &Expr) -> Expr {
 /// A nested `match_expr x with` discriminant: `x` instantiated (when its head is a metavariable)
 /// and cleaned of annotations; the branches keep using `x` itself.
 fn mdiscr(m: &mut MetaSimpM<'_>, x: &Expr) -> Expr {
-    lean_calls::lean::expr::cleanup_annotations(discr(m, x))
+    slean_meta::imports::expr_cleanup_annotations(discr(m, x))
 }
 
 /// `simpEq e`: `Bool` equalities oriented and split into propositions, `a = a`, `p = True` and

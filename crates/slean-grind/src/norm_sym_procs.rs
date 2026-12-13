@@ -735,7 +735,7 @@ name! {
 /// `cleanupAnnotations`.
 fn match_expr_scrutinee(d: &mut SimpM<'_>, e: &Expr) -> Expr {
     let e = slean_meta::offset::instantiate_mvars_if_mvar_app(meta(d), e);
-    lean_calls::lean::expr::cleanup_annotations(e)
+    slean_meta::imports::expr_cleanup_annotations(e)
 }
 
 /// `e.isConstOf n`.
