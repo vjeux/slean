@@ -509,8 +509,10 @@ pub struct ModuleParts {
 
 /// The value store's layout version (what the module table holds and how), for whoever ships stores
 /// (spec 037's channels): 1 = count, content id and segment size, then the segment table, the
-/// search-path entries' packages, and per module its bound, entry and chains.
-pub const LAYOUT: u32 = 1;
+/// search-path entries' packages, and per module its bound, entry and chains; 2 = the same, its
+/// references one block per segment, coded by sibling and cache hits, fresh objects and ranks
+/// (refcode, perf-db, Dec 13).
+pub const LAYOUT: u32 = 2;
 
 /// The search-path entry a module's `.olean` at `path` came from (`path` without the module's own
 /// relative path), and that entry's package: `<pkg>` for `.../.lake/packages/<pkg>/...`, the
@@ -1020,9 +1022,10 @@ fn encode_impl(
         segment: segment as u32,
         ..Encoded::default()
     };
-    let mut ctxs: Vec<RefCtx> = Vec::new();
-    let mut out: Vec<Ref> = Vec::new();
-    let mut cuts: Vec<usize> = Vec::new();
+    // Each segment's references (context, parent, reference, move-to-front rank), coded once the
+    // segment is complete, the segments in parallel (refcode: one block per segment).
+    let mut segs: Vec<(u32, usize, Vec<(RefCtx, u32, Ref, u64)>)> = Vec::new();
+    let mut nrefs = 0usize;
     let mut seg_starts: Vec<(usize, usize, usize)> = Vec::new();
     let mut last = vec![0usize; count];
     let mut last_seg = vec![u32::MAX; count];
@@ -1032,9 +1035,9 @@ fn encode_impl(
     for id in first..count {
         if (id - first) % segment == 0 {
             seg = ((id - first) / segment) as u32;
-            cuts.push(out.len());
-            seg_starts.push((enc.lens.len(), enc.bodies.len(), out.len()));
+            seg_starts.push((enc.lens.len(), enc.bodies.len(), nrefs));
             let end = (id + segment).min(count);
+            segs.push((id as u32, end - id, Vec::new()));
             let refs_in: usize = reps[id..end]
                 .iter()
                 .map(|&(ci, li)| {
@@ -1056,18 +1059,21 @@ fn encode_impl(
             (body.len() as u64) << 5 | u64::from(ch.codes[li]),
         );
         enc.bodies.extend_from_slice(body);
+        let refs_here = &mut segs.last_mut().expect("a segment").2;
         for (fi, &w) in ch.kids(li).iter().enumerate() {
-            ctxs.push(RefCtx {
+            let c = RefCtx {
                 tag: body[0],
                 field: fi.min(255) as u8,
-            });
+            };
+            nrefs += 1;
             if w & 1 == 1 {
-                out.push(Ref::Scalar(w));
+                refs_here.push((c, id as u32, Ref::Scalar(w), 0));
             } else {
                 let t = globals[ci][(w >> 1) as usize] as usize;
                 // An object last placed before this segment is at its id.
                 let lt = if last_seg[t] == seg { last[t] } else { t };
-                out.push(Ref::Rank((fen.sum(now) - fen.sum(lt + 1)) as u64));
+                let rank = (fen.sum(now) - fen.sum(lt + 1)) as u64;
+                refs_here.push((c, id as u32, Ref::Object(t as u32), rank));
                 fen.add(lt, -1);
                 fen.add(now, 1);
                 last[t] = now;
@@ -1081,18 +1087,31 @@ fn encode_impl(
         now += 1;
     }
     drop(fresh);
-    enc.refs = refcode::encode_split(&ctxs, &out, &cuts);
+    let blocks: Vec<(usize, Vec<u8>)> = {
+        use rayon::prelude::*;
+        segs.into_par_iter()
+            .map(|(first, objects, refs)| {
+                let mut e = refcode::SegEnc::new(first, objects);
+                for (c, parent, r, rank) in refs {
+                    match r {
+                        Ref::Scalar(w) => e.scalar(c, parent, w),
+                        Ref::Object(t) => e.object(c, parent, t, rank),
+                    }
+                }
+                e.finish()
+            })
+            .collect()
+    };
+    enc.refs = refcode::assemble(&blocks);
     // The segment table: where each segment starts (its first lens and bodies bytes, its first
     // reference and block), so that a decoder takes up a segment without reading those before.
     put_var(&mut enc.modules, seg_starts.len() as u64);
-    let mut block = 0usize;
+    // One block per segment: segment k's is block k.
     for (k, &(lens, bodies, refs)) in seg_starts.iter().enumerate() {
         put_var(&mut enc.modules, lens as u64);
         put_var(&mut enc.modules, bodies as u64);
         put_var(&mut enc.modules, refs as u64);
-        put_var(&mut enc.modules, block as u64);
-        let next = seg_starts.get(k + 1).map_or(out.len(), |s| s.2);
-        block += (next - refs).div_ceil(refcode::BLOCK);
+        put_var(&mut enc.modules, k as u64);
     }
     // The search-path entries the modules came from, by their packages' names.
     let mut entries: Vec<(String, String)> = Vec::new();
@@ -1703,45 +1722,39 @@ fn segment_into(
             },
         )
     };
-    // The contexts of the segment's references.
-    let mut ctxs: Vec<RefCtx> = Vec::with_capacity(end_refs - s.refs);
-    let (mut lens, mut bodies) = cursors();
-    for _ in s.id..end_id {
-        let b = bodies.take((lens.var()? >> 5) as usize)?;
-        for i in 0..kids_of(b)? {
-            ctxs.push(RefCtx {
-                tag: b[0],
-                field: i.min(255) as u8,
-            });
-        }
-    }
-    // Its blocks.
-    let mut refs: Vec<Ref> = Vec::with_capacity(ctxs.len());
-    let mut bi = s.block;
-    while refs.len() < ctxs.len() {
-        let blk = blocks
-            .get(bi)
-            .ok_or_else(|| corrupt("too few references"))?;
-        let at = refs.len();
-        let part = ctxs
-            .get(at..at + blk.refs)
-            .ok_or_else(|| corrupt("a block across segments"))?;
-        refs.extend(refcode::decode_one(&enc.refs, blk, part)?);
-        bi += 1;
-    }
-    drop(ctxs);
-    // Its objects.
-    let ranks = refs.iter().filter(|r| matches!(r, Ref::Rank(_))).count();
+    // Its block: the segment's references, decoded as its objects are (refcode, layout 2).
+    let blk = blocks
+        .get(s.block)
+        .filter(|b| b.refs == end_refs - s.refs)
+        .ok_or_else(|| corrupt("a segment without its block"))?;
     let count = end_id - s.id;
-    let mut fen = Fenwick::with_prefix(end_id + ranks + 2, s.id);
-    let mut slot_obj: Vec<u32> = Vec::with_capacity(count + ranks);
+    let mut dec = refcode::SegDec::new(&enc.refs[blk.start..blk.end], s.id as u32, count);
+    let refs = blk.refs;
+    // Its objects, the move-to-front list replayed: one slot per object and per object reference,
+    // an object not moved in this segment at its id.
+    let mut fen = Fenwick::with_prefix(end_id + refs + 2, s.id);
+    let mut slot_obj: Vec<u32> = Vec::with_capacity(count + refs);
+    // Where each object moved in this segment is: the segment's own objects in an array, earlier
+    // ones (fewer) in a table.
+    let mut slot_new: Vec<u32> = vec![u32::MAX; count];
+    let mut slot_old: FxHashMap<u32, u32> = FxHashMap::default();
     let mut now = s.id;
     let mut codes = Vec::with_capacity(count);
-    let mut next = refs.into_iter();
+    let mut left = refs;
     let (mut lens, mut bodies) = cursors();
-    let place = |fen: &mut Fenwick, slot_obj: &mut Vec<u32>, now: &mut usize, t: u32| {
+    let place = |fen: &mut Fenwick,
+                 slot_obj: &mut Vec<u32>,
+                 slot_new: &mut Vec<u32>,
+                 slot_old: &mut FxHashMap<u32, u32>,
+                 now: &mut usize,
+                 t: u32| {
         fen.add(*now, 1);
         slot_obj.push(t);
+        if (t as usize) >= s.id {
+            slot_new[t as usize - s.id] = *now as u32;
+        } else {
+            slot_old.insert(t, *now as u32);
+        }
         *now += 1;
     };
     let SegSlices {
@@ -1767,29 +1780,55 @@ fn segment_into(
         let (len, code) = ((lc >> 5) as usize, (lc & 31) as u8);
         let b = bodies.take(len)?;
         let tag = b[0];
-        for _ in 0..kids_of(b)? {
-            let w = match next.next().ok_or_else(|| corrupt("too few references"))? {
+        for fi in 0..kids_of(b)? {
+            if left == 0 {
+                return Err(corrupt("too few references"));
+            }
+            left -= 1;
+            let c = RefCtx {
+                tag,
+                field: fi.min(255) as u8,
+            };
+            // A move-to-front rank's object (one active slot per object made so far).
+            let resolve = |r: u64| -> Result<u32> {
+                let rank = i64::try_from(r).map_err(|_| corrupt("a reference out of range"))?;
+                let active = id as i64;
+                let slot = fen
+                    .find(active - rank)
+                    .filter(|_| rank < active)
+                    .ok_or_else(|| corrupt("a reference out of range"))?;
+                Ok(if slot < s.id {
+                    slot as u32
+                } else {
+                    slot_obj[slot - s.id]
+                })
+            };
+            let w = match dec.next(c, id as u32, resolve)? {
                 Ref::Scalar(v) => {
                     if v & 1 == 0 {
                         return Err(corrupt("a boxed scalar that is not odd"));
                     }
                     v
                 }
-                Ref::Rank(r) => {
-                    let rank = i64::try_from(r).map_err(|_| corrupt("a reference out of range"))?;
-                    // One active slot per object made so far.
-                    let active = id as i64;
-                    let slot = fen
-                        .find(active - rank)
-                        .filter(|_| rank < active)
-                        .ok_or_else(|| corrupt("a reference out of range"))?;
-                    let t = if slot < s.id {
-                        slot as u32
+                Ref::Object(t) => {
+                    if t as usize >= id {
+                        return Err(corrupt("a reference to an object not made yet"));
+                    }
+                    // Moved to the front, however it was coded.
+                    let slot = if (t as usize) >= s.id {
+                        slot_new[t as usize - s.id] as usize
                     } else {
-                        slot_obj[slot - s.id]
+                        slot_old.get(&t).map_or(t as usize, |&x| x as usize)
                     };
                     fen.add(slot, -1);
-                    place(&mut fen, &mut slot_obj, &mut now, t);
+                    place(
+                        &mut fen,
+                        &mut slot_obj,
+                        &mut slot_new,
+                        &mut slot_old,
+                        &mut now,
+                        t,
+                    );
                     u64::from(t) << 1
                 }
             };
@@ -1838,9 +1877,17 @@ fn segment_into(
         kid_at[j] = kid_base + nk as u64;
         data_at[j] = data_base + nd as u64;
         codes.push(code);
-        place(&mut fen, &mut slot_obj, &mut now, id as u32);
+        place(
+            &mut fen,
+            &mut slot_obj,
+            &mut slot_new,
+            &mut slot_old,
+            &mut now,
+            id as u32,
+        );
     }
-    if next.next().is_some() || nk != kids.len() || nd != data.len() {
+    dec.done()?;
+    if left != 0 || nk != kids.len() || nd != data.len() {
         return Err(corrupt("more references than children"));
     }
     Ok(codes)
