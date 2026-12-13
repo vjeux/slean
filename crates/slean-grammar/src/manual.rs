@@ -27,9 +27,6 @@ mod paps {
     }
 }
 
-use lean_calls::lean::parser::basic as pb;
-use lean_calls::lean::parser::extra as px;
-
 /// A `Name` literal.
 fn name(parts: &[&str]) -> Name {
     slean_core::rt::names::name(parts)
@@ -56,26 +53,28 @@ pub fn binder_default_m() -> Parser {
     selection = "804:27-804:39"
 )]
 pub fn term_named_pattern() -> Parser {
-    let body = pb::andthen(
-        pb::check_stack_top(
+    let body = slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::check_stack_top(
             paps::is_ident().into_obj(),
             s("expected preceding identifier"),
         ),
-        pb::andthen(
-            pb::check_no_ws_before(s("no space before '@'")),
-            pb::andthen(
-                pb::symbol(s("@")),
-                pb::andthen(
-                    px::optional(pb::atomic(pb::andthen(
-                        crate::term::term_ident(),
-                        pb::symbol(s(":")),
-                    ))),
-                    pb::term_parser(Nat::small(1024)),
+        slean_parser::safe::entries::andthen(
+            slean_parser::safe::entries::check_no_ws_before(s("no space before '@'")),
+            slean_parser::safe::entries::andthen(
+                slean_parser::safe::entries::symbol(s("@")),
+                slean_parser::safe::entries::andthen(
+                    crate::extra::optional(slean_parser::safe::entries::atomic(
+                        slean_parser::safe::entries::andthen(
+                            crate::term::term_ident(),
+                            slean_parser::safe::entries::symbol(s(":")),
+                        ),
+                    )),
+                    slean_parser::safe::entries::term_parser(Nat::small(1024)),
                 ),
             ),
         ),
     );
-    pb::trailing_node(
+    slean_parser::safe::entries::trailing_node(
         name(&["Lean", "Parser", "Term", "namedPattern"]),
         Nat::small(1024),
         Nat::small(0),
@@ -94,14 +93,14 @@ pub fn term_named_pattern() -> Parser {
     selection = "798:27-798:39"
 )]
 pub fn term_explicit_univ() -> Parser {
-    let body = pb::andthen(
-        pb::check_stack_top(
+    let body = slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::check_stack_top(
             paps::is_ident_or_dot_ident_or_proj().into_obj(),
             s("expected preceding identifier"),
         ),
         crate::term::term_explicit_univ_suffix(),
     );
-    pb::trailing_node(
+    slean_parser::safe::entries::trailing_node(
         name(&["Lean", "Parser", "Term", "explicitUniv"]),
         Nat::small(1024),
         Nat::small(0),
@@ -129,27 +128,27 @@ pub fn command_decl_id() -> Parser {
     // the compiled closure's fixed argument is `true`, the value of `c.isWhitespace ||` (4.36's
     // `declId._lam_0` keeps `[',', '}']` as a closed term of its own)
     let recover_to = skip_until(paps::decl_id_lam_0(Obj::boxed(1)).into_obj());
-    let univs = pb::andthen(
-        pb::check_no_ws_before(s("no space before '.{'")),
-        pb::andthen(
-            pb::symbol(s(".{")),
-            pb::andthen(
-                pb::sep_by1(
-                    pb::recover(ident(), recover_to),
+    let univs = slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::check_no_ws_before(s("no space before '.{'")),
+        slean_parser::safe::entries::andthen(
+            slean_parser::safe::entries::symbol(s(".{")),
+            slean_parser::safe::entries::andthen(
+                slean_parser::safe::entries::sep_by1(
+                    slean_parser::safe::entries::recover(ident(), recover_to),
                     s(", "),
-                    pb::symbol(s(", ")),
+                    slean_parser::safe::entries::symbol(s(", ")),
                     false,
                 ),
-                pb::symbol(s("}")),
+                slean_parser::safe::entries::symbol(s("}")),
             ),
         ),
     );
-    let body = pb::andthen(ident(), px::optional(univs));
+    let body = slean_parser::safe::entries::andthen(ident(), crate::extra::optional(univs));
     slean_parser::safe::entries::with_cache(
         k.clone(),
-        pb::with_antiquot(
-            pb::mk_antiquot(s("declId"), k.clone(), true, false),
-            pb::leading_node(k, Nat::small(1024), body),
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(s("declId"), k.clone(), true, false),
+            slean_parser::safe::entries::leading_node(k, Nat::small(1024), body),
         ),
     )
 }
@@ -167,7 +166,7 @@ fn default_info() -> ParserInfo {
 
 /// `Lean.Parser.Command.commentBody`: `node `Lean.Parser.Command.commentBody { fn := commentBodyFn }`.
 pub fn command_comment_body() -> Parser {
-    pb::node(
+    slean_parser::safe::entries::node(
         name(&["Lean", "Parser", "Command", "commentBody"]),
         Parser::mk(default_info(), paps::comment_body_fn().into_obj()),
     )
@@ -185,7 +184,7 @@ pub fn command_verso_comment_body() -> Parser {
         paps::verso_comment_body_lam_0(doc.collect_kinds().clone()).into_obj(),
         doc.first_tokens().clone(),
     );
-    pb::node(
+    slean_parser::safe::entries::node(
         name(&["Lean", "Parser", "Command", "versoCommentBody"]),
         Parser::mk(info, paps::verso_comment_body_fn().into_obj()),
     )

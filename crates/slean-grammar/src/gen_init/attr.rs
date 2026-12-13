@@ -29,10 +29,10 @@ fn name(parts: &[P]) -> Name {
 
 /// `_private.Lean.Parser.Attr.0.Lean.Parser.initFn._@.Lean.Parser.Attr.249558774._hygCtx._hyg.2`
 pub fn init_fn_249558774_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_builtin_parser_attribute(
+    slean_parser::safe::extension::register_builtin_parser_attribute(
         name(&[P::S("builtin_attr_parser")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("Category"), P::S("attr")]),
-        lean_types::lean::parser::basic::LeadingIdentBehavior::Symbol as u8,
+        lean_types::lean::parser::basic::LeadingIdentBehavior::Symbol,
         name(&[
             P::S("_private"),
             P::S("Lean"),
@@ -79,10 +79,10 @@ pub fn init_fn_249558774_2() -> Result<(), lean_types::init::system::io_error::E
 
 /// `_private.Lean.Parser.Attr.0.Lean.Parser.initFn._@.Lean.Parser.Attr.1857506627._hygCtx._hyg.2`
 pub fn init_fn_1857506627_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_builtin_parser_attribute(
+    slean_parser::safe::extension::register_builtin_parser_attribute(
         name(&[P::S("builtin_prio_parser")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("Category"), P::S("prio")]),
-        lean_types::lean::parser::basic::LeadingIdentBehavior::Both as u8,
+        lean_types::lean::parser::basic::LeadingIdentBehavior::Both,
         name(&[
             P::S("_private"),
             P::S("Lean"),

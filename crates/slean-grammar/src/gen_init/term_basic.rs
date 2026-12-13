@@ -44,7 +44,7 @@ lean_obj::import! {
 
 /// `_private.Lean.Parser.Term.Basic.0.Lean.Parser.Term.initFn._@.Lean.Parser.Term.Basic.2382944618._hygCtx._hyg.2`
 pub fn init_fn_2382944618_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_builtin_parser_attribute(
+    slean_parser::safe::extension::register_builtin_parser_attribute(
         name(&[P::S("builtin_structInstFieldDecl_parser")]),
         name(&[
             P::S("Lean"),
@@ -52,7 +52,7 @@ pub fn init_fn_2382944618_2() -> Result<(), lean_types::init::system::io_error::
             P::S("Category"),
             P::S("structInstFieldDecl"),
         ]),
-        lean_types::lean::parser::basic::LeadingIdentBehavior::Default as u8,
+        lean_types::lean::parser::basic::LeadingIdentBehavior::Default,
         name(&[
             P::S("_private"),
             P::S("Lean"),
@@ -80,7 +80,7 @@ pub fn init_fn_2382944618_2() -> Result<(), lean_types::init::system::io_error::
 
 /// `_private.Lean.Parser.Term.Basic.0.Lean.Parser.initFn._@.Lean.Parser.Term.Basic.1563126128._hygCtx._hyg.2`
 pub fn init_fn_1563126128_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_builtin_parser_attribute(
+    slean_parser::safe::extension::register_builtin_parser_attribute(
         name(&[P::S("builtin_tactic_parser")]),
         name(&[
             P::S("Lean"),
@@ -88,7 +88,7 @@ pub fn init_fn_1563126128_2() -> Result<(), lean_types::init::system::io_error::
             P::S("Category"),
             P::S("tactic"),
         ]),
-        lean_types::lean::parser::basic::LeadingIdentBehavior::Both as u8,
+        lean_types::lean::parser::basic::LeadingIdentBehavior::Both,
         name(&[
             P::S("_private"),
             P::S("Lean"),
