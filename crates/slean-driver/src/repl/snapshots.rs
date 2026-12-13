@@ -62,10 +62,10 @@ impl ProofSnapshot {
                 let mut gs: Vec<Obj> = LArray::<Obj>::cast_ref(&caps[0]).iter().cloned().collect();
                 let env_obj: Option<Obj> = LArray::<Obj>::cast_ref(&caps[2]).iter().next().cloned();
                 for t in LArray::<Obj>::cast_ref(&caps[1]).iter() {
-                    let e = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+                    let e = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
                         m,
                         lean_types::Option::some(Expr::from_obj(t.clone())),
-                        0,
+                        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
                         lean_types::init::prelude::Name::anonymous(),
                     )
                     .map_err(Value::into_obj)?;

@@ -96,14 +96,14 @@ fn import_modules(
     imports: LArray<lean_types::lean::setup::Import>,
 ) -> Result<LeanEnvironment, IoError> {
     lean_calls::lean::importing_flag::enable_initializers_execution();
-    lean_calls::lean::environment::import_modules(
+    slean_env::module_data::import_modules(
         imports,
         lean_calls::lean::data::options::EMPTY.get().clone(),
         0,
         LArray::new(),
         false,
         true,
-        2,
+        lean_types::lean::environment::OLeanLevel::from_repr(2),
         Obj::boxed(1),
     )
 }

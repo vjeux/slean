@@ -237,7 +237,7 @@ fn abstract_all_lambda_fvars(
         if fvars.is_empty() {
             break;
         }
-        e = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+        e = slean_meta::binding::exports::mk_lambda_fvars(
             m,
             &LArray::from_vec(fvars),
             e,
@@ -245,7 +245,7 @@ fn abstract_all_lambda_fvars(
             true,
             false,
             true,
-            1,
+            lean_types::lean::expr::BinderInfo::from_repr(1),
         )?;
     }
     Ok(e)
