@@ -266,39 +266,25 @@ pub trait ExprApi: Sized {
 
 impl ExprApi for Expr {
     fn bvar(de_bruijn_index: lean_obj::Nat) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Expr_bvar___override(
-            lean_obj::Value::into_obj(de_bruijn_index),
-        ))
+        crate::computed::expr_bvar(de_bruijn_index)
     }
     fn fvar(fvar_id: crate::lean::expr::FVarId) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Expr_fvar___override(
-            lean_obj::Value::into_obj(fvar_id),
-        ))
+        crate::computed::expr_fvar(fvar_id)
     }
     fn mvar(mvar_id: crate::lean::expr::MVarId) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Expr_mvar___override(
-            lean_obj::Value::into_obj(mvar_id),
-        ))
+        crate::computed::expr_mvar(mvar_id)
     }
     fn sort(u: crate::lean::level::Level) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Expr_sort___override(
-            lean_obj::Value::into_obj(u),
-        ))
+        crate::computed::expr_sort(u)
     }
     fn r#const(
         decl_name: crate::init::prelude::Name,
         us: crate::List<crate::lean::level::Level>,
     ) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Expr_const___override(
-            lean_obj::Value::into_obj(decl_name),
-            lean_obj::Value::into_obj(us),
-        ))
+        crate::computed::expr_const(decl_name, us)
     }
     fn app(r#fn: crate::lean::expr::Expr, arg: crate::lean::expr::Expr) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Expr_app___override(
-            lean_obj::Value::into_obj(r#fn),
-            lean_obj::Value::into_obj(arg),
-        ))
+        crate::computed::expr_app(r#fn, arg)
     }
     fn lam(
         binder_name: crate::init::prelude::Name,
@@ -306,12 +292,7 @@ impl ExprApi for Expr {
         body: crate::lean::expr::Expr,
         binder_info: crate::lean::expr::BinderInfo,
     ) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Expr_lam___override(
-            lean_obj::Value::into_obj(binder_name),
-            lean_obj::Value::into_obj(binder_type),
-            lean_obj::Value::into_obj(body),
-            binder_info as u8,
-        ))
+        crate::computed::expr_lam(binder_name, binder_type, body, binder_info)
     }
     fn forall_e(
         binder_name: crate::init::prelude::Name,
@@ -319,12 +300,7 @@ impl ExprApi for Expr {
         body: crate::lean::expr::Expr,
         binder_info: crate::lean::expr::BinderInfo,
     ) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Expr_forallE___override(
-            lean_obj::Value::into_obj(binder_name),
-            lean_obj::Value::into_obj(binder_type),
-            lean_obj::Value::into_obj(body),
-            binder_info as u8,
-        ))
+        crate::computed::expr_forall_e(binder_name, binder_type, body, binder_info)
     }
     fn let_e(
         decl_name: crate::init::prelude::Name,
@@ -333,35 +309,20 @@ impl ExprApi for Expr {
         body: crate::lean::expr::Expr,
         nondep: bool,
     ) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Expr_letE___override(
-            lean_obj::Value::into_obj(decl_name),
-            lean_obj::Value::into_obj(r#type),
-            lean_obj::Value::into_obj(value),
-            lean_obj::Value::into_obj(body),
-            nondep,
-        ))
+        crate::computed::expr_let_e(decl_name, r#type, value, body, nondep)
     }
     fn lit(a0: crate::lean::expr::Literal) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Expr_lit___override(
-            lean_obj::Value::into_obj(a0),
-        ))
+        crate::computed::expr_lit(a0)
     }
     fn mdata(data_0: crate::lean::data::kv_map::KVMap, expr: crate::lean::expr::Expr) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Expr_mdata___override(
-            lean_obj::Value::into_obj(data_0),
-            lean_obj::Value::into_obj(expr),
-        ))
+        crate::computed::expr_mdata(data_0, expr)
     }
     fn proj(
         type_name: crate::init::prelude::Name,
         idx: lean_obj::Nat,
         r#struct: crate::lean::expr::Expr,
     ) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Expr_proj___override(
-            lean_obj::Value::into_obj(type_name),
-            lean_obj::Value::into_obj(idx),
-            lean_obj::Value::into_obj(r#struct),
-        ))
+        crate::computed::expr_proj(type_name, idx, r#struct)
     }
     fn data(&self) -> u64 {
         let c = self.obj().ctor().expect("Expr: a constructor");

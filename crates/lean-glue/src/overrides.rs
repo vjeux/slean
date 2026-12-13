@@ -3,42 +3,6 @@
 //! a nullary constructor's is a data global of the compiled code.
 
 lean_obj::import! {
-    /// `Lean.Expr.bvar._override`
-    pub fn l_Lean_Expr_bvar___override(de_bruijn_index: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_bvar___override";
-    /// `Lean.Expr.fvar._override`
-    pub fn l_Lean_Expr_fvar___override(fvar_id: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_fvar___override";
-    /// `Lean.Expr.mvar._override`
-    pub fn l_Lean_Expr_mvar___override(mvar_id: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_mvar___override";
-    /// `Lean.Expr.sort._override`
-    pub fn l_Lean_Expr_sort___override(u: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_sort___override";
-    /// `Lean.Expr.const._override`
-    pub fn l_Lean_Expr_const___override(decl_name: lean_obj::Obj, us: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
-    /// `Lean.Expr.app._override`
-    pub fn l_Lean_Expr_app___override(r#fn: lean_obj::Obj, arg: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_app___override";
-    /// `Lean.Expr.lam._override`
-    pub fn l_Lean_Expr_lam___override(binder_name: lean_obj::Obj, binder_type: lean_obj::Obj, body: lean_obj::Obj, binder_info: u8) -> lean_obj::Obj = "l_Lean_Expr_lam___override";
-    /// `Lean.Expr.forallE._override`
-    pub fn l_Lean_Expr_forallE___override(binder_name: lean_obj::Obj, binder_type: lean_obj::Obj, body: lean_obj::Obj, binder_info: u8) -> lean_obj::Obj = "l_Lean_Expr_forallE___override";
-    /// `Lean.Expr.letE._override`
-    pub fn l_Lean_Expr_letE___override(decl_name: lean_obj::Obj, r#type: lean_obj::Obj, value: lean_obj::Obj, body: lean_obj::Obj, nondep: bool) -> lean_obj::Obj = "l_Lean_Expr_letE___override";
-    /// `Lean.Expr.lit._override`
-    pub fn l_Lean_Expr_lit___override(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_lit___override";
-    /// `Lean.Expr.mdata._override`
-    pub fn l_Lean_Expr_mdata___override(data_0: lean_obj::Obj, expr: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_mdata___override";
-    /// `Lean.Expr.proj._override`
-    pub fn l_Lean_Expr_proj___override(type_name: lean_obj::Obj, idx: lean_obj::Obj, r#struct: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_proj___override";
-    /// `Lean.Level.succ._override`
-    pub fn l_Lean_Level_succ___override(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Level_succ___override";
-    /// `l_Lean_Level_data___override`: a computed field's accessor
-    pub fn l_Lean_Level_data___override(x: &lean_obj::Obj) -> u64 = "l_Lean_Level_data___override";
-    /// `Lean.Level.max._override`
-    pub fn l_Lean_Level_max___override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Level_max___override";
-    /// `Lean.Level.imax._override`
-    pub fn l_Lean_Level_imax___override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Level_imax___override";
-    /// `Lean.Level.param._override`
-    pub fn l_Lean_Level_param___override(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Level_param___override";
-    /// `Lean.Level.mvar._override`
-    pub fn l_Lean_Level_mvar___override(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Level_mvar___override";
     /// `Lean.Name.str._override`
     pub fn l_Lean_Name_str___override(pre: lean_obj::Obj, str: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_str___override";
     /// `l_Lean_Name_hash___override`: a computed field's accessor
@@ -68,8 +32,6 @@ lean_obj::import! {
 }
 
 lean_obj::global! {
-    /// `Lean.Level.zero._override`
-    pub static l_Lean_Level_zero___override: lean_obj::Obj = "l_Lean_Level_zero___override";
     /// `Lean.Name.anonymous._override`
     pub static l_Lean_Name_anonymous___override: lean_obj::Obj = "l_Lean_Name_anonymous___override";
 }

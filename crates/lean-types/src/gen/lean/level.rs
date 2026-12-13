@@ -100,43 +100,27 @@ pub trait LevelApi: Sized {
 
 impl LevelApi for Level {
     fn zero() -> Self {
-        lean_obj::Lean::from_obj(
-            lean_glue::overrides::l_Lean_Level_zero___override
-                .get()
-                .clone(),
-        )
+        crate::computed::level_zero()
     }
     fn succ(a0: crate::lean::level::Level) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Level_succ___override(
-            lean_obj::Value::into_obj(a0),
-        ))
+        crate::computed::level_succ(a0)
     }
     fn max(a0: crate::lean::level::Level, a1: crate::lean::level::Level) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Level_max___override(
-            lean_obj::Value::into_obj(a0),
-            lean_obj::Value::into_obj(a1),
-        ))
+        crate::computed::level_max(a0, a1)
     }
     fn imax(a0: crate::lean::level::Level, a1: crate::lean::level::Level) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Level_imax___override(
-            lean_obj::Value::into_obj(a0),
-            lean_obj::Value::into_obj(a1),
-        ))
+        crate::computed::level_imax(a0, a1)
     }
     fn param(a0: crate::init::prelude::Name) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Level_param___override(
-            lean_obj::Value::into_obj(a0),
-        ))
+        crate::computed::level_param(a0)
     }
     fn mvar(a0: crate::lean::level::LevelMVarId) -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Level_mvar___override(
-            lean_obj::Value::into_obj(a0),
-        ))
+        crate::computed::level_mvar(a0)
     }
     fn data(&self) -> u64 {
         match self.obj().ctor() {
             Some(c) => c.u64(0),
-            None => lean_glue::overrides::l_Lean_Level_data___override(self.obj()),
+            None => crate::computed::level_data_of_scalar(self.obj()),
         }
     }
 }
