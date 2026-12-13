@@ -523,6 +523,43 @@ fn a_local_slean_file_round_trips_with_its_modules_ids() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// spec 038 FR2: the delta store of modules given as their part files' bytes is the delta store
+/// of their files (Init.Core's closure over the store of its first module).
+#[test]
+fn a_delta_of_parts_is_the_delta_of_their_files() {
+    use slean_db::values::{SEGMENT, encode_delta, encode_parts_delta};
+    let closure =
+        open_closure(&SearchPath::new(vec![lib_lean()]), &[mod_name("Init.Core")]).unwrap();
+    let base = encode(&closure[..1]).unwrap();
+    let from_files = encode_delta(&base, 1, &closure, None, SEGMENT).unwrap();
+    let parts = closure
+        .iter()
+        .map(|m| {
+            let stem = m.path.with_extension("");
+            slean_db::values::PartsModule {
+                name: m.name.clone(),
+                path: m.path.clone(),
+                parts: [
+                    ".olean",
+                    ".olean.server",
+                    ".olean.private",
+                    ".ir.sig",
+                    ".ir",
+                ]
+                .iter()
+                .filter_map(|s| {
+                    std::fs::read(format!("{}{s}", stem.display()))
+                        .ok()
+                        .map(|b| (s.to_string(), b))
+                })
+                .collect(),
+            }
+        })
+        .collect();
+    let from_parts = encode_parts_delta(&base, 1, parts, SEGMENT).unwrap();
+    assert_eq!(from_parts.content_id(), from_files.content_id());
+}
+
 fn walk(d: &std::path::Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for e in std::fs::read_dir(d).unwrap().flatten() {

@@ -710,6 +710,25 @@ pub struct PartsModule {
 /// module's own `.slean` is the store of that module alone), the same store [`encode`] makes of
 /// the same files.
 pub fn encode_parts(modules: Vec<PartsModule>) -> Result<Encoded> {
+    with_parts(modules, |s| encode_impl(s, None, SEGMENT, None))
+}
+
+/// spec 038 FR2: [`encode_delta`] over modules given as their part files' bytes: the delta store
+/// of `modules` against `base`, the store of their first `base_len` (a native workspace, whose
+/// modules are `.slean` files, published as a delta over the toolchain's store).
+pub fn encode_parts_delta(
+    base: &Encoded,
+    base_len: usize,
+    modules: Vec<PartsModule>,
+    segment: usize,
+) -> Result<Encoded> {
+    with_parts(modules, |s| {
+        encode_impl(s, None, segment, Some((base, base_len)))
+    })
+}
+
+/// The modules given as part files' bytes as [`Source`]s (their chains built in memory), for `f`.
+fn with_parts<T>(modules: Vec<PartsModule>, f: impl FnOnce(&[Source]) -> Result<T>) -> Result<T> {
     let mut built: Vec<(ModName, std::path::PathBuf, Image, Option<Image>)> = Vec::new();
     for mut m in modules {
         let mut chain = |suffixes: &[&str]| -> Result<Vec<slean_olean::image::Part>> {
@@ -746,7 +765,7 @@ pub fn encode_parts(modules: Vec<PartsModule>) -> Result<Encoded> {
             ir: ir.as_ref(),
         })
         .collect();
-    encode_impl(&sources, None, SEGMENT, None)
+    f(&sources)
 }
 
 /// The modules of a closure as [`Source`]s, their IR chains opened (in parallel), for `f`.
