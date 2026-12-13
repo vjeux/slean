@@ -1779,7 +1779,7 @@ pub fn plan_draft(
     }
     let notes = with_sums(
         &format!(
-            "slean {t}: Lean v{l} with slean, at {commit}.\n\nInstall with elan: `elan toolchain install {repo}:{t}` (or `{repo}:stable` for the latest release).",
+            "slean {t}: Lean v{l} with slean, at {commit}.\n\nInstall with elan: `elan toolchain install {repo}:{t}` (or `{repo}:stable` for the latest release).\n\nOr with the bootstrapper (spec 035 FR9): download `slean-install-<platform>` from this release and run it (`--tag {t}`). It checks the archive against `SHA256SUMS`, installs it where elan keeps its toolchains, and writes its Lean core into `lib/lean` once, which the first `lean` does otherwise.",
             t = tag.name(),
             l = tag.lean
         ),
