@@ -1,6 +1,6 @@
-//! The constructors of `Lean.Expr` and `Lean.Level` (Lean/Expr.lean, Lean/Level.lean, Copyright
-//! Microsoft Corporation, Apache 2.0), built in place with their computed `data` word, as the
-//! compiled `Lean.Expr.<c>._override`/`Lean.Level.<c>._override` do, and the `Expr.Data`/`Level.Data`
+//! The constructors of `Lean.Name`, `Lean.Expr` and `Lean.Level` (Init/Prelude.lean, Lean/Expr.lean,
+//! Lean/Level.lean, Copyright Microsoft Corporation, Apache 2.0), built in place with their computed
+//! field (`Name.hash`, `Expr.data`, `Level.data`), as the compiled `<T>.<c>._override`s do, and the `Expr.Data`/`Level.Data`
 //! packing of the runtime's `lean_expr_mk_data`, `lean_expr_mk_app_data` and `lean_level_mk_data`
 //! (src/kernel/expr.cpp, level.cpp): spec 026 FR7. Their modules are ported, so lean-types builds
 //! them itself instead of calling the exported `_override`s through lean-glue (a C call per
@@ -378,6 +378,44 @@ pub fn expr_proj(s: Name, i: Nat, e: Expr) -> Expr {
     ctor_expr(11, [s.into_obj(), i.into_obj(), e.into_obj()], data)
 }
 
+/// `Name.anonymous`: the boxed scalar 0.
+#[inline]
+pub fn name_anonymous() -> Name {
+    Name::from_obj(Obj::boxed(0))
+}
+
+/// `Name.hash._override` for the boxed constructor (`anonymous`): 1723.
+#[inline]
+pub fn name_hash_of_scalar(_n: &Obj) -> u64 {
+    1723
+}
+
+/// `Name.str pre s`: `hash := mixHash pre.hash s.hash` (Init/Prelude.lean's computed field; `s.hash`
+/// is `String.hash`, MurmurHash64A over the bytes with seed 11).
+#[inline]
+pub fn name_str(pre: Name, s: lean_obj::LString) -> Name {
+    let h = mix_hash(
+        name_hash(&pre),
+        crate::derive::string_hash(s.as_str().as_bytes()),
+    );
+    Name::from_obj(
+        Obj::new_ctor(1, [pre.into_obj(), s.into_obj()], 8)
+            .u64(0, h)
+            .finish(),
+    )
+}
+
+/// `Name.num pre i`: `hash := mixHash pre.hash (if i < UInt64.size then i.toUInt64 else 17)`.
+#[inline]
+pub fn name_num(pre: Name, i: Nat) -> Name {
+    let h = mix_hash(name_hash(&pre), i.to_u64().unwrap_or(17));
+    Name::from_obj(
+        Obj::new_ctor(2, [pre.into_obj(), i.into_obj()], 8)
+            .u64(0, h)
+            .finish(),
+    )
+}
+
 /// `Level.zero`: the boxed scalar 0.
 #[inline]
 pub fn level_zero() -> Level {
@@ -534,5 +572,30 @@ mod tests {
         let big = Nat::from_limbs(&[1, 1]);
         assert_eq!(nat_hash_all_bits(&big), mix_hash(1, 1));
         assert_eq!(nat_hash_all_bits(&Nat::from_u64(42)), 42);
+    }
+
+    /// spec 026 FR7: `Name.hash` follows Init/Prelude.lean's computed field: 1723 for `anonymous`,
+    /// `mixHash pre.hash s.hash` for `str` (`String.hash`), `mixHash pre.hash i` for `num` (17 past
+    /// `UInt64.size`).
+    #[test]
+    fn name_hash_follows_init() {
+        use crate::init::prelude::NameApi;
+        let a = name_anonymous();
+        assert_eq!(a.hash(), 1723);
+        let s = name_str(a.clone(), lean_obj::LString::new("x"));
+        assert_eq!(
+            s.hash(),
+            mix_hash(1723, crate::derive::string_hash(b"x")),
+            "str"
+        );
+        let n = name_num(s.clone(), Nat::from_u64(5));
+        assert_eq!(n.hash(), mix_hash(s.hash(), 5), "num");
+        let big = Nat::from_u64(u64::MAX).add(&Nat::from_u64(1));
+        let nb = name_num(s.clone(), big);
+        assert_eq!(
+            nb.hash(),
+            mix_hash(s.hash(), 17),
+            "num past UInt64.size hashes 17"
+        );
     }
 }

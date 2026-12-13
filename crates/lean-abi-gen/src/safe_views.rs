@@ -1153,11 +1153,15 @@ fn computed_fty(place: &Field) -> Option<String> {
     }
 }
 
-/// spec 026 FR7: the computed-field constructors and boxed-constructor accessors of ported modules
-/// (`Lean.Expr`, `Lean.Level`) that lean-types builds itself (`lean_types::computed`), with the
-/// functions: no lean-glue import, no call into compiled code. Init's and Std's (`Name`, `BVExpr`)
-/// stay Lean's `_override`s.
+/// spec 026 FR7: the computed-field constructors and boxed-constructor accessors that lean-types
+/// builds itself (`lean_types::computed`), with the functions: `Lean.Name` (Init.Prelude, whose
+/// hash formula Init fixes) and the ported modules' `Lean.Expr` and `Lean.Level`; no lean-glue import,
+/// no call into compiled code. Std's `BVExpr` stays Lean's `_override`s.
 const NATIVE_COMPUTED: &[(&str, &str)] = &[
+    ("l_Lean_Name_anonymous___override", "name_anonymous"),
+    ("l_Lean_Name_str___override", "name_str"),
+    ("l_Lean_Name_num___override", "name_num"),
+    ("l_Lean_Name_hash___override", "name_hash_of_scalar"),
     ("l_Lean_Expr_bvar___override", "expr_bvar"),
     ("l_Lean_Expr_fvar___override", "expr_fvar"),
     ("l_Lean_Expr_mvar___override", "expr_mvar"),
