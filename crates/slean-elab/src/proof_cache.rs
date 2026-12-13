@@ -38,6 +38,13 @@ pub fn dir() -> Option<&'static Path> {
     .as_deref()
 }
 
+/// Whether a hit is kernel-checked under an auxiliary name before it replaces the elaboration
+/// (`SLEAN_PROOF_CACHE_PRECHECK=1`); otherwise the declaration's own check is the only one.
+pub fn precheck() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("SLEAN_PROOF_CACHE_PRECHECK").is_some_and(|v| v != "0"))
+}
+
 /// Whether to log each theorem's outcome (`SLEAN_PROOF_CACHE_LOG`).
 pub fn log_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
@@ -832,6 +839,26 @@ impl Probe {
             return None;
         }
         let val = slean_leanobj::instantiate::instantiate_rev(&body, &self.fvars);
+        // A constant the cached proof names that this environment lacks (an auxiliary lemma its
+        // elaboration created, `_proof_i`, `_abel_i`, ...): elaborate instead.
+        {
+            use slean_core::rt::CoreOps as _;
+            let env = m.inner_mut().inner_mut().env();
+            let missing = missing_constants(&val, &env);
+            if !missing.is_empty() {
+                log(
+                    &format!("miss-aux({})", missing.join(",")),
+                    &self.decl,
+                    start.elapsed().as_micros(),
+                );
+                return None;
+            }
+        }
+        if !precheck() {
+            // The declaration's own kernel check (when it is added) is the only check.
+            log("hit", &self.decl, start.elapsed().as_micros());
+            return Some(val);
+        }
         let closed_val = slean_meta::binding::mk_lambda_fvars(
             m.inner_mut(),
             &self.fvars,
@@ -873,17 +900,22 @@ impl Probe {
                 log("hit", &self.decl, start.elapsed().as_micros());
                 Some(val)
             }
-            _ => {
+            ExceptView::Error { a0 } => {
                 if log_enabled() {
                     let missing = missing_constants(&val, &core.env());
                     log(
-                        &format!("reject-kernel(missing: {})", missing.join(",")),
+                        &format!(
+                            "reject-kernel({}; missing: {})",
+                            exception_summary(a0),
+                            missing.join(",")
+                        ),
                         &self.decl,
                         start.elapsed().as_micros(),
                     );
                 }
                 None
             }
+            _ => None,
         }
     }
 
@@ -979,4 +1011,25 @@ fn missing_constants(
         }
     }
     out
+}
+
+/// A kernel exception's kind, and the constant of an unknown-constant error (for the log).
+fn exception_summary(e: &lean_types::lean::environment::Exception) -> String {
+    use lean_types::lean::environment::ExceptionView as V;
+    match e.view() {
+        V::UnknownConstant { name, .. } => format!("unknownConstant {}", name_string(name)),
+        V::AlreadyDeclared { name, .. } => format!("alreadyDeclared {}", name_string(name)),
+        V::DeclTypeMismatch { .. } => "declTypeMismatch".into(),
+        V::DeclHasMVars { .. } => "declHasMVars".into(),
+        V::DeclHasFVars { .. } => "declHasFVars".into(),
+        V::FunExpected { .. } => "funExpected".into(),
+        V::TypeExpected { .. } => "typeExpected".into(),
+        V::LetTypeMismatch { .. } => "letTypeMismatch".into(),
+        V::ExprTypeMismatch { .. } => "exprTypeMismatch".into(),
+        V::AppTypeMismatch { .. } => "appTypeMismatch".into(),
+        V::Other { msg } => format!("other: {}", msg.as_str()),
+        V::DeterministicTimeout => "deterministicTimeout".into(),
+        V::Interrupted => "interrupted".into(),
+        _ => "other".into(),
+    }
 }
