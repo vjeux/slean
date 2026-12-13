@@ -32,6 +32,26 @@ pub const USAGE: &str = "  abi-gen --calls [--prune | --all] [--lean-version V]
       every module of Init, Std, Lean and Lake.
 ";
 
+/// The sysroot abi-gen generates from: for an explicit non-default `--lean-version`, the patched
+/// build `lean-build --lean-version` leaves for it (`target/lean4-4.<minor>`'s stage 1), the IR
+/// slean links against there (lean-patches add or change declarations, such as
+/// `Lake.setupFile`'s `sleanDescribe?`; the default version's glue is generated from its patched
+/// build through `LEAN_SYSROOT`), else [`resolve_sysroot`]'s.
+pub(crate) fn resolve_abi_sysroot(
+    minor: slean_version::LeanMinor,
+    explicit_version: bool,
+) -> Result<PathBuf, String> {
+    if explicit_version && minor != slean_version::LeanMinor::V4_36 {
+        let patched = crate::util::repo_root()
+            .join(format!("target/lean4-{}", minor.minor_str()))
+            .join("build/release/stage1");
+        if patched.join("lib/lean/Init.olean").is_file() {
+            return Ok(patched);
+        }
+    }
+    resolve_sysroot(minor, explicit_version)
+}
+
 /// Resolve the Lean toolchain sysroot for `minor`: explicit `--lean-version` prefers elan's
 /// install of that version (unless `LEAN_SYSROOT` is set and no `--lean-version` was given).
 pub(crate) fn resolve_sysroot(
@@ -116,7 +136,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Some(v) => slean_version::LeanMinor::parse(v)?,
         None => slean_version::LeanMinor::V4_36,
     };
-    let sysroot = resolve_sysroot(minor, explicit_version)?;
+    let sysroot = resolve_abi_sysroot(minor, explicit_version)?;
     if args.iter().any(|a| a == "--scan-symbols") {
         return scan_symbols(&args, &sysroot);
     }
