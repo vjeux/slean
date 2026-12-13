@@ -90,6 +90,10 @@ pub unsafe fn name_eq(mut a: Obj, mut b: Obj) -> bool {
 
 /// Deep structural equality of two object graphs (same kinds, tags, scalar bytes, children):
 /// `==` on plain data such as levels, literals and metadata maps.
+///
+/// # Safety
+/// `a` and `b` are scalars or live objects of plain data (constructors, arrays, strings, big
+/// numbers), borrowed.
 unsafe fn obj_eq(a: Obj, b: Obj) -> bool {
     unsafe {
         if a == b {
@@ -145,6 +149,8 @@ struct Eqv {
 }
 
 impl Eqv {
+    /// # Safety
+    /// `a` and `b` are live `Expr`s (borrowed), alive while `self` caches their addresses.
     unsafe fn eq(&mut self, a: Obj, b: Obj) -> bool {
         unsafe {
             if a == b {
@@ -243,6 +249,8 @@ impl Map {
         None
     }
 
+    /// # Safety
+    /// `k` is a live `Name`, and the map's keys are live `Name`s.
     unsafe fn get(&self, k: Obj) -> Option<Obj> {
         unsafe { self.find(k, name_hash(k)).map(|i| self.vals[i]) }
     }
@@ -250,6 +258,10 @@ impl Map {
     /// `insertIfNew` of a key whose `Name.hash` is `h` (taken from the name, or from a database
     /// without reading it); returns the value already present, if any. `counted`: whether `k`
     /// and `v` are counted objects (see [`Map::counted`]).
+    ///
+    /// # Safety
+    /// `k` is a live `Name` whose `Name.hash` is `h` and `v` a live object, both alive while the
+    /// map holds them; `counted` says whether the map owns a reference to them.
     unsafe fn insert_if_new_hashed(
         &mut self,
         k: Obj,
@@ -257,6 +269,7 @@ impl Map {
         v: Obj,
         counted: bool,
     ) -> Option<Obj> {
+        // SAFETY: the function's contract.
         unsafe {
             if let Some(i) = self.find(k, h) {
                 return Some(self.vals[i]);
@@ -273,6 +286,10 @@ impl Map {
     }
 
     /// `insert` of a key already present (hash `h`): key and value replaced in place.
+    ///
+    /// # Safety
+    /// `k` is a live `Name` whose `Name.hash` is `h`, already a key, and `v` a live object, both
+    /// alive while the map holds them.
     unsafe fn replace(&mut self, k: Obj, h: u64, v: Obj, counted: bool) {
         unsafe {
             let i = self.find(k, h).expect("replace of a present key");
@@ -295,6 +312,10 @@ impl Map {
     /// The map as a Lean object (`Raw`: size, buckets), with new references to keys and values.
     /// Entries are consed in insertion order onto their bucket's list, which gives each bucket
     /// its `AssocList` (newest first) in one sequential pass.
+    ///
+    /// # Safety
+    /// The runtime's allocator is set up, and the map's keys and values are live; `persistent`: the
+    /// new objects are made persistent (a leaked environment's).
     unsafe fn to_lean(&self, persistent: bool) -> Obj {
         unsafe {
             // Objects of a leaked environment are allocated persistent (reference count 0), as
@@ -346,19 +367,29 @@ impl Map {
 /// `ConstantInfo` accessors (constructors: axiomInfo 0, defnInfo 1, thmInfo 2, opaqueInfo 3,
 /// quotInfo 4, inductInfo 5, ctorInfo 6, recInfo 7; each holds its `…Val` whose first field is
 /// the `ConstantVal` {name, levelParams, type}).
+///
+/// # Safety
+/// `ci` is a live `ConstantInfo`.
 unsafe fn cinfo_val(ci: Obj) -> Obj {
     unsafe { lean_ctor_get(ci, 0) }
 }
 
+/// # Safety
+/// `ci` is a live `ConstantInfo`.
 unsafe fn cinfo_cval(ci: Obj) -> Obj {
     unsafe { lean_ctor_get(cinfo_val(ci), 0) }
 }
 
+/// # Safety
+/// `ci` is a live `ConstantInfo`.
 unsafe fn cinfo_type(ci: Obj) -> Obj {
     unsafe { lean_ctor_get(cinfo_cval(ci), 2) }
 }
 
 /// `subsumesInfo` (lean4 `src/Lean/Environment.lean`).
+///
+/// # Safety
+/// `c1` and `c2` are live `ConstantInfo`s (borrowed), and `map` holds live entries.
 unsafe fn subsumes(map: &Map, eqv: &mut Eqv, c1: Obj, c2: Obj) -> bool {
     unsafe {
         let (v1, v2) = (cinfo_cval(c1), cinfo_cval(c2));
@@ -391,6 +422,9 @@ unsafe fn subsumes(map: &Map, eqv: &mut Eqv, c1: Obj, c2: Obj) -> bool {
 }
 
 /// `subsumesInfo.isPropCheap`: `∀ ..., p args` with `p`'s type `∀ (one binder per arg), Prop`.
+///
+/// # Safety
+/// `ty` is a live `Expr` (borrowed), and `map` holds live entries.
 unsafe fn is_prop_cheap(map: &Map, ty: Obj) -> bool {
     unsafe {
         let mut ty = ty;
@@ -593,6 +627,7 @@ pub unsafe extern "C" fn slean_import_const_maps(
     public_data: Obj,
     leak_env: u8,
 ) -> Obj {
+    // SAFETY: the function's contract.
     unsafe {
         if !port_enabled("Lean.Environment") {
             return lean_box(0);

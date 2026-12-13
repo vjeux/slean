@@ -273,6 +273,11 @@ pub fn read_identities<'a>(paths: impl Iterator<Item = &'a [u8]>) -> Vec<Option<
 /// A region from an archive (see [`crate::archive`]), mapped at its base address: the header
 /// checks of a file, then the same processing. `None` when the mapped bytes are not the region
 /// the entry describes (the caller reads the file instead).
+///
+/// # Safety
+/// `buffer` is the start of the archive entry `e`'s `e.size` bytes, mapped at the entry's base
+/// address for the process's life; `deps` are the regions the module's earlier parts were read
+/// into.
 unsafe fn from_archive(
     path: &str,
     buffer: *mut u8,
@@ -280,6 +285,7 @@ unsafe fn from_archive(
     deps: Vec<RegionView>,
     policy: Policy,
 ) -> Option<Result<Loaded, String>> {
+    // SAFETY: the function's contract.
     unsafe {
         let size = e.size as usize;
         let header = std::slice::from_raw_parts(buffer, size.min(HEADER_SIZE));

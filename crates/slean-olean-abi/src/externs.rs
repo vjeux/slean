@@ -45,21 +45,32 @@ fn state_class() -> *mut lean_external_class {
 
 // Fields of the Lean `CompactedRegion` structure: objects 0 `filePath`, 1 `root`; usize slots 2
 // `size`, 3 `baseAddr`, 4 `bufferOffset`; uint8 `isMemoryMapped` at byte 8 * 5.
+/// # Safety
+/// `r` is a live `Lean.CompactedRegion` (borrowed).
 unsafe fn region_root(r: b_lean_obj_arg) -> usize {
     unsafe { lean_ctor_get(r, 1) as usize }
 }
+/// # Safety
+/// `r` is a live `Lean.CompactedRegion` (borrowed).
 unsafe fn region_size(r: b_lean_obj_arg) -> usize {
     unsafe { lean_ctor_get_usize(r, 2) }
 }
+/// # Safety
+/// `r` is a live `Lean.CompactedRegion` (borrowed).
 unsafe fn region_base_addr(r: b_lean_obj_arg) -> usize {
     unsafe { lean_ctor_get_usize(r, 3) }
 }
+/// # Safety
+/// `r` is a live `Lean.CompactedRegion` (borrowed).
 unsafe fn region_buffer(r: b_lean_obj_arg) -> usize {
     // `root` may lie below the mapping (deduplicated into a dependency): integer arithmetic.
     unsafe { region_root(r).wrapping_sub(lean_ctor_get_usize(r, 4)) }
 }
 
 /// The address ranges of an `Array CompactedRegion`.
+///
+/// # Safety
+/// `arr` is a live `Array CompactedRegion` (borrowed).
 pub unsafe fn dep_regions(arr: b_lean_obj_arg) -> Vec<RegionView> {
     unsafe {
         (0..lean_array_size(arr))
@@ -75,6 +86,8 @@ pub unsafe fn dep_regions(arr: b_lean_obj_arg) -> Vec<RegionView> {
     }
 }
 
+/// # Safety
+/// `s` is a live string object (borrowed).
 unsafe fn str_of(s: b_lean_obj_arg) -> String {
     unsafe {
         let bytes = CStr::from_ptr(lean_string_cstr(s) as *const std::ffi::c_char).to_bytes();
@@ -173,6 +186,9 @@ pub unsafe fn save_part(
 }
 
 /// A new compactor state for a module named by `key` (whose hash picks the base address).
+///
+/// # Safety
+/// `key` is a live `Name` (borrowed).
 pub unsafe fn new_state(
     key: b_lean_obj_arg,
     deps: Vec<RegionView>,
@@ -216,6 +232,11 @@ fn write_atomically(path: &str, bytes: &[u8]) -> Result<(), String> {
 }
 
 /// `Lean.CompactedRegion.save fname key data depRegions prev allowClosures : IO Compactor`.
+///
+/// # Safety
+/// Lean's `CompactedRegion.save` ABI: `fname` a live string, `key` a live `Name`, `data` a live
+/// object and `deps` a live `Array CompactedRegion` (all borrowed); `prev` an owned `Option
+/// Compactor` (a compactor this module made); the world token unused.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lean_compacted_region_save(
     fname: b_lean_obj_arg,
@@ -226,6 +247,7 @@ pub unsafe extern "C" fn lean_compacted_region_save(
     allow_closures: u8,
     _world: lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: the function's contract.
     unsafe {
         let allow = allow_closures != 0;
         let handle = if lean_is_scalar(prev) {
@@ -259,6 +281,9 @@ pub unsafe extern "C" fn lean_compacted_region_save(
     }
 }
 
+/// # Safety
+/// `fname` is a live string (borrowed), `root` the root of the region read into the `size` bytes at
+/// `buffer` (mapped at `base_addr` when `is_mmap`).
 unsafe fn mk_compacted_region(
     fname: b_lean_obj_arg,
     root: *mut lean_object,
@@ -267,6 +292,7 @@ unsafe fn mk_compacted_region(
     size: usize,
     is_mmap: bool,
 ) -> lean_obj_res {
+    // SAFETY: the function's contract.
     unsafe {
         let r = lean_alloc_ctor(0, 2, 8 * 3 + 1);
         lean_inc(fname);
@@ -291,12 +317,17 @@ pub fn set_olean_read_hook(hook: fn(&std::path::Path)) {
 }
 
 /// `Lean.CompactedRegion.read fname depRegions : IO (α × CompactedRegion)`.
+///
+/// # Safety
+/// Lean's `CompactedRegion.read` ABI: `fname` a live string and `deps` a live `Array
+/// CompactedRegion` (both borrowed); the world token unused.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lean_compacted_region_read(
     fname: b_lean_obj_arg,
     deps: b_lean_obj_arg,
     _world: lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: the function's contract.
     unsafe {
         let path = str_of(fname);
         let deps = dep_regions(deps);
@@ -324,11 +355,17 @@ pub unsafe extern "C" fn lean_compacted_region_read(
 }
 
 /// `Lean.CompactedRegion.free region : IO Unit`.
+///
+/// # Safety
+/// Lean's `CompactedRegion.free` ABI: `region` an owned `CompactedRegion` that
+/// `lean_compacted_region_read` made, no longer used (its bytes are released); the world token
+/// unused.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lean_compacted_region_free(
     region: lean_obj_arg,
     _world: lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: the function's contract.
     unsafe {
         let buffer = region_buffer(region) as *mut u8;
         let size = region_size(region);
