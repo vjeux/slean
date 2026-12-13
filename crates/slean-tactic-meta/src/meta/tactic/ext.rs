@@ -29,7 +29,7 @@ fn ext_state(env: lean_types::lean::environment::LeanEnvironment) -> ExtTheorems
         ExtTheorems,
     >::from_obj(orig::EXT_EXTENSION.get().clone());
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
-    lean_calls::lean::scoped_env_extension::get_state(
+    slean_core::rt::compat::scoped_ext_get_state(
         orig::INST_INHABITED_EXT_THEOREMS.get(),
         &ext,
         env,

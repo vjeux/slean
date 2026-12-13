@@ -471,7 +471,7 @@ pub fn mk_spec_context(
                     {
                         return Err(e);
                     }
-                    lean_calls::lean::meta::basic::restore(meta_t(t), saved)?;
+                    slean_core::rt::compat::meta_saved_state_restore(meta_t(t), saved)?;
                     lean_calls::lean::elab::builtin_notation::elab_c_dot_function_alias_q(
                         term_t(t),
                         TSyntax::mk(term.clone()),

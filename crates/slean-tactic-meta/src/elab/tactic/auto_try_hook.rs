@@ -204,8 +204,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
     use lean_containers::persistent_array::PersistentArrayExt as _;
     use lean_types::ProdApi as _;
     use lean_types::lean::core_m::{
-        CacheApi as _, ColdApi as _, ContextApi as _, DeclNameGeneratorApi as _,
-        RecordedDepsApi as _, StateApi as _,
+        CacheApi as _, ColdApi as _, DeclNameGeneratorApi as _,
     };
     use lean_types::lean::elab::command::ContextApi as _;
     use lean_types::lean::message::NamingContextApi as _;
@@ -233,17 +232,17 @@ fn run_meta_m_in_scope<T: Value + 'static>(
         cmd_ctx.cancel_tk_q().clone(),
         inherited,
     );
-    let ctx = lean_types::lean::core_m::Context::mk(
+    let ctx = lean_types::compat::core_ctx_mk(
         cold,
         Nat::from_u64(0),
         Syntax::missing(),
-        lean_calls::lean::core_m::of_options(&empty_opts),
+        slean_core::rt::imports::option_flags_of_options(&empty_opts),
         false,
         false,
     );
     let empty_cache_map =
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
-    let st = lean_types::lean::core_m::State::mk(
+    let st = lean_types::compat::core_state_mk(
         env,
         lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -262,14 +261,22 @@ fn run_meta_m_in_scope<T: Value + 'static>(
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
         ),
         lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
-        lean_types::lean::core_m::RecordedDeps::mk(
-            LArray::new(),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
-            LArray::new(),
-            Nat::from_u64(0),
-            Nat::from_u64(0),
-            Nat::from_u64(0),
-        ),
+        slean_version::if_else_ge_4_36!({
+            {
+                use lean_types::lean::core_m::RecordedDepsApi as _;
+                lean_types::lean::core_m::RecordedDeps::mk(
+                    LArray::new(),
+                    lean_calls::lean::data::options::EMPTY.get().clone(),
+                    LArray::new(),
+                    Nat::from_u64(0),
+                    Nat::from_u64(0),
+                    Nat::from_u64(0),
+                )
+                .into_obj()
+            }
+        } else {
+            Obj::boxed(0)
+        }),
         lean_calls::lean::message::EMPTY.get().clone(),
         <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
             true,

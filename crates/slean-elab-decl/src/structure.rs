@@ -1185,7 +1185,7 @@ pub fn mk_ctor_l_ctx(
     for field in field_infos.iter() {
         let fvar_id = lean_calls::lean::expr::fvar_id_bang(field.fvar());
         if !struct_field_kind_is_in_ctor(field.kind()) {
-            lctx = lean_calls::lean::local_context::erase(lctx, &fvar_id);
+            lctx = slean_core::rt::compat::local_context_erase(lctx, &fvar_id);
             let e = match field.proj_expr_q().get().cloned() {
                 Some(e) => Some(e),
                 None => lean_calls::lean::meta::basic::get_value_q(
@@ -4572,7 +4572,7 @@ fn elab_struct_field_default(
                 .collect();
             let mut lctx = m.inner().ctx().lctx().clone();
             for id in ids.iter() {
-                lctx = lean_calls::lean::local_context::erase(lctx, id);
+                lctx = slean_core::rt::compat::local_context_erase(lctx, id);
             }
             let insts: Vec<lean_types::lean::metavar_context::LocalInstance> = {
                 use lean_types::lean::metavar_context::LocalInstanceApi;

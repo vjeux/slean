@@ -17,6 +17,7 @@
 pub mod derived;
 slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-tactic-do.rs";);
 
+pub mod compat_entries;
 pub mod do_;
 pub mod util;
 pub mod vc_gen;

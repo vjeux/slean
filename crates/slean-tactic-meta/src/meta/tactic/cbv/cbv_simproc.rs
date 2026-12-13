@@ -169,7 +169,7 @@ fn decl_ext() -> lean_types::lean::environment::PersistentEnvExtension<
 fn decl_ext_state(env: lean_types::lean::environment::LeanEnvironment) -> CbvSimprocDeclExtState {
     let ext = decl_ext();
     let mode = ext.to_env_extension().async_mode().clone();
-    lean_calls::lean::environment::get_state(
+    slean_core::rt::compat::persistent_ext_get_state(
         orig::INST_INHABITED_CBV_SIMPROC_DECL_EXT_STATE
             .get()
             .clone(),
@@ -270,14 +270,14 @@ pub fn register_cbv_simproc(c: &mut CoreM<'_>, decl_name: &Name, keys: Keys) -> 
             );
             s.with_new_entries(entries.into_obj()).into_obj()
         });
-        lean_calls::lean::environment::persistent_env_extension_modify_state(
+        slean_core::rt::compat::persistent_ext_modify_state(
             ext,
             env,
             f.into_obj(),
             &mode,
             crate::ext::anonymous(),
             true,
-            lean_types::lean::environment::WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     });
     Ok(())
@@ -531,7 +531,7 @@ fn add_cbv_simproc_attr_core(
     use lean_types::lean::environment::ContextApi as _;
     let ctx = lean_types::lean::environment::Context::mk(
         c.env(),
-        lean_calls::lean::core_m::checked_options(c.ctx()),
+        slean_core::rt::compat::core_ctx_checked_options(c.ctx()),
     );
     let r = get_cbv_simproc_from_decl(&decl_name, &ctx);
     let proc = crate::helpers::lift_io_core(c, r)?;

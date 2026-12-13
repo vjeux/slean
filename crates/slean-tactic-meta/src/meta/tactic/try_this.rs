@@ -234,8 +234,8 @@ fn with_options_ctx(
     use slean_core::rt::imports as li;
     let ctx = c.ctx().clone();
     let opts = ctx.to_cold().options().clone();
-    let options = if ctx.is_recording_deps() {
-        lean_calls::lean::core_m::report_violation(opts)
+    let options = if lean_types::compat::core_ctx_is_recording_deps(&ctx) {
+        slean_core::rt::compat::report_violation(opts)
     } else {
         f(opts)
     };
@@ -251,7 +251,7 @@ fn with_options_ctx(
         .clone()
         .with_options(options)
         .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
-    ctx.with_to_cold(cold).with_option_flags(flags)
+    lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags)
 }
 
 /// `opts.set name false`, a `Bool` option.

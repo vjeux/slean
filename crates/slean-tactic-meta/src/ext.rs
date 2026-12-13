@@ -6,8 +6,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::environment::{
-    EnvExtension, EnvExtensionApi, LeanEnvironment, PersistentEnvExtensionApi, WriteLog,
-    WriteLogApi,
+    EnvExtension, EnvExtensionApi, LeanEnvironment, PersistentEnvExtensionApi,
 };
 use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi};
 
@@ -19,7 +18,7 @@ pub fn env_ext_get_state<S: Value>(
     env: LeanEnvironment,
 ) -> S {
     let mode = ext.async_mode().clone();
-    lean_calls::lean::environment::get_state_unsafe(inst, ext, env, &mode, anonymous(), false)
+    slean_core::rt::compat::env_ext_get_state_unsafe(inst, ext, env, &mode, anonymous(), false)
 }
 
 /// `ext.modifyState env f` for an `EnvExtension σ` (its own async mode, `bumpGen := true`,
@@ -35,14 +34,14 @@ pub fn env_ext_modify_state<S: Value>(
     let f = Closure::from_fn_with(captures, 1, move |caps, mut args| {
         f(caps, S::from_obj(args.pop().expect("one argument"))).into_obj()
     });
-    lean_calls::lean::environment::env_extension_modify_state(
+    slean_core::rt::compat::env_ext_modify_state(
         ext.clone(),
         env,
         f.into_obj(),
         &mode,
         anonymous(),
         true,
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }
 
@@ -60,7 +59,7 @@ pub fn scoped_get_state<A: Value, B: Value, S: Value>(
     env: LeanEnvironment,
 ) -> S {
     let mode = ext.ext().to_env_extension().async_mode().clone();
-    lean_calls::lean::scoped_env_extension::get_state(inst, ext, env, &mode, false)
+    slean_core::rt::compat::scoped_ext_get_state(inst, ext, env, &mode, false)
 }
 
 /// `ext.modifyState env f` for a `ScopedEnvExtension α β σ`, `f` over its `captures` as

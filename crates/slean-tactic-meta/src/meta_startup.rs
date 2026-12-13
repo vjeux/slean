@@ -519,7 +519,11 @@ pub fn init_fn_cbv_simproc_decl_ext()
         use lean_types::init::data::format::basic::{Format, FormatApi as _};
         Format::nil().into_obj()
     });
-    let core = PersistentEnvExtensionDescrCore::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >(
         slean_core::rt::names::name(&["Lean", "Meta", "Tactic", "Cbv", "cbvSimprocDeclExt"]),
         mk_initial.into_obj(),
         add_imported.into_obj(),
@@ -614,7 +618,11 @@ pub fn init_fn_cbv_simproc_extension()
         let a = args.pop().expect("two arguments");
         export_uniform(lean_obj::Obj::boxed(0), a)
     });
-    let descr = ScopedEnvExtensionDescr::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::mk(
+    let descr = lean_types::compat::scoped_env_ext_descr_mk::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >(
         slean_core::rt::names::name(&["cbvSimprocExt"]),
         mk_initial.into_obj(),
         of_olean.into_obj(),

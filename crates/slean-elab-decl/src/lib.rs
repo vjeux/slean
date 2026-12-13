@@ -16,6 +16,7 @@ pub mod derived;
 slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-elab-decl.rs";);
 
 pub mod coinductive;
+pub mod compat_entries;
 pub mod computed_fields;
 pub mod idbg;
 pub mod inductive;

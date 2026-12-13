@@ -220,7 +220,7 @@ fn with_erased_fvars<R>(
 ) -> MetaResult<R> {
     use lean_types::lean::metavar_context::LocalInstanceApi;
     let lctx = fvar_ids.iter().fold(m.lctx().clone(), |lctx, f| {
-        lean_calls::lean::local_context::erase(lctx, f)
+        slean_core::rt::compat::local_context_erase(lctx, f)
     });
     let insts: Vec<_> = m
         .local_instances()

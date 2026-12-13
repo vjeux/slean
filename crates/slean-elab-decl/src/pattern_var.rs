@@ -28,11 +28,18 @@ type M<'a> = CollectPatternVarsM<'a>;
 /// `{} : State` (`CollectPatternVars.State`'s defaults).
 fn empty_state() -> State {
     use lean_containers::tree_set::TreeSetExt;
-    State::mk(
-        lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
-        LArray::new(),
-        LArray::new(),
-    )
+    slean_version::if_else_ge_4_36!({
+        State::mk(
+            lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+            LArray::new(),
+            LArray::new(),
+        )
+    } else {
+        State::mk(
+            lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+            LArray::new(),
+        )
+    })
 }
 
 /// `isDone ctx`: every parameter was processed.
@@ -419,11 +426,13 @@ pub fn collect_pattern_vars(
         main(&mut sm.reborrow(), k, alt)
     });
     let alt = r?;
-    for info in s.choice_resolutions().iter() {
-        slean_elab::info_tree::main::push_info_leaf(
-            m,
-            Info::of_choice_resolution_info(info.clone()),
-        );
+    slean_version::if_ge_4_36! {
+        for info in s.choice_resolutions().iter() {
+            slean_elab::info_tree::main::push_info_leaf(
+                m,
+                Info::of_choice_resolution_info(info.clone()),
+            );
+        }
     }
     Ok(Prod::new(s.vars().clone(), alt))
 }
@@ -715,17 +724,21 @@ fn collect_core(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
 /// `collect` on a `choice` node: the `structInst` alternative when there is one, else every
 /// alternative, which must bind the same pattern variables.
 fn collect_choice(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
-    use lean_types::lean::elab::info_tree::types::{ChoiceResolutionInfo, ChoiceResolutionInfoApi};
     let args: Vec<Syntax> = args(&stx).iter().cloned().collect();
     if let Some(idx) = args.iter().position(|a| is_of_kind(a, K_STRUCT_INST.get())) {
-        let s2 = stx.clone();
-        m.state().update(|s| {
-            let crs = s
-                .choice_resolutions()
-                .clone()
-                .push(ChoiceResolutionInfo::mk(s2, Nat::from_u64(idx as u64)));
-            s.with_choice_resolutions(crs)
-        });
+        slean_version::if_ge_4_36! {
+            use lean_types::lean::elab::info_tree::types::{
+                ChoiceResolutionInfo, ChoiceResolutionInfoApi,
+            };
+            let s2 = stx.clone();
+            m.state().update(|s| {
+                let crs = s
+                    .choice_resolutions()
+                    .clone()
+                    .push(ChoiceResolutionInfo::mk(s2, Nat::from_u64(idx as u64)));
+                s.with_choice_resolutions(crs)
+            });
+        }
         return collect(m, args[idx].clone());
     }
     let state_saved = m.get_state();

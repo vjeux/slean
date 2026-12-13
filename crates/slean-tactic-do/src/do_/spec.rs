@@ -51,10 +51,10 @@ fn with_options_meta<R>(
     k: &dyn Fn(&mut MetaM<'_>) -> R,
 ) -> R {
     use lean_types::lean::core_m::ContextApi;
-    if m.inner().ctx().is_recording_deps() {
+    if lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()) {
         slean_meta::synth_instance::with_options_unrestricted_meta(
             m,
-            lean_calls::lean::core_m::report_violation,
+            slean_core::rt::compat::report_violation,
             k,
         )
     } else {

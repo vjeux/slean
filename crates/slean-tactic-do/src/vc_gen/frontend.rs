@@ -536,7 +536,11 @@ pub fn elab_sym_simp_parts(
         )
     });
     let pre = simproc_and_then(simp_control, arrow);
-    let cfg = EvalStepConfig::mk(lean_obj::Nat::small(255), true);
+    let cfg = slean_version::if_else_ge_4_36!({
+        EvalStepConfig::mk(lean_obj::Nat::small(255), true)
+    } else {
+        EvalStepConfig::mk(lean_obj::Nat::small(255))
+    });
     let eval_ground: SimprocFn =
         std::rc::Rc::new(move |d, e| slean_sym::simp::eval_ground::eval_ground_core(d, &cfg, e));
     let mut post = simproc_and_then(eval_ground, theorems_rewrite_simproc(sym_thms));
@@ -549,7 +553,11 @@ pub fn elab_sym_simp_parts(
                 lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
             lean_types::lean::meta::discr_tree::types::DiscrTree::mk(lean_obj::Value::from_obj(lean_obj::Value::into_obj(root)))
         };
-        let mut thms = Theorems::mk(empty_tree(), empty_tree());
+        let mut thms = slean_version::if_else_ge_4_36!({
+            Theorems::mk(empty_tree(), empty_tree())
+        } else {
+            Theorems::mk(empty_tree())
+        });
         for thm in extra_thms {
             thms = lean_calls::lean::meta::sym::simp::theorems::insert(thms, thm);
         }
@@ -796,7 +804,7 @@ pub fn mk_context(
                     if is_runtime_like(&e) {
                         return Err(e);
                     }
-                    lean_calls::lean::meta::basic::restore(m.inner_mut(), saved)?;
+                    slean_core::rt::compat::meta_saved_state_restore(m.inner_mut(), saved)?;
                     lean_calls::lean::elab::builtin_notation::elab_c_dot_function_alias_q(
                         m,
                         TSyntax::mk(term.clone()),
@@ -1203,7 +1211,7 @@ pub fn parse_args(
     m.with_inner(
         |meta| meta.rebind(&mctx),
         |m| {
-            let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+            let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
             if !lean_calls::lean::data::options::option_get_bool(opts, EXPERIMENTAL_VCGEN.get().clone(), false) {
                 slean_core::rt::log::log_warning_at(
                     m,
@@ -1395,56 +1403,108 @@ crate::name! {
 fn grind_config_no_clean() -> lean_types::init::grind::config::Config {
     use lean_types::init::grind::config::{Config, ConfigApi};
     let n = lean_obj::Nat::small;
-    Config::mk(
-        false,
-        false,
-        false,
-        false,
-        false,
-        n(9),
-        n(5),
-        n(8),
-        n(8),
-        n(1000),
-        true,
-        true,
-        true,
-        false,
-        false,
-        n(1000),
-        true,
-        false,
-        true,
-        true,
-        true,
-        true,
-        false,
-        false,
-        true,
-        true,
-        true,
-        false,
-        true,
-        n(100000),
-        n(1024),
-        true,
-        true,
-        n(10000),
-        true,
-        true,
-        n(1000),
-        n(1048576),
-        true,
-        true,
-        true,
-        n(10),
-        n(50),
-        true,
-        false,
-        true,
-        true,
-        lean_types::Option::none(),
-    )
+    slean_version::if_else_ge_4_36!({
+        Config::mk(
+            false,
+            false,
+            false,
+            false,
+            false,
+            n(9),
+            n(5),
+            n(8),
+            n(8),
+            n(1000),
+            true,
+            true,
+            true,
+            false,
+            false,
+            n(1000),
+            true,
+            false,
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            true,
+            true,
+            true,
+            false,
+            true,
+            n(100000),
+            n(1024),
+            true,
+            true,
+            n(10000),
+            true,
+            true,
+            n(1000),
+            n(1048576),
+            true,
+            true,
+            true,
+            n(10),
+            n(50),
+            true,
+            false,
+            true,
+            true,
+            lean_types::Option::none(),
+        )
+    } else {
+        Config::mk(
+            false,
+            false,
+            false,
+            false,
+            false,
+            n(9),
+            n(5),
+            n(8),
+            n(8),
+            n(1000),
+            true,
+            true,
+            true,
+            false,
+            false,
+            n(1000),
+            true,
+            false,
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            true,
+            true,
+            true,
+            false,
+            n(100000),
+            n(1024),
+            true,
+            true,
+            n(10000),
+            true,
+            true,
+            n(1000),
+            n(1048576),
+            true,
+            true,
+            true,
+            n(10),
+            n(50),
+            true,
+            false,
+            true,
+            true,
+            lean_types::Option::none(),
+        )
+    })
 }
 
 /// `elabVCGen stx` (tactic `vcgen`): the grind-mode implementation run on the input re-quoted as
@@ -1929,7 +1989,7 @@ fn get_frame_procs(
         .clone();
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
     let env = m.inner().inner().env();
-    lean_calls::lean::scoped_env_extension::get_state(
+    slean_core::rt::compat::scoped_ext_get_state(
         lean_calls::lean::elab::tactic::vc_gen::frame_proc::INST_INHABITED_FRAME_PROCS.get(),
         &ext,
         env,
