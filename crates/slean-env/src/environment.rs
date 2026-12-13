@@ -752,7 +752,11 @@ pub fn find_async_q(
 }
 /// The part of a constant a `findAsync?` reads (see [`find_async_q`]).
 fn async_read_part(found: Option<&AsyncConstantInfo>) -> ConstPart {
-    match found.map(|c| c.kind()) {
+    kind_read_part(found.map(|c| c.kind()))
+}
+/// [`async_read_part`] by the found constant's kind (`None`: nothing found).
+fn kind_read_part(kind: Option<ConstantKind>) -> ConstPart {
+    match kind {
         None => ConstPart::Kind,
         Some(ConstantKind::Thm) => ConstPart::Interface,
         Some(_) => ConstPart::Body,
@@ -923,6 +927,53 @@ pub fn find_async_with<R>(
     }
 }
 
+/// A constant [`find_async_either_with`] finds: an imported or kernel constant's
+/// `ConstantInfo`, or an asynchronous constant's `AsyncConstantInfo`.
+pub enum AsyncOrInfo<'a> {
+    Info(&'a ConstantInfo),
+    Async(&'a AsyncConstantInfo),
+}
+impl AsyncOrInfo<'_> {
+    /// `AsyncConstantInfo.kind` of the constant (`.ofConstantInfo`'s for an `Info`).
+    pub fn kind(&self) -> ConstantKind {
+        match self {
+            AsyncOrInfo::Info(c) => constant_kind_of(c),
+            AsyncOrInfo::Async(c) => c.kind(),
+        }
+    }
+}
+
+/// [`find_async_with`] without the `AsyncConstantInfo.ofConstantInfo` wrapper it builds for an
+/// imported or kernel constant (a constant value handle and two finished tasks per lookup): those
+/// are lent as their `ConstantInfo`, the others as their `AsyncConstantInfo`. For callers that
+/// read the kind and, for a definition, the `ConstantInfo` (slean-meta's `getUnfoldableConst?`,
+/// at every delta step). The same lookups and the same recorded read (the part depends only on
+/// the kind).
+pub fn find_async_either_with<R>(
+    env: &LeanEnvironment,
+    n: &Name,
+    skip_realize: bool,
+    f: impl FnOnce(Option<AsyncOrInfo<'_>>) -> R,
+) -> R {
+    let f = Once::new(f);
+    let call = |c: Option<AsyncOrInfo<'_>>| {
+        record_local(env, n, kind_read_part(c.as_ref().map(AsyncOrInfo::kind)));
+        f.call(c)
+    };
+    if let Some(r) = map1_find_read(env, n, |c| call(Some(AsyncOrInfo::Info(c)))) {
+        return r;
+    }
+    if let Some(r) = env_async_find_read(env, n, |c| call(Some(AsyncOrInfo::Async(c.const_info()))))
+    {
+        return r;
+    }
+    match find_found_rest(env, n, skip_realize) {
+        Some(Found::Async(c)) => call(Some(AsyncOrInfo::Async(c.const_info()))),
+        Some(Found::AsyncOwned(c)) => call(Some(AsyncOrInfo::Async(c.const_info()))),
+        Some(Found::Kernel(c)) => call(Some(AsyncOrInfo::Info(c))),
+        None => call(None),
+    }
+}
 /// `env.findConstVal? n skipRealize` lending the signature (see "Lending lookups"); records the
 /// read [`find_const_val_info`] records.
 pub fn find_const_val_with<R>(
