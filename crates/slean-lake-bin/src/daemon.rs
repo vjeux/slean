@@ -99,12 +99,14 @@ impl Engine for LakeEngine {
 
     /// spec 030 FR17: every thread that took part gives back what other threads freed into its
     /// heap (a block another thread frees waits for its page's owner to collect it): the build
-    /// workers (rayon's pool, slean-build's `dag::run`) and this thread; the task manager's
-    /// workers collect when idle. Without it, a worker kept the memory of the heaviest request it
-    /// ever ran, and the daemon grew with every request on a many-core machine.
+    /// workers (rayon's pool, slean-build's `dag::run`), this thread and the task manager's workers
+    /// (`task::collect_all`: they ran the in-process probe's Lake jobs, and back-to-back requests
+    /// never leave them idle long enough to collect by themselves). Without it, a worker kept the
+    /// memory of the heaviest request it ever ran, and the daemon grew with every request on a
+    /// many-core machine.
     fn after_reply(&mut self) {
         rayon::broadcast(|_| slean_rt::alloc::collect());
-        slean_rt::alloc::collect();
+        slean_rt::task::collect_all();
     }
 
     fn check(&mut self, req: &CheckRequest) -> CheckResult {
