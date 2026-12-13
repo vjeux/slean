@@ -263,6 +263,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let (mut bfiles, mut tfiles) = (HashMap::new(), HashMap::new());
     let mut table = Vec::new();
     let mut details = String::new();
+    // A ported declaration whose own source is unchanged still changes through an unported
+    // helper of its module that changed (an `@[inline] private def` that gained a guard, as
+    // `BitVec.reduceExtend` did): the changed unported declarations of the modules with ports, by
+    // module, as the names their uses spell, closed under use by other unported declarations.
+    let helpers = changed_helpers(&ports, &b, &t, &mut bfiles, &mut tfiles);
     // The entries of each crate's changed declarations, for --write-compat.
     let mut held: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (krate, decls) in &ports {
@@ -336,7 +341,28 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 ));
                 continue;
             };
-            if btext != ttext {
+            let via = (btext == ttext)
+                .then(|| {
+                    helpers
+                        .get(module)?
+                        .iter()
+                        .find(|h| mentions(&btext, h))
+                        .cloned()
+                })
+                .flatten();
+            if let Some(h) = &via {
+                c.changed += 1;
+                held.entry(krate.clone()).or_default().extend(
+                    entries
+                        .iter()
+                        .filter(|e| !unexported.contains(**e))
+                        .map(|e| e.to_string()),
+                );
+                details.push_str(&format!(
+                    "- {krate}: `{r}` ({module}:{bl0}-{bl1}): unchanged, but it uses `{h}`, a helper of its module that changed, {} entries\n",
+                    entries.len()
+                ));
+            } else if btext != ttext {
                 c.changed += 1;
                 held.entry(krate.clone()).or_default().extend(
                     entries
@@ -676,4 +702,121 @@ fn held_with_rust_callers(
         target.minor_str()
     );
     Ok(())
+}
+
+/// The last component of `decl` as its uses spell it (no private prefix, no macro scope).
+fn helper_token(decl: &str) -> &str {
+    let base = decl.find("._@.").map_or(decl, |i| &decl[..i]);
+    base.rsplit('.').next().unwrap_or(base)
+}
+
+/// Whether `text` mentions the identifier `name` as a whole word (not inside a longer name).
+fn mentions(text: &str, name: &str) -> bool {
+    let ident = |c: char| c.is_alphanumeric() || matches!(c, '_' | '\'' | '?' | '!');
+    text.match_indices(name).any(|(i, _)| {
+        let before = text[..i].chars().next_back();
+        let after = text[i + name.len()..].chars().next();
+        !before.is_some_and(ident) && !after.is_some_and(ident)
+    })
+}
+
+/// The changed unported functions of the modules that have ports, by module: the names their uses
+/// spell (lower-case, so no type, structure or class: a changed type already shows in the version's
+/// generated types; four characters or more, so that `go` or `aux` names no helper), closed under use
+/// by the module's other unported declarations (three rounds).
+fn changed_helpers(
+    ports: &BTreeMap<String, BTreeSet<String>>,
+    b: &Toolchain,
+    t: &Toolchain,
+    bfiles: &mut HashMap<PathBuf, Vec<String>>,
+    tfiles: &mut HashMap<PathBuf, Vec<String>>,
+) -> HashMap<String, Vec<String>> {
+    let roots: BTreeSet<String> = ports
+        .values()
+        .flatten()
+        .filter_map(|d| b.locate(d))
+        .collect();
+    let modules: BTreeSet<&str> = roots
+        .iter()
+        .filter_map(|r| b.decls.get(r).map(|(m, _)| m.as_str()))
+        .collect();
+    // The module's unported declarations: (name, base text, changed).
+    let mut by_module: HashMap<String, Vec<(String, String, bool)>> = HashMap::new();
+    for (d, (m, _)) in &b.decls {
+        if !modules.contains(m.as_str()) || roots.contains(d) {
+            continue;
+        }
+        let Some(bt) = b.text(d, bfiles) else {
+            continue;
+        };
+        let tt = t.decls.get(d).and_then(|_| t.text(d, tfiles));
+        let changed = tt.as_deref() != Some(bt.as_str());
+        by_module
+            .entry(m.clone())
+            .or_default()
+            .push((d.clone(), bt, changed));
+    }
+    let mut out = HashMap::new();
+    for (m, mut decls) in by_module {
+        for _ in 0..3 {
+            let tokens: Vec<&str> = decls
+                .iter()
+                .filter(|(_, _, c)| *c)
+                .map(|(d, _, _)| helper_token(d))
+                .filter(|t| is_helper_name(t))
+                .collect();
+            let newly: Vec<usize> = decls
+                .iter()
+                .enumerate()
+                .filter(|(_, (_, text, c))| !*c && tokens.iter().any(|t| mentions(text, t)))
+                .map(|(i, _)| i)
+                .collect();
+            if newly.is_empty() {
+                break;
+            }
+            for i in newly {
+                decls[i].2 = true;
+            }
+        }
+        let tokens: Vec<String> = decls
+            .iter()
+            .filter(|(_, _, c)| *c)
+            .map(|(d, _, _)| helper_token(d).to_owned())
+            .filter(|t| is_helper_name(t))
+            .collect();
+        if !tokens.is_empty() {
+            out.insert(m, tokens);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod helper_tests {
+    use super::*;
+
+    /// spec 036 FR2: a helper's name is matched as a whole word only, and named by its last
+    /// component without a private prefix or macro scope.
+    #[test]
+    fn helpers_are_matched_by_whole_name() {
+        assert_eq!(
+            helper_token("_private.Lean.Meta.BitVec.0.Lean.Meta.reduceExtend"),
+            "reduceExtend"
+        );
+        assert_eq!(
+            helper_token("Lean.initFn._@.Lean.M.123._hygCtx._hyg.2"),
+            "initFn"
+        );
+        assert!(mentions("  reduceExtend declName e", "reduceExtend"));
+        assert!(mentions("(reduceExtend)", "reduceExtend"));
+        assert!(!mentions("reduceExtend' e", "reduceExtend"));
+        assert!(!mentions("BitVec.reduceExtendAux", "reduceExtend"));
+        assert!(mentions("BitVec.reduceExtend x", "reduceExtend"));
+    }
+}
+
+/// A name a changed helper function may have: lower-case first (not a type, structure or class)
+/// and four characters or more (not a local `go` or `aux`).
+fn is_helper_name(t: &str) -> bool {
+    t.len() >= 4 && t.chars().next().is_some_and(|c| c.is_lowercase())
 }
