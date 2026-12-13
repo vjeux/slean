@@ -207,11 +207,8 @@ fn check_inductive(
             }
         };
         let cv = ctor_val.to_constant_val();
-        let ctor_type = lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
-            cv.r#type(),
-            cv.level_params().clone(),
-            us.clone(),
-        );
+        let ctor_type =
+            slean_meta::imports::instantiate_level_params_call(cv.r#type(), cv.level_params(), &us);
         let ctor_type = slean_meta::basic_misc::exports::instantiate_forall(m, ctor_type, &params)?;
         let num_fields = usize_of(ctor_val.num_fields());
         m.forall_telescope_reducing_aux(
