@@ -222,8 +222,13 @@ fn pre_submit_checks(dir: &Path, pre_push: bool) -> Result<(), String> {
         return Ok(());
     }
     eprintln!("submit: the lander's pre-push checks first (cargo xtask pre-push against {base})");
+    // as the lander runs them: its build step type-checks (SLEAN_CHECK_ONLY, spec 004 FR19), so a
+    // submission is refused for what the lander would bounce, not for a link only agents' gates
+    // and CI make (a full `cargo build` refused every submission on Dec 13 for links main itself
+    // failed)
     let st = Command::new("cargo")
         .args(["xtask", "pre-push", "--no-fetch", "--base", &base])
+        .env("SLEAN_CHECK_ONLY", "1")
         .current_dir(dir)
         .status()
         .map_err(|e| format!("cargo xtask pre-push: {e}"))?;
