@@ -58,6 +58,7 @@ pub(crate) fn pa_for_each<T: Value>(t: &PersistentArray<T>, mut f: impl FnMut(&T
     });
 }
 
+slean_version::if_lt_4_37! {
 /// The elements of a persistent array from the last to the first (the tail backwards, then the
 /// trie's leaves backwards), by reference, until `f` returns `Some`: `findSomeRev?` and
 /// `findSomeRevM?` at `Id`, without a lookup per index.
@@ -81,6 +82,7 @@ pub(crate) fn pa_find_map_rev<T: Value, R>(
         }
     }
     array_rev(t.tail(), f).or_else(|| node(t.root(), f))
+}
 }
 
 /// `Array.mapM f a` at `Id` (`mapMUnsafe`): each element taken out, mapped and put back, in place

@@ -36,6 +36,8 @@ fn init_fn_name() -> Name {
     )
 }
 
+// Up to v4.36: v4.37 changed the initFn (held there), whose lambdas these paps name.
+slean_version::if_lt_4_37! {
 lean_obj::import! {
     pap fn add_pap(c0: lean_obj::Obj, c1: lean_obj::Obj, c2: lean_obj::Obj, c3: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InheritDoc_0__Lean_initFn___lam__0_00___x40_Lean_Elab_InheritDoc_3339340806____hygCtx___hyg_2____boxed" / 10;
     pap fn erase_pap(attr_name: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InheritDoc_0__Lean_initFn___lam__1_00___x40_Lean_Elab_InheritDoc_3339340806____hygCtx___hyg_2____boxed" / 5;
@@ -61,6 +63,7 @@ pub fn init_fn() -> Result<Obj, IoError> {
     let attr = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
     let attr = lean_obj::Shared::new(attr).into_inner();
     lean_calls::lean::attributes::register_builtin_attribute(attr).map(|_| Obj::boxed(0))
+}
 }
 
 /// `@[builtin_doc]`'s registration of the `initFn`'s docstring.
