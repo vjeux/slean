@@ -1523,8 +1523,9 @@ fn cmd_lazy_probe(args: &[String]) -> slean_db::Result<()> {
         return Ok(());
     };
     if let Some(name) = args.get(1) {
-        let db = Db::open(Path::new(&std::env::var("SLEAN_DB").unwrap_or_default()))?;
-        let enc = slean_db::values::of_db(&db)?.unwrap();
+        let enc =
+            slean_db::values::of_path(Path::new(&std::env::var("SLEAN_DB").unwrap_or_default()))?
+                .ok_or_else(|| slean_db::Error::Unsupported("SLEAN_DB has no value store".into()))?;
         let dec = slean_db::values::Decoder::new(&enc)?;
         println!(
             "{} modules; {name}: {:?}; first: {:?}",

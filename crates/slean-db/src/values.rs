@@ -1999,6 +1999,59 @@ pub fn of_file(b: &[u8]) -> Result<Option<Encoded>> {
     })
 }
 
+/// spec 018 FR14: the value store of the database file at `path` (mapped; a whole database or a store
+/// on its own), if it has one.
+pub fn of_path(path: &std::path::Path) -> Result<Option<Encoded>> {
+    of_file(crate::map_file(path)?.as_ref())
+}
+
+/// The content id and module table (with its counts, segment and base: no columns) of the value
+/// store of a database file's bytes, read from its module table and base sections alone.
+fn table_of_file(b: &[u8]) -> Result<Option<([u8; 16], Encoded)>> {
+    use crate::format::sec;
+    let h = crate::format::parse_header(b)?;
+    let raw = |id: u32| -> Result<Option<Vec<u8>>> {
+        let Some(i) = h.sections.iter().position(|s| s.0 == id) else {
+            return Ok(None);
+        };
+        let (r, c) = (h.sections[i].1.clone(), h.codecs[i]);
+        let stored = b.get(r).ok_or_else(|| corrupt("a section past the file"))?;
+        if c == crate::format::codec::RAW {
+            Ok(Some(stored.to_vec()))
+        } else {
+            Ok(Some(
+                crate::format::decode_section(id, c, stored)?
+                    .as_bytes()
+                    .to_vec(),
+            ))
+        }
+    };
+    let Some(m) = raw(sec::VALUES_MODULES)? else {
+        return Ok(None);
+    };
+    if m.len() < 24 {
+        return Err(corrupt(
+            "a module table without its count, content id and segment",
+        ));
+    }
+    let base = match raw(sec::VALUES_BASE)?.as_deref() {
+        None => None,
+        Some(x) if x.len() == 20 => Some(Base {
+            id: x[..16].try_into().unwrap(),
+            count: u32::from_le_bytes(x[16..].try_into().unwrap()),
+        }),
+        Some(_) => return Err(corrupt("a base section of the wrong size")),
+    };
+    let table = Encoded {
+        count: u32::from_le_bytes(m[..4].try_into().unwrap()),
+        base,
+        segment: u32::from_le_bytes(m[20..24].try_into().unwrap()).max(1),
+        modules: m[24..].to_vec(),
+        ..Encoded::default()
+    };
+    Ok(Some((m[4..20].try_into().unwrap(), table)))
+}
+
 /// spec 018 FR14: a value store on its own, as a database file of its sections alone (the form a
 /// store ships in: a toolchain's, which only hydrates, or a delta store), under the Lean version and
 /// githash of its first module's files; its columns compressed but the references (range-coded
@@ -2224,23 +2277,19 @@ fn lazy_init() -> Option<(std::path::PathBuf, std::path::PathBuf)> {
             path.display()
         );
     };
-    let db = match crate::Db::open(&path) {
-        Ok(db) => db,
+    // A whole database or a store on its own (spec 018 FR14), read from its module table alone.
+    let read = crate::map_file(&path).and_then(|b| table_of_file(b.as_ref()));
+    let (id, table) = match read {
+        Ok(Some(t)) => t,
+        Ok(None) => return None,
         Err(e) => {
             report(e);
             return None;
         }
     };
-    let dir = hydrated_dir(&db)?;
+    let dir = hydrated_root()?.join(hex(&id));
     if !dir.join(COMPLETE).is_file() {
         // The package directories, from the module table alone.
-        let m = db.section_bytes(crate::format::sec::VALUES_MODULES)?;
-        let table = Encoded {
-            count: u32::from_le_bytes(m.get(..4)?.try_into().unwrap()),
-            segment: u32::from_le_bytes(m.get(20..24)?.try_into().unwrap()).max(1),
-            modules: m.get(24..)?.to_vec(),
-            ..Encoded::default()
-        };
         let modules = match module_table(&table) {
             Ok(t) => t.1,
             Err(e) => {
@@ -2297,15 +2346,32 @@ pub fn hydrate_missing(path: &std::path::Path) -> bool {
     };
     let mut lazy = LAZY.lock().unwrap_or_else(|e| e.into_inner());
     if lazy.is_none() {
-        let opened = crate::Db::open(db_path).and_then(|db| {
+        let opened = (|| {
             // Not checked against its content id here (a gigabyte hashed by every process): the
             // fetcher checks the whole file (spec 037), [`hydrate_into`] the store, and each file
             // written is validated when read (spec 017 FR22).
-            let enc = of_db(&db)?.ok_or_else(|| corrupt("no value store"))?;
+            let enc = of_path(db_path)?.ok_or_else(|| corrupt("no value store"))?;
             // Kept for the life of the process: the decoder reads it as it goes.
             let enc: &'static Encoded = Box::leak(Box::new(enc));
-            Decoder::new(enc)
-        });
+            match enc.base {
+                None => Decoder::new(enc),
+                // A delta store (spec 018 FR14) over the store `SLEAN_DB_BASE` names, decoded
+                // whole (its objects are the ones the delta's modules reach first).
+                Some(b) => {
+                    let bp = std::env::var_os("SLEAN_DB_BASE")
+                        .filter(|p| !p.is_empty())
+                        .ok_or_else(|| {
+                            corrupt("a delta store, and no SLEAN_DB_BASE for its base")
+                        })?;
+                    let base = of_path(std::path::Path::new(&bp))?
+                        .ok_or_else(|| corrupt("SLEAN_DB_BASE has no value store"))?;
+                    if base.content_id_bytes() != b.id {
+                        return Err(corrupt("SLEAN_DB_BASE is not the delta store's base"));
+                    }
+                    Decoder::with_base(enc, decode(&base)?, b.id)
+                }
+            }
+        })();
         match opened {
             Ok(d) => *lazy = Some(d),
             Err(e) => {

@@ -308,6 +308,59 @@ fn a_delta_store_holds_what_its_base_lacks() {
     assert!(encode_delta(&full, base_len, &both, None, 4096).is_err());
 }
 
+/// spec 018 FR14 (with FR13's lazy hydration): a process given a delta store on its own
+/// (`SLEAN_DB`) and its base (`SLEAN_DB_BASE`) writes a module's files when they are first asked
+/// for, from the base and the delta's prefix: Init.Core's files from a delta over Init.Prelude's
+/// store, byte for byte. Without its base nothing is written.
+#[test]
+fn a_delta_store_hydrates_lazily_over_its_base() {
+    use slean_db::values::{encode_delta, encode_segmented, to_file};
+    let search = SearchPath::new(vec![lib_lean()]);
+    let base_closure = open_closure(&search, &[mod_name("Init.Prelude")]).unwrap();
+    let base = encode_segmented(&base_closure, 4096).unwrap();
+    let mut both = open_closure(&search, &[mod_name("Init.Prelude")]).unwrap();
+    let base_len = both.len();
+    both.extend(open_closure(&search, &[mod_name("Init.Core")]).unwrap());
+    let delta = encode_delta(&base, base_len, &both, None, 4096).unwrap();
+    let scratch = std::env::temp_dir().join(format!("slean-lazy-delta-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&scratch);
+    std::fs::create_dir_all(&scratch).unwrap();
+    let (bf, df) = (scratch.join("base.slean"), scratch.join("delta.slean"));
+    std::fs::write(&bf, to_file(base).unwrap()).unwrap();
+    let id = delta.content_id();
+    std::fs::write(&df, to_file(delta).unwrap()).unwrap();
+    let cache = scratch.join("cache");
+    let dir = cache.join(&id);
+    let probe = |with_base: bool| {
+        let mut c = std::process::Command::new(env!("CARGO_BIN_EXE_slean-db"));
+        c.arg("lazy-probe")
+            .arg(dir.join("Init/Core.olean"))
+            .env("SLEAN_DB", &df)
+            .env("SLEAN_HYDRATED_CACHE", &cache)
+            .env_remove("SLEAN_DB_HYDRATE");
+        if with_base {
+            c.env("SLEAN_DB_BASE", &bf);
+        } else {
+            c.env_remove("SLEAN_DB_BASE");
+        }
+        let o = c.output().unwrap();
+        String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr)
+    };
+    let out = probe(false);
+    assert!(out.contains("written false"), "{out}");
+    let out = probe(true);
+    assert!(out.contains("written true"), "{out}");
+    for ext in ["olean", "olean.server", "olean.private", "ir.sig", "ir"] {
+        let f = format!("Init/Core.{ext}");
+        assert_eq!(
+            std::fs::read(dir.join(&f)).unwrap(),
+            std::fs::read(lib_lean().join(&f)).unwrap(),
+            "{f}"
+        );
+    }
+    std::fs::remove_dir_all(&scratch).unwrap();
+}
+
 fn walk(d: &std::path::Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for e in std::fs::read_dir(d).unwrap().flatten() {
