@@ -56,7 +56,7 @@ pub fn default_command_context() -> CommandContext {
 /// `env.constants.map₂`: the constants added on top of the imports.
 fn constants_map2(env: &LeanEnvironment) -> Obj {
     use lean_types::lean::data::s_map::SMapApi as _;
-    lean_calls::lean::environment::constants(env.clone())
+    slean_env::environment::constants(env.clone())
         .map2()
         .clone()
 }
@@ -83,7 +83,7 @@ fn replay_to_elab_env(env: LeanEnvironment, map2: &Obj) -> LeanEnvironment {
         .into_iter()
         .fold(HMap::empty(), |m, (k, v)| m.insert(k, v));
     map.fold(env, |env, _, ci| {
-        if lean_calls::lean::declaration::is_unsafe(ci) || is_partial(ci) {
+        if slean_data::vocab::declaration::is_unsafe(ci) || is_partial(ci) {
             env
         } else {
             slean_env::environment::lake_add(env, ci.clone())
@@ -95,7 +95,7 @@ fn replay_to_elab_env(env: LeanEnvironment, map2: &Obj) -> LeanEnvironment {
 fn import_modules(
     imports: LArray<lean_types::lean::setup::Import>,
 ) -> Result<LeanEnvironment, IoError> {
-    lean_calls::lean::importing_flag::enable_initializers_execution();
+    slean_data::util::importing_flag::enable_initializers_execution();
     slean_env::module_data::import_modules(
         imports,
         lean_calls::lean::data::options::EMPTY.get().clone(),
@@ -155,7 +155,7 @@ pub fn pickle_command(p: &CommandSnapshot, path: &str) -> Result<(), IoError> {
     )
     .finish();
     let data = lean_types::Prod::new(
-        lean_calls::lean::environment::imports(env).into_obj(),
+        slean_env::environment::imports(env).into_obj(),
         lean_types::Prod::new(
             constants_map2(env),
             lean_types::Prod::new(compact, p.cmd_context.clone().into_obj()),
@@ -356,7 +356,7 @@ pub fn pickle_proof(p: &super::snapshots::ProofSnapshot, path: &str) -> Result<(
         true,
     );
     let items: Vec<Obj> = vec![
-        lean_calls::lean::environment::imports(env).into_obj(),
+        slean_env::environment::imports(env).into_obj(),
         constants_map2(env),
         compact_core,
         p.core_context.clone().into_obj(),

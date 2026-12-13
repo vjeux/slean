@@ -38,8 +38,7 @@ pub fn report(
             v.push((Name::cast_ref(n).clone(), ConstantInfo::cast_ref(c).clone()));
             v
         });
-    added
-        .retain(|(n, _)| !lean_calls::lean::environment::contains(before.clone(), n.clone(), true));
+    added.retain(|(n, _)| !slean_env::environment::contains(before.clone(), n.clone(), true));
     added.sort_by_key(|(n, _)| name_string(n));
     // `pure` for `collectAxioms`' continuation: the axioms themselves.
     let pure = lean_obj::closure::Closure::from_fn(2, |args| args[1].clone());

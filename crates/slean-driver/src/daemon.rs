@@ -169,10 +169,10 @@ fn link_ports() {
 /// initialization and starts the task manager.
 fn init(_builtin: u8) -> Obj {
     lean_obj::lean_main::lean_initialize(false);
-    if let Err(e) = lean_calls::lean::util::path::init_search_path_internal() {
+    if let Err(e) = slean_data::util::path::init_search_path_internal() {
         return lean_obj::closure::est_out(Err(e.into_obj()));
     }
-    lean_calls::lean::importing_flag::enable_initializers_execution();
+    slean_data::util::importing_flag::enable_initializers_execution();
     lean_obj::closure::est_out(Ok(Obj::boxed(0)))
 }
 
@@ -632,7 +632,7 @@ impl Engine for LeanEngine {
         let started = Instant::now();
         // Each import (`withImporting`) clears the flag, which a cold process sets once at start
         // (`lean_main`); `runFrontend` restores it the same way after loading a snapshot.
-        lean_calls::lean::importing_flag::enable_initializers_execution();
+        slean_data::util::importing_flag::enable_initializers_execution();
         // `lean_main`'s option processing, through the shell's own `process`.
         let mut sopts = slean_meta_match::shell::mk_shell_options(Obj::boxed(0));
         for o in &req.args.opts {
@@ -647,7 +647,7 @@ impl Engine for LeanEngine {
         }
         // `shellMain`: the stage's overrides win.
         let keep_second = Closure::from_fn_with(Vec::new(), 3, |_, args| args[2].clone());
-        let lean_opts = lean_calls::lean::data::options::merge_by(
+        let lean_opts = slean_data::data::options::merge_by(
             keep_second.into_obj(),
             sopts.lean_opts().clone(),
             get_option_overrides(Obj::boxed(0)),
@@ -674,7 +674,7 @@ impl Engine for LeanEngine {
             }
             None => text,
         };
-        let main_module_name = match lean_calls::lean::util::path::module_name_of_file_name(
+        let main_module_name = match slean_data::util::path::module_name_of_file_name(
             FilePath::mk(LString::new(&file_name)),
             sopts.root_dir_q().clone(),
         ) {
@@ -808,7 +808,7 @@ impl Engine for LeanEngine {
         let mut read = Vec::new();
         let mut kept = false;
         if let Some(state) = final_state.get() {
-            let regions = lean_calls::lean::environment::header(state.env())
+            let regions = slean_env::environment::header(state.env())
                 .regions()
                 .clone();
             if !self
@@ -925,7 +925,7 @@ fn setup_imports(caps: &[Obj], stx: &lean_types::init::prelude::TSyntax) -> Obj 
         slean_elab::import::header_imports(stx.clone(), true),
         opts,
         trust_level,
-        lean_calls::lean::data::name_map::basic::mk_name_map(),
+        slean_data::data::name_map::basic::mk_name_map(),
         LArray::new(),
     );
     lean_types::init::prelude::Except::<HeaderProcessedSnapshot, SetupImportsResult>::ok(result)

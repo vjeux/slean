@@ -45,8 +45,8 @@ pub fn stx_range(file_map: &FileMap, stx: &Syntax) -> (Position, Position) {
         .cloned()
         .unwrap_or_else(|| pos.clone());
     (
-        lean_calls::lean::data::position::to_position(file_map.clone(), &pos),
-        lean_calls::lean::data::position::to_position(file_map.clone(), &end_pos),
+        slean_data::data::position::to_position(file_map.clone(), &pos),
+        slean_data::data::position::to_position(file_map.clone(), &end_pos),
     )
 }
 
@@ -403,7 +403,7 @@ pub fn used_constants(i: &lean_types::lean::elab::info_tree::types::TacticInfo) 
         let assignments: Vec<Expr> = mvars
             .iter()
             .filter_map(|g| {
-                lean_calls::lean::metavar_context::get_expr_assignment_core_q(&mctx, g)
+                slean_data::vocab::metavar_context::get_expr_assignment_core_q(&mctx, g)
                     .get()
                     .cloned()
             })
@@ -418,7 +418,7 @@ pub fn used_constants(i: &lean_types::lean::elab::info_tree::types::TacticInfo) 
             .iter()
             .flat_map(|a| {
                 use lean_types::lean::util::collect_m_vars::StateApi as _;
-                let s = lean_calls::lean::util::collect_m_vars::collect_m_vars(
+                let s = slean_data::util::collect_mvars::collect_mvars(
                     lean_calls::lean::util::collect_m_vars::INST_INHABITED_STATE
                         .get()
                         .default()

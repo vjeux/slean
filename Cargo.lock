@@ -1168,6 +1168,7 @@ dependencies = [
  "slean-build",
  "slean-cdn",
  "slean-coverage",
+ "slean-data",
  "slean-elab",
  "slean-env",
  "slean-export",

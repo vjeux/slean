@@ -19,6 +19,8 @@ slean-export = { path = "../slean-export" }
 slean-kernel = { path = "../slean-kernel" }
 slean-kcheck = { path = "../slean-kcheck" }
 slean-build = { path = "../slean-build" }
+# Lean data structures' Rust ports, which `lean-calls` crossings call directly (spec 016 FR55).
+slean-data = { path = "../slean-data" }
 slean-olean = { path = "../slean-olean" }
 slean-olean-abi = { path = "../slean-olean-abi" }
 slean-term = { path = "../slean-term" }

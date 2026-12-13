@@ -88,7 +88,7 @@ impl ProofSnapshot {
                 .into_obj())
             },
         );
-        let r = lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Obj>(
+        let r = slean_elab::info_tree::main::context_info_run_meta_m(
             ctx.clone(),
             lctx,
             act.into_obj(),
@@ -165,7 +165,7 @@ pub fn format_string(f: lean_types::init::data::format::basic::Format) -> String
 /// An exception's message, as `CoreM.toIO` turns it into an `IO` error.
 pub fn exception_string(e: &lean_types::lean::exception::Exception) -> String {
     let md = slean_env::exception::to_message_data(e.clone());
-    lean_calls::lean::message::message_data_to_string(md)
+    slean_data::vocab::message_format::message_to_string(md)
         .as_str()
         .to_string()
 }
@@ -188,11 +188,7 @@ pub fn run_meta_m_in(
         0,
         move |m, caps, _| f(m, caps).map_err(Value::into_obj),
     );
-    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Obj>(
-        ctx.clone(),
-        lctx,
-        act.into_obj(),
-    )
+    slean_elab::info_tree::main::context_info_run_meta_m(ctx.clone(), lctx, act.into_obj())
 }
 
 /// `toString (← ctx.ppGoals goals)` (Lean's `ContextInfo.ppGoals`): `no goals`, or each goal

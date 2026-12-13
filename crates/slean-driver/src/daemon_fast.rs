@@ -4,12 +4,10 @@
 //! run (its command state compared field by field, its environment by extension states and by the
 //! constants it added), and the report of a run whose later commands come from the previous run.
 
-use lean_calls::lean::data::json::printer::compress;
 use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
-use lean_calls::lean::data::options::{find_q as options_find_q, options_get_bool};
 use lean_calls::lean::data::persistent_array::to_array as pa_to_array;
 use lean_calls::lean::language::basic::{MAX_ERRORS, PRINT_MESSAGE_END_POS};
-use lean_calls::lean::message::{message_data_kind, message_to_json, message_to_string, of_format};
+use lean_calls::lean::message::message_data_kind;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::graph::Walk;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -221,7 +219,7 @@ pub fn changes(
             continue;
         }
         let find = |env: &LeanEnvironment| {
-            lean_calls::lean::environment::environment_find_q_(env.clone(), n.clone(), true)
+            slean_env::environment::find_q(env.clone(), n.clone(), true)
                 .get()
                 .map(|c| c.clone().into_obj())
         };
@@ -470,8 +468,11 @@ pub struct Report<'a> {
 impl<'a> Report<'a> {
     pub fn new(opts: &'a Options, json: bool, severity_overrides: &'a Obj) -> Report<'a> {
         let end_pos_opt = PRINT_MESSAGE_END_POS.get();
-        let include_end_pos =
-            options_get_bool(opts, end_pos_opt.name(), end_pos_opt.def_value().view());
+        let include_end_pos = slean_data::data::options::get_bool(
+            opts,
+            end_pos_opt.name(),
+            end_pos_opt.def_value().view(),
+        );
         Report {
             opts,
             json,
@@ -490,7 +491,7 @@ impl<'a> Report<'a> {
 
     fn max_errors(&self) -> Nat {
         let opt = MAX_ERRORS.get();
-        match options_find_q(self.opts, opt.name()).get() {
+        match slean_data::data::options::find_q(self.opts, opt.name()).get() {
             Some(v) => match v.view() {
                 DataValueView::OfNat { v } => v.clone(),
                 _ => opt.def_value().clone(),
@@ -536,16 +537,28 @@ impl<'a> Report<'a> {
                     "maximum number of errors ({max_errors}; from option `maxErrors`) reached, exiting"
                 );
                 msg = msg
-                    .with_data(of_format(Format::text(LString::new(&text))))
+                    .with_data(slean_data::vocab::message::message_of_format(Format::text(
+                        LString::new(&text),
+                    )))
                     .with_severity(MessageSeverity::Error);
             }
             if !is_silent {
                 if self.json {
-                    self.out.push_str(compress(message_to_json(msg)).as_str());
+                    self.out.push_str(
+                        slean_data::data::json::compress(
+                            slean_data::vocab::message_inline::to_json::message_to_json(msg),
+                        )
+                        .as_str(),
+                    );
                     self.out.push('\n');
                 } else {
-                    self.out
-                        .push_str(message_to_string(msg, self.include_end_pos).as_str());
+                    self.out.push_str(
+                        slean_data::vocab::message_format::message_to_string_full(
+                            msg,
+                            self.include_end_pos,
+                        )
+                        .as_str(),
+                    );
                 }
             }
             if reached {

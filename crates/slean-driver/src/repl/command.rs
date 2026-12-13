@@ -71,7 +71,7 @@ fn process_commands_with_info_trees(
     );
     use lean_types::lean::elab::frontend::{IncrementalStateApi as _, StateApi as _};
     let s = st.to_state().command_state().clone();
-    let messages = lean_calls::lean::message::to_array(s.messages())
+    let messages = slean_data::vocab::message::to_array(s.messages())
         .iter()
         .cloned()
         .collect();
@@ -96,8 +96,8 @@ pub fn process_input(
     let guard = IMPORTS.lock().unwrap_or_else(|e| e.into_inner());
     let sysroot = super::sysroot()
         .map_err(|e| lean_calls::init::system::io_error::user_error(LString::new(&e)))?;
-    lean_calls::lean::util::path::init_search_path(sysroot, lean_types::List::nil())?;
-    lean_calls::lean::importing_flag::enable_initializers_execution();
+    slean_data::util::path::init_search_path(sysroot, lean_types::List::nil())?;
+    slean_data::util::importing_flag::enable_initializers_execution();
     let input_ctx = lean_calls::lean::parser::extension::mk_input_context(
         LString::new(input),
         LString::new("<input>"),
@@ -122,7 +122,7 @@ pub fn process_input(
                 .to_u64()
                 .map_or(input.len(), |n| n as usize);
             let header_text = input.get(..end).unwrap_or(input).to_string();
-            let cached = lean_calls::lean::message::to_array(&messages)
+            let cached = slean_data::vocab::message::to_array(&messages)
                 .is_empty()
                 .then(|| header_cache_get(&header_text))
                 .flatten();
@@ -140,8 +140,8 @@ pub fn process_input(
                         lean_types::init::prelude::Name::anonymous(),
                     )?;
                     let (env, out) = (r.fst().clone(), r.snd().clone());
-                    if lean_calls::lean::message::to_array(&messages).is_empty()
-                        && lean_calls::lean::message::to_array(&out).is_empty()
+                    if slean_data::vocab::message::to_array(&messages).is_empty()
+                        && slean_data::vocab::message::to_array(&out).is_empty()
                     {
                         header_cache_put(header_text, &env);
                     }
@@ -191,7 +191,7 @@ pub fn message_json(m: &LMessage) -> Json {
         MessageSeverity::Warning => "warning",
         MessageSeverity::Error => "error",
     };
-    let data = lean_calls::lean::message::message_data_to_string(m.data().clone());
+    let data = slean_data::vocab::message_format::message_to_string(m.data().clone());
     let end_pos = match m.end_pos().get() {
         Some(p) => pos_json(p),
         None => Json::null(),
@@ -284,7 +284,7 @@ fn command_data(
             .filter(|m| m.severity() == MessageSeverity::Error)
             .count();
         let warned = processed.messages.iter().any(|m| {
-            let t = lean_calls::lean::message::message_data_to_string(m.data().clone());
+            let t = slean_data::vocab::message_format::message_to_string(m.data().clone());
             t.as_str().contains("declaration uses `sorry`")
                 || t.as_str().contains("declaration uses 'sorry'")
         });
@@ -458,7 +458,7 @@ pub fn compute_sorries(
                 SorryType::Term(_, None) => continue,
                 SorryType::Tactic(g) => {
                     let cci = s.ctx.to_command_context_info();
-                    let lctx = match lean_calls::lean::metavar_context::find_decl_q(cci.mctx(), &g)
+                    let lctx = match slean_data::vocab::metavar_context::find_decl_q(cci.mctx(), &g)
                         .get()
                     {
                         Some(decl) => decl.lctx().clone(),

@@ -650,10 +650,10 @@ pub(crate) fn link_ports() {
 /// packages, the search path from `LEAN_PATH`, initializers enabled.
 pub(crate) fn init(_builtin: u8) -> Obj {
     lean_obj::lean_main::lean_initialize(false);
-    if let Err(e) = lean_calls::lean::util::path::init_search_path_internal() {
+    if let Err(e) = slean_data::util::path::init_search_path_internal() {
         return lean_obj::closure::est_out(Err(e.into_obj()));
     }
-    lean_calls::lean::importing_flag::enable_initializers_execution();
+    slean_data::util::importing_flag::enable_initializers_execution();
     lean_obj::closure::est_out(Ok(Obj::boxed(0)))
 }
 
@@ -807,7 +807,7 @@ fn import_header(
         return Err(format!("header: {}", errors.join("; ")));
     }
     // Each import clears the flag a cold process sets once at start.
-    lean_calls::lean::importing_flag::enable_initializers_execution();
+    slean_data::util::importing_flag::enable_initializers_execution();
     Ok(env)
 }
 
@@ -963,7 +963,7 @@ fn ms(started: Instant) -> f64 {
 fn messages_of(log: &lean_types::lean::message::MessageLog, line_offset: usize) -> Vec<Json> {
     use lean_types::lean::data::position::PositionApi as _;
     use lean_types::lean::message::{BaseMessageApi as _, MessageSeverity};
-    lean_calls::lean::message::to_array(log)
+    slean_data::vocab::message::to_array(log)
         .iter()
         .map(|msg| {
             let severity = match msg.severity() {
@@ -975,7 +975,7 @@ fn messages_of(log: &lean_types::lean::message::MessageLog, line_offset: usize) 
                 "severity": severity,
                 "line": msg.pos().line().to_small().unwrap_or(0) + line_offset,
                 "column": msg.pos().column().to_small().unwrap_or(0),
-                "text": lean_calls::lean::message::message_data_to_string(msg.data().clone()).as_str(),
+                "text": slean_data::vocab::message_format::message_to_string(msg.data().clone()).as_str(),
             })
         })
         .collect()
