@@ -8,7 +8,6 @@ use crate::lcnf::impure::lcnf_m::{
     expr_is_scalar, fun_decl_update, get_binder_name, map_alts_code, param_update_borrow,
 };
 use crate::to_ir_type::name1;
-use lean_calls::lean::compiler::lcnf::phase_ext;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::lcnf::basic::{
@@ -354,7 +353,7 @@ impl Infer {
         let RKey::Decl(f) = k else {
             return Ok(LArray::new());
         };
-        match phase_ext::get_impure_signature_q(m.inner_mut(), f.clone())?.get() {
+        match crate::lcnf::phase_ext::get_impure_signature(m.inner_mut(), f.clone())?.get() {
             Some(sig) => Ok(sig.params().clone()),
             None => {
                 let msg = slean_core::m!("Failed to find LCNF signature for ", f.clone());
@@ -726,7 +725,7 @@ pub fn infer_borrow_lam_0(m: &mut CompilerM<'_>, start: &Obj, decls: Obj) -> Res
     let decls = apply(m, decls, map)?;
     let start = lean_obj::Nat::cast_ref(start).to_u64().unwrap_or(u64::MAX) as usize;
     for d in decls.iter().skip(start) {
-        phase_ext::save_impure(m.inner_mut(), d.clone())?;
+        crate::lcnf::phase_ext::decl_save_impure(m.inner_mut(), d.clone())?;
     }
     Ok(decls.into_obj())
 }

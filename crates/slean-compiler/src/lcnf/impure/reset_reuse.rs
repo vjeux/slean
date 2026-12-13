@@ -10,9 +10,6 @@ use crate::lcnf::impure::lcnf_m::{
 use crate::lcnf::impure::propagate_borrow::{
     decl_analyze_propagated_borrows, decl_apply_ownedness,
 };
-use lean_calls::lean::compiler::lcnf::{
-    basic as lb, compiler_m as lc, depends_on, live_vars, phase_ext,
-};
 use lean_containers::TreeSetExt;
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::name::quick_cmp;
@@ -78,7 +75,7 @@ fn s(m: &mut CompilerM<'_>, ctx: &Ctx<'_>, x: &FVarId, info: &CtorInfo, c: &Code
     let w = crate::lcnf::impure::lcnf_m::mk_fresh_fvar_id(m);
     let (c, changed) = s_go(m, ctx, &w, info, c)?;
     if changed {
-        let binder = lc::mk_fresh_binder_name(
+        let binder = crate::lcnf::compiler_m_ports::entries::mk_fresh_binder_name(
             m,
             Name::str(Name::anonymous(), lean_obj::LString::new("_x")),
         )?;
@@ -89,7 +86,11 @@ fn s(m: &mut CompilerM<'_>, ctx: &Ctx<'_>, x: &FVarId, info: &CtorInfo, c: &Code
             LetValue::reset(info.view().size.clone(), x.clone()),
         );
         crate::lcnf::impure::lcnf_m::modify_lctx(m, |l| {
-            lean_calls::lean::compiler::lcnf::l_ctx::add_let_decl(IMPURE, l, decl.clone())
+            crate::lcnf::l_ctx::entries::add_let_decl(
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+                l,
+                decl.clone(),
+            )
         });
         Ok(Code::r#let(decl, c))
     } else {
@@ -156,8 +157,13 @@ fn is_ctor_using(instr: &CodeDecl, x: &FVarId) -> bool {
         CodeDeclView::Let { decl } => match decl.value().view() {
             LetValueView::Ctor { args, .. } => {
                 let set = singleton(x);
-                args.iter()
-                    .any(|a| depends_on::arg_depends_on(IMPURE, a, &set))
+                args.iter().any(|a| {
+                    crate::lcnf::depends_on::entries::arg_depends_on(
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+                        a,
+                        &set,
+                    )
+                })
             }
             _ => false,
         },
@@ -179,9 +185,10 @@ fn classify_use(m: &mut CompilerM<'_>, instr: &CodeDecl, x: &FVarId) -> Res<Use>
     if let CodeDeclView::Let { decl } = instr.view() {
         match decl.value().view() {
             LetValueView::Fap { r#fn, args } => {
-                if let Some(sig) = phase_ext::get_impure_signature_q(m.inner_mut(), r#fn.clone())?
-                    .get()
-                    .cloned()
+                if let Some(sig) =
+                    crate::lcnf::phase_ext::get_impure_signature(m.inner_mut(), r#fn.clone())?
+                        .get()
+                        .cloned()
                 {
                     let mut result = Use::None;
                     for (a, p) in args.iter().zip(sig.params().iter()) {
@@ -200,7 +207,11 @@ fn classify_use(m: &mut CompilerM<'_>, instr: &CodeDecl, x: &FVarId) -> Res<Use>
                     return Ok(result);
                 }
                 return Ok(
-                    if depends_on::let_value_depends_on(IMPURE, decl.value(), &set) {
+                    if crate::lcnf::depends_on::entries::let_value_depends_on(
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+                        decl.value(),
+                        &set,
+                    ) {
                         Use::OwnedArg
                     } else {
                         Use::None
@@ -209,7 +220,11 @@ fn classify_use(m: &mut CompilerM<'_>, instr: &CodeDecl, x: &FVarId) -> Res<Use>
             }
             LetValueView::Pap { .. } | LetValueView::Fvar { .. } => {
                 return Ok(
-                    if depends_on::let_value_depends_on(IMPURE, decl.value(), &set) {
+                    if crate::lcnf::depends_on::entries::let_value_depends_on(
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+                        decl.value(),
+                        &set,
+                    ) {
                         Use::OwnedArg
                     } else {
                         Use::None
@@ -219,11 +234,17 @@ fn classify_use(m: &mut CompilerM<'_>, instr: &CodeDecl, x: &FVarId) -> Res<Use>
             _ => {}
         }
     }
-    Ok(if depends_on::code_decl_depends_on(IMPURE, instr, &set) {
-        Use::Other
-    } else {
-        Use::None
-    })
+    Ok(
+        if crate::lcnf::depends_on::entries::code_decl_depends_on(
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+            instr,
+            &set,
+        ) {
+            Use::Other
+        } else {
+            Use::None
+        },
+    )
 }
 
 /// `Lean.Compiler.LCNF.D`: `S` after the points where `x` dies in `c`.
@@ -242,7 +263,7 @@ fn d_go(
 ) -> Res<(Code, bool)> {
     match c.view() {
         CodeView::Cases { cases } => {
-            if live_vars::is_f_var_live_in(m, c.clone(), x.clone())? {
+            if crate::lcnf::live_vars::entries::code_is_fvar_live_in(m, c.clone(), x.clone())? {
                 let alts = map_alts_code(m, cases.view().alts, |m, code| d(m, ctx, x, info, code))?;
                 Ok((code_update_alts(c, alts), true))
             } else {
@@ -256,7 +277,10 @@ fn d_go(
             Ok((code_update_jp(c, dcl, k), found))
         }
         CodeView::Let { k, .. } | CodeView::Sset { k, .. } | CodeView::Uset { k, .. } => {
-            let instr = lb::to_code_decl_bang(IMPURE, c);
+            let instr = crate::lcnf::basic_ports::entries::code_to_code_decl_x21(
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+                c,
+            );
             if is_ctor_using(&instr, x) {
                 return Ok((c.clone(), true));
             }
@@ -274,7 +298,8 @@ fn d_go(
             }
         }
         _ => {
-            let live = live_vars::is_f_var_live_in(m, c.clone(), x.clone())?;
+            let live =
+                crate::lcnf::live_vars::entries::code_is_fvar_live_in(m, c.clone(), x.clone())?;
             Ok((c.clone(), live))
         }
     }
@@ -424,9 +449,9 @@ fn _unused(_: Nat) {}
 pub fn insert_reset_reuse_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     static PASS: lean_obj::LeanLazy<lean_types::lean::compiler::lcnf::pass_manager::Pass> =
         lean_obj::LeanLazy::new(|| {
-            lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+            crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
                 slean_core::rt::names::name(&["resetReuse"]),
-                lean_types::lean::compiler::lcnf::compiler_m::Phase::Impure as u8,
+                lean_types::lean::compiler::lcnf::compiler_m::Phase::Impure,
                 lean_obj::Value::into_obj(insert_reset_reuse_pass_run()),
                 lean_obj::Nat::from_u64(0),
             )

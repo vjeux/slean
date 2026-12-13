@@ -132,9 +132,9 @@ fn _unused(_: Obj) {}
 pub fn coalesce_rc_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     static PASS: lean_obj::LeanLazy<lean_types::lean::compiler::lcnf::pass_manager::Pass> =
         lean_obj::LeanLazy::new(|| {
-            lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+            crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
                 slean_core::rt::names::name(&["coalesceRc"]),
-                lean_types::lean::compiler::lcnf::compiler_m::Phase::Impure as u8,
+                lean_types::lean::compiler::lcnf::compiler_m::Phase::Impure,
                 lean_obj::Value::into_obj(coalesce_rc_pass_run()),
                 lean_obj::Nat::from_u64(0),
             )

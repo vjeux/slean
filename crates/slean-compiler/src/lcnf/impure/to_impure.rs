@@ -10,7 +10,6 @@ use crate::lcnf::impure::to_impure_type::{
     spill_ctor_info, spill_link_idx, to_impure_type,
 };
 use lean_calls::lean::compiler::lcnf::to_impure::TAGGED_RETURN_ATTR;
-use lean_calls::lean::compiler::lcnf::{basic as lb, compiler_m as lc, l_ctx, phase_ext};
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::compiler::lcnf::basic::{
@@ -133,7 +132,13 @@ impl Builder {
 }
 
 fn add_let_decl(m: &mut CompilerM<'_>, d: &LetDecl) {
-    crate::lcnf::impure::lcnf_m::modify_lctx(m, |l| l_ctx::add_let_decl(IMPURE, l, d.clone()));
+    crate::lcnf::impure::lcnf_m::modify_lctx(m, |l| {
+        crate::lcnf::l_ctx::entries::add_let_decl(
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+            l,
+            d.clone(),
+        )
+    });
 }
 
 /// `Lean.Compiler.LCNF.Param.toImpure`.
@@ -143,7 +148,13 @@ fn param_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, p: &Param) -> Res<Par
         b.add_subst(p.fvar_id(), Arg::erased());
     }
     let p = p.clone().with_type(t);
-    crate::lcnf::impure::lcnf_m::modify_lctx(m, |l| l_ctx::add_param(IMPURE, l, p.clone()));
+    crate::lcnf::impure::lcnf_m::modify_lctx(m, |l| {
+        crate::lcnf::l_ctx::entries::add_param(
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+            l,
+            p.clone(),
+        )
+    });
     Ok(p)
 }
 
@@ -153,10 +164,11 @@ fn lower_spill_objs(m: &mut CompilerM<'_>, base: &FVarId, depth: &Nat) -> Res<Ve
     let mut curr = base.clone();
     let n = depth.to_u64().unwrap_or(0);
     for _ in 0..n {
-        let name = lc::mk_fresh_binder_name(m, SPILL.get().clone())?;
-        let d = lc::mk_let_decl(
+        let name =
+            crate::lcnf::compiler_m_ports::entries::mk_fresh_binder_name(m, SPILL.get().clone())?;
+        let d = crate::lcnf::compiler_m_ports::entries::mk_let_decl(
             m,
-            IMPURE,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
             name,
             ty(OBJ_N.get()),
             LetValue::oproj(spill_link_idx(), curr.clone()),
@@ -183,11 +195,12 @@ fn mk_spill_objs(
     for d in (0..n as usize).rev() {
         let start = ((d + 1) * link).min(args.len());
         let spill_args: Vec<Arg> = args[start..].to_vec();
-        let name = lc::mk_fresh_binder_name(m, SPILL.get().clone())?;
+        let name =
+            crate::lcnf::compiler_m_ports::entries::mk_fresh_binder_name(m, SPILL.get().clone())?;
         let info = spill_ctor_info(ctor_name, Nat::from_u64(spill_args.len() as u64));
-        let decl = lc::mk_let_decl(
+        let decl = crate::lcnf::compiler_m_ports::entries::mk_let_decl(
             m,
-            IMPURE,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
             name,
             ty(OBJ_N.get()),
             LetValue::ctor(info, LArray::from_vec(spill_args)),
@@ -426,13 +439,14 @@ fn lower_let(
             ..
         } => {
             let ir_args = b.args_to_impure(args);
-            if let Some(sig) = phase_ext::get_impure_signature_q(m.inner_mut(), name.clone())?
-                .get()
-                .cloned()
+            if let Some(sig) =
+                crate::lcnf::phase_ext::get_impure_signature(m.inner_mut(), name.clone())?
+                    .get()
+                    .cloned()
             {
                 return mk_application(m, frames, decl, name, sig.params().len(), ir_args);
             }
-            if let Some(d) = phase_ext::get_mono_decl_q(m.inner_mut(), name.clone())?
+            if let Some(d) = crate::lcnf::phase_ext::get_mono_decl(m.inner_mut(), name.clone())?
                 .get()
                 .cloned()
             {
@@ -473,7 +487,7 @@ fn lower_let(
                         }
                         let t = name_to_impure_type(m.inner_mut(), val.induct())?;
                         if expr_is_scalar(&t) {
-                            let lit = lb::impure_type_scalar_num_lit(&t, val.cidx());
+                            let lit = crate::lcnf::basic_ports::entries::lit_value_impure_type_scalar_num_lit(&t, val.cidx());
                             return continue_let(
                                 m,
                                 frames,
@@ -505,7 +519,7 @@ fn lower_let(
                         let d = LetDecl::mk(
                             fvar.clone(),
                             binder,
-                            lb::ctor_info_r_type(&ctor_info),
+                            crate::lcnf::basic_ports::entries::ctor_info_type(&ctor_info),
                             LetValue::ctor(ctor_info.clone(), LArray::from_vec(obj_args)),
                         );
                         add_let_decl(m, &d);
@@ -582,10 +596,8 @@ fn lower_let(
         }
         LetValueView::Fvar { fvar_id, args } => {
             let ir_args = b.args_to_impure(args);
-            let t = lean_calls::lean::compiler::lcnf::types::boxed(&to_impure_type(
-                m.inner_mut(),
-                decl.r#type(),
-            )?);
+            let t =
+                crate::lcnf::types::entries::boxed(&to_impure_type(m.inner_mut(), decl.r#type())?);
             continue_let(
                 m,
                 frames,
@@ -643,16 +655,13 @@ fn mk_application(
     } else if num_args == num_params {
         mk_fap(m, frames, decl, name, args)
     } else {
-        let t = lean_calls::lean::compiler::lcnf::types::boxed(&to_impure_type(
-            m.inner_mut(),
-            decl.r#type(),
-        )?);
+        let t = crate::lcnf::types::entries::boxed(&to_impure_type(m.inner_mut(), decl.r#type())?);
         let first: LArray<Arg> = LArray::from_vec(args.iter().take(num_params).cloned().collect());
         let rest: LArray<Arg> = LArray::from_vec(args.iter().skip(num_params).cloned().collect());
         let aux_name = Name::str(decl.binder_name().clone(), lean_obj::LString::new("overap"));
-        let aux = lc::mk_let_decl(
+        let aux = crate::lcnf::compiler_m_ports::entries::mk_let_decl(
             m,
-            IMPURE,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
             aux_name,
             ty(OBJ_N.get()),
             LetValue::fap(name.clone(), first),
@@ -678,7 +687,10 @@ fn with_norm(
 ) -> Res<Code> {
     match r {
         Norm::Fvar(f) => k(m, f),
-        Norm::Erased => lc::mk_return_erased(m, IMPURE),
+        Norm::Erased => crate::lcnf::compiler_m_ports::entries::mk_return_erased(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+        ),
     }
 }
 
@@ -820,7 +832,11 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
                 let t = lower_result_type(m.inner_mut(), sv.r#type, n)?;
                 let d = FunDecl::mk(sv.fvar_id.clone(), sv.binder_name.clone(), params, t, value);
                 crate::lcnf::impure::lcnf_m::modify_lctx(m, |l| {
-                    l_ctx::add_fun_decl(IMPURE, l, d.clone())
+                    crate::lcnf::l_ctx::entries::add_fun_decl(
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+                        l,
+                        d.clone(),
+                    )
                 });
                 Code::jp(d, code)
             }
@@ -940,7 +956,7 @@ pub fn decl_to_impure(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
         .with_type(result_type)
         .with_params(LArray::from_vec(params));
     let decl = decl.with_to_signature(sig).with_value(value);
-    phase_ext::save_impure(m.inner_mut(), decl.clone())?;
+    crate::lcnf::phase_ext::decl_save_impure(m.inner_mut(), decl.clone())?;
     Ok(decl)
 }
 

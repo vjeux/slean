@@ -1,9 +1,6 @@
 //! Port of `Lean.Compiler.LCNF.EmitUtil` (`src/Lean/Compiler/LCNF/EmitUtil.lean`): the
 //! declarations a module's C code needs, local and external.
 
-use lean_calls::lean::compiler::lcnf::phase_ext::{
-    get_impure_signature_q, get_local_impure_decl_q,
-};
 use lean_containers::TreeSetExt;
 use lean_containers::name::quick_cmp;
 use lean_obj::{LArray, Obj};
@@ -39,7 +36,10 @@ fn go(m: &mut CoreM<'_>, s: &mut State, names: &[Name]) -> Result<(), Exception>
         }
         let v = std::mem::replace(&mut s.visited, TreeSet::empty());
         s.visited = v.insert(quick_cmp, name.clone());
-        if let Some(decl) = get_local_impure_decl_q(m, name)?.get().cloned() {
+        if let Some(decl) = crate::lcnf::phase_ext::get_local_impure_decl(m, name)?
+            .get()
+            .cloned()
+        {
             s.local_decls.push(decl.clone());
             if let DeclValueView::Code { code } = decl.view().value.view() {
                 visit_code_tree(m, s, code)?;
@@ -53,7 +53,10 @@ fn go(m: &mut CoreM<'_>, s: &mut State, names: &[Name]) -> Result<(), Exception>
             if let Some(initializer) = init {
                 go(m, s, &[initializer])?;
             }
-        } else if let Some(sig) = get_impure_signature_q(m, name.clone())?.get().cloned() {
+        } else if let Some(sig) = crate::lcnf::phase_ext::get_impure_signature(m, name.clone())?
+            .get()
+            .cloned()
+        {
             s.ext_sigs.push(sig);
         } else {
             slean_compiler_ir::panic_at(

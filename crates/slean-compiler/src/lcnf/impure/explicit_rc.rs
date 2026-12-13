@@ -11,7 +11,6 @@ use crate::lcnf::impure::lcnf_m::{
     code_update_alts, code_update_cont, code_update_jp, code_update_let, expr_is_definite_ref,
     expr_is_possible_ref, find_fun_decl, fun_decl_update, let_decl_update,
 };
-use lean_calls::lean::compiler::lcnf::phase_ext;
 use lean_containers::hash_set::HashSetExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::Option as LOption;
@@ -744,8 +743,11 @@ impl Rc<'_, '_> {
                 code_update_let(code, decl.clone(), k)
             }
             LetValueView::Fap { r#fn, args } => {
-                let ps = match phase_ext::get_impure_signature_q(self.m.inner_mut(), r#fn.clone())?
-                    .get()
+                let ps = match crate::lcnf::phase_ext::get_impure_signature(
+                    self.m.inner_mut(),
+                    r#fn.clone(),
+                )?
+                .get()
                 {
                     Some(sig) => sig.params().clone(),
                     None => option_get_bang_none(LArray::from_vec(Vec::new())),
@@ -938,9 +940,9 @@ lean_obj::import! {
 pub fn explicit_rc_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     static V: lean_obj::LeanLazy<lean_types::lean::compiler::lcnf::pass_manager::Pass> =
         lean_obj::LeanLazy::new(|| {
-            lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+            crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
                 EXPLICIT_RC.get().clone(),
-                lean_types::lean::compiler::lcnf::compiler_m::Phase::Impure as u8,
+                lean_types::lean::compiler::lcnf::compiler_m::Phase::Impure,
                 decl_explicit_rc_closure().into_obj(),
                 Nat::small(0),
             )

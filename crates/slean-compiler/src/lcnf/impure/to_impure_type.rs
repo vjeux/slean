@@ -186,14 +186,13 @@ fn has_relevant_field(m: &mut CoreM<'_>, ctor_type: Expr, num_params: usize) -> 
                         unreachable!("forallTelescope: a parameter is a free variable");
                     };
                     let field_type =
-                        lean_calls::lean::meta::basic::get_type(meta, fvar_id.clone())?;
+                        slean_meta::meta_basic::exports::fvar_id_get_type(meta, fvar_id.clone())?;
                     let lcnf_field_type =
-                        lean_calls::lean::compiler::lcnf::types::to_lcnf_type(meta, field_type)?;
-                    let mono_field_type =
-                        lean_calls::lean::compiler::lcnf::mono_types::to_mono_type(
-                            meta.inner_mut(),
-                            lcnf_field_type,
-                        )?;
+                        crate::lcnf::types::meta_entries::to_lcnf_type(meta, field_type)?;
+                    let mono_field_type = crate::lcnf::mono_types::to_mono_type_entry(
+                        meta.inner_mut(),
+                        lcnf_field_type,
+                    )?;
                     if !is_erased(&mono_field_type) {
                         return Ok(lean_types::Boxed::new(true).into_obj());
                     }
@@ -338,7 +337,7 @@ fn to_impure_type_visit_app(m: &mut CoreM<'_>, decl_name: &Name, args: &LArray<E
         .cloned()
     {
         Some(info) => {
-            let ctor_type = lean_calls::lean::compiler::lcnf::base_types::get_other_decl_base_type(
+            let ctor_type = crate::lcnf::base_types::entries::get_other_decl_base_type(
                 m,
                 info.ctor_name().clone(),
                 List::nil(),
@@ -348,9 +347,8 @@ fn to_impure_type_visit_app(m: &mut CoreM<'_>, decl_name: &Name, args: &LArray<E
                 .to_u64()
                 .map_or(usize::MAX, |n| n as usize);
             let params: LArray<Expr> = LArray::from_vec(args.iter().take(n).cloned().collect());
-            let inst =
-                lean_calls::lean::compiler::lcnf::types::instantiate_forall(m, ctor_type, &params)?;
-            let param_types = lean_calls::lean::compiler::lcnf::mono_types::get_param_types(inst);
+            let inst = crate::lcnf::types::entries::instantiate_forall(m, ctor_type, &params)?;
+            let param_types = crate::lcnf::mono_types::get_param_types_entry(inst);
             let field = info
                 .field_idx()
                 .to_u64()
@@ -359,7 +357,7 @@ fn to_impure_type_visit_app(m: &mut CoreM<'_>, decl_name: &Name, args: &LArray<E
             let field = field.unwrap_or_else(|| {
                 slean_compiler_ir::array_get_bang_out_of_bounds(Expr::bvar(Nat::small(0)))
             });
-            let mono = lean_calls::lean::compiler::lcnf::mono_types::to_mono_type(m, field)?;
+            let mono = crate::lcnf::mono_types::to_mono_type_entry(m, field)?;
             to_impure_type(m, &mono)
         }
         None => name_to_impure_type(m, decl_name),
@@ -547,7 +545,7 @@ pub fn has_trivial_impure_structure_q(
 > {
     use lean_types::lean::env_extension::MapDeclarationExtension;
     let ext = MapDeclarationExtension::cast_ref(IMPURE_TRIVIAL_STRUCTURE_INFO_EXT.get());
-    lean_calls::lean::compiler::lcnf::irrelevant::has_trivial_structure_q(m, ext, decl_name)
+    crate::lcnf::irrelevant::entries::has_trivial_structure_q(m, ext, decl_name)
 }
 
 lean_obj::global! {
@@ -603,9 +601,9 @@ fn run_meta<T>(
 /// (`isVoidType`), tried in that order (`<||>`). `void` is erased only from the impure phase on, so
 /// the notion is wider than ToMono's.
 pub fn impure_irrelevant_type(m: &mut lean_types::monad::MetaM<'_>, ty: Expr) -> Res<bool> {
-    Ok(lean_calls::lean::meta::infer_type::is_prop(m, ty.clone())?
-        || lean_calls::lean::meta::infer_type::is_type_former_type(m, ty.clone())?
-        || is_void_type(&lean_calls::lean::meta::basic::whnf_d(m, ty)?))
+    Ok(slean_meta::infer_type::exports::is_prop(m, ty.clone())?
+        || slean_meta::infer_type::exports::is_type_former_type(m, ty.clone())?
+        || is_void_type(&slean_meta::meta_basic::exports::whnf_d(m, ty)?))
 }
 
 /// `impureIrrelevantType`'s `isVoidType` on the type's `whnfD`: `Subtype`'s first projection of
@@ -637,7 +635,7 @@ pub fn set_has_trivial_impure_structure_q(m: &mut CoreM<'_>, decl_name: Name) ->
             "l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureIrrelevantType___boxed" / 6;
     }
     let ext = MapDeclarationExtension::cast_ref(IMPURE_TRIVIAL_STRUCTURE_INFO_EXT.get());
-    lean_calls::lean::compiler::lcnf::irrelevant::set_has_trivial_structure_q(
+    crate::lcnf::irrelevant::compute_entries::set_has_trivial_structure_q(
         m,
         ext.clone(),
         impure_irrelevant().into_obj(),
@@ -739,13 +737,10 @@ fn fill_cache_layout(
         let ExprView::Fvar { fvar_id } = field.view() else {
             unreachable!("forallTelescopeReducing: a parameter is a free variable");
         };
-        let field_type = lean_calls::lean::meta::basic::get_type(meta, fvar_id.clone())?;
-        let lcnf_field_type =
-            lean_calls::lean::compiler::lcnf::types::to_lcnf_type(meta, field_type)?;
-        let mono_field_type = lean_calls::lean::compiler::lcnf::mono_types::to_mono_type(
-            meta.inner_mut(),
-            lcnf_field_type,
-        )?;
+        let field_type = slean_meta::meta_basic::exports::fvar_id_get_type(meta, fvar_id.clone())?;
+        let lcnf_field_type = crate::lcnf::types::meta_entries::to_lcnf_type(meta, field_type)?;
+        let mono_field_type =
+            crate::lcnf::mono_types::to_mono_type_entry(meta.inner_mut(), lcnf_field_type)?;
         let ir_field_type = to_impure_type(meta.inner_mut(), &mono_field_type)?;
         let t = &ir_field_type;
         let scalar = |sz: usize| CtorFieldInfo::scalar(Nat::small(sz), Nat::small(0), t.clone());
@@ -839,11 +834,11 @@ pub fn compile_inductives(m: &mut CoreM<'_>, type_names: &LArray<Name>) -> Res<(
         .cloned()
         .collect();
     for n in &names {
-        lean_calls::lean::compiler::lcnf::mono_types::set_has_trivial_structure_q(m, n.clone())?;
+        crate::lcnf::mono_types::set_has_trivial_structure_q(m, n.clone())?;
         set_has_trivial_impure_structure_q(m, n.clone())?;
     }
     for n in &names {
-        lean_calls::lean::compiler::lcnf::mono_types::set_other_decl_mono_type(m, n.clone())?;
+        crate::lcnf::mono_types::set_other_decl_mono_type(m, n.clone())?;
         set_impure_type(m, n.clone())?;
     }
     for n in &names {
@@ -854,10 +849,10 @@ pub fn compile_inductives(m: &mut CoreM<'_>, type_names: &LArray<Name>) -> Res<(
         let ty = val.to_constant_val().r#type().clone();
         let ctors: Vec<Name> = val.ctors().iter().cloned().collect();
         let is_pred = run_meta(m, |mm| {
-            lean_calls::lean::meta::infer_type::is_prop_former_type(mm, ty)
+            slean_meta::infer_type::exports::is_prop_former_type(mm, ty)
         })?;
         for c in ctors {
-            lean_calls::lean::compiler::lcnf::mono_types::set_other_decl_mono_type(m, c.clone())?;
+            crate::lcnf::mono_types::set_other_decl_mono_type(m, c.clone())?;
             if !is_pred {
                 set_ctor_layout(m, c)?;
             }

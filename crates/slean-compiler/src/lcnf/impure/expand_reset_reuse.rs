@@ -6,7 +6,6 @@
 use crate::lcnf::impure::lcnf_m::{
     code_update_alts, code_update_cont, code_update_jp, fun_decl_update, map_alts_code,
 };
-use lean_calls::lean::compiler::lcnf::{basic as lb, compiler_m as lc};
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::compiler::lcnf::basic::{
@@ -34,11 +33,18 @@ fn ty(n: &Name) -> Expr {
 }
 
 fn fresh(m: &mut CompilerM<'_>, s: &str) -> Res<Name> {
-    lc::mk_fresh_binder_name(m, Name::str(Name::anonymous(), LString::new(s)))
+    crate::lcnf::compiler_m_ports::entries::mk_fresh_binder_name(
+        m,
+        Name::str(Name::anonymous(), LString::new(s)),
+    )
 }
 
 fn attach(decls: &[CodeDecl], code: Code) -> Code {
-    lb::attach_code_decls(IMPURE, &LArray::from_vec(decls.to_vec()), code)
+    crate::lcnf::basic::attach_code_decls(
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+        &LArray::from_vec(decls.to_vec()),
+        code,
+    )
 }
 
 /// `Lean.Compiler.LCNF.eraseProjIncFor`: the `inc`s of projections of `target` at the tail of
@@ -176,7 +182,13 @@ fn remap_sets(target: &FVarId, sets: &[CodeDecl]) -> Vec<CodeDecl> {
 
 /// `findLetValue?` of `y`.
 fn let_value(m: &mut CompilerM<'_>, y: &FVarId) -> Res<Option<LetValue>> {
-    Ok(lc::find_let_value_q(m, IMPURE, y)?.get().cloned())
+    Ok(crate::lcnf::compiler_m_ports::entries::find_let_value_q(
+        m,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+        y,
+    )?
+    .get()
+    .cloned())
 }
 
 /// `Lean.Compiler.LCNF.isSelfOset`.
@@ -248,7 +260,10 @@ fn collect_succeeding_sets(target: &FVarId, k: &Code) -> (Vec<CodeDecl>, Code) {
         };
         match next {
             Some(k2) => {
-                sets.push(lb::to_code_decl_bang(IMPURE, &k));
+                sets.push(crate::lcnf::basic_ports::entries::code_to_code_decl_x21(
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+                    &k,
+                ));
                 k = k2;
             }
             None => break,
@@ -289,9 +304,9 @@ fn process_reset_cont(
                         false,
                     );
                     let name = fresh(m, "reusejp")?;
-                    let cont = lc::mk_fun_decl(
+                    let cont = crate::lcnf::compiler_m_ports::entries::mk_fun_decl(
                         m,
-                        IMPURE,
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
                         name,
                         ret.clone(),
                         LArray::from_vec(vec![param]),
@@ -299,9 +314,9 @@ fn process_reset_cont(
                     )?;
                     // `mkSlowPath`.
                     let alloc_name = fresh(m, "reuseFailAlloc")?;
-                    let alloc = lc::mk_let_decl(
+                    let alloc = crate::lcnf::compiler_m_ports::entries::mk_let_decl(
                         m,
-                        IMPURE,
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
                         alloc_name,
                         decl.r#type().clone(),
                         LetValue::ctor(i.clone(), args.clone()),
@@ -326,7 +341,11 @@ fn process_reset_cont(
                     if update_header {
                         fast = Code::set_tag(token.clone(), i.view().cidx.clone(), fast);
                     }
-                    lc::erase_let_decl(m, IMPURE, decl)?;
+                    crate::lcnf::compiler_m_ports::entries::erase_let_decl(
+                        m,
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+                        decl,
+                    )?;
                     let reuse = mk_if(is_shared, &ty(UINT8_N.get()), ret, slow, fast);
                     return Ok(Code::jp(cont, reuse));
                 }
@@ -376,7 +395,10 @@ fn code_expand_reset_reuse(
                 if let LetValueView::Reset { n, var } = decl.value().view() {
                     return expand(m, ds, decl, n, var, k, ret);
                 }
-                ds.push(lb::to_code_decl_bang(IMPURE, &code));
+                ds.push(crate::lcnf::basic_ports::entries::code_to_code_decl_x21(
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+                    &code,
+                ));
                 code = k.clone();
             }
             CodeView::Jp { decl, k } => {
@@ -400,7 +422,10 @@ fn code_expand_reset_reuse(
             | CodeView::Dec { k, .. }
             | CodeView::Del { k, .. }
             | CodeView::Oset { k, .. } => {
-                ds.push(lb::to_code_decl_bang(IMPURE, &code));
+                ds.push(crate::lcnf::basic_ports::entries::code_to_code_decl_x21(
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+                    &code,
+                ));
                 code = k.clone();
             }
             _ => return Ok(attach(&ds, code.clone())),
@@ -421,7 +446,13 @@ fn expand(
     let n = n_fields.to_u64().unwrap_or(0) as usize;
     let (ds, mask) = erase_proj_inc_for(n, orig, ds);
     let name = fresh(m, "isShared")?;
-    let is_shared = lc::mk_param(m, IMPURE, name, ty(UINT8_N.get()), false)?;
+    let is_shared = crate::lcnf::compiler_m_ports::entries::mk_param(
+        m,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+        name,
+        ty(UINT8_N.get()),
+        false,
+    )?;
     let k = process_reset_cont(m, decl.fvar_id(), k, orig, is_shared.fvar_id(), ret)?;
     let k = code_expand_reset_reuse(m, &k, Vec::new(), ret)?;
     let alloc = Param::mk(
@@ -431,18 +462,18 @@ fn expand(
         false,
     );
     let name = fresh(m, "resetjp")?;
-    let reset_jp = lc::mk_fun_decl(
+    let reset_jp = crate::lcnf::compiler_m_ports::entries::mk_fun_decl(
         m,
-        IMPURE,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
         name,
         ret.clone(),
         LArray::from_vec(vec![alloc, is_shared.clone()]),
         k,
     )?;
     let name = fresh(m, "isSharedCheck")?;
-    let check = lc::mk_let_decl(
+    let check = crate::lcnf::compiler_m_ports::entries::mk_let_decl(
         m,
-        IMPURE,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
         name,
         ty(UINT8_N.get()),
         LetValue::is_shared(orig.clone()),
@@ -476,9 +507,9 @@ fn expand(
             continue;
         }
         let name = fresh(m, "unused")?;
-        let field = lc::mk_let_decl(
+        let field = crate::lcnf::compiler_m_ports::entries::mk_let_decl(
             m,
-            IMPURE,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
             name,
             ty(TOBJ_N.get()),
             LetValue::oproj(Nat::from_u64(idx as u64), orig.clone()),
@@ -493,7 +524,11 @@ fn expand(
         check.clone(),
         mk_if(check.fvar_id(), &ty(UINT8_N.get()), ret, slow, fast),
     );
-    lc::erase_let_decl(m, IMPURE, decl)?;
+    crate::lcnf::compiler_m_ports::entries::erase_let_decl(
+        m,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+        decl,
+    )?;
     Ok(attach(&ds, Code::jp(reset_jp, reset)))
 }
 
@@ -516,9 +551,9 @@ pub fn decl_expand_reset_reuse(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
 pub fn expand_reset_reuse_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     static PASS: lean_obj::LeanLazy<lean_types::lean::compiler::lcnf::pass_manager::Pass> =
         lean_obj::LeanLazy::new(|| {
-            lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+            crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
                 slean_core::rt::names::name(&["expandResetReuse"]),
-                lean_types::lean::compiler::lcnf::compiler_m::Phase::Impure as u8,
+                lean_types::lean::compiler::lcnf::compiler_m::Phase::Impure,
                 lean_obj::Value::into_obj(expand_reset_reuse_pass_run()),
                 lean_obj::Nat::from_u64(0),
             )

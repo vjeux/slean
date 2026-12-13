@@ -7,7 +7,7 @@ use crate::lcnf::impure::lcnf_m::{
     code_update_jmp, code_update_jp, code_update_let, code_update_return, code_update_unreach,
     expr_is_scalar, expr_is_void, find_fun_decl, get_type, let_decl_update, let_value_update_args,
 };
-use lean_calls::lean::compiler::lcnf::{basic as lb, compiler_m as lc, phase_ext, types as lt};
+use lean_calls::lean::compiler::lcnf::compiler_m as lc;
 use lean_calls::lean::runtime::{CLOSURE_MAX_ARGS, MAX_SMALL_NAT};
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::{Name, NameApi, NameView};
@@ -42,7 +42,7 @@ fn ty(n: &Name) -> Expr {
 }
 
 fn boxed(t: &Expr) -> Expr {
-    lt::boxed(t)
+    crate::lcnf::types::entries::boxed(t)
 }
 
 /// `Lean.Compiler.LCNF.mkBoxedName`.
@@ -71,9 +71,9 @@ pub fn requires_boxed_version(m: &mut CompilerM<'_>, sig: &Signature) -> bool {
 pub fn mk_boxed_version(m: &mut CompilerM<'_>, sig: &Signature) -> Res<Decl> {
     let mut new_params = Vec::with_capacity(sig.params().len());
     for p in sig.params().iter() {
-        new_params.push(lc::mk_param(
+        new_params.push(crate::lcnf::compiler_m_ports::entries::mk_param(
             m,
-            IMPURE,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
             p.binder_name().clone(),
             boxed(p.r#type()),
             false,
@@ -86,9 +86,9 @@ pub fn mk_boxed_version(m: &mut CompilerM<'_>, sig: &Signature) -> Res<Decl> {
             args.push(Arg::fvar(new.fvar_id().clone()));
         } else {
             let name = Name::str(old.binder_name().clone(), LString::new("boxed"));
-            let d = lc::mk_let_decl(
+            let d = crate::lcnf::compiler_m_ports::entries::mk_let_decl(
                 m,
-                IMPURE,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
                 name,
                 old.r#type().clone(),
                 LetValue::unbox(new.fvar_id().clone()),
@@ -97,9 +97,9 @@ pub fn mk_boxed_version(m: &mut CompilerM<'_>, sig: &Signature) -> Res<Decl> {
             body.push(d);
         }
     }
-    let app = lc::mk_let_decl(
+    let app = crate::lcnf::compiler_m_ports::entries::mk_let_decl(
         m,
-        IMPURE,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
         RES.get().clone(),
         sig.r#type().clone(),
         LetValue::fap(sig.name().clone(), LArray::from_vec(args)),
@@ -108,9 +108,9 @@ pub fn mk_boxed_version(m: &mut CompilerM<'_>, sig: &Signature) -> Res<Decl> {
     let ret = if !expr_is_scalar(sig.r#type()) {
         app.fvar_id().clone()
     } else {
-        let d = lc::mk_let_decl(
+        let d = crate::lcnf::compiler_m_ports::entries::mk_let_decl(
             m,
-            IMPURE,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
             R.get().clone(),
             boxed(sig.r#type()),
             LetValue::r#box(sig.r#type().clone(), app.fvar_id().clone()),
@@ -128,7 +128,7 @@ pub fn mk_boxed_version(m: &mut CompilerM<'_>, sig: &Signature) -> Res<Decl> {
         LArray::from_vec(new_params),
         value,
     );
-    phase_ext::save_impure(m.inner_mut(), decl.clone())?;
+    crate::lcnf::phase_ext::decl_save_impure(m.inner_mut(), decl.clone())?;
     Ok(decl)
 }
 
@@ -180,7 +180,13 @@ impl Box {
         ) {
             return Ok(None);
         }
-        let Some(val) = lc::find_let_value_q(m, IMPURE, x)?.get().cloned() else {
+        let Some(val) = crate::lcnf::compiler_m_ports::entries::find_let_value_q(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+            x,
+        )?
+        .get()
+        .cloned() else {
             return Ok(None);
         };
         Ok(match val.view() {
@@ -204,10 +210,16 @@ impl Box {
         match self.is_expensive_constant_value_boxing(m, x, x_type)? {
             None => Ok(LetValue::r#box(x_type.clone(), x.clone())),
             Some(v) => {
-                let x1 = lc::mk_let_decl(m, IMPURE, Name::anonymous(), x_type.clone(), v)?;
-                let x2 = lc::mk_let_decl(
+                let x1 = crate::lcnf::compiler_m_ports::entries::mk_let_decl(
                     m,
-                    IMPURE,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+                    Name::anonymous(),
+                    x_type.clone(),
+                    v,
+                )?;
+                let x2 = crate::lcnf::compiler_m_ports::entries::mk_let_decl(
+                    m,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
                     Name::anonymous(),
                     expected.clone(),
                     LetValue::r#box(x_type.clone(), x1.fvar_id().clone()),
@@ -236,7 +248,7 @@ impl Box {
                     _ => {
                         self.aux_decls.push(aux.clone());
                         self.next_aux_idx += 1;
-                        phase_ext::save_impure(m.inner_mut(), aux.clone())?;
+                        crate::lcnf::phase_ext::decl_save_impure(m.inner_mut(), aux.clone())?;
                         Ok(LetValue::fap(
                             aux.to_signature().name().clone(),
                             LArray::new(),
@@ -260,7 +272,13 @@ impl Box {
             k(self, m, x.clone())
         } else {
             let v = self.mk_cast(m, x, &x_type, expected)?;
-            let d = lc::mk_let_decl(m, IMPURE, Name::anonymous(), expected.clone(), v)?;
+            let d = crate::lcnf::compiler_m_ports::entries::mk_let_decl(
+                m,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+                Name::anonymous(),
+                expected.clone(),
+                v,
+            )?;
             let f = d.fvar_id().clone();
             Ok(Code::r#let(d, k(self, m, f)?))
         }
@@ -284,7 +302,13 @@ impl Box {
                         new_args.push(a.clone());
                     } else {
                         let v = self.mk_cast(m, fvar_id, &t, &e)?;
-                        let d = lc::mk_let_decl(m, IMPURE, Name::anonymous(), e, v)?;
+                        let d = crate::lcnf::compiler_m_ports::entries::mk_let_decl(
+                            m,
+                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+                            Name::anonymous(),
+                            e,
+                            v,
+                        )?;
                         new_args.push(Arg::fvar(d.fvar_id().clone()));
                         casters.push(d);
                     }
@@ -421,7 +445,9 @@ impl Box {
     ) -> Res<Expr> {
         Ok(match value.view() {
             LetValueView::Fap { r#fn, .. } => {
-                match phase_ext::get_impure_signature_q(m.inner_mut(), r#fn.clone())?.get() {
+                match crate::lcnf::phase_ext::get_impure_signature(m.inner_mut(), r#fn.clone())?
+                    .get()
+                {
                     Some(sig) => sig.r#type().clone(),
                     None => unreachable_expr(301, 45),
                 }
@@ -440,7 +466,7 @@ impl Box {
                 LitValueView::Str { .. } => ty(OBJ_N.get()),
                 _ => current.clone(),
             },
-            LetValueView::Ctor { i, .. } => lb::ctor_info_r_type(i),
+            LetValueView::Ctor { i, .. } => crate::lcnf::basic_ports::entries::ctor_info_type(i),
             LetValueView::Box { .. }
             | LetValueView::Unbox { .. }
             | LetValueView::IsShared { .. } => unreachable_expr(316, 44),
@@ -465,7 +491,10 @@ impl Box {
                 let iv = i.view();
                 let is_scalar = iv.size.is_zero() && iv.usize.is_zero() && iv.ssize.is_zero();
                 if is_scalar && expr_is_scalar(&t) {
-                    let lit = lb::impure_type_scalar_num_lit(&t, iv.cidx);
+                    let lit =
+                        crate::lcnf::basic_ports::entries::lit_value_impure_type_scalar_num_lit(
+                            &t, iv.cidx,
+                        );
                     let decl = let_decl_update(m, &decl, decl.r#type().clone(), LetValue::lit(lit));
                     Ok(code_update_let(code, decl, k))
                 } else {
@@ -500,9 +529,10 @@ impl Box {
                 },
             ),
             LetValueView::Fap { r#fn, args } => {
-                let Some(sig) = phase_ext::get_impure_signature_q(m.inner_mut(), r#fn.clone())?
-                    .get()
-                    .cloned()
+                let Some(sig) =
+                    crate::lcnf::phase_ext::get_impure_signature(m.inner_mut(), r#fn.clone())?
+                        .get()
+                        .cloned()
                 else {
                     return Ok(unreachable_code(VISIT_LET, 336, 45));
                 };
@@ -528,9 +558,10 @@ impl Box {
                 )
             }
             LetValueView::Pap { r#fn, args } => {
-                let Some(sig) = phase_ext::get_impure_signature_q(m.inner_mut(), r#fn.clone())?
-                    .get()
-                    .cloned()
+                let Some(sig) =
+                    crate::lcnf::phase_ext::get_impure_signature(m.inner_mut(), r#fn.clone())?
+                        .get()
+                        .cloned()
                 else {
                     return Ok(unreachable_code(VISIT_LET, 341, 45));
                 };
@@ -591,9 +622,9 @@ impl Box {
         k: Code,
     ) -> Res<Code> {
         if expr_is_scalar(decl.r#type()) {
-            let aux = lc::mk_let_decl(
+            let aux = crate::lcnf::compiler_m_ports::entries::mk_let_decl(
                 m,
-                IMPURE,
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
                 Name::anonymous(),
                 ty(TOBJ_N.get()),
                 decl.value().clone(),
@@ -623,7 +654,13 @@ impl Box {
             return Ok(code_update_let(code, decl.clone(), k));
         }
         let boxed_ty = boxed(decl.r#type());
-        let cast = lc::mk_let_decl(m, IMPURE, Name::anonymous(), boxed_ty, decl.value().clone())?;
+        let cast = crate::lcnf::compiler_m_ports::entries::mk_let_decl(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+            Name::anonymous(),
+            boxed_ty,
+            decl.value().clone(),
+        )?;
         let v = self.mk_cast(
             m,
             &cast.fvar_id().clone(),
@@ -710,8 +747,10 @@ pub fn run(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LArray<Decl>> {
                 let code = b.code(m, code)?;
                 out.extend(b.aux_decls);
                 let new_decl = decl.clone().with_value(DeclValue::code(code));
-                let new_decl = lean_calls::lean::compiler::lcnf::elim_dead::decl_elim_dead_vars(
-                    m, IMPURE, new_decl,
+                let new_decl = crate::lcnf::elim_dead::decl_elim_dead_vars(
+                    m,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+                    new_decl,
                 )?;
                 out.push(new_decl);
             }

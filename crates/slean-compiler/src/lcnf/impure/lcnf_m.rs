@@ -122,7 +122,10 @@ impl<'a> TraceM<'a> for CompilerTrace<'_, 'a> {
         let env = self.0.inner().with_state(|s| s.env().clone());
         let pu = get_purity(self.0);
         let lctx = self.0.with_state(|s| {
-            lean_calls::lean::compiler::lcnf::l_ctx::to_local_context(s.lctx(), pu as u8)
+            crate::lcnf::l_ctx::entries::to_local_context(
+                s.lctx(),
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
+            )
         });
         let opts = self.0.inner().ctx().to_cold().options().clone();
         Ok(slean_core::rt::trace::with_context(
@@ -237,7 +240,11 @@ pub(crate) fn let_decl_update(
     let d = decl.clone().with_type(t).with_value(value);
     let pu = get_purity(m);
     modify_lctx(m, |l| {
-        lean_calls::lean::compiler::lcnf::l_ctx::add_let_decl(pu as u8, l, d.clone())
+        crate::lcnf::l_ctx::entries::add_let_decl(
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
+            l,
+            d.clone(),
+        )
     });
     d
 }
@@ -257,7 +264,11 @@ pub(crate) fn fun_decl_update(
     let d = FunDecl::mk(v.fvar_id.clone(), v.binder_name.clone(), params, t, value);
     let pu = get_purity(m);
     modify_lctx(m, |l| {
-        lean_calls::lean::compiler::lcnf::l_ctx::add_fun_decl(pu as u8, l, d.clone())
+        crate::lcnf::l_ctx::entries::add_fun_decl(
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
+            l,
+            d.clone(),
+        )
     });
     d
 }
@@ -523,7 +534,11 @@ pub(crate) fn param_update_borrow(m: &mut CompilerM<'_>, p: &Param, borrow: bool
     let p = p.clone().with_borrow(borrow);
     let pu = get_purity(m);
     modify_lctx(m, |l| {
-        lean_calls::lean::compiler::lcnf::l_ctx::add_param(pu as u8, l, p.clone())
+        crate::lcnf::l_ctx::entries::add_param(
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
+            l,
+            p.clone(),
+        )
     });
     p
 }

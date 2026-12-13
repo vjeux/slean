@@ -11,7 +11,6 @@ use crate::lcnf::impure::simple_ground_expr::{
     get_simple_ground_expr_ref, is_simple_ground_decl_ref, uint64_to_byte_array_le_rs,
 };
 use crate::to_ir_type::{ImpureType, impure_type};
-use lean_calls::lean::compiler::lcnf::phase_ext::get_impure_signature_q;
 use lean_calls::lean::runtime::CLOSURE_MAX_ARGS;
 use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi, NameView};
@@ -546,7 +545,12 @@ impl Emit {
                     245,
                 );
                 let fun_ptr = format!("(void*){}", self.to_c_name(m, func)?);
-                let arity = match get_impure_signature_q(core(m), func.clone())?.get() {
+                let arity = match crate::lcnf::phase_ext::get_impure_signature(
+                    core(m),
+                    func.clone(),
+                )?
+                .get()
+                {
                     Some(sig) => sig.view().params.len(),
                     None => slean_compiler_ir::panic_at(
                         Obj::boxed(0),
@@ -1072,9 +1076,10 @@ impl Emit {
             }
             LetValueView::Fap { r#fn, args } => self.emit_fap(m, decl, r#fn, args)?,
             LetValueView::Pap { r#fn, args } => {
-                let Some(sig) = get_impure_signature_q(core(m), r#fn.clone())?
-                    .get()
-                    .cloned()
+                let Some(sig) =
+                    crate::lcnf::phase_ext::get_impure_signature(core(m), r#fn.clone())?
+                        .get()
+                        .cloned()
                 else {
                     return unreachable_err("Lean.Compiler.LCNF.emitLetDecl.emitPap", 666, 42);
                 };
@@ -1200,7 +1205,10 @@ impl Emit {
         f: &Name,
         args: &LArray<Arg>,
     ) -> Res<()> {
-        let Some(sig) = get_impure_signature_q(core(m), f.clone())?.get().cloned() else {
+        let Some(sig) = crate::lcnf::phase_ext::get_impure_signature(core(m), f.clone())?
+            .get()
+            .cloned()
+        else {
             return unreachable_err("Lean.Compiler.LCNF.emitLetDecl.emitFap", 639, 42);
         };
         let ps = sig.view().params;
@@ -1531,9 +1539,7 @@ impl Emit {
                 self.emit_tag(m, cv.discr)?;
                 self.emit_ln(")");
                 self.emit_ln("{");
-                let alts = lean_calls::lean::compiler::lcnf::simp_case::ensure_has_default(
-                    cv.alts.clone(),
-                );
+                let alts = crate::lcnf::simp_case::entries::ensure_has_default(cv.alts.clone());
                 for alt in alts.iter() {
                     match alt.view() {
                         AltView::CtorAlt { info, code } => {
@@ -1694,9 +1700,9 @@ impl Emit {
         for decl in self.local_decls.clone() {
             let subst: lean_types::lean_std::data::hash_map::basic::HashMap<FVarId, Arg> =
                 lean_containers::hash_map::HashMapExt::empty();
-            let decl = lean_calls::lean::compiler::lcnf::internalize::decl_internalize(
+            let decl = crate::lcnf::internalize::decl_internalize(
                 m,
-                Purity::Impure as u8,
+                Purity::Impure,
                 decl,
                 subst.into_obj(),
                 true,
@@ -2081,8 +2087,7 @@ pub fn emit_c_for_decls(m: &mut CoreM<'_>, mod_name: Name, decls: &LArray<Name>)
     let names: Vec<Name> = decls.iter().cloned().collect();
     let (local_decls, other_module_decls) = collect_used_decls_rs(m, &names)?;
     let env = m.env();
-    let index_map =
-        lean_calls::lean::compiler::lcnf::phase_ext::get_impure_decl_indices(env, decls);
+    let index_map = crate::lcnf::phase_ext::get_impure_decl_indices(env, decls);
     // `qsort (fun l r => indexMap[l.name]! < indexMap[r.name]!)`: each declaration's index looked up
     // once, not twice per comparison; a missing one is still `get!`'s panic at every comparison
     // that reads it, left operand first, as Lean evaluates it.
@@ -2110,7 +2115,7 @@ pub fn emit_c_for_decls(m: &mut CoreM<'_>, mod_name: Name, decls: &LArray<Name>)
     let opts = m.ctx().to_cold().options().clone();
     let ctx = lean_types::lean::compiler::lcnf::compiler_m::Context::mk(
         lean_types::lean::compiler::lcnf::compiler_m::Phase::Impure,
-        lean_calls::lean::compiler::lcnf::config_options::to_config_options(&opts),
+        crate::lcnf::public_decls_ext::entries::to_config_options(&opts),
     );
     let st = lean_types::lean::compiler::lcnf::compiler_m::State::mk(
         lean_calls::lean::compiler::lcnf::l_ctx::DEFAULT
@@ -2139,7 +2144,7 @@ pub fn emit_c_for_decls(m: &mut CoreM<'_>, mod_name: Name, decls: &LArray<Name>)
 
 /// `Lean.Compiler.LCNF.emitC`: the C code of the current module.
 pub fn emit_c(m: &mut CoreM<'_>, mod_name: Name) -> Res<LString> {
-    let decls = lean_calls::lean::compiler::lcnf::phase_ext::get_local_impure_decls(m)?;
+    let decls = crate::lcnf::phase_ext::get_local_impure_decls(m)?;
     emit_c_for_decls(m, mod_name, &decls)
 }
 
