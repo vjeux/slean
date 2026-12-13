@@ -28,6 +28,9 @@ slean-env = { path = "../slean-env" }
 slean-meta-match = { path = "../slean-meta-match" }
 slean-parser = { path = "../slean-parser" }
 slean-pp = { path = "../slean-pp" }
+slean-record = { path = "../slean-record" }
+# spec 038 FR6: the proof cache's keys and checksums.
+blake3 = { version = "1", features = ["pure"] }
 
 [dev-dependencies]
 slean-rt = { path = "../slean-rt", features = ["abi"] }
