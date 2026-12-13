@@ -11,7 +11,7 @@ use lean_types::{List, ListApi, Option as LOption, OptionApi};
 /// `messageToString msg reportPos?`: `severity: text`, prefixed by the range relative to line
 /// `reportPos?` when given, ending in a newline.
 pub fn message_to_string(msg: BaseMessage<MessageData>, report_pos_q: &LOption<Nat>) -> LString {
-    let mut s = lean_calls::lean::message::message_data_to_string(msg.data().clone())
+    let mut s = slean_data::vocab::message_format::message_to_string(msg.data().clone())
         .as_str()
         .to_string();
     if !msg.caption().as_str().is_empty() {
@@ -20,7 +20,7 @@ pub fn message_to_string(msg: BaseMessage<MessageData>, report_pos_q: &LOption<N
     if !s.starts_with('\n') {
         s = format!(" {s}");
     }
-    if lean_calls::lean::message::message_is_trace(&msg) {
+    if slean_data::vocab::message::message_is_trace(&msg) {
         s = format!("trace:{s}");
     } else {
         let prefix = match msg.severity() {
@@ -170,7 +170,7 @@ pub fn parse_guard_msgs_filter_severity(
     }
     let a = arg(&sev, 0);
     let is_trace =
-        |msg: &BaseMessage<MessageData>| lean_calls::lean::message::message_is_trace(msg);
+        |msg: &BaseMessage<MessageData>| slean_data::vocab::message::message_is_trace(msg);
     if is_of_kind(&a, &kind(&["token", "trace"])) {
         Ok(message_pred(move |msg| is_trace(msg)))
     } else if is_of_kind(&a, &kind(&["token", "info"])) {
@@ -358,7 +358,7 @@ pub fn run_and_collect_messages(
     use lean_types::lean::language::basic::{DiagnosticsApi, SnapshotApi};
     let ctx = m.ctx().clone().with_snap_q(LOption::none());
     m.with_ctx(&ctx, move |m| {
-        lean_calls::lean::elab::command::elab_command_top_level(m, cmd).map(|_| ())
+        crate::command::elab_command_top_level(m, cmd).map(|_| ())
     })?;
     let (messages, tasks) = m.with_state(|s| (s.messages().clone(), s.snapshot_tasks().clone()));
     let mut snaps = lean_calls::lean::message::EMPTY.get().clone();
@@ -371,11 +371,14 @@ pub fn run_and_collect_messages(
             ));
         let mut log = lean_calls::lean::message::EMPTY.get().clone();
         for s in crate::language::basic::get_all(tree).iter() {
-            log = lean_calls::lean::message::append(log, s.diagnostics().msg_log().clone());
+            log = slean_data::vocab::message::message_log_append(
+                log,
+                s.diagnostics().msg_log().clone(),
+            );
         }
-        snaps = lean_calls::lean::message::append(snaps, log);
+        snaps = slean_data::vocab::message::message_log_append(snaps, log);
     }
-    let msgs = lean_calls::lean::message::append(messages, snaps);
+    let msgs = slean_data::vocab::message::message_log_append(messages, snaps);
     m.state()
         .update(|s| s.with_snapshot_tasks(lean_obj::LArray::new()));
     Ok(msgs)
@@ -446,18 +449,18 @@ pub fn elab_guard_msgs(
     let msgs = run_and_collect_messages(m, cmd)?;
     let mut to_check = lean_calls::lean::message::EMPTY.get().clone();
     let mut to_passthrough = lean_calls::lean::message::EMPTY.get().clone();
-    for msg in lean_calls::lean::message::to_list(&msgs).iter() {
+    for msg in slean_data::vocab::message::to_list(&msgs).iter() {
         if msg.is_silent() {
             continue;
         }
         let r = lean_obj::closure::Closure::cast_ref(&filter_fn).apply1(msg.clone().into_obj());
         match r.unbox().unwrap_or(0) {
             x if x == FilterSpec::Check as usize => {
-                to_check = lean_calls::lean::message::add(msg.clone(), to_check);
+                to_check = slean_data::vocab::message::add(msg.clone(), to_check);
             }
             x if x == FilterSpec::Drop as usize => {}
             _ => {
-                to_passthrough = lean_calls::lean::message::add(msg.clone(), to_passthrough);
+                to_passthrough = slean_data::vocab::message::add(msg.clone(), to_passthrough);
             }
         }
     }
@@ -465,7 +468,7 @@ pub fn elab_guard_msgs(
     let report_pos_q = if report_positions {
         match lean_calls::init::prelude::syntax_get_pos_q(&tk, false).get() {
             Some(pos) => {
-                let p = lean_calls::lean::data::position::to_position(map, pos);
+                let p = slean_data::data::position::to_position(map, pos);
                 LOption::some(p.line().clone())
             }
             None => LOption::none(),
@@ -473,7 +476,7 @@ pub fn elab_guard_msgs(
     } else {
         LOption::none()
     };
-    let strings: Vec<LString> = lean_calls::lean::message::to_list(&to_check)
+    let strings: Vec<LString> = slean_data::vocab::message::to_list(&to_check)
         .iter()
         .map(|msg| message_to_string(msg.clone(), &report_pos_q))
         .collect();
@@ -516,7 +519,7 @@ pub fn elab_guard_msgs(
     };
     let msg = slean_core::m!(
         "❌️ Docstring on `#guard_msgs` does not match generated message:\n\n",
-        lean_calls::lean::message::string_to_message_data(LString::new(&feedback))
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(&feedback))
     );
     slean_core::rt::log::log_at(m, &tk, msg, MessageSeverity::Error, false)?;
     let r = crate::command::get_ref(m)?;
@@ -548,11 +551,11 @@ pub fn elab_guard_panic(
     }
     let msgs = run_and_collect_messages(m, arg(&stx, 2))?;
     let mut found_panic = false;
-    for msg in lean_calls::lean::message::to_list(&msgs).iter() {
+    for msg in slean_data::vocab::message::to_list(&msgs).iter() {
         if msg.is_silent() {
             continue;
         }
-        let s = lean_calls::lean::message::message_data_to_string(msg.data().clone());
+        let s = slean_data::vocab::message_format::message_to_string(msg.data().clone());
         if s.as_str().contains("PANIC") {
             found_panic = true;
             break;
@@ -680,13 +683,13 @@ pub fn guard_msgs_code_action(
             } else {
                 format!("/--\n{s}\n-/\n")
             };
-            let range = lean_calls::lean::data::lsp::utf16::utf8_range_to_lsp_range(
+            let range = slean_data::data::lsp_utf16::utf8_range_to_lsp_range(
                 doc.to_editable_document_core().meta().text().clone(),
                 <lean_types::lean::syntax::Range as lean_types::lean::syntax::RangeApi>::mk(
                     start, tail,
                 ),
             );
-            let edit = lean_calls::lean::data::lsp::basic::of_text_edit(
+            let edit = slean_data::data::lsp::workspace_edit_of_text_edit(
                 lean_calls::lean::server::file_worker::utils::versioned_identifier(doc.clone()),
                 TextEdit::mk(
                     range,
@@ -755,7 +758,9 @@ fn get_doc_string_text_cmd(
     }
     let msg = slean_core::m!(
         "unexpected doc string",
-        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(stx.clone()))
+        slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(
+            stx.clone()
+        ))
     );
     crate::syntax::throw_error_at_cmd(m, stx, msg)
 }

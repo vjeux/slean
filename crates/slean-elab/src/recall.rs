@@ -26,7 +26,7 @@ static K_RECALL_QUESTION: LeanLazy<Name> =
 static K_IDENT: LeanLazy<Name> = LeanLazy::new(|| crate::quot::name(&["ident"]));
 
 fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn env(m: &CommandM<'_>) -> lean_types::lean::environment::LeanEnvironment {
@@ -40,7 +40,7 @@ fn throw_unknown_constant<T>(m: &mut CommandM<'_>, n: &Name) -> R<T> {
     let msg = MessageData::compose(
         MessageData::compose(
             text("Unknown constant `"),
-            lean_calls::lean::message::of_const_name(n.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
         ),
         text("`"),
     );
@@ -366,12 +366,12 @@ fn check_recalled_value(
     let mvs = fresh_level_mvars(tm.inner_mut(), &ps);
     let info_ty = lean_calls::lean::declaration::r_type(info);
     let new_ty = lean_calls::lean::declaration::r_type(new_info);
-    let new_type = lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
+    let new_type = slean_meta::level_params::exports::instantiate_level_params(
         &new_ty,
         ps.clone(),
         mvs.clone(),
     );
-    if !lean_calls::lean::meta::basic::is_def_eq(tm.inner_mut(), info_ty.clone(), new_type)? {
+    if !slean_meta::basic_misc::exports::is_def_eq(tm.inner_mut(), info_ty.clone(), new_type)? {
         suggest_and_throw_mismatch(
             tm.inner_mut(),
             decl_name,
@@ -398,26 +398,27 @@ fn check_recalled_value(
             ),
         ),
     };
-    let new_val = lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
-        &new_val, ps, mvs,
-    );
-    if !lean_calls::lean::meta::basic::is_def_eq(tm.inner_mut(), info_val.clone(), new_val.clone())?
-    {
+    let new_val = slean_meta::level_params::exports::instantiate_level_params(&new_val, ps, mvs);
+    if !slean_meta::basic_misc::exports::is_def_eq(
+        tm.inner_mut(),
+        info_val.clone(),
+        new_val.clone(),
+    )? {
         let msg = MessageData::compose(
             MessageData::compose(
                 MessageData::compose(
                     MessageData::compose(
                         MessageData::compose(
                             text("value mismatch"),
-                            lean_calls::lean::message::indent_expr(decl_const),
+                            slean_data::vocab::message_format::indent_expr_port(decl_const),
                         ),
                         text("\nhas value"),
                     ),
-                    lean_calls::lean::message::indent_expr(new_val),
+                    slean_data::vocab::message_format::indent_expr_port(new_val),
                 ),
                 text("\nbut is expected to have value"),
             ),
-            lean_calls::lean::message::indent_expr(info_val),
+            slean_data::vocab::message_format::indent_expr_port(info_val),
         );
         let val = val.clone();
         crate::term::term_elab_m::with_ref(tm, &val, |tm| {
@@ -467,10 +468,8 @@ fn check_recalled_type(
     let ps = lean_calls::lean::declaration::level_params(info);
     let mvs = fresh_level_mvars(tm.inner_mut(), &ps);
     let info_ty = lean_calls::lean::declaration::r_type(info);
-    let info_type = lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
-        &info_ty, ps, mvs,
-    );
-    if !lean_calls::lean::meta::basic::is_def_eq(tm.inner_mut(), info_type, ty.clone())? {
+    let info_type = slean_meta::level_params::exports::instantiate_level_params(&info_ty, ps, mvs);
+    if !slean_meta::basic_misc::exports::is_def_eq(tm.inner_mut(), info_type, ty.clone())? {
         suggest_and_throw_mismatch(
             tm.inner_mut(),
             decl_name,
@@ -543,7 +542,7 @@ fn elab_recall_core(m: &mut CommandM<'_>, id: Syntax, sig: Syntax, val_q: Option
                 let msg = MessageData::compose(
                     MessageData::compose(
                         text("constant '"),
-                        lean_calls::lean::message::of_name(decl_name.clone()),
+                        slean_data::vocab::message::message_of_name(decl_name.clone()),
                     ),
                     text("' has no defined value"),
                 );
@@ -564,7 +563,7 @@ fn elab_recall_core(m: &mut CommandM<'_>, id: Syntax, sig: Syntax, val_q: Option
             let (nid, s, v) = (new_id.clone(), sig.clone(), val.clone());
             with_scope_opts(
                 m,
-                |o| lean_calls::lean::data::options::set_bool(o, ELAB_ASYNC.get().clone(), false),
+                |o| slean_data::data::options::set_bool(o, ELAB_ASYNC.get().clone(), false),
                 move |m| {
                     let cmd = recall_def_syntax(m, nid, s, v);
                     crate::command::elab_command(m, cmd)
@@ -683,13 +682,7 @@ pub fn elab_recall(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     };
     with_scope_opts(
         m,
-        |o| {
-            lean_calls::lean::data::options::set_bool(
-                o,
-                LINTER_UNUSED_VARIABLES.get().clone(),
-                false,
-            )
-        },
+        |o| slean_data::data::options::set_bool(o, LINTER_UNUSED_VARIABLES.get().clone(), false),
         move |m| without_modifying_env(m, move |m| elab_recall_core(m, id, sig, val_q)),
     )
 }

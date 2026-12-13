@@ -48,7 +48,7 @@ pub fn mk_ind_pred_b_rec_on_motive(
     use lean_types::ProdApi;
     let (ctx, xs, _) = crate::port_util::lambda_telescope_ctx(m, value, false)?;
     m.with_ctx(&ctx, |m| {
-        let ty = lean_calls::lean::expr::mk_app_n(fun_type, &xs);
+        let ty = slean_data::vocab::expr::mk_app_n(fun_type, &xs);
         let p =
             lean_calls::lean::elab::pre_definition::structural::rec_arg_info::pick_indices_major(
                 rec_arg_info,
@@ -120,7 +120,7 @@ pub fn with_fun_types_go(
     let (ctx, xs, body) = crate::port_util::lambda_telescope_ctx(m, value, false)?;
     m.with_ctx(&ctx, |m| {
         let ty = lean_calls::lean::meta::basic::infer_type(m, body)?;
-        let ty = lean_calls::lean::expr::head_beta(ty);
+        let ty = slean_data::vocab::expr2::head_beta(ty);
         let fun_type = lean_calls::lean::meta::basic::mk_lambda_f_vars(
             m, &xs, ty, false, true, false, true, 1,
         )?;
@@ -162,7 +162,7 @@ fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
 }
 
 fn msg_str(s: &str) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
 }
 
 /// `throwError msg` in `MetaM`.
@@ -200,7 +200,7 @@ pub fn replace_ind_pred_rec_app(
             m,
             lean_types::lean::message::MessageData::compose(
                 msg_str("failed to eliminate recursive application"),
-                lean_calls::lean::message::indent_expr(e),
+                slean_data::vocab::message_format::indent_expr_port(e),
             ),
         )
     };
@@ -210,11 +210,11 @@ pub fn replace_ind_pred_rec_app(
             m,
             lean_types::lean::message::MessageData::compose(
                 msg_str("insufficient number of parameters at recursive application "),
-                lean_calls::lean::message::indent_expr(e),
+                slean_data::vocab::message_format::indent_expr_port(e),
             ),
         );
     };
-    let rec_arg = lean_calls::lean::meta::whnf::whnf_core(m, rec_arg)?;
+    let rec_arg = slean_meta::whnf::exports::whnf_core(m, rec_arg)?;
     let rec_fn = lean_calls::lean::expr::get_app_fn(&rec_arg);
     let ExprView::Fvar { fvar_id: rec_var } = rec_fn.view() else {
         return fail(m, e);
@@ -225,7 +225,7 @@ pub fn replace_ind_pred_rec_app(
     };
     let (motive_idx, motive) = (p.fst().clone(), p.snd().clone());
     let rec_app =
-        lean_calls::lean::expr::mk_app_n(motive, &lean_calls::lean::expr::get_app_args(rec_arg));
+        slean_data::vocab::expr::mk_app_n(motive, &slean_data::vocab::expr::get_app_args(rec_arg));
     // `positions[motiveIdx]!`
     let pos_arr = match nat_usize(&motive_idx).and_then(|i| positions.get(i)) {
         Some(a) => a.clone(),
@@ -245,7 +245,7 @@ pub fn replace_ind_pred_rec_app(
         if indices_pos.iter().any(|j| *j == n) || n == rec_arg_pos {
             continue;
         }
-        if lean_calls::lean::elab::pre_definition::fixed_params::is_fixed(perm, &n) {
+        if crate::pre_definition::fixed_params::perm_is_fixed(perm, &n) {
             continue;
         }
         ys.push(a.clone());
@@ -255,7 +255,7 @@ pub fn replace_ind_pred_rec_app(
         Nat::from_u64(pos_arr.len() as u64),
         rec_app,
     );
-    Ok(lean_calls::lean::expr::mk_app_n(
+    Ok(slean_data::vocab::expr::mk_app_n(
         rec_app,
         &LArray::from_vec(ys),
     ))
@@ -435,7 +435,7 @@ fn ind_pred_loop(
         }
         ExprView::Mdata { data_0, expr: b } => {
             let (data, b) = (data_0.clone(), b.clone());
-            if let Some(stx) = lean_calls::lean::elab::rec_app_syntax::get_rec_app_syntax_q(&e)
+            if let Some(stx) = crate::rec_app_syntax::get_rec_app_syntax_entry(&e)
                 .get()
                 .cloned()
             {
@@ -474,7 +474,7 @@ fn ind_pred_loop(
                 return process_app(m, env, st, ctx, e);
             };
             let any_loose = env.rec_arg_infos.iter().any(|i| {
-                lean_calls::lean::elab::pre_definition::structural::basic::rec_arg_has_loose_b_vars_at(
+                crate::pre_definition::structural::basic::rec_arg_has_loose_bvars_at(
                     i.fn_name().clone(),
                     i.rec_arg_pos().clone(),
                     &e,
@@ -487,7 +487,7 @@ fn ind_pred_loop(
             slean_core::rt::trace::trace(m, ELAB_DEFINITION_STRUCTURAL.get(), || {
                 lean_types::lean::message::MessageData::compose(
                     msg_str("matcherApp before adding below transformation:\n"),
-                    lean_calls::lean::message::of_expr(
+                    slean_data::vocab::message_format::of_expr_port(
                         lean_calls::lean::meta::r#match::matcher_app::basic::to_expr(ma),
                     ),
                 )
@@ -510,7 +510,7 @@ fn ind_pred_loop(
                     .map(|e| e.into_obj())
                     .map_err(|e| e.into_obj())
             });
-            let r = lean_calls::lean::meta::ind_pred_below::mk_below_matcher(
+            let r = slean_meta_match::ind_pred_below::exports::mk_below_matcher(
                 m,
                 matcher_app,
                 env.params.clone(),
@@ -545,7 +545,7 @@ fn process_app(
 ) -> MetaResult<Expr> {
     let f = lean_calls::lean::expr::get_app_fn(&e);
     let mut args = Vec::new();
-    for a in lean_calls::lean::expr::get_app_args(e.clone()).iter() {
+    for a in slean_data::vocab::expr::get_app_args(e.clone()).iter() {
         args.push(ind_pred_loop(m, env, st, ctx.clone(), a.clone())?);
     }
     let args = LArray::from_vec(args);
@@ -573,7 +573,7 @@ fn process_app(
         }
     }
     let f2 = ind_pred_loop(m, env, st, ctx, f)?;
-    Ok(lean_calls::lean::expr::mk_app_n(f2, &args))
+    Ok(slean_data::vocab::expr::mk_app_n(f2, &args))
 }
 
 static ELAB_DEFINITION_STRUCTURAL: LeanLazy<Name> =
@@ -630,8 +630,11 @@ pub fn mk_ind_pred_b_rec_on_f(
             LArray::from_vec(xs.to_vec()),
         );
             let (indices_major_args, other_args) = (p.fst().clone(), p.snd().clone());
-            let f_type =
-                lean_calls::lean::meta::basic::instantiate_forall(m, f_type, &indices_major_args)?;
+            let f_type = slean_meta::basic_misc::exports::instantiate_forall(
+                m,
+                f_type,
+                &indices_major_args,
+            )?;
             m.forall_telescope_reducing_aux(f_type, Some(1), false, false, |m, below, _| {
                 let below = below.first().cloned().unwrap_or_else(|| {
                     panic_out_of_bounds();
@@ -640,7 +643,7 @@ pub fn mk_ind_pred_b_rec_on_f(
                 let below_ty = m.infer_type(below.clone())?;
                 let below_name =
                     lean_calls::lean::expr::const_name_bang(&lean_calls::lean::expr::get_app_fn(
-                        &lean_calls::lean::expr::get_forall_body(&below_ty),
+                        &slean_data::vocab::expr::get_forall_body(&below_ty),
                     ));
                 let major = indices_major_args
                     .get(indices_major_args.len().wrapping_sub(1))

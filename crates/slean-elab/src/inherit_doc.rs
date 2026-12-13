@@ -23,7 +23,7 @@ fn name(parts: &[&str]) -> Name {
 }
 
 fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// The `initFn`'s own name (the attribute's `ref`, the builtin docstring's declaration).
@@ -60,7 +60,7 @@ pub fn init_fn() -> Result<Obj, IoError> {
     let erase = erase_pap(attr_name.into_obj());
     let attr = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
     let attr = lean_obj::Shared::new(attr).into_inner();
-    lean_calls::lean::attributes::register_builtin_attribute(attr).map(|_| Obj::boxed(0))
+    slean_env::attributes::register_builtin_attribute(attr).map(|_| Obj::boxed(0))
 }
 
 /// `@[builtin_doc]`'s registration of the `initFn`'s docstring.
@@ -78,7 +78,7 @@ pub fn init_fn_erase(m: &mut CoreM<'_>, attr_name: Obj, _decl: &Obj) -> CoreResu
     let msg = MessageData::compose(
         MessageData::compose(
             text("Attribute `["),
-            lean_calls::lean::message::of_name(Name::from_obj(attr_name)),
+            slean_data::vocab::message::message_of_name(Name::from_obj(attr_name)),
         ),
         text("]` cannot be erased"),
     );
@@ -92,7 +92,7 @@ fn lift_io<T>(m: &mut CoreM<'_>, r: Result<T, IoError>) -> CoreResult<T> {
     use lean_types::lean::exception::ExceptionApi as _;
     r.map_err(|e| {
         let s = lean_calls::init::system::io_error::to_string(e);
-        let msg = lean_calls::lean::message::of_format(
+        let msg = slean_data::vocab::message::message_of_format(
             lean_types::init::data::format::basic::Format::text(s),
         );
         Exception::error(m.ctx().r#ref().clone(), msg)
@@ -162,7 +162,7 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
         MessageData::compose(
             MessageData::compose(
                 text("invalid `[inherit_doc]` attribute, declaration `"),
-                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             ),
             text(suffix),
         )
@@ -315,7 +315,7 @@ pub fn init_fn_add(
         if lift_io(m, own)?.get().is_some() {
             let e = crate::info_tree::main::mk_const_with_level_params(m, &decl)?;
             let msg = MessageData::compose(
-                lean_calls::lean::message::of_expr(e),
+                slean_data::vocab::message_format::of_expr_port(e),
                 text(" already has a doc string"),
             );
             slean_core::rt::log::log_warning(m, msg)?;
@@ -324,12 +324,8 @@ pub fn init_fn_add(
         let in_server = {
             use lean_types::lean::data::options::OptionApi as _;
             let opt = lean_calls::lean::core_m::IN_SERVER.get();
-            let opts = lean_calls::lean::core_m::checked_options(m.ctx());
-            lean_calls::lean::data::options::options_get_bool(
-                &opts,
-                opt.name(),
-                opt.def_value().view(),
-            )
+            let opts = slean_env::core_m_ops::checked_options(m.ctx());
+            slean_data::data::options::get_bool(&opts, opt.name(), opt.def_value().view())
         };
         let is_module = {
             use lean_types::lean::environment::EnvironmentHeaderApi as _;
@@ -344,7 +340,7 @@ pub fn init_fn_add(
             if lift_io(m, target_doc)?.get().is_none() {
                 let e = crate::info_tree::main::mk_const_with_level_params(m, &decl_name)?;
                 let msg = MessageData::compose(
-                    lean_calls::lean::message::of_expr(e),
+                    slean_data::vocab::message_format::of_expr_port(e),
                     text(" does not have a doc string"),
                 );
                 slean_core::rt::log::log_warning_at(m, &id, msg)?;

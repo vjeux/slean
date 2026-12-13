@@ -73,7 +73,7 @@ pub fn io_process_commands_incrementally_go(
             .iter()
             .map(|s| s.diagnostics().msg_log().clone())
             .fold(lean_calls::lean::message::EMPTY.get().clone(), |a, b| {
-                lean_calls::lean::message::append(a, b)
+                slean_data::vocab::message::message_log_append(a, b)
             });
         let trees: Vec<lean_types::lean::elab::info_tree::types::InfoTree> = commands
             .iter()
@@ -143,11 +143,7 @@ pub fn process(
     let s = io_process_commands(
         input_ctx,
         ModuleParserState::mk(PosRaw::mk(Nat::small(0)), false, true),
-        lean_calls::lean::elab::command::mk_state(
-            env,
-            lean_calls::lean::message::EMPTY.get().clone(),
-            opts,
-        ),
+        crate::command::mk_state(env, lean_calls::lean::message::EMPTY.get().clone(), opts),
     )?;
     Ok(Prod::new(
         s.command_state().env().clone(),
@@ -201,7 +197,7 @@ pub fn set_main_module(snap: HeaderParsedSnapshot, m: Name) -> HeaderParsedSnaps
     if lean_calls::lean::environment::header(hps.cmd_state().env()).main_module() == &m {
         return snap;
     }
-    let new_env = lean_calls::lean::environment::set_main_module(hps.cmd_state().env().clone(), m);
+    let new_env = slean_env::environment::set_main_module(hps.cmd_state().env().clone(), m);
     let prefix = lean_calls::lean::modifiers::mk_private_name(&new_env, Name::anonymous());
     let aux = hps
         .cmd_state()
@@ -364,7 +360,7 @@ pub fn load_incr_snapshot(
     let deps_file =
         lean_calls::init::system::file_path::add_extension(fname.clone(), &LString::new("deps"));
     let text = lean_calls::init::system::io::read_file(&deps_file)?;
-    let parsed = match lean_calls::lean::data::json::parser::parse(text).view() {
+    let parsed = match slean_data::data::json_parse::parse(text).view() {
         lean_types::init::prelude::ExceptView::Ok { a0 } => {
             lean_calls::lean::data::json::from_to_json::basic::array_from_json_q(
                 lean_calls::lean::setup::INST_FROM_JSON_MODULE_ARTIFACTS
@@ -475,7 +471,7 @@ pub fn run_frontend_unsafe_4(
 
 /// `runFrontend`'s `unsafe enableInitializersExecution` (its `_unsafe_7`).
 pub fn run_frontend_unsafe_7() -> Obj {
-    lean_calls::lean::importing_flag::enable_initializers_execution()
+    slean_data::util::importing_flag::enable_initializers_execution()
 }
 
 /// `runFrontend`'s `unsafe CompactedRegion.save incrFile `_snap toSave env.header.regions none
@@ -502,7 +498,7 @@ fn bool_option(
     opts: &lean_types::lean::data::options::Options,
     opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
 ) -> bool {
-    lean_calls::lean::data::options::options_get_bool(opts, opt.name(), opt.def_value().get())
+    slean_data::data::options::get_bool(opts, opt.name(), opt.def_value().get())
 }
 
 /// `runFrontend`'s `setup stx`: the setup of the imports from `setup?` (its dynlibs loaded, its
@@ -520,28 +516,28 @@ fn run_frontend_setup(
     let result = match setup_q.get() {
         Some(setup) => {
             for dynlib in setup.dynlibs().iter() {
-                lean_calls::lean::load_dynlib::load_dynlib(dynlib.clone())?;
+                slean_env::load_dynlib::load_dynlib(dynlib.clone())?;
             }
             let mut all_plugins: Vec<_> = plugins.iter().cloned().collect();
             all_plugins.extend(setup.plugins().iter().cloned());
             // override cmdline options with setup options
             let keep_second =
                 lean_obj::closure::Closure::from_fn_with(Vec::new(), 3, |_, args| args[2].clone());
-            let opts = lean_calls::lean::data::options::merge_by(
+            let opts = slean_data::data::options::merge_by(
                 keep_second.into_obj(),
                 opts,
                 lean_calls::lean::util::lean_options::lean_options_to_options(
                     setup.options().clone(),
                 ),
             );
-            let stx_is_module = lean_calls::lean::elab::import::is_module(stx);
+            let stx_is_module = crate::import::header_is_module(stx);
             SetupImportsResult::mk(
                 setup.name().clone(),
                 setup.package_q().clone(),
                 setup.is_module() || stx_is_module,
                 match setup.imports_q().get() {
                     Some(i) => i.clone(),
-                    None => lean_calls::lean::elab::import::imports(stx.clone(), true),
+                    None => crate::import::header_imports(stx.clone(), true),
                 },
                 opts,
                 trust_level,
@@ -552,11 +548,11 @@ fn run_frontend_setup(
         None => SetupImportsResult::mk(
             main_module_name,
             LOption::none(),
-            lean_calls::lean::elab::import::is_module(stx),
-            lean_calls::lean::elab::import::imports(stx.clone(), true),
+            crate::import::header_is_module(stx),
+            crate::import::header_imports(stx.clone(), true),
             opts,
             trust_level,
-            lean_calls::lean::data::name_map::basic::mk_name_map(),
+            slean_data::data::name_map::basic::mk_name_map(),
             plugins,
         ),
     };
@@ -736,7 +732,7 @@ pub fn run_frontend(
         let ext: lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> =
             Value::from_obj(code_quality::CODE_QUALITY_LOG_EXT.get().clone());
         let async_mode = ext.to_env_extension().async_mode().clone();
-        env = lean_calls::lean::environment::persistent_env_extension_modify_state(
+        env = slean_env::environment::persistent_modify_state(
             ext,
             env,
             f.into_obj(),
@@ -767,7 +763,7 @@ pub fn run_frontend(
                     incr_file.clone(),
                     &LString::new("deps"),
                 ),
-                &lean_calls::lean::data::json::printer::compress(json),
+                &slean_data::data::json::compress(json),
             )?;
             lean_calls::init::system::io::forget(compactor);
             Ok(())
@@ -792,7 +788,7 @@ pub fn run_frontend(
     }
     // stats should be displayed even if there are (non-import) errors
     if print_stats {
-        lean_calls::lean::environment::display_stats(env.clone())?;
+        slean_env::environment::display_stats(env.clone())?;
     }
     if has_errors {
         return Ok(LOption::none());
@@ -822,7 +818,7 @@ pub fn run_frontend(
                     lean_types::lean::data::options::Options::cast_ref(&caps[3]),
                     lean_calls::lean::compiler::options::POSTPONE_COMPILE.get(),
                 );
-                let r = lean_calls::lean::environment::write_module(
+                let r = slean_env::module_data::write_module(
                     env,
                     FilePath::cast_ref(&caps[4]).clone(),
                     write_ir,
@@ -866,11 +862,11 @@ pub fn run_frontend(
         let json = lean_obj::closure::Closure::cast_ref(inst.to_json()).apply1(ilean.into_obj());
         lean_calls::init::system::io::write_file(
             ilean_file_name,
-            &lean_calls::lean::data::json::printer::compress(Value::from_obj(json)),
+            &slean_data::data::json::compress(Value::from_obj(json)),
         )?;
     }
     let profiler_output = lean_calls::lean::util::trace::OUTPUT.get();
-    let out = match lean_calls::lean::data::options::find_q(&opts, profiler_output.name()).get() {
+    let out = match slean_data::data::options::find_q(&opts, profiler_output.name()).get() {
         Some(v) => match v.view() {
             lean_types::lean::data::kv_map::DataValueView::OfString { v } => Some(v.clone()),
             _ => None,
@@ -895,14 +891,14 @@ pub fn run_frontend(
         let profile = export(&snaps)?;
         lean_calls::init::system::io::write_file(
             &FilePath::mk(out),
-            &lean_calls::lean::data::json::printer::compress(
+            &slean_data::data::json::compress(
                 lean_calls::lean::util::profiler::firefox_profile_to_json(profile),
             ),
         )?;
     } else if bool_option(&final_opts, lean_calls::lean::util::trace::SERVE.get()) {
         let profile = export(&snaps)?;
         lean_calls::lean::util::profiler_server::firefox_profile_serve(
-            lean_calls::lean::data::json::printer::compress(
+            slean_data::data::json::compress(
                 lean_calls::lean::util::profiler::firefox_profile_to_json(profile),
             ),
         )?;
@@ -964,8 +960,8 @@ fn run_command_elab<R>(
     let (r, s_new) = lean_obj::monad::Layer::run_io(&cmd_ctx, s.command_state().clone(), x);
     match r {
         Err(e) => {
-            let msg = lean_calls::lean::exception::to_message_data(e);
-            let text = lean_calls::lean::message::message_data_to_string(msg);
+            let msg = slean_env::exception::to_message_data(e);
+            let text = slean_data::vocab::message_format::message_to_string(msg);
             Err(IoError::user_error(LString::new(&format!(
                 "unexpected internal error: {}",
                 text.as_str()
@@ -993,7 +989,7 @@ pub fn frontend_elab_command_at_frontend(
     stx: Syntax,
 ) -> Result<(), IoError> {
     run_command_elab(m, |cm| {
-        lean_calls::lean::elab::command::elab_command_top_level(cm, stx).map(drop)
+        crate::command::elab_command_top_level(cm, stx).map(drop)
     })
 }
 

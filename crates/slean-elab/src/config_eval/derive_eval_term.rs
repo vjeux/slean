@@ -196,12 +196,14 @@ pub fn check_expected_number_of_arguments(
     if expected.to_small() == Some(n_args) {
         return Ok(());
     }
-    let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
-    let nat = |n: String| lean_calls::lean::message::of_format(Format::text(LString::new(&n)));
+    let s =
+        |t: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(t));
+    let nat =
+        |n: String| slean_data::vocab::message::message_of_format(Format::text(LString::new(&n)));
     let e = expected.to_small().unwrap_or(usize::MAX);
     let msg = [
         s("unexpected number of arguments, `"),
-        lean_calls::lean::message::of_const_name(ctor.clone(), false),
+        slean_data::vocab::message_format::of_const_name_port(ctor.clone(), false),
         s("` expects "),
         nat(expected.to_string()),
         s(" argument"),
@@ -391,14 +393,12 @@ fn ctor_case(
     let ctor_s = ctor_s.clone();
     let mut vs = Vec::new();
     for _ in &xs {
-        let n =
-            lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut().inner_mut(), name(&["v"]))?;
+        let n = slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), name(&["v"]))?;
         vs.push(lean_calls::init::meta::defs::lean_mk_ident(n).raw().clone());
     }
     let mut es = Vec::new();
     for _ in &xs {
-        let n =
-            lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut().inner_mut(), name(&["e"]))?;
+        let n = slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), name(&["e"]))?;
         es.push(lean_calls::init::meta::defs::lean_mk_ident(n).raw().clone());
     }
     // `(Expr.const $(quote ctorName) [])`
@@ -541,7 +541,7 @@ fn ensure_eval_term_cmd(
             q.ident_pre("EvalTerm", name(&["EvalTerm"]), eval_term_pre.clone()),
             vec![ind_type_ident.clone()],
         );
-        let inst_name = lean_calls::lean::elab::decl_name_gen::mk_base_name_with_suffix_prime(
+        let inst_name = crate::decl_name_gen::mk_base_name_with_suffix_prime(
             m,
             LString::new("inst"),
             lean_obj::LArray::from_vec(vec![]),

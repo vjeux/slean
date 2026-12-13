@@ -97,7 +97,7 @@ fn import_modules_with_image(
     level: u8,
     arts: Obj,
 ) -> Result<LeanEnvironment, IoError> {
-    if !leak_env || !lean_calls::lean::importing_flag::is_initializer_execution_enabled() {
+    if !leak_env || !slean_data::util::importing_flag::is_initializer_execution_enabled() {
         return lean_calls::lean::environment::import_modules(
             imports,
             opts,
@@ -135,10 +135,7 @@ fn import_modules_with_image(
         let r = (|| {
             use lean_types::lean::setup::PluginApi as _;
             for p in plugins.iter() {
-                lean_calls::lean::load_dynlib::load_plugin(
-                    p.path().clone(),
-                    p.init_fn_q().clone(),
-                )?;
+                slean_env::load_dynlib::load_plugin(p.path().clone(), p.init_fn_q().clone())?;
             }
             // `importModulesCore (globalLevel := level) imports arts |>.run` from `{}`
             let st = lean_calls::init::system::st::prim_mk_ref::<Obj, _>(

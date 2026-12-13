@@ -225,7 +225,7 @@ pub fn elab_macro(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
                 q.node(term("matchAlts"), vec![q.null(vec![alt])]),
             ],
         );
-        lean_calls::lean::elab::command::elab_command(m, rules)?;
+        crate::command::elab_command(m, rules)?;
         Ok(())
     })
 }

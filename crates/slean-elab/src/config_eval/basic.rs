@@ -20,7 +20,7 @@ fn name(parts: &[&str]) -> Name {
 }
 
 fn s(text: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(text))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 fn cat(parts: Vec<MessageData>) -> MessageData {
@@ -121,7 +121,7 @@ pub fn check_not_bool(m: &mut TermM<'_>, item: &ConfigItem) -> R<()> {
     if item.bool_q().get().is_some() {
         let msg = cat(vec![
             s("Option is not boolean-valued, so `("),
-            lean_calls::lean::message::of_name(item.orig_option_name().clone()),
+            slean_data::vocab::message::message_of_name(item.orig_option_name().clone()),
             s(" := ...)` syntax must be used"),
         ]);
         return throw_error_at(m, item.option().raw().clone(), msg);
@@ -132,19 +132,19 @@ pub fn check_not_bool(m: &mut TermM<'_>, item: &ConfigItem) -> R<()> {
 /// The ` `name`` and ` for `S`` parts of the invalid-option messages.
 fn option_msgs(item: &ConfigItem, struct_name: Option<&Name>) -> (MessageData, MessageData) {
     let n = item.orig_option_name();
-    let name_msg = if lean_calls::lean::data::name::is_anonymous(n) {
+    let name_msg = if slean_data::data::name::is_anonymous(n) {
         s("")
     } else {
         cat(vec![
             s(" `"),
-            lean_calls::lean::message::of_name(n.clone()),
+            slean_data::vocab::message::message_of_name(n.clone()),
             s("`"),
         ])
     };
     let struct_msg = match struct_name {
         Some(sn) => cat(vec![
             s(" for `"),
-            lean_calls::lean::message::of_const_name(sn.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(sn.clone(), false),
             s("`"),
         ]),
         None => s(""),
@@ -300,7 +300,7 @@ pub fn with_whnf<T>(
                 |m, _| {
                     let msg = cat(vec![
                         s("Could not evaluate the expression:"),
-                        lean_calls::lean::message::indent_expr(e.clone()),
+                        slean_data::vocab::message_format::indent_expr_port(e.clone()),
                         err_msg,
                     ]);
                     imports::throw_error_meta(m, msg)?;
@@ -475,7 +475,7 @@ fn mk_item(r#ref: Syntax, option: Syntax, value: Syntax, bool_q: Option<bool>) -
     let orig =
         lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(&option));
     let comps =
-        lean_calls::lean::syntax::ident_components(option.clone(), &lean_types::Option::none());
+        slean_data::vocab::syntax::ident_components(option.clone(), &lean_types::Option::none());
     ConfigItem::mk(
         r#ref,
         lean_types::init::prelude::TSyntax::from_obj(option.into_obj()),
@@ -780,7 +780,7 @@ pub fn default_on_err(
             }
         }
     }
-    if lean_calls::lean::syntax::has_missing(cfg_item) {
+    if slean_data::vocab::syntax::has_missing(cfg_item) {
         return Ok(cfg);
     }
     Err(crate::exception::unsupported_syntax_exception())
@@ -987,17 +987,17 @@ pub fn eval_expr_with_elab(
             lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::No as u8,
         )?;
         let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, e)?;
-        if lean_calls::lean::util::sorry::expr_has_sorry(&e) {
-            if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(&e) {
+        if slean_data::util::sorry::has_sorry(&e) {
+            if slean_data::util::sorry::has_synthetic_sorry(&e) {
                 return Err(crate::exception::abort_term_exception());
             }
             let msg = cat(vec![
                 s("Expression contains `sorry`:"),
-                lean_calls::lean::message::indent_expr(e.clone()),
+                slean_data::vocab::message_format::indent_expr_port(e.clone()),
             ]);
             return throw_error_term(m, msg);
         }
-        let mvars = lean_calls::lean::meta::collect_m_vars::get_m_vars(m.inner_mut(), e.clone())?;
+        let mvars = slean_meta::collect_mvars::exports::get_mvars(m.inner_mut(), e.clone())?;
         if crate::term::term_elab_m::log_unassigned_using_error_infos(
             m,
             &mvars,
@@ -1020,14 +1020,14 @@ pub fn eval_expr_with_elab(
                 let extra = match ty2.get() {
                     Some(ty) => cat(vec![
                         s("\nof type `"),
-                        lean_calls::lean::message::of_expr(ty.clone()),
+                        slean_data::vocab::message_format::of_expr_port(ty.clone()),
                         s("`"),
                     ]),
                     None => s(""),
                 };
                 let msg = cat(vec![
                     s("Could not evaluate the expression"),
-                    lean_calls::lean::message::indent_expr(e2),
+                    slean_data::vocab::message_format::indent_expr_port(e2),
                     extra,
                 ]);
                 throw_error_term(m, msg)
@@ -1166,7 +1166,7 @@ pub mod types_startup {
     > {
         // The configuration engine, for the `declare_config_elab` ports below this crate.
         slean_core::config_elab::register(crate::config_eval::engine::elab_config_plain);
-        lean_calls::lean::internal_exception_id::register_internal_exception_id(
+        slean_env::internal_exception_id::register_internal_exception_id(
             lean_obj::Shared::new(slean_core::rt::names::name(&[
                 "ConfigEval",
                 "unsupportedExpr",

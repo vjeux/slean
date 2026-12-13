@@ -134,7 +134,7 @@ type MessageData = lean_types::lean::message::MessageData;
 
 /// `toMessageData "…"` (`stringToMessageData`).
 fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
 }
 
 /// `m!"…"`: the interpolated pieces joined left to right.
@@ -274,7 +274,7 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
             )?;
             let goals = run_check_tactic(m, mvar_id, tac.clone())?;
             let goals: Vec<_> = goals.iter().cloned().collect();
-            let of_tac = || lean_calls::lean::message::of_syntax(tac.clone());
+            let of_tac = || slean_data::vocab::message_format::of_syntax(tac.clone());
             match goals.as_slice() {
                 [] => throw_error_at(
                     m,
@@ -282,7 +282,7 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
                     msg(vec![
                         of_tac(),
                         text(" closed goal, but is expected to reduce to "),
-                        lean_calls::lean::message::indent_expr(exp_term),
+                        slean_data::vocab::message_format::indent_expr_port(exp_term),
                         text("."),
                     ]),
                 ),
@@ -298,7 +298,7 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
                     )?;
                     let val = p.fst().clone();
                     let eq = m.inner_mut().with_reducible(|mm| {
-                        lean_calls::lean::meta::basic::is_expr_def_eq(
+                        slean_meta::meta_basic::exports::is_expr_def_eq(
                             mm,
                             val.clone(),
                             exp_term.clone(),
@@ -306,7 +306,7 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
                     })?;
                     if !eq {
                         let p = m.inner_mut().with_reducible(|mm| {
-                            lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(
+                            slean_meta::check::exports::add_pp_explicit_to_expose_diff(
                                 mm,
                                 val.clone(),
                                 exp_term.clone(),
@@ -318,9 +318,9 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
                             &stx,
                             msg(vec![
                                 text("Term reduces to"),
-                                lean_calls::lean::message::indent_expr(val),
+                                slean_data::vocab::message_format::indent_expr_port(val),
                                 text("\nbut is expected to reduce to "),
-                                lean_calls::lean::message::indent_expr(exp_term),
+                                slean_data::vocab::message_format::indent_expr_port(exp_term),
                             ]),
                         );
                     }
@@ -332,7 +332,7 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
                     msg(vec![
                         of_tac(),
                         text(" produced multiple goals, but is expected to reduce to "),
-                        lean_calls::lean::message::indent_expr(exp_term),
+                        slean_data::vocab::message_format::indent_expr_port(exp_term),
                         text("."),
                     ]),
                 ),
@@ -395,13 +395,15 @@ pub fn elab_check_tactic_failure(
                     lean_calls::lean::meta::tactic::util::get_type(m.inner_mut(), g.clone())?;
                 let p =
                     check_goal_imports::match_check_goal_type(m.inner_mut(), stx.clone(), goal_ty)?;
-                Ok(lean_calls::lean::message::indent_expr(p.fst().clone()))
+                Ok(slean_data::vocab::message_format::indent_expr_port(
+                    p.fst().clone(),
+                ))
             };
             let head = |s: &str| {
                 msg(vec![
-                    lean_calls::lean::message::of_syntax(tactic.clone()),
+                    slean_data::vocab::message_format::of_syntax(tactic.clone()),
                     text(" expected to fail on "),
-                    lean_calls::lean::message::of_syntax(t.clone()),
+                    slean_data::vocab::message_format::of_syntax(t.clone()),
                     text(s),
                 ])
             };

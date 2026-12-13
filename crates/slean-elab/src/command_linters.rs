@@ -55,7 +55,7 @@ static TRACE_PROFILER_THRESHOLD: LeanLazy<Name> =
     LeanLazy::new(|| name(&["trace", "profiler", "threshold"]));
 
 fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn compose(a: MessageData, b: MessageData) -> MessageData {
@@ -104,11 +104,7 @@ pub(crate) fn is_tracing_enabled_for(opts: &Options, cls: &Name) -> bool {
     )
     .expect("inheritedTraceOptions is a reference")
     .get();
-    lean_calls::lean::util::trace::check_trace_option(
-        &Value::from_obj(inherited),
-        opts,
-        cls.clone(),
-    )
+    slean_data::util::trace::check_trace_option(&Value::from_obj(inherited), opts, cls.clone())
 }
 
 fn get_bool(opts: &Options, n: &Name, default: bool) -> bool {
@@ -349,7 +345,7 @@ fn run_logging(
 ) -> R<Obj> {
     match act(m) {
         Ok(v) => Ok(v),
-        Err(ex) if lean_calls::lean::exception::is_interrupt(&ex) => Err(ex),
+        Err(ex) if slean_env::exception::is_interrupt(&ex) => Err(ex),
         Err(ex) => {
             let ex = match ex.view() {
                 ExceptionView::Error { r#ref, msg } => {
@@ -406,7 +402,10 @@ pub fn run_linters(
                         |_, _| {
                             Ok(compose(
                                 text("running linter: "),
-                                lean_calls::lean::message::of_const_name(n.clone(), false),
+                                slean_data::vocab::message_format::of_const_name_port(
+                                    n.clone(),
+                                    false,
+                                ),
                             ))
                         },
                         |m| {
@@ -418,7 +417,7 @@ pub fn run_linters(
                                     compose(
                                         compose(
                                             text("linter "),
-                                            lean_calls::lean::message::of_const_name(
+                                            slean_data::vocab::message_format::of_const_name_port(
                                                 n.clone(),
                                                 false,
                                             ),
@@ -481,7 +480,10 @@ pub fn run_module_linters(
                         |_, _| {
                             Ok(compose(
                                 text("running module linter: "),
-                                lean_calls::lean::message::of_const_name(n.clone(), false),
+                                slean_data::vocab::message_format::of_const_name_port(
+                                    n.clone(),
+                                    false,
+                                ),
                             ))
                         },
                         |m| {
@@ -492,7 +494,7 @@ pub fn run_module_linters(
                                     compose(
                                         compose(
                                             text("module linter "),
-                                            lean_calls::lean::message::of_const_name(
+                                            slean_data::vocab::message_format::of_const_name_port(
                                                 n.clone(),
                                                 false,
                                             ),
@@ -778,11 +780,14 @@ fn install_tree_messages(m: &mut CommandM<'_>, tree: &SnapshotTree, info_st: Inf
     use lean_types::lean::language::basic::DiagnosticsApi as _;
     let mut messages = lean_calls::lean::message::EMPTY.get().clone();
     for s in crate::language::basic::get_all(tree.clone()).iter() {
-        messages = lean_calls::lean::message::append(messages, s.diagnostics().msg_log().clone());
+        messages = slean_data::vocab::message::message_log_append(
+            messages,
+            s.diagnostics().msg_log().clone(),
+        );
     }
-    let messages = lean_calls::lean::message::mark_all_reported(messages);
+    let messages = slean_data::vocab::message::mark_all_reported(messages);
     m.state().update(|s| {
-        let all = lean_calls::lean::message::append(s.messages().clone(), messages);
+        let all = slean_data::vocab::message::message_log_append(s.messages().clone(), messages);
         s.with_messages(all).with_info_state(info_st)
     });
 }
@@ -889,7 +894,7 @@ pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         lean_types::Option::some(cancel_tk.clone()),
         LString::new(DESC),
     )?;
-    let info_task = lean_calls::lean::elab::info_tree::basic::substitute_lazy(
+    let info_task = crate::info_tree::basic::info_state_substitute_lazy(
         m.with_state(|s| s.info_state().clone()),
     );
     // `fun infoSt => BaseIO.mapTask (t := treeTask) fun _ => lintAct infoSt`.
@@ -1046,7 +1051,7 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         lean_types::Option::some(cancel_tk.clone()),
         LString::new(DESC),
     )?;
-    let info_task = lean_calls::lean::elab::info_tree::basic::substitute_lazy(
+    let info_task = crate::info_tree::basic::info_state_substitute_lazy(
         m.with_state(|s| s.info_state().clone()),
     );
     // `fun infoSt => BaseIO.bindTask (t := treeTask) fun _ => BaseIO.mapTask (t := prevTask) fun
@@ -1110,7 +1115,7 @@ pub fn register_stateful_linter_impl(
     pre: Obj,
     post: Obj,
 ) -> Result<StatefulLinter<Obj, Obj>, lean_types::init::system::io_error::Error> {
-    if !lean_calls::lean::importing_flag::initializing() {
+    if !slean_data::util::importing_flag::initializing() {
         return Err(lean_calls::init::system::io_error::user_error(
             LString::new("stateful linters can only be registered during initialization"),
         ));

@@ -650,10 +650,10 @@ pub fn print_imports_json(file_names: LArray<LString>) -> Result<Obj, IoError> {
             ),
         });
     }
-    let j = lean_calls::lean::elab::parse_imports_fast::inst_to_json_print_imports_result_to_json(
-        PrintImportsResult::mk(LArray::from_vec(rs)),
-    );
-    println(lean_calls::lean::data::json::printer::compress(j))
+    let j = crate::derived::lean_inst_to_json_print_imports_result_to_json(PrintImportsResult::mk(
+        LArray::from_vec(rs),
+    ));
+    println(slean_data::data::json::compress(j))
 }
 
 /// `skip._redArg`: `skip` without its unused input (its state as the compiled `_redArg` passes it).

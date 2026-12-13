@@ -481,13 +481,13 @@ use lean_types::monad::MetaM;
 /// `match_expr e with | c a₁ … aₙ => …`: the arguments when `e` (annotations removed at each
 /// application, as `appFnCleanup` does) is `c` applied to `n` arguments.
 fn match_app(e: &Expr, c: &[&str], n: usize) -> Option<Vec<Expr>> {
-    let mut cur = lean_calls::lean::expr::cleanup_annotations(e.clone());
+    let mut cur = slean_data::vocab::expr2::cleanup_annotations(e.clone());
     let mut out = Vec::with_capacity(n);
     for _ in 0..n {
         let next = match cur.view() {
             ExprView::App { r#fn, arg } => {
                 out.push(arg.clone());
-                lean_calls::lean::expr::cleanup_annotations(r#fn.clone())
+                slean_data::vocab::expr2::cleanup_annotations(r#fn.clone())
             }
             _ => return None,
         };
@@ -502,14 +502,14 @@ fn match_app(e: &Expr, c: &[&str], n: usize) -> Option<Vec<Expr>> {
 }
 
 fn msg_str(t: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(t))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 /// `m!"\nof type `{.ofConstName T}`."`.
 fn of_type_msg(t: &[&str]) -> MessageData {
     [
         msg_str("\nof type `"),
-        lean_calls::lean::message::of_const_name(name(t), false),
+        slean_data::vocab::message_format::of_const_name_port(name(t), false),
         msg_str("`."),
     ]
     .into_iter()
@@ -539,7 +539,7 @@ fn call_eval(m: &mut MetaM<'_>, ev: &Obj, e: Expr) -> R<Obj> {
 
 /// `evalBoolExprCore e`.
 pub fn eval_bool_expr_core(e: &Expr) -> R<bool> {
-    let e = lean_calls::lean::expr::cleanup_annotations(e.clone());
+    let e = slean_data::vocab::expr2::cleanup_annotations(e.clone());
     if lean_calls::lean::expr::is_const_of(&e, &name(&["Bool", "true"])) {
         return Ok(true);
     }
@@ -556,7 +556,7 @@ pub fn eval_bool_expr(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
 
 /// `evalNatExprCore e`: a numeral (`OfNat` or raw).
 pub fn eval_nat_expr_core(e: &Expr) -> R<Nat> {
-    let v = lean_calls::lean::expr::nat_q(e.clone())
+    let v = slean_data::vocab::expr2::nat_q(e.clone())
         .get()
         .cloned()
         .or_else(|| {
@@ -580,7 +580,7 @@ pub fn eval_int_expr_core(m: &mut MetaM<'_>, e: &Expr) -> R<lean_obj::Int> {
     or_else_meta(
         m,
         // `e.int?.getM`: `failure` (caught by `<|>`) when not an integer literal
-        |_| match lean_calls::lean::expr::int_q(e.clone()).get() {
+        |_| match slean_data::vocab::expr2::int_q(e.clone()).get() {
             Some(i) => Ok(i.clone()),
             None => throw_unsupported_expr(),
         },
@@ -633,7 +633,7 @@ pub fn eval_string_expr(m: &mut MetaM<'_>, e: &Expr) -> R<LString> {
 
 /// `evalNameExprCore e`: a name built by `Name.mkStr`/`Name.mkNum`/`Name.anonymous`.
 pub fn eval_name_expr_core(e: &Expr) -> R<Name> {
-    match lean_calls::lean::util::recognizers::name_q(e.clone()).get() {
+    match slean_data::util::recognizers::name_q(e.clone()).get() {
         Some(n) => Ok(n.clone()),
         None => throw_unsupported_expr(),
     }
@@ -692,7 +692,7 @@ pub fn eval_list_expr(m: &mut MetaM<'_>, ev: &Obj, e: &Expr, did_whnf: bool) -> 
         if did_whnf {
             let msg = [
                 msg_str("Could not evaluate the expression"),
-                lean_calls::lean::message::indent_expr(e.clone()),
+                slean_data::vocab::message_format::indent_expr_port(e.clone()),
                 of_type_msg(&["List"]),
             ]
             .into_iter()

@@ -113,7 +113,7 @@ pub fn ind_group_inst_is_def_eq(
     if !l1
         .iter()
         .zip(l2.iter())
-        .all(|(a, b)| lean_calls::lean::level::is_equiv(a, b))
+        .all(|(a, b)| slean_data::vocab::level::is_equiv(a, b))
     {
         return Ok(false);
     }
@@ -121,7 +121,7 @@ pub fn ind_group_inst_is_def_eq(
         return Ok(false);
     }
     for (e1, e2) in igi1.params().iter().zip(igi2.params().iter()) {
-        if !lean_calls::lean::meta::basic::is_def_eq_guarded(m, e1.clone(), e2.clone())? {
+        if !slean_meta::basic_misc::exports::is_def_eq_guarded(m, e1.clone(), e2.clone())? {
             return Ok(false);
         }
     }
@@ -163,7 +163,7 @@ pub fn ind_group_inst_nested_type_formers(
         _ => {
             let msg = slean_core::m!(
                 "`",
-                lean_calls::lean::message::of_const_name(rec_name, false),
+                slean_data::vocab::message_format::of_const_name_port(rec_name, false),
                 "` is not a recursor"
             );
             return crate::port_util::throw_error(m, msg);
@@ -186,7 +186,7 @@ pub fn ind_group_inst_nested_type_formers(
             List::cons(Level::zero(), igi.levels().clone())
         };
     let aux = mk_app_n(mk_const(rec_name, lvls), igi.params());
-    let motives = lean_calls::lean::meta::infer_type::infer_argument_types_n(
+    let motives = slean_meta::infer_type::exports::infer_argument_types_n(
         m,
         rec_val.num_motives().clone(),
         aux,

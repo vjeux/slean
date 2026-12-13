@@ -110,7 +110,7 @@ pub fn add_local_var_info(m: &mut TermM<'_>, stx: Syntax, fvar: Expr) -> TermRes
 pub fn ensure_atomic_binder_name(m: &mut TermM<'_>, binder_view: &BinderView) -> TermResult<()> {
     let id = binder_view.id();
     let n = lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(id));
-    if !lean_calls::lean::data::name::is_atomic(&n) {
+    if !slean_data::data::name::is_atomic(&n) {
         let msg = MessageData::compose(
             MessageData::compose(text("invalid binder name `"), of_name(n)),
             text("`, it must be atomic"),
@@ -136,7 +136,7 @@ pub fn register_failed_to_infer_binder_type_info(
             text("`"),
         )
     };
-    let failed = lean_calls::lean::message::tag_with_error_name(
+    let failed = slean_data::vocab::message::tag_with_error_name(
         MessageData::compose(text("Failed to infer "), msg.clone()),
         INFER_BINDER_TYPE_FAILED.get().clone(),
     );
@@ -363,7 +363,7 @@ pub fn to_binder_views(m: &mut TermM<'_>, stx: Syntax) -> TermResult<LArray<Bind
             let ident = expand_binder_ident(m, id.clone())?;
             let t = expand_binder_type(id, &r#type);
             let t = if with_modifier {
-                lean_calls::lean::elab::binders::expand_binder_modifier(m, t, &opt_modifier)?
+                crate::binders::expand_binder_modifier(m, t, &opt_modifier)?
             } else {
                 t
             };
@@ -411,7 +411,7 @@ pub fn check_local_instance_parameters(m: &mut TermM<'_>, r#type: Expr) -> TermR
         let msg = MessageData::compose(
             MessageData::compose(
                 text("invalid parametric local instance, parameter with type"),
-                lean_calls::lean::message::indent_expr(binder_type.clone()),
+                slean_data::vocab::message_format::indent_expr_port(binder_type.clone()),
             ),
             text(
                 "\ndoes not have forward dependencies, type class resolution cannot use this kind of local instance because it will not be able to infer a value for this parameter.",
@@ -463,20 +463,20 @@ pub fn elab_binder_views_loop(
     register_failed_to_infer_binder_type_info(m, r#type.clone(), binder_view.clone())?;
     if binder_view.bi() == lean_types::lean::expr::BinderInfo::InstImplicit {
         let core = m.inner().inner();
-        let opts = lean_calls::lean::core_m::checked_options(core.ctx());
+        let opts = slean_env::core_m_ops::checked_options(core.ctx());
         let decl = lean_calls::lean::elab::binders::CHECK_BINDER_ANNOTATIONS.get();
         use lean_types::lean::data::options::OptionApi as _;
         if crate::options::get_bool_option(&opts, decl.name(), decl.def_value().get()) {
-            if lean_calls::lean::meta::basic::is_class_q(m.inner_mut(), r#type.clone())?
+            if slean_meta::basic_misc::exports::is_class_q(m.inner_mut(), r#type.clone())?
                 .get()
                 .is_none()
             {
                 let msg = MessageData::compose(
                     MessageData::compose(
                         text("invalid binder annotation, type is not a class instance"),
-                        lean_calls::lean::message::indent_expr(r#type.clone()),
+                        slean_data::vocab::message_format::indent_expr_port(r#type.clone()),
                     ),
-                    lean_calls::lean::message::note(text(
+                    slean_data::vocab::message::message_note(text(
                         "Use the command `set_option checkBinderAnnotations false` to disable the check",
                     )),
                 );
@@ -568,7 +568,7 @@ pub fn elab_binders_ex(m: &mut TermM<'_>, binders: LArray<Syntax>, k: Obj) -> Te
     } else {
         elab_binders_aux(m, binders, k)?
     };
-    lean_calls::lean::meta::basic::process_postponed(m.inner_mut(), true, true)?;
+    slean_meta::meta_basic::exports::process_postponed(m.inner_mut(), true, true)?;
     Ok(a)
 }
 
@@ -627,13 +627,13 @@ pub fn fun_binders_propagate_expected_type(
     let Some(expected_type) = s.expected_type_q().get().cloned() else {
         return Ok(s);
     };
-    let expected_type = lean_calls::lean::meta::basic::whnf_forall(m.inner_mut(), expected_type)?;
+    let expected_type = slean_meta::meta_basic::exports::whnf_forall(m.inner_mut(), expected_type)?;
     match expected_type.view() {
         ExprView::ForallE {
             binder_type, body, ..
         } => {
-            let d = lean_calls::lean::expr::cleanup_annotations(binder_type.clone());
-            lean_calls::lean::meta::basic::is_expr_def_eq(m.inner_mut(), fvar_type, d)?;
+            let d = slean_data::vocab::expr2::cleanup_annotations(binder_type.clone());
+            slean_meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), fvar_type, d)?;
             let b = lean_calls::lean::expr::instantiate1(body, fvar);
             Ok(s.with_expected_type_q(LOption::some(b)))
         }
@@ -694,7 +694,7 @@ pub fn fun_binders_elab_fun_binder_views(
                 fun_binders_propagate_expected_type(m, &fvar, ty2, s)
             })?;
             let s = s.with_lctx(lctx);
-            let class_q = lean_calls::lean::meta::basic::is_class_q(m.inner_mut(), r#type)?;
+            let class_q = slean_meta::basic_misc::exports::is_class_q(m.inner_mut(), r#type)?;
             let next = i.add(&Nat::from_u64(1));
             match class_q.get() {
                 Some(class_name) if kind == 0 => {
@@ -866,12 +866,12 @@ pub fn elab_let_decl_aux(
                     let f = Closure::from_fn(1, |args| {
                         let decl =
                             lean_types::lean::local_context::LocalDecl::cast_ref(&args[0]).clone();
-                        let t = lean_calls::lean::expr::cleanup_annotations(
+                        let t = slean_data::vocab::expr2::cleanup_annotations(
                             lean_calls::lean::local_context::r_type(&decl),
                         );
                         lean_calls::lean::local_context::local_decl_set_type(decl, t).into_obj()
                     });
-                    lctx = lean_calls::lean::local_context::modify_local_decl(
+                    lctx = slean_data::vocab::local_context::odb_entries::modify_local_decl(
                         lctx,
                         fvar_id_of_expr(fvar),
                         f.into_obj(),
@@ -928,11 +928,11 @@ pub fn elab_let_decl_aux(
             MessageData::compose(
                 MessageData::compose(
                     MessageData::compose(of_name(n1), text(" : ")),
-                    lean_calls::lean::message::of_expr(t1),
+                    slean_data::vocab::message_format::of_expr_port(t1),
                 ),
                 text(" := "),
             ),
-            lean_calls::lean::message::of_expr(v1),
+            slean_data::vocab::message_format::of_expr_port(v1),
         )
     })?;
     let (id2, val2, config2, body2, et2) = (
@@ -984,7 +984,8 @@ pub fn elab_let_decl_aux(
                     true,
                     1,
                 )?;
-                if !lean_calls::lean::meta::basic::is_expr_def_eq(m.inner_mut(), val3.clone(), v)? {
+                if !slean_meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), val3.clone(), v)?
+                {
                     return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
                         m,
                         text("unexpected error when elaborating 'let'"),
@@ -1029,7 +1030,7 @@ fn let_elab_body(
         }
         let v = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, val.clone())?;
         use lean_types::init::meta_types::{Occurrences, OccurrencesApi};
-        let motive_body = lean_calls::lean::meta::k_abstract::kabstract(
+        let motive_body = slean_meta::kabstract::exports::kabstract(
             m.inner_mut(),
             expected_type,
             v,
@@ -1037,13 +1038,15 @@ fn let_elab_body(
         )?;
         let motive = lean_calls::lean::expr::instantiate1(&motive_body, x);
         if config.nondep()
-            && !lean_calls::lean::meta::check::is_type_correct(m.inner_mut(), motive.clone())?
+            && !slean_meta::check::exports::is_type_correct(m.inner_mut(), motive.clone())?
         {
             let msg = MessageData::compose(
                 text(
                     "failed to elaborate with `+generalize`, generalized expected type is not type correct:",
                 ),
-                lean_calls::lean::message::indent_d(lean_calls::lean::message::of_expr(motive)),
+                slean_data::vocab::message::indent_d(
+                    slean_data::vocab::message_format::of_expr_port(motive),
+                ),
             );
             return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
                 .map(|_| unreachable!("throwError returns no value"));
@@ -1076,7 +1079,7 @@ fn let_decl_body(
     let Some(h) = config.eq_q().get().cloned() else {
         let body = let_elab_body(m, val, config, body, expected_type_q, &x)?;
         return if config.zeta() {
-            let a = lean_calls::lean::meta::basic::abstract_m(
+            let a = slean_meta::binding::exports::abstract_m(
                 m.inner_mut(),
                 body,
                 &LArray::from_vec(vec![x]),
@@ -1093,8 +1096,8 @@ fn let_decl_body(
             )
         };
     };
-    let h_ty = lean_calls::lean::meta::app_builder::mk_eq(m.inner_mut(), x.clone(), val.clone())?;
-    let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(m.inner_mut(), x.clone())?;
+    let h_ty = slean_meta::app_builder::exports::mk_eq(m.inner_mut(), x.clone(), val.clone())?;
+    let refl = slean_meta::app_builder::exports::mk_eq_refl(m.inner_mut(), x.clone())?;
     let h_name = lean_calls::init::meta::defs::get_id(&h);
     let (val2, config2, body2, et2) = (
         val.clone(),
@@ -1109,9 +1112,9 @@ fn let_decl_body(
             let body = let_elab_body(m, &val2, &config2, &body2, &et2, &x)?;
             let xs = LArray::from_vec(vec![x.clone(), h_fvar]);
             let r = if config2.zeta() {
-                let a = lean_calls::lean::meta::basic::abstract_m(m.inner_mut(), body, &xs)?;
+                let a = slean_meta::binding::exports::abstract_m(m.inner_mut(), body, &xs)?;
                 let refl_val =
-                    lean_calls::lean::meta::app_builder::mk_eq_refl(m.inner_mut(), val2.clone())?;
+                    slean_meta::app_builder::exports::mk_eq_refl(m.inner_mut(), val2.clone())?;
                 lean_calls::lean::expr::instantiate_rev(
                     &a,
                     &LArray::from_vec(vec![val2.clone(), refl_val]),
@@ -1128,7 +1131,7 @@ fn let_decl_body(
                     1,
                 )?;
                 let refl_val =
-                    lean_calls::lean::meta::app_builder::mk_eq_refl(m.inner_mut(), val2.clone())?;
+                    slean_meta::app_builder::exports::mk_eq_refl(m.inner_mut(), val2.clone())?;
                 Expr::app(Expr::app(f, val2.clone()), refl_val)
             } else {
                 lean_calls::lean::meta::basic::mk_let_f_vars(
@@ -1172,7 +1175,7 @@ pub fn elab_let_decl(
 ) -> TermResult<Expr> {
     use lean_types::lean::elab::binders::{LetConfig, LetConfigApi};
     let config = LetConfig::mk(false, false, false, false, false, LOption::none());
-    lean_calls::lean::elab::binders::elab_let_decl_core(m, stx, expected_type_q, config)
+    crate::binders::elab_let_decl_core(m, stx, expected_type_q, config)
 }
 
 /// `elabHaveDecl`: `have`, a nondependent `let`.
@@ -1188,7 +1191,7 @@ pub fn elab_have_decl(
 ) -> TermResult<Expr> {
     use lean_types::lean::elab::binders::{LetConfig, LetConfigApi};
     let config = LetConfig::mk(true, false, false, false, false, LOption::none());
-    lean_calls::lean::elab::binders::elab_let_decl_core(m, stx, expected_type_q, config)
+    crate::binders::elab_let_decl_core(m, stx, expected_type_q, config)
 }
 
 /// `elabLetFunDecl`: the deprecated `let_fun`, a `have` (with a deprecation lint).
@@ -1207,7 +1210,7 @@ pub fn elab_let_fun_decl(
     use lean_types::lean::elab::binders::{LetConfig, LetConfigApi};
     let kw = lean_calls::init::prelude::get_arg(&stx, &lean_obj::Nat::from_u64(0));
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    let msg = lean_calls::lean::message::of_format(Format::text(LString::new(
+    let msg = slean_data::vocab::message::message_of_format(Format::text(LString::new(
         "`let_fun` has been deprecated in favor of `have`",
     )));
     let opt = lean_calls::lean::linter::deprecated::DEPRECATED
@@ -1217,7 +1220,7 @@ pub fn elab_let_fun_decl(
         crate::term_dicts::log_lint_if(m, opt, kw, msg)
     })?;
     let config = LetConfig::mk(true, false, false, false, false, LOption::none());
-    lean_calls::lean::elab::binders::elab_let_decl_core(m, stx, expected_type_q, config)
+    crate::binders::elab_let_decl_core(m, stx, expected_type_q, config)
 }
 
 /// `elabLetDeclCore stx expectedType? config` with the configuration flags
@@ -1238,7 +1241,7 @@ fn elab_let_decl_core_with(
         false,
         LOption::none(),
     );
-    lean_calls::lean::elab::binders::elab_let_decl_core(m, stx, expected_type_q, config)
+    crate::binders::elab_let_decl_core(m, stx, expected_type_q, config)
 }
 
 /// `elabLetDelayedDecl`: `let_delayed`, whose value is elaborated after the body.
@@ -1321,8 +1324,7 @@ pub fn mk_let_config(
         if pos || is_of_kind(item.clone(), &kind("letNegOpt")) {
             let opt = get_arg(item, &n(1));
             if is_of_kind(opt.clone(), &kind("letOpts")) {
-                config =
-                    lean_calls::lean::elab::binders::set_from(config, get_arg(&opt, &n(0)), pos);
+                config = crate::binders::let_config_set_from(config, get_arg(&opt, &n(0)), pos);
             }
         } else if is_of_kind(item.clone(), &kind("letOptEq")) {
             let b = get_arg(item, &n(3));
@@ -1581,7 +1583,7 @@ fn match_alts_into_match_aux(
                 .map(|x| TSyntax::from_obj(x.into_obj()))
                 .collect(),
         );
-        return m.call(|c, s| lean_calls::lean::elab::binders_util::clear_in_match(stx, &xs, c, s));
+        return m.call(|c, s| crate::binders_util::clear_in_match(stx, &xs, c, s));
     }
     m.with_fresh_macro_scope(|m| {
         let q = m.quot();
@@ -1657,7 +1659,7 @@ pub fn expand_match_alts_into_match(
     Syntax,
 > {
     let mut m = crate::macro_m::MacroM::new(ctx, st);
-    let n = lean_calls::lean::elab::binders_util::get_match_alts_num_patterns(&match_alts)
+    let n = crate::binders_util::get_match_alts_num_patterns(&match_alts)
         .to_u64()
         .unwrap_or(u64::MAX);
     let r = m.with_ref(r#ref, |m| {
@@ -1686,7 +1688,7 @@ pub fn expand_match_alts_into_match_tactic(
     Syntax,
 > {
     let mut m = crate::macro_m::MacroM::new(ctx, st);
-    let n = lean_calls::lean::elab::binders_util::get_match_alts_num_patterns(&match_alts)
+    let n = crate::binders_util::get_match_alts_num_patterns(&match_alts)
         .to_u64()
         .unwrap_or(u64::MAX);
     let r = m.with_ref(r#ref, |m| {
@@ -1705,7 +1707,7 @@ pub fn expand_match_alts_where_decls(
     let match_alts = crate::quot::arg(match_alts_where_decls, 0);
     // `matchAltsWhereDecls[1]` holds the termination hints, collected elsewhere.
     let where_decls_opt = crate::quot::arg(match_alts_where_decls, 2);
-    let n = lean_calls::lean::elab::binders_util::get_match_alts_num_patterns(&match_alts);
+    let n = crate::binders_util::get_match_alts_num_patterns(&match_alts);
     expand_match_alts_where_decls_loop(
         m,
         expected_type,
@@ -1764,12 +1766,7 @@ pub fn expand_match_alts_where_decls_loop(
                 Context::from_obj(a[0].clone()),
                 State::from_obj(a[1].clone()),
             );
-            let r = lean_calls::lean::elab::binders_util::clear_in_match(
-                match_stx.clone(),
-                &xs,
-                &ctx,
-                st,
-            );
+            let r = crate::binders_util::clear_in_match(match_stx.clone(), &xs, &ctx, st);
             match r.view() {
                 ResultView::Ok { a0, a1 } => {
                     if crate::quot::is_none(&where_decls_opt) {
@@ -2040,9 +2037,7 @@ pub fn expand_fun(
             return m.throw_unsupported();
         }
         let binders = LArray::from_vec(binders);
-        let r = m.call(|c, s| {
-            lean_calls::lean::elab::binders::expand_fun_binders(&binders, body, c, s)
-        })?;
+        let r = m.call(|c, s| crate::binders::expand_fun_binders(&binders, body, c, s))?;
         use lean_types::ProdApi as _;
         let (bs, rest) = (r.fst().clone(), r.snd().clone());
         let (new_body, expanded) = (rest.fst().clone(), rest.snd().clone());
@@ -2118,10 +2113,7 @@ fn fun_binders_loop(
             }
             if all_local {
                 new_binders.extend(ids.into_iter().map(|id| {
-                    lean_calls::lean::elab::term::term_elab_m::mk_explicit_binder(
-                        ts(id),
-                        hole_of(&binder),
-                    )
+                    crate::term::term_elab_m::mk_explicit_binder(ts(id), hole_of(&binder))
                 }));
                 return fun_binders_loop(m, binders, body, i + 1, new_binders);
             }
@@ -2131,20 +2123,19 @@ fn fun_binders_loop(
             .map(ts)
             .unwrap_or_else(|| hole_of(&binder));
         if let Some(ids) = ids_of(m, arg(&binder, 1))? {
-            new_binders.extend(ids.into_iter().map(|id| {
-                lean_calls::lean::elab::term::term_elab_m::mk_explicit_binder(ts(id), ty.clone())
-            }));
+            new_binders.extend(
+                ids.into_iter()
+                    .map(|id| crate::term::term_elab_m::mk_explicit_binder(ts(id), ty.clone())),
+            );
             return fun_binders_loop(m, binders, body, i + 1, new_binders);
         }
     }
     // `processAsPattern`
     let major = macro_fresh_ident(m, &binder);
-    new_binders.push(
-        lean_calls::lean::elab::term::term_elab_m::mk_explicit_binder(
-            ts(major.clone()),
-            hole_of(&binder),
-        ),
-    );
+    new_binders.push(crate::term::term_elab_m::mk_explicit_binder(
+        ts(major.clone()),
+        hole_of(&binder),
+    ));
     let (bs, new_body, _) = fun_binders_loop(m, binders, body, i + 1, new_binders)?;
     let q = m.quot();
     let discr = q.node(mt_term_kind("matchDiscr"), vec![q.null(vec![]), major]);
@@ -2282,11 +2273,7 @@ pub fn expand_binder_modifier(
     }
     if name_beq(&kind, &mt_term_kind("binderTactic")) {
         let tac = arg(&modifier, 2);
-        let name = lean_calls::lean::elab::binders::declare_tactic_syntax(
-            m,
-            tac.clone(),
-            LOption::none(),
-        )?;
+        let name = crate::binders::declare_tactic_syntax(m, tac.clone(), LOption::none())?;
         let id = Syntax::from_obj(
             lean_calls::init::meta::defs::mk_ident_from(&tac, name, false).into_obj(),
         );
@@ -2663,7 +2650,7 @@ pub fn quote_auto_tactic(
             ))
         }
         SyntaxView::Node { kind, args, .. } => {
-            if lean_calls::lean::syntax::is_antiquot(&stx) {
+            if slean_data::vocab::syntax::is_antiquot(&stx) {
                 return core_meta_throw_error_at(
                     m,
                     &stx,
@@ -2709,7 +2696,7 @@ pub fn declare_tactic_syntax(
             slean_core::rt::trace::add_trace(
                 m,
                 &cls,
-                lean_calls::lean::message::of_expr(value.clone()),
+                slean_data::vocab::message_format::of_expr_port(value.clone()),
             )?;
         }
         let decl = Declaration::defn_decl(DefinitionVal::mk(
@@ -2719,12 +2706,12 @@ pub fn declare_tactic_syntax(
             DefinitionSafety::Safe,
             lean_types::List::from_vec(vec![name.clone()]),
         ));
-        lean_calls::lean::add_decl::lean_add_decl(m.inner_mut().inner_mut(), decl.clone(), false)?;
+        slean_env::add_decl::add_decl(m.inner_mut().inner_mut(), decl.clone(), false)?;
         let n2 = name.clone();
         crate::port_util::meta_modify_env(m.inner_mut(), move |env| {
             lean_calls::lean::compiler::meta_attr::mark_meta(env, n2)
         });
-        lean_calls::lean::core_m::compile_decl(m.inner_mut().inner_mut(), decl, true)?;
+        slean_env::core_m_ops::compile_decl(m.inner_mut().inner_mut(), decl, true)?;
         Ok(name)
     })
 }
@@ -2896,8 +2883,8 @@ fn quote_auto_tactic_args(
     let mut acc = init;
     for arg in args.iter() {
         if name_beq(kind, null_kind)
-            && (lean_calls::lean::syntax::is_antiquot_suffix_splice(arg)
-                || lean_calls::lean::syntax::is_antiquot_splice(arg))
+            && (slean_data::vocab::syntax::is_antiquot_suffix_splice(arg)
+                || slean_data::vocab::syntax::is_antiquot_splice(arg))
         {
             return core_meta_throw_error_at(
                 m,
@@ -2918,7 +2905,7 @@ pub(crate) fn term_mk_aux_decl_name(m: &mut TermM<'_>, kind: Name) -> Name {
     use slean_core::rt::core_m::CoreOps as _;
     let env = m.inner().inner().env().clone();
     let ngen = m.inner().inner().with_state(|s| s.aux_decl_n_gen().clone());
-    let p = lean_calls::lean::core_m::mk_unique_name(env, ngen, kind);
+    let p = slean_env::core_m_ops::mk_unique_name(env, ngen, kind);
     let (n, ngen) = (p.fst().clone(), p.snd().clone());
     m.inner_mut()
         .inner_mut()

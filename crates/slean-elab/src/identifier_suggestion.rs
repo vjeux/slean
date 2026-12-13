@@ -321,7 +321,7 @@ pub fn add(
             lean_calls::init::meta::defs::inst_repr_repr(stx.clone(), &lean_obj::Nat::from_u64(0));
         let msg = MessageData::compose(
             string_to_message_data(LString::new("Invalid `[suggest_for]` attribute syntax ")),
-            lean_calls::lean::message::of_format(repr),
+            slean_data::vocab::message::message_of_format(repr),
         );
         return slean_core::rt::monad_env::throw_error(m, msg);
     };
@@ -438,7 +438,7 @@ pub fn change_to(s: &Obj) -> Obj {
 }
 
 fn md(s: &str) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn compose(
@@ -452,7 +452,10 @@ fn compose(
 /// `` m!"`{.ofConstName n}`" ``.
 fn ticked_const(n: Name) -> lean_types::lean::message::MessageData {
     compose(
-        compose(md("`"), lean_calls::lean::message::of_const_name(n, false)),
+        compose(
+            md("`"),
+            slean_data::vocab::message_format::of_const_name_port(n, false),
+        ),
         md("`"),
     )
 }
@@ -508,7 +511,7 @@ pub fn throw_unknown_name_with_suggestions_typed(
             compose(
                 compose(
                     md(" in place of `"),
-                    lean_calls::lean::message::of_name(raw_id.clone()),
+                    slean_data::vocab::message::message_of_name(raw_id.clone()),
                 ),
                 md("`"),
             )
@@ -579,7 +582,7 @@ pub fn throw_unknown_name_with_suggestions_typed(
             compose(
                 compose(
                     compose(compose(md("Unknown "), md_owned(id_or_const)), md(" `")),
-                    lean_calls::lean::message::of_const_name(const_name, false),
+                    slean_data::vocab::message_format::of_const_name_port(const_name, false),
                 ),
                 md("`"),
             ),
@@ -591,7 +594,7 @@ pub fn throw_unknown_name_with_suggestions_typed(
 }
 
 fn md_owned(s: LString) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::string_to_message_data(s)
+    slean_data::vocab::message_format::string_to_message_data_port(s)
 }
 
 /// `Elab.Term.hintAutoImplicitFailure exp expected`: when `exp` is an auto-bound implicit, the
@@ -623,7 +626,7 @@ pub fn hint_auto_implicit_failure(
     }
     let name =
         slean_meta::meta_basic::exports::fvar_id_get_user_name(m.inner_mut(), fvar_id.clone())?;
-    let of_name = lean_calls::lean::message::of_name(name.clone());
+    let of_name = slean_data::vocab::message::message_of_name(name.clone());
     let expected_md = md_owned(expected);
     let base = compose(
         compose(
@@ -654,7 +657,7 @@ pub fn hint_auto_implicit_failure(
         v
     });
     let line2 = || {
-        let line = lean_calls::lean::message::of_format(
+        let line = slean_data::vocab::message::message_of_format(
             <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::line(),
         );
         compose(line.clone(), line)
@@ -668,7 +671,10 @@ pub fn hint_auto_implicit_failure(
                     compose(
                         compose(
                             md("Perhaps you meant `"),
-                            lean_calls::lean::message::of_const_name(opt.clone(), false),
+                            slean_data::vocab::message_format::of_const_name_port(
+                                opt.clone(),
+                                false,
+                            ),
                         ),
                         md("` in place of `"),
                     ),
@@ -688,10 +694,10 @@ pub fn hint_auto_implicit_failure(
             let items: Vec<lean_types::lean::message::MessageData> = opts
                 .iter()
                 .map(|o| {
-                    lean_calls::lean::message::indent_d(compose(
+                    slean_data::vocab::message::indent_d(compose(
                         compose(
                             md("• `"),
-                            lean_calls::lean::message::of_const_name(o.clone(), false),
+                            slean_data::vocab::message_format::of_const_name_port(o.clone(), false),
                         ),
                         md("`"),
                     ))
@@ -699,7 +705,10 @@ pub fn hint_auto_implicit_failure(
                 .collect();
             compose(
                 head,
-                lean_calls::lean::message::join_sep(lean_types::List::from_vec(items), nil.clone()),
+                slean_data::vocab::message::message_join_sep(
+                    lean_types::List::from_vec(items),
+                    nil.clone(),
+                ),
             )
         }
     };

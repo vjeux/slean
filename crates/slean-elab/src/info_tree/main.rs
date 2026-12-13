@@ -211,8 +211,7 @@ pub fn with_saved_partial_info_context<M: InfoTreeM, A>(
     let st = m.get_info_state();
     let mut trees: Trees = pa::empty();
     for tree in pa::to_array(st.trees()).iter() {
-        let tree =
-            lean_calls::lean::elab::info_tree::basic::substitute(tree.clone(), st.assignment());
+        let tree = crate::info_tree::basic::substitute(tree.clone(), st.assignment());
         let tree = match ctx(m)? {
             None => tree,
             Some(c) => InfoTree::context(c, tree),
@@ -303,8 +302,7 @@ pub fn realize_global_const_no_overload_with_info(
     id: &Syntax,
     expected_type: Option<&Expr>,
 ) -> Result<Name, Exception> {
-    let n =
-        lean_calls::lean::reserved_name_action::realize_global_const_no_overload(m, id.clone())?;
+    let n = slean_meta::reserved_name_action::realize_global_const_no_overload(m, id.clone())?;
     if m.get_info_state().enabled() {
         add_const_info(m, id, &n, expected_type)?;
     }
@@ -317,7 +315,7 @@ pub fn realize_global_const_with_infos(
     id: &Syntax,
     expected_type: Option<&Expr>,
 ) -> Result<List<Name>, Exception> {
-    let ns = lean_calls::lean::reserved_name_action::realize_global_const(m, id.clone())?;
+    let ns = slean_meta::reserved_name_action::realize_global_const(m, id.clone())?;
     if m.get_info_state().enabled() {
         for n in ns.iter() {
             add_const_info(m, id, n, expected_type)?;
@@ -332,7 +330,7 @@ pub fn realize_global_name_with_infos(
     r#ref: &Syntax,
     id: &Name,
 ) -> Result<List<Prod<Name, List<lean_obj::LString>>>, Exception> {
-    let ns = lean_calls::lean::reserved_name_action::realize_global_name(m, id.clone())?;
+    let ns = slean_meta::reserved_name_action::realize_global_name(m, id.clone())?;
     if m.get_info_state().enabled() {
         for p in ns.iter() {
             add_const_info(m, r#ref, p.fst(), None)?;
@@ -414,8 +412,7 @@ pub fn with_save_info_context_term<A>(
     let st = m.get_info_state();
     let mut out = saved;
     for tree in pa::to_array(st.trees()).iter() {
-        let tree =
-            lean_calls::lean::elab::info_tree::basic::substitute(tree.clone(), st.assignment());
+        let tree = crate::info_tree::basic::substitute(tree.clone(), st.assignment());
         let ctx = command_context_info_save_meta(m.inner());
         out = pa::push(
             out,
@@ -469,7 +466,7 @@ pub fn format_stx_range_fmt_pos(
         CommandContextInfoApi as _, ContextInfoApi as _,
     };
     let fmap = ctx.to_command_context_info().file_map().clone();
-    let p = lean_calls::lean::data::position::to_position(fmap, pos);
+    let p = slean_data::data::position::to_position(fmap, pos);
     let f = fapp(
         fapp(
             fapp(fapp(ftext("⟨"), fnat(p.line())), ftext(", ")),
@@ -780,7 +777,7 @@ pub fn context_info_pp_syntax(
     lctx: LocalContext,
     stx: Syntax,
 ) -> IoResult<Format> {
-    Ok(lean_calls::lean::util::pp_ext::pp_term(
+    Ok(slean_env::pp_ext::pp_term(
         context_info_to_pp_context(info, lctx),
         lean_types::init::prelude::TSyntax::from_obj(stx.into_obj()),
     ))
@@ -817,8 +814,7 @@ pub fn context_info_pp_goals(
             let goals = List::<MVarId>::from_obj(caps[0].clone());
             let mut out: Option<Format> = None;
             for g in goals.iter() {
-                let f =
-                    lean_calls::lean::meta::pp_goal::pp_goal(mm, g).map_err(|e| e.into_obj())?;
+                let f = slean_meta::pp_goal::exports::pp_goal(mm, g).map_err(|e| e.into_obj())?;
                 // `Std.Format.prefixJoin "\n"`
                 let f = fapp(ftext("\n"), f);
                 out = Some(match out {
@@ -911,8 +907,8 @@ pub fn term_info_format(
             let ty = match infer_type(mm, e.clone()).and_then(|t| pp_expr(mm, t)) {
                 Ok(f) => f,
                 Err(ex) => {
-                    if lean_calls::lean::exception::is_interrupt(&ex)
-                        || lean_calls::lean::core_m::is_runtime(ex.clone())
+                    if slean_env::exception::is_interrupt(&ex)
+                        || slean_env::core_m::is_runtime(ex.clone())
                     {
                         return Err(ex.into_obj());
                     }
@@ -1213,10 +1209,8 @@ pub fn user_widget_info_format(
     let store = RpcObjectStore::mk(empty(), empty(), 0, RpcWireFormat::V1);
     let r = lean_obj::closure::Closure::cast_ref(wi.props()).apply1(store.into_obj());
     let json = r.ctor().expect("StateM's result pair").field(0).clone();
-    let pretty = lean_calls::lean::data::json::printer::pretty(
-        lean_obj::Value::from_obj(json),
-        &Nat::from_u64(80),
-    );
+    let pretty =
+        slean_data::data::json::pretty(lean_obj::Value::from_obj(json), &Nat::from_u64(80));
     let head = fapp(
         fapp(ftext("[UserWidget] "), fname(wi.id().clone())),
         ftext("\n"),
@@ -2430,7 +2424,7 @@ pub fn with_saved_partial_info_context_tree(
     tree: lean_obj::Obj,
 ) -> lean_obj::Obj {
     use lean_types::lean::elab::info_tree::types::InfoTree;
-    let tree = lean_calls::lean::elab::info_tree::basic::substitute(
+    let tree = crate::info_tree::basic::substitute(
         InfoTree::from_obj(tree),
         lean_obj::Value::cast_ref(assignment),
     );
@@ -3486,7 +3480,7 @@ pub fn with_save_info_context_meta<'b, H, R, E>(
         LOption::none(),
         ctx.to_cold().file_map().clone(),
         meta_of(t).with_state(|s| s.mctx().clone()),
-        lean_calls::lean::core_m::checked_options(&ctx),
+        slean_env::core_m_ops::checked_options(&ctx),
         ctx.to_cold().curr_namespace().clone(),
         ctx.to_cold().open_decls().clone(),
         ngen,
@@ -3494,10 +3488,7 @@ pub fn with_save_info_context_meta<'b, H, R, E>(
     let caps = vec![st.assignment().clone().into_obj(), info.into_obj()];
     let f = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, mut args| {
         let tree = InfoTree::from_obj(args.remove(0));
-        let tree = lean_calls::lean::elab::info_tree::basic::substitute(
-            tree,
-            lean_obj::Value::cast_ref(&c[0]),
-        );
+        let tree = crate::info_tree::basic::substitute(tree, lean_obj::Value::cast_ref(&c[0]));
         let info = CommandContextInfo::cast_ref(&c[1]).clone();
         InfoTree::context(PartialContextInfo::command_ctx(info), tree).into_obj()
     });
@@ -3534,10 +3525,7 @@ pub fn with_saved_partial_info_context_with<H: InfoTreeM, R, E>(
     let caps = vec![st.assignment().clone().into_obj(), ctx.into_obj()];
     let f = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, mut args| {
         let tree = InfoTree::from_obj(args.remove(0));
-        let tree = lean_calls::lean::elab::info_tree::basic::substitute(
-            tree,
-            lean_obj::Value::cast_ref(&c[0]),
-        );
+        let tree = crate::info_tree::basic::substitute(tree, lean_obj::Value::cast_ref(&c[0]));
         match LOption::<PartialContextInfo>::cast_ref(&c[1]).get() {
             None => tree.into_obj(),
             Some(ctx) => InfoTree::context(ctx.clone(), tree).into_obj(),

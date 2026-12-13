@@ -19,7 +19,7 @@ use lean_types::prelude::*;
 /// The derived `BEq InlayHintTextEdit`: equal ranges (`Syntax.Range`'s derived `BEq`), then equal
 /// texts.
 pub fn inst_beq_inlay_hint_text_edit_beq(a: &InlayHintTextEdit, b: &InlayHintTextEdit) -> bool {
-    lean_calls::lean::syntax::inst_b_eq_range_beq(a.range(), b.range())
+    slean_data::derived::lean_syntax_inst_beq_range_beq(a.range(), b.range())
         && a.new_text().as_str() == b.new_text().as_str()
 }
 

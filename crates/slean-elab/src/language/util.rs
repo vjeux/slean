@@ -51,8 +51,8 @@ pub fn trace_go(m: &mut CoreM<'_>, range: ReportingRange, s: SnapshotTree) -> Co
     let mut desc = text(element.desc().as_str());
     desc = match range.view() {
         ReportingRangeView::Some { range } => {
-            let start = lean_calls::lean::data::position::to_position(file.clone(), range.start());
-            let stop = lean_calls::lean::data::position::to_position(file, range.stop());
+            let start = slean_data::data::position::to_position(file.clone(), range.start());
+            let stop = slean_data::data::position::to_position(file, range.stop());
             let r = append(
                 append(
                     append(format_position(start), text("-")),

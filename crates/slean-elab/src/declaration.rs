@@ -157,7 +157,7 @@ fn find_common(a: &[Name], b: &[Name]) -> Name {
 }
 
 fn components(n: &Name) -> Vec<Name> {
-    lean_calls::lean::data::name::components(n.clone())
+    slean_data::data::name::components(n.clone())
         .iter()
         .cloned()
         .collect()
@@ -212,7 +212,7 @@ pub fn set_decl_id_name(decl_id: Syntax, name_new: Name) -> Syntax {
     let id = crate::decl_modifiers::expand_decl_id_core(&decl_id)
         .fst()
         .clone();
-    if lean_calls::lean::data::name::is_prefix_of(&name_of(&["_root_"]), &id) {
+    if slean_data::data::name::is_prefix_of(&name_of(&["_root_"]), &id) {
         return assertion_panic(
             "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.setDeclIdName",
             30,
@@ -345,7 +345,7 @@ fn elab_axiom_body(
     use lean_types::monad::TermFamily;
     let scope_level_names = crate::term::term_elab_m::get_level_names(m)?;
     let curr_ns = m.inner().inner().ctx().to_cold().curr_namespace().clone();
-    let r = lean_calls::lean::elab::decl_modifiers::expand_decl_id(
+    let r = crate::decl_modifiers::expand_decl_id(
         m,
         curr_ns,
         scope_level_names.clone(),
@@ -491,8 +491,7 @@ fn elab_axiom_main(
         1,
     )?;
     let never = crate::port_util::closure_fn(1, |_args| lean_obj::Obj::boxed(0));
-    let ty =
-        lean_calls::lean::elab::term::term_elab_m::level_m_var_to_param(m, ty, never.into_obj())?;
+    let ty = crate::term::term_elab_m::level_mvar_to_param(m, ty, never.into_obj())?;
     let empty = {
         use lean_types::init::prelude::InhabitedApi as _;
         lean_calls::lean::util::collect_level_params::INST_INHABITED_STATE
@@ -501,7 +500,7 @@ fn elab_axiom_main(
             .clone()
     };
     let used_params =
-        lean_calls::lean::util::collect_level_params::collect_level_params(empty, ty.clone())
+        slean_data::util::collect_level_params::collect_level_params(empty, ty.clone())
             .params()
             .clone();
     let level_params = match crate::decl_util::sort_decl_level_params(
@@ -513,7 +512,7 @@ fn elab_axiom_main(
     {
         lean_types::init::prelude::ExceptView::Error { a0 } => {
             use lean_types::init::data::format::basic::{Format, FormatApi};
-            let msg = lean_calls::lean::message::of_format(Format::text(a0.clone()));
+            let msg = slean_data::vocab::message::message_of_format(Format::text(a0.clone()));
             crate::log::term_throw_error_at::<lean_obj::Obj>(m, &ax.stx, msg)?;
             return Ok(());
         }
@@ -528,14 +527,16 @@ fn elab_axiom_main(
     slean_core::rt::trace::trace(m, &name_of(&["Elab", "axiom"]), move || {
         MessageData::compose(
             MessageData::compose(
-                lean_calls::lean::message::of_name(dn),
-                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(" : ")),
+                slean_data::vocab::message::message_of_name(dn),
+                slean_data::vocab::message_format::string_to_message_data_port(
+                    lean_obj::LString::new(" : "),
+                ),
             ),
-            lean_calls::lean::message::of_expr(ty2),
+            slean_data::vocab::message_format::of_expr_port(ty2),
         )
     })?;
-    lean_calls::lean::elab::term::term_elab_m::ensure_no_unassigned_m_vars(m, decl.clone())?;
-    lean_calls::lean::add_decl::lean_add_decl(m.inner_mut().inner_mut(), decl.clone(), false)?;
+    crate::term::term_elab_m::ensure_no_unassigned_mvars(m, decl.clone())?;
+    slean_env::add_decl::add_decl(m.inner_mut().inner_mut(), decl.clone(), false)?;
     lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(
         m,
         decl_name.clone(),
@@ -544,7 +545,7 @@ fn elab_axiom_main(
     )?;
     let env = m.inner().inner().env();
     if lean_calls::lean::compiler::extern_attr::is_extern(env, decl_name.clone()) {
-        lean_calls::lean::core_m::compile_decl(m.inner_mut().inner_mut(), decl.clone(), true)?;
+        slean_env::core_m_ops::compile_decl(m.inner_mut().inner_mut(), decl.clone(), true)?;
     }
     if let Some(doc) = doc_q.get().cloned() {
         lean_calls::lean::doc_string::add::add_doc_string(
@@ -580,7 +581,7 @@ fn elab_axiom_main(
         },
     );
     crate::log::term_with_save_info_context(m, info.into_obj())?;
-    lean_calls::lean::core_m::enable_realizations_for_const(
+    slean_env::core_m_ops::core_enable_realizations_for_const(
         m.inner_mut().inner_mut(),
         decl_name.clone(),
     )?;
@@ -628,7 +629,7 @@ pub fn elab_mutual(
                     let elems = lean_calls::init::prelude::get_args(&get_arg(stx2.get(), &Nat::from_u64(1)));
                     lean_calls::lean::elab::mutual_inductive::elab_mutual_inductive(m, elems)
                 } else {
-                    let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                    let msg = slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
                         "invalid mutual block: either all elements of the block must be inductive/structure declarations, or they must all be definitions/theorems/abbrevs",
                     ));
                     crate::log::throw_error::<lean_obj::Obj>(m, msg)
@@ -721,7 +722,7 @@ pub fn expand_decl_namespace_q(
     let Some(name) = get_decl_name_q(stx.clone()).get().cloned() else {
         return MacroResult::ok(LOption::none(), st);
     };
-    if lean_calls::lean::data::name::is_prefix_of(ROOT.get(), &name) {
+    if slean_data::data::name::is_prefix_of(ROOT.get(), &name) {
         let stripped =
             lean_calls::init::meta::defs::replace_prefix(name, ROOT.get(), &Name::anonymous());
         return match ensure_valid_namespace_r(&stripped, ctx) {
@@ -738,7 +739,7 @@ pub fn expand_decl_namespace_q(
             let pre = pre.clone();
             let short = lean_calls::init::prelude::mk_simple(short_name.clone());
             let new_name = lean_calls::init::prelude::review(scp_view.clone().with_name(short));
-            let new_stx = lean_calls::lean::elab::declaration::set_decl_name(stx, new_name);
+            let new_stx = crate::declaration::set_decl_name(stx, new_name);
             MacroResult::ok(LOption::some(lean_types::Prod::new(pre, new_stx)), st)
         }
         _ => MacroResult::ok(LOption::none(), st),
@@ -778,7 +779,7 @@ pub fn expand_namespaced_declaration(
         return MacroResult::error(MacroException::unsupported_syntax(), st);
     };
     let (ns, new_stx) = (p.fst().clone(), p.snd().clone());
-    let depth = lean_calls::lean::data::name::get_num_parts(&ns);
+    let depth = slean_data::data::name::get_num_parts(&ns);
     let decl_tk = arg(&arg(&stx, 1), 0);
     let ns_id = Syntax::from_obj(
         lean_calls::init::meta::defs::mk_ident_from(&decl_tk, ns, false).into_obj(),
@@ -988,10 +989,7 @@ pub fn expand_mutual_namespace(
             &Name::anonymous(),
         );
         let name_new = lean_calls::init::prelude::review(view.with_name(replaced));
-        elems_new.push(lean_calls::lean::elab::declaration::set_decl_name(
-            elem.clone(),
-            name_new,
-        ));
+        elems_new.push(crate::declaration::set_decl_name(elem.clone(), name_new));
     }
     let ns = Syntax::from_obj(
         lean_calls::init::meta::defs::mk_ident_from(&stx, common, false).into_obj(),
@@ -1068,7 +1066,7 @@ pub fn elab_declaration(
         let act = crate::port_util::closure_monadic_fn::<CommandFamily>(0, move |m, _| {
             let hint = get_decl_name_q(stx2.get().clone())
                 .get()
-                .map(|n| lean_types::Boxed::new(lean_calls::lean::data::name::hash_ex(n.clone())));
+                .map(|n| lean_types::Boxed::new(slean_data::data::name::hash_ex(n.clone())));
             let hint = match hint {
                 Some(h) => LOption::some(h),
                 None => LOption::none(),
@@ -1113,8 +1111,7 @@ fn elab_declaration_body(
         modifiers = modifiers.with_compute_kind(ComputeKind::Meta);
     }
     let env = m.with_state(|s| s.env().clone());
-    let exporting =
-        lean_calls::lean::elab::decl_modifiers::modifiers_is_inferred_public(&env, &modifiers);
+    let exporting = crate::decl_modifiers::modifiers_is_inferred_public(&env, &modifiers);
     let (modifiers, decl) = (
         lean_obj::Shared::new(modifiers),
         lean_obj::Shared::new(decl),
@@ -1138,9 +1135,9 @@ fn elab_declaration_body(
         } else {
             lean_calls::lean::elab::command::command_throw_error(
                 m,
-                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                    "unexpected declaration",
-                )),
+                slean_data::vocab::message_format::string_to_message_data_port(
+                    lean_obj::LString::new("unexpected declaration"),
+                ),
             )
             .map(drop)
         };
@@ -1177,16 +1174,18 @@ pub fn elab_attr(
                 &lean_calls::init::prelude::get_id(&arg(attr_kind_stx, 1)),
             );
             let env = m.with_state(|s| s.env().clone());
-            if lean_calls::lean::attributes::is_attribute(env, &attr_name) {
+            if slean_env::attributes::is_attribute(env, &attr_name) {
                 to_erase.push(attr_name);
             } else {
                 let s = |t: &str| {
-                    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(t))
+                    slean_data::vocab::message_format::string_to_message_data_port(
+                        lean_obj::LString::new(t),
+                    )
                 };
                 let msg = lean_types::lean::message::MessageData::compose(
                     lean_types::lean::message::MessageData::compose(
                         s("unknown attribute ["),
-                        lean_calls::lean::message::of_name(attr_name),
+                        slean_data::vocab::message::message_of_name(attr_name),
                     ),
                     s("]"),
                 );
@@ -1237,15 +1236,15 @@ fn elab_attr_ident(
     use lean_types::lean::elab::attributes::AttributeApi as _;
     use lean_types::monad::TermFamily;
     // HACK (Lean's): allows `attribute` to disable built-in simprocs.
-    let decl_names = match lean_calls::lean::elab::info_tree::main::realize_global_const_with_infos(
+    let decl_names = match crate::info_tree::main::realize_global_const_with_infos_entry(
         t.inner_mut().inner_mut(),
         ident.clone(),
         LOption::none(),
     ) {
         Ok(ns) => ns,
         Err(ex)
-            if !lean_calls::lean::exception::is_interrupt(&ex)
-                && !lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+            if !slean_env::exception::is_interrupt(&ex)
+                && !slean_env::core_m::is_runtime(ex.clone()) =>
         {
             let name = lean_calls::init::prelude::erase_macro_scopes(
                 &lean_calls::init::prelude::get_id(ident),
@@ -1271,13 +1270,9 @@ fn elab_attr_ident(
             .map_err(|e| e.into_obj())
     });
     crate::term::term_elab_m::with_exporting(t, rec.into_obj(), exporting)?;
-    lean_calls::lean::elab::term::term_elab_m::apply_attributes(
-        t,
-        decl_name.clone(),
-        attrs.clone(),
-    )?;
+    crate::term::term_elab_m::apply_attributes(t, decl_name.clone(), attrs.clone())?;
     for attr_name in to_erase.iter() {
-        lean_calls::lean::attributes::erase(
+        slean_env::attributes::attribute_erase(
             t.inner_mut().inner_mut(),
             decl_name.clone(),
             attr_name.clone(),
@@ -1587,9 +1582,9 @@ fn invalid_init_modifiers<T>(
     m: &mut lean_types::monad::CommandM<'_>,
     decl_modifiers: &Syntax,
 ) -> core::result::Result<T, lean_types::lean::exception::Exception> {
-    let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-        "invalid initialization command, unexpected modifiers",
-    ));
+    let msg = slean_data::vocab::message_format::string_to_message_data_port(
+        lean_obj::LString::new("invalid initialization command, unexpected modifiers"),
+    );
     crate::syntax::throw_error_at_cmd(m, decl_modifiers, msg)
 }
 
@@ -1747,7 +1742,7 @@ fn elab_initialize_named(
         vec![modifiers, q.init_fn_def(ty.clone(), val)],
     );
     let cmds = q.null(vec![init_fn, def_stx]);
-    lean_calls::lean::elab::command::elab_command(m, cmds)?;
+    crate::command::elab_command(m, cmds)?;
     Ok(())
 }
 
@@ -1762,7 +1757,7 @@ fn elab_initialize_unnamed(
         return invalid_init_modifiers(m, decl_modifiers);
     };
     if let Some(vis) = &mods.vis_q {
-        let msg = lean_calls::lean::message::of_format(
+        let msg = slean_data::vocab::message::message_of_format(
             lean_types::init::data::format::basic::Format::text(lean_obj::LString::new(
                 "visibility modifiers have no effect on unnamed initialize blocks",
             )),
@@ -1839,6 +1834,6 @@ fn elab_initialize_unnamed(
         &cmd("declaration"),
         vec![modifiers, q.init_fn_def(unit, q.do_term(do_seq.clone()))],
     );
-    lean_calls::lean::elab::command::elab_command(m, decl)?;
+    crate::command::elab_command(m, decl)?;
     Ok(())
 }

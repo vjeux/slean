@@ -84,7 +84,7 @@ pub fn validate_option_value<M: SetOptionM>(
     decl: &OptionDecl,
     val: &DataValue,
 ) -> Res<()> {
-    if !lean_calls::lean::data::kv_map::same_ctor(decl.def_value(), val) {
+    if !slean_data::data::kv_map::same_ctor(decl.def_value(), val) {
         return validate_option_value_throw_mistyped_option_value(
             m,
             option_name,
@@ -160,15 +160,14 @@ pub fn elab_set_option<M: SetOptionM>(
     let option_name =
         lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(id));
     // `IO.toEIO (fun ex => Exception.error ref ex.toString) (getOptionDecl optionName)`
-    let decl =
-        lean_calls::lean::data::options::get_option_decl(option_name.clone()).map_err(|ex| {
-            Exception::error(
-                r.clone(),
-                lean_calls::lean::message::string_to_message_data(
-                    lean_calls::init::system::io_error::to_string(ex),
-                ),
-            )
-        })?;
+    let decl = slean_data::data::options::get_option_decl(option_name.clone()).map_err(|ex| {
+        Exception::error(
+            r.clone(),
+            slean_data::vocab::message_format::string_to_message_data_port(
+                lean_calls::init::system::io_error::to_string(ex),
+            ),
+        )
+    })?;
     push_info_leaf(
         m,
         Info::of_option_info(OptionInfo::mk(
@@ -224,7 +223,7 @@ fn elab_set_option_set_option<M: SetOptionM>(
     val: DataValue,
 ) -> Res<(Options, OptionDecl)> {
     validate_option_value(m, option_name, decl, &val)?;
-    let opts = lean_calls::lean::data::options::insert(m.get_options(), option_name.clone(), val);
+    let opts = slean_data::data::options::insert(m.get_options(), option_name.clone(), val);
     Ok((opts, decl.clone()))
 }
 
@@ -237,7 +236,7 @@ pub fn check_deprecated_option<M: SetOptionM>(
 ) -> Res<()> {
     // `linter.deprecated.options.get (← getOptions)`: the registered option's name and default.
     let opts = m.get_options();
-    if !lean_calls::lean::data::options::options_get_bool(
+    if !slean_data::data::options::get_bool(
         &opts,
         &name(&["linter", "deprecated", "options"]),
         true,
@@ -250,7 +249,7 @@ pub fn check_deprecated_option<M: SetOptionM>(
     let extra_msg = match (dep.text_q().get(), dep.new_name_q().get()) {
         (Some(text), _) => m!(
             ": ",
-            lean_calls::lean::message::string_to_message_data(text.clone())
+            slean_data::vocab::message_format::string_to_message_data_port(text.clone())
         ),
         (None, Some(new_name)) => m!(": Use `", new_name, "` instead"),
         (None, None) => m!(""),

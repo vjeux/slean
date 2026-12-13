@@ -77,7 +77,7 @@ pub fn options() -> lean_types::lean::data::options::MonadOptions<Obj> {
     use lean_types::lean::data::options::MonadOptionsApi as _;
     lean_types::lean::data::options::MonadOptions::mk(
         action(0, |t, _| {
-            Ok(lean_calls::lean::core_m::checked_options(t.inner().inner().ctx()).into_obj())
+            Ok(slean_env::core_m_ops::checked_options(t.inner().inner().ctx()).into_obj())
         }),
         action(0, |t, _| {
             Ok(t.inner()
@@ -122,7 +122,7 @@ pub fn log() -> lean_types::lean::log::MonadLog<Obj> {
         action(0, |t, _| {
             let msgs = t.inner().inner().with_state(|s| s.messages().clone());
             Ok(Obj::boxed(
-                lean_calls::lean::message::has_errors(&msgs) as usize
+                slean_data::vocab::message::has_errors(&msgs) as usize
             ))
         }),
         action(1, |t, args| {

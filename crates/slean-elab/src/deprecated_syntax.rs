@@ -88,7 +88,7 @@ pub fn init_fn_deprecated_syntax_ext() -> Result<Obj, lean_types::init::system::
         lean_types::Option::none(),
         false,
     );
-    let ext = lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+    let ext = slean_env::env_extension::register_simple_persistent_env_extension(
         &Inhabited::mk(empty()),
         lean_obj::Shared::new(descr).into_inner(),
     )?;

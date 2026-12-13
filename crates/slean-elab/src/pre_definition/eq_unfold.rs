@@ -10,11 +10,7 @@ use slean_core::rt::CoreOps;
 /// `tryURefl mvarId`: whether `rfl`, with smart unfolding off, closes the goal.
 pub fn try_u_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> Result<bool, Exception> {
     let f = |o: lean_types::lean::data::options::Options| {
-        lean_calls::lean::data::options::set_bool(
-            o,
-            crate::options::name_of(&["smartUnfolding"]),
-            false,
-        )
+        slean_data::data::options::set_bool(o, crate::options::name_of(&["smartUnfolding"]), false)
     };
     let ctx = m
         .inner_mut()
@@ -36,10 +32,10 @@ fn unexpected_unfold_type<T>(
 ) -> Result<T, Exception> {
     use lean_types::lean::message::{MessageData, MessageDataApi};
     let msg = MessageData::compose(
-        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
             "Unexpected unfold theorem type ",
         )),
-        lean_calls::lean::message::of_expr(ty.clone()),
+        slean_data::vocab::message_format::of_expr_port(ty.clone()),
     );
     crate::port_util::throw_error(m, msg)
 }
@@ -53,26 +49,26 @@ pub fn get_const_unfold_eqn_for_q(
     decl_name: lean_types::init::prelude::Name,
 ) -> Result<lean_types::Option<lean_types::init::prelude::Name>, Exception> {
     use lean_obj::Value;
-    let unfold = lean_calls::lean::meta::eqns::get_unfold_eqn_for_q(m, decl_name.clone(), true)?;
+    let unfold = slean_meta::eqns::exports::get_unfold_eqn_for_q(m, decl_name.clone(), true)?;
     if unfold.get().is_none() {
         let d = decl_name.clone();
         slean_core::rt::trace::trace(m, &crate::options::name_of(&["ReservedNameAction"]), || {
             use lean_types::lean::message::{MessageData, MessageDataApi};
             MessageData::compose(
                 MessageData::compose(
-                    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                        "getConstUnfoldEqnFor? ",
-                    )),
-                    lean_calls::lean::message::of_name(d),
+                    slean_data::vocab::message_format::string_to_message_data_port(
+                        lean_obj::LString::new("getConstUnfoldEqnFor? "),
+                    ),
+                    slean_data::vocab::message::message_of_name(d),
                 ),
-                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                    " failed, no unfold theorem available",
-                )),
+                slean_data::vocab::message_format::string_to_message_data_port(
+                    lean_obj::LString::new(" failed, no unfold theorem available"),
+                ),
             )
         })?;
         return Ok(lean_types::Option::none());
     }
-    let name = lean_calls::lean::meta::eqns::mk_eq_like_name_for(
+    let name = slean_meta::eqns::exports::mk_eq_like_name_for(
         m.inner().env().clone(),
         decl_name.clone(),
         lean_calls::lean::meta::eqns::EQ_UNFOLD_THM_SUFFIX
@@ -107,7 +103,7 @@ pub fn get_const_unfold_eqn_for_q(
             .map_err(|e| e.into_obj())
         },
     );
-    lean_calls::lean::meta::basic::realize_const(m, decl_name, name.clone(), act.into_obj())?;
+    slean_meta::realize::exports::realize_const(m, decl_name, name.clone(), act.into_obj())?;
     Ok(lean_types::Option::some(name))
 }
 
@@ -123,10 +119,9 @@ fn const_unfold_act(
     };
     use slean_meta::basic::MetaOps;
     // we have to call `getUnfoldEqnFor?` again to make `unfoldEqnName` available in this context
-    let Some(unfold) =
-        lean_calls::lean::meta::eqns::get_unfold_eqn_for_q(m, decl_name.clone(), true)?
-            .get()
-            .cloned()
+    let Some(unfold) = slean_meta::eqns::exports::get_unfold_eqn_for_q(m, decl_name.clone(), true)?
+        .get()
+        .cloned()
     else {
         let msg = lean_calls::init::util::mk_panic_message_with_decl(
             &lean_obj::LString::new("Lean.Elab.PreDefinition.EqUnfold"),
@@ -160,14 +155,15 @@ fn const_unfold_act(
     };
     let info_ty = lean_calls::lean::declaration::r_type(&info);
     let ty = m.forall_telescope(info_ty.clone(), false, |m, xs, eq| {
-        let Some((_, lhs, rhs)) = lean_calls::lean::util::recognizers::eq_q(&eq)
-            .get()
-            .cloned()
-            .map(|t| {
-                use lean_types::ProdApi;
-                let (a, rest) = (t.fst().clone(), t.snd().clone());
-                (a, rest.fst().clone(), rest.snd().clone())
-            })
+        let Some((_, lhs, rhs)) =
+            slean_data::util::recognizers::eq_q(&eq)
+                .get()
+                .cloned()
+                .map(|t| {
+                    use lean_types::ProdApi;
+                    let (a, rest) = (t.fst().clone(), t.snd().clone());
+                    (a, rest.fst().clone(), rest.snd().clone())
+                })
         else {
             return unexpected_unfold_type(m, &info_ty);
         };
@@ -175,7 +171,7 @@ fn const_unfold_act(
         if !lean_calls::lean::expr::is_const_of(&head, &decl_name) {
             return unexpected_unfold_type(m, &info_ty);
         }
-        let args = lean_calls::lean::expr::get_app_args(lhs.clone());
+        let args = slean_data::vocab::expr::get_app_args(lhs.clone());
         let same = args.len() == xs.len()
             && args
                 .iter()
@@ -207,7 +203,7 @@ fn const_unfold_act(
             m.forall_telescope(info_ty.clone(), false, |m, xs, _| {
                 let mut proof =
                     crate::info_tree::main::mk_const_with_level_params(m.inner_mut(), &unfold)?;
-                proof = lean_calls::lean::expr::mk_app_n(
+                proof = slean_data::vocab::expr::mk_app_n(
                     proof,
                     &lean_obj::LArray::from_vec(xs.to_vec()),
                 );
@@ -238,7 +234,7 @@ fn const_unfold_act(
         ty,
     );
     let tval = TheoremVal::mk(cval, value, lean_types::List::from_vec(vec![name.clone()]));
-    lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), Declaration::thm_decl(tval), false)?;
-    lean_calls::lean::def_eq_attrib::infer_def_eq_attr(m, name)?;
+    slean_env::add_decl::add_decl(m.inner_mut(), Declaration::thm_decl(tval), false)?;
+    slean_meta::def_eq_attrib::infer_def_eq_attr(m, name)?;
     Ok(())
 }

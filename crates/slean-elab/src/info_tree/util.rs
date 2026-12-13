@@ -432,7 +432,7 @@ fn hoverable_info_at(
     );
     let best = results.flatten().map(|(_, i)| i)?;
     if let InfoView::OfTermInfo { i: ti } = best.info().view()
-        && lean_calls::lean::util::sorry::is_synthetic_sorry(ti.expr())
+        && slean_data::util::sorry::is_synthetic_sorry(ti.expr())
     {
         return None;
     }
@@ -664,7 +664,7 @@ pub fn type_q(m: &mut MetaM<'_>, i: Info) -> Result<LOption<Expr>, Exception> {
 /// `MonadLift IO CoreM` (`liftIOCore`): an IO error becomes `Exception.error ref (toString e)`.
 fn lift_io<T>(m: &MetaM<'_>, r: Result<T, IoError>) -> Result<T, Exception> {
     r.map_err(|e| {
-        let msg = lean_calls::lean::message::of_format(Format::text(
+        let msg = slean_data::vocab::message::message_of_format(Format::text(
             lean_calls::init::system::io_error::to_string(e),
         ));
         Exception::error(m.inner().ctx().r#ref().clone(), msg)
@@ -706,7 +706,7 @@ pub fn get_error_explanation(
     name: &Name,
 ) -> LOption<lean_types::lean::error_explanation::ErrorExplanation> {
     use slean_meta::basic::MetaOps as _;
-    lean_calls::lean::error_explanation::get_error_explanation_raw_q(m.env(), name)
+    slean_env::error_explanation::get_error_explanation_raw_q(m.env(), name)
 }
 
 /// `findModuleOf? declName` at `MetaM`: the declaration must exist (`getConstInfo`); the module
@@ -749,10 +749,10 @@ pub fn doc_string_q(m: &mut MetaM<'_>, i: Info) -> Result<LOption<LString>, Exce
             }
         }
         InfoView::OfDelabTermInfo { i: ti } => {
-            let pp_ctx = lean_calls::lean::meta::basic::get_pp_context(m)?;
+            let pp_ctx = slean_meta::basic_misc::exports::get_pp_context(m)?;
             let doc = lift_io(
                 m,
-                lean_calls::lean::elab::info_tree::main::doc_string_q(pp_ctx, ti.clone()),
+                crate::info_tree::main::delab_term_info_doc_string_q(pp_ctx, ti.clone()),
             )?;
             if doc.get().is_some() {
                 return Ok(doc);
@@ -767,7 +767,7 @@ pub fn doc_string_q(m: &mut MetaM<'_>, i: Info) -> Result<LOption<LString>, Exce
             if doc.get().is_some() {
                 return Ok(doc);
             }
-            let decls = lift_io(m, lean_calls::lean::data::options::get_option_decls())?;
+            let decls = lift_io(m, slean_data::data::options::get_option_decls())?;
             let decl = lean_calls::lean::data::name_map::basic::find_q::<OptionDecl>(
                 &decls,
                 oi.option_name(),
@@ -858,7 +858,7 @@ pub fn fmt_term_and_module_q(
                 use slean_meta::basic::MetaOps as _;
                 m.instantiate_mvars(tp)
             };
-            let tp_fmt = lean_calls::lean::meta::basic::pp_expr(m, tp)?;
+            let tp_fmt = slean_meta::basic_misc::exports::pp_expr(m, tp)?;
             if let ExprView::Const { decl_name, .. } = e.view() {
                 let e_fmt = lean_calls::lean::pretty_printer::pp_signature(m, decl_name.clone())?;
                 let module = fmt_module_q(m, decl_name.clone())?;
@@ -866,7 +866,7 @@ pub fn fmt_term_and_module_q(
                 let f = FormatWithInfos::mk(fmt, e_fmt.infos().clone());
                 return Ok(Prod::new(LOption::some(f), module));
             }
-            let e_fmt = lean_calls::lean::meta::basic::pp_expr(m, e.clone())?;
+            let e_fmt = slean_meta::basic_misc::exports::pp_expr(m, e.clone())?;
             let show_term = is_displayable_term
                 || if let ExprView::Fvar { .. } = e.view() {
                     let lctx = m.ctx().lctx().clone();
@@ -889,7 +889,7 @@ pub fn fmt_term_and_module_q(
         }
         InfoView::OfFieldInfo { i: fi } => {
             let tp = lean_calls::lean::meta::basic::infer_type(m, fi.val().clone())?;
-            let tp_fmt = lean_calls::lean::meta::basic::pp_expr(m, tp)?;
+            let tp_fmt = slean_meta::basic_misc::exports::pp_expr(m, tp)?;
             let name =
                 lean_calls::init::data::to_string::name::to_string(fi.field_name().clone(), true);
             // One `f!` with two holes: the appends nest to the left.
@@ -931,9 +931,7 @@ fn fmt_hover_body(m: &mut MetaM<'_>, i: Info) -> Result<LOption<FormatWithInfos>
             mod_fmt.clone()
         }
         Err(e) => {
-            if lean_calls::lean::exception::is_interrupt(&e)
-                || lean_calls::lean::core_m::is_runtime(e.clone())
-            {
+            if slean_env::exception::is_interrupt(&e) || slean_env::core_m::is_runtime(e.clone()) {
                 return Err(e);
             }
             LOption::none()
@@ -1476,7 +1474,7 @@ pub fn hoverable_info_at_m_q(
         let out = match best {
             Some(b) => match b.info().view() {
                 InfoView::OfTermInfo { i: ti }
-                    if lean_calls::lean::util::sorry::is_synthetic_sorry(ti.expr()) =>
+                    if slean_data::util::sorry::is_synthetic_sorry(ti.expr()) =>
                 {
                     LOption::<InfoWithCtx>::none()
                 }

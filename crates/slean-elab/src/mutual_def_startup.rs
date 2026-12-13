@@ -48,7 +48,7 @@ pub fn init_fn_meta_instantiate_mvars_trace() -> Result<Obj, IoError> {
         109142874,
         2,
     );
-    lean_calls::lean::util::trace::register_trace_class(
+    slean_data::util::trace::register_trace_class(
         lean_obj::Shared::new(slean_core::rt::names::name(&["Meta", "instantiateMVars"]))
             .into_inner(),
         false,
@@ -66,7 +66,7 @@ pub fn init_fn_elab_definition_traces() -> Result<Obj, IoError> {
         2,
     );
     for last in ["mkClosure", "header", "value"] {
-        lean_calls::lean::util::trace::register_trace_class(
+        slean_data::util::trace::register_trace_class(
             lean_obj::Shared::new(slean_core::rt::names::name(&["Elab", "definition", last]))
                 .into_inner(),
             false,

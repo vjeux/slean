@@ -222,6 +222,6 @@ pub fn elab_binder_pred(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Excepti
             q.node(term("matchAlts"), vec![q.null(vec![alt])]),
         ],
     );
-    lean_calls::lean::elab::command::elab_command(m, rules)?;
+    crate::command::elab_command(m, rules)?;
     Ok(())
 }

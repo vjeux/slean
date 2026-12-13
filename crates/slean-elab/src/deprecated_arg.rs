@@ -55,18 +55,20 @@ pub fn find_deprecated_arg_q(
 /// `formatDeprecatedArgMsg entry`: ``parameter `old` of `decl` has been deprecated`` (with the
 /// replacement and the text when the entry has them).
 pub fn format_deprecated_arg_msg(entry: DeprecatedArgEntry) -> MessageData {
-    let s = |t: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(t));
+    let s = |t: &str| {
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
+    };
     let c = MessageData::compose;
     let base = c(
         c(
             c(
                 c(
                     s("parameter `"),
-                    lean_calls::lean::message::of_name(entry.old_arg().clone()),
+                    slean_data::vocab::message::message_of_name(entry.old_arg().clone()),
                 ),
                 s("` of `"),
             ),
-            lean_calls::lean::message::of_const_name(entry.decl_name().clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(entry.decl_name().clone(), false),
         ),
         match entry.new_arg_q().get() {
             None => s("` has been deprecated"),
@@ -76,7 +78,7 @@ pub fn format_deprecated_arg_msg(entry: DeprecatedArgEntry) -> MessageData {
     let base = match entry.new_arg_q().get() {
         None => base,
         Some(n) => c(
-            c(base, lean_calls::lean::message::of_name(n.clone())),
+            c(base, slean_data::vocab::message::message_of_name(n.clone())),
             s("` instead"),
         ),
     };
@@ -86,7 +88,7 @@ pub fn format_deprecated_arg_msg(entry: DeprecatedArgEntry) -> MessageData {
             base,
             c(
                 s(": "),
-                lean_calls::lean::message::string_to_message_data(t.clone()),
+                slean_data::vocab::message_format::string_to_message_data_port(t.clone()),
             ),
         ),
     }

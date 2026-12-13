@@ -46,7 +46,7 @@ pub fn set_level_mvars_at_pre_def(pre_def: PreDefinition) -> PreDefinition {
         }
     });
     let value =
-        lean_calls::lean::util::replace_level::replace_level(f.into_obj(), pre_def.value().clone());
+        slean_data::util::replace_level::replace_level(f.into_obj(), pre_def.value().clone());
     pre_def.with_value(value)
 }
 
@@ -160,7 +160,7 @@ lean_obj::import! {
 
 /// An `m!` literal chunk: `stringToMessageData s`.
 fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn msg_cat(parts: &[MessageData]) -> MessageData {
@@ -259,7 +259,7 @@ fn meta_collect_mvars(
     use lean_types::lean::util::collect_m_vars::StateApi as _;
     let e = instantiate_mvars(m, e);
     let saved = s.result().len();
-    let mut s = lean_calls::lean::util::collect_m_vars::collect_m_vars(s, e);
+    let mut s = slean_data::util::collect_mvars::collect_mvars(s, e);
     let added: Vec<MVarId> = s.result().iter().skip(saved).cloned().collect();
     for mvar_id in added {
         let mctx = m.with_state(|st| {
@@ -267,7 +267,7 @@ fn meta_collect_mvars(
             st.mctx().clone()
         });
         if let Some(d) =
-            lean_calls::lean::metavar_context::get_delayed_m_var_assignment_core_q(&mctx, &mvar_id)
+            slean_data::vocab::metavar_context::get_delayed_mvar_assignment_core_q(&mctx, &mvar_id)
                 .get()
         {
             let pending = lean_calls::lean::expr::mk_m_var(d.mvar_id_pending().clone());
@@ -321,7 +321,7 @@ pub fn ensure_no_unassigned_level_mvars_at_pre_def(
             .default()
             .clone()
     };
-    let pending = lean_calls::lean::util::collect_level_m_vars::collect_level_m_vars(empty, v)
+    let pending = slean_data::util::collect_level_mvars::collect_level_mvars(empty, v)
         .result()
         .clone();
     if crate::term::term_elab_m::log_unassigned_level_mvars_using_error_infos(m, &pending)? {
@@ -330,7 +330,7 @@ pub fn ensure_no_unassigned_level_mvars_at_pre_def(
     let has_errors = {
         use lean_types::lean::core_m::StateApi as _;
         let msgs = m.inner().inner().with_state(|s| s.messages().clone());
-        lean_calls::lean::message::has_errors(&msgs)
+        slean_data::vocab::message::has_errors(&msgs)
     };
     if has_errors {
         return Ok(set_level_mvars_at_pre_def(pre_def));
@@ -339,24 +339,22 @@ pub fn ensure_no_unassigned_level_mvars_at_pre_def(
     let (f, _scope_f) = crate::scoped::scoped_monadic_fn::<TermFamily>(1, move |m, args| {
         let e = Expr::cast_ref(&args[0]).clone();
         let r: MetaResult<()> = (|| {
-            let exposed = lean_calls::lean::elab::term::term_elab_m::expose_level_m_vars(
-                m.inner_mut(),
-                value.clone(),
-            )?;
+            let exposed =
+                crate::term::term_elab_m::expose_level_mvars(m.inner_mut(), value.clone())?;
             let msg = msg_cat(&[
                 text("declaration `"),
-                lean_calls::lean::message::of_name(name.clone()),
+                slean_data::vocab::message::message_of_name(name.clone()),
                 text("` contains universe level metavariables at the expression"),
-                lean_calls::lean::message::indent_expr(e),
+                slean_data::vocab::message_format::indent_expr_port(e),
                 text("\nin the declaration body"),
-                lean_calls::lean::message::indent_expr(exposed),
+                slean_data::vocab::message_format::indent_expr_port(exposed),
             ]);
             // TermElabM's `throwError` (its macro stack too)
             lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg).map(|_| ())
         })();
         r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
     });
-    match lean_calls::lean::elab::term::term_elab_m::for_each_expr_with_exposed_level_m_vars(
+    match crate::term::term_elab_m::for_each_expr_with_exposed_level_mvars(
         m,
         pre_def.value().clone(),
         f.into_obj(),
@@ -382,7 +380,7 @@ pub fn ensure_no_unassigned_mvars_at_pre_def(
     }
     let ty = pre_def.r#type().clone();
     let sorry = crate::term::term_elab_m::with_ref(m, &pre_def.r#ref().clone(), |m| {
-        lean_calls::lean::meta::sorry::mk_labeled_sorry(m.inner_mut(), ty, true, true)
+        slean_meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), ty, true, true)
     })?;
     let pre_def = pre_def.with_value(sorry);
     if get_mvars_at_pre_def(m.inner_mut(), pre_def.clone())?.is_empty() {
@@ -413,7 +411,7 @@ pub fn add_sorried(
             continue;
         }
         let value =
-            lean_calls::lean::meta::sorry::mk_sorry(m.inner_mut(), pre_def.r#type().clone(), true)?;
+            slean_meta::sorry::exports::mk_sorry(m.inner_mut(), pre_def.r#type().clone(), true)?;
         let all = List::from_vec(vec![pre_def.decl_name().clone()]);
         let decl = if crate::def_view::def_kind_is_theorem(pre_def.kind()) {
             Declaration::thm_decl(TheoremVal::mk(constant_val(pre_def), value, all))
@@ -426,7 +424,7 @@ pub fn add_sorried(
                 all,
             ))
         };
-        lean_calls::lean::add_decl::lean_add_decl(m.inner_mut().inner_mut(), decl, false)?;
+        slean_env::add_decl::add_decl(m.inner_mut().inner_mut(), decl, false)?;
         let one = LArray::from_vec(vec![pre_def.clone()]);
         b::apply_attributes_of(m, &one, AttributeApplicationTime::AfterTypeChecking)?;
         b::add_pre_def_docs(m, doc_ctx.clone(), pre_def.clone())?;
@@ -448,7 +446,7 @@ pub fn add_and_compile_partial(
         trace(m, &["Elab", "definition"], || {
             msg_cat(&[
                 text("processing "),
-                lean_calls::lean::message::of_name(pre_def.decl_name().clone()),
+                slean_data::vocab::message::message_of_name(pre_def.decl_name().clone()),
             ])
         })?;
         let all = List::from_vec(pre_defs.iter().map(|p| p.decl_name().clone()).collect());
@@ -457,7 +455,7 @@ pub fn add_and_compile_partial(
         crate::term::term_elab_m::with_meta_ctx(m, &ctx, |m| -> MetaResult<()> {
             let value = if use_sorry {
                 let s = crate::term::term_elab_m::with_ref(m, &pre_def.r#ref().clone(), |m| {
-                    lean_calls::lean::meta::sorry::mk_labeled_sorry(
+                    slean_meta::sorry::exports::mk_labeled_sorry(
                         m.inner_mut(),
                         ty.clone(),
                         true,
@@ -477,7 +475,7 @@ pub fn add_and_compile_partial(
             } else {
                 let msg = msg_cat(&[
                     text("failed to compile 'partial' definition `"),
-                    lean_calls::lean::message::of_name(pre_def.decl_name().clone()),
+                    slean_data::vocab::message::message_of_name(pre_def.decl_name().clone()),
                     text("`"),
                 ]);
                 mk_inhabitant_for(m.inner_mut(), msg, xs.clone(), ty.clone())?
@@ -519,7 +517,7 @@ pub fn partition_pre_defs(pre_defs: LArray<PreDefinition>) -> LArray<LArray<PreD
     let successors_of = |n: &Name| -> Vec<Name> {
         // `foldConsts [] fun c cs => if .. then c :: cs else cs`: the used constants, reversed
         let used: Vec<Name> =
-            lean_calls::lean::util::fold_consts::get_used_constants(get_pre_def(n).value().clone())
+            slean_data::util::fold_consts::get_used_constants(get_pre_def(n).value().clone())
                 .iter()
                 .cloned()
                 .collect();
@@ -695,7 +693,7 @@ pub fn check_termination_by_hints(
     let partial = fp_any(&with, is_partial_fixpoint);
     let inductive = fp_any(&with, is_inductive_fixpoint);
     let coinductive = fp_any(&with, is_coinductive_fixpoint);
-    let with_name = || lean_calls::lean::message::of_name(with.decl_name().clone());
+    let with_name = || slean_data::vocab::message::message_of_name(with.decl_name().clone());
     for p in pre_defs.iter() {
         if let Some(term_by) = p.termination().termination_by_q().get().cloned() {
             if let Some(pf) = p.termination().partial_fixpoint_q().get().cloned() {
@@ -716,9 +714,9 @@ pub fn check_termination_by_hints(
             if !structural && !partial && !inductive && !coinductive && !without.is_empty() {
                 let names: Vec<MessageData> = without
                     .iter()
-                    .map(|q| lean_calls::lean::message::of_name(q.decl_name().clone()))
+                    .map(|q| slean_data::vocab::message::message_of_name(q.decl_name().clone()))
                     .collect();
-                let list = lean_calls::lean::message::and_list(List::from_vec(names));
+                let list = slean_data::vocab::message::message_and_list(List::from_vec(names));
                 let does = if without.len() == 1 { "does" } else { "do" };
                 log_error_at(
                     m,
@@ -955,7 +953,7 @@ fn orelse_merge_errors(
             ExceptionView::Error { msg, .. } => {
                 use lean_types::init::data::format::basic::{Format, FormatApi};
                 // the public `orelseMergeErrors`' `m₁ ++ Format.line ++ Format.line ++ m₂`
-                let line = || lean_calls::lean::message::of_format(Format::line());
+                let line = || slean_data::vocab::message::message_of_format(Format::line());
                 let merged = MessageData::compose(
                     MessageData::compose(MessageData::compose(msg1, line()), line()),
                     msg.clone(),
@@ -1031,11 +1029,11 @@ fn add_pre_definitions_core(
     for p in pre_defs.iter() {
         trace(m, &["Elab", "definition", "body"], || {
             msg_cat(&[
-                lean_calls::lean::message::of_name(p.decl_name().clone()),
+                slean_data::vocab::message::message_of_name(p.decl_name().clone()),
                 text(" : "),
-                lean_calls::lean::message::of_expr(p.r#type().clone()),
+                slean_data::vocab::message_format::of_expr_port(p.r#type().clone()),
                 text(" :=\n"),
-                lean_calls::lean::message::of_expr(p.value().clone()),
+                slean_data::vocab::message_format::of_expr_port(p.value().clone()),
             ])
         })?;
     }
@@ -1049,7 +1047,7 @@ fn add_pre_definitions_core(
         let pre_defs = pre_defs.clone();
         trace(m, &["Elab", "definition", "scc"], || {
             let names: Vec<Name> = pre_defs.iter().map(|p| p.decl_name().clone()).collect();
-            lean_calls::lean::message::of_list(List::from_vec(
+            slean_data::vocab::message::message_of_list(List::from_vec(
                 names
                     .into_iter()
                     .map(lean_calls::lean::message::of_name)
@@ -1059,12 +1057,12 @@ fn add_pre_definitions_core(
         if pre_defs.len() == 1 && is_non_recursive(get_pre_def(&pre_defs, 0)) {
             let pre_def =
                 b::erase_rec_app_syntax(m.inner_mut().inner_mut(), get_pre_def(&pre_defs, 0))?;
-            lean_calls::lean::meta::eqns::ensure_eqn_reserved_names_available(
+            slean_meta::eqns::exports::ensure_eqn_reserved_names_available(
                 m.inner_mut().inner_mut(),
                 pre_def.decl_name().clone(),
             )?;
             let all = List::from_vec(vec![pre_def.decl_name().clone()]);
-            if lean_calls::lean::elab::decl_modifiers::is_noncomputable(pre_def.modifiers()) {
+            if crate::decl_modifiers::modifiers_is_noncomputable(pre_def.modifiers()) {
                 b::add_non_rec(
                     m,
                     doc_ctx.clone(),
@@ -1100,18 +1098,18 @@ fn add_pre_definitions_core(
             }
         } else if pre_defs
             .iter()
-            .any(|p| lean_calls::lean::elab::decl_modifiers::is_partial(p.modifiers()))
+            .any(|p| crate::decl_modifiers::modifiers_is_partial(p.modifiers()))
         {
             for p in pre_defs.iter() {
                 // `(← whnfD preDef.type)` runs before the `isPartial` test (`do` lifts it)
-                let t = lean_calls::lean::meta::basic::whnf_d(m.inner_mut(), p.r#type().clone())?;
-                if lean_calls::lean::elab::decl_modifiers::is_partial(p.modifiers()) {
+                let t = slean_meta::meta_basic::exports::whnf_d(m.inner_mut(), p.r#type().clone())?;
+                if crate::decl_modifiers::modifiers_is_partial(p.modifiers()) {
                     if !matches!(t.view(), ExprView::ForallE { .. }) {
                         let msg = msg_cat(&[
                             text("invalid use of `partial`, `"),
-                            lean_calls::lean::message::of_name(p.decl_name().clone()),
+                            slean_data::vocab::message::message_of_name(p.decl_name().clone()),
                             text("` is not a function"),
-                            lean_calls::lean::message::indent_expr(p.r#type().clone()),
+                            slean_data::vocab::message_format::indent_expr_port(p.r#type().clone()),
                         ]);
                         return crate::term::term_elab_m::with_ref(m, &p.r#ref().clone(), |m| {
                             // TermElabM's `throwError` (its macro stack too)
@@ -1175,19 +1173,19 @@ fn add_pre_definitions_core(
                                 let names: Vec<MessageData> = pd3
                                     .iter()
                                     .map(|p| {
-                                        lean_calls::lean::message::of_const_name(
+                                        slean_data::vocab::message_format::of_const_name_port(
                                             p.decl_name().clone(),
                                             false,
                                         )
                                     })
                                     .collect();
-                                let joined = lean_calls::lean::message::join_sep(
+                                let joined = slean_data::vocab::message::message_join_sep(
                                     List::from_vec(names),
-                                    lean_calls::lean::message::of_format(Format::line()),
+                                    slean_data::vocab::message::message_of_format(Format::line()),
                                 );
                                 msg_cat(&[
                                     text("fail to show termination for"),
-                                    lean_calls::lean::message::indent_d(joined),
+                                    slean_data::vocab::message::indent_d(joined),
                                     text("\nwith errors\n"),
                                     msg,
                                 ])
@@ -1213,7 +1211,7 @@ fn add_pre_definitions_core(
                             crate::port_util::with_options_t(
                                 m,
                                 |o| {
-                                    lean_calls::lean::data::options::set_bool(
+                                    slean_data::data::options::set_bool(
                                         o,
                                         name_of(&["Elab", "async"]),
                                         false,

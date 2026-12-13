@@ -101,8 +101,9 @@ pub fn elab_attr<H: crate::util::MacroLiftM>(
     use lean_types::lean::elab::attributes::AttributeApi as _;
     use lean_types::lean::environment::{EffectiveImportApi as _, EnvironmentHeaderApi as _};
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    let text =
-        |s: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s));
+    let text = |s: &str| {
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
+    };
     let compose = |parts: Vec<MessageData>| {
         parts
             .into_iter()
@@ -152,14 +153,12 @@ pub fn elab_attr<H: crate::util::MacroLiftM>(
     };
     let env = m.macro_env();
     let r#impl =
-        match lean_calls::lean::attributes::get_attribute_impl(env.clone(), attr_name.clone())
-            .view()
-        {
+        match slean_env::attributes::get_attribute_impl(env.clone(), attr_name.clone()).view() {
             ExceptView::Ok { a0 } => a0.clone(),
             _ => {
                 let msg = compose(vec![
                     text("Unknown attribute `["),
-                    lean_calls::lean::message::of_name(attr_name),
+                    slean_data::vocab::message::message_of_name(attr_name),
                     text("]`"),
                 ]);
                 let r = m.macro_ref();
@@ -191,13 +190,13 @@ pub fn elab_attr<H: crate::util::MacroLiftM>(
                     };
                     let msg = compose(vec![
                         text("Cannot use attribute `["),
-                        lean_calls::lean::message::of_name(attr_name),
+                        slean_data::vocab::message::message_of_name(attr_name),
                         text("]`: module `"),
-                        lean_calls::lean::message::of_name(mod_name.clone()),
+                        slean_data::vocab::message::message_of_name(mod_name.clone()),
                         text(
                             "` is loaded for IR only (reached as a private `meta` dependency). Add an import of `",
                         ),
-                        lean_calls::lean::message::of_name(mod_name),
+                        slean_data::vocab::message::message_of_name(mod_name),
                         text("`."),
                     ]);
                     let r = m.macro_ref();
@@ -249,8 +248,8 @@ pub fn elab_attrs_term(
         match a {
             Ok(a) => attrs.push(a),
             Err(ex) => {
-                if lean_calls::lean::exception::is_interrupt(&ex)
-                    || lean_calls::lean::core_m::is_runtime(ex.clone())
+                if slean_env::exception::is_interrupt(&ex)
+                    || slean_env::core_m::is_runtime(ex.clone())
                 {
                     return Err(ex);
                 }

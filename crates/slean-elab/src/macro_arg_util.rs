@@ -66,7 +66,7 @@ fn unsupported<T>() -> R<T> {
 
 /// `mkAntiquotNode kind term (isPseudoKind := pseudo)`.
 fn antiquot(kind: Name, term: Syntax, pseudo: bool) -> Syntax {
-    lean_calls::lean::syntax::mk_antiquot_node(
+    slean_data::vocab::syntax::mk_antiquot_node(
         kind,
         term,
         Nat::small(0),
@@ -116,11 +116,13 @@ pub fn mk_antiquot_node(m: &mut CommandM<'_>, stx: &Syntax, term: &Syntax) -> R<
             }
             _ => {
                 let msg = [
-                    lean_calls::lean::message::string_to_message_data(LString::new(
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                         "unknown parser declaration/category/alias `",
                     )),
-                    lean_calls::lean::message::of_syntax(id.clone()),
-                    lean_calls::lean::message::string_to_message_data(LString::new("`")),
+                    slean_data::vocab::message_format::of_syntax(id.clone()),
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                        "`",
+                    )),
                 ]
                 .into_iter()
                 .reduce(lean_types::lean::message::MessageData::compose)
@@ -172,7 +174,7 @@ fn io_to_exception<'a>(
     move |e| {
         use lean_types::init::data::format::basic::{Format, FormatApi};
         use lean_types::lean::elab::command::ContextApi as _;
-        let msg = lean_calls::lean::message::of_format(Format::text(
+        let msg = slean_data::vocab::message::message_of_format(Format::text(
             lean_calls::init::system::io_error::to_string(e),
         ));
         Exception::error(m.ctx().r#ref().clone(), msg)
@@ -188,7 +190,8 @@ pub fn mk_splice_pat(
     suffix: &str,
 ) -> R<Syntax> {
     let a = mk_antiquot_node(m, stx, id)?;
-    let s = lean_calls::lean::syntax::mk_antiquot_suffix_splice_node(kind, a, LString::new(suffix));
+    let s =
+        slean_data::vocab::syntax::mk_antiquot_suffix_splice_node(kind, a, LString::new(suffix));
     Ok(lean_calls::init::prelude::mk_null_node(
         lean_obj::LArray::from_vec(vec![s]),
     ))

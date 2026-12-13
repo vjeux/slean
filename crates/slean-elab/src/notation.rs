@@ -28,7 +28,7 @@ fn ident_kind() -> Name {
 
 /// `mkAntiquotNode term (kind := `term) (isPseudoKind := true)`.
 fn antiquot_term(t: Syntax) -> Syntax {
-    lean_calls::lean::syntax::mk_antiquot_node(
+    slean_data::vocab::syntax::mk_antiquot_node(
         name(&["term"]),
         t,
         Nat::small(0),
@@ -289,8 +289,8 @@ pub fn has_duplicate_antiquot(stxs: &[Syntax]) -> bool {
     let mut seen: Vec<Name> = Vec::new();
     for stx in stxs {
         let dup = top_down(stx, true, &mut |node| {
-            if lean_calls::lean::syntax::is_antiquot(node) {
-                let id = get_id(&lean_calls::lean::syntax::get_antiquot_term(node));
+            if slean_data::vocab::syntax::is_antiquot(node) {
+                let id = get_id(&slean_data::vocab::syntax::get_antiquot_term(node));
                 if seen.contains(&id) {
                     return true;
                 }
@@ -429,7 +429,7 @@ pub fn mk_unexpander(
     )
     .raw()
     .clone();
-    let vis = lean_calls::lean::elab::command::of_attr_kind(
+    let vis = crate::command::visibility_of_attr_kind(
         lean_types::init::prelude::TSyntax::from_obj(attr_kind.clone().into_obj()),
     )
     .raw()
@@ -734,7 +734,7 @@ pub fn elab_notation(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception
         use lean_types::lean::elab::command::StateApi as _;
         use lean_types::lean::elab::command::scope::ScopeApi as _;
         let opts = crate::command::get_scope(m)?.opts().clone();
-        let opts = lean_calls::lean::data::options::set_bool(
+        let opts = slean_data::data::options::set_bool(
             opts,
             name(&["quotPrecheck", "allowSectionVars"]),
             true,
@@ -744,7 +744,7 @@ pub fn elab_notation(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception
             m.with_state(|s| s.scopes().iter().cloned().collect());
         match scopes.first().cloned() {
             None => {
-                lean_calls::lean::elab::command::elab_command(m, macro_decl)?;
+                crate::command::elab_command(m, macro_decl)?;
             }
             Some(h) => {
                 let tail = lean_types::List::from_vec(scopes[1..].to_vec());
@@ -754,8 +754,7 @@ pub fn elab_notation(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception
                         let new_scopes =
                             lean_types::List::cons(h.clone().with_opts(opts), tail.clone());
                         m.state().update(|s| s.with_scopes(new_scopes));
-                        lean_calls::lean::elab::command::elab_command(m, macro_decl.clone())
-                            .map(|_| ())
+                        crate::command::elab_command(m, macro_decl.clone()).map(|_| ())
                     },
                     |m| {
                         let old = lean_types::List::cons(h.clone(), tail.clone());
@@ -766,7 +765,7 @@ pub fn elab_notation(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception
             }
         }
     } else {
-        lean_calls::lean::elab::command::elab_command(m, macro_decl)?;
+        crate::command::elab_command(m, macro_decl)?;
     }
     let r = lift_macro_m(
         m,
@@ -774,7 +773,7 @@ pub fn elab_notation(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception
     )?;
     let delab: lean_types::Option<Syntax> = lean_types::Option::from_obj(r);
     if let Some(d) = delab.get() {
-        lean_calls::lean::elab::command::elab_command(m, d.clone())?;
+        crate::command::elab_command(m, d.clone())?;
     }
     Ok(())
 }

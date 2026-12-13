@@ -28,7 +28,7 @@ fn throw_error(m: &mut TermM<'_>, msg: MessageData) -> Result<Obj, Exception> {
 }
 
 fn md(t: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(t))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 fn cat(parts: Vec<MessageData>) -> MessageData {
@@ -43,7 +43,7 @@ fn fail<T>(m: &mut TermM<'_>, msg: MessageData) -> R<T> {
 fn const_msg(n: &Name, rest: &str) -> MessageData {
     cat(vec![
         md("`"),
-        lean_calls::lean::message::of_const_name(n.clone(), false),
+        slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
         md(rest),
     ])
 }
@@ -53,13 +53,13 @@ fn const_msg(n: &Name, rest: &str) -> MessageData {
 pub fn get_ind_type(m: &mut TermM<'_>, type_ref: &Syntax, ty: &Expr) -> R<InductiveVal> {
     let ty = ty.clone();
     crate::term::term_elab_m::with_ref(m, type_ref, |m| {
-        let w = lean_calls::lean::meta::basic::whnf_r(m.inner_mut(), ty.clone())?;
+        let w = slean_meta::meta_basic::exports::whnf_r(m.inner_mut(), ty.clone())?;
         let Some(n) = lean_calls::lean::expr::const_name_q(&w).get().cloned() else {
             return fail(
                 m,
                 cat(vec![
                     md("`"),
-                    lean_calls::lean::message::of_expr(ty.clone()),
+                    slean_data::vocab::message_format::of_expr_port(ty.clone()),
                     md("` is not a constant"),
                 ]),
             );
@@ -135,7 +135,7 @@ pub fn extra_deps(m: &mut TermM<'_>, type_ref: &Syntax, ty: &Expr) -> R<Vec<Expr
             if !bis.iter().all(|b| *b == BinderInfo::Default) {
                 let msg = cat(vec![
                     md("Every field of `"),
-                    lean_calls::lean::message::of_const_name(ctor.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(ctor.clone(), false),
                     md("` must be explicit"),
                 ]);
                 return fail(m, msg);
@@ -145,9 +145,9 @@ pub fn extra_deps(m: &mut TermM<'_>, type_ref: &Syntax, ty: &Expr) -> R<Vec<Expr
                 if lean_calls::lean::expr::has_m_var(&x_ty) {
                     let msg = cat(vec![
                         md("Field `"),
-                        lean_calls::lean::message::of_expr(x.clone()),
+                        slean_data::vocab::message_format::of_expr_port(x.clone()),
                         md("` of `"),
-                        lean_calls::lean::message::of_const_name(ctor.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(ctor.clone(), false),
                         md("` is dependent"),
                     ]);
                     return fail(m, msg);

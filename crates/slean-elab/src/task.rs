@@ -61,7 +61,7 @@ pub fn core_as_task(m: &mut CoreM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
         })
         .into_obj()
     });
-    let wrapped = lean_calls::lean::core_m::wrap_async(
+    let wrapped = slean_env::core_m_ops::wrap_async(
         m,
         act.into_obj(),
         lean_types::Option::some(cancel_token.clone()),

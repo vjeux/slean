@@ -149,7 +149,7 @@ fn md(
 }
 
 fn s(t: &str) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(t))
+    slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
 }
 
 /// The module and the declaration a named-error macro's expansion needs (`macroDeclMap`).
@@ -178,14 +178,14 @@ pub fn elab_checked_named_error(
     let kind = lean_calls::init::prelude::get_kind(stx.clone());
     if let Some((module, decl)) = macro_decl(&kind) {
         if !lean_calls::lean::environment::contains(m_env(m), decl.clone(), true) {
-            let hint = lean_calls::lean::message::hint_prime(md(vec![
+            let hint = slean_data::vocab::message::message_hint_prime(md(vec![
                 s("Add `import "),
-                lean_calls::lean::message::of_name(module),
+                slean_data::vocab::message::message_of_name(module),
                 s("` to this file's header to use this macro"),
             ]));
             let mm = md(vec![
                 s("The constant `"),
-                lean_calls::lean::message::of_name(decl),
+                slean_data::vocab::message::message_of_name(decl),
                 s("` has not been imported"),
                 hint,
             ]);
@@ -220,16 +220,14 @@ pub fn elab_checked_named_error(
         m,
         Info::of_error_name_info(ErrorNameInfo::mk(id.clone(), err_name.clone())),
     );
-    match lean_calls::lean::error_explanation::get_error_explanation_raw_q(m_env(m), &err_name)
-        .get()
-    {
+    match slean_env::error_explanation::get_error_explanation_raw_q(m_env(m), &err_name).get() {
         Some(explan) => {
             if let Some(v) = explan.metadata().removed_version_q().get() {
                 let mm = md(vec![
                     s("The error name `"),
-                    lean_calls::lean::message::of_name(err_name.clone()),
+                    slean_data::vocab::message::message_of_name(err_name.clone()),
                     s("` was removed in Lean version "),
-                    lean_calls::lean::message::string_to_message_data(v.clone()),
+                    slean_data::vocab::message_format::string_to_message_data_port(v.clone()),
                     s(" and should not be used."),
                 ]);
                 crate::log_at::log_warning_at(m, &id, mm)?;
@@ -238,7 +236,7 @@ pub fn elab_checked_named_error(
         None => {
             let mm = md(vec![
                 s("There is no explanation registered with the name `"),
-                lean_calls::lean::message::of_name(err_name),
+                slean_data::vocab::message::message_of_name(err_name),
                 s(
                     "`. Register an explanation for this error in the `Lean.ErrorExplanation` module.",
                 ),
@@ -320,7 +318,7 @@ lean_obj::import! {
 }
 
 fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
 }
 
 fn compose_all(
@@ -374,10 +372,10 @@ pub fn elab_register_error_explanation(
         let k = eval_metadata_pap(ty.into_obj(), t.into_obj(), lean_obj::Obj::boxed(1)).into_obj();
         let metadata = cmd_run_term_elab_m(m, k)?;
         let n = get_id(&id);
-        if lean_calls::lean::data::name::is_anonymous(&n) {
+        if slean_data::data::name::is_anonymous(&n) {
             let msg = compose_all(vec![
                 msg_text("Invalid name for error explanation: `"),
-                lean_calls::lean::message::of_syntax(id.clone()),
+                slean_data::vocab::message_format::of_syntax(id.clone()),
                 msg_text("`"),
             ]);
             return crate::syntax::throw_error_at_cmd::<()>(m, &id, msg);
@@ -385,19 +383,19 @@ pub fn elab_register_error_explanation(
         if lean_calls::init::prelude::has_macro_scopes(&n) {
             let msg = compose_all(vec![
                 msg_text("Invalid name `"),
-                lean_calls::lean::message::of_syntax(id.clone()),
+                slean_data::vocab::message_format::of_syntax(id.clone()),
                 msg_text(
                     "`: Error explanations cannot have inaccessible names. This error often occurs when an error explanation is generated using a macro.",
                 ),
             ]);
             return crate::syntax::throw_error_at_cmd::<()>(m, &id, msg);
         }
-        if lean_calls::lean::data::name::get_num_parts(&n).to_u64() != Some(2) {
+        if slean_data::data::name::get_num_parts(&n).to_u64() != Some(2) {
             let msg = compose_all(vec![
                 msg_text("Invalid name `"),
-                lean_calls::lean::message::of_name(n.clone()),
+                slean_data::vocab::message::message_of_name(n.clone()),
                 msg_text("`: Error explanation names must have two components"),
-                lean_calls::lean::message::note(msg_text(
+                slean_data::vocab::message::message_note(msg_text(
                     "The first component of an error explanation name identifies the package from which the error originates, and the second identifies the error itself.",
                 )),
             ]);
@@ -417,10 +415,10 @@ pub fn elab_register_error_explanation(
             &async_mode,
             Name::anonymous().into_obj(),
         );
-        if lean_calls::lean::data::name_map::basic::name_map_contains(&state, &n) {
+        if slean_data::data::name_map::basic::name_map_contains(&state, &n) {
             let msg = compose_all(vec![
                 msg_text("Cannot add explanation: An error explanation already exists for `"),
-                lean_calls::lean::message::of_name(n.clone()),
+                slean_data::vocab::message::message_of_name(n.clone()),
                 msg_text("`"),
             ]);
             return crate::syntax::throw_error_at_cmd::<()>(m, &id, msg);
@@ -435,7 +433,7 @@ pub fn elab_register_error_explanation(
             .cloned()
             .unwrap_or_else(|| start.clone());
         let main = m.with_state(|s| lean_calls::lean::environment::main_module(s.env()));
-        let range = lean_calls::lean::data::lsp::utf16::of_string_positions(file_map, &start, &fin);
+        let range = slean_data::data::lsp_utf16::of_string_positions(file_map, &start, &fin);
         let loc = lean_obj::Obj::new_ctor(0, [main.into_obj(), range.into_obj()], 0).finish();
         let explanation = lean_obj::Obj::new_ctor(
             0,
@@ -483,7 +481,7 @@ pub fn elab_register_error_explanation_lam_1(
         <Syntax as lean_obj::Value>::from_obj(t),
         b != 0,
     );
-    let e = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+    let e = crate::term::term_elab_m::elab_term_ensuring_type(
         m,
         t,
         lean_types::Option::some(ty.clone()),
@@ -491,7 +489,7 @@ pub fn elab_register_error_explanation_lam_1(
         b,
         lean_types::Option::none(),
     )?;
-    if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(&e) {
+    if slean_data::util::sorry::has_synthetic_sorry(&e) {
         return Err(crate::exception::abort_term_exception());
     }
     lean_calls::lean::meta::eval::eval_expr::<lean_obj::Obj>(m.inner_mut(), ty, e, 1, b)
@@ -627,7 +625,7 @@ fn lift_expand_named_error_macro(
             for p in msgs.into_iter().rev() {
                 let (cls, msg) = (p.fst().clone(), p.snd().clone());
                 if slean_core::rt::trace::is_tracing_enabled_for(m.inner().inner(), &cls) {
-                    let msg = lean_calls::lean::message::string_to_message_data(msg);
+                    let msg = slean_data::vocab::message_format::string_to_message_data_port(msg);
                     slean_core::rt::trace::add_trace(m, &cls, msg)?;
                 }
             }
@@ -647,7 +645,7 @@ fn lift_expand_named_error_macro(
                     let f = lean_types::init::data::format::basic::Format::text(msg.clone());
                     let md = lean_types::lean::message::MessageData::tagged(
                         name(&["runtime", "maxRecDepth"]),
-                        lean_calls::lean::message::of_format(f),
+                        slean_data::vocab::message::message_of_format(f),
                     );
                     return Err(Exception::error(r.clone(), md));
                 }
@@ -655,7 +653,7 @@ fn lift_expand_named_error_macro(
                 let r = lean_calls::init::prelude::replace_ref(r, &current);
                 use slean_core::rt::trace::TraceM;
                 let md = m.add_message_context(
-                    lean_calls::lean::message::string_to_message_data(msg.clone()),
+                    slean_data::vocab::message_format::string_to_message_data_port(msg.clone()),
                 )?;
                 Err(Exception::error(r, md))
             }

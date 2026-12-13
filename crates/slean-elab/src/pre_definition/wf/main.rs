@@ -36,7 +36,7 @@ lean_obj::import! {
 
 /// An `m!` literal chunk: `stringToMessageData s`.
 fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn msg_cat(parts: Vec<MessageData>) -> MessageData {
@@ -130,7 +130,7 @@ pub fn wf_recursion(
         .map(LArray::from_vec);
     let mut floated = Vec::with_capacity(pre_defs.len());
     for p in pre_defs.iter() {
-        let value = lean_calls::lean::elab::pre_definition::wf::float_rec_app::float_rec_app(
+        let value = crate::pre_definition::wf::float_rec_app::float_rec_app(
             m.inner_mut().inner_mut(),
             p.value().clone(),
         )?;
@@ -160,7 +160,7 @@ pub fn wf_recursion(
             if var_names.is_empty() {
                 let msg = msg_cat(vec![
                     text("well-founded recursion cannot be used, `"),
-                    lean_calls::lean::message::of_name(p.decl_name().clone()),
+                    slean_data::vocab::message::message_of_name(p.decl_name().clone()),
                     text("` does not take any (non-fixed) arguments"),
                 ]);
                 return throw_error(m, msg);
@@ -171,7 +171,7 @@ pub fn wf_recursion(
         let names = decl_names(&pre_defs);
         let mut unfolded = Vec::with_capacity(pre_defs.len());
         for p in pre_defs.iter() {
-            let value = lean_calls::lean::meta::transform::unfold_if_arg_is_app_of(
+            let value = slean_meta::transform::exports::unfold_if_arg_is_app_of(
                 m.inner_mut().inner_mut(),
                 names.clone(),
                 num_section_vars.clone(),
@@ -190,7 +190,7 @@ pub fn wf_recursion(
     trace_wf(m, || {
         msg_cat(vec![
             text("unaryPreDef:"),
-            lean_calls::lean::message::indent_d(lean_calls::lean::message::of_expr(
+            slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_expr_port(
                 unary_pre_def.value().clone(),
             )),
         ])
@@ -209,7 +209,7 @@ pub fn wf_recursion(
     trace_wf(m, || {
         msg_cat(vec![
             text("unaryPreDefProcessed:"),
-            lean_calls::lean::message::indent_d(lean_calls::lean::message::of_expr(
+            slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_expr_port(
                 unary_pre_def.value().clone(),
             )),
         ])
@@ -235,11 +235,11 @@ pub fn wf_recursion(
         false,
     )?;
     let pre_def_non_rec = with_meta_ctx(m, &ctx, |m| -> R<PreDefinition> {
-        let ty = lean_calls::lean::meta::basic::whnf_forall(m.inner_mut(), ty)?;
+        let ty = slean_meta::meta_basic::exports::whnf_forall(m.inner_mut(), ty)?;
         let ExprView::ForallE { binder_type, .. } = ty.view() else {
             let msg = msg_cat(vec![
                 text("wfRecursion: expected unary function type: "),
-                lean_calls::lean::message::of_expr(ty.clone()),
+                slean_data::vocab::message_format::of_expr_port(ty.clone()),
             ]);
             return throw_error(m, msg);
         };
@@ -281,9 +281,9 @@ pub fn wf_recursion(
     trace_wf(m, || {
         msg_cat(vec![
             text(">> "),
-            lean_calls::lean::message::of_name(pre_def_non_rec.decl_name().clone()),
+            slean_data::vocab::message::message_of_name(pre_def_non_rec.decl_name().clone()),
             text(" :=\n"),
-            lean_calls::lean::message::of_expr(pre_def_non_rec.value().clone()),
+            slean_data::vocab::message_format::of_expr_port(pre_def_non_rec.value().clone()),
         ])
     })?;
     let pre_defs_nonrec =
@@ -294,7 +294,7 @@ pub fn wf_recursion(
             pre_defs.clone(),
             pre_def_non_rec.clone(),
         )?;
-    lean_calls::lean::elab::pre_definition::mutual::add_pre_defs_from_unary(
+    crate::pre_definition::mutual::add_pre_defs_from_unary(
         m,
         doc_ctx.clone(),
         pre_defs.clone(),
@@ -322,12 +322,11 @@ pub fn wf_recursion(
         fixed_param_perms,
         args_packer,
     )?;
-    lean_calls::lean::meta::rec_ext::mark_as_recursive(
+    slean_meta::completion_name::exports::mark_as_recursive(
         m.inner_mut().inner_mut(),
         unary_pre_def.decl_name().clone(),
     )?;
-    if !lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), unary_pre_def.r#type().clone())?
-    {
+    if !slean_meta::infer_type::exports::is_prop(m.inner_mut(), unary_pre_def.r#type().clone())? {
         lean_calls::lean::elab::pre_definition::wf::unfold::mk_unfold_eq(
             m.inner_mut(),
             unary_pre_def.clone(),
@@ -342,7 +341,7 @@ pub fn wf_recursion(
         if p.kind() == DefKind::Theorem {
             continue;
         }
-        if lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), p.r#type().clone())? {
+        if slean_meta::infer_type::exports::is_prop(m.inner_mut(), p.r#type().clone())? {
             continue;
         }
         lean_calls::lean::elab::pre_definition::wf::unfold::mk_binary_unfold_eq(
@@ -353,7 +352,7 @@ pub fn wf_recursion(
     }
     // before `addPreDefAttributes` enables realizations for the top-level functions, which may
     // use realizations on `preDefNonRec`
-    lean_calls::lean::core_m::enable_realizations_for_const(
+    slean_env::core_m_ops::core_enable_realizations_for_const(
         m.inner_mut().inner_mut(),
         non_rec_name,
     )?;
@@ -373,7 +372,7 @@ fn wf_rel_k(
     trace_wf(m, || {
         msg_cat(vec![
             text("wfRel: "),
-            lean_calls::lean::message::of_expr(wf_rel.clone()),
+            slean_data::vocab::message_format::of_expr_port(wf_rel.clone()),
         ])
     })?;
     let use_nat_rec = is_nat_lt_wf(m.inner_mut(), wf_rel.clone())?.get().is_some();
@@ -395,7 +394,9 @@ fn wf_rel_k(
                     slean_core::rt::log::log_warning_at(
                         m,
                         &stx,
-                        lean_calls::lean::message::string_to_message_data(LString::new(&s)),
+                        slean_data::vocab::message_format::string_to_message_data_port(
+                            LString::new(&s),
+                        ),
                     )?;
                 }
             }
@@ -419,14 +420,14 @@ fn wf_rel_k(
         crate::pre_definition::basic::erase_rec_app_syntax_expr(m.inner_mut().inner_mut(), value)
     })?;
     // `mkFix` runs `decreasing_tactic`, which may add auxiliary theorems
-    let value = lean_calls::lean::meta::transform::unfold_decls_from(
+    let value = slean_meta::transform::exports::unfold_decls_from(
         m.inner_mut().inner_mut(),
         env_new.clone(),
         value,
     )?;
     // remember the tactics it invoked
     crate::port_util::meta_modify_env(m.inner_mut(), |env| {
-        lean_calls::lean::extra_mod_uses::copy_extra_mod_uses(env_new, env)
+        slean_env::extra_mod_uses::copy_extra_mod_uses(env_new, env)
     });
     Ok(unary_pre_def_processed.clone().with_value(value))
 }

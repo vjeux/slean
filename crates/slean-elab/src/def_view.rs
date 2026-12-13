@@ -248,15 +248,15 @@ pub fn mk_def_view(
     } else if name_beq(&k, THEOREM.get()) {
         Ok(mk_def_view_of_theorem(modifiers, stx))
     } else if name_beq(&k, OPAQUE.get()) {
-        lean_calls::lean::elab::def_view::mk_def_view_of_opaque(m, modifiers, stx)
+        crate::def_view::mk_def_view_of_opaque(m, modifiers, stx)
     } else if name_beq(&k, INSTANCE_CMD.get()) {
-        lean_calls::lean::elab::def_view::mk_def_view_of_instance(m, modifiers, stx)
+        crate::def_view::mk_def_view_of_instance(m, modifiers, stx)
     } else if name_beq(&k, EXAMPLE.get()) {
         Ok(mk_def_view_of_example(modifiers, stx))
     } else {
-        let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-            "unexpected kind of definition",
-        ));
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(
+            lean_obj::LString::new("unexpected kind of definition"),
+        );
         lean_calls::lean::elab::command::command_throw_error(m, msg)
             .map(|_| unreachable!("throwError returns no value"))
     }
@@ -406,14 +406,19 @@ fn generated_msg(
 ) -> CommandResult<lean_types::lean::message::MessageData> {
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    let s = |t: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(t));
+    let s = |t: &str| {
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
+    };
     let ns = crate::command::get_scope(m)?.curr_namespace().clone();
     let full = lean_calls::init::prelude::name_append(ns, id.clone());
-    let msg = MessageData::compose(s("generated "), lean_calls::lean::message::of_name(full));
+    let msg = MessageData::compose(
+        s("generated "),
+        slean_data::vocab::message::message_of_name(full),
+    );
     Ok(match decl_id {
         Some(d) => MessageData::compose(
             MessageData::compose(msg, s(" for ")),
-            lean_calls::lean::message::of_syntax(d.clone()),
+            slean_data::vocab::message_format::of_syntax(d.clone()),
         ),
         None => msg,
     })
@@ -458,7 +463,7 @@ pub fn mk_def_view_of_instance(
             Syntax::node(info, NULL_KIND.get().clone(), LArray::from_vec(vec![num])),
         ]),
     );
-    let modifiers = lean_calls::lean::elab::decl_modifiers::add_attr(
+    let modifiers = crate::decl_modifiers::modifiers_add_attr(
         modifiers,
         Attribute::mk(attr_kind, INSTANCE.get().clone(), attr_stx),
     );
@@ -470,7 +475,7 @@ pub fn mk_def_view_of_instance(
     {
         Some(decl_id) => {
             if cmd_tracing_enabled(m, TRACE_MK_INSTANCE_NAME.get())? {
-                let id = lean_calls::lean::elab::decl_name_gen::mk_instance_name(
+                let id = crate::decl_name_gen::mk_instance_name(
                     m,
                     lean_calls::init::prelude::get_args(&binders),
                     ty.clone(),
@@ -481,7 +486,7 @@ pub fn mk_def_view_of_instance(
             decl_id
         }
         None => {
-            let id = lean_calls::lean::elab::decl_name_gen::mk_instance_name(
+            let id = crate::decl_name_gen::mk_instance_name(
                 m,
                 lean_calls::init::prelude::get_args(&binders),
                 ty.clone(),

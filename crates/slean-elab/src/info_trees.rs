@@ -32,7 +32,7 @@ pub fn elab_info_trees(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exceptio
     let tk = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(0));
     let cmd = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(2));
     if !m.with_state(|s| s.info_state().enabled()) {
-        let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "Info trees are disabled, can not use `#info_trees`.",
         ));
         slean_core::rt::log::log_error(m, msg)?;
@@ -40,7 +40,7 @@ pub fn elab_info_trees(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exceptio
     }
     elab_command(m, cmd)?;
     let info_state = m.with_state(|s| s.info_state().clone());
-    let substituted = lean_calls::lean::elab::info_tree::basic::substitute_lazy(info_state);
+    let substituted = crate::info_tree::basic::info_state_substitute_lazy(info_state);
     let trees = substituted.get().trees().clone();
     for t in lean_calls::lean::data::persistent_array::to_list(&trees).iter() {
         // `(← t.format)`, lifted from `IO` (`Command.liftIO`)
@@ -54,11 +54,15 @@ pub fn elab_info_trees(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exceptio
                 let s = lean_calls::init::system::io_error::to_string(ex);
                 return Err(Exception::error(
                     r,
-                    lean_calls::lean::message::string_to_message_data(s),
+                    slean_data::vocab::message_format::string_to_message_data_port(s),
                 ));
             }
         };
-        slean_core::rt::log::log_info_at(m, &tk, lean_calls::lean::message::of_format(fmt))?;
+        slean_core::rt::log::log_info_at(
+            m,
+            &tk,
+            slean_data::vocab::message::message_of_format(fmt),
+        )?;
     }
     Ok(())
 }

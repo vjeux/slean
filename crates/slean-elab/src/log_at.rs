@@ -71,7 +71,7 @@ fn command_log_message(
     let msg = msg.with_data(data);
     m.state().update(|s| {
         let log = s.messages().clone();
-        s.with_messages(lean_calls::lean::message::add(msg, log))
+        s.with_messages(slean_data::vocab::message::add(msg, log))
     });
     Ok(())
 }
@@ -86,7 +86,7 @@ pub fn log_at_cmd(
 ) -> Res<()> {
     use lean_types::lean::elab::command::ContextApi as _;
     if severity == MessageSeverity::Error
-        && lean_calls::lean::message::has_synthetic_sorry(msg.clone())
+        && slean_data::vocab::message::message_has_synthetic_sorry(msg.clone())
     {
         return Ok(());
     }
@@ -97,11 +97,7 @@ pub fn log_at_cmd(
     let severity = if severity == MessageSeverity::Warning && {
         use lean_types::lean::data::options::OptionApi;
         let o = lean_calls::lean::log::WARNING_AS_ERROR.get();
-        lean_calls::lean::data::options::option_get_bool(
-            opts,
-            o.name().clone(),
-            o.def_value().get(),
-        )
+        slean_data::data::options::option_get_bool(opts, o.name().clone(), o.def_value().get())
     } {
         MessageSeverity::Error
     } else {
@@ -122,14 +118,12 @@ pub fn log_at_cmd(
     let (file_map, file_name) = (m.ctx().file_map().clone(), m.ctx().file_name().clone());
     let msg = crate::syntax::command_add_message_context(
         m,
-        lean_calls::lean::log::append_description_widget_if_named(msg),
+        slean_env::log::append_description_widget_if_named(msg),
     )?;
     let bm = BaseMessage::mk(
         file_name,
-        lean_calls::lean::data::position::to_position(file_map.clone(), &pos),
-        lean_types::Option::some(lean_calls::lean::data::position::to_position(
-            file_map, &end_pos,
-        )),
+        slean_data::data::position::to_position(file_map.clone(), &pos),
+        lean_types::Option::some(slean_data::data::position::to_position(file_map, &end_pos)),
         false,
         severity,
         is_silent,
@@ -168,7 +162,7 @@ pub fn log_exception_cmd(
         }
         ExceptionView::Internal { id, .. } => {
             let id = id.clone();
-            if lean_calls::lean::elab::exception::is_abort_exception_id(&id)
+            if crate::exception::is_abort_exception_id(&id)
                 || lean_obj::Nat::cast_ref(id.as_obj())
                     == lean_obj::Nat::cast_ref(
                         lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
@@ -178,23 +172,23 @@ pub fn log_exception_cmd(
             {
                 return Ok(());
             }
-            let n = lean_calls::lean::internal_exception_id::get_name(&id).map_err(|e| {
+            let n = slean_env::internal_exception_id::get_name(&id).map_err(|e| {
                 lean_types::lean::exception::Exception::error(
                     crate::command::get_ref(m)
                         .unwrap_or_else(|_| lean_types::init::prelude::Syntax::missing()),
-                    lean_calls::lean::message::string_to_message_data(
+                    slean_data::vocab::message_format::string_to_message_data_port(
                         lean_calls::init::system::io_error::to_string(e),
                     ),
                 )
             })?;
             let msg = MessageData::compose(
                 MessageData::compose(
-                    lean_calls::lean::message::string_to_message_data(LString::new(
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                         "internal exception: ",
                     )),
-                    lean_calls::lean::message::of_name(n),
+                    slean_data::vocab::message::message_of_name(n),
                 ),
-                lean_calls::lean::message::string_to_message_data(LString::new("")),
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new("")),
             );
             log_info_or_error(m, msg)
         }

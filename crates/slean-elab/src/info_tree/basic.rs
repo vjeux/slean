@@ -570,7 +570,7 @@ fn add_trailing(trailing: &SubstringRaw, t: &InfoTree) -> Option<InfoTree> {
             add_trailing(trailing, t).map(|t| InfoTree::context(i.clone(), t))
         }
         InfoTreeView::Node { i: info, children } => {
-            let stx = lean_calls::lean::syntax::add_trailing_q(info_stx(info), trailing.clone());
+            let stx = slean_data::vocab::syntax::add_trailing_q(info_stx(info), trailing.clone());
             let mut changes = Vec::new();
             let mut idx = 0u64;
             pa_for_each(children, |c| {

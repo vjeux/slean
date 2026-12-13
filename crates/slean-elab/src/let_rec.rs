@@ -75,10 +75,12 @@ pub fn register_let_recs_to_lift(
         {
             let msg = MessageData::compose(
                 MessageData::compose(
-                    lean_calls::lean::message::string_to_message_data(LString::new("`")),
-                    lean_calls::lean::message::of_name(view.decl_name().clone()),
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                        "`",
+                    )),
+                    slean_data::vocab::message::message_of_name(view.decl_name().clone()),
                 ),
-                lean_calls::lean::message::string_to_message_data(LString::new(
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                     "` has already been declared",
                 )),
             );
@@ -175,7 +177,7 @@ pub fn elab_let_rec(
                 true,
                 1,
             )?;
-            Ok(lean_calls::lean::expr::mk_app_n(
+            Ok(slean_data::vocab::expr::mk_app_n(
                 lam,
                 &LArray::from_vec(mvars),
             ))
@@ -249,7 +251,7 @@ pub fn mk_let_rec_decl_view(
             let dn = decl_name.clone();
             let msg = slean_core::m!(
                 "`",
-                lean_calls::lean::message::of_const_name(dn, false),
+                slean_data::vocab::message_format::of_const_name_port(dn, false),
                 "` has already been declared"
             );
             return crate::term::term_elab_m::with_ref(m, &decl_id, move |m| throw_error(m, msg));
@@ -277,7 +279,7 @@ pub fn mk_let_rec_decl_view(
                 args.into_iter().next().expect("the binders"),
             );
             (|| -> Result<Prod<Expr, LArray<Syntax>>> {
-                let ty = lean_calls::lean::elab::term::term_elab_m::elab_type(m, ts.clone())?;
+                let ty = crate::term::term_elab_m::elab_type(m, ts.clone())?;
                 crate::term::term_elab_m::register_custom_error_if_mvar(
                     m,
                     &ty,
@@ -322,14 +324,8 @@ pub fn mk_let_rec_decl_view(
                     lean_types::init::prelude::Context::from_obj(it.next().expect("macro context"));
                 let st =
                     lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
-                lean_calls::lean::elab::binders::expand_match_alts_into_match(
-                    &d,
-                    alts.clone(),
-                    true,
-                    &ctx,
-                    st,
-                )
-                .into_obj()
+                crate::binders::expand_match_alts_into_match(&d, alts.clone(), true, &ctx, st)
+                    .into_obj()
             });
             Syntax::from_obj(crate::util::lift_macro_m(m, &action.into_obj())?)
         };
@@ -416,10 +412,8 @@ pub fn elab_let_rec_decl_values(
                 let (mk_info, _scope_mk_info) =
                     crate::scoped::scoped_monadic_fn::<TermFamily>(1, move |_m, args| {
                         let e = Expr::from_obj(args.into_iter().next().expect("the value"));
-                        let info = lean_calls::lean::elab::term::term_elab_m::mk_body_info(
-                            vs2.clone(),
-                            LOption::some(e),
-                        );
+                        let info =
+                            crate::term::term_elab_m::mk_body_info(vs2.clone(), LOption::some(e));
                         Ok(<lean_types::init::core::Sum<
                             lean_types::lean::elab::info_tree::types::Info,
                             Obj,
@@ -430,13 +424,12 @@ pub fn elab_let_rec_decl_values(
                     });
                 let (mk_info_on_error, _scope_mk_info_on_error) =
                     crate::scoped::scoped_monadic_fn::<TermFamily>(0, move |_m, _| {
-                        Ok(lean_calls::lean::elab::term::term_elab_m::mk_body_info(
-                            vs3.clone(),
-                            LOption::none(),
+                        Ok(
+                            crate::term::term_elab_m::mk_body_info(vs3.clone(), LOption::none())
+                                .into_obj(),
                         )
-                        .into_obj())
                     });
-                lean_calls::lean::elab::term::term_elab_m::with_info_context_prime(
+                crate::term::term_elab_m::with_info_context_prime(
                     m,
                     val_stx,
                     x.into_obj(),

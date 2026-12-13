@@ -32,7 +32,7 @@ pub fn should_beta_reduce(e: &Expr, rec_fn_names: LArray<Name>) -> bool {
         };
         Obj::boxed(hit as usize)
     });
-    lean_calls::lean::util::find_expr::find_q(p.as_obj(), &get_app_fn(e))
+    slean_data::util::find_expr::find_q(p.as_obj(), &get_app_fn(e))
         .get()
         .is_some()
 }
@@ -46,7 +46,7 @@ pub fn preprocess(
     rec_fn_names: LArray<Name>,
     num_fixed_params: Nat,
 ) -> CoreResult<Expr> {
-    let e = lean_calls::lean::meta::transform::unfold_if_arg_is_app_of(
+    let e = slean_meta::transform::exports::unfold_if_arg_is_app_of(
         m,
         rec_fn_names.clone(),
         num_fixed_params,

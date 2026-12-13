@@ -26,11 +26,11 @@ pub fn elab_gen_injective_theorems(m: &mut CommandM<'_>, stx: &Syntax) -> Result
                     Syntax::cast_ref(&caps[0]),
                     None,
                 )?;
-                lean_calls::lean::meta::constructions::ctor_idx::mk_ctor_idx(
+                slean_meta_match::constructions::ctor_idx::exports::mk_ctor_idx(
                     m.inner_mut(),
                     decl.clone(),
                 )?;
-                lean_calls::lean::meta::injective::mk_injective_theorems(m.inner_mut(), decl)?;
+                slean_meta::injective::exports::mk_injective_theorems(m.inner_mut(), decl)?;
                 Ok(Obj::boxed(0))
             })()
             .map_err(|e| e.into_obj())

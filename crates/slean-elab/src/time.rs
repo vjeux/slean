@@ -38,10 +38,10 @@ pub fn elab_time_cmd(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception>
     let fmt = Format::text(lean_calls::init::data::repr::repr_fast(ms));
     let msg = MessageData::compose(
         MessageData::compose(
-            lean_calls::lean::message::string_to_message_data(LString::new("time: ")),
-            lean_calls::lean::message::of_format(fmt),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new("time: ")),
+            slean_data::vocab::message::message_of_format(fmt),
         ),
-        lean_calls::lean::message::string_to_message_data(LString::new("ms")),
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new("ms")),
     );
     slean_core::rt::log::log_info_at(m, &tk, msg)?;
     Ok(())

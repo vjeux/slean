@@ -24,7 +24,7 @@ static NAMESPACE: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "namespace"]));
 
 fn throw<T>(m: &mut CommandM<'_>, s: &str) -> CommandResult<T> {
-    let msg = lean_calls::lean::message::string_to_message_data(LString::new(s));
+    let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
     lean_calls::lean::elab::command::command_throw_error(m, msg)
         .map(|_| unreachable!("throwError returns no value"))
 }
@@ -45,7 +45,7 @@ pub fn add_scope(
 ) -> CommandResult<()> {
     let ns = new_namespace.clone();
     m.state().update(move |s| {
-        let env = lean_calls::lean::namespace::register_namespace(s.env().clone(), ns.clone());
+        let env = slean_env::namespace::register_namespace(s.env().clone(), ns.clone());
         let head = s
             .scopes()
             .iter()
@@ -157,7 +157,7 @@ pub fn pop_scopes(m: &mut CommandM<'_>, num_scopes: &Nat) -> CommandResult<()> {
 pub fn with_namespace(m: &mut CommandM<'_>, ns: Name, elab_fn: Obj) -> CommandResult<Obj> {
     add_namespace(m, ns.clone())?;
     let a = run(m, &elab_fn)?;
-    let n = lean_calls::lean::data::name::get_num_parts(&ns);
+    let n = slean_data::data::name::get_num_parts(&ns);
     let k = n
         .to_u64()
         .and_then(|k| usize::try_from(k).ok())
@@ -327,7 +327,7 @@ pub fn elab_namespace(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
 )]
 pub fn elab_universe(m: &mut CommandM<'_>, n: &Syntax) -> CommandResult<()> {
     for id in lean_calls::init::prelude::get_args(&arg(n, 1)).iter() {
-        lean_calls::lean::elab::command::add_univ_level(m, id)?;
+        crate::command::add_univ_level(m, id)?;
     }
     Ok(())
 }
@@ -368,13 +368,13 @@ pub fn elab_end(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
             true
         };
         let header = lean_calls::init::prelude::get_id(&ident);
-        let size = lean_calls::lean::data::name::get_num_parts(&header);
+        let size = slean_data::data::name::get_num_parts(&header);
         (Some(header), has_dot, size)
     };
     let scopes = crate::command::get_scopes(m)?;
     let num_scopes = scopes.iter().count();
     if num_scopes == 1 {
-        lean_calls::lean::elab::builtin_command::throw_no_scope(m)?;
+        crate::builtin_command::throw_no_scope(m)?;
     }
     let headers = || {
         List::from_vec(
@@ -543,7 +543,7 @@ pub fn elab_unlock_limits(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<
 
 /// `hasNoErrorMessages`: no error in the message log.
 pub fn has_no_error_messages(m: &mut CommandM<'_>) -> CommandResult<bool> {
-    Ok(!m.with_state(|s| lean_calls::lean::message::has_errors(s.messages())))
+    Ok(!m.with_state(|s| slean_data::vocab::message::has_errors(s.messages())))
 }
 
 /// `elabEndLocalScope`: the internal `end_local_scope n` (of `cmd in cmd`).
@@ -579,7 +579,7 @@ pub fn elab_eoi(_m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     selection = "488:48-488:56"
 )]
 pub fn elab_exit(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
-    let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+    let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
         "using 'exit' to interrupt Lean",
     ));
     crate::log::log_warning(m, msg)?;
@@ -597,7 +597,7 @@ pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: Nat) -> Comm
         return Err(crate::exception::unsupported_syntax_exception());
     }
     let r = (|| -> CommandResult<()> {
-        lean_calls::lean::elab::command::elab_command(m, get_arg(&choice_stx, &i))?;
+        crate::command::elab_command(m, get_arg(&choice_stx, &i))?;
         let info = Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(
             choice_stx.clone(),
             i.clone(),
@@ -608,7 +608,7 @@ pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: Nat) -> Comm
     match r {
         Ok(()) => Ok(()),
         Err(ex) => {
-            let unsupported = !lean_calls::lean::exception::is_interrupt(&ex)
+            let unsupported = !slean_env::exception::is_interrupt(&ex)
                 && matches!(ex.view(), ExceptionView::Internal { id, .. }
                     if lean_obj::Value::as_obj(id).unbox() == lean_obj::Value::as_obj(lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get()).unbox());
             if unsupported {
@@ -635,10 +635,11 @@ pub fn elab_choice(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
 /// `throwNoScope`: the error for `end` with no open scope.
 pub fn throw_no_scope(m: &mut CommandM<'_>) -> CommandResult<()> {
     use lean_types::lean::message::{MessageData, MessageDataApi};
-    let text = |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
+    let text =
+        |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let msg = MessageData::compose(
         text("Invalid `end`: There is no current scope to end"),
-        lean_calls::lean::message::note(text(
+        slean_data::vocab::message::message_note(text(
             "Scopes are introduced using `namespace` and `section`",
         )),
     );
@@ -670,7 +671,7 @@ pub fn contains_id(ids: &lean_obj::LArray<TSyntax>, id: &TSyntax) -> bool {
 pub fn elab_init_quot(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     use lean_types::lean::declaration::{Declaration, DeclarationApi};
     let k = crate::port_util::closure_monadic_fn::<lean_types::monad::CoreFamily>(0, |m, _args| {
-        lean_calls::lean::add_decl::lean_add_decl(m, Declaration::quot_decl(), false)
+        slean_env::add_decl::add_decl(m, Declaration::quot_decl(), false)
             .map(|_| Obj::boxed(0))
             .map_err(|e| e.into_obj())
     });
@@ -717,11 +718,12 @@ pub fn elab_include(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
                     .unwrap_or_else(|| <Name as NameApi>::anonymous()),
             ),
             None => {
-                let text =
-                    |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
+                let text = |s: &str| {
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
+                };
                 let msg = [
                     text("invalid 'include', variable `"),
-                    lean_calls::lean::message::of_syntax(id.clone()),
+                    slean_data::vocab::message_format::of_syntax(id.clone()),
                     text("` has not been declared in the current scope"),
                 ]
                 .into_iter()
@@ -798,7 +800,7 @@ pub fn elab_export(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         v.len() == 1 && lean_containers::name::quick_cmp(v[0], &curr) == std::cmp::Ordering::Equal
     };
     if self_export {
-        let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "invalid 'export', self export",
         ));
         crate::log::throw_error::<lean_obj::Obj>(m, msg)?;
@@ -819,7 +821,7 @@ pub fn elab_export(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     m.state().update(|s| {
         let mut env = s.env().clone();
         for (a, e) in aliases {
-            env = lean_calls::lean::resolve_name::add_alias(env, a, e);
+            env = slean_env::resolve_name::add_alias(env, a, e);
         }
         s.with_env(env)
     });
@@ -864,12 +866,12 @@ pub fn elab_synth(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
                 crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
                 let inst =
                     lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, inst)?;
-                let val = lean_calls::lean::meta::synth_instance::meta_synth_instance(
+                let val = slean_meta::synth_instance::exports::synth_instance(
                     m.inner_mut(),
                     inst,
                     LOption::none(),
                 )?;
-                crate::log::log_info(m, lean_calls::lean::message::of_expr(val))?;
+                crate::log::log_info(m, slean_data::vocab::message_format::of_expr_port(val))?;
                 Ok(())
             })()
             .map(|()| Obj::boxed(0))
@@ -956,8 +958,8 @@ pub fn elab_check_core(
                         Ok(true) => return Ok(()),
                         Ok(false) => {}
                         Err(ex)
-                            if lean_calls::lean::exception::is_interrupt(&ex)
-                                || lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+                            if slean_env::exception::is_interrupt(&ex)
+                                || slean_env::core_m::is_runtime(ex.clone()) =>
                         {
                             return Err(ex);
                         }
@@ -982,21 +984,23 @@ pub fn elab_check_core(
                 })?;
                 let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, e)?;
                 let never = crate::port_util::closure_fn(1, |_args| Obj::boxed(0));
-                let e = lean_calls::lean::elab::term::term_elab_m::level_m_var_to_param(
+                let e = crate::term::term_elab_m::level_mvar_to_param(
                     m,
                     e,
                     lean_obj::Value::into_obj(never),
                 )?;
-                if lean_calls::lean::util::sorry::is_synthetic_sorry(&e) {
+                if slean_data::util::sorry::is_synthetic_sorry(&e) {
                     return Ok(());
                 }
                 let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
                 let msg = MessageData::compose(
                     MessageData::compose(
-                        lean_calls::lean::message::of_expr(e),
-                        lean_calls::lean::message::string_to_message_data(LString::new(" : ")),
+                        slean_data::vocab::message_format::of_expr_port(e),
+                        slean_data::vocab::message_format::string_to_message_data_port(
+                            LString::new(" : "),
+                        ),
                     ),
-                    lean_calls::lean::message::of_expr(ty),
+                    slean_data::vocab::message_format::of_expr_port(ty),
                 );
                 crate::log::log_info_at(m, &tk, msg)?;
                 Ok(())
@@ -1104,9 +1108,11 @@ pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
                 });
                 Ok(())
             } else {
-                let msg = lean_calls::lean::message::string_to_message_data(LString::new(
-                    "Can't add Markdown-format module docs because there is already Verso-format content present.",
-                ));
+                let msg = slean_data::vocab::message_format::string_to_message_data_port(
+                    LString::new(
+                        "Can't add Markdown-format module docs because there is already Verso-format content present.",
+                    ),
+                );
                 lean_calls::lean::elab::command::command_throw_error(m, msg)
                     .map(|_| unreachable!("throwError returns no value"))
             }
@@ -1144,10 +1150,10 @@ pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         _ => {
             use lean_types::lean::message::MessageDataApi as _;
             let msg = lean_types::lean::message::MessageData::compose(
-                lean_calls::lean::message::string_to_message_data(LString::new(
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                     "unexpected module doc string",
                 )),
-                lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(
+                slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(
                     stx.clone(),
                 )),
             );
@@ -1286,7 +1292,7 @@ static END: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Comma
 static COMMAND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["command"]));
 
 fn sm(s: &str) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn compose(
@@ -1352,7 +1358,7 @@ fn lift_hint(
     let msg = lean_obj::Shared::new(msg);
     let k =
         crate::port_util::closure_monadic_fn::<lean_types::monad::CoreFamily>(0, move |m, _| {
-            lean_calls::lean::meta::hint::hint(
+            slean_meta::hint::exports::message_data_hint(
                 m,
                 msg.get().clone(),
                 suggestions.get(),
@@ -1384,7 +1390,7 @@ pub fn throw_missing_name(m: &mut CommandM<'_>, name: Name) -> CommandResult<()>
     let hint_msg = compose(
         compose(
             sm("To end the current scope `"),
-            lean_calls::lean::message::of_name(name.clone()),
+            slean_data::vocab::message::message_of_name(name.clone()),
         ),
         sm("`, specify its name:"),
     );
@@ -1398,7 +1404,7 @@ pub fn throw_missing_name(m: &mut CommandM<'_>, name: Name) -> CommandResult<()>
         compose(
             compose(
                 sm("Missing name after `end`: Expected the current scope name `"),
-                lean_calls::lean::message::of_name(name),
+                slean_data::vocab::message::message_of_name(name),
             ),
             sm("`"),
         ),
@@ -1432,7 +1438,7 @@ fn core_hint(
     suggestions: Vec<lean_types::lean::meta::hint::Suggestion>,
     prefix: &str,
 ) -> CommandResult<lean_types::lean::message::MessageData> {
-    lean_calls::lean::meta::hint::hint(
+    slean_meta::hint::exports::message_data_hint(
         m,
         msg,
         &lean_obj::LArray::from_vec(suggestions),
@@ -1472,7 +1478,7 @@ pub fn mk_single_scope_replacement_hint_q(
     let msg = compose(
         compose(
             sm("Use current scope name `"),
-            lean_calls::lean::message::of_name(name),
+            slean_data::vocab::message::message_of_name(name),
         ),
         sm("`:"),
     );
@@ -1498,10 +1504,10 @@ pub fn throw_too_many_scope_components(
         }
         let len = Nat::from_u64(sc.iter().count() as u64);
         let scopes_name = name_of_scopes(sc.clone(), &len);
-        Ok(lean_calls::lean::message::hint_prime(compose(
+        Ok(slean_data::vocab::message::message_hint_prime(compose(
             compose(
                 sm("The name after `end` must be `"),
-                lean_calls::lean::message::of_name(scopes_name),
+                slean_data::vocab::message::message_of_name(scopes_name),
             ),
             sm("` or some suffix thereof"),
         )))
@@ -1510,7 +1516,7 @@ pub fn throw_too_many_scope_components(
         compose(
             compose(
                 sm("Invalid name after `end`: `"),
-                lean_calls::lean::message::of_name(header),
+                slean_data::vocab::message::message_of_name(header),
             ),
             sm("` contains too many components"),
         ),
@@ -1547,11 +1553,11 @@ pub fn throw_scope_name_mismatch(
                     compose(
                         compose(
                             sm("If you meant to end the outer scope(s) `"),
-                            lean_calls::lean::message::of_name(h.clone()),
+                            slean_data::vocab::message::message_of_name(h.clone()),
                         ),
                         sm("`, you must end all the intervening scopes `"),
                     ),
-                    lean_calls::lean::message::of_name(suffix.clone()),
+                    slean_data::vocab::message::message_of_name(suffix.clone()),
                 ),
                 sm("`:"),
             );
@@ -1565,10 +1571,10 @@ pub fn throw_scope_name_mismatch(
             );
         }
         if c != a {
-            return Ok(lean_calls::lean::message::note(compose(
+            return Ok(slean_data::vocab::message::message_note(compose(
                 compose(
                     sm("The current scopes are `"),
-                    lean_calls::lean::message::of_name(a.clone()),
+                    slean_data::vocab::message::message_of_name(a.clone()),
                 ),
                 sm("`"),
             )));
@@ -1581,11 +1587,11 @@ pub fn throw_scope_name_mismatch(
                 compose(
                     compose(
                         sm("Invalid name after `end`: Expected `"),
-                        lean_calls::lean::message::of_name(corresponding),
+                        slean_data::vocab::message::message_of_name(corresponding),
                     ),
                     sm("`, but found `"),
                 ),
-                lean_calls::lean::message::of_name(header),
+                slean_data::vocab::message::message_of_name(header),
             ),
             sm("`"),
         ),
@@ -1599,7 +1605,7 @@ pub fn throw_unnecessary_scope_name(m: &mut CommandM<'_>, header: Name) -> Comma
     let hint_msg = compose(
         compose(
             sm("Delete the name `"),
-            lean_calls::lean::message::of_name(header.clone()),
+            slean_data::vocab::message::message_of_name(header.clone()),
         ),
         sm(
             "` to end the current unnamed scope; outer named scopes can then be closed using additional `end` command(s):",
@@ -1611,7 +1617,7 @@ pub fn throw_unnecessary_scope_name(m: &mut CommandM<'_>, header: Name) -> Comma
         compose(
             compose(
                 sm("Unexpected name `"),
-                lean_calls::lean::message::of_name(header),
+                slean_data::vocab::message::message_of_name(header),
             ),
             sm("` after `end`: The current section is unnamed"),
         ),
@@ -1635,10 +1641,7 @@ pub fn elab_docs_to_verso(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<(
         }
         let xi = lean_obj::Shared::new(x.clone());
         let decl_name: Name = lift_core_r(m, move |m| {
-            lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
-                m,
-                xi.get().clone(),
-            )
+            slean_meta::reserved_name_action::realize_global_const_no_overload(m, xi.get().clone())
         })?;
         let (xr, dn) = (
             lean_obj::Shared::new(x.clone()),
@@ -1666,9 +1669,9 @@ pub fn fail_if_succeeds(m: &mut CommandM<'_>, x: Obj) -> CommandResult<()> {
         .update(|s| s.with_messages(lean_calls::lean::message::EMPTY.get().clone()));
     let restore = |m: &mut CommandM<'_>, prev: lean_types::lean::message::MessageLog| {
         m.state().update(move |s| {
-            let msgs = lean_calls::lean::message::append(
+            let msgs = slean_data::vocab::message::message_log_append(
                 prev,
-                lean_calls::lean::message::errors_to_infos(s.messages().clone()),
+                slean_data::vocab::message::errors_to_infos(s.messages().clone()),
             );
             s.with_messages(msgs)
         });
@@ -1679,19 +1682,21 @@ pub fn fail_if_succeeds(m: &mut CommandM<'_>, x: Obj) -> CommandResult<()> {
     })();
     let r: CommandResult<bool> = match body {
         Ok(b) => Ok(b),
-        Err(ex) if lean_calls::lean::exception::is_interrupt(&ex) => Err(ex),
+        Err(ex) if slean_env::exception::is_interrupt(&ex) => Err(ex),
         Err(ex) => match ex.view() {
             ExceptionView::Error { .. } => crate::log::log_exception(m, &ex).map(|_| false),
             ExceptionView::Internal { id, .. } => {
                 let id = id.clone();
-                match lean_calls::lean::internal_exception_id::get_name(&id) {
-                    Ok(name) => crate::log::log_error(m, lean_calls::lean::message::of_name(name))
-                        .map(|_| false),
+                match slean_env::internal_exception_id::get_name(&id) {
+                    Ok(name) => {
+                        crate::log::log_error(m, slean_data::vocab::message::message_of_name(name))
+                            .map(|_| false)
+                    }
                     Err(e) => {
                         use lean_types::init::data::format::basic::FormatApi as _;
                         use lean_types::lean::elab::command::ContextApi as _;
                         let r = m.ctx().r#ref().clone();
-                        let msg = lean_calls::lean::message::of_format(
+                        let msg = slean_data::vocab::message::message_of_format(
                             lean_types::init::data::format::basic::Format::text(
                                 lean_calls::init::system::io_error::to_string(e),
                             ),
@@ -1740,7 +1745,7 @@ pub fn elab_version(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     let head = compose(
         compose(
             sm("Lean "),
-            lean_calls::lean::message::string_to_message_data(
+            slean_data::vocab::message_format::string_to_message_data_port(
                 lean_calls::init::meta::defs::VERSION_STRING.get().clone(),
             ),
         ),
@@ -1749,7 +1754,7 @@ pub fn elab_version(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     let msg = compose(
         compose(
             head,
-            lean_calls::lean::message::string_to_message_data(target),
+            slean_data::vocab::message_format::string_to_message_data_port(target),
         ),
         sm(&platforms.concat()),
     );
@@ -1881,7 +1886,7 @@ pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
         )
         .clone();
         let am = ext.to_env_extension().async_mode().clone();
-        let env = lean_calls::lean::environment::add_entry(
+        let env = slean_env::environment::add_entry(
             ext,
             s.env().clone(),
             entry.into_obj(),
@@ -1907,10 +1912,11 @@ pub(crate) fn io_error_exception(
     use lean_types::lean::elab::command::ContextApi as _;
     use lean_types::lean::exception::ExceptionApi as _;
     let r = m.ctx().r#ref().clone();
-    let msg =
-        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
+    let msg = slean_data::vocab::message::message_of_format(
+        lean_types::init::data::format::basic::Format::text(
             lean_calls::init::system::io_error::to_string(e),
-        ));
+        ),
+    );
     lean_types::lean::exception::Exception::error(r, msg)
 }
 
@@ -1987,7 +1993,7 @@ pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> Comm
     for (idx, mod_name) in names.iter().enumerate() {
         let i = Nat::from_u64(idx as u64);
         if let Some(entry) =
-            lean_calls::lean::deprecated_module::get_deprecated_module_by_idx_q(&env, &i).get()
+            slean_env::deprecated_module::get_deprecated_module_by_idx_q(&env, &i).get()
         {
             let data = match header.module_data().iter().nth(idx) {
                 Some(d) => d.clone(),
@@ -2009,7 +2015,7 @@ pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> Comm
     .clone();
     let am = ext.to_env_extension().async_mode().clone();
     let st: LOption<lean_types::lean::deprecated_module::DeprecatedModuleEntry> =
-        LOption::from_obj(lean_calls::lean::environment::get_state(
+        LOption::from_obj(slean_env::environment::persistent_get_state(
             lean_types::init::prelude::Inhabited::from_obj(LOption::<Obj>::none().into_obj()),
             &ext,
             env.clone(),
@@ -2024,7 +2030,7 @@ pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> Comm
     }
     let text = parts.join("\n");
     use lean_types::init::data::format::basic::FormatApi as _;
-    let msg = lean_calls::lean::message::of_format(
+    let msg = slean_data::vocab::message::message_of_format(
         lean_types::init::data::format::basic::Format::text(LString::new(&text)),
     );
     crate::log::log_info(m, msg)?;
@@ -2037,9 +2043,9 @@ static DEPRECATED_MODULE: LeanLazy<Name> =
 /// A `String` coerced to `MessageData` (`ofFormat (text s)`), as `logWarning "…"` does.
 fn str_coe(s: &str) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::FormatApi as _;
-    lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
-        LString::new(s),
-    ))
+    slean_data::vocab::message::message_of_format(
+        lean_types::init::data::format::basic::Format::text(LString::new(s)),
+    )
 }
 
 /// Elaborate `deprecated_module`, marking the current module as deprecated.
@@ -2073,7 +2079,7 @@ pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
     )
     .clone();
     let am = ext.to_env_extension().async_mode().clone();
-    let st: LOption<Obj> = LOption::from_obj(lean_calls::lean::environment::get_state(
+    let st: LOption<Obj> = LOption::from_obj(slean_env::environment::persistent_get_state(
         lean_types::init::prelude::Inhabited::from_obj(LOption::<Obj>::none().into_obj()),
         &ext,
         env,
@@ -2099,7 +2105,7 @@ pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
     }
     let entry = DeprecatedModuleEntry::mk(message_q, since_q);
     m.state().update(move |s| {
-        let env = lean_calls::lean::deprecated_module::set_deprecated_module(
+        let env = slean_env::deprecated_module::set_deprecated_module(
             LOption::some(entry),
             s.env().clone(),
         );
@@ -2300,12 +2306,12 @@ pub fn throw_if_has_doc_string(m: &mut CommandM<'_>, decl_name: &Name) -> Comman
     if has {
         let msg = compose(
             compose(
-                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                    "invalid doc string, declaration `",
-                )),
-                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                slean_data::vocab::message_format::string_to_message_data_port(
+                    lean_obj::LString::new("invalid doc string, declaration `"),
+                ),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             ),
-            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+            slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
                 "` already has one",
             )),
         );
@@ -2580,7 +2586,8 @@ pub fn replace_binder_annotation(
     let mut var_decls_new: Vec<TSyntax> = Vec::new();
     let binder_ids_ini_size = binder_ids.len();
     let mut modified_var_decls = false;
-    let msg = |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
+    let msg =
+        |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
     // Go through declarations in reverse to respect shadowing.
     let var_decls: Vec<TSyntax> = var_decls.iter().cloned().collect();
     for var_decl in var_decls.iter().rev() {
@@ -2623,7 +2630,7 @@ pub fn replace_binder_annotation(
                     let text = compose(
                         compose(
                             msg("cannot update binder annotation of variable `"),
-                            lean_calls::lean::message::of_syntax(id.clone()),
+                            slean_data::vocab::message_format::of_syntax(id.clone()),
                         ),
                         msg(
                             "` to instance implicit:\nvariable was originally declared without an explicit type",
@@ -2644,18 +2651,18 @@ pub fn replace_binder_annotation(
                     if binder_info == BinderInfo::InstImplicit {
                         // Elaborate the new binder, to make sure it is valid as instance implicit.
                         if let Err(e) = check_inst_binder(m, new_binder.raw().clone()) {
-                            if lean_calls::lean::exception::is_interrupt(&e) {
+                            if slean_env::exception::is_interrupt(&e) {
                                 return Err(e);
                             }
                             let text = compose(
                                 compose(
                                     compose(
                                         msg("cannot update binder annotation of variable `"),
-                                        lean_calls::lean::message::of_syntax(id.clone()),
+                                        slean_data::vocab::message_format::of_syntax(id.clone()),
                                     ),
                                     msg("` to instance implicit:\n"),
                                 ),
-                                lean_calls::lean::exception::to_message_data(e),
+                                slean_env::exception::to_message_data(e),
                             );
                             return throw_error_at(m, binder.raw(), text);
                         }
@@ -2817,7 +2824,7 @@ fn omitted_vars(
     use slean_meta::basic::{LocalDeclExt as _, MetaOps as _};
     let name_eq =
         |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b) == std::cmp::Ordering::Equal;
-    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(t, false)?;
+    crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(t, false)?;
     // The messages of re-elaborating the section variables were already logged by `variable`.
     lean_calls::lean::core_m::reset_message_log(t.inner_mut().inner_mut())?;
     // Resolve each omit to a variable user name or a type pattern.
@@ -2863,7 +2870,7 @@ fn omitted_vars(
     > = std::collections::HashMap::new();
     let fvar_key = |id: &lean_types::lean::expr::FVarId| {
         use lean_types::lean::expr::FVarIdApi as _;
-        lean_calls::lean::data::name::hash_ex(id.name().clone())
+        slean_data::data::name::hash_ex(id.name().clone())
     };
     let section_fvars = t.ctx().section_f_vars().clone();
     lean_containers::tree_map::raw::foldl(&section_fvars, (), |(), uid, var| {
@@ -2884,7 +2891,7 @@ fn omitted_vars(
                 }
                 OmitTarget::Type(ty) => {
                     let mctx = t.inner().mctx();
-                    let r = lean_calls::lean::meta::basic::is_def_eq(
+                    let r = slean_meta::basic_misc::exports::is_def_eq(
                         t.inner_mut(),
                         ty.clone(),
                         ldecl.type_().clone(),
@@ -2912,16 +2919,16 @@ fn omitted_vars(
                 None => {
                     let msg = compose(
                         compose(
-                            lean_calls::lean::message::string_to_message_data(LString::new(
-                                "invalid 'omit', `",
-                            )),
-                            lean_calls::lean::message::of_name(
+                            slean_data::vocab::message_format::string_to_message_data_port(
+                                LString::new("invalid 'omit', `"),
+                            ),
+                            slean_data::vocab::message::message_of_name(
                                 lean_calls::lean::local_context::user_name(&ldecl),
                             ),
                         ),
-                        lean_calls::lean::message::string_to_message_data(LString::new(
-                            "` has not been declared in the current scope",
-                        )),
+                        slean_data::vocab::message_format::string_to_message_data_port(
+                            LString::new("` has not been declared in the current scope"),
+                        ),
                     );
                     return crate::port_util::throw_error(t, msg);
                 }
@@ -2932,10 +2939,12 @@ fn omitted_vars(
         if !used {
             let msg = compose(
                 compose(
-                    lean_calls::lean::message::string_to_message_data(LString::new("`")),
-                    lean_calls::lean::message::of_syntax(o.clone()),
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                        "`",
+                    )),
+                    slean_data::vocab::message_format::of_syntax(o.clone()),
                 ),
-                lean_calls::lean::message::string_to_message_data(LString::new(
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                     "` did not match any variables in the current scope",
                 )),
             );
@@ -3014,14 +3023,16 @@ fn mk_ident_raw(n: Name) -> Syntax {
 
 /// A coerced string's message (`ofFormat (text s)`).
 fn fmt_msg(s: &str) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
-        LString::new(s),
-    ))
+    slean_data::vocab::message::message_of_format(
+        lean_types::init::data::format::basic::Format::text(LString::new(s)),
+    )
 }
 
 /// `ofFormat (text s)` of an owned string.
 fn fmt_msg_owned(s: LString) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(s))
+    slean_data::vocab::message::message_of_format(
+        lean_types::init::data::format::basic::Format::text(s),
+    )
 }
 
 /// `elabWhere`: logs the commands that recreate the current scope (its section header, namespace,
@@ -3074,7 +3085,7 @@ pub fn elab_where(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
             SECTION.get(),
             vec![header, q.atom("section"), q.null(vec![])],
         );
-        msg.push(lean_calls::lean::message::of_syntax(section));
+        msg.push(slean_data::vocab::message_format::of_syntax(section));
     }
     // Namespace
     if !matches!(scope.curr_namespace().view(), NameView::Anonymous) {
@@ -3086,7 +3097,7 @@ pub fn elab_where(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
                 mk_ident_raw(scope.curr_namespace().clone()),
             ],
         );
-        msg.push(lean_calls::lean::message::of_syntax(ns));
+        msg.push(slean_data::vocab::message_format::of_syntax(ns));
     }
     // Open namespaces
     let open_decls: Vec<lean_types::lean::data::open_decl::OpenDecl> =
@@ -3106,7 +3117,7 @@ pub fn elab_where(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
             .map(|n| mk_ident_raw(n.clone()))
             .collect();
         let u = q.node(UNIVERSE_CMD.get(), vec![q.atom("universe"), q.null(levels)]);
-        msg.push(lean_calls::lean::message::of_syntax(u));
+        msg.push(slean_data::vocab::message_format::of_syntax(u));
     }
     // Variables
     if !scope.var_decls().is_empty() {
@@ -3120,7 +3131,7 @@ pub fn elab_where(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
             VARIABLE.get(),
             vec![q.null(vec![]), q.atom("variable"), q.null(decls)],
         );
-        msg.push(lean_calls::lean::message::of_syntax(v));
+        msg.push(slean_data::vocab::message_format::of_syntax(v));
     }
     let idents = |names: &lean_types::List<Name>| -> Vec<Syntax> {
         names
@@ -3133,25 +3144,28 @@ pub fn elab_where(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
         let q = WhereQuot::new(m)?;
         let ids = idents(scope.included_vars());
         let c = q.node(INCLUDE_CMD.get(), vec![q.atom("include"), q.null(ids)]);
-        msg.push(lean_calls::lean::message::of_syntax(c));
+        msg.push(slean_data::vocab::message_format::of_syntax(c));
     }
     // Omitted variables
     if scope.omitted_vars().iter().next().is_some() {
         let q = WhereQuot::new(m)?;
         let ids = idents(scope.omitted_vars());
         let c = q.node(OMIT.get(), vec![q.atom("omit"), q.null(ids)]);
-        msg.push(lean_calls::lean::message::of_syntax(c));
+        msg.push(slean_data::vocab::message_format::of_syntax(c));
     }
     // Options
     if let Some(options_msg) = describe_options(m, scope.opts())? {
         msg.push(options_msg);
     }
     let out = if msg.is_empty() {
-        lean_calls::lean::message::string_to_message_data(LString::new(
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "-- In root namespace with initial scope",
         ))
     } else {
-        lean_calls::lean::message::join_sep(lean_types::List::from_vec(msg), fmt_msg("\n\n"))
+        slean_data::vocab::message::message_join_sep(
+            lean_types::List::from_vec(msg),
+            fmt_msg("\n\n"),
+        )
     };
     crate::log::log_info(m, out)?;
     Ok(())
@@ -3179,7 +3193,7 @@ fn describe_open_decls(
             OPEN_CMD.get(),
             vec![q.atom("open"), q.node(OPEN_SIMPLE.get(), vec![q.null(ids)])],
         );
-        lines.push(lean_calls::lean::message::of_syntax(c));
+        lines.push(slean_data::vocab::message_format::of_syntax(c));
         simple.clear();
         Ok(())
     };
@@ -3187,10 +3201,10 @@ fn describe_open_decls(
         match d.view() {
             OpenDeclView::Explicit { id, decl_name } => {
                 flush(m, &mut lines, &mut simple)?;
-                let ns = lean_calls::lean::data::name::get_prefix(decl_name);
+                let ns = slean_data::data::name::get_prefix(decl_name);
                 let from = Name::str(
                     Name::anonymous(),
-                    lean_calls::lean::data::name::get_string_bang(decl_name),
+                    slean_data::data::name::get_string_bang(decl_name),
                 );
                 let q = WhereQuot::new(m)?;
                 let item = q.node(
@@ -3207,7 +3221,7 @@ fn describe_open_decls(
                         ),
                     ],
                 );
-                lines.push(lean_calls::lean::message::of_syntax(c));
+                lines.push(slean_data::vocab::message_format::of_syntax(c));
             }
             OpenDeclView::Simple { ns, except } => {
                 if except.iter().next().is_none() {
@@ -3226,7 +3240,7 @@ fn describe_open_decls(
                             ),
                         ],
                     );
-                    lines.push(lean_calls::lean::message::of_syntax(c));
+                    lines.push(slean_data::vocab::message_format::of_syntax(c));
                 }
             }
             OpenDeclView::_Phantom(..) => unreachable!(),
@@ -3236,7 +3250,7 @@ fn describe_open_decls(
     Ok(if lines.is_empty() {
         None
     } else {
-        Some(lean_calls::lean::message::join_sep(
+        Some(slean_data::vocab::message::message_join_sep(
             lean_types::List::from_vec(lines),
             fmt_msg("\n"),
         ))
@@ -3252,7 +3266,7 @@ fn describe_options(
     use lean_types::lean::data::kv_map::{DataValue, DataValueView};
     use lean_types::lean::data::options::{OptionDecl, OptionDeclApi as _, OptionsApi as _};
     // `liftIO`: an IO error becomes an error at the reference.
-    let decls = match lean_calls::lean::data::options::get_option_decls() {
+    let decls = match slean_data::data::options::get_option_decls() {
         Ok(d) => d,
         Err(e) => {
             let r = crate::command::get_ref(m)?;
@@ -3280,7 +3294,7 @@ fn describe_options(
         .map(|(_, d)| OptionDecl::cast_ref(d).clone());
         let (is_set, is_unknown) = match &decl {
             Some(d) => (
-                !lean_calls::lean::data::kv_map::beq(d.def_value(), &val),
+                !slean_data::derived::lean_inst_beq_data_value_beq(d.def_value(), &val),
                 false,
             ),
             None => (true, true),
@@ -3324,21 +3338,23 @@ fn describe_options(
         if is_unknown {
             lines.push(compose(
                 compose(
-                    lean_calls::lean::message::string_to_message_data(LString::new("-- ")),
-                    lean_calls::lean::message::of_syntax(cmd),
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                        "-- ",
+                    )),
+                    slean_data::vocab::message_format::of_syntax(cmd),
                 ),
-                lean_calls::lean::message::string_to_message_data(LString::new(
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                     " -- unknown option",
                 )),
             ));
         } else {
-            lines.push(lean_calls::lean::message::of_syntax(cmd));
+            lines.push(slean_data::vocab::message_format::of_syntax(cmd));
         }
     }
     Ok(if lines.is_empty() {
         None
     } else {
-        Some(lean_calls::lean::message::join_sep(
+        Some(slean_data::vocab::message::message_join_sep(
             lean_types::List::from_vec(lines),
             fmt_msg("\n"),
         ))
@@ -3429,27 +3445,23 @@ fn elab_reduce_go(
                 }
                 let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(t, e)?;
                 let never = crate::port_util::closure_fn(1, |_args| Obj::boxed(0));
-                let e = lean_calls::lean::elab::term::term_elab_m::level_m_var_to_param(
-                    t,
-                    e,
-                    never.into_obj(),
-                )?;
+                let e = crate::term::term_elab_m::level_mvar_to_param(t, e, never.into_obj())?;
                 let smart = cfg.smart_unfolding();
                 let tk = tk.clone();
                 let cfg = cfg.clone();
                 crate::port_util::with_core_ctx_t(
                     t,
                     move |ctx| {
-                        let opts = lean_calls::lean::data::options::set_bool(
+                        let opts = slean_data::data::options::set_bool(
                             ctx.to_cold().options().clone(),
                             SMART_UNFOLDING.get().clone(),
                             smart,
                         );
-                        lean_calls::lean::core_m::set_options(ctx, opts)
+                        slean_env::core_m_ops::context_set_options(ctx, opts)
                     },
                     move |t| -> CommandResult<()> {
                         let e = t.inner_mut().with_transparency(cfg.transparency(), |m| {
-                            lean_calls::lean::meta::reduce::reduce(
+                            slean_meta::reduce::exports::reduce(
                                 m,
                                 e,
                                 !cfg.implicits(),
@@ -3457,7 +3469,11 @@ fn elab_reduce_go(
                                 !cfg.proofs(),
                             )
                         })?;
-                        crate::log::log_info_at(t, &tk, lean_calls::lean::message::of_expr(e))?;
+                        crate::log::log_info_at(
+                            t,
+                            &tk,
+                            slean_data::vocab::message_format::of_expr_port(e),
+                        )?;
                         Ok(())
                     },
                 )

@@ -233,7 +233,7 @@ pub fn mk_base_name_with_suffix(m: &mut MetaM<'_>, pre: LString, ty: Expr) -> Re
     };
     let name = Name::str(Name::anonymous(), LString::new(&s));
     if has_macro_scoped_const(&ty) {
-        lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), name)
+        slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), name)
     } else {
         Ok(name)
     }
@@ -279,7 +279,7 @@ pub fn get_parent_proj_arg(m: &mut MetaM<'_>, e: &Expr) -> Result<LOption<Expr>>
         return Ok(LOption::none());
     };
     let induct = c_val.induct().clone();
-    if lean_calls::lean::structure::is_subobject_field_q(
+    if slean_env::structure::is_subobject_field_q(
         env,
         induct,
         lean_calls::init::prelude::mk_simple(field),
@@ -335,7 +335,7 @@ fn winnow_visit_core(
     use lean_types::OptionApi;
     use lean_types::lean::expr::BinderInfo;
     let bvar0 = || lean_calls::lean::expr::mk_b_var(lean_obj::Nat::from_u64(0));
-    if lean_calls::lean::meta::infer_type::is_proof(m, e.clone())? {
+    if slean_meta::infer_type::exports::is_proof(m, e.clone())? {
         return Ok(bvar0());
     }
     match e.view() {
@@ -344,7 +344,7 @@ fn winnow_visit_core(
                 return winnow_visit(m, cache, &e2);
             }
             let f = lean_calls::lean::expr::get_app_fn(e);
-            let args = lean_calls::lean::expr::get_app_args(e.clone());
+            let args = slean_data::vocab::expr::get_app_args(e.clone());
             let mut fty = lean_calls::lean::meta::basic::infer_type(m, f.clone())?;
             let mut j: u64 = 0;
             let mut e2 = winnow_visit(m, cache, &f)?;
@@ -369,8 +369,8 @@ fn winnow_visit_core(
                 fty = body;
                 let relevant = bi == BinderInfo::Default
                     || (!matches!(arg.view(), ExprView::Sort { .. })
-                        && lean_calls::lean::meta::infer_type::is_type_former(m, arg.clone())?);
-                if relevant && !lean_calls::lean::meta::infer_type::is_proof(m, arg.clone())? {
+                        && slean_meta::infer_type::exports::is_type_former(m, arg.clone())?);
+                if relevant && !slean_meta::infer_type::exports::is_proof(m, arg.clone())? {
                     let a = winnow_visit(m, cache, arg)?;
                     e2 = lean_calls::lean::expr::mk_app(e2, a);
                 }
@@ -407,7 +407,7 @@ fn winnow_visit_core(
             body,
             binder_info,
         } => {
-            if let Some(e2) = lean_calls::lean::expr::eta_expanded_strict_q(e.clone())
+            if let Some(e2) = slean_data::vocab::expr2::eta_expanded_strict_q(e.clone())
                 .get()
                 .cloned()
             {
@@ -474,7 +474,7 @@ pub fn mk_base_name_with_suffix_prime(
                     let ctx = m.ctx().clone().with_err_to_sorry(false);
                     let (pre4, ty4) = (pre3.clone(), ty3.clone());
                     m.with_ctx(&ctx, move |m| {
-                        let t = lean_calls::lean::elab::term::term_elab_m::elab_type(m, ty4)?;
+                        let t = crate::term::term_elab_m::elab_type(m, ty4)?;
                         let fty = lean_calls::lean::meta::basic::mk_forall_f_vars(
                             m.inner_mut(),
                             &binds,
@@ -501,20 +501,19 @@ pub fn mk_base_name_with_suffix_prime(
     let name = match attempt {
         Ok(n) => n,
         Err(ex) => {
-            if lean_calls::lean::exception::is_interrupt(&ex)
-                || lean_calls::lean::core_m::is_runtime(ex.clone())
+            if slean_env::exception::is_interrupt(&ex) || slean_env::core_m::is_runtime(ex.clone())
             {
                 return Err(ex);
             }
             let base = lean_calls::init::prelude::mk_simple(pre);
-            lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut().inner_mut(), base)?
+            slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), base)?
         }
     };
     let (action, _scope_action) = crate::scoped::scoped_fn(2, move |args| {
         let mut it = args.into_iter();
         let ctx = lean_types::init::prelude::Context::from_obj(it.next().expect("macro context"));
         let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
-        lean_calls::lean::elab::util::mk_unused_base_name(name.clone(), &ctx, st).into_obj()
+        crate::util::mk_unused_base_name(name.clone(), &ctx, st).into_obj()
     });
     let r = crate::util::lift_macro_m(m, &action.into_obj())?;
     Ok(Name::from_obj(r))

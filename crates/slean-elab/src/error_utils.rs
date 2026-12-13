@@ -71,7 +71,7 @@ pub fn plural_string(x: &LString) -> LString {
 
 /// `"s"` as a message (the lambda's closed term).
 static S_MESSAGE: lean_obj::LeanLazy<MessageData> = lean_obj::LeanLazy::new(|| {
-    lean_calls::lean::message::string_to_message_data(LString::new("s"))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new("s"))
 });
 
 /// `instance : HasPluralDefaults MessageData`'s `plural`: `m!"{·}s"`.
@@ -94,9 +94,9 @@ pub fn inst_has_oxford_strings_string() -> HasOxfordStrings<LString> {
 pub fn inst_has_oxford_strings_message_data() -> HasOxfordStrings<MessageData> {
     use lean_types::lean::elab::error_utils::HasOxfordStringsApi;
     let m = |s: &str| {
-        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
-            LString::new(s),
-        ))
+        slean_data::vocab::message::message_of_format(
+            lean_types::init::data::format::basic::Format::text(LString::new(s)),
+        )
     };
     HasOxfordStrings::mk(m(""), m(" and "), m(", "), m(", and "))
 }

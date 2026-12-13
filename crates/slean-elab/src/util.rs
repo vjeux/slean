@@ -62,7 +62,7 @@ type MacroResult<T> = lean_types::init::prelude::Result<
 /// syntax tree.
 pub fn syntax_pretty_print(stx: Syntax) -> Format {
     let unset = lean_calls::init::meta::defs::unset_trailing(stx.clone());
-    match lean_calls::lean::syntax::reprint(unset).get().cloned() {
+    match slean_data::vocab::syntax::reprint(unset).get().cloned() {
         Some(s) => lean_calls::init::data::format::instances::to_format(s),
         None => lean_calls::init::data::format::syntax::format_stx(
             stx,
@@ -186,10 +186,9 @@ pub fn syntax_node_kind_of_attr_param(
     stx: Syntax,
 ) -> core::result::Result<Name, lean_types::lean::exception::Exception> {
     let recoverable = |e: &lean_types::lean::exception::Exception| {
-        !lean_calls::lean::exception::is_interrupt(e)
-            && !lean_calls::lean::core_m::is_runtime(e.clone())
+        !slean_env::exception::is_interrupt(e) && !slean_env::core_m::is_runtime(e.clone())
     };
-    let k = lean_calls::lean::attributes::get_id(m, stx)?;
+    let k = slean_env::attributes::get_id(m, stx)?;
     match check_syntax_node_kind_at_current_namespaces(m, k.clone()) {
         Err(e) if recoverable(&e) => {}
         r => return r,
@@ -200,12 +199,13 @@ pub fn syntax_node_kind_of_attr_param(
         r => return r,
     }
     use lean_types::lean::message::MessageDataApi as _;
-    let text =
-        |s: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s));
+    let text = |s: &str| {
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
+    };
     let msg = lean_types::lean::message::MessageData::compose(
         lean_types::lean::message::MessageData::compose(
             text("invalid syntax node kind `"),
-            lean_calls::lean::message::of_name(k),
+            slean_data::vocab::message::message_of_name(k),
         ),
         text("`"),
     );
@@ -235,7 +235,7 @@ pub fn expand_macro_impl_q(
     use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi as _, OLeanEntryApi as _};
     type Ex = lean_types::init::prelude::Except<lean_types::init::prelude::Exception, Syntax>;
     let kind = lean_calls::init::prelude::get_kind(stx.clone());
-    let entries = lean_calls::lean::keyed_decls_attribute::get_entries(
+    let entries = slean_env::keyed_decls_attribute::get_entries(
         lean_calls::lean::elab::util::MACRO_ATTRIBUTE.get(),
         env,
         &kind,
@@ -293,12 +293,7 @@ pub fn eval_syntax_constant_unsafe(
     opts: &lean_types::lean::data::options::Options,
     const_name: Name,
 ) -> lean_obj::Obj {
-    lean_calls::lean::environment::eval_const_check(
-        env,
-        opts,
-        SYNTAX_NAME.get().clone(),
-        const_name,
-    )
+    slean_env::environment::eval_const_check(env, opts, SYNTAX_NAME.get().clone(), const_name)
 }
 
 /// `mkMacroAttributeUnsafe ref`: the `macro` attribute (builtin `builtin_macro`) of `Macro`s.
@@ -394,7 +389,7 @@ pub fn mk_elab_attribute(
         elab_attribute_imports::eval_key(parser_namespace.into_obj()).into_obj(),
         elab_attribute_imports::on_added().into_obj(),
     );
-    lean_calls::lean::keyed_decls_attribute::init(def, attr_decl_name)
+    slean_env::keyed_decls_attribute::init(def, attr_decl_name)
 }
 
 mod logging_paps {
@@ -466,9 +461,11 @@ pub fn throw_error_with_nested_errors_throw(
     let m = MessageData::compose(
         MessageData::compose(
             MessageData::from_obj(msg),
-            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(", errors ")),
+            slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
+                ", errors ",
+            )),
         ),
-        lean_calls::lean::message::to_message_list(lean_obj::Value::from_obj(msgs)),
+        slean_data::vocab::message_format::to_message_list(lean_obj::Value::from_obj(msgs)),
     );
     lean_calls::lean::exception::throw_error::<lean_obj::Obj>(
         lean_obj::Value::from_obj(inst_monad),
@@ -614,10 +611,10 @@ pub fn log_exception_internal(
 ) -> lean_obj::Obj {
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     let msg = MessageData::compose(
-        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
             "internal exception: ",
         )),
-        lean_calls::lean::message::of_name(Name::from_obj(name)),
+        slean_data::vocab::message::message_of_name(Name::from_obj(name)),
     );
     lean_calls::lean::log::log_error::<lean_obj::Obj>(
         lean_obj::Value::from_obj(inst1),
@@ -658,8 +655,8 @@ pub fn log_exception_red_arg(
             )
         }
         ExceptionView::Internal { id, .. } => {
-            if lean_calls::lean::elab::exception::is_abort_exception_id(id)
-                || lean_calls::lean::exception::is_interrupt(&ex)
+            if crate::exception::is_abort_exception_id(id)
+                || slean_env::exception::is_interrupt(&ex)
             {
                 return lean_obj::closure::Closure::cast_ref(&to_pure)
                     .apply(vec![lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(0)]);
@@ -721,18 +718,21 @@ pub fn nested_exception_with_position(
 ) -> lean_obj::Obj {
     use lean_types::lean::data::position::PositionApi as _;
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    let p = lean_calls::lean::data::position::to_position(
+    let p = slean_data::data::position::to_position(
         lean_obj::Value::from_obj(file_map),
         lean_obj::Value::cast_ref(ex_pos),
     );
     use lean_types::init::data::format::basic::FormatApi as _;
     let num = |n: &lean_obj::Nat| {
-        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
-            lean_obj::LString::new(&n.to_string()),
-        ))
+        slean_data::vocab::message::message_of_format(
+            lean_types::init::data::format::basic::Format::text(lean_obj::LString::new(
+                &n.to_string(),
+            )),
+        )
     };
-    let text =
-        |s: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s));
+    let text = |s: &str| {
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
+    };
     let msg = MessageData::compose(
         MessageData::compose(
             MessageData::compose(
@@ -741,7 +741,7 @@ pub fn nested_exception_with_position(
             ),
             text(" "),
         ),
-        lean_calls::lean::exception::to_message_data(lean_obj::Value::from_obj(ex)),
+        slean_env::exception::to_message_data(lean_obj::Value::from_obj(ex)),
     );
     lean_obj::closure::Closure::cast_ref(&to_pure)
         .apply(vec![lean_obj::Obj::boxed(0), msg.into_obj()])
@@ -760,10 +760,8 @@ pub fn nested_exception_at_pos(
     use lean_types::init::prelude::{PosRaw, PosRawApi as _};
     use lean_types::lean::exception::Exception;
     let e = Exception::cast_ref(&ex);
-    let ex_pos = lean_calls::init::prelude::syntax_get_pos_q(
-        &lean_calls::lean::exception::get_ref(e),
-        false,
-    );
+    let ex_pos =
+        lean_calls::init::prelude::syntax_get_pos_q(&slean_env::exception::get_ref(e), false);
     match ex_pos.get().cloned() {
         Some(p) if p.byte_idx() != PosRaw::cast_ref(pos).byte_idx() => {
             let k = nested_exception_paps::with_position(p.into_obj(), ex, to_pure);
@@ -775,7 +773,7 @@ pub fn nested_exception_at_pos(
             ])
         }
         _ => {
-            let msg = lean_calls::lean::exception::to_message_data(Exception::from_obj(ex));
+            let msg = slean_env::exception::to_message_data(Exception::from_obj(ex));
             lean_obj::closure::Closure::cast_ref(&to_pure)
                 .apply(vec![lean_obj::Obj::boxed(0), msg.into_obj()])
         }
@@ -841,7 +839,9 @@ fn throw_failed(inst_monad: lean_obj::Obj, inst_error: lean_obj::Obj) -> lean_ob
     lean_calls::lean::exception::throw_error::<lean_obj::Obj>(
         lean_obj::Value::from_obj(inst_monad),
         lean_obj::Value::from_obj(inst_error),
-        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new("failed")),
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
+            "failed",
+        )),
     )
 }
 
@@ -1078,13 +1078,13 @@ mod macro_stack_paps {
 /// `MessageData.ofFormat (.text s)`.
 fn format_text(s: &str) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(s)))
+    slean_data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(s)))
 }
 
 /// `MessageData.ofFormat .line`.
 fn format_line() -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    lean_calls::lean::message::of_format(Format::line())
+    slean_data::vocab::message::message_of_format(Format::line())
 }
 
 /// `addMacroStack`'s fold step (its `_lam_0`): `msgData ++ Format.line ++ "while expanding" ++
@@ -1102,7 +1102,7 @@ pub fn add_macro_stack_while_expanding(
             MessageData::compose(MessageData::from_obj(msg_data), MessageData::from_obj(line)),
             format_text("while expanding"),
         ),
-        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(
+        slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(
             elem.before().clone(),
         )),
     )
@@ -1149,7 +1149,7 @@ pub fn add_macro_stack_msg(
             MessageData::compose(msg_data, format_line()),
             format_text("with resulting expansion"),
         ),
-        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(
+        slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(
             top.after().clone(),
         )),
     )
@@ -1379,7 +1379,7 @@ fn macro_methods(
         open_decls.clone().into_obj(),
     ];
     let resolve_ns = Closure::from_fn_with(caps, 3, |c, args| {
-        let r = lean_calls::lean::resolve_name::resolve_name_resolve_namespace(
+        let r = slean_env::resolve_name::resolve_namespace(
             lean_types::lean::environment::LeanEnvironment::cast_ref(&c[0]).clone(),
             Name::cast_ref(&c[1]).clone(),
             List::<lean_types::lean::data::open_decl::OpenDecl>::cast_ref(&c[2]).clone(),
@@ -1395,7 +1395,7 @@ fn macro_methods(
         open_decls.into_obj(),
     ];
     let resolve_global = Closure::from_fn_with(caps, 3, |c, args| {
-        let r = lean_calls::lean::resolve_name::resolve_name_resolve_global_name(
+        let r = slean_env::resolve_name::resolve_global_name(
             lean_types::lean::environment::LeanEnvironment::cast_ref(&c[0]).clone(),
             lean_types::lean::data::options::Options::cast_ref(&c[1]),
             Name::cast_ref(&c[2]).clone(),
@@ -1585,9 +1585,9 @@ fn lift_macro_m_run(c: &[lean_obj::Obj]) -> lean_obj::Obj {
     let error = MonadError::<lean_obj::Obj>::cast_ref(&c[ERROR]);
     let text = |s: &lean_obj::LString| {
         use lean_types::init::data::format::basic::FormatApi as _;
-        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
-            s.clone(),
-        ))
+        slean_data::vocab::message::message_of_format(
+            lean_types::init::data::format::basic::Format::text(s.clone()),
+        )
     };
     match res.view() {
         ResultView::Error { a0: ex, .. } => match ex.view() {
@@ -1757,9 +1757,9 @@ pub fn lift_macro_m_with<H: MacroLiftM>(
     >::from_obj(r);
     let text = |s: &lean_obj::LString| {
         use lean_types::init::data::format::basic::FormatApi as _;
-        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
-            s.clone(),
-        ))
+        slean_data::vocab::message::message_of_format(
+            lean_types::init::data::format::basic::Format::text(s.clone()),
+        )
     };
     match r.view() {
         ResultView::Error { a0: ex, .. } => Err(match ex.view() {
@@ -1826,7 +1826,9 @@ fn core_check_syntax_node_kind(
     }
     core_throw_error(
         m,
-        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new("failed")),
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
+            "failed",
+        )),
     )
 }
 
@@ -1844,8 +1846,8 @@ fn core_check_syntax_node_kind_at_namespaces(
             let full = lean_calls::init::prelude::name_append(ns.clone(), k.clone());
             match core_check_syntax_node_kind(m, full) {
                 Err(e)
-                    if !lean_calls::lean::exception::is_interrupt(&e)
-                        && !lean_calls::lean::core_m::is_runtime(e.clone()) =>
+                    if !slean_env::exception::is_interrupt(&e)
+                        && !slean_env::core_m::is_runtime(e.clone()) =>
                 {
                     core_check_syntax_node_kind_at_namespaces(m, k, pre.clone())
                 }
@@ -1855,7 +1857,9 @@ fn core_check_syntax_node_kind_at_namespaces(
         NameView::Anonymous => core_check_syntax_node_kind(m, k),
         _ => core_throw_error(
             m,
-            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new("failed")),
+            slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
+                "failed",
+            )),
         ),
     }
 }

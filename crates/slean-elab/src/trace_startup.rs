@@ -455,7 +455,7 @@ pub fn init_fn_deprecated_arg_ext() -> Result<Obj, IoError> {
         false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(empty);
-    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+    slean_env::env_extension::register_simple_persistent_env_extension(
         &inhabited,
         lean_obj::Shared::new(descr).into_inner(),
     )
@@ -748,7 +748,7 @@ pub fn init_fn_assert_exists_ext() -> Result<Obj, IoError> {
     let empty: AssertExistsSet = lean_containers::HashSetExt::empty();
     let inhabited =
         lean_types::init::prelude::Inhabited::<Obj>::from_obj(lean_obj::Value::into_obj(empty));
-    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+    slean_env::env_extension::register_simple_persistent_env_extension(
         &inhabited,
         lean_obj::Shared::new(descr).into_inner(),
     )
@@ -823,7 +823,7 @@ pub fn init_fn_precheck_attribute() -> Result<Obj, IoError> {
         lean_obj::Value::into_obj(precheck_eval_key()),
         lean_obj::Value::into_obj(precheck_on_added()),
     );
-    lean_calls::lean::keyed_decls_attribute::init(
+    slean_env::keyed_decls_attribute::init(
         lean_obj::Shared::new(def).into_inner(),
         s(&["Lean", "Elab", "Term", "Quotation", "precheckAttribute"]),
     )

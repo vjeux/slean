@@ -26,7 +26,7 @@ fn arg(stx: &Syntax, i: usize) -> Syntax {
 
 /// The error for a named sub-section (the module's closed term).
 static NAMED_SUB_SECTIONS: lean_obj::LeanLazy<MessageData> = lean_obj::LeanLazy::new(|| {
-    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+    slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
         "`where ... finally` does not currently support any named sub-sections `| sectionName => ...`",
     ))
 });

@@ -128,8 +128,8 @@ fn arg_to_string(a: &Arg) -> LString {
 fn arg_to_message_data(a: &Arg) -> MessageData {
     use lean_types::lean::elab::arg::ArgView;
     match a.view() {
-        ArgView::Stx { val } => lean_calls::lean::message::of_syntax(val.clone()),
-        ArgView::Expr { val } => lean_calls::lean::message::of_expr(val.clone()),
+        ArgView::Stx { val } => slean_data::vocab::message_format::of_syntax(val.clone()),
+        ArgView::Expr { val } => slean_data::vocab::message_format::of_expr_port(val.clone()),
         _ => unreachable!("Arg has two constructors"),
     }
 }

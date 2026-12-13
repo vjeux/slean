@@ -76,7 +76,7 @@ pub fn builtin_incremental_add(
     kind: u8,
 ) -> CoreResult<Obj> {
     let decl = Name::from_obj(decl);
-    lean_calls::lean::attributes::ensure_no_args(m, Syntax::from_obj(stx))?;
+    slean_env::attributes::ensure_no_args(m, Syntax::from_obj(stx))?;
     if kind != 0 {
         return slean_env::attributes::throw_attr_must_be_global(
             m,
@@ -229,7 +229,7 @@ pub fn elab_as_elim_validate(m: &mut CoreM<'_>, _c0: Obj, decl: Obj) -> CoreResu
         if crate::app::has_opt_auto_params(meta, ty)? {
             return slean_core::rt::monad_env::throw_error(
                 meta,
-                lean_calls::lean::message::string_to_message_data(LString::new(
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                     "`[elab_as_elim]` attribute cannot be used in declarations containing optional and auto parameters",
                 )),
             );
@@ -308,7 +308,8 @@ pub fn deprecated_arg_add(
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     let decl = Name::from_obj(decl);
     let stx = Syntax::from_obj(stx);
-    let text = |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
+    let text =
+        |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let syntax_error = |m: &mut CoreM<'_>| -> CoreResult<Obj> {
         slean_core::rt::monad_env::throw_error(
             m,
@@ -352,7 +353,7 @@ pub fn deprecated_arg_add(
         meta.forall_telescope_reducing(ty, false, false, |meta, xs, _| {
             let mut v = Vec::with_capacity(xs.len());
             for x in xs {
-                let d = lean_calls::lean::meta::basic::f_var_id_get_decl(
+                let d = slean_meta::meta_basic::exports::fvar_id_get_decl(
                     meta,
                     lean_calls::lean::expr::fvar_id_bang(x),
                 )?;
@@ -363,7 +364,7 @@ pub fn deprecated_arg_add(
     })?;
     let is_param = |n: &Name| params.iter().any(|p| p == n);
     let tick = || text("`");
-    let of_name = |n: &Name| lean_calls::lean::message::of_name(n.clone());
+    let of_name = |n: &Name| slean_data::vocab::message::message_of_name(n.clone());
     let compose_all = |parts: Vec<MessageData>| {
         parts
             .into_iter()

@@ -104,9 +104,10 @@ pub fn forall_telescope_compatible_aux(
             .map_err(Exception::from_obj);
     }
     let i1 = i.sub(&Nat::from_u64(1));
-    let text = |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
+    let text =
+        |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let ident = |n: &Name| {
-        lean_calls::lean::message::of_syntax(Syntax::from_obj(
+        slean_data::vocab::message_format::of_syntax(Syntax::from_obj(
             lean_calls::init::meta::defs::lean_mk_ident(n.clone()).into_obj(),
         ))
     };
@@ -169,8 +170,8 @@ pub fn forall_telescope_compatible_aux(
                     ],
                 )?;
             }
-            if !lean_calls::lean::meta::basic::is_expr_def_eq(m, d1.clone(), d2.clone())? {
-                let msg = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+            if !slean_meta::meta_basic::exports::is_expr_def_eq(m, d1.clone(), d2.clone())? {
+                let msg = slean_meta::check::exports::mk_has_type_but_is_expected_msg(
                     m,
                     d1.clone(),
                     d2,

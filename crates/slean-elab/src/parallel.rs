@@ -155,7 +155,7 @@ fn first_success<H: MonadHandle>(
 fn all_failed<'a, H: TraceM<'a>, T>(m: &mut H) -> R<T> {
     crate::throw::throw_error(
         m,
-        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
             "All parallel tasks failed",
         )),
     )

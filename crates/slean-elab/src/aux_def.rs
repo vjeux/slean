@@ -91,7 +91,7 @@ pub fn elab_aux_def(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         id,
     );
     // `String.intercalate "_" <| id.components.map (·.toString (escape := false))`
-    let parts: Vec<String> = lean_calls::lean::data::name::components(id)
+    let parts: Vec<String> = slean_data::data::name::components(id)
         .iter()
         .map(|c| {
             lean_calls::init::data::to_string::name::to_string(c.clone(), false)
@@ -106,7 +106,7 @@ pub fn elab_aux_def(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         s.env().clone()
     });
     let env = lean_calls::lean::environment::set_exporting(env, true);
-    let generated = lean_calls::lean::core_m::mk_unique_name(
+    let generated = slean_env::core_m_ops::mk_unique_name(
         env,
         lean_calls::lean::core_m::of_prefix(ns.clone()),
         Name::str(Name::anonymous(), LString::new(&id)),

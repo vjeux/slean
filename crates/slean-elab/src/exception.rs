@@ -226,7 +226,7 @@ type InitIoError = lean_types::init::system::io_error::Error;
 type InitResult = Result<lean_types::lean::internal_exception_id::InternalExceptionId, InitIoError>;
 
 fn register(name: &str) -> InitResult {
-    lean_calls::lean::internal_exception_id::register_internal_exception_id(
+    slean_env::internal_exception_id::register_internal_exception_id(
         lean_obj::Shared::new(slean_core::rt::names::name(&[name])).into_inner(),
     )
 }

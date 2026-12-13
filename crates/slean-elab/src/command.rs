@@ -121,7 +121,7 @@ pub fn try_catch(m: &mut CommandM<'_>, x: Obj, h: Obj) -> CommandResult<Obj> {
     match run(m, &x) {
         Ok(v) => Ok(v),
         Err(ex) => {
-            if lean_calls::lean::exception::is_interrupt(&ex) {
+            if slean_env::exception::is_interrupt(&ex) {
                 return Err(ex);
             }
             Closure::cast_ref(&h)
@@ -214,7 +214,7 @@ pub fn elab_command_using(
         match r {
             Ok(()) => return Ok(()),
             Err(ex) => {
-                if !lean_calls::lean::exception::is_interrupt(&ex)
+                if !slean_env::exception::is_interrupt(&ex)
                     && crate::exception::is_unsupported_syntax_exception(&ex)
                 {
                     let s2 = s.clone();
@@ -231,10 +231,12 @@ pub fn elab_command_using(
         |m| {
             use lean_types::lean::message::MessageDataApi as _;
             let msg = lean_types::lean::message::MessageData::compose(
-                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                    "unexpected syntax",
+                slean_data::vocab::message_format::string_to_message_data_port(
+                    lean_obj::LString::new("unexpected syntax"),
+                ),
+                slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(
+                    st,
                 )),
-                lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(st)),
             );
             throw_error(m, msg)
         },
@@ -272,12 +274,12 @@ pub fn add_univ_level(m: &mut CommandM<'_>, id_stx: &Syntax) -> CommandResult<()
         use lean_types::lean::message::{MessageData, MessageDataApi as _};
         let msg = MessageData::compose(
             MessageData::compose(
-                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                    "a universe level named `",
-                )),
-                lean_calls::lean::message::of_name(id),
+                slean_data::vocab::message_format::string_to_message_data_port(
+                    lean_obj::LString::new("a universe level named `"),
+                ),
+                slean_data::vocab::message::message_of_name(id),
             ),
-            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+            slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
                 "` has already been declared",
             )),
         );
@@ -533,7 +535,7 @@ fn run_term_elab_m_body(
         }
         let sort0 =
             lean_calls::lean::expr::mk_sort(lean_calls::lean::level::LEVEL_ZERO.get().clone());
-        let ctx_type = lean_calls::lean::meta::for_each_expr::mk_forall_f_vars_prime(
+        let ctx_type = slean_meta::for_each_expr::exports::mk_forall_fvars_prime(
             m.inner_mut(),
             xs.clone(),
             sort0,
@@ -675,7 +677,7 @@ pub fn inst_monad_log_get_file_name(m: &mut CommandM<'_>) -> CommandResult<Obj> 
 /// `instMonadLogCommandElabM`'s `hasErrors := return (← get).messages.hasErrors`.
 pub fn inst_monad_log_has_errors(m: &mut CommandM<'_>) -> CommandResult<Obj> {
     Ok(Obj::boxed(
-        m.with_state(|s| lean_calls::lean::message::has_errors(s.messages())) as usize,
+        m.with_state(|s| slean_data::vocab::message::has_errors(s.messages())) as usize,
     ))
 }
 
@@ -703,7 +705,7 @@ pub fn inst_monad_log_log_message(m: &mut CommandM<'_>, msg: Obj) -> CommandResu
     let msg = lean_types::lean::message::BaseMessage::<MessageData>::from_obj(msg);
     if m.ctx().suppress_elab_errors() {
         let p = monad_log_paps::is_trace_tag(Obj::boxed(1));
-        if !lean_calls::lean::message::has_tag(p.into_obj(), msg.data().clone()) {
+        if !slean_data::vocab::message::has_tag(p.into_obj(), msg.data().clone()) {
             return Ok(Obj::boxed(0));
         }
     }
@@ -714,7 +716,7 @@ pub fn inst_monad_log_log_message(m: &mut CommandM<'_>, msg: Obj) -> CommandResu
     let data = MessageData::with_naming_context(nc, msg.data().clone());
     let msg = msg.with_data(data);
     m.state().update(|s| {
-        let log = lean_calls::lean::message::add(msg, s.messages().clone());
+        let log = slean_data::vocab::message::add(msg, s.messages().clone());
         s.with_messages(log)
     });
     Ok(Obj::boxed(0))
@@ -1027,7 +1029,7 @@ pub fn lift_io(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
         let text = lean_calls::init::system::io_error::to_string(
             lean_types::init::system::io_error::Error::from_obj(e),
         );
-        let msg = lean_calls::lean::message::of_format(
+        let msg = slean_data::vocab::message::message_of_format(
             lean_types::init::data::format::basic::Format::text(text),
         );
         Exception::error(m.ctx().r#ref().clone(), msg)
@@ -1135,8 +1137,8 @@ pub fn lift_core_m_with<A>(
     crate::command_core::run_core_with(m, |cm| match x(cm) {
         Ok(a) => Ok(Ok(a)),
         Err(ex)
-            if lean_calls::lean::exception::is_interrupt(&ex)
-                || lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+            if slean_env::exception::is_interrupt(&ex)
+                || slean_env::core_m::is_runtime(ex.clone()) =>
         {
             Err(ex)
         }
@@ -1245,7 +1247,7 @@ fn with_inc_rec_depth_cmd<T>(
     if !max.is_zero() && curr == max {
         // `throwMaxRecDepthAt (← getRef)`
         let r = get_ref(m)?;
-        let msg = lean_calls::lean::message::of_format(
+        let msg = slean_data::vocab::message::message_of_format(
             <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
                 lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE.get().clone(),
             ),
@@ -1297,7 +1299,7 @@ fn elab_command_go(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     });
     match r {
         Ok(()) => Ok(()),
-        Err(e) if lean_calls::lean::exception::is_interrupt(&e) => Err(e),
+        Err(e) if slean_env::exception::is_interrupt(&e) => Err(e),
         Err(e) => log_exception(m, e),
     }
 }
@@ -1311,9 +1313,9 @@ fn elab_command_go_core(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()>
             |m| {
                 throw_error(
                     m,
-                    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                        "unexpected command",
-                    )),
+                    slean_data::vocab::message_format::string_to_message_data_port(
+                        lean_obj::LString::new("unexpected command"),
+                    ),
                 )
             },
             move |m, trees| mk_info_tree(m, NO_ELAB.get().clone(), st, trees),
@@ -1350,7 +1352,7 @@ fn elab_command_go_core(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()>
         m,
         ELAB_COMMAND.get(),
         slean_core::rt::trace::default_trace_result::<()>,
-        move |_, _| Ok(lean_calls::lean::message::of_syntax(st)),
+        move |_, _| Ok(slean_data::vocab::message_format::of_syntax(st)),
         |m| elab_command_go_node(m, stx, &k),
         true,
         tag.as_ref().map_or("", |t| t.as_str()),
@@ -1392,7 +1394,7 @@ fn elab_command_go_node(m: &mut CommandM<'_>, stx: &Syntax, k: &Name) -> Command
             )
         }
         None => {
-            let entries = lean_calls::lean::keyed_decls_attribute::get_entries(
+            let entries = slean_env::keyed_decls_attribute::get_entries(
                 lean_calls::lean::elab::command::COMMAND_ELAB_ATTRIBUTE.get(),
                 s.env().clone(),
                 k,
@@ -1404,14 +1406,14 @@ fn elab_command_go_node(m: &mut CommandM<'_>, stx: &Syntax, k: &Name) -> Command
                     m,
                     |m| {
                         let text = |x: &str| {
-                            lean_calls::lean::message::string_to_message_data(
+                            slean_data::vocab::message_format::string_to_message_data_port(
                                 lean_obj::LString::new(x),
                             )
                         };
                         let msg = MessageData::compose(
                             MessageData::compose(
                                 text("elaboration function for `"),
-                                lean_calls::lean::message::of_name(k),
+                                slean_data::vocab::message::message_of_name(k),
                             ),
                             text("` has not been implemented"),
                         );
@@ -1612,7 +1614,7 @@ fn elab_expanded_commands(m: &mut CommandM<'_>, decl: &Name, stx_new: Syntax) ->
         })?;
         reused_cmds = reused_cmds
             && old_cmd.is_some_and(|o| {
-                lean_calls::lean::syntax::eq_with_info_and_trace_reuse(&opts, o, cmd.clone())
+                slean_data::vocab::syntax::eq_with_info_and_trace_reuse(&opts, o, cmd.clone())
             });
     }
     Ok(())
@@ -1642,7 +1644,7 @@ pub fn without_command_incrementality(
     let snap = snap.filter(|s| {
         if let Some(old) = s.old_q().get() {
             let reuse = crate::quot::name(&["trace", "Elab", "reuse"]);
-            if cond && lean_calls::lean::data::options::options_get_bool(&opts, &reuse, false) {
+            if cond && slean_data::data::options::get_bool(&opts, &reuse, false) {
                 let f = lean_calls::init::data::format::syntax::format_stx(
                     old.stx().clone(),
                     lean_types::Option::none(),
@@ -1736,7 +1738,7 @@ pub fn wrap_async(
     );
     m.state_ref().modify(|s| s.with_ngen(parent));
     let decl_ngen = m.with_state(|s| s.aux_decl_n_gen().clone());
-    let kids = lean_calls::lean::core_m::mk_child(decl_ngen);
+    let kids = slean_env::core_m::decl_name_gen_mk_child(decl_ngen);
     m.state_ref()
         .modify(|s| s.with_aux_decl_n_gen(kids.snd().clone()));
     let st = m
@@ -1822,7 +1824,7 @@ pub(crate) fn meta_context_with(
         false,
     );
     Context::mk(
-        lean_calls::lean::meta::basic::to_config_with_key(config),
+        slean_meta::basic_state::exports::config_to_config_with_key(config),
         false,
         lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(
             lean_calls::lean::expr::INST_EMPTY_COLLECTION_F_VAR_ID_SET
@@ -1877,7 +1879,7 @@ pub fn mk_state(
         use lean_types::lean::data::kv_map::DataValueView;
         use lean_types::lean::data::options::OptionApi as _;
         let o = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
-        let found = lean_calls::lean::data::options::find_q(&opts, o.name());
+        let found = slean_data::data::options::find_q(&opts, o.name());
         match found.get().map(|v| v.view()) {
             Some(DataValueView::OfNat { v }) => v.clone(),
             _ => o.def_value().clone(),
@@ -1961,7 +1963,7 @@ pub fn wrap_async_as_snapshot_desc_msg(
 ) -> CommandResult<Obj> {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     let fmt = Format::text(lean_obj::LString::from_obj(desc));
-    Ok(lean_calls::lean::message::of_format(fmt).into_obj())
+    Ok(slean_data::vocab::message::message_of_format(fmt).into_obj())
 }
 
 mod wrap_async_as_snapshot_paps {
@@ -2049,7 +2051,7 @@ pub fn with_trace_node_cmd<T>(
     // (`Command.tryCatch`: interrupts propagate)
     let message = match msg(m, &res) {
         Ok(msg) => msg,
-        Err(e) if lean_calls::lean::exception::is_interrupt(&e) => return Err(e),
+        Err(e) if slean_env::exception::is_interrupt(&e) => return Err(e),
         Err(_) => {
             slean_core::rt::message::of_str("<exception thrown while producing trace node message>")
         }
@@ -2096,7 +2098,7 @@ pub fn wrap_async_as_snapshot_wrapped(
     let (out, st) = crate::isolated_streams::with_isolated_streams_with(m, isolate, |m| {
         let tid = slean_rt::io::lean_io_get_tid();
         m.state().update(|s| {
-            let msgs = lean_calls::lean::message::mark_all_reported(s.messages().clone());
+            let msgs = slean_data::vocab::message::mark_all_reported(s.messages().clone());
             s.with_messages(msgs)
                 .with_trace_state(TraceState::mk(
                     tid,
@@ -2130,7 +2132,7 @@ pub fn wrap_async_as_snapshot_wrapped(
         // `catch e => logException e` (`Command.tryCatch`: interrupts propagate)
         let r = match r {
             Ok(_) => Ok(()),
-            Err(e) if lean_calls::lean::exception::is_interrupt(&e) => Err(e),
+            Err(e) if slean_env::exception::is_interrupt(&e) => Err(e),
             Err(e) => log_exception(m, e),
         };
         // `finally addTraceAsMessages`
@@ -2171,22 +2173,22 @@ pub fn wrap_async_as_snapshot_run(f: Obj, desc: Obj, ctx: &Obj, a: Obj) -> Obj {
                 .unwrap_or_else(|| lean_types::init::prelude::PosRaw::from_obj(Obj::boxed(0)));
             let msg = BaseMessage::mk(
                 ctx.file_name().clone(),
-                lean_calls::lean::data::position::to_position(ctx.file_map().clone(), &pos),
+                slean_data::data::position::to_position(ctx.file_map().clone(), &pos),
                 lean_types::Option::none(),
                 false,
                 MessageSeverity::Information,
                 false,
                 lean_obj::LString::new(""),
-                lean_calls::lean::message::of_format(
+                slean_data::vocab::message::message_of_format(
                     lean_types::init::data::format::basic::Format::text(output),
                 ),
             );
-            msgs = lean_calls::lean::message::add(msg, msgs);
+            msgs = slean_data::vocab::message::add(msg, msgs);
         }
         SnapshotTree::mk(
             Snapshot::mk(
                 lean_obj::LString::from_obj(desc),
-                lean_calls::lean::language::basic::of_message_log(msgs),
+                crate::language::basic::of_message_log(msgs),
                 lean_types::Option::none(),
                 st.trace_state().clone(),
                 false,
@@ -2210,7 +2212,7 @@ pub fn lift_term_elab_m_body(
         |t| t.inner_mut(),
         |m| crate::command::run(m, &x),
     );
-    let d = lean_calls::lean::meta::diagnostics::report_diag(m.inner_mut());
+    let d = slean_meta::diagnostics::exports::report_diag(m.inner_mut());
     let ex: Except<Exception, Obj> = match (r, d) {
         (_, Err(e)) | (Err(e), Ok(_)) => Except::error(e),
         (Ok(a), Ok(_)) => Except::ok(a),
@@ -2301,7 +2303,7 @@ pub fn lift_term_elab_m_with<A>(
                 // `observing (try withSaveInfoContext x finally Meta.reportDiag)`
                 let r =
                     crate::info_tree::main::with_save_info_context_meta(t, |t| t.inner_mut(), x);
-                let d = lean_calls::lean::meta::diagnostics::report_diag(t.inner_mut());
+                let d = slean_meta::diagnostics::exports::report_diag(t.inner_mut());
                 Ok(match (r, d) {
                     (_, Err(e)) | (Err(e), Ok(_)) => Err(e),
                     (Ok(a), Ok(_)) => Ok(a),
@@ -2382,7 +2384,7 @@ fn elab_command_top_level_profiled(m: &mut CommandM<'_>, stx: &Syntax) -> Comman
     use lean_types::lean::elab::command::{ContextApi as _, scope::ScopeApi as _};
     use lean_types::monad::CommandFamily;
     let opts = get_scope(m)?.opts().clone();
-    let suppress = lean_calls::lean::syntax::has_missing(stx)
+    let suppress = slean_data::vocab::syntax::has_missing(stx)
         && !slean_core::rt::options::get_bool(&opts, SHOW_PARTIAL_SYNTAX_ERRORS.get(), false);
     let ctx = m.ctx().clone().with_suppress_elab_errors(suppress);
     m.with_ctx(&ctx, |m| {
@@ -2435,13 +2437,13 @@ fn elab_command_top_level_body(m: &mut CommandM<'_>, stx: &Syntax) -> CommandRes
     // (`Command.tryCatch`: interrupts are not caught).
     let linters = (|| {
         if !m.ctx().suppress_elab_errors() {
-            lean_calls::lean::elab::command::run_linters_async(m, stx.clone())?;
+            crate::command_linters::entries::run_linters_async(m, stx.clone())?;
         }
-        lean_calls::lean::elab::command::run_stateful_linters_async(m, stx.clone())?;
+        crate::command_linters::entries::run_stateful_linters_async(m, stx.clone())?;
         Ok(())
     })();
     if let Err(ex) = linters {
-        if lean_calls::lean::exception::is_interrupt(&ex) {
+        if slean_env::exception::is_interrupt(&ex) {
             return Err(ex);
         }
         log_exception(m, ex)?;
@@ -2510,14 +2512,14 @@ pub fn is_incremental_elab(m: &mut CommandM<'_>, decl: &Name) -> CommandResult<b
     )
     .expect("builtinIncrementalElabs is a reference")
     .get();
-    if lean_calls::lean::data::name_map::basic::name_set_contains(
+    if slean_data::data::name_map::basic::name_set_contains(
         lean_obj::Value::cast_ref(&builtin),
         decl,
     ) {
         return Ok(true);
     }
     let env = m.with_state(|s| s.env().clone());
-    Ok(lean_calls::lean::attributes::has_tag(
+    Ok(slean_env::attributes::has_tag(
         lean_calls::lean::elab::term::INCREMENTAL_ATTR.get(),
         env,
         decl.clone(),

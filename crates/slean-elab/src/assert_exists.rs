@@ -48,8 +48,9 @@ pub fn environment_import_path(env: &LeanEnvironment, imported: Name) -> LArray<
 pub fn import_path_message(env: &LeanEnvironment, idx: &Nat) -> MessageData {
     let header = lean_calls::lean::environment::header(env);
     let mod_names: Vec<Name> = header.module_names().iter().cloned().collect();
-    let text = |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
-    let of_name = |n: Name| lean_calls::lean::message::of_name(n);
+    let text =
+        |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
+    let of_name = |n: Name| slean_data::vocab::message::message_of_name(n);
     // `modNames[idx]!`
     let n = idx
         .to_u64()
@@ -124,7 +125,7 @@ fn env_of(m: &mut CommandM<'_>) -> LeanEnvironment {
 }
 
 fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `addAssertExistsEntry isDecl declName mod`: the assertion recorded in `assertExistsExt`.
@@ -199,7 +200,7 @@ fn realize_or_catch(m: &mut CommandM<'_>, id: &Syntax) -> CommandResult<Result<N
     match crate::command::lift_core_m(m, x.into_obj()) {
         Ok(d) => Ok(Ok(Name::from_obj(d))),
         Err(ex) => {
-            if lean_calls::lean::exception::is_interrupt(&ex) {
+            if slean_env::exception::is_interrupt(&ex) {
                 Err(ex)
             } else {
                 Ok(Err(()))
@@ -210,7 +211,10 @@ fn realize_or_catch(m: &mut CommandM<'_>, id: &Syntax) -> CommandResult<Result<N
 
 /// `Declaration {c}`'s message prefix.
 fn declaration(c: lean_types::lean::expr::Expr) -> MessageData {
-    MessageData::compose(text("Declaration "), lean_calls::lean::message::of_expr(c))
+    MessageData::compose(
+        text("Declaration "),
+        slean_data::vocab::message_format::of_expr_port(c),
+    )
 }
 
 /// `#import_path Foo` (`elabImportPath`): the import chain that brings `Foo` into scope.
@@ -222,7 +226,7 @@ pub fn elab_import_path(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()>
         let msg = MessageData::compose(
             MessageData::compose(
                 text("Declaration '"),
-                lean_calls::lean::message::of_name(id),
+                slean_data::vocab::message::message_of_name(id),
             ),
             text("' is not in scope."),
         );
@@ -288,7 +292,7 @@ pub fn elab_assert_not_imported(m: &mut CommandM<'_>, stx: &Syntax) -> CommandRe
                     MessageData::compose(
                         MessageData::compose(
                             text("the module '"),
-                            lean_calls::lean::message::of_syntax(id.clone()),
+                            slean_data::vocab::message_format::of_syntax(id.clone()),
                         ),
                         text("' is (transitively) imported via\n"),
                     ),
@@ -341,7 +345,9 @@ pub fn elab_check_assertions(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResul
                             MessageData::compose(
                                 MessageData::compose(
                                     MessageData::compose(outcome, text(" '")),
-                                    lean_calls::lean::message::of_name(d.given_name().clone()),
+                                    slean_data::vocab::message::message_of_name(
+                                        d.given_name().clone(),
+                                    ),
                                 ),
                                 text("' ("),
                             ),
@@ -349,7 +355,7 @@ pub fn elab_check_assertions(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResul
                         ),
                         text(") asserted in '"),
                     ),
-                    lean_calls::lean::message::of_name(d.mod_name().clone()),
+                    slean_data::vocab::message::message_of_name(d.mod_name().clone()),
                 ),
                 text("'."),
             );
@@ -365,7 +371,7 @@ pub fn elab_check_assertions(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResul
         cross(),
         text(" means the declaration or import does not exist."),
     ));
-    let msg = lean_calls::lean::message::join_sep(
+    let msg = slean_data::vocab::message::message_join_sep(
         lean_types::List::from_vec(msgs),
         slean_core::rt::message::of_text_string(LString::new("\n")),
     );

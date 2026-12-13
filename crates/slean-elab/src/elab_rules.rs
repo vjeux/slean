@@ -46,7 +46,7 @@ fn msg(parts: Vec<MessageData>) -> MessageData {
 }
 
 fn s(t: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(t))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 /// `throwError msg` at `CommandElabM`.
@@ -92,10 +92,10 @@ fn check_alts(m: &mut CommandM<'_>, k: &Name, alts: &[Syntax]) -> R<Vec<Syntax>>
         };
         let pats_v = args(&pats);
         let pat = pats_v.first().cloned().unwrap_or_else(Syntax::missing);
-        if !lean_calls::lean::syntax::is_quot(&pat) {
+        if !slean_data::vocab::syntax::is_quot(&pat) {
             return unsupported();
         }
-        let quoted = lean_calls::lean::syntax::get_quot_content(pat.clone());
+        let quoted = slean_data::vocab::syntax::get_quot_content(pat.clone());
         let k2 = lean_calls::init::prelude::get_kind(quoted.clone());
         if check_rule_kind(&k2, k) {
             out.push(alt.clone());
@@ -107,7 +107,7 @@ fn check_alts(m: &mut CommandM<'_>, k: &Name, alts: &[Syntax]) -> R<Vec<Syntax>>
                 None => {
                     let mm = msg(vec![
                         s("invalid elab_rules alternative, expected syntax node kind `"),
-                        lean_calls::lean::message::of_name(k.clone()),
+                        slean_data::vocab::message::message_of_name(k.clone()),
                         s("`"),
                     ]);
                     return throw_error_at_cmd(m, alt, mm);
@@ -128,7 +128,7 @@ fn check_alts(m: &mut CommandM<'_>, k: &Name, alts: &[Syntax]) -> R<Vec<Syntax>>
         } else {
             let mm = msg(vec![
                 s("invalid elab_rules alternative, unexpected syntax node kind `"),
-                lean_calls::lean::message::of_name(k2),
+                slean_data::vocab::message::message_of_name(k2),
                 s("`"),
             ]);
             return throw_error_at_cmd(m, alt, mm);
@@ -311,7 +311,7 @@ pub fn elab_elab_rules_aux(
         }
         let mm = msg(vec![
             s("syntax category `"),
-            lean_calls::lean::message::of_name(cat_name),
+            slean_data::vocab::message::message_of_name(cat_name),
             s("` does not support expected type specification"),
         ]);
         return throw_error_at_cmd(m, exp_id, mm);
@@ -364,7 +364,7 @@ pub fn elab_elab_rules_aux(
         m,
         msg(vec![
             s("unsupported syntax category `"),
-            lean_calls::lean::message::of_name(cat_name),
+            slean_data::vocab::message::message_of_name(cat_name),
             s("`"),
         ]),
     )
@@ -677,7 +677,7 @@ pub fn elab_elab(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
             q.node(term("matchAlts"), vec![q.null(vec![alt])]),
         ],
     );
-    lean_calls::lean::elab::command::elab_command(m, rules)?;
+    crate::command::elab_command(m, rules)?;
     Ok(())
 }
 

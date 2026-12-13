@@ -88,7 +88,7 @@ fn with_options_meta<T>(
 /// the monad catches means no).
 pub fn try_u_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
     let set = |opts| {
-        lean_calls::lean::data::options::set_bool(
+        slean_data::data::options::set_bool(
             opts,
             crate::options::name_of(&["smartUnfolding"]),
             false,
@@ -110,7 +110,7 @@ fn eq_sides(
     target: &lean_types::lean::expr::Expr,
 ) -> Option<(lean_types::lean::expr::Expr, lean_types::lean::expr::Expr)> {
     use lean_types::ProdApi as _;
-    lean_calls::lean::util::recognizers::eq_q(target)
+    slean_data::util::recognizers::eq_q(target)
         .get()
         .map(|p| (p.snd().fst().clone(), p.snd().snd().clone()))
 }
@@ -125,9 +125,11 @@ fn throw_tactic_ex<T: Value>(
         m,
         crate::options::name_of(&[tactic]),
         mvar_id,
-        LOption::some(lean_calls::lean::message::string_to_message_data(
-            lean_obj::LString::new(msg),
-        )),
+        LOption::some(
+            slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
+                msg,
+            )),
+        ),
     )
 }
 
@@ -150,7 +152,7 @@ pub fn delta_lhs(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
         let Some(lhs2) = lhs2.get().cloned() else {
             return throw_tactic_ex(m, mvar_id, "deltaLHS", "failed to delta reduce lhs");
         };
-        let eq = lean_calls::lean::meta::app_builder::mk_eq(m, lhs2, rhs)?;
+        let eq = slean_meta::app_builder::exports::mk_eq(m, lhs2, rhs)?;
         lean_calls::lean::meta::tactic::replace::replace_target_def_eq(m, mvar_id.clone(), eq)
     })
 }
@@ -161,15 +163,15 @@ fn whnf_aux(
     e: lean_types::lean::expr::Expr,
 ) -> MetaResult<lean_types::lean::expr::Expr> {
     use lean_types::lean::expr::ExprView;
-    let e = lean_calls::lean::meta::basic::whnf_r(m, e)?;
+    let e = slean_meta::meta_basic::exports::whnf_r(m, e)?;
     let f = lean_calls::lean::expr::get_app_fn(&e);
     match f.view() {
         ExprView::Proj { r#struct: s, .. } => {
             let s = whnf_aux(m, s.clone())?;
-            let f2 = lean_calls::lean::expr::update_proj_bang_impl(f.clone(), s);
-            Ok(lean_calls::lean::expr::mk_app_n(
+            let f2 = slean_data::vocab::expr_odb::more_entries::update_proj_bang_impl(f.clone(), s);
+            Ok(slean_data::vocab::expr::mk_app_n(
                 f2,
-                &lean_calls::lean::expr::get_app_args(e),
+                &slean_data::vocab::expr::get_app_args(e),
             ))
         }
         _ => Ok(e),
@@ -189,7 +191,7 @@ pub fn whnf_reducible_lhs_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LO
         if lean_calls::lean::expr::eqv(&lhs2, &lhs) {
             return Ok(LOption::none());
         }
-        let eq = lean_calls::lean::meta::app_builder::mk_eq(m, lhs2, rhs)?;
+        let eq = slean_meta::app_builder::exports::mk_eq(m, lhs2, rhs)?;
         Ok(LOption::some(
             lean_calls::lean::meta::tactic::replace::replace_target_def_eq(m, mvar_id.clone(), eq)?,
         ))

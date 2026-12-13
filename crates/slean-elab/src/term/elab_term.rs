@@ -35,12 +35,15 @@ pub fn expand_decl_id(
         m.ctx().section_vars(),
     );
     if section_vars.contains(lean_containers::name::quick_cmp, &short) {
-        let s =
-            |t: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(t));
+        let s = |t: &str| {
+            slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
+                t,
+            ))
+        };
         let msg = MessageData::compose(
             MessageData::compose(
                 s("invalid declaration name `"),
-                lean_calls::lean::message::of_name(short),
+                slean_data::vocab::message::message_of_name(short),
             ),
             s("`, there is a section variable with the same name"),
         );
@@ -60,8 +63,7 @@ pub fn add_builtin_incremental_elab(
     )
     .expect("builtinIncrementalElabs is a reference");
     r.modify(|s| {
-        lean_calls::lean::data::name_map::basic::name_set_insert(Value::from_obj(s), decl)
-            .into_obj()
+        slean_data::data::name_map::basic::name_set_insert(Value::from_obj(s), decl).into_obj()
     });
     Ok(())
 }
@@ -85,7 +87,7 @@ pub fn is_incremental_elab_read_builtins(r: &Obj) -> Obj {
 
 /// `isIncrementalElab`'s `return s.contains decl` (its `_lam_1`).
 pub fn is_incremental_elab_contains(decl: &Obj, to_pure: Obj, s: &Obj) -> Obj {
-    let b = lean_calls::lean::data::name_map::basic::name_set_contains(
+    let b = slean_data::data::name_map::basic::name_set_contains(
         Value::cast_ref(s),
         Name::cast_ref(decl),
     );
@@ -94,7 +96,7 @@ pub fn is_incremental_elab_contains(decl: &Obj, to_pure: Obj, s: &Obj) -> Obj {
 
 /// `isIncrementalElab`'s `return incrementalAttr.hasTag env decl` (its `_lam_2`).
 pub fn is_incremental_elab_has_tag(decl: Obj, to_pure: Obj, env: Obj) -> Obj {
-    let b = lean_calls::lean::attributes::has_tag(
+    let b = slean_env::attributes::has_tag(
         lean_calls::lean::elab::term::INCREMENTAL_ATTR.get(),
         Value::from_obj(env),
         Name::from_obj(decl),

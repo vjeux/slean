@@ -57,7 +57,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
     let s = m.get_state();
     let ctx = m.ctx().clone();
     let heartbeats = lean_calls::init::system::io::get_num_heartbeats();
-    let env = lean_calls::lean::environment::kernel_reset_diag(s.env().clone());
+    let env = slean_env::environment::kernel_reset_diag_env(s.env().clone());
     let scope: Scope = s.scopes().iter().next().cloned().unwrap_or_else(|| {
         Scope::from_obj(
             lean_calls::lean::elab::command::scope::INST_INHABITED_SCOPE
@@ -135,12 +135,11 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         let core: &mut CoreM<'_> = &mut c3;
         // `withOptionsUnrestricted`: the environment's diagnostics set to the option's.
         let diag = flags & 512 != 0;
-        if core
-            .with_state(|cs| lean_calls::lean::environment::kernel_is_diagnostics_enabled(cs.env()))
+        if core.with_state(|cs| slean_env::environment::kernel_is_diagnostics_enabled(cs.env()))
             != diag
         {
             core.state().update(|cs| {
-                let env = lean_calls::lean::environment::kernel_enable_diag(cs.env().clone(), diag);
+                let env = slean_env::environment::kernel_enable_diag(cs.env().clone(), diag);
                 cs.with_env(env)
             });
         }
@@ -269,7 +268,7 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
     });
     if throw_on_error {
         use lean_types::lean::message::BaseMessageApi as _;
-        let msgs = lean_calls::lean::message::to_array(cs.messages());
+        let msgs = slean_data::vocab::message::to_array(cs.messages());
         if let Some(err) = msgs
             .iter()
             .find(|msg| msg.severity() == lean_types::lean::message::MessageSeverity::Error)
@@ -283,8 +282,10 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
             info.trees().clone(),
             cs.info_state().trees(),
         );
-        let messages =
-            lean_calls::lean::message::append(s.messages().clone(), cs.messages().clone());
+        let messages = slean_data::vocab::message::message_log_append(
+            s.messages().clone(),
+            cs.messages().clone(),
+        );
         s.with_info_state(info.with_trees(trees))
             .with_messages(messages)
     });
@@ -303,7 +304,7 @@ pub fn lift_command_elab_m(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: bool)
             Ok(a) => Ok(Except::<Exception, Obj>::ok(a).into_obj()),
             Err(e) => {
                 let ex = Exception::from_obj(e.clone());
-                if lean_calls::lean::exception::is_interrupt(&ex) {
+                if slean_env::exception::is_interrupt(&ex) {
                     Err(e)
                 } else {
                     Ok(Except::<Exception, Obj>::error(ex).into_obj())

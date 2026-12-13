@@ -20,13 +20,13 @@ pub(crate) type R<T> = core::result::Result<T, Exception>;
 /// A `String` as `MessageData` (`stringToMessageData`, what `m!` and `throwError` literals
 /// become).
 pub(crate) fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// A `String` literal coerced to `MessageData` (`ofFormat (Format.text s)`).
 pub(crate) fn coerced_text(s: &str) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    lean_calls::lean::message::of_format(Format::text(LString::new(s)))
+    slean_data::vocab::message::message_of_format(Format::text(LString::new(s)))
 }
 
 /// `throwError msg` in a monad at or above `MetaM` (its `MonadError` instance:
@@ -82,7 +82,9 @@ pub(crate) fn whnf_all(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
     use lean_types::init::meta_types::TransparencyMode;
     use lean_types::lean::meta::basic::{ConfigApi, ContextApi as MetaContextApi};
     let ctx = m.ctx().clone();
-    if lean_calls::lean::meta::basic::config(&ctx).transparency() == TransparencyMode::All {
+    if slean_meta::basic_state::exports::context_config(&ctx).transparency()
+        == TransparencyMode::All
+    {
         return lean_calls::lean::meta::basic::whnf(m, e);
     }
     let keyed = lean_calls::lean::meta::basic::config_with_key_set_transparency(
@@ -214,7 +216,7 @@ pub(crate) fn with_reuse_context<T>(
         m,
         move |ctx| {
             let suppress =
-                ctx.suppress_elab_errors() && lean_calls::lean::syntax::has_missing(&stx);
+                ctx.suppress_elab_errors() && slean_data::vocab::syntax::has_missing(&stx);
             ctx.with_ref(stx).with_suppress_elab_errors(suppress)
         },
         x,
@@ -327,7 +329,7 @@ pub(crate) fn io_err_t(
 ) -> lean_types::lean::exception::Exception {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::core_m::ContextApi as _;
-    let msg = lean_calls::lean::message::of_format(Format::text(
+    let msg = slean_data::vocab::message::message_of_format(Format::text(
         lean_calls::init::system::io_error::to_string(e),
     ));
     lean_types::lean::exception::Exception::error(m.inner().inner().ctx().r#ref().clone(), msg)
@@ -352,7 +354,7 @@ pub(crate) fn instantiate_mvars_meta(m: &mut MetaM<'_>, e: Expr) -> Expr {
         return e;
     }
     let mctx = m.with_state(|s| s.mctx().clone());
-    let p = lean_calls::lean::metavar_context::instantiate_m_vars_core(mctx, e);
+    let p = slean_data::vocab::metavar_context::instantiate::instantiate_mvars_core(mctx, e);
     let (r, mctx) = (p.fst().clone(), p.snd().clone());
     drop(p);
     m.state().update(|s| s.with_mctx(mctx));

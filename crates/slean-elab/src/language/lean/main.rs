@@ -216,8 +216,8 @@ pub fn set_option(
 pub fn reparse_options(opts: Options) -> Result<Options, IoError> {
     use lean_containers::TreeMapExt;
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
-    let mut opts2 = lean_calls::lean::data::options::get_empty(Obj::boxed(0));
-    let decls = lean_calls::lean::data::options::get_option_decls()?;
+    let mut opts2 = slean_data::data::options::get_empty(Obj::boxed(0));
+    let decls = slean_data::data::options::get_option_decls()?;
     let decls = TreeMap::<Name, OptionDecl>::cast_ref(&decls);
     let weak = mk_name(&["weak"]);
     let mut entries: Vec<(Name, DataValue)> = Vec::new();
@@ -246,7 +246,7 @@ pub fn reparse_options(opts: Options) -> Result<Options, IoError> {
         };
         let DataValueView::OfString { v } = val.view() else {
             // Already parsed.
-            opts2 = lean_calls::lean::data::options::insert(opts2, name, val.clone());
+            opts2 = slean_data::data::options::insert(opts2, name, val.clone());
             continue;
         };
         let v = v.clone();
@@ -453,7 +453,7 @@ fn bool_option(
     opts: &Options,
     opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
 ) -> bool {
-    lean_calls::lean::data::options::options_get_bool(opts, opt.name(), opt.def_value().get())
+    slean_data::data::options::get_bool(opts, opt.name(), opt.def_value().get())
 }
 
 /// `IO.FS.withIsolatedStreams x isolateStderr` at `BaseIO`: `x` with stdin an empty buffer and
@@ -544,11 +544,11 @@ pub fn process_do_elab(
             // `withLoggingExceptions act`
             let r: Result<(), lean_types::lean::exception::Exception> = (|| {
                 let _ = crate::info_tree::main::get_reset_info_trees(m);
-                lean_calls::lean::elab::command::elab_command_top_level(m, stx.clone())?;
+                crate::command::elab_command_top_level(m, stx.clone())?;
                 if lean_calls::lean::parser::module::is_terminal_command(stx.clone()) {
                     let cmds: Vec<Syntax> = rev_cmds.iter().cloned().collect();
                     let cmds: Vec<Syntax> = cmds.into_iter().rev().collect();
-                    lean_calls::lean::elab::command::run_module_linters_async(
+                    crate::command_linters::entries::run_module_linters_async(
                         m,
                         LArray::from_vec(cmds),
                     )?;
@@ -565,17 +565,17 @@ pub fn process_do_elab(
         use lean_types::lean::message::{BaseMessage, MessageSeverity};
         let msg = BaseMessage::mk(
             ictx.file_name().clone(),
-            lean_calls::lean::data::position::to_position(ictx.file_map().clone(), &begin_pos),
+            slean_data::data::position::to_position(ictx.file_map().clone(), &begin_pos),
             LOption::none(),
             false,
             MessageSeverity::Information,
             false,
             LString::new(""),
-            lean_calls::lean::message::of_format(
+            slean_data::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::text(output),
             ),
         );
-        messages = lean_calls::lean::message::add(msg, messages);
+        messages = slean_data::vocab::message::add(msg, messages);
     }
     let cmd_state = cmd_state.with_messages(messages);
     let cmd_state = record_imports::slean_record_command_end(begin_pos.byte_idx(), cmd_state);
@@ -807,7 +807,7 @@ pub fn process_parse_cmd(
     let msg_log = r.snd().snd().clone();
     // semi-fast path
     if let Some(old) = &old_q {
-        if lean_calls::lean::syntax::eq_with_info(stx.clone(), old.stx().clone()) {
+        if slean_data::vocab::syntax::eq_with_info(stx.clone(), old.stx().clone()) {
             // Here we must make sure to pass the *new* parser state; see NOTE in `unchanged`
             return parse_cmd_unchanged(old.clone(), parser_state, &prom, sync, &rev_cmds, ctx);
         }
@@ -956,7 +956,7 @@ fn info_message(
     use lean_types::lean::message::{BaseMessage, MessageSeverity};
     BaseMessage::mk(
         ictx.file_name().clone(),
-        lean_calls::lean::data::position::to_position(ictx.file_map().clone(), begin_pos),
+        slean_data::data::position::to_position(ictx.file_map().clone(), begin_pos),
         LOption::none(),
         false,
         MessageSeverity::Information,
@@ -1083,7 +1083,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
     ) && !is_terminal;
     if cmdline {
         // discard all metadata apart from the environment; see `internal.cmdlineSnapshots`
-        reported_cmd_state = lean_calls::lean::elab::command::mk_state(
+        reported_cmd_state = crate::command::mk_state(
             reported_cmd_state.env().clone(),
             lean_calls::lean::message::EMPTY.get().clone(),
             lean_calls::lean::data::options::EMPTY.get().clone(),
@@ -1128,7 +1128,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
             );
             let mut msg_log = lean_calls::lean::message::EMPTY.get().clone();
             let elab_info = mk_name(&["Elab", "info"]);
-            if lean_calls::lean::util::trace::check_trace_option(
+            if slean_data::util::trace::check_trace_option(
                 &inherited_trace_options(),
                 opts,
                 elab_info.clone(),
@@ -1142,11 +1142,11 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
                     MessageData::trace(
                         TraceData::mk(elab_info, LOption::none(), 0.0, 0.0, true, LString::new("")),
                         lean_calls::lean::message::NIL.get().clone(),
-                        LArray::from_vec(vec![lean_calls::lean::message::of_format(msg)]),
+                        LArray::from_vec(vec![slean_data::vocab::message::message_of_format(msg)]),
                     ),
                 );
                 msg_log =
-                    lean_calls::lean::message::add(info_message(&ictx, begin_pos, data), msg_log);
+                    slean_data::vocab::message::add(info_message(&ictx, begin_pos, data), msg_log);
             }
             resolve(
                 &lean_types::init::system::promise::Promise::<
@@ -1167,13 +1167,13 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
     lean_calls::init::system::io::base_io_chain_task::<
         lean_types::lean::elab::info_tree::types::InfoState,
     >(
-        lean_calls::lean::elab::info_tree::basic::substitute_lazy(cmd_state.info_state().clone()),
+        crate::info_tree::basic::info_state_substitute_lazy(cmd_state.info_state().clone()),
         k.into_obj(),
         Nat::small(0),
         true,
     );
     // report traces when *all* tasks are finished
-    let trace_task = if lean_calls::lean::util::trace::check_trace_option(
+    let trace_task = if slean_data::util::trace::check_trace_option(
         &inherited_trace_options(),
         scope_head(&cmd_state).opts(),
         mk_name(&["Elab", "snapshotTree"]),
@@ -1374,7 +1374,7 @@ fn parse_cmd_trace_task(
             for trace in
                 lean_calls::lean::data::persistent_array::to_array(s.trace_state().traces()).iter()
             {
-                msg_log = lean_calls::lean::message::add(
+                msg_log = slean_data::vocab::message::add(
                     info_message(&ictx, PosRaw::cast_ref(&caps[4]), trace.msg().clone()),
                     msg_log,
                 );
@@ -1516,7 +1516,7 @@ fn process_header_body(
     let opts = setup.opts().clone();
     // allows `headerEnv` to be leaked, which would live until the end of the process anyway
     let r = lean_calls::lean::elab::import::process_header_core(
-        lean_calls::lean::elab::import::start_pos(&stx),
+        crate::import::header_start_pos(&stx),
         setup.imports().clone(),
         setup.is_module(),
         setup.opts().clone(),
@@ -1534,7 +1534,7 @@ fn process_header_body(
     let (header_env, msg_log) = (r.fst().clone(), r.snd().clone());
     let stop_time = mono_seconds();
     let diagnostics = crate::language::basic::of_message_log(msg_log.clone());
-    if lean_calls::lean::message::has_errors(&msg_log) {
+    if slean_data::vocab::message::has_errors(&msg_log) {
         return Ok(HeaderProcessedSnapshot::mk(
             snapshot(
                 &PROCESS_HEADER_DESC,
@@ -1548,7 +1548,7 @@ fn process_header_body(
         ));
     }
     let mut trace_state = empty_traces();
-    if lean_calls::lean::util::trace::is_exporting(setup.opts()) {
+    if slean_data::util::trace::profiler_is_exporting(setup.opts()) {
         use lean_types::lean::message::{MessageData, TraceData};
         use lean_types::lean::util::trace::TraceElem;
         let elem = TraceElem::mk(
@@ -1562,7 +1562,7 @@ fn process_header_body(
                     true,
                     LString::new(""),
                 ),
-                lean_calls::lean::message::of_format(
+                slean_data::vocab::message::message_of_format(
                     lean_types::init::data::format::basic::Format::text(LString::new("importing")),
                 ),
                 LArray::new(),
@@ -1572,7 +1572,7 @@ fn process_header_body(
     }
     // now that imports have been loaded, check options again
     let opts = reparse_options(opts)?;
-    let cmd_state = lean_calls::lean::elab::command::mk_state(header_env.clone(), msg_log, opts);
+    let cmd_state = crate::command::mk_state(header_env.clone(), msg_log, opts);
     let imports: Vec<InfoTree> = crate::quot::args(&crate::quot::arg(stx.raw(), 2))
         .into_iter()
         .map(|import_stx| {
@@ -1830,7 +1830,7 @@ pub fn process_parse_header(
         let stx = r.fst().clone();
         let parser_state = r.snd().fst().clone();
         let msg_log = r.snd().snd().clone();
-        if lean_calls::lean::message::has_errors(&msg_log) {
+        if slean_data::vocab::message::has_errors(&msg_log) {
             return Ok(header_parsed_snapshot(
                 &ictx,
                 stx.raw(),
@@ -1841,7 +1841,7 @@ pub fn process_parse_header(
         let trimmed_stx = lean_calls::init::meta::defs::unset_trailing(stx.raw().clone());
         // semi-fast path: go to next snapshot if syntax tree is unchanged
         if let Some(old) = &old_q {
-            if lean_calls::lean::syntax::eq_with_info(
+            if slean_data::vocab::syntax::eq_with_info(
                 trimmed_stx.clone(),
                 lean_calls::init::meta::defs::unset_trailing(old.stx().clone()),
             ) {

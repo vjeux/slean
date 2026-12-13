@@ -143,8 +143,8 @@ pub fn is_single_line_style(
         return Ok(false);
     }
     let fm = m.inner().ctx().to_cold().file_map().clone();
-    let a = lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(fm.clone(), &penultimate);
-    let b = lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(fm, &last_pos);
+    let a = slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(fm.clone(), &penultimate);
+    let b = slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(fm, &last_pos);
     Ok(b.line() == a.line() || b.character() < a.character())
 }
 
@@ -186,14 +186,14 @@ fn raw_is_valid(s: &str, p: &PosRaw) -> bool {
 /// The column of `p` (`(fileMap.utf8PosToLspPos p).character`).
 fn col(fm: &lean_types::lean::data::position::FileMap, p: &PosRaw) -> usize {
     use lean_types::lean::data::lsp::basic_aux::PositionApi as _;
-    let lsp = lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(fm.clone(), p);
+    let lsp = slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(fm.clone(), p);
     lsp.character().to_u64().map_or(usize::MAX, |n| n as usize)
 }
 
 /// The line of `p`.
 fn line_of(fm: &lean_types::lean::data::position::FileMap, p: &PosRaw) -> usize {
     use lean_types::lean::data::lsp::basic_aux::PositionApi as _;
-    let lsp = lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(fm.clone(), p);
+    let lsp = slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(fm.clone(), p);
     lsp.line().to_u64().map_or(usize::MAX, |n| n as usize)
 }
 
@@ -313,8 +313,8 @@ pub fn mk_missing_fields_hint(
         Some(p) => p.clone(),
         None => intervening.unwrap_or_else(|| view.leader_tail_pos().clone()),
     };
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
-    let width = lean_calls::lean::meta::try_this::get_input_width(&opts);
+    let opts = slean_env::core_m_ops::checked_options(m.inner().ctx());
+    let width = slean_meta::try_this::exports::get_input_width(&opts);
     let s = lean_calls::init::data::format::basic::pretty(
         text,
         &width,
@@ -330,16 +330,16 @@ pub fn mk_missing_fields_hint(
         lean_types::Option::some(code_action_title_pap().into_obj()),
     );
     let range = lean_types::lean::syntax::Range::mk(ins.clone(), ins);
-    let span = lean_calls::lean::syntax::of_range(range, true);
+    let span = slean_data::vocab::syntax::of_range(range, true);
     let hint = lean_types::lean::meta::hint::Suggestion::mk(
         sugg,
         lean_types::Option::some(span),
         lean_types::Option::none(),
         lean_types::lean::meta::hint::DiffGranularity::Auto,
     );
-    lean_calls::lean::meta::hint::hint(
+    slean_meta::hint::exports::message_data_hint(
         m.inner_mut(),
-        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
             "Add missing fields:",
         )),
         &lean_obj::LArray::from_vec(vec![hint]),
@@ -459,13 +459,9 @@ fn map_fields(
                     m,
                     move |opts| {
                         if recording {
-                            lean_calls::lean::core_m::report_violation(opts)
+                            slean_env::globals::core_report_violation(opts)
                         } else {
-                            lean_calls::lean::data::options::set_bool(
-                                opts,
-                                name(&["pp", "mvars"]),
-                                false,
-                            )
+                            slean_data::data::options::set_bool(opts, name(&["pp", "mvars"]), false)
                         }
                     },
                     &|m| {

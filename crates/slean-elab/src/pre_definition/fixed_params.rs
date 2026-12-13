@@ -672,7 +672,7 @@ fn instantiate_forall_go(
                     "assertion violation: fixedParamIdx < xs.size\n        ",
                 );
             };
-            let ty = lean_calls::lean::meta::basic::instantiate_forall(
+            let ty = slean_meta::basic_misc::exports::instantiate_forall(
                 m,
                 ty,
                 &LArray::from_vec(vec![x]),
@@ -737,7 +737,7 @@ fn instantiate_lambda_go(
                     "assertion violation: fixedParamIdx < xs.size\n        ",
                 );
             };
-            let value = lean_calls::lean::meta::basic::instantiate_lambda(
+            let value = slean_meta::basic_misc::exports::instantiate_lambda(
                 m,
                 value,
                 &LArray::from_vec(vec![x]),
@@ -840,7 +840,7 @@ fn is_def_eq_reducible_no_pi(
         .config()
         .clone()
         .with_proof_irrelevance(false);
-    let key = lean_calls::lean::meta::basic::to_key(&config);
+    let key = slean_meta::basic_state::exports::config_to_key(&config);
     let ctx = ctx.with_keyed_config(ConfigWithKey::mk(config, key));
     m.with_ctx(&ctx, |m| {
         // `withReducible` (a new context unless already reducible)
@@ -855,7 +855,7 @@ fn is_def_eq_reducible_no_pi(
             ctx.with_keyed_config(kc)
         };
         m.with_ctx(&ctx2, |m| {
-            lean_calls::lean::meta::basic::is_expr_def_eq(m, a, b)
+            slean_meta::meta_basic::exports::is_expr_def_eq(m, a, b)
         })
     })
 }
@@ -875,13 +875,15 @@ fn trace_fixed_params(
 
 /// An `m!` literal chunk: `stringToMessageData s`.
 fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
 }
 
 /// `toMessageData n` for a natural number: its decimal text.
 fn msg_nat(n: usize) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(&n.to_string())))
+    slean_data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(
+        &n.to_string(),
+    )))
 }
 
 fn msg_cat(
@@ -941,7 +943,7 @@ pub fn get_fixed_params_info(
                     }) else {
                         return Ok(());
                     };
-                    let args = lean_calls::lean::expr::get_app_args(e.clone());
+                    let args = slean_data::vocab::expr::get_app_args(e.clone());
                     let nat_u = |i: usize| Nat::from_u64(i as u64);
                     let callee_arity = arities.get(callee_idx).copied().unwrap_or(0);
                     for arg_idx in 0..callee_arity {
@@ -958,7 +960,7 @@ pub fn get_fixed_params_info(
                                     msg_text(" "),
                                     msg_nat(arg_idx),
                                     msg_text(":\nIn "),
-                                    lean_calls::lean::message::of_expr(e.clone()),
+                                    slean_data::vocab::message_format::of_expr_port(e.clone()),
                                     msg_text("\ntoo few arguments for "),
                                     msg_nat(arg_idx),
                                 ])
@@ -994,11 +996,11 @@ pub fn get_fixed_params_info(
                                     msg_text(" "),
                                     msg_nat(arg_idx),
                                     msg_text(":\nIn "),
-                                        lean_calls::lean::message::of_expr(e.clone()),
+                                        slean_data::vocab::message_format::of_expr_port(e.clone()),
                                         msg_text("\n"),
-                                        lean_calls::lean::message::of_expr(param.clone()),
+                                        slean_data::vocab::message_format::of_expr_port(param.clone()),
                                         msg_text(" =/= "),
-                                        lean_calls::lean::message::of_expr(arg.clone()),
+                                        slean_data::vocab::message_format::of_expr_port(arg.clone()),
                                     ])
                                 })?;
                                 let i = info.borrow().clone();
@@ -1032,9 +1034,9 @@ pub fn get_fixed_params_info(
                                     msg_text(" "),
                                     msg_nat(arg_idx),
                                     msg_text(":\nIn "),
-                                        lean_calls::lean::message::of_expr(e.clone()),
+                                        slean_data::vocab::message_format::of_expr_port(e.clone()),
                                         msg_text("\n"),
-                                        lean_calls::lean::message::of_expr(arg.clone()),
+                                        slean_data::vocab::message_format::of_expr_port(arg.clone()),
                                         msg_text(" not matched"),
                                     ])
                                 })?;
@@ -1062,7 +1064,7 @@ pub fn get_fixed_params_info(
         );
         msg_cat(vec![
             msg_text("getFixedParams:"),
-            lean_calls::lean::message::of_format(f),
+            slean_data::vocab::message::message_of_format(f),
         ])
     })?;
     Ok(info)

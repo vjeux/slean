@@ -28,7 +28,7 @@ fn set_env(m: &mut MetaM<'_>, env: LeanEnvironment) {
 }
 
 fn of_const_name(n: &Name, full_names: bool) -> MessageData {
-    lean_calls::lean::message::of_const_name(n.clone(), full_names)
+    slean_data::vocab::message_format::of_const_name_port(n.clone(), full_names)
 }
 
 /// `addInfo declName`: a term info leaf for the constant at the current reference.

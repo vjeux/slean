@@ -44,7 +44,7 @@ fn raw(t: &TSyntax) -> Syntax {
 }
 
 fn s(text: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(text))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 /// The quotation context of a `TermElabM` computation (`MonadQuotation TermElabM`).
@@ -107,7 +107,7 @@ fn panic_message(decl: &str, line: u64, col: u64, msg: &str) -> LString {
 /// `getSepFromSplice splice` (private): the separator of an antiquotation splice (its suffix
 /// atom without the trailing `*`).
 pub fn get_sep_from_splice(splice: &Syntax) -> LString {
-    let suffix = lean_calls::lean::syntax::get_antiquot_splice_suffix(splice);
+    let suffix = slean_data::vocab::syntax::get_antiquot_splice_suffix(splice);
     if let SyntaxView::Atom { val, .. } = suffix.view() {
         let s = val.as_str();
         let cut = s.char_indices().last().map_or(0, |(i, _)| i);
@@ -219,7 +219,7 @@ pub fn try_add_syntax_node_kind_info(m: &mut TermM<'_>, stx: Syntax, k: Name) ->
 pub fn add_named_quot_info(m: &mut TermM<'_>, stx: &Syntax, k: Name) -> R<Name> {
     if num_args(stx) == 3 && lean_calls::init::meta::defs::is_atom(&arg(stx, 0)) {
         let a = arg(stx, 0);
-        let s = lean_calls::lean::syntax::get_atom_val(&a);
+        let s = slean_data::vocab::syntax::get_atom_val(&a);
         if s.as_str().chars().count() > 3 {
             let l = lean_calls::init::prelude::syntax_get_pos_q(&a, true);
             let r = lean_calls::init::prelude::syntax_get_tail_pos_q(&a, true);
@@ -298,7 +298,7 @@ pub fn get_quot_kind(m: &mut TermM<'_>, stx: &Syntax) -> R<Name> {
                         use lean_types::init::data::format::basic::{Format, FormatApi as _};
                         use lean_types::lean::core_m::ContextApi as _;
                         let r = m.inner().inner().ctx().r#ref().clone();
-                        let msg = lean_calls::lean::message::of_format(Format::text(
+                        let msg = slean_data::vocab::message::message_of_format(Format::text(
                             lean_calls::init::system::io_error::to_string(e),
                         ));
                         return Err(Exception::error(r, msg));
@@ -319,7 +319,7 @@ pub fn get_quot_kind(m: &mut TermM<'_>, stx: &Syntax) -> R<Name> {
     }
     let msg = MessageData::compose(
         s("unexpected quotation kind "),
-        lean_calls::lean::message::of_name(kind),
+        slean_data::vocab::message::message_of_name(kind),
     );
     crate::port_util::throw_error(m, msg)
 }
@@ -476,7 +476,7 @@ pub fn check_unused_alts(
                     "redundant alternative #{}",
                     lean_calls::init::data::repr::repr_fast(Nat::from_u64(i as u64 + 1)).as_str()
                 );
-                lean_calls::lean::message::of_format(Format::text(LString::new(&text)))
+                slean_data::vocab::message::message_of_format(Format::text(LString::new(&text)))
             };
             log_error_at(m, alt, msg)?;
         }
@@ -850,7 +850,7 @@ pub fn stx_quot_expand(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
         stx.clone()
     };
     let kind = get_quot_kind(m, &stx)?;
-    let content = lean_calls::lean::syntax::get_quot_content(stx);
+    let content = slean_data::vocab::syntax::get_quot_content(stx);
     let quoted = quote_syntax(m, &content)?;
     Ok(mk_syntax_quotation(m, quoted, &kind))
 }
@@ -908,7 +908,7 @@ fn check_private_in_public(
     let o = lean_calls::lean::resolve_name::WARN.get();
     if env.is_exporting()
         && lean_calls::lean::private_name::is_private_name(id)
-        && lean_calls::lean::data::options::option_get_bool(
+        && slean_data::data::options::option_get_bool(
             opts.clone(),
             o.name().clone(),
             o.def_value().get(),
@@ -917,7 +917,7 @@ fn check_private_in_public(
         let msg = MessageData::compose(
             MessageData::compose(
                 s("Private declaration `"),
-                lean_calls::lean::message::of_const_name(id.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(id.clone(), false),
             ),
             s(
                 "` accessed publicly; this is allowed only because the `backward.privateInPublic` option is enabled. \n\nDisable `backward.privateInPublic.warn` to silence this warning.",
@@ -998,16 +998,16 @@ pub fn float_out_antiquot_terms(
     stx: Syntax,
     last: &mut Option<(Syntax, Syntax)>,
 ) -> R<Syntax> {
-    let syn = lean_calls::lean::syntax::is_antiquots(stx.clone())
-        && !lean_calls::lean::syntax::is_escaped_antiquot(
-            &lean_calls::lean::syntax::get_canonical_antiquot(stx.clone()),
+    let syn = slean_data::vocab::syntax::is_antiquots(stx.clone())
+        && !slean_data::vocab::syntax::is_escaped_antiquot(
+            &slean_data::vocab::syntax::get_canonical_antiquot(stx.clone()),
         );
     if syn {
-        let e = lean_calls::lean::syntax::get_antiquot_term(
-            &lean_calls::lean::syntax::get_canonical_antiquot(stx.clone()),
+        let e = slean_data::vocab::syntax::get_antiquot_term(
+            &slean_data::vocab::syntax::get_canonical_antiquot(stx.clone()),
         );
         let atomic_ident = matches!(e.view(), SyntaxView::Ident { .. })
-            && lean_calls::lean::data::name::is_atomic(&lean_calls::init::prelude::get_id(&e));
+            && slean_data::data::name::is_atomic(&lean_calls::init::prelude::get_id(&e));
         if atomic_ident {
             return Ok(stx);
         }
@@ -1098,7 +1098,7 @@ pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
             ..
         } => {
             let (raw_val, val, preresolved) = (raw_val.clone(), val.clone(), preresolved.clone());
-            let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+            let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
             let hygiene = slean_core::rt::options::get_bool(&opts, &name(&["hygiene"]), true);
             let q = quot_of(m);
             let syntax_ident = || {
@@ -1174,16 +1174,16 @@ pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
         }
         SyntaxView::Node { kind, .. } => {
             let k = kind.clone();
-            if let Some(p) = lean_calls::lean::syntax::antiquot_kind_q(stx).get() {
+            if let Some(p) = slean_data::vocab::syntax::antiquot_kind_q(stx).get() {
                 if let Some(n) = super::util::get_antiquot_kind_spec_q(stx).get() {
                     try_add_syntax_node_kind_info(m, n.clone(), p.fst().clone())?;
                 }
             }
-            let canonical = lean_calls::lean::syntax::get_canonical_antiquot(stx.clone());
-            if lean_calls::lean::syntax::is_antiquots(stx.clone())
-                && !lean_calls::lean::syntax::is_escaped_antiquot(&canonical)
+            let canonical = slean_data::vocab::syntax::get_canonical_antiquot(stx.clone());
+            if slean_data::vocab::syntax::is_antiquots(stx.clone())
+                && !slean_data::vocab::syntax::is_escaped_antiquot(&canonical)
             {
-                let ks: Vec<Name> = lean_calls::lean::syntax::antiquot_kinds(stx.clone())
+                let ks: Vec<Name> = slean_data::vocab::syntax::antiquot_kinds(stx.clone())
                     .iter()
                     .map(|p| p.fst().clone())
                     .collect();
@@ -1199,12 +1199,12 @@ pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
                     raw_f,
                     vec![
                         quote_name_list(List::from_vec(ks)),
-                        lean_calls::lean::syntax::get_antiquot_term(&canonical),
+                        slean_data::vocab::syntax::get_antiquot_term(&canonical),
                     ],
                 ));
             }
-            if lean_calls::lean::syntax::is_token_antiquot(stx.clone())
-                && !lean_calls::lean::syntax::is_escaped_antiquot(stx)
+            if slean_data::vocab::syntax::is_token_antiquot(stx.clone())
+                && !slean_data::vocab::syntax::is_escaped_antiquot(stx)
             {
                 let tok = arg(stx, 0);
                 let SyntaxView::Atom { val, .. } = tok.view() else {
@@ -1223,7 +1223,7 @@ pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
                         ],
                     ),
                     vec![
-                        lean_calls::lean::syntax::get_antiquot_term(stx),
+                        slean_data::vocab::syntax::get_antiquot_term(stx),
                         q.node(
                             term_kind("namedArgument"),
                             vec![
@@ -1250,10 +1250,10 @@ pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
                     vec![q.paren(OPEN, from_ref), quote_string(&val)],
                 ));
             }
-            if lean_calls::lean::syntax::is_antiquot_suffix_splice(stx)
-                && !lean_calls::lean::syntax::is_escaped_antiquot(
-                    &lean_calls::lean::syntax::get_canonical_antiquot(
-                        lean_calls::lean::syntax::get_antiquot_suffix_splice_inner(stx),
+            if slean_data::vocab::syntax::is_antiquot_suffix_splice(stx)
+                && !slean_data::vocab::syntax::is_escaped_antiquot(
+                    &slean_data::vocab::syntax::get_canonical_antiquot(
+                        slean_data::vocab::syntax::get_antiquot_suffix_splice_inner(stx),
                     ),
                 )
             {
@@ -1263,8 +1263,8 @@ pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
                     s("unexpected antiquotation splice"),
                 );
             }
-            if lean_calls::lean::syntax::is_antiquot_splice(stx)
-                && !lean_calls::lean::syntax::is_escaped_antiquot(stx)
+            if slean_data::vocab::syntax::is_antiquot_splice(stx)
+                && !slean_data::vocab::syntax::is_escaped_antiquot(stx)
             {
                 return crate::port_util::throw_error_at(
                     m,
@@ -1272,7 +1272,7 @@ pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
                     s("unexpected antiquotation splice"),
                 );
             }
-            let stx = lean_calls::lean::syntax::unescape_antiquot(stx.clone());
+            let stx = slean_data::vocab::syntax::unescape_antiquot(stx.clone());
             let mut args = array_stx_builder_empty();
             let env = {
                 use slean_core::rt::CoreOps as _;
@@ -1287,23 +1287,23 @@ pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
             let is_null = k == crate::quot::null_kind();
             for a in crate::quot::args(&stx) {
                 if is_null
-                    && lean_calls::lean::syntax::is_antiquot_suffix_splice(&a)
-                    && !lean_calls::lean::syntax::is_escaped_antiquot(
-                        &lean_calls::lean::syntax::get_canonical_antiquot(
-                            lean_calls::lean::syntax::get_antiquot_suffix_splice_inner(&a),
+                    && slean_data::vocab::syntax::is_antiquot_suffix_splice(&a)
+                    && !slean_data::vocab::syntax::is_escaped_antiquot(
+                        &slean_data::vocab::syntax::get_canonical_antiquot(
+                            slean_data::vocab::syntax::get_antiquot_suffix_splice_inner(&a),
                         ),
                     )
                 {
-                    let antiquot = lean_calls::lean::syntax::get_antiquot_suffix_splice_inner(&a);
-                    let ks: Vec<Name> = lean_calls::lean::syntax::antiquot_kinds(antiquot.clone())
+                    let antiquot = slean_data::vocab::syntax::get_antiquot_suffix_splice_inner(&a);
+                    let ks: Vec<Name> = slean_data::vocab::syntax::antiquot_kinds(antiquot.clone())
                         .iter()
                         .map(|p| p.fst().clone())
                         .collect();
-                    let val = lean_calls::lean::syntax::get_antiquot_term(
-                        &lean_calls::lean::syntax::get_canonical_antiquot(antiquot),
+                    let val = slean_data::vocab::syntax::get_antiquot_term(
+                        &slean_data::vocab::syntax::get_canonical_antiquot(antiquot),
                     );
                     let ksq = || quote_name_list(List::from_vec(ks.clone()));
-                    let kind = lean_calls::lean::syntax::antiquot_suffix_splice_q(&a);
+                    let kind = slean_data::vocab::syntax::antiquot_suffix_splice_q(&a);
                     let simple = kind.get().and_then(|n| match n.view() {
                         NameView::Str { pre, str: s } if *pre == Name::anonymous() => {
                             Some(s.as_str().to_string())
@@ -1393,7 +1393,7 @@ pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
                             let msg = MessageData::compose(
                                 MessageData::compose(
                                     s("invalid antiquotation suffix splice kind `"),
-                                    lean_calls::lean::message::of_name(k),
+                                    slean_data::vocab::message::message_of_name(k),
                                 ),
                                 s("`"),
                             );
@@ -1402,15 +1402,15 @@ pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
                     };
                     args = array_stx_builder_append(args, spliced, append_name.clone());
                 } else if is_null
-                    && lean_calls::lean::syntax::is_antiquot_splice(&a)
-                    && !lean_calls::lean::syntax::is_escaped_antiquot(&a)
+                    && slean_data::vocab::syntax::is_antiquot_splice(&a)
+                    && !slean_data::vocab::syntax::is_escaped_antiquot(&a)
                 {
-                    let kind = lean_calls::lean::syntax::antiquot_splice_kind_q(&a);
+                    let kind = slean_data::vocab::syntax::antiquot_splice_kind_q(&a);
                     let is_kind = |s0: &str| kind.get().is_some_and(|n| *n == name(&[s0]));
                     let mut last = None;
                     let a2 = float_out_antiquot_terms(m, a.clone(), &mut last)?;
                     let mut inner: Vec<Syntax> = Vec::new();
-                    for c in lean_calls::lean::syntax::get_antiquot_splice_contents(&a2).iter() {
+                    for c in slean_data::vocab::syntax::get_antiquot_splice_contents(&a2).iter() {
                         inner.push(quote_syntax(m, c)?);
                     }
                     let ids: Vec<Syntax> = super::util::get_antiquotation_ids(m, a2.clone())?
@@ -1727,7 +1727,7 @@ pub(crate) fn log_error(m: &mut TermM<'_>, msg: MessageData) -> R<()> {
 /// `panic msg` at `TermElabM Syntax`: Lean's panic with `instInhabitedTermElabM`'s default action,
 /// which then runs.
 pub(crate) fn panic_term_syntax(m: &mut TermM<'_>, msg: LString) -> R<Syntax> {
-    let inst = lean_calls::lean::elab::term::term_elab_m::inst_inhabited_term_elab_m();
+    let inst = crate::term::term_elab_m::inst_inhabited_term_elab_m();
     let act: Obj = lean_calls::init::prelude::panic_core(&inst, msg);
     let r = lean_obj::closure::Closure::from_obj(act)
         .call(m, vec![])

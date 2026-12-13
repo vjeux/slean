@@ -38,7 +38,7 @@ pub fn clean_pre_def(
     cache_proofs: bool,
 ) -> Result<PreDefinition> {
     let pre_def = crate::pre_definition::basic::erase_rec_app_syntax(m.inner_mut(), pre_def)?;
-    lean_calls::lean::elab::pre_definition::basic::abstract_nested_proofs(m, pre_def, cache_proofs)
+    crate::pre_definition::basic::abstract_nested_proofs(m, pre_def, cache_proofs)
 }
 
 /// `addPreDefAttributes preDefs`: the final attributes (irreducible unless the user chose a
@@ -72,7 +72,7 @@ pub fn add_pre_def_attributes(m: &mut TermM<'_>, pre_defs: LArray<PreDefinition>
         }
     }
     for pre_def in pre_defs.iter() {
-        lean_calls::lean::meta::eqns::save_eqn_affecting_options(
+        slean_meta::eqns::exports::save_eqn_affecting_options(
             m.inner_mut(),
             pre_def.decl_name().clone(),
         )?;
@@ -80,7 +80,7 @@ pub fn add_pre_def_attributes(m: &mut TermM<'_>, pre_defs: LArray<PreDefinition>
     let mut rev: Vec<PreDefinition> = pre_defs.iter().cloned().collect();
     rev.reverse();
     for pre_def in &rev {
-        lean_calls::lean::core_m::enable_realizations_for_const(
+        slean_env::core_m_ops::core_enable_realizations_for_const(
             m.inner_mut().inner_mut(),
             pre_def.decl_name().clone(),
         )?;
@@ -144,7 +144,7 @@ pub fn add_pre_defs_from_unary(
     let allow = name_of(&["allowUnsafeReducibility"]);
     crate::port_util::with_options_t(
         m,
-        |opts| lean_calls::lean::data::options::set_bool(opts, allow, true),
+        |opts| slean_data::data::options::set_bool(opts, allow, true),
         |m| {
             let single = <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(
                 unary_pre_def_non_rec.decl_name().as_obj(),

@@ -15,7 +15,7 @@ static NAMED_PATTERN: LeanLazy<Name> =
 static CHOICE: LeanLazy<Name> = LeanLazy::new(|| name(&["choice"]));
 
 fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn fail<T>(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> Result<T, Exception> {
@@ -45,11 +45,11 @@ pub fn get_antiquotation_ids(m: &mut TermM<'_>, stx: Syntax) -> Result<LArray<TS
     let mut nodes = Vec::new();
     top_down_first_choice(&stx, &mut nodes);
     for s in nodes {
-        if (lean_calls::lean::syntax::is_antiquot(&s)
-            || lean_calls::lean::syntax::is_token_antiquot(s.clone()))
-            && !lean_calls::lean::syntax::is_escaped_antiquot(&s)
+        if (slean_data::vocab::syntax::is_antiquot(&s)
+            || slean_data::vocab::syntax::is_token_antiquot(s.clone()))
+            && !slean_data::vocab::syntax::is_escaped_antiquot(&s)
         {
-            let anti = lean_calls::lean::syntax::get_antiquot_term(&s);
+            let anti = slean_data::vocab::syntax::get_antiquot_term(&s);
             if lean_calls::init::prelude::is_ident(&anti) {
                 ids.push(TSyntax::from_obj(lean_obj::Value::into_obj(anti)));
             } else if is_of_kind(&anti, HOLE.get()) {
@@ -63,7 +63,7 @@ pub fn get_antiquotation_ids(m: &mut TermM<'_>, stx: Syntax) -> Result<LArray<TS
 
 /// `getPatternVars stx`: the pattern variables (as identifiers) of a syntax pattern.
 pub fn get_pattern_vars(m: &mut TermM<'_>, stx: Syntax) -> Result<LArray<Syntax>, Exception> {
-    if lean_calls::lean::syntax::is_quot(&stx) {
+    if slean_data::vocab::syntax::is_quot(&stx) {
         let ids = get_antiquotation_ids(m, stx)?;
         return Ok(LArray::from_vec(
             ids.iter()
@@ -90,7 +90,9 @@ pub fn get_pattern_vars(m: &mut TermM<'_>, stx: Syntax) -> Result<LArray<Syntax>
     }
     let msg = MessageData::compose(
         text("unsupported pattern in syntax match"),
-        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(stx.clone())),
+        slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(
+            stx.clone(),
+        )),
     );
     fail(m, &stx, msg)
 }

@@ -44,7 +44,7 @@ pub fn with_weak_namespace<T>(
     let ns2 = ns.clone();
     m.state().update(|s| {
         let env = s.env().clone();
-        s.with_env(lean_calls::lean::namespace::register_namespace(env, ns2))
+        s.with_env(slean_env::namespace::register_namespace(env, ns2))
     });
     set_curr_namespace(m, ns);
     let r = x(m);

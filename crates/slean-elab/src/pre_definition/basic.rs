@@ -91,7 +91,7 @@ pub fn get_level_params_pre_decls(
     );
     match r.view() {
         ExceptView::Error { a0: msg } => {
-            let msg = lean_calls::lean::message::of_format(Format::text(msg.clone()));
+            let msg = slean_data::vocab::message::message_of_format(Format::text(msg.clone()));
             lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
                 .map(|_| unreachable!("throwError returns no value"))
         }
@@ -118,7 +118,7 @@ pub fn apply_attributes_of(
 }
 
 fn let_to_have_enabled(m: &MetaM<'_>) -> bool {
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    let opts = slean_env::core_m_ops::checked_options(m.inner().ctx());
     get_bool_option(&opts, CLEANUP_LET_TO_HAVE.get(), true)
 }
 
@@ -136,10 +136,10 @@ pub fn let_to_have_value(m: &mut MetaM<'_>, pre_def: PreDefinition) -> Result<Pr
         {
             return Ok(pre_def);
         }
-        if lean_calls::lean::meta::infer_type::is_prop(m, pre_def.r#type().clone())? {
+        if slean_meta::infer_type::exports::is_prop(m, pre_def.r#type().clone())? {
             return Ok(pre_def);
         }
-        let value = lean_calls::lean::meta::let_to_have::let_to_have(m, pre_def.value().clone())?;
+        let value = slean_meta::let_to_have::exports::let_to_have(m, pre_def.value().clone())?;
         Ok(pre_def.with_value(value))
     })
 }
@@ -151,7 +151,7 @@ pub fn let_to_have_type(m: &mut MetaM<'_>, pre_def: PreDefinition) -> Result<Pre
         if !let_to_have_enabled(m) || pre_def.kind() == DefKind::Example {
             return Ok(pre_def);
         }
-        let r#type = lean_calls::lean::meta::let_to_have::let_to_have(m, pre_def.r#type().clone())?;
+        let r#type = slean_meta::let_to_have::exports::let_to_have(m, pre_def.r#type().clone())?;
         Ok(pre_def.with_type(r#type))
     })
 }
@@ -183,10 +183,10 @@ pub fn ensure_no_rec_fn(m: &mut MetaM<'_>, rec_fn_names: LArray<Name>, e: Expr) 
         let e = Expr::cast_ref(&args[0]).clone();
         if is_rec_fn_const(&lean_calls::lean::expr::get_app_fn(&e), &rec_fn_names) {
             let msg = lean_types::lean::message::MessageData::compose(
-                lean_calls::lean::message::string_to_message_data(LString::new(
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                     "unexpected occurrence of recursive application",
                 )),
-                lean_calls::lean::message::indent_expr(e),
+                slean_data::vocab::message_format::indent_expr_port(e),
             );
             return lean_calls::lean::elab::term::term_elab_m::meta_throw_error_at_throw_type_mismatch_error(m, msg).map_err(|e| e.into_obj());
         }
@@ -298,7 +298,7 @@ fn is_unsafe(pre_def: &PreDefinition) -> bool {
 pub fn add_as_axiom(m: &mut MetaM<'_>, pre_def: &PreDefinition) -> Result<()> {
     with_ref_meta(m, pre_def.r#ref(), |m| {
         let decl = Declaration::axiom_decl(AxiomVal::mk(constant_val(pre_def), is_unsafe(pre_def)));
-        lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, false)?;
+        slean_env::add_decl::add_decl(m.inner_mut(), decl, false)?;
         Ok(())
     })
 }
@@ -331,11 +331,11 @@ pub fn compile_decl(m: &mut TermM<'_>, decl: Declaration) -> Result<()> {
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     let log_errors = !m.ctx().is_noncomputable_section() || {
         let env = m.inner().inner().env().clone();
-        lean_calls::lean::declaration::get_top_level_names(decl.clone())
+        slean_data::vocab::declaration::get_top_level_names(decl.clone())
             .iter()
             .any(|n| lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), n.clone()))
     };
-    lean_calls::lean::core_m::compile_decl(m.inner_mut().inner_mut(), decl, log_errors)?;
+    slean_env::core_m_ops::compile_decl(m.inner_mut().inner_mut(), decl, log_errors)?;
     Ok(())
 }
 
@@ -396,7 +396,7 @@ pub fn report_theorem_diag(m: &mut TermM<'_>, d: TheoremVal) -> Result<()> {
     let threshold = |o: &lean_types::lean::data::options::Option<Nat>| {
         use lean_types::lean::data::kv_map::DataValueView;
         use lean_types::lean::data::options::OptionApi as _;
-        match lean_calls::lean::data::options::find(&opts, o.name())
+        match slean_data::data::options::generic::options_find(&opts, o.name())
             .get()
             .map(|v| v.view())
         {
@@ -430,7 +430,7 @@ pub fn report_theorem_diag(m: &mut TermM<'_>, d: TheoremVal) -> Result<()> {
     let mut children = vec![size_msg];
     for p in occs.iter() {
         let msg = msg_cat(&[
-            lean_calls::lean::message::of_const_name(p.fst().clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(p.fst().clone(), false),
             text(" ↦ "),
             text(&p.snd().to_string()),
         ]);
@@ -438,7 +438,7 @@ pub fn report_theorem_diag(m: &mut TermM<'_>, d: TheoremVal) -> Result<()> {
     }
     let msg = trace(
         "theorem",
-        lean_calls::lean::message::of_name(d.to_constant_val().name().clone()),
+        slean_data::vocab::message::message_of_name(d.to_constant_val().name().clone()),
         children,
     );
     crate::log::log_info(m, msg)?;
@@ -448,7 +448,7 @@ pub fn report_theorem_diag(m: &mut TermM<'_>, d: TheoremVal) -> Result<()> {
 /// `Format.text s` as a message (`m!"{s}"` of a string literal).
 /// An `m!` literal chunk: `stringToMessageData s`.
 fn text(s: &str) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn io_err(m: &TermM<'_>, e: lean_types::init::system::io_error::Error) -> Exception {
@@ -498,7 +498,7 @@ pub fn add_non_rec_aux(
         };
         let mk_def_decl = |m: &mut TermM<'_>| {
             let env = m.inner().inner().env().clone();
-            let h = lean_calls::lean::environment::get_max_height(env, pre_def.value().clone());
+            let h = slean_env::environment::get_max_height(env, pre_def.value().clone());
             Declaration::defn_decl(DefinitionVal::mk(
                 constant_val(&pre_def),
                 pre_def.value().clone(),
@@ -529,7 +529,7 @@ pub fn add_non_rec_aux(
             )),
             DefKind::Def | DefKind::Example => mk_def_decl(m),
             DefKind::Instance => {
-                if lean_calls::lean::meta::infer_type::is_prop(
+                if slean_meta::infer_type::exports::is_prop(
                     m.inner_mut(),
                     pre_def.r#type().clone(),
                 )? {
@@ -539,9 +539,9 @@ pub fn add_non_rec_aux(
                 }
             }
         };
-        lean_calls::lean::add_decl::lean_add_decl(m.inner_mut().inner_mut(), decl.clone(), false)?;
+        slean_env::add_decl::add_decl(m.inner_mut().inner_mut(), decl.clone(), false)?;
         if is_recursive {
-            lean_calls::lean::meta::rec_ext::mark_as_recursive(
+            slean_meta::completion_name::exports::mark_as_recursive(
                 m.inner_mut().inner_mut(),
                 pre_def.decl_name().clone(),
             )?;
@@ -583,11 +583,11 @@ pub fn add_non_rec_aux(
             compile_decl(m, decl)?;
         }
         if apply_attr_after_compilation {
-            lean_calls::lean::meta::eqns::save_eqn_affecting_options(
+            slean_meta::eqns::exports::save_eqn_affecting_options(
                 m.inner_mut(),
                 pre_def.decl_name().clone(),
             )?;
-            lean_calls::lean::core_m::enable_realizations_for_const(
+            slean_env::core_m_ops::core_enable_realizations_for_const(
                 m.inner_mut().inner_mut(),
                 pre_def.decl_name().clone(),
             )?;
@@ -679,7 +679,7 @@ pub fn add_and_compile_unsafe(
             })
             .collect();
         let decl = Declaration::mutual_defn_decl(List::from_vec(vals));
-        lean_calls::lean::add_decl::lean_add_decl(m.inner_mut().inner_mut(), decl.clone(), false)?;
+        slean_env::add_decl::add_decl(m.inner_mut().inner_mut(), decl.clone(), false)?;
         apply_attributes_of(m, &pre_defs, AttributeApplicationTime::AfterTypeChecking)?;
         compile_decl(m, decl)?;
         for p in pre_defs.iter() {
@@ -740,7 +740,7 @@ pub fn add_and_compile_partial_rec(
         .iter()
         .map(|p| {
             let value =
-                lean_calls::lean::util::replace_expr::replace(replace_fn.as_obj(), p.value());
+                slean_data::util::replace_expr::expr_replace(replace_fn.as_obj(), p.value());
             p.clone()
                 .with_decl_name(mk_unsafe_rec_name(p.decl_name().clone()))
                 .with_value(value)
@@ -779,7 +779,7 @@ pub fn check_codomains_level(m: &mut MetaM<'_>, pre_defs: LArray<PreDefinition>)
     let first = get_pre_def(&pre_defs, 0);
     let arity0 = arities.first().copied().unwrap_or(0);
     forall_bounded_telescope_meta(m, first.r#type().clone(), Some(arity0), |m, _, type0| {
-        let u0 = lean_calls::lean::meta::infer_type::get_level(m, type0.clone())?;
+        let u0 = slean_meta::infer_type::exports::get_level(m, type0.clone())?;
         for i in 1..pre_defs.len() {
             let pi = get_pre_def(&pre_defs, i);
             let ai = arities.get(i).copied().unwrap_or(0);
@@ -789,8 +789,8 @@ pub fn check_codomains_level(m: &mut MetaM<'_>, pre_defs: LArray<PreDefinition>)
                 pi.r#type().clone(),
                 Some(ai),
                 move |m, _, type_i| {
-                    let ui = lean_calls::lean::meta::infer_type::get_level(m, type_i.clone())?;
-                    if lean_calls::lean::meta::basic::is_level_def_eq(m, u0, ui)? {
+                    let ui = slean_meta::infer_type::exports::get_level(m, type_i.clone())?;
+                    if slean_meta::meta_basic::exports::is_level_def_eq(m, u0, ui)? {
                         return Ok(());
                     }
                     with_pp_sanitize_names_off(m, |m| {
@@ -803,20 +803,22 @@ pub fn check_codomains_level(m: &mut MetaM<'_>, pre_defs: LArray<PreDefinition>)
                             text("level, resulting type "),
                             msg_cat(&[
                                 text("for `"),
-                                lean_calls::lean::message::of_name(first.decl_name().clone()),
+                                slean_data::vocab::message::message_of_name(
+                                    first.decl_name().clone(),
+                                ),
                                 text("` is"),
-                                lean_calls::lean::message::indent_expr(type0.clone()),
+                                slean_data::vocab::message_format::indent_expr_port(type0.clone()),
                                 text(" : "),
-                                lean_calls::lean::message::of_expr(t0),
+                                slean_data::vocab::message_format::of_expr_port(t0),
                                 text("\n"),
                             ]),
                             msg_cat(&[
                                 text("and for `"),
-                                lean_calls::lean::message::of_name(pi.decl_name().clone()),
+                                slean_data::vocab::message::message_of_name(pi.decl_name().clone()),
                                 text("` is"),
-                                lean_calls::lean::message::indent_expr(type_i),
+                                slean_data::vocab::message_format::indent_expr_port(type_i),
                                 text(" : "),
-                                lean_calls::lean::message::of_expr(ti),
+                                slean_data::vocab::message_format::of_expr_port(ti),
                             ]),
                         ]);
                         throw_error_meta(m, msg)
@@ -887,7 +889,7 @@ fn forall_bounded_telescope_meta<T>(
 /// `withOptions (pp.sanitizeNames.set · false) x` in `MetaM`.
 fn with_pp_sanitize_names_off<T>(m: &mut MetaM<'_>, x: impl FnOnce(&mut MetaM<'_>) -> T) -> T {
     let f = |o: lean_types::lean::data::options::Options| {
-        lean_calls::lean::data::options::set_bool(o, name_of(&["pp", "sanitizeNames"]), false)
+        slean_data::data::options::set_bool(o, name_of(&["pp", "sanitizeNames"]), false)
     };
     let ctx = m
         .inner_mut()
@@ -902,7 +904,7 @@ pub(crate) fn profileit_t<T: Value>(
     decl: Name,
     x: impl Fn(&mut TermM<'_>) -> Result<T> + 'static,
 ) -> Result<T> {
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
     let (action, _scope_action) =
         crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
             x(m).map(|v| lean_types::Option::some(v).into_obj())
@@ -932,7 +934,7 @@ fn profileit_c<T: Value>(
     decl: Name,
     x: impl Fn(&mut CoreM<'_>) -> Result<T> + 'static,
 ) -> Result<T> {
-    let opts = lean_calls::lean::core_m::checked_options(m.ctx());
+    let opts = slean_env::core_m_ops::checked_options(m.ctx());
     let (action, _scope_action) = crate::scoped::scoped_monadic_fn::<CoreFamily>(0, move |m, _| {
         x(m).map(|v| lean_types::Option::some(v).into_obj())
             .map_err(|e| e.into_obj())
@@ -1006,14 +1008,12 @@ pub fn fix_level_params(
                     let out: Vec<PreDefinition> = pre_defs
                         .iter()
                         .map(|p| {
-                            let ty = lean_calls::lean::util::replace_expr::replace(
+                            let ty = slean_data::util::replace_expr::expr_replace(
                                 f.as_obj(),
                                 p.r#type(),
                             );
-                            let v = lean_calls::lean::util::replace_expr::replace(
-                                f.as_obj(),
-                                p.value(),
-                            );
+                            let v =
+                                slean_data::util::replace_expr::expr_replace(f.as_obj(), p.value());
                             p.clone()
                                 .with_type(ty)
                                 .with_value(v)

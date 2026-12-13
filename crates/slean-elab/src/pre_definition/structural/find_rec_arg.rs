@@ -46,7 +46,7 @@ pub fn pretty_param(m: &mut MetaM<'_>, xs: &LArray<Expr>, i: &Nat) -> MetaResult
         .get(idx(i))
         .cloned()
         .expect("prettyParam: index out of bounds");
-    let n = lean_calls::lean::meta::basic::get_user_name(m, fvar_id(&x))?;
+    let n = slean_meta::meta_basic::exports::fvar_id_get_user_name(m, fvar_id(&x))?;
     let msg = if lean_calls::init::prelude::has_macro_scopes(&n) {
         let k = i
             .to_u64()
@@ -210,7 +210,7 @@ pub fn inductive_groups(
 ) -> MetaResult<LArray<IndGroupInst>> {
     let groups = rec_arg_infos.iter().map(|r| r.ind_group_inst().clone());
     let ret = dedup(m, groups, |m, y, x| {
-        lean_calls::lean::elab::pre_definition::structural::ind_group_info::is_def_eq(
+        crate::pre_definition::structural::ind_group_info::ind_group_inst_is_def_eq(
             m,
             y.clone(),
             x.clone(),
@@ -262,7 +262,7 @@ static ELAB_DEFINITION_STRUCTURAL: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| crate::options::name_of(&["Elab", "definition", "structural"]));
 
 fn uncatchable(e: &Exception) -> bool {
-    lean_calls::lean::exception::is_interrupt(e) || lean_calls::lean::core_m::is_runtime(e.clone())
+    slean_env::exception::is_interrupt(e) || slean_env::core_m::is_runtime(e.clone())
 }
 
 /// `getRecArgInfos fnName fixedParamPerm xs value termMeasure?`: the candidate recursive arguments
@@ -316,7 +316,7 @@ fn get_rec_arg_infos_body(
                 let e = MessageData::from_obj(args[0].clone());
                 MessageData::compose(
                     text("cannot use specified measure for structural recursion:"),
-                    lean_calls::lean::message::indent_d(e),
+                    slean_data::vocab::message::indent_d(e),
                 )
                 .into_obj()
             });
@@ -356,9 +356,7 @@ fn get_rec_arg_infos_body(
                 );
                 let line = MessageData::compose(
                     line,
-                    lean_calls::lean::message::indent_d(
-                        lean_calls::lean::exception::to_message_data(e),
-                    ),
+                    slean_data::vocab::message::indent_d(slean_env::exception::to_message_data(e)),
                 );
                 report = MessageData::compose(MessageData::compose(report, line), text("\n"));
             }

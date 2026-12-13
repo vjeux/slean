@@ -21,10 +21,11 @@ pub fn with_simple_eval_expr(
     eval_expr_impl: &dyn Fn(&mut MetaM<'_>, LString, Vec<Expr>) -> R<Obj>,
     e: &Expr,
 ) -> R<Obj> {
-    let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+    let s =
+        |t: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(t));
     let err_msg = [
         s("\nExpecting `"),
-        lean_calls::lean::message::of_const_name(c.clone(), false),
+        slean_data::vocab::message_format::of_const_name_port(c.clone(), false),
         s("`."),
     ]
     .into_iter()
@@ -41,7 +42,7 @@ pub fn with_simple_eval_expr(
         if c != pre {
             return throw_unsupported_expr();
         }
-        let args: Vec<Expr> = lean_calls::lean::expr::get_app_args(e.clone())
+        let args: Vec<Expr> = slean_data::vocab::expr::get_app_args(e.clone())
             .iter()
             .cloned()
             .collect();
@@ -87,7 +88,7 @@ pub fn eval_meta_eval(
     use slean_core::m;
     use slean_core::rt::core_m::CoreOps as _;
     use slean_meta::basic::MetaOps as _;
-    let of_name = |n: &Name| lean_calls::lean::message::of_name(n.clone());
+    let of_name = |n: &Name| slean_data::vocab::message::message_of_name(n.clone());
     if !lean_calls::lean::environment::contains(m.inner().env(), type_name.clone(), true) {
         let from = match module_name {
             Some(mn) => m!(" (from `", of_name(mn), "`)"),
@@ -106,7 +107,7 @@ pub fn eval_meta_eval(
     let e_type = m.infer_type(e.clone())?;
     let c = Expr::r#const(type_name.clone(), lean_types::List::nil());
     if !slean_meta::meta_basic::is_expr_def_eq_guarded(m, c.clone(), e_type.clone())? {
-        let has = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+        let has = slean_meta::check::exports::mk_has_type_but_is_expected_msg(
             m,
             e_type,
             c,
@@ -115,7 +116,7 @@ pub fn eval_meta_eval(
         )?;
         let msg = m!(
             "Type mismatch. Option value",
-            lean_calls::lean::message::inline_expr(e.clone(), lean_obj::Nat::small(30)),
+            slean_data::vocab::message_inline::inline_expr(e.clone(), lean_obj::Nat::small(30)),
             has
         );
         return crate::port_util::throw_error(m, msg);
@@ -424,11 +425,11 @@ fn meta_eval_instance_cmd(
         ExprView::Const { decl_name, us } if us.iter().next().is_none() => decl_name.clone(),
         _ => {
             let msg = [
-                lean_calls::lean::message::string_to_message_data(LString::new(
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                     "Expecting a constant with no universes, not `",
                 )),
-                lean_calls::lean::message::of_expr(ty.clone()),
-                lean_calls::lean::message::string_to_message_data(LString::new("`")),
+                slean_data::vocab::message_format::of_expr_port(ty.clone()),
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new("`")),
             ]
             .into_iter()
             .reduce(MessageData::compose)
@@ -591,7 +592,7 @@ fn eval_expr_cmds(
     // ``(EvalExpr $indTypeIdent)
     let q0 = crate::syntax::term_quot(t);
     let class_app = app(&q0, eval_expr_ident(&q0), vec![ind_type_ident.clone()]);
-    let inst_name = lean_calls::lean::elab::decl_name_gen::mk_base_name_with_suffix_prime(
+    let inst_name = crate::decl_name_gen::mk_base_name_with_suffix_prime(
         t,
         LString::new("inst"),
         LArray::new(),
@@ -625,10 +626,8 @@ fn eval_expr_cmds(
         let ctor_s = ctor_s.clone();
         let mut vs = Vec::with_capacity(xs.len());
         for _ in &xs {
-            let n = lean_calls::lean::core_m::mk_fresh_user_name(
-                t.inner_mut().inner_mut(),
-                nm(&["v"]),
-            )?;
+            let n =
+                slean_env::core_m_ops::mk_fresh_user_name(t.inner_mut().inner_mut(), nm(&["v"]))?;
             vs.push(Syntax::from_obj(
                 lean_calls::init::meta::defs::lean_mk_ident(n).into_obj(),
             ));

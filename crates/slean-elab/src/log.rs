@@ -78,11 +78,7 @@ pub fn add_macro_stack_with(
     use lean_types::lean::data::options::OptionApi;
     use lean_types::lean::elab::util::MacroStackElemApi;
     let o = lean_calls::lean::elab::util::MACRO_STACK.get();
-    if !lean_calls::lean::data::options::option_get_bool(
-        opts,
-        o.name().clone(),
-        o.def_value().get(),
-    ) {
+    if !slean_data::data::options::option_get_bool(opts, o.name().clone(), o.def_value().get()) {
         return msg;
     }
     let elems: Vec<_> = macro_stack.iter().cloned().collect();
@@ -90,15 +86,19 @@ pub fn add_macro_stack_with(
         return msg;
     };
     let line = || {
-        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::line())
+        slean_data::vocab::message::message_of_format(
+            lean_types::init::data::format::basic::Format::line(),
+        )
     };
     let text = |s: &str| {
-        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
-            LString::new(s),
-        ))
+        slean_data::vocab::message::message_of_format(
+            lean_types::init::data::format::basic::Format::text(LString::new(s)),
+        )
     };
     let with_syntax = |stx: &Syntax| {
-        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(stx.clone()))
+        slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(
+            stx.clone(),
+        ))
     };
     let mut msg = MessageData::compose(
         MessageData::compose(
@@ -124,7 +124,7 @@ pub fn add_error_message_context(
     msg: MessageData,
 ) -> CommandResult<(Syntax, MessageData)> {
     let macro_stack = m.ctx().macro_stack().clone();
-    let r = lean_calls::lean::elab::util::get_better_ref(&r, &macro_stack);
+    let r = crate::util::get_better_ref(&r, &macro_stack);
     let msg = add_message_context(m, msg)?;
     let msg = add_macro_stack(m, msg, &macro_stack)?;
     Ok((r, msg))
@@ -237,36 +237,28 @@ fn modify_env_per_scoped_ext(
 /// `pushScope` at `CommandElabM`.
 pub fn push_scope(m: &mut CommandM<'_>) {
     modify_env_per_scoped_ext(m, |ext, env| {
-        lean_calls::lean::scoped_env_extension::scoped_env_extension_push_scope(ext, env)
+        slean_env::scoped_env_extension::push_scope(ext, env)
     });
 }
 
 /// `popScope` at `CommandElabM`.
 pub fn pop_scope(m: &mut CommandM<'_>) {
     modify_env_per_scoped_ext(m, |ext, env| {
-        lean_calls::lean::scoped_env_extension::scoped_env_extension_pop_scope(ext, env)
+        slean_env::scoped_env_extension::pop_scope(ext, env)
     });
 }
 
 /// `setDelimitsLocal depth` at `CommandElabM`.
 pub fn set_delimits_local(m: &mut CommandM<'_>, depth: &Nat) {
     modify_env_per_scoped_ext(m, |ext, env| {
-        lean_calls::lean::scoped_env_extension::scoped_env_extension_set_delimits_local(
-            ext,
-            env,
-            depth.clone(),
-        )
+        slean_env::scoped_env_extension::set_delimits_local(ext, env, depth.clone())
     });
 }
 
 /// `activateScoped namespaceName` at `CommandElabM`.
 pub fn activate_scoped(m: &mut CommandM<'_>, namespace_name: &Name) {
     modify_env_per_scoped_ext(m, |ext, env| {
-        lean_calls::lean::scoped_env_extension::scoped_env_extension_activate_scoped(
-            ext,
-            env,
-            namespace_name.clone(),
-        )
+        slean_env::scoped_env_extension::activate_scoped(ext, env, namespace_name.clone())
     });
 }
 
@@ -281,14 +273,14 @@ pub fn get_declaration_range_q<M: EnvFileMapM>(
     stx: &Syntax,
 ) -> lean_types::Option<lean_types::lean::data::declaration_range::DeclarationRange> {
     use lean_types::lean::syntax::RangeApi;
-    let Some(range) = lean_calls::lean::syntax::syntax_get_range_q(stx, false)
+    let Some(range) = slean_data::vocab::syntax::get_range_q(stx, false)
         .get()
         .cloned()
     else {
         return lean_types::Option::none();
     };
     let file_map = m.file_map();
-    lean_types::Option::some(lean_calls::lean::data::lsp::utf16::of_string_positions(
+    lean_types::Option::some(slean_data::data::lsp_utf16::of_string_positions(
         file_map,
         range.start(),
         range.stop(),
@@ -424,7 +416,7 @@ fn term_add_error_message_context(
 ) -> Result<(Syntax, MessageData), Exception> {
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     let macro_stack = m.ctx().macro_stack().clone();
-    let r = lean_calls::lean::elab::util::get_better_ref(&r, &macro_stack);
+    let r = crate::util::get_better_ref(&r, &macro_stack);
     let msg = m.add_message_context(msg)?;
     let opts = m.trace_core().ctx().to_cold().options().clone();
     let msg = add_macro_stack_with(opts, msg, &macro_stack);
@@ -495,11 +487,12 @@ pub fn meta_mk_fresh_fvar_id(
 
 /// ``m!"Unknown constant `{.ofConstName constName}`"``.
 fn unknown_constant_msg(n: &Name) -> MessageData {
-    let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+    let s =
+        |t: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(t));
     MessageData::compose(
         MessageData::compose(
             s("Unknown constant `"),
-            lean_calls::lean::message::of_const_name(n.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
         ),
         s("`"),
     )
@@ -787,7 +780,7 @@ pub fn term_ensure_non_ambiguous(
                 id_str.as_str(),
                 items.join(", ")
             );
-            let msg = lean_calls::lean::message::of_format(
+            let msg = slean_data::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::text(LString::new(&s)),
             );
             term_throw_error_at(m, &id, msg)
@@ -828,7 +821,8 @@ pub fn term_record_indirect_mod_use(
     }) {
         return Ok(());
     }
-    let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+    let s =
+        |t: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(t));
     let (kind2, decl_name2) = (kind.clone(), decl_name.clone());
     slean_core::rt::trace::trace(m, TRACE_EXTRA_MOD_USES.get(), move || {
         MessageData::compose(
@@ -836,11 +830,11 @@ pub fn term_record_indirect_mod_use(
                 MessageData::compose(
                     MessageData::compose(
                         s("recording indirect mod use of `"),
-                        lean_calls::lean::message::of_name(decl_name2),
+                        slean_data::vocab::message::message_of_name(decl_name2),
                     ),
                     s("` ("),
                 ),
-                lean_calls::lean::message::string_to_message_data(kind2),
+                slean_data::vocab::message_format::string_to_message_data_port(kind2),
             ),
             s(")"),
         )
@@ -906,7 +900,7 @@ pub fn check_syntax_node_kind(m: &mut CoreM<'_>, k: &Name) -> Result<Name, Excep
     }
     core_throw_error(
         m,
-        lean_calls::lean::message::string_to_message_data(LString::new("failed")),
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new("failed")),
     )
 }
 
@@ -927,8 +921,8 @@ pub fn check_syntax_node_kind_at_namespaces(
             ) {
                 Ok(r) => Ok(r),
                 Err(ex)
-                    if lean_calls::lean::exception::is_interrupt(&ex)
-                        || lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+                    if slean_env::exception::is_interrupt(&ex)
+                        || slean_env::core_m::is_runtime(ex.clone()) =>
                 {
                     Err(ex)
                 }
@@ -938,7 +932,7 @@ pub fn check_syntax_node_kind_at_namespaces(
         NameView::Anonymous => check_syntax_node_kind(m, k),
         _ => core_throw_error(
             m,
-            lean_calls::lean::message::string_to_message_data(LString::new("failed")),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new("failed")),
         ),
     }
 }
@@ -956,7 +950,7 @@ pub fn resolve_namespace_core(
     use lean_types::lean::elab::command::{StateApi as _, scope::ScopeApi as _};
     let env = m.with_state(|s| s.env().clone());
     let scope = get_scope(m)?;
-    let nss = lean_calls::lean::resolve_name::resolve_name_resolve_namespace(
+    let nss = slean_env::resolve_name::resolve_namespace(
         env,
         scope.curr_namespace().clone(),
         scope.open_decls().clone(),
@@ -969,7 +963,7 @@ pub fn resolve_namespace_core(
         );
         return throw_error(
             m,
-            lean_calls::lean::message::of_format(
+            slean_data::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::text(LString::new(&s)),
             ),
         );
@@ -1007,7 +1001,7 @@ pub fn resolve_namespace(
         _ => throw_error_at(
             m,
             stx,
-            lean_calls::lean::message::of_format(
+            slean_data::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::text(LString::new(
                     "expected identifier",
                 )),
@@ -1109,11 +1103,12 @@ pub fn lint_message(
     msg: MessageData,
 ) -> MessageData {
     use lean_types::lean::data::options::OptionApi;
-    let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
-    let disable = lean_calls::lean::message::note(MessageData::compose(
+    let s =
+        |t: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(t));
+    let disable = slean_data::vocab::message::message_note(MessageData::compose(
         MessageData::compose(
             s("This linter can be disabled with `set_option "),
-            lean_calls::lean::message::of_name(opt.name().clone()),
+            slean_data::vocab::message::message_of_name(opt.name().clone()),
         ),
         s(" false`"),
     ));
@@ -1190,7 +1185,8 @@ pub(crate) fn elab_visibility_with<H>(
             SourceInfoView::Original { .. }
         )
     };
-    let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+    let s =
+        |t: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(t));
     let is_module = || lean_calls::lean::environment::header(&env).is_module();
     let opt = lean_calls::lean::elab::decl_modifiers::REDUNDANT_VISIBILITY.get();
     if lean_calls::init::prelude::is_of_kind(v.clone(), VISIBILITY_PRIVATE.get()) {

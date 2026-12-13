@@ -38,7 +38,7 @@ fn msg(
 }
 
 fn s(t: &str) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(t))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 /// `withRef ref x` at `CommandElabM`.
@@ -136,10 +136,10 @@ pub fn elab_macro_rules_aux(
         };
         let pats_v = args(&pats);
         let pat = pats_v.first().cloned().unwrap_or_else(Syntax::missing);
-        if !lean_calls::lean::syntax::is_quot(&pat) {
+        if !slean_data::vocab::syntax::is_quot(&pat) {
             return unsupported();
         }
-        let quoted = lean_calls::lean::syntax::get_quot_content(pat.clone());
+        let quoted = slean_data::vocab::syntax::get_quot_content(pat.clone());
         let k2 = lean_calls::init::prelude::get_kind(quoted.clone());
         if check_rule_kind(&k2, k) {
             alts2.push(alt.clone());
@@ -151,7 +151,7 @@ pub fn elab_macro_rules_aux(
                 None => {
                     let mm = msg(vec![
                         s("invalid macro_rules alternative, expected syntax node kind `"),
-                        lean_calls::lean::message::of_name(k.clone()),
+                        slean_data::vocab::message::message_of_name(k.clone()),
                         s("`"),
                     ]);
                     return throw_error_at_cmd(m, alt, mm);
@@ -172,7 +172,7 @@ pub fn elab_macro_rules_aux(
         } else {
             let mm = msg(vec![
                 s("invalid macro_rules alternative, unexpected syntax node kind `"),
-                lean_calls::lean::message::of_name(k2),
+                slean_data::vocab::message::message_of_name(k2),
                 s("`"),
             ]);
             return throw_error_at_cmd(m, alt, mm);
@@ -199,7 +199,7 @@ pub fn elab_macro_rules_aux(
         None => Vec::new(),
     };
     attr_list.push(attr);
-    let vis = lean_calls::lean::elab::command::of_attr_kind(
+    let vis = crate::command::visibility_of_attr_kind(
         lean_types::init::prelude::TSyntax::from_obj(attr_kind.clone().into_obj()),
     );
     let q = command_quot(m);
@@ -382,7 +382,7 @@ pub fn expand_macro_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<Syntax> {
                         None => Vec::new(),
                     };
                     attr_list.push(attr);
-                    let vis = lean_calls::lean::elab::command::of_attr_kind(
+                    let vis = crate::command::visibility_of_attr_kind(
                         lean_types::init::prelude::TSyntax::from_obj(attr_kind.clone().into_obj()),
                     );
                     let q = command_quot(m);

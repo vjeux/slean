@@ -15,7 +15,7 @@ use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
 type Result<T> = core::result::Result<T, Exception>;
 
 fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn compose_all<const N: usize>(parts: [MessageData; N]) -> MessageData {
@@ -66,7 +66,7 @@ pub fn get_rel_univ(m: &mut MetaM<'_>, r: Expr) -> Result<lean_types::lean::leve
             _ => {
                 let msg = MessageData::compose(
                     text("unexpected relation type"),
-                    lean_calls::lean::message::indent_expr(r_type2.clone()),
+                    slean_data::vocab::message_format::indent_expr_port(r_type2.clone()),
                 );
                 slean_core::rt::monad_env::throw_error(m, msg)
             }
@@ -116,13 +116,13 @@ pub fn mk_calc_trans(
     let alpha = lean_calls::lean::meta::basic::infer_type(m, a.clone())?;
     let beta = lean_calls::lean::meta::basic::infer_type(m, b.clone())?;
     let gamma = lean_calls::lean::meta::basic::infer_type(m, c.clone())?;
-    let u1 = lean_calls::lean::meta::infer_type::get_level(m, alpha.clone())?;
-    let u2 = lean_calls::lean::meta::infer_type::get_level(m, beta.clone())?;
-    let u3 = lean_calls::lean::meta::infer_type::get_level(m, gamma.clone())?;
-    let w = lean_calls::lean::meta::basic::mk_fresh_level_m_var(m)?;
+    let u1 = slean_meta::infer_type::exports::get_level(m, alpha.clone())?;
+    let u2 = slean_meta::infer_type::exports::get_level(m, beta.clone())?;
+    let u3 = slean_meta::infer_type::exports::get_level(m, gamma.clone())?;
+    let w = slean_meta::meta_basic::exports::mk_fresh_level_mvar(m)?;
     let sort_w = lean_calls::lean::expr::mk_sort(w.clone());
-    let arr = lean_calls::lean::core_m::mk_arrow(m.inner_mut(), gamma.clone(), sort_w)?;
-    let arr = lean_calls::lean::core_m::mk_arrow(m.inner_mut(), alpha.clone(), arr)?;
+    let arr = slean_env::core_m_ops::mk_arrow(m.inner_mut(), gamma.clone(), sort_w)?;
+    let arr = slean_env::core_m_ops::mk_arrow(m.inner_mut(), alpha.clone(), arr)?;
     let t = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
         m,
         LOption::some(arr),
@@ -131,7 +131,7 @@ pub fn mk_calc_trans(
     )?;
     let levels = List::from_vec(vec![u, v, w, u1, u2, u3]);
     let trans = crate::options::name_of(&["Trans"]);
-    let self_type = lean_calls::lean::expr::mk_app_n(
+    let self_type = slean_data::vocab::expr::mk_app_n(
         lean_calls::lean::expr::mk_const(trans, levels.clone()),
         &LArray::from_vec(vec![
             alpha.clone(),
@@ -142,14 +142,14 @@ pub fn mk_calc_trans(
             t.clone(),
         ]),
     );
-    let inst = lean_calls::lean::meta::synth_instance::try_synth_instance(
+    let inst = slean_meta::synth_instance::exports::try_synth_instance(
         m,
         self_type.clone(),
         LOption::none(),
     )?;
     match inst.view() {
         lean_types::lean::data::l_option::LOptionView::Some { a0: self_ } => {
-            let result = lean_calls::lean::expr::mk_app_n(
+            let result = slean_data::vocab::expr::mk_app_n(
                 lean_calls::lean::expr::mk_const(
                     crate::options::name_of(&["Trans", "trans"]),
                     levels,
@@ -171,11 +171,11 @@ pub fn mk_calc_trans(
             );
             let ty = lean_calls::lean::meta::basic::infer_type(m, result.clone())?;
             let ty = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, ty)?;
-            let result_type = lean_calls::lean::expr::head_beta(ty);
+            let result_type = slean_data::vocab::expr2::head_beta(ty);
             if calc_relation(&result_type).is_none() {
                 let msg = MessageData::compose(
                     text("invalid 'calc' step, step result is not a relation"),
-                    lean_calls::lean::message::indent_expr(result_type),
+                    slean_data::vocab::message_format::indent_expr_port(result_type),
                 );
                 slean_core::rt::monad_env::throw_error::<_, Obj>(m, msg)?;
                 unreachable!("throwError returns no value");
@@ -185,7 +185,7 @@ pub fn mk_calc_trans(
         _ => {
             let msg = compose_all([
                 text("invalid 'calc' step, failed to synthesize `Trans` instance"),
-                lean_calls::lean::message::indent_expr(self_type),
+                slean_data::vocab::message_format::indent_expr_port(self_type),
                 lean_calls::lean::core_m::USE_DIAGNOSTIC_MSG.get().clone(),
             ]);
             slean_core::rt::monad_env::throw_error::<_, Obj>(m, msg)?;
@@ -197,10 +197,10 @@ pub fn mk_calc_trans(
 /// `m!"{e} : {← inferType e}"` under `indentD`.
 fn typed_expr_msg(m: &mut MetaM<'_>, e: &Expr) -> Result<MessageData> {
     let ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
-    Ok(lean_calls::lean::message::indent_d(compose_all([
-        lean_calls::lean::message::of_expr(e.clone()),
+    Ok(slean_data::vocab::message::indent_d(compose_all([
+        slean_data::vocab::message_format::of_expr_port(e.clone()),
         text(" : "),
-        lean_calls::lean::message::of_expr(ty),
+        slean_data::vocab::message_format::of_expr_port(ty),
     ])))
 }
 
@@ -227,13 +227,13 @@ pub fn elab_calc_steps(
         let Some((_, lhs, rhs)) = calc_relation(&ty) else {
             let msg = MessageData::compose(
                 text("invalid 'calc' step, relation expected"),
-                lean_calls::lean::message::indent_expr(ty),
+                slean_data::vocab::message_format::indent_expr_port(ty),
             );
             crate::log::term_throw_error_at::<lean_obj::Obj>(m, &term_stx, msg)?;
             unreachable!("throwErrorAt returns no value");
         };
         if let Some(prev_rhs) = &prev_rhs_q {
-            if !lean_calls::lean::meta::basic::is_expr_def_eq_guarded(
+            if !slean_meta::meta_basic::exports::is_expr_def_eq_guarded(
                 m.inner_mut(),
                 lhs.clone(),
                 prev_rhs.clone(),
@@ -264,7 +264,7 @@ pub fn elab_calc_steps(
         })?;
         result_q = Some(match result_q.take() {
             Some((result, result_type)) => {
-                lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_using_default(m)?;
+                crate::synthetic_m_vars::synthesize_synthetic_mvars_using_default(m)?;
                 let r = crate::term::term_elab_m::with_ref(m, &term_stx, |m| {
                     mk_calc_trans(m.inner_mut(), result, &result_type, proof, ty)
                 })?;
@@ -274,7 +274,7 @@ pub fn elab_calc_steps(
         });
         prev_rhs_q = Some(rhs);
     }
-    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_using_default(m)?;
+    crate::synthetic_m_vars::synthesize_synthetic_mvars_using_default(m)?;
     match result_q {
         Some((a, b)) => Ok(Prod::new(a, b)),
         None => Ok(
@@ -310,7 +310,7 @@ pub fn throw_calc_failure(
 ) -> Result<Obj> {
     let ty = lean_calls::lean::meta::basic::infer_type(m, result.clone())?;
     let ty = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, ty)?;
-    let result_type = lean_calls::lean::expr::head_beta(ty);
+    let result_type = slean_data::vocab::expr2::head_beta(ty);
     let Some((r, lhs, rhs)) = calc_relation(&result_type) else {
         return slean_core::rt::monad_env::panic_throw_default(unreachable_msg(
             "Lean.Elab.Term.throwCalcFailure",
@@ -319,19 +319,22 @@ pub fn throw_calc_failure(
         ));
     };
     if let Some((er, elhs, erhs)) = calc_relation(&expected_type) {
-        if lean_calls::lean::meta::basic::is_expr_def_eq_guarded(m, r, er)? {
+        if slean_meta::meta_basic::exports::is_expr_def_eq_guarded(m, r, er)? {
             let mut failed = false;
             let ends = [(lhs, elhs, true), (rhs, erhs, false)];
             for (x, ex, is_left) in ends {
-                if lean_calls::lean::meta::basic::is_expr_def_eq_guarded(m, x.clone(), ex.clone())?
-                {
+                if slean_meta::meta_basic::exports::is_expr_def_eq_guarded(
+                    m,
+                    x.clone(),
+                    ex.clone(),
+                )? {
                     continue;
                 }
-                let p = lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(m, x, ex)?;
+                let p = slean_meta::check::exports::add_pp_explicit_to_expose_diff(m, x, ex)?;
                 let (x, ex) = (p.fst().clone(), p.snd().clone());
                 let xt = lean_calls::lean::meta::basic::infer_type(m, x.clone())?;
                 let ext = lean_calls::lean::meta::basic::infer_type(m, ex.clone())?;
-                let p = lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(m, xt, ext)?;
+                let p = slean_meta::check::exports::add_pp_explicit_to_expose_diff(m, xt, ext)?;
                 let (xt, ext) = (p.fst().clone(), p.snd().clone());
                 let side = if is_left {
                     "invalid 'calc' step, left-hand side is"
@@ -339,10 +342,10 @@ pub fn throw_calc_failure(
                     "invalid 'calc' step, right-hand side is"
                 };
                 let mk = |e: Expr, t: Expr| {
-                    lean_calls::lean::message::indent_d(compose_all([
-                        lean_calls::lean::message::of_expr(e),
+                    slean_data::vocab::message::indent_d(compose_all([
+                        slean_data::vocab::message_format::of_expr_port(e),
                         text(" : "),
-                        lean_calls::lean::message::of_expr(t),
+                        slean_data::vocab::message_format::of_expr_port(t),
                     ]))
                 };
                 let msg = compose_all([
@@ -406,7 +409,7 @@ pub fn elab_calc(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
     }
     let tk = lean_calls::init::prelude::get_arg(&stx, &n(0));
     crate::term::term_elab_m::with_ref(m, &tk, move |m| {
-        let steps = lean_calls::lean::elab::calc::mk_calc_step_views(
+        let steps = crate::calc::mk_calc_step_views(
             m,
             lean_types::init::prelude::TSyntax::from_obj(steps_stx.into_obj()),
         )?;
@@ -424,7 +427,7 @@ pub fn elab_calc(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
         };
         let (immed, err) = (mk(steps.clone()), mk(steps.clone()));
         let r = elab_calc_steps(m, &steps)?;
-        lean_calls::lean::elab::term::term_elab_m::ensure_has_type_with_error_msgs(
+        crate::term::term_elab_m::ensure_has_type_with_error_msgs(
             m,
             expected_type_q,
             r.fst().clone(),

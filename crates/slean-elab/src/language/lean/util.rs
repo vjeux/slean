@@ -69,7 +69,7 @@ pub fn file_map_range_contains_hover_pos(
     include_stop: bool,
 ) -> bool {
     let is_range_at_eof = r.stop().byte_idx() == &raw_end_pos(text);
-    lean_calls::lean::syntax::contains(r, hover_pos, include_stop || is_range_at_eof)
+    slean_data::vocab::syntax::range_contains(r, hover_pos, include_stop || is_range_at_eof)
 }
 
 /// `FileMap.rangeOverlapsRequestedRange text documentRange requestedRange
@@ -82,7 +82,7 @@ pub fn file_map_range_overlaps_requested_range(
     include_requested_range_stop: bool,
 ) -> bool {
     let is_document_range_at_eof = document_range.stop().byte_idx() == &raw_end_pos(text);
-    lean_calls::lean::syntax::overlaps(
+    slean_data::vocab::syntax::range_overlaps(
         document_range,
         requested_range,
         include_document_range_stop || is_document_range_at_eof,
@@ -100,7 +100,7 @@ pub fn file_map_range_includes_requested_range(
     include_requested_range_stop: bool,
 ) -> bool {
     let is_document_range_at_eof = document_range.stop().byte_idx() == &raw_end_pos(text);
-    lean_calls::lean::syntax::includes(
+    slean_data::vocab::syntax::range_includes(
         document_range,
         requested_range,
         include_document_range_stop || is_document_range_at_eof,
@@ -218,7 +218,7 @@ fn snap_range(snap: &SnapshotTask<SnapshotTree>, no_stx: bool) -> Result<Range, 
     let Some(stx) = snap.stx_q().get() else {
         return Err(no_stx);
     };
-    match lean_calls::lean::syntax::syntax_get_range_with_trailing_q(stx, true).get() {
+    match slean_data::vocab::syntax::get_range_with_trailing_q(stx, true).get() {
         Some(r) => Ok(r.clone()),
         None => Err(true),
     }
@@ -304,7 +304,7 @@ pub fn snapshot_tree_fold_infos_in_range(
                 Ok(r) => r,
                 Err(fold_children) => return proceed(acc, fold_children),
             };
-            if !lean_calls::lean::syntax::overlaps(&range, requested_range, true, true) {
+            if !slean_data::vocab::syntax::range_overlaps(&range, requested_range, true, true) {
                 return proceed(acc, false);
             }
             map_sync(
@@ -322,14 +322,15 @@ pub fn snapshot_tree_fold_infos_in_range(
                             let requested_range = Range::cast_ref(&caps[0]);
                             let i = Info::cast_ref(&args[1]);
                             let acc = args[2].clone();
-                            let Some(r) = lean_calls::lean::elab::info_tree::util::range_q(i)
-                                .get()
-                                .cloned()
-                            else {
+                            let Some(r) = crate::info_tree::util::range_q(i).get().cloned() else {
                                 return acc;
                             };
-                            if !lean_calls::lean::syntax::overlaps(&r, requested_range, true, true)
-                            {
+                            if !slean_data::vocab::syntax::range_overlaps(
+                                &r,
+                                requested_range,
+                                true,
+                                true,
+                            ) {
                                 return acc;
                             }
                             Closure::cast_ref(&caps[1]).apply3(
@@ -367,14 +368,14 @@ pub fn snapshot_tree_collect_messages_in_range(
             Ok(r) => r,
             Err(fold_children) => return proceed(log, fold_children),
         };
-        if !lean_calls::lean::syntax::overlaps(&range, requested_range, true, true) {
+        if !slean_data::vocab::syntax::range_overlaps(&range, requested_range, true, true) {
             return proceed(log, false);
         }
         map_sync(
             snap.task().clone().into_obj(),
             Closure::from_fn_with(vec![log], 1, |caps, args| {
                 let tree = SnapshotTree::cast_ref(&args[0]);
-                let log = lean_calls::lean::message::append(
+                let log = slean_data::vocab::message::message_log_append(
                     MessageLog::cast_ref(&caps[0]).clone(),
                     tree.element().diagnostics().msg_log().clone(),
                 );
@@ -392,7 +393,7 @@ pub fn find_cmd_parsed_snap_contains_hover_pos(
     hover_pos: &PosRaw,
     cmd_parsed: &CommandParsedSnapshot,
 ) -> bool {
-    match lean_calls::lean::syntax::syntax_get_range_with_trailing_q(cmd_parsed.stx(), true).get() {
+    match slean_data::vocab::syntax::get_range_with_trailing_q(cmd_parsed.stx(), true).get() {
         Some(range) => file_map_range_contains_hover_pos(text, range, hover_pos, false),
         None => false,
     }

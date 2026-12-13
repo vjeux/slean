@@ -67,7 +67,7 @@ impl State {
 }
 
 fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn compose(parts: Vec<MessageData>) -> MessageData {
@@ -114,7 +114,7 @@ fn mk_const(n: &Name) -> Expr {
 fn throw_unknown_constant_at<M: OpenDeclM, T>(m: &mut M, r: &Syntax, const_name: &Name) -> Res<T> {
     let msg = compose(vec![
         text("Unknown constant `"),
-        lean_calls::lean::message::of_const_name(const_name.clone(), false),
+        slean_data::vocab::message_format::of_const_name_port(const_name.clone(), false),
         text("`"),
     ]);
     // `throwUnknownIdentifierAt (declHint := constName)`: `mkUnknownIdentifierMessage`'s tag.
@@ -144,16 +144,12 @@ fn check_private_in_public<M: OpenDeclM>(m: &mut M, r: &Syntax, id: &Name) -> Re
     }
     let opts = m.get_options();
     let warn = lean_calls::lean::resolve_name::WARN.get();
-    if !lean_calls::lean::data::options::options_get_bool(
-        &opts,
-        warn.name(),
-        warn.def_value().get(),
-    ) {
+    if !slean_data::data::options::get_bool(&opts, warn.name(), warn.def_value().get()) {
         return Ok(());
     }
     let msg = compose(vec![
         text("Private declaration `"),
-        lean_calls::lean::message::of_const_name(id.clone(), false),
+        slean_data::vocab::message_format::of_const_name_port(id.clone(), false),
         text(
             "` accessed publicly; this is allowed only because the `backward.privateInPublic` option is enabled. \n\nDisable `backward.privateInPublic.warn` to silence this warning.",
         ),
@@ -171,7 +167,7 @@ fn resolve_global_name<M: OpenDeclM>(
     use lean_types::lean::environment::LeanEnvironmentApi as _;
     let env = m.get_env();
     let opts = m.get_options();
-    let res = lean_calls::lean::resolve_name::resolve_name_resolve_global_name(
+    let res = slean_env::resolve_name::resolve_global_name(
         env.clone(),
         &opts,
         st.curr_namespace.clone(),
@@ -215,13 +211,13 @@ fn resolve_global_const_no_overload_core<M: OpenDeclM>(
     }
     let consts: Vec<MessageData> = cs
         .iter()
-        .map(|c| lean_calls::lean::message::of_expr(mk_const(c)))
+        .map(|c| slean_data::vocab::message_format::of_expr_port(mk_const(c)))
         .collect();
     let msg = compose(vec![
         text("Ambiguous identifier `"),
-        lean_calls::lean::message::of_name(n.clone()),
+        slean_data::vocab::message::message_of_name(n.clone()),
         text("`; possible interpretations: "),
-        lean_calls::lean::message::of_list(List::from_vec(consts)),
+        slean_data::vocab::message::message_of_list(List::from_vec(consts)),
     ]);
     throw_error_at(m, r, msg)
 }
@@ -234,7 +230,7 @@ fn resolve_namespace_core<M: OpenDeclM>(
     id: &Name,
 ) -> Res<List<Name>> {
     let env = m.get_env();
-    let nss = lean_calls::lean::resolve_name::resolve_name_resolve_namespace(
+    let nss = slean_env::resolve_name::resolve_namespace(
         env,
         st.curr_namespace.clone(),
         st.open_decls.clone(),
@@ -311,7 +307,7 @@ fn scope_candidates(env: &LeanEnvironment, id: &Name, ns: &Name) -> Vec<Name> {
         NameView::Str { pre, .. } => {
             let mut rest = scope_candidates(env, id, pre);
             let full = lean_calls::init::prelude::name_append(ns.clone(), id.clone());
-            if lean_calls::lean::namespace::is_namespace(env.clone(), &full) {
+            if slean_env::namespace::is_namespace(env.clone(), &full) {
                 rest.insert(0, full);
             }
             rest
@@ -322,7 +318,7 @@ fn scope_candidates(env: &LeanEnvironment, id: &Name, ns: &Name) -> Vec<Name> {
                 &root_namespace(),
                 &Name::anonymous(),
             );
-            if lean_calls::lean::namespace::is_namespace(env.clone(), &id) {
+            if slean_env::namespace::is_namespace(env.clone(), &id) {
                 vec![id]
             } else {
                 Vec::new()
@@ -360,9 +356,9 @@ fn log_lint<M: OpenDeclM>(
     stx: &Syntax,
     msg: MessageData,
 ) -> Res<()> {
-    let disable = lean_calls::lean::message::note(compose(vec![
+    let disable = slean_data::vocab::message::message_note(compose(vec![
         text("This linter can be disabled with `set_option "),
-        lean_calls::lean::message::of_name(opt.name().clone()),
+        slean_data::vocab::message::message_of_name(opt.name().clone()),
         text(" false`"),
     ]));
     let msg = MessageData::of_originating_syntax(
@@ -427,7 +423,7 @@ fn check_ambiguous_open<M: OpenDeclM>(
     let curr = st.curr_namespace.clone();
     let candidates = scope_candidates(&env, id, &curr);
     let is_accessible = |n: &Name| {
-        lean_calls::lean::data::name::is_prefix_of(n, &curr)
+        slean_data::data::name::is_prefix_of(n, &curr)
             || st.open_decls.iter().any(|d| match d.view() {
                 OpenDeclView::Simple { ns, except } => is_nil(except) && ns == n,
                 _ => false,
@@ -443,7 +439,7 @@ fn check_ambiguous_open<M: OpenDeclM>(
     let display = |n: &Name| {
         compose(vec![
             text("`"),
-            lean_calls::lean::message::of_name(lean_calls::init::prelude::name_append(
+            slean_data::vocab::message::message_of_name(lean_calls::init::prelude::name_append(
                 root_namespace(),
                 n.clone(),
             )),
@@ -451,7 +447,7 @@ fn check_ambiguous_open<M: OpenDeclM>(
         ])
     };
     let display_all = |ns: &[Name]| {
-        lean_calls::lean::message::join_sep(
+        slean_data::vocab::message::message_join_sep(
             List::from_vec(ns.iter().map(display).collect()),
             text(", "),
         )
@@ -470,7 +466,7 @@ fn check_ambiguous_open<M: OpenDeclM>(
     let head = resolved.first().cloned().unwrap_or_else(Name::anonymous);
     let hint = compose(vec![
         text(" Specify the namespace unambiguously, e.g. `"),
-        lean_calls::lean::message::of_name(lean_calls::init::prelude::name_append(
+        slean_data::vocab::message::message_of_name(lean_calls::init::prelude::name_append(
             root_namespace(),
             head,
         )),
@@ -481,11 +477,11 @@ fn check_ambiguous_open<M: OpenDeclM>(
     let msg = if resolved.len() == 1 {
         compose(vec![
             text("Ambiguous namespace `"),
-            lean_calls::lean::message::of_name(id.clone()),
+            slean_data::vocab::message::message_of_name(id.clone()),
             text("`: it is interpreted as "),
             display(&resolved[0]),
             text(" because this `open` occurs inside `namespace "),
-            lean_calls::lean::message::of_name(curr.clone()),
+            slean_data::vocab::message::message_of_name(curr.clone()),
             text("`, while "),
             shadowed_note,
             text("."),
@@ -493,13 +489,13 @@ fn check_ambiguous_open<M: OpenDeclM>(
     } else {
         compose(vec![
             text("Ambiguous namespace `"),
-            lean_calls::lean::message::of_name(id.clone()),
+            slean_data::vocab::message::message_of_name(id.clone()),
             text("`: this `open` refers to all of "),
             display_all(&resolved),
             text(", while "),
             shadowed_note,
             text(" because the `open` occurs inside `namespace "),
-            lean_calls::lean::message::of_name(curr.clone()),
+            slean_data::vocab::message::message_of_name(curr.clone()),
             text("`."),
         ])
     };
@@ -572,14 +568,14 @@ fn nested_exception_to_message_data<M: OpenDeclM>(
         .get()
         .map(|p| p.byte_idx().clone())
         .unwrap_or_else(|| lean_obj::Nat::small(0));
-    let ex_ref = lean_calls::lean::exception::get_ref(ex);
-    let msg = lean_calls::lean::exception::to_message_data(ex.clone());
+    let ex_ref = slean_env::exception::get_ref(ex);
+    let msg = slean_env::exception::to_message_data(ex.clone());
     match lean_calls::init::prelude::syntax_get_pos_q(&ex_ref, false).get() {
         None => msg,
         Some(ex_pos) if *ex_pos.byte_idx() == pos => msg,
         Some(ex_pos) => {
             let fm = m.get_file_map();
-            let p = lean_calls::lean::data::position::to_position(fm, ex_pos);
+            let p = slean_data::data::position::to_position(fm, ex_pos);
             compose(vec![text(&format!("{}:{} ", p.line(), p.column())), msg])
         }
     }
@@ -599,7 +595,7 @@ fn throw_error_with_nested_errors<M: OpenDeclM, T>(
     let msg = compose(vec![
         msg,
         text(", errors "),
-        lean_calls::lean::message::to_message_list(LArray::from_vec(nested)),
+        slean_data::vocab::message_format::to_message_list(LArray::from_vec(nested)),
     ]);
     throw_error_at(m, r, msg)
 }
@@ -655,13 +651,13 @@ pub fn resolve_name_using_namespaces_core<M: OpenDeclM>(
     }
     let consts: Vec<MessageData> = result
         .iter()
-        .map(|c| lean_calls::lean::message::of_expr(mk_const(c)))
+        .map(|c| slean_data::vocab::message_format::of_expr_port(mk_const(c)))
         .collect();
     let msg = compose(vec![
         text("ambiguous identifier `"),
-        lean_calls::lean::message::of_name(lean_calls::init::prelude::get_id(id_stx)),
+        slean_data::vocab::message::message_of_name(lean_calls::init::prelude::get_id(id_stx)),
         text("`, possible interpretations: "),
-        lean_calls::lean::message::of_array(LArray::from_vec(consts)),
+        slean_data::vocab::message::message_of_array(LArray::from_vec(consts)),
     ]);
     throw_error_at(m, &r, msg)
 }
@@ -798,7 +794,7 @@ impl OpenDeclM for CommandM<'_> {
     }
     fn catches(&mut self, ex: &Exception) -> bool {
         // `Command.tryCatch`: interrupts are not caught.
-        !lean_calls::lean::exception::is_interrupt(ex)
+        !slean_env::exception::is_interrupt(ex)
     }
     fn get_file_map(&mut self) -> FileMap {
         use lean_types::lean::elab::command::ContextApi as _;
@@ -846,8 +842,7 @@ impl OpenDeclM for TermM<'_> {
     }
     fn catches(&mut self, ex: &Exception) -> bool {
         // `Core.tryCatch`: interrupts and runtime exceptions are not caught.
-        !lean_calls::lean::exception::is_interrupt(ex)
-            && !lean_calls::lean::core_m::is_runtime(ex.clone())
+        !slean_env::exception::is_interrupt(ex) && !slean_env::core_m::is_runtime(ex.clone())
     }
     fn get_file_map(&mut self) -> FileMap {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};

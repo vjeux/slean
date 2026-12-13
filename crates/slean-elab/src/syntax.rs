@@ -124,7 +124,7 @@ pub fn mk_name_from_parser_syntax(m: &mut MacroM, cat_name: &Name, stx: &Syntax)
         _ => body,
     };
     let base = Name::str(Name::anonymous(), LString::new(&full));
-    m.call(|c, s| lean_calls::lean::elab::util::mk_unused_base_name(base, c, s))
+    m.call(|c, s| crate::util::mk_unused_base_name(base, c, s))
 }
 
 /// Port entries of the `syntax` helpers.
@@ -268,10 +268,10 @@ pub fn infer_macro_rules_alt_kind(alt: &Syntax) -> Result<Name, Exception> {
         return Err(crate::exception::unsupported_syntax_exception());
     }
     let pat = arg(&arg(&pats, 0), 0);
-    if !lean_calls::lean::syntax::is_quot(&pat) {
+    if !slean_data::vocab::syntax::is_quot(&pat) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
-    let quoted = lean_calls::lean::syntax::get_quot_content(pat.clone());
+    let quoted = slean_data::vocab::syntax::get_quot_content(pat.clone());
     Ok(lean_calls::init::prelude::get_kind(quoted))
 }
 
@@ -295,7 +295,9 @@ pub fn expand_no_kind_macro_rules_aux(
         }
     }
     if k == name(&["choice"]) {
-        let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+        let s = |t: &str| {
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(t))
+        };
         let msg = [
             s("invalid "),
             s(cmd_name),
@@ -386,7 +388,7 @@ pub fn resolve_syntax_kind(m: &mut CommandM<'_>, k: &Name) -> Result<Name, Excep
             m,
             slean_core::m!(
                 "invalid syntax node kind `",
-                lean_calls::lean::message::of_name(k.clone()),
+                slean_data::vocab::message::message_of_name(k.clone()),
                 "`"
             ),
         ),
@@ -484,7 +486,7 @@ fn throw_at_term<T>(
 }
 
 fn md(t: &str) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(t))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 fn md_cat(
@@ -680,7 +682,7 @@ fn io_err<'a>(
     move |e| {
         use lean_types::init::data::format::basic::{Format, FormatApi};
         use lean_types::lean::core_m::ContextApi as _;
-        let msg = lean_calls::lean::message::of_format(Format::text(
+        let msg = slean_data::vocab::message::message_of_format(Format::text(
             lean_calls::init::system::io_error::to_string(e),
         ));
         Exception::error(m.inner().inner().ctx().r#ref().clone(), msg)
@@ -713,7 +715,7 @@ pub fn check_left_rec(
     if !ctx.left_rec {
         let msg = md_cat(vec![
             md("invalid occurrence of `"),
-            lean_calls::lean::message::of_name(cat),
+            slean_data::vocab::message::message_of_name(cat),
             md("`, parser algorithm does not allow this form of left recursion"),
         ]);
         return throw_at_term(m, &arg(stx, 3), msg);
@@ -780,7 +782,7 @@ pub fn pd_process(
                 None => {
                     let msg = md_cat(vec![
                         md("unexpected syntax kind of category `syntax`: "),
-                        lean_calls::lean::message::of_name(kind),
+                        slean_data::vocab::message::message_of_name(kind),
                     ]);
                     throw_at_term(m, &stx, msg)
                 }
@@ -1017,7 +1019,7 @@ fn pd_process_nullary_or_cat(
         _ => {
             let msg = md_cat(vec![
                 md("unknown parser declaration/category/alias `"),
-                lean_calls::lean::message::of_name(id),
+                slean_data::vocab::message::message_of_name(id),
                 md("`"),
             ]);
             pd_imports::throw_error(m, msg)?;
@@ -1460,7 +1462,7 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
                 if !has_const_cmd(m, &decl, false) && has_const_cmd(m, &decl, true) {
                     let msg = md_cat(vec![
                         md("unknown category `"),
-                        lean_calls::lean::message::of_name(cat_id.clone()),
+                        slean_data::vocab::message::message_of_name(cat_id.clone()),
                         md("`, must be imported publicly"),
                     ]);
                     return throw_error_at_cmd(m, &sc.cat, msg);
@@ -1470,7 +1472,7 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
             None => {
                 let msg = md_cat(vec![
                     md("unknown category `"),
-                    lean_calls::lean::message::of_name(cat_id.clone()),
+                    slean_data::vocab::message::message_of_name(cat_id.clone()),
                     md("`"),
                 ]);
                 return throw_error_at_cmd(m, &sc.cat, msg);
@@ -1573,7 +1575,7 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
             attrs.push(lean_calls::init::prelude::mk_atom(LString::new(",")));
         }
         attrs.push(attr_instance);
-        let vis = lean_calls::lean::elab::command::of_attr_kind(
+        let vis = crate::command::visibility_of_attr_kind(
             lean_types::init::prelude::TSyntax::from_obj(sc.attr_kind.clone().into_obj()),
         )
         .raw()
@@ -1669,7 +1671,7 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
         let d = q.node(cmd_k("declaration"), vec![modifiers, def]);
         let d2 = d.clone();
         cmd_trace(m, &name(&["Elab"]), move || {
-            lean_calls::lean::message::of_syntax(d2)
+            slean_data::vocab::message_format::of_syntax(d2)
         })?;
         es_imports::with_macro_expansion(
             m,
@@ -1906,7 +1908,7 @@ pub fn declare_syntax_cat_quot_parser(
             .clone(),
     );
     let cmd = meta_def(&q, None, Some(attr), decl_id, ty, body);
-    lean_calls::lean::elab::command::elab_command(m, cmd)?;
+    crate::command::elab_command(m, cmd)?;
     Ok(())
 }
 
@@ -1949,7 +1951,7 @@ pub fn elab_declare_syntax_cat(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(),
         Err(e) => {
             use lean_types::init::data::format::basic::{Format, FormatApi};
             use lean_types::lean::elab::command::ContextApi as _;
-            let msg = lean_calls::lean::message::of_format(Format::text(
+            let msg = slean_data::vocab::message::message_of_format(Format::text(
                 lean_calls::init::system::io_error::to_string(e),
             ));
             return Err(Exception::error(m.ctx().r#ref().clone(), msg));
@@ -1992,7 +1994,7 @@ pub fn elab_declare_syntax_cat(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(),
     );
     let cmd = meta_def(&q, doc, None, coerced_decl_id(id), ty, empty_struct);
     declare_syntax_cat_quot_parser(m, &cat_name)?;
-    lean_calls::lean::elab::command::elab_command(m, cmd)?;
+    crate::command::elab_command(m, cmd)?;
     Ok(())
 }
 
@@ -2204,7 +2206,7 @@ pub fn elab_parser_name_q(
                     if !has_const_term(m, &decl, false) && has_const_term(m, &decl, true) {
                         let msg = md_cat(vec![
                             md("unknown category `"),
-                            lean_calls::lean::message::of_name(cat_id.clone()),
+                            slean_data::vocab::message::message_of_name(cat_id.clone()),
                             md("`, must be imported publicly"),
                         ]);
                         pd_imports::throw_error(m, msg)?;
@@ -2221,7 +2223,10 @@ pub fn elab_parser_name_q(
                 if pn_imports::get_ir_phases(env, parser.clone()) == 0 {
                     let msg = md_cat(vec![
                         md("Declaration `"),
-                        lean_calls::lean::message::of_const_name(parser.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(
+                            parser.clone(),
+                            false,
+                        ),
                         md("` must be marked or imported as `meta` to be used as parser"),
                     ]);
                     pd_imports::throw_error(m, msg)?;
@@ -2236,7 +2241,7 @@ pub fn elab_parser_name_q(
         _ => {
             let msg = md_cat(vec![
                 md("ambiguous parser "),
-                lean_calls::lean::message::of_syntax(stx.clone()),
+                slean_data::vocab::message_format::of_syntax(stx.clone()),
             ]);
             throw_at_term(m, stx, msg)
         }
@@ -2253,7 +2258,7 @@ pub fn elab_parser_name(
         None => {
             let msg = md_cat(vec![
                 md("unknown parser "),
-                lean_calls::lean::message::of_syntax(stx.clone()),
+                slean_data::vocab::message_format::of_syntax(stx.clone()),
             ]);
             throw_at_term(m, stx, msg)
         }

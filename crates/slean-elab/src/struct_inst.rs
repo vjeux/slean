@@ -24,7 +24,7 @@ type Result<T> = core::result::Result<T, Exception>;
 static ELAB_STRUCT_INST: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "structInst"]));
 
 fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
 }
 
 /// `withRef ref x` in `StructInstM`.
@@ -51,18 +51,14 @@ fn run(m: &mut StructInstM<'_>, x: &Obj) -> Result<Obj> {
 
 /// `saveState`: the term state and the structure instance state.
 pub fn save_state(m: &mut StructInstM<'_>) -> Result<SavedState> {
-    let term_state = lean_calls::lean::elab::term::term_elab_m::save_state(m.inner_mut())?;
+    let term_state = crate::term::term_elab_m::save_state(m.inner_mut())?;
     let state = m.with_state(|s| s.clone());
     Ok(SavedState::mk(term_state, state))
 }
 
 /// `SavedState.restore s`.
 pub fn saved_state_restore(m: &mut StructInstM<'_>, s: SavedState) -> Result<()> {
-    lean_calls::lean::elab::term::term_elab_m::restore(
-        m.inner_mut(),
-        s.term_state().clone(),
-        false,
-    )?;
+    crate::term::term_elab_m::saved_state_restore(m.inner_mut(), s.term_state().clone(), false)?;
     m.state().set(s.state().clone());
     Ok(())
 }
@@ -71,7 +67,7 @@ pub fn saved_state_restore(m: &mut StructInstM<'_>, s: SavedState) -> Result<()>
 pub fn initialize_state(m: &mut StructInstM<'_>) -> Result<()> {
     let struct_name = m.ctx().struct_name().clone();
     let order = get_structure_resolution_order(m, struct_name)?;
-    let set = lean_calls::lean::data::name_map::basic::of_array(&order);
+    let set = slean_data::data::name_map::basic::name_set_of_array(&order);
     let s = m.with_state(|s| s.clone()).with_struct_name_set(set);
     m.state().set(s);
     Ok(())
@@ -109,10 +105,13 @@ pub fn add_struct_field_aux(m: &mut StructInstM<'_>, field_name: Name, e: Expr) 
     slean_core::rt::trace::trace(m, ELAB_STRUCT_INST.get(), move || {
         MessageData::compose(
             MessageData::compose(
-                MessageData::compose(text("field "), lean_calls::lean::message::of_name(n2)),
+                MessageData::compose(
+                    text("field "),
+                    slean_data::vocab::message::message_of_name(n2),
+                ),
                 text(" := "),
             ),
-            lean_calls::lean::message::nest_d(lean_calls::lean::message::of_expr(e2)),
+            slean_data::vocab::message::nest_d(slean_data::vocab::message_format::of_expr_port(e2)),
         )
     })?;
     let s = m.with_state(|s| s.clone());
@@ -168,14 +167,15 @@ pub fn get_field_default_value_using_inhabited(
     if !m.ctx().use_inhabited() {
         return Ok(LOption::none());
     }
-    match lean_calls::lean::meta::app_builder::mk_default(m.inner_mut().inner_mut(), field_type) {
+    match slean_meta::app_builder::exports::mk_default(m.inner_mut().inner_mut(), field_type) {
         Ok(val) => {
-            let empty = lean_calls::lean::data::name_map::basic::of_array(&lean_obj::LArray::new());
+            let empty =
+                slean_data::data::name_map::basic::name_set_of_array(&lean_obj::LArray::new());
             Ok(LOption::some(lean_types::Prod::new(empty, val)))
         }
         Err(e)
-            if lean_calls::lean::exception::is_interrupt(&e)
-                || lean_calls::lean::core_m::is_runtime(e.clone()) =>
+            if slean_env::exception::is_interrupt(&e)
+                || slean_env::core_m::is_runtime(e.clone()) =>
         {
             Err(e)
         }
@@ -193,16 +193,11 @@ pub fn register_field_mvar_error(
     let msg = MessageData::compose(
         MessageData::compose(
             text("Cannot synthesize placeholder for field `"),
-            lean_calls::lean::message::of_name(field_name),
+            slean_data::vocab::message::message_of_name(field_name),
         ),
         text("`"),
     );
-    lean_calls::lean::elab::term::term_elab_m::register_custom_error_if_m_var(
-        m.inner_mut(),
-        e,
-        r,
-        msg,
-    )?;
+    crate::term::term_elab_m::register_custom_error_if_mvar(m.inner_mut(), e, r, msg)?;
     Ok(())
 }
 
@@ -226,15 +221,15 @@ pub fn elab_struct_field(
                 MessageData::compose(
                     MessageData::compose(
                         text("elaborating field `"),
-                        lean_calls::lean::message::of_name(field_name),
+                        slean_data::vocab::message::message_of_name(field_name),
                     ),
                     text("` : "),
                 ),
-                lean_calls::lean::message::of_expr(ft),
+                slean_data::vocab::message_format::of_expr_port(ft),
             ))
         },
         move |m| {
-            lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+            crate::term::term_elab_m::elab_term_ensuring_type(
                 m.inner_mut(),
                 stx,
                 LOption::some(field_type),
@@ -262,11 +257,11 @@ pub fn finalize(m: &mut StructInstM<'_>) -> Result<Expr> {
                 Ok(match res {
                     Ok(e) => MessageData::compose(
                         text("finalized: "),
-                        lean_calls::lean::message::of_expr(e.clone()),
+                        slean_data::vocab::message_format::of_expr_port(e.clone()),
                     ),
                     Err(ex) => MessageData::compose(
                         text("finalization failure: "),
-                        lean_calls::lean::exception::to_message_data(ex.clone()),
+                        slean_env::exception::to_message_data(ex.clone()),
                     ),
                 })
             },
@@ -282,11 +277,14 @@ fn finalize_body(m: &mut StructInstM<'_>) -> Result<Expr> {
     let trace_val = |m: &mut StructInstM<'_>, header: &'static str, val: &Expr| {
         let v = val.clone();
         slean_core::rt::trace::trace(m, ELAB_STRUCT_INST.get(), move || {
-            MessageData::compose(text(header), lean_calls::lean::message::indent_expr(v))
+            MessageData::compose(
+                text(header),
+                slean_data::vocab::message_format::indent_expr_port(v),
+            )
         })
     };
     let fields = m.with_state(|s| s.fields().clone());
-    let val = lean_calls::lean::expr::beta(m.ctx().val().clone(), fields);
+    let val = slean_data::vocab::expr2::beta(m.ctx().val().clone(), fields);
     trace_val(m, "constructor", &val)?;
     let inst_mvars = m.with_state(|s| s.inst_m_vars().clone());
     crate::app::synthesize_app_inst_mvars(m.inner_mut(), &inst_mvars, val.clone())?;
@@ -305,7 +303,7 @@ fn finalize_body(m: &mut StructInstM<'_>) -> Result<Expr> {
                 _ => panic!("liftedFVars holds free variables"),
             })
             .collect();
-        lean_calls::lean::meta::transform::zeta_delta_f_vars(
+        slean_meta::transform::exports::zeta_delta_fvars(
             m.inner_mut().inner_mut(),
             val,
             lean_obj::LArray::from_vec(fvar_ids),
@@ -350,7 +348,7 @@ fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
     let (field_name, field_type) = (field_name.clone(), field_type.clone());
     let fields = m.with_state(|s| s.fields().clone());
     let n = lean_obj::Nat::from_u64(fields.len() as u64);
-    let field_type = lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
+    let field_type = slean_meta::infer_type::exports::instantiate_beta_rev_range(
         field_type,
         &lean_obj::Nat::from_u64(0),
         &n,
@@ -366,9 +364,9 @@ fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
         slean_core::rt::trace::trace(m, ELAB_STRUCT_INST.get(), move || {
             let parts = [
                 text("processing inferred field `"),
-                lean_calls::lean::message::of_name(n2),
+                slean_data::vocab::message::message_of_name(n2),
                 text("` : "),
-                lean_calls::lean::message::of_expr(t2),
+                slean_data::vocab::message_format::of_expr_port(t2),
                 text("\ninferred value:"),
                 lean_calls::lean::message::inline_expr_trailing(v2, lean_obj::Nat::from_u64(30)),
             ];
@@ -381,12 +379,12 @@ fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
             m.inner_mut().inner_mut(),
             field_value.clone(),
         )?;
-        if !lean_calls::lean::meta::basic::is_expr_def_eq(
+        if !slean_meta::meta_basic::exports::is_expr_def_eq(
             m.inner_mut().inner_mut(),
             field_type.clone(),
             value_type.clone(),
         )? {
-            let has_type = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+            let has_type = slean_meta::check::exports::mk_has_type_but_is_expected_msg(
                 m.inner_mut().inner_mut(),
                 value_type,
                 field_type,
@@ -397,7 +395,7 @@ fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
                 MessageData::compose(
                     MessageData::compose(
                         text("field `"),
-                        lean_calls::lean::message::of_name(field_name),
+                        slean_data::vocab::message::message_of_name(field_name),
                     ),
                     text("` inferred from a parent class "),
                 ),
@@ -450,7 +448,7 @@ pub fn get_parent_struct_type(
     use lean_types::ProdApi;
     let meta = m.inner_mut().inner_mut();
     let c =
-        lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(meta, parent_struct_name)?;
+        slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(meta, parent_struct_name)?;
     let ty = lean_calls::lean::meta::basic::infer_type(meta, c.clone())?;
     let r = lean_calls::lean::meta::basic::forall_meta_telescope_reducing(
         meta,
@@ -460,7 +458,7 @@ pub fn get_parent_struct_type(
     )?;
     let args = r.fst().clone();
     Ok(lean_types::Prod::new(
-        lean_calls::lean::expr::mk_app_n(c, &args),
+        slean_data::vocab::expr::mk_app_n(c, &args),
         LOption::none(),
     ))
 }
@@ -514,10 +512,10 @@ pub fn get_struct_name(
         return use_source(m);
     };
     let env = m.inner().inner().with_state(|s| s.env().clone());
-    if !lean_calls::lean::structure::is_structure(env, const_name.clone()) {
+    if !slean_env::structure::is_structure(env, const_name.clone()) {
         let msg = MessageData::compose(
             text("invalid {...} notation, structure type expected"),
-            lean_calls::lean::message::indent_expr(expected_type),
+            slean_data::vocab::message_format::indent_expr_port(expected_type),
         );
         return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
             .map(|_| unreachable!("throwError returns no value"));
@@ -556,20 +554,20 @@ pub fn elab_struct_inst_default(
             let head = MessageData::compose(
                 MessageData::compose(
                     text("default value elaboration for `"),
-                    lean_calls::lean::message::of_const_name(sn, false),
+                    slean_data::vocab::message_format::of_const_name_port(sn, false),
                 ),
                 text("`"),
             );
             Ok(match res {
                 Ok(e) => MessageData::compose(
                     MessageData::compose(head, text(":")),
-                    lean_calls::lean::message::indent_d(lean_calls::lean::message::of_expr(
-                        e.clone(),
-                    )),
+                    slean_data::vocab::message::indent_d(
+                        slean_data::vocab::message_format::of_expr_port(e.clone()),
+                    ),
                 ),
                 Err(ex) => MessageData::compose(
                     MessageData::compose(head, text(" failed: ")),
-                    lean_calls::lean::exception::to_message_data(ex.clone()),
+                    slean_env::exception::to_message_data(ex.clone()),
                 ),
             })
         },
@@ -647,10 +645,8 @@ pub fn get_struct_sources(
                     lean_calls::lean::meta::basic::infer_type(m.inner_mut(), src.clone())?;
                 let src_type = lean_calls::lean::meta::basic::whnf(m.inner_mut(), src_type)?;
                 crate::term::term_elab_m::try_postpone_if_mvar(m, src_type.clone())?;
-                let struct_name = lean_calls::lean::meta::structure::get_structure_name(
-                    m.inner_mut(),
-                    &src_type,
-                )?;
+                let struct_name =
+                    slean_meta::structure::exports::get_structure_name(m.inner_mut(), &src_type)?;
                 explicit.push(ExplicitSourceView::mk(stx.clone(), src, struct_name));
             }
         }
@@ -733,10 +729,10 @@ pub fn mk_ctor_header(
     use lean_types::lean::metavar_context::MetavarKind;
     let cval = ctor_val.to_constant_val();
     let flat_ctor_name =
-        lean_calls::lean::structure::mk_flat_ctor_of_struct_ctor_name(cval.name().clone());
+        slean_env::structure::mk_flat_ctor_of_struct_ctor_name(cval.name().clone());
     let cinfo = crate::log::term_get_const_info(m, &flat_ctor_name)?;
     let n_levels = cval.level_params().iter().count();
-    let us = lean_calls::lean::meta::basic::mk_fresh_level_m_vars(
+    let us = slean_meta::meta_basic::exports::mk_fresh_level_mvars(
         m.inner_mut(),
         lean_obj::Nat::from_u64(n_levels as u64),
     )?;
@@ -767,7 +763,7 @@ pub fn mk_ctor_header(
         };
         let (d, b) = (d.clone(), b.clone());
         let ps = lean_obj::LArray::from_vec(params.clone());
-        let d = lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
+        let d = slean_meta::infer_type::exports::instantiate_beta_rev_range(
             d,
             &lean_obj::Nat::from_u64(0),
             &lean_obj::Nat::from_u64(params.len() as u64),
@@ -796,16 +792,18 @@ pub fn mk_ctor_header(
         ty = b;
     }
     let ps = lean_obj::LArray::from_vec(params);
-    let ty = lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
+    let ty = slean_meta::infer_type::exports::instantiate_beta_rev_range(
         ty,
         &lean_obj::Nat::from_u64(0),
         &lean_obj::Nat::from_u64(ps.len() as u64),
         &ps,
     );
-    let struct_type =
-        lean_calls::lean::expr::mk_app_n(Expr::r#const(ctor_val.induct().clone(), us.clone()), &ps);
+    let struct_type = slean_data::vocab::expr::mk_app_n(
+        Expr::r#const(ctor_val.induct().clone(), us.clone()),
+        &ps,
+    );
     if let Some(structure_type) = structure_type_q.get().cloned() {
-        lean_calls::lean::meta::basic::is_expr_def_eq(
+        slean_meta::meta_basic::exports::is_expr_def_eq(
             m.inner_mut(),
             structure_type,
             struct_type.clone(),
@@ -817,7 +815,7 @@ pub fn mk_ctor_header(
         us.clone(),
         false,
     )?;
-    let val = lean_calls::lean::expr::beta(val, ps.clone());
+    let val = slean_data::vocab::expr2::beta(val, ps.clone());
     crate::app::synthesize_app_inst_mvars(m, &lean_obj::LArray::from_vec(inst_mvars), val.clone())?;
     Ok(CtorHeaderResult::mk(val, ty, struct_type, us, ps))
 }
@@ -837,11 +835,8 @@ pub fn add_source_fields(
         ExpandedFieldValView, ExplicitSourceViewApi,
     };
     let env = m.inner().with_state(|s| s.env().clone());
-    let field_names = lean_calls::lean::structure::get_structure_fields_flattened(
-        env.clone(),
-        struct_name,
-        false,
-    );
+    let field_names =
+        slean_env::structure::get_structure_fields_flattened(env.clone(), struct_name, false);
     let contains = |names: &lean_obj::LArray<Name>, n: &Name| {
         names
             .iter()
@@ -849,7 +844,7 @@ pub fn add_source_fields(
     };
     let mut fields = fields;
     for source in sources.iter() {
-        let source_field_names = lean_calls::lean::structure::get_structure_fields_flattened(
+        let source_field_names = slean_env::structure::get_structure_fields_flattened(
             env.clone(),
             source.struct_name().clone(),
             false,
@@ -907,21 +902,21 @@ pub fn expand_fields(
     use lean_types::{BoxedApi, ListApi};
     let field_msg = |prefix: &str, name: Name, suffix: &str| {
         MessageData::compose(
-            MessageData::compose(text(prefix), lean_calls::lean::message::of_name(name)),
+            MessageData::compose(
+                text(prefix),
+                slean_data::vocab::message::message_of_name(name),
+            ),
             text(suffix),
         )
     };
-    let mut fields: Obj = lean_calls::lean::data::name_map::basic::mk_name_map();
+    let mut fields: Obj = slean_data::data::name_map::basic::mk_name_map();
     let mut errors = false;
     for field_view in field_views.iter() {
         // The body of `try`: on an exception, its updates of `fields` are discarded.
         let step = (|| -> Result<Obj> {
             let mut fields = fields.clone();
-            let fv = lean_calls::lean::elab::struct_inst::normalize_field(
-                m,
-                struct_name.clone(),
-                field_view.clone(),
-            )?;
+            let fv =
+                crate::struct_inst::normalize_field(m, struct_name.clone(), field_view.clone())?;
             let lhs: Vec<lean_types::lean::elab::struct_inst::FieldLHS> =
                 fv.lhs().iter().cloned().collect();
             let rest = || lean_types::List::from_vec(lhs[1..].to_vec());
@@ -985,7 +980,7 @@ pub fn expand_fields(
                         (r#ref.clone(), parent_struct_name.clone(), name.clone());
                     let fvar_id = crate::log::meta_mk_fresh_fvar_id(m);
                     let env = m.inner().with_state(|s| s.env().clone());
-                    for parent_field in lean_calls::lean::structure::get_structure_fields_flattened(
+                    for parent_field in slean_env::structure::get_structure_fields_flattened(
                         env,
                         parent_struct_name.clone(),
                         false,
@@ -996,7 +991,7 @@ pub fn expand_fields(
                             let msg = MessageData::compose(
                                 MessageData::compose(
                                     field_msg("field `", name.clone(), "` from structure `"),
-                                    lean_calls::lean::message::of_const_name(
+                                    slean_data::vocab::message_format::of_const_name_port(
                                         parent_struct_name.clone(),
                                         false,
                                     ),
@@ -1023,8 +1018,8 @@ pub fn expand_fields(
         match step {
             Ok(f) => fields = f,
             Err(ex)
-                if lean_calls::lean::exception::is_interrupt(&ex)
-                    || lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+                if slean_env::exception::is_interrupt(&ex)
+                    || slean_env::core_m::is_runtime(ex.clone()) =>
             {
                 return Err(ex);
             }
@@ -1081,16 +1076,19 @@ pub fn normalize_field(
                     );
                 }
                 let field_names =
-                    lean_calls::lean::structure::get_structure_fields(env, struct_name.clone());
+                    slean_env::structure::get_structure_fields(env, struct_name.clone());
                 let size = lean_obj::Nat::from_u64(field_names.len() as u64);
                 if idx > size {
                     let parts = [
                         text("invalid field index, structure `"),
-                        lean_calls::lean::message::of_const_name(struct_name.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(
+                            struct_name.clone(),
+                            false,
+                        ),
                         text("` has only "),
-                        lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(
-                            &size.to_string(),
-                        ))),
+                        slean_data::vocab::message::message_of_format(Format::text(
+                            lean_obj::LString::new(&size.to_string()),
+                        )),
                         text(" fields"),
                     ];
                     return throw_at(
@@ -1127,7 +1125,7 @@ pub fn normalize_field(
                     struct_name.clone(),
                 );
                 crate::info_tree::main::add_completion_info(m, info);
-                if let Some(parent_name) = lean_calls::lean::structure::find_parent_proj_struct_q(
+                if let Some(parent_name) = slean_env::structure::find_parent_proj_struct_q(
                     env.clone(),
                     struct_name.clone(),
                     &name,
@@ -1141,7 +1139,7 @@ pub fn normalize_field(
                     }
                     struct_name = parent_name;
                     field_view = field_view.with_lhs(rest);
-                } else if lean_calls::lean::structure::find_field_q(env, struct_name.clone(), &name)
+                } else if slean_env::structure::find_field_q(env, struct_name.clone(), &name)
                     .get()
                     .is_some()
                 {
@@ -1149,9 +1147,12 @@ pub fn normalize_field(
                 } else {
                     let parts = [
                         text("`"),
-                        lean_calls::lean::message::of_name(name),
+                        slean_data::vocab::message::message_of_name(name),
                         text("` is not a field of structure `"),
-                        lean_calls::lean::message::of_const_name(struct_name.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(
+                            struct_name.clone(),
+                            false,
+                        ),
                         text("`"),
                     ];
                     return throw_at(
@@ -1259,17 +1260,15 @@ pub fn add_struct_field(
     let field_name = field_view.name().clone();
     add_struct_field_aux(m, field_name.clone(), e.clone())?;
     let env = m.inner().inner().inner().with_state(|s| s.env().clone());
-    let Some(struct_name) = lean_calls::lean::structure::find_field_q(
-        env.clone(),
-        m.ctx().struct_name().clone(),
-        &field_name,
-    )
-    .get()
-    .cloned() else {
+    let Some(struct_name) =
+        slean_env::structure::find_field_q(env.clone(), m.ctx().struct_name().clone(), &field_name)
+            .get()
+            .cloned()
+    else {
         return Ok(());
     };
     let Some(field_info) =
-        lean_calls::lean::structure::get_field_info_q(env, struct_name, field_name.clone())
+        slean_env::structure::get_field_info_q(env, struct_name, field_name.clone())
             .get()
             .cloned()
     else {
@@ -1316,7 +1315,7 @@ pub fn get_field_default_value_q(
     use lean_types::lean::core_m::StateApi as _;
     let env = m.inner().inner().inner().with_state(|s| s.env().clone());
     let struct_name = m.ctx().struct_name().clone();
-    let Some(def_fn) = lean_calls::lean::structure::get_effective_default_fn_for_field_q(
+    let Some(def_fn) = slean_env::structure::get_effective_default_fn_for_field_q(
         env,
         struct_name.clone(),
         field_name.clone(),
@@ -1332,9 +1331,9 @@ pub fn get_field_default_value_q(
     let Some((used, val)) = r else {
         let parts = [
             text("default value for field `"),
-            lean_calls::lean::message::of_name(field_name),
+            slean_data::vocab::message::message_of_name(field_name),
             text("` of structure `"),
-            lean_calls::lean::message::of_const_name(struct_name, false),
+            slean_data::vocab::message_format::of_const_name_port(struct_name, false),
             text("` could not be instantiated, ignoring"),
         ];
         crate::log::log_error(
@@ -1369,7 +1368,7 @@ pub fn elab_struct_inst_view(
     let r = s.r#ref().clone();
     crate::term::term_elab_m::with_ref(m, &r, move |m| {
         let env = m.inner().inner().with_state(|st| st.env().clone());
-        let ctor_val = lean_calls::lean::structure::get_structure_ctor(env, struct_name.clone());
+        let ctor_val = slean_env::structure::get_structure_ctor(env, struct_name.clone());
         if slean_core::rt::monad_env::is_inaccessible_private_name(
             m,
             ctor_val.to_constant_val().name(),
@@ -1377,7 +1376,10 @@ pub fn elab_struct_inst_view(
             let msg = MessageData::compose(
                 MessageData::compose(
                     text("invalid {...} notation, constructor for `"),
-                    lean_calls::lean::message::of_const_name(struct_name.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(
+                        struct_name.clone(),
+                        false,
+                    ),
                 ),
                 text("` is marked as private"),
             );
@@ -1430,7 +1432,10 @@ pub fn elab_struct_inst_view(
                 .collect();
             MessageData::compose(
                 text("expanded fields:\n"),
-                lean_calls::lean::message::join_sep(lean_types::List::from_vec(items), text("\n")),
+                slean_data::vocab::message::message_join_sep(
+                    lean_types::List::from_vec(items),
+                    text("\n"),
+                ),
             )
         })?;
         let ellipsis = s.sources().implicit().get().is_some();
@@ -1449,15 +1454,16 @@ pub fn elab_struct_inst_view(
             hdr.ctor_fn().clone(),
             fields,
         );
-        let empty_set = lean_calls::lean::data::name_map::basic::of_array(&lean_obj::LArray::new());
+        let empty_set =
+            slean_data::data::name_map::basic::name_set_of_array(&lean_obj::LArray::new());
         let st = StructInstState::mk(
             hdr.ctor_fn_type().clone(),
             empty_set,
-            lean_calls::lean::data::name_map::basic::mk_name_map(),
+            slean_data::data::name_map::basic::mk_name_map(),
             lean_obj::LArray::new(),
             lean_obj::LArray::new(),
             lean_obj::LArray::new(),
-            lean_calls::lean::data::name_map::basic::mk_name_map(),
+            slean_data::data::name_map::basic::mk_name_map(),
             lean_obj::LArray::new(),
         );
         let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |m2| {
@@ -1544,9 +1550,8 @@ fn reduce_field_projs_in(
                         return Ok(Step::Continue(None));
                     }
                 };
-                if lean_calls::lean::data::name_map::basic::name_set_contains(names, cval.induct())
-                {
-                    let args = lean_calls::lean::expr::get_app_args(e.clone());
+                if slean_data::data::name_map::basic::name_set_contains(names, cval.induct()) {
+                    let args = slean_data::vocab::expr::get_app_args(e.clone());
                     let np = proj_info.num_params().to_small().unwrap_or(usize::MAX);
                     if let Some(major) = args.iter().nth(np) {
                         // An application has far fewer than `usize::MAX` arguments.
@@ -1563,10 +1568,10 @@ fn reduce_field_projs_in(
                             )
                         }) {
                             let i = proj_info.i().to_small().unwrap_or(usize::MAX);
-                            let margs = lean_calls::lean::expr::get_app_args(major.clone());
+                            let margs = slean_data::vocab::expr::get_app_args(major.clone());
                             if let Some(arg) = np.checked_add(i).and_then(|k| margs.iter().nth(k)) {
                                 let rest: Vec<Expr> = args.iter().skip(np + 1).cloned().collect();
-                                return Ok(Step::Visit(lean_calls::lean::expr::mk_app_n(
+                                return Ok(Step::Visit(slean_data::vocab::expr::mk_app_n(
                                     arg.clone(),
                                     &lean_obj::LArray::from_vec(rest),
                                 )));
@@ -1618,8 +1623,8 @@ pub fn zeta_delta_impl_details_in_props(
             && lean_calls::lean::local_context::kind(&decl) == 1
         {
             let v = m.instantiate_mvars(lean_calls::lean::local_context::value(&decl, false));
-            let args = lean_calls::lean::expr::get_app_args(e.clone());
-            Ok(Step::Visit(lean_calls::lean::expr::beta(v, args)))
+            let args = slean_data::vocab::expr::get_app_args(e.clone());
+            Ok(Step::Visit(slean_data::vocab::expr2::beta(v, args)))
         } else {
             Ok(Step::Continue(None))
         }
@@ -1654,11 +1659,9 @@ fn eta_struct_reduce_in(
     let names = lean_obj::Shared::new(names);
     let p = crate::port_util::closure_fn(1, move |args| {
         let n = Name::cast_ref(&args[0]);
-        Obj::boxed(
-            lean_calls::lean::data::name_map::basic::name_set_contains(names.get(), n) as usize,
-        )
+        Obj::boxed(slean_data::data::name_map::basic::name_set_contains(names.get(), n) as usize)
     });
-    lean_calls::lean::meta::structure::eta_struct_reduce(m, e, p.into_obj())
+    slean_meta::structure::exports::eta_struct_reduce(m, e, p.into_obj())
 }
 
 /// `normalizeExpr e zetaDeltaImpl` in `MetaM`, over the state's `structNameSet` (which it only reads).
@@ -1763,10 +1766,10 @@ fn reduce_self_projs_parent_proj_info_in(
     {
         return None;
     }
-    if !lean_calls::lean::data::name_map::basic::name_set_contains(&st.names, cval.induct()) {
+    if !slean_data::data::name_map::basic::name_set_contains(&st.names, cval.induct()) {
         return None;
     }
-    let parent = lean_calls::lean::structure::is_subobject_field_q(
+    let parent = slean_env::structure::is_subobject_field_q(
         env,
         cval.induct().clone(),
         lean_calls::init::prelude::mk_simple(field.clone()),
@@ -1810,7 +1813,7 @@ fn reduce_self_projs_replace_parent_proj_in(
         return Ok(Step::Continue(None));
     }
     let env = m.inner().env();
-    let parent_fields = lean_calls::lean::structure::get_structure_fields_flattened(
+    let parent_fields = slean_env::structure::get_structure_fields_flattened(
         env.clone(),
         parent_name.clone(),
         false,
@@ -1830,12 +1833,12 @@ fn reduce_self_projs_replace_parent_proj_in(
         return Ok(Step::Done(e.clone()));
     };
     let us = us.clone();
-    let params = lean_calls::lean::expr::get_app_args(ty.clone());
-    let ctor = lean_calls::lean::structure::get_structure_ctor(m.inner().env(), parent_name);
+    let params = slean_data::vocab::expr::get_app_args(ty.clone());
+    let ctor = slean_env::structure::get_structure_ctor(m.inner().env(), parent_name);
     if Some(params.len()) != ctor.num_params().to_small() {
         return Ok(Step::Done(e.clone()));
     }
-    let flat_ctor_name = lean_calls::lean::structure::mk_flat_ctor_of_struct_ctor_name(
+    let flat_ctor_name = slean_env::structure::mk_flat_ctor_of_struct_ctor_name(
         ctor.to_constant_val().name().clone(),
     );
     let cinfo = meta_get_const_info(m, &flat_ctor_name)?;
@@ -1849,8 +1852,8 @@ fn reduce_self_projs_replace_parent_proj_in(
     for p in params.iter() {
         nparams.push(normalize_expr_in(m, &st.names, p.clone(), true)?);
     }
-    let e1 = lean_calls::lean::expr::beta(ctor_val, lean_obj::LArray::from_vec(nparams));
-    let e1 = lean_calls::lean::expr::beta(e1, lean_obj::LArray::from_vec(field_args));
+    let e1 = slean_data::vocab::expr2::beta(ctor_val, lean_obj::LArray::from_vec(nparams));
+    let e1 = slean_data::vocab::expr2::beta(e1, lean_obj::LArray::from_vec(field_args));
     Ok(Step::Continue(Some(e1)))
 }
 
@@ -1917,13 +1920,11 @@ pub fn get_parent_struct_type_q(
         names: s.struct_name_set().clone(),
         field_map: s.field_map().clone(),
     });
-    let Some(path) = lean_calls::lean::structure::get_path_to_base_structure_q(
-        env,
-        &parent_struct_name,
-        struct_name,
-    )
-    .get()
-    .cloned() else {
+    let Some(path) =
+        slean_env::structure::get_path_to_base_structure_q(env, &parent_struct_name, struct_name)
+            .get()
+            .cloned()
+    else {
         return Ok(LOption::none());
     };
     let self_name = name_of(&["self"]);
@@ -1958,9 +1959,9 @@ pub fn get_parent_struct_type_q(
                         continue;
                     }
                 };
-                let params = lean_calls::lean::expr::get_app_args(ty);
+                let params = slean_data::vocab::expr::get_app_args(ty);
                 proj = lean_calls::lean::expr::mk_app(
-                    lean_calls::lean::expr::mk_app_n(
+                    slean_data::vocab::expr::mk_app_n(
                         lean_calls::lean::expr::mk_const(proj_fn.clone(), us),
                         &params,
                     ),
@@ -1973,15 +1974,15 @@ pub fn get_parent_struct_type_q(
             let proj_ty = reduce_self_projs_in(meta, &st, &self_, proj_ty)?;
             let proj_ty = normalize_expr_in(meta, &st.names, proj_ty, true)?;
             let self_fvar = lean_calls::lean::expr::fvar_id_bang(&self_);
-            if lean_calls::lean::expr::contains_f_var(&proj_ty, &self_fvar) {
+            if slean_data::vocab::expr2::contains_fvar(&proj_ty, &self_fvar) {
                 let (n, s, t) = (parent_struct_name.clone(), self_.clone(), proj_ty.clone());
                 slean_core::rt::trace::trace(meta, ELAB_STRUCT_INST.get(), move || {
                     slean_core::m!(
                         "getParentStructType? `",
-                        lean_calls::lean::message::of_name(n),
+                        slean_data::vocab::message::message_of_name(n),
                         "`, failed, computed type depends on ",
-                        lean_calls::lean::message::of_expr(s),
-                        lean_calls::lean::message::indent_expr(t)
+                        slean_data::vocab::message_format::of_expr_port(s),
+                        slean_data::vocab::message_format::indent_expr_port(t)
                     )
                 })?;
                 return Ok(LOption::none());
@@ -2082,14 +2083,14 @@ pub fn process_field(
     };
     let fref = field.r#ref().clone();
     with_ref(m, &fref, |m| {
-        let field_type = lean_calls::lean::expr::consume_type_annotations(field_type.clone());
+        let field_type = slean_data::vocab::expr2::consume_type_annotations(field_type.clone());
         let (n, t) = (field.name().clone(), field_type.clone());
         slean_core::rt::trace::trace(m, ELAB_STRUCT_INST.get(), move || {
             slean_core::m!(
                 "processing provided field `",
-                lean_calls::lean::message::of_name(n),
+                slean_data::vocab::message::message_of_name(n),
                 "` : ",
-                lean_calls::lean::message::of_expr(t)
+                slean_data::vocab::message_format::of_expr_port(t)
             )
         })?;
         match field.val().view() {
@@ -2132,12 +2133,12 @@ pub fn process_field(
                 run(m, &r#loop)
             }
             ExpandedFieldValView::Source { fvar } => {
-                let e = lean_calls::lean::meta::app_builder::mk_projection(
+                let e = slean_meta::app_builder::exports::mk_projection(
                     m.inner_mut().inner_mut(),
                     fvar.clone(),
                     field.name().clone(),
                 )?;
-                let e = lean_calls::lean::elab::term::term_elab_m::ensure_has_type(
+                let e = crate::term::term_elab_m::ensure_has_type(
                     m.inner_mut(),
                     LOption::some(field_type.clone()),
                     e,
@@ -2180,7 +2181,7 @@ fn process_proj_aux(
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     let r = (|| -> Result<()> {
         let meta = m.inner_mut().inner_mut();
-        let e = lean_calls::lean::meta::app_builder::mk_projection(
+        let e = slean_meta::app_builder::exports::mk_projection(
             meta,
             {
                 use lean_types::lean::expr::ExprApi as _;
@@ -2189,8 +2190,8 @@ fn process_proj_aux(
             field_name.clone(),
         )?;
         let e_type = slean_meta::imports::infer_type(meta, e.clone())?;
-        if !lean_calls::lean::meta::basic::is_def_eq(meta, e_type.clone(), field_type.clone())? {
-            let msg = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+        if !slean_meta::basic_misc::exports::is_def_eq(meta, e_type.clone(), field_type.clone())? {
+            let msg = slean_meta::check::exports::mk_has_type_but_is_expected_msg(
                 meta,
                 e_type,
                 field_type.clone(),
@@ -2199,9 +2200,12 @@ fn process_proj_aux(
             )?;
             let msg = slean_core::m!(
                 "type of field `",
-                lean_calls::lean::message::of_name(field_name.clone()),
+                slean_data::vocab::message::message_of_name(field_name.clone()),
                 "` from structure `",
-                lean_calls::lean::message::of_const_name(parent_struct_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(
+                    parent_struct_name.clone(),
+                    false
+                ),
                 "` ",
                 msg
             );
@@ -2212,11 +2216,11 @@ fn process_proj_aux(
     match r {
         Ok(()) => {}
         Err(ex)
-            if !(lean_calls::lean::exception::is_interrupt(&ex)
-                || lean_calls::lean::core_m::is_runtime(ex.clone())) =>
+            if !(slean_env::exception::is_interrupt(&ex)
+                || slean_env::core_m::is_runtime(ex.clone())) =>
         {
             if m.inner().ctx().err_to_sorry() {
-                let e = lean_calls::lean::elab::term::term_elab_m::exception_to_sorry(
+                let e = crate::term::term_elab_m::exception_to_sorry(
                     m.inner_mut(),
                     ex,
                     LOption::some(field_type.clone()),
@@ -2290,7 +2294,7 @@ fn process_field_proj(
     }
     let pr = get_parent_struct_type(m, parent_struct_name.clone())?;
     let (parent_ty, proj_name_q) = (pr.fst().clone(), pr.snd().clone());
-    let parent_val = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+    let parent_val = crate::term::term_elab_m::elab_term_ensuring_type(
         m.inner_mut(),
         val.raw().clone(),
         LOption::some(parent_ty.clone()),
@@ -2343,12 +2347,12 @@ fn process_field_proj(
         NameView::Str { .. } => {
             format!(
                 "__{}",
-                lean_calls::lean::data::name::get_string_bang(&parent_struct_name2).as_str()
+                slean_data::data::name::get_string_bang(&parent_struct_name2).as_str()
             )
         }
         _ => "__psrc".to_string(),
     };
-    let decl_name = lean_calls::lean::core_m::mk_fresh_user_name(
+    let decl_name = slean_env::core_m_ops::mk_fresh_user_name(
         m.inner_mut().inner_mut().inner_mut(),
         lean_calls::init::prelude::mk_simple(lean_obj::LString::new(&decl_name_str)),
     )?;
@@ -2402,14 +2406,14 @@ pub fn process_no_field(
     slean_core::rt::trace::trace(m, ELAB_STRUCT_INST.get(), move || {
         slean_core::m!(
             "processing absent field `",
-            lean_calls::lean::message::of_name(n),
+            slean_data::vocab::message::message_of_name(n),
             "` : ",
-            lean_calls::lean::message::of_expr(t)
+            slean_data::vocab::message_format::of_expr_port(t)
         )
     })?;
     if m.ctx().use_defaults() {
-        let auto_param_q = lean_calls::lean::expr::get_auto_param_tactic_q(&field_type);
-        let field_type = lean_calls::lean::expr::consume_type_annotations(field_type.clone());
+        let auto_param_q = slean_data::vocab::expr2::get_auto_param_tactic_q(&field_type);
+        let field_type = slean_data::vocab::expr2::consume_type_annotations(field_type.clone());
         if binfo == BinderInfo::InstImplicit {
             let e = add_struct_field_mvar(m, field_name, field_type, MetavarKind::Synthetic)?;
             let mvar_id = lean_calls::lean::expr::mvar_id_bang(&e);
@@ -2429,18 +2433,15 @@ pub fn process_no_field(
                 use lean_types::lean::core_m::StateApi as _;
                 s.env().clone()
             });
-            let opts = lean_calls::lean::core_m::checked_options(core.ctx());
+            let opts = slean_env::core_m_ops::checked_options(core.ctx());
             let r: lean_types::init::prelude::Except<lean_obj::LString, Syntax> =
                 lean_types::init::prelude::Except::from_obj(
-                    lean_calls::lean::elab::util::eval_syntax_constant_unsafe(
-                        env,
-                        &opts,
-                        tactic_decl,
-                    ),
+                    crate::util::eval_syntax_constant_unsafe(env, &opts, tactic_decl),
                 );
             let tactic_syntax = match r.view() {
                 ExceptView::Error { a0: err } => {
-                    let msg = lean_calls::lean::message::string_to_message_data(err.clone());
+                    let msg =
+                        slean_data::vocab::message_format::string_to_message_data_port(err.clone());
                     return Err(throw_struct_inst_error(m, msg));
                 }
                 ExceptView::Ok { a0 } => a0.clone(),
@@ -2456,7 +2457,7 @@ pub fn process_no_field(
                 by_atom,
                 tactic_syntax,
             );
-            let info = lean_calls::lean::syntax::non_canonical_synthetic(
+            let info = slean_data::vocab::syntax::non_canonical_synthetic(
                 lean_calls::init::prelude::get_head_info(&r#ref),
             );
             let stx = crate::app::rewrite_bottom_up_set_info(&info, &stx);
@@ -2483,7 +2484,7 @@ pub fn process_no_field(
             return run(m, &r#loop);
         }
     }
-    let field_type = lean_calls::lean::expr::consume_type_annotations(field_type);
+    let field_type = slean_data::vocab::expr2::consume_type_annotations(field_type);
     add_struct_field_mvar(
         m,
         field_name.clone(),
@@ -2575,8 +2576,8 @@ fn try_synth_parent(m: &mut StructInstM<'_>, parent_name: &Name, parent_ty: &Exp
     use lean_types::lean::expr::ExprApi as _;
     use slean_core::rt::CoreOps;
     let env = m.inner().inner().inner().env();
-    if lean_calls::lean::class::is_class(env, parent_name) {
-        let r = lean_calls::lean::meta::synth_instance::try_synth_instance(
+    if slean_env::class::is_class(env, parent_name) {
+        let r = slean_meta::synth_instance::exports::try_synth_instance(
             m.inner_mut().inner_mut(),
             parent_ty.clone(),
             LOption::none(),
@@ -2586,7 +2587,7 @@ fn try_synth_parent(m: &mut StructInstM<'_>, parent_name: &Name, parent_ty: &Exp
         }
     }
     if m.ctx().use_inhabited() {
-        let u = lean_calls::lean::meta::infer_type::get_level(
+        let u = slean_meta::infer_type::exports::get_level(
             m.inner_mut().inner_mut(),
             parent_ty.clone(),
         )?;
@@ -2597,7 +2598,7 @@ fn try_synth_parent(m: &mut StructInstM<'_>, parent_name: &Name, parent_ty: &Exp
             ),
             parent_ty.clone(),
         );
-        let r = lean_calls::lean::meta::synth_instance::try_synth_instance(
+        let r = slean_meta::synth_instance::exports::try_synth_instance(
             m.inner_mut().inner_mut(),
             cls,
             LOption::none(),
@@ -2633,14 +2634,11 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
     use slean_core::rt::CoreOps;
     let struct_name = m.ctx().struct_name().clone();
     let env = m.inner().inner().inner().env();
-    let field_names: Vec<Name> = lean_calls::lean::structure::get_structure_fields_flattened(
-        env,
-        struct_name.clone(),
-        false,
-    )
-    .iter()
-    .cloned()
-    .collect();
+    let field_names: Vec<Name> =
+        slean_env::structure::get_structure_fields_flattened(env, struct_name.clone(), false)
+            .iter()
+            .cloned()
+            .collect();
     let field_views = m.ctx().field_views().clone();
     let has_view = |n: &Name| {
         lean_calls::lean::data::name_map::basic::find_q::<
@@ -2665,7 +2663,7 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
     } else {
         parents
             .into_iter()
-            .filter(|p| lean_calls::lean::class::is_class(env.clone(), p))
+            .filter(|p| slean_env::class::is_class(env.clone(), p))
             .collect()
     };
     if parents_to_visit.is_empty() {
@@ -2685,14 +2683,10 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
     while let Some((parent_name, parent_fields)) = worklist.pop_front() {
         let env = m.inner().inner().inner().env();
         let parent_fields: Vec<Name> = if parent_fields.is_empty() {
-            lean_calls::lean::structure::get_structure_fields_flattened(
-                env,
-                parent_name.clone(),
-                false,
-            )
-            .iter()
-            .cloned()
-            .collect()
+            slean_env::structure::get_structure_fields_flattened(env, parent_name.clone(), false)
+                .iter()
+                .cloned()
+                .collect()
         } else {
             parent_fields
         };
@@ -2709,7 +2703,7 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
             trace_si(m, move || {
                 slean_core::m!(
                     "could not calculate type for parent `",
-                    lean_calls::lean::message::of_const_name(n, false),
+                    slean_data::vocab::message_format::of_const_name_port(n, false),
                     "`"
                 )
             })?;
@@ -2725,7 +2719,7 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
                 trace_si(m, move || {
                     slean_core::m!(
                         "failed to synthesize instance for parent ",
-                        lean_calls::lean::message::of_expr(t)
+                        slean_data::vocab::message_format::of_expr_port(t)
                     )
                 })?;
             }
@@ -2734,7 +2728,7 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
                 trace_si(m, move || {
                     slean_core::m!(
                         "instance synthesis stuck for parent ",
-                        lean_calls::lean::message::of_expr(t)
+                        slean_data::vocab::message_format::of_expr_port(t)
                     )
                 })?;
                 deferred.insert(0, (parent_name, parent_fields));
@@ -2744,7 +2738,7 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
                 let saved = save_state(m)?;
                 let r = (|| -> Result<()> {
                     for parent_field in &parent_fields {
-                        let proj = lean_calls::lean::meta::app_builder::mk_projection(
+                        let proj = slean_meta::app_builder::exports::mk_projection(
                             m.inner_mut().inner_mut(),
                             inst.clone(),
                             parent_field.clone(),
@@ -2764,12 +2758,12 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
                                     slean_meta::imports::infer_type(meta, proj.clone())?;
                                 let field_type =
                                     slean_meta::imports::infer_type(meta, field_val.clone())?;
-                                if !lean_calls::lean::meta::basic::is_def_eq(
+                                if !slean_meta::basic_misc::exports::is_def_eq(
                                     meta,
                                     proj_type,
                                     field_type.clone(),
                                 )? {
-                                    let msg = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+                                    let msg = slean_meta::check::exports::mk_has_type_but_is_expected_msg(
                                         meta,
                                         proj.clone(),
                                         field_type,
@@ -2778,7 +2772,9 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
                                     )?;
                                     let msg = slean_core::m!(
                                         "parent field `",
-                                        lean_calls::lean::message::of_name(parent_field.clone()),
+                                        slean_data::vocab::message::message_of_name(
+                                            parent_field.clone()
+                                        ),
                                         "` ",
                                         msg
                                     );
@@ -2792,9 +2788,13 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
                                 )? {
                                     let msg = slean_core::m!(
                                         "parent field `",
-                                        lean_calls::lean::message::of_name(parent_field.clone()),
+                                        slean_data::vocab::message::message_of_name(
+                                            parent_field.clone()
+                                        ),
                                         "`",
-                                        lean_calls::lean::message::indent_expr(proj.clone()),
+                                        slean_data::vocab::message_format::indent_expr_port(
+                                            proj.clone()
+                                        ),
                                         "\nis not definitionally equal to overlapping field",
                                         lean_calls::lean::message::indent_expr(field_val.clone())
                                     );
@@ -2804,9 +2804,9 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
                                 trace_si(m, move || {
                                     slean_core::m!(
                                         "field `",
-                                        lean_calls::lean::message::of_name(f),
+                                        slean_data::vocab::message::message_of_name(f),
                                         "` from parent `",
-                                        lean_calls::lean::message::of_expr(t),
+                                        slean_data::vocab::message_format::of_expr_port(t),
                                         "` is definitionally equal to existing inferred field"
                                     )
                                 })?;
@@ -2826,9 +2826,9 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
                                 trace_si(m, move || {
                                     slean_core::m!(
                                         "added inferred field `",
-                                        lean_calls::lean::message::of_name(f),
+                                        slean_data::vocab::message::message_of_name(f),
                                         "` from parent `",
-                                        lean_calls::lean::message::of_expr(t),
+                                        slean_data::vocab::message_format::of_expr_port(t),
                                         "`"
                                     )
                                 })?;
@@ -2846,17 +2846,17 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
                         }
                     }
                     Err(ex)
-                        if !(lean_calls::lean::exception::is_interrupt(&ex)
-                            || lean_calls::lean::core_m::is_runtime(ex.clone())) =>
+                        if !(slean_env::exception::is_interrupt(&ex)
+                            || slean_env::core_m::is_runtime(ex.clone())) =>
                     {
                         saved_state_restore(m, saved)?;
                         let t = parent_ty.clone();
                         trace_si(m, move || {
                             slean_core::m!(
                                 "failed to use instance for ",
-                                lean_calls::lean::message::of_expr(t),
+                                slean_data::vocab::message_format::of_expr_port(t),
                                 "\n",
-                                lean_calls::lean::exception::to_message_data(ex)
+                                slean_env::exception::to_message_data(ex)
                             )
                         })?;
                     }
@@ -2933,7 +2933,7 @@ pub fn synth_opt_param_fields(m: &mut StructInstM<'_>) -> Result<()> {
                     let required = p.snd().snd().get();
                     let base = slean_core::m!(
                         "`",
-                        lean_calls::lean::message::of_name(p.fst().clone()),
+                        slean_data::vocab::message::message_of_name(p.fst().clone()),
                         "`"
                     );
                     MessageData::compose(base, text(if required { "" } else { " (not required)" }))
@@ -2941,7 +2941,10 @@ pub fn synth_opt_param_fields(m: &mut StructInstM<'_>) -> Result<()> {
                 .collect();
             Ok(slean_core::m!(
                 "default value synthesis for ",
-                lean_calls::lean::message::join_sep(lean_types::List::from_vec(msgs), text(", "))
+                slean_data::vocab::message::message_join_sep(
+                    lean_types::List::from_vec(msgs),
+                    text(", ")
+                )
             ))
         },
         move |m| synth_opt_param_fields_body(m, opt_param_fields),
@@ -2957,30 +2960,28 @@ fn synth_opt_param_fields_body(
     >,
 ) -> Result<()> {
     use lean_types::lean::elab::struct_inst::StructInstContextApi as _;
-    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_using_default(
-        m.inner_mut(),
-    )?;
+    crate::synthetic_m_vars::synthesize_synthetic_mvars_using_default(m.inner_mut())?;
     {
         let field_map = m.with_state(|s| s.field_map().clone());
         trace_si(m, move || {
             let msgs: Vec<MessageData> =
                 lean_containers::tree_map::raw::foldl(&field_map, Vec::new(), |mut acc, k, v| {
-                    acc.push(lean_calls::lean::message::nest_d(slean_core::m!(
-                        lean_calls::lean::message::of_name(Name::cast_ref(k).clone()),
+                    acc.push(slean_data::vocab::message::nest_d(slean_core::m!(
+                        slean_data::vocab::message::message_of_name(Name::cast_ref(k).clone()),
                         " := ",
-                        lean_calls::lean::message::of_expr(Expr::cast_ref(v).clone())
+                        slean_data::vocab::message_format::of_expr_port(Expr::cast_ref(v).clone())
                     )));
                     acc
                 });
             let sep = slean_core::m!(
                 ",",
-                lean_calls::lean::message::of_format(
+                slean_data::vocab::message::message_of_format(
                     lean_types::init::data::format::basic::Format::line()
                 )
             );
             slean_core::m!(
                 "field values before default value synth:",
-                lean_calls::lean::message::indent_d(lean_calls::lean::message::join_sep(
+                slean_data::vocab::message::indent_d(slean_data::vocab::message::message_join_sep(
                     lean_types::List::from_vec(msgs),
                     sep
                 ))
@@ -3015,9 +3016,12 @@ fn synth_opt_param_fields_body(
                     Some((deps, val)) => {
                         let base = slean_core::m!(
                             "default value for `",
-                            lean_calls::lean::message::of_name(n),
+                            slean_data::vocab::message::message_of_name(n),
                             "`:",
-                            lean_calls::lean::message::inline_expr(val, lean_obj::Nat::small(30))
+                            slean_data::vocab::message_inline::inline_expr(
+                                val,
+                                lean_obj::Nat::small(30)
+                            )
                         );
                         let deps_arr: Vec<Name> = lean_containers::tree_map::raw::foldl(
                             deps.as_obj(),
@@ -3032,13 +3036,13 @@ fn synth_opt_param_fields_body(
                         } else {
                             let items: Vec<MessageData> = deps_arr
                                 .iter()
-                                .map(|d| lean_calls::lean::message::of_name(d.clone()))
+                                .map(|d| slean_data::vocab::message::message_of_name(d.clone()))
                                 .collect();
                             slean_core::m!(
                                 "(depends on fields ",
-                                lean_calls::lean::message::of_list(lean_types::List::from_vec(
-                                    items
-                                )),
+                                slean_data::vocab::message::message_of_list(
+                                    lean_types::List::from_vec(items)
+                                ),
                                 ")"
                             )
                         };
@@ -3046,7 +3050,7 @@ fn synth_opt_param_fields_body(
                     }
                     None => slean_core::m!(
                         "no default value for `",
-                        lean_calls::lean::message::of_name(n),
+                        slean_data::vocab::message::message_of_name(n),
                         "`"
                     ),
                 })?;
@@ -3082,7 +3086,7 @@ fn synth_opt_param_fields_body(
                 let field_type = selected.field_type.clone();
                 let meta = m.inner_mut().inner_mut();
                 let selected_type = slean_meta::imports::infer_type(meta, selected_val.clone())?;
-                if lean_calls::lean::meta::basic::is_def_eq(
+                if slean_meta::basic_misc::exports::is_def_eq(
                     meta,
                     field_type.clone(),
                     selected_type.clone(),
@@ -3096,15 +3100,17 @@ fn synth_opt_param_fields_body(
                     } else {
                         assign_errors.push(slean_core::m!(
                             "Occurs check failed: Field `",
-                            lean_calls::lean::message::of_name(selected.field_name.clone()),
+                            slean_data::vocab::message::message_of_name(
+                                selected.field_name.clone()
+                            ),
                             "` of type",
-                            lean_calls::lean::message::indent_expr(field_type),
+                            slean_data::vocab::message_format::indent_expr_port(field_type),
                             "\ncannot be assigned the default value",
-                            lean_calls::lean::message::indent_expr(selected_val)
+                            slean_data::vocab::message_format::indent_expr_port(selected_val)
                         ));
                     }
                 } else {
-                    let msg = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+                    let msg = slean_meta::check::exports::mk_has_type_but_is_expected_msg(
                         meta,
                         selected_type,
                         field_type,
@@ -3113,7 +3119,7 @@ fn synth_opt_param_fields_body(
                     )?;
                     assign_errors.push(slean_core::m!(
                         "default value for field `",
-                        lean_calls::lean::message::of_name(selected.field_name.clone()),
+                        slean_data::vocab::message::message_of_name(selected.field_name.clone()),
                         "` ",
                         msg
                     ));
@@ -3166,7 +3172,7 @@ fn synth_opt_param_fields_handle_stuck_r(
         return Ok(());
     }
     let nl2 = |x: MessageData| slean_core::m!("\n\n", x);
-    let assign_errors_msg = lean_calls::lean::message::join_sep(
+    let assign_errors_msg = slean_data::vocab::message::message_join_sep(
         lean_types::List::from_vec(assign_errors.into_iter().map(nl2).collect()),
         text(""),
     );
@@ -3181,13 +3187,13 @@ fn synth_opt_param_fields_handle_stuck_r(
             let e = name_map_get_bang(&field_map, &p.field_name);
             required_errors.push(slean_core::m!(
                 "Field `",
-                lean_calls::lean::message::of_name(p.field_name.clone()),
+                slean_data::vocab::message::message_of_name(p.field_name.clone()),
                 "` must be explicitly provided; its synthesized value is",
-                lean_calls::lean::message::indent_expr(e)
+                slean_data::vocab::message_format::indent_expr_port(e)
             ));
         }
     }
-    let required_errors_msg = lean_calls::lean::message::join_sep(
+    let required_errors_msg = slean_data::vocab::message::message_join_sep(
         lean_types::List::from_vec(required_errors.into_iter().map(nl2).collect()),
         text(""),
     );
@@ -3222,7 +3228,7 @@ fn synth_opt_param_fields_handle_stuck_r(
             values.push(lean_types::Prod::new(f.field_name.clone(), LOption::none()));
         }
     }
-    let hint = lean_calls::lean::elab::struct_inst_hint::mk_missing_fields_hint(
+    let hint = crate::struct_inst_hint::mk_missing_fields_hint(
         m.inner_mut().inner_mut(),
         lean_obj::LArray::from_vec(values),
         view_ref,
@@ -3239,7 +3245,7 @@ fn synth_opt_param_fields_handle_stuck_r(
             if let Some(mvar_id) = is_field_not_solved_q(m, &p.field_name)?.get().cloned() {
                 let meta = m.inner_mut().inner_mut();
                 let ty = meta.get_mvar_decl(&mvar_id)?.r#type().clone();
-                let s = lean_calls::lean::meta::sorry::mk_labeled_sorry(meta, ty, true, true)?;
+                let s = slean_meta::sorry::exports::mk_labeled_sorry(meta, ty, true, true)?;
                 slean_meta::imports::mvar_id_assign(meta, mvar_id, s)?;
             }
         }
@@ -3295,7 +3301,7 @@ fn to_field_lhs_r(
         stx.clone()
     };
     if lean_calls::init::prelude::is_ident(&stx) {
-        let comps = lean_calls::lean::syntax::ident_components(stx, &LOption::none());
+        let comps = slean_data::vocab::syntax::ident_components(stx, &LOption::none());
         return Ok(comps
             .iter()
             .map(|c| FieldLHS::field_name(c.clone()))
@@ -3413,7 +3419,7 @@ pub fn get_struct_name_throw_unexpected_expected_type(
         "invalid {...} notation, ",
         text(kind.as_str()),
         " type is not of the form (C ...)",
-        lean_calls::lean::message::indent_expr(ty)
+        slean_data::vocab::message_format::indent_expr_port(ty)
     );
     lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
         .map(|_| unreachable!("throwError returns no value"))
@@ -3459,7 +3465,7 @@ pub fn expand_non_atomic_explicit_sources_is_suitable_local_ident(
     m: &mut lean_types::monad::TermM<'_>,
     term: Syntax,
 ) -> Result<bool> {
-    let Some(fvar) = lean_calls::lean::elab::term::term_elab_m::is_local_ident_q(m, term)?
+    let Some(fvar) = crate::term::term_elab_m::is_local_ident_q(m, term)?
         .get()
         .cloned()
     else {
@@ -3566,7 +3572,7 @@ pub fn expand_non_atomic_explicit_sources(
     let sources = lean_calls::init::meta::defs::get_sep_args(&sources);
     let mut all_local = true;
     for source in sources.iter() {
-        if lean_calls::lean::elab::term::term_elab_m::is_local_ident_q(m, source.clone())?
+        if crate::term::term_elab_m::is_local_ident_q(m, source.clone())?
             .get()
             .is_none()
         {
@@ -3786,15 +3792,9 @@ pub fn elab_struct_inst(
         let x = crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(
             0,
             move |m, _| {
-                lean_calls::lean::elab::term::term_elab_m::elab_term(
-                    m,
-                    s.get().clone(),
-                    e.get().clone(),
-                    true,
-                    true,
-                )
-                .map(|e| e.into_obj())
-                .map_err(|ex| ex.into_obj())
+                crate::term::term_elab_m::elab_term(m, s.get().clone(), e.get().clone(), true, true)
+                    .map(|e| e.into_obj())
+                    .map_err(|ex| ex.into_obj())
             },
         );
         return crate::log::term_with_macro_expansion(m, stx, stx_new, x.into_obj())
@@ -3804,7 +3804,10 @@ pub fn elab_struct_inst(
     if let Some(modify_op) = is_modify_op_q(m, &stx)?.get().cloned() {
         let op = modify_op.clone();
         slean_core::rt::trace::trace(m, ELAB_STRUCT_INST.get(), move || {
-            MessageData::compose(text("modifyOp: "), lean_calls::lean::message::of_syntax(op))
+            MessageData::compose(
+                text("modifyOp: "),
+                slean_data::vocab::message_format::of_syntax(op),
+            )
         })?;
         return elab_modify_op(m, stx, modify_op, &sources_view, expected_type_q);
     }
@@ -3833,18 +3836,18 @@ pub fn elab_struct_inst(
         move |_, res: &Result<Expr>| {
             let head = MessageData::compose(
                 text("structure instance elaboration for `"),
-                lean_calls::lean::message::of_const_name(sn, false),
+                slean_data::vocab::message_format::of_const_name_port(sn, false),
             );
             Ok(match res {
                 Ok(e) => MessageData::compose(
                     MessageData::compose(head, text("`:")),
-                    lean_calls::lean::message::indent_d(lean_calls::lean::message::of_expr(
-                        e.clone(),
-                    )),
+                    slean_data::vocab::message::indent_d(
+                        slean_data::vocab::message_format::of_expr_port(e.clone()),
+                    ),
                 ),
                 Err(ex) => MessageData::compose(
                     MessageData::compose(head, text("` failed: ")),
-                    lean_calls::lean::exception::to_message_data(ex.clone()),
+                    slean_env::exception::to_message_data(ex.clone()),
                 ),
             })
         },
@@ -3853,9 +3856,7 @@ pub fn elab_struct_inst(
             slean_core::rt::trace::trace(m, ELAB_STRUCT_INST.get(), move || {
                 MessageData::compose(
                     text("StructInstView:"),
-                    lean_calls::lean::message::indent_d(
-                        lean_calls::lean::elab::struct_inst::format_struct(sv),
-                    ),
+                    slean_data::vocab::message::indent_d(crate::struct_inst::format_struct(sv)),
                 )
             })?;
             crate::synthetic_m_vars::with_synthesize(
@@ -3964,9 +3965,7 @@ pub fn expand_struct_inst_field(
             if !is(&alts, &term("matchAlts")) {
                 return unsupported(st);
             }
-            let r = lean_calls::lean::elab::binders::expand_match_alts_into_match(
-                &stx, alts, false, ctx, st,
-            );
+            let r = crate::binders::expand_match_alts_into_match(&stx, alts, false, ctx, st);
             return match r.view() {
                 ResultView::Ok { a0, a1 } => some(mk_struct_inst_field(
                     lval_t,
@@ -4018,12 +4017,12 @@ pub fn expand_struct_inst_field(
 
 fn fmt_text(s: &str) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(s)))
+    slean_data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(s)))
 }
 
 fn fmt_line() -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    lean_calls::lean::message::of_format(Format::line())
+    slean_data::vocab::message::message_of_format(Format::line())
 }
 
 /// `m!",{Format.line}"`.
@@ -4036,16 +4035,16 @@ pub fn field_lhs_message(lhs: &lean_types::lean::elab::struct_inst::FieldLHS) ->
     use lean_types::lean::elab::struct_inst::FieldLHSView;
     match lhs.view() {
         FieldLHSView::FieldName { ident } => {
-            lean_calls::lean::message::of_name(lean_calls::init::prelude::get_id(ident))
+            slean_data::vocab::message::message_of_name(lean_calls::init::prelude::get_id(ident))
         }
         FieldLHSView::ParentFieldName { name, .. } => {
-            lean_calls::lean::message::of_name(name.clone())
+            slean_data::vocab::message::message_of_name(name.clone())
         }
         FieldLHSView::FieldIndex { idx, .. } => fmt_text(&idx.to_string()),
         FieldLHSView::ModifyOp { index, .. } => MessageData::compose(
             MessageData::compose(
                 text("["),
-                lean_calls::lean::message::of_syntax(index.clone()),
+                slean_data::vocab::message_format::of_syntax(index.clone()),
             ),
             text("]"),
         ),
@@ -4079,13 +4078,18 @@ pub fn inst_to_message_data_struct_inst_view_private_1(
 pub fn format_field(field: lean_types::lean::elab::struct_inst::FieldView) -> MessageData {
     use lean_types::lean::elab::struct_inst::FieldViewApi as _;
     let lhs: Vec<MessageData> = field.lhs().iter().map(field_lhs_message).collect();
-    let m = lean_calls::lean::message::join_sep(lean_types::List::from_vec(lhs), fmt_text(" . "));
+    let m = slean_data::vocab::message::message_join_sep(
+        lean_types::List::from_vec(lhs),
+        fmt_text(" . "),
+    );
     let m = MessageData::compose(MessageData::compose(m, fmt_text(" :=")), fmt_line());
     let m = MessageData::compose(
         m,
-        lean_calls::lean::message::of_syntax(Syntax::from_obj(field.val().clone().into_obj())),
+        slean_data::vocab::message_format::of_syntax(Syntax::from_obj(
+            field.val().clone().into_obj(),
+        )),
     );
-    lean_calls::lean::message::nest_d(m)
+    slean_data::vocab::message::nest_d(m)
 }
 
 /// The explicit sources `s₁,⏎s₂ with⏎`, grouped and nested (`m!""` when there are none).
@@ -4098,11 +4102,14 @@ fn explicit_sources_message(
     }
     let srcs: Vec<MessageData> = sources
         .iter()
-        .map(|s| lean_calls::lean::message::of_expr(s.fvar().clone()))
+        .map(|s| slean_data::vocab::message_format::of_expr_port(s.fvar().clone()))
         .collect();
-    let m = lean_calls::lean::message::join_sep(lean_types::List::from_vec(srcs), comma_line());
+    let m = slean_data::vocab::message::message_join_sep(
+        lean_types::List::from_vec(srcs),
+        comma_line(),
+    );
     let m = MessageData::compose(MessageData::compose(m, fmt_text(" with")), fmt_line());
-    lean_calls::lean::message::nest_d(MessageData::group(m))
+    slean_data::vocab::message::nest_d(MessageData::group(m))
 }
 
 /// `formatStruct view`: `{ sources with fields .. }`.
@@ -4113,15 +4120,17 @@ pub fn format_struct(view: lean_types::lean::elab::struct_inst::StructInstView) 
         .iter()
         .map(|f| format_field(f.clone()))
         .collect();
-    let fields_fmt =
-        lean_calls::lean::message::join_sep(lean_types::List::from_vec(fields), comma_line());
+    let fields_fmt = slean_data::vocab::message::message_join_sep(
+        lean_types::List::from_vec(fields),
+        comma_line(),
+    );
     let implicit_fmt = if view.sources().implicit().get().is_some() {
         MessageData::compose(fmt_line(), text(".."))
     } else {
         fmt_text("")
     };
     let explicit = explicit_sources_message(view.sources().explicit());
-    lean_calls::lean::message::bracket(
+    slean_data::vocab::message::message_bracket(
         lean_obj::LString::new("{ "),
         MessageData::compose(MessageData::compose(explicit, fields_fmt), implicit_fmt),
         lean_obj::LString::new(" }"),
@@ -4134,7 +4143,7 @@ fn expanded_field_val_message(
 ) -> MessageData {
     use lean_types::lean::elab::struct_inst::ExpandedFieldValView;
     let stx_msg = |s: &lean_types::init::prelude::TSyntax| {
-        lean_calls::lean::message::of_syntax(Syntax::from_obj(s.clone().into_obj()))
+        slean_data::vocab::message_format::of_syntax(Syntax::from_obj(s.clone().into_obj()))
     };
     match val.view() {
         ExpandedFieldValView::Term { stx } => MessageData::compose(text("term: "), stx_msg(stx)),
@@ -4146,19 +4155,22 @@ fn expanded_field_val_message(
         } => {
             let m = MessageData::compose(
                 text("proj `"),
-                lean_calls::lean::message::of_name(parent_field_name.clone()),
+                slean_data::vocab::message::message_of_name(parent_field_name.clone()),
             );
             let m = MessageData::compose(m, text("` of `"));
             let m = MessageData::compose(
                 m,
-                lean_calls::lean::message::of_const_name(parent_struct_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(
+                    parent_struct_name.clone(),
+                    false,
+                ),
             );
             let m = MessageData::compose(m, text("`: "));
             MessageData::compose(m, stx_msg(stx))
         }
         ExpandedFieldValView::Source { fvar } => MessageData::compose(
             text("source: "),
-            lean_calls::lean::message::of_expr(fvar.clone()),
+            slean_data::vocab::message_format::of_expr_port(fvar.clone()),
         ),
         ExpandedFieldValView::Nested {
             field_views,
@@ -4169,12 +4181,12 @@ fn expanded_field_val_message(
                 .iter()
                 .map(|f| format_field(f.clone()))
                 .collect();
-            let fields_fmt = lean_calls::lean::message::join_sep(
+            let fields_fmt = slean_data::vocab::message::message_join_sep(
                 lean_types::List::from_vec(fields),
                 comma_line(),
             );
             let explicit = explicit_sources_message(sources);
-            let body = lean_calls::lean::message::bracket(
+            let body = slean_data::vocab::message::message_bracket(
                 lean_obj::LString::new("{ "),
                 MessageData::compose(explicit, fields_fmt),
                 lean_obj::LString::new(" }"),
@@ -4189,7 +4201,7 @@ fn expanded_field_val_message(
 pub fn inst_to_message_data_expanded_field_val_lam_0(s: Obj) -> Obj {
     use lean_types::lean::elab::struct_inst::ExplicitSourceViewApi as _;
     let s = lean_types::lean::elab::struct_inst::ExplicitSourceView::from_obj(s);
-    lean_calls::lean::message::of_expr(s.fvar().clone()).into_obj()
+    slean_data::vocab::message_format::of_expr_port(s.fvar().clone()).into_obj()
 }
 
 /// `instToMessageDataExpandedFieldVal`'s method (its first argument the source projection).
@@ -4206,7 +4218,7 @@ pub fn inst_to_message_data_expanded_field_lam_1(_fvar_of: Obj, field: Obj) -> O
     let field = lean_types::lean::elab::struct_inst::ExpandedField::from_obj(field);
     let m = MessageData::compose(
         text("field `"),
-        lean_calls::lean::message::of_name(field.name().clone()),
+        slean_data::vocab::message::message_of_name(field.name().clone()),
     );
     let m = MessageData::compose(m, text("` is "));
     MessageData::compose(m, expanded_field_val_message(field.val())).into_obj()
@@ -4285,7 +4297,7 @@ static ELAB_STRUCT_INST_MODIFY_OP: LeanLazy<Name> =
 
 /// `stringToMessageData s`.
 fn str_msg(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
 }
 
 /// The `Lean.Parser.Term.<s>` kind.
@@ -4422,8 +4434,11 @@ pub fn elab_modify_op(
         let (a, b) = (stx.clone(), val.clone());
         slean_core::rt::trace::trace(m, ELAB_STRUCT_INST_MODIFY_OP.get(), move || {
             MessageData::compose(
-                MessageData::compose(lean_calls::lean::message::of_syntax(a), str_msg("\nval: ")),
-                lean_calls::lean::message::of_syntax(b),
+                MessageData::compose(
+                    slean_data::vocab::message_format::of_syntax(a),
+                    str_msg("\nval: "),
+                ),
+                slean_data::vocab::message_format::of_syntax(b),
             )
         })?;
         val
@@ -4501,8 +4516,11 @@ pub fn elab_modify_op(
     let (a, b) = (stx.clone(), stx_new.clone());
     slean_core::rt::trace::trace(m, ELAB_STRUCT_INST_MODIFY_OP.get(), move || {
         MessageData::compose(
-            MessageData::compose(lean_calls::lean::message::of_syntax(a), str_msg("\n===>\n")),
-            lean_calls::lean::message::of_syntax(b),
+            MessageData::compose(
+                slean_data::vocab::message_format::of_syntax(a),
+                str_msg("\n===>\n"),
+            ),
+            slean_data::vocab::message_format::of_syntax(b),
         )
     })?;
     let (s, e) = (

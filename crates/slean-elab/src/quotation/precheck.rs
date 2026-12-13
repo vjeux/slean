@@ -26,7 +26,7 @@ fn name(parts: &[&str]) -> Name {
 }
 
 fn s(text: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(text))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 fn cat(parts: Vec<MessageData>) -> MessageData {
@@ -56,7 +56,7 @@ fn env(m: &PrecheckM<'_>) -> lean_types::lean::environment::LeanEnvironment {
 
 /// `getOptions` in `PrecheckM` (`Core.instMonadOptionsCoreM.checkedOptions`).
 fn options(m: &PrecheckM<'_>) -> lean_types::lean::data::options::Options {
-    lean_calls::lean::core_m::checked_options(m.inner().inner().inner().ctx())
+    slean_env::core_m_ops::checked_options(m.inner().inner().inner().ctx())
 }
 
 /// `Linter.logLintIf linterOption stx msg` at `PrecheckM`: `logLint` (a warning at `stx`) when the
@@ -133,7 +133,7 @@ pub fn has_quoted_ident(stx: &Syntax) -> bool {
     if let SyntaxView::Ident { .. } = stx.view() {
         return true;
     }
-    if lean_calls::lean::syntax::is_any_antiquot(stx.clone()) {
+    if slean_data::vocab::syntax::is_any_antiquot(stx.clone()) {
         return false;
     }
     if lean_calls::init::prelude::is_of_kind(stx.clone(), &name(&["hygieneInfo"])) {
@@ -182,7 +182,7 @@ pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
                 .async_mode()
                 .clone()
         };
-        let state: Obj = lean_calls::lean::env_extension::get_state(
+        let state: Obj = slean_env::env_extension::simple_get_state(
             lean_types::init::prelude::Inhabited::mk(Obj::boxed(1)),
             ext,
             env(m),
@@ -201,7 +201,7 @@ pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
             };
             let msg = cat(vec![
                 s("quotation uses deprecated syntax '"),
-                lean_calls::lean::message::of_name(kind.clone()),
+                slean_data::vocab::message::message_of_name(kind.clone()),
                 s("'"),
                 extra,
             ]);
@@ -211,17 +211,14 @@ pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
             })?;
         }
     }
-    let hooks = lean_calls::lean::keyed_decls_attribute::get_values(
-        PRECHECK_ATTRIBUTE.get(),
-        env(m),
-        &kind,
-    );
+    let hooks =
+        slean_env::keyed_decls_attribute::get_values(PRECHECK_ATTRIBUTE.get(), env(m), &kind);
     if let Some(p) = hooks.iter().next()
         && run_hook(m, p, stx)?
     {
         return Ok(());
     }
-    if lean_calls::lean::syntax::is_any_antiquot(stx.clone()) {
+    if slean_data::vocab::syntax::is_any_antiquot(stx.clone()) {
         return Ok(());
     }
     if !has_quoted_ident(stx) {
@@ -235,9 +232,11 @@ pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
     }
     let msg = cat(vec![
         s("no macro or `[quot_precheck]` instance for syntax kind `"),
-        lean_calls::lean::message::of_name(kind),
+        slean_data::vocab::message::message_of_name(kind),
         s("` found"),
-        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(stx.clone())),
+        slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(
+            stx.clone(),
+        )),
         s(
             "\nThis means we cannot eagerly check your notation/quotation for unbound identifiers; you can use `set_option quotPrecheck false` to disable this check.",
         ),
@@ -249,7 +248,7 @@ pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
 /// are on.
 pub fn run_precheck(m: &mut TermM<'_>, stx: &Syntax) -> R<()> {
     use lean_types::lean::elab::quotation::precheck::{Context, ContextApi};
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
     let on = slean_core::rt::options::get_bool(&opts, &name(&["quotPrecheck"]), true)
         && slean_core::rt::options::get_bool(&opts, &name(&["hygiene"]), true);
     if !on {
@@ -329,10 +328,10 @@ pub fn precheck_ident(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
     let msg = MessageData::compose(
         cat(vec![
             s("Unknown identifier `"),
-            lean_calls::lean::message::of_name(val),
+            slean_data::vocab::message::message_of_name(val),
             s("` at quotation precheck"),
         ]),
-        lean_calls::lean::message::note(s(
+        slean_data::vocab::message::message_note(s(
             "You can use `set_option quotPrecheck false` to disable this check.",
         )),
     );
@@ -426,8 +425,11 @@ pub fn precheck_choice(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
     for (check, a) in checks.into_iter().zip(args.iter()) {
         if let Some(ex) = check {
             fails.push(MessageData::compose(
-                MessageData::compose(lean_calls::lean::message::of_syntax(a.clone()), s("\n")),
-                lean_calls::lean::exception::to_message_data(ex),
+                MessageData::compose(
+                    slean_data::vocab::message_format::of_syntax(a.clone()),
+                    s("\n"),
+                ),
+                slean_env::exception::to_message_data(ex),
             ));
         }
     }
@@ -438,7 +440,7 @@ pub fn precheck_choice(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
         s(
             "ambiguous notation with at least one interpretation that failed quotation precheck, possible interpretations ",
         ),
-        lean_calls::lean::message::indent_d(lean_calls::lean::message::join_sep(
+        slean_data::vocab::message::indent_d(slean_data::vocab::message::message_join_sep(
             lean_types::ListApi::from_vec(fails),
             s("\n\n"),
         )),
@@ -481,7 +483,7 @@ pub fn elab_prechecked_quot(
 ) -> R<Expr> {
     let single_quot = arg(&stx, 1);
     let exp = prechecked_quot_expander(single_quot.clone().into_obj());
-    run_precheck(m, &lean_calls::lean::syntax::get_quot_content(single_quot))?;
+    run_precheck(m, &slean_data::vocab::syntax::get_quot_content(single_quot))?;
     crate::term::term_elab_m::adapt_expander(m, exp.into_obj(), stx, expected_type_q)
 }
 

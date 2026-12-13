@@ -26,7 +26,7 @@ use crate::quot::{Quot, arg, args, name, num_args};
 type R<T> = Result<T, Exception>;
 
 fn s(text: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(text))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 fn tsyntax(stx: Syntax) -> TSyntax {
@@ -234,9 +234,9 @@ pub fn get_head_info(m: &mut TermM<'_>, alt: &Alt) -> R<HeadInfo> {
         &lean_types::init::prelude::Inhabited::mk(tsyntax(Syntax::missing())),
         alt.fst(),
     ));
-    if lean_calls::lean::syntax::is_quot(&pat) {
-        let quoted = lean_calls::lean::syntax::get_quot_content(pat.clone());
-        if let Some(p) = lean_calls::lean::syntax::antiquot_kind_q(&quoted).get() {
+    if slean_data::vocab::syntax::is_quot(&pat) {
+        let quoted = slean_data::vocab::syntax::get_quot_content(pat.clone());
+        if let Some(p) = slean_data::vocab::syntax::antiquot_kind_q(&quoted).get() {
             if let Some(n) = super::util::get_antiquot_kind_spec_q(&quoted).get() {
                 super::elab::try_add_syntax_node_kind_info(m, n.clone(), p.fst().clone())?;
             }
@@ -246,21 +246,21 @@ pub fn get_head_info(m: &mut TermM<'_>, alt: &Alt) -> R<HeadInfo> {
         {
             return Ok(unconditionally(pure_rhs()));
         }
-        if lean_calls::lean::syntax::is_token_antiquot(quoted.clone()) {
-            let t = lean_calls::lean::syntax::get_antiquot_term(&quoted);
+        if slean_data::vocab::syntax::is_token_antiquot(quoted.clone()) {
+            let t = slean_data::vocab::syntax::get_antiquot_term(&quoted);
             return Ok(unconditionally(Rc::new(move |m, rhs| {
                 let q = quot_of(m);
                 Ok(quoted_have(&q, t.clone(), discr(&q), rhs))
             })));
         }
-        let canonical = lean_calls::lean::syntax::get_canonical_antiquot(quoted.clone());
-        if lean_calls::lean::syntax::is_antiquots(quoted.clone())
-            && !lean_calls::lean::syntax::is_escaped_antiquot(&canonical)
+        let canonical = slean_data::vocab::syntax::get_canonical_antiquot(quoted.clone());
+        if slean_data::vocab::syntax::is_antiquots(quoted.clone())
+            && !slean_data::vocab::syntax::is_escaped_antiquot(&canonical)
         {
-            let kinds = lean_calls::lean::syntax::antiquot_kinds(quoted.clone());
+            let kinds = slean_data::vocab::syntax::antiquot_kinds(quoted.clone());
             let ks: Vec<Name> = kinds.iter().map(|p| p.fst().clone()).collect();
             let pseudo_all = kinds.iter().all(|p| p.snd().get());
-            let anti = lean_calls::lean::syntax::get_antiquot_term(&canonical);
+            let anti = slean_data::vocab::syntax::get_antiquot_term(&canonical);
             let rhs_fn: RhsFn = if crate::quot::is_of_kind(&anti, &term_kind("hole")) {
                 pure_rhs()
             } else if matches!(anti.view(), SyntaxView::Ident { .. }) {
@@ -345,14 +345,14 @@ pub fn get_head_info(m: &mut TermM<'_>, alt: &Alt) -> R<HeadInfo> {
                 }),
             });
         }
-        if lean_calls::lean::syntax::is_antiquot_suffix_splice(&quoted) {
+        if slean_data::vocab::syntax::is_antiquot_suffix_splice(&quoted) {
             return crate::port_util::throw_error_at(
                 m,
                 &quoted,
                 s("unexpected antiquotation splice"),
             );
         }
-        if lean_calls::lean::syntax::is_antiquot_splice(&quoted) {
+        if slean_data::vocab::syntax::is_antiquot_splice(&quoted) {
             return crate::port_util::throw_error_at(
                 m,
                 &quoted,
@@ -360,22 +360,22 @@ pub fn get_head_info(m: &mut TermM<'_>, alt: &Alt) -> R<HeadInfo> {
             );
         }
         let qargs = args(&quoted);
-        if qargs.len() == 1 && lean_calls::lean::syntax::is_antiquot_suffix_splice(&qargs[0]) {
+        if qargs.len() == 1 && slean_data::vocab::syntax::is_antiquot_suffix_splice(&qargs[0]) {
             let splice = qargs[0].clone();
-            let inner = lean_calls::lean::syntax::get_antiquot_suffix_splice_inner(&splice);
-            let ks: Vec<Name> = lean_calls::lean::syntax::antiquot_kinds(inner.clone())
+            let inner = slean_data::vocab::syntax::get_antiquot_suffix_splice_inner(&splice);
+            let ks: Vec<Name> = slean_data::vocab::syntax::antiquot_kinds(inner.clone())
                 .iter()
                 .map(|p| p.fst().clone())
                 .collect();
-            let anti = lean_calls::lean::syntax::get_antiquot_term(
-                &lean_calls::lean::syntax::get_canonical_antiquot(inner),
+            let anti = slean_data::vocab::syntax::get_antiquot_term(
+                &slean_data::vocab::syntax::get_canonical_antiquot(inner),
             );
             let rhs_fn: RhsFn = if crate::quot::is_of_kind(&anti, &term_kind("hole")) {
                 pure_rhs()
             } else if matches!(anti.view(), SyntaxView::Ident { .. }) {
                 let (id, quoted2) = (anti.clone(), quoted.clone());
                 Rc::new(move |m, rhs| {
-                    let kind = lean_calls::lean::syntax::antiquot_suffix_splice_q(&splice);
+                    let kind = slean_data::vocab::syntax::antiquot_suffix_splice_q(&splice);
                     let q = quot_of(m);
                     let paren_app = |f: &str, pre: Vec<lean_types::init::prelude::Preresolved>| {
                         q.paren(OPEN, app(&q, ident_pre(&q, f, pre), vec![discr(&q)]))
@@ -454,7 +454,7 @@ pub fn get_head_info(m: &mut TermM<'_>, alt: &Alt) -> R<HeadInfo> {
                             let msg = MessageData::compose(
                                 MessageData::compose(
                                     s("invalid antiquotation suffix splice kind `"),
-                                    lean_calls::lean::message::of_name(k),
+                                    slean_data::vocab::message::message_of_name(k),
                                 ),
                                 s("`"),
                             );
@@ -475,12 +475,12 @@ pub fn get_head_info(m: &mut TermM<'_>, alt: &Alt) -> R<HeadInfo> {
             };
             return Ok(unconditionally(rhs_fn));
         }
-        if qargs.len() == 1 && lean_calls::lean::syntax::is_antiquot_splice(&qargs[0]) {
+        if qargs.len() == 1 && slean_data::vocab::syntax::is_antiquot_splice(&qargs[0]) {
             return Ok(splice_head_info(pat.clone(), qargs[0].clone()));
         }
         if let Some(idx) = qargs.iter().position(|a| {
-            lean_calls::lean::syntax::is_antiquot_suffix_splice(a)
-                || lean_calls::lean::syntax::is_antiquot_splice(a)
+            slean_data::vocab::syntax::is_antiquot_suffix_splice(a)
+                || slean_data::vocab::syntax::is_antiquot_splice(a)
         }) {
             return Ok(slice_head_info(&quoted, idx));
         }
@@ -531,7 +531,7 @@ pub fn get_head_info(m: &mut TermM<'_>, alt: &Alt) -> R<HeadInfo> {
     }
     let msg = MessageData::compose(
         s("match (syntax) : unexpected pattern kind "),
-        lean_calls::lean::message::of_syntax(pat.clone()),
+        slean_data::vocab::message_format::of_syntax(pat.clone()),
     );
     crate::port_util::throw_error_at(m, &pat, msg)
 }
@@ -548,9 +548,9 @@ fn splice_head_info(pat: Syntax, splice: Syntax) -> HeadInfo {
             _ => MatchResult::Undecided,
         }),
         do_match: Rc::new(move |m, yes, no| {
-            let k = lean_calls::lean::syntax::antiquot_splice_kind_q(&splice);
+            let k = slean_data::vocab::syntax::antiquot_splice_kind_q(&splice);
             let contents: Vec<Syntax> =
-                lean_calls::lean::syntax::get_antiquot_splice_contents(&splice)
+                slean_data::vocab::syntax::get_antiquot_splice_contents(&splice)
                     .iter()
                     .cloned()
                     .collect();
@@ -891,9 +891,9 @@ fn slice_head_info(quoted: &Syntax, idx: usize) -> HeadInfo {
 /// The head information of a pattern matching a node's kind and arity (or an identifier or
 /// literal exactly).
 fn shape_head_info(_m: &mut TermM<'_>, quoted: &Syntax) -> HeadInfo {
-    let quoted = lean_calls::lean::syntax::unescape_antiquot(quoted.clone());
+    let quoted = slean_data::vocab::syntax::unescape_antiquot(quoted.clone());
     let kind = lean_calls::init::prelude::get_kind(quoted.clone());
-    let lit = lean_calls::lean::syntax::is_lit_kind(&kind);
+    let lit = slean_data::vocab::syntax::is_lit_kind(&kind);
     let arg_pats: Vec<TSyntax> = args(&quoted).into_iter().map(unhygienic_quot_pat).collect();
     let is_ident = matches!(quoted.view(), SyntaxView::Ident { .. });
     let check = if is_ident || lit {
@@ -1153,18 +1153,18 @@ fn alt_msg(alt: &Alt) -> MessageData {
     let pats: Vec<MessageData> = alt
         .fst()
         .iter()
-        .map(|p| lean_calls::lean::message::of_syntax(raw(p)))
+        .map(|p| slean_data::vocab::message_format::of_syntax(raw(p)))
         .collect();
     let pats = super::elab::message_of_list(List::from_vec(pats));
-    lean_calls::lean::message::paren(MessageData::compose(
+    slean_data::vocab::message::message_paren(MessageData::compose(
         MessageData::compose(
             MessageData::compose(pats, s(",")),
-            lean_calls::lean::message::of_format({
+            slean_data::vocab::message::message_of_format({
                 use lean_types::init::data::format::basic::{Format, FormatApi as _};
                 Format::line()
             }),
         ),
-        lean_calls::lean::message::of_syntax(raw(alt.snd())),
+        slean_data::vocab::message_format::of_syntax(raw(alt.snd())),
     ))
 }
 
@@ -1174,7 +1174,7 @@ pub fn compile_stx_match(m: &mut TermM<'_>, discrs: &[Syntax], alts: &[Alt]) -> 
     slean_core::rt::trace::trace(m, &name(&["Elab", "match_syntax"]), || {
         let ds: Vec<MessageData> = discrs
             .iter()
-            .map(|d| lean_calls::lean::message::of_syntax(d.clone()))
+            .map(|d| slean_data::vocab::message_format::of_syntax(d.clone()))
             .collect();
         let as_: Vec<MessageData> = alts.iter().map(alt_msg).collect();
         MessageData::compose(
@@ -1372,9 +1372,9 @@ pub fn match_syntax_expand(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
         if crate::quot::is_of_kind(p, &term_kind("namedPattern"))
             && crate::quot::matches_null(&arg(p, 2), 0)
         {
-            lean_calls::lean::syntax::is_quot(&arg(p, 3))
+            slean_data::vocab::syntax::is_quot(&arg(p, 3))
         } else {
-            lean_calls::lean::syntax::is_quot(p)
+            slean_data::vocab::syntax::is_quot(p)
         }
     };
     if !patss.iter().any(|ps| ps.iter().any(is_quot_pat)) {
@@ -1389,7 +1389,7 @@ pub fn match_syntax_expand(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
     let rhss: Vec<TSyntax> = marked.snd().snd().iter().cloned().collect();
     for ps in &patss {
         for p in ps {
-            if lean_calls::lean::syntax::is_quot(p) {
+            if slean_data::vocab::syntax::is_quot(p) {
                 super::elab::get_quot_kind(m, p)?;
             }
         }
@@ -1408,7 +1408,7 @@ pub fn match_syntax_expand(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
         &ignore_if_unused,
     )?;
     slean_core::rt::trace::trace(m, &name(&["Elab", "match_syntax", "result"]), || {
-        lean_calls::lean::message::of_syntax(out.clone())
+        slean_data::vocab::message_format::of_syntax(out.clone())
     })?;
     Ok(out)
 }

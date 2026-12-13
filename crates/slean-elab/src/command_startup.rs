@@ -42,7 +42,7 @@ fn register_trace_classes(ctx: u64, classes: &[&[&str]]) -> Result<Obj, IoError>
         2,
     );
     for c in classes {
-        lean_calls::lean::util::trace::register_trace_class(
+        slean_data::util::trace::register_trace_class(
             Shared::new(slean_core::rt::names::name(c)).into_inner(),
             false,
             r.clone(),

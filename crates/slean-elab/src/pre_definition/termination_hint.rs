@@ -67,10 +67,10 @@ pub fn termination_hints_ensure_none(
     }
     let msg = |what: &str| {
         MessageData::compose(
-            lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(&format!(
-                "unused {what}, function is "
-            )))),
-            lean_calls::lean::message::string_to_message_data(reason.clone()),
+            slean_data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(
+                &format!("unused {what}, function is "),
+            ))),
+            slean_data::vocab::message_format::string_to_message_data_port(reason.clone()),
         )
     };
     let warn = |m: &mut lean_types::monad::CoreM<'_>,
@@ -157,8 +157,9 @@ fn elab_termination_hints_core(
     let matches_null = |s: &Syntax, n: usize| {
         lean_calls::init::prelude::matches_null(s.clone(), &Nat::from_u64(n as u64))
     };
-    let text =
-        |s: &str| lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(s)));
+    let text = |s: &str| {
+        slean_data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(s)))
+    };
     let tsyntax = |s: Syntax| lean_types::init::prelude::TSyntax::from_obj(s.into_obj());
     if matches!(stx.view(), SyntaxView::Missing) {
         return Ok(TerminationHints::mk(
@@ -223,7 +224,7 @@ fn elab_termination_hints_core(
     let unexpected_term_by = |t: &Syntax| {
         throw_at(
             t,
-            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+            slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
                 "unexpected `termination_by` syntax",
             )),
         )
@@ -250,9 +251,11 @@ fn elab_termination_hints_core(
                 if matches_null(&vars, 0) {
                     return Err(throw_at(
                         t,
-                        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                            "no extra parameters bounds, please omit the `=>`",
-                        )),
+                        slean_data::vocab::message_format::string_to_message_data_port(
+                            lean_obj::LString::new(
+                                "no extra parameters bounds, please omit the `=>`",
+                            ),
+                        ),
                     ));
                 }
                 let vars = lean_calls::init::prelude::get_args(&vars);
@@ -327,9 +330,9 @@ fn elab_termination_hints_core(
             } else {
                 return Err(throw_at(
                     &d,
-                    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                        "unexpected `decreasing_by` syntax",
-                    )),
+                    slean_data::vocab::message_format::string_to_message_data_port(
+                        lean_obj::LString::new("unexpected `decreasing_by` syntax"),
+                    ),
                 ));
             }
         }
@@ -421,9 +424,12 @@ pub fn termination_by_check_vars(
     if Nat::from_u64(n as u64) <= extra_params {
         return Ok(());
     }
-    let s = |t: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(t));
-    let fmt =
-        |t: &str| lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(t)));
+    let s = |t: &str| {
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
+    };
+    let fmt = |t: &str| {
+        slean_data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(t)))
+    };
     // `parameters n`
     let parameters = |n: &Nat| {
         if *n == Nat::from_u64(1) {
@@ -439,7 +445,7 @@ pub fn termination_by_check_vars(
     let tail = MessageData::compose(
         MessageData::compose(
             MessageData::compose(
-                lean_calls::lean::message::of_name(fun_name.clone()),
+                slean_data::vocab::message::message_of_name(fun_name.clone()),
                 s(" only binds "),
             ),
             parameters(&extra_params),
@@ -450,7 +456,7 @@ pub fn termination_by_check_vars(
     if let Some(v0) = vars.get(0) {
         let v0 = lean_types::init::prelude::Syntax::from_obj(lean_obj::Value::into_obj(v0.clone()));
         if lean_calls::init::prelude::is_of_kind(v0.clone(), &crate::options::name_of(&["ident"]))
-            && lean_calls::lean::data::name::is_suffix_of(
+            && slean_data::data::name::is_suffix_of(
                 &lean_calls::init::prelude::get_id(&v0),
                 &fun_name,
             )

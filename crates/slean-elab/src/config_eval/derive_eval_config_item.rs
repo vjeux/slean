@@ -143,7 +143,7 @@ pub fn handler_trie_find_q(
         }?;
         return Some((Name::anonymous(), h));
     }
-    let s = lean_calls::lean::data::name::get_string_bang(&root);
+    let s = slean_data::data::name::get_string_bang(&root);
     let found = (|| {
         let child = trie
             .children()
@@ -190,7 +190,7 @@ pub fn handler_trie_insert(trie: HandlerTrie, h: EvalConfigItemHandler, key: Nam
             Kind::Wildcard => trie.with_wildcard_q(lean_types::Option::some(h)),
         };
     }
-    let s = lean_calls::lean::data::name::get_string_bang(&root);
+    let s = slean_data::data::name::get_string_bang(&root);
     let key2 = drop_root(&key, &root);
     let mut children: Vec<lean_types::Prod<LString, HandlerTrie>> =
         trie.children().iter().cloned().collect();
@@ -212,7 +212,7 @@ pub fn handler_trie_insert_struct(trie: HandlerTrie, key: Name, st: Name) -> Han
         let st = trie.struct_q().get().cloned().unwrap_or(st);
         return trie.with_struct_q(lean_types::Option::some(st));
     }
-    let s = lean_calls::lean::data::name::get_string_bang(&root);
+    let s = slean_data::data::name::get_string_bang(&root);
     let key2 = drop_root(&key, &root);
     let mut children: Vec<lean_types::Prod<LString, HandlerTrie>> =
         trie.children().iter().cloned().collect();
@@ -274,20 +274,19 @@ fn has_to_omit(m: &mut TermM<'_>, st: &mut DState, key: &Name, proj_fn: &Name) -
 
 /// `try … catch _ => …` in `TermElabM`: interrupts and runtime exceptions are not caught.
 fn caught(e: &Exception) -> bool {
-    !lean_calls::lean::exception::is_interrupt(e)
-        && !lean_calls::lean::core_m::is_runtime(e.clone())
+    !slean_env::exception::is_interrupt(e) && !slean_env::core_m::is_runtime(e.clone())
 }
 
 /// `hasInstance cls ty`: whether `cls ty` synthesizes; when not, `ty` is recorded for deriving
 /// (unless it has free variables).
 fn has_instance(m: &mut TermM<'_>, st: &mut DState, cls: &Name, ty: &Expr) -> R<bool> {
     let r = (|| -> R<()> {
-        let goal = lean_calls::lean::meta::app_builder::mk_app_m(
+        let goal = slean_meta::app_builder::exports::mk_app_m(
             m.inner_mut(),
             cls.clone(),
             LArray::from_vec(vec![ty.clone()]),
         )?;
-        lean_calls::lean::meta::synth_instance::meta_synth_instance(
+        slean_meta::synth_instance::exports::synth_instance(
             m.inner_mut(),
             goal,
             lean_types::Option::none(),
@@ -319,13 +318,13 @@ fn meta_throw_error_at<T>(
 fn const_msg(n: &Name, suffix: &str) -> MessageData {
     let m = MessageData::compose(
         text("`"),
-        lean_calls::lean::message::of_const_name(n.clone(), false),
+        slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
     );
     MessageData::compose(m, text(suffix))
 }
 
 fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `checkStruct structName` (`MetaM`): a structure without parameters, indices or universe
@@ -337,7 +336,7 @@ fn check_struct(m: &mut lean_types::monad::MetaM<'_>, struct_id: &Syntax, sn: &N
     };
     let env = m.inner().with_state(|s| s.env().clone());
     let env2 = env.clone();
-    if !lean_calls::lean::structure::is_structure(env, sn.clone()) {
+    if !slean_env::structure::is_structure(env, sn.clone()) {
         return meta_throw_error_at(m, struct_id, const_msg(sn, "` is not a structure"));
     }
     let ci = match slean_meta::imports::environment_find_q(&env2, sn) {
@@ -473,7 +472,7 @@ fn trace(m: &mut TermM<'_>, msg: impl FnOnce() -> MessageData) -> R<()> {
 
 fn bool_text(b: bool) -> MessageData {
     use lean_types::init::data::format::basic::Format;
-    lean_calls::lean::message::of_format(Format::text(LString::new(if b {
+    slean_data::vocab::message::message_of_format(Format::text(LString::new(if b {
         "true"
     } else {
         "false"
@@ -512,10 +511,10 @@ fn visit_struct(
         move |_, _| {
             let mm = MessageData::compose(
                 text("adding handlers for fields of `"),
-                lean_calls::lean::message::of_const_name(sn2, false),
+                slean_data::vocab::message_format::of_const_name_port(sn2, false),
             );
             let mm = MessageData::compose(mm, text("` with prefix `"));
-            let mm = MessageData::compose(mm, lean_calls::lean::message::of_name(kp2));
+            let mm = MessageData::compose(mm, slean_data::vocab::message::message_of_name(kp2));
             let mm = MessageData::compose(mm, text("`, allowFailure: "));
             Ok(MessageData::compose(mm, bool_text(allow_failure)))
         },
@@ -537,8 +536,7 @@ fn visit_struct_body(
     use lean_types::lean::core_m::StateApi as _;
     check_struct(m.inner_mut(), struct_id, sn)?;
     let env = m.inner().inner().with_state(|s| s.env().clone());
-    let fields =
-        lean_calls::lean::structure::get_structure_fields_flattened(env, sn.clone(), false);
+    let fields = slean_env::structure::get_structure_fields_flattened(env, sn.clone(), false);
     let (ctx, self_) = crate::port_util::local_decl_ctx(
         m.inner_mut(),
         name(&["self"]),
@@ -550,7 +548,7 @@ fn visit_struct_body(
         let mut trie = trie;
         for field in fields.iter() {
             let key = lean_calls::init::prelude::name_append(key_prefix.clone(), field.clone());
-            let proj = lean_calls::lean::meta::app_builder::mk_projection(
+            let proj = slean_meta::app_builder::exports::mk_projection(
                 m.inner_mut(),
                 self_.clone(),
                 field.clone(),
@@ -579,8 +577,10 @@ fn visit_struct_body(
             if has_to_omit(m, st, &key, &proj_fn)? {
                 let k = key.clone();
                 trace(m, move || {
-                    let mm =
-                        MessageData::compose(text("key `"), lean_calls::lean::message::of_name(k));
+                    let mm = MessageData::compose(
+                        text("key `"),
+                        slean_data::vocab::message::message_of_name(k),
+                    );
                     MessageData::compose(mm, text("` was excluded, skipping"))
                 })?;
                 continue;
@@ -594,8 +594,10 @@ fn visit_struct_body(
             {
                 let k = key.clone();
                 trace(m, move || {
-                    let mm =
-                        MessageData::compose(text("key `"), lean_calls::lean::message::of_name(k));
+                    let mm = MessageData::compose(
+                        text("key `"),
+                        slean_data::vocab::message::message_of_name(k),
+                    );
                     let mm = MessageData::compose(mm, text("` hasExact: "));
                     let mm = MessageData::compose(mm, bool_text(has_exact));
                     let mm = MessageData::compose(mm, text(", hasWildcard: "));
@@ -644,7 +646,7 @@ fn visit_struct_body(
                     use slean_meta::basic::MetaOps as _;
                     let ft = field_ty.clone();
                     m.inner_mut().with_reducible(|mm| {
-                        lean_calls::lean::meta::basic::is_expr_def_eq(mm, ft, bool_ty)
+                        slean_meta::meta_basic::exports::is_expr_def_eq(mm, ft, bool_ty)
                     })?
                 };
                 if is_bool {
@@ -652,12 +654,12 @@ fn visit_struct_body(
                     trace(m, move || {
                         let mm = MessageData::compose(
                             text("field `"),
-                            lean_calls::lean::message::of_const_name(pf, false),
+                            slean_data::vocab::message_format::of_const_name_port(pf, false),
                         );
                         let mm = MessageData::compose(mm, text("`, using "));
                         MessageData::compose(
                             mm,
-                            lean_calls::lean::message::of_const_name(
+                            slean_data::vocab::message_format::of_const_name_port(
                                 elab_config_eval("evalBoolItem"),
                                 false,
                             ),
@@ -694,7 +696,7 @@ fn visit_struct_body(
                     trace(m, move || {
                         let mm = MessageData::compose(
                             text("field `"),
-                            lean_calls::lean::message::of_const_name(pf, false),
+                            slean_data::vocab::message_format::of_const_name_port(pf, false),
                         );
                         let mm = MessageData::compose(mm, text("`, hasEvalTerm: "));
                         let mm = MessageData::compose(mm, bool_text(has_eval_term));
@@ -757,10 +759,10 @@ fn visit_struct_body(
                     );
                 }
             }
-            let w = lean_calls::lean::meta::basic::whnf_r(m.inner_mut(), field_ty.clone())?;
+            let w = slean_meta::meta_basic::exports::whnf_r(m.inner_mut(), field_ty.clone())?;
             if let Some(sn2) = lean_calls::lean::expr::const_name_q(&w).get().cloned() {
                 let env = m.inner().inner().with_state(|s| s.env().clone());
-                if lean_calls::lean::structure::is_structure(env, sn2.clone()) {
+                if slean_env::structure::is_structure(env, sn2.clone()) {
                     trie = handler_trie_insert_struct(trie, key.clone(), sn2.clone());
                     let ok = match check_struct(m.inner_mut(), struct_id, &sn2) {
                         Ok(()) => true,
@@ -776,25 +778,28 @@ fn visit_struct_body(
             if !(allow_failure || has_exact || has_wildcard || synthesized_handler) {
                 let mm = MessageData::compose(
                     text("Field `"),
-                    lean_calls::lean::message::of_name(key.clone()),
+                    slean_data::vocab::message::message_of_name(key.clone()),
                 );
                 let mm = MessageData::compose(mm, text("` of type"));
                 let mm = MessageData::compose(
                     mm,
-                    lean_calls::lean::message::inline_expr(field_ty, lean_obj::Nat::small(30)),
+                    slean_data::vocab::message_inline::inline_expr(
+                        field_ty,
+                        lean_obj::Nat::small(30),
+                    ),
                 );
                 let mm = MessageData::compose(mm, text("is missing both `"));
                 let mm = MessageData::compose(
                     mm,
-                    lean_calls::lean::message::of_const_name(eval_term_class(), false),
+                    slean_data::vocab::message_format::of_const_name_port(eval_term_class(), false),
                 );
                 let mm = MessageData::compose(mm, text("` and `"));
                 let mm = MessageData::compose(
                     mm,
-                    lean_calls::lean::message::of_const_name(eval_expr_class(), false),
+                    slean_data::vocab::message_format::of_const_name_port(eval_expr_class(), false),
                 );
                 let mm = MessageData::compose(mm, text("` instances."));
-                let note = lean_calls::lean::message::note(text(
+                let note = slean_data::vocab::message::message_note(text(
                     "The scoped `ensure_eval_term_instance` and `ensure_eval_expr_instance` commands in `Lean.Elab.ConfigEval` were not able to derive instances.",
                 ));
                 return super::basic::throw_error_at(
@@ -831,7 +836,7 @@ fn mk_trie(
         if let Some((key, _)) = handler_trie_find_q(&trie, h.key(), h.kind()) {
             let mm = MessageData::compose(
                 text("Duplicate handler for key `"),
-                lean_calls::lean::message::of_name(key),
+                slean_data::vocab::message::message_of_name(key),
             );
             return super::basic::throw_error_at(
                 m,
@@ -1424,12 +1429,12 @@ pub fn def_eval_config_item(
     for (r, n) in &to_omit {
         let mm = MessageData::compose(
             text("No such field `"),
-            lean_calls::lean::message::of_name(n.clone()),
+            slean_data::vocab::message::message_of_name(n.clone()),
         );
         let mm = MessageData::compose(mm, text("` of `"));
         let mm = MessageData::compose(
             mm,
-            lean_calls::lean::message::of_const_name(sn.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(sn.clone(), false),
         );
         log_error_at(m, r.clone(), MessageData::compose(mm, text("`")))?;
     }
@@ -1468,7 +1473,7 @@ pub fn def_eval_config_item(
             };
             match r {
                 Ok(()) => {}
-                Err(e) if !lean_calls::lean::exception::is_interrupt(&e) => {
+                Err(e) if !slean_env::exception::is_interrupt(&e) => {
                     if crate::def_view::cmd_tracing_enabled(
                         m,
                         &name(&["trace", "Elab", "ConfigEval"]),
@@ -1480,13 +1485,10 @@ pub fn def_eval_config_item(
                         };
                         let mm = MessageData::compose(
                             text(head),
-                            lean_calls::lean::message::of_expr(ty),
+                            slean_data::vocab::message_format::of_expr_port(ty),
                         );
                         let mm = MessageData::compose(mm, text("` failed: "));
-                        let mm = MessageData::compose(
-                            mm,
-                            lean_calls::lean::exception::to_message_data(e),
-                        );
+                        let mm = MessageData::compose(mm, slean_env::exception::to_message_data(e));
                         crate::def_view::cmd_add_trace(m, trace_cls(), mm)?;
                     }
                 }
@@ -1522,7 +1524,7 @@ pub fn def_eval_config_item(
         })
         .map(|s| s.into_obj())
     })?);
-    lean_calls::lean::elab::command::elab_command(m, cmd)?;
+    crate::command::elab_command(m, cmd)?;
     Ok(())
 }
 

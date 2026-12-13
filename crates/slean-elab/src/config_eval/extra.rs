@@ -49,7 +49,7 @@ lean_obj::global! {
 }
 
 fn md(t: &str) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(t))
+    slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
 }
 
 /// `EvalConfigItem.evalSetOptions optionPrefix opts item`: `opts` with the option
@@ -75,10 +75,10 @@ pub fn eval_set_options(
             vec![prev_root, comps],
         ))),
     );
-    let decl = lean_calls::lean::data::options::get_option_decl(opt_name.clone()).map_err(|e| {
+    let decl = slean_data::data::options::get_option_decl(opt_name.clone()).map_err(|e| {
         use lean_types::init::data::format::basic::{Format, FormatApi};
         use lean_types::lean::core_m::ContextApi as _;
-        let msg = lean_calls::lean::message::of_format(Format::text(
+        let msg = slean_data::vocab::message::message_of_format(Format::text(
             lean_calls::init::system::io_error::to_string(e),
         ));
         Exception::error(m.inner().inner().ctx().r#ref().clone(), msg)
@@ -131,7 +131,7 @@ pub fn eval_set_options(
         _ => {
             let msg = [
                 md("Cannot set `Syntax` option `"),
-                lean_calls::lean::message::of_name(opt_name),
+                slean_data::vocab::message::message_of_name(opt_name),
                 md("`"),
             ]
             .into_iter()

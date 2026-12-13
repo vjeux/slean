@@ -513,12 +513,9 @@ pub fn check_if_shadowing_structure_field_term(
     let NameView::Str { pre, .. } = decl_name.view() else {
         return Ok(());
     };
-    if lean_calls::lean::structure::is_structure(term_env(m), pre.clone()) {
-        let fields = lean_calls::lean::structure::get_structure_fields_flattened(
-            term_env(m),
-            pre.clone(),
-            true,
-        );
+    if slean_env::structure::is_structure(term_env(m), pre.clone()) {
+        let fields =
+            slean_env::structure::get_structure_fields_flattened(term_env(m), pre.clone(), true);
         for field in fields.iter() {
             if lean_calls::init::prelude::name_beq(
                 &lean_calls::init::prelude::name_append(pre.clone(), field.clone()),
@@ -528,11 +525,14 @@ pub fn check_if_shadowing_structure_field_term(
                     m,
                     m!(
                         "invalid declaration name `",
-                        lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(
+                            decl_name.clone(),
+                            false
+                        ),
                         "`, structure `",
-                        lean_calls::lean::message::of_name(pre.clone()),
+                        slean_data::vocab::message::message_of_name(pre.clone()),
                         "` has field `",
-                        lean_calls::lean::message::of_name(field.clone()),
+                        slean_data::vocab::message::message_of_name(field.clone()),
                         "`"
                     ),
                 );
@@ -557,7 +557,7 @@ pub fn mk_decl_name_term(
     let view = lean_calls::init::prelude::extract_macro_scopes(short_name.clone());
     let name = view.name().clone();
     let root = root_name();
-    let is_root_name = lean_calls::lean::data::name::is_prefix_of(&root, &name);
+    let is_root_name = slean_data::data::name::is_prefix_of(&root, &name);
     if lean_calls::init::prelude::name_beq(&name, &root) {
         return term_throw(
             m,
@@ -579,7 +579,7 @@ pub fn mk_decl_name_term(
                 m,
                 m!(
                     "invalid declaration name `",
-                    lean_calls::lean::message::of_name(name.clone()),
+                    slean_data::vocab::message::message_of_name(name.clone()),
                     "`"
                 ),
             );
@@ -600,7 +600,7 @@ pub fn mk_decl_name_term(
                 Ok((decl_name, short))
             }
             _ => {
-                if lean_calls::lean::data::name::is_atomic(&short_name) {
+                if slean_data::data::name::is_atomic(&short_name) {
                     return term_throw(m, m!("protected declarations must be in a namespace"));
                 }
                 Ok((decl_name, short_name))

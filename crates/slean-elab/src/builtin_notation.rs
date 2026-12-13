@@ -90,7 +90,7 @@ pub fn elab_coe_fun_notation(
     _expected_type_q: &LOption<Expr>,
 ) -> TermResult<Expr> {
     let x = elab_term(m, arg(stx, 1), LOption::none(), true, true)?;
-    match lean_calls::lean::meta::coe::coerce_to_function_q(m.inner_mut(), x.clone())?.get() {
+    match slean_meta::coe::exports::coerce_to_function_q(m.inner_mut(), x.clone())?.get() {
         Some(ty) => Ok(ty.clone()),
         None => throw(
             m,
@@ -113,7 +113,7 @@ pub fn elab_coe_sort_notation(
     _expected_type_q: &LOption<Expr>,
 ) -> TermResult<Expr> {
     let x = elab_term(m, arg(stx, 1), LOption::none(), true, true)?;
-    match lean_calls::lean::meta::coe::coerce_to_sort_q(m.inner_mut(), x.clone())?.get() {
+    match slean_meta::coe::exports::coerce_to_sort_q(m.inner_mut(), x.clone())?.get() {
         Some(ty) => Ok(ty.clone()),
         None => throw(
             m,
@@ -163,7 +163,7 @@ pub fn elab_sorry(
             Name::anonymous(),
         )?,
     };
-    lean_calls::lean::meta::sorry::mk_labeled_sorry(m.inner_mut(), ty, false, true)
+    slean_meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), ty, false, true)
 }
 
 /// `isCDotBinderKind k`: the kinds that delimit a cdot function.
@@ -236,7 +236,7 @@ pub fn elab_state_ref_t(
         m_stx = arg(&m_stx, 1);
     }
     let one = || mk_sort(lean_calls::lean::level::LEVEL_ONE.get().clone());
-    let arrow = lean_calls::lean::core_m::mk_arrow(m.inner_mut().inner_mut(), one(), one())?;
+    let arrow = slean_env::core_m_ops::mk_arrow(m.inner_mut().inner_mut(), one(), one())?;
     let mon = elab_term(m, m_stx, LOption::some(arrow), true, true)?;
     let omega = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
         m.inner_mut(),
@@ -244,13 +244,13 @@ pub fn elab_state_ref_t(
         lean_types::lean::metavar_context::MetavarKind::Natural as u8,
         Name::anonymous(),
     )?;
-    let st_world = lean_calls::lean::meta::app_builder::mk_app_m(
+    let st_world = slean_meta::app_builder::exports::mk_app_m(
         m.inner_mut(),
         ST_WORLD.get().clone(),
         LArray::from_vec(vec![omega.clone(), mon.clone()]),
     )?;
     crate::term::term_elab_m::mk_inst_mvar(m, st_world, LOption::none())?;
-    lean_calls::lean::meta::app_builder::mk_app_m(
+    slean_meta::app_builder::exports::mk_app_m(
         m.inner_mut(),
         STATE_REF_T.get().clone(),
         LArray::from_vec(vec![omega, sigma, mon]),
@@ -271,7 +271,7 @@ pub fn elab_noindex(
     expected_type_q: LOption<Expr>,
 ) -> TermResult<Expr> {
     let e = elab_term(m, arg(stx, 1), expected_type_q, true, true)?;
-    Ok(lean_calls::lean::meta::discr_tree::basic::mk_noindex_annotation(e))
+    Ok(slean_meta::discr_tree::basic::exports::mk_noindex_annotation(e))
 }
 
 static TERM_HYGIENIC_LPAREN: LeanLazy<Name> =
@@ -338,7 +338,7 @@ pub fn term_add_error_message_context(
     let stack = m.ctx().macro_stack().clone();
     let r = crate::util::get_better_ref(&r, &stack);
     let msg = m.inner_mut().add_message_context(msg)?;
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
     Ok((r, crate::util::add_macro_stack_msg(&opts, msg, &stack)))
 }
 
@@ -471,7 +471,7 @@ pub fn elab_anonymous_ctor(
         .cloned()
         .collect();
     try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
-    let usage_note = lean_calls::lean::message::note(text(
+    let usage_note = slean_data::vocab::message::message_note(text(
         "This notation can only be used when the expected type is an inductive type with a single constructor",
     ));
     let throw = |m: &mut TermM<'_>, msg: MessageData| -> TermResult<Expr> {
@@ -491,7 +491,10 @@ pub fn elab_anonymous_ctor(
     let not_inductive = |m: &mut TermM<'_>| -> TermResult<Expr> {
         let msg = cat(vec![
             text("Invalid `⟨...⟩` notation: The expected type"),
-            lean_calls::lean::message::inline_expr(expected_type.clone(), Nat::from_u64(30)),
+            slean_data::vocab::message_inline::inline_expr(
+                expected_type.clone(),
+                Nat::from_u64(30),
+            ),
             text("is not an inductive type"),
         ]);
         throw(m, MessageData::compose(msg, usage_note.clone()))
@@ -519,7 +522,10 @@ pub fn elab_anonymous_ctor(
         };
         let msg = cat(vec![
             text("Invalid `⟨...⟩` notation: The expected type"),
-            lean_calls::lean::message::inline_expr(expected_type.clone(), Nat::from_u64(30)),
+            slean_data::vocab::message_inline::inline_expr(
+                expected_type.clone(),
+                Nat::from_u64(30),
+            ),
             text(what),
         ]);
         return throw(
@@ -537,7 +543,7 @@ pub fn elab_anonymous_ctor(
             m,
             cat(vec![
                 text("Invalid `⟨...⟩` notation: Constructor for `"),
-                lean_calls::lean::message::of_name(ival.to_constant_val().name().clone()),
+                slean_data::vocab::message::message_of_name(ival.to_constant_val().name().clone()),
                 text("` is marked as private"),
             ]),
         );
@@ -555,7 +561,7 @@ pub fn elab_anonymous_ctor(
             |m, xs, _| {
                 let mut n: u64 = 0;
                 for x in xs.iter().skip(num_params) {
-                    let decl = lean_calls::lean::meta::basic::get_f_var_local_decl(m, x)?;
+                    let decl = slean_meta::meta_basic::exports::get_fvar_local_decl(m, x)?;
                     if lean_calls::lean::local_context::binder_info(&decl)
                         == lean_types::lean::expr::BinderInfo::Default as u8
                     {
@@ -581,7 +587,7 @@ pub fn elab_anonymous_ctor(
         };
         let err_msg = cat(vec![
             text("Insufficient number of fields for `⟨...⟩` constructor: Constructor `"),
-            lean_calls::lean::message::of_name(ctor.clone()),
+            slean_data::vocab::message::message_of_name(ctor.clone()),
             text("` has "),
             text(&num_explicit_fields.to_string()),
             text(" explicit "),
@@ -602,8 +608,7 @@ pub fn elab_anonymous_ctor(
                 0,
                 <Name as lean_types::init::prelude::NameApi>::anonymous(),
             )?;
-            let s =
-                lean_calls::lean::meta::sorry::mk_labeled_sorry(m.inner_mut(), ty, true, false)?;
+            let s = slean_meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), ty, true, false)?;
             args.push(crate::term::term_elab_m::expr_to_syntax(m, s)?);
         }
     }
@@ -626,7 +631,7 @@ pub fn elab_anonymous_ctor(
             m,
             cat(vec![
                 text("Insufficient number of fields for `⟨...⟩` constructor: Constructor `"),
-                lean_calls::lean::message::of_name(ctor.clone()),
+                slean_data::vocab::message::message_of_name(ctor.clone()),
                 text("` does not have explicit fields, but "),
                 text(&n.to_string()),
                 text(" "),
@@ -679,8 +684,7 @@ pub fn with_local_ident_for(
             .map_err(Exception::from_obj)?;
         return Ok(Expr::from_obj(r));
     }
-    let id =
-        lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut().inner_mut(), name_of(&["h"]))?;
+    let id = slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), name_of(&["h"]))?;
     let (stx2, id2) = (stx.clone(), id.clone());
     let body = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
         1,
@@ -742,7 +746,7 @@ pub fn elab_panic(
             .get()
             .cloned()
             .unwrap_or_else(|| lean_types::init::prelude::PosRaw::mk(Nat::from_u64(0)));
-        lean_calls::lean::data::position::to_position(ctx.to_cold().file_map().clone(), &p)
+        slean_data::data::position::to_position(ctx.to_cold().file_map().clone(), &p)
     };
     let env = m.inner().inner().with_state(|s| s.env().clone());
     let decl_name = crate::term::term_elab_m::get_decl_name_q(m)?;
@@ -846,7 +850,7 @@ pub fn elab_show(
             (|| -> TermResult<Expr> {
                 let ty = elab_type(m, type_stx.clone())?;
                 if let Some(e) = et.get().cloned() {
-                    lean_calls::lean::meta::basic::is_expr_def_eq(m.inner_mut(), e, ty.clone())?;
+                    slean_meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), e, ty.clone())?;
                 }
                 Ok(ty)
             })()
@@ -919,7 +923,7 @@ pub fn elab_debug_assert(
                     return Err(crate::exception::unsupported_syntax_exception());
                 }
                 let body = get_arg(&stx, &Nat::from_u64(3));
-                let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+                let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
                 if !crate::options::get_bool_option(&opts, &name_of(&["debugAssertions"]), false) {
                     return Ok(body);
                 }
@@ -970,12 +974,12 @@ pub fn elab_unsafe(
     }
     let t = get_arg(&stx, &Nat::from_u64(1));
     let t = crate::synthetic_m_vars::elab_term_and_synthesize(m, t, expected_type_q)?;
-    let mvars = lean_calls::lean::meta::collect_m_vars::get_m_vars(m.inner_mut(), t.clone())?;
+    let mvars = slean_meta::collect_mvars::exports::get_mvars(m.inner_mut(), t.clone())?;
     if crate::term::term_elab_m::log_unassigned_using_error_infos(m, &mvars, LOption::none())? {
         return Err(crate::exception::abort_term_exception());
     }
     let aux = crate::term::term_elab_m::mk_aux_name(m, name_of(&["unsafe"]))?;
-    let t = lean_calls::lean::meta::closure::mk_aux_definition_for(
+    let t = slean_meta::closure::exports::mk_aux_definition_for(
         m.inner_mut(),
         aux,
         t,
@@ -1023,14 +1027,14 @@ pub fn elab_unsafe(
     }
     // `InlineAttributeKind.alwaysInline` is constructor 4.
     lean_calls::lean::meta::basic::set_inline_attribute(m.inner_mut(), unsafe_fn.clone(), 4)?;
-    lean_calls::lean::core_m::compile_decls(
+    slean_env::core_m_ops::compile_decls(
         m.inner_mut().inner_mut(),
         LArray::from_vec(vec![unsafe_fn.clone()]),
         true,
     )?;
     let cval = unsafe_defn.to_constant_val();
     let value =
-        lean_calls::lean::meta::app_builder::mk_of_nonempty(m.inner_mut(), cval.r#type().clone())?;
+        slean_meta::app_builder::exports::mk_of_nonempty(m.inner_mut(), cval.r#type().clone())?;
     let opaque = OpaqueVal::mk(
         ConstantVal::mk(
             impl_name.clone(),
@@ -1041,7 +1045,7 @@ pub fn elab_unsafe(
         false,
         lean_types::List::from_vec(vec![impl_name.clone()]),
     );
-    lean_calls::lean::add_decl::lean_add_decl(
+    slean_env::add_decl::add_decl(
         m.inner_mut().inner_mut(),
         Declaration::opaque_decl(opaque),
         false,
@@ -1070,8 +1074,8 @@ pub fn elab_unsafe(
             ExceptView::_Phantom(n, ..) => match n {},
         }
     }
-    let args = lean_calls::lean::expr::get_app_args(t);
-    Ok(lean_calls::lean::expr::mk_app_n(
+    let args = slean_data::vocab::expr::get_app_args(t);
+    Ok(slean_data::vocab::expr::mk_app_n(
         Expr::r#const(impl_name, unsafe_lvls),
         &args,
     ))
@@ -1086,21 +1090,18 @@ fn elab_subst_mk_motive(
     type_with_loose_bvar: Expr,
 ) -> TermResult<Expr> {
     let x_name =
-        lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut().inner_mut(), name_of(&["x"]))?;
+        slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), name_of(&["x"]))?;
     let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
         1,
         move |m, args| {
             let x = Expr::from_obj(args[0].clone());
             (|| -> TermResult<Expr> {
-                let h_name = lean_calls::lean::core_m::mk_fresh_user_name(
+                let h_name = slean_env::core_m_ops::mk_fresh_user_name(
                     m.inner_mut().inner_mut(),
                     name_of(&["h"]),
                 )?;
-                let eq = lean_calls::lean::meta::app_builder::mk_eq(
-                    m.inner_mut(),
-                    lhs.clone(),
-                    x.clone(),
-                )?;
+                let eq =
+                    slean_meta::app_builder::exports::mk_eq(m.inner_mut(), lhs.clone(), x.clone())?;
                 let (x2, t2) = (x.clone(), type_with_loose_bvar.clone());
                 let k2 = lean_obj::closure::Closure::from_monadic_fn_local::<
                     lean_types::monad::TermFamily,
@@ -1215,7 +1216,7 @@ pub fn elab_subst(
     )?);
     let heq_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), heq.clone())?;
     let heq_type = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, heq_type)?;
-    let Some(eq) = lean_calls::lean::meta::match_util::match_eq_q(m.inner_mut(), heq_type.clone())?
+    let Some(eq) = slean_meta::match_util::exports::match_eq_q(m.inner_mut(), heq_type.clone())?
         .get()
         .cloned()
     else {
@@ -1264,7 +1265,7 @@ pub fn elab_subst(
             std::mem::swap(&mut lhs, &mut rhs);
         }
         let motive = elab_subst_mk_motive(m, &alpha, lhs, h_type_abst)?;
-        if !lean_calls::lean::meta::check::is_type_correct(m.inner_mut(), motive.clone())? {
+        if !slean_meta::check::exports::is_type_correct(m.inner_mut(), motive.clone())? {
             return throw(
                 m,
                 text("invalid `▸` notation, failed to compute motive for the substitution"),
@@ -1308,7 +1309,7 @@ pub fn elab_subst(
         &h_stx.clone(),
         move |m| -> TermResult<(Expr, Option<Expr>)> {
             let h = elab_term(m, hs2.clone(), LOption::some(het.clone()), true, true)?;
-            match lean_calls::lean::elab::term::term_elab_m::ensure_has_type(
+            match crate::term::term_elab_m::ensure_has_type(
                 m,
                 LOption::some(het.clone()),
                 h.clone(),
@@ -1317,8 +1318,8 @@ pub fn elab_subst(
             ) {
                 Ok(h2) => Ok((h2, None)),
                 Err(ex)
-                    if lean_calls::lean::exception::is_interrupt(&ex)
-                        || lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+                    if slean_env::exception::is_interrupt(&ex)
+                        || slean_env::core_m::is_runtime(ex.clone()) =>
                 {
                     Err(ex)
                 }
@@ -1330,7 +1331,7 @@ pub fn elab_subst(
                         return Err(ex);
                     }
                     let h_type_new = lean_calls::lean::expr::instantiate1(&h_type_abst, &lhs2);
-                    if !lean_calls::lean::meta::basic::is_expr_def_eq(
+                    if !slean_meta::meta_basic::exports::is_expr_def_eq(
                         m.inner_mut(),
                         het.clone(),
                         h_type_new,
@@ -1338,10 +1339,8 @@ pub fn elab_subst(
                         return Err(ex);
                     }
                     let motive = elab_subst_mk_motive(m, &alpha2, rhs2.clone(), h_type_abst)?;
-                    if !lean_calls::lean::meta::check::is_type_correct(
-                        m.inner_mut(),
-                        motive.clone(),
-                    )? {
+                    if !slean_meta::check::exports::is_type_correct(m.inner_mut(), motive.clone())?
+                    {
                         Ok((h, Some(motive)))
                     } else {
                         let symm = mk_eq_symm(m.inner_mut(), heq2.clone())?;
@@ -1354,8 +1353,7 @@ pub fn elab_subst(
     let motive = elab_subst_mk_motive(m, &alpha, lhs.clone(), expected_abst)?;
     // `if badMotive?.isSome || !(← isTypeCorrect motive)`: the `do` notation lifts
     // `isTypeCorrect` out of the `||`, so it runs (and consumes its fresh names) either way.
-    let type_correct =
-        lean_calls::lean::meta::check::is_type_correct(m.inner_mut(), motive.clone())?;
+    let type_correct = slean_meta::check::exports::is_type_correct(m.inner_mut(), motive.clone())?;
     if bad_motive.is_none() && type_correct {
         return mk_eq_rec(m.inner_mut(), motive, h, heq);
     }
@@ -1599,9 +1597,8 @@ pub fn expand_paren(
         };
         let e = arg(&stx, 1);
         let te = lean_types::init::prelude::TSyntax::from_obj(e.clone().into_obj());
-        let expanded = m.call(|c, s| {
-            lean_calls::lean::elab::builtin_notation::expand_c_dot_q(te, &LOption::some(hyg), c, s)
-        })?;
+        let expanded =
+            m.call(|c, s| crate::builtin_notation::expand_cdot_q(te, &LOption::some(hyg), c, s))?;
         Ok(expanded
             .get()
             .map(|t| Syntax::from_obj(t.clone().into_obj()))
@@ -1640,9 +1637,8 @@ pub fn expand_type_ascription(
         let e = arg(&stx, 1);
         let ty = get_optional(&arg(&stx, 3));
         let te = lean_types::init::prelude::TSyntax::from_obj(e.into_obj());
-        let expanded = m.call(|c, s| {
-            lean_calls::lean::elab::builtin_notation::expand_c_dot_q(te, &LOption::some(hyg), c, s)
-        })?;
+        let expanded =
+            m.call(|c, s| crate::builtin_notation::expand_cdot_q(te, &LOption::some(hyg), c, s))?;
         let Some(e) = expanded
             .get()
             .map(|t| Syntax::from_obj(t.clone().into_obj()))
@@ -2184,7 +2180,7 @@ pub fn expand_assert(
         let body = arg(&stx, 3);
         let q = m.quot();
         let str_node = |s: &str| q.node(name(&["str"]), vec![q.atom(s)]);
-        let msg = match lean_calls::lean::syntax::reprint(cond.clone()).get() {
+        let msg = match slean_data::vocab::syntax::reprint(cond.clone()).get() {
             Some(code) => {
                 use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _};
                 let lit = Syntax::from_obj(
@@ -2625,8 +2621,8 @@ pub fn elab_cdot_function_alias_q(
     match crate::term::term_elab_m::resolve_id_q(m, f, LString::new("term"), false) {
         Ok(r) => Ok(r),
         Err(ex)
-            if lean_calls::lean::exception::is_interrupt(&ex)
-                || lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+            if slean_env::exception::is_interrupt(&ex)
+                || slean_env::core_m::is_runtime(ex.clone()) =>
         {
             Err(ex)
         }

@@ -110,9 +110,9 @@ fn trace_cls() -> Name {
 
 /// `toMessageData (xs : Array Expr)`: `[x₁, x₂]`.
 fn exprs_msg(xs: &[Expr]) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::of_array(LArray::from_vec(
+    slean_data::vocab::message::message_of_array(LArray::from_vec(
         xs.iter()
-            .map(|e| lean_calls::lean::message::of_expr(e.clone()))
+            .map(|e| slean_data::vocab::message_format::of_expr_port(e.clone()))
             .collect(),
     ))
 }
@@ -152,7 +152,7 @@ pub fn plan_derivation(
         move |_, r: &Result<Vec<Expr>, Exception>| {
             let head = m!(
                 "derivation plan `",
-                lean_calls::lean::message::of_const_name(cn, false),
+                slean_data::vocab::message_format::of_const_name_port(cn, false),
                 "` for `",
                 t,
                 "`: "
@@ -198,13 +198,12 @@ fn go(
         if contains(&plan, ty) {
             return Ok(plan);
         }
-        let cls = lean_calls::lean::meta::app_builder::mk_app_m(
+        let cls = slean_meta::app_builder::exports::mk_app_m(
             m.inner_mut(),
             class_name.clone(),
             LArray::from_vec(vec![ty.clone()]),
         )?;
-        let insts =
-            lean_calls::lean::meta::synth_instance::get_instances(m.inner_mut(), cls.clone())?;
+        let insts = slean_meta::synth_instance::exports::get_instances(m.inner_mut(), cls.clone())?;
         {
             let (c, n) = (cls.clone(), insts.len());
             slean_core::rt::trace::trace(m, &trace_cls(), || m!("num insts for `", c, "`: ", n))?;
@@ -299,7 +298,7 @@ fn try_inst(
             dep_types.push(lean_calls::lean::expr::app_arg_bang(&dep_cls));
         } else {
             let id = MVarId::from_obj(lean_calls::lean::expr::mvar_id_bang(&x).into_obj());
-            let ok = lean_calls::lean::elab::term::term_elab_m::synthesize_inst_m_var_core(
+            let ok = crate::term::term_elab_m::synthesize_inst_mvar_core(
                 m,
                 id,
                 lean_types::Option::none(),
@@ -440,12 +439,12 @@ pub fn with_class_inst_deps(
         });
         let cmd: lean_types::init::prelude::Syntax =
             lean_calls::lean::elab::command::lift_term_elab_m(m, cmd.into_obj())?;
-        lean_calls::lean::elab::command::elab_command(m, cmd)?;
+        crate::command::elab_command(m, cmd)?;
         let (cn, t2) = (class_name.clone(), ty2.clone());
         crate::syntax::cmd_trace(m, &trace_cls(), || {
             m!(
                 "added instance of ",
-                lean_calls::lean::message::of_const_name(cn, false),
+                slean_data::vocab::message_format::of_const_name_port(cn, false),
                 " for  `",
                 t2,
                 "`"
