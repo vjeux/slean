@@ -1800,7 +1800,7 @@ pub(crate) fn meta_context_with(
     use lean_types::lean::meta::basic::{
         Config, ConfigApi as _, Context, ContextApi as _, ProjReductionKind,
     };
-    let config = slean_version::if_else_ge_4_35!({
+    let config = slean_version::if_else_ge_4_34!({
         Config::mk(
             approx,
             approx,
@@ -1943,28 +1943,54 @@ pub fn mk_state(
             lean_obj::LArray::new(),
         )
     } else {
-        State::mk(
-            env,
-            messages,
-            lean_types::List::cons(scope, lean_types::List::nil()),
-            lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
-                .get()
-                .clone(),
-            lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
-                .get()
-                .add(&Nat::from_u64(1)),
-            max_rec_depth,
-            lean_calls::init::meta_types::INST_INHABITED_NAME_GENERATOR_DEFAULT
-                .get()
-                .clone(),
-            aux_decl_n_gen,
-            info_state,
-            TraceState::mk(
-                0,
-                lean_types::lean::data::persistent_array::PersistentArray::empty(),
-            ),
-            lean_obj::LArray::new(),
-        )
+        slean_version::if_else_ge_4_34!({
+            State::mk(
+                env,
+                messages,
+                lean_types::List::cons(scope, lean_types::List::nil()),
+                lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+                    .get()
+                    .clone(),
+                lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+                    .get()
+                    .add(&Nat::from_u64(1)),
+                max_rec_depth,
+                lean_calls::init::meta_types::INST_INHABITED_NAME_GENERATOR_DEFAULT
+                    .get()
+                    .clone(),
+                aux_decl_n_gen,
+                info_state,
+                TraceState::mk(
+                    0,
+                    lean_types::lean::data::persistent_array::PersistentArray::empty(),
+                ),
+                lean_obj::LArray::new(),
+                lean_types::Option::none(),
+            )
+        } else {
+            State::mk(
+                env,
+                messages,
+                lean_types::List::cons(scope, lean_types::List::nil()),
+                lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+                    .get()
+                    .clone(),
+                lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+                    .get()
+                    .add(&Nat::from_u64(1)),
+                max_rec_depth,
+                lean_calls::init::meta_types::INST_INHABITED_NAME_GENERATOR_DEFAULT
+                    .get()
+                    .clone(),
+                aux_decl_n_gen,
+                info_state,
+                TraceState::mk(
+                    0,
+                    lean_types::lean::data::persistent_array::PersistentArray::empty(),
+                ),
+                lean_obj::LArray::new(),
+            )
+        })
     })
 }
 
@@ -1977,7 +2003,7 @@ pub fn stateful_linter_prev_state_impl(l: &Obj, prev: &Obj) -> Obj {
     );
     match l.to_small().and_then(|i| prev.get(i)) {
         Some(s) => s.clone(),
-        None => slean_version::if_else_ge_4_35!({
+        None => slean_version::if_else_ge_4_34!({
             lean_calls::init::prelude::panic_core(
                 lean_calls::lean::elab::command::INST_INHABITED_LINTER_STATE.get(),
                 lean_obj::LString::new("Error: index out of bounds"),

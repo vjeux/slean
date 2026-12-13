@@ -253,27 +253,52 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
             LArray::new(),
         )
     } else {
-        lean_types::lean::elab::command::State::mk(
-            s.env().clone(),
-            lean_calls::lean::message::EMPTY.get().clone(),
-            lean_types::List::from_vec(vec![scope]),
-            Value::from_obj(
-                lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
-                    .get()
-                    .clone()
-                    .into_obj(),
-            ),
-            s.next_macro_scope().clone(),
-            cold.max_rec_depth().clone(),
-            s.ngen().clone(),
-            s.aux_decl_n_gen().clone(),
-            info,
-            lean_types::lean::util::trace::TraceState::mk(
-                0,
-                lean_calls::lean::data::persistent_array::empty(),
-            ),
-            LArray::new(),
-        )
+        slean_version::if_else_ge_4_34!({
+            lean_types::lean::elab::command::State::mk(
+                s.env().clone(),
+                lean_calls::lean::message::EMPTY.get().clone(),
+                lean_types::List::from_vec(vec![scope]),
+                Value::from_obj(
+                    lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+                        .get()
+                        .clone()
+                        .into_obj(),
+                ),
+                s.next_macro_scope().clone(),
+                cold.max_rec_depth().clone(),
+                s.ngen().clone(),
+                s.aux_decl_n_gen().clone(),
+                info,
+                lean_types::lean::util::trace::TraceState::mk(
+                    0,
+                    lean_calls::lean::data::persistent_array::empty(),
+                ),
+                LArray::new(),
+                lean_types::Option::none(),
+            )
+        } else {
+            lean_types::lean::elab::command::State::mk(
+                s.env().clone(),
+                lean_calls::lean::message::EMPTY.get().clone(),
+                lean_types::List::from_vec(vec![scope]),
+                Value::from_obj(
+                    lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+                        .get()
+                        .clone()
+                        .into_obj(),
+                ),
+                s.next_macro_scope().clone(),
+                cold.max_rec_depth().clone(),
+                s.ngen().clone(),
+                s.aux_decl_n_gen().clone(),
+                info,
+                lean_types::lean::util::trace::TraceState::mk(
+                    0,
+                    lean_calls::lean::data::persistent_array::empty(),
+                ),
+                LArray::new(),
+            )
+        })
     });
     let (r, cs) = Layer::run(&cmd_ctx, cmd_state, core.inner_mut().reborrow(), |m2| {
         let mut m3 = m2.reborrow();

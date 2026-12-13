@@ -1223,11 +1223,32 @@ pub fn register_stateful_linter_impl(
 pub mod entries {
     use super::*;
 
-    pub fn run_linters_v434(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
+    pub fn run_linters_v433(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::run_linters(
             m,
             stx,
             lean_types::Option::none(),
+            lean_types::Option::none(),
+        )
+    }
+    pub fn run_linters_v434(
+        m: &mut CommandM<'_>,
+        stx: Syntax,
+        info_tree_promise_q: lean_types::Option<Promise<InfoTree>>,
+    ) -> R<()> {
+        super::run_linters(m, stx, info_tree_promise_q, lean_types::Option::none())
+    }
+    pub fn run_stateful_linters_v434(
+        m: &mut CommandM<'_>,
+        stx: Syntax,
+        prev: LArray<Obj>,
+        info_tree_promise_q: lean_types::Option<Promise<InfoTree>>,
+    ) -> R<LArray<Obj>> {
+        super::run_stateful_linters(
+            m,
+            stx,
+            prev,
+            info_tree_promise_q,
             lean_types::Option::none(),
         )
     }

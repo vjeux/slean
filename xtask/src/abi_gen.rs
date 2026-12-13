@@ -2682,6 +2682,37 @@ fn write_calls(
             ));
         }
     }
+    // spec 036 FR4: in <= v4.34, `Lean.Elab.InfoTree.Util` lived in `Lean.Server.InfoUtils`;
+    // re-export `lean::server::info_utils::*` at `lean::elab::info_tree::util` when absent.
+    if !is_default && minor.minor() <= 34 {
+        let util_path: Vec<String> = ["lean", "elab", "info_tree", "util"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        if !items.contains_key(&util_path)
+            && items.contains_key(
+                &["lean", "server", "info_utils"]
+                    .into_iter()
+                    .map(String::from)
+                    .collect::<Vec<_>>(),
+            )
+        {
+            for k in 1..util_path.len() {
+                children
+                    .entry(util_path[..k].to_vec())
+                    .or_default()
+                    .insert(util_path[k].clone());
+            }
+            children
+                .entry(Vec::new())
+                .or_default()
+                .insert(util_path[0].clone());
+            items.insert(
+                util_path,
+                "pub use crate::lean::server::info_utils::*;\n".to_string(),
+            );
+        }
+    }
     let mut paths: BTreeSet<Vec<String>> = items.keys().cloned().collect();
     let _ = std::fs::remove_dir_all(&root);
     paths.extend(children.keys().filter(|k| !k.is_empty()).cloned());
