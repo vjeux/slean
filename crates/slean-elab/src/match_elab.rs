@@ -2448,9 +2448,21 @@ pub fn elab_match_core(
     )
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `isPatternVar stx`: v4.37's compiled original (its port is held there).
+        fn is_pattern_var_v437(m: &mut TermM<'_>, stx0: Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_isPatternVar"(stx0, m..6);
+    }
+}
+
 /// `isPatternVar stx`: an identifier that does not resolve to a constructor or a `match_pattern`
 /// function.
 pub fn is_pattern_var(m: &mut TermM<'_>, stx: Syntax) -> Result<bool> {
+    // Held on v4.37 (it resolves the identifier under `withoutCheckDeprecated` there): Rust callers
+    // reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        is_pattern_var_v437(m, stx).map(|b| b.unbox() == Some(1))
+    } else {{
     use lean_types::lean::declaration::ConstantInfoView;
     match tem::resolve_id_q(m, stx.clone(), LString::new("pattern"), false)?.get() {
         None => Ok(is_atomic_ident(&stx)),
@@ -2474,6 +2486,7 @@ pub fn is_pattern_var(m: &mut TermM<'_>, stx: Syntax) -> Result<bool> {
             _ => Ok(is_atomic_ident(&stx)),
         },
     }
+    }})
 }
 
 /// `isPatternVar.isAtomicIdent stx`.

@@ -46,6 +46,21 @@ pub mod def_view;
 slean_version::if_lt_4_37! {
     pub mod deprecated_syntax;
 }
+slean_version::if_ge_4_37! {
+    /// v4.37's `Lean.Elab.DeprecatedSyntax.Basic` (held there): what Rust callers read of it, from
+    /// its compiled original.
+    pub mod deprecated_syntax {
+        use lean_types::init::prelude::Name;
+        use lean_types::lean::environment::LeanEnvironment;
+        lean_obj::import! {
+            fn is_deprecated_syntax_v437(env0: LeanEnvironment, kind1: &Name) -> bool = "l_Lean_Elab_isDeprecatedSyntax";
+        }
+        /// `isDeprecatedSyntax env kind`.
+        pub fn is_deprecated_syntax(env: LeanEnvironment, kind: &Name) -> bool {
+            is_deprecated_syntax_v437(env, kind)
+        }
+    }
+}
 pub mod error_utils;
 pub mod eval;
 pub mod exception;
