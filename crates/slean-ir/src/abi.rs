@@ -390,7 +390,7 @@ pub fn lookup_native(name: &str) -> *mut c_void {
     }
     // The object that defines it: from `/proc/self/maps` (the kernel's canonical paths), else
     // (no `/proc`: macOS) from `dladdr`, which scans the object's whole symbol table.
-    let file = match mapped_file(p as usize) {
+    let file = match mapped_file(p as usize, false) {
         Some(file) => file,
         None => {
             static EXE: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
@@ -408,27 +408,38 @@ pub fn lookup_native(name: &str) -> *mut c_void {
     if native_objects().read().unwrap().contains(&file) {
         return p;
     }
+    // The mappings read before may be stale: a file mapped then unmapped since (an `.olean` or `.ir`
+    // file read to compile a shim) leaves its addresses to a library loaded later. Read them again
+    // before refusing.
+    if let Some(fresh) = mapped_file(p as usize, true)
+        && fresh != file
+        && native_objects().read().unwrap().contains(&fresh)
+    {
+        return p;
+    }
     if crate::probe::enabled() {
         crate::probe::line(&format!("native-refused\t{name}\t{}", file.display()));
     }
     std::ptr::null_mut()
 }
 
+/// The process's file mappings as `/proc/self/maps` last gave them ([`mapped_file`]).
+static MAPPINGS: std::sync::RwLock<Vec<(usize, usize, PathBuf)>> =
+    std::sync::RwLock::new(Vec::new());
+
 /// The file mapped at `addr` (its zero-initialized data included), from `/proc/self/maps`, read
 /// again when `addr` is in no mapping read before (a library loaded since); `None` without
 /// `/proc`, or for an address of no file (the heap, compiled code), whose path is empty.
-fn mapped_file(addr: usize) -> Option<PathBuf> {
-    static MAPS: std::sync::RwLock<Vec<(usize, usize, PathBuf)>> =
-        std::sync::RwLock::new(Vec::new());
+fn mapped_file(addr: usize, fresh: bool) -> Option<PathBuf> {
     let find = |maps: &[(usize, usize, PathBuf)]| {
         let i = maps.partition_point(|m| m.1 <= addr);
         maps.get(i).filter(|m| m.0 <= addr).map(|m| m.2.clone())
     };
-    if let Some(f) = find(&MAPS.read().unwrap()) {
+    if !fresh && let Some(f) = find(&MAPPINGS.read().unwrap()) {
         return (!f.as_os_str().is_empty()).then_some(f);
     }
     let text = std::fs::read_to_string("/proc/self/maps").ok()?;
-    let mut maps = MAPS.write().unwrap();
+    let mut maps = MAPPINGS.write().unwrap();
     *maps = file_mappings(&text);
     find(&maps).filter(|f| !f.as_os_str().is_empty())
 }
@@ -1207,6 +1218,34 @@ mod native_tests {
         }
     }
 
+    /// spec 003 FR14 (gap 6): a native object's function is not refused because the mappings read
+    /// before name another file at its address: they are read again first. A file mapped and
+    /// unmapped earlier (the `.ir` files a shim is compiled from) left a stale mapping where a
+    /// shim loaded later sat, and its functions were refused (`plugin_shim`'s two tests, run
+    /// together, failed 1 run in 3).
+    #[test]
+    fn a_stale_mapping_does_not_refuse_a_native() {
+        let _ = super::dl_open(c"libm.so.6", super::RTLD_NOW | super::RTLD_GLOBAL);
+        let p = super::lookup_symbol("lgamma");
+        assert!(!p.is_null(), "lgamma: in the process");
+        let lib = super::mapped_file(p as usize, true).expect("libm's mapping");
+        super::allow_native_object(&lib);
+        assert_eq!(super::lookup_native("lgamma"), p);
+        {
+            let mut maps = super::MAPPINGS.write().unwrap();
+            let i = maps
+                .iter()
+                .position(|m| m.0 <= p as usize && (p as usize) < m.1)
+                .expect("the mapping of lgamma");
+            maps[i].2 = std::path::PathBuf::from("/nonexistent/Stale.ir");
+        }
+        assert_eq!(
+            super::lookup_native("lgamma"),
+            p,
+            "refused on a stale mapping"
+        );
+    }
+
     /// spec 003 FR14 (gap 6): a function slean-ir registered at run time (compiled code) is a
     /// native implementation.
     #[test]
@@ -1313,7 +1352,7 @@ mod mapping_tests {
     #[test]
     #[cfg(target_os = "linux")]
     fn the_c_library_s_functions_are_mapped_from_its_file() {
-        let f = super::mapped_file(super::lookup_symbol("memcpy") as usize).expect("a file");
+        let f = super::mapped_file(super::lookup_symbol("memcpy") as usize, false).expect("a file");
         assert!(f.to_string_lossy().contains("libc"), "{}", f.display());
     }
 }
