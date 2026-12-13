@@ -32,7 +32,7 @@ fn name(parts: &[&str]) -> Name {
 /// `{ fileName := "", fileMap := default, snap? := none, cancelTk? := none }`: the context
 /// `runCommand` gives an environment made without one.
 pub fn default_command_context() -> CommandContext {
-    CommandContext::mk(
+    lean_types::compat::command_context_mk(
         LString::new(""),
         lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
@@ -283,7 +283,7 @@ fn core_state_with(
                 dng,
                 trace,
                 cache,
-                lean_types::lean::core_m::RecordedDeps::mk(
+                lean_types::compat::recorded_deps_mk(
                     LArray::new(),
                     lean_calls::lean::data::options::EMPTY.get().clone(),
                     LArray::new(),
