@@ -472,9 +472,19 @@ struct Extend {
     /// builds it (`toArray` orders the parameters and arguments).
     fvar_map: FxHashMap<FKey, HashMap<FVarId, Param>>,
     scope: FxHashSet<FKey>,
+    /// The keys [`Extend::scope_insert`] added to `scope`, in order: a backtracking scope removes its
+    /// own (an undo trail; Lean's scope is persistent, a copy of ours per alternative was O(scope)).
+    trail: Vec<FKey>,
 }
 
 impl Extend {
+    /// `scope.insert k`, noted on the trail when new.
+    fn scope_insert(&mut self, k: FKey) {
+        if self.scope.insert(k.clone()) {
+            self.trail.push(k);
+        }
+    }
+
     /// `fvarMap[jp]!`.
     fn translator(&self, jp: &FVarId) -> HashMap<FVarId, Param> {
         self.fvar_map
@@ -533,7 +543,7 @@ impl Extend {
         let mut added = Vec::new();
         for f in fvars {
             let key = FKey(f.clone());
-            self.scope.insert(key.clone());
+            self.scope_insert(key.clone());
             if self.candidates.insert(key.clone()) {
                 added.push(key);
             }
@@ -547,17 +557,22 @@ impl Extend {
 
     /// `ScopeM.withNewScope`: an empty scope for `x`, then the previous one.
     fn with_new_scope<R>(&mut self, x: impl FnOnce(&mut Self) -> R) -> R {
-        let saved = std::mem::take(&mut self.scope);
+        let saved = (
+            std::mem::take(&mut self.scope),
+            std::mem::take(&mut self.trail),
+        );
         let r = x(self);
-        self.scope = saved;
+        (self.scope, self.trail) = saved;
         r
     }
 
-    /// `ScopeM.withBackTrackingScope`.
+    /// `ScopeM.withBackTrackingScope`: what `x` adds to the scope leaves it afterwards.
     fn with_back_tracking_scope<R>(&mut self, x: impl FnOnce(&mut Self) -> R) -> R {
-        let saved = self.scope.clone();
+        let mark = self.trail.len();
         let r = x(self);
-        self.scope = saved;
+        for k in self.trail.drain(mark..) {
+            self.scope.remove(&k);
+        }
         r
     }
 
@@ -598,7 +613,7 @@ impl Extend {
     /// `withNewCandidate fvar` for the rest of the spine: in scope from now on, and a candidate
     /// (inside a join point) until the spine's end.
     fn new_candidate(&mut self, f: &FVarId, added: &mut Vec<FKey>) {
-        self.scope.insert(FKey(f.clone()));
+        self.scope_insert(FKey(f.clone()));
         if self.current_jp.is_some() {
             let key = FKey(f.clone());
             if self.candidates.insert(key.clone()) {
@@ -762,6 +777,7 @@ pub fn decl_extend_join_point_context(m: &mut CompilerM<'_>, decl: Decl) -> Res<
         candidates: FxHashSet::default(),
         fvar_map: FxHashMap::default(),
         scope: FxHashSet::default(),
+        trail: Vec::new(),
     };
     let decl = map_decl_code(&decl, |code| s.go(m, code))?;
     crate::lcnf::pull_fun_decls::decl_pull_fun_decls(m, decl)
@@ -771,26 +787,41 @@ pub fn decl_extend_join_point_context(m: &mut CompilerM<'_>, decl: Decl) -> Res<
 
 /// `ReduceAnalysisM`'s context, state and scope.
 struct Analysis {
-    /// `jpScopes`: the scope at each join point's definition.
-    jp_scopes: FxHashMap<FKey, FxHashSet<FKey>>,
+    /// `jpScopes`: the scope at each join point's definition, as the scope instance and the stamp
+    /// it had there: a variable is in it when it entered that instance before (instances only
+    /// grow, and each variable enters once), so no copy of the scope is kept per join point.
+    jp_scopes: FxHashMap<FKey, (u32, u64)>,
     /// `jpJmpArgs`: for each join point, the arguments all its jumps so far pass alike.
     jp_jmp_args: FxHashMap<FKey, FVarSubst>,
-    scope: FxHashSet<FKey>,
+    /// The current scope instance (`withNewScope` starts a fresh one), the instances made so far,
+    /// and the stamps given so far.
+    scope_id: u32,
+    scopes: u32,
+    stamp: u64,
+    /// Each variable in scope: the instance it entered and its stamp there.
+    entered: FxHashMap<FKey, (u32, u64)>,
 }
 
 impl Analysis {
     fn with_new_scope<R>(&mut self, x: impl FnOnce(&mut Self) -> R) -> R {
-        let saved = std::mem::take(&mut self.scope);
+        self.scopes += 1;
+        let saved = std::mem::replace(&mut self.scope_id, self.scopes);
         let r = x(self);
-        self.scope = saved;
+        self.scope_id = saved;
         r
+    }
+
+    /// `scope.insert k`: `k` enters the current instance.
+    fn enter(&mut self, k: FKey) {
+        self.stamp += 1;
+        self.entered.insert(k, (self.scope_id, self.stamp));
     }
 
     /// `goAnalyzeFunDecl`.
     fn fun_decl(&mut self, m: &mut CompilerM<'_>, decl: &FunDecl) -> Res<()> {
         self.with_new_scope(|s| {
             for p in decl.params().iter() {
-                s.scope.insert(FKey(p.fvar_id().clone()));
+                s.enter(FKey(p.fvar_id().clone()));
             }
             s.go(m, decl.value())
         })
@@ -799,11 +830,11 @@ impl Analysis {
     /// `goAnalyze`.
     fn go(&mut self, m: &mut CompilerM<'_>, code: &Code) -> Res<()> {
         let mut c = code;
-        let mut restore: Vec<(FKey, Option<FxHashSet<FKey>>)> = Vec::new();
+        let mut restore: Vec<(FKey, Option<(u32, u64)>)> = Vec::new();
         let r = loop {
             match c.view() {
                 CodeView::Let { decl, k } => {
-                    self.scope.insert(FKey(decl.fvar_id().clone()));
+                    self.enter(FKey(decl.fvar_id().clone()));
                     c = k;
                 }
                 CodeView::Jp { decl, k } => {
@@ -812,16 +843,18 @@ impl Analysis {
                     }
                     // `withReader (jpScopes.insert decl.fvarId scope)` for the rest of the walk.
                     let key = FKey(decl.fvar_id().clone());
-                    let old = self.jp_scopes.insert(key.clone(), self.scope.clone());
+                    let old = self
+                        .jp_scopes
+                        .insert(key.clone(), (self.scope_id, self.stamp));
                     restore.push((key, old));
-                    self.scope.insert(FKey(decl.fvar_id().clone()));
+                    self.enter(FKey(decl.fvar_id().clone()));
                     c = k;
                 }
                 CodeView::Fun { decl, k } => {
                     if let Err(e) = self.fun_decl(m, decl) {
                         break Err(e);
                     }
-                    self.scope.insert(FKey(decl.fvar_id().clone()));
+                    self.enter(FKey(decl.fvar_id().clone()));
                     c = k;
                 }
                 CodeView::Cases { cases } => {
@@ -830,7 +863,7 @@ impl Analysis {
                         r = self.with_new_scope(|s| {
                             if let AltView::Alt { params, .. } = alt.view() {
                                 for p in params.iter() {
-                                    s.scope.insert(FKey(p.fvar_id().clone()));
+                                    s.enter(FKey(p.fvar_id().clone()));
                                 }
                             }
                             s.go(m, alt_code(alt))
@@ -877,11 +910,16 @@ impl Analysis {
             self.jp_jmp_args.insert(key, new_args);
         } else {
             // `isInJpScope`: `jpScopes.get!`.
-            let scope = self.jp_scopes.get(&key);
+            let at = self.jp_scopes.get(&key).copied();
+            let entered = &self.entered;
             let mut interesting: FVarSubst = HashMapExt::empty();
             for (param, arg) in decl.params().iter().zip(args.iter()) {
                 let in_scope = arg_for_fvar::<()>(arg, &mut |v| {
-                    if scope.is_some_and(|s| s.contains(&FKey(v.clone()))) {
+                    if at.is_some_and(|(id, st)| {
+                        entered
+                            .get(&FKey(v.clone()))
+                            .is_some_and(|&(vid, vst)| vid == id && vst < st)
+                    }) {
                         Ok(())
                     } else {
                         Err(())
@@ -1034,7 +1072,10 @@ pub fn decl_common_join_point_args(m: &mut CompilerM<'_>, decl: Decl) -> Res<Dec
     let mut an = Analysis {
         jp_scopes: FxHashMap::default(),
         jp_jmp_args: FxHashMap::default(),
-        scope: FxHashSet::default(),
+        scope_id: 0,
+        scopes: 0,
+        stamp: 0,
+        entered: FxHashMap::default(),
     };
     if let DeclValueView::Code { code } = decl.value().view() {
         an.go(m, code)?;
