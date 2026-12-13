@@ -8,43 +8,6 @@ use crate::lean::expr::{ExprApi, kinds as expr_kinds};
 use crate::lean::level::{LevelApi, kinds as level_kinds};
 use lean_obj::{HashEq, LString, Lean, Nat, Obj, Value};
 
-/// `Name.beq` (Init/Prelude.lean; C's `lean_name_eq` and `lean_name_eq_core` are lean.h-inline,
-/// so ported here): structural, component by component from the last, with the same object
-/// and the cached hashes as shortcuts at every level (a shared prefix is equal; differing hashes
-/// are unequal). Each level reads the constructor's fields directly, without a view: `str`
-/// (tag 1) and `num` (tag 2) hold the prefix and the component, then the hash in the scalar
-/// area; `anonymous` is `box(0)`.
-fn name_beq(a: &Name, b: &Name) -> bool {
-    let (mut a, mut b) = (a.obj(), b.obj());
-    loop {
-        if a.ptr_eq(b) {
-            return true;
-        }
-        let (Some(ca), Some(cb)) = (a.ctor(), b.ctor()) else {
-            // `anonymous` against a non-anonymous name (two anonymous ones are the same scalar).
-            return false;
-        };
-        if ca.u64(0) != cb.u64(0) || ca.tag() != cb.tag() {
-            return false;
-        }
-        let (x, y) = (ca.field(1), cb.field(1));
-        let same = if ca.tag() == 1 {
-            LString::cast_ref(x).as_bytes() == LString::cast_ref(y).as_bytes()
-        } else {
-            match (x.unbox(), y.unbox()) {
-                (Some(i), Some(j)) => i == j,
-                // A big number is an mpz object: compared as a `Nat`.
-                _ => Nat::cast_ref(x) == Nat::cast_ref(y),
-            }
-        };
-        if !same {
-            return false;
-        }
-        a = ca.field(0);
-        b = cb.field(0);
-    }
-}
-
 impl HashEq for prelude_kinds::Name {
     fn lean_hash(o: &Obj) -> u64 {
         // `instance : Hashable Name := ⟨Name.hash⟩`: the cached hash (anonymous hashes to 1723).
@@ -54,7 +17,9 @@ impl HashEq for prelude_kinds::Name {
         }
     }
     fn lean_beq(a: &Obj, b: &Obj) -> bool {
-        name_beq(Name::cast_ref(a), Name::cast_ref(b))
+        // The same object first, then the runtime's `lean_name_eq` (the extern of `Name.beq`):
+        // its raw walk costs fewer instructions than a walk over lean-obj's checked views.
+        a.ptr_eq(b) || lean_glue::instances::lean_name_eq(a, b)
     }
 }
 
@@ -71,19 +36,10 @@ macro_rules! name_id_hash_eq {
             fn lean_hash(o: &Obj) -> u64 {
                 mix_hash(0, o.ctor().map_or(1723, |c| c.u64(0)))
             }
-            // `lean_name_eq`'s shortcuts inline (the same object; differing cached hashes; one side
-            // anonymous), the structural comparison only past them.
+            // The same object first, then the runtime's `lean_name_eq`, as `Name`'s own `HashEq`.
             #[inline]
             fn lean_beq(a: &Obj, b: &Obj) -> bool {
-                if a.ptr_eq(b) {
-                    return true;
-                }
-                match (a.ctor(), b.ctor()) {
-                    (Some(ca), Some(cb)) if ca.u64(0) == cb.u64(0) => {
-                        name_beq(Name::cast_ref(a), Name::cast_ref(b))
-                    }
-                    _ => false,
-                }
+                a.ptr_eq(b) || lean_glue::instances::lean_name_eq(a, b)
             }
         }
     )*};

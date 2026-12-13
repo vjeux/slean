@@ -2758,6 +2758,12 @@ fn safe_views(sysroot: &std::path::Path, minor: slean_version::LeanMinor) -> Res
                 "a: &lean_obj::Obj, b: &lean_obj::Obj",
                 "bool"
             ),
+            (
+                "Lean.Name.beq",
+                "lean_name_eq",
+                "a: &lean_obj::Obj, b: &lean_obj::Obj",
+                "bool"
+            ),
         ]
         .iter()
         .map(|(d, s, ps, r)| format!("    /// `{d}`\n    pub fn {s}({ps}) -> {r} = \"{s}\";\n"))

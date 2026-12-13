@@ -8,6 +8,8 @@ lean_obj::import! {
     pub fn lean_expr_eqv(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "lean_expr_eqv";
     /// `Lean.Expr.equal`
     pub fn lean_expr_equal(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "lean_expr_equal";
+    /// `Lean.Name.beq`
+    pub fn lean_name_eq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "lean_name_eq";
     /// `Lean.Compiler.LCNF.instHashableAuxDeclCacheKey.hash`
     pub fn l_Lean_Compiler_LCNF_instHashableAuxDeclCacheKey_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Compiler_LCNF_instHashableAuxDeclCacheKey_hash";
     /// `Lean.Compiler.LCNF.instBEqAuxDeclCacheKey.beq`
