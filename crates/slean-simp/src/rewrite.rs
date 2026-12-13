@@ -822,6 +822,7 @@ pub fn dand_then(
     }
 }
 
+slean_version::if_lt_4_37! {
 /// `withTransparency mode x` seen from `SimpM`.
 pub(crate) fn with_transparency<T>(
     m: &mut SimpM<'_>,
@@ -838,6 +839,7 @@ pub(crate) fn with_transparency<T>(
     );
     let ctx = slean_core::rt::core_m::copy_of(m.meta_m().ctx()).with_keyed_config(keyed);
     crate::main::with_meta_ctx(m, &ctx, f)
+}
 }
 
 /// `simpUsingDecide e`.
@@ -1031,6 +1033,11 @@ fn eqn_simp_theorem(m: &mut SimpM<'_>, n: &Name) -> R<SimpTheorem> {
 
 /// `simpMatchCore matcherName e`.
 pub fn simp_match_core(m: &mut SimpM<'_>, matcher_name: &Name, e: &Expr) -> R<Step> {
+    // Held on v4.37 (it skips equations by the discriminants' values there): Rust callers reach the
+    // compiled original.
+    slean_version::if_else_ge_4_37!({
+        lc::meta::tactic::simp::rewrite::simp_match_core(m, matcher_name.clone(), e.clone())
+    } else {{
     use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsApi as _;
     let eqns =
         lc::meta::r#match::match_eqs_ext::get_equations_for(m.meta_m(), matcher_name.clone())?;
@@ -1044,6 +1051,7 @@ pub fn simp_match_core(m: &mut SimpM<'_>, matcher_name: &Name, e: &Expr) -> R<St
         }
     }
     Ok(step_continue())
+    }})
 }
 
 /// `simpMatch e`.
