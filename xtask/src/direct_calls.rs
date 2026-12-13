@@ -489,8 +489,10 @@ fn errors(root: &Path, krate: &str) -> Result<Vec<Vec<Span>>, String> {
 
 /// Removes the names of lean-calls `use` statements in `krate`'s sources that rustc reports
 /// unused (`unused_imports`, its machine-applicable removals) once their calls went direct: a
-/// group keeps the names still used. Returns how many removals it applied.
-pub fn tidy_uses(root: &Path, krate: &str) -> Result<usize, String> {
+/// group keeps the names still used. In the files this run rewrote (`touched`) every unused
+/// import goes: a turbofish dropped with its call can leave `Obj` unused. Returns how many
+/// removals it applied.
+pub fn tidy_uses(root: &Path, krate: &str, touched: &BTreeSet<PathBuf>) -> Result<usize, String> {
     let o = std::process::Command::new("cargo")
         .args([
             "check",
@@ -541,7 +543,8 @@ pub fn tidy_uses(root: &Path, krate: &str) -> Result<usize, String> {
         let mut text = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
         let uses = lc_uses(&text);
         // A whole statement's removal takes its line's newline too.
-        es.retain(|(at, end, _)| uses.iter().any(|u| u.start <= *at && *end <= u.end + 1));
+        let ours = touched.contains(&file);
+        es.retain(|(at, end, _)| ours || uses.iter().any(|u| u.start <= *at && *end <= u.end + 1));
         es.sort_by(|a, b| b.0.cmp(&a.0));
         es.dedup_by(|b, a| b.1 > a.0);
         for (at, end, to) in &es {
@@ -691,7 +694,15 @@ fn wrap(
     edits.sort_by(|a, b| b.0.cmp(&a.0));
     edits.dedup_by_key(|e| e.0);
     let mut simplified = vec![];
+    // Edits go last first, so an earlier one's offsets stay right, unless it holds one already
+    // applied (a mismatched argument inside another): that one waits for the next round, as
+    // its end moved.
+    let mut applied: Vec<usize> = vec![];
     for (s, e, w) in edits {
+        if applied.iter().any(|&a| a < e) {
+            continue;
+        }
+        applied.push(s);
         let arg = text[s..e].to_string();
         let new = match w {
             Wrap::FromRepr(p) => simplified_from_repr(&p, &arg),
@@ -1374,7 +1385,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let krate = krate.ok_or(USAGE)?;
     let root = util::repo_root();
     if tidy {
-        let n = tidy_uses(&root, &krate)?;
+        let n = tidy_uses(&root, &krate, &BTreeSet::new())?;
         println!("direct-calls: {n} unused lean-calls import(s) removed from {krate}");
         return Ok(());
     }
@@ -1620,7 +1631,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if dropped > 0 {
         println!("direct-calls: {dropped} lean-calls `use` statement(s) no longer used, removed");
     }
-    let tidied = tidy_uses(&root, &krate)?;
+    let tidied = tidy_uses(&root, &krate, &touched)?;
     if tidied > 0 {
         println!("direct-calls: {tidied} unused lean-calls import(s) removed from groups");
     }
