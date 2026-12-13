@@ -50,24 +50,16 @@ It verifies the release archive against `SHA256SUMS` and installs the toolchain 
 
 - **Built-in REPL (`lake env lean repl`):** 100% JSON-compatible with the [community Lean `repl`](https://github.com/leanprover-community/repl), plus proof-state snapshots, pipelined lookahead, multi-client `--serve` sharing one imported environment, and pointer-free `.slean` pickles.
 - **Compact `.slean` CDN (`SLEAN_CDN=1 lake build`):** downloads compact, pointer-free `.slean` Mathlib delta stores from [vjeux/slean-cdn](https://github.com/vjeux/slean-cdn) instead of `lake exe cache get`.
-- **Bulk NbE kernel checker (`SLEAN_KERNEL=nbe lake env leanchecker --fresh <Module>`):** parallel Normalization-by-Evaluation checker reading `.olean`/`.slean` files directly (no `lean4export` / NDJSON step), verifying all 789,565 declarations of `Mathlib` in **17.6 s** vs. stock `leanchecker`'s **2,010 s (33.5 min)**.
-- **Sound proof-term cache (`SLEAN_PROOF_CACHE=<dir> lake build`):** content-addressed per-theorem proof-term replay verified through the Lean kernel on every hit (silently falls back to normal elaboration on any mismatch or deprecation).
 - **Safe disk loading (no arbitrary code execution):** structural validation of `.olean` regions (pointer bounds, alignment, tags, bignums), pointer-free `.slean` module stores, and Cranelift JIT/AOT execution for pure-Lean `precompileModules` libraries without downloading or `dlopen`-ing untrusted `.so` plugins.
 
 ## Performance
 
-All numbers below compare `slean` against stock Lean `v4.36.0` on the same machine and identical inputs.
+All numbers below compare out-of-the-box `slean` defaults (no extra flags or environment variables) against stock Lean `v4.36.0` on the same machine and identical inputs.
 
-- **[vjeux/lean-bench](https://github.com/vjeux/lean-bench) v3 (29 benchmarks, PGO release build):**
-  - **All 29 benchmarks (geomean):** **1.97× faster** (`0.506×` time), **−17.3% peak RSS** (`0.827×`).
-  - **Everyday compilation (25 programs, including `core/native-runtime`):** **1.71× faster** (`0.586×` time), **−13.2% peak RSS** (`0.868×`).
-- **Full-closure `.olean` verification (`leanchecker --fresh`, identical `.olean` inputs, no NDJSON export):**
-  - **`Init`:** **3.4 s** vs. stock **75 s** (**22× faster**).
-  - **`Lean`:** **4.8 s** vs. stock **181 s** (**38× faster**).
-  - **`Mathlib` (789,565 declarations):** **17.6 s** vs. stock **2,010 s (33.5 min)** (**114× faster**).
+- **[vjeux/lean-bench](https://github.com/vjeux/lean-bench) v3 (everyday compilation, 25 benchmarks, PGO):** **1.71× faster** geomean, **−13.2% peak RAM** (full 29-benchmark breakdown including interpreter and proof-search harnesses in [lean-bench](https://github.com/vjeux/lean-bench)).
 - **Real-world `v4.36.0` corpora (PGO clean builds vs. stock `v4.36.0`):**
-  - Mega repos: **1.86× geomean** (`TauCeti` **2.46×**, `google-deepmind/formal-papers` **1.66×**, `atlas-lean` **1.57×**; `atlas-lean` reaches **4.0× wall / 7.3× CPU** with `SLEAN_PROOF_CACHE` + `SLEAN_KERNEL=nbe`).
-  - Programming-language verification (`cedar-spec`, `iris-lean`, `Aeneas`, `veil`, `physproof`): **1.62× build geomean**, **2.67× no-op rebuilds** (`cedar-spec` `Datetime.Lemmas`: **5.5×**).
+  - Mega repos: **1.86× faster** geomean (`TauCeti` **2.46×**, `google-deepmind/formal-papers` **1.66×**, `atlas-lean` **1.57×**).
+  - Programming-language verification (`cedar-spec`, `iris-lean`, `Aeneas`, `veil`, `physproof`): **1.62× faster clean builds** (geomean) and **2.67× faster no-op rebuilds**.
   - AI proof search (PutnamBench, 672 problems × 8 tactics = 5,376 attempts): **22.5× faster** pipelined (`1,569 s → 69.7 s`).
   - Independent kernel ([Lean Kernel Arena](https://arena.lean-lang.org/), identical NDJSON export): **#4 overall (`98/150/30`)**, **70.7 s** virtual CPU, **4.6 GB** RAM.
 
