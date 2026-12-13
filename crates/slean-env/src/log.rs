@@ -46,7 +46,7 @@ pub fn get_ref_position(monad: Monad<Obj>, mlog: MonadLog<Obj>) -> Obj {
         );
         d.bind_with(pos, vec![d.inst(), fm], |c, p| {
             let fm = lean_types::lean::data::position::FileMap::from_obj(c[1].clone());
-            let p = lean_calls::lean::data::position::to_position(fm, &PosRaw::from_obj(p));
+            let p = slean_data::data::position::to_position(fm, &PosRaw::from_obj(p));
             Dict::of(&c[0]).pure(p.into_obj())
         })
     })
@@ -81,7 +81,7 @@ pub fn log_unknown_decl(
         ),
         string_to_message_data(LString::new("'")),
     );
-    lean_calls::lean::log::log_error(monad, mlog, ctx, opts, msg)
+    crate::log::log_error(monad, mlog, ctx, opts, msg)
 }
 
 /// `logWarning msgData`: `log msgData .warning`.
@@ -152,7 +152,7 @@ pub fn log_named_error_at(
     name: Name,
     msg: MessageData,
 ) -> Obj {
-    let msg = lean_calls::lean::message::tag_with_error_name(msg, name);
+    let msg = slean_data::vocab::message::tag_with_error_name(msg, name);
     lean_calls::lean::log::log_at(monad, mlog, ctx, opts, r, msg, 2, false)
 }
 
@@ -166,7 +166,7 @@ pub fn log_named_warning_at(
     name: Name,
     msg: MessageData,
 ) -> Obj {
-    let msg = lean_calls::lean::message::tag_with_error_name(msg, name);
+    let msg = slean_data::vocab::message::tag_with_error_name(msg, name);
     lean_calls::lean::log::log_at(monad, mlog, ctx, opts, r, msg, 1, false)
 }
 
@@ -179,7 +179,7 @@ pub fn log_named_error(
     name: Name,
     msg: MessageData,
 ) -> Obj {
-    let msg = lean_calls::lean::message::tag_with_error_name(msg, name);
+    let msg = slean_data::vocab::message::tag_with_error_name(msg, name);
     lean_calls::lean::log::log(monad, mlog, ctx, opts, msg, 2, false)
 }
 
@@ -192,7 +192,7 @@ pub fn log_named_warning(
     name: Name,
     msg: MessageData,
 ) -> Obj {
-    let msg = lean_calls::lean::message::tag_with_error_name(msg, name);
+    let msg = slean_data::vocab::message::tag_with_error_name(msg, name);
     lean_calls::lean::log::log(monad, mlog, ctx, opts, msg, 1, false)
 }
 
@@ -220,7 +220,8 @@ pub fn log_at(
 ) -> Obj {
     use lean_types::lean::message::MessageSeverity as S;
     let d = Dict::new(&monad);
-    if severity == S::Error && lean_calls::lean::message::has_synthetic_sorry(msg.clone()) {
+    if severity == S::Error && slean_data::vocab::message::message_has_synthetic_sorry(msg.clone())
+    {
         return d.pure(Obj::boxed(0));
     }
     // caps: monad, mlog, ctx, ref, msg
@@ -243,11 +244,8 @@ pub fn log_at(
         let o = lean_types::lean::data::options::Options::from_obj(o);
         let w = lean_calls::lean::log::WARNING_AS_ERROR.get();
         let severity = if severity == S::Warning
-            && lean_calls::lean::data::options::option_get_bool(
-                o,
-                w.name().clone(),
-                w.def_value().get(),
-            ) {
+            && slean_data::data::options::option_get_bool(o, w.name().clone(), w.def_value().get())
+        {
             S::Error
         } else {
             severity
@@ -280,9 +278,9 @@ pub fn log_at(
             ];
             d.bind_with(field(&mlog, 0), caps, move |c, fm| {
                 let d = Dict::of(&c[0]);
-                let msg = lean_calls::lean::log::append_description_widget_if_named(
-                    MessageData::from_obj(c[3].clone()),
-                );
+                let msg = crate::log::append_description_widget_if_named(MessageData::from_obj(
+                    c[3].clone(),
+                ));
                 // `addMessageContext`: a one-field class is its method
                 let with_ctx = lean_obj::closure::Closure::cast_ref(&c[2]).apply1(msg.into_obj());
                 // caps: monad, mlog, pos, endPos, fileMap
@@ -296,10 +294,7 @@ pub fn log_at(
                         use lean_types::lean::message::{BaseMessage, BaseMessageApi as _};
                         let fm = lean_types::lean::data::position::FileMap::from_obj(c[4].clone());
                         let to_pos = |p: &Obj| {
-                            lean_calls::lean::data::position::to_position(
-                                fm.clone(),
-                                PosRaw::cast_ref(p),
-                            )
+                            slean_data::data::position::to_position(fm.clone(), PosRaw::cast_ref(p))
                         };
                         let m = BaseMessage::<MessageData>::mk(
                             LString::from_obj(file_name),

@@ -138,7 +138,7 @@ pub fn unknown_identifier_message_tag() -> Obj {
 }
 
 static G_UNKNOWN_IDENTIFIER_MESSAGE_TAG: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
-    lean_calls::lean::message::kind_of_error_name(name(&["lean", "unknownIdentifier"])).into_obj()
+    slean_data::vocab::message::kind_of_error_name(name(&["lean", "unknownIdentifier"])).into_obj()
 });
 
 // ----- The `autoParam` syntax of the sources' `:= by …` defaults -----
@@ -494,7 +494,7 @@ lean_obj::import! {
 /// then pure "" else pure <| .hint' …` (src/Lean/CoreM.lean), `lazy`'s other two arguments its
 /// defaults.
 pub fn use_diagnostic_msg() -> Obj {
-    lean_calls::lean::message::lazy(
+    slean_data::vocab::message_format::message_lazy(
         use_diagnostic_msg_f_pap().into_obj(),
         use_diagnostic_msg_has_synthetic_sorry_pap().into_obj(),
         use_diagnostic_msg_on_missing_context_pap().into_obj(),
@@ -508,14 +508,14 @@ pub fn use_diagnostic_msg_lam_2(ctx: &Obj) -> Obj {
     use lean_types::lean::data::pp_context::{PPContext, PPContextApi};
     let opts = PPContext::cast_ref(ctx).opts();
     let msg = if crate::core_m::get_diag(opts) {
-        lean_calls::lean::message::string_to_message_data(LString::new(""))
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(""))
     } else {
-        lean_calls::lean::message::hint_prime(lean_calls::lean::message::string_to_message_data(
-            LString::new(
+        slean_data::vocab::message::message_hint_prime(
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                 "Additional diagnostic information may be available using the \
                  `set_option diagnostics true` command.",
-            ),
-        ))
+            )),
+        )
     };
     msg.into_obj()
 }
@@ -527,7 +527,7 @@ pub fn use_diagnostic_msg_lam_1(_mctx: &Obj) -> u8 {
 /// "(invalid MessageData.lazy, missing context)")`.
 pub fn use_diagnostic_msg_lam_0(_u: Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    lean_calls::lean::message::of_format(Format::text(LString::new(
+    slean_data::vocab::message::message_of_format(Format::text(LString::new(
         "(invalid MessageData.lazy, missing context)",
     )))
     .into_obj()

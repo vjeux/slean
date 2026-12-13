@@ -1805,7 +1805,7 @@ pub fn env_ext_modify_state(
         WriteLogView::Unlogged => env,
         _ => {
             if ext.log_writes() {
-                lean_calls::lean::environment::panic_unlogged_write(ext.clone(), &env)
+                crate::environment::panic_unlogged_write(ext.clone(), &env)
             } else {
                 env
             }
@@ -2233,7 +2233,7 @@ pub fn register_env_extension(
     log_writes: bool,
 ) -> Result<EnvExtension<Obj>, ExtIoError> {
     use lean_types::lean::environment::AsyncModeView;
-    if !lean_calls::lean::importing_flag::initializing() {
+    if !slean_data::util::importing_flag::initializing() {
         return Err(ext_io_user_error(
             "failed to register environment, extensions can only be registered during initialization",
         ));
@@ -3582,7 +3582,7 @@ lean_obj::global! {
 /// `realizeConst`'s `_lam_0`: `replayConsts.replayKernel skipExisting oldKEnv newKEnv exts
 /// newPrivateConsts kenv`.
 pub fn rc_lam_0(skip: u8, old: &Obj, exts: &Obj, new_priv: Obj, kenv: Obj, new: &Obj) -> Obj {
-    lean_calls::lean::environment::replay_kernel(
+    crate::environment::replay_kernel_port(
         skip != 0,
         KernelEnvironment::cast_ref(old),
         KernelEnvironment::cast_ref(new),

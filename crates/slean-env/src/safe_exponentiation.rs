@@ -35,7 +35,7 @@ pub fn check_exponent(m: &mut CoreM<'_>, n: Nat, warning: bool) -> Result<bool, 
         let s = format!(
             "exponent {n} exceeds the threshold {threshold}, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold"
         );
-        let msg = lean_calls::lean::message::of_format(Format::text(LString::new(&s)));
+        let msg = slean_data::vocab::message::message_of_format(Format::text(LString::new(&s)));
         slean_core::rt::log::log_warning(m, msg)?;
     }
     Ok(false)

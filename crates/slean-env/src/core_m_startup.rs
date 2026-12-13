@@ -83,7 +83,7 @@ pub fn init_fn_compile_decls_uninit(
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
     slean_core::rt::monad_env::throw_error(
         m,
-        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
             "call to compileDecls with uninitialized compileDeclsRef",
         )),
     )

@@ -106,7 +106,7 @@ pub fn add_decl_aux(
     decl: &Declaration,
     cancel_tk_q: &LOption<CancelToken>,
 ) -> Except<Exception, LeanEnvironment> {
-    lean_calls::lean::environment::environment_add_decl_core(
+    crate::environment::add_decl_core(
         env,
         max_heartbeats(opts),
         max_rec_depth(opts),
@@ -144,9 +144,9 @@ pub fn add_and_compile(
     use lean_types::ListApi;
     use lean_types::lean::core_m::{Cache, CacheApi, StateApi};
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-    lean_calls::lean::add_decl::lean_add_decl(m, decl.clone(), false)?;
+    crate::add_decl::add_decl(m, decl.clone(), false)?;
     if mark_meta {
-        for n in lean_calls::lean::declaration::get_names(decl.clone()).iter() {
+        for n in slean_data::vocab::declaration::get_names(decl.clone()).iter() {
             let n = n.clone();
             m.state().update(|s| {
                 let env = lean_calls::lean::compiler::meta_attr::mark_meta(s.env().clone(), n);
@@ -267,8 +267,8 @@ pub fn warn_if_uses_sorry(
     if !on {
         return Ok(Obj::boxed(0));
     }
-    let has_errors = m.with_state(|s| lean_calls::lean::message::has_errors(s.messages()));
-    if has_errors || !lean_calls::lean::util::sorry::declaration_has_sorry(&decl) {
+    let has_errors = m.with_state(|s| slean_data::vocab::message::has_errors(s.messages()));
+    if has_errors || !slean_data::util::sorry::declaration_has_sorry(&decl) {
         return Ok(Obj::boxed(0));
     }
     let sorries = find_sorries(m, decl)?;
@@ -280,16 +280,18 @@ pub fn warn_if_uses_sorry(
     let msg = match pick {
         Some((_, s)) => MessageData::compose(
             MessageData::compose(
-                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                    "declaration uses `",
-                )),
+                slean_data::vocab::message_format::string_to_message_data_port(
+                    lean_obj::LString::new("declaration uses `"),
+                ),
                 s.clone(),
             ),
-            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new("`")),
+            slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
+                "`",
+            )),
         ),
-        None => lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-            "declaration uses `sorry`",
-        )),
+        None => slean_data::vocab::message_format::string_to_message_data_port(
+            lean_obj::LString::new("declaration uses `sorry`"),
+        ),
     };
     let tag = Name::str(Name::anonymous(), lean_obj::LString::new("hasSorry"));
     slean_core::rt::log::log_warning(m, MessageData::tagged(tag, msg))?;
@@ -330,9 +332,9 @@ fn find_sorries(
         |m, caps, args| {
             let s =
                 lean_types::lean::expr::Expr::from_obj(args.into_iter().next().expect("the sorry"));
-            let synthetic = lean_calls::lean::util::sorry::is_synthetic_sorry(&s);
+            let synthetic = slean_data::util::sorry::is_synthetic_sorry(&s);
             let md = m
-                .add_message_context(lean_calls::lean::message::of_expr(s))
+                .add_message_context(slean_data::vocab::message_format::of_expr_port(s))
                 .map_err(|e| e.into_obj())?;
             let r = lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(&caps[0]);
             let arr =
@@ -408,7 +410,7 @@ fn ad_throw_kex(m: &mut CoreM<'_>, ex: Obj) -> core::result::Result<Obj, CoreExc
         ));
     }
     let opts = crate::core_m_ops::checked_options(m.ctx());
-    let msg = lean_calls::lean::message::exception_to_message_data(kex, opts);
+    let msg = slean_data::vocab::message_format::kernel_exception_to_message_data(kex, opts);
     // `throwError`: the reference, and the message's context added
     let r = m.ctx().r#ref().clone();
     let msg = slean_core::rt::trace::TraceM::add_message_context(m, msg)?;
@@ -468,7 +470,7 @@ pub fn add_decl(
     force_expose: bool,
 ) -> Result<Obj, CoreException> {
     add_decl_core(m, decl.clone(), force_expose)?;
-    for n in lean_calls::lean::declaration::get_top_level_names(decl).iter() {
+    for n in slean_data::vocab::declaration::get_top_level_names(decl).iter() {
         snapshot_env_linter_options(m, n.clone())?;
     }
     Ok(Obj::boxed(0))
@@ -483,7 +485,7 @@ pub fn add_decl_core(
     decl: Declaration,
     force_expose: bool,
 ) -> Result<Obj, CoreException> {
-    let names = lean_calls::lean::declaration::get_names(decl.clone());
+    let names = slean_data::vocab::declaration::get_names(decl.clone());
     slean_core::rt::trace::with_trace_node(
         m,
         N_ADD_DECL.get(),
@@ -503,11 +505,13 @@ fn ad_names_msg(
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     let items: Vec<MessageData> = names
         .iter()
-        .map(|n| lean_calls::lean::message::of_name(n.clone()))
+        .map(|n| slean_data::vocab::message::message_of_name(n.clone()))
         .collect();
     MessageData::compose(
-        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(prefix)),
-        lean_calls::lean::message::of_list(lean_types::List::from_vec(items)),
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
+            prefix,
+        )),
+        slean_data::vocab::message::message_of_list(lean_types::List::from_vec(items)),
     )
 }
 
@@ -521,12 +525,14 @@ fn ad_trace_exporting_as_axiom(
     slean_core::rt::trace::trace(m, N_ADD_DECL.get(), || {
         MessageData::compose(
             MessageData::compose(
-                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                    &format!("exporting {what} "),
-                )),
-                lean_calls::lean::message::of_name(name.clone()),
+                slean_data::vocab::message_format::string_to_message_data_port(
+                    lean_obj::LString::new(&format!("exporting {what} ")),
+                ),
+                slean_data::vocab::message::message_of_name(name.clone()),
             ),
-            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(" as axiom")),
+            slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
+                " as axiom",
+            )),
         )
     })
 }
@@ -534,7 +540,7 @@ fn ad_trace_exporting_as_axiom(
 /// `trace[addDecl] msg` of a plain message.
 fn ad_trace_text(m: &mut CoreM<'_>, msg: &str) -> Result<(), CoreException> {
     slean_core::rt::trace::trace(m, N_ADD_DECL.get(), || {
-        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(msg))
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(msg))
     })
 }
 
@@ -551,7 +557,7 @@ fn add_decl_core_body(
         AddConstAsyncResultApi, ConstantKind, EnvironmentHeaderApi, LeanEnvironmentApi,
     };
     let opts = ad_options(m);
-    let names = lean_calls::lean::declaration::get_names(decl.clone());
+    let names = slean_data::vocab::declaration::get_names(decl.clone());
     crate::core_m_ops::core_modify_env(m, |env| {
         names.iter().fold(env, |e, n| {
             crate::auto_decl::register_name_prefixes(e, n.clone())
@@ -637,7 +643,7 @@ fn add_decl_core_body(
         );
         return ad_throw_kex(m, ex.into_obj());
     }
-    let all_private = lean_calls::lean::declaration::get_top_level_names(decl.clone())
+    let all_private = slean_data::vocab::declaration::get_top_level_names(decl.clone())
         .iter()
         .all(lean_calls::lean::private_name::is_private_name);
     if all_private {
@@ -814,7 +820,7 @@ pub fn add_decl_core_do_add(m: &mut CoreM<'_>, decl: Declaration) -> Result<Obj,
 /// `doAdd`'s body under its `Kernel` trace node: `warnIfUsesSorry`, then the kernel's check; when
 /// it fails, the declaration added as an axiom (`addAsAxiom`) and the error rethrown.
 fn add_decl_core_do_add_traced(m: &mut CoreM<'_>, decl: Declaration) -> Result<Obj, CoreException> {
-    let names = lean_calls::lean::declaration::get_top_level_names(decl.clone());
+    let names = slean_data::vocab::declaration::get_top_level_names(decl.clone());
     slean_core::rt::trace::with_trace_node(
         m,
         N_KERNEL.get(),
@@ -887,7 +893,7 @@ pub fn add_decl_core_add_as_axiom(
     }
     use slean_data::vocab::expr::{mk_app2, mk_const, mk_sort};
     use slean_data::vocab::level::of_nat;
-    for n in lean_calls::lean::declaration::get_names(decl).iter() {
+    for n in slean_data::vocab::declaration::get_names(decl).iter() {
         let ty = mk_app2(
             mk_const(
                 N_SORRY_AX.get().clone(),

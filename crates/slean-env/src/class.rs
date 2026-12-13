@@ -84,7 +84,7 @@ use lean_types::lean::expr::{Expr, ExprView, FVarId, FVarIdApi};
 use lean_types::lean::message::{MessageData, MessageDataApi};
 
 fn sm(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
 }
 fn compose(a: MessageData, b: MessageData) -> MessageData {
     MessageData::compose(a, b)
@@ -119,7 +119,7 @@ fn check_out_param(
             out_params.push(i);
             lean_calls::lean::expr::instantiate1(&b, &fvar)
         };
-        if lean_calls::lean::expr::is_out_param(&d) {
+        if slean_data::vocab::expr2::is_out_param(&d) {
             ty = add(&mut out_fvars, &mut out_params);
         } else if slean_data::vocab::expr2::any_fvar(&d, &|f| out_fvars.contains(f)) {
             if bi == lean_types::lean::expr::BinderInfo::InstImplicit {
@@ -168,7 +168,7 @@ fn compute_out_level_params(
             _ => break,
         };
         if !out_params.contains(&i) {
-            s = lean_calls::lean::util::collect_level_params::collect_level_params(s, d);
+            s = slean_data::util::collect_level_params::collect_level_params(s, d);
         }
         t = b;
         i += 1;
@@ -188,7 +188,8 @@ pub fn add_class(
 ) -> lean_types::init::prelude::Except<MessageData, LeanEnvironment> {
     use lean_types::init::prelude::{Except, ExceptApi};
     use lean_types::lean::declaration::ConstantInfoView;
-    let of_const = |full: bool| lean_calls::lean::message::of_const_name(cls_name.clone(), full);
+    let of_const =
+        |full: bool| slean_data::vocab::message_format::of_const_name_port(cls_name.clone(), full);
     if is_class(env.clone(), &cls_name) {
         return Except::error(compose(
             compose(sm("class has already been declared '"), of_const(true)),

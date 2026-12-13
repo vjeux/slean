@@ -232,7 +232,7 @@ fn core_eval_const_check(
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => {
-            let msg = lean_calls::lean::message::string_to_message_data(a0.clone());
+            let msg = slean_data::vocab::message_format::string_to_message_data_port(a0.clone());
             crate::attributes::core_throw_error(m, msg)
         }
         ExceptView::_Phantom(..) => unreachable!(),
@@ -314,15 +314,15 @@ pub fn kda_add_lam(
 }
 
 static M_CANNOT_ERASE_ATTR: LeanLazy<crate::attributes::Md> = LeanLazy::new(|| {
-    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+    slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
         "Cannot erase attribute `",
     ))
 });
 static M_COLON_BACKTICK: LeanLazy<crate::attributes::Md> = LeanLazy::new(|| {
-    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new("`: `"))
+    slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new("`: `"))
 });
 static M_DOES_NOT_HAVE: LeanLazy<crate::attributes::Md> = LeanLazy::new(|| {
-    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+    slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
         "` does not have this attribute",
     ))
 });
@@ -340,12 +340,12 @@ pub fn extension_state_erase(
     if !decl_names.contains(&decl_name) {
         let msg = MessageData::compose(
             M_CANNOT_ERASE_ATTR.get().clone(),
-            lean_calls::lean::message::of_name(attr_name),
+            slean_data::vocab::message::message_of_name(attr_name),
         );
         let msg = MessageData::compose(msg, M_COLON_BACKTICK.get().clone());
         let msg = MessageData::compose(
             msg,
-            lean_calls::lean::message::of_const_name(decl_name, false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name, false),
         );
         let msg = MessageData::compose(msg, M_DOES_NOT_HAVE.get().clone());
         return crate::attributes::core_throw_error(m, msg);
@@ -440,8 +440,8 @@ pub fn kda_builtin_add_lam(
             let args = [
                 cnst(value_type.clone()),
                 cnst(Name::from_obj(attr_decl_name)),
-                lean_calls::lean::to_expr::name_to_expr_aux(key_name),
-                lean_calls::lean::to_expr::name_to_expr_aux(decl_name.clone()),
+                slean_data::vocab::to_expr::name_to_expr_aux(key_name),
+                slean_data::vocab::to_expr::name_to_expr_aux(decl_name.clone()),
                 cnst(decl_name.clone()),
             ];
             let val = args

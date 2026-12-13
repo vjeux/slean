@@ -272,7 +272,9 @@ fn throw_unknown_attribute(
     m: &mut lean_types::monad::CoreM<'_>,
     attr_name: Name,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
-    let msg = lean_calls::lean::message::string_to_message_data(unknown_attribute_msg(attr_name));
+    let msg = slean_data::vocab::message_format::string_to_message_data_port(
+        unknown_attribute_msg(attr_name),
+    );
     slean_core::rt::monad_env::throw_error(m, msg)
 }
 /// `Attribute.add declName attrName stx kind` (`AttrM` is `CoreM`): the attribute's own `add`, an
@@ -709,7 +711,7 @@ pub fn register_builtin_attribute(
             name_str(&name)
         ));
     }
-    if !lean_calls::lean::importing_flag::initializing() {
+    if !slean_data::util::importing_flag::initializing() {
         return io_user_error(
             "Failed to register attribute: Attributes can only be registered during initialization",
         );
@@ -750,7 +752,9 @@ pub(crate) type Md = lean_types::lean::message::MessageData;
 macro_rules! md_lazy {
     ($name:ident, $s:expr) => {
         static $name: lean_obj::LeanLazy<Md> = lean_obj::LeanLazy::new(|| {
-            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new($s))
+            slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
+                $s,
+            ))
         });
     };
 }
@@ -770,7 +774,7 @@ md_lazy!(M_CANNOT_ERASE, "]` cannot be erased");
 /// `MessageData.nil`: `ofFormat Format.nil`.
 static M_NIL: lean_obj::LeanLazy<Md> = lean_obj::LeanLazy::new(|| {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    lean_calls::lean::message::of_format(Format::nil())
+    slean_data::vocab::message::message_of_format(Format::nil())
 });
 
 static S_GLOBAL: lean_obj::LeanLazy<lean_obj::LString> =
@@ -802,11 +806,11 @@ pub(crate) fn core_throw_error<T>(m: &mut lean_types::monad::CoreM<'_>, msg: Md)
 }
 
 fn of_name(n: &Name) -> Md {
-    lean_calls::lean::message::of_name(n.clone())
+    slean_data::vocab::message::message_of_name(n.clone())
 }
 
 fn of_const_name(n: &Name) -> Md {
-    lean_calls::lean::message::of_const_name(n.clone(), false)
+    slean_data::vocab::message_format::of_const_name_port(n.clone(), false)
 }
 
 /// `throwAttrMustBeGlobal name kind`.
@@ -823,7 +827,10 @@ pub fn throw_attr_must_be_global<T>(
     };
     let msg = md_compose(M_ATTR_SCOPE.get().clone(), of_name(name));
     let msg = md_compose(msg, M_MUST_BE_GLOBAL.get().clone());
-    let msg = md_compose(msg, lean_calls::lean::message::of_format(Format::text(k)));
+    let msg = md_compose(
+        msg,
+        slean_data::vocab::message::message_of_format(Format::text(k)),
+    );
     let msg = md_compose(msg, M_BACKTICK.get().clone());
     core_throw_error(m, msg)
 }
@@ -1813,7 +1820,7 @@ pub mod rest_entries {
     use lean_types::lean::message::MessageData;
 
     fn s(t: &str) -> MessageData {
-        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(t))
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
     }
     fn comp(parts: Vec<MessageData>) -> MessageData {
         let mut it = parts.into_iter();
@@ -1846,12 +1853,12 @@ pub mod rest_entries {
         };
         let msg = comp(vec![
             s("Invalid attribute scope: Attribute `["),
-            lean_calls::lean::message::of_name(name),
+            slean_data::vocab::message::message_of_name(name),
             s("]` must be global, not `"),
-            lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(k))),
+            slean_data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(k))),
             s("`"),
         ]);
-        lean_calls::lean::exception::throw_error(monad, merr, msg)
+        crate::exception::throw_error(monad, merr, msg)
     }
 
     /// `throwAttrDeclInImportedModule attrName declName`.
@@ -1863,12 +1870,12 @@ pub mod rest_entries {
     ) -> Obj {
         let msg = comp(vec![
             s("Cannot add attribute `["),
-            lean_calls::lean::message::of_name(attr_name),
+            slean_data::vocab::message::message_of_name(attr_name),
             s("]` to declaration `"),
-            lean_calls::lean::message::of_const_name(decl_name, false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name, false),
             s("` because it is in an imported module"),
         ]);
-        lean_calls::lean::exception::throw_error(monad, merr, msg)
+        crate::exception::throw_error(monad, merr, msg)
     }
 
     /// `throwAttrNotInAsyncCtx attrName declName asyncPrefix?`.
@@ -1883,20 +1890,20 @@ pub mod rest_entries {
         let async_prefix = match async_prefix_q.get() {
             Some(p) => comp(vec![
                 s(" `"),
-                lean_calls::lean::message::of_name(p.clone()),
+                slean_data::vocab::message::message_of_name(p.clone()),
                 s("`"),
             ]),
             None => lean_calls::lean::message::NIL.get().clone(),
         };
         let msg = comp(vec![
             s("Cannot add attribute `["),
-            lean_calls::lean::message::of_name(attr_name),
+            slean_data::vocab::message::message_of_name(attr_name),
             s("]` to declaration `"),
-            lean_calls::lean::message::of_const_name(decl_name, false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name, false),
             s("` because it is not from the present async context"),
             async_prefix,
         ]);
-        lean_calls::lean::exception::throw_error(monad, merr, msg)
+        crate::exception::throw_error(monad, merr, msg)
     }
 
     /// `throwAttrDeclNotOfExpectedType attrName declName givenType expectedType`.
@@ -1909,7 +1916,7 @@ pub mod rest_entries {
         expected: lean_types::lean::expr::Expr,
     ) -> Obj {
         let msg = attr_decl_not_of_expected_type_msg(attr_name, decl_name, given, expected);
-        lean_calls::lean::exception::throw_error(monad, merr, msg)
+        crate::exception::throw_error(monad, merr, msg)
     }
 
     /// `throwAttrDeclNotOfExpectedType`'s message.
@@ -1921,15 +1928,15 @@ pub mod rest_entries {
     ) -> MessageData {
         comp(vec![
             s("Cannot add attribute `["),
-            lean_calls::lean::message::of_name(attr_name.clone()),
+            slean_data::vocab::message::message_of_name(attr_name.clone()),
             s("]`: Declaration `"),
-            lean_calls::lean::message::of_const_name(decl_name, false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name, false),
             s("` has type"),
-            lean_calls::lean::message::indent_expr(given),
+            slean_data::vocab::message_format::indent_expr_port(given),
             s("\nbut `["),
-            lean_calls::lean::message::of_name(attr_name),
+            slean_data::vocab::message::message_of_name(attr_name),
             s("]` can only be added to declarations of type"),
-            lean_calls::lean::message::indent_expr(expected),
+            slean_data::vocab::message_format::indent_expr_port(expected),
         ])
     }
 
@@ -1957,7 +1964,7 @@ pub mod rest_entries {
         m: &mut lean_types::monad::CoreM<'_>,
         stx: lean_types::init::prelude::Syntax,
     ) -> Result<lean_types::Option<Name>, lean_types::lean::exception::Exception> {
-        let ident = lean_calls::lean::attributes::get_ident_q(m, stx)?;
+        let ident = crate::attributes::get_ident_q(m, stx)?;
         Ok(match ident.get() {
             Some(i) => lean_types::Option::some(lean_calls::init::prelude::get_id(i)),
             None => lean_types::Option::none(),
@@ -1996,7 +2003,7 @@ pub mod instance_lams {
                 use lean_types::lean::exception::ExceptionApi as _;
                 Err(lean_types::lean::exception::Exception::error(
                     r,
-                    lean_calls::lean::message::of_format(Format::text(s)),
+                    slean_data::vocab::message::message_of_format(Format::text(s)),
                 ))
             }
         }

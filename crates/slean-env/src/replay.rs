@@ -280,14 +280,12 @@ impl Replay<'_> {
                     Some(ConstantInfoView::CtorInfo { val: a }),
                     Some(ConstantInfoView::CtorInfo { val: b }),
                 ) if !recursors => {
-                    Some(lean_calls::lean::declaration::inst_b_eq_constructor_val_beq(a, b))
+                    Some(slean_data::derived::lean_inst_beq_constructor_val_beq(a, b))
                 }
                 (
                     Some(ConstantInfoView::RecInfo { val: a }),
                     Some(ConstantInfoView::RecInfo { val: b }),
-                ) if recursors => Some(lean_calls::lean::declaration::inst_b_eq_recursor_val_beq(
-                    a, b,
-                )),
+                ) if recursors => Some(slean_data::derived::lean_inst_beq_recursor_val_beq(a, b)),
                 _ => None,
             };
             match ok {
@@ -342,7 +340,7 @@ pub fn environment_replay(
 ) -> Result<LeanEnvironment, IoError> {
     let kenv = lean_calls::lean::environment::to_kernel_env(env);
     let kenv = kernel_replay(new_constants, kenv)?;
-    Ok(lean_calls::lean::environment::of_kernel_env(kenv))
+    Ok(crate::environment::of_kernel_env(kenv))
 }
 
 #[allow(dead_code)]

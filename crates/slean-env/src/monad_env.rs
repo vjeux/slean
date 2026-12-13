@@ -791,7 +791,7 @@ fn of_except_str(c_monad: &Obj, c_merr: &Obj, r: Obj) -> Obj {
         ExceptView::Error { a0 } => exc::throw_error(
             Monad::from_obj(c_monad.clone()),
             MonadError::from_obj(c_merr.clone()),
-            lean_calls::lean::message::string_to_message_data(a0.clone()),
+            slean_data::vocab::message_format::string_to_message_data_port(a0.clone()),
         ),
     }
 }

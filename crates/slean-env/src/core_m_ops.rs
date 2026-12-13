@@ -234,10 +234,10 @@ pub fn instantiate_value_level_params(
         // `throwError "Not a definition or theorem: {.ofConstName c.name}"`
         use lean_types::lean::message::{MessageData, MessageDataApi as _};
         let msg = MessageData::compose(
-            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+            slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
                 "Not a definition or theorem: ",
             )),
-            lean_calls::lean::message::of_const_name(name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(name.clone(), false),
         );
         return slean_core::rt::monad_env::throw_error(m, msg);
     };
@@ -326,7 +326,7 @@ pub fn record_option_access(
         let base = slean_data::data::options::find_q(d.base(), &name);
         let same = match (base.get(), value.get()) {
             (None, None) => true,
-            (Some(a), Some(b)) => lean_calls::lean::data::kv_map::beq(a, b),
+            (Some(a), Some(b)) => slean_data::derived::lean_inst_beq_data_value_beq(a, b),
             _ => false,
         };
         (seen, same)
@@ -399,7 +399,7 @@ pub fn compile_decl(
     log_errors: bool,
 ) -> CoreResult<Obj> {
     let names = decl_names_for_code_gen(&decl);
-    lean_calls::lean::core_m::compile_decls(m, LArray::from_vec(names), log_errors)
+    crate::core_m_ops::compile_decls(m, LArray::from_vec(names), log_errors)
 }
 
 // ----- Cancellation, the system checks, diagnostics and macro scopes -----
@@ -512,8 +512,8 @@ pub fn mk_snapshot_q(
             .get()
             .cloned()
             .unwrap_or_else(|| lean_types::init::prelude::PosRaw::from_obj(Obj::boxed(0)));
-        let pos = lean_calls::lean::data::position::to_position(cold.file_map().clone(), &p);
-        let data = lean_calls::lean::message::of_format(Format::text(output));
+        let pos = slean_data::data::position::to_position(cold.file_map().clone(), &p);
+        let data = slean_data::vocab::message::message_of_format(Format::text(output));
         let msg = BaseMessage::mk(
             cold.file_name().clone(),
             pos,
@@ -524,10 +524,10 @@ pub fn mk_snapshot_q(
             EMPTY_CAPTION.get().clone(),
             data,
         );
-        msgs = lean_calls::lean::message::add(msg, msgs);
+        msgs = slean_data::vocab::message::add(msg, msgs);
     }
     let traces = st.trace_state().traces();
-    if !lean_calls::lean::message::has_unreported(&msgs)
+    if !slean_data::vocab::message::has_unreported(&msgs)
         && PersistentArrayExt::size(traces) == 0
         && st.snapshot_tasks().is_empty()
     {
@@ -700,11 +700,7 @@ pub fn trace_block(
         m,
         TRACE_BLOCK_ELAB_BLOCK.get(),
         slean_core::rt::trace::default_trace_result::<Obj>,
-        |_, _| {
-            Ok(lean_calls::lean::message::string_to_message_data(
-                tag.clone(),
-            ))
-        },
+        |_, _| Ok(slean_data::vocab::message_format::string_to_message_data_port(tag.clone())),
         |m| {
             let opts = checked_options(m.ctx());
             if !slean_data::data::options::get_bool(&opts, TRACE_BLOCK_PROFILER.get(), false) {
@@ -866,7 +862,7 @@ pub fn wrap_async(
     m.state().update(|s| s.with_ngen(parent_ngen.clone()));
     // `(childDeclNGen, parentDeclNGen) := (← getDeclNGen).mkChild`
     let dngen = m.with_state(|s| s.aux_decl_n_gen().clone());
-    let p = lean_calls::lean::core_m::mk_child(dngen);
+    let p = crate::core_m::decl_name_gen_mk_child(dngen);
     let (child_dngen, parent_dngen) = (p.fst().clone(), p.snd().clone());
     m.state()
         .update(|s| s.with_aux_decl_n_gen(parent_dngen.clone()));
@@ -920,8 +916,10 @@ pub fn wrap_async(
 pub fn wans_lam_0(_m: &mut CoreM<'_>, desc: Obj, _r: &Obj) -> Result<Obj, Exception> {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     Ok(
-        lean_calls::lean::message::of_format(Format::text(lean_obj::LString::from_obj(desc)))
-            .into_obj(),
+        slean_data::vocab::message::message_of_format(Format::text(lean_obj::LString::from_obj(
+            desc,
+        )))
+        .into_obj(),
     )
 }
 
@@ -953,7 +951,7 @@ fn wans_lam_1(m: &mut CoreM<'_>, act: &Obj, a: Obj, msg: &Obj) -> Result<Obj, Ex
     use lean_types::prelude::*;
     let tid = slean_rt::io::lean_io_get_tid();
     m.state().update(|s| {
-        let msgs = lean_calls::lean::message::mark_all_reported(s.messages().clone());
+        let msgs = slean_data::vocab::message::mark_all_reported(s.messages().clone());
         s.with_messages(msgs)
             .with_trace_state(TraceState::mk(
                 tid,
@@ -993,9 +991,9 @@ fn wans_lam_1(m: &mut CoreM<'_>, act: &Obj, a: Obj, msg: &Obj) -> Result<Obj, Ex
     // `catch e => unless e.isInterrupt do logError e.toMessageData`
     let r = match r {
         Ok(_) => Ok(()),
-        Err(e) if lean_calls::lean::exception::is_interrupt(&e) => Ok(()),
+        Err(e) if crate::exception::is_interrupt(&e) => Ok(()),
         Err(e) => {
-            let md = lean_calls::lean::exception::to_message_data(e);
+            let md = crate::exception::to_message_data(e);
             slean_core::rt::log::log_error(m, md)
         }
     };
@@ -1302,7 +1300,7 @@ pub(crate) fn io_error_to_exception(
 ) -> Exception {
     use lean_types::lean::core_m::ContextApi;
     use lean_types::lean::exception::ExceptionApi;
-    let msg = lean_calls::lean::message::string_to_message_data(
+    let msg = slean_data::vocab::message_format::string_to_message_data_port(
         lean_calls::init::system::io_error::to_string(e),
     );
     Exception::error(m.ctx().r#ref().clone(), msg)
@@ -1492,12 +1490,12 @@ pub fn import_m_run_core_m(
         Err(e) => {
             let msg = match Exception::from_obj(e).view() {
                 ExceptionView::Error { msg, .. } => {
-                    lean_calls::lean::message::message_data_to_string(msg.clone())
+                    slean_data::vocab::message_format::message_to_string(msg.clone())
                         .as_str()
                         .to_string()
                 }
                 ExceptionView::Internal { id, .. } => {
-                    match lean_calls::lean::internal_exception_id::get_name(id) {
+                    match crate::internal_exception_id::get_name(id) {
                         Ok(n) => format!(
                             "internal exception {}",
                             lean_calls::init::data::to_string::name::to_string(n, true).as_str()
@@ -1586,19 +1584,17 @@ fn core_exception_to_io_error(e: Obj) -> lean_types::init::system::io_error::Err
     use lean_types::lean::exception::ExceptionView;
     let msg = match Exception::from_obj(e).view() {
         ExceptionView::Error { msg, .. } => {
-            lean_calls::lean::message::message_data_to_string(msg.clone())
+            slean_data::vocab::message_format::message_to_string(msg.clone())
                 .as_str()
                 .to_string()
         }
-        ExceptionView::Internal { id, .. } => {
-            match lean_calls::lean::internal_exception_id::get_name(id) {
-                Ok(n) => format!(
-                    "internal exception {}",
-                    lean_calls::init::data::to_string::name::to_string(n, true).as_str()
-                ),
-                Err(_) => format!("internal exception #{} (unknown)", id.idx()),
-            }
-        }
+        ExceptionView::Internal { id, .. } => match crate::internal_exception_id::get_name(id) {
+            Ok(n) => format!(
+                "internal exception {}",
+                lean_calls::init::data::to_string::name::to_string(n, true).as_str()
+            ),
+            Err(_) => format!("internal exception #{} (unknown)", id.idx()),
+        },
     };
     lean_calls::init::system::io_error::user_error(lean_obj::LString::new(&msg))
 }

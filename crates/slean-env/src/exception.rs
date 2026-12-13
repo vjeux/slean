@@ -239,7 +239,7 @@ pub fn throw_named_error(
     name: lean_types::init::prelude::Name,
     msg: lean_types::lean::message::MessageData,
 ) -> lean_obj::Obj {
-    let msg = lean_calls::lean::message::tag_with_error_name(msg, name);
+    let msg = slean_data::vocab::message::tag_with_error_name(msg, name);
     throw_with_context(monad, inst, msg)
 }
 
@@ -313,7 +313,7 @@ pub fn throw_kernel_exception(
                 opts.get_options().clone(),
                 vec![c[0].clone(), c[1].clone(), c[3].clone()],
                 |c, o| {
-                    let msg = lean_calls::lean::message::exception_to_message_data(
+                    let msg = slean_data::vocab::message_format::kernel_exception_to_message_data(
                         lean_types::lean::environment::Exception::from_obj(c[2].clone()),
                         lean_types::lean::data::options::Options::from_obj(o),
                     );
@@ -380,12 +380,12 @@ pub fn throw_unknown_constant_at(
     use lean_types::lean::message::{MessageData, MessageDataApi};
     let msg = MessageData::compose(
         MessageData::compose(
-            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+            slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
                 "Unknown constant `",
             )),
-            lean_calls::lean::message::of_const_name(const_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(const_name.clone(), false),
         ),
-        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new("`")),
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new("`")),
     );
     throw_unknown_identifier_at(monad, menv, inst, r#ref, msg, const_name)
 }

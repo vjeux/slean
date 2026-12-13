@@ -398,7 +398,7 @@ pub fn get_rev_aliases(env: LeanEnvironment, e: Name) -> List<Name> {
 pub fn register_reserved_name_predicate(
     p: Obj,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
-    if !lean_calls::lean::importing_flag::initializing() {
+    if !slean_data::util::importing_flag::initializing() {
         use lean_types::init::system::io_error::{Error, ErrorApi as _};
         let _ = p;
         return Err(Error::user_error(lean_obj::LString::new(
@@ -538,7 +538,7 @@ pub mod reserved {
     }
 
     fn text(s: &str) -> MessageData {
-        lean_calls::lean::message::string_to_message_data(LString::new(s))
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
     }
 
     /// `throwReservedNameNotAvailable declName reservedName`.
@@ -2598,10 +2598,8 @@ pub mod unresolve {
                 let mut aliases: Vec<Name> =
                     get_rev_aliases(env, n0.clone()).iter().cloned().collect();
                 if c[ND + 4].unbox() != Some(1) {
-                    let p1 = lean_calls::lean::data::name::get_prefix(n1);
-                    aliases.retain(|n| {
-                        is_prefix_of(&lean_calls::lean::data::name::get_prefix(n), &p1)
-                    });
+                    let p1 = slean_data::data::name::get_prefix(n1);
+                    aliases.retain(|n| is_prefix_of(&slean_data::data::name::get_prefix(n), &p1));
                 }
                 aliases_loop(
                     &d,

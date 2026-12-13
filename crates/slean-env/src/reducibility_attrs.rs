@@ -470,7 +470,7 @@ pub mod handler {
         m.get().clone()
     }
     fn const_name(n: &Name) -> MessageData {
-        lean_calls::lean::message::of_const_name(n.clone(), false)
+        slean_data::vocab::message_format::of_const_name_port(n.clone(), false)
     }
     fn attr_string(st: ReducibilityStatus) -> MessageData {
         slean_data::vocab::message_format::string_to_message_data_port(to_attr_string(st))

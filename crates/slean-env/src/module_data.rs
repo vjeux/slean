@@ -391,7 +391,7 @@ pub fn set_imported_ir_entries(
 pub fn read_module_data_parts_of_mod(
     m: Name,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
-    let m_file = lean_calls::lean::util::path::find_o_lean(m.clone())?;
+    let m_file = slean_data::util::path::find_olean(m.clone())?;
     // spec 018 FR9: a `SLEAN_DB` database serving this `.olean` maps its parts.
     if let Some(parts) = crate::db_import::read_parts(&m, &m_file, false) {
         return parts;
@@ -418,7 +418,7 @@ pub fn read_module_data_parts_of_mod(
 }
 /// `readIRPartsOfMod mod`: the `.ir.sig` and `.ir` when the signature file exists.
 pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
-    let m_file = lean_calls::lean::util::path::find_o_lean(m.clone())?;
+    let m_file = slean_data::util::path::find_olean(m.clone())?;
     if let Some(parts) = crate::db_import::read_parts(&m, &m_file, true) {
         return parts;
     }
@@ -1254,7 +1254,7 @@ fn import_modules_body(
         // `plugins.forM fun {path, initFn?} => Lean.loadPlugin path initFn?`
         for p in plugins.iter() {
             use lean_types::lean::setup::PluginApi as _;
-            lean_calls::lean::load_dynlib::load_plugin(p.path().clone(), p.init_fn_q().clone())?;
+            crate::load_dynlib::load_plugin(p.path().clone(), p.init_fn_q().clone())?;
         }
         let st = fi_mk_ref(
             lean_types::lean::environment::ImportState::mk(
@@ -1314,7 +1314,7 @@ pub fn with_import_modules(
         Closure::cast_ref(&act).apply2(env.clone().into_obj(), Obj::boxed(0)),
     );
     // `finally env.freeRegions`: its error wins
-    lean_calls::lean::environment::free_regions(env)?;
+    crate::free_regions::free_regions(env)?;
     r.map_err(IoError::from_obj)
 }
 
@@ -1440,7 +1440,7 @@ pub fn finalize_persistent_extensions_loop(
                 mods.clone(),
                 lean_obj::Nat::small(prev_size),
             )?;
-            env = lean_calls::lean::environment::set_checked_sync(env, kenv.with_extensions(exts));
+            env = crate::environment::set_checked_sync(env, kenv.with_extensions(exts));
             env = lean_calls::lean::environment::update_env_attributes(env)?;
         }
         i += 1;

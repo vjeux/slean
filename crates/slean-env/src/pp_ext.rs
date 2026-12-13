@@ -116,7 +116,10 @@ fn fallback(ctx: &PPContext, what: &str, ex: IoError, raw: impl FnOnce() -> Form
 pub fn pp_expr_with_infos(ctx: PPContext, e: Expr) -> FormatWithInfos {
     let ctx = pp_context_unrestricted(ctx);
     if slean_data::data::options::get_bool(opts_of(&ctx), &opt("pp.raw"), false) {
-        let r = lean_calls::lean::metavar_context::instantiate_m_vars_core(ctx.mctx().clone(), e);
+        let r = slean_data::vocab::metavar_context::instantiate::instantiate_mvars_core(
+            ctx.mctx().clone(),
+            e,
+        );
         return with_infos(expr_text(r.fst()));
     }
     let fns = pp_fns(&ctx);
@@ -155,14 +158,14 @@ pub fn pp_level(ctx: PPContext, l: Level) -> Format {
     match run(fns.pp_level(), &ctx, l.clone().into_obj()) {
         Ok(f) => Format::from_obj(f),
         Err(ex) => fallback(&ctx, "level", ex, || {
-            lean_calls::lean::level::level_format(l, true, {
+            slean_data::vocab::level_pp::format_entries::level_format(l, true, {
                 let mctx = ctx.mctx().clone().into_obj();
                 Closure::from_fn_with(vec![mctx], 1, |c, mut args| {
                     let m = lean_types::lean::level::LevelMVarId::from_obj(
                         args.pop().expect("a level metavariable"),
                     );
                     let mctx = lean_types::lean::metavar_context::MetavarContext::cast_ref(&c[0]);
-                    lean_calls::lean::metavar_context::find_level_index_q(mctx, &m).into_obj()
+                    slean_data::vocab::metavar_context::find_level_index_q(mctx, &m).into_obj()
                 })
                 .into_obj()
             })

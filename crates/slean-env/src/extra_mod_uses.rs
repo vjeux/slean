@@ -194,7 +194,7 @@ pub fn record_extra_mod_use_core_in(
         } else {
             MessageData::compose(
                 text(" of "),
-                lean_calls::lean::message::of_name(hint.clone()),
+                slean_data::vocab::message::message_of_name(hint.clone()),
             )
         };
         let parts = [
@@ -203,7 +203,7 @@ pub fn record_extra_mod_use_core_in(
             text(" "),
             text(if is_meta { "meta" } else { "regular" }),
             text(" extra mod use "),
-            lean_calls::lean::message::of_name(module.clone()),
+            slean_data::vocab::message::message_of_name(module.clone()),
             of_hint,
             text(""),
         ];
@@ -471,7 +471,7 @@ pub fn record_indirect_mod_use(
             // m!"recording indirect mod use of `{declName}` ({kind})"
             let parts = [
                 text("recording indirect mod use of `"),
-                lean_calls::lean::message::of_name(Name::from_obj(c[N_INSTS + 1].clone())),
+                slean_data::vocab::message::message_of_name(Name::from_obj(c[N_INSTS + 1].clone())),
                 text("` ("),
                 text(LString::cast_ref(&c[N_INSTS]).as_str()),
                 text(")"),
@@ -532,7 +532,7 @@ fn record_extra_mod_use_core_m(c: &[Obj], module: Name, is_meta: bool, hint: Nam
                 } else {
                     MessageData::compose(
                         text(" of "),
-                        lean_calls::lean::message::of_name(Name::from_obj(hint.clone())),
+                        slean_data::vocab::message::message_of_name(Name::from_obj(hint.clone())),
                     )
                 };
                 let parts = [
@@ -545,7 +545,7 @@ fn record_extra_mod_use_core_m(c: &[Obj], module: Name, is_meta: bool, hint: Nam
                     text(" "),
                     text(if entry.is_meta() { "meta" } else { "regular" }),
                     text(" extra mod use "),
-                    lean_calls::lean::message::of_name(Name::from_obj(c[N_INSTS].clone())),
+                    slean_data::vocab::message::message_of_name(Name::from_obj(c[N_INSTS].clone())),
                     of_hint,
                     text(""),
                 ];

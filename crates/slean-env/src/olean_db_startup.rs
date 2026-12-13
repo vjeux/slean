@@ -689,11 +689,12 @@ pub fn class_attr_erase(
     _decl: &Obj,
 ) -> CoreRes {
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    let s = |x: &str| lean_calls::lean::message::string_to_message_data(LString::new(x));
+    let s =
+        |x: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(x));
     let msg = MessageData::compose(
         MessageData::compose(
             s("Attribute `["),
-            lean_calls::lean::message::of_name(Name::from_obj(attr_name)),
+            slean_data::vocab::message::message_of_name(Name::from_obj(attr_name)),
         ),
         s("]` cannot be erased"),
     );
@@ -741,14 +742,15 @@ pub fn univ_out_params_add(
     if kind != 0 {
         return crate::attributes::throw_attr_must_be_global(m, &Name::from_obj(attr_name), kind);
     }
-    let s = |x: &str| lean_calls::lean::message::string_to_message_data(LString::new(x));
+    let s =
+        |x: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(x));
     let env = m.env();
     let decl = Name::from_obj(decl);
     if !crate::class::is_class(env.clone(), &decl) {
         let msg = MessageData::compose(
             MessageData::compose(
                 s("invalid `univ_out_params`, `"),
-                lean_calls::lean::message::of_name(decl.clone()),
+                slean_data::vocab::message::message_of_name(decl.clone()),
             ),
             s("` is not a class"),
         );
@@ -772,11 +774,11 @@ pub fn univ_out_params_add(
                     MessageData::compose(
                         MessageData::compose(
                             s("`"),
-                            lean_calls::lean::message::of_syntax(arg.clone()),
+                            slean_data::vocab::message_format::of_syntax(arg.clone()),
                         ),
                         s("` is not a universe parameter of `"),
                     ),
-                    lean_calls::lean::message::of_name(decl.clone()),
+                    slean_data::vocab::message::message_of_name(decl.clone()),
                 ),
                 s("`"),
             );
