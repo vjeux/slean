@@ -743,7 +743,7 @@ fn changed_helpers(
     // The module's unported declarations: (name, base text, changed).
     let mut by_module: HashMap<String, Vec<(String, String, bool)>> = HashMap::new();
     for (d, (m, _)) in &b.decls {
-        if !modules.contains(m.as_str()) || roots.contains(d) {
+        if !modules.contains(m.as_str()) || roots.contains(d) || is_local_helper(d, &b.decls) {
             continue;
         }
         let Some(bt) = b.text(d, bfiles) else {
@@ -790,11 +790,14 @@ fn changed_helpers(
                 decls[i].2 = true;
             }
         }
+        // Sorted, so that a port using several changed helpers always names the same one.
         let tokens: Vec<String> = decls
             .iter()
             .filter(|(_, _, c)| *c)
             .map(|(d, _, _)| helper_token(d).to_owned())
             .filter(|t| is_helper_name(t))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
             .collect();
         if !tokens.is_empty() {
             out.insert(m, tokens);
@@ -824,7 +827,29 @@ mod helper_tests {
         assert!(!mentions("reduceExtend' e", "reduceExtend"));
         assert!(!mentions("BitVec.reduceExtendAux", "reduceExtend"));
         assert!(mentions("BitVec.reduceExtend x", "reduceExtend"));
+        let decls: HashMap<String, ()> = [
+            ("Lean.Tactic.FunInd.deriveCases".to_owned(), ()),
+            ("Lean.Tactic.FunInd.deriveCases.doRealize".to_owned(), ()),
+            ("Lean.Meta.reduceExtend".to_owned(), ()),
+        ]
+        .into_iter()
+        .collect();
+        assert!(is_local_helper(
+            "Lean.Tactic.FunInd.deriveCases.doRealize",
+            &decls
+        ));
+        assert!(!is_local_helper("Lean.Meta.reduceExtend", &decls));
     }
+}
+
+/// Whether `decl` is a local helper of another declaration (a `where` or `let rec` function,
+/// `f.go` of `f`): its name's prefix is a declaration too. Its source sits inside its parent's,
+/// whose own comparison already covers it, and other declarations' bare uses of its last
+/// component name their own helpers (FunInd has three `where doRealize`).
+fn is_local_helper<V>(decl: &str, decls: &HashMap<String, V>) -> bool {
+    let base = decl.find("._@.").map_or(decl, |i| &decl[..i]);
+    base.rsplit_once('.')
+        .is_some_and(|(parent, _)| decls.contains_key(parent))
 }
 
 /// A name a changed helper function may have: lower-case first (not a type, structure or class)
