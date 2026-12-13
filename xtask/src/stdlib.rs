@@ -1153,7 +1153,15 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         .value("ar")
         .map(String::from)
         .or_else(|| std::env::var("AR").ok())
-        .unwrap_or_else(|| "ar".into());
+        // (macOS: Apple's ar reads no `@file` response files, which the archives' member lists
+        // need; llvm-ar, the stock toolchain's or rustup's llvm-tools', does: spec 035 FR7.)
+        .unwrap_or_else(|| {
+            if cfg!(target_vendor = "apple") {
+                "llvm-ar".into()
+            } else {
+                "ar".into()
+            }
+        });
     let jobs = util::jobs(args);
 
     let temp = lean_build.join("lib/temp");
@@ -2225,6 +2233,33 @@ fn asan_ignorelist(globals: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// spec 004 FR18, spec 035 FR7: a failed gate link's undefined symbols are recorded from
+    /// lld's errors and from ld64's, and a recorded symbol that ld64 reports duplicated (its trap
+    /// alias clashing with a definition) leaves the list.
+    #[test]
+    fn gate_links_read_lld_and_ld64_errors() {
+        let dir =
+            std::env::temp_dir().join(format!("slean-gate-unresolved-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let link = dir.join("link-args.txt");
+        let lld = "ld.lld: error: undefined symbol: l_foo\n>>> referenced by a.o\n";
+        assert_eq!(super::gate_add_unresolved(&link, lld).unwrap(), 1);
+        let ld64 = "Undefined symbols for architecture arm64:\n  \"_l_bar\", referenced from:\n      _l_baz in b.o\nld: symbol(s) not found for architecture arm64\n";
+        assert_eq!(super::gate_add_unresolved(&link, ld64).unwrap(), 1);
+        assert_eq!(
+            super::gate_add_unresolved(&link, ld64).unwrap(),
+            0,
+            "already recorded"
+        );
+        let list = |d: &std::path::Path| super::gate_unresolved(d).into_iter().collect::<Vec<_>>();
+        assert_eq!(list(&dir), ["l_bar", "l_foo"]);
+        let dup = "duplicate symbol '_l_foo' in:\n    a.o\n    c.o\nld: 1 duplicate symbols\n";
+        assert_eq!(super::gate_add_unresolved(&link, dup).unwrap(), 1);
+        assert_eq!(list(&dir), ["l_bar"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// spec 035 FR7: the link arguments of Linux's linkers, and the same link for ld64 on macOS: one
     /// `-force_load` per whole archive, no group, `-u` with the symbol's underscore, `-export_dynamic`.
     #[test]
@@ -2583,12 +2618,23 @@ fn gate_link_files(
     let gate_file = |f: &Path| -> Result<PathBuf, String> {
         let out = gate_file_name(f);
         let base = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
-        let text = format!(
-            "{}\n{}\n{}\n-Wl,--error-limit=0\n-Wl,--no-demangle\n",
-            base.trim_end(),
-            trap_o.display(),
-            script.display()
-        );
+        let text = if cfg!(target_vendor = "apple") {
+            // ld64 (spec 035 FR7) takes no linker script, `--error-limit` or `--no-demangle`:
+            // each recorded symbol is an alias of the trap instead (`-alias`, the equivalent of
+            // `PROVIDE_HIDDEN` for a symbol nothing else defines).
+            let mut t = format!("{}\n{}\n", base.trim_end(), trap_o.display());
+            for s in &list {
+                t.push_str(&format!("-Wl,-alias,_slean_gate_unresolved,_{s}\n"));
+            }
+            t
+        } else {
+            format!(
+                "{}\n{}\n{}\n-Wl,--error-limit=0\n-Wl,--no-demangle\n",
+                base.trim_end(),
+                trap_o.display(),
+                script.display()
+            )
+        };
         write_if_changed(&out, &text)?;
         Ok(out)
     };
@@ -2611,22 +2657,37 @@ fn gate_unresolved(dir: &Path) -> BTreeSet<String> {
         .collect()
 }
 
-/// Records the symbols a failed gate link reported undefined; the number of new ones.
+/// Records the symbols a failed gate link reported undefined; the number of changes. lld says
+/// `undefined symbol: X`; ld64 lists `"_X", referenced from:` under "Undefined symbols", and a
+/// recorded symbol something now defines comes back as `duplicate symbol '_X'` (its trap alias
+/// clashes), which takes it off the list (spec 035 FR7).
 fn gate_add_unresolved(link_file: &Path, stderr: &str) -> Result<usize, String> {
     let dir = link_file.parent().ok_or("link-args.txt has no directory")?;
     let mut list = gate_unresolved(dir);
-    let before = list.len();
+    let mut changes = 0;
     for l in stderr.lines() {
         if let Some((_, s)) = l.split_once("undefined symbol: ") {
             let s = s.trim();
-            if !s.is_empty() && !s.contains(' ') {
-                list.insert(s.to_string());
+            if !s.is_empty() && !s.contains(' ') && list.insert(s.to_string()) {
+                changes += 1;
             }
+        } else if let Some(rest) = l.trim_start().strip_prefix("\"_")
+            && let Some((s, tail)) = rest.split_once('"')
+            && tail.starts_with(", referenced from")
+        {
+            if !s.is_empty() && list.insert(s.to_string()) {
+                changes += 1;
+            }
+        } else if let Some(rest) = l.trim_start().strip_prefix("duplicate symbol '_")
+            && let Some((s, _)) = rest.split_once('\'')
+            && list.remove(s)
+        {
+            changes += 1;
         }
     }
     let text: String = list.iter().map(|s| format!("{s}\n")).collect();
     write_if_changed(&dir.join("gate-unresolved.txt"), &text)?;
-    Ok(list.len() - before)
+    Ok(changes)
 }
 
 /// `cargo build --profile <profile>` of the toolchain's `packages`, with `features` (the
