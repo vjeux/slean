@@ -1360,15 +1360,34 @@ fn write_exports(
             BTreeMap::new();
         let mut module_only: BTreeSet<String> = BTreeSet::new();
         let mut skipped_missing = 0usize;
+        let find_rec = |lean: &str| -> Option<u32> {
+            let (mut name, scopes) = made_in(lean);
+            loop {
+                let full = match scopes {
+                    Some(s) => format!("{name}._@.{s}"),
+                    None => name.to_string(),
+                };
+                if let Some(r) = tdb.record(&full) {
+                    return Some(r);
+                }
+                match name.rsplit_once('.') {
+                    Some((pre, last)) if last.starts_with('_') => name = pre,
+                    _ => return None,
+                }
+            }
+        };
         for mut p in ports {
             // On non-4.36 builds, hand-written internal `._lam_` ports keep their v4.36 wrapper
-            // block so the crate's own Rust function and `pap fn` arity stay matched even when the
-            // target Lean compiler lifted a different capture set.
+            // block when their enclosing declaration exists in the target version, so the crate's
+            // own Rust function and `pap fn` arity stay matched even when the target Lean compiler
+            // lifted a different capture set.
             if !is_default
                 && !p.pending
                 && p.lean.contains("._lam_")
                 && !p.rust.starts_with("derived::")
                 && !p.rust.starts_with("gen_constants::")
+                && !p.rust.contains("compat_entries::")
+                && find_rec(&p.lean).is_some()
                 && let Some(((m, _), (blk, syms))) =
                     v36_lam_blocks.iter().find(|((_, decl), _)| decl == &p.lean)
                 && lean_abi_gen::calls::module_ir(&search, m).is_ok()
@@ -1399,22 +1418,6 @@ fn write_exports(
             // nearest constant it is named under (a hygienic name's macro scopes, `X._lam_N._@.M._hyg.N`,
             // kept after its stripped components). A specialization `f._at_.g.spec_N…` is made in
             // `g`'s module (LCNF's Specialize names it after the declaration it specializes in).
-            let find_rec = |lean: &str| -> Option<u32> {
-                let (mut name, scopes) = made_in(lean);
-                loop {
-                    let full = match scopes {
-                        Some(s) => format!("{name}._@.{s}"),
-                        None => name.to_string(),
-                    };
-                    if let Some(r) = tdb.record(&full) {
-                        return Some(r);
-                    }
-                    match name.rsplit_once('.') {
-                        Some((pre, last)) if last.starts_with('_') => name = pre,
-                        _ => return None,
-                    }
-                }
-            };
             let rec = match find_rec(&p.lean) {
                 Some(r) => r,
                 None if !is_default => {

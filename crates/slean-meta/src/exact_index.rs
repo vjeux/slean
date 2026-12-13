@@ -260,7 +260,10 @@ pub fn for_import(
     let mut h = std::collections::hash_map::DefaultHasher::new();
     "slean exact index 2".hash(&mut h);
     header.is_module().hash(&mut h);
-    if !hash_obj(&mut h, header.module_names().as_obj()) {
+    if !hash_obj(
+        &mut h,
+        lean_types::compat::env_header_module_names(&header).as_obj(),
+    ) {
         return None;
     }
     if !hash_obj(&mut h, header.modules().as_obj()) {

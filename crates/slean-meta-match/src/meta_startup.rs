@@ -377,7 +377,7 @@ pub fn match_pattern_attr_validate(
 pub fn init_fn_match_pattern_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_core::rt::compat::register_tag_attribute(
         lean_obj::Shared::new(slean_core::rt::names::name(&["match_pattern"])).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new(
             "mark that a definition can be used in a pattern (remark: the dependent pattern matching compiler will unfold the definition)",
@@ -481,16 +481,17 @@ pub fn init_fn_matcher_extension()
         OLeanEntries::<LArray<lean_obj::Obj>>::mk(exported.clone(), exported, LArray::from_vec(all))
             .into_obj()
     });
-    let descr = SimplePersistentEnvExtensionDescr::<lean_obj::Obj, lean_obj::Obj>::mk(
-        slean_core::rt::names::name(&["Lean", "Meta", "Match", "Extension", "extension"]),
-        add_entry_fn.into_obj(),
-        add_imported_fn.into_obj(),
-        to_array_fn.into_obj(),
-        lean_types::Option::some(export_fn.into_obj()),
-        AsyncMode::r#async(AsyncBranch::MainEnv),
-        lean_types::Option::none(),
-        true,
-    );
+    let descr =
+        lean_types::compat::simple_persistent_env_ext_descr_mk::<lean_obj::Obj, lean_obj::Obj>(
+            slean_core::rt::names::name(&["Lean", "Meta", "Match", "Extension", "extension"]),
+            add_entry_fn.into_obj(),
+            add_imported_fn.into_obj(),
+            to_array_fn.into_obj(),
+            lean_types::Option::some(export_fn.into_obj()),
+            AsyncMode::r#async(AsyncBranch::MainEnv),
+            lean_types::Option::none(),
+            true,
+        );
     lean_calls::lean::env_extension::register_simple_persistent_env_extension(
         &lean_types::init::prelude::Inhabited::mk(S::empty().into_obj()),
         lean_obj::Shared::new(descr).into_inner(),

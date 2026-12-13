@@ -19,7 +19,7 @@ fn sh<T: lean_obj::Value>(v: T) -> T {
 pub fn init_fn_alias_extension() -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::environment::register_env_extension::<Obj>(
+    slean_core::rt::compat::register_env_extension::<Obj>(
         sh(alias_extension_mk_initial(
             lean_calls::lean::parser::extension::PARSER_ALIASES_REF
                 .get()
@@ -55,7 +55,7 @@ pub fn init_fn_parser_extension() -> Result<Obj, IoError> {
     use lean_types::lean::scoped_env_extension::{
         ScopedEnvExtensionDescr, ScopedEnvExtensionDescrApi as _,
     };
-    let descr = ScopedEnvExtensionDescr::<Obj, Obj, Obj>::mk(
+    let descr = lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
         sh(slean_core::rt::names::name(&[
             "Lean",
             "Parser",

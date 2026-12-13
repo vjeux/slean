@@ -664,15 +664,12 @@ fn check_def_eq_attr(m: &mut SimpM<'_>, thm: &SimpTheorem) -> R<()> {
     let proof = thm.proof().clone();
     // `withOptions f x`: `f` is `reportViolation` inside a computation recording its
     // dependencies.
-    let recording = {
-        use lean_types::lean::core_m::ContextApi as _;
-        m.meta_m().inner().ctx().is_recording_deps()
-    };
+    let recording = lean_types::compat::core_ctx_is_recording_deps(m.meta_m().inner().ctx());
     let is_rfl_old = slean_meta::synth_instance::with_options_unrestricted_meta(
         m.meta_m(),
         |o| {
             if recording {
-                lc::core_m::report_violation(o)
+                slean_core::rt::compat::report_violation(o)
             } else {
                 slean_core::rt::imports::options_set_bool(o, name.clone(), false)
             }

@@ -326,7 +326,7 @@ pub fn ext_state(env: &LeanEnvironment) -> State {
     let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION.get();
     let inh = lean_calls::lean::parser::extension::INST_INHABITED_STATE.get();
     let async_mode = ext.ext().to_env_extension().async_mode();
-    lean_calls::lean::scoped_env_extension::get_state(inh, ext, env.clone(), async_mode, false)
+    slean_core::rt::compat::scoped_ext_get_state(inh, ext, env.clone(), async_mode, false)
 }
 
 /// `getTokenTable env`.
@@ -754,7 +754,7 @@ pub fn resolve_parser_name_core(
     use lean_types::lean::environment::EnvExtensionApi;
     let ext = lean_calls::lean::parser::extension::ALIAS_EXTENSION.get();
     let inhabited = lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0));
-    let aliases: Obj = lean_calls::lean::environment::get_state_unsafe(
+    let aliases: Obj = slean_core::rt::compat::env_ext_get_state_unsafe(
         &inhabited,
         ext,
         env.clone(),
@@ -1864,7 +1864,11 @@ pub fn resolve_parser_name_core_m(
 ) -> Result<List<ParserResolution>, lean_types::lean::exception::Exception> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let env = slean_core_free::env_of(m);
-    let opts = lean_calls::lean::core_m::checked_options(m.ctx());
+    let opts = slean_version::if_else_ge_4_36!({
+        lean_calls::lean::core_m::checked_options(m.ctx())
+    } else {
+        m.ctx().to_cold().options().clone()
+    });
     let cold = m.ctx().to_cold();
     let r = resolve_parser_name_core(&env, &opts, cold.curr_namespace(), cold.open_decls(), id);
     Ok(List::from_vec(r))
@@ -2137,7 +2141,11 @@ pub fn parser_attribute_add(
     let env = env_of(m);
     let categories = ext_state(&env).categories().clone();
     // `liftM` of the ImportM computation: its context from the environment and the options
-    let opts = lean_calls::lean::core_m::checked_options(m.ctx());
+    let opts = slean_version::if_else_ge_4_36!({
+        lean_calls::lean::core_m::checked_options(m.ctx())
+    } else {
+        m.ctx().to_cold().options().clone()
+    });
     let import_ctx = Obj::new_ctor(0, [env.clone().into_obj(), opts.into_obj()], 0).finish();
     let (leading, parser) = match mk_parser_of_constant(&categories, decl_name.clone(), &import_ctx)
     {

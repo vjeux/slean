@@ -63,8 +63,7 @@ fn trace(
 }
 
 fn option_flags(m: &MetaM<'_>) -> u16 {
-    use lean_types::lean::core_m::ContextApi as _;
-    m.inner().ctx().option_flags()
+    slean_core::rt::compat::core_ctx_option_flags(m.inner().ctx())
 }
 
 fn transparency(m: &MetaM<'_>) -> TransparencyMode {

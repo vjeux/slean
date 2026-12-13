@@ -56,9 +56,7 @@ pub fn code_string(value: &str) -> String {
         " ".to_owned()
     } else if value.starts_with('`')
         || value.ends_with('`')
-        || lean_calls::lean::doc_string::syntax::verso_code_boundary_spaces(lean_obj::LString::new(
-            value,
-        ))
+        || crate::safe::doc_syntax::verso_code_boundary_spaces(value)
     {
         format!(" {value} ")
     } else {

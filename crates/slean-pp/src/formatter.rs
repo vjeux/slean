@@ -1177,7 +1177,7 @@ pub fn format(
             false,
         ))
     })?;
-    let options = lean_calls::lean::core_m::checked_options(m.ctx());
+    let options = slean_core::rt::compat::core_ctx_checked_options(m.ctx());
     let table = lean_calls::lean::parser::extension::get_token_table(m.env());
     let ctx = Context::mk(options.clone(), table);
     let init = FormatterState::mk(

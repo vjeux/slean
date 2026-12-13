@@ -194,11 +194,11 @@ fn realization_core_context(m: &MetaM<'_>) -> lean_types::lean::core_m::Context 
             lean_types::lean_std::data::hash_set::basic::HashSet::empty()
         },
     );
-    lean_types::lean::core_m::Context::mk(
+    lean_types::compat::core_ctx_mk(
         cold,
         Nat::small(0),
         lean_types::init::prelude::Syntax::missing(),
-        lc::core_m::of_options(&opts),
+        slean_core::rt::imports::option_flags_of_options(&opts),
         false,
         false,
     )
@@ -413,7 +413,15 @@ fn core_state_of(
     use lean_types::lean::core_m::{
         DeclNameGenerator, DeclNameGeneratorApi as _, State, StateApi as _,
     };
-    State::mk(
+    let recorded_deps = slean_version::if_else_ge_4_36!({
+        lc::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
+            .get()
+            .clone()
+            .into_obj()
+    } else {
+        lean_obj::Obj::boxed(0)
+    });
+    lean_types::compat::core_state_mk(
         env,
         lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -427,9 +435,7 @@ fn core_state_of(
             .get()
             .clone(),
         lc::core_m::INST_INHABITED_CACHE_DEFAULT.get().clone(),
-        lc::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
-            .get()
-            .clone(),
+        recorded_deps,
         lc::message::EMPTY.get().clone(),
         lc::elab::info_tree::types::INST_INHABITED_INFO_STATE_DEFAULT
             .get()
@@ -450,9 +456,10 @@ fn realization_context(
     if set_max_heartbeats {
         cold = cold.with_max_heartbeats(lc::core_m::get_max_heartbeats(opts));
     }
-    core_ctx
-        .with_to_cold(cold)
-        .with_option_flags(lc::core_m::of_options(opts))
+    lean_types::compat::core_ctx_with_option_flags(
+        core_ctx.with_to_cold(cold),
+        slean_core::rt::imports::option_flags_of_options(opts),
+    )
 }
 
 /// `IO.FS.withIsolatedStreams x isolateStderr` at MetaM: stdin from a fresh buffer, stdout (and

@@ -282,7 +282,11 @@ pub fn init_fn_simproc_decl_ext() -> Result<lean_obj::Obj, lean_types::init::sys
         use lean_types::init::data::format::basic::{Format, FormatApi as _};
         Format::nil().into_obj()
     });
-    let core = PersistentEnvExtensionDescrCore::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >(
         slean_core::rt::names::name(&["Lean", "Meta", "Simp", "simprocDeclExt"]),
         mk_initial.into_obj(),
         add_imported.into_obj(),

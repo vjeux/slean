@@ -5,7 +5,7 @@
 
 use crate::compiler::ir::to_ir_type::name1;
 use lean_calls::lean::compiler::lcnf::to_impure_type::{CTOR_LAYOUT_EXT, IMPURE_TYPE_EXT};
-use lean_calls::lean::runtime::MAX_CTOR_NUM_OBJS;
+// `MAX_CTOR_NUM_OBJS` only exists in >= v4.36 (spec 036 FR4).
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
 use lean_types::lean::compiler::lcnf::basic::{CtorInfo, CtorInfoApi};
@@ -372,24 +372,40 @@ pub fn to_impure_type_entry(m: &mut CoreM<'_>, t: Expr) -> Res<Expr> {
 
 /// `Lean.Compiler.LCNF.CtorFieldInfo.spillDepth`.
 pub fn ctor_field_info_spill_depth(f: &CtorFieldInfo) -> Nat {
-    match f.view() {
-        CtorFieldInfoView::Spilled { depth, .. } => depth.clone(),
-        _ => Nat::small(0),
-    }
+    let _ = f;
+    slean_version::if_else_ge_4_36!({
+        match f.view() {
+            CtorFieldInfoView::Spilled { depth, .. } => depth.clone(),
+            _ => Nat::small(0),
+        }
+    } else {
+        Nat::small(0)
+    })
 }
 
 /// `Lean.Compiler.LCNF.spillLinkIdx`: `maxCtorNumObjs - 1`.
 pub fn spill_link_idx() -> Nat {
-    MAX_CTOR_NUM_OBJS.get().sub(&Nat::small(1))
+    slean_version::if_else_ge_4_36!({
+        lean_calls::lean::runtime::MAX_CTOR_NUM_OBJS
+            .get()
+            .sub(&Nat::small(1))
+    } else {
+        Nat::small(255)
+    })
 }
 
 /// `Lean.Compiler.LCNF.numSpillObjs`.
 pub fn num_spill_objs(num_objs: &Nat) -> Nat {
-    if num_objs <= MAX_CTOR_NUM_OBJS.get() {
-        Nat::small(0)
+    let _ = num_objs;
+    slean_version::if_else_ge_4_36!({
+        if num_objs <= lean_calls::lean::runtime::MAX_CTOR_NUM_OBJS.get() {
+            Nat::small(0)
+        } else {
+            num_objs.sub(&Nat::small(1)).div(&spill_link_idx())
+        }
     } else {
-        num_objs.sub(&Nat::small(1)).div(&spill_link_idx())
-    }
+        Nat::small(0)
+    })
 }
 
 /// `Lean.Compiler.LCNF.spillCtorInfo`.
@@ -483,7 +499,7 @@ fn private_ext_name(n: &str) -> Name {
 
 fn mk_map_ext(n: &str, export: Obj) -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
+    slean_env::env_extension::mk_map_declaration_extension(
         crate::shared(private_ext_name(n)),
         AsyncMode::sync(),
         false,
@@ -774,23 +790,25 @@ fn fill_cache_layout(
         };
         fields.push(f);
     }
-    if num_spill_objs(&Nat::small(next_idx)).to_small() != Some(0) {
-        let link = spill_link_idx()
-            .to_small()
-            .expect("maxCtorNumObjs - 1 is small");
-        for f in fields.iter_mut() {
-            if let CtorFieldInfoView::Object { i, r#type } = f.view() {
-                let i = i.to_small().expect("an object field's index is small");
-                if i / link != 0 {
-                    *f = CtorFieldInfo::spilled(
-                        Nat::small(i / link),
-                        Nat::small(i % link),
-                        r#type.clone(),
-                    );
+    slean_version::if_ge_4_36! {
+        if num_spill_objs(&Nat::small(next_idx)).to_small() != Some(0) {
+            let link = spill_link_idx()
+                .to_small()
+                .expect("maxCtorNumObjs - 1 is small");
+            for f in fields.iter_mut() {
+                if let CtorFieldInfoView::Object { i, r#type } = f.view() {
+                    let i = i.to_small().expect("an object field's index is small");
+                    if i / link != 0 {
+                        *f = CtorFieldInfo::spilled(
+                            Nat::small(i / link),
+                            Nat::small(i % link),
+                            r#type.clone(),
+                        );
+                    }
                 }
             }
+            next_idx = link + 1;
         }
-        next_idx = link + 1;
     }
     let num_objs = next_idx;
     for f in fields.iter_mut() {

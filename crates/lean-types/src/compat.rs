@@ -602,6 +602,121 @@ pub fn core_ctx_with_option_flags(ctx: CoreContext, option_flags: u16) -> CoreCo
     })
 }
 
+/// Version-neutral view of `Lean.Meta.DiscrTree.Trie` (`node` only in <= v4.35; `chain` + `node`
+/// in >= v4.36; spec 036 FR4).
+pub enum CompatTrieView<'a, T0> {
+    Chain {
+        key: &'a crate::lean::meta::discr_tree::types::Key,
+        child: &'a crate::lean::meta::discr_tree::types::Trie<T0>,
+    },
+    Node {
+        vs: &'a LArray<T0>,
+        children: &'a LArray<
+            crate::Prod<
+                crate::lean::meta::discr_tree::types::Key,
+                crate::lean::meta::discr_tree::types::Trie<T0>,
+            >,
+        >,
+    },
+}
+
+/// View a `DiscrTree.Trie` across `<= v4.35` (1-ctor struct `node`) and `>= v4.36` (`chain` | `node`)
+/// (spec 036 FR4).
+#[inline]
+pub fn discr_trie_view<T0: lean_obj::Value>(
+    t: &crate::lean::meta::discr_tree::types::Trie<T0>,
+) -> CompatTrieView<'_, T0> {
+    slean_version::if_else_ge_4_36!({
+        {
+            use crate::lean::meta::discr_tree::types::TrieView;
+            match t.view() {
+                TrieView::Chain { key, child } => CompatTrieView::Chain { key, child },
+                TrieView::Node { vs, children } => CompatTrieView::Node { vs, children },
+                TrieView::_Phantom(..) => unreachable!(),
+            }
+        }
+    } else {
+        {
+            use crate::lean::meta::discr_tree::types::TrieApi as _;
+            CompatTrieView::Node {
+                vs: t.vs(),
+                children: t.children(),
+            }
+        }
+    })
+}
+
+/// Construct `DiscrTree.Trie.node vs children` across `<= v4.35` (tag 0 `mk`) and `>= v4.36`
+/// (tag 1 `node`) (spec 036 FR4).
+#[inline]
+pub fn discr_trie_node<T0: lean_obj::Value>(
+    vs: LArray<T0>,
+    children: LArray<
+        crate::Prod<
+            crate::lean::meta::discr_tree::types::Key,
+            crate::lean::meta::discr_tree::types::Trie<T0>,
+        >,
+    >,
+) -> crate::lean::meta::discr_tree::types::Trie<T0> {
+    use crate::lean::meta::discr_tree::types::{Trie, TrieApi as _};
+    slean_version::if_else_ge_4_36!({
+        Trie::node(vs, children)
+    } else {
+        Trie::mk(vs, children)
+    })
+}
+
+/// Construct `DiscrTree.Trie.chain key child` (>= v4.36) or a 1-child `Trie.node` (<= v4.35)
+/// (spec 036 FR4).
+#[inline]
+pub fn discr_trie_chain<T0: lean_obj::Value>(
+    key: crate::lean::meta::discr_tree::types::Key,
+    child: crate::lean::meta::discr_tree::types::Trie<T0>,
+) -> crate::lean::meta::discr_tree::types::Trie<T0> {
+    use crate::lean::meta::discr_tree::types::{Trie, TrieApi as _};
+    slean_version::if_else_ge_4_36!({
+        Trie::chain(key, child)
+    } else {
+        {
+            use crate::ProdApi as _;
+            Trie::mk(LArray::new(), LArray::from_vec(vec![crate::Prod::new(key, child)]))
+        }
+    })
+}
+
+/// Construct `Lean.IR.DeclInfo` (unboxed 1-field `sorry_dep_q` in <= v4.35, boxed 3-field
+/// `(sorry_dep_q, max_jp, max_var)` in >= v4.36; spec 036 FR4).
+#[inline]
+pub fn ir_decl_info_mk(
+    sorry_dep_q: crate::Option<Name>,
+    max_jp: lean_obj::Nat,
+    max_var: lean_obj::Nat,
+) -> crate::lean::compiler::ir::basic::DeclInfo {
+    use crate::lean::compiler::ir::basic::{DeclInfo, DeclInfoApi as _};
+    let _ = (&max_jp, &max_var);
+    slean_version::if_else_ge_4_36!({
+        DeclInfo::mk(sorry_dep_q, max_jp, max_var)
+    } else {
+        DeclInfo::mk(sorry_dep_q)
+    })
+}
+
+/// `{ info with sorryDep? := v }` across `<= v4.35` (unboxed 1-field) and `>= v4.36` (3-field)
+/// (spec 036 FR4).
+#[inline]
+pub fn ir_decl_info_with_sorry_dep_q(
+    info: crate::lean::compiler::ir::basic::DeclInfo,
+    sorry_dep_q: crate::Option<Name>,
+) -> crate::lean::compiler::ir::basic::DeclInfo {
+    use crate::lean::compiler::ir::basic::{DeclInfo, DeclInfoApi as _};
+    let _ = &info;
+    slean_version::if_else_ge_4_36!({
+        info.with_sorry_dep_q(sorry_dep_q)
+    } else {
+        DeclInfo::mk(sorry_dep_q)
+    })
+}
+
 /// Construct `Lean.Core.State` (drops `recorded_deps` in <= v4.35; spec 036 FR4).
 #[allow(clippy::too_many_arguments)]
 #[inline]

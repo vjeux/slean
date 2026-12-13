@@ -1,0 +1,8 @@
+# Entry-point C-ABI trampolines for non-default Lean versions (spec 036 FR2, FR4).
+
+<=4.35 Lean.Meta.SavedState.restore = compat_entries::saved_state_restore
+<=4.35 Lean.PPContext.runCoreM = compat_entries::pp_context_run_core_m
+<=4.35 Lean.PPContext.runMetaM = compat_entries::pp_context_run_meta_m
+<=4.35 Lean.Meta.DiscrTree.Trie.nodeChildren = compat_entries::trie_node_children
+<=4.35 Lean.Expr.instantiateBetaRevRange = compat_entries::instantiate_beta_rev_range
+<=4.35 _private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'.checkProp = compat_entries::check_prop

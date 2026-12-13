@@ -2382,7 +2382,7 @@ pub mod exports {
         {
             return Ok(v);
         }
-        let opts = lean_calls::lean::core_m::checked_options(m.meta_m().inner().ctx());
+        let opts = slean_core::rt::compat::core_ctx_checked_options(m.meta_m().inner().ctx());
         Ok(lean_calls::lean::data::options::option_get(
             inst, &opts, &opt,
         ))

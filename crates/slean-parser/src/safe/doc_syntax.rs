@@ -81,37 +81,67 @@ fn is_lit(kind: &Name, stx: &Syntax) -> Option<String> {
     }
 }
 
+fn str_lit_kind() -> Name {
+    use lean_types::init::prelude::NameApi as _;
+    Name::str(Name::anonymous(), LString::new("str"))
+}
+
+pub(crate) fn verso_text_kind() -> Name {
+    slean_version::if_else_ge_4_36!({ dsyn::VERSO_TEXT_KIND.get().clone() } else { str_lit_kind() })
+}
+pub(crate) fn verso_code_kind() -> Name {
+    slean_version::if_else_ge_4_36!({ dsyn::VERSO_CODE_KIND.get().clone() } else { str_lit_kind() })
+}
+pub(crate) fn verso_code_line_kind() -> Name {
+    slean_version::if_else_ge_4_36!({ dsyn::VERSO_CODE_LINE_KIND.get().clone() } else { str_lit_kind() })
+}
+pub(crate) fn verso_code_block_kind() -> Name {
+    slean_version::if_else_ge_4_36!({ dsyn::VERSO_CODE_BLOCK_KIND.get().clone() } else { str_lit_kind() })
+}
+pub(crate) fn verso_ref_kind() -> Name {
+    slean_version::if_else_ge_4_36!({ dsyn::VERSO_REF_KIND.get().clone() } else { str_lit_kind() })
+}
+pub(crate) fn verso_link_url_kind() -> Name {
+    slean_version::if_else_ge_4_36!({ dsyn::VERSO_LINK_URL_KIND.get().clone() } else { str_lit_kind() })
+}
+pub(crate) fn verso_link_ref_url_kind() -> Name {
+    slean_version::if_else_ge_4_36!({ dsyn::VERSO_LINK_REF_URL_KIND.get().clone() } else { str_lit_kind() })
+}
+pub(crate) fn verso_image_alt_kind() -> Name {
+    slean_version::if_else_ge_4_36!({ dsyn::VERSO_IMAGE_ALT_KIND.get().clone() } else { str_lit_kind() })
+}
+
 fn lit(kind: &Name, s: &TSyntax) -> String {
     is_lit(kind, s.raw()).unwrap_or_default()
 }
 
 /// `TSyntax.getVersoText`.
 pub fn get_verso_text(s: &TSyntax) -> String {
-    unescape_verso(&lit(dsyn::VERSO_TEXT_KIND.get(), s))
+    unescape_verso(&lit(&verso_text_kind(), s))
 }
 /// `TSyntax.getVersoTextSource`.
 pub fn get_verso_text_source(s: &TSyntax) -> String {
-    lit(dsyn::VERSO_TEXT_KIND.get(), s)
+    lit(&verso_text_kind(), s)
 }
 /// `TSyntax.getVersoRefName`.
 pub fn get_verso_ref_name(s: &TSyntax) -> String {
-    lit(dsyn::VERSO_REF_KIND.get(), s)
+    lit(&verso_ref_kind(), s)
 }
 /// `TSyntax.getVersoLinkUrl`.
 pub fn get_verso_link_url(s: &TSyntax) -> String {
-    unescape_verso(&lit(dsyn::VERSO_LINK_URL_KIND.get(), s))
+    unescape_verso(&lit(&verso_link_url_kind(), s))
 }
 /// `TSyntax.getVersoLinkRefUrl`.
 pub fn get_verso_link_ref_url(s: &TSyntax) -> String {
-    lit(dsyn::VERSO_LINK_REF_URL_KIND.get(), s)
+    lit(&verso_link_ref_url_kind(), s)
 }
 /// `TSyntax.getVersoImageAlt`.
 pub fn get_verso_image_alt(s: &TSyntax) -> String {
-    unescape_verso(&lit(dsyn::VERSO_IMAGE_ALT_KIND.get(), s))
+    unescape_verso(&lit(&verso_image_alt_kind(), s))
 }
 /// `TSyntax.getVersoCodeLine`.
 pub fn get_verso_code_line(s: &TSyntax) -> String {
-    lit(dsyn::VERSO_CODE_LINE_KIND.get(), s)
+    lit(&verso_code_line_kind(), s)
 }
 
 /// `TSyntax.getVersoCodeLines` / `getVersoCodeBlockLines`: the lines under the node's first child.
@@ -241,10 +271,19 @@ pub mod kind_entries {
     }
     /// `VersoDocument.view`: `getVersoBlocks`.
     pub fn verso_document_view(doc: &TSyntax) -> LArray<Syntax> {
-        crate::safe::doc_constants::get_verso_blocks(doc)
+        slean_version::if_else_ge_4_36!({
+            crate::safe::doc_constants::get_verso_blocks(doc)
+        } else {
+            lean_calls::init::prelude::get_args(doc.raw())
+        })
     }
     /// `VersoDelimiter.view`: `getVersoDelimiter`.
     pub fn verso_delimiter_view(delim: &TSyntax) -> LString {
-        crate::safe::doc_constants::get_verso_delimiter(delim)
+        let _ = delim;
+        slean_version::if_else_ge_4_36!({
+            crate::safe::doc_constants::get_verso_delimiter(delim)
+        } else {
+            LString::new("")
+        })
     }
 }

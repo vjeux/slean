@@ -148,7 +148,7 @@ pub fn alternative_of_tactic(env: LeanEnvironment, tac: Name) -> lean_types::Opt
                 EnvExtensionApi as _, PersistentEnvExtensionApi as _,
             };
             let mode = ext.to_env_extension().async_mode().clone();
-            let st = lean_calls::lean::environment::get_state(
+            let st = slean_core::rt::compat::persistent_ext_get_state(
                 inst(),
                 ext,
                 env,
@@ -188,7 +188,7 @@ pub(crate) fn name_map_ext_state(
     // `Inhabited (PersistentEnvExtensionState α (NameMap _))`: `{ importedEntries := #[], state := {} }`
     let inst = Inhabited::mk(St::mk(LArray::new(), Map::empty()));
     let mode = ext.async_mode().clone();
-    let st: St = lean_calls::lean::environment::get_state_unsafe(
+    let st: St = slean_core::rt::compat::env_ext_get_state_unsafe(
         &inst,
         ext,
         env,
@@ -300,7 +300,7 @@ fn name_map_ext_find(
                 EnvExtensionApi as _, PersistentEnvExtensionApi as _,
             };
             let mode = ext.to_env_extension().async_mode().clone();
-            let st = lean_calls::lean::environment::get_state(
+            let st = slean_core::rt::compat::persistent_ext_get_state(
                 inst(),
                 ext,
                 env,
@@ -584,7 +584,7 @@ pub mod startup {
             use lean_types::init::data::format::basic::{Format, FormatApi as _};
             Format::nil().into_obj()
         });
-        let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+        let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
             name(&["Lean", "Parser", "Tactic", "Doc", ext_name]),
             mk_initial.into_obj(),
             add_imported.into_obj(),

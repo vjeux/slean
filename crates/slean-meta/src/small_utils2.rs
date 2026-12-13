@@ -93,7 +93,7 @@ pub fn mk_check_goal_type(m: &mut MetaM<'_>, val: &Expr, ty: &Expr) -> R<Expr> {
 fn throw_error_at<X>(m: &mut MetaM<'_>, stx: &Syntax, msg: MessageData) -> R<X> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let ctx = MessageDataContext::mk(
-        lc::environment::set_recording_deps(m.env(), false),
+        slean_core::rt::imports::environment_set_recording_deps(m.env(), false),
         m.mctx().clone(),
         m.lctx().clone(),
         m.inner().ctx().to_cold().options().clone(),

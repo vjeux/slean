@@ -24,7 +24,7 @@ fn coe_state(env: Environment) -> CoeMap {
         ScopedEnvExtension::from_obj(lc::meta::coe_attr::COE_EXT.get().clone());
     let inh = lean_types::init::prelude::Inhabited::mk(CoeMap::empty());
     let mode = ext.ext().to_env_extension().async_mode().clone();
-    lc::scoped_env_extension::get_state(&inh, &ext, env, &mode, false)
+    slean_core::rt::compat::scoped_ext_get_state(&inh, &ext, env, &mode, false)
 }
 
 /// `getCoeFnInfo? fn`.

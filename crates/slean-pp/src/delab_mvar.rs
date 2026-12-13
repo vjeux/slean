@@ -518,7 +518,7 @@ lean_obj::import! {
 /// ppCtx.runMetaM do describeMVar mvarId lctxInitIndices (fromDelayed := fromDelayed)`.
 pub fn mk_describe_mvar_lam_0(mvar: Obj, init_indices: Obj, from_delayed: u8, pp_ctx: Obj) -> Obj {
     let x = describe_mvar_pap(mvar, init_indices, Obj::boxed(usize::from(from_delayed)));
-    let r = lean_calls::lean::meta::basic::run_meta_m::<LString>(
+    let r = slean_core::rt::compat::pp_context_run_meta_m::<LString>(
         lean_types::lean::data::pp_context::PPContext::from_obj(pp_ctx),
         x.into_obj(),
     );

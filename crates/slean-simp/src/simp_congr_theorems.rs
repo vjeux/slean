@@ -285,7 +285,7 @@ pub mod exports {
             lean_calls::lean::meta::tactic::simp::simp_congr_theorems::CONGR_EXTENSION.get(),
         );
         let async_mode = ext.ext().to_env_extension().async_mode().clone();
-        Ok(lean_calls::lean::scoped_env_extension::get_state(
+        Ok(slean_core::rt::compat::scoped_ext_get_state(
             lean_calls::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS.get(),
             ext,
             m.env(),

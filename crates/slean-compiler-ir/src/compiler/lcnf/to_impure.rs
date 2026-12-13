@@ -214,39 +214,61 @@ fn lower_proj(
     ctor_info: &CtorInfo,
     field: &CtorFieldInfo,
 ) -> (LetValue, Expr) {
-    match field.view() {
-        CtorFieldInfoView::Object { i, r#type } => {
-            (LetValue::oproj(i.clone(), base.clone()), r#type.clone())
+    let _ = spills;
+    slean_version::if_else_ge_4_36!({
+        match field.view() {
+            CtorFieldInfoView::Object { i, r#type } => {
+                (LetValue::oproj(i.clone(), base.clone()), r#type.clone())
+            }
+            CtorFieldInfoView::Spilled { depth, i, r#type } => {
+                let at = depth.to_u64().unwrap_or(0).saturating_sub(1) as usize;
+                let f = match spills.get(at) {
+                    Some(d) => d.fvar_id().clone(),
+                    None => crate::array_get_bang_out_of_bounds(LetDecl::mk(
+                        FVarId::mk(Name::anonymous()),
+                        Name::anonymous(),
+                        ty(ERASED_N.get()),
+                        LetValue::erased(),
+                    ))
+                    .fvar_id()
+                    .clone(),
+                };
+                (LetValue::oproj(i.clone(), f), r#type.clone())
+            }
+            CtorFieldInfoView::Usize { i } => {
+                (LetValue::uproj(i.clone(), base.clone()), ty(USIZE_N.get()))
+            }
+            CtorFieldInfoView::Scalar { offset, r#type, .. } => {
+                let v = ctor_info.view();
+                (
+                    LetValue::sproj(v.size.add(v.usize), offset.clone(), base.clone()),
+                    r#type.clone(),
+                )
+            }
+            CtorFieldInfoView::Erased => (LetValue::erased(), ty(ERASED_N.get())),
+            CtorFieldInfoView::Void => (LetValue::erased(), ty(VOID_N.get())),
+            CtorFieldInfoView::_Phantom(..) => unreachable!(),
         }
-        CtorFieldInfoView::Spilled { depth, i, r#type } => {
-            let at = depth.to_u64().unwrap_or(0).saturating_sub(1) as usize;
-            let f = match spills.get(at) {
-                Some(d) => d.fvar_id().clone(),
-                None => crate::array_get_bang_out_of_bounds(LetDecl::mk(
-                    FVarId::mk(Name::anonymous()),
-                    Name::anonymous(),
-                    ty(ERASED_N.get()),
-                    LetValue::erased(),
-                ))
-                .fvar_id()
-                .clone(),
-            };
-            (LetValue::oproj(i.clone(), f), r#type.clone())
+    } else {
+        match field.view() {
+            CtorFieldInfoView::Object { i, r#type } => {
+                (LetValue::oproj(i.clone(), base.clone()), r#type.clone())
+            }
+            CtorFieldInfoView::Usize { i } => {
+                (LetValue::uproj(i.clone(), base.clone()), ty(USIZE_N.get()))
+            }
+            CtorFieldInfoView::Scalar { offset, r#type, .. } => {
+                let v = ctor_info.view();
+                (
+                    LetValue::sproj(v.size.add(v.usize), offset.clone(), base.clone()),
+                    r#type.clone(),
+                )
+            }
+            CtorFieldInfoView::Erased => (LetValue::erased(), ty(ERASED_N.get())),
+            CtorFieldInfoView::Void => (LetValue::erased(), ty(VOID_N.get())),
+            CtorFieldInfoView::_Phantom(..) => unreachable!(),
         }
-        CtorFieldInfoView::Usize { i } => {
-            (LetValue::uproj(i.clone(), base.clone()), ty(USIZE_N.get()))
-        }
-        CtorFieldInfoView::Scalar { offset, r#type, .. } => {
-            let v = ctor_info.view();
-            (
-                LetValue::sproj(v.size.add(v.usize), offset.clone(), base.clone()),
-                r#type.clone(),
-            )
-        }
-        CtorFieldInfoView::Erased => (LetValue::erased(), ty(ERASED_N.get())),
-        CtorFieldInfoView::Void => (LetValue::erased(), ty(VOID_N.get())),
-        CtorFieldInfoView::_Phantom(..) => unreachable!(),
-    }
+    })
 }
 
 /// `Lean.Compiler.LCNF.litValueImpureType`.
@@ -486,11 +508,16 @@ fn lower_let(
                         }
                         let mut obj_args = Vec::new();
                         for (i, f) in fields.iter().enumerate() {
-                            if matches!(
-                                f.view(),
-                                CtorFieldInfoView::Object { .. }
-                                    | CtorFieldInfoView::Spilled { .. }
-                            ) {
+                            let is_obj_or_spilled = slean_version::if_else_ge_4_36!({
+                                matches!(
+                                    f.view(),
+                                    CtorFieldInfoView::Object { .. }
+                                        | CtorFieldInfoView::Spilled { .. }
+                                )
+                            } else {
+                                matches!(f.view(), CtorFieldInfoView::Object { .. })
+                            });
+                            if is_obj_or_spilled {
                                 obj_args.push(ir_args.get(i).cloned().unwrap_or_else(|| {
                                     crate::array_get_bang_out_of_bounds(Arg::erased())
                                 }));
@@ -976,14 +1003,14 @@ pub fn init_fn_tagged_return_attr()
     use lean_obj::Value as _;
     use lean_types::lean::attributes::AttributeApplicationTime;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_env::attributes::register_tag_attribute(
         TAGGED_RETURN.get().clone(),
         crate::shared(lean_obj::LString::new(
             "mark extern definition to always return tagged values",
         )),
         crate::shared(tagged_return_attr_validate().into_obj()),
         crate::shared(tagged_return_attr_name()),
-        AttributeApplicationTime::AfterTypeChecking as u8,
+        AttributeApplicationTime::AfterTypeChecking,
         AsyncMode::main_only(),
         false,
     )

@@ -10,9 +10,10 @@ use lean_containers::PersistentHashMapExt as _;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::Prod;
-use lean_types::lean::meta::discr_tree::types::{
-    DiscrTree, DiscrTreeApi as _, Key, Trie, TrieApi as _, TrieView,
+use lean_types::compat::{
+    CompatTrieView as TrieView, discr_trie_chain, discr_trie_node, discr_trie_view,
 };
+use lean_types::lean::meta::discr_tree::types::{DiscrTree, DiscrTreeApi as _, Key, Trie};
 #[allow(unused_imports)]
 use slean_core::rt::views::*;
 
@@ -22,7 +23,7 @@ type Children = LArray<Prod<Key, T>>;
 /// `Trie.size t`.
 pub fn trie_size(t: &T) -> Nat {
     fn go(t: &T) -> u64 {
-        match t.view() {
+        match discr_trie_view(t) {
             TrieView::Chain { child, .. } => go(child),
             TrieView::Node { vs, children } => children
                 .iter()
@@ -36,15 +37,15 @@ pub fn trie_size(t: &T) -> Nat {
 pub fn mk_node(vs: LArray<Obj>, cs: Children) -> T {
     if vs.is_empty() && cs.len() == 1 {
         let c = cs.get(0).expect("one child").clone();
-        T::chain(c.fst().clone(), c.snd().clone())
+        discr_trie_chain(c.fst().clone(), c.snd().clone())
     } else {
-        T::node(vs, cs)
+        discr_trie_node(vs, cs)
     }
 }
 
 /// `Trie.asNode t`.
 pub fn as_node(t: &T) -> Prod<LArray<Obj>, Children> {
-    match t.view() {
+    match discr_trie_view(t) {
         TrieView::Chain { key, child } => Prod::new(
             LArray::new(),
             LArray::from_vec(vec![Prod::new(key.clone(), child.clone())]),
@@ -55,7 +56,7 @@ pub fn as_node(t: &T) -> Prod<LArray<Obj>, Children> {
 
 /// `Trie.nodeValues t`.
 pub fn node_values(t: &T) -> LArray<Obj> {
-    match t.view() {
+    match discr_trie_view(t) {
         TrieView::Chain { .. } => LArray::new(),
         TrieView::Node { vs, .. } => vs.clone(),
     }
@@ -63,7 +64,7 @@ pub fn node_values(t: &T) -> LArray<Obj> {
 
 /// `Trie.nodeChildren t`.
 pub fn node_children(t: &T) -> Children {
-    match t.view() {
+    match discr_trie_view(t) {
         TrieView::Chain { key, child } => {
             LArray::from_vec(vec![Prod::new(key.clone(), child.clone())])
         }
@@ -73,7 +74,7 @@ pub fn node_children(t: &T) -> Children {
 
 /// `Trie.isEmptyNode t`.
 pub fn is_empty_node(t: &T) -> bool {
-    match t.view() {
+    match discr_trie_view(t) {
         TrieView::Chain { .. } => false,
         TrieView::Node { vs, children } => vs.is_empty() && children.is_empty(),
     }
@@ -86,7 +87,7 @@ pub fn trie_fold(
     init: Obj,
     t: &T,
 ) -> Obj {
-    match t.view() {
+    match discr_trie_view(t) {
         TrieView::Chain { key, child } => {
             trie_fold(&keys.clone().push(key.clone()), f, init, child)
         }
@@ -101,7 +102,7 @@ pub fn trie_fold(
 
 /// `Trie.foldValues f init t` with a pure `f : σ → α → σ`.
 pub fn trie_fold_values(f: &dyn Fn(Obj, &Obj) -> Obj, init: Obj, t: &T) -> Obj {
-    match t.view() {
+    match discr_trie_view(t) {
         TrieView::Chain { child, .. } => trie_fold_values(f, init, child),
         TrieView::Node { vs, children } => {
             let s = vs.iter().fold(init, f);

@@ -433,16 +433,13 @@ pub mod rest {
     ) -> LeanEnvironment {
         let ext = module_doc_ext();
         let am = async_mode_of(&ext);
-        lean_calls::lean::environment::add_entry(
+        slean_core::rt::compat::persistent_ext_add_entry(
             ext,
             env,
             doc.into_obj(),
             &am,
             Name::anonymous(),
-            {
-                use lean_types::lean::environment::WriteLogApi;
-                lean_types::lean::environment::WriteLog::missing()
-            },
+            lean_types::compat::write_log_missing(),
         )
     }
 
@@ -627,16 +624,13 @@ pub mod rest {
         if super::can_add(&docs, &snippet) {
             let ext = verso_module_doc_ext();
             let am = async_mode_of(&ext);
-            Except::ok(lean_calls::lean::environment::add_entry(
+            Except::ok(slean_core::rt::compat::persistent_ext_add_entry(
                 ext,
                 env,
                 snippet.into_obj(),
                 &am,
                 Name::anonymous(),
-                {
-                    use lean_types::lean::environment::WriteLogApi;
-                    lean_types::lean::environment::WriteLog::missing()
-                },
+                lean_types::compat::write_log_missing(),
             ))
         } else {
             let n = super::terminal_nesting(&docs)

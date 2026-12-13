@@ -593,7 +593,7 @@ pub mod render {
         cancel_tk_q: LOption<lean_types::init::system::cancel_token::CancelToken>,
     ) -> Result<Obj, IoError> {
         use lean_containers::{HashSetExt as _, PersistentHashMapExt as _};
-        use lean_types::lean::core_m::{Cache, Cold, Context, DeclNameGenerator, RecordedDeps};
+        use lean_types::lean::core_m::{Cache, Cold, DeclNameGenerator};
         use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
         let cold = Cold::mk(
             LString::new("<docstring>"),
@@ -614,15 +614,32 @@ pub mod render {
             cancel_tk_q,
             lean_types::lean_std::data::hash_set::basic::HashSet::<Name>::empty(),
         );
-        let ctx = Context::mk(
+        let flags = slean_core::rt::imports::option_flags_of_options(&options);
+        let ctx = lean_types::compat::core_ctx_mk(
             cold,
             Nat::small(0),
             lean_types::init::prelude::Syntax::missing(),
-            lean_calls::lean::core_m::of_options(&options),
+            flags,
             false,
             false,
         );
-        let s = lean_types::lean::core_m::State::mk(
+        let recorded_deps = slean_version::if_else_ge_4_36!({
+            {
+                use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
+                RecordedDeps::mk(
+                    LArray::new(),
+                    lean_calls::lean::data::options::EMPTY.get().clone(),
+                    LArray::new(),
+                    Nat::small(0),
+                    Nat::small(0),
+                    Nat::small(0),
+                )
+                .into_obj()
+            }
+        } else {
+            Obj::boxed(0)
+        });
+        let s = lean_types::compat::core_state_mk(
             env,
             lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
                 .get()
@@ -637,14 +654,7 @@ pub mod render {
                 lean_calls::lean::data::persistent_array::empty(),
             ),
             Cache::mk(PersistentHashMap::empty(), PersistentHashMap::empty()),
-            RecordedDeps::mk(
-                LArray::new(),
-                lean_calls::lean::data::options::EMPTY.get().clone(),
-                LArray::new(),
-                Nat::small(0),
-                Nat::small(0),
-                Nat::small(0),
-            ),
+            recorded_deps,
             lean_calls::lean::message::EMPTY.get().clone(),
             lean_types::lean::elab::info_tree::types::InfoState::mk(
                 true,
@@ -1014,7 +1024,7 @@ pub mod render {
         use lean_types::lean_std::data::tree_map::basic::TreeMap;
         let env = m.with_state(|s| s.env().clone());
         let am = ext.to_env_extension().async_mode().clone();
-        let s = lean_calls::lean::environment::get_state(
+        let s = slean_core::rt::compat::persistent_ext_get_state(
             lean_calls::lean::doc_string::markdown::INST_INHABITED_MD_RENDERER_STATE
                 .get()
                 .clone(),
@@ -1580,7 +1590,7 @@ pub mod startup {
         use lean_types::{Option as LOption, OptionApi as _};
         let empty = lean_containers::tree_map::raw::empty();
         let dflt = Obj::new_ctor(0, [empty.clone(), empty.clone()], 0).finish();
-        let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+        let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
             slean_core::rt::names::name(name),
             mk_initial(dflt).into_obj(),
             add_imported(empty).into_obj(),

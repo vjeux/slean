@@ -22,7 +22,7 @@ use lean_types::lean::data::options::Options;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::environment::{
     EnvExtensionApi, LeanEnvironment, OLeanEntries, OLeanEntriesApi, OLeanLevel,
-    PersistentEnvExtension, PersistentEnvExtensionApi, WriteLog, WriteLogApi,
+    PersistentEnvExtension, PersistentEnvExtensionApi,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
@@ -368,7 +368,7 @@ pub(crate) fn add_decl_to_env(env: LeanEnvironment, decl: Decl) -> LeanEnvironme
         decl.into_obj(),
         &async_mode(dext),
         Name::anonymous(),
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }
 
@@ -489,7 +489,7 @@ pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
         decl_map_ext_lam_2().into_obj(),
         decl_map_ext_lam_4().into_obj(),
     );
-    let descr = SimplePersistentEnvExtensionDescr::<Decl, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Decl, Obj>(
         LEAN_IR_DECL_MAP_EXT.get().clone(),
         decl_map_ext_lam_4().into_obj(),
         decl_map_ext_lam_3().into_obj(),

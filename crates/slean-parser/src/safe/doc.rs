@@ -1964,8 +1964,8 @@ fn ok_then(s: ParserState, f: impl FnOnce(ParserState) -> ParserState) -> Parser
 /// `codeBoundarySpacesToWs`: the boundary spaces of the inline code on top of the stack become
 /// the delimiters' trailing whitespace.
 pub fn code_boundary_spaces_to_ws(c: &ParserContext, s: ParserState) -> ParserState {
-    let code_kind = dsyn::VERSO_CODE_KIND.get().clone();
-    let line_kind = dsyn::VERSO_CODE_LINE_KIND.get().clone();
+    let code_kind = super::doc_syntax::verso_code_kind().clone();
+    let line_kind = super::doc_syntax::verso_code_line_kind().clone();
     let top = stack_back(s.stx_stack());
     let parts = match top.view() {
         SyntaxView::Node { info, kind, args } if *kind == code_kind && args.len() == 1 => {
@@ -2010,7 +2010,7 @@ pub fn code_boundary_spaces_to_ws(c: &ParserContext, s: ParserState) -> ParserSt
                 .unwrap_or_default()
         })
         .collect();
-    if !dsyn::verso_code_boundary_spaces(LString::new(&text)) {
+    if !super::doc_syntax::verso_code_boundary_spaces(&text) {
         return s;
     }
     let original_line = |l: &Syntax| match l.view() {
@@ -2174,12 +2174,21 @@ pub fn not_in_link(ctxt: &InlineCtxt, s: ParserState) -> ParserState {
 
 /// `InlineCtxt.inner ctxt`: no trailing whitespace parser.
 pub fn inline_ctxt_inner(ctxt: &InlineCtxt) -> InlineCtxt {
-    ctxt.clone()
-        .with_tail(super::imports::doc_skip_fn_pap().into_obj())
+    slean_version::if_else_ge_4_36!({
+        ctxt.clone()
+            .with_tail(super::imports::doc_skip_fn_pap().into_obj())
+    } else {
+        ctxt.clone()
+    })
 }
 
 fn tail_of(ctxt: &InlineCtxt) -> Closure {
-    Closure::from_obj(ctxt.tail().clone())
+    let _ = ctxt;
+    slean_version::if_else_ge_4_36!({
+        Closure::from_obj(ctxt.tail().clone())
+    } else {
+        super::imports::doc_skip_fn_pap()
+    })
 }
 
 /// Which depth `emphLike` tracks.
@@ -2464,7 +2473,11 @@ fn code_line(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let base_col = ctxt.base_column().clone();
+    let base_col = slean_version::if_else_ge_4_36!({
+        ctxt.base_column().clone()
+    } else {
+        ctxt.min_indent().clone()
+    });
     let body = rs(move |c, s| {
         let sz = state_stack_size(&s);
         let base_col = base_col.clone();
@@ -2494,7 +2507,7 @@ fn code_line(
             c,
             s,
         );
-        mk_node(s, dsyn::VERSO_CODE_LINE_KIND.get().clone(), sz)
+        mk_node(s, super::doc_syntax::verso_code_line_kind().clone(), sz)
     });
     atomic_fn_prime(&body, c, s)
 }
@@ -2518,11 +2531,11 @@ fn code_rest_of_line(
                 c,
                 s,
             );
-            mk_node(s, dsyn::VERSO_CODE_LINE_KIND.get().clone(), sz2)
+            mk_node(s, super::doc_syntax::verso_code_line_kind().clone(), sz2)
         };
         mk_node(s, null_kind(), sz1)
     };
-    let s = mk_node(s, dsyn::VERSO_CODE_KIND.get().clone(), sz0);
+    let s = mk_node(s, super::doc_syntax::verso_code_kind().clone(), sz0);
     let s = ok_then(s, |s| code_boundary_spaces_to_ws(c, s));
     ok_then(s, |s| push_missing(c, s))
 }
@@ -2567,7 +2580,7 @@ pub fn code_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserSt
                     c,
                     s,
                 );
-                let s = mk_node(s, dsyn::VERSO_CODE_KIND.get().clone(), sz);
+                let s = mk_node(s, super::doc_syntax::verso_code_kind().clone(), sz);
                 let s = or_unclosed(s, c);
                 let s = ok_then(s, |s| code_boundary_spaces_to_ws(c, s));
                 ok_then(s, |s| {
@@ -2667,7 +2680,7 @@ pub fn text_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserSt
             c,
             s,
         );
-        mk_node(s, dsyn::VERSO_TEXT_KIND.get().clone(), sz2)
+        mk_node(s, super::doc_syntax::verso_text_kind().clone(), sz2)
     };
     mk_node(s, doc_name(&["Inline", "text"]), sz)
 }
@@ -2721,7 +2734,7 @@ pub fn footnote_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> Pars
                 c,
                 s,
             );
-            let s = mk_node(s, dsyn::VERSO_REF_KIND.get().clone(), sz2);
+            let s = mk_node(s, super::doc_syntax::verso_ref_kind().clone(), sz2);
             let s = ok_then(s, |s| close_ref_name(c, s));
             ok_then(s, |s| with_trailing(&tail, c, s))
         });
@@ -2769,7 +2782,7 @@ pub fn link_target_fn(tail: &Closure, c: &ParserContext, s: ParserState) -> Pars
                     c,
                     s,
                 );
-                let s = mk_node(s, dsyn::VERSO_REF_KIND.get().clone(), sz2);
+                let s = mk_node(s, super::doc_syntax::verso_ref_kind().clone(), sz2);
                 let s = ok_then(s, |s| close_ref_name(c, s));
                 ok_then(s, |s| with_trailing(&t1, c, s))
             });
@@ -2785,7 +2798,7 @@ pub fn link_target_fn(tail: &Closure, c: &ParserContext, s: ParserState) -> Pars
             let body = rs(move |c, s| {
                 let sz2 = state_stack_size(&s);
                 let s = as_token_with(not_url_end, skip_fn, c, s);
-                let s = mk_node(s, dsyn::VERSO_LINK_URL_KIND.get().clone(), sz2);
+                let s = mk_node(s, super::doc_syntax::verso_link_url_kind().clone(), sz2);
                 let s = ok_then(s, |s| str_fn(&ls(")"), c, s));
                 ok_then(s, |s| with_trailing(&t2, c, s))
             });
@@ -2830,7 +2843,7 @@ pub fn image_fn(tail: &Closure, c: &ParserContext, s: ParserState) -> ParserStat
                 c,
                 s,
             );
-            let s = mk_node(s, dsyn::VERSO_IMAGE_ALT_KIND.get().clone(), sz2);
+            let s = mk_node(s, super::doc_syntax::verso_image_alt_kind().clone(), sz2);
             let s = ok_then(s, |s| str_fn(&ls("]"), c, s));
             ok_then(s, |s| link_target_fn(&tail, c, s))
         });
@@ -3023,7 +3036,12 @@ pub fn text_line_fn(
     }
     let allow = ctxt.allow_newlines();
     let tail = rs(move |c, s| block_tail_ws(allow, c, s));
-    let ctxt = ctxt.clone().with_tail(tail.into_obj());
+    let _ = &tail;
+    let ctxt = slean_version::if_else_ge_4_36!({
+        ctxt.clone().with_tail(tail.into_obj())
+    } else {
+        ctxt.clone()
+    });
     let ini_sz = state_stack_size(&s);
     let mut s = s;
     let mut first = true;
@@ -3102,9 +3120,14 @@ fn nat_us(n: &Nat) -> usize {
     n.to_small().unwrap_or(usize::MAX)
 }
 
+fn block_record_trailing(ctxt: &BlockCtxt) -> bool {
+    let _ = ctxt;
+    slean_version::if_else_ge_4_36!({ ctxt.record_trailing() } else { false })
+}
+
 /// `blockTrailingWs ctxt`.
 pub fn block_trailing_ws(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserState {
-    if ctxt.record_trailing() {
+    if block_record_trailing(ctxt) {
         line_tail_ws_fn(c, s)
     } else {
         s
@@ -3178,13 +3201,23 @@ pub fn block_ctxt_for_doc_string(
     let base = min_content_indent(text, start, end, open_col.min(close_col));
     let position = to_position(text, start);
     let mk = |doc_start: Position| {
-        BlockCtxt::mk(
-            true,
-            false,
-            lean_types::Option::none(),
-            doc_start,
-            Nat::small(base),
-        )
+        slean_version::if_else_ge_4_36!({
+            BlockCtxt::mk(
+                true,
+                false,
+                lean_types::Option::none(),
+                doc_start,
+                Nat::small(base),
+            )
+        } else {
+            BlockCtxt::mk(
+                Nat::small(base),
+                lean_types::Option::none(),
+                lean_types::List::nil(),
+                doc_start,
+                Nat::small(base),
+            )
+        })
     };
     if nat_us(position.column()) <= base {
         mk(Position::mk(Nat::small(1), Nat::small(0)))
@@ -3490,7 +3523,16 @@ pub fn set_start_leading(start: &PosRaw, stx: Syntax) -> Syntax {
 // ---------------------------------------------------------------------------------------------
 // Part 8: the block parsers (lines 1540-2240)
 
-use lean_types::lean::doc_string::parser::{ListStyle, ListStyleView};
+slean_version::if_ge_4_36! {
+    use lean_types::lean::doc_string::parser::{ListStyle, ListStyleView};
+}
+slean_version::if_lt_4_36! {
+    #[derive(Clone, Copy)]
+    pub enum ListStyle {
+        Ordered(lean_types::lean::doc_string::parser::OrderedListType),
+        Unordered(lean_types::lean::doc_string::parser::UnorderedListType),
+    }
+}
 
 fn block_name(k: &str) -> Name {
     doc_name(&["Block", k])
@@ -3498,18 +3540,32 @@ fn block_name(k: &str) -> Name {
 
 /// `{ baseColumn := col }` and friends: a fresh inline context.
 fn inline_ctxt(allow_newlines: bool, base_column: &Nat) -> InlineCtxt {
-    InlineCtxt::mk(
-        allow_newlines,
-        lean_types::Option::none(),
-        lean_types::Option::none(),
-        false,
-        super::imports::doc_skip_fn_pap().into_obj(),
-        base_column.clone(),
-    )
+    slean_version::if_else_ge_4_36!({
+        InlineCtxt::mk(
+            allow_newlines,
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            false,
+            super::imports::doc_skip_fn_pap().into_obj(),
+            base_column.clone(),
+        )
+    } else {
+        InlineCtxt::mk(
+            allow_newlines,
+            base_column.clone(),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            false,
+        )
+    })
 }
 
 fn not_top(ctxt: &BlockCtxt) -> BlockCtxt {
-    ctxt.clone().with_top_level(false)
+    slean_version::if_else_ge_4_36!({
+        ctxt.clone().with_top_level(false)
+    } else {
+        ctxt.clone()
+    })
 }
 
 /// `afterMarker marker ws contents`.
@@ -3547,12 +3603,23 @@ pub fn list_item_fn(
         let s = check_indent_eq(&ls("list item marker"), c, s);
         let s = ok_then(s, |s| {
             let skip = rs(skip_fn);
-            match style.view() {
-                ListStyleView::Ordered { r#type } => ordered_list_marker(r#type as u8, &skip, c, s),
-                ListStyleView::Unordered { r#type } => {
-                    unordered_list_marker(r#type as u8, &skip, c, s)
+            slean_version::if_else_ge_4_36!({
+                match style.view() {
+                    ListStyleView::Ordered { r#type } => {
+                        ordered_list_marker(r#type as u8, &skip, c, s)
+                    }
+                    ListStyleView::Unordered { r#type } => {
+                        unordered_list_marker(r#type as u8, &skip, c, s)
+                    }
                 }
-            }
+            } else {
+                match style {
+                    ListStyle::Ordered(r#type) => ordered_list_marker(r#type as u8, &skip, c, s),
+                    ListStyle::Unordered(r#type) => {
+                        unordered_list_marker(r#type as u8, &skip, c, s)
+                    }
+                }
+            })
         });
         ok_then(s, |s| lookahead_space_or_newline(c, s))
     });
@@ -3650,7 +3717,7 @@ fn list_items(ctxt: BlockCtxt, style: ListStyle) -> Closure {
 
 /// `unorderedListFn ctxt`.
 pub fn unordered_list_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserState {
-    use lean_types::lean::doc_string::parser::{ListStyleApi, UnorderedListType};
+    use lean_types::lean::doc_string::parser::UnorderedListType;
     let sz = state_stack_size(&s);
     let inner = not_top(ctxt);
     let p = Closure::from_fn_local(3, move |args| {
@@ -3662,7 +3729,15 @@ pub fn unordered_list_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) ->
         };
         let c = ParserContext::from_obj(args[1].clone());
         let s = ParserState::from_obj(args[2].clone());
-        run(&list_items(inner.clone(), ListStyle::unordered(ty)), &c, s).into_obj()
+        let style = slean_version::if_else_ge_4_36!({
+            {
+                use lean_types::lean::doc_string::parser::ListStyleApi as _;
+                ListStyle::unordered(ty)
+            }
+        } else {
+            ListStyle::Unordered(ty)
+        });
+        run(&list_items(inner.clone(), style), &c, s).into_obj()
     });
     let s = lookahead_unordered_list_marker(&p, c, s);
     mk_node(s, block_name("ul"), sz)
@@ -3670,7 +3745,7 @@ pub fn unordered_list_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) ->
 
 /// `orderedListFn ctxt`.
 pub fn ordered_list_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserState {
-    use lean_types::lean::doc_string::parser::{ListStyleApi, OrderedListType};
+    use lean_types::lean::doc_string::parser::OrderedListType;
     let sz = state_stack_size(&s);
     let inner = not_top(ctxt);
     let p = Closure::from_fn_local(4, move |args| {
@@ -3681,7 +3756,15 @@ pub fn ordered_list_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> P
         };
         let c = ParserContext::from_obj(args[2].clone());
         let s = ParserState::from_obj(args[3].clone());
-        run(&list_items(inner.clone(), ListStyle::ordered(ty)), &c, s).into_obj()
+        let style = slean_version::if_else_ge_4_36!({
+            {
+                use lean_types::lean::doc_string::parser::ListStyleApi as _;
+                ListStyle::ordered(ty)
+            }
+        } else {
+            ListStyle::Ordered(ty)
+        });
+        run(&list_items(inner.clone(), style), &c, s).into_obj()
     });
     let s = lookahead_ordered_list_marker(&p, c, s);
     mk_node(s, block_name("ol"), sz)
@@ -3749,7 +3832,7 @@ pub fn para_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserSta
     let s = ok_then(s, |s| {
         text_line_fn(
             &inline_ctxt(true, ctxt.base_column()),
-            ctxt.record_trailing(),
+            block_record_trailing(ctxt),
             c,
             s,
         )
@@ -3850,7 +3933,7 @@ pub fn header_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserS
         ok_then(s, |s| {
             text_line_fn(
                 &inline_ctxt(false, ctxt.base_column()),
-                ctxt.record_trailing(),
+                block_record_trailing(ctxt),
                 c,
                 s,
             )
@@ -3986,14 +4069,14 @@ pub fn code_block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Par
                                 c,
                                 s,
                             );
-                            mk_node(s, dsyn::VERSO_CODE_LINE_KIND.get().clone(), ksz)
+                            mk_node(s, super::doc_syntax::verso_code_line_kind().clone(), ksz)
                         });
                         atomic_fn_prime(&line, c, s)
                     });
                     let from = rs(move |c, s| code_from(&ctxt2, &colv_b, width, c, s));
                     let line = rs(move |c, s| b::orelse_fn(&blank, &from, c, s));
                     let s = b::many_fn(&line, c, s);
-                    mk_node(s, dsyn::VERSO_CODE_BLOCK_KIND.get().clone(), lsz)
+                    mk_node(s, super::doc_syntax::verso_code_block_kind().clone(), lsz)
                 });
                 let s = ok_then(s, |s| {
                     unterminated_delimiter_at_end(&pos(open_pos), &fence, &ls("code block"), c, s)
@@ -4070,7 +4153,7 @@ fn code_from(
             c,
             s,
         );
-        mk_node(s, dsyn::VERSO_CODE_LINE_KIND.get().clone(), ksz)
+        mk_node(s, super::doc_syntax::verso_code_line_kind().clone(), ksz)
     })
 }
 
@@ -4299,9 +4382,9 @@ pub fn directive_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Pars
             ),
             Some(dpos) => {
                 let delimiter = delimiter.clone();
-                let inner = ctxt.clone().with_top_level(false).with_max_directive(
-                    lean_types::Option::some(Nat::small(delimiter.as_str().len())),
-                );
+                let inner = not_top(&ctxt).with_max_directive(lean_types::Option::some(
+                    Nat::small(delimiter.as_str().len()),
+                ));
                 let ctxt2 = ctxt.clone();
                 let body = rs(move |c, s| {
                     let s = blocks_fn(&inner, c, s);
@@ -4510,7 +4593,7 @@ pub fn link_ref_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parse
                 c,
                 s,
             );
-            let s = mk_node(s, dsyn::VERSO_REF_KIND.get().clone(), rsz);
+            let s = mk_node(s, super::doc_syntax::verso_ref_kind().clone(), rsz);
             let s = ok_then(s, |s| close_ref_name_with(&ls("]:"), c, s));
             let s = ok_then(s, |s| with_trailing(&rs(eat_spaces), c, s));
             ok_then(s, |s| {
@@ -4526,7 +4609,7 @@ pub fn link_ref_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parse
                     c,
                     s,
                 );
-                mk_node(s, dsyn::VERSO_LINK_REF_URL_KIND.get().clone(), usz)
+                mk_node(s, super::doc_syntax::verso_link_ref_url_kind().clone(), usz)
             })
         });
         recover_line_at_err_pos(&body, c, s)
@@ -4549,7 +4632,7 @@ pub fn footnote_ref_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> P
                 c,
                 s,
             );
-            mk_node(s, dsyn::VERSO_REF_KIND.get().clone(), rsz)
+            mk_node(s, super::doc_syntax::verso_ref_kind().clone(), rsz)
         });
         ok_then(s, |s| str_fn(&ls("]:"), c, s))
     });
@@ -4562,7 +4645,7 @@ pub fn footnote_ref_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> P
     let s = ok_then(s, |s| {
         text_line_fn(
             &inline_ctxt(true, ctxt.base_column()),
-            ctxt.record_trailing(),
+            block_record_trailing(ctxt),
             c,
             s,
         )
@@ -4790,7 +4873,7 @@ pub fn block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserSt
         });
         let para = rs(move |c, s| para_fn(&l, c, s));
         let s = b::orelse_fn(&openers, &para, c, s);
-        if !ctxt.record_trailing() || has_error(&s) {
+        if !block_record_trailing(ctxt) || has_error(&s) {
             s
         } else {
             block_sep_fallback(base, c, s)
@@ -4799,7 +4882,11 @@ pub fn block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserSt
 }
 
 fn record_trailing(ctxt: &BlockCtxt) -> BlockCtxt {
-    ctxt.clone().with_record_trailing(true)
+    slean_version::if_else_ge_4_36!({
+        ctxt.clone().with_record_trailing(true)
+    } else {
+        ctxt.clone()
+    })
 }
 
 /// `blocksFn c`: blocks, possibly none.

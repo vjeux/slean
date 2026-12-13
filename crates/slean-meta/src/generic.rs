@@ -1749,7 +1749,7 @@ pub fn with_erased_fvars(
                     let lctx = ids
                         .iter()
                         .fold(LocalContext::cast_ref(&caps[4]).clone(), |l, id| {
-                            lean_calls::lean::local_context::erase(l, id)
+                            slean_core::rt::compat::local_context_erase(l, id)
                         });
                     use lean_types::lean::metavar_context::LocalInstanceApi as _;
                     let kept: Vec<LocalInstance> = insts
@@ -2647,8 +2647,8 @@ fn fold_m_trie(
     init: Obj,
     t: DTrie,
 ) -> Obj {
-    use lean_types::lean::meta::discr_tree::types::TrieView;
-    match t.view() {
+    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_view};
+    match discr_trie_view(&t) {
         TrieView::Chain { key, child } => {
             fold_m_trie(monad, f, keys.push(key.clone()), init, child.clone())
         }
@@ -2748,8 +2748,8 @@ pub fn trie_fold_values_m(monad: Monad<Obj>, f: Obj, init: Obj, t: DTrie) -> Obj
 }
 
 fn fold_values_trie(monad: &Monad<Obj>, f: &Obj, init: Obj, t: DTrie) -> Obj {
-    use lean_types::lean::meta::discr_tree::types::TrieView;
-    match t.view() {
+    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_view};
+    match discr_trie_view(&t) {
         TrieView::Chain { child, .. } => fold_values_trie(monad, f, init, child.clone()),
         TrieView::Node { vs, children } => {
             let after = Closure::from_fn_with(
@@ -2838,16 +2838,16 @@ fn trie_mk_node(vs: lean_obj::LArray<Obj>, cs: lean_obj::LArray<DChild>) -> DTri
     use lean_types::ProdApi as _;
     if vs.is_empty() && cs.len() == 1 {
         let c = cs.get(0).cloned().unwrap_or_else(|| unreachable!());
-        DTrie::chain(c.fst().clone(), c.snd().clone())
+        lean_types::compat::discr_trie_chain(c.fst().clone(), c.snd().clone())
     } else {
-        DTrie::node(vs, cs)
+        lean_types::compat::discr_trie_node(vs, cs)
     }
 }
 
 /// `Trie.isEmptyNode`.
 fn trie_is_empty_node(t: &DTrie) -> bool {
-    use lean_types::lean::meta::discr_tree::types::TrieView;
-    match t.view() {
+    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_view};
+    match discr_trie_view(t) {
         TrieView::Chain { .. } => false,
         TrieView::Node { vs, children } => vs.is_empty() && children.is_empty(),
     }
@@ -2861,8 +2861,8 @@ pub fn trie_map_arrays_m(monad: Monad<Obj>, t: DTrie, f: Obj) -> Obj {
 }
 
 fn map_arrays_trie(monad: &Monad<Obj>, f: &Obj, t: DTrie) -> Obj {
-    use lean_types::lean::meta::discr_tree::types::TrieView;
-    match t.view() {
+    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_view};
+    match discr_trie_view(&t) {
         TrieView::Chain { key, child } => {
             let vs = Closure::cast_ref(f).apply1(lean_obj::LArray::<Obj>::new().into_obj());
             let k = Closure::from_fn_with(

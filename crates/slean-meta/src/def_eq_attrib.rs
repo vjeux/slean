@@ -38,11 +38,10 @@ fn with_options<T>(
     f: impl FnOnce(Options) -> Options,
     k: &dyn Fn(&mut MetaM<'_>) -> MetaResult<T>,
 ) -> MetaResult<T> {
-    use lean_types::lean::core_m::ContextApi as _;
-    if m.inner().ctx().is_recording_deps() {
+    if lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()) {
         return crate::synth_instance::with_options_unrestricted_meta(
             m,
-            lc::core_m::report_violation,
+            slean_core::rt::compat::report_violation,
             k,
         );
     }

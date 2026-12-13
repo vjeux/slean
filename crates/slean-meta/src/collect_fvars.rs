@@ -78,7 +78,7 @@ pub fn remove_unused(
             used = expr_collect_fvars(m, var_type, used);
             new_vars.push(var.clone());
         } else {
-            lctx = lc::local_context::erase(lctx, fvar_id);
+            lctx = slean_core::rt::compat::local_context_erase(lctx, fvar_id);
             local_insts = lc::metavar_context::erase(local_insts, fvar_id.clone());
         }
     }

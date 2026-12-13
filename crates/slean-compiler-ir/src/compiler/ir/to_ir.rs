@@ -425,7 +425,7 @@ fn lower_decl(m: &mut CoreM<'_>, b: &mut Builder, d: &Decl) -> Res<Option<ir::De
                 params,
                 result_type,
                 body,
-                ir::DeclInfo::mk(LOption::none(), max_jp, max_var),
+                lean_types::compat::ir_decl_info_mk(LOption::none(), max_jp, max_var),
             )))
         }
         DeclValueView::Extern { extern_attr_data } => {

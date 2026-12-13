@@ -1370,8 +1370,8 @@ fn core_ctx_with_options(
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use slean_core::rt::core_m::CoreOps;
     let ctx = core.ctx();
-    let options = if ctx.is_recording_deps() {
-        lean_calls::lean::core_m::report_violation(ctx.to_cold().options().clone())
+    let options = if lean_types::compat::core_ctx_is_recording_deps(ctx) {
+        slean_core::rt::compat::report_violation(ctx.to_cold().options().clone())
     } else {
         opts
     };
@@ -1388,9 +1388,10 @@ fn core_ctx_with_options(
         .clone()
         .with_options(options)
         .with_max_rec_depth(Nat::small(max_rec_depth));
-    slean_core::rt::core_m::copy_of(ctx)
-        .with_to_cold(cold)
-        .with_option_flags(flags)
+    lean_types::compat::core_ctx_with_option_flags(
+        slean_core::rt::core_m::copy_of(ctx).with_to_cold(cold),
+        flags,
+    )
 }
 
 /// `delabCore e optionsPerPos delab`: runs `delab` on `e` (after the `pp.proofs`,
@@ -1416,7 +1417,7 @@ pub fn delab_core<T>(
     slean_core::rt::trace::trace(m, &cls, move || {
         slean_core::rt::message::of_format(Format::text(lean_calls::lean::expr::dbg_to_string(&e2)))
     })?;
-    let mut opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    let mut opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().ctx());
     let proofs = name(&["pp", "proofs"]);
     // `pp.proofs.get? opts == none`: unset, or not a `Bool`
     let proofs_set = matches!(

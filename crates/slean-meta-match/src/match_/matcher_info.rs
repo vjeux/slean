@@ -176,16 +176,16 @@ pub fn extension_add_matcher_info(
     matcher_name: &Name,
     info: MatcherInfo,
 ) -> Environment {
-    use lean_types::lean::environment::{PersistentEnvExtension, WriteLog, WriteLogApi};
+    use lean_types::lean::environment::PersistentEnvExtension;
     let ext = lean_calls::lean::meta::r#match::matcher_info::EXTENSION.get();
     let async_mode = ext_async_mode(ext);
-    lean_calls::lean::environment::add_entry(
+    slean_core::rt::compat::persistent_ext_add_entry(
         PersistentEnvExtension::<lean_obj::Obj, Entry, lean_obj::Obj>::from_obj(ext.clone()),
         env,
         Entry::mk(matcher_name.clone(), info),
         &async_mode,
         matcher_name.clone(),
-        WriteLog::decl(matcher_name.clone()),
+        lean_types::compat::write_log_decl(matcher_name.clone()),
     )
 }
 

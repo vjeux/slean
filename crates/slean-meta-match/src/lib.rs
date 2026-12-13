@@ -30,7 +30,9 @@ pub mod options_startup;
 pub mod shell;
 pub mod size_of;
 pub mod util;
-pub mod with_ptr_eq;
+slean_version::if_ge_4_36! {
+    pub mod with_ptr_eq;
+}
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {

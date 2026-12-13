@@ -4371,8 +4371,8 @@ pub fn with_options<T>(
     use slean_core::rt::core_m::CoreOps;
     let core_ctx = m.inner().inner().ctx();
     let old = core_ctx.to_cold().options().clone();
-    let options = if core_ctx.is_recording_deps() {
-        lean_calls::lean::core_m::report_violation(old)
+    let options = if lean_types::compat::core_ctx_is_recording_deps(core_ctx) {
+        slean_core::rt::compat::report_violation(old)
     } else {
         f(old)
     };
@@ -4392,9 +4392,10 @@ pub fn with_options<T>(
         .clone()
         .with_options(options)
         .with_max_rec_depth(Nat::small(max_rec_depth));
-    let core2 = slean_core::rt::core_m::copy_of(core_ctx)
-        .with_to_cold(cold)
-        .with_option_flags(flags);
+    let core2 = lean_types::compat::core_ctx_with_option_flags(
+        slean_core::rt::core_m::copy_of(core_ctx).with_to_cold(cold),
+        flags,
+    );
     m.with_inner(
         |meta| meta.map_inner(|core| core.reborrow_with_ctx(&core2)),
         x,

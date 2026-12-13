@@ -9,9 +9,7 @@ use crate::compiler::ir::basic::{
 };
 use crate::compiler::ir::compiler_m::find_env_decl_prime_ref;
 use crate::compiler::ir::format::{format_ir_type, pretty};
-use lean_calls::lean::runtime::{
-    MAX_CTOR_NUM_OBJS, MAX_CTOR_SCALARS_SIZE, MAX_CTOR_TAG, USIZE_SIZE,
-};
+use lean_calls::lean::runtime::{MAX_CTOR_SCALARS_SIZE, MAX_CTOR_TAG, USIZE_SIZE};
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::compiler::ir::basic::{
     Arg, ArgView, Decl, DeclView, Expr, ExprView, FnBody, FnBodyView, IRType, IRTypeView,
@@ -272,7 +270,12 @@ impl Checker<'_> {
                         ),
                     );
                 }
-                if v.size > MAX_CTOR_NUM_OBJS.get() {
+                let max_ctor_objs: Nat = slean_version::if_else_ge_4_36!({
+                    lean_calls::lean::runtime::MAX_CTOR_NUM_OBJS.get().clone()
+                } else {
+                    Nat::small(256)
+                });
+                if v.size > &max_ctor_objs {
                     return self.throw_checker_error(
                         m,
                         &format!("constructor '{}' has too many object fields", name()),

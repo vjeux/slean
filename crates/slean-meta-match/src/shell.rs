@@ -595,10 +595,10 @@ fn get_nat_option(opt: &lean_types::lean::data::options::Option<Nat>, opts: &Opt
 
 /// `{ fileName, fileMap := default } : Core.Context`, its other fields their defaults.
 fn core_context(file_name: LString) -> lean_types::lean::core_m::Context {
-    use lean_types::lean::core_m::{Cold, ColdApi, Context, ContextApi};
+    use lean_types::lean::core_m::{Cold, ColdApi};
     let options = opts_api::empty();
     let max_heartbeats = lean_calls::lean::core_m::get_max_heartbeats(&options);
-    let option_flags = lean_calls::lean::core_m::of_options(&options);
+    let option_flags = slean_core::rt::imports::option_flags_of_options(&options);
     let cold = Cold::mk(
         file_name,
         lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
@@ -617,7 +617,7 @@ fn core_context(file_name: LString) -> lean_types::lean::core_m::Context {
         none(),
         Value::from_obj(lean_containers::hash_map::raw::empty(8)),
     );
-    Context::mk(
+    lean_types::compat::core_ctx_mk(
         cold,
         Nat::small(0),
         lean_types::init::prelude::Syntax::missing(),
@@ -632,9 +632,7 @@ fn core_state(
     env: lean_types::lean::environment::LeanEnvironment,
 ) -> lean_types::lean::core_m::State {
     use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
-    use lean_types::lean::core_m::{
-        DeclNameGenerator, DeclNameGeneratorApi, RecordedDeps, RecordedDepsApi, State, StateApi,
-    };
+    use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi};
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi};
     use lean_types::lean::util::trace::{TraceState, TraceStateApi};
     let next_macro_scope = lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
@@ -647,14 +645,22 @@ fn core_state(
     let aux_decl_ngen =
         DeclNameGenerator::mk(Name::anonymous(), Nat::small(1), lean_types::List::nil());
     let trace_state = TraceState::mk(0, lean_calls::lean::data::persistent_array::empty());
-    let recorded_deps = RecordedDeps::mk(
-        LArray::new(),
-        opts_api::empty(),
-        LArray::new(),
-        Nat::small(0),
-        Nat::small(0),
-        Nat::small(0),
-    );
+    let recorded_deps: lean_obj::Obj = slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi};
+            RecordedDeps::mk(
+                LArray::new(),
+                opts_api::empty(),
+                LArray::new(),
+                Nat::small(0),
+                Nat::small(0),
+                Nat::small(0),
+            )
+            .into_obj()
+        }
+    } else {
+        lean_obj::Obj::boxed(0)
+    });
     let info_state = InfoState::mk(
         true,
         Value::from_obj(
@@ -673,7 +679,7 @@ fn core_state(
         ),
         lean_calls::lean::data::persistent_array::empty(),
     );
-    State::mk(
+    lean_types::compat::core_state_mk(
         env,
         next_macro_scope,
         ngen,

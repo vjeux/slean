@@ -560,7 +560,7 @@ pub fn coe_decl_attr_validate(
 )]
 pub fn init_fn_coe_decl_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_core::rt::compat::register_tag_attribute(
         lean_obj::Shared::new(slean_core::rt::names::name(&["coe_decl"])).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new(
             "auxiliary definition used to implement coercion (unfolded during elaboration)",
@@ -976,16 +976,17 @@ pub fn init_fn_default_instance_extension()
         OLeanEntries::<LArray<lean_obj::Obj>>::mk(exported.clone(), exported, LArray::from_vec(all))
             .into_obj()
     });
-    let descr = SimplePersistentEnvExtensionDescr::<lean_obj::Obj, lean_obj::Obj>::mk(
-        slean_core::rt::names::name(&["Lean", "Meta", "defaultInstanceExtension"]),
-        add_entry_fn.into_obj(),
-        add_imported_fn.into_obj(),
-        to_array_fn.into_obj(),
-        lean_types::Option::some(export_fn.into_obj()),
-        AsyncMode::main_only(),
-        lean_types::Option::none(),
-        false,
-    );
+    let descr =
+        lean_types::compat::simple_persistent_env_ext_descr_mk::<lean_obj::Obj, lean_obj::Obj>(
+            slean_core::rt::names::name(&["Lean", "Meta", "defaultInstanceExtension"]),
+            add_entry_fn.into_obj(),
+            add_imported_fn.into_obj(),
+            to_array_fn.into_obj(),
+            lean_types::Option::some(export_fn.into_obj()),
+            AsyncMode::main_only(),
+            lean_types::Option::none(),
+            false,
+        );
     lean_calls::lean::env_extension::register_simple_persistent_env_extension(
         &lean_types::init::prelude::Inhabited::mk(empty().into_obj()),
         lean_obj::Shared::new(descr).into_inner(),
@@ -1229,7 +1230,7 @@ pub fn init_fn_method_specs_attr()
         false,
         filter.clone(),
     );
-    let ext = lean_calls::lean::attributes::register_parametric_attribute_ext::<lean_obj::Obj>(
+    let ext = slean_core::rt::compat::register_parametric_attribute_ext::<lean_obj::Obj>(
         lean_obj::Shared::new(r).into_inner(),
         false,
         lean_obj::Shared::new(filter).into_inner(),
@@ -1297,7 +1298,7 @@ fn realize_congr_theorem(
             }
             let kinds = thm.arg_kinds().clone();
             crate::imports::meta_modify_env(m, |env| {
-                lean_calls::lean::env_extension::insert(
+                slean_core::rt::compat::map_ext_insert(
                     lean_calls::lean::meta::congr_theorems::CONGR_KINDS_EXT
                         .get()
                         .clone(),

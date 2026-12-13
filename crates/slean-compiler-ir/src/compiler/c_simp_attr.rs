@@ -236,7 +236,7 @@ pub fn ext_init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
         SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
     };
     let initial = INST_INHABITED_STATE_DEFAULT.get().clone().into_obj();
-    let descr = SimpleScopedEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         slean_core::rt::names::name(&["Lean", "Compiler", "CSimp", "ext"]),
         ext_add_entry().into_obj(),
         initial,

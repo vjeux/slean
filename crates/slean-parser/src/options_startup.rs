@@ -177,7 +177,7 @@ pub fn init_fn_category_parser_fn_extension() -> Result<
     let r = lean_calls::lean::parser::basic::CATEGORY_PARSER_FN_REF
         .get()
         .clone();
-    lean_calls::lean::environment::register_env_extension::<lean_obj::Obj>(
+    slean_core::rt::compat::register_env_extension::<lean_obj::Obj>(
         lean_obj::Shared::new(category_parser_fn_ext_mk_initial(r).into_obj()).into_inner(),
         <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
         AsyncMode::main_only(),

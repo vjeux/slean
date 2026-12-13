@@ -1977,7 +1977,7 @@ pub fn with_clean_lctx_for<T>(
     let mut lctx = lctx0.clone();
     for d in lctx_decls(&lctx0).iter().rev() {
         if !s.contains(fvar_id_cmp, d.fvar_id()) {
-            lctx = lean_calls::lean::local_context::erase(lctx, d.fvar_id());
+            lctx = slean_core::rt::compat::local_context_erase(lctx, d.fvar_id());
         }
     }
     use lean_types::lean::metavar_context::LocalInstanceApi;
@@ -2005,7 +2005,7 @@ fn matcher_cache_state(env: &lean_types::lean::environment::LeanEnvironment) -> 
     );
     let inst: lean_types::init::prelude::Inhabited<lean_obj::Obj> =
         Value::from_obj(empty.into_obj());
-    let s: lean_obj::Obj = lean_calls::lean::environment::get_state_unsafe(
+    let s: lean_obj::Obj = slean_core::rt::compat::env_ext_get_state_unsafe(
         &inst,
         ext,
         env.clone(),
@@ -2112,7 +2112,7 @@ pub fn mk_matcher_aux_definition(
                 }
                 if !is_splitter {
                     use lean_calls::lean::meta::r#match::r#match as mm;
-                    use lean_types::lean::environment::{EnvExtensionApi, WriteLog, WriteLogApi};
+                    use lean_types::lean::environment::EnvExtensionApi;
                     // The key and the name are the closure's captures (spec 003 FR13): an
                     // asynchronous extension may run the update on another thread.
                     let caps = vec![key.clone().into_obj(), name.clone().into_obj()];
@@ -2134,14 +2134,14 @@ pub fn mk_matcher_aux_definition(
                     let ext = mm::MATCHER_EXT.get().clone();
                     crate::constructions::modify_env(m, |env| {
                         let mode = ext.async_mode().clone();
-                        lean_calls::lean::environment::env_extension_modify_state(
+                        slean_core::rt::compat::env_ext_modify_state(
                             ext,
                             env,
                             f.into_obj(),
                             &mode,
                             crate::names::anonymous(),
                             true,
-                            WriteLog::missing(),
+                            lean_types::compat::write_log_missing(),
                         )
                     });
                     let (n, mi) = (name.clone(), mi.clone());

@@ -9,8 +9,11 @@
 use crate::basic::{LocalDeclExt, MetaM, MetaOps, expr_array};
 use crate::imports::{self as lean, AbstractMVarsResult, MetaResult, PreprocessKind};
 use lean_obj::except::{LeanException, catch_internal_id, try_catch, try_catch_runtime};
-use lean_types::lean::meta::basic::{SynthInstanceCacheEntry, SynthInstanceCacheKey};
-use lean_types::lean::meta::synth_instance::SynthNormContext;
+use lean_types::lean::meta::basic::SynthInstanceCacheKey;
+slean_version::if_ge_4_36! {
+    use lean_types::lean::meta::basic::SynthInstanceCacheEntry;
+    use lean_types::lean::meta::synth_instance::SynthNormContext;
+}
 use slean_core::m;
 use slean_core::rt::core_m::{CoreM, CoreOps};
 use slean_core::rt::imports as core_lean;
@@ -1103,39 +1106,45 @@ pub fn synth_instance_core(
             get_recorded_option_nat(m.inner_mut(), &name, default)?
         }
     };
-    let parent_recording = m.inner().ctx().is_recording_deps();
-    let base = m.options().clone();
-    let env = m.env();
-    let mut parent_deps = None;
-    m.inner_mut().state().update(|s| {
-        parent_deps = Some(s.recorded_deps().clone());
-        let deps = lean_types::lean::core_m::RecordedDeps::mk(
-            LArray::new(),
-            base.clone(),
-            LArray::new(),
-            lean::environment_tracked_gen(&env),
-            env.decl_change_log().size().clone(),
-            env.const_gen().clone(),
-        );
-        let env2 = lean::environment_set_recording_deps(
-            lean::environment_mark_recording_start(env.clone()),
-            true,
-        );
-        s.with_recorded_deps(deps).with_env(env2)
-    });
-    let parent_deps = parent_deps.expect("set by the update");
-    let r = synth_instance_core_body(m, &ty, max_result_size, parent_recording);
-    // `finally`.
-    m.inner_mut().state().update(|s| {
-        let env = lean::environment_set_recording_deps(s.env().clone(), parent_recording);
-        let deps = if parent_recording {
-            cache::merge_into(s.recorded_deps(), parent_deps.clone())
-        } else {
-            parent_deps.clone()
-        };
-        s.with_env(env).with_recorded_deps(deps)
-    });
-    r
+    slean_version::if_else_ge_4_36!({
+        {
+            let parent_recording = m.inner().ctx().is_recording_deps();
+            let base = m.options().clone();
+            let env = m.env();
+            let mut parent_deps = None;
+            m.inner_mut().state().update(|s| {
+                parent_deps = Some(s.recorded_deps().clone());
+                let deps = lean_types::lean::core_m::RecordedDeps::mk(
+                    LArray::new(),
+                    base.clone(),
+                    LArray::new(),
+                    lean::environment_tracked_gen(&env),
+                    env.decl_change_log().size().clone(),
+                    env.const_gen().clone(),
+                );
+                let env2 = lean::environment_set_recording_deps(
+                    lean::environment_mark_recording_start(env.clone()),
+                    true,
+                );
+                s.with_recorded_deps(deps).with_env(env2)
+            });
+            let parent_deps = parent_deps.expect("set by the update");
+            let r = synth_instance_core_body(m, &ty, max_result_size, parent_recording);
+            // `finally`.
+            m.inner_mut().state().update(|s| {
+                let env = lean::environment_set_recording_deps(s.env().clone(), parent_recording);
+                let deps = if parent_recording {
+                    cache::merge_into(s.recorded_deps(), parent_deps.clone())
+                } else {
+                    parent_deps.clone()
+                };
+                s.with_env(env).with_recorded_deps(deps)
+            });
+            r
+        }
+    } else {
+        synth_instance_core_body(m, &ty, max_result_size, false)
+    })
 }
 
 fn synth_instance_core_body(
@@ -1144,7 +1153,12 @@ fn synth_instance_core_body(
     max_result_size: usize,
     parent_recording: bool,
 ) -> MetaResult<Option<Expr>> {
-    let cctx = slean_core::rt::core_m::copy_of(m.inner().ctx()).with_is_recording_deps(true);
+    let cctx = slean_core::rt::core_m::copy_of(m.inner().ctx());
+    let cctx = slean_version::if_else_ge_4_36!({
+        cctx.with_is_recording_deps(true)
+    } else {
+        cctx
+    });
     m.with_inner(
         |c| c.rebind(&cctx),
         |m| {
@@ -1181,34 +1195,6 @@ fn synth_instance_search(
     let ty = pre.r#type().clone();
     let cache_key_type = pre.cache_key_type().clone();
     let kind = pre.kind();
-    lean::record_ext_gen_access(m.inner_mut(), lean::instance_extension_env_extension())?;
-    let tracing = is_tracing_enabled_for(m.inner(), C_SYNTH.get());
-    let exporting = m.env().is_exporting();
-    let raw_key = SynthInstanceCacheKey::mk(
-        local_insts.clone(),
-        cache_key_type.clone(),
-        m.ctx().synth_pending_depth().clone(),
-        Nat::small(max_result_size),
-        m.inner().ctx().option_flags(),
-        tracing,
-        exporting,
-        LArray::new(),
-    );
-    let raw_entry = cache::find_cached_result_q(m, raw_key.clone())?;
-    let norm: lean_types::Option<SynthNormContext> =
-        if raw_entry.get().is_some() || kind != PreprocessKind::NoMVars {
-            lean_types::Option::none()
-        } else {
-            cache::normalize_context_q(m, cache_key_type.clone(), local_insts.clone())?
-        };
-    let cache_key = match norm.get() {
-        None => raw_key.clone(),
-        Some(c) => raw_key
-            .clone()
-            .with_local_insts(c.canon_local_insts().clone())
-            .with_type(c.norm_type().clone())
-            .with_norm_f_var_types(c.fvar_types().clone()),
-    };
     let run_search = |m: &mut MetaM<'_>| -> MetaResult<Option<AbstractMVarsResult>> {
         m.with_new_mctx_depth(true, |m| {
             let t = if kind == PreprocessKind::MvarsNoOutputParams {
@@ -1219,54 +1205,130 @@ fn synth_instance_search(
             main(m, t, max_result_size)
         })
     };
-    let entry: Option<SynthInstanceCacheEntry> = match norm.get() {
-        None => raw_entry.get().cloned(),
-        Some(c) => match cache::find_cached_result_q(m, cache_key.clone())?.get() {
-            None => None,
-            Some(e) => {
-                // `{ entry with result? := entry.result?.map fun r =>
-                //    { r with expr := r.expr.instantiateRev c.idx2fvar } }`.
-                let res2 = match e.result_q().get() {
-                    None => lean_types::Option::none(),
-                    Some(r) => {
-                        let ex = lean::expr_instantiate_rev(r.expr(), c.idx2fvar());
-                        lean_types::Option::some(r.clone().with_expr(ex))
-                    }
+    let _ = parent_recording;
+    slean_version::if_else_ge_4_36!({
+        {
+            lean::record_ext_gen_access(m.inner_mut(), lean::instance_extension_env_extension())?;
+            let tracing = is_tracing_enabled_for(m.inner(), C_SYNTH.get());
+            let exporting = m.env().is_exporting();
+            let raw_key = SynthInstanceCacheKey::mk(
+                local_insts.clone(),
+                cache_key_type.clone(),
+                m.ctx().synth_pending_depth().clone(),
+                Nat::small(max_result_size),
+                m.inner().ctx().option_flags(),
+                tracing,
+                exporting,
+                LArray::new(),
+            );
+            let raw_entry = cache::find_cached_result_q(m, raw_key.clone())?;
+            let norm: lean_types::Option<SynthNormContext> =
+                if raw_entry.get().is_some() || kind != PreprocessKind::NoMVars {
+                    lean_types::Option::none()
+                } else {
+                    cache::normalize_context_q(m, cache_key_type.clone(), local_insts.clone())?
                 };
-                let entry2 = SynthInstanceCacheEntry::mk(e.deps().clone(), res2);
-                cache::insert_cache_entry(m, raw_key.clone(), entry2.clone(), false)?;
-                Some(entry2)
+            let cache_key = match norm.get() {
+                None => raw_key.clone(),
+                Some(c) => raw_key
+                    .clone()
+                    .with_local_insts(c.canon_local_insts().clone())
+                    .with_type(c.norm_type().clone())
+                    .with_norm_f_var_types(c.fvar_types().clone()),
+            };
+            let entry: Option<SynthInstanceCacheEntry> = match norm.get() {
+                None => raw_entry.get().cloned(),
+                Some(c) => match cache::find_cached_result_q(m, cache_key.clone())?.get() {
+                    None => None,
+                    Some(e) => {
+                        let res2 = match e.result_q().get() {
+                            None => lean_types::Option::none(),
+                            Some(r) => {
+                                let ex = lean::expr_instantiate_rev(r.expr(), c.idx2fvar());
+                                lean_types::Option::some(r.clone().with_expr(ex))
+                            }
+                        };
+                        let entry2 = SynthInstanceCacheEntry::mk(e.deps().clone(), res2);
+                        cache::insert_cache_entry(m, raw_key.clone(), entry2.clone(), false)?;
+                        Some(entry2)
+                    }
+                },
+            };
+            if let Some(entry) = entry {
+                trace_m(m, C_CACHE.get(), |_| m!("cached: ", ty))?;
+                if parent_recording {
+                    let deps = entry.deps().clone();
+                    m.inner_mut().state().update(|s| {
+                        let merged = cache::merge_into(&deps, s.recorded_deps().clone());
+                        s.with_recorded_deps(merged)
+                    });
+                }
+                check_hit(m, &ty, kind, entry.result_q(), &run_search)?;
+                let result = cache::apply_cached_abstract_result_q(
+                    m,
+                    ty.clone(),
+                    entry.result_q().clone(),
+                )?;
+                let result: Option<Expr> = result.get().cloned();
+                trace_m(m, C_SYNTH.get(), |_| {
+                    m!("result ", opt_expr_message(&result), " (cached)")
+                })?;
+                return Ok(result);
             }
-        },
-    };
-    if let Some(entry) = entry {
-        trace_m(m, C_CACHE.get(), |_| m!("cached: ", ty))?;
-        if parent_recording {
-            let deps = entry.deps().clone();
-            m.inner_mut().state().update(|s| {
-                let merged = cache::merge_into(&deps, s.recorded_deps().clone());
-                s.with_recorded_deps(merged)
-            });
+            trace_m(m, C_CACHE.get(), |_| m!("new: ", ty))?;
+            let abst = lean_types::Option::from_option(run_search(m)?);
+            let result = cache::apply_abstract_result_q(m, ty.clone(), abst.clone())?;
+            let result_opt: Option<Expr> = result.get().cloned();
+            trace_m(m, C_SYNTH.get(), |_| {
+                m!("result ", opt_expr_message(&result_opt))
+            })?;
+            let log = m.inner().with_state(|s| s.recorded_deps().clone());
+            cache::cache_result(m, cache_key, raw_key, &norm, log, kind as u8, &abst, result)?;
+            Ok(result_opt)
         }
-        check_hit(m, &ty, kind, entry.result_q(), &run_search)?;
-        let result =
-            cache::apply_cached_abstract_result_q(m, ty.clone(), entry.result_q().clone())?;
-        let result: Option<Expr> = result.get().cloned();
-        trace_m(m, C_SYNTH.get(), |_| {
-            m!("result ", opt_expr_message(&result), " (cached)")
-        })?;
-        return Ok(result);
-    }
-    trace_m(m, C_CACHE.get(), |_| m!("new: ", ty))?;
-    let abst = lean_types::Option::from_option(run_search(m)?);
-    let result = cache::apply_abstract_result_q(m, ty.clone(), abst.clone())?;
-    let result_opt: Option<Expr> = result.get().cloned();
-    trace_m(m, C_SYNTH.get(), |_| {
-        m!("result ", opt_expr_message(&result_opt))
-    })?;
-    let log = m.inner().with_state(|s| s.recorded_deps().clone());
-    cache::cache_result(m, cache_key, raw_key, &norm, log, kind as u8, &abst, result)?;
-    Ok(result_opt)
+    } else {
+        {
+            use lean_containers::PersistentHashMapExt as _;
+            let key = SynthInstanceCacheKey::mk(
+                local_insts,
+                cache_key_type,
+                m.ctx().synth_pending_depth().clone(),
+            );
+            let cached = m.with_state(|s| s.cache().synth_instance().find(&key).cloned());
+            if let Some(abst) = cached {
+                trace_m(m, C_CACHE.get(), |_| m!("cached: ", ty))?;
+                let result = cache::apply_cached_abstract_result_q(m, ty.clone(), abst)?;
+                let result: Option<Expr> = result.get().cloned();
+                trace_m(m, C_SYNTH.get(), |_| {
+                    m!("result ", opt_expr_message(&result), " (cached)")
+                })?;
+                return Ok(result);
+            }
+            trace_m(m, C_CACHE.get(), |_| m!("new: ", ty))?;
+            let abst = lean_types::Option::from_option(run_search(m)?);
+            let result = cache::apply_abstract_result_q(m, ty.clone(), abst.clone())?;
+            let result_opt: Option<Expr> = result.get().cloned();
+            trace_m(m, C_SYNTH.get(), |_| {
+                m!("result ", opt_expr_message(&result_opt))
+            })?;
+            if kind == PreprocessKind::NoMVars && !is_tracing_enabled_for(m.inner(), C_SYNTH.get())
+            {
+                let store = match &result_opt {
+                    Some(e) if !cache::check_may_have_side_effects(m, e.clone())? => true,
+                    None => true,
+                    _ => false,
+                };
+                if store {
+                    m.state().update(|s| {
+                        let c = s.cache().clone();
+                        let map = c.synth_instance().clone().insert(key.clone(), abst.clone());
+                        s.with_cache(c.with_synth_instance(map))
+                    });
+                }
+            }
+            Ok(result_opt)
+        }
+    })
 }
 
 /// `synthInstance? type maxResultSize?`: under `profileitM Exception "typeclass inference"`
@@ -1363,6 +1425,7 @@ fn abst_eq(a: &AbstractMVarsResult, b: &AbstractMVarsResult) -> bool {
         && a.expr() == b.expr()
 }
 
+slean_version::if_ge_4_36! {
 /// `checkHit served?` in `synthInstanceCore?`: with `debug.synthInstance.checkCacheHits`,
 /// recompute a served cache entry (state changes discarded, heartbeats not charged) and panic
 /// when it differs.
@@ -1442,6 +1505,7 @@ fn check_hit(
     }
     Ok(())
 }
+}
 
 /// `Core.withOptionsUnrestricted f x` seen from `MetaM`.
 pub fn with_options_unrestricted_meta<R>(
@@ -1462,7 +1526,7 @@ pub fn with_options_unrestricted_meta<R>(
     let cold = slean_core::rt::core_m::copy_of(ctx.to_cold())
         .with_options(options)
         .with_max_rec_depth(Nat::small(max_rec_depth));
-    let cctx = ctx.with_to_cold(cold).with_option_flags(flags);
+    let cctx = lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags);
     m.with_inner(|c| c.rebind(&cctx), |m| k(m))
 }
 
@@ -1609,9 +1673,11 @@ pub mod cache {
     use lean_calls::lean as lc;
     use lean_containers::{PersistentHashMapExt, PersistentHashSetExt};
     use lean_obj::closure::Closure;
-    use lean_types::lean::core_m::RecordedDeps;
-    use lean_types::lean::meta::basic::{SynthNormClosure, SynthNormClosureMemo};
     use lean_types::lean::meta::synth_instance::PreprocessResult;
+    slean_version::if_ge_4_36! {
+        use lean_types::lean::core_m::RecordedDeps;
+        use lean_types::lean::meta::basic::{SynthNormClosure, SynthNormClosureMemo};
+    }
 
     slean_core::static_name! {
         N_WILD = "__wild__";
@@ -1868,6 +1934,7 @@ pub mod cache {
         Ok(lean_types::Option::some(result))
     }
 
+    slean_version::if_ge_4_36! {
     /// `o.find? n == o'.find? n` on options (`DataValue`'s `BEq`).
     fn same_option(a: &Options, b: &Options, n: &Name) -> bool {
         let x = lc::data::options::find_q(a, n);
@@ -2049,6 +2116,8 @@ pub mod cache {
         Ok(lean_types::Option::some(entry))
     }
 
+    }
+
     /// `applyCachedAbstractResult? type abstResult?`: a closed result needs no `check` again.
     pub fn apply_cached_abstract_result_q(
         m: &mut MetaM<'_>,
@@ -2068,6 +2137,7 @@ pub mod cache {
         apply_abstract_result_q(m, ty, abst)
     }
 
+    slean_version::if_ge_4_36! {
     /// `SynthNorm.State`.
     struct NormState {
         fvar_set: lean_types::lean::data::persistent_hash_set::PersistentHashSet<FVarId>,
@@ -2331,6 +2401,7 @@ pub mod cache {
                 std::cmp::Ordering::Equal
             }
         });
+    }
     }
 }
 

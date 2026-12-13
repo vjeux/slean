@@ -43,6 +43,7 @@ pub mod coe;
 pub mod coe_attr;
 pub mod collect_fvars;
 pub mod collect_mvars;
+pub mod compat_entries;
 pub mod completion_name;
 pub mod congr_theorems;
 pub mod ctor_idx_hinj;

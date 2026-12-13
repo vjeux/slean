@@ -191,15 +191,21 @@ pub fn document_kinds() -> List<Name> {
 
 /// `documentInfo`'s `collectKinds`: the document kinds added to `s`, each only when absent.
 fn collect_document_kinds(s: PersistentHashMap<Name, Obj>) -> PersistentHashMap<Name, Obj> {
-    let kinds = lean_calls::lean::doc_string::parser::DOCUMENT_KINDS
-        .get()
-        .clone();
-    kinds.iter().fold(s, |s, k| {
-        if s.contains(k) {
-            s
-        } else {
-            lean_calls::lean::parser::types::insert(s, k.clone())
+    slean_version::if_else_ge_4_36!({
+        {
+            let kinds = lean_calls::lean::doc_string::parser::DOCUMENT_KINDS
+                .get()
+                .clone();
+            kinds.iter().fold(s, |s, k| {
+                if s.contains(k) {
+                    s
+                } else {
+                    lean_calls::lean::parser::types::insert(s, k.clone())
+                }
+            })
         }
+    } else {
+        s
     })
 }
 

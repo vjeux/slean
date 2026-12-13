@@ -9,6 +9,7 @@
 #![deny(unsafe_code)]
 
 pub mod builtin;
+pub mod compat;
 pub mod core_m;
 pub mod defaults;
 pub mod fields;

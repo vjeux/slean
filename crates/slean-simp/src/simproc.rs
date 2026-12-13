@@ -372,7 +372,7 @@ fn scoped_state(
     use lean_types::lean::environment::EnvExtensionApi as _;
     use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
-    lc::scoped_env_extension::get_state(
+    slean_core::rt::compat::scoped_ext_get_state(
         lc::meta::tactic::simp::types::INST_INHABITED_SIMPROCS.get(),
         ext,
         env,
@@ -411,7 +411,7 @@ pub fn is_builtin_simproc(
         use lean_types::lean::environment::PersistentEnvExtensionApi as _;
         ext.to_env_extension().async_mode().clone()
     };
-    let st = lc::environment::get_state(
+    let st = slean_core::rt::compat::persistent_ext_get_state(
         lc::meta::tactic::simp::simproc::INST_INHABITED_SIMPROC_DECL_EXT_STATE
             .get()
             .clone(),
@@ -887,7 +887,7 @@ pub fn register_simproc(
             &mode,
             Name::anonymous(),
             true,
-            lean_types::lean::environment::WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     });
     Ok(())
@@ -1370,7 +1370,7 @@ pub fn mk_simproc_ext(name: Name, ref_q: lean_types::Option<Obj>) -> IoRes<Simpr
     use lean_types::lean::scoped_env_extension::{
         ScopedEnvExtensionDescr, ScopedEnvExtensionDescrApi,
     };
-    let descr = ScopedEnvExtensionDescr::<Obj, Obj, Obj>::mk(
+    let descr = lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
         name,
         mk_simproc_ext_lam_4_pap(ref_q.into_obj()).into_obj(),
         mk_simproc_ext_lam_3_pap().into_obj(),

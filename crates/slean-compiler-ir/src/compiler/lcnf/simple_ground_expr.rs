@@ -78,11 +78,15 @@ pub fn add_simple_ground_decl(
     expr: SimpleGroundExpr,
 ) -> LeanEnvironment {
     let x = ext();
-    let env = if x.log_writes() {
-        lean_calls::lean::environment::panic_unlogged_write(x.clone(), &env)
+    let env = slean_version::if_else_ge_4_36!({
+        if x.log_writes() {
+            lean_calls::lean::environment::panic_unlogged_write(x.clone(), &env)
+        } else {
+            env
+        }
     } else {
         env
-    };
+    });
     let f = add_simple_ground_decl_modify(decl_name.into_obj(), expr.into_obj());
     slean_env::environment::modify_state_core(
         x.clone(),
@@ -861,7 +865,7 @@ pub fn init_fn_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
         PersistentHashMap::<Name, SimpleGroundExpr>::empty().into_obj(),
         List::nil(),
     );
-    lean_calls::lean::environment::register_env_extension::<SimpleGroundExtState>(
+    slean_env::environment::register_env_extension(
         crate::shared(simple_ground_decl_ext_mk_initial(empty.into_obj()).into_obj()),
         crate::shared(LOption::some(simple_ground_decl_ext_replay().into_obj())),
         AsyncMode::sync(),
@@ -893,9 +897,12 @@ pub fn init_fn_ext_lam_1(initial: Obj) -> Obj {
 pub fn init_fn_ext_lam_0(old_state: &Obj, new_state: Obj, _new_entries: &Obj, s: Obj) -> Obj {
     let old_state = SimpleGroundExtState::cast_ref(old_state);
     let new_state = SimpleGroundExtState::from_obj(new_state);
-    let new_names = lean_calls::lean::environment::take_new_entries(
-        new_state.rev_names().clone(),
-        old_state.rev_names(),
+    let new_names = List::<Name>::from_obj(
+        slean_env::environment::take_new_entries(
+            List::from_obj(new_state.rev_names().clone().into_obj()),
+            List::cast_ref(old_state.rev_names().as_obj()),
+        )
+        .into_obj(),
     );
     let new_map = const_names(&new_state);
     let mut s = SimpleGroundExtState::from_obj(s);

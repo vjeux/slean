@@ -10,8 +10,7 @@ use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name, NameApi, NameView};
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::environment::{
-    EnvExtensionApi, LeanEnvironment, OLeanLevel, PersistentEnvExtension,
-    PersistentEnvExtensionApi, WriteLog, WriteLogApi,
+    EnvExtensionApi, LeanEnvironment, OLeanLevel, PersistentEnvExtension, PersistentEnvExtensionApi,
 };
 use lean_types::lean::setup::IRPhases;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
@@ -97,7 +96,7 @@ pub fn set_decl_meta(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
         decl_name.into_obj(),
         &async_mode_of(ext_obj),
         Name::anonymous(),
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }
 
@@ -166,11 +165,12 @@ static PRIVATE_META_EXT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
 /// out (`name := decl_name%`, `logWrites := false`).
 pub fn init_fn_meta_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::env_extension::mk_tag_declaration_extension(
+    slean_env::env_extension::mk_tag_declaration_extension(
         PRIVATE_META_EXT.get().clone(),
         AsyncMode::r#async(AsyncBranch::MainEnv),
         false,
     )
+    .map(lean_obj::Value::into_obj)
 }
 
 /// `declMetaExt`'s own name: `_private.Lean.Compiler.MetaAttr.0.Lean.declMetaExt`.
@@ -195,7 +195,7 @@ pub fn init_fn_decl_meta_ext() -> Result<Obj, lean_types::init::system::io_error
         decl_meta_ext_lam_2().into_obj(),
         name_set_insert().into_obj(),
     );
-    let descr = SimplePersistentEnvExtensionDescr::<Name, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Name, Obj>(
         PRIVATE_DECL_META_EXT.get().clone(),
         // `addEntryFn := fun s n => s.insert n`
         name_set_insert().into_obj(),

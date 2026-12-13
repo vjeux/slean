@@ -519,7 +519,7 @@ pub fn register_combinator_attribute(
     };
     // `{}`: the empty `NameMap Name`
     let empty = Obj::boxed(1);
-    let ext_descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    let ext_descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         r#ref.clone(),
         combinator_add_entry().into_obj(),
         combinator_add_imported(empty.clone()).into_obj(),
@@ -585,20 +585,19 @@ pub fn combinator_attribute_set_decl_for(
     decl: Name,
 ) -> lean_types::lean::environment::LeanEnvironment {
     use lean_types::lean::environment::{
-        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
-        WriteLogApi as _,
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
     };
     use lean_types::lean::parser_compiler::attribute::CombinatorAttributeApi as _;
     use lean_types::{Prod, ProdApi as _};
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(attr.ext().clone());
     let mode = ext.to_env_extension().async_mode().clone();
-    lean_calls::lean::environment::add_entry(
+    slean_core::rt::compat::persistent_ext_add_entry(
         ext,
         env,
         Prod::<Name, Name>::new(parser_decl, decl).into_obj(),
         &mode,
         Name::anonymous(),
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }
 
@@ -765,13 +764,13 @@ pub fn register_combinator_attribute_lam_4(
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
     let async_mode = ext.to_env_extension().async_mode().clone();
     let entry = lean_types::Prod::<Name, Name>::new(parser_decl_name, decl).into_obj();
-    let env = lean_calls::lean::environment::add_entry(
+    let env = slean_core::rt::compat::persistent_ext_add_entry(
         ext,
         env,
         entry,
         &async_mode,
         Name::anonymous(),
-        lean_types::lean::environment::WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     );
     m.modify_env(|_| env);
     Ok(Obj::boxed(0))

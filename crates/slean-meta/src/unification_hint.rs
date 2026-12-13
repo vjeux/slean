@@ -345,7 +345,12 @@ fn get_recorded_hints(
             .clone(),
     );
     let env_ext = ext.ext().to_env_extension().clone();
-    lc::core_m::record_ext_gen_access(m, env_ext.clone())?;
+    crate::imports::record_ext_gen_access(
+        m,
+        lean_types::lean::environment::EnvExtension::from_obj(lean_obj::Value::into_obj(
+            env_ext.clone(),
+        )),
+    )?;
     let env = m.env().clone();
     // slean-env's `ScopedEnvExtension.getState` port, called directly (not through the C entry)
     use lean_obj::Value as _;

@@ -453,7 +453,7 @@ impl ACtx {
 }
 
 fn analyze_opts(m: &MetaM<'_>) -> Options {
-    lean_calls::lean::core_m::checked_options(m.inner().ctx())
+    slean_core::rt::compat::core_ctx_checked_options(m.inner().ctx())
 }
 
 mod tda_opts {

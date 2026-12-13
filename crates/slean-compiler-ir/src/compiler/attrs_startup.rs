@@ -88,12 +88,12 @@ lean_obj::import! {
 /// `applicationTime := .afterTypeChecking`, `asyncMode := .mainOnly`), `ref` the attribute's
 /// declaration.
 fn tag_attribute(attr: &str, descr: &str, decl: &str) -> Result<TagAttribute, IoError> {
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_env::attributes::register_tag_attribute(
         name(&[attr]),
         crate::shared(LString::new(descr)),
         crate::shared(tag_attr_validate_pap().into_obj()),
         name(&["Lean", "Compiler", decl]),
-        AttributeApplicationTime::AfterTypeChecking as u8,
+        AttributeApplicationTime::AfterTypeChecking,
         AsyncMode::main_only(),
         false,
     )

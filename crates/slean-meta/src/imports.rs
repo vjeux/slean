@@ -12,12 +12,14 @@ pub use lean_types::lean::data::l_option::LOption as LeanLOption;
 pub use lean_types::lean::elab::term::term_elab_m::TermSavedState;
 pub use lean_types::lean::meta::basic::{
     AbstractMVarsResult, Config as MetaConfig, ConfigWithKey, Context as MetaContext,
-    SavedState as MetaSavedState, SynthInstanceCacheEntry, SynthInstanceCacheKey,
+    SavedState as MetaSavedState, SynthInstanceCacheKey,
 };
+slean_version::if_ge_4_36! {
+    pub use lean_types::lean::meta::basic::SynthInstanceCacheEntry;
+    pub use lean_types::lean::meta::synth_instance::SynthNormContext;
+}
 pub use lean_types::lean::meta::instances::InstanceEntry;
-pub use lean_types::lean::meta::synth_instance::{
-    PreprocessKind, PreprocessResult, SynthNormContext,
-};
+pub use lean_types::lean::meta::synth_instance::{PreprocessKind, PreprocessResult};
 
 pub type MetaResult<T> = Result<T, Exception>;
 
@@ -382,7 +384,12 @@ pub fn record_option_access(
     name: Name,
     value: &lean_types::Option<DataValue>,
 ) -> MetaResult<()> {
-    lc::core_m::record_option_access(c, name, value).map(drop)
+    let _ = (&c, &name, value);
+    slean_version::if_else_ge_4_36!({
+        lc::core_m::record_option_access(c, name, value).map(drop)
+    } else {
+        Ok(())
+    })
 }
 
 /// `recordExtGenAccess ext`.
@@ -390,17 +397,31 @@ pub fn record_ext_gen_access(
     c: &mut CoreM<'_>,
     ext: lean_types::lean::environment::EnvExtension<Obj>,
 ) -> MetaResult<()> {
-    lc::core_m::record_ext_gen_access(c, ext).map(drop)
+    let _ = (&c, &ext);
+    slean_version::if_else_ge_4_36!({
+        lc::core_m::record_ext_gen_access(c, ext).map(drop)
+    } else {
+        Ok(())
+    })
 }
 
 /// `Lean.Environment.trackedGen env`.
 pub fn environment_tracked_gen(env: &Environment) -> Nat {
-    lc::environment::tracked_gen(env)
+    let _ = env;
+    slean_version::if_else_ge_4_36!({
+        lc::environment::tracked_gen(env)
+    } else {
+        Nat::small(0)
+    })
 }
 
 /// `Lean.Environment.markRecordingStart env`.
 pub fn environment_mark_recording_start(env: Environment) -> Environment {
-    lc::environment::mark_recording_start(env)
+    slean_version::if_else_ge_4_36!({
+        lc::environment::mark_recording_start(env)
+    } else {
+        env
+    })
 }
 
 pub use slean_core::rt::imports::environment_set_recording_deps;
@@ -507,7 +528,14 @@ pub fn canon_instances_option() -> (Name, bool) {
 
 /// `debug.synthInstance.checkCacheHits`'s name and default.
 pub fn check_cache_hits_option() -> (Name, bool) {
-    core_lean::bool_option(lc::meta::synth_instance::CHECK_CACHE_HITS.get())
+    slean_version::if_else_ge_4_36!({
+        core_lean::bool_option(lc::meta::synth_instance::CHECK_CACHE_HITS.get())
+    } else {
+        (
+            slean_core::rt::names::name(&["debug", "synthInstance", "checkCacheHits"]),
+            false,
+        )
+    })
 }
 
 /// `Lean.useDiagnosticMsg`.

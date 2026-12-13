@@ -1113,7 +1113,7 @@ pub fn parenthesize(
             false,
         ))
     })?;
-    let opts = lean_calls::lean::core_m::checked_options(m.ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.ctx());
     let ctx = Context::mk(
         Name::anonymous(),
         lean_calls::lean::pretty_printer::delaborator::options::get_pp_parens(&opts),

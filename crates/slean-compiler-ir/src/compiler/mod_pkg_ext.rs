@@ -89,7 +89,7 @@ pub fn register_module_env_extension_red_arg(
         PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
         PersistentEnvExtensionDescrCoreApi as _,
     };
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         name,
         mk_initial.clone(),
         module_ext_add_imported(mk_initial).into_obj(),
@@ -201,11 +201,10 @@ pub fn environment_set_module_package(
     pkg_q: LOption<LString>,
     env: LeanEnvironment,
 ) -> LeanEnvironment {
-    use lean_types::lean::environment::{WriteLog, WriteLogApi as _};
     slean_env::environment::persistent_set_state(
         ext().clone(),
         env,
         pkg_q.into_obj(),
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }
