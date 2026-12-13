@@ -300,15 +300,13 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-olean-abi", 59),
     ("slean-hooks", 46),
     ("slean-image", 12),
-    // `leanchecker`'s main (moved from slean-leanchecker, which no budget listed): its C `main`'s
-    // entry and `lean_run_main` call.
-    ("slean-leanchecker-bin", 2),
     ("lean-abi-gen", 26),
 ];
 
 /// Tier-3 crates: their lib.rs (a bin-only crate's main.rs) MUST say `#![forbid(unsafe_code)]`
 /// (spec 003 FR1).
 pub(crate) const FORBID: &[&str] = &[
+    "slean-leanchecker-bin",
     "slean-elab",
     "slean-doc",
     "slean-lean-core",
