@@ -332,7 +332,12 @@ fn get(args: &Args) -> Result<(), String> {
         .fetch_lake_files(&entry)?
         .ok_or_else(|| format!("{project}: no Lake files in the index"))?;
     let over = args.value("over").map(Path::new);
-    let done = slean_cdn::install::install(&object, &entry, &lake, over, &packages)?;
+    // spec 038 FR2: as a package's `.store.slean` when Lake builds natively, else hydrated.
+    let mode = slean_cdn::install::mode_from_env();
+    let done = slean_cdn::install::install(&object, &entry, &lake, over, &packages, mode)?;
+    if let Some(s) = &done.store {
+        eprintln!("cdn get: {project}: the object is {}", s.display());
+    }
     eprintln!(
         "cdn get: {project}: {} modules into {}: {} files written, {} kept",
         done.modules,

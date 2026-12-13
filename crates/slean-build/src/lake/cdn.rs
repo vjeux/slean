@@ -137,14 +137,26 @@ fn fill_from(
     let lake_files = fetcher
         .fetch_lake_files(&entry)?
         .ok_or_else(|| format!("{}: no Lake files in the index (DEC-4)", entry.project))?;
-    // A delta over the toolchain's own Lean core (FR8).
+    // A delta over the toolchain's own Lean core (FR8): its store, `lib/lean/.store.slean` (spec
+    // 038 FR2), or, before spec 038, the store hydrated into lib/lean on first use.
     let over = entry.base.as_ref().map(|_| {
-        toolchain
-            .sysroot
-            .join("lib")
-            .join("lean")
-            .join(slean_cdn::core::STORE)
+        let lib = toolchain.sysroot.join("lib").join("lean");
+        let native = lib.join(slean_db::native::STORE_FILE);
+        if native.is_file() {
+            native
+        } else {
+            lib.join(slean_cdn::core::STORE)
+        }
     });
     let packages = slean_cdn::install::packages(ws)?;
-    slean_cdn::install::install(&object, &entry, &lake_files, over.as_deref(), &packages)
+    // spec 038 FR2: a native build gets the object as a package's `.store.slean`, nothing
+    // hydrated (perf-db; perf-daemon passes its own native rule here when it lands).
+    slean_cdn::install::install(
+        &object,
+        &entry,
+        &lake_files,
+        over.as_deref(),
+        &packages,
+        slean_cdn::install::mode_from_env(),
+    )
 }
