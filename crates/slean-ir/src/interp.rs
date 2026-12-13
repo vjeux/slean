@@ -881,6 +881,7 @@ impl Interp {
                 constant: None,
             },
         );
+        // SAFETY: as above (the slot just inserted keeps `code` alive at a stable address).
         (unsafe { &*ptr }, native)
     }
 

@@ -286,6 +286,11 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // and the record sections read and written in place (`#[repr(C)]` integer records); the owned
     // buffer became an anonymous mapping.
     ("slean-db", 4),
+    // spec 003 DEC-4 (Dec 12, perf-jit's OK): the IR interpreter's and JIT's object handling and
+    // native calls (SAFETY.md tier 1: JIT/AOT execution).
+    ("slean-ir", 87),
+    // spec 003 DEC-4 (Dec 12, runtime's OK): image mapping and relocation (tier 1: region mapping).
+    ("slean-image", 12),
 ];
 
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),
@@ -295,11 +300,9 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     // -6 (Dec 12, the Darwin port): timespecs built as literals, the libc structs zeroed by one
     // `os::zeroed`, `pipe2` behind `os::pipe_cloexec`.
     ("slean-rt-core", 938),
-    ("slean-ir", 87),
     // +1 (Dec 12, coordinator's OK: AlreadyImported for Rust callers).
     ("slean-olean-abi", 59),
     ("slean-hooks", 46),
-    ("slean-image", 12),
     ("lean-abi-gen", 26),
 ];
 
