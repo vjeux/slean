@@ -521,3 +521,27 @@ fn receive_buffers_of_4_gib_or_more_are_refused() {
         lean_dec(sock);
     }
 }
+
+/// spec 036 FR3: v4.37 (uv/system.cpp) refuses a process id past `pid_t`'s range and a priority past
+/// `int`'s, where v4.36 truncated the id to another process's.
+#[test]
+fn priorities_refuse_ids_and_values_out_of_range() {
+    use slean_rt::lean::*;
+    use slean_rt::uv::system::*;
+    unsafe {
+        let r = lean_uv_os_getpriority(0);
+        assert!(lean_io_result_is_ok(r), "this process's priority");
+        lean_dec(r);
+        let r = lean_uv_os_setpriority(0, 1 << 40);
+        assert!(!lean_io_result_is_ok(r), "a priority out of range");
+        lean_dec(r);
+        if slean_version::LEAN_MINOR >= 37 {
+            let r = lean_uv_os_getpriority(1 << 40);
+            assert!(!lean_io_result_is_ok(r), "a process id out of range");
+            lean_dec(r);
+            let r = lean_uv_os_setpriority(1 << 40, 0);
+            assert!(!lean_io_result_is_ok(r));
+            lean_dec(r);
+        }
+    }
+}

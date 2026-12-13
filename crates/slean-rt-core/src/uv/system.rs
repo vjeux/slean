@@ -275,10 +275,33 @@ pub unsafe extern "C-unwind" fn lean_uv_os_gethostname() -> lean_obj_res {
     unsafe { ok_string(sys::gethostname()) }
 }
 
+/// An invalid-argument error (`EINVAL`) with its own message.
+unsafe fn invalid_argument(msg: &str) -> lean_obj_res {
+    unsafe {
+        lean_io_result_mk_error(crate::io::lean_mk_io_error_invalid_argument(
+            libc::EINVAL as u32,
+            crate::string::mk_string(msg),
+        ))
+    }
+}
+
+/// v4.37 (uv/system.cpp; spec 036 FR3): a process id past `pid_t`'s range is refused, where v4.36
+/// truncated it to another process's.
+unsafe fn pid_range_error(pid: u64) -> Option<lean_obj_res> {
+    if slean_version::LEAN_MINOR >= 37 && pid > libc::pid_t::MAX as u64 {
+        // SAFETY: allocates the error.
+        return Some(unsafe { invalid_argument("process id out of range") });
+    }
+    None
+}
+
 /// `Std.Internal.UV.System.osGetPriority : UInt64 → IO Int64`
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_os_getpriority(pid: u64) -> lean_obj_res {
     unsafe {
+        if let Some(e) = pid_range_error(pid) {
+            return e;
+        }
         match sys::getpriority(pid as i32) {
             Ok(p) => ok_u64(p as i64 as u64),
             Err(e) => io_result_mk_uv_error(e),
@@ -290,7 +313,13 @@ pub unsafe extern "C-unwind" fn lean_uv_os_getpriority(pid: u64) -> lean_obj_res
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_os_setpriority(pid: u64, priority: i64) -> lean_obj_res {
     unsafe {
+        if let Some(e) = pid_range_error(pid) {
+            return e;
+        }
         if priority < i32::MIN as i64 || priority > i32::MAX as i64 {
+            if slean_version::LEAN_MINOR >= 37 {
+                return invalid_argument("priority out of range");
+            }
             return io_result_mk_uv_error(UV_EINVAL);
         }
         match sys::setpriority(pid as i32, priority as i32) {
