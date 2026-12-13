@@ -2006,9 +2006,22 @@ impl Decoded {
             let tmp = std::path::PathBuf::from(tmp);
             std::fs::write(&tmp, bytes).map_err(|e| Error::Io(tmp.clone(), e))?;
             std::fs::rename(&tmp, &path).map_err(|e| Error::Io(path.clone(), e))?;
+            if let Some(hook) = WRITTEN_HOOK.get() {
+                hook(&path);
+            }
         }
         Ok(files.len())
     }
+}
+
+/// Called with each module file hydration writes, once it is in place: slean's driver records it
+/// as validated (spec 017 FR22), the compactor's output being well formed by construction, so that
+/// the next process reading it does not walk it. Set once at startup.
+static WRITTEN_HOOK: OnceLock<fn(&std::path::Path)> = OnceLock::new();
+
+/// Sets the hook called with each module file hydration writes ([`Decoded::write_module`]).
+pub fn set_written_hook(hook: fn(&std::path::Path)) {
+    let _ = WRITTEN_HOOK.set(hook);
 }
 
 impl Decoder<'_> {

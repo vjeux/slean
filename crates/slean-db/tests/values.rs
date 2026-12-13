@@ -392,6 +392,51 @@ fn the_same_closure_gives_the_same_store() {
     assert_eq!(fa, fc);
 }
 
+/// The files the written-file hook was called with (`a_hydrated_file_is_announced_once_in_place`).
+static WRITTEN: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+/// spec 018 FR13 (with spec 017 FR22): hydration announces each module file it writes, once the file
+/// is in place under its own name, through `values::set_written_hook` (slean's driver records it as
+/// validated there); every one of Init.Prelude's five files is announced, and exists when it is.
+#[test]
+fn a_hydrated_file_is_announced_once_in_place() {
+    slean_db::values::set_written_hook(|p| {
+        assert!(
+            p.exists(),
+            "{} announced before it is in place",
+            p.display()
+        );
+        WRITTEN.lock().unwrap().push(p.to_path_buf());
+    });
+    let closure = open_closure(
+        &SearchPath::new(vec![lib_lean()]),
+        &[mod_name("Init.Prelude")],
+    )
+    .unwrap();
+    let dec = decode(&encode(&closure).unwrap()).unwrap();
+    let dir = std::env::temp_dir().join(format!("slean-hydrate-hook-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let n = dec.hydrate(&dir).unwrap();
+    let seen: Vec<PathBuf> = WRITTEN
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|p| p.starts_with(&dir))
+        .cloned()
+        .collect();
+    assert_eq!(seen.len(), n);
+    for f in [
+        "Init/Prelude.olean",
+        "Init/Prelude.olean.server",
+        "Init/Prelude.olean.private",
+        "Init/Prelude.ir.sig",
+        "Init/Prelude.ir",
+    ] {
+        assert!(seen.contains(&dir.join(f)), "{f}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 fn walk(d: &std::path::Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for e in std::fs::read_dir(d).unwrap().flatten() {

@@ -120,6 +120,14 @@ pub fn main(ported: &'static str) {
     slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
     // spec 018 FR13: `SLEAN_DB`'s hydrated module files on the search path (olean/db's hook).
     slean_env::db_import::install_search_path_hook();
+    // spec 017 FR22: a file hydrated from a value store is the compactor's own output, recorded as
+    // validated when written, so that the next process does not walk it.
+    slean_env::db_import::set_written_hook(|p| {
+        use std::os::unix::ffi::OsStrExt;
+        if let Some(id) = slean_olean_abi::archive::FileId::of_path(p.as_os_str().as_bytes()) {
+            slean_olean_abi::valid_cache::note(&id, slean_olean_abi::validate::Policy::DATA);
+        }
+    });
     let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
     let version = env!("CARGO_PKG_VERSION");
     // lean-patches/0070's command hooks, which Lean's compiled code (later on the link line) calls.
