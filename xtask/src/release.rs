@@ -1318,6 +1318,15 @@ pub fn seatbelt_profile(hide: &[PathBuf], keep: &Path) -> String {
         "(allow file-read* file-write* (subpath {}))\n",
         quote(keep)
     ));
+    // The directories above it may be looked at (`stat`), not listed or read: a toolchain that
+    // resolves its own path (`realpath`) stats each of them, and on the MacBook (Dec 12) `lean
+    // --version` failed with "no such file or directory" on its `bin` without this (spec 035 FR5).
+    for a in keep.ancestors().skip(1).filter(|a| a.parent().is_some()) {
+        profile.push_str(&format!(
+            "(allow file-read-metadata (literal {}))\n",
+            quote(a)
+        ));
+    }
     profile
 }
 
@@ -1944,7 +1953,8 @@ mod tests {
     }
 
     /// spec 035 FR5: on macOS the smoke checks run under a profile that denies every hidden directory,
-    /// the verify directory inside one excepted (Seatbelt: the last matching rule wins), quoting paths.
+    /// the verify directory inside one excepted (Seatbelt: the last matching rule wins), its parents
+    /// statable only (a toolchain resolving its own path stats each), quoting paths.
     #[test]
     fn seatbelt_profile_hides_all_but_the_verify_directory() {
         let hide = [PathBuf::from("/Users/u"), PathBuf::from("/opt/a \"b\"")];
@@ -1954,7 +1964,12 @@ mod tests {
             "(version 1)\n(allow default)\n\
              (deny file-read* file-write* (subpath \"/Users/u\"))\n\
              (deny file-read* file-write* (subpath \"/opt/a \\\"b\\\"\"))\n\
-             (allow file-read* file-write* (subpath \"/Users/u/fbsource-opensource/w/tmp/v\"))\n"
+             (allow file-read* file-write* (subpath \"/Users/u/fbsource-opensource/w/tmp/v\"))\n\
+             (allow file-read-metadata (literal \"/Users/u/fbsource-opensource/w/tmp\"))\n\
+             (allow file-read-metadata (literal \"/Users/u/fbsource-opensource/w\"))\n\
+             (allow file-read-metadata (literal \"/Users/u/fbsource-opensource\"))\n\
+             (allow file-read-metadata (literal \"/Users/u\"))\n\
+             (allow file-read-metadata (literal \"/Users\"))\n"
         );
     }
 
