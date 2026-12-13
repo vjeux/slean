@@ -44,7 +44,7 @@ Importing a large library (`import Mathlib`) builds an `Environment` from thousa
 | FR8 | `load_only_processes_write_no_images`; `daemons_read_images_without_writing_them` (slean-build) | unit, integration |
 | FR9 | `only_the_first_import_of_a_process_saves` | unit |
 | FR10 | `concurrent_saves_of_one_key_take_one_lock` | unit |
-| FR11 | `tampered_images_are_refused`; `markers_certify_only_the_identity_they_name`; `eviction_reads_last_use_from_markers`; `images_of_unlisted_code_are_not_saved`; `a_changed_byte_breaks_the_mac`; `code_names_are_lean_functions_only`; `closures_point_only_at_listed_code`; `pointers_reach_only_objects`; `objects_are_well_formed`; `a_well_formed_graph_passes` | unit, integration |
+| FR11 | `tampered_images_are_refused`; `concurrent_first_saves_share_one_key`; `markers_certify_only_the_identity_they_name`; `eviction_reads_last_use_from_markers`; `images_of_unlisted_code_are_not_saved`; `a_changed_byte_breaks_the_mac`; `code_names_are_lean_functions_only`; `closures_point_only_at_listed_code`; `pointers_reach_only_objects`; `objects_are_well_formed`; `a_well_formed_graph_passes` | unit, integration |
 | FR12 | `a_key_recurs_only_from_another_build`; `build_epoch_names_a_lake_parent_only` (the test runs itself through a link named after Lake, which runs it as the child) | unit |
 | FR13 | `import_cache_hits_only_identical_keys` (an environment holding an external object: a failed save, then a skipped one) | unit |
 

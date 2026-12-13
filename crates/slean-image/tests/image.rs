@@ -965,7 +965,8 @@ fn thunks_of_rust_code_are_forced_when_saved() {
         let raw = rust.addr() as *mut lean_object;
         std::mem::forget(rust);
         let th = lean_mk_thunk(raw);
-        let clo = lean_alloc_closure(l_slean_image_test_counted as *mut c_void, 2, 1);
+        // `1 + ()`: not the counted function, whose count another test checks
+        let clo = lean_alloc_closure(l_slean_image_test_add as *mut c_void, 2, 1);
         lean_closure_set(clo, 0, lean_box(1));
         let lazy = lean_mk_thunk(clo);
         let root = mk_array(vec![th, lazy]);
@@ -985,7 +986,7 @@ fn thunks_of_rust_code_are_forced_when_saved() {
         assert!(evaluated(a), "the Rust thunk maps back computed");
         assert_eq!(str_of(lean_thunk_get(a)), "computed when saved");
         assert!(!evaluated(b), "the Lean thunk stays unevaluated");
-        assert_eq!(lean_thunk_get(b), lean_box(2));
+        assert_eq!(lean_thunk_get(b), lean_box(1));
         lean_dec(root);
         std::fs::remove_dir_all(&dir).unwrap();
     }

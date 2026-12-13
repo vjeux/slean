@@ -23,7 +23,7 @@
 
 #![forbid(unsafe_code)]
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The trailer of the closures' function names: `name* [len:u32]* count:u32 "SLFUNC01"` (the names, then
 /// their lengths, so that it parses from the end).
@@ -48,18 +48,26 @@ pub fn key_path() -> Option<PathBuf> {
 
 /// The image key, `None` when there is none (or it is not 32 bytes).
 pub fn load_key() -> Option<[u8; 32]> {
-    let bytes = std::fs::read(key_path()?).ok()?;
-    bytes.try_into().ok()
+    load_key_at(&key_path()?)
+}
+
+fn load_key_at(path: &Path) -> Option<[u8; 32]> {
+    std::fs::read(path).ok()?.try_into().ok()
 }
 
 /// The image key, created (32 random bytes, mode 0600, its directory 0700) when there is none.
 pub fn create_key() -> Option<[u8; 32]> {
+    create_key_at(&key_path()?)
+}
+
+/// [`create_key`] with the key file at `path`.
+fn create_key_at(path: &Path) -> Option<[u8; 32]> {
     use std::io::{Read, Write};
     use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-    if let Some(k) = load_key() {
+    if let Some(k) = load_key_at(path) {
         return Some(k);
     }
-    let path = key_path()?;
+    let path = path.to_path_buf();
     if let Some(dir) = path.parent() {
         let _ = std::fs::DirBuilder::new()
             .recursive(true)
@@ -70,19 +78,28 @@ pub fn create_key() -> Option<[u8; 32]> {
     std::fs::File::open("/dev/urandom")
         .and_then(|mut f| f.read_exact(&mut key))
         .ok()?;
-    match std::fs::OpenOptions::new()
+    // Written whole under a name of this thread's, then linked into place: a process that finds
+    // the key file finds all of it (two first saves at once, on a fresh machine or a new key file).
+    let tmp = path.with_extension(format!(
+        "tmp.{}.{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let written = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(0o600)
-        .open(&path)
-    {
-        Ok(mut f) => {
-            f.write_all(&key).ok()?;
-            f.sync_all().ok()?;
-            Some(key)
-        }
-        // another process created it meanwhile: theirs is the key
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => load_key(),
+        .open(&tmp)
+        .and_then(|mut f| {
+            f.write_all(&key)?;
+            f.sync_all()
+        });
+    let linked = written.and_then(|()| std::fs::hard_link(&tmp, &path));
+    let _ = std::fs::remove_file(&tmp);
+    match linked {
+        Ok(()) => Some(key),
+        // another process or thread created it meanwhile: theirs is the key
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => load_key_at(&path),
         Err(_) => None,
     }
 }
@@ -968,6 +985,23 @@ impl Pointers {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 011 FR11: processes saving their first images at once all get the same key: the key
+    /// file is linked into place written whole, so none reads it half written.
+    #[test]
+    fn concurrent_first_saves_share_one_key() {
+        let dir = std::env::temp_dir().join(format!("slean-key-{}", std::process::id()));
+        let path = dir.join("image-key");
+        let _ = std::fs::remove_dir_all(&dir);
+        let keys: Vec<Option<[u8; 32]>> = std::thread::scope(|s| {
+            let hs: Vec<_> = (0..16).map(|_| s.spawn(|| create_key_at(&path))).collect();
+            hs.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        let first = keys[0].expect("a key");
+        assert!(keys.iter().all(|k| *k == Some(first)), "{keys:?}");
+        assert_eq!(load_key_at(&path), Some(first));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     fn key() -> [u8; 32] {
         [7u8; 32]
