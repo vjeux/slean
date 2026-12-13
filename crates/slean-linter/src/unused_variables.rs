@@ -232,8 +232,9 @@ fn visit(cx: &Cx, st: &mut Refs, t: &InfoTree, ctx: Option<ContextInfo>, ignored
 fn collect_macro_expansions_q(
     range: &Range,
     tree: &InfoTree,
+    memo: &InfoRangeMemo,
 ) -> Option<Vec<lean_types::lean::elab::info_tree::types::MacroExpansionInfo>> {
-    match collect_macro_expansions_go(range, tree, None) {
+    match collect_macro_expansions_go(range, tree, None, memo) {
         Some(Some(mut r)) => {
             r.reverse();
             Some(r)
@@ -244,17 +245,24 @@ fn collect_macro_expansions_q(
 
 /// `collectMacroExpansions?.go`: `tree.visitM (postNode := …)` (`InfoTree.visitM.go`, the
 /// default `preNode`), `none` for a hole or a context-free node (after its panic).
+/// Info nodes' ranges (`Info.range?`) for one `run`, by node: `collectMacroExpansions?` asks it of
+/// every node of every info tree, again for each declaration the linter checks, and computing a
+/// range walks to the syntax's last token. The trees stay alive for the whole run, so a node's
+/// address names it.
+type InfoRangeMemo =
+    std::cell::RefCell<slean_leanobj::fx::FxHashMap<usize, Option<(usize, usize)>>>;
+
 fn collect_macro_expansions_go(
     range: &Range,
     t: &InfoTree,
     ctx: Option<ContextInfo>,
+    memo: &InfoRangeMemo,
 ) -> Option<Option<Vec<lean_types::lean::elab::info_tree::types::MacroExpansionInfo>>> {
-    use lean_types::lean::syntax::RangeApi as _;
     match t.view() {
         InfoTreeView::Context { i, t } => {
             let ctx =
                 slean_elab::info_tree::basic::merge_into_outer_q(i.clone(), to_lean_option(ctx));
-            collect_macro_expansions_go(range, t, ctx.get().cloned())
+            collect_macro_expansions_go(range, t, ctx.get().cloned(), memo)
         }
         InfoTreeView::Node { i, children } => match ctx {
             Some(ci) => {
@@ -263,7 +271,8 @@ fn collect_macro_expansions_go(
                 let ctx2 = ctx2.get().cloned();
                 // `results.filterMap id |>.filterMap id`: the children's found lists.
                 let results: Vec<Vec<_>> = children.foldl(Vec::new(), |mut acc, c| {
-                    if let Some(Some(r)) = collect_macro_expansions_go(range, c, ctx2.clone()) {
+                    if let Some(Some(r)) = collect_macro_expansions_go(range, c, ctx2.clone(), memo)
+                    {
                         acc.push(r);
                     }
                     acc
@@ -281,22 +290,25 @@ fn collect_macro_expansions_go(
                     return Some(Some(r));
                 }
                 // `i.contains range.start && i.contains (includeStop := true) range.stop`
-                let contains = |pos: &lean_types::init::prelude::PosRaw, include_stop: bool| {
-                    use lean_types::init::prelude::PosRawApi as _;
-                    let pos = pos.byte_idx();
-                    slean_elab::info_tree::util::range_q(i)
-                        .get()
-                        .is_some_and(|r| {
-                            let (start, stop) = (r.start().byte_idx(), r.stop().byte_idx());
-                            start <= pos
-                                && if include_stop {
-                                    pos <= stop
-                                } else {
-                                    pos < stop
-                                }
-                        })
+                let key = i.as_obj().addr();
+                let cached = memo.borrow().get(&key).copied();
+                let info_range = cached.unwrap_or_else(|| {
+                    let r = slean_elab::info_tree::util::range_q(i).get().map(range_pos);
+                    memo.borrow_mut().insert(key, r);
+                    r
+                });
+                let (range_start, range_stop) = range_pos(range);
+                let contains = |pos: usize, include_stop: bool| {
+                    info_range.is_some_and(|(start, stop)| {
+                        start <= pos
+                            && if include_stop {
+                                pos <= stop
+                            } else {
+                                pos < stop
+                            }
+                    })
                 };
-                if contains(range.start(), false) && contains(range.stop(), true) {
+                if contains(range_start, false) && contains(range_stop, true) {
                     return Some(Some(mei.into_iter().collect()));
                 }
                 Some(None)
@@ -745,6 +757,32 @@ fn get_range(stx: &Syntax) -> Option<Range> {
         .cloned()
 }
 
+/// Syntax nodes' ranges (`getRange?`, as positions) for one `run`, by node: `findStack?` asks it
+/// of every node on the way to each declaration the linter checks, again for each declaration,
+/// and computing a range walks to the node's last token (Lean/Linter/UnusedVariables.lean
+/// recomputes them; a command of 600 `let`s and 300 `have`s spent most of its linting there).
+/// The command's syntax and the macro expansions' outputs stay alive for the whole run, so a
+/// node's address names it.
+#[derive(Clone, Default)]
+struct RangeMemo(
+    std::sync::Arc<std::sync::Mutex<slean_leanobj::fx::FxHashMap<usize, Option<(usize, usize)>>>>,
+);
+
+impl RangeMemo {
+    fn get(&self, stx: &Syntax) -> Option<(usize, usize)> {
+        let key = stx.as_obj().addr();
+        if let Some(r) = self.0.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+            return *r;
+        }
+        let r = get_range(stx).map(|r| range_pos(&r));
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key, r);
+        r
+    }
+}
+
 fn bool_obj(b: bool) -> Obj {
     Obj::boxed(b as usize)
 }
@@ -874,6 +912,8 @@ pub fn run(
     let _ = cmd_pos;
     let mut initialized = false;
     let mut unused: Vec<(Syntax, Name)> = Vec::new();
+    let range_memo = RangeMemo::default();
+    let info_range_memo = InfoRangeMemo::default();
     for (range, def) in defs {
         let decl_stx = def.stx().clone();
         let user_name = def.user_name().clone();
@@ -886,9 +926,10 @@ pub fn run(
             continue;
         }
         let rp = range_pos(&range);
+        let memo = range_memo.clone();
         let Some(stack) = find_stack(
             cmd_stx,
-            move |stx| get_range(stx).is_some_and(|r| includes(range_pos(&r), rp)),
+            move |stx| memo.get(stx).is_some_and(|r| includes(r, rp)),
             |stx| !matches!(stx.view(), SyntaxView::Node { args, .. } if args.iter().next().is_some()),
         ) else {
             continue;
@@ -915,17 +956,19 @@ pub fn run(
         // the ignore functions again on the macro expansions' outputs
         let mut ignored = false;
         for tree in info_trees.iter() {
-            let Some(expansions) = collect_macro_expansions_q(&range, tree) else {
+            let Some(expansions) = collect_macro_expansions_q(&range, tree, &info_range_memo)
+            else {
                 continue;
             };
             let hit = expansions.iter().any(|exp| {
                 let out = exp.output().clone();
+                let (visit_memo, accept_memo) = (range_memo.clone(), range_memo.clone());
                 let found = find_stack(
                     &out,
-                    move |stx| get_range(stx).is_some_and(|r| includes(range_pos(&r), rp)),
+                    move |stx| visit_memo.get(stx).is_some_and(|r| includes(r, rp)),
                     move |stx| {
                         matches!(stx.view(), SyntaxView::Ident { .. })
-                            && get_range(stx).is_some_and(|r| range_pos(&r) == rp)
+                            && accept_memo.get(stx) == Some(rp)
                     },
                 );
                 match found.as_ref().map(|l| l.view()) {
