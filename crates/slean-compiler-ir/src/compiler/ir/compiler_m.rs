@@ -560,7 +560,7 @@ pub fn init_fn_lam_0(env: Obj, _s: &Obj, entries: Obj) -> Obj {
                 ) {
                     return None;
                 }
-                if lean_calls::lean::compiler::lcnf::types::is_boxed_name(&name)
+                if is_boxed_name(&name)
                     && crate::compiler::extern_attr::is_extern(env.clone(), get_prefix(&name))
                 {
                     return Some(d);
@@ -624,4 +624,10 @@ pub fn log_entry_inst_to_format() -> Obj {
 
 lean_obj::import! {
     pap fn log_entry_fmt_pap() -> Closure = "l_Lean_IR_LogEntry_fmt" / 1;
+}
+
+/// `Lean.Compiler.LCNF.isBoxedName name` (`name matches .str _ "_boxed"`), which slean-compiler
+/// ports above this crate.
+fn is_boxed_name(name: &Name) -> bool {
+    matches!(name.view(), NameView::Str { str, .. } if str.as_str() == "_boxed")
 }

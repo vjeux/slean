@@ -291,7 +291,7 @@ pub fn init_fn_lam_1(m: &mut CoreM<'_>, decl_name: Obj, _data: &Obj) -> Result<O
     use slean_core::rt::core_m::CoreOps as _;
     let decl_name = Name::from_obj(decl_name);
     let env = m.env();
-    if lean_calls::lean::proj_fns::environment_is_projection_fn(env.clone(), decl_name.clone())
+    if slean_core::proj_fns::is_projection_fn(env.clone(), decl_name.clone())
         || slean_env::environment::is_constructor(env.clone(), decl_name.clone())
     {
         use lean_types::lean::declaration::ConstantInfoView;

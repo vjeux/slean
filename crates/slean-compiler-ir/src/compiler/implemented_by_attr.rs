@@ -132,12 +132,9 @@ pub fn init_fn_lam_1(m: &mut CoreM<'_>, decl_name: Obj, stx: Obj) -> Result<Obj,
     let fn_name_stx = slean_env::attributes::get_ident(m, Syntax::from_obj(stx))?;
     // IR is (currently) exported always, so access to private decls is fine here.
     let fn_name = without_exporting(m, |m| {
-        let fn_name =
-            lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
-                m,
-                fn_name_stx,
-                LOption::none(),
-            )?;
+        let realize =
+            lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info; // lean-calls: slean-elab is above slean-compiler-ir
+        let fn_name = realize(m, fn_name_stx, LOption::none())?;
         let fn_decl = get_const_val(m, fn_name.clone())?;
         let decl_val = slean_data::vocab::declaration::to_constant_val(&decl);
         let decl_level_params = decl_val.level_params().clone();
@@ -166,7 +163,7 @@ pub fn init_fn_lam_1(m: &mut CoreM<'_>, decl_name: Obj, stx: Obj) -> Result<Obj,
                 .collect(),
         );
         let fn_type = slean_env::core_m_ops::instantiate_type_level_params(m, fn_decl.clone(), us)?;
-        if !lean_calls::lean::expr::eqv(&decl_type, &fn_type) {
+        if !slean_leanobj::expr_eq::expr_eqv(&decl_type, &fn_type) {
             let msg = slean_core::m!(
                 "Invalid `implemented_by` argument `",
                 fn_name.clone(),

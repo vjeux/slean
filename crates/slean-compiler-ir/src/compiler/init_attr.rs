@@ -58,7 +58,16 @@ pub fn run_mod_init(
     let sym = crate::compiler::name_mangling::mk_module_initialization_function_name(
         module, pkg_q, phases,
     );
-    lean_calls::lean::compiler::init_attr::run_mod_init_core(&sym)
+    lean_run_mod_init_core(&sym)
+}
+
+lean_obj::import! {
+    /// `Lean.runInit` (`@[extern "lean_run_init"]`, the runtime's): runs `initDecl` and records its
+    /// result as `decl`'s value.
+    fn lean_run_init(env: &LeanEnvironment, opts: &lean_types::lean::data::options::Options, decl: &Name, init_decl: &Name) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_run_init";
+    /// `Lean.runModInitCore` (`@[extern "lean_run_mod_init_core"]`, the runtime's): runs the module
+    /// initializer named `sym` if the binary has it.
+    fn lean_run_mod_init_core(sym: &lean_obj::LString) -> core::result::Result<bool, lean_types::init::system::io_error::Error> = "lean_run_mod_init_core";
 }
 
 /// `attr.getParam? env fn`.
@@ -222,12 +231,9 @@ pub fn register_init_attr_unsafe_lam_0(
         slean_env::attributes::get_ident_q(m, lean_types::init::prelude::Syntax::from_obj(stx))?;
     match ident.get().cloned() {
         Some(init_fn_stx) => {
-            let init_fn_name =
-                lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
-                    m,
-                    init_fn_stx,
-                    LOption::none(),
-                )?;
+            let realize =
+                lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info; // lean-calls: slean-elab is above slean-compiler-ir
+            let init_fn_name = realize(m, init_fn_stx, LOption::none())?;
             let init_decl: ConstantInfo = init_attr_get_const_info(m, init_fn_name.clone())?;
             let init_type = slean_data::vocab::declaration::to_constant_val(&init_decl)
                 .r#type()
@@ -242,7 +248,7 @@ pub fn register_init_attr_unsafe_lam_0(
                     crate::throw_error(m, msg)
                 }
                 Some(init_type_arg) => {
-                    if lean_calls::lean::expr::eqv(&decl_type, init_type_arg) {
+                    if slean_leanobj::expr_eq::expr_eqv(&decl_type, init_type_arg) {
                         Ok(init_fn_name.into_obj())
                     } else {
                         let msg = slean_core::m!(
@@ -308,10 +314,9 @@ pub fn register_init_attr_unsafe_lam_3(
 
 /// `builtin_initialize interpretedModInits : IO.Ref NameSet ← IO.mkRef {}`: its `initFn`.
 pub fn init_fn_interpreted_mod_inits() -> Result<Obj, IoError> {
-    let empty = lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
-        .get()
-        .clone()
-        .into_obj();
+    use lean_containers::TreeSetExt as _;
+    // `{}`: the empty `NameSet` (`Std.TreeSet Name`).
+    let empty = lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::empty().into_obj();
     Ok(lean_obj::monad::LeanRef::<Obj>::alloc(empty)
         .as_obj()
         .clone())
@@ -540,7 +545,7 @@ pub fn run_init_attr_for_mod(
             f.call(&mut lean_obj::monad::Io::new(), Vec::new())
                 .map_err(IoError::from_obj)?;
         } else {
-            lean_calls::lean::compiler::init_attr::run_init(&env, opts, decl, init_decl)?;
+            lean_run_init(&env, opts, decl, init_decl)?;
         }
     }
     Ok(())

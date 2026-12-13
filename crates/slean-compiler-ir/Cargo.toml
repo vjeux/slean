@@ -17,6 +17,9 @@ rustc-hash = "2"
 # Pass-internal maps (spec 019 FR3).
 # The ported environment extensions and attribute lookups (TagAttribute.hasTag, getParam?).
 slean-env = { path = "../slean-env" }
+# Meta's telescopes, `FVarId.getUserName` and `isRecursiveDefinition` (the compiler attributes'
+# validation, attrs_startup.rs).
+slean-meta = { path = "../slean-meta" }
 # TraceM (`trace[cls] msg`) and the message helpers over CoreM.
 slean-core = { path = "../slean-core" }
 # The typed register_builtin_option helper (the startup code of the options it registers).

@@ -74,7 +74,7 @@ pub fn is_constant_replacement(
     let distinct = levels.iter().enumerate().all(|(i, l)| {
         levels[..i]
             .iter()
-            .all(|k| !lean_calls::lean::level::level_beq(k, l))
+            .all(|k| !slean_leanobj::level::level_eq(k, l))
     });
     let params = levels
         .iter()
@@ -84,7 +84,7 @@ pub fn is_constant_replacement(
         && levels
             .iter()
             .zip(&others)
-            .all(|(a, b)| lean_calls::lean::level::level_beq(a, b));
+            .all(|(a, b)| slean_leanobj::level::level_eq(a, b));
     if distinct && params && same {
         Ok(lean_types::Option::some(Entry::mk(
             from.clone(),

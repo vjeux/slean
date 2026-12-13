@@ -250,13 +250,8 @@ pub fn elab_spec_args(
             .map_err(|e| e.into_obj())
         },
     );
-    lean_calls::lean::meta::basic::forall_telescope_reducing_imp::<LArray<Nat>>(
-        m,
-        ty,
-        k.into_obj(),
-        false,
-        false,
-    )
+    slean_meta::scoped::exports::forall_telescope_reducing_imp(m, ty, k.into_obj(), false, false)
+        .map(LArray::<Nat>::from_obj)
 }
 
 /// `elabSpecArgs`' telescope body (`_lam_0`): the parameters' user names, then each argument.
@@ -272,7 +267,7 @@ fn spec_args_body(
         let ExprView::Fvar { fvar_id } = x.view() else {
             unreachable!("forallTelescopeReducing: a parameter is a free variable");
         };
-        arg_names.push(lean_calls::lean::meta::basic::get_user_name(
+        arg_names.push(slean_meta::meta_basic::exports::fvar_id_get_user_name(
             m,
             fvar_id.clone(),
         )?);
@@ -460,7 +455,7 @@ fn is_valid_macro_inline(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     if val.all().iter().count() != 1 {
         return Ok(false);
     }
-    if lean_calls::lean::meta::rec_ext::is_recursive_definition(m, decl_name.clone())? {
+    if slean_meta::completion_name::exports::is_recursive_definition(m, decl_name.clone())? {
         return Ok(false);
     }
     Ok(true)
