@@ -18,6 +18,7 @@
 use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, SyntaxView};
 use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView, KVMap, KVMapApi};
+use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::{
     BinderInfo, Expr, ExprApi, ExprView, Literal, LiteralApi, LiteralView,
 };
@@ -38,11 +39,12 @@ pub fn dir() -> Option<&'static Path> {
     .as_deref()
 }
 
-/// Whether a hit is kernel-checked under an auxiliary name before it replaces the elaboration
-/// (`SLEAN_PROOF_CACHE_PRECHECK=1`); otherwise the declaration's own check is the only one.
+/// Whether a hit is kernel-checked before it replaces the elaboration, so that a rejected
+/// entry falls back to elaborating (spec 038 FR6; on unless `SLEAN_PROOF_CACHE_PRECHECK=0`,
+/// which leaves the declaration's own check as the only one, for measurements).
 pub fn precheck() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("SLEAN_PROOF_CACHE_PRECHECK").is_some_and(|v| v != "0"))
+    *ON.get_or_init(|| std::env::var_os("SLEAN_PROOF_CACHE_PRECHECK").is_none_or(|v| v != "0"))
 }
 
 /// Whether to log each theorem's outcome (`SLEAN_PROOF_CACHE_LOG`).
@@ -598,6 +600,8 @@ pub enum Aux {
         val: Expr,
     },
     Realize(Name),
+    /// An `extraModUses` entry the elaboration recorded (module, exported, meta).
+    ModUse(Name, bool, bool),
 }
 
 /// A cache entry: the auxiliary declarations (dependencies first) and the proof body.
@@ -629,6 +633,10 @@ pub fn encode_entry(entry: &Entry) -> Result<Vec<u8>, Unsupported> {
                 parts.push((0, ids));
             }
             Aux::Realize(n) => parts.push((1, vec![enc.name(n)])),
+            Aux::ModUse(n, exported, meta) => parts.push((
+                2,
+                vec![enc.name(n), (*exported as u32) | ((*meta as u32) << 1)],
+            )),
         }
     }
     let body = enc.expr(&entry.body)?;
@@ -685,6 +693,14 @@ pub fn decode_entry(bytes: &[u8]) -> Option<Entry> {
                 });
             }
             1 => aux.push(Aux::Realize(Name::from_obj(get(0)?))),
+            2 => {
+                let flags = *ids.get(1)?;
+                aux.push(Aux::ModUse(
+                    Name::from_obj(get(0)?),
+                    flags & 1 != 0,
+                    flags & 2 != 0,
+                ));
+            }
             _ => return None,
         }
     }
@@ -787,30 +803,31 @@ fn hash_syntax(h: &mut blake3::Hasher, root: &Syntax) {
 
 /// The key of a proof `stx` of the closed theorem type `ty` (`None` when the type holds what the
 /// encoding does not represent).
-pub fn key(ty: &Expr, stx: &Syntax) -> Option<Key> {
-    let enc = encode(ty).ok()?;
+pub fn key(ty: &Expr, stx: &Syntax, scope: &[u8]) -> Option<Key> {
     let mut h = blake3::Hasher::new();
     h.update(MAGIC);
-    h.update(&(enc.len() as u64).to_le_bytes());
-    h.update(&enc);
+    h.update(&encode(ty).ok()?);
     hash_syntax(&mut h, stx);
+    h.update(&(scope.len() as u64).to_le_bytes());
+    h.update(scope);
     Some(Key(*h.finalize().as_bytes()))
 }
 
 /// The cache entry under `key` (its body abstracted over the theorem's telescope).
 pub fn lookup(dir: &Path, key: &Key) -> Option<Entry> {
     let bytes = std::fs::read(key.path(dir)).ok()?;
-    let body = bytes.strip_prefix(MAGIC)?;
-    decode_entry(body)
+    let rest = bytes.strip_prefix(MAGIC)?;
+    // A damaged entry (its checksum does not match) is a miss.
+    let (sum, enc) = rest.split_at_checked(32)?;
+    if blake3::hash(enc).as_bytes() != sum {
+        return None;
+    }
+    decode_entry(enc)
 }
 
-/// Writes `entry` under `key`; a failure leaves the cache as it was (the write goes to a
+/// Writes an encoded entry at `path`; a failure leaves the cache as it was (the write goes to a
 /// temporary file renamed into place).
-pub fn store(dir: &Path, key: &Key, entry: &Entry) -> bool {
-    let Ok(enc) = encode_entry(entry) else {
-        return false;
-    };
-    let path = key.path(dir);
+fn write_entry(path: &Path, enc: &[u8]) -> bool {
     let Some(parent) = path.parent() else {
         return false;
     };
@@ -822,10 +839,11 @@ pub fn store(dir: &Path, key: &Key, entry: &Entry) -> bool {
         path.file_name().and_then(|s| s.to_str()).unwrap_or("x"),
         std::process::id()
     ));
-    let mut data = Vec::with_capacity(MAGIC.len() + enc.len());
+    let mut data = Vec::with_capacity(MAGIC.len() + 32 + enc.len());
     data.extend_from_slice(MAGIC);
-    data.extend_from_slice(&enc);
-    std::fs::write(&tmp, &data).is_ok() && std::fs::rename(&tmp, &path).is_ok()
+    data.extend_from_slice(blake3::hash(enc).as_bytes());
+    data.extend_from_slice(enc);
+    std::fs::write(&tmp, &data).is_ok() && std::fs::rename(&tmp, path).is_ok()
 }
 
 /// The telescope as one array (section variables first).
@@ -856,6 +874,8 @@ pub struct Probe {
     // The environment before the body is elaborated: what its elaboration adds is what is not
     // here.
     env_before: lean_types::lean::environment::LeanEnvironment,
+    // The body: its range is where the command's linters must log nothing.
+    stx: Syntax,
 }
 
 /// What `store` compares against: the messages and lifted `let rec`s before the elaboration.
@@ -892,6 +912,10 @@ pub fn probe(
 ) -> Option<Probe> {
     use lean_types::expr_data::ExprDataApi as _;
     dir()?;
+    // Under slean-record (spec 030 queries) the elaboration's reads are what is recorded.
+    if slean_record::recording_enabled() {
+        return None;
+    }
     let fvars = telescope(vars, xs);
     let closed_ty = slean_meta::binding::mk_forall_fvars(
         m.inner_mut(),
@@ -920,7 +944,13 @@ pub fn probe(
         }
         return None;
     }
-    let key = key(&closed_ty, stx)?;
+    // The elaboration's scope: options, namespace and open declarations.
+    let scope = {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        let cold = m.inner().inner().ctx().to_cold();
+        scope_bytes(cold.options(), cold.curr_namespace(), cold.open_decls())?
+    };
+    let key = key(&closed_ty, stx, &scope)?;
     let env_before = {
         use slean_core::rt::CoreOps as _;
         m.inner_mut().inner_mut().env()
@@ -932,92 +962,105 @@ pub fn probe(
         decl: decl.clone(),
         lparams: lparams.clone(),
         env_before,
+        stx: stx.clone(),
     })
 }
 
 impl Probe {
     /// The cached proof over the telescope, when there is one and the kernel accepts it against
-    /// the current type.
+    /// the current type (spec 038 FR6); `None` sends the caller to elaborate the body.
     pub fn hit(&self, m: &mut TermM<'_>) -> Option<Expr> {
         use lean_types::expr_data::ExprDataApi as _;
-        use lean_types::init::prelude::ExceptView;
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         use slean_core::rt::CoreOps as _;
         let start = Instant::now();
         let Some(entry) = lookup(dir()?, &self.key) else {
             log("miss", &self.decl, start.elapsed().as_micros());
             return None;
         };
-        let decoded = start.elapsed().as_micros();
-        // The auxiliary declarations the proof names, as its elaboration added them: realized
-        // reserved names, and auxiliary theorems added (and so kernel-checked) as `mkAuxTheorem`
-        // adds them.
+        let body = &entry.body;
+        if body.loose_bvar_range() as usize > self.fvars.len() {
+            log("reject-shape", &self.decl, start.elapsed().as_micros());
+            return None;
+        }
+        // The reserved names the elaboration realized (equation lemmas): realized as it did.
         for a in &entry.aux {
-            let core = m.inner_mut().inner_mut();
-            let env = core.env();
-            match a {
-                Aux::Realize(n) => {
-                    if !slean_env::environment::contains(env, n.clone(), false)
-                        && slean_meta::reserved_name_action::execute_reserved_name_action(
-                            core,
-                            n.clone(),
-                        )
-                        .is_err()
-                    {
-                        log("miss-realize", &self.decl, start.elapsed().as_micros());
-                        return None;
-                    }
-                }
-                Aux::Thm {
-                    name,
-                    lparams,
-                    ty,
-                    val,
-                } => {
-                    if !slean_env::environment::contains(env, name.clone(), true) {
-                        let d = Declaration::thm_decl(TheoremVal::mk(
-                            ConstantVal::mk(
-                                name.clone(),
-                                List::from_vec(lparams.clone()),
-                                ty.clone(),
-                            ),
-                            val.clone(),
-                            List::from_vec(vec![name.clone()]),
-                        ));
-                        if slean_env::add_decl::add_decl(core, d, false).is_err() {
-                            log("miss-aux-add", &self.decl, start.elapsed().as_micros());
-                            return None;
-                        }
-                    }
+            if let Aux::Realize(n) = a {
+                let core = m.inner_mut().inner_mut();
+                if !slean_env::environment::contains(core.env(), n.clone(), false)
+                    && slean_meta::reserved_name_action::execute_reserved_name_action(
+                        core,
+                        n.clone(),
+                    )
+                    .is_err()
+                {
+                    log("miss-realize", &self.decl, start.elapsed().as_micros());
+                    return None;
                 }
             }
         }
-        let body = entry.body;
-        if body.loose_bvar_range() as usize > self.fvars.len() {
-            log("reject-shape", &self.decl, decoded);
-            return None;
-        }
-        let val = slean_leanobj::instantiate::instantiate_rev(&body, &self.fvars);
-        // A constant the cached proof names that this environment lacks (an auxiliary lemma its
-        // elaboration created, `_proof_i`, `_abel_i`, ...): elaborate instead.
-        {
-            use slean_core::rt::CoreOps as _;
-            let env = m.inner_mut().inner_mut().env();
-            let missing = missing_constants(&val, &env);
-            if !missing.is_empty() {
-                log(
-                    &format!("miss-aux({})", missing.join(",")),
-                    &self.decl,
-                    start.elapsed().as_micros(),
-                );
+        let val = slean_leanobj::instantiate::instantiate_rev(body, &self.fvars);
+        if precheck() {
+            if let Err(why) = self.kernel_precheck(m, &val, &entry.aux) {
+                log(&why, &self.decl, start.elapsed().as_micros());
                 return None;
             }
         }
-        if !precheck() {
-            // The declaration's own kernel check (when it is added) is the only check.
-            log("hit", &self.decl, start.elapsed().as_micros());
-            return Some(val);
+        // The auxiliary theorems, added (and kernel-checked) as `mkAuxTheorem` adds them.
+        for a in &entry.aux {
+            if let Aux::Thm {
+                name,
+                lparams,
+                ty,
+                val,
+            } = a
+            {
+                let core = m.inner_mut().inner_mut();
+                if !slean_env::environment::contains(core.env(), name.clone(), true) {
+                    let d = Declaration::thm_decl(TheoremVal::mk(
+                        ConstantVal::mk(name.clone(), List::from_vec(lparams.clone()), ty.clone()),
+                        val.clone(),
+                        List::from_vec(vec![name.clone()]),
+                    ));
+                    if slean_env::add_decl::add_decl(core, d, false).is_err() {
+                        log("miss-aux-add", &self.decl, start.elapsed().as_micros());
+                        return None;
+                    }
+                }
+            }
         }
+        for a in &entry.aux {
+            if let Aux::ModUse(module, exported, meta) = a {
+                replay_mod_use(m.inner_mut().inner_mut(), module, *exported, *meta);
+            }
+        }
+        // Every constant the proof names must be there now (else: elaborate).
+        let missing = missing_constants(&val, &m.inner_mut().inner_mut().env());
+        if !missing.is_empty() {
+            log(
+                &format!("miss-aux({})", missing.join(",")),
+                &self.decl,
+                start.elapsed().as_micros(),
+            );
+            return None;
+        }
+        if !register(m, &self.stx, PendingKind::Hit) {
+            log("miss-range", &self.decl, start.elapsed().as_micros());
+            return None;
+        }
+        log("hit", &self.decl, start.elapsed().as_micros());
+        Some(val)
+    }
+
+    /// The kernel's verdict on the cached proof `val` against the theorem's type, on a scratch
+    /// kernel environment: the elaboration environment's base (imports and the declarations
+    /// added synchronously) plus what the proof needs from this file, read from the
+    /// elaboration's view without waiting on other declarations' checks (theorems as axioms of
+    /// their statements, definitions with their values, the entry's auxiliary theorems as
+    /// axioms). The theorem's own `addDecl` checks it again against the real environment.
+    fn kernel_precheck(&self, m: &mut TermM<'_>, val: &Expr, aux: &[Aux]) -> Result<(), String> {
+        use lean_types::init::prelude::ExceptView;
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        use slean_core::rt::CoreOps as _;
         let closed_val = slean_meta::binding::mk_lambda_fvars(
             m.inner_mut(),
             &self.fvars,
@@ -1028,15 +1071,24 @@ impl Probe {
             false,
             BinderInfo::Default,
         )
-        .ok()?;
-        let aux = Name::str(self.decl.clone(), LString::new("_sleanProofCache"));
+        .map_err(|_| "reject-binders".to_string())?;
+        let closed_val = {
+            use slean_meta::basic::MetaOps as _;
+            m.inner_mut().instantiate_mvars(closed_val)
+        };
+        let aux_name = Name::str(self.decl.clone(), LString::new("_sleanProofCache"));
         let decl = Declaration::thm_decl(TheoremVal::mk(
-            ConstantVal::mk(aux.clone(), self.lparams.clone(), self.closed_ty.clone()),
-            closed_val,
-            List::from_vec(vec![aux]),
+            ConstantVal::mk(
+                aux_name.clone(),
+                self.lparams.clone(),
+                self.closed_ty.clone(),
+            ),
+            closed_val.clone(),
+            List::from_vec(vec![aux_name]),
         ));
         let core = m.inner_mut().inner_mut();
         let env = core.env();
+        let kenv = scratch_kernel_env(&env, &[&self.closed_ty, &closed_val], aux)?;
         let opts = core.options();
         let max_hb = slean_data::data::options::get_nat(
             opts,
@@ -1053,28 +1105,12 @@ impl Probe {
         .to_u64()
         .map_or(usize::MAX, |n| n as usize);
         let tk = core.ctx().to_cold().cancel_tk_q().clone();
-        let r = lean_calls::lean::environment::add_decl_check(env, max_hb, max_rec, &decl, &tk);
+        let r = lean_calls::lean::environment::environment_add_decl_core_(
+            kenv, max_hb, max_rec, &decl, &tk,
+        );
         match r.view() {
-            ExceptView::Ok { .. } => {
-                log("hit", &self.decl, start.elapsed().as_micros());
-                Some(val)
-            }
-            ExceptView::Error { a0 } => {
-                if log_enabled() {
-                    let missing = missing_constants(&val, &core.env());
-                    log(
-                        &format!(
-                            "reject-kernel({}; missing: {})",
-                            exception_summary(a0),
-                            missing.join(",")
-                        ),
-                        &self.decl,
-                        start.elapsed().as_micros(),
-                    );
-                }
-                None
-            }
-            _ => None,
+            ExceptView::Ok { .. } => Ok(()),
+            ExceptView::Error { a0 } => Err(format!("reject-kernel({})", exception_summary(a0))),
         }
     }
 
@@ -1089,7 +1125,7 @@ impl Probe {
 
     /// Stores the elaborated `val` when its elaboration logged nothing, lifted no `let rec`, and
     /// left no metavariable, `sorry` or free variable outside the telescope.
-    pub fn store(&self, m: &mut TermM<'_>, val: &Expr, marks: Marks) {
+    pub fn store(&self, m: &mut TermM<'_>, val: &Expr, marks: Marks, realized: &[Name]) {
         use lean_types::expr_data::ExprDataApi as _;
         let us = marks.start.elapsed().as_micros();
         if message_count(m) != marks.messages {
@@ -1113,20 +1149,49 @@ impl Probe {
             use slean_core::rt::CoreOps as _;
             m.inner_mut().inner_mut().env()
         };
-        let aux = match collect_aux(&self.env_before, &env_after, val) {
+        let referenced = match collect_aux(&self.env_before, &env_after, val) {
             Ok(aux) => aux,
             Err(why) => {
                 log(why, &self.decl, us);
                 return;
             }
         };
+        // What the elaboration realized (equation and congruence lemmas, in order), then the
+        // auxiliary declarations the proof names, then the module uses it recorded.
+        let mut aux: Vec<Aux> = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        for n in realized {
+            if !seen.insert(name_string(n)) {
+                continue;
+            }
+            if !slean_env::resolve_name::is_reserved_name(env_after.clone(), n.clone()) {
+                log("skip-realize-unreserved", &self.decl, us);
+                return;
+            }
+            aux.push(Aux::Realize(n.clone()));
+        }
+        for a in referenced {
+            if let Aux::Realize(n) = &a {
+                if !seen.insert(name_string(n)) {
+                    continue;
+                }
+            }
+            aux.push(a);
+        }
+        aux.extend(new_mod_uses(&self.env_before, &env_after));
         let Some(dir) = dir() else {
             return;
         };
-        if store(dir, &self.key, &Entry { aux, body }) {
-            log("store", &self.decl, us);
-        } else {
+        let Ok(enc) = encode_entry(&Entry { aux, body }) else {
             log("skip-encode", &self.decl, us);
+            return;
+        };
+        // Written once the command's linters have logged nothing inside the body.
+        let path = self.key.path(dir);
+        if register(m, &self.stx, PendingKind::Store { path, data: enc }) {
+            log("pend", &self.decl, us);
+        } else {
+            log("skip-range", &self.decl, us);
         }
     }
 }
@@ -1315,4 +1380,377 @@ fn collect_aux(
     let mut seen = std::collections::HashSet::new();
     go(before, after, val, &mut seen, &mut out, 0)?;
     Ok(out)
+}
+
+/// The scratch kernel environment of [`Probe::kernel_precheck`]: `env`'s base plus the
+/// constants the `roots` need (transitively) that the base lacks.
+fn scratch_kernel_env(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    roots: &[&Expr],
+    aux: &[Aux],
+) -> Result<lean_types::lean::environment::KernelEnvironment, String> {
+    use lean_types::OptionApi as _;
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::lean::declaration::{
+        AxiomVal, AxiomValApi as _, ConstantInfoView, ConstantValApi as _, DefinitionValApi as _,
+        OpaqueValApi as _,
+    };
+    use lean_types::lean::environment::{
+        AsyncConstApi as _, AsyncConstantInfoApi as _, ConstantKind, LeanEnvironmentApi as _,
+        VisibilityMapApi as _,
+    };
+    fn add(
+        kenv: lean_types::lean::environment::KernelEnvironment,
+        d: &Declaration,
+    ) -> Result<lean_types::lean::environment::KernelEnvironment, String> {
+        let r = lean_calls::lean::environment::environment_add_decl_without_checking_(kenv, d);
+        match r.view() {
+            ExceptView::Ok { a0 } => Ok(a0.clone()),
+            ExceptView::Error { a0 } => Err(format!("reject-scratch({})", exception_summary(a0))),
+        }
+    }
+    let axiom_of = |cv: ConstantVal| Declaration::axiom_decl(AxiomVal::mk(cv, false));
+    let mut kenv = env.base().private().clone();
+    let mut work: Vec<Expr> = roots.iter().map(|e| (*e).clone()).collect();
+    for a in aux {
+        if let Aux::Thm {
+            name, lparams, ty, ..
+        } = a
+        {
+            if slean_env::environment::kernel_find_q(kenv.clone(), name.clone())
+                .get()
+                .is_none()
+            {
+                kenv = add(
+                    kenv,
+                    &axiom_of(ConstantVal::mk(
+                        name.clone(),
+                        List::from_vec(lparams.clone()),
+                        ty.clone(),
+                    )),
+                )?;
+                work.push(ty.clone());
+            }
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    while let Some(e) = work.pop() {
+        let mut names = Vec::new();
+        let mut local = std::collections::HashSet::new();
+        constants_of(&e, &mut names, &mut local);
+        for n in names {
+            if !seen.insert(name_string(&n)) {
+                continue;
+            }
+            if slean_env::environment::kernel_find_q(kenv.clone(), n.clone())
+                .get()
+                .is_some()
+            {
+                continue;
+            }
+            let ac = slean_env::environment::find_async_const_q(env.clone(), n.clone(), true);
+            if let Some(ac) = ac.get() {
+                let info = ac.const_info();
+                match info.kind() {
+                    ConstantKind::Thm | ConstantKind::Axiom => {
+                        let sig = info.sig().get().clone();
+                        work.push(sig.r#type().clone());
+                        kenv = add(kenv, &axiom_of(sig))?;
+                        continue;
+                    }
+                    ConstantKind::Defn | ConstantKind::Opaque => {}
+                    _ => return Err(format!("reject-scratch-kind({})", name_string(&n))),
+                }
+            }
+            // A definition (its value is needed to unfold it), or a realized constant.
+            let info = slean_env::environment::find_q(env.clone(), n.clone(), false);
+            let Some(info) = info.get() else {
+                return Err(format!("reject-scratch-unknown({})", name_string(&n)));
+            };
+            let d = match info.view() {
+                ConstantInfoView::DefnInfo { val } => {
+                    work.push(val.to_constant_val().r#type().clone());
+                    work.push(val.value().clone());
+                    Declaration::defn_decl(val.clone())
+                }
+                ConstantInfoView::OpaqueInfo { val } => {
+                    work.push(val.to_constant_val().r#type().clone());
+                    work.push(val.value().clone());
+                    Declaration::opaque_decl(val.clone())
+                }
+                ConstantInfoView::ThmInfo { val } => {
+                    let cv = val.to_constant_val().clone();
+                    work.push(cv.r#type().clone());
+                    axiom_of(cv)
+                }
+                ConstantInfoView::AxiomInfo { val } => {
+                    work.push(val.to_constant_val().r#type().clone());
+                    Declaration::axiom_decl(val.clone())
+                }
+                _ => return Err(format!("reject-scratch-kind({})", name_string(&n))),
+            };
+            kenv = add(kenv, &d)?;
+        }
+    }
+    Ok(kenv)
+}
+
+// -------------------------------------------------------------------------------------------------
+// The command's linters over cached bodies.
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct LineCol(u64, u64);
+
+enum PendingKind {
+    /// A body served from the cache: its tactics left no info trees, so what the linters log
+    /// inside it is theirs to drop.
+    Hit,
+    /// A stored body's entry, written only if the linters log nothing inside it.
+    Store { path: PathBuf, data: Vec<u8> },
+}
+
+struct Pending {
+    file: String,
+    start: LineCol,
+    stop: LineCol,
+    kind: PendingKind,
+}
+
+static PENDING: std::sync::Mutex<Vec<Pending>> = std::sync::Mutex::new(Vec::new());
+
+fn line_col(p: &lean_types::lean::data::position::Position) -> LineCol {
+    use lean_types::lean::data::position::PositionApi as _;
+    LineCol(
+        p.line().to_u64().unwrap_or(u64::MAX),
+        p.column().to_u64().unwrap_or(u64::MAX),
+    )
+}
+
+fn stx_range(
+    file_map: &lean_types::lean::data::position::FileMap,
+    stx: &Syntax,
+) -> Option<(LineCol, LineCol)> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::syntax::RangeApi as _;
+    let r = slean_data::vocab::syntax::get_range_q(stx, true);
+    let r = r.get()?;
+    let s = slean_data::data::position::to_position(file_map.clone(), r.start());
+    let e = slean_data::data::position::to_position(file_map.clone(), r.stop());
+    Some((line_col(&s), line_col(&e)))
+}
+
+fn register(m: &mut TermM<'_>, stx: &Syntax, kind: PendingKind) -> bool {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let cold = m.inner().inner().ctx().to_cold();
+    let Some((start, stop)) = stx_range(cold.file_map(), stx) else {
+        return false;
+    };
+    let file = cold.file_name().as_str().to_string();
+    PENDING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(Pending {
+            file,
+            start,
+            stop,
+            kind,
+        });
+    true
+}
+
+/// The number of unreported messages before a command's linters run (what `after_linters`
+/// counts from).
+pub fn linters_mark(m: &mut lean_types::monad::CommandM<'_>) -> usize {
+    use lean_types::lean::elab::command::StateApi as _;
+    use lean_types::lean::message::MessageLogApi as _;
+    if dir().is_none() {
+        return 0;
+    }
+    m.with_state(|s| {
+        slean_data::data::persistent_array::to_array(&PersistentArray::<Obj>::from_obj(
+            s.messages().unreported().clone().into_obj(),
+        ))
+        .len()
+    })
+}
+
+/// After the linters of the command `stx` ran (spec 038 FR6): the messages they logged from
+/// `mark` on inside a body served from the cache are dropped (the body left no info trees to
+/// lint), and a stored body's entry is written only if they logged nothing inside it.
+pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark: usize) {
+    use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
+    use lean_types::lean::message::{BaseMessageApi as _, MessageLogApi as _};
+    if dir().is_none() {
+        return;
+    }
+    let mine: Vec<Pending> = {
+        let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
+        if pending.is_empty() {
+            return;
+        }
+        let ctx = m.ctx();
+        let file = ctx.file_name().as_str().to_string();
+        let Some((cs, ce)) = stx_range(ctx.file_map(), stx) else {
+            return;
+        };
+        let (mine, rest): (Vec<Pending>, Vec<Pending>) = std::mem::take(&mut *pending)
+            .into_iter()
+            .partition(|p| p.file == file && cs <= p.start && p.stop <= ce);
+        *pending = rest;
+        mine
+    };
+    if mine.is_empty() {
+        return;
+    }
+    let log = m.with_state(|s| s.messages().clone());
+    let unreported = slean_data::data::persistent_array::to_array(
+        &PersistentArray::<Obj>::from_obj(log.unreported().clone().into_obj()),
+    );
+    let inside = |msg: &Obj, p: &Pending| {
+        let msg = lean_types::lean::message::BaseMessage::<lean_types::lean::message::MessageData>::from_obj(msg.clone());
+        let at = line_col(msg.pos());
+        p.start <= at && at <= p.stop
+    };
+    let mut dropped = false;
+    let mut kept = slean_data::data::persistent_array::empty();
+    for (i, msg) in unreported.iter().enumerate() {
+        if i >= mark
+            && mine
+                .iter()
+                .any(|p| matches!(p.kind, PendingKind::Hit) && inside(msg, p))
+        {
+            dropped = true;
+            continue;
+        }
+        kept = slean_data::data::persistent_array::push(kept, msg.clone());
+    }
+    for p in &mine {
+        if let PendingKind::Store { path, data } = &p.kind {
+            if !unreported.iter().skip(mark).any(|msg| inside(msg, p)) {
+                write_entry(path, data);
+            }
+        }
+    }
+    if dropped {
+        let log = log.with_unreported(PersistentArray::from_obj(kept.into_obj()));
+        m.state().update(|s| s.with_messages(log));
+    }
+}
+
+/// The bytes of the elaboration scope that the key covers: the options, the current namespace
+/// and the open declarations.
+fn scope_bytes(
+    opts: &lean_types::lean::data::options::Options,
+    ns: &Name,
+    open: &List<lean_types::lean::data::open_decl::OpenDecl>,
+) -> Option<Vec<u8>> {
+    use lean_types::lean::data::open_decl::OpenDeclView;
+    let mut enc = Enc::new();
+    let kv = KVMap::from_obj(opts.clone().into_obj());
+    enc.expr(&Expr::mdata(kv, Expr::bvar(Nat::from_u64(0))))
+        .ok()?;
+    enc.name(ns);
+    for d in open.iter() {
+        match d.view() {
+            OpenDeclView::Simple { ns, except } => {
+                enc.out.push(1);
+                enc.name(ns);
+                for e in except.iter() {
+                    enc.name(e);
+                }
+            }
+            OpenDeclView::Explicit { id, decl_name } => {
+                enc.out.push(2);
+                enc.name(id);
+                enc.name(decl_name);
+            }
+        }
+    }
+    Some(enc.out)
+}
+
+/// The `extraModUses` entries of `env`'s own module, newest first.
+fn mod_uses(env: &lean_types::lean::environment::LeanEnvironment) -> List<Obj> {
+    let ext = lean_calls::lean::extra_mod_uses::EXTRA_MOD_USES
+        .get()
+        .clone();
+    slean_env::env_extension::simple_get_entries(
+        lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
+        &ext,
+        env.clone(),
+        &<lean_types::lean::environment::AsyncMode as lean_types::lean::environment::AsyncModeApi>::local(),
+    )
+}
+
+/// The `extraModUses` entries `after` has that `before` lacks (`after` extends `before`), oldest
+/// first.
+fn new_mod_uses(
+    before: &lean_types::lean::environment::LeanEnvironment,
+    after: &lean_types::lean::environment::LeanEnvironment,
+) -> Vec<Aux> {
+    use lean_types::lean::extra_mod_uses::{ExtraModUse, ExtraModUseApi as _};
+    let b = mod_uses(before).iter().count();
+    let a: Vec<Obj> = mod_uses(after).iter().cloned().collect();
+    let mut out: Vec<Aux> = a
+        .iter()
+        .take(a.len().saturating_sub(b))
+        .map(|o| {
+            let u = ExtraModUse::from_obj(o.clone());
+            Aux::ModUse(u.module().clone(), u.is_exported(), u.is_meta())
+        })
+        .collect();
+    out.reverse();
+    out
+}
+
+/// Adds the `extraModUses` entry unless the module's set has it (`recordExtraModUseCore`'s
+/// write, with the recorded visibility).
+fn replay_mod_use(
+    core: &mut lean_types::monad::CoreM<'_>,
+    module: &Name,
+    exported: bool,
+    meta: bool,
+) {
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
+        WriteLogApi as _,
+    };
+    use lean_types::lean::extra_mod_uses::{ExtraModUse, ExtraModUseApi as _};
+    use slean_core::rt::CoreOps as _;
+    let entry = ExtraModUse::mk(module.clone(), exported, meta);
+    let ext = lean_calls::lean::extra_mod_uses::EXTRA_MOD_USES
+        .get()
+        .clone();
+    let env = core.env();
+    let state = slean_env::env_extension::simple_get_state(
+        lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
+        &ext,
+        env.clone(),
+        &<lean_types::lean::environment::AsyncMode as lean_types::lean::environment::AsyncModeApi>::local(),
+        Name::anonymous(),
+    );
+    let contains = lean_calls::lean::data::persistent_hash_set::contains(
+        slean_env::extra_mod_uses::INST_BEQ_EXTRA_MOD_USE
+            .get()
+            .clone(),
+        lean_calls::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
+            .get()
+            .clone(),
+        lean_types::lean::data::persistent_hash_set::PersistentHashSet::from_obj(state),
+        entry.clone(),
+    );
+    if contains {
+        return;
+    }
+    let pext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext.clone());
+    let mode = pext.to_env_extension().async_mode().clone();
+    let env = slean_env::environment::add_entry(
+        pext,
+        env,
+        entry.into_obj(),
+        &mode,
+        Name::anonymous(),
+        WriteLog::missing(),
+    );
+    core.modify_env(|_| env);
 }

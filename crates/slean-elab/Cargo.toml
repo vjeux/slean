@@ -27,6 +27,7 @@ slean-env = { path = "../slean-env" }
 slean-meta-match = { path = "../slean-meta-match" }
 slean-parser = { path = "../slean-parser" }
 slean-pp = { path = "../slean-pp" }
+slean-record = { path = "../slean-record" }
 # spec 038 FR6 prototype: the proof-term cache keys.
 blake3 = { version = "1", features = ["pure"] }
 

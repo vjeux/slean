@@ -306,6 +306,7 @@ pub fn realize_const(
     const_name: lean_types::init::prelude::Name,
     realize: Obj,
 ) -> MetaResult<()> {
+    note_realized(&const_name);
     let env = m.env();
     if slean_env::environment::contains_on_branch(&env, &const_name) {
         return Ok(());
@@ -864,4 +865,28 @@ pub mod exports {
     ) -> SnapshotTree {
         super::set_all_diag_ranges(&snap, &pos, &end_pos)
     }
+}
+
+thread_local! {
+    /// The constants `realize_const` was asked for on this thread while a
+    /// [`recording_realized`] call runs (spec 038 FR6: a cached proof replays them).
+    static REALIZED: std::cell::RefCell<Option<Vec<lean_types::init::prelude::Name>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+fn note_realized(n: &lean_types::init::prelude::Name) {
+    REALIZED.with(|r| {
+        if let Some(v) = r.borrow_mut().as_mut() {
+            v.push(n.clone());
+        }
+    });
+}
+
+/// Runs `f`, returning with its result the constants `realize_const` was asked for meanwhile on
+/// this thread, in order (spec 038 FR6).
+pub fn recording_realized<R>(f: impl FnOnce() -> R) -> (R, Vec<lean_types::init::prelude::Name>) {
+    let prev = REALIZED.with(|r| r.replace(Some(Vec::new())));
+    let out = f();
+    let got = REALIZED.with(|r| r.replace(prev)).unwrap_or_default();
+    (out, got)
 }

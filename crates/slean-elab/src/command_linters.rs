@@ -389,6 +389,7 @@ pub fn run_linters(
                 let linters: LArray<Linter> =
                     linters(lean_calls::lean::elab::command::LINTERS_REF.get());
                 let mut produced = Produced::new();
+                let proof_cache_mark = crate::proof_cache::linters_mark(m);
                 for linter in linters.iter() {
                     let n = linter.name().clone();
                     // built only when a trace option is set: the node reads it only then
@@ -439,6 +440,7 @@ pub fn run_linters(
                         tag.as_ref().map_or("", |t| t.as_str()),
                     )?;
                 }
+                crate::proof_cache::after_linters(m, &stx, proof_cache_mark);
                 produced.resolve(m, itp.as_ref(), cqp.as_ref());
                 Ok(())
             },

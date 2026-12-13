@@ -1485,12 +1485,17 @@ fn elab_fun_value_telescope(
             );
             v
         } else {
-            let marks = probe.as_ref().map(|p| p.marks(m));
-            let v = elab_fun_value_body_term(m, header, &val_stx, &ty)?;
-            if let (Some(p), Some(marks)) = (&probe, marks) {
-                p.store(m, &v, marks);
+            if let Some(p) = &probe {
+                let marks = p.marks(m);
+                let (v, realized) = slean_meta::realize::recording_realized(|| {
+                    elab_fun_value_body_term(m, header, &val_stx, &ty)
+                });
+                let v = v?;
+                p.store(m, &v, marks, &realized);
+                v
+            } else {
+                elab_fun_value_body_term(m, header, &val_stx, &ty)?
             }
-            v
         }
     };
     let val = slean_meta::binding::exports::mk_lambda_fvars(
