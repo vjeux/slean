@@ -48,7 +48,7 @@ Ten agents land on one branch. These gates keep `main` building and compatible, 
 | FR3 | `oracle lean-tests-smoke`; `oracle coverage` | integration |
 | FR4 | `key_parts_are_length_prefixed`; `cache_keys_cover_the_environment_and_the_harness_version` | unit |
 | FR5 | `byte_comparison_is_path_independent` | unit |
-| FR6 | `the_image_check_needs_a_hit`; `bisection_finds_the_first_failing_commit`; `only_new_failures_are_bisected`; `xtask post-merge`; `oracle mathlib-modules` | corpus |
+| FR6 | `a_patch_change_rebuilds_lean_first`; `the_image_check_needs_a_hit`; `bisection_finds_the_first_failing_commit`; `only_new_failures_are_bisected`; `xtask post-merge`; `oracle mathlib-modules` | corpus |
 | FR7 | `busy_check_refuses_a_loaded_machine`; `xtask perf` | unit |
 | FR8 | `review: commit messages of performance changes carry same-machine numbers` | review |
 | FR9 | `review: each fix's commit names the spec requirement its test protects` | review |
