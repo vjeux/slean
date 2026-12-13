@@ -59,7 +59,10 @@ pub fn decl_is_not_unsafe(m: &CoreM<'_>, decl_name: &Name) -> bool {
 }
 
 /// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
-fn run_meta<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> Res<T>) -> Res<T> {
+pub(crate) fn run_meta<T>(
+    core: &mut CoreM<'_>,
+    f: impl FnOnce(&mut MetaM<'_>) -> Res<T>,
+) -> Res<T> {
     use lean_obj::monad::MonadHandle as _;
     let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
@@ -231,6 +234,11 @@ pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
         )?;
         Ok((ty, value))
     })?;
+    // v4.33 and v4.34 replace unsafe-rec names and inline macros and matchers here (v4.35 on:
+    // `toLCNF`'s `constantReplacer`).
+    let value = slean_version::if_else_ge_4_35!({ value } else {
+        crate::lcnf::to_decl_v433::preprocess(m.inner_mut(), value)?
+    });
     let code = crate::lcnf::to_lcnf::to_lcnf(m, value, ty.clone())?;
     let mut decl = match code.view() {
         CodeView::Fun { decl: fd, k, .. } if matches!(k.view(), CodeView::Return { .. }) => {

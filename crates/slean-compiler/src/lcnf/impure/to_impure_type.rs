@@ -673,7 +673,10 @@ pub fn set_ctor_layout(m: &mut CoreM<'_>, ctor_name: Name) -> Res<()> {
         return Ok(());
     }
     let layout = set_ctor_layout_fill_cache(m, &ctor_name)?;
-    set_ctor_layout_check_ctor_layout(m, &layout)?;
+    // v4.35 on: the layout is checked against the runtime's limits.
+    slean_version::if_ge_4_35! {
+        set_ctor_layout_check_ctor_layout(m, &layout)?;
+    }
     m.modify_env(|env| {
         slean_env::env_extension::map_insert(
             ctor_layout_ext().clone(),

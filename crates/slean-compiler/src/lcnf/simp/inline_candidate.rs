@@ -114,7 +114,13 @@ pub fn inline_candidate_q(s: &mut LcnfSimpM<'_>, e: &LetValue) -> Res<Option<Inl
                         compiler(s).inner_mut(),
                         decl.to_signature().name(),
                     )? {
-                        base_veto = true;
+                        // v4.33 and v4.34: `instDecidableEqBool` is exempt (a `Decidable` hack).
+                        base_veto = slean_version::if_else_ge_4_35!({ true } else {
+                            !decl.to_signature().name().key_eq(&lean_types::init::prelude::Name::str(
+                                lean_types::init::prelude::Name::anonymous(),
+                                lean_obj::LString::new("instDecidableEqBool"),
+                            ))
+                        });
                     } else if let lean_types::init::prelude::NameView::Str { str, .. } =
                         decl.to_signature().name().view()
                         && str.as_str() == "_override"

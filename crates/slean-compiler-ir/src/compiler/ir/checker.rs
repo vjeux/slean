@@ -275,7 +275,12 @@ impl Checker<'_> {
                 } else {
                     Nat::small(256)
                 });
-                if v.size > &max_ctor_objs {
+                // `c.size > maxCtorFields` (v4.33, v4.34), `!c.size < maxCtorFields` (v4.35), `c.size >
+                // maxCtorNumObjs` (v4.36 on).
+                let too_many_objs = slean_version::if_else_ge_4_36!({ v.size > &max_ctor_objs } else {
+                    slean_version::if_else_ge_4_35!({ v.size >= &max_ctor_objs } else { v.size > &max_ctor_objs })
+                });
+                if too_many_objs {
                     return self.throw_checker_error(
                         m,
                         &format!(
@@ -288,7 +293,12 @@ impl Checker<'_> {
                         ),
                     );
                 }
-                if &v.ssize.add(&v.usize.mul(USIZE_SIZE.get())) > MAX_CTOR_SCALARS_SIZE.get() {
+                let scalars = v.ssize.add(&v.usize.mul(USIZE_SIZE.get()));
+                // `>` (v4.33, v4.34, v4.36 on), `!(… < maxCtorScalarsSize)` (v4.35).
+                let too_many_scalars = slean_version::if_else_ge_4_36!({ &scalars > MAX_CTOR_SCALARS_SIZE.get() } else {
+                    slean_version::if_else_ge_4_35!({ &scalars >= MAX_CTOR_SCALARS_SIZE.get() } else { &scalars > MAX_CTOR_SCALARS_SIZE.get() })
+                });
+                if too_many_scalars {
                     return self.throw_checker_error(
                         m,
                         &format!("constructor '{}' has too many scalar fields", name()),
