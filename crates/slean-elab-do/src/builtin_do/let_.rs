@@ -445,16 +445,14 @@ pub fn elab_do_let_or_reassign(
             .iter()
             .fold(LArray::new(), |a, p| a.push(p.view().1.clone()));
         let ts = type_stx.clone();
-        let ty = Expr::from_obj(
-            lean_calls::lean::elab::synthetic_m_vars::with_synthesize_imp::<Obj>(
-                m,
-                dm::term_closure(0, move |m, _| {
-                    Ok(slean_elab::term::term_elab_m::elab_type(m, ts.clone())?.into_obj())
-                })
-                .into_obj(),
-                2,
-            )?,
-        );
+        let ty = Expr::from_obj(slean_elab::synthetic_m_vars::with_synthesize_imp(
+            m,
+            dm::term_closure(0, move |m, _| {
+                Ok(slean_elab::term::term_elab_m::elab_type(m, ts.clone())?.into_obj())
+            })
+            .into_obj(),
+            lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(2),
+        )?);
         let let_msg = if nondep { "have" } else { "let" };
         slean_elab::term::term_elab_m::register_custom_error_if_mvar(
             m,
@@ -521,7 +519,7 @@ pub fn elab_do_let_or_reassign(
         )?;
         Ok(Prod::new(ty, val).into_obj())
     });
-    let r = Prod::<Expr, Expr>::from_obj(lean_calls::lean::elab::binders::elab_binders_ex::<Obj>(
+    let r = Prod::<Expr, Expr>::from_obj(slean_elab::binders::elab_binders_ex(
         dm::term(m),
         view.binders().clone(),
         k.into_obj(),

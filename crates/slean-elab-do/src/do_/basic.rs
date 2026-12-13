@@ -502,9 +502,9 @@ pub fn get_reassigned_mut_vars(
     let inner =
         HashMap::<Name, lean_types::init::prelude::PUnit>::from_obj(mut_vars.as_obj().clone());
     for child in child_ctxs.iter() {
-        let new_defs = lean_calls::lean::local_context::find_from_user_names(
+        let new_defs = slean_data::vocab::local_context::find_from_user_names_entry(
             child.clone(),
-            inner.clone(),
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(inner.clone())),
             &start,
         );
         for d in new_defs.iter() {
@@ -1210,7 +1210,7 @@ pub(crate) fn do_elab_to_syntax_with_expected_type_r(
     let k = dm::term_fn(ctx, 1, move |m, args| {
         k(m, TSyntax::from_obj(args[0].clone()))
     });
-    lean_calls::lean::elab::term::term_elab_m::term_elab_to_syntax_::<Obj>(
+    slean_elab::term::term_elab_m::elab_to_syntax(
         dm::term(m),
         fixed.into_obj(),
         k.into_obj(),
@@ -2738,7 +2738,7 @@ pub fn mk_do_elem_elab_attribute_unsafe(
     lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<Obj>,
     lean_types::init::system::io_error::Error,
 > {
-    lean_calls::lean::elab::util::mk_elab_attribute::<Obj>(
+    slean_elab::util::mk_elab_attribute(
         N_BUILTIN_DO_ELEM_ELAB.get().clone(),
         N_DO_ELEM_ELAB.get().clone(),
         N_TERM_DO_ELEM.get().clone(),

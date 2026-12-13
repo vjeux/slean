@@ -243,13 +243,11 @@ pub fn elab_patterns(
             });
             lean_calls::lean::elab::r#match::with_pattern_elab_config::<Obj>(m, inner.into_obj())
         });
-        let pattern = Expr::from_obj(
-            lean_calls::lean::elab::synthetic_m_vars::with_synthesize_imp::<Obj>(
-                m,
-                elab.into_obj(),
-                1,
-            )?,
-        );
+        let pattern = Expr::from_obj(slean_elab::synthetic_m_vars::with_synthesize_imp(
+            m,
+            elab.into_obj(),
+            lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
+        )?);
         patterns.push(pattern.clone());
         match_type = lean_calls::lean::expr::instantiate1(&body, &pattern);
     }
@@ -272,13 +270,11 @@ pub fn with_elaborated_lhs(
         let (ps, nd, mt) = (ps.clone(), num_discrs.clone(), mt.clone());
         Ok(dm::term_with_ref(m, &ls, |m| elab_patterns(m, ps, nd, mt))?.into_obj())
     });
-    let patterns = LArray::<Expr>::from_obj(
-        lean_calls::lean::elab::synthetic_m_vars::with_synthesize_imp::<Obj>(
-            m,
-            elab.into_obj(),
-            1,
-        )?,
-    );
+    let patterns = LArray::<Expr>::from_obj(slean_elab::synthetic_m_vars::with_synthesize_imp(
+        m,
+        elab.into_obj(),
+        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
+    )?);
     {
         let p = patterns.clone();
         term_trace(m, |_| {
@@ -559,13 +555,12 @@ pub fn elab_do_match_core(
             let body = dm::term_fn(ctx, 0, move |m, _| {
                 let ds2 = ds.clone();
                 let elab = dm::term_closure(0, move |m, _| Ok(elab_discrs(m, &ds2)?.into_obj()));
-                let discrs = LArray::<Discr>::from_obj(
-                    lean_calls::lean::elab::synthetic_m_vars::with_synthesize_imp::<Obj>(
+                let discrs =
+                    LArray::<Discr>::from_obj(slean_elab::synthetic_m_vars::with_synthesize_imp(
                         dm::term(m),
                         elab.into_obj(),
-                        1,
-                    )?,
-                );
+                        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
+                    )?);
                 let r = elab_match_alts(m, discrs.clone(), al.clone(), dec2.clone())?;
                 let (match_type, rest) = r.view();
                 let (lhss, rhss) = rest.view();
@@ -586,7 +581,7 @@ pub fn elab_do_match_core(
                 .into_obj())
             });
             let r = Prod::<LArray<Discr>, Prod<Expr, Prod<List<AltLHS>, LArray<Expr>>>>::from_obj(
-                lean_calls::lean::elab::term::term_elab_m::commit_if_did_not_postpone::<Obj>(
+                slean_elab::term::term_elab_m::commit_if_did_not_postpone(
                     dm::term(m),
                     body.into_obj(),
                 )?,

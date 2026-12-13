@@ -854,7 +854,7 @@ pub fn mk_control_info_elem_attribute_unsafe(
     lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>,
     lean_types::init::system::io_error::Error,
 > {
-    lean_calls::lean::elab::util::mk_elab_attribute::<lean_obj::Obj>(
+    slean_elab::util::mk_elab_attribute(
         N_BUILTIN_DO_ELEM_CONTROL_INFO.get().clone(),
         N_DO_ELEM_CONTROL_INFO.get().clone(),
         N_PARSER_TERM_DO_ELEM.get().clone(),
