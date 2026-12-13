@@ -6,7 +6,6 @@
 
 use crate::options::name_of;
 use crate::term::term_elab_m as tem;
-use lean_calls::lean::message::{indent_expr, string_to_message_data};
 use lean_obj::{LString, LeanLazy, Nat, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
@@ -21,7 +20,7 @@ use lean_types::{Option as LOption, OptionApi};
 type Result<T> = core::result::Result<T, Exception>;
 
 fn text(s: &str) -> MessageData {
-    string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> Result<T> {
@@ -145,12 +144,12 @@ fn meta_with_exporting<T>(
     use slean_core::rt::core_m::CoreOps as _;
     let env = m.inner().env().clone();
     let old = env.is_exporting();
-    if !lean_calls::lean::environment::header(&env).is_module() || old {
+    if !slean_env::environment::header(&env).is_module() || old {
         return x(m);
     }
-    crate::port_util::meta_modify_env(m, |e| lean_calls::lean::environment::set_exporting(e, true));
+    crate::port_util::meta_modify_env(m, |e| slean_env::environment::set_exporting(e, true));
     let r = x(m);
-    crate::port_util::meta_modify_env(m, |e| lean_calls::lean::environment::set_exporting(e, old));
+    crate::port_util::meta_modify_env(m, |e| slean_env::environment::set_exporting(e, old));
     r
 }
 
@@ -223,7 +222,7 @@ pub fn elab_type_stx(
     _expected_type_q: &LOption<Expr>,
 ) -> Result<Expr> {
     let u = elab_opt_level(m, &arg(stx, 1))?;
-    Ok(Expr::sort(lean_calls::lean::level::mk_level_succ(u)))
+    Ok(Expr::sort(slean_data::vocab::level::mk_level_succ(u)))
 }
 
 /// `elabHole`: a fresh metavariable (synthetic opaque when holes must not be assigned by
@@ -365,7 +364,7 @@ pub fn elab_str_lit(
     _expected_type_q: &LOption<Expr>,
 ) -> Result<Expr> {
     match lean_calls::init::meta::defs::is_str_lit_q(stx).get() {
-        Some(val) => Ok(lean_calls::lean::expr::mk_str_lit(val.clone())),
+        Some(val) => Ok(slean_data::vocab::expr::mk_str_lit(val.clone())),
         None => throw_ill_formed(m),
     }
 }
@@ -428,7 +427,7 @@ pub fn elab_num_lit(
                 let msg = MessageData::compose(
                     MessageData::compose(
                         text("numerals are data in Lean, but the expected type is a proposition"),
-                        indent_expr(expected_type),
+                        slean_data::vocab::message_format::indent_expr_port(expected_type),
                     ),
                     text(" : Prop"),
                 );
@@ -442,7 +441,7 @@ pub fn elab_num_lit(
                         text(
                             "numerals are data in Lean, but the expected type is universe polymorphic and may be a proposition",
                         ),
-                        indent_expr(expected_type),
+                        slean_data::vocab::message_format::indent_expr_port(expected_type),
                     ),
                     text(" : "),
                 ),
@@ -460,12 +459,12 @@ pub fn elab_num_lit(
                 ),
                 text("` cannot be used in a context where the expected type is"),
             ),
-            indent_expr(type_mvar.clone()),
+            slean_data::vocab::message_format::indent_expr_port(type_mvar.clone()),
         ),
         text("\ndue to the absence of the instance above"),
     );
     let us = lean_types::List::from_vec(vec![u]);
-    let lit = lean_calls::lean::expr::mk_raw_nat_lit(val);
+    let lit = slean_data::vocab::expr::mk_raw_nat_lit(val);
     let inst_type = Expr::app(
         Expr::app(
             Expr::r#const(OF_NAT.get().clone(), us.clone()),
@@ -504,7 +503,7 @@ pub fn elab_raw_nat_lit(
     _expected_type_q: &LOption<Expr>,
 ) -> Result<Expr> {
     match lean_calls::init::meta::defs::is_nat_lit_q(&arg(stx, 1)).get() {
-        Some(val) => Ok(lean_calls::lean::expr::mk_raw_nat_lit(val.clone())),
+        Some(val) => Ok(slean_data::vocab::expr::mk_raw_nat_lit(val.clone())),
         None => throw_ill_formed(m),
     }
 }
@@ -550,13 +549,13 @@ pub fn elab_scientific_lit(
         },
         lean_types::List::from_vec(vec![]),
     );
-    let r = lean_calls::lean::expr::mk_app5(
+    let r = slean_data::vocab::expr::mk_app5(
         Expr::r#const(OF_SCIENTIFIC_OF_SCIENTIFIC.get().clone(), us),
         type_mvar,
         mvar.clone(),
-        lean_calls::lean::expr::mk_raw_nat_lit(mantissa),
+        slean_data::vocab::expr::mk_raw_nat_lit(mantissa),
         sign_e,
-        lean_calls::lean::expr::mk_raw_nat_lit(exponent),
+        slean_data::vocab::expr::mk_raw_nat_lit(exponent),
     );
     crate::term::term_elab_m::register_mvar_error_implicit_arg_info(
         m,
@@ -586,7 +585,7 @@ pub fn elab_char_lit(
                 CHAR_OF_NAT.get().clone(),
                 lean_types::List::from_vec(vec![]),
             ),
-            lean_calls::lean::expr::mk_raw_nat_lit(Nat::from_u64(c.get() as u64)),
+            slean_data::vocab::expr::mk_raw_nat_lit(Nat::from_u64(c.get() as u64)),
         )),
         None => throw_ill_formed(m),
     }
@@ -796,7 +795,7 @@ pub fn elab_synthetic_hole(
                 text(
                     "synthetic hole has already been defined and assigned to value incompatible with the current context",
                 ),
-                indent_expr(val),
+                slean_data::vocab::message_format::indent_expr_port(val),
             );
             term_with_lctx(
                 m,
@@ -1204,7 +1203,9 @@ pub fn elab_pipe_completion(
     crate::log::term_throw_error_at::<lean_obj::Obj>(
         m,
         &lean_calls::init::prelude::get_arg(&stx, &n(1)),
-        string_to_message_data(LString::new(FIELD_NOTATION_ERROR)),
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+            FIELD_NOTATION_ERROR,
+        )),
     )?;
     unreachable!("throwErrorAt returns no value")
 }
@@ -1257,7 +1258,9 @@ pub fn elab_completion(
     crate::log::term_throw_error_at::<lean_obj::Obj>(
         m,
         &lean_calls::init::prelude::get_arg(&stx, &n(1)),
-        string_to_message_data(LString::new(FIELD_NOTATION_ERROR)),
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+            FIELD_NOTATION_ERROR,
+        )),
     )?;
     unreachable!("throwErrorAt returns no value")
 }
@@ -1267,7 +1270,7 @@ pub fn elab_completion(
 pub fn resynth_inst_implicit_args(m: &mut TermM<'_>, ty: Expr) -> Result<Expr> {
     use lean_types::ProdApi;
     use lean_types::lean::expr::BinderInfo;
-    let f = lean_calls::lean::expr::get_app_fn(&ty);
+    let f = slean_data::vocab::expr::get_app_fn(&ty);
     let args: Vec<Expr> = slean_data::vocab::expr::get_app_args(ty.clone())
         .iter()
         .cloned()
@@ -1281,7 +1284,7 @@ pub fn resynth_inst_implicit_args(m: &mut TermM<'_>, ty: Expr) -> Result<Expr> {
     let mvars = r.fst().clone();
     let bis = r.snd().fst().clone();
     for (i, mv) in mvars.iter().enumerate() {
-        let id = lean_calls::lean::expr::mvar_id_bang(mv);
+        let id = slean_data::vocab::expr::mvar_id_bang(mv);
         if bis
             .get(i)
             .map(|b| lean_types::BoxedApi::get(b) == BinderInfo::InstImplicit)
@@ -1329,11 +1332,13 @@ pub fn elab_value_of(
     match e.view() {
         ExprView::Const { decl_name, us } => {
             let cinfo = crate::term_dicts::get_const_info(m, decl_name.clone())?;
-            if !lean_calls::lean::declaration::has_value(&cinfo, false) {
+            if !slean_data::vocab::declaration::has_value(&cinfo, false) {
                 crate::log::term_throw_error_at::<lean_obj::Obj>(
                     m,
                     &ident,
-                    string_to_message_data(LString::new("Constant has no value.")),
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                        "Constant has no value.",
+                    )),
                 )?;
                 unreachable!("throwErrorAt returns no value");
             }
@@ -1357,7 +1362,9 @@ pub fn elab_value_of(
                     crate::log::term_throw_error_at::<lean_obj::Obj>(
                         m,
                         &ident,
-                        string_to_message_data(LString::new("Local declaration has no value.")),
+                        slean_data::vocab::message_format::string_to_message_data_port(
+                            LString::new("Local declaration has no value."),
+                        ),
                     )?;
                     unreachable!("throwErrorAt returns no value")
                 }
@@ -1399,7 +1406,9 @@ pub fn elab_clear(m: &mut TermM<'_>, stx: &Syntax, expected_type_q: LOption<Expr
             crate::log::term_throw_error_at::<lean_obj::Obj>(
                 m,
                 &a1,
-                string_to_message_data(LString::new("not in scope")),
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                    "not in scope",
+                )),
             )?;
             unreachable!("throwErrorAt returns no value");
         }
@@ -1416,7 +1425,7 @@ pub fn elab_clear(m: &mut TermM<'_>, stx: &Syntax, expected_type_q: LOption<Expr
         let decls = lean_calls::lean::data::persistent_array::to_array(lctx.decls());
         for decl in decls.iter().filter_map(|d| d.get().cloned()) {
             if lean_containers::name::quick_cmp(
-                Name::cast_ref(lean_calls::lean::local_context::fvar_id(&decl).as_obj()),
+                Name::cast_ref(slean_data::vocab::local_context::fvar_id(&decl).as_obj()),
                 Name::cast_ref(fvar_id.as_obj()),
             ) != std::cmp::Ordering::Equal
                 && crate::term::term_elab_m::local_decl_depends_on(
@@ -1551,9 +1560,11 @@ pub fn elab_decl_name(
         |m, _args| {
             (|| -> core::result::Result<lean_obj::Obj, Exception> {
                 let Some(n) = tem::get_decl_name_q(m)?.get().cloned() else {
-                    let msg = string_to_message_data(LString::new(
-                        "invalid `decl_name%` macro, the declaration name is not available",
-                    ));
+                    let msg = slean_data::vocab::message_format::string_to_message_data_port(
+                        LString::new(
+                            "invalid `decl_name%` macro, the declaration name is not available",
+                        ),
+                    );
                     lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
                     unreachable!("throwError returns no value")
                 };
@@ -1752,7 +1763,7 @@ pub fn elab_infer_instance_as(
         );
         let msg = MessageData::compose(
             MessageData::compose(
-                string_to_message_data(LString::new(
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                     "`inferInstanceAs` failed, expected type contains metavariables",
                 )),
                 slean_data::vocab::message::indent_d(shown),
@@ -1905,7 +1916,7 @@ pub fn eval_file_path_unsafe(
     m: &mut TermM<'_>,
     stx: Syntax,
 ) -> Result<lean_types::init::system::file_path::FilePath> {
-    let ty = lean_calls::lean::expr::mk_const(FILE_PATH.get().clone(), lean_types::List::nil());
+    let ty = slean_data::vocab::expr::mk_const(FILE_PATH.get().clone(), lean_types::List::nil());
     // `DefinitionSafety.safe`.
     lean_calls::lean::elab::eval::eval_term(m, ty, stx, 1)
 }
@@ -1943,7 +1954,7 @@ fn elab_include_str_core(m: &mut TermM<'_>, stx: Syntax) -> Result<Expr> {
     };
     let full = lean_calls::init::system::file_path::join(src_dir, path);
     match lean_calls::init::system::io::read_file(&full) {
-        Ok(s) => Ok(lean_calls::lean::expr::mk_str_lit(s)),
+        Ok(s) => Ok(slean_data::vocab::expr::mk_str_lit(s)),
         Err(e) => {
             let fmt = lean_types::init::data::format::basic::Format::text(
                 lean_calls::init::system::io_error::to_string(e),

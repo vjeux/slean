@@ -191,7 +191,7 @@ pub(crate) fn command_add_message_context(
     use lean_types::lean::elab::command::StateApi;
     use lean_types::lean::elab::command::scope::ScopeApi;
     let env = m.with_state(|s| s.env().clone());
-    let env = lean_calls::lean::environment::set_recording_deps(env, false);
+    let env = slean_env::environment::set_recording_deps(env, false);
     let opts = crate::command::get_scope(m)?.opts().clone();
     Ok(lean_types::lean::message::MessageData::with_context(
         lean_types::lean::message::MessageDataContext::mk(
@@ -348,7 +348,7 @@ fn check_syntax_node_kind(
     if !env.is_exporting() && !lean_calls::lean::private_name::is_private_name(k) {
         // `mkPrivateName env k`
         let k = lean_calls::lean::private_name::mk_private_name_core(
-            lean_calls::lean::environment::main_module(env),
+            slean_env::environment::main_module(env),
             lean_calls::lean::private_name::private_to_user_name(k.clone()),
         );
         if valid(&k) {
@@ -625,7 +625,7 @@ fn term_info_enabled(m: &TermM<'_>) -> bool {
 fn term_env_contains(m: &TermM<'_>, n: &Name) -> bool {
     use lean_types::lean::core_m::StateApi as _;
     let env = m.inner().inner().with_state(|s| s.env().clone());
-    lean_calls::lean::environment::contains(env, n.clone(), true)
+    slean_env::environment::contains(env, n.clone(), true)
 }
 
 fn add_term_info_const(m: &mut TermM<'_>, r: &Syntax, n: &Name) -> Result<(), Exception> {
@@ -1348,13 +1348,10 @@ fn cmd_env(m: &CommandM<'_>) -> lean_types::lean::environment::LeanEnvironment {
 fn has_const_cmd(m: &CommandM<'_>, n: &Name, without_exporting: bool) -> bool {
     use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
     let mut env = cmd_env(m);
-    if without_exporting
-        && lean_calls::lean::environment::header(&env).is_module()
-        && env.is_exporting()
-    {
-        env = lean_calls::lean::environment::set_exporting(env, false);
+    if without_exporting && slean_env::environment::header(&env).is_module() && env.is_exporting() {
+        env = slean_env::environment::set_exporting(env, false);
     }
-    lean_calls::lean::environment::contains(env, n.clone(), true)
+    slean_env::environment::contains(env, n.clone(), true)
 }
 
 fn curr_namespace(m: &mut CommandM<'_>) -> Result<Name, Exception> {
@@ -2171,13 +2168,10 @@ fn has_const_term(m: &TermM<'_>, n: &Name, without_exporting: bool) -> bool {
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
     let mut env = m.inner().inner().with_state(|s| s.env().clone());
-    if without_exporting
-        && lean_calls::lean::environment::header(&env).is_module()
-        && env.is_exporting()
-    {
-        env = lean_calls::lean::environment::set_exporting(env, false);
+    if without_exporting && slean_env::environment::header(&env).is_module() && env.is_exporting() {
+        env = slean_env::environment::set_exporting(env, false);
     }
-    lean_calls::lean::environment::contains(env, n.clone(), true)
+    slean_env::environment::contains(env, n.clone(), true)
 }
 
 /// `elabParserName? stx`: the parser, category or alias `stx` names, with its term information.

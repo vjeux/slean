@@ -17,9 +17,6 @@ use lean_calls::init::prelude::get_kind;
 use lean_calls::init::prelude::{
     NULL_KIND, get_arg, get_num_args, is_ident, is_of_kind, syntax_get_pos_q, syntax_get_tail_pos_q,
 };
-use lean_calls::lean::data::position::to_position;
-use lean_calls::lean::expr::const_name_q;
-use lean_calls::lean::syntax::{contains as range_contains, syntax_get_range_q};
 use lean_containers::TreeMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -263,14 +260,14 @@ pub fn tail_pos_q(i: &Info) -> LOption<PosRaw> {
 
 /// `Info.range? i := i.stx.getRange? (canonicalOnly := true)`.
 pub fn range_q(i: &Info) -> LOption<Range> {
-    syntax_get_range_q(&info_stx(i), true)
+    slean_data::vocab::syntax::get_range_q(&info_stx(i), true)
 }
 
 /// `Info.contains i pos includeStop`.
 pub fn contains(i: &Info, pos: &PosRaw, include_stop: bool) -> bool {
     range_q(i)
         .get()
-        .is_some_and(|r| range_contains(r, pos, include_stop))
+        .is_some_and(|r| slean_data::vocab::syntax::range_contains(r, pos, include_stop))
 }
 
 fn byte_idx(p: &PosRaw) -> &Nat {
@@ -473,9 +470,9 @@ fn hover_node(
             | InfoView::OfOptionInfo { .. }
             | InfoView::OfErrorNameInfo { .. }
     ) || elab.get().is_some();
-    let r = syntax_get_range_q(&stx, true);
+    let r = slean_data::vocab::syntax::get_range_q(&stx, true);
     let r = r.get()?;
-    if !range_contains(r, hover_pos, include_stop) || !is_eligible {
+    if !slean_data::vocab::syntax::range_contains(r, hover_pos, include_stop) || !is_eligible {
         return None;
     }
     let is_variable_info = match info.view() {
@@ -563,7 +560,9 @@ pub fn has_nested_tactic(
 /// contains `hoverPos`, innermost first unless the position is after a tactic that the nested
 /// results are indented relative to, keeping those of the highest priority.
 pub fn goals_at_q(text: FileMap, t: InfoTree, hover_pos: PosRaw) -> List<GoalsAtResult> {
-    let hover_col = to_position(text.clone(), &hover_pos).column().clone();
+    let hover_col = slean_data::data::position::to_position(text.clone(), &hover_pos)
+        .column()
+        .clone();
     let hover = byte_idx(&hover_pos).clone();
     let one = Nat::small(1);
     let gs = visit(
@@ -578,7 +577,9 @@ pub fn goals_at_q(text: FileMap, t: InfoTree, hover_pos: PosRaw) -> List<GoalsAt
             else {
                 return collected();
             };
-            let col = to_position(text.clone(), &pos).column().clone();
+            let col = slean_data::data::position::to_position(text.clone(), &pos)
+                .column()
+                .clone();
             let gs: Vec<GoalsAtResult> = gs
                 .into_iter()
                 .map(|g| {
@@ -719,10 +720,10 @@ pub fn find_module_of(m: &mut MetaM<'_>, decl: Name) -> Result<LOption<Name>, Ex
     }
     let env = m.env();
     Ok(
-        match lean_calls::lean::environment::get_module_idx_for_q(&env, &decl).get() {
+        match slean_env::environment::get_module_idx_for_q(&env, &decl).get() {
             None => LOption::none(),
             Some(idx) => {
-                let names = lean_calls::lean::environment::all_imported_module_names(&env);
+                let names = slean_env::environment::all_imported_module_names(&env);
                 LOption::some(match idx.to_small().and_then(|i| names.get(i)) {
                     Some(n) => n.clone(),
                     None => panic_at(
@@ -744,7 +745,7 @@ pub fn find_module_of(m: &mut MetaM<'_>, decl: Name) -> Result<LOption<Name>, Ex
 pub fn doc_string_q(m: &mut MetaM<'_>, i: Info) -> Result<LOption<LString>, Exception> {
     match i.view() {
         InfoView::OfTermInfo { i: ti } => {
-            if let Some(n) = const_name_q(ti.expr()).get() {
+            if let Some(n) = slean_data::vocab::expr::const_name_q(ti.expr()).get() {
                 return find_doc(m, n.clone());
             }
         }
@@ -757,7 +758,7 @@ pub fn doc_string_q(m: &mut MetaM<'_>, i: Info) -> Result<LOption<LString>, Exce
             if doc.get().is_some() {
                 return Ok(doc);
             }
-            if let Some(n) = const_name_q(ti.to_term_info().expr()).get() {
+            if let Some(n) = slean_data::vocab::expr::const_name_q(ti.to_term_info().expr()).get() {
                 return find_doc(m, n.clone());
             }
         }
@@ -870,9 +871,9 @@ pub fn fmt_term_and_module_q(
             let show_term = is_displayable_term
                 || if let ExprView::Fvar { .. } = e.view() {
                     let lctx = m.ctx().lctx().clone();
-                    match lean_calls::lean::local_context::find_f_var_q(lctx, &e).get() {
+                    match slean_data::vocab::local_context::find_fvar_q(lctx, &e).get() {
                         Some(decl) => !lean_calls::init::prelude::has_macro_scopes(
-                            &lean_calls::lean::local_context::user_name(decl),
+                            &slean_data::vocab::local_context::user_name(decl),
                         ),
                         None => false,
                     }

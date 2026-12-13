@@ -4,7 +4,6 @@
 //! (with its assertion and panics), `getRecArgInfos`, `argsInGroup`, `findRecArgCandidates` and
 //! `tryCandidates` stay compiled for now.
 
-use lean_calls::lean::message::{and_list, of_expr, of_name, string_to_message_data};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst;
@@ -19,7 +18,7 @@ use lean_types::{Option as LOption, OptionApi, Prod};
 type MetaResult<T> = Result<T, Exception>;
 
 fn text(s: &str) -> MessageData {
-    string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn idx(n: &Nat) -> usize {
@@ -53,7 +52,7 @@ pub fn pretty_param(m: &mut MetaM<'_>, xs: &LArray<Expr>, i: &Nat) -> MetaResult
             .map_or_else(|| "#?".to_string(), |k| format!("#{}", k + 1));
         text(&k)
     } else {
-        of_expr(x)
+        slean_data::vocab::message_format::of_expr_port(x)
     };
     slean_core::rt::trace::TraceM::add_message_context(m, msg)
 }
@@ -104,12 +103,12 @@ pub fn pretty_parameter_set(
             let p = pretty_rec_arg(m, xs.clone(), value.clone(), rec_arg_info.clone())?;
             l.push(MessageData::compose(
                 MessageData::compose(p, text(" of ")),
-                of_name(fn_name.clone()),
+                slean_data::vocab::message::message_of_name(fn_name.clone()),
             ));
         }
         Ok(MessageData::compose(
             text("parameters "),
-            and_list(lean_types::List::from_vec(l)),
+            slean_data::vocab::message::message_and_list(lean_types::List::from_vec(l)),
         ))
     }
 }
@@ -350,7 +349,7 @@ fn get_rec_arg_infos_body(
                             MessageData::compose(text("Not considering parameter "), p),
                             text(" of "),
                         ),
-                        of_name(fn_name.clone()),
+                        slean_data::vocab::message::message_of_name(fn_name.clone()),
                     ),
                     text(":"),
                 );
@@ -378,11 +377,18 @@ pub fn args_in_group(
     value: Expr,
     rec_arg_infos: &LArray<RecArgInfo>,
 ) -> MetaResult<LArray<RecArgInfo>> {
-    use lean_calls::lean::elab::pre_definition::structural::ind_group_info as igi;
-    let nested_type_formers = igi::nested_type_formers(m, group.clone())?;
+    let nested_type_formers =
+        crate::pre_definition::structural::ind_group_info::ind_group_inst_nested_type_formers(
+            m,
+            group.clone(),
+        )?;
     let mut out = Vec::new();
     for rec_arg_info in rec_arg_infos.iter() {
-        if igi::is_def_eq(m, group.clone(), rec_arg_info.ind_group_inst().clone())? {
+        if crate::pre_definition::structural::ind_group_info::ind_group_inst_is_def_eq(
+            m,
+            group.clone(),
+            rec_arg_info.ind_group_inst().clone(),
+        )? {
             out.push(rec_arg_info.clone());
             continue;
         }
@@ -414,9 +420,7 @@ fn args_in_group_body(
     rec_arg_info: &RecArgInfo,
 ) -> MetaResult<LOption<RecArgInfo>> {
     use lean_calls::lean::elab::pre_definition::fixed_params::build_args;
-    use lean_calls::lean::meta::basic::{
-        forall_meta_telescope, infer_type, is_def_eq_guarded, whnf_d,
-    };
+    use lean_calls::lean::meta::basic::infer_type;
     use lean_types::lean::elab::pre_definition::structural::ind_group_info::{
         IndGroupInfoApi, IndGroupInstApi,
     };
@@ -430,11 +434,15 @@ fn args_in_group_body(
     let end = idx(&crate::pre_definition::structural::ind_group_info::num_motives(info));
     for (nested_type_former, ind_idx) in nested_type_formers.iter().zip(start..end.max(start)) {
         let x_type = infer_type(m, x.clone())?;
-        let x_type = whnf_d(m, x_type)?;
-        let t = forall_meta_telescope(m, nested_type_former.clone(), 0)?;
+        let x_type = slean_meta::meta_basic::exports::whnf_d(m, x_type)?;
+        let t = slean_meta::meta_telescope::exports::forall_meta_telescope(
+            m,
+            nested_type_former.clone(),
+            lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+        )?;
         let ind_indices = t.fst().clone();
         let r#type = t.snd().snd().clone();
-        if !is_def_eq_guarded(m, r#type, x_type)? {
+        if !slean_meta::basic_misc::exports::is_def_eq_guarded(m, r#type, x_type)? {
             continue;
         }
         let mut indices = Vec::new();

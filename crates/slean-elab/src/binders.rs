@@ -7,7 +7,7 @@ use crate::term::term_elab_m::{
     elab_type, register_custom_error_if_mvar, register_level_mvar_error_expr_info,
 };
 use lean_calls::init::prelude::get_arg;
-use lean_calls::lean::message::{of_name, string_to_message_data};
+use lean_calls::lean::message::of_name;
 use lean_obj::closure::Closure;
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::Option as LOption;
@@ -28,7 +28,7 @@ fn arg(stx: &Syntax, i: u64) -> Syntax {
 }
 
 fn text(s: &str) -> MessageData {
-    string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn name_beq(a: &Name, b: &Name) -> bool {
@@ -112,7 +112,10 @@ pub fn ensure_atomic_binder_name(m: &mut TermM<'_>, binder_view: &BinderView) ->
     let n = lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(id));
     if !slean_data::data::name::is_atomic(&n) {
         let msg = MessageData::compose(
-            MessageData::compose(text("invalid binder name `"), of_name(n)),
+            MessageData::compose(
+                text("invalid binder name `"),
+                slean_data::vocab::message::message_of_name(n),
+            ),
             text("`, it must be atomic"),
         );
         return throw_at(m, id, msg);
@@ -132,7 +135,10 @@ pub fn register_failed_to_infer_binder_type_info(
         text("binder type")
     } else {
         MessageData::compose(
-            MessageData::compose(text("type of binder `"), of_name(id)),
+            MessageData::compose(
+                text("type of binder `"),
+                slean_data::vocab::message::message_of_name(id),
+            ),
             text("`"),
         )
     };
@@ -175,9 +181,9 @@ pub fn elab_arrow(
         name_of(&["a"]),
         Nat::from_u64(0),
     );
-    Ok(lean_calls::lean::expr::mk_forall(
+    Ok(slean_data::vocab::expr::mk_forall(
         n,
-        lean_types::lean::expr::BinderInfo::Default as u8,
+        lean_types::lean::expr::BinderInfo::Default,
         dom,
         rng,
     ))
@@ -666,7 +672,7 @@ pub fn fun_binders_elab_fun_binder_views(
             register_failed_to_infer_binder_type_info(m, r#type.clone(), binder_view.clone())?;
             let fvar_id =
                 lean_calls::lean::elab::binders::mk_fresh_fvar_id_at_elab_fun_binder_views(m)?;
-            let fvar = lean_calls::lean::expr::mk_f_var(fvar_id.clone());
+            let fvar = slean_data::vocab::expr::mk_fvar(fvar_id.clone());
             let fvars = s.fvars().clone().push(fvar.clone());
             let s = s.with_fvars(fvars);
             let id = lean_calls::init::prelude::get_id(binder_view.id());
@@ -867,9 +873,9 @@ pub fn elab_let_decl_aux(
                         let decl =
                             lean_types::lean::local_context::LocalDecl::cast_ref(&args[0]).clone();
                         let t = slean_data::vocab::expr2::cleanup_annotations(
-                            lean_calls::lean::local_context::r_type(&decl),
+                            slean_data::vocab::local_context::ty(&decl),
                         );
-                        lean_calls::lean::local_context::local_decl_set_type(decl, t).into_obj()
+                        slean_data::vocab::local_context::set_type(decl, t).into_obj()
                     });
                     lctx = slean_data::vocab::local_context::odb_entries::modify_local_decl(
                         lctx,
@@ -1022,7 +1028,7 @@ fn let_elab_body(
         let expected_type =
             lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, expected_type)?;
         if matches!(
-            lean_calls::lean::expr::get_app_fn(&expected_type).view(),
+            slean_data::vocab::expr::get_app_fn(&expected_type).view(),
             lean_types::lean::expr::ExprView::Mvar { .. }
         ) {
             return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, no_type())
@@ -1352,16 +1358,18 @@ pub fn check_match_alt_pattern_counts(
     num_discrs: lean_obj::Nat,
     expected_type: lean_types::lean::expr::Expr,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
-    use lean_calls::lean::message::{
-        indent_d, indent_expr, join_sep, of_syntax, string_to_message_data,
-    };
+    use lean_calls::lean::message::string_to_message_data;
     use lean_types::OptionApi as _;
     use lean_types::lean::elab::match_alt_view::MatchAltViewApi as _;
     use lean_types::lean::message::{MessageData, MessageDataApi};
     let text = |s: &str| string_to_message_data(lean_obj::LString::new(s));
     let sep_pats = |pats: &lean_obj::LArray<lean_types::init::prelude::Syntax>| {
-        join_sep(
-            lean_types::List::from_vec(pats.iter().map(|p| of_syntax(p.clone())).collect()),
+        slean_data::vocab::message::message_join_sep(
+            lean_types::List::from_vec(
+                pats.iter()
+                    .map(|p| slean_data::vocab::message_format::of_syntax(p.clone()))
+                    .collect(),
+            ),
             text(", "),
         )
     };
@@ -1384,7 +1392,7 @@ pub fn check_match_alt_pattern_counts(
         use slean_meta::basic::MetaOps as _;
         m.forall_telescope_reducing(expected_type.clone(), false, false, |_m, xs, e| {
             Ok(
-                if lean_calls::lean::expr::is_m_var(&lean_calls::lean::expr::get_app_fn(&e)) {
+                if slean_data::vocab::expr::is_mvar(&slean_data::vocab::expr::get_app_fn(&e)) {
                     lean_types::Option::none()
                 } else {
                     lean_types::Option::some(lean_obj::Nat::from_u64(xs.len() as u64))
@@ -1414,7 +1422,7 @@ pub fn check_match_alt_pattern_counts(
             let msg = if max == 0 {
                 cat(vec![
                     text("Cannot define a value of type"),
-                    indent_expr(expected_type),
+                    slean_data::vocab::message_format::indent_expr_port(expected_type),
                     text("\nby pattern matching because it is not a function type"),
                 ])
             } else {
@@ -1422,11 +1430,11 @@ pub fn check_match_alt_pattern_counts(
                     text("Too many patterns in match alternative: At most "),
                     num_patterns(max),
                     text(" expected in a definition of type "),
-                    indent_expr(expected_type),
+                    slean_data::vocab::message_format::indent_expr_port(expected_type),
                     text("\nbut found "),
                     nat(n_discrs),
                     text(":"),
-                    indent_d(sep_pats(first.patterns())),
+                    slean_data::vocab::message::indent_d(sep_pats(first.patterns())),
                 ])
             };
             return core_meta_throw_error_at(m, first.lhs(), msg);
@@ -1441,11 +1449,11 @@ pub fn check_match_alt_pattern_counts(
                 ),
                 num_patterns(num_pats),
                 text(":"),
-                indent_d(sep_pats(view.patterns())),
+                slean_data::vocab::message::indent_d(sep_pats(view.patterns())),
                 text("\nbut a preceding alternative contains "),
                 nat(n_discrs),
                 text(":"),
-                indent_d(sep_pats(first.patterns())),
+                slean_data::vocab::message::indent_d(sep_pats(first.patterns())),
             ]);
             return core_meta_throw_error_at(m, view.lhs(), msg);
         }
@@ -2425,7 +2433,7 @@ pub fn elab_let_decl_core(
         let throw = |m: &mut TermM<'_>, s: &str| -> TermResult<Expr> {
             lean_calls::lean::elab::term::term_elab_m::term_throw_error(
                 m,
-                string_to_message_data(LString::new(s)),
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(s)),
             )?;
             unreachable!("throwError returns no value")
         };
@@ -2521,12 +2529,11 @@ pub fn precheck_arrow(
     stx: Syntax,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
     use crate::quot::{arg, is_of_kind};
-    use lean_calls::lean::elab::quotation::precheck as qp;
     if !is_of_kind(&stx, &mt_term_kind("arrow")) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
-    qp::precheck(m, arg(&stx, 0))?;
-    qp::precheck(m, arg(&stx, 2))?;
+    crate::quotation::precheck::entries::precheck(m, arg(&stx, 0))?;
+    crate::quotation::precheck::entries::precheck(m, arg(&stx, 2))?;
     Ok(())
 }
 
@@ -2596,10 +2603,10 @@ pub fn precheck_fun(
 
 /// The constants `quoteAutoTactic` builds its `Syntax` expression from.
 static QAT_CONSTS: lean_obj::LeanLazy<LArray<Expr>> = lean_obj::LeanLazy::new(|| {
-    use lean_calls::lean::expr::{mk_app, mk_const};
     use lean_types::lean::level::{Level, LevelApi as _};
-    let c =
-        |n: &[&str], us: Vec<Level>| mk_const(crate::quot::name(n), lean_types::List::from_vec(us));
+    let c = |n: &[&str], us: Vec<Level>| {
+        slean_data::vocab::expr::mk_const(crate::quot::name(n), lean_types::List::from_vec(us))
+    };
     let z = || vec![Level::zero()];
     let syntax = c(&["Lean", "Syntax"], vec![]);
     let preresolved = c(&["Lean", "Syntax", "Preresolved"], vec![]);
@@ -2607,12 +2614,12 @@ static QAT_CONSTS: lean_obj::LeanLazy<LArray<Expr>> = lean_obj::LeanLazy::new(||
         c(&["Lean", "Syntax", "ident"], vec![]),
         c(&["Lean", "SourceInfo", "none"], vec![]),
         c(&["String", "toRawSubstring"], vec![]),
-        mk_app(c(&["Array", "empty"], z()), syntax.clone()),
+        slean_data::vocab::expr::mk_app(c(&["Array", "empty"], z()), syntax.clone()),
         c(&["Array", "push"], z()),
         c(&["Lean", "Syntax", "node"], vec![]),
         c(&["Lean", "mkAtom"], vec![]),
-        mk_app(c(&["List", "nil"], z()), preresolved.clone()),
-        mk_app(c(&["List", "cons"], z()), preresolved),
+        slean_data::vocab::expr::mk_app(c(&["List", "nil"], z()), preresolved.clone()),
+        slean_data::vocab::expr::mk_app(c(&["List", "cons"], z()), preresolved),
     ])
 });
 
@@ -2622,11 +2629,10 @@ pub fn quote_auto_tactic(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: Syntax,
 ) -> core::result::Result<Expr, lean_types::lean::exception::Exception> {
-    use lean_calls::lean::expr::{mk_app, mk_app3, mk_app4, mk_str_lit};
-    use lean_calls::lean::to_expr::name_to_expr_aux;
     use lean_types::init::prelude::SyntaxView;
     let k: Vec<Expr> = QAT_CONSTS.get().iter().cloned().collect();
-    let text = |s: &str| string_to_message_data(LString::new(s));
+    let text =
+        |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
     match stx.view() {
         SyntaxView::Ident {
             val, preresolved, ..
@@ -2641,11 +2647,14 @@ pub fn quote_auto_tactic(
                 k[8].clone(),
                 preresolved.clone(),
             );
-            Ok(mk_app4(
+            Ok(slean_data::vocab::expr::mk_app4(
                 k[0].clone(),
                 k[1].clone(),
-                mk_app(k[2].clone(), mk_str_lit(s)),
-                name_to_expr_aux(val.clone()),
+                slean_data::vocab::expr::mk_app(
+                    k[2].clone(),
+                    slean_data::vocab::expr::mk_str_lit(s),
+                ),
+                slean_data::vocab::to_expr::name_to_expr_aux(val.clone()),
                 pre,
             ))
         }
@@ -2658,14 +2667,17 @@ pub fn quote_auto_tactic(
                 );
             }
             let quoted = quote_auto_tactic_args(m, kind, args, k[3].clone(), &k[4])?;
-            Ok(mk_app3(
+            Ok(slean_data::vocab::expr::mk_app3(
                 k[5].clone(),
                 k[1].clone(),
-                name_to_expr_aux(kind.clone()),
+                slean_data::vocab::to_expr::name_to_expr_aux(kind.clone()),
                 quoted,
             ))
         }
-        SyntaxView::Atom { val, .. } => Ok(mk_app(k[6].clone(), mk_str_lit(val.clone()))),
+        SyntaxView::Atom { val, .. } => Ok(slean_data::vocab::expr::mk_app(
+            k[6].clone(),
+            slean_data::vocab::expr::mk_str_lit(val.clone()),
+        )),
         _ => core_meta_throw_error(m, text("invalid auto tactic, tactic is missing")),
     }
 }
@@ -2686,7 +2698,7 @@ pub fn declare_tactic_syntax(
             Some(n) => n,
             None => term_mk_aux_decl_name(m, crate::quot::name(&["_auto"])),
         };
-        let ty = lean_calls::lean::expr::mk_const(
+        let ty = slean_data::vocab::expr::mk_const(
             crate::quot::name(&["Lean", "Syntax"]),
             lean_types::List::nil(),
         );
@@ -2875,7 +2887,7 @@ fn quote_auto_tactic_args(
     init: Expr,
     push: &Expr,
 ) -> TermResult<Expr> {
-    let ty = lean_calls::lean::expr::mk_const(
+    let ty = slean_data::vocab::expr::mk_const(
         crate::quot::name(&["Lean", "Syntax"]),
         lean_types::List::nil(),
     );
@@ -2893,7 +2905,7 @@ fn quote_auto_tactic_args(
             );
         }
         let quoted = quote_auto_tactic(m, arg.clone())?;
-        acc = lean_calls::lean::expr::mk_app3(push.clone(), ty.clone(), acc, quoted);
+        acc = slean_data::vocab::expr::mk_app3(push.clone(), ty.clone(), acc, quoted);
     }
     Ok(acc)
 }

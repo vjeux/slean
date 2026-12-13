@@ -69,7 +69,7 @@ pub fn resolve_atomic_name_for_const_namespace(
     if let NameView::Str { pre, str: s } = n.view() {
         if *pre == Name::anonymous() {
             let n2 = Name::str(c.clone(), s.clone());
-            if lean_calls::lean::environment::contains(env(m), n2.clone(), true) {
+            if slean_env::environment::contains(env(m), n2.clone(), true) {
                 if info_enabled(m) {
                     add_const_info(
                         m,
@@ -121,7 +121,7 @@ pub fn resolve_dotted_atomic_name_for_const_namespace(
         ),
     );
     let n2 = Name::str(c.clone(), s.clone());
-    if lean_calls::lean::environment::contains(env(m), n2.clone(), true) {
+    if slean_env::environment::contains(env(m), n2.clone(), true) {
         if info_enabled(m) {
             add_const_info(
                 m,

@@ -3,7 +3,6 @@
 //! transformations (`setLevelMVarsAtPreDef`, `betaReduceLetRecApps`). `addPreDefinitions` and the
 //! other phases stay compiled for now.
 
-use lean_calls::lean::expr::{get_app_args, get_app_fn, head_beta};
 use lean_obj::{HashEq, LArray, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi};
@@ -35,7 +34,7 @@ pub fn is_non_recursive(pre_def: PreDefinition) -> bool {
 /// `setLevelMVarsAtPreDef preDef`: lingering universe metavariables set to zero, for error
 /// recovery.
 pub fn set_level_mvars_at_pre_def(pre_def: PreDefinition) -> PreDefinition {
-    if !lean_calls::lean::expr::expr_has_level_m_var(pre_def.value()) {
+    if !slean_data::vocab::expr::has_level_mvar(pre_def.value()) {
         return pre_def;
     }
     let (f, _scope_f) = crate::scoped::scoped_fn(1, |args| {
@@ -76,12 +75,15 @@ pub fn beta_reduce_let_rec_apps(
         let pds = pre_defs.clone();
         let mut pre = move |_m: &mut CoreM<'_>, e: &Expr| {
             let redex = matches!(e.view(), ExprView::App { .. })
-                && matches!(get_app_fn(e).view(), ExprView::Lam { .. })
-                && get_app_args(e.clone())
+                && matches!(
+                    slean_data::vocab::expr::get_app_fn(e).view(),
+                    ExprView::Lam { .. }
+                )
+                && slean_data::vocab::expr::get_app_args(e.clone())
                     .iter()
-                    .all(|a| is_rec_fn_const(&get_app_fn(a), &pds));
+                    .all(|a| is_rec_fn_const(&slean_data::vocab::expr::get_app_fn(a), &pds));
             Ok(if redex {
-                slean_meta::transform::Step::Visit(head_beta(e.clone()))
+                slean_meta::transform::Step::Visit(slean_data::vocab::expr2::head_beta(e.clone()))
             } else {
                 slean_meta::transform::Step::Continue(None)
             })
@@ -270,7 +272,7 @@ fn meta_collect_mvars(
             slean_data::vocab::metavar_context::get_delayed_mvar_assignment_core_q(&mctx, &mvar_id)
                 .get()
         {
-            let pending = lean_calls::lean::expr::mk_m_var(d.mvar_id_pending().clone());
+            let pending = slean_data::vocab::expr::mk_mvar(d.mvar_id_pending().clone());
             s = meta_collect_mvars(m, s, pending)?;
         }
     }
@@ -310,7 +312,7 @@ pub fn ensure_no_unassigned_level_mvars_at_pre_def(
     pre_def: PreDefinition,
 ) -> MetaResult<PreDefinition> {
     use lean_types::lean::util::collect_level_m_vars::StateApi as _;
-    if !lean_calls::lean::expr::expr_has_level_m_var(pre_def.value()) {
+    if !slean_data::vocab::expr::has_level_mvar(pre_def.value()) {
         return Ok(pre_def);
     }
     let v = instantiate_mvars(m.inner_mut(), pre_def.value().clone());
@@ -407,7 +409,7 @@ pub fn add_sorried(
     use crate::pre_definition::basic as b;
     for pre_def in pre_defs.iter() {
         let env = m.inner().inner().env();
-        if lean_calls::lean::environment::contains(env, pre_def.decl_name().clone(), true) {
+        if slean_env::environment::contains(env, pre_def.decl_name().clone(), true) {
             continue;
         }
         let value =

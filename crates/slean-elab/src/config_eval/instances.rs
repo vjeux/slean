@@ -493,7 +493,7 @@ fn match_app(e: &Expr, c: &[&str], n: usize) -> Option<Vec<Expr>> {
         };
         cur = next;
     }
-    if lean_calls::lean::expr::is_const_of(&cur, &name(c)) {
+    if slean_data::vocab::expr::is_const_of(&cur, &name(c)) {
         out.reverse();
         Some(out)
     } else {
@@ -540,10 +540,10 @@ fn call_eval(m: &mut MetaM<'_>, ev: &Obj, e: Expr) -> R<Obj> {
 /// `evalBoolExprCore e`.
 pub fn eval_bool_expr_core(e: &Expr) -> R<bool> {
     let e = slean_data::vocab::expr2::cleanup_annotations(e.clone());
-    if lean_calls::lean::expr::is_const_of(&e, &name(&["Bool", "true"])) {
+    if slean_data::vocab::expr::is_const_of(&e, &name(&["Bool", "true"])) {
         return Ok(true);
     }
-    if lean_calls::lean::expr::is_const_of(&e, &name(&["Bool", "false"])) {
+    if slean_data::vocab::expr::is_const_of(&e, &name(&["Bool", "false"])) {
         return Ok(false);
     }
     throw_unsupported_expr()
@@ -560,7 +560,7 @@ pub fn eval_nat_expr_core(e: &Expr) -> R<Nat> {
         .get()
         .cloned()
         .or_else(|| {
-            lean_calls::lean::expr::raw_nat_lit_q(e.clone())
+            slean_data::vocab::expr::raw_nat_lit_q(e.clone())
                 .get()
                 .cloned()
         });
@@ -867,11 +867,11 @@ fn container_expected_type(
     use lean_types::lean::elab::config_eval::types::EvalExprApi as _;
     match inst.expected_type_q().get() {
         Some(t) => {
-            let k = lean_calls::lean::expr::mk_const(
+            let k = slean_data::vocab::expr::mk_const(
                 Name::str(Name::anonymous(), LString::new(c)),
                 List::from_vec(vec![lean_calls::lean::level::LEVEL_ZERO.get().clone()]),
             );
-            lean_types::Option::some(lean_calls::lean::expr::mk_app(k, t.clone()))
+            lean_types::Option::some(slean_data::vocab::expr::mk_app(k, t.clone()))
         }
         None => lean_types::Option::none(),
     }
@@ -921,7 +921,10 @@ mod inst_values {
     use lean_types::monad::{MetaFamily, TermFamily};
 
     fn cnst(c: &str) -> Expr {
-        lean_calls::lean::expr::mk_const(Name::str(Name::anonymous(), LString::new(c)), List::nil())
+        slean_data::vocab::expr::mk_const(
+            Name::str(Name::anonymous(), LString::new(c)),
+            List::nil(),
+        )
     }
 
     fn dotted(parts: &[&str]) -> Name {
@@ -932,11 +935,11 @@ mod inst_values {
 
     /// `Expr.app (Expr.const c [0]) t`.
     fn app0(c: &str, t: Expr) -> Expr {
-        let k = lean_calls::lean::expr::mk_const(
+        let k = slean_data::vocab::expr::mk_const(
             Name::str(Name::anonymous(), LString::new(c)),
             List::from_vec(vec![lean_calls::lean::level::LEVEL_ZERO.get().clone()]),
         );
-        lean_calls::lean::expr::mk_app(k, t)
+        slean_data::vocab::expr::mk_app(k, t)
     }
 
     fn term_inst(f: fn(&mut TermM<'_>, &Syntax) -> R<(Obj, Expr)>, ty: Expr) -> EvalTerm<Obj> {
@@ -992,14 +995,14 @@ mod inst_values {
     pub fn term_name() -> EvalTerm<Obj> {
         term_inst(
             |m, s| name_stx(m, s).map(|(n, e)| (n.into_obj(), e)),
-            lean_calls::lean::expr::mk_const(dotted(&["Lean", "Name"]), List::nil()),
+            slean_data::vocab::expr::mk_const(dotted(&["Lean", "Name"]), List::nil()),
         )
     }
     /// `instance : EvalTerm DataValue`.
     pub fn term_data_value() -> EvalTerm<Obj> {
         term_inst(
             eval_data_value_stx,
-            lean_calls::lean::expr::mk_const(dotted(&["Lean", "DataValue"]), List::nil()),
+            slean_data::vocab::expr::mk_const(dotted(&["Lean", "DataValue"]), List::nil()),
         )
     }
 
@@ -1054,14 +1057,14 @@ mod inst_values {
             .map(|(v, e)| lean_types::Prod::new(v, e).into_obj())
             .map_err(Exception::into_obj)
         });
-        let k = lean_calls::lean::expr::mk_const(
+        let k = slean_data::vocab::expr::mk_const(
             Name::str(Name::anonymous(), LString::new("Prod")),
             List::from_vec(vec![
                 lean_calls::lean::level::LEVEL_ZERO.get().clone(),
                 lean_calls::lean::level::LEVEL_ZERO.get().clone(),
             ]),
         );
-        let ty = lean_calls::lean::expr::mk_app(lean_calls::lean::expr::mk_app(k, ta), tb);
+        let ty = slean_data::vocab::expr::mk_app(slean_data::vocab::expr::mk_app(k, ta), tb);
         EvalTerm::<Obj>::mk(ev.into_obj(), ty)
     }
 
@@ -1097,7 +1100,7 @@ mod inst_values {
     pub fn expr_name() -> EvalExpr<Obj> {
         expr_inst(
             |m, e| eval_name_expr(m, e).map(|n| n.into_obj()),
-            lean_types::Option::some(lean_calls::lean::expr::mk_const(
+            lean_types::Option::some(slean_data::vocab::expr::mk_const(
                 dotted(&["Lean", "Name"]),
                 List::nil(),
             )),

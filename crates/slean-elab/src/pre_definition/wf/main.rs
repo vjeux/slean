@@ -60,7 +60,7 @@ fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> R<T> {
 /// prefix unlocked, the environment restored afterwards whatever happens.
 fn without_modifying_env<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
     let saved = m.inner().inner().env().clone();
-    let unlocked = lean_calls::lean::environment::unlock_async(saved.clone());
+    let unlocked = slean_env::environment::unlock_async(saved.clone());
     crate::port_util::meta_modify_env(m.inner_mut(), |_| unlocked);
     let r = x(m);
     crate::port_util::meta_modify_env(m.inner_mut(), |_| saved);
@@ -83,15 +83,15 @@ fn without_exporting<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T
     use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
     let env = m.inner().inner().env().clone();
     let old = env.is_exporting();
-    if !lean_calls::lean::environment::header(&env).is_module() || !old {
+    if !slean_env::environment::header(&env).is_module() || !old {
         return x(m);
     }
     crate::port_util::meta_modify_env(m.inner_mut(), |env| {
-        lean_calls::lean::environment::set_exporting(env, false)
+        slean_env::environment::set_exporting(env, false)
     });
     let r = x(m);
     crate::port_util::meta_modify_env(m.inner_mut(), |env| {
-        lean_calls::lean::environment::set_exporting(env, old)
+        slean_env::environment::set_exporting(env, old)
     });
     r
 }

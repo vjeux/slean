@@ -1287,7 +1287,7 @@ fn elab_attr_ident(
         use lean_types::lean::core_m::StateApi as _;
         t.inner().inner().with_state(|s| s.env().clone())
     };
-    if lean_calls::lean::environment::is_imported_const(&env, &decl_name) {
+    if slean_env::environment::is_imported_const(&env, &decl_name) {
         // A non-local attribute on an imported declaration: an indirect reference for Shake.
         if let Some(attr) = attrs.iter().find(|a| a.kind() != AttributeKind::Local) {
             let kind =
@@ -1321,7 +1321,7 @@ impl InitQuot {
             Some(n) => n.clone(),
             None => m.with_state(|s| {
                 use lean_types::lean::elab::command::StateApi as _;
-                lean_calls::lean::environment::main_module(s.env())
+                slean_env::environment::main_module(s.env())
             }),
         };
         Ok(InitQuot {

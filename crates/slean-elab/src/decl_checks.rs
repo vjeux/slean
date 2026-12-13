@@ -54,7 +54,7 @@ fn add_info(m: &mut MetaM<'_>, n: &Name) -> Result<()> {
 /// declared, or when it is reserved.
 pub fn check_not_already_declared(m: &mut MetaM<'_>, decl_name: &Name) -> Result<()> {
     let saved = env_of(m);
-    let env = lean_calls::lean::environment::set_exporting(saved.clone(), false);
+    let env = slean_env::environment::set_exporting(saved.clone(), false);
     set_env(m, env.clone());
     let r = check_not_already_declared_body(m, &env, decl_name);
     set_env(m, saved);
@@ -66,9 +66,8 @@ fn check_not_already_declared_body(
     env: &LeanEnvironment,
     decl_name: &Name,
 ) -> Result<()> {
-    use lean_calls::lean::environment::contains;
     use lean_calls::lean::private_name::{private_to_user_name, private_to_user_name_q};
-    if contains(env.clone(), decl_name.clone(), true) {
+    if slean_env::environment::contains(env.clone(), decl_name.clone(), true) {
         add_info(m, decl_name)?;
         let msg = match private_to_user_name_q(decl_name.clone()).get() {
             None => slean_core::m!(
@@ -93,7 +92,7 @@ fn check_not_already_declared_body(
         let msg = slean_core::m!("`", of_const_name(decl_name, false), "` is a reserved name");
         return crate::port_util::throw_error(m, msg);
     }
-    if contains(env.clone(), private.clone(), true) {
+    if slean_env::environment::contains(env.clone(), private.clone(), true) {
         add_info(m, &private)?;
         let msg = slean_core::m!(
             "a private declaration `",
@@ -103,7 +102,7 @@ fn check_not_already_declared_body(
         return crate::port_util::throw_error(m, msg);
     }
     if let Some(n) = private_to_user_name_q(decl_name.clone()).get() {
-        if contains(env.clone(), n.clone(), true) {
+        if slean_env::environment::contains(env.clone(), n.clone(), true) {
             add_info(m, n)?;
             let msg = slean_core::m!(
                 "a non-private declaration `",

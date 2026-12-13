@@ -164,7 +164,7 @@ fn whnf_aux(
 ) -> MetaResult<lean_types::lean::expr::Expr> {
     use lean_types::lean::expr::ExprView;
     let e = slean_meta::meta_basic::exports::whnf_r(m, e)?;
-    let f = lean_calls::lean::expr::get_app_fn(&e);
+    let f = slean_data::vocab::expr::get_app_fn(&e);
     match f.view() {
         ExprView::Proj { r#struct: s, .. } => {
             let s = whnf_aux(m, s.clone())?;

@@ -105,10 +105,10 @@ pub fn elab_aux_def(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         use lean_types::lean::elab::command::StateApi;
         s.env().clone()
     });
-    let env = lean_calls::lean::environment::set_exporting(env, true);
+    let env = slean_env::environment::set_exporting(env, true);
     let generated = slean_env::core_m_ops::mk_unique_name(
         env,
-        lean_calls::lean::core_m::of_prefix(ns.clone()),
+        slean_env::core_m::decl_name_gen_of_prefix(ns.clone()),
         Name::str(Name::anonymous(), LString::new(&id)),
     );
     let id = lean_calls::init::meta::defs::replace_prefix(

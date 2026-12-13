@@ -33,7 +33,7 @@ pub fn visibility_is_public(v: Visibility) -> bool {
 /// `Visibility.isInferredPublic env v`: whether `v` reads as `public` in `env` (outside a
 /// `module`, or while exporting, everything not `private` is).
 pub fn visibility_is_inferred_public(env: &LeanEnvironment, v: Visibility) -> bool {
-    if env.is_exporting() || !lean_calls::lean::environment::header(env).is_module() {
+    if env.is_exporting() || !slean_env::environment::header(env).is_module() {
         !visibility_is_private(v)
     } else {
         visibility_is_public(v)
@@ -391,7 +391,7 @@ pub fn check_not_already_declared_term(
     m: &mut lean_types::monad::TermM<'_>,
     decl_name: &Name,
 ) -> TermR<()> {
-    let env = lean_calls::lean::environment::set_exporting(term_env(m), false);
+    let env = slean_env::environment::set_exporting(term_env(m), false);
     // `withEnv env do …`.
     let saved = term_env(m);
     term_set_env(m, env.clone());
@@ -405,8 +405,6 @@ fn check_not_already_declared_body(
     env: &LeanEnvironment,
     decl_name: &Name,
 ) -> TermR<()> {
-    use lean_calls::lean::environment::contains;
-    use lean_calls::lean::message::of_const_name;
     use lean_calls::lean::private_name::{private_to_user_name, private_to_user_name_q};
     // `addInfo declName`: a term info leaf for the constant at the current reference.
     let add_info = |m: &mut lean_types::monad::TermM<'_>, n: &Name| -> TermR<()> {
@@ -414,14 +412,14 @@ fn check_not_already_declared_body(
         let stx = m.inner().inner().ctx().r#ref().clone();
         crate::info_tree::main::add_const_info(m.inner_mut().inner_mut(), &stx, n, None)
     };
-    if contains(env.clone(), decl_name.clone(), true) {
+    if slean_env::environment::contains(env.clone(), decl_name.clone(), true) {
         add_info(m, decl_name)?;
         return match private_to_user_name_q(decl_name.clone()).get() {
             None => term_throw(
                 m,
                 m!(
                     "`",
-                    of_const_name(decl_name.clone(), true),
+                    slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), true),
                     "` has already been declared"
                 ),
             ),
@@ -429,7 +427,7 @@ fn check_not_already_declared_body(
                 m,
                 m!(
                     "private declaration `",
-                    of_const_name(user.clone(), true),
+                    slean_data::vocab::message_format::of_const_name_port(user.clone(), true),
                     "` has already been declared"
                 ),
             ),
@@ -450,32 +448,32 @@ fn check_not_already_declared_body(
             m,
             m!(
                 "`",
-                of_const_name(decl_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                 "` is a reserved name"
             ),
         );
     }
     let private = lean_calls::lean::modifiers::mk_private_name(env, decl_name.clone());
-    if contains(env.clone(), private.clone(), true) {
+    if slean_env::environment::contains(env.clone(), private.clone(), true) {
         add_info(m, &private)?;
         return term_throw(
             m,
             m!(
                 "a private declaration `",
-                of_const_name(decl_name.clone(), true),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), true),
                 "` has already been declared"
             ),
         );
     }
     if let Some(user) = private_to_user_name_q(decl_name.clone()).get()
-        && contains(env.clone(), user.clone(), true)
+        && slean_env::environment::contains(env.clone(), user.clone(), true)
     {
         add_info(m, user)?;
         return term_throw(
             m,
             m!(
                 "a non-private declaration `",
-                of_const_name(user.clone(), true),
+                slean_data::vocab::message_format::of_const_name_port(user.clone(), true),
                 "` has already been declared"
             ),
         );

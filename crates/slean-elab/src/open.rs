@@ -534,7 +534,7 @@ fn add_const_info<M: OpenDeclM>(m: &mut M, stx: &Syntax, n: &Name) -> Res<()> {
     use lean_types::lean::declaration::ConstantValApi as _;
     use lean_types::lean::elab::info_tree::types::{ElabInfo, Info, TermInfo};
     let env = m.get_env();
-    let val = lean_calls::lean::environment::find_const_val_q(env, n.clone(), false);
+    let val = slean_env::environment::find_const_val_q(env, n.clone(), false);
     let Some(val) = val.get().cloned() else {
         let r = m.get_ref();
         return throw_unknown_constant_at(m, &r, n);
@@ -610,7 +610,7 @@ pub fn resolve_id<M: OpenDeclM>(m: &mut M, st: &State, ns: &Name, id_stx: &Synta
         ns.clone(),
         lean_calls::init::prelude::get_id(id_stx),
     );
-    if lean_calls::lean::environment::contains(m.get_env(), decl_name.clone(), true) {
+    if slean_env::environment::contains(m.get_env(), decl_name.clone(), true) {
         return Ok(decl_name);
     }
     let r = eff_ref(m, id_stx);

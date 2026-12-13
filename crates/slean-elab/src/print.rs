@@ -77,7 +77,7 @@ fn log_info_at(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> R<()> {
 fn get_const_info(m: &mut CommandM<'_>, n: Name) -> Result<ConstantInfo, Exception> {
     use lean_types::lean::elab::command::StateApi as _;
     let env = m.with_state(|s| s.env().clone());
-    match lean_calls::lean::environment::environment_find_q_(env, n.clone(), false)
+    match slean_env::environment::find_q(env, n.clone(), false)
         .get()
         .cloned()
     {
@@ -167,9 +167,9 @@ pub fn mk_header(
         4 => attrs.push(s("instance_reducible")),
         _ => {}
     }
-    if lean_calls::lean::environment::header(&e).is_module() {
-        let exported = lean_calls::lean::environment::set_exporting(e.clone(), true);
-        let found = lean_calls::lean::environment::environment_find_q_(exported, id.clone(), false);
+    if slean_env::environment::header(&e).is_module() {
+        let exported = slean_env::environment::set_exporting(e.clone(), true);
+        let found = slean_env::environment::find_q(exported, id.clone(), false);
         if found
             .get()
             .is_some_and(lean_calls::lean::declaration::is_definition)
@@ -328,7 +328,7 @@ pub fn print_induct(
             line(),
             of_name(ctor),
             text(" : "),
-            of_expr(&lean_calls::lean::declaration::r_type(&cinfo)),
+            of_expr(&slean_data::vocab::declaration::ci_type(&cinfo)),
         ]);
     }
     log_info(m, msg).map(|_| ())
@@ -349,10 +349,9 @@ pub fn print_id_core(m: &mut CommandM<'_>, sig_only: bool, id: &Name) -> R<()> {
         InductiveValApi as _, OpaqueValApi as _, QuotValApi as _, TheoremValApi as _,
     };
     let e = env(m);
-    let Some(info) =
-        lean_calls::lean::environment::environment_find_q_(e.clone(), id.clone(), false)
-            .get()
-            .cloned()
+    let Some(info) = slean_env::environment::find_q(e.clone(), id.clone(), false)
+        .get()
+        .cloned()
     else {
         return throw_unknown_id(m, id);
     };
@@ -621,8 +620,8 @@ pub fn print_eqns_of(m: &mut CommandM<'_>, const_name: &Name) -> R<()> {
     for eq in eqns.iter() {
         let cinfo = get_const_info(m, eq.clone())?;
         let (us, t) = (
-            lean_calls::lean::declaration::level_params(&cinfo),
-            lean_calls::lean::declaration::r_type(&cinfo),
+            slean_data::vocab::declaration::level_params(&cinfo),
+            slean_data::vocab::declaration::ci_type(&cinfo),
         );
         let header = mk_header(m, "theorem", eq, &us, &t, DefinitionSafety::Safe, true)?;
         msg = cat(vec![msg, line(), header]);
@@ -826,12 +825,12 @@ pub fn mk_rule_msg(
             let (major_levels, params) = meta.with_ctx(&ctx2, |meta| -> R<_> {
                 let major = xs2.get(n_ind).cloned().expect("the major premise is bound");
                 let major_ty = meta.infer_type(major)?;
-                let t = lean_calls::lean::expr::get_app_fn(&major_ty);
+                let t = slean_data::vocab::expr::get_app_fn(&major_ty);
                 let args: Vec<Expr> = slean_data::vocab::expr::get_app_args(major_ty.clone())
                     .iter()
                     .cloned()
                     .collect();
-                let us = lean_calls::lean::expr::const_levels_bang(&t);
+                let us = slean_data::vocab::expr::const_levels_bang(&t);
                 let keep = args.len().saturating_sub(n_ind);
                 Ok((us, LArray::from_vec(args[..keep].to_vec())))
             })?;
@@ -1144,7 +1143,7 @@ fn instantiate_struct_default_value(
     use slean_meta::basic::MetaOps as _;
     let cinfo = slean_core::rt::monad_env::get_const_info(m, def_fn.clone())?;
     if levels.iter().count()
-        != lean_calls::lean::declaration::level_params(&cinfo)
+        != slean_data::vocab::declaration::level_params(&cinfo)
             .iter()
             .count()
     {
@@ -1159,7 +1158,7 @@ fn instantiate_struct_default_value(
             ),
         );
     }
-    let mut val = lean_calls::lean::core_m::instantiate_value_level_params(
+    let mut val = slean_env::core_m_ops::instantiate_value_level_params(
         m.inner_mut().inner_mut(),
         &cinfo,
         levels.clone(),
@@ -1193,8 +1192,8 @@ fn instantiate_struct_default_value(
             }
             _ => {
                 let id = crate::quot::name(&["id"]);
-                if lean_calls::lean::expr::is_app_of_arity(&val, &id, Nat::small(2)) {
-                    return Ok(Some(lean_calls::lean::expr::app_arg_bang(&val)));
+                if slean_data::vocab::expr::is_app_of_arity(&val, &id, Nat::small(2)) {
+                    return Ok(Some(slean_data::vocab::expr::app_arg_bang(&val)));
                 }
                 return Ok(Some(val));
             }
@@ -1261,7 +1260,7 @@ pub fn print_structure(
             .collect(),
     );
     let cinfo = get_const_info(m, id.clone())?;
-    let cty = lean_calls::lean::declaration::r_type(&cinfo);
+    let cty = slean_data::vocab::declaration::ci_type(&cinfo);
     let (id, ctor, num_params) = (id.clone(), ctor.clone(), num_params.clone());
     let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
         0,
@@ -1351,7 +1350,7 @@ fn print_structure_body(
             let flat_ctor_info = slean_core::rt::monad_env::get_const_info(m, flat_ctor_name)?;
             let (ctx3, args, _) = crate::port_util::forall_telescope_ctx(
                 m.inner_mut(),
-                lean_calls::lean::declaration::r_type(&flat_ctor_info),
+                slean_data::vocab::declaration::ci_type(&flat_ctor_info),
                 false,
             )?;
             let n_params = num_params.to_u64().map_or(usize::MAX, |n| n as usize);
@@ -1362,8 +1361,8 @@ fn print_structure_body(
                     for arg in args.iter().skip(n_params) {
                         let decl = m
                             .inner_mut()
-                            .get_fvar_decl(&lean_calls::lean::expr::fvar_id_bang(arg))?;
-                        let dty = lean_calls::lean::local_context::r_type(&decl);
+                            .get_fvar_decl(&slean_data::vocab::expr::fvar_id_bang(arg))?;
+                        let dty = slean_data::vocab::local_context::ty(&decl);
                         if let Some(t) =
                             slean_data::vocab::expr2::get_auto_param_tactic_q(&dty).get()
                             && let lean_types::lean::expr::ExprView::Const { decl_name, .. } =
@@ -1381,7 +1380,7 @@ fn print_structure_body(
                             let tactic = of_except_syntax(m, ex)?;
                             set = set.insert(
                                 lean_containers::name::quick_cmp,
-                                lean_calls::lean::local_context::user_name(&decl),
+                                slean_data::vocab::local_context::user_name(&decl),
                                 tactic,
                             );
                         }

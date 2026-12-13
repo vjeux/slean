@@ -3,8 +3,6 @@
 //! registry. The rest of the module stays compiled for now.
 
 use lean_calls::init::prelude::{mk_atom, mk_node, mk_null_node};
-use lean_calls::lean::expr::{annotation_q, get_app_fn, mk_annotation};
-use lean_calls::lean::metavar_context::get_decl;
 use lean_obj::closure::Closure;
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
@@ -44,7 +42,8 @@ pub fn get_let_recs_to_lift(m: &mut TermM<'_>) -> TermResult<List<LetRecToLift>>
 
 /// `getMVarDecl mvarId`: the metavariable's declaration (Lean's panic when it is unknown).
 pub fn get_mvar_decl(m: &mut TermM<'_>, mvar_id: MVarId) -> TermResult<MetavarDecl> {
-    Ok(m.inner().with_state(|s| get_decl(s.mctx(), mvar_id)))
+    Ok(m.inner()
+        .with_state(|s| slean_data::vocab::metavar_context::mctx_get_decl(s.mctx(), mvar_id)))
 }
 
 /// `setLevelNames levelNames`.
@@ -101,7 +100,7 @@ pub fn register_custom_error_if_mvar(
     r#ref: Syntax,
     msg_data: MessageData,
 ) -> TermResult<()> {
-    match get_app_fn(e).view() {
+    match slean_data::vocab::expr::get_app_fn(e).view() {
         ExprView::Mvar { mvar_id } => {
             register_mvar_error_custom_info(m, mvar_id.clone(), r#ref, msg_data)
         }
@@ -211,7 +210,7 @@ static NO_IMPLICIT_LAMBDA: LeanLazy<Name> = LeanLazy::new(|| simple_name("noImpl
 /// `mkSaveInfoAnnotation e`: a metavariable annotated `save_info` (anything else unchanged).
 pub fn mk_save_info_annotation(e: Expr) -> Expr {
     if matches!(e.view(), ExprView::Mvar { .. }) {
-        mk_annotation(SAVE_INFO.get().clone(), e)
+        slean_data::vocab::expr3::mk_annotation(SAVE_INFO.get().clone(), e)
     } else {
         e
     }
@@ -219,7 +218,7 @@ pub fn mk_save_info_annotation(e: Expr) -> Expr {
 
 /// `isSaveInfoAnnotation? e`: the annotated expression of a `save_info` annotation.
 pub fn is_save_info_annotation_q(e: &Expr) -> LOption<Expr> {
-    annotation_q(SAVE_INFO.get(), e)
+    slean_data::vocab::expr3::annotation_q(SAVE_INFO.get(), e)
 }
 
 /// `removeSaveInfoAnnotation e`: `e` without its `save_info` annotations.
@@ -233,7 +232,7 @@ pub fn remove_save_info_annotation(e: Expr) -> Expr {
 
 /// `hasNoImplicitLambdaAnnotation type`.
 pub fn has_no_implicit_lambda_annotation(r#type: &Expr) -> bool {
-    annotation_q(NO_IMPLICIT_LAMBDA.get(), r#type)
+    slean_data::vocab::expr3::annotation_q(NO_IMPLICIT_LAMBDA.get(), r#type)
         .get()
         .is_some()
 }
@@ -243,7 +242,7 @@ pub fn mk_no_implicit_lambda_annotation(r#type: Expr) -> Expr {
     if has_no_implicit_lambda_annotation(&r#type) {
         r#type
     } else {
-        mk_annotation(NO_IMPLICIT_LAMBDA.get().clone(), r#type)
+        slean_data::vocab::expr3::mk_annotation(NO_IMPLICIT_LAMBDA.get().clone(), r#type)
     }
 }
 
@@ -276,7 +275,10 @@ pub fn try_postpone(m: &mut TermM<'_>) -> TermResult<()> {
 /// `isMVarApp e`: whether `e` reduces (unfolding `[reducible]` only) to `?m ...`.
 pub fn is_mvar_app(m: &mut TermM<'_>, e: Expr) -> TermResult<bool> {
     let e = slean_meta::meta_basic::exports::whnf_r(m.inner_mut(), e)?;
-    Ok(matches!(get_app_fn(&e).view(), ExprView::Mvar { .. }))
+    Ok(matches!(
+        slean_data::vocab::expr::get_app_fn(&e).view(),
+        ExprView::Mvar { .. }
+    ))
 }
 
 /// `tryPostponeIfMVar e`: postpones (when allowed) if `e`'s head is a metavariable.
@@ -412,15 +414,14 @@ pub fn mk_term_info(
 /// Lean's "type expected" error (abort when `e` already holds a synthetic sorry).
 pub fn ensure_type(m: &mut TermM<'_>, e: Expr) -> TermResult<Expr> {
     use lean_calls::lean::elab::term::term_elab_m::{term_instantiate_mvars, term_throw_error};
-    use lean_calls::lean::message::{of_expr, string_to_message_data};
-    use lean_calls::lean::meta::basic::{infer_type, is_expr_def_eq, mk_fresh_level_m_var};
+    use lean_calls::lean::meta::basic::infer_type;
     if slean_meta::infer_type::exports::is_type(m.inner_mut(), e.clone())? {
         return Ok(e);
     }
     let e_type = infer_type(m.inner_mut(), e.clone())?;
-    let u = mk_fresh_level_m_var(m.inner_mut())?;
-    let sort = lean_calls::lean::expr::mk_sort(u);
-    if is_expr_def_eq(m.inner_mut(), e_type.clone(), sort)? {
+    let u = slean_meta::meta_basic::exports::mk_fresh_level_mvar(m.inner_mut())?;
+    let sort = slean_data::vocab::expr::mk_sort(u);
+    if slean_meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), e_type.clone(), sort)? {
         return Ok(e);
     }
     if let Some(coerced) = slean_meta::coe::exports::coerce_to_sort_q(m.inner_mut(), e.clone())?
@@ -439,14 +440,16 @@ pub fn ensure_type(m: &mut TermM<'_>, e: Expr) -> TermResult<Expr> {
         MessageData::compose(
             MessageData::compose(
                 MessageData::compose(
-                    string_to_message_data(LString::new("type expected, got\n  (")),
-                    of_expr(e3),
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                        "type expected, got\n  (",
+                    )),
+                    slean_data::vocab::message_format::of_expr_port(e3),
                 ),
-                string_to_message_data(LString::new(" : ")),
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(" : ")),
             ),
-            of_expr(t3),
+            slean_data::vocab::message_format::of_expr_port(t3),
         ),
-        string_to_message_data(LString::new(")")),
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(")")),
     );
     term_throw_error(m, msg).map(|_| unreachable!("throwError returns no value"))
 }
@@ -454,7 +457,7 @@ pub fn ensure_type(m: &mut TermM<'_>, e: Expr) -> TermResult<Expr> {
 /// `elabType stx`: `stx` elaborated as a type.
 pub fn elab_type(m: &mut TermM<'_>, stx: Syntax) -> TermResult<Expr> {
     let u = slean_meta::meta_basic::exports::mk_fresh_level_mvar(m.inner_mut())?;
-    let sort = lean_calls::lean::expr::mk_sort(u);
+    let sort = slean_data::vocab::expr::mk_sort(u);
     let ty = crate::term::term_elab_m::elab_term(m, stx.clone(), LOption::some(sort), true, true)?;
     with_ref(m, &stx, |m| ensure_type(m, ty))
 }
@@ -499,10 +502,11 @@ pub fn with_expected_type(
     x: Obj,
 ) -> TermResult<Expr> {
     use lean_calls::lean::elab::term::term_elab_m::term_throw_error;
-    use lean_calls::lean::message::string_to_message_data;
     try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
     let Some(expected_type) = expected_type_q.get().cloned() else {
-        let msg = string_to_message_data(LString::new("expected type must be known"));
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+            "expected type must be known",
+        ));
         return term_throw_error(m, msg).map(|_| unreachable!("throwError returns no value"));
     };
     let r = Closure::cast_ref(&x)
@@ -546,7 +550,7 @@ pub(crate) fn with_saved_context_r<T>(
     // `ctx.setOptions savedCtx.options` with `openDecls := savedCtx.openDecls`.
     let core = m.inner().inner().ctx().clone();
     let options = saved_ctx.options().clone();
-    let flags = lean_calls::lean::core_m::of_options(&options);
+    let flags = slean_env::core_m::option_flags_of_options(&options);
     let cold = core
         .to_cold()
         .clone()
@@ -794,20 +798,19 @@ pub(crate) fn commit_when(
     m: &mut TermM<'_>,
     x: impl FnOnce(&mut TermM<'_>) -> TermResult<bool>,
 ) -> TermResult<bool> {
-    use lean_calls::lean::elab::term::term_elab_m::{restore, save_state};
-    let s = save_state(m)?;
+    let s = crate::term::term_elab_m::save_state(m)?;
     let s2 = s.clone();
     try_catch(
         m,
         |m| {
             let b = x(m)?;
             if !b {
-                restore(m, s, false)?;
+                crate::term::term_elab_m::saved_state_restore(m, s, false)?;
             }
             Ok(b)
         },
         |m, ex| {
-            restore(m, s2, false)?;
+            crate::term::term_elab_m::saved_state_restore(m, s2, false)?;
             Err(ex)
         },
     )
@@ -941,14 +944,13 @@ pub(crate) fn observing_r<T: Value>(
         T,
     >,
 > {
-    use lean_calls::lean::elab::term::term_elab_m::{restore, save_state};
     use lean_types::init::prelude::{Result as EResult, ResultApi};
     use lean_types::lean::exception::ExceptionView;
-    let s = save_state(m)?;
+    let s = crate::term::term_elab_m::save_state(m)?;
     match x(m) {
         Ok(e) => {
-            let s_new = save_state(m)?;
-            restore(m, s, true)?;
+            let s_new = crate::term::term_elab_m::save_state(m)?;
+            crate::term::term_elab_m::saved_state_restore(m, s, true)?;
             Ok(EResult::ok(e, s_new))
         }
         Err(ex) => {
@@ -958,13 +960,13 @@ pub(crate) fn observing_r<T: Value>(
             }
             match ex.view() {
                 ExceptionView::Error { .. } => {
-                    let s_new = save_state(m)?;
-                    restore(m, s, true)?;
+                    let s_new = crate::term::term_elab_m::save_state(m)?;
+                    crate::term::term_elab_m::saved_state_restore(m, s, true)?;
                     Ok(EResult::error(ex, s_new))
                 }
                 _ => {
                     if crate::exception::is_postpone_exception(&ex) {
-                        restore(m, s, true)?;
+                        crate::term::term_elab_m::saved_state_restore(m, s, true)?;
                     }
                     Err(ex)
                 }
@@ -986,15 +988,14 @@ pub(crate) fn apply_result_r<T: Value>(
         T,
     >,
 ) -> TermResult<T> {
-    use lean_calls::lean::elab::term::term_elab_m::restore;
     use lean_types::init::prelude::ResultView;
     match result.view() {
         ResultView::Ok { a0, a1 } => {
-            restore(m, a1.clone(), true)?;
+            crate::term::term_elab_m::saved_state_restore(m, a1.clone(), true)?;
             Ok(a0.clone())
         }
         ResultView::Error { a0, a1 } => {
-            restore(m, a1.clone(), true)?;
+            crate::term::term_elab_m::saved_state_restore(m, a1.clone(), true)?;
             Err(a0.clone())
         }
         _ => unreachable!(),
@@ -1102,8 +1103,7 @@ pub fn collect_unassigned_mvars(
     init: LArray<Expr>,
     except: Obj,
 ) -> TermResult<LArray<Expr>> {
-    use lean_calls::lean::meta::collect_m_vars::get_m_vars;
-    let mvar_ids = get_m_vars(m.inner_mut(), r#type)?;
+    let mvar_ids = slean_meta::collect_mvars::exports::get_mvars(m.inner_mut(), r#type)?;
     if mvar_ids.is_empty() {
         return Ok(init);
     }
@@ -1122,15 +1122,14 @@ pub fn collect_unassigned_mvars_go(
     visited: LArray<Expr>,
 ) -> TermResult<LArray<Expr>> {
     use lean_calls::lean::elab::term::term_elab_m::term_mvar_id_is_assigned;
-    use lean_calls::lean::expr::{eqv, mk_m_var};
-    use lean_calls::lean::meta::collect_m_vars::get_m_vars;
+    use lean_calls::lean::expr::eqv;
     use lean_types::lean::metavar_context::MetavarDeclApi;
     let contains = |a: &LArray<Expr>, e: &Expr| a.iter().any(|x| eqv(x, e));
     let mut work: std::collections::VecDeque<MVarId> = mvar_ids.iter().cloned().collect();
     let mut result = result;
     let mut visited = visited;
     while let Some(mvar_id) = work.pop_front() {
-        let e = mk_m_var(mvar_id.clone());
+        let e = slean_data::vocab::expr::mk_mvar(mvar_id.clone());
         visited = visited.push(e.clone());
         if term_mvar_id_is_assigned(m, &mvar_id)? {
             continue;
@@ -1145,10 +1144,11 @@ pub fn collect_unassigned_mvars_go(
             continue;
         }
         let decl = get_mvar_decl(m, mvar_id.clone())?;
-        let new_ids = get_m_vars(m.inner_mut(), decl.r#type().clone())?;
+        let new_ids =
+            slean_meta::collect_mvars::exports::get_mvars(m.inner_mut(), decl.r#type().clone())?;
         let new_ids: Vec<MVarId> = new_ids
             .iter()
-            .filter(|id| !contains(&visited, &mk_m_var((*id).clone())))
+            .filter(|id| !contains(&visited, &slean_data::vocab::expr::mk_mvar((*id).clone())))
             .cloned()
             .collect();
         if new_ids.is_empty() {
@@ -1351,7 +1351,6 @@ pub fn elab_using_elab_fns_aux(
     catch_ex_postpone: bool,
     elab_fns: List<TermElabEntry>,
 ) -> TermResult<Expr> {
-    use lean_calls::lean::elab::term::term_elab_m::{postpone_elab_term_core, restore};
     use lean_types::lean::exception::ExceptionView;
     use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi, OLeanEntryApi};
     for elab_fn in elab_fns.iter() {
@@ -1387,8 +1386,12 @@ pub fn elab_using_elab_fns_aux(
                     } else if crate::exception::is_unsupported_syntax_exception(&ex) {
                         Err(ex)
                     } else if catch_ex_postpone && crate::exception::is_postpone_exception(&ex) {
-                        restore(m, s.clone(), false)?;
-                        postpone_elab_term_core(m, stx.clone(), expected_type_q.clone())
+                        crate::term::term_elab_m::saved_state_restore(m, s.clone(), false)?;
+                        crate::term::term_elab_m::postpone_elab_term_core(
+                            m,
+                            stx.clone(),
+                            expected_type_q.clone(),
+                        )
                     } else {
                         Err(ex)
                     }
@@ -1400,7 +1403,7 @@ pub fn elab_using_elab_fns_aux(
             Err(ex) => {
                 if !uncatchable(&ex) && crate::exception::is_unsupported_syntax_exception(&ex) {
                     // `s.restore` also removes the info tree created above.
-                    restore(m, s.clone(), false)?;
+                    crate::term::term_elab_m::saved_state_restore(m, s.clone(), false)?;
                     continue;
                 }
                 return Err(ex);
@@ -1425,7 +1428,6 @@ pub fn elab_using_elab_fns(
     expected_type_q: LOption<Expr>,
     catch_ex_postpone: bool,
 ) -> TermResult<Expr> {
-    use lean_calls::lean::message::{indent_d, of_name, of_syntax, string_to_message_data};
     use lean_types::lean::core_m::StateApi as _;
     let s = crate::term::term_elab_m::save_state(m)?;
     let k = lean_calls::init::prelude::get_kind(stx.clone());
@@ -1438,12 +1440,16 @@ pub fn elab_using_elab_fns(
         let msg = MessageData::compose(
             MessageData::compose(
                 MessageData::compose(
-                    string_to_message_data(LString::new("elaboration function for `")),
-                    of_name(k),
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                        "elaboration function for `",
+                    )),
+                    slean_data::vocab::message::message_of_name(k),
                 ),
-                string_to_message_data(LString::new("` has not been implemented")),
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                    "` has not been implemented",
+                )),
             ),
-            indent_d(of_syntax(stx)),
+            slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(stx)),
         );
         return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
             .map(|_| unreachable!("throwError returns no value"));
@@ -1582,13 +1588,11 @@ pub fn elab_term_ensuring_type(
 /// `commitIfNoErrors? x`: `x`'s value when it logs no error and throws nothing (its messages kept
 /// after the earlier ones), else `none` with the state restored.
 pub fn commit_if_no_errors_q(m: &mut TermM<'_>, x: Obj) -> TermResult<LOption<Obj>> {
-    use lean_calls::lean::core_m::{get_message_log, reset_message_log, set_message_log};
-    use lean_calls::lean::elab::term::term_elab_m::{restore, save_state};
     use lean_types::lean::core_m::{SavedStateApi as _, StateApi as _};
     use lean_types::lean::elab::term::term_elab_m::TermSavedStateApi as _;
     use lean_types::lean::meta::basic::SavedStateApi as _;
-    let saved = save_state(m)?;
-    reset_message_log(m.inner_mut().inner_mut())?;
+    let saved = crate::term::term_elab_m::save_state(m)?;
+    slean_env::core_m_ops::reset_message_log(m.inner_mut().inner_mut())?;
     let saved2 = saved.clone();
     try_catch(
         m,
@@ -1599,19 +1603,19 @@ pub fn commit_if_no_errors_q(m: &mut TermM<'_>, x: Obj) -> TermResult<LOption<Ob
                 .inner()
                 .with_state(|s| slean_data::vocab::message::has_errors(s.messages()));
             if errors {
-                restore(m, saved.clone(), false)?;
+                crate::term::term_elab_m::saved_state_restore(m, saved.clone(), false)?;
                 return Ok(LOption::none());
             }
             let old = saved.meta().core().to_state().messages().clone();
-            let new = get_message_log(m.inner_mut().inner_mut())?;
-            set_message_log(
+            let new = slean_env::core_m_ops::get_message_log(m.inner_mut().inner_mut())?;
+            slean_env::core_m_ops::set_message_log(
                 m.inner_mut().inner_mut(),
                 slean_data::vocab::message::message_log_append(old, new),
             )?;
             Ok(LOption::some(a))
         },
         |m, _| {
-            restore(m, saved2, false)?;
+            crate::term::term_elab_m::saved_state_restore(m, saved2, false)?;
             Ok(LOption::none())
         },
     )
@@ -1675,7 +1679,7 @@ pub fn mk_const(
     let us = slean_meta::meta_basic::exports::mk_fresh_level_mvars(m.inner_mut(), missing)?;
     let mut levels: Vec<lean_types::lean::level::Level> = explicit_levels.iter().cloned().collect();
     levels.extend(us.iter().cloned());
-    Ok(lean_calls::lean::expr::mk_const(
+    Ok(slean_data::vocab::expr::mk_const(
         const_name,
         List::from_vec(levels),
     ))
@@ -1683,7 +1687,7 @@ pub fn mk_const(
 
 /// `checkDeprecated ref e`: the deprecation linter on `e`'s head constant, at `ref`.
 pub fn check_deprecated(m: &mut TermM<'_>, r: &Syntax, e: &Expr) -> TermResult<()> {
-    let f = lean_calls::lean::expr::get_app_fn(e);
+    let f = slean_data::vocab::expr::get_app_fn(e);
     if let ExprView::Const { decl_name, .. } = f.view() {
         let decl_name = decl_name.clone();
         return with_ref(m, r, |m| check_deprecated_core(m, decl_name, true));
@@ -1839,14 +1843,15 @@ pub fn resolve_id_q(
     kind: LString,
     with_info: bool,
 ) -> TermResult<LOption<Expr>> {
-    use lean_calls::lean::message::{of_expr, of_list, string_to_message_data};
     use lean_types::init::prelude::SyntaxView;
     with_ref(m, &stx.clone(), |m| {
         let SyntaxView::Ident {
             val, preresolved, ..
         } = stx.view()
         else {
-            let msg = string_to_message_data(LString::new("identifier expected"));
+            let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                "identifier expected",
+            ));
             return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
                 .map(|_| unreachable!("throwError returns no value"));
         };
@@ -1884,18 +1889,24 @@ pub fn resolve_id_q(
                 Ok(LOption::some(f))
             }
             _ => {
-                let msgs = List::from_vec(fs.iter().map(|f| of_expr(f.clone())).collect());
+                let msgs = List::from_vec(
+                    fs.iter()
+                        .map(|f| slean_data::vocab::message_format::of_expr_port(f.clone()))
+                        .collect(),
+                );
                 let msg = MessageData::compose(
                     MessageData::compose(
                         MessageData::compose(
-                            string_to_message_data(LString::new("ambiguous ")),
-                            string_to_message_data(kind),
+                            slean_data::vocab::message_format::string_to_message_data_port(
+                                LString::new("ambiguous "),
+                            ),
+                            slean_data::vocab::message_format::string_to_message_data_port(kind),
                         ),
-                        string_to_message_data(LString::new(
-                            ", use fully qualified name, possible interpretations ",
-                        )),
+                        slean_data::vocab::message_format::string_to_message_data_port(
+                            LString::new(", use fully qualified name, possible interpretations "),
+                        ),
                     ),
-                    of_list(msgs),
+                    slean_data::vocab::message::message_of_list(msgs),
                 );
                 lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
                     .map(|_| unreachable!("throwError returns no value"))
@@ -2011,15 +2022,19 @@ pub fn mk_type_mismatch_error(
     e_type: Expr,
     expected_type: Expr,
 ) -> TermResult<MessageData> {
-    use lean_calls::lean::message::{indent_expr, string_to_message_data};
     let header = match header_q.get() {
-        Some(h) => MessageData::compose(h.clone(), string_to_message_data(LString::new(" "))),
+        Some(h) => MessageData::compose(
+            h.clone(),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(" ")),
+        ),
         None => MessageData::compose(
             MessageData::compose(
-                string_to_message_data(LString::new("Type mismatch")),
-                indent_expr(e),
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                    "Type mismatch",
+                )),
+                slean_data::vocab::message_format::indent_expr_port(e),
             ),
-            string_to_message_data(LString::new("\n")),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new("\n")),
         ),
     };
     let msg = slean_meta::check::exports::mk_has_type_but_is_expected_msg(
@@ -2205,7 +2220,7 @@ pub fn log_unassigned_using_error_infos(
         already_visited.push(mvar_id.clone());
         let deps = slean_meta::collect_mvars::exports::get_mvars(
             m.inner_mut(),
-            lean_calls::lean::expr::mk_m_var(mvar_id),
+            slean_data::vocab::expr::mk_mvar(mvar_id),
         )?;
         if deps
             .iter()
@@ -2282,21 +2297,24 @@ pub fn try_postpone_if_has_mvars(
     expected_type_q: LOption<Expr>,
     msg: LString,
 ) -> TermResult<Expr> {
-    use lean_calls::lean::message::{indent_d, of_expr, string_to_message_data};
     match try_postpone_if_has_mvars_q(m, expected_type_q.clone())?.get() {
         Some(t) => Ok(t.clone()),
         None => {
             // `ToMessageData (Option Expr)`.
             let ty = match expected_type_q.get() {
-                Some(e) => of_expr(e.clone()),
-                None => string_to_message_data(LString::new("<not-available>")),
+                Some(e) => slean_data::vocab::message_format::of_expr_port(e.clone()),
+                None => slean_data::vocab::message_format::string_to_message_data_port(
+                    LString::new("<not-available>"),
+                ),
             };
             let m2 = MessageData::compose(
                 MessageData::compose(
-                    string_to_message_data(msg),
-                    string_to_message_data(LString::new(", expected type contains metavariables")),
+                    slean_data::vocab::message_format::string_to_message_data_port(msg),
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                        ", expected type contains metavariables",
+                    )),
                 ),
-                indent_d(ty),
+                slean_data::vocab::message::indent_d(ty),
             );
             lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, m2)
                 .map(|_| unreachable!("throwError returns no value"))
@@ -2645,11 +2663,11 @@ pub fn synthesize_inst_mvar_core(
     max_result_size_q: LOption<lean_obj::Nat>,
     extra_error_msg_q: &LOption<MessageData>,
 ) -> TermResult<bool> {
-    use lean_calls::lean::message::{indent_expr, of_name, string_to_message_data};
     use lean_types::lean::data::l_option::LOptionView;
     use lean_types::lean::message::MessageDataApi as _;
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
-    let text = |s: &str| string_to_message_data(LString::new(s));
+    let text =
+        |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let extra_error_msg = crate::term::term_elab_m::extra_msg_to_msg(extra_error_msg_q);
     let decl = get_mvar_decl(m, inst_mvar.clone())?;
     let ty = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(
@@ -2706,11 +2724,11 @@ pub fn synthesize_inst_mvar_core(
                             text(
                                 "synthesized type class instance type is not definitionally equal to expected type, synthesized",
                             ),
-                            indent_expr(val),
+                            slean_data::vocab::message_format::indent_expr_port(val),
                             text("\nhas type"),
-                            indent_expr(val_type),
+                            slean_data::vocab::message_format::indent_expr_port(val_type),
                             text("\nexpected"),
-                            indent_expr(old_val_type),
+                            slean_data::vocab::message_format::indent_expr_port(old_val_type),
                             extra_error_msg,
                         ];
                         return throw(
@@ -2731,9 +2749,9 @@ pub fn synthesize_inst_mvar_core(
                         text(
                             "synthesized type class instance is not definitionally equal to expression inferred by typing rules, synthesized",
                         ),
-                        indent_expr(val),
+                        slean_data::vocab::message_format::indent_expr_port(val),
                         text("\ninferred"),
-                        indent_expr(old_val),
+                        slean_data::vocab::message_format::indent_expr_port(old_val),
                         extra_error_msg,
                     ];
                     return throw(
@@ -2751,7 +2769,7 @@ pub fn synthesize_inst_mvar_core(
             )? {
                 let parts = [
                     text("failed to assign synthesized type class instance"),
-                    indent_expr(val),
+                    slean_data::vocab::message_format::indent_expr_port(val),
                     extra_error_msg,
                 ];
                 return throw(
@@ -2781,9 +2799,9 @@ pub fn synthesize_inst_mvar_core(
                         if crate::term::term_elab_m::has_deriving_handler(cls).unwrap_or(false) {
                             let hint = [
                                 text("Adding the command `deriving instance "),
-                                of_name(cls.clone()),
+                                slean_data::vocab::message::message_of_name(cls.clone()),
                                 text(" for "),
-                                of_name(typ.clone()),
+                                slean_data::vocab::message::message_of_name(typ.clone()),
                                 text("` may allow Lean to derive the missing instance."),
                             ]
                             .into_iter()
@@ -2803,7 +2821,7 @@ pub fn synthesize_inst_mvar_core(
             };
             let parts = [
                 text("failed to synthesize instance of type class"),
-                indent_expr(ty),
+                slean_data::vocab::message_format::indent_expr_port(ty),
                 msg,
             ];
             return throw_named_error(
@@ -2844,7 +2862,7 @@ pub fn expr_to_syntax(m: &mut TermM<'_>, e: Expr) -> TermResult<Syntax> {
         let mvar = elab_term(m, result.clone(), LOption::some(e_type), true, true)?;
         lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(
             m,
-            lean_calls::lean::expr::mvar_id_bang(&mvar),
+            slean_data::vocab::expr::mvar_id_bang(&mvar),
             e,
         )?;
         Ok(result)
@@ -2900,7 +2918,6 @@ pub fn decorate_error_message_with_lambda_implicit_vars(
     ex: Exception,
     imp_fvars: &LArray<Expr>,
 ) -> TermResult<Exception> {
-    use lean_calls::lean::message::{indent_d, of_expr, string_to_message_data};
     use lean_types::lean::exception::{ExceptionApi, ExceptionView};
     let ExceptionView::Error { r#ref, msg } = ex.view() else {
         return Ok(ex);
@@ -2911,7 +2928,7 @@ pub fn decorate_error_message_with_lambda_implicit_vars(
     }
     let mut msg = MessageData::compose(
         msg,
-        string_to_message_data(LString::new(
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "\nthe following variables have been introduced by the implicit lambda feature",
         )),
     );
@@ -2919,17 +2936,17 @@ pub fn decorate_error_message_with_lambda_implicit_vars(
         let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), fvar.clone())?;
         let aux = MessageData::compose(
             MessageData::compose(
-                of_expr(fvar.clone()),
-                string_to_message_data(LString::new(" : ")),
+                slean_data::vocab::message_format::of_expr_port(fvar.clone()),
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(" : ")),
             ),
-            of_expr(ty),
+            slean_data::vocab::message_format::of_expr_port(ty),
         );
         let aux = add_message_context_full(m.inner_mut(), aux);
-        msg = MessageData::compose(msg, indent_d(aux));
+        msg = MessageData::compose(msg, slean_data::vocab::message::indent_d(aux));
     }
     let msg = MessageData::compose(
         msg,
-        string_to_message_data(LString::new(
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "\nyou can disable implicit lambdas using `@` or writing a lambda expression with `{}` or `[]` binder annotations.",
         )),
     );
@@ -2944,8 +2961,11 @@ pub fn get_fvar_local_decl_bang(
     use lean_types::OptionApi;
     use lean_types::lean::meta::basic::ContextApi as _;
     let lctx = m.inner().ctx().lctx().clone();
-    match lean_calls::lean::local_context::find_q(lctx, lean_calls::lean::expr::fvar_id_bang(fvar))
-        .get()
+    match slean_data::vocab::local_context::find_q(
+        lctx,
+        slean_data::vocab::expr::fvar_id_bang(fvar),
+    )
+    .get()
     {
         Some(d) => Ok(d.clone()),
         None => {
@@ -2990,18 +3010,22 @@ pub fn postpone_elab_term_core(
     stx: Syntax,
     expected_type_q: LOption<Expr>,
 ) -> TermResult<Expr> {
-    use lean_calls::lean::message::{of_expr, of_format, of_syntax, string_to_message_data};
     use lean_types::OptionApi;
     use lean_types::lean::elab::term::term_elab_m::{SyntheticMVarKind, SyntheticMVarKindApi};
     let (stx2, et2) = (stx.clone(), expected_type_q.clone());
     slean_core::rt::trace::trace(m, ELAB_POSTPONE.get(), move || {
         use lean_types::init::data::format::basic::{Format, FormatApi};
         let et = match et2.get() {
-            Some(e) => of_expr(e.clone()),
-            None => of_format(Format::text(LString::new("<not-available>"))),
+            Some(e) => slean_data::vocab::message_format::of_expr_port(e.clone()),
+            None => slean_data::vocab::message::message_of_format(Format::text(LString::new(
+                "<not-available>",
+            ))),
         };
         MessageData::compose(
-            MessageData::compose(of_syntax(stx2), string_to_message_data(LString::new(" : "))),
+            MessageData::compose(
+                slean_data::vocab::message_format::of_syntax(stx2),
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(" : ")),
+            ),
             et,
         )
     })?;
@@ -3015,7 +3039,7 @@ pub fn postpone_elab_term_core(
     crate::term::term_elab_m::register_synthetic_mvar(
         m,
         stx,
-        lean_calls::lean::expr::mvar_id_bang(&mvar),
+        slean_data::vocab::expr::mvar_id_bang(&mvar),
         SyntheticMVarKind::postponed(ctx),
     )?;
     Ok(mvar)
@@ -3034,19 +3058,24 @@ pub fn trace_at_cmd_pos(m: &mut TermM<'_>, cls: Name, msg: Obj) -> TermResult<()
 /// `isLetRecAuxMVar mvarId`: whether `mvarId` (up to delayed assignments) stands for a `let rec`
 /// being lifted.
 pub fn is_let_rec_aux_mvar(m: &mut TermM<'_>, mvar_id: MVarId) -> TermResult<bool> {
-    use lean_calls::lean::message::{of_expr, string_to_message_data};
     use lean_types::lean::elab::term::term_elab_m::{LetRecToLiftApi, TermStateApi as _};
     let lifts = m.with_state(|s| s.let_recs_to_lift().clone());
     let (mv, lifts2) = (mvar_id.clone(), lifts.clone());
     slean_core::rt::trace::trace(m, ELAB_LETREC.get(), move || {
         let items: Vec<MessageData> = lifts2
             .iter()
-            .map(|t| of_expr(Expr::mvar(t.mvar_id().clone())))
+            .map(|t| {
+                slean_data::vocab::message_format::of_expr_port(Expr::mvar(t.mvar_id().clone()))
+            })
             .collect();
         let parts = [
-            string_to_message_data(LString::new("mvarId: ")),
-            of_expr(Expr::mvar(mv)),
-            string_to_message_data(LString::new(" letrecMVars: ")),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                "mvarId: ",
+            )),
+            slean_data::vocab::message_format::of_expr_port(Expr::mvar(mv)),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                " letrecMVars: ",
+            )),
             slean_data::vocab::message::message_of_list(List::from_vec(items)),
         ];
         parts
@@ -3058,8 +3087,10 @@ pub fn is_let_rec_aux_mvar(m: &mut TermM<'_>, mvar_id: MVarId) -> TermResult<boo
     let root2 = root.clone();
     slean_core::rt::trace::trace(m, ELAB_LETREC.get(), move || {
         MessageData::compose(
-            string_to_message_data(LString::new("mvarId root: ")),
-            of_expr(Expr::mvar(root2)),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                "mvarId root: ",
+            )),
+            slean_data::vocab::message_format::of_expr_port(Expr::mvar(root2)),
         )
     })?;
     let lifts = m.with_state(|s| s.let_recs_to_lift().clone());
@@ -3100,7 +3131,6 @@ pub fn add_auto_bound_implicits_go(
     todo: List<Expr>,
     autos: LArray<Expr>,
 ) -> TermResult<LArray<Expr>> {
-    use lean_calls::lean::message::{of_expr, string_to_message_data};
     use lean_types::OptionApi;
     let mut autos = autos;
     for auto in todo.iter() {
@@ -3113,28 +3143,32 @@ pub fn add_auto_bound_implicits_go(
         crate::term::term_elab_m::add_auto_bound_implicits_inlay_hint(m, &autos, pos.clone())?;
     }
     for auto in autos.iter() {
-        if !lean_calls::lean::expr::is_f_var(auto) {
+        if !slean_data::vocab::expr::is_fvar(auto) {
             continue;
         }
         let decl = slean_meta::meta_basic::exports::fvar_id_get_decl(
             m.inner_mut(),
-            lean_calls::lean::expr::fvar_id_bang(auto),
+            slean_data::vocab::expr::fvar_id_bang(auto),
         )?;
         for x in xs.iter() {
             if local_decl_depends_on(
                 m,
                 decl.clone(),
-                lean_calls::lean::expr::fvar_id_bang(x),
+                slean_data::vocab::expr::fvar_id_bang(x),
                 true,
             )? {
                 let parts = [
-                    string_to_message_data(LString::new("invalid auto implicit argument `")),
-                    of_expr(auto.clone()),
-                    string_to_message_data(LString::new(
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                        "invalid auto implicit argument `",
+                    )),
+                    slean_data::vocab::message_format::of_expr_port(auto.clone()),
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                         "`, it depends on explicitly provided argument `",
                     )),
-                    of_expr(x.clone()),
-                    string_to_message_data(LString::new("`")),
+                    slean_data::vocab::message_format::of_expr_port(x.clone()),
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                        "`",
+                    )),
                 ];
                 lean_calls::lean::elab::term::term_elab_m::term_throw_error(
                     m,
@@ -3360,7 +3394,7 @@ pub fn with_auto_bound_implicit_loop(
     ctx: lean_types::lean::elab::auto_bound::AutoBoundImplicitContext,
 ) -> TermResult<Obj> {
     with_inc_rec_depth(m, move |m| {
-        lean_calls::lean::core_m::check_system(
+        slean_env::core_m_ops::check_system(
             m.inner_mut().inner_mut(),
             LString::new("auto-implicit"),
         )?;
@@ -3649,7 +3683,7 @@ pub fn add_auto_bound_implicits_prime(
     inlay_hint_pos_q: LOption<lean_types::init::prelude::PosRaw>,
 ) -> TermResult<Obj> {
     let xs = add_auto_bound_implicits(m, xs, inlay_hint_pos_q)?;
-    if xs.iter().all(|x| lean_calls::lean::expr::is_f_var(x)) {
+    if xs.iter().all(|x| slean_data::vocab::expr::is_fvar(x)) {
         return lean_obj::closure::Closure::cast_ref(&k)
             .call(m, vec![xs.into_obj(), ty.into_obj()])
             .map_err(Exception::from_obj);
@@ -3683,7 +3717,7 @@ fn for_each_expr_with_exposed_level_mvars_visit_level(
     e: &Expr,
     f: &Obj,
 ) -> TermResult<()> {
-    if lean_calls::lean::level::level_has_m_var(u) {
+    if slean_data::vocab::level::has_mvar(u) {
         let e2 = crate::term::term_elab_m::expose_level_mvars(m.inner_mut(), e.clone())?;
         lean_obj::closure::Closure::cast_ref(f)
             .call(m, vec![e2.into_obj()])
@@ -3702,7 +3736,7 @@ fn for_each_expr_with_exposed_level_mvars_visit(
     cache: &std::rc::Rc<std::cell::RefCell<ExposedLevelMVarsCache>>,
 ) -> TermResult<()> {
     use lean_types::lean::expr::ExprView;
-    if !lean_calls::lean::expr::expr_has_level_m_var(e)
+    if !slean_data::vocab::expr::has_level_mvar(e)
         || cache.borrow().seen.contains(&e.as_obj().addr())
     {
         return Ok(());
@@ -3805,7 +3839,7 @@ fn for_each_expr_with_exposed_level_mvars_visit(
             }
         }
         ExprView::App { .. } => {
-            let fun = lean_calls::lean::expr::get_app_fn(e);
+            let fun = slean_data::vocab::expr::get_app_fn(e);
             let args = slean_data::vocab::expr::get_app_args(e.clone());
             for_each_expr_with_exposed_level_mvars_visit(m, &fun, true, e, f, cache)?;
             for a in args.iter() {
@@ -3950,17 +3984,15 @@ pub fn expose_level_mvars(
             {
                 slean_data::vocab::expr3::set_pp_universes(e.clone(), true)
             }
-            ExprView::Sort { u } if lean_calls::lean::level::level_has_m_var(u) => {
+            ExprView::Sort { u } if slean_data::vocab::level::has_mvar(u) => {
                 slean_data::vocab::expr3::set_pp_universes(e.clone(), true)
             }
             ExprView::Lam { binder_type, .. }
-                if lean_calls::lean::expr::expr_has_level_m_var(binder_type) =>
+                if slean_data::vocab::expr::has_level_mvar(binder_type) =>
             {
                 set_option(e.clone(), &["pp", "funBinderTypes"])
             }
-            ExprView::LetE { r#type, .. }
-                if lean_calls::lean::expr::expr_has_level_m_var(r#type) =>
-            {
+            ExprView::LetE { r#type, .. } if slean_data::vocab::expr::has_level_mvar(r#type) => {
                 set_option(e.clone(), &["pp", "letVarTypes"])
             }
             _ => e.clone(),
@@ -4044,7 +4076,6 @@ pub fn mk_coe(
     mk_error_msg_q: LOption<Obj>,
     mk_immed_error_msg_q: LOption<Obj>,
 ) -> TermResult<Expr> {
-    use lean_calls::lean::message::{of_expr, string_to_message_data};
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::exception::ExceptionView;
     use lean_types::lean::message::{MessageData, MessageDataApi};
@@ -4052,12 +4083,14 @@ pub fn mk_coe(
     let msg = move |m: &mut TermM<'_>, _r: &TermResult<Expr>| -> TermResult<MessageData> {
         let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e1.clone())?;
         Ok([
-            string_to_message_data(LString::new("adding coercion for ")),
-            of_expr(e1.clone()),
-            string_to_message_data(LString::new(" : ")),
-            of_expr(ty),
-            string_to_message_data(LString::new(" =?= ")),
-            of_expr(et.clone()),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                "adding coercion for ",
+            )),
+            slean_data::vocab::message_format::of_expr_port(e1.clone()),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(" : ")),
+            slean_data::vocab::message_format::of_expr_port(ty),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(" =?= ")),
+            slean_data::vocab::message_format::of_expr_port(et.clone()),
         ]
         .into_iter()
         .reduce(MessageData::compose)
@@ -4115,7 +4148,9 @@ pub fn mk_coe(
                         LOptionView::None => {
                             lean_calls::lean::elab::term::term_elab_m::term_throw_error(
                                 m,
-                                string_to_message_data(LString::new("failed")),
+                                slean_data::vocab::message_format::string_to_message_data_port(
+                                    LString::new("failed"),
+                                ),
                             )?;
                             unreachable!("throwError returns no value")
                         }
@@ -4141,7 +4176,7 @@ pub fn mk_coe(
                             );
                             crate::term::term_elab_m::register_synthetic_mvar_with_curr_ref(
                                 m,
-                                lean_calls::lean::expr::mvar_id_bang(&aux),
+                                slean_data::vocab::expr::mvar_id_bang(&aux),
                                 kind,
                             )?;
                             Ok(aux)
@@ -4451,7 +4486,7 @@ pub fn add_auto_bound_implicits_inlay_hint_deferred(
     for a in autos_arr.iter() {
         let n = slean_meta::meta_basic::exports::fvar_id_get_user_name(
             m,
-            lean_calls::lean::expr::fvar_id_bang(a),
+            slean_data::vocab::expr::fvar_id_bang(a),
         )?;
         let name = lean_calls::init::data::to_string::name::to_string(n, true)
             .as_str()
@@ -4489,7 +4524,7 @@ pub fn add_auto_bound_implicits_inlay_hint(
     use lean_types::lean::syntax::{Range, RangeApi};
     let autos: Vec<Expr> = autos
         .iter()
-        .filter(|e| lean_calls::lean::expr::is_f_var(e))
+        .filter(|e| slean_data::vocab::expr::is_fvar(e))
         .cloned()
         .collect();
     if autos.is_empty() {
@@ -4499,7 +4534,7 @@ pub fn add_auto_bound_implicits_inlay_hint(
     for a in &autos {
         let n = slean_meta::meta_basic::exports::fvar_id_get_user_name(
             m.inner_mut(),
-            lean_calls::lean::expr::fvar_id_bang(a),
+            slean_data::vocab::expr::fvar_id_bang(a),
         )?;
         names.push(
             lean_calls::init::data::to_string::name::to_string(n, true)
@@ -4623,7 +4658,6 @@ pub fn elab_term_aux(
     implicit_lambda: bool,
     stx: Syntax,
 ) -> TermResult<Expr> {
-    use lean_calls::lean::message::{of_expr, of_syntax, string_to_message_data};
     use lean_types::init::prelude::SyntaxView;
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, UseImplicitLambdaResultView};
@@ -4649,20 +4683,24 @@ pub fn elab_term_aux(
             let (et_msg, stx_msg) = (expected_type_q.clone(), stx.clone());
             let msg = move |_: &mut TermM<'_>, _: &TermResult<Expr>| {
                 let et = match et_msg.get() {
-                    Some(e) => of_expr(e.clone()),
-                    None => string_to_message_data(LString::new("<not-available>")),
+                    Some(e) => slean_data::vocab::message_format::of_expr_port(e.clone()),
+                    None => slean_data::vocab::message_format::string_to_message_data_port(
+                        LString::new("<not-available>"),
+                    ),
                 };
-                let t = |s: &str| string_to_message_data(LString::new(s));
+                let t = |s: &str| {
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
+                };
                 Ok(MessageData::compose(
                     MessageData::compose(
                         MessageData::compose(t("expected type: "), et),
                         t(", term\n"),
                     ),
-                    of_syntax(stx_msg),
+                    slean_data::vocab::message_format::of_syntax(stx_msg),
                 ))
             };
             let body = |m: &mut TermM<'_>| -> TermResult<Expr> {
-                lean_calls::lean::core_m::check_system(
+                slean_env::core_m_ops::check_system(
                     m.inner_mut().inner_mut(),
                     LString::new("elaborator"),
                 )?;
@@ -4836,7 +4874,11 @@ pub fn elab_term_aux(
                 };
                 let rcls = ELAB_STEP_RESULT.get();
                 if slean_core::rt::trace::is_tracing_enabled_for(m.inner().inner(), rcls) {
-                    slean_core::rt::trace::add_trace(m, rcls, of_expr(result.clone()))?;
+                    slean_core::rt::trace::add_trace(
+                        m,
+                        rcls,
+                        slean_data::vocab::message_format::of_expr_port(result.clone()),
+                    )?;
                 }
                 Ok(result)
             };
@@ -5502,7 +5544,7 @@ pub fn get_const_val(
     n: Name,
 ) -> TermResult<lean_types::lean::declaration::ConstantVal> {
     let env = m.inner().inner().with_state(|s| s.env().clone());
-    match lean_calls::lean::environment::find_const_val_q(env, n.clone(), false).get() {
+    match slean_env::environment::find_const_val_q(env, n.clone(), false).get() {
         Some(v) => Ok(v.clone()),
         None => {
             slean_core::rt::monad_env::throw_unknown_constant_with(m, n, &mut add_error_context)
@@ -5609,15 +5651,15 @@ pub fn with_exporting(m: &mut TermM<'_>, x: Obj, is_exporting: bool) -> TermResu
     use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
     let env = m.inner().inner().with_state(|s| s.env().clone());
     let old = env.is_exporting();
-    if !lean_calls::lean::environment::header(&env).is_module() || old == is_exporting {
+    if !slean_env::environment::header(&env).is_module() || old == is_exporting {
         return run(m, &x);
     }
     slean_meta::imports::meta_modify_env(m.inner_mut(), |e| {
-        lean_calls::lean::environment::set_exporting(e, is_exporting)
+        slean_env::environment::set_exporting(e, is_exporting)
     });
     let r = run(m, &x);
     slean_meta::imports::meta_modify_env(m.inner_mut(), |e| {
-        lean_calls::lean::environment::set_exporting(e, old)
+        slean_env::environment::set_exporting(e, old)
     });
     r
 }
@@ -6183,10 +6225,10 @@ pub fn is_inaccessible_private_name(m: &mut TermM<'_>, n: &Name) -> TermResult<b
         );
         slean_core::rt::log::log_warning(m, msg)?;
     }
-    match lean_calls::lean::environment::get_module_idx_for_q(&env, n).get() {
+    match slean_env::environment::get_module_idx_for_q(&env, n).get() {
         None => Ok(false),
         Some(idx) => {
-            let header = lean_calls::lean::environment::header(&env);
+            let header = slean_env::environment::header(&env);
             if !header.is_module() {
                 return Ok(true);
             }

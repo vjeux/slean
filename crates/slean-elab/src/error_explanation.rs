@@ -177,7 +177,7 @@ pub fn elab_checked_named_error(
     use lean_types::prelude::*;
     let kind = lean_calls::init::prelude::get_kind(stx.clone());
     if let Some((module, decl)) = macro_decl(&kind) {
-        if !lean_calls::lean::environment::contains(m_env(m), decl.clone(), true) {
+        if !slean_env::environment::contains(m_env(m), decl.clone(), true) {
             let hint = slean_data::vocab::message::message_hint_prime(md(vec![
                 s("Add `import "),
                 slean_data::vocab::message::message_of_name(module),
@@ -361,14 +361,14 @@ pub fn elab_register_error_explanation(
     crate::builtin_command::with_ref_cmd(m, &cmd, |m| {
         let metadata_name = name(&["Lean", "ErrorExplanation", "Metadata"]);
         let env = m.with_state(|s| s.env().clone());
-        if !lean_calls::lean::environment::contains(env, metadata_name.clone(), true) {
+        if !slean_env::environment::contains(env, metadata_name.clone(), true) {
             return crate::syntax::throw_error_cmd::<()>(
                 m,
                 msg_text("To use this command, add `import Lean.ErrorExplanation` to the header of this file"),
             ).map(|_| ());
         }
         cmd_record_extra_mod_use(m, metadata_name.clone(), 1)?;
-        let ty = lean_calls::lean::expr::mk_const(metadata_name, lean_types::List::nil());
+        let ty = slean_data::vocab::expr::mk_const(metadata_name, lean_types::List::nil());
         let k = eval_metadata_pap(ty.into_obj(), t.into_obj(), lean_obj::Obj::boxed(1)).into_obj();
         let metadata = cmd_run_term_elab_m(m, k)?;
         let n = get_id(&id);
@@ -432,7 +432,7 @@ pub fn elab_register_error_explanation(
             .get()
             .cloned()
             .unwrap_or_else(|| start.clone());
-        let main = m.with_state(|s| lean_calls::lean::environment::main_module(s.env()));
+        let main = m.with_state(|s| slean_env::environment::main_module(s.env()));
         let range = slean_data::data::lsp_utf16::of_string_positions(file_map, &start, &fin);
         let loc = lean_obj::Obj::new_ctor(0, [main.into_obj(), range.into_obj()], 0).finish();
         let explanation = lean_obj::Obj::new_ctor(

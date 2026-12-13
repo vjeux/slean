@@ -210,7 +210,7 @@ fn mk_check_goal(
         0,
         Name::anonymous(),
     );
-    Ok(lean_calls::lean::expr::mvar_id_bang(&mvar))
+    Ok(slean_data::vocab::expr::mvar_id_bang(&mvar))
 }
 
 /// `Lean.Elab.runTactic mvarId tac` (the default term context and state): the remaining goals.

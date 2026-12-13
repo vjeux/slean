@@ -3,7 +3,6 @@
 //! `[Monad m]`-generic `elabTerminationHints` as plain Rust in its callers' `TermElabM`, and
 //! `TerminationBy.checkVars`.
 
-use lean_calls::lean::expr::get_num_head_lambdas;
 use lean_obj::Nat;
 use lean_types::OptionApi;
 use lean_types::lean::elab::pre_definition::termination_hint::{
@@ -46,7 +45,7 @@ pub fn termination_hints_remember_extra_params(
     hints: TerminationHints,
     value: &Expr,
 ) -> TerminationHints {
-    let extra = get_num_head_lambdas(value).sub(header_params);
+    let extra = slean_data::vocab::expr2::get_num_head_lambdas(value).sub(header_params);
     hints.with_extra_params(extra)
 }
 

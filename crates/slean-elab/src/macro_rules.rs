@@ -64,16 +64,16 @@ pub fn cmd_with_exporting<T>(
     use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
     let env = m.with_state(|s| s.env().clone());
     let old = env.is_exporting();
-    if !lean_calls::lean::environment::header(&env).is_module() || old == b {
+    if !slean_env::environment::header(&env).is_module() || old == b {
         return f(m);
     }
     m.state().update(|s| {
-        let e = lean_calls::lean::environment::set_exporting(s.env().clone(), b);
+        let e = slean_env::environment::set_exporting(s.env().clone(), b);
         s.with_env(e)
     });
     lean_obj::except::try_finally(m, f, |m| {
         m.state().update(|s| {
-            let e = lean_calls::lean::environment::set_exporting(s.env().clone(), old);
+            let e = slean_env::environment::set_exporting(s.env().clone(), old);
             s.with_env(e)
         });
         Ok(())

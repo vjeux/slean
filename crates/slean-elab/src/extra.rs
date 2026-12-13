@@ -6,7 +6,6 @@
 
 use crate::options::name_of;
 use crate::term::term_elab_m as tem;
-use lean_calls::lean::message::string_to_message_data;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::arg::{Arg, ArgApi};
@@ -21,7 +20,7 @@ use lean_types::{List, ListApi, Option as LOption, OptionApi};
 type Result<T> = core::result::Result<T, Exception>;
 
 fn text(s: &str) -> MessageData {
-    string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 static ELAB_BINOP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "binop"]));
@@ -193,7 +192,7 @@ pub fn has_heterogeneous_default_instances(
     else {
         return Ok(false);
     };
-    let head = lean_calls::lean::expr::get_app_fn(max_type);
+    let head = slean_data::vocab::expr::get_app_fn(max_type);
     let ExprView::Const {
         decl_name: type_name,
         ..
@@ -223,8 +222,9 @@ pub fn has_heterogeneous_default_instances(
     for p in def_instances.iter() {
         let inst_name = p.fst().clone();
         let info = slean_core::rt::monad_env::get_const_info(m, inst_name)?;
-        let body =
-            slean_data::vocab::expr::get_forall_body(&lean_calls::lean::declaration::r_type(&info));
+        let body = slean_data::vocab::expr::get_forall_body(
+            &slean_data::vocab::declaration::ci_type(&info),
+        );
         if let ExprView::App { r#fn: f1, .. } = body.view() {
             if let ExprView::App {
                 r#fn: f2,
@@ -232,10 +232,10 @@ pub fn has_heterogeneous_default_instances(
             } = f1.view()
             {
                 if let ExprView::App { arg: lhs_type, .. } = f2.view() {
-                    if lhs && lean_calls::lean::expr::is_app_of(rhs_type, type_name) {
+                    if lhs && slean_data::vocab::expr::is_app_of(rhs_type, type_name) {
                         return Ok(true);
                     }
-                    if !lhs && lean_calls::lean::expr::is_app_of(lhs_type, type_name) {
+                    if !lhs && slean_data::vocab::expr::is_app_of(lhs_type, type_name) {
                         return Ok(true);
                     }
                 }
@@ -1005,7 +1005,7 @@ pub fn to_tree_process_leaf(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
 pub fn has_coe(m: &mut TermM<'_>, from_type: Expr, to_type: Expr) -> Result<bool> {
     use lean_types::lean::core_m::StateApi as _;
     let env = m.inner().inner().with_state(|st| st.env().clone());
-    if !lean_calls::lean::environment::contains(env, name_of(&["CoeT"]), true) {
+    if !slean_env::environment::contains(env, name_of(&["CoeT"]), true) {
         return Ok(false);
     }
     let (ctx, x) =
@@ -1179,7 +1179,7 @@ fn elab_for_in_core(
     let mon = get_monad_for_in(m, expected_type_q.clone())?;
     let col_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), col_e.clone())?;
     let u = slean_meta::meta_basic::exports::mk_fresh_level_mvar(m.inner_mut())?;
-    let sort = lean_calls::lean::expr::mk_sort(lean_calls::lean::level::mk_level_succ(u));
+    let sort = slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(u));
     let elem_type = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m.inner_mut(),
         LOption::some(sort),

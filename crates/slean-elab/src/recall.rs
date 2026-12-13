@@ -50,7 +50,7 @@ fn throw_unknown_constant<T>(m: &mut CommandM<'_>, n: &Name) -> R<T> {
 
 /// `getConstInfo n` at `CommandElabM` (Lean/MonadEnv.lean).
 fn get_const_info(m: &mut CommandM<'_>, n: &Name) -> R<ConstantInfo> {
-    match lean_calls::lean::environment::environment_find_q_(env(m), n.clone(), false)
+    match slean_env::environment::find_q(env(m), n.clone(), false)
         .get()
         .cloned()
     {
@@ -64,7 +64,7 @@ fn get_const_info(m: &mut CommandM<'_>, n: &Name) -> R<ConstantInfo> {
 fn mk_const_with_level_params(m: &mut CommandM<'_>, n: &Name) -> R<Expr> {
     use lean_types::lean::declaration::ConstantValApi as _;
     use lean_types::lean::level::{Level, LevelApi as _};
-    let Some(val) = lean_calls::lean::environment::find_const_val_q(env(m), n.clone(), false)
+    let Some(val) = slean_env::environment::find_const_val_q(env(m), n.clone(), false)
         .get()
         .cloned()
     else {
@@ -105,7 +105,7 @@ pub(crate) fn without_modifying_env<T>(
 ) -> R<T> {
     use lean_types::lean::elab::command::StateApi as _;
     let saved = env(m);
-    let unlocked = lean_calls::lean::environment::unlock_async(saved.clone());
+    let unlocked = slean_env::environment::unlock_async(saved.clone());
     m.state().update(|s| s.with_env(unlocked));
     let r = x(m);
     m.state().update(|s| s.with_env(saved));
@@ -133,7 +133,7 @@ fn lift_term_elab_m<T: Value>(
 pub fn mk_recall_suggestion(m: &mut MetaM<'_>, decl_name: Name) -> R<LString> {
     use lean_types::lean::level::{Level, LevelApi as _};
     let decl = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-    let levels: Vec<Level> = lean_calls::lean::declaration::level_params(&decl)
+    let levels: Vec<Level> = slean_data::vocab::declaration::level_params(&decl)
         .iter()
         .map(|p| Level::param(p.clone()))
         .collect();
@@ -362,10 +362,10 @@ fn check_recalled_value(
     stx_ref: &Syntax,
     val: &Syntax,
 ) -> R<()> {
-    let ps = lean_calls::lean::declaration::level_params(new_info);
+    let ps = slean_data::vocab::declaration::level_params(new_info);
     let mvs = fresh_level_mvars(tm.inner_mut(), &ps);
-    let info_ty = lean_calls::lean::declaration::r_type(info);
-    let new_ty = lean_calls::lean::declaration::r_type(new_info);
+    let info_ty = slean_data::vocab::declaration::ci_type(info);
+    let new_ty = slean_data::vocab::declaration::ci_type(new_info);
     let new_type = slean_meta::level_params::exports::instantiate_level_params(
         &new_ty,
         ps.clone(),
@@ -382,7 +382,7 @@ fn check_recalled_value(
         )?;
     }
     // `newInfo.value?.get!`
-    let new_val = match lean_calls::lean::declaration::value_q(new_info.clone(), false)
+    let new_val = match slean_data::vocab::declaration::value_q(new_info.clone(), false)
         .get()
         .cloned()
     {
@@ -465,9 +465,9 @@ fn check_recalled_type(
         true,
         BinderInfo::Implicit,
     )?;
-    let ps = lean_calls::lean::declaration::level_params(info);
+    let ps = slean_data::vocab::declaration::level_params(info);
     let mvs = fresh_level_mvars(tm.inner_mut(), &ps);
-    let info_ty = lean_calls::lean::declaration::r_type(info);
+    let info_ty = slean_data::vocab::declaration::ci_type(info);
     let info_type = slean_meta::level_params::exports::instantiate_level_params(&info_ty, ps, mvs);
     if !slean_meta::basic_misc::exports::is_def_eq(tm.inner_mut(), info_type, ty.clone())? {
         suggest_and_throw_mismatch(
@@ -526,7 +526,7 @@ fn elab_recall_core(m: &mut CommandM<'_>, id: Syntax, sig: Syntax, val_q: Option
     let decl_name = resolve_global_const_no_overload(m, id.clone())?;
     add_const_info(m, &id, &decl_name)?;
     let info = get_const_info(m, &decl_name)?;
-    let levels: Vec<Level> = lean_calls::lean::declaration::level_params(&info)
+    let levels: Vec<Level> = slean_data::vocab::declaration::level_params(&info)
         .iter()
         .map(|p| Level::param(p.clone()))
         .collect();
@@ -535,7 +535,7 @@ fn elab_recall_core(m: &mut CommandM<'_>, id: Syntax, sig: Syntax, val_q: Option
     let fresh: Name = lift_term_elab_m(m, mk_fresh_id)?;
     match val_q {
         Some(val) => {
-            let Some(info_val) = lean_calls::lean::declaration::value_q(info.clone(), true)
+            let Some(info_val) = slean_data::vocab::declaration::value_q(info.clone(), true)
                 .get()
                 .cloned()
             else {

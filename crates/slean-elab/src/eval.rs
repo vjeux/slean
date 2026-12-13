@@ -19,7 +19,7 @@ type R<T> = Result<T, Exception>;
 fn without_modifying_env<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
     use slean_core::rt::CoreOps;
     let saved = m.inner().inner().env().clone();
-    let unlocked = lean_calls::lean::environment::unlock_async(saved.clone());
+    let unlocked = slean_env::environment::unlock_async(saved.clone());
     crate::port_util::meta_modify_env(m.inner_mut(), |_| unlocked);
     let r = x(m);
     crate::port_util::meta_modify_env(m.inner_mut(), |_| saved);

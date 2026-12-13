@@ -11,7 +11,6 @@
 
 use lean_calls::init::meta::defs::{is_id_first as lean_is_id_first, is_letter_like};
 use lean_calls::init::system::io::{get_stdout, read_file};
-use lean_calls::lean::data::position::{to_file_map, to_position};
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::Option as LOption;
@@ -618,7 +617,10 @@ pub fn parse_imports_prime(input: LString, file_name: LString) -> Result<ModuleH
     let Some(err) = s.error_q().get() else {
         return Ok(ModuleHeader::mk(s.imports().clone(), s.is_module()));
     };
-    let pos = to_position(to_file_map(input), s.pos());
+    let pos = slean_data::data::position::to_position(
+        slean_data::data::position::string_to_file_map(input),
+        s.pos(),
+    );
     let msg = format!(
         "{}:{}:{}: {}",
         file_name.as_str(),

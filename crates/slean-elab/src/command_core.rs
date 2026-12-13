@@ -79,7 +79,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
     )
     .expect("inheritedTraceOptions is a reference")
     .get();
-    let flags = lean_calls::lean::core_m::of_options(&opts);
+    let flags = slean_env::core_m::option_flags_of_options(&opts);
     // `CoreM.run`'s `withOptions id`: the options and flags as they are, `maxRecDepth` from them.
     let cold = Cold::mk(
         ctx.file_name().clone(),
@@ -89,7 +89,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         scope.curr_namespace().clone(),
         scope.open_decls().clone(),
         heartbeats,
-        lean_calls::lean::core_m::get_max_heartbeats(&opts),
+        slean_env::core_m::get_max_heartbeats(&opts),
         quot,
         ctx.curr_macro_scope().clone(),
         ctx.cancel_tk_q().clone(),

@@ -1356,16 +1356,16 @@ fn macro_methods(
     // hasDecl := fun declName => do let env := env.setExporting false
     //   return env.contains (mkPrivateName env declName) || env.contains (privateToUserName declName)
     let has_decl = Closure::from_fn_with(vec![env.clone().into_obj()], 3, |c, args| {
-        let env = lean_calls::lean::environment::set_exporting(
+        let env = slean_env::environment::set_exporting(
             lean_types::lean::environment::LeanEnvironment::cast_ref(&c[0]).clone(),
             false,
         );
         let decl = Name::from_obj(args[0].clone());
-        let r = lean_calls::lean::environment::contains(
+        let r = slean_env::environment::contains(
             env.clone(),
             lean_calls::lean::modifiers::mk_private_name(&env, decl.clone()),
             true,
-        ) || lean_calls::lean::environment::contains(
+        ) || slean_env::environment::contains(
             env,
             lean_calls::lean::private_name::private_to_user_name(decl),
             true,
@@ -1876,7 +1876,7 @@ pub fn mk_elab_attribute_eval_key(
     use lean_types::lean::core_m::StateApi as _;
     let kind = syntax_node_kind_of_attr_param(m, parser_namespace, stx.clone())?;
     let env = m.with_state(|s| s.env().clone());
-    if lean_calls::lean::environment::contains(env, kind.clone(), true) {
+    if slean_env::environment::contains(env, kind.clone(), true) {
         crate::error_explanation::core_record_extra_mod_use(m, kind.clone(), 0)?;
         use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
         if crate::info_tree::main::InfoTreeM::get_info_state(m).enabled() {

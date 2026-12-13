@@ -193,7 +193,7 @@ fn info_enabled(m: &TermM<'_>) -> bool {
 fn env_contains(m: &TermM<'_>, n: &Name) -> bool {
     use lean_types::lean::core_m::StateApi as _;
     let env = m.inner().inner().with_state(|s| s.env().clone());
-    lean_calls::lean::environment::contains(env, n.clone(), true)
+    slean_env::environment::contains(env, n.clone(), true)
 }
 
 /// `ConfigItem.addConstInfo item projFn`: hover information for the root (when `projFn` exists).

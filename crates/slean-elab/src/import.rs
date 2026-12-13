@@ -14,20 +14,10 @@ use lean_calls::init::system::io_error::to_string as io_error_to_string;
 use lean_calls::init::util::mk_panic_message_with_decl;
 use lean_calls::lean::compiler::mod_pkg_ext::set_module_package;
 use lean_calls::lean::core_m::IN_SERVER;
-use lean_calls::lean::data::name_map::basic::{
-    find_q as name_map_find_q, name_map_insert, name_set_contains, name_set_insert,
-};
-use lean_calls::lean::data::options::{options_get_bool, set_bool};
-use lean_calls::lean::data::position::to_position;
-use lean_calls::lean::deprecated_module::{
-    MODULE as LINTER_DEPRECATED_MODULE, format_deprecated_module_warning,
-    get_deprecated_module_by_idx_q,
-};
-use lean_calls::lean::environment::{get_module_idx_q, mk_empty_environment, set_main_module};
-use lean_calls::lean::message::{add as message_log_add, of_format};
+use lean_calls::lean::data::name_map::basic::{find_q as name_map_find_q, name_map_insert};
+use lean_calls::lean::deprecated_module::MODULE as LINTER_DEPRECATED_MODULE;
 use lean_calls::lean::parser::extension::mk_input_context;
 use lean_calls::lean::parser::module::parse_header;
-use lean_calls::lean::util::path::{find_lean, find_o_lean, get_src_search_path};
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{Inhabited, Name, NameView, PosRaw, Syntax, TSyntax};
@@ -111,7 +101,7 @@ fn import_modules_with_image(
     }
     let profiler = {
         let n = Name::str(Name::anonymous(), LString::new("profiler"));
-        options_get_bool(&opts, &n, false)
+        slean_data::data::options::get_bool(&opts, &n, false)
     };
     let prof_opts = opts.clone();
     let body = move || -> Result<LeanEnvironment, IoError> {
@@ -163,7 +153,7 @@ fn import_modules_with_image(
             {
                 let mods = if import_image_native_inits()? {
                     use lean_types::lean::environment::EnvironmentHeaderApi as _;
-                    let n = lean_calls::lean::environment::header(&env).modules().len();
+                    let n = slean_env::environment::header(&env).modules().len();
                     LArray::from_vec((0..n).map(Nat::small).collect())
                 } else {
                     lean_calls::lean::compiler::init_attr::get_regular_init_attr_mod_idxs(&env)
@@ -265,7 +255,7 @@ fn empty_tree<T: Value>() -> T {
 
 /// `msg : MessageData` for a string `msg` (`ofFormat (format msg)`).
 fn string_message(s: LString) -> MessageData {
-    of_format(Format::text(s))
+    slean_data::vocab::message::message_of_format(Format::text(s))
 }
 
 /// The message `{ fileName, pos, severity, data }` with the other fields' defaults.
@@ -436,7 +426,11 @@ pub fn check_deprecated_imports(
     let header = orig_header_stx.get().or(header_stx.get()).cloned();
     if let Some((module_tk, _, imports_stx)) = header.as_ref().and_then(|h| match_header(h.raw())) {
         if module_tk.as_ref().is_some_and(trailing_ignores_deprecation) {
-            opts = set_bool(opts, LINTER_DEPRECATED_MODULE.get().name().clone(), false);
+            opts = slean_data::data::options::set_bool(
+                opts,
+                LINTER_DEPRECATED_MODULE.get().name().clone(),
+                false,
+            );
         }
         for imp in imports_stx.iter() {
             let Some((_, _, _, n)) = match_import(imp) else {
@@ -444,7 +438,7 @@ pub fn check_deprecated_imports(
             };
             let n = TSyntax::cast_ref(n.as_obj());
             if trailing_ignores_deprecation(imp) {
-                ignore = name_set_insert(ignore, get_id(n));
+                ignore = slean_data::data::name_map::basic::name_set_insert(ignore, get_id(n));
             }
             if let Some(pos) = syntax_get_pos_q(imp, false).get() {
                 positions = name_map_insert(positions, get_id(n), pos.clone()).into_obj();
@@ -452,27 +446,38 @@ pub fn check_deprecated_imports(
         }
     }
     let linter = LINTER_DEPRECATED_MODULE.get();
-    if !options_get_bool(&opts, linter.name(), linter.def_value().view()) {
+    if !slean_data::data::options::get_bool(&opts, linter.name(), linter.def_value().view()) {
         return messages;
     }
     let mut messages = messages;
     for imp in imports.iter() {
         let module = imp.module();
-        if name_set_contains(&ignore, module) {
+        if slean_data::data::name_map::basic::name_set_contains(&ignore, module) {
             continue;
         }
-        let Some(idx) = get_module_idx_q(env, module).get().cloned() else {
+        let Some(idx) = slean_env::environment::get_module_idx_q(env, module)
+            .get()
+            .cloned()
+        else {
             continue;
         };
-        let Some(entry) = get_deprecated_module_by_idx_q(env, &idx).get().cloned() else {
+        let Some(entry) = slean_env::deprecated_module::get_deprecated_module_by_idx_q(env, &idx)
+            .get()
+            .cloned()
+        else {
             continue;
         };
         let pos = match name_map_find_q::<PosRaw>(&positions, module).get() {
             Some(p) => p.clone(),
             None => start_pos.clone(),
         };
-        let pos = to_position(input_ctx.file_map().clone(), &pos);
-        let warning = format_deprecated_module_warning(env, &idx, module.clone(), entry);
+        let pos = slean_data::data::position::to_position(input_ctx.file_map().clone(), &pos);
+        let warning = slean_env::deprecated_module::format_deprecated_module_warning(
+            env,
+            &idx,
+            module.clone(),
+            entry,
+        );
         let data =
             MessageData::tagged(DEPRECATED_MODULE_EXT.get().clone(), string_message(warning));
         let msg = message(
@@ -481,7 +486,7 @@ pub fn check_deprecated_imports(
             MessageSeverity::Warning,
             data,
         );
-        messages = message_log_add(msg, messages);
+        messages = slean_data::vocab::message::add(msg, messages);
     }
     messages
 }
@@ -552,11 +557,14 @@ pub fn check_module_name_portability_go(
                     );
                     let msg = message(
                         input_ctx.file_name().clone(),
-                        to_position(input_ctx.file_map().clone(), start_pos),
+                        slean_data::data::position::to_position(
+                            input_ctx.file_map().clone(),
+                            start_pos,
+                        ),
                         MessageSeverity::Error,
                         string_message(LString::new(&text)),
                     );
-                    messages = message_log_add(msg, messages);
+                    messages = slean_data::vocab::message::add(msg, messages);
                 }
                 pre.clone()
             }
@@ -606,7 +614,11 @@ pub fn process_header_core(
     // `OLeanLevel`: `.exported`, `.server`, `.private`
     let level = if is_module {
         let in_server = IN_SERVER.get();
-        if options_get_bool(&opts, in_server.name(), in_server.def_value().view()) {
+        if slean_data::data::options::get_bool(
+            &opts,
+            in_server.name(),
+            in_server.def_value().view(),
+        ) {
             1
         } else {
             0
@@ -626,18 +638,22 @@ pub fn process_header_core(
     let (env, messages) = match imported {
         Ok(env) => (env, messages),
         Err(e) => {
-            let env = mk_empty_environment(0)?;
-            let pos = to_position(input_ctx.file_map().clone(), &start_pos);
+            let env = slean_env::environment::mk_empty_environment(0)?;
+            let pos =
+                slean_data::data::position::to_position(input_ctx.file_map().clone(), &start_pos);
             let msg = message(
                 input_ctx.file_name().clone(),
                 pos,
                 MessageSeverity::Error,
                 string_message(io_error_to_string(e)),
             );
-            (env, message_log_add(msg, messages))
+            (env, slean_data::vocab::message::add(msg, messages))
         }
     };
-    let env = set_module_package(package, set_main_module(env, main_module.clone()));
+    let env = set_module_package(
+        package,
+        slean_env::environment::set_main_module(env, main_module.clone()),
+    );
     let messages = check_deprecated_imports(
         &env,
         &imports,
@@ -704,7 +720,8 @@ pub fn parse_imports(
     let (header, rest) = (r.fst(), r.snd());
     let (parser_state, messages) = (rest.fst(), rest.snd());
     let imports = header_imports(header.clone(), true);
-    let pos = to_position(input_ctx.file_map().clone(), parser_state.pos());
+    let pos =
+        slean_data::data::position::to_position(input_ctx.file_map().clone(), parser_state.pos());
     Ok(Prod::new(imports, Prod::new(pos, messages.clone())))
 }
 
@@ -712,7 +729,7 @@ pub fn parse_imports(
 pub fn print_imports(input: LString, file_name: LOption<LString>) -> Result<Obj, IoError> {
     let deps = parse_imports(input, file_name)?;
     for dep in deps.fst().iter() {
-        let fname = find_o_lean(dep.module().clone())?;
+        let fname = slean_data::util::path::find_olean(dep.module().clone())?;
         crate::parse_imports_fast::println(fname.to_string().clone())?;
     }
     Ok(Obj::boxed(0))
@@ -720,10 +737,10 @@ pub fn print_imports(input: LString, file_name: LOption<LString>) -> Result<Obj,
 
 /// `printImportSrcs input fileName?`: each import's source file, one per line.
 pub fn print_import_srcs(input: LString, file_name: LOption<LString>) -> Result<Obj, IoError> {
-    let sp = get_src_search_path()?;
+    let sp = slean_data::util::path::get_src_search_path()?;
     let deps = parse_imports(input, file_name)?;
     for dep in deps.fst().iter() {
-        let fname = find_lean(sp.clone(), dep.module().clone())?;
+        let fname = slean_data::util::path::find_lean(sp.clone(), dep.module().clone())?;
         crate::parse_imports_fast::println(fname.to_string().clone())?;
     }
     Ok(Obj::boxed(0))

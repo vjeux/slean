@@ -54,7 +54,7 @@ pub fn get_ind_type(m: &mut TermM<'_>, type_ref: &Syntax, ty: &Expr) -> R<Induct
     let ty = ty.clone();
     crate::term::term_elab_m::with_ref(m, type_ref, |m| {
         let w = slean_meta::meta_basic::exports::whnf_r(m.inner_mut(), ty.clone())?;
-        let Some(n) = lean_calls::lean::expr::const_name_q(&w).get().cloned() else {
+        let Some(n) = slean_data::vocab::expr::const_name_q(&w).get().cloned() else {
             return fail(
                 m,
                 cat(vec![
@@ -142,7 +142,7 @@ pub fn extra_deps(m: &mut TermM<'_>, type_ref: &Syntax, ty: &Expr) -> R<Vec<Expr
             }
             for x in xs {
                 let x_ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), x.clone())?;
-                if lean_calls::lean::expr::has_m_var(&x_ty) {
+                if slean_data::vocab::expr::has_mvar(&x_ty) {
                     let msg = cat(vec![
                         md("Field `"),
                         slean_data::vocab::message_format::of_expr_port(x.clone()),

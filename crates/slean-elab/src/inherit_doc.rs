@@ -117,14 +117,12 @@ fn without_exporting<T>(
     use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
     let e = env(m);
     let old = e.is_exporting();
-    if !lean_calls::lean::environment::header(&e).is_module() || !old {
+    if !slean_env::environment::header(&e).is_module() || !old {
         return x(m);
     }
-    modify_env(m, |e| {
-        lean_calls::lean::environment::set_exporting(e, false)
-    });
+    modify_env(m, |e| slean_env::environment::set_exporting(e, false));
     let r = x(m);
-    modify_env(m, |e| lean_calls::lean::environment::set_exporting(e, old));
+    modify_env(m, |e| slean_env::environment::set_exporting(e, old));
     r
 }
 
@@ -167,7 +165,7 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
             text(suffix),
         )
     };
-    if lean_calls::lean::environment::get_module_idx_for_q(&env(m), &decl_name)
+    if slean_env::environment::get_module_idx_for_q(&env(m), &decl_name)
         .get()
         .is_some()
     {
@@ -329,7 +327,7 @@ pub fn init_fn_add(
         };
         let is_module = {
             use lean_types::lean::environment::EnvironmentHeaderApi as _;
-            lean_calls::lean::environment::header(&env(m)).is_module()
+            slean_env::environment::header(&env(m)).is_module()
         };
         if !is_module || in_server {
             let target_doc = lean_calls::lean::doc_string::extension::find_internal_doc_string_q(

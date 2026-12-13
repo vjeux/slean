@@ -3,7 +3,6 @@
 //! instances (built from exported Rust functions).
 
 use lean_calls::init::prelude::{erase_macro_scopes, get_arg, get_args, get_id, get_kind};
-use lean_calls::lean::message::{of_name, string_to_message_data};
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Value};
 use lean_types::Boxed;
 use lean_types::Prod;
@@ -50,10 +49,14 @@ pub fn add_named_arg(
     {
         let msg = MessageData::compose(
             MessageData::compose(
-                string_to_message_data(LString::new("Argument `")),
-                of_name(named_arg.name().clone()),
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                    "Argument `",
+                )),
+                slean_data::vocab::message::message_of_name(named_arg.name().clone()),
             ),
-            string_to_message_data(LString::new("` was already set")),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                "` was already set",
+            )),
         );
         return throw_error_at(m, named_arg.r#ref(), msg);
     }
@@ -83,7 +86,9 @@ pub fn expand_args(
             return throw_error_at(
                 m,
                 stx,
-                string_to_message_data(LString::new("unexpected '..'")),
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                    "unexpected '..'",
+                )),
             );
         } else {
             positional = positional.push(Arg::stx(stx.clone()));
@@ -160,9 +165,13 @@ pub fn inst_to_string_named_arg_fn(s: lean_obj::Obj) -> lean_obj::Obj {
 pub fn inst_to_message_data_named_arg_fn(s: lean_obj::Obj) -> lean_obj::Obj {
     let s = NamedArg::from_obj(s);
     use lean_types::lean::message::MessageDataApi as _;
-    let text = |t: &str| string_to_message_data(LString::new(t));
+    let text =
+        |t: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(t));
     let m = MessageData::compose(
-        MessageData::compose(text("("), of_name(s.name().clone())),
+        MessageData::compose(
+            text("("),
+            slean_data::vocab::message::message_of_name(s.name().clone()),
+        ),
         text(" := "),
     );
     MessageData::compose(

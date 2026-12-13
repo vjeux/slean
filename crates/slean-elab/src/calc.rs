@@ -38,18 +38,18 @@ pub fn get_calc_relation_q(
 }
 
 fn calc_relation(e: &Expr) -> Option<(Expr, Expr, Expr)> {
-    if lean_calls::lean::expr::get_app_num_args(e)
+    if slean_data::vocab::expr::get_app_num_args(e)
         .to_u64()
         .unwrap_or(u64::MAX)
         < 2
     {
         return None;
     }
-    let f = lean_calls::lean::expr::app_fn_bang(e);
+    let f = slean_data::vocab::expr::app_fn_bang(e);
     Some((
-        lean_calls::lean::expr::app_fn_bang(&f),
-        lean_calls::lean::expr::app_arg_bang(&f),
-        lean_calls::lean::expr::app_arg_bang(e),
+        slean_data::vocab::expr::app_fn_bang(&f),
+        slean_data::vocab::expr::app_arg_bang(&f),
+        slean_data::vocab::expr::app_arg_bang(e),
     ))
 }
 
@@ -120,7 +120,7 @@ pub fn mk_calc_trans(
     let u2 = slean_meta::infer_type::exports::get_level(m, beta.clone())?;
     let u3 = slean_meta::infer_type::exports::get_level(m, gamma.clone())?;
     let w = slean_meta::meta_basic::exports::mk_fresh_level_mvar(m)?;
-    let sort_w = lean_calls::lean::expr::mk_sort(w.clone());
+    let sort_w = slean_data::vocab::expr::mk_sort(w.clone());
     let arr = slean_env::core_m_ops::mk_arrow(m.inner_mut(), gamma.clone(), sort_w)?;
     let arr = slean_env::core_m_ops::mk_arrow(m.inner_mut(), alpha.clone(), arr)?;
     let t = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
@@ -132,7 +132,7 @@ pub fn mk_calc_trans(
     let levels = List::from_vec(vec![u, v, w, u1, u2, u3]);
     let trans = crate::options::name_of(&["Trans"]);
     let self_type = slean_data::vocab::expr::mk_app_n(
-        lean_calls::lean::expr::mk_const(trans, levels.clone()),
+        slean_data::vocab::expr::mk_const(trans, levels.clone()),
         &LArray::from_vec(vec![
             alpha.clone(),
             beta.clone(),
@@ -150,7 +150,7 @@ pub fn mk_calc_trans(
     match inst.view() {
         lean_types::lean::data::l_option::LOptionView::Some { a0: self_ } => {
             let result = slean_data::vocab::expr::mk_app_n(
-                lean_calls::lean::expr::mk_const(
+                slean_data::vocab::expr::mk_const(
                     crate::options::name_of(&["Trans", "trans"]),
                     levels,
                 ),

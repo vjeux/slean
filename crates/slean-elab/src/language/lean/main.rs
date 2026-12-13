@@ -186,23 +186,38 @@ pub fn set_option(
     name: Name,
     val: LString,
 ) -> Result<Options, IoError> {
-    use lean_calls::lean::data::options::insert;
     match decl.def_value().view() {
         DataValueView::OfBool { .. } => match val.as_str() {
-            "true" => Ok(insert(opts, name, DataValue::of_bool(true))),
-            "false" => Ok(insert(opts, name, DataValue::of_bool(false))),
+            "true" => Ok(slean_data::data::options::insert(
+                opts,
+                name,
+                DataValue::of_bool(true),
+            )),
+            "false" => Ok(slean_data::data::options::insert(
+                opts,
+                name,
+                DataValue::of_bool(false),
+            )),
             v => Err(user_error(format!(
                 "invalid -D parameter, invalid configuration option '{v}' value, it must be true/false"
             ))),
         },
         DataValueView::OfNat { .. } => match string_to_nat_q(val.as_str()) {
-            Some(n) => Ok(insert(opts, name, DataValue::of_nat(n))),
+            Some(n) => Ok(slean_data::data::options::insert(
+                opts,
+                name,
+                DataValue::of_nat(n),
+            )),
             None => Err(user_error(format!(
                 "invalid -D parameter, invalid configuration option '{}' value, it must be a natural number",
                 val.as_str()
             ))),
         },
-        DataValueView::OfString { .. } => Ok(insert(opts, name, DataValue::of_string(val))),
+        DataValueView::OfString { .. } => Ok(slean_data::data::options::insert(
+            opts,
+            name,
+            DataValue::of_string(val),
+        )),
         _ => Err(user_error(format!(
             "invalid -D parameter, configuration option '{}' cannot be set in the command line, use set_option command",
             lean_calls::init::data::to_string::name::to_string(name, true).as_str()
@@ -1229,7 +1244,7 @@ fn core_context_of(ictx: &InputContext, opts: &Options) -> lean_types::lean::cor
         Name::anonymous(),
         List::nil(),
         Nat::small(0),
-        lean_calls::lean::core_m::get_max_heartbeats(opts),
+        slean_env::core_m::get_max_heartbeats(opts),
         Name::anonymous(),
         lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -1241,7 +1256,7 @@ fn core_context_of(ictx: &InputContext, opts: &Options) -> lean_types::lean::cor
         cold,
         Nat::small(0),
         Syntax::missing(),
-        lean_calls::lean::core_m::of_options(opts),
+        slean_env::core_m::option_flags_of_options(opts),
         false,
         false,
     )

@@ -51,7 +51,7 @@ pub fn command_quot(m: &CommandM<'_>) -> Quot {
     let ctx = m.ctx();
     let qc = match ctx.quot_context_q().get() {
         Some(n) => n.clone(),
-        None => m.with_state(|s| lean_calls::lean::environment::main_module(s.env())),
+        None => m.with_state(|s| slean_env::environment::main_module(s.env())),
     };
     Quot::new(ctx.r#ref(), qc, ctx.curr_macro_scope().clone())
 }

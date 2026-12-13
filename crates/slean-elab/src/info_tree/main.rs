@@ -262,7 +262,7 @@ fn empty_lctx() -> LocalContext {
 /// at its own universe parameters.
 pub fn mk_const_with_level_params(m: &mut CoreM<'_>, n: &Name) -> Result<Expr, Exception> {
     let env = m.with_state(|s| s.env().clone());
-    let val = lean_calls::lean::environment::find_const_val_q(env, n.clone(), false);
+    let val = slean_env::environment::find_const_val_q(env, n.clone(), false);
     let Some(val) = val.get() else {
         // The error path of `getConstVal`.
         return slean_core::rt::monad_env::throw_unknown_constant(m, n.clone());
@@ -683,7 +683,6 @@ pub fn info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: Info,
 ) -> IoResult<Format> {
-    use lean_calls::lean::elab::info_tree::main as lc;
     use lean_types::lean::elab::info_tree::types::InfoView as V;
     match info.view() {
         V::OfTacticInfo { i } => tactic_info_format(ctx, i.clone()),
@@ -695,7 +694,7 @@ pub fn info_format(
         V::OfErrorNameInfo { i } => error_name_info_format(ctx, i.clone()),
         V::OfFieldInfo { i } => field_info_format(ctx, i.clone()),
         V::OfCompletionInfo { i } => completion_info_format(ctx, i.clone()),
-        V::OfUserWidgetInfo { i } => Ok(lc::user_widget_info_format(i.clone())),
+        V::OfUserWidgetInfo { i } => Ok(crate::info_tree::main::user_widget_info_format(i.clone())),
         V::OfCustomInfo { i } => Ok(custom_info_format(i.clone())),
         V::OfFVarAliasInfo { i } => Ok(fvar_alias_info_format(i.clone())),
         V::OfFieldRedeclInfo { i } => Ok(field_redecl_info_format(ctx, i)),
@@ -715,7 +714,6 @@ pub fn info_tree_format(
     ctx_q: LOption<lean_types::lean::elab::info_tree::types::ContextInfo>,
 ) -> IoResult<Format> {
     use lean_calls::init::data::format::basic::nest_d;
-    use lean_calls::lean::elab::info_tree::basic::{merge_into_outer_q, update_context_q};
     use lean_types::init::data::format::basic::FormatApi as _;
     use lean_types::lean::elab::info_tree::types::InfoTreeView;
     match tree.view() {
@@ -723,9 +721,10 @@ pub fn info_tree_format(
             let n = Name::from_obj(mvar_id.clone().into_obj());
             Ok(nest_d(fapp(ftext("• ?"), fname(n))))
         }
-        InfoTreeView::Context { i, t } => {
-            info_tree_format(t.clone(), merge_into_outer_q(i.clone(), ctx_q))
-        }
+        InfoTreeView::Context { i, t } => info_tree_format(
+            t.clone(),
+            crate::info_tree::basic::merge_into_outer_q(i.clone(), ctx_q),
+        ),
         InfoTreeView::Node { i, children } => {
             let Some(ctx) = ctx_q.get().cloned() else {
                 return Ok(ftext("• <context-not-available>"));
@@ -735,7 +734,7 @@ pub fn info_tree_format(
             if children.is_empty() {
                 return Ok(nest_d(fapp(ftext("• "), fmt)));
             }
-            let ctx_q = update_context_q(ctx_q, i);
+            let ctx_q = crate::info_tree::basic::update_context_q(ctx_q, i);
             let mut joined: Option<Format> = None;
             for c in children.iter() {
                 let f = fapp(Format::line(), info_tree_format(c.clone(), ctx_q.clone())?);
@@ -899,12 +898,14 @@ pub fn term_info_format(
     let caps = vec![info.into_obj(), ctx.clone().into_obj()];
     let k =
         Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(caps, 0, |mm, caps, _| {
-            use lean_calls::lean::meta::basic::{infer_type, pp_expr};
+            use lean_calls::lean::meta::basic::infer_type;
             let info = TermInfo::from_obj(caps[0].clone());
             let ctx2 =
                 lean_types::lean::elab::info_tree::types::ContextInfo::from_obj(caps[1].clone());
             let e = info.expr().clone();
-            let ty = match infer_type(mm, e.clone()).and_then(|t| pp_expr(mm, t)) {
+            let ty = match infer_type(mm, e.clone())
+                .and_then(|t| slean_meta::basic_misc::exports::pp_expr(mm, t))
+            {
                 Ok(f) => f,
                 Err(ex) => {
                     if slean_env::exception::is_interrupt(&ex)
@@ -915,7 +916,7 @@ pub fn term_info_format(
                     ftext("<failed-to-infer-type>")
                 }
             };
-            let fe = pp_expr(mm, e).map_err(|ex| ex.into_obj())?;
+            let fe = slean_meta::basic_misc::exports::pp_expr(mm, e).map_err(|ex| ex.into_obj())?;
             let binder = if info.is_binder() {
                 "(isBinder := true) "
             } else {
@@ -950,16 +951,16 @@ pub fn field_info_format(
     let caps = vec![info.into_obj(), ctx.clone().into_obj()];
     let k =
         Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(caps, 0, |mm, caps, _| {
-            use lean_calls::lean::meta::basic::{infer_type, pp_expr};
+            use lean_calls::lean::meta::basic::infer_type;
             let info =
                 lean_types::lean::elab::info_tree::types::FieldInfo::from_obj(caps[0].clone());
             let ctx2 =
                 lean_types::lean::elab::info_tree::types::ContextInfo::from_obj(caps[1].clone());
             let val = info.val().clone();
             let ty = infer_type(mm, val.clone())
-                .and_then(|t| pp_expr(mm, t))
+                .and_then(|t| slean_meta::basic_misc::exports::pp_expr(mm, t))
                 .map_err(|e| e.into_obj())?;
-            let fv = pp_expr(mm, val).map_err(|e| e.into_obj())?;
+            let fv = slean_meta::basic_misc::exports::pp_expr(mm, val).map_err(|e| e.into_obj())?;
             let f = fapp(
                 fapp(
                     fapp(ftext("[Field] "), fname(info.field_name().clone())),
@@ -1588,7 +1589,7 @@ pub fn context_info_run_core_m(
         CommandContextInfoApi as _, ContextInfoApi as _,
     };
     let cci = info.to_command_context_info();
-    let env = lean_calls::lean::environment::set_exporting(cci.env().clone(), false);
+    let env = slean_env::environment::set_exporting(cci.env().clone(), false);
     // `{}`: the context's options before `withOptions`, and every field derived from them.
     let empty_opts = lean_calls::lean::data::options::EMPTY.get().clone();
     let inherited = lean_calls::lean_std::data::hash_set::basic::empty_with_capacity::<Name>(
@@ -1606,7 +1607,7 @@ pub fn context_info_run_core_m(
         cci.curr_namespace().clone(),
         cci.open_decls().clone(),
         Nat::from_u64(0),
-        lean_calls::lean::core_m::get_max_heartbeats(&empty_opts),
+        slean_env::core_m::get_max_heartbeats(&empty_opts),
         Name::anonymous(),
         lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -1618,7 +1619,7 @@ pub fn context_info_run_core_m(
         cold,
         Nat::from_u64(0),
         lean_types::init::prelude::Syntax::missing(),
-        lean_calls::lean::core_m::of_options(&empty_opts),
+        slean_env::core_m::option_flags_of_options(&empty_opts),
         false,
         false,
     );

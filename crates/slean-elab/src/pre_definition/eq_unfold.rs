@@ -153,7 +153,7 @@ fn const_unfold_act(
             }
         }
     };
-    let info_ty = lean_calls::lean::declaration::r_type(&info);
+    let info_ty = slean_data::vocab::declaration::ci_type(&info);
     let ty = m.forall_telescope(info_ty.clone(), false, |m, xs, eq| {
         let Some((_, lhs, rhs)) =
             slean_data::util::recognizers::eq_q(&eq)
@@ -167,8 +167,8 @@ fn const_unfold_act(
         else {
             return unexpected_unfold_type(m, &info_ty);
         };
-        let head = lean_calls::lean::expr::get_app_fn(&lhs);
-        if !lean_calls::lean::expr::is_const_of(&head, &decl_name) {
+        let head = slean_data::vocab::expr::get_app_fn(&lhs);
+        if !slean_data::vocab::expr::is_const_of(&head, &decl_name) {
             return unexpected_unfold_type(m, &info_ty);
         }
         let args = slean_data::vocab::expr::get_app_args(lhs.clone());
@@ -196,7 +196,7 @@ fn const_unfold_act(
     let value = m.with_new_mctx_depth(false, |m| {
         let main =
             slean_meta::meta_basic::mk_fresh_expr_mvar(m, Some(ty.clone()), 2, Name::anonymous());
-        let main_id = lean_calls::lean::expr::mvar_id_bang(&main);
+        let main_id = slean_data::vocab::expr::mvar_id_bang(&main);
         if try_u_refl(m, main_id)? {
             Ok(m.instantiate_mvars(main))
         } else {
@@ -230,7 +230,7 @@ fn const_unfold_act(
     })?;
     let cval = ConstantVal::mk(
         name.clone(),
-        lean_calls::lean::declaration::level_params(&info),
+        slean_data::vocab::declaration::level_params(&info),
         ty,
     );
     let tval = TheoremVal::mk(cval, value, lean_types::List::from_vec(vec![name.clone()]));

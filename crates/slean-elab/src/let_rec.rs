@@ -110,7 +110,7 @@ pub fn register_let_recs_to_lift(
             .expect("registerLetRecsToLift: an fvar per view");
         to_lift.push(LetRecToLift::mk(
             view.r#ref().clone(),
-            lean_calls::lean::expr::fvar_id_bang(&fvar),
+            slean_data::vocab::expr::fvar_id_bang(&fvar),
             view.attrs().clone(),
             view.short_decl_name().clone(),
             view.decl_name().clone(),
@@ -119,7 +119,7 @@ pub fn register_let_recs_to_lift(
             local_instances.clone(),
             view.r#type().clone(),
             value,
-            lean_calls::lean::expr::mvar_id_bang(view.mvar()),
+            slean_data::vocab::expr::mvar_id_bang(view.mvar()),
             termination,
             view.binders().clone(),
             view.doc_string_q().clone(),
@@ -241,7 +241,7 @@ pub fn mk_let_rec_decl_view(
             use lean_types::lean::core_m::StateApi as _;
             m.inner().inner().with_state(|s| s.env().clone())
         };
-        if lean_calls::lean::environment::header(&env).is_module() && !env.is_exporting() {
+        if slean_env::environment::header(&env).is_module() && !env.is_exporting() {
             decl_name = lean_calls::lean::modifiers::mk_private_name(&env, decl_name);
         }
         if decls

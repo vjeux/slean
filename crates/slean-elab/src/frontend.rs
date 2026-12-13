@@ -194,7 +194,7 @@ pub fn set_main_module(snap: HeaderParsedSnapshot, m: Name) -> HeaderParsedSnaps
     let Some(hps) = processed.result_q().get().cloned() else {
         return snap;
     };
-    if lean_calls::lean::environment::header(hps.cmd_state().env()).main_module() == &m {
+    if slean_env::environment::header(hps.cmd_state().env()).main_module() == &m {
         return snap;
     }
     let new_env = slean_env::environment::set_main_module(hps.cmd_state().env().clone(), m);
@@ -482,7 +482,7 @@ pub fn run_frontend_unsafe_12(
     to_save: &lean_types::lean::elab::frontend::IncrSnapshot,
 ) -> Result<Obj, IoError> {
     let key = Name::str(Name::anonymous(), LString::new("_snap"));
-    let regions = lean_calls::lean::environment::header(env).regions().clone();
+    let regions = slean_env::environment::header(env).regions().clone();
     region_imports::compacted_region_save(
         incr_file,
         &key,
@@ -751,7 +751,7 @@ pub fn run_frontend(
             );
             let compactor = run_frontend_unsafe_12(&env, incr_file, &to_save)?;
             let module_arts =
-                regions_to_module_artifacts(lean_calls::lean::environment::header(&env).regions());
+                regions_to_module_artifacts(slean_env::environment::header(&env).regions());
             let json = lean_calls::lean::data::json::from_to_json::basic::array_to_json(
                 lean_calls::lean::setup::INST_TO_JSON_MODULE_ARTIFACTS
                     .get()

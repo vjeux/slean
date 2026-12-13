@@ -48,7 +48,7 @@ fn elab_run(m: &mut CommandM<'_>, stx: &Syntax, kind: &str, monad: &[&str], impo
     }
     let (tk, elems) = (arg(stx, 0), arg(stx, 1));
     let env = m.with_state(|s| s.env().clone());
-    if !lean_calls::lean::environment::contains(env, name(monad), true) {
+    if !slean_env::environment::contains(env, name(monad), true) {
         let msg = format!("to use this command, include `import {import}`");
         crate::macro_arg_util::imports::throw_error(
             m,
@@ -73,9 +73,9 @@ fn elab_run(m: &mut CommandM<'_>, stx: &Syntax, kind: &str, monad: &[&str], impo
         name(&["Lean", "Parser", "Term", "app"]),
         vec![discard, q.null(vec![do_elems])],
     );
-    let ty = lean_calls::lean::expr::mk_app(
-        lean_calls::lean::expr::mk_const(name(monad), lean_types::List::nil()),
-        lean_calls::lean::expr::mk_const(name(&["Unit"]), lean_types::List::nil()),
+    let ty = slean_data::vocab::expr::mk_app(
+        slean_data::vocab::expr::mk_const(name(monad), lean_types::List::nil()),
+        slean_data::vocab::expr::mk_const(name(&["Unit"]), lean_types::List::nil()),
     );
     elab_eval_core(m, 0, &tk, term, lean_types::Option::some(ty))?;
     Ok(())
@@ -304,11 +304,11 @@ pub fn mk_message_data(
     let s2 = meta_save_state(m)?;
     match mk_format(m, e.clone()) {
         Ok(f) => {
-            let of_format = lean_calls::lean::expr::mk_const(
+            let of_format = slean_data::vocab::expr::mk_const(
                 name(&["Lean", "MessageData", "ofFormat"]),
                 lean_types::List::nil(),
             );
-            return Ok(lean_calls::lean::expr::mk_app(of_format, f));
+            return Ok(slean_data::vocab::expr::mk_app(of_format, f));
         }
         Err(ex) if is_uncatchable(&ex) => return Err(ex),
         Err(_) => {
@@ -424,7 +424,7 @@ pub fn mk_format(
     if slean_data::data::options::get_bool(&opts, &name(&["eval", "derive", "repr"]), true) {
         let ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
         let ty = lean_calls::lean::meta::basic::whnf(m, ty)?;
-        let f = lean_calls::lean::expr::get_app_fn(&ty);
+        let f = slean_data::vocab::expr::get_app_fn(&ty);
         // `.const name _` (`Expr` constructor 4).
         let head = lean_obj::Value::as_obj(&f)
             .ctor()
@@ -495,23 +495,21 @@ pub fn synthesize_with_hinting(
     m: &mut lean_types::monad::TermM<'_>,
     ty: lean_types::lean::expr::Expr,
 ) -> R<()> {
-    use lean_calls::lean::elab::synthetic_m_vars as synth;
-    use lean_calls::lean::elab::term::term_elab_m as term;
-    synth::synthesize_synthetic_m_vars_using_default(m)?;
-    let s = term::save_state(m)?;
-    let ex = match synth::synthesize_synthetic_m_vars_no_postponing(m, false) {
+    crate::synthetic_m_vars::synthesize_synthetic_mvars_using_default(m)?;
+    let s = crate::term::term_elab_m::save_state(m)?;
+    let ex = match crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false) {
         Ok(_) => return Ok(()),
         Err(ex) if is_uncatchable(&ex) => return Err(ex),
         Err(ex) => ex,
     };
-    let ex_s = term::save_state(m)?;
+    let ex_s = crate::term::term_elab_m::save_state(m)?;
     let hints = [
         name(&["Lean", "Elab", "Command", "CommandElabM"]),
         name(&["Lean", "Elab", "Term", "TermElabM"]),
         name(&["IO"]),
     ];
     for n in hints {
-        term::restore(m, s.clone(), true)?;
+        crate::term::term_elab_m::saved_state_restore(m, s.clone(), true)?;
         match try_monad_hint(m, &ty, n) {
             Ok(true) => return Ok(()),
             Ok(false) => {}
@@ -519,7 +517,7 @@ pub fn synthesize_with_hinting(
             Err(_) => {}
         }
     }
-    term::restore(m, ex_s, true)?;
+    crate::term::term_elab_m::saved_state_restore(m, ex_s, true)?;
     Err(ex)
 }
 
@@ -543,7 +541,6 @@ pub fn elab_term_for_eval(
     term: Syntax,
     expected_type: lean_types::Option<lean_types::lean::expr::Expr>,
 ) -> R<lean_types::lean::expr::Expr> {
-    use lean_calls::lean::meta::infer_type as infer;
     let ty = match expected_type.get() {
         Some(t) => t.clone(),
         None => slean_meta::meta_basic::exports::mk_fresh_type_mvar(
@@ -570,18 +567,18 @@ pub fn elab_term_for_eval(
     )? {
         return term_throw_abort(m);
     }
-    if infer::is_proof(m.inner_mut(), e.clone())? {
+    if slean_meta::infer_type::exports::is_proof(m.inner_mut(), e.clone())? {
         return term_throw_error(
             m,
             msg_text("Cannot evaluate, proofs are not computationally relevant"),
         );
     }
-    let e = if infer::is_prop(m.inner_mut(), e.clone())? {
+    let e = if slean_meta::infer_type::exports::is_prop(m.inner_mut(), e.clone())? {
         slean_meta::app_builder::exports::mk_decide(m.inner_mut(), e)?
     } else {
         e
     };
-    if infer::is_type(m.inner_mut(), e.clone())? {
+    if slean_meta::infer_type::exports::is_type(m.inner_mut(), e.clone())? {
         return term_throw_error(
             m,
             msg_text("Cannot evaluate, types are not computationally relevant"),
@@ -751,11 +748,14 @@ pub fn add_and_compile_expr_for_eval(
     crate::port_util::with_options_t(
         m,
         |opts| {
-            use lean_calls::lean::data::options::{options_get_bool, set_bool};
-            if options_get_bool(&opts, &name(&["Elab", "inServer"]), false) {
-                set_bool(opts, name(&["compiler", "checkMeta"]), false)
+            if slean_data::data::options::get_bool(&opts, &name(&["Elab", "inServer"]), false) {
+                slean_data::data::options::set_bool(opts, name(&["compiler", "checkMeta"]), false)
             } else {
-                set_bool(opts, name(&["compiler", "relaxedMetaCheck"]), true)
+                slean_data::data::options::set_bool(
+                    opts,
+                    name(&["compiler", "relaxedMetaCheck"]),
+                    true,
+                )
             }
         },
         |m| {
@@ -780,7 +780,7 @@ pub fn add_and_compile_expr_for_eval(
         },
     )?;
     let env = m.inner().inner().with_state(|st| st.env().clone());
-    if !lean_calls::lean::environment::contains(env, priv_name.clone(), true) {
+    if !slean_env::environment::contains(env, priv_name.clone(), true) {
         let msg = lean_calls::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Elab.BuiltinEvalCommand"),
             &LString::new(
@@ -1064,7 +1064,7 @@ fn mk_m_act(
     use lean_types::lean::expr::Expr;
     let args = vec![
         lean_types::Option::<Expr>::none(),
-        lean_types::Option::some(lean_calls::lean::expr::mk_const(
+        lean_types::Option::some(slean_data::vocab::expr::mk_const(
             mc.name(),
             lean_types::List::nil(),
         )),
@@ -1082,8 +1082,8 @@ fn mk_m_act(
     else {
         return Ok(None);
     };
-    let e_type = lean_calls::lean::expr::app_arg_bang(&lean_calls::lean::expr::app_fn_bang(&e2));
-    let unit = lean_calls::lean::expr::mk_const(name(&["Unit"]), lean_types::List::nil());
+    let e_type = slean_data::vocab::expr::app_arg_bang(&slean_data::vocab::expr::app_fn_bang(&e2));
+    let unit = slean_data::vocab::expr::mk_const(name(&["Unit"]), lean_types::List::nil());
     if slean_meta::basic::MetaOps::is_def_eq(m.inner_mut(), e_type.clone(), unit)? {
         let decl = add_and_compile_expr_for_eval(m, decl_name.clone(), e2, bang)?;
         let check_meta = eval_check_meta(m);
@@ -1279,7 +1279,7 @@ fn eval_term_body(
     if slean_data::util::sorry::has_synthetic_sorry(&e) {
         return term_throw_abort(m);
     }
-    if lean_calls::lean::expr::expr_has_f_var(&e) {
+    if slean_data::vocab::expr::has_fvar(&e) {
         let st = slean_data::util::collect_fvars::collect_fvars(collect_f_vars_init(), e);
         let fvar_ids = {
             use lean_types::lean::util::collect_f_vars::StateApi as _;
@@ -1322,7 +1322,7 @@ fn eval_term_body(
         return term_throw_error(m, msg);
     }
     let env = m.inner().inner().with_state(|st| st.env().clone());
-    let repr = if lean_calls::lean::environment::contains(
+    let repr = if slean_env::environment::contains(
         env,
         name(&["Lean", "MessageData", "ofFormat"]),
         true,
@@ -1363,7 +1363,7 @@ fn cmd_without_modifying_env<T>(
 ) -> R<T> {
     use lean_types::lean::elab::command::StateApi as _;
     let saved = m.with_state(|s| s.env().clone());
-    let env = lean_calls::lean::environment::unlock_async(saved.clone());
+    let env = slean_env::environment::unlock_async(saved.clone());
     m.state().update(|s| s.with_env(env));
     let r = x(m);
     m.state().update(|s| s.with_env(saved));

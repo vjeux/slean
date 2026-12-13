@@ -5,7 +5,6 @@
 use lean_calls::init::data::to_string::name::to_string as name_to_string;
 use lean_calls::init::meta::defs::is_none;
 use lean_calls::init::prelude::get_arg;
-use lean_calls::lean::data::name::lt as name_lt;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::{Except, Name, Syntax};
 use lean_types::prelude::*;
@@ -68,9 +67,9 @@ pub fn sort_decl_level_params(
         .collect();
     // The names are distinct and `Name.lt` is a total order, so any sort gives `qsort`'s order.
     remaining.sort_by(|a, b| {
-        if name_lt(a, b) {
+        if slean_data::data::name::lt(a, b) {
             std::cmp::Ordering::Less
-        } else if name_lt(b, a) {
+        } else if slean_data::data::name::lt(b, a) {
             std::cmp::Ordering::Greater
         } else {
             std::cmp::Ordering::Equal
@@ -155,8 +154,9 @@ pub fn forall_telescope_compatible_aux(
                     ],
                 )?;
             }
-            let hygienic_inst = lean_calls::lean::expr::is_inst_implicit(c1 as u8)
-                && lean_calls::init::prelude::has_macro_scopes(&n1)
+            let hygienic_inst = slean_data::vocab::expr::is_inst_implicit(
+                lean_types::lean::expr::BinderInfo::from_repr(c1 as u8),
+            ) && lean_calls::init::prelude::has_macro_scopes(&n1)
                 && lean_calls::init::prelude::has_macro_scopes(&n2);
             if !(lean_calls::init::prelude::name_beq(&n1, &n2) || hygienic_inst) {
                 throw(

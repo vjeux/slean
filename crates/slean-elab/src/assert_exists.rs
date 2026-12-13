@@ -19,10 +19,10 @@ fn name_eq(a: &Name, b: &Name) -> bool {
 /// on an import chain (both excluded).
 pub fn environment_import_path(env: &LeanEnvironment, imported: Name) -> LArray<Name> {
     let mut result: Vec<Name> = Vec::new();
-    let header = lean_calls::lean::environment::header(env);
+    let header = slean_env::environment::header(env);
     let mod_data: Vec<ModuleData> = header.module_data().iter().cloned().collect();
     let mod_names: Vec<Name> = header.module_names().iter().cloned().collect();
-    if let Some(idx) = lean_calls::lean::environment::get_module_idx_q(env, &imported).get() {
+    if let Some(idx) = slean_env::environment::get_module_idx_q(env, &imported).get() {
         let mut target = imported.clone();
         let start = idx.to_u64().map(|i| i as usize + 1).unwrap_or(usize::MAX);
         for i in start..mod_data.len() {
@@ -46,7 +46,7 @@ pub fn environment_import_path(env: &LeanEnvironment, imported: Name) -> LArray<
 
 /// `importPathMessage env idx`: the import chain from module `idx` to the current file.
 pub fn import_path_message(env: &LeanEnvironment, idx: &Nat) -> MessageData {
-    let header = lean_calls::lean::environment::header(env);
+    let header = slean_env::environment::header(env);
     let mod_names: Vec<Name> = header.module_names().iter().cloned().collect();
     let text =
         |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
@@ -234,7 +234,7 @@ pub fn elab_import_path(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()>
         return Ok(());
     };
     let c = mk_const_with_level_params(m, decl.clone())?;
-    let msg = match lean_calls::lean::environment::get_module_idx_for_q(&env, &decl).get() {
+    let msg = match slean_env::environment::get_module_idx_for_q(&env, &decl).get() {
         Some(idx) => MessageData::compose(
             MessageData::compose(declaration(c), text(" is imported via\n")),
             import_path_message(&env, idx),
@@ -258,7 +258,7 @@ pub fn elab_assert_not_exists(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResu
             continue;
         };
         let c = mk_const_with_level_params(m, decl.clone())?;
-        let msg = match lean_calls::lean::environment::get_module_idx_for_q(&env, &decl).get() {
+        let msg = match slean_env::environment::get_module_idx_for_q(&env, &decl).get() {
             Some(idx) => MessageData::compose(
                 MessageData::compose(
                     declaration(c),
@@ -286,7 +286,7 @@ pub fn elab_assert_not_imported(m: &mut CommandM<'_>, stx: &Syntax) -> CommandRe
     let args = crate::quot::args(&crate::quot::arg(stx, 1));
     for id in args.iter() {
         let name = crate::quot::get_id(id);
-        match lean_calls::lean::environment::get_module_idx_q(&env, &name).get() {
+        match slean_env::environment::get_module_idx_q(&env, &name).get() {
             Some(idx) => {
                 let msg = MessageData::compose(
                     MessageData::compose(
@@ -323,7 +323,7 @@ pub fn elab_check_assertions(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResul
         )?;
         return Ok(());
     }
-    let all_mods = lean_calls::lean::environment::all_imported_module_names(&env);
+    let all_mods = slean_env::environment::all_imported_module_names(&env);
     let check = || text(lean_calls::lean::util::trace::CHECK_EMOJI.get().as_str());
     let cross = || text(lean_calls::lean::util::trace::CROSS_EMOJI.get().as_str());
     let mut msgs: Vec<MessageData> = vec![text("")];
@@ -331,7 +331,7 @@ pub fn elab_check_assertions(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResul
     for d in &entries {
         let ty = if d.is_decl() { "declaration" } else { "module" };
         let cond = if d.is_decl() {
-            lean_calls::lean::environment::contains(env.clone(), d.given_name().clone(), true)
+            slean_env::environment::contains(env.clone(), d.given_name().clone(), true)
         } else {
             all_mods.iter().any(|n| name_eq(n, d.given_name()))
         };

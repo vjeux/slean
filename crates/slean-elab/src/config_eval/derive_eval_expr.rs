@@ -32,8 +32,8 @@ pub fn with_simple_eval_expr(
     .reduce(lean_types::lean::message::MessageData::compose)
     .unwrap();
     with_whnf(m, e, err_msg, |m, e| {
-        let f = lean_calls::lean::expr::get_app_fn(&e);
-        let Some(ctor) = lean_calls::lean::expr::const_name_q(&f).get().cloned() else {
+        let f = slean_data::vocab::expr::get_app_fn(&e);
+        let Some(ctor) = slean_data::vocab::expr::const_name_q(&f).get().cloned() else {
             return throw_unsupported_expr();
         };
         let NameView::Str { pre, str } = ctor.view() else {
@@ -89,7 +89,7 @@ pub fn eval_meta_eval(
     use slean_core::rt::core_m::CoreOps as _;
     use slean_meta::basic::MetaOps as _;
     let of_name = |n: &Name| slean_data::vocab::message::message_of_name(n.clone());
-    if !lean_calls::lean::environment::contains(m.inner().env(), type_name.clone(), true) {
+    if !slean_env::environment::contains(m.inner().env(), type_name.clone(), true) {
         let from = match module_name {
             Some(mn) => m!(" (from `", of_name(mn), "`)"),
             None => m!(""),
@@ -127,9 +127,7 @@ pub fn eval_meta_eval(
             // `withoutModifyingEnv` (`withEnv (← getEnv).unlockAsync`): MetaM's `setEnv` before
             // and after, each resetting the meta cache too.
             let env = m.inner().env();
-            crate::port_util::meta_modify_env(m, |e| {
-                lean_calls::lean::environment::unlock_async(e)
-            });
+            crate::port_util::meta_modify_env(m, |e| slean_env::environment::unlock_async(e));
             // `DefinitionSafety.partial` is 2.
             let r = lean_calls::lean::meta::eval::eval_expr_prime::<Obj>(
                 m,
@@ -439,12 +437,10 @@ fn meta_eval_instance_cmd(
     };
     use slean_core::rt::core_m::CoreOps as _;
     let env = t.inner().inner().env();
-    let module_name = lean_calls::lean::environment::get_module_idx_for_q(&env, &type_name)
+    let module_name = slean_env::environment::get_module_idx_for_q(&env, &type_name)
         .get()
         .map(|idx| {
-            let names = lean_calls::lean::environment::header(&env)
-                .module_names()
-                .clone();
+            let names = slean_env::environment::header(&env).module_names().clone();
             names
                 .get(idx.to_small().unwrap_or(usize::MAX))
                 .cloned()

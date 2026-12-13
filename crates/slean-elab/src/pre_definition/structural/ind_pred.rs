@@ -229,7 +229,7 @@ pub fn replace_ind_pred_rec_app(
         );
     };
     let rec_arg = slean_meta::whnf::exports::whnf_core(m, rec_arg)?;
-    let rec_fn = lean_calls::lean::expr::get_app_fn(&rec_arg);
+    let rec_fn = slean_data::vocab::expr::get_app_fn(&rec_arg);
     let ExprView::Fvar { fvar_id: rec_var } = rec_fn.view() else {
         return fail(m, e);
     };
@@ -557,7 +557,7 @@ fn process_app(
     ctx: RecursionContext,
     e: Expr,
 ) -> MetaResult<Expr> {
-    let f = lean_calls::lean::expr::get_app_fn(&e);
+    let f = slean_data::vocab::expr::get_app_fn(&e);
     let mut args = Vec::new();
     for a in slean_data::vocab::expr::get_app_args(e.clone()).iter() {
         args.push(ind_pred_loop(m, env, st, ctx.clone(), a.clone())?);
@@ -656,7 +656,7 @@ pub fn mk_ind_pred_b_rec_on_f(
                 });
                 let below_ty = m.infer_type(below.clone())?;
                 let below_name =
-                    lean_calls::lean::expr::const_name_bang(&lean_calls::lean::expr::get_app_fn(
+                    slean_data::vocab::expr::const_name_bang(&slean_data::vocab::expr::get_app_fn(
                         &slean_data::vocab::expr::get_forall_body(&below_ty),
                     ));
                 let major = indices_major_args
@@ -665,7 +665,7 @@ pub fn mk_ind_pred_b_rec_on_f(
                     .unwrap_or_else(|| Expr::sort(lean_types::lean::level::Level::zero()));
                 let belows = TreeMap::<FVarId, lean_types::Prod<Name, Expr>>::empty().insert(
                     fvar_cmp,
-                    lean_calls::lean::expr::fvar_id_bang(&major),
+                    slean_data::vocab::expr::fvar_id_bang(&major),
                     lean_types::Prod::new(below_name, below.clone()),
                 );
                 let ctx = RecursionContext::mk(

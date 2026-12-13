@@ -102,7 +102,7 @@ fn mk_initial_used_fvars_map(
     use lean_types::lean::util::collect_m_vars::StateApi as CollectMVarsStateApi;
     let mut section_var_set = FVarSet::default();
     for var in section_vars.iter() {
-        section_var_set.insert(lean_calls::lean::expr::fvar_id_bang(var));
+        section_var_set.insert(slean_data::vocab::expr::fvar_id_bang(var));
     }
     let mut used = UsedFVarsMap::default();
     for id in main_fvar_ids.iter() {
@@ -218,7 +218,7 @@ fn mk_free_var_map(
             .0
             .into_iter()
             .filter(|x| {
-                lean_calls::lean::local_context::contains(lctx, x)
+                slean_data::vocab::local_context::contains(lctx, x)
                     && !rec_fvar_ids.iter().any(|r| fvar_eq(r, x))
             })
             .collect();
@@ -236,7 +236,7 @@ pub fn pick_max_fvar_q(
     fvar_ids: &LArray<FVarId>,
 ) -> LOption<FVarId> {
     let index = |x: &FVarId| {
-        lean_calls::lean::local_context::index(&lean_calls::lean::local_context::get_bang(
+        slean_data::vocab::local_context::index(&slean_data::vocab::local_context::get_bang(
             lctx.clone(),
             x.clone(),
         ))
@@ -311,7 +311,7 @@ fn push_local_decl(
         bi,
         kind,
     ));
-    st.expr_args.push(lean_calls::lean::expr::mk_f_var(fvar_id));
+    st.expr_args.push(slean_data::vocab::expr::mk_fvar(fvar_id));
     let s = slean_data::util::collect_fvars::collect_fvars(
         lean_calls::lean::util::collect_f_vars::DEFAULT
             .get()
@@ -337,7 +337,7 @@ fn mk_closure_for_aux(m: &mut TermM<'_>, st: &mut ClosureSt, to_process: LArray<
         slean_core::rt::trace::trace(m, MK_CLOSURE_CLASS.get(), move || {
             let xs: Vec<Expr> = tp
                 .iter()
-                .map(|x| lean_calls::lean::expr::mk_f_var(x.clone()))
+                .map(|x| slean_data::vocab::expr::mk_fvar(x.clone()))
                 .collect();
             let xs = slean_data::vocab::message::message_of_list(List::from_vec(
                 xs.into_iter()
@@ -348,7 +348,7 @@ fn mk_closure_for_aux(m: &mut TermM<'_>, st: &mut ClosureSt, to_process: LArray<
                 "toProcess: ",
                 xs,
                 ", maxVar: ",
-                lean_calls::lean::expr::mk_f_var(fv)
+                slean_data::vocab::expr::mk_fvar(fv)
             )
         })?;
         // `toProcess.erase fvarId`
@@ -504,9 +504,9 @@ pub fn mk_let_rec_closure_for(
             let decls: Vec<LocalDecl> = xs
                 .iter()
                 .map(|x| {
-                    lean_calls::lean::local_context::get_bang(
+                    slean_data::vocab::local_context::get_bang(
                         lctx.clone(),
-                        lean_calls::lean::expr::fvar_id_bang(x),
+                        slean_data::vocab::expr::fvar_id_bang(x),
                     )
                 })
                 .collect();
@@ -516,9 +516,9 @@ pub fn mk_let_rec_closure_for(
                 .iter()
                 .map(|d| {
                     let t = slean_data::vocab::expr2::cleanup_annotations(
-                        lean_calls::lean::local_context::r_type(d),
+                        slean_data::vocab::local_context::ty(d),
                     );
-                    lean_calls::lean::local_context::local_decl_set_type(d.clone(), t)
+                    slean_data::vocab::local_context::set_type(d.clone(), t)
                 })
                 .collect();
             let ty = slean_meta::closure::exports::mk_forall_e(
@@ -530,7 +530,7 @@ pub fn mk_let_rec_closure_for(
                 &slean_meta::closure::exports::mk_lambda_e(s.new_let_decls().clone(), &val),
             );
             let c = slean_data::vocab::expr::mk_app_n(
-                lean_calls::lean::expr::mk_const(to_lift.decl_name().clone(), List::nil()),
+                slean_data::vocab::expr::mk_const(to_lift.decl_name().clone(), List::nil()),
                 s.expr_args(),
             );
             assign_mvar(m.inner_mut(), to_lift.mvar_id().clone(), c.clone());
@@ -622,13 +622,13 @@ pub fn insert_replacement_for_main_fns(
                 .clone()
         });
         let c = slean_data::vocab::expr::mk_app_n(
-            lean_calls::lean::expr::mk_const(
+            slean_data::vocab::expr::mk_const(
                 header.to_def_view_elab_header_data().decl_name().clone(),
                 List::nil(),
             ),
             section_vars,
         );
-        r = r.insert(fvar_cmp, lean_calls::lean::expr::fvar_id_bang(fv), c);
+        r = r.insert(fvar_cmp, slean_data::vocab::expr::fvar_id_bang(fv), c);
     }
     r.into_obj()
 }
@@ -735,7 +735,7 @@ pub fn push_let_recs(
             let t = to_lift.r#type().clone();
             m.with_ctx(&ctx, move |m| {
                 let s = lean_calls::lean::meta::basic::infer_type(m, t)?;
-                Ok(lean_calls::lean::expr::is_prop(&s))
+                Ok(slean_data::vocab::expr::is_prop(&s))
             })
         };
         let k =
@@ -1080,18 +1080,20 @@ pub fn collect_used_entry(
     values: &LArray<Expr>,
     to_lift: List<LetRecToLift>,
 ) -> R<()> {
-    use lean_calls::lean::meta::collect_f_vars::expr_collect_f_vars;
     use lean_types::lean::elab::def_view::DefViewElabHeaderDataApi as _;
     use lean_types::lean::elab::mutual_def::DefViewElabHeaderApi as _;
     for h in headers.iter() {
-        expr_collect_f_vars(m, h.to_def_view_elab_header_data().r#type().clone())?;
+        slean_meta::collect_fvars::exports::expr_collect_fvars(
+            m,
+            h.to_def_view_elab_header_data().r#type().clone(),
+        )?;
     }
     for v in values.iter() {
-        expr_collect_f_vars(m, v.clone())?;
+        slean_meta::collect_fvars::exports::expr_collect_fvars(m, v.clone())?;
     }
     for t in to_lift.iter() {
-        expr_collect_f_vars(m, t.r#type().clone())?;
-        expr_collect_f_vars(m, t.val().clone())?;
+        slean_meta::collect_fvars::exports::expr_collect_fvars(m, t.r#type().clone())?;
+        slean_meta::collect_fvars::exports::expr_collect_fvars(m, t.val().clone())?;
     }
     Ok(())
 }

@@ -74,13 +74,17 @@ pub fn get_level_params_pre_decls(
     scope_level_names: &List<Name>,
     all_user_level_names: List<Name>,
 ) -> Result<List<Name>> {
-    use lean_calls::lean::util::collect_level_params::{
-        INST_INHABITED_STATE, collect_level_params,
-    };
+    use lean_calls::lean::util::collect_level_params::INST_INHABITED_STATE;
     let mut s = INST_INHABITED_STATE.get().default().clone();
     for pre_def in pre_defs.iter() {
-        s = collect_level_params(s, pre_def.r#type().clone());
-        s = collect_level_params(s, pre_def.value().clone());
+        s = slean_data::util::collect_level_params::collect_level_params(
+            s,
+            pre_def.r#type().clone(),
+        );
+        s = slean_data::util::collect_level_params::collect_level_params(
+            s,
+            pre_def.value().clone(),
+        );
     }
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::init::prelude::ExceptView;
@@ -181,7 +185,7 @@ pub fn ensure_no_rec_fn(m: &mut MetaM<'_>, rec_fn_names: LArray<Name>, e: Expr) 
     }
     let (f, _scope_f) = crate::scoped::scoped_monadic_fn::<MetaFamily>(1, move |m, args| {
         let e = Expr::cast_ref(&args[0]).clone();
-        if is_rec_fn_const(&lean_calls::lean::expr::get_app_fn(&e), &rec_fn_names) {
+        if is_rec_fn_const(&slean_data::vocab::expr::get_app_fn(&e), &rec_fn_names) {
             let msg = lean_types::lean::message::MessageData::compose(
                 slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                     "unexpected occurrence of recursive application",
@@ -214,7 +218,7 @@ pub fn erase_rec_app_syntax_expr(m: &mut CoreM<'_>, e: Expr) -> Result<Expr> {
     let mut pre = slean_meta::transform::core_continue;
     let mut post = |_m: &mut CoreM<'_>, e: &Expr| {
         let e = if crate::rec_app_syntax::has_rec_app_syntax(e) {
-            lean_calls::lean::expr::mdata_expr_bang(e)
+            slean_data::vocab::expr::mdata_expr_bang(e)
         } else {
             e.clone()
         };

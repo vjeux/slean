@@ -2,14 +2,11 @@
 //! 2.0): the elaborator's internal exceptions. The exception ids are registered by the module's
 //! initializer (Lean's); the `[MonadExcept…]` throwers apply their instance's `throw`.
 
-use lean_calls::lean::data::kv_map::{EMPTY, get_name, insert};
-use lean_calls::lean::data::position::to_position;
+use lean_calls::lean::data::kv_map::EMPTY;
 use lean_calls::lean::elab::exception::{
     ABORT_COMMAND_EXCEPTION_ID, ABORT_TACTIC_EXCEPTION_ID, ABORT_TERM_EXCEPTION_ID,
     AUTO_BOUND_IMPLICIT_EXCEPTION_ID, POSTPONE_EXCEPTION_ID, UNSUPPORTED_SYNTAX_EXCEPTION_ID,
 };
-use lean_calls::lean::exception::throw_error;
-use lean_calls::lean::message::{of_name as message_data_of_name, string_to_message_data};
 use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Obj, Value};
 use lean_types::Option as LOption;
@@ -59,12 +56,15 @@ pub fn throw_unsupported_syntax(inst: MonadExceptOf<Obj>) -> Obj {
     )
 }
 
-static ILL_FORMED_SYNTAX: LeanLazy<MessageData> =
-    LeanLazy::new(|| string_to_message_data(LString::new("ill-formed syntax")));
+static ILL_FORMED_SYNTAX: LeanLazy<MessageData> = LeanLazy::new(|| {
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+        "ill-formed syntax",
+    ))
+});
 
 /// `throwIllFormedSyntax := throwError "ill-formed syntax"`
 pub fn throw_ill_formed_syntax(monad: Monad<Obj>, error: MonadError<Obj>) -> Obj {
-    throw_error(monad, error, ILL_FORMED_SYNTAX.get().clone())
+    slean_env::exception::throw_error(monad, error, ILL_FORMED_SYNTAX.get().clone())
 }
 
 static LOCAL_ID: LeanLazy<Name> =
@@ -74,7 +74,7 @@ static X: LeanLazy<Name> = LeanLazy::new(|| Name::str(Name::anonymous(), LString
 /// `throwAutoBoundImplicitLocal n := throw $ Exception.internal autoBoundImplicitExceptionId <|
 /// KVMap.empty.insert `localId n`
 pub fn throw_auto_bound_implicit_local(inst: MonadExceptOf<Obj>, n: Name) -> Obj {
-    let extra = insert(
+    let extra = slean_data::data::kv_map::insert(
         EMPTY.get().clone(),
         LOCAL_ID.get().clone(),
         DataValue::of_name(n),
@@ -89,21 +89,34 @@ pub fn is_auto_bound_implicit_local_exception_q(ex: &Exception) -> LOption<Name>
         ExceptionView::Internal { id, extra }
             if same_id(id, AUTO_BOUND_IMPLICIT_EXCEPTION_ID.get()) =>
         {
-            LOption::some(get_name(extra, LOCAL_ID.get(), X.get()))
+            LOption::some(slean_data::data::kv_map::get_name(
+                extra,
+                LOCAL_ID.get(),
+                X.get(),
+            ))
         }
         _ => LOption::none(),
     }
 }
 
-static UNIVERSE_LEVEL_NAMED: LeanLazy<MessageData> =
-    LeanLazy::new(|| string_to_message_data(LString::new("a universe level named `")));
-static ALREADY_DECLARED: LeanLazy<MessageData> =
-    LeanLazy::new(|| string_to_message_data(LString::new("` has already been declared")));
+static UNIVERSE_LEVEL_NAMED: LeanLazy<MessageData> = LeanLazy::new(|| {
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+        "a universe level named `",
+    ))
+});
+static ALREADY_DECLARED: LeanLazy<MessageData> = LeanLazy::new(|| {
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+        "` has already been declared",
+    ))
+});
 
 /// The message of `throwAlreadyDeclaredUniverseLevel u`.
 pub(crate) fn already_declared_universe_level_msg(u: Name) -> MessageData {
     MessageData::compose(
-        MessageData::compose(UNIVERSE_LEVEL_NAMED.get().clone(), message_data_of_name(u)),
+        MessageData::compose(
+            UNIVERSE_LEVEL_NAMED.get().clone(),
+            slean_data::vocab::message::message_of_name(u),
+        ),
         ALREADY_DECLARED.get().clone(),
     )
 }
@@ -116,10 +129,13 @@ pub fn throw_already_declared_universe_level(
     u: Name,
 ) -> Obj {
     let msg = MessageData::compose(
-        MessageData::compose(UNIVERSE_LEVEL_NAMED.get().clone(), message_data_of_name(u)),
+        MessageData::compose(
+            UNIVERSE_LEVEL_NAMED.get().clone(),
+            slean_data::vocab::message::message_of_name(u),
+        ),
         ALREADY_DECLARED.get().clone(),
     );
-    throw_error(monad, error, msg)
+    slean_env::exception::throw_error(monad, error, msg)
 }
 
 /// `throwAbortCommand := throw <| Exception.internal abortCommandExceptionId`
@@ -169,8 +185,8 @@ pub fn mk_message_core(
     pos: &PosRaw,
     end_pos: &PosRaw,
 ) -> BaseMessage<MessageData> {
-    let pos = to_position(file_map.clone(), pos);
-    let end_pos = to_position(file_map, end_pos);
+    let pos = slean_data::data::position::to_position(file_map.clone(), pos);
+    let end_pos = slean_data::data::position::to_position(file_map, end_pos);
     BaseMessage::mk(
         file_name,
         pos,
@@ -210,7 +226,7 @@ pub fn unsupported_syntax_exception() -> Exception {
 
 /// The exception `throwAutoBoundImplicitLocal n` throws.
 pub fn auto_bound_implicit_local_exception(n: Name) -> Exception {
-    let extra = insert(
+    let extra = slean_data::data::kv_map::insert(
         EMPTY.get().clone(),
         LOCAL_ID.get().clone(),
         DataValue::of_name(n),

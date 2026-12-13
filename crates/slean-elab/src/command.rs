@@ -34,7 +34,7 @@ pub fn get_curr_macro_scope(m: &mut CommandM<'_>) -> CommandResult<Nat> {
 
 /// `Command.getMainModule`: the environment's main module.
 pub fn get_main_module(m: &mut CommandM<'_>) -> CommandResult<Name> {
-    Ok(m.with_state(|s| lean_calls::lean::environment::main_module(s.env())))
+    Ok(m.with_state(|s| slean_env::environment::main_module(s.env())))
 }
 
 /// `Command.withFreshMacroScope x`: `x` under a fresh macro scope.
@@ -179,7 +179,7 @@ pub fn elab_command_using(
     stx: Syntax,
     elab_fns: List<lean_types::lean::keyed_decls_attribute::AttributeEntry<Obj>>,
 ) -> CommandResult<()> {
-    use lean_calls::lean::elab::command::{mk_info_tree, without_command_incrementality};
+    use lean_calls::lean::elab::command::without_command_incrementality;
     use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi, OLeanEntryApi};
     use lean_types::monad::CommandFamily;
     for elab_fn in elab_fns.iter() {
@@ -204,7 +204,7 @@ pub fn elab_command_using(
                             .call(m, vec![st.clone().into_obj()])
                             .map_err(Exception::from_obj)
                     },
-                    move |m, trees| mk_info_tree(m, dn, st2, trees),
+                    move |m, trees| crate::command::mk_info_tree(m, dn, st2, trees),
                 )
                 .map_err(|e| e.into_obj())
             });
@@ -240,7 +240,7 @@ pub fn elab_command_using(
             );
             throw_error(m, msg)
         },
-        move |m, trees| mk_info_tree(m, NO_ELAB.get().clone(), stx, trees),
+        move |m, trees| crate::command::mk_info_tree(m, NO_ELAB.get().clone(), stx, trees),
     )
 }
 
@@ -522,7 +522,7 @@ fn run_term_elab_m_body(
     let ctx = m.ctx().clone().with_section_f_vars(fvars.into_obj());
     let elab_fn = elab_fn.clone();
     m.with_ctx(&ctx, move |m| {
-        lean_calls::lean::core_m::reset_message_log(m.inner_mut().inner_mut())?;
+        slean_env::core_m_ops::reset_message_log(m.inner_mut().inner_mut())?;
         let xs =
             crate::term::term_elab_m::add_auto_bound_implicits(m, &xs, lean_types::Option::none())?;
         if xs.iter().all(lean_calls::lean::expr::is_f_var) {
@@ -534,7 +534,7 @@ fn run_term_elab_m_body(
             return crate::term::term_elab_m::without_auto_bound_implicit(m, k.into_obj());
         }
         let sort0 =
-            lean_calls::lean::expr::mk_sort(lean_calls::lean::level::LEVEL_ZERO.get().clone());
+            slean_data::vocab::expr::mk_sort(lean_calls::lean::level::LEVEL_ZERO.get().clone());
         let ctx_type = slean_meta::for_each_expr::exports::mk_forall_fvars_prime(
             m.inner_mut(),
             xs.clone(),
@@ -1885,7 +1885,7 @@ pub fn mk_state(
             _ => o.def_value().clone(),
         }
     };
-    let aux_decl_n_gen = lean_calls::lean::core_m::of_prefix(
+    let aux_decl_n_gen = slean_env::core_m::decl_name_gen_of_prefix(
         lean_calls::lean::modifiers::mk_private_name(&env, Name::anonymous()),
     );
     let info_state = InfoState::mk(
@@ -2484,8 +2484,7 @@ pub fn throw_error<T>(
     let r = crate::util::get_better_ref(ctx.r#ref(), ctx.macro_stack());
     let opts = get_scope(m)?.opts().clone();
     // The environment not recording dependencies (`addMessageContextPartial`: rendering only).
-    let env =
-        lean_calls::lean::environment::set_recording_deps(m.with_state(|s| s.env().clone()), false);
+    let env = slean_env::environment::set_recording_deps(m.with_state(|s| s.env().clone()), false);
     let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
         .get()
         .default()
@@ -2584,7 +2583,7 @@ impl crate::util::MacroLiftM for lean_types::monad::CommandM<'_> {
             Some(n) => n.clone(),
             None => {
                 let env = crate::util::MacroLiftM::macro_env(self);
-                lean_calls::lean::environment::main_module(&env)
+                slean_env::environment::main_module(&env)
             }
         }
     }

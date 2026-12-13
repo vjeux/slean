@@ -225,7 +225,7 @@ pub fn elab_as_elim_validate(m: &mut CoreM<'_>, _c0: Obj, decl: Obj) -> CoreResu
     let decl = Name::from_obj(decl);
     slean_meta::startup::run_meta(m, |meta| {
         let info = slean_core::rt::monad_env::get_const_info(meta, decl.clone())?;
-        let ty = lean_calls::lean::declaration::r_type(&info);
+        let ty = slean_data::vocab::declaration::ci_type(&info);
         if crate::app::has_opt_auto_params(meta, ty)? {
             return slean_core::rt::monad_env::throw_error(
                 meta,
@@ -347,7 +347,7 @@ pub fn deprecated_arg_add(
         .filter(|s| !s.as_str().is_empty());
     let since_q = since_stx.map(|s| lean_calls::init::meta::defs::get_string(&tsyntax(s)));
     let info = slean_core::rt::monad_env::get_const_info(m, decl.clone())?;
-    let ty = lean_calls::lean::declaration::r_type(&info);
+    let ty = slean_data::vocab::declaration::ci_type(&info);
     let params: Vec<Name> = slean_meta::startup::run_meta(m, |meta| {
         use slean_meta::basic::MetaOps as _;
         meta.forall_telescope_reducing(ty, false, false, |meta, xs, _| {
@@ -355,7 +355,7 @@ pub fn deprecated_arg_add(
             for x in xs {
                 let d = slean_meta::meta_basic::exports::fvar_id_get_decl(
                     meta,
-                    lean_calls::lean::expr::fvar_id_bang(x),
+                    slean_data::vocab::expr::fvar_id_bang(x),
                 )?;
                 v.push(slean_data::vocab::local_context::user_name(&d));
             }

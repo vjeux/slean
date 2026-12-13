@@ -10,18 +10,11 @@
 use lean_calls::init::data::to_string::name::to_string as name_to_string;
 use lean_calls::init::system::io::{base_io_as_task, base_io_bind_task, get_task_state, mk_ref};
 use lean_calls::init::system::io_error::to_string as io_error_to_string;
-use lean_calls::lean::data::json::printer::compress;
 use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
-use lean_calls::lean::data::options::{find_q as options_find_q, options_get_bool};
 use lean_calls::lean::data::persistent_array::{empty as pa_empty, to_array as pa_to_array};
-use lean_calls::lean::data::position::to_position;
 use lean_calls::lean::elab::info_tree::basic::{add_trailing, add_trailing_q};
 use lean_calls::lean::language::basic::{MAX_ERRORS, PRINT_MESSAGE_END_POS};
-use lean_calls::lean::message::{
-    EMPTY as MESSAGE_LOG_EMPTY, add as message_log_add, message_data_kind, message_to_json,
-    message_to_string, of_format,
-};
-use lean_calls::lean::syntax::{add_trailing as syntax_add_trailing, syntax_get_range_q};
+use lean_calls::lean::message::{EMPTY as MESSAGE_LOG_EMPTY, message_data_kind};
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, LString, LTask, LeanLazy, Nat, Obj, Value};
 use lean_types::containers::ListView;
@@ -75,7 +68,7 @@ pub fn of_option_inheriting(range: LOption<Range>) -> ReportingRange {
 /// (·.getRange? (canonicalOnly := true))`
 pub fn default_reporting_range(stx: &LOption<Syntax>) -> ReportingRange {
     match stx.get() {
-        Some(stx) => of_option_inheriting(syntax_get_range_q(stx, true)),
+        Some(stx) => of_option_inheriting(slean_data::vocab::syntax::get_range_q(stx, true)),
         None => ReportingRange::inherit(),
     }
 }
@@ -144,17 +137,17 @@ pub fn is_identity(trans: &SnapshotTreeTransform) -> bool {
 
 /// `SnapshotTreeTransform.transformSyntax trans stx := stx.addTrailing trans.addTrailing`
 pub fn transform_syntax(trans: SnapshotTreeTransform, stx: Syntax) -> Syntax {
-    syntax_add_trailing(stx, trans.add_trailing().clone())
+    slean_data::vocab::syntax::add_trailing(stx, trans.add_trailing().clone())
 }
 
 /// `SnapshotTreeTransform.transformInfoTree trans t := t.addTrailing trans.addTrailing`
 pub fn transform_info_tree(trans: SnapshotTreeTransform, t: InfoTree) -> InfoTree {
-    add_trailing(trans.add_trailing().clone(), t)
+    crate::info_tree::basic::add_trailing_entry(trans.add_trailing().clone(), t)
 }
 
 /// `SnapshotTreeTransform.transformInfoTree? trans t := t.addTrailing? trans.addTrailing`
 pub fn transform_info_tree_q(trans: SnapshotTreeTransform, t: InfoTree) -> LOption<InfoTree> {
-    add_trailing_q(trans.add_trailing().clone(), t)
+    crate::info_tree::basic::add_trailing_q(trans.add_trailing().clone(), t)
 }
 
 /// `SnapshotTreeTransform.compose outer inner`: `inner` first, then `outer`; the trailing
@@ -189,7 +182,7 @@ fn snapshot_transform_core(s: Snapshot, trans: &SnapshotTreeTransform) -> Snapsh
     let Some(t) = s.info_tree_q().get().cloned() else {
         return s;
     };
-    match add_trailing_q(trans.add_trailing().clone(), t).get() {
+    match crate::info_tree::basic::add_trailing_q(trans.add_trailing().clone(), t).get() {
         Some(t) => s.with_info_tree_q(LOption::some(t.clone())),
         None => s,
     }
@@ -239,7 +232,7 @@ pub fn get_all(s: SnapshotTree) -> LArray<Snapshot> {
 
 /// `opt.get opts` for a `Nat` option: its `ofNat` value, else its default.
 fn option_get_nat(opts: &Options, name: &Name, default: &Nat) -> Nat {
-    match options_find_q(opts, name).get() {
+    match slean_data::data::options::find_q(opts, name).get() {
         Some(v) => match v.view() {
             DataValueView::OfNat { v } => v.clone(),
             _ => default.clone(),
@@ -276,8 +269,11 @@ pub fn report_messages(
     num_errors: Nat,
 ) -> Result<Nat, IoError> {
     let end_pos_opt = PRINT_MESSAGE_END_POS.get();
-    let include_end_pos =
-        options_get_bool(opts, end_pos_opt.name(), end_pos_opt.def_value().view());
+    let include_end_pos = slean_data::data::options::get_bool(
+        opts,
+        end_pos_opt.name(),
+        end_pos_opt.def_value().view(),
+    );
     let max_errors_opt = MAX_ERRORS.get();
     let mut num_errors = num_errors;
     for msg in pa_to_array(msg_log.unreported()).iter() {
@@ -299,15 +295,20 @@ pub fn report_messages(
                 "maximum number of errors ({max_errors}; from option `maxErrors`) reached, exiting"
             );
             msg = msg
-                .with_data(of_format(Format::text(LString::new(&text))))
+                .with_data(slean_data::vocab::message::message_of_format(Format::text(
+                    LString::new(&text),
+                )))
                 .with_severity(MessageSeverity::Error);
         }
         if !is_silent {
             if json {
-                let j = message_to_json(msg);
-                crate::parse_imports_fast::println(compress(j))?;
+                let j = slean_data::vocab::message_inline::to_json::message_to_json(msg);
+                crate::parse_imports_fast::println(slean_data::data::json::compress(j))?;
             } else {
-                print(message_to_string(msg, include_end_pos))?;
+                print(slean_data::vocab::message_format::message_to_string_full(
+                    msg,
+                    include_end_pos,
+                ))?;
             }
         }
         if max_errors_reached {
@@ -355,7 +356,8 @@ pub fn diagnostics_of_header_error(msg: LString, ctx: &ProcessingContext) -> Dia
     let input_ctx: &InputContext = ctx.to_input_context();
     let file_map = input_ctx.file_map();
     let source_end = Nat::from_u64(file_map.source().as_bytes().len() as u64);
-    let end_pos = to_position(file_map.clone(), &PosRaw::mk(source_end));
+    let end_pos =
+        slean_data::data::position::to_position(file_map.clone(), &PosRaw::mk(source_end));
     let msg = BaseMessage::mk(
         LString::new("<input>"),
         Position::mk(Nat::small(1), Nat::small(0)),
@@ -364,9 +366,12 @@ pub fn diagnostics_of_header_error(msg: LString, ctx: &ProcessingContext) -> Dia
         MessageSeverity::Error,
         false,
         LString::new(""),
-        of_format(Format::text(msg)),
+        slean_data::vocab::message::message_of_format(Format::text(msg)),
     );
-    of_message_log(message_log_add(msg, MESSAGE_LOG_EMPTY.get().clone()))
+    of_message_log(slean_data::vocab::message::add(
+        msg,
+        MESSAGE_LOG_EMPTY.get().clone(),
+    ))
 }
 
 /// `Snapshot.desc`'s default where `withHeaderExceptions` builds a snapshot: its name.

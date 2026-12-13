@@ -2,9 +2,6 @@
 //! Apache 2.0): the drivers around `synthesizeSyntheticMVars` (which, with the synthesis loop's
 //! mutual block, stays compiled for now).
 
-use lean_calls::lean::elab::synthetic_m_vars::{
-    synthesize_synthetic_m_vars, term_synthesize_using_default,
-};
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Syntax;
@@ -36,22 +33,34 @@ pub fn synthesize_synthetic_mvars_no_postponing(
     m: &mut TermM<'_>,
     ignore_stuck_tc: bool,
 ) -> TermResult<()> {
-    synthesize_synthetic_m_vars(m, NO, ignore_stuck_tc)?;
+    crate::synthetic_m_vars::synthesize_synthetic_mvars(
+        m,
+        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(NO),
+        ignore_stuck_tc,
+    )?;
     Ok(())
 }
 
 /// `synthesizeUsingDefaultLoop`: `synthesizeUsingDefault` and a postponing synthesis pass until
 /// the former makes no progress.
 pub fn synthesize_using_default_loop(m: &mut TermM<'_>) -> TermResult<()> {
-    while term_synthesize_using_default(m)? {
-        synthesize_synthetic_m_vars(m, YES, false)?;
+    while crate::synthetic_m_vars::synthesize_using_default(m)? {
+        crate::synthetic_m_vars::synthesize_synthetic_mvars(
+            m,
+            lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(YES),
+            false,
+        )?;
     }
     Ok(())
 }
 
 /// `synthesizeSyntheticMVarsUsingDefault`.
 pub fn synthesize_synthetic_mvars_using_default(m: &mut TermM<'_>) -> TermResult<()> {
-    synthesize_synthetic_m_vars(m, YES, false)?;
+    crate::synthetic_m_vars::synthesize_synthetic_mvars(
+        m,
+        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(YES),
+        false,
+    )?;
     synthesize_using_default_loop(m)
 }
 
@@ -76,7 +85,11 @@ fn with_pending_saved<T>(
 
 fn synthesize_after(postpone: u8) -> impl FnOnce(&mut TermM<'_>) -> TermResult<()> {
     move |m| {
-        synthesize_synthetic_m_vars(m, postpone, false)?;
+        crate::synthetic_m_vars::synthesize_synthetic_mvars(
+            m,
+            lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(postpone),
+            false,
+        )?;
         if postpone == YES {
             synthesize_using_default_loop(m)?;
         }
@@ -105,7 +118,14 @@ pub fn with_synthesize_light_imp(m: &mut TermM<'_>, k: Obj) -> TermResult<Obj> {
     with_pending_saved(
         m,
         |m| run(m, &k),
-        |m| synthesize_synthetic_m_vars(m, YES, false).map(|_| ()),
+        |m| {
+            crate::synthetic_m_vars::synthesize_synthetic_mvars(
+                m,
+                lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(YES),
+                false,
+            )
+            .map(|_| ())
+        },
     )
 }
 
@@ -244,9 +264,7 @@ mod typed {
         if env.is_exporting() {
             let kept: Vec<_> = insts
                 .iter()
-                .filter(|p| {
-                    lean_calls::lean::environment::contains(env.clone(), p.fst().clone(), true)
-                })
+                .filter(|p| slean_env::environment::contains(env.clone(), p.fst().clone(), true))
                 .cloned()
                 .collect();
             List::from_vec(kept)
@@ -364,18 +382,18 @@ mod typed {
         };
         let env = lean_env(m);
         let (is_module, old) = (
-            lean_calls::lean::environment::header(&env).is_module(),
+            slean_env::environment::header(&env).is_module(),
             env.is_exporting(),
         );
         if !is_module || old == is_exporting {
             return run(m);
         }
         slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
-            lean_calls::lean::environment::set_exporting(env, is_exporting)
+            slean_env::environment::set_exporting(env, is_exporting)
         });
         let r = run(m);
         slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
-            lean_calls::lean::environment::set_exporting(env, old)
+            slean_env::environment::set_exporting(env, old)
         });
         r
     }
@@ -636,15 +654,16 @@ pub fn tactic_mvar_kind_log_error(
     tactic_code: &Syntax,
     kind: lean_types::lean::elab::term::term_elab_m::TacticMVarKind,
 ) -> TermResult<()> {
-    use lean_calls::lean::message::{of_name, string_to_message_data};
     use lean_types::lean::elab::term::term_elab_m::TacticMVarKindView;
     use lean_types::lean::message::{MessageData, MessageDataApi};
-    let text = |s: &str| string_to_message_data(lean_obj::LString::new(s));
+    let text = |s: &str| {
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
+    };
     let msg = match kind.view() {
         TacticMVarKindView::AutoParam { arg_name } => MessageData::compose(
             MessageData::compose(
                 text("could not synthesize default value for parameter '"),
-                of_name(arg_name.clone()),
+                slean_data::vocab::message::message_of_name(arg_name.clone()),
             ),
             text("' using tactics"),
         ),
@@ -656,11 +675,11 @@ pub fn tactic_mvar_kind_log_error(
                 MessageData::compose(
                     MessageData::compose(
                         text("could not synthesize default value for field '"),
-                        of_name(field_name.clone()),
+                        slean_data::vocab::message::message_of_name(field_name.clone()),
                     ),
                     text("' of '"),
                 ),
-                of_name(struct_name.clone()),
+                slean_data::vocab::message::message_of_name(struct_name.clone()),
             ),
             text("' using tactics"),
         ),
@@ -727,7 +746,6 @@ pub fn explain_stuck_typeclass_problem(
     m: &mut TermM<'_>,
     typeclass_problem: Expr,
 ) -> TermResult<lean_types::Option<lean_types::lean::message::MessageData>> {
-    use lean_calls::lean::message::{hint_prime, note, of_const_name, string_to_message_data};
     use lean_types::lean::expr::ExprView;
     use lean_types::lean::message::{MessageData, MessageDataApi};
     let none = || Ok(lean_types::Option::none());
@@ -743,7 +761,7 @@ pub fn explain_stuck_typeclass_problem(
     };
     let name = decl_name.clone();
     let env = m.inner().inner().with_state(|s| s.env().clone());
-    let Some(defn) = lean_calls::lean::environment::find_const_val_q(env, name.clone(), false)
+    let Some(defn) = slean_env::environment::find_const_val_q(env, name.clone(), false)
         .get()
         .cloned()
     else {
@@ -804,7 +822,9 @@ pub fn explain_stuck_typeclass_problem(
             plural("argument", "arguments")
         )
     };
-    let text = |s: &str| string_to_message_data(lean_obj::LString::new(s));
+    let text = |s: &str| {
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
+    };
     let c = MessageData::compose;
     let body = c(
         c(
@@ -821,7 +841,7 @@ pub fn explain_stuck_typeclass_problem(
                                 ),
                                 text(" to `"),
                             ),
-                            of_const_name(name, false),
+                            slean_data::vocab::message_format::of_const_name_port(name, false),
                         ),
                         text("` "),
                     ),
@@ -842,13 +862,16 @@ pub fn explain_stuck_typeclass_problem(
             text(
                 "Adding type annotations and supplying implicit arguments to functions can give Lean more information for typeclass resolution. For example, if you have a variable `x` that you intend to be a `",
             ),
-            of_const_name(nat, false),
+            slean_data::vocab::message_format::of_const_name_port(nat, false),
         ),
         text(
             "`, but Lean reports it as having an unresolved type like `?m`, replacing `x` with `(x : Nat)` can get typeclass resolution un-stuck.",
         ),
     );
-    Ok(lean_types::Option::some(c(note(body), hint_prime(hint))))
+    Ok(lean_types::Option::some(c(
+        slean_data::vocab::message::message_note(body),
+        slean_data::vocab::message::message_hint_prime(hint),
+    )))
 }
 
 /// `withoutPostponing x` for a Rust action `x`.
@@ -877,9 +900,6 @@ pub fn synthesize_synthetic_mvars_loop(
     postpone: PostponeBehavior,
     ignore_stuck_tc: bool,
 ) -> TermResult<()> {
-    use lean_calls::lean::elab::synthetic_m_vars::{
-        report_stuck_synthetic_m_vars, synthesize_synthetic_m_vars_step as step,
-    };
     let r = get_some_synthetic_mvars_ref(m)?;
     crate::term::term_elab_m::with_ref(m, &r, |m| {
         crate::term::term_elab_m::with_inc_rec_depth(m, |m| {
@@ -888,24 +908,28 @@ pub fn synthesize_synthetic_mvars_loop(
             }
             let again =
                 |m: &mut TermM<'_>| synthesize_synthetic_mvars_loop(m, postpone, ignore_stuck_tc);
-            if step(m, false, false)? {
+            if crate::synthetic_m_vars::synthesize_synthetic_mvars_step(m, false, false)? {
                 return again(m);
             }
             if postpone != PostponeBehavior::Yes {
-                if without_postponing_r(m, |m| step(m, true, false))? {
+                if without_postponing_r(m, |m| {
+                    crate::synthetic_m_vars::synthesize_synthetic_mvars_step(m, true, false)
+                })? {
                     return again(m);
                 }
                 if synthesize_using_default(m)? {
                     return again(m);
                 }
-                if without_postponing_r(m, |m| step(m, false, false))? {
+                if without_postponing_r(m, |m| {
+                    crate::synthetic_m_vars::synthesize_synthetic_mvars_step(m, false, false)
+                })? {
                     return again(m);
                 }
-                if step(m, false, true)? {
+                if crate::synthetic_m_vars::synthesize_synthetic_mvars_step(m, false, true)? {
                     return again(m);
                 }
                 if postpone == PostponeBehavior::No {
-                    report_stuck_synthetic_m_vars(m, ignore_stuck_tc)?;
+                    crate::synthetic_m_vars::report_stuck_synthetic_mvars(m, ignore_stuck_tc)?;
                 }
             }
             Ok(())
@@ -1052,7 +1076,7 @@ pub fn synthesize_synthetic_mvars_step(
     // `filterRevM`: oldest first; the kept ones keep the list's order.
     let mut kept: Vec<MVarId> = Vec::new();
     for mvar_id in items.iter().rev() {
-        lean_calls::lean::core_m::check_system(
+        slean_env::core_m_ops::check_system(
             m.inner_mut().inner_mut(),
             lean_obj::LString::new("synthesize pending MVars"),
         )?;
@@ -1221,7 +1245,7 @@ pub fn synthesize_synthetic_mvar(
                                 lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(
                                     m, ty,
                                 )?;
-                            if lean_calls::lean::expr::has_expr_m_var_ex(ty) {
+                            if slean_data::vocab::expr::has_expr_mvar_ex(ty) {
                                 return Ok(false);
                             }
                         }
@@ -1247,12 +1271,12 @@ pub fn report_stuck_synthetic_mvar(
     mvar_decl: lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl,
     ignore_stuck_tc: bool,
 ) -> TermResult<()> {
-    use lean_calls::lean::message::{indent_expr, string_to_message_data};
     use lean_obj::LString;
     use lean_types::lean::elab::term::term_elab_m::SyntheticMVarDeclApi;
     use lean_types::lean::message::MessageData;
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
-    let text = |s: &str| string_to_message_data(LString::new(s));
+    let text =
+        |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let stx = mvar_decl.stx().clone();
     let kind = mvar_decl.kind().clone();
     crate::term::term_elab_m::with_ref(m, &stx, move |m| match kind.view() {
@@ -1282,14 +1306,14 @@ pub fn report_stuck_synthetic_mvar(
                         text(
                             "typeclass instance problem is stuck, it is often due to metavariables",
                         ),
-                        indent_expr(ty),
+                        slean_data::vocab::message_format::indent_expr_port(ty),
                         extra,
                     ]
                     .into_iter()
                     .reduce(MessageData::compose),
                     Some(note) => [
                         text("typeclass instance problem is stuck"),
-                        indent_expr(ty),
+                        slean_data::vocab::message_format::indent_expr_port(ty),
                         note,
                         extra,
                     ]
@@ -1366,7 +1390,9 @@ pub fn report_stuck_synthetic_mvar(
                         let decl = crate::term::term_elab_m::get_mvar_decl(m, mv.clone())?;
                         let msg = MessageData::compose(
                             text("tactic execution is stuck, goal contains metavariables"),
-                            indent_expr(decl.r#type().clone()),
+                            slean_data::vocab::message_format::indent_expr_port(
+                                decl.r#type().clone(),
+                            ),
                         );
                         slean_core::rt::monad_env::throw_error::<_, Obj>(m, msg)
                     })
@@ -1610,7 +1636,6 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
     mvar_id: MVarId,
     default_instance: lean_types::init::prelude::Name,
 ) -> TermResult<bool> {
-    use lean_calls::lean::message::{of_expr, string_to_message_data};
     use lean_types::ProdApi as _;
     use lean_types::lean::message::{MessageData, MessageDataApi};
     let cls = crate::options::name_of(&["Elab", "defaultInstance"]);
@@ -1630,23 +1655,27 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
         let mvars = tele.fst().clone();
         let bis = tele.snd().fst().clone();
         let candidate = slean_data::vocab::expr::mk_app_n(candidate, &mvars);
-        let mv = lean_calls::lean::expr::mk_m_var(mvar_id.clone());
+        let mv = slean_data::vocab::expr::mk_mvar(mvar_id.clone());
         let trace_eq = |m: &mut TermM<'_>, head: Vec<MessageData>| -> TermResult<()> {
             if !slean_core::rt::trace::is_tracing_enabled_for(m.inner().inner(), &cls) {
                 return Ok(());
             }
             let mv_ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), mv.clone())?;
             let c_ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), candidate.clone())?;
-            let text = |s: &str| string_to_message_data(lean_obj::LString::new(s));
+            let text = |s: &str| {
+                slean_data::vocab::message_format::string_to_message_data_port(
+                    lean_obj::LString::new(s),
+                )
+            };
             let mut parts = head;
             parts.extend([
-                of_expr(mv.clone()),
+                slean_data::vocab::message_format::of_expr_port(mv.clone()),
                 text(" : "),
-                of_expr(mv_ty),
+                slean_data::vocab::message_format::of_expr_port(mv_ty),
                 text(" =?= "),
-                of_expr(candidate.clone()),
+                slean_data::vocab::message_format::of_expr_port(candidate.clone()),
                 text(" : "),
-                of_expr(c_ty),
+                slean_data::vocab::message_format::of_expr_port(c_ty),
             ]);
             let msg = parts
                 .into_iter()
@@ -1658,8 +1687,10 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
         trace_eq(
             m,
             vec![
-                string_to_message_data(dbg),
-                string_to_message_data(lean_obj::LString::new(", ")),
+                slean_data::vocab::message_format::string_to_message_data_port(dbg),
+                slean_data::vocab::message_format::string_to_message_data_port(
+                    lean_obj::LString::new(", "),
+                ),
             ],
         )?;
         let ctx = m.inner().ctx().clone();
@@ -1685,16 +1716,18 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
         }
         trace_eq(
             m,
-            vec![string_to_message_data(lean_obj::LString::new(
-                "isDefEq worked ",
-            ))],
+            vec![
+                slean_data::vocab::message_format::string_to_message_data_port(
+                    lean_obj::LString::new("isDefEq worked "),
+                ),
+            ],
         )?;
         let mut pending = Vec::new();
         for (i, bi) in bis.iter().enumerate() {
             // `BinderInfo.instImplicit` = 3.
             if lean_types::BoxedApi::get(bi) as u8 == 3 {
                 if let Some(x) = mvars.iter().nth(i) {
-                    pending.push(lean_calls::lean::expr::mvar_id_bang(x));
+                    pending.push(slean_data::vocab::expr::mvar_id_bang(x));
                 }
             }
         }
@@ -1828,7 +1861,7 @@ fn run_tactic_core(
             <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(),
             lean_obj::Nat::small(0),
         )?;
-        lean_calls::lean::expr::mvar_id_bang(&e)
+        slean_data::vocab::expr::mvar_id_bang(&e)
     } else {
         mvar_id.clone()
     };
@@ -1940,9 +1973,9 @@ fn run_tactic_exporting(
             if is_no_longer_exporting {
                 let mut e = typed::instantiate_expr_mvars(
                     m,
-                    lean_calls::lean::expr::mk_m_var(mvar_id2.clone()),
+                    slean_data::vocab::expr::mk_mvar(mvar_id2.clone()),
                 );
-                if !lean_calls::lean::expr::is_f_var(&e) {
+                if !slean_data::vocab::expr::is_fvar(&e) {
                     let (mv, e2) = (mvar_id.clone(), e.clone());
                     e = crate::term::term_elab_m::with_mvar_context(m, mvar_id2, move |m| {
                         let (mv, e3) = (mv.clone(), e2.clone());
@@ -1982,7 +2015,7 @@ fn run_tactic_exporting(
             if report && m.ctx().err_to_sorry() {
                 let mvars = slean_meta::collect_mvars::exports::get_mvars(
                     m.inner_mut(),
-                    lean_calls::lean::expr::mk_m_var(mvar_id2.clone()),
+                    slean_data::vocab::expr::mk_mvar(mvar_id2.clone()),
                 )?;
                 for mv in mvars.iter() {
                     lean_calls::lean::meta::tactic::util::admit(m.inner_mut(), mv.clone(), true)?;

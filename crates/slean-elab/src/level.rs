@@ -5,11 +5,7 @@
 use crate::options::{get_bool_option, get_nat_option, name_of};
 use lean_calls::init::meta::defs::{curr, is_nat_lit_q, lean_mk_ident, next};
 use lean_calls::init::prelude::{get_arg, get_args, get_id, get_kind};
-use lean_calls::lean::level::{
-    add_offset, mk_level_i_max_prime, mk_level_m_var, mk_level_max_prime, mk_level_param, of_nat,
-};
-use lean_calls::lean::message::{note, of_format, of_syntax, string_to_message_data};
-use lean_calls::lean::metavar_context::add_level_m_var_decl;
+use lean_calls::lean::level::{mk_level_i_max_prime, mk_level_max_prime};
 use lean_obj::{HashEq, LString, LeanLazy, Nat, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::prelude::{Name, Result as EResult, ResultApi, Syntax, TSyntaxApi};
@@ -37,7 +33,7 @@ fn name_beq(a: &Name, b: &Name) -> bool {
 }
 
 fn text(s: &str) -> MessageData {
-    string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `throwError msg` in `LevelElabM` (no message context): at the context's reference.
@@ -50,8 +46,12 @@ fn mk_fresh_level_mvar_r(st: State) -> (Level, State) {
     let ngen = st.ngen().clone();
     let id = LevelMVarId::from_obj(curr(ngen.clone()).into_obj());
     let ngen = next(ngen);
-    let mctx = add_level_m_var_decl(st.mctx().clone(), id.clone());
-    (mk_level_m_var(id), st.with_ngen(ngen).with_mctx(mctx))
+    let mctx =
+        slean_data::vocab::metavar_context::add_level_mvar_decl(st.mctx().clone(), id.clone());
+    (
+        slean_data::vocab::level::mk_level_mvar(id),
+        st.with_ngen(ngen).with_mctx(mctx),
+    )
 }
 
 /// `checkUniverseOffset n`: Lean's error when `n` exceeds `maxUniverseOffset`.
@@ -60,7 +60,9 @@ fn check_universe_offset(ctx: &Context, st: State, n: &Nat) -> LRes<()> {
     if n <= &max {
         return Ok(((), st));
     }
-    let nat_msg = |n: &Nat| of_format(Format::text(LString::new(&n.to_string())));
+    let nat_msg = |n: &Nat| {
+        slean_data::vocab::message::message_of_format(Format::text(LString::new(&n.to_string())))
+    };
     let msg = MessageData::compose(
         MessageData::compose(
             MessageData::compose(
@@ -72,7 +74,7 @@ fn check_universe_offset(ctx: &Context, st: State, n: &Nat) -> LRes<()> {
             ),
             text("`"),
         ),
-        note(text(
+        slean_data::vocab::message::message_note(text(
             "This code is probably misusing universe levels, since they are usually small natural numbers. If you are confident this is not the case, you can increase the limit using `set_option maxUniverseOffset <limit>`",
         )),
     );
@@ -121,7 +123,7 @@ fn elab_level_r(stx: &Syntax, ctx: &Context, st: State) -> LRes<Level> {
         match is_nat_lit_q(stx).get().cloned() {
             Some(val) => {
                 let ((), st) = check_universe_offset(ctx, st, &val)?;
-                Ok((of_nat(&val), st))
+                Ok((slean_data::vocab::level::of_nat(&val), st))
             }
             None => throw(ctx, st, text("ill-formed syntax")),
         }
@@ -138,19 +140,22 @@ fn elab_level_r(stx: &Syntax, ctx: &Context, st: State) -> LRes<Level> {
             } else {
                 let ident = lean_mk_ident(param_name).raw().clone();
                 let msg = MessageData::compose(
-                    MessageData::compose(text("unknown universe level `"), of_syntax(ident)),
+                    MessageData::compose(
+                        text("unknown universe level `"),
+                        slean_data::vocab::message_format::of_syntax(ident),
+                    ),
                     text("`"),
                 );
                 return throw(ctx, st, msg);
             }
         }
-        Ok((mk_level_param(param_name), st))
+        Ok((slean_data::vocab::level::mk_level_param(param_name), st))
     } else if name_beq(&kind, ADD_LIT.get()) {
         let (lvl, st) = elab_level_r(&arg(stx, 0), ctx, st)?;
         match is_nat_lit_q(&arg(stx, 2)).get().cloned() {
             Some(val) => {
                 let ((), st) = check_universe_offset(ctx, st, &val)?;
-                Ok((add_offset(lvl, val), st))
+                Ok((slean_data::vocab::level::add_offset(lvl, val), st))
             }
             None => throw(ctx, st, text("ill-formed syntax")),
         }

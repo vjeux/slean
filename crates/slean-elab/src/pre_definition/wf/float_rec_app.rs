@@ -2,7 +2,6 @@
 //! LLC, Apache 2.0): `floatRecApp`, floating the `RecApp` markers out of applications before
 //! well-founded recursion.
 
-use lean_calls::lean::expr::{beta, get_app_args, get_app_fn};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprApi, ExprView};
 use lean_types::monad::CoreM;
@@ -14,10 +13,13 @@ pub fn float_rec_app(m: &mut CoreM<'_>, e: Expr) -> Result<Expr, Exception> {
     let mut pre = slean_meta::transform::core_continue;
     let mut post = |_m: &mut CoreM<'_>, e: &Expr| {
         if let ExprView::App { .. } = e.view() {
-            let f = get_app_fn(e);
+            let f = slean_data::vocab::expr::get_app_fn(e);
             if let ExprView::Mdata { data_0: data, expr } = f.view() {
                 if crate::rec_app_syntax::mdata_is_rec_app(data) {
-                    let body = beta(expr.clone(), get_app_args(e.clone()));
+                    let body = slean_data::vocab::expr2::beta(
+                        expr.clone(),
+                        slean_data::vocab::expr::get_app_args(e.clone()),
+                    );
                     return Ok(Step::Done(Expr::mdata(data.clone(), body)));
                 }
             }

@@ -676,7 +676,7 @@ fn without_modifying_env<T>(
     x: impl FnOnce(&mut CommandM<'_>) -> R<T>,
 ) -> R<T> {
     let saved = m.with_state(|s| s.env().clone());
-    let unlocked = lean_calls::lean::environment::unlock_async(saved.clone());
+    let unlocked = slean_env::environment::unlock_async(saved.clone());
     m.state().update(|s| s.with_env(unlocked));
     let r = x(m);
     m.state().update(|s| s.with_env(saved));

@@ -4,7 +4,6 @@
 
 use lean_calls::init::meta::defs::is_sub_script_alnum;
 use lean_calls::lean::data::persistent_array::push as pa_push;
-use lean_calls::lean::message::{note, of_const_name, string_to_message_data};
 use lean_obj::{LString, LeanLazy, Value};
 use lean_types::Boxed;
 use lean_types::init::prelude::Except;
@@ -25,7 +24,7 @@ pub fn is_valid_auto_bound_suffix(s: LString) -> bool {
 }
 
 fn msg(s: &str) -> MessageData {
-    string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 static NOT_POSSIBLE: LeanLazy<MessageData> = LeanLazy::new(|| msg("It is not possible to treat `"));
@@ -48,10 +47,16 @@ static DOT: LeanLazy<MessageData> = LeanLazy::new(|| msg("`."));
 
 /// The note explaining why `n` is not auto-bound, `because` naming the option.
 fn not_auto_bound(n: Name, because: &MessageData) -> MessageData {
-    let m = MessageData::compose(NOT_POSSIBLE.get().clone(), of_const_name(n, false));
+    let m = MessageData::compose(
+        NOT_POSSIBLE.get().clone(),
+        slean_data::vocab::message_format::of_const_name_port(n, false),
+    );
     let m = MessageData::compose(m, because.clone());
-    let m = MessageData::compose(m, of_const_name(BOOL_FALSE.get().clone(), false));
-    note(MessageData::compose(m, DOT.get().clone()))
+    let m = MessageData::compose(
+        m,
+        slean_data::vocab::message_format::of_const_name_port(BOOL_FALSE.get().clone(), false),
+    );
+    slean_data::vocab::message::message_note(MessageData::compose(m, DOT.get().clone()))
 }
 
 /// `checkValidAutoBoundImplicitName n allowed relaxed`: whether `n` may be auto-bound, or the note

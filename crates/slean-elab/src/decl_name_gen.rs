@@ -132,7 +132,7 @@ fn visit_namespace(m: &mut MetaM<'_>, st: &mut MkNameState, ns: Name) {
             NameView::Str { pre, .. } => {
                 let pre = pre.clone();
                 let env = m.inner().with_state(|s| s.env().clone());
-                if lean_calls::lean::environment::contains(env, ns.clone(), true) {
+                if slean_env::environment::contains(env, ns.clone(), true) {
                     st.seen.insert(Expr::r#const(
                         ns.clone(),
                         lean_types::List::from_vec(vec![]),
@@ -212,7 +212,7 @@ pub fn mk_base_name_with_suffix(m: &mut MetaM<'_>, pre: LString, ty: Expr) -> Re
     let name = pre.as_str().to_string() + &name;
     let env = m.inner().with_state(|s| s.env().clone());
     let project =
-        lean_calls::init::meta::defs::get_root(&lean_calls::lean::environment::main_module(&env));
+        lean_calls::init::meta::defs::get_root(&slean_env::environment::main_module(&env));
     let mut modules: Vec<LOption<Name>> = Vec::with_capacity(st.consts.len());
     for c in &st.consts {
         modules.push(crate::info_tree::util::find_module_of(m, c.clone())?);
@@ -247,7 +247,7 @@ pub fn get_parent_proj_arg(m: &mut MetaM<'_>, e: &Expr) -> Result<LOption<Expr>>
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi};
     use lean_types::lean::proj_fns::ProjectionFunctionInfoApi;
-    let head = lean_calls::lean::expr::get_app_fn(&e);
+    let head = slean_data::vocab::expr::get_app_fn(&e);
     let ExprView::Const { decl_name: c, .. } = head.view() else {
         return Ok(LOption::none());
     };
@@ -263,15 +263,11 @@ pub fn get_parent_proj_arg(m: &mut MetaM<'_>, e: &Expr) -> Result<LOption<Expr>>
     else {
         return Ok(LOption::none());
     };
-    let num_args = lean_calls::lean::expr::get_app_num_args(&e).to_u64();
+    let num_args = slean_data::vocab::expr::get_app_num_args(&e).to_u64();
     if num_args != info.num_params().to_u64().map(|n| n + 1) {
         return Ok(LOption::none());
     }
-    let found = lean_calls::lean::environment::environment_find_q_(
-        env.clone(),
-        info.ctor_name().clone(),
-        false,
-    );
+    let found = slean_env::environment::find_q(env.clone(), info.ctor_name().clone(), false);
     let Some(ci) = found.get().cloned() else {
         return Ok(LOption::none());
     };
@@ -289,7 +285,7 @@ pub fn get_parent_proj_arg(m: &mut MetaM<'_>, e: &Expr) -> Result<LOption<Expr>>
     {
         return Ok(LOption::none());
     }
-    Ok(LOption::some(lean_calls::lean::expr::app_arg_bang(&e)))
+    Ok(LOption::some(slean_data::vocab::expr::app_arg_bang(&e)))
 }
 
 /// An expression up to `Expr`'s `BEq` (`eqv`) and `Hashable` instances (a `HashMap Expr _` key).
@@ -334,7 +330,7 @@ fn winnow_visit_core(
 ) -> Result<Expr> {
     use lean_types::OptionApi;
     use lean_types::lean::expr::BinderInfo;
-    let bvar0 = || lean_calls::lean::expr::mk_b_var(lean_obj::Nat::from_u64(0));
+    let bvar0 = || slean_data::vocab::expr::mk_bvar(lean_obj::Nat::from_u64(0));
     if slean_meta::infer_type::exports::is_proof(m, e.clone())? {
         return Ok(bvar0());
     }
@@ -343,7 +339,7 @@ fn winnow_visit_core(
             if let Some(e2) = get_parent_proj_arg(m, &e.clone())?.get().cloned() {
                 return winnow_visit(m, cache, &e2);
             }
-            let f = lean_calls::lean::expr::get_app_fn(e);
+            let f = slean_data::vocab::expr::get_app_fn(e);
             let args = slean_data::vocab::expr::get_app_args(e.clone());
             let mut fty = lean_calls::lean::meta::basic::infer_type(m, f.clone())?;
             let mut j: u64 = 0;
@@ -372,7 +368,7 @@ fn winnow_visit_core(
                         && slean_meta::infer_type::exports::is_type_former(m, arg.clone())?);
                 if relevant && !slean_meta::infer_type::exports::is_proof(m, arg.clone())? {
                     let a = winnow_visit(m, cache, arg)?;
-                    e2 = lean_calls::lean::expr::mk_app(e2, a);
+                    e2 = slean_data::vocab::expr::mk_app(e2, a);
                 }
             }
             Ok(e2)
@@ -392,13 +388,18 @@ fn winnow_visit_core(
             let (ctx, arg) =
                 crate::port_util::local_decl_ctx(m, n.clone(), bi as u8, ty.clone(), 0)?;
             m.with_ctx(&ctx, |m| {
-                let ty2 = if lean_calls::lean::expr::has_loose_b_vars(&body) {
+                let ty2 = if slean_data::vocab::expr::has_loose_bvars(&body) {
                     bvar0()
                 } else {
                     winnow_visit(m, cache, &ty)?
                 };
                 let b = winnow_visit(m, cache, &lean_calls::lean::expr::instantiate1(&body, &arg))?;
-                Ok(lean_calls::lean::expr::mk_forall(n, bi as u8, ty2, b))
+                Ok(slean_data::vocab::expr::mk_forall(
+                    n,
+                    lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
+                    ty2,
+                    b,
+                ))
             })
         }
         ExprView::Lam {
@@ -432,14 +433,14 @@ fn winnow_visit_core(
             let l = match u.view() {
                 LevelView::Zero => lean_calls::lean::level::LEVEL_ZERO.get().clone(),
                 LevelView::Succ { .. } => lean_calls::lean::level::LEVEL_ONE.get().clone(),
-                _ => lean_calls::lean::level::mk_level_param(Name::str(
+                _ => slean_data::vocab::level::mk_level_param(Name::str(
                     Name::anonymous(),
                     LString::new("u"),
                 )),
             };
-            Ok(lean_calls::lean::expr::mk_sort(l))
+            Ok(slean_data::vocab::expr::mk_sort(l))
         }
-        ExprView::Const { decl_name, .. } => Ok(lean_calls::lean::expr::mk_const(
+        ExprView::Const { decl_name, .. } => Ok(slean_data::vocab::expr::mk_const(
             decl_name.clone(),
             lean_types::ListApi::from_vec(Vec::new()),
         )),

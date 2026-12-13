@@ -4,8 +4,6 @@
 
 use lean_calls::init::meta::defs::append_index_after;
 use lean_calls::lean::aux_recursor::mk_b_rec_on_name;
-use lean_calls::lean::expr::{mk_app_n, mk_const};
-use lean_calls::lean::message::of_expr;
 use lean_obj::{HashEq, LArray, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{InductiveVal, InductiveValApi};
@@ -57,7 +55,7 @@ pub fn ind_group_info_beq(a: &IndGroupInfo, b: &IndGroupInfo) -> bool {
 
 /// The group's first inductive applied to the instance's levels and parameters.
 fn head(igi: &IndGroupInst, n: Name, us: List<Level>) -> Expr {
-    mk_app_n(mk_const(n, us), igi.params())
+    slean_data::vocab::expr::mk_app_n(slean_data::vocab::expr::mk_const(n, us), igi.params())
 }
 
 /// `IndGroupInst.toMessageData igi`: the instance as `T.{us} params`.
@@ -68,7 +66,7 @@ pub fn ind_group_inst_to_message_data(igi: IndGroupInst) -> MessageData {
         .get(0)
         .cloned()
         .expect("index out of bounds");
-    of_expr(head(&igi, n, igi.levels().clone()))
+    slean_data::vocab::message_format::of_expr_port(head(&igi, n, igi.levels().clone()))
 }
 
 /// `IndGroupInst.brecOn group lvl idx`: the instance's `idx`th `brecOn` at motive level `lvl`.
@@ -157,7 +155,7 @@ pub fn ind_group_inst_nested_type_formers(
         use slean_core::rt::CoreOps;
         m.inner().env()
     };
-    let found = lean_calls::lean::environment::environment_find_q_(env, rec_name.clone(), false);
+    let found = slean_env::environment::find_q(env, rec_name.clone(), false);
     let rec_val = match found.get().map(|c| c.view()) {
         Some(ConstantInfoView::RecInfo { val }) => val.clone(),
         _ => {
@@ -185,7 +183,10 @@ pub fn ind_group_inst_nested_type_formers(
         } else {
             List::cons(Level::zero(), igi.levels().clone())
         };
-    let aux = mk_app_n(mk_const(rec_name, lvls), igi.params());
+    let aux = slean_data::vocab::expr::mk_app_n(
+        slean_data::vocab::expr::mk_const(rec_name, lvls),
+        igi.params(),
+    );
     let motives = slean_meta::infer_type::exports::infer_argument_types_n(
         m,
         rec_val.num_motives().clone(),

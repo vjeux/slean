@@ -178,10 +178,8 @@ pub fn elab_attr<H: crate::util::MacroLiftM>(
     .get()
     .is_some()
     {
-        if let Some(idx) =
-            lean_calls::lean::environment::get_module_idx_for_q(&env, &impl_ref).get()
-        {
-            let header = lean_calls::lean::environment::header(&env);
+        if let Some(idx) = slean_env::environment::get_module_idx_for_q(&env, &impl_ref).get() {
+            let header = slean_env::environment::header(&env);
             if let Some(module) = idx.to_small().and_then(|i| header.modules().get(i)) {
                 if !module.has_data() {
                     let mod_name = {

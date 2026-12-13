@@ -2,7 +2,6 @@
 //! Microsoft Corporation, Apache 2.0). `Positions.groupAndSort` and the `[Monad m]`-generic
 //! `Positions.mapMwith` stay compiled.
 
-use lean_calls::lean::expr::{get_app_num_args, get_arg_bang, is_app_of};
 use lean_obj::{LArray, Nat, PtrMap};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
@@ -46,11 +45,14 @@ fn any_subterm(e: &Expr, p: &impl Fn(&Expr) -> bool, seen: &mut PtrMap<Expr, ()>
 /// `recFnName .. t ..` whose recursive argument `t` (at `recArgPos`) has loose bound variables.
 pub fn rec_arg_has_loose_bvars_at(rec_fn_name: Name, rec_arg_pos: Nat, e: &Expr) -> bool {
     let p = |e: &Expr| {
-        if !is_app_of(e, &rec_fn_name) {
+        if !slean_data::vocab::expr::is_app_of(e, &rec_fn_name) {
             return false;
         }
-        let n = get_app_num_args(e);
-        n > rec_arg_pos && get_arg_bang(e, &rec_arg_pos, &n).loose_bvar_range() > 0
+        let n = slean_data::vocab::expr::get_app_num_args(e);
+        n > rec_arg_pos
+            && slean_data::vocab::expr_odb::more_entries::get_arg_bang(e, &rec_arg_pos, &n)
+                .loose_bvar_range()
+                > 0
     };
     any_subterm(e, &p, &mut PtrMap::new())
 }

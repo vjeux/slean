@@ -192,11 +192,11 @@ pub fn array_stx_builder_append(
 pub fn try_add_syntax_node_kind_info(m: &mut TermM<'_>, stx: Syntax, k: Name) -> R<()> {
     use slean_core::rt::CoreOps as _;
     let env = m.inner().inner().env().clone();
-    let k = if lean_calls::lean::environment::contains(env.clone(), k.clone(), true) {
+    let k = if slean_env::environment::contains(env.clone(), k.clone(), true) {
         k
     } else {
         let k = lean_calls::init::prelude::name_append(name(&["Lean", "Parser", "Category"]), k);
-        if !lean_calls::lean::environment::contains(env, k.clone(), true) {
+        if !slean_env::environment::contains(env, k.clone(), true) {
             return Ok(());
         }
         k
@@ -244,15 +244,15 @@ fn without_exporting<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T
     use slean_core::rt::CoreOps as _;
     let env = m.inner().inner().env().clone();
     let old = env.is_exporting();
-    if !lean_calls::lean::environment::header(&env).is_module() || !old {
+    if !slean_env::environment::header(&env).is_module() || !old {
         return x(m);
     }
     crate::port_util::meta_modify_env(m.inner_mut(), |env| {
-        lean_calls::lean::environment::set_exporting(env, false)
+        slean_env::environment::set_exporting(env, false)
     });
     let r = x(m);
     crate::port_util::meta_modify_env(m.inner_mut(), |env| {
-        lean_calls::lean::environment::set_exporting(env, old)
+        slean_env::environment::set_exporting(env, old)
     });
     r
 }
@@ -1279,7 +1279,7 @@ pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
                 m.inner().inner().env().clone()
             };
             let append_name =
-                if lean_calls::lean::environment::contains(env, name(&["Array", "append"]), true) {
+                if slean_env::environment::contains(env, name(&["Array", "append"]), true) {
                     name(&["Array", "append"])
                 } else {
                     name(&["Array", "appendCore"])

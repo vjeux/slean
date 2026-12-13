@@ -901,7 +901,7 @@ pub fn elab_synth(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     let env = m.with_state(|s| s.env().clone());
     crate::log::with_env(
         m,
-        lean_calls::lean::environment::unlock_async(env),
+        slean_env::environment::unlock_async(env),
         lean_obj::Value::into_obj(run),
     )?;
     Ok(())
@@ -1033,7 +1033,7 @@ pub fn elab_check_core(
     let env = m.with_state(|s| s.env().clone());
     crate::log::with_env(
         m,
-        lean_calls::lean::environment::unlock_async(env),
+        slean_env::environment::unlock_async(env),
         lean_obj::Value::into_obj(run),
     )?;
     Ok(())
@@ -1186,7 +1186,7 @@ fn quot_main_module(m: &mut CommandM<'_>) -> Name {
     use lean_types::lean::elab::command::ContextApi as _;
     match m.ctx().quot_context_q().get() {
         Some(n) => n.clone(),
-        None => m.with_state(|s| lean_calls::lean::environment::main_module(s.env())),
+        None => m.with_state(|s| slean_env::environment::main_module(s.env())),
     }
 }
 
@@ -1810,7 +1810,7 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
         crate::info_tree::main::realize_global_const_no_overload_with_info(m, idc.get(), None)
     })?;
     let env = m.with_state(|s| s.env().clone());
-    if lean_calls::lean::environment::get_module_idx_for_q(&env, &decl_name)
+    if slean_env::environment::get_module_idx_for_q(&env, &decl_name)
         .get()
         .is_some()
     {
@@ -1933,7 +1933,7 @@ pub(crate) fn io_error_exception(
 )]
 pub fn elab_dump_async_env_state(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     let env = m.with_state(|s| s.env().clone());
-    let s = lean_calls::lean::environment::dbg_format_async_state(env);
+    let s = slean_env::environment::dbg_format_async_state(env);
     match lean_calls::init::system::io::eprintln_aux(s) {
         Ok(_) => Ok(()),
         Err(e) => Err(io_error_exception(m, e)),
@@ -1993,7 +1993,7 @@ pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> Comm
     };
     let env = m.with_state(|s| s.env().clone());
     let mut parts: Vec<String> = vec!["Deprecated modules\n".to_string()];
-    let header = lean_calls::lean::environment::header(&env);
+    let header = slean_env::environment::header(&env);
     let names = header.module_names().clone();
     for (idx, mod_name) in names.iter().enumerate() {
         let i = Nat::from_u64(idx as u64);
@@ -2029,8 +2029,8 @@ pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> Comm
             false,
         ));
     if let Some(entry) = st.get() {
-        let main = lean_calls::lean::environment::main_module(&env);
-        let imports = lean_calls::lean::environment::imports(&env);
+        let main = slean_env::environment::main_module(&env);
+        let imports = slean_env::environment::imports(&env);
         parts.push(deprecated_module_line(&main, entry.message_q(), &imports));
     }
     let text = parts.join("\n");
@@ -2831,7 +2831,7 @@ fn omitted_vars(
         |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b) == std::cmp::Ordering::Equal;
     crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(t, false)?;
     // The messages of re-elaborating the section variables were already logged by `variable`.
-    lean_calls::lean::core_m::reset_message_log(t.inner_mut().inner_mut())?;
+    slean_env::core_m_ops::reset_message_log(t.inner_mut().inner_mut())?;
     // Resolve each omit to a variable user name or a type pattern.
     let mut elaborated: Vec<OmitTarget> = Vec::with_capacity(omits.len());
     for o in omits {
@@ -2880,19 +2880,19 @@ fn omitted_vars(
     let section_fvars = t.ctx().section_f_vars().clone();
     lean_containers::tree_map::raw::foldl(&section_fvars, (), |(), uid, var| {
         let uid = Name::cast_ref(uid).clone();
-        let id = lean_calls::lean::expr::fvar_id_bang(lean_types::lean::expr::Expr::cast_ref(var));
+        let id = slean_data::vocab::expr::fvar_id_bang(lean_types::lean::expr::Expr::cast_ref(var));
         let bucket = rev_section_fvars.entry(fvar_key(&id)).or_default();
         bucket.retain(|(k, _)| !fvar_eq(k, &id));
         bucket.push((id, uid));
     });
     for var in vars.iter() {
-        let id = lean_calls::lean::expr::fvar_id_bang(var);
+        let id = slean_data::vocab::expr::fvar_id_bang(var);
         let ldecl = slean_meta::meta_basic::fvar_id_get_decl(t.inner_mut(), &id)?;
         let mut found = None;
         for (idx, o) in elaborated.iter().enumerate() {
             let hit = match o {
                 OmitTarget::Name(n) => {
-                    name_eq(&lean_calls::lean::local_context::user_name(&ldecl), n)
+                    name_eq(&slean_data::vocab::local_context::user_name(&ldecl), n)
                 }
                 OmitTarget::Type(ty) => {
                     let mctx = t.inner().mctx();
@@ -2928,7 +2928,7 @@ fn omitted_vars(
                                 LString::new("invalid 'omit', `"),
                             ),
                             slean_data::vocab::message::message_of_name(
-                                lean_calls::lean::local_context::user_name(&ldecl),
+                                slean_data::vocab::local_context::user_name(&ldecl),
                             ),
                         ),
                         slean_data::vocab::message_format::string_to_message_data_port(
@@ -3508,11 +3508,7 @@ fn elab_reduce_go(
         },
     );
     let env = m.with_state(|s| s.env().clone());
-    crate::log::with_env(
-        m,
-        lean_calls::lean::environment::unlock_async(env),
-        run.into_obj(),
-    )?;
+    crate::log::with_env(m, slean_env::environment::unlock_async(env), run.into_obj())?;
     Ok(())
 }
 

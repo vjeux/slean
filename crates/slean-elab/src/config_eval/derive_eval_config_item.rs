@@ -76,7 +76,7 @@ pub fn add_const_info_prime(m: &mut TermM<'_>, r: &Syntax, proj_fn: &Name) -> R<
     use lean_types::lean::core_m::StateApi as _;
     if info_enabled(m) {
         let env = m.inner().inner().with_state(|s| s.env().clone());
-        if lean_calls::lean::environment::contains(env, proj_fn.clone(), true) {
+        if slean_env::environment::contains(env, proj_fn.clone(), true) {
             add_const_info(
                 m,
                 r.clone(),
@@ -296,7 +296,7 @@ fn has_instance(m: &mut TermM<'_>, st: &mut DState, cls: &Name, ty: &Expr) -> R<
     match r {
         Ok(()) => Ok(true),
         Err(e) if caught(&e) => {
-            if !lean_calls::lean::expr::expr_has_f_var(ty) {
+            if !slean_data::vocab::expr::has_fvar(ty) {
                 add_to_derive(st, cls, ty);
             }
             Ok(false)
@@ -554,7 +554,7 @@ fn visit_struct_body(
                 field.clone(),
             )?;
             let Some(proj_fn) =
-                lean_calls::lean::expr::const_name_q(&lean_calls::lean::expr::get_app_fn(&proj))
+                slean_data::vocab::expr::const_name_q(&slean_data::vocab::expr::get_app_fn(&proj))
                     .get()
                     .cloned()
             else {
@@ -760,7 +760,7 @@ fn visit_struct_body(
                 }
             }
             let w = slean_meta::meta_basic::exports::whnf_r(m.inner_mut(), field_ty.clone())?;
-            if let Some(sn2) = lean_calls::lean::expr::const_name_q(&w).get().cloned() {
+            if let Some(sn2) = slean_data::vocab::expr::const_name_q(&w).get().cloned() {
                 let env = m.inner().inner().with_state(|s| s.env().clone());
                 if slean_env::structure::is_structure(env, sn2.clone()) {
                     trie = handler_trie_insert_struct(trie, key.clone(), sn2.clone());

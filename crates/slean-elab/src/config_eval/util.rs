@@ -294,10 +294,10 @@ fn try_inst(
         let xty = m.inner_mut().infer_type(x.clone())?;
         let xty = m.inner_mut().whnf(xty)?;
         let dep_cls = m.inner_mut().instantiate_mvars(xty);
-        if lean_calls::lean::expr::is_app_of_arity(&dep_cls, class_name, lean_obj::Nat::small(1)) {
-            dep_types.push(lean_calls::lean::expr::app_arg_bang(&dep_cls));
+        if slean_data::vocab::expr::is_app_of_arity(&dep_cls, class_name, lean_obj::Nat::small(1)) {
+            dep_types.push(slean_data::vocab::expr::app_arg_bang(&dep_cls));
         } else {
-            let id = MVarId::from_obj(lean_calls::lean::expr::mvar_id_bang(&x).into_obj());
+            let id = MVarId::from_obj(slean_data::vocab::expr::mvar_id_bang(&x).into_obj());
             let ok = crate::term::term_elab_m::synthesize_inst_mvar_core(
                 m,
                 id,
@@ -312,7 +312,7 @@ fn try_inst(
     for (i, x) in xs.iter().enumerate() {
         if !order.contains(&i) {
             let x = m.inner_mut().instantiate_mvars(x.clone());
-            if lean_calls::lean::expr::has_m_var(&x) {
+            if slean_data::vocab::expr::has_mvar(&x) {
                 return failure(m);
             }
         }
@@ -341,7 +341,7 @@ fn use_dep_types(
         .collect();
     if let Some(d) = dep_types
         .iter()
-        .find(|e| lean_calls::lean::expr::has_m_var(e))
+        .find(|e| slean_data::vocab::expr::has_mvar(e))
     {
         let d = d.clone();
         return crate::port_util::throw_error(m, m!("dependency has metavariables: ", d));

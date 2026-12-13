@@ -43,7 +43,7 @@ fn mctx_empty() -> lean_types::lean::metavar_context::MetavarContext {
 pub fn add_message_context(m: &mut CommandM<'_>, msg: MessageData) -> CommandResult<MessageData> {
     use lean_types::lean::elab::command::{StateApi as _, scope::ScopeApi as _};
     let env = m.with_state(|s| s.env().clone());
-    let env = lean_calls::lean::environment::set_recording_deps(env, false);
+    let env = slean_env::environment::set_recording_deps(env, false);
     // `getOptionsUnrestricted` is `getOptions` at `CommandElabM`.
     let opts = get_scope(m)?.opts().clone();
     Ok(MessageData::with_context(
@@ -186,16 +186,16 @@ pub fn with_exporting(
     use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
     let env = m.with_state(|s| s.env().clone());
     let old = env.is_exporting();
-    if !lean_calls::lean::environment::header(&env).is_module() || old == is_exporting {
+    if !slean_env::environment::header(&env).is_module() || old == is_exporting {
         return crate::command::run(m, &x);
     }
     m.state().update(|s| {
-        let env = lean_calls::lean::environment::set_exporting(s.env().clone(), is_exporting);
+        let env = slean_env::environment::set_exporting(s.env().clone(), is_exporting);
         s.with_env(env)
     });
     let r = crate::command::run(m, &x);
     m.state().update(|s| {
-        let env = lean_calls::lean::environment::set_exporting(s.env().clone(), old);
+        let env = slean_env::environment::set_exporting(s.env().clone(), old);
         s.with_env(env)
     });
     r
@@ -543,7 +543,7 @@ pub fn mk_const_with_level_params(
     use lean_types::lean::expr::ExprApi;
     use lean_types::lean::level::{Level, LevelApi};
     let env = m.with_state(|s| s.env().clone());
-    let Some(val) = lean_calls::lean::environment::find_const_val_q(env, n.clone(), false)
+    let Some(val) = slean_env::environment::find_const_val_q(env, n.clone(), false)
         .get()
         .cloned()
     else {
@@ -592,7 +592,7 @@ pub fn term_mk_const_with_level_params(
     use lean_types::lean::expr::ExprApi;
     use lean_types::lean::level::{Level, LevelApi};
     let env = m.trace_core().with_state(|s| s.env().clone());
-    let Some(val) = lean_calls::lean::environment::find_const_val_q(env, n.clone(), false)
+    let Some(val) = slean_env::environment::find_const_val_q(env, n.clone(), false)
         .get()
         .cloned()
     else {
@@ -1187,7 +1187,7 @@ pub(crate) fn elab_visibility_with<H>(
     };
     let s =
         |t: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(t));
-    let is_module = || lean_calls::lean::environment::header(&env).is_module();
+    let is_module = || slean_env::environment::header(&env).is_module();
     let opt = lean_calls::lean::elab::decl_modifiers::REDUNDANT_VISIBILITY.get();
     if lean_calls::init::prelude::is_of_kind(v.clone(), VISIBILITY_PRIVATE.get()) {
         if original() && is_module() && !env.is_exporting() {

@@ -532,7 +532,6 @@ pub fn get_fixed_param_perms(
     lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
     lean_types::lean::exception::Exception,
 > {
-    use lean_calls::lean::elab::pre_definition::fixed_params as aux;
     use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
     use lean_types::lean::elab::pre_definition::fixed_params::{
         FixedParamPerms, FixedParamPermsApi,
@@ -541,7 +540,7 @@ pub fn get_fixed_param_perms(
     let panic_m = |m: &mut lean_types::monad::MetaM<'_>, line: u64, col: u64, msg: &str| {
         slean_meta::imports::panic_meta(m, DECL, MODULE, line as usize, col as usize, msg)
     };
-    let info = aux::get_fixed_params_info(m, pre_defs.clone())?;
+    let info = crate::pre_definition::fixed_params::get_fixed_params_info(m, pre_defs.clone())?;
     let first = match pre_defs.get(0) {
         Some(p) => p.clone(),
         None => {
@@ -949,7 +948,7 @@ pub fn get_fixed_params_info(
             let mut pre = move |m: &mut MetaM<'_>, e: &Expr| {
                 let e = e.clone();
                 let r = (|| -> Result<(), lean_types::lean::exception::Exception> {
-                    let f = lean_calls::lean::expr::get_app_fn(&e);
+                    let f = slean_data::vocab::expr::get_app_fn(&e);
                     let ExprView::Const { decl_name: n, .. } = f.view() else {
                         return Ok(());
                     };
@@ -1247,10 +1246,10 @@ fn forall_telescope_impl_go(
     match p.get().cloned() {
         None => {
             let ty = lean_calls::lean::meta::basic::whnf(m, ty)?;
-            if !lean_calls::lean::expr::is_forall(&ty) {
+            if !slean_data::vocab::expr::is_forall(&ty) {
                 return panic_forall_telescope_impl(m, 329, 6, "assertion violation: type.isForall\n      ");
             }
-            let body = lean_calls::lean::expr::binding_body_bang(&ty);
+            let body = slean_data::vocab::expr::binding_body_bang(&ty);
             forall_telescope_impl_go(m, perm, k, i + 1, body, xs)
         }
         Some(fixed_param_idx) => {
@@ -1260,7 +1259,7 @@ fn forall_telescope_impl_go(
                 }
                 let x = xs2[0].clone();
                 let t = m.infer_type(x.clone())?;
-                if lean_calls::lean::expr::has_loose_b_vars(&t) {
+                if slean_data::vocab::expr::has_loose_bvars(&t) {
                     return panic_forall_telescope_impl(
                         m,
                         324,

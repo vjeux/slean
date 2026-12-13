@@ -239,14 +239,17 @@ pub fn init_fn() -> Result<Prod<Ext, Ext>, IoError> {
 /// The attribute's default `erase`: ``throwError m!"Attribute `[{name}]` cannot be erased"``
 /// (`initFn._lam_1`, over the attribute's name).
 pub fn erase(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> Result<Obj, Exception> {
-    use lean_calls::lean::message::{of_name, string_to_message_data};
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     let msg = MessageData::compose(
         MessageData::compose(
-            string_to_message_data(LString::new("Attribute `[")),
-            of_name(Name::from_obj(attr)),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                "Attribute `[",
+            )),
+            slean_data::vocab::message::message_of_name(Name::from_obj(attr)),
         ),
-        string_to_message_data(LString::new("]` cannot be erased")),
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+            "]` cannot be erased",
+        )),
     );
     slean_core::rt::monad_env::throw_error(m, msg)
 }
@@ -308,7 +311,6 @@ pub fn add(
     stx: Obj,
     kind: u8,
 ) -> Result<Obj, Exception> {
-    use lean_calls::lean::message::string_to_message_data;
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     let decl = Name::from_obj(decl);
     let stx = Syntax::from_obj(stx);
@@ -320,7 +322,9 @@ pub fn add(
         let repr =
             lean_calls::init::meta::defs::inst_repr_repr(stx.clone(), &lean_obj::Nat::from_u64(0));
         let msg = MessageData::compose(
-            string_to_message_data(LString::new("Invalid `[suggest_for]` attribute syntax ")),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                "Invalid `[suggest_for]` attribute syntax ",
+            )),
             slean_data::vocab::message::message_of_format(repr),
         );
         return slean_core::rt::monad_env::throw_error(m, msg);
@@ -328,7 +332,9 @@ pub fn add(
     if lean_calls::lean::private_name::is_private_name(&decl) {
         return slean_core::rt::monad_env::throw_error(
             m,
-            string_to_message_data(LString::new("Cannot make suggestions for private names")),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                "Cannot make suggestions for private names",
+            )),
         );
     }
     let alt_ids: Vec<Name> = ids
