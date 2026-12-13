@@ -143,3 +143,34 @@ fn the_fast_kernel_declares_the_quotient_package() {
     let nbe = run(&lean, QUOT, &[("SLEAN_KERNEL", "nbe".into())]);
     assert!(!nbe.contains("error"), "{nbe}");
 }
+
+/// spec 014 FR15: the fast kernel's decoding cache holds Lean objects across declarations;
+/// once the imports' regions are freed (`Environment.freeRegions`, which leanchecker runs
+/// between modules) none of them is touched again. `SLEAN_KERNEL=nbe leanchecker Init` crashed
+/// in the cache's drop (a release read an object in an unmapped region).
+#[test]
+fn the_fast_kernel_forgets_freed_regions() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let checker = lean.with_file_name("leanchecker");
+    if !checker.exists() {
+        eprintln!("skipped: no target/slean-toolchain/bin/leanchecker");
+        return;
+    }
+    for module in ["Init.Prelude", "Init.Core"] {
+        let out = Command::new(&checker)
+            .arg(module)
+            .env("SLEAN_KERNEL", "nbe")
+            .output()
+            .expect("run leanchecker");
+        assert!(
+            out.status.success(),
+            "leanchecker {module}: {:?}\n{}{}",
+            out.status,
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+}

@@ -761,8 +761,27 @@ struct Known {
     objs: FxHashMap<NameId, Obj>,
     /// The last worker's large allocations, for the next ([`slean_kernel::nbe::Buffers`]).
     buffers: Option<slean_kernel::nbe::Buffers>,
+    /// [`regions_epoch`] when this was made: once it moves, nothing held here is touched again.
+    epoch: u64,
     /// Every constant of [`BUILTINS`] is decoded.
     builtins: bool,
+}
+
+/// [`slean_env::free_regions::REGIONS_FREED`] now.
+fn regions_epoch() -> u64 {
+    slean_env::free_regions::REGIONS_FREED.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+impl Drop for Known {
+    /// After the imports' regions are freed (`Environment.freeRegions`: leanchecker, between
+    /// modules), the objects held here may point into unmapped memory, and releasing one reads
+    /// it: they are forgotten instead.
+    fn drop(&mut self) {
+        if self.epoch != regions_epoch() {
+            std::mem::forget(std::mem::take(&mut self.objs));
+            std::mem::forget(std::mem::take(&mut self.memo));
+        }
+    }
 }
 
 thread_local! {
@@ -788,6 +807,7 @@ impl Known {
             objs: FxHashMap::default(),
             buffers: None,
             builtins: false,
+            epoch: regions_epoch(),
         }
     }
 }
@@ -1533,6 +1553,10 @@ fn prepare(
     Result<(Vec<ExportDecl>, Option<slean_kernel::inductive::IndDecl>), Verdict>,
     Option<Vec<ConstantInfo>>,
 ) {
+    // Regions freed since: start afresh (the old cache forgets its objects, [`Known`]'s drop).
+    if known.epoch != regions_epoch() {
+        *known = Known::new(known.theorems);
+    }
     let t0 = Instant::now();
     let store = match known.store.take().map(Frozen::thaw) {
         Some(Ok(s)) => s,

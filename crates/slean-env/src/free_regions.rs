@@ -12,9 +12,15 @@ lean_obj::import! {
         "lean_compacted_region_free"(region);
 }
 
+/// How many times regions were freed: a cache that holds objects across declarations (the
+/// fast kernel's decoder on `addDecl`, spec 014 FR15) must not touch them again once this
+/// moves (it forgets them instead of releasing them).
+pub static REGIONS_FREED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// `Environment.freeRegions env`: `env.header.regions.forM CompactedRegion.free`. `env` is
 /// released before the first region is: its constant map may point into the regions.
 pub fn free_regions(env: LeanEnvironment) -> Result<(), IoError> {
+    REGIONS_FREED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let regions = crate::environment::header(&env).regions().clone();
     drop(env);
     for r in regions.iter() {
