@@ -470,7 +470,8 @@ pub fn tidy_uses(root: &Path, krate: &str) -> Result<usize, String> {
     for (file, mut es) in edits {
         let mut text = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
         let uses = lc_uses(&text);
-        es.retain(|(at, end, _)| uses.iter().any(|u| u.start <= *at && *end <= u.end));
+        // A whole statement's removal takes its line's newline too.
+        es.retain(|(at, end, _)| uses.iter().any(|u| u.start <= *at && *end <= u.end + 1));
         es.sort_by(|a, b| b.0.cmp(&a.0));
         es.dedup_by(|b, a| b.1 > a.0);
         for (at, end, to) in &es {
