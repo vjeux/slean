@@ -94,7 +94,8 @@ pub mod sec {
     pub const EXT_MODS: u32 = 46;
     /// [`super::ExtArrayRec`] per module and extension with entries (the module's private part).
     pub const EXT_ARRAYS: u32 = 47;
-    /// Fingerprint of every entry (`u128`), array by array.
+    /// Fingerprint of every entry (`u128`) of the arrays of the indexed extensions (instances, simp
+    /// sets), array by array (an other extension's array has its `hash` only).
     pub const EXT_FPS: u32 = 48;
     /// The import tables ([`crate::imports`]): [`crate::imports::PartRec`] per module part, in
     /// module order (`ModuleRec::parts_off`), their paths, and the `Name.hash` of each data part's
@@ -457,8 +458,9 @@ pub struct SimpRec {
 const _: () = assert!(std::mem::size_of::<SimpSetRec>() == 32);
 const _: () = assert!(std::mem::size_of::<SimpRec>() == 48);
 
-/// One module's entries of one extension: their fingerprints are
-/// `EXT_FPS[first..first + count]`; `hash` is `fp::ext_entries_fp` of them.
+/// One module's entries of one extension (`count` of them): `hash` is `fp::ext_entries_fp` of
+/// their fingerprints; for an indexed extension (instances, simp sets) they are
+/// `EXT_FPS[first..first + count]`, for any other `first` is `NONE` (not stored).
 #[derive(Clone, Copy, Debug, Default)]
 #[repr(C)]
 pub struct ExtArrayRec {

@@ -157,7 +157,8 @@ fn database_constant_fingerprints_are_content_hashes() {
 
 /// Extension entry fingerprints depend only on the entries: a module's arrays get the same
 /// fingerprints in two databases of different closures, and distinct entries differ.
-/// spec 018 FR4: extension entry fingerprints depend on the entries alone.
+/// spec 018 FR4: extension entry fingerprints depend on the entries alone; the entries' own are
+/// stored for the indexed extensions (instances, simp sets), every other array has its hash only.
 #[test]
 fn extension_entry_fingerprints_are_content_hashes() {
     use slean_db::{Db, build};
@@ -180,14 +181,22 @@ fn extension_entry_fingerprints_are_content_hashes() {
         entries += x.count;
     }
     assert!(entries > 1000);
-    // Declaration-keyed extensions hold distinct entries.
-    let decl_ranges = a
-        .iter()
-        .find(|x| small.terms().name_to_string(small.ext_name(x.ext)) == "Lean.declRangeExt")
-        .expect("declRangeExt entries");
-    let fps = small.ext_entry_fps(decl_ranges);
+    let named = |n: &str| {
+        a.iter()
+            .find(|x| small.terms().name_to_string(small.ext_name(x.ext)) == n)
+            .unwrap_or_else(|| panic!("{n} entries"))
+    };
+    // An indexed extension's entries are stored, and distinct entries differ.
+    let insts = named("Lean.Meta.instanceExtension");
+    let fps = small.ext_entry_fps(insts);
+    assert!(fps.len() > 10 && fps.len() == insts.count as usize);
     let distinct: rustc_hash::FxHashSet<u128> = fps.iter().copied().collect();
     assert_eq!(distinct.len(), fps.len());
+    // Any other extension's array keeps its hash over its entries, not their fingerprints.
+    let decl_ranges = named("Lean.declRangeExt");
+    assert!(decl_ranges.count > 100);
+    assert!(small.ext_entry_fps(decl_ranges).is_empty());
+    assert_ne!(decl_ranges.hash, 0);
 }
 
 /// Index Merkle fingerprints depend on the environment's content only: the same environment in

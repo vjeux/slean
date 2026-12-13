@@ -1226,10 +1226,16 @@ impl Db {
         NameId(self.u32s(&self.ext[0])[i as usize])
     }
 
-    /// The fingerprints of the entries of an extension array, in order.
+    /// The fingerprints of the entries of an extension array, in order: stored for the extensions
+    /// the indexes are built from (instances, simp sets), empty for any other (whose array has its
+    /// `hash` only; spec 018 FR4).
     pub fn ext_entry_fps(&self, a: &format::ExtArrayRec) -> &[fp::Fp] {
+        if a.first == NONE {
+            return &[];
+        }
         let v: &[u128] = format::records(self.sec(&self.ext[3])).unwrap_or(&[]);
-        &v[a.first as usize..(a.first + a.count) as usize]
+        v.get(a.first as usize..(a.first as usize).saturating_add(a.count as usize))
+            .unwrap_or(&[])
     }
 }
 

@@ -650,7 +650,20 @@ pub fn build_with(search: &SearchPath, roots: &[ModName], opts: BuildOptions) ->
     stats.simp_sets = simp_sets.len();
     stats.simp_entries = simp_recs.len();
 
-    // Extension entry fingerprints.
+    // Extension entry fingerprints: every array's hash over all its entries, and the entries'
+    // own fingerprints for the extensions the indexes are built from (instances, simp sets: their
+    // Merkle trees' values), not for every extension (spec 018 FR4).
+    let indexed: FxHashSet<NameId> = {
+        let mut s: FxHashSet<NameId> = simp_sets.iter().map(|x| NameId(x.name)).collect();
+        for out in &outs {
+            for (n, _) in &out.ext_fps {
+                if !s.contains(n) && frozen.name_to_string(*n) == "Lean.Meta.instanceExtension" {
+                    s.insert(*n);
+                }
+            }
+        }
+        s
+    };
     let mut ext_names: Vec<u32> = Vec::new();
     let mut ext_index: FxHashMap<NameId, u32> = FxHashMap::default();
     let mut ext_mods: Vec<u32> = Vec::new();
@@ -663,14 +676,17 @@ pub fn build_with(search: &SearchPath, roots: &[ModName], opts: BuildOptions) ->
                 ext_names.push(n.0);
                 (ext_names.len() - 1) as u32
             });
+            let stored = indexed.contains(n);
             ext_arrays.push(format::ExtArrayRec {
                 module: mi as u32,
                 ext: ei,
-                first: ext_fps.len() as u32,
+                first: if stored { ext_fps.len() as u32 } else { NONE },
                 count: efps.len() as u32,
                 hash: crate::fp::ext_entries_fp(fps.names[n.0 as usize], efps),
             });
-            ext_fps.extend_from_slice(efps);
+            if stored {
+                ext_fps.extend_from_slice(efps);
+            }
         }
         ext_mods.push(first);
         ext_mods.push(ext_arrays.len() as u32 - first);
