@@ -17,8 +17,6 @@ lean-containers = { path = "../lean-containers" }
 slean-core = { path = "../slean-core" }
 slean-ndjson = { path = "../slean-ndjson" }
 slean-panic = { path = "../slean-panic" }
-# The rest of slean's ports, which the driver's code calls (`importModules` and below).
-slean-frontend = { path = "../slean-frontend" }
 # `init!`'s constant evaluator, registered at startup (spec 016 FR22), as for `lake`.
 slean-ir = { path = "../slean-ir" }
 slean-coverage = { path = "../slean-coverage", optional = true }
