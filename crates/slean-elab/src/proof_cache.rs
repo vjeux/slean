@@ -786,8 +786,21 @@ pub fn probe(
         BinderInfo::Default,
     )
     .ok()?;
+    let closed_ty = {
+        use slean_meta::basic::MetaOps as _;
+        m.inner_mut().instantiate_mvars(closed_ty)
+    };
     if closed_ty.has_fvar() || closed_ty.has_expr_mvar() || closed_ty.has_level_mvar() {
-        log("skip-type", decl, 0);
+        if log_enabled() {
+            let what = if closed_ty.has_fvar() {
+                "skip-type-fvar"
+            } else if closed_ty.has_expr_mvar() {
+                "skip-type-mvar"
+            } else {
+                "skip-type-level-mvar"
+            };
+            log(what, decl, 0);
+        }
         return None;
     }
     let key = key(&closed_ty, stx)?;
@@ -861,7 +874,14 @@ impl Probe {
                 Some(val)
             }
             _ => {
-                log("reject-kernel", &self.decl, start.elapsed().as_micros());
+                if log_enabled() {
+                    let missing = missing_constants(&val, &core.env());
+                    log(
+                        &format!("reject-kernel(missing: {})", missing.join(",")),
+                        &self.decl,
+                        start.elapsed().as_micros(),
+                    );
+                }
                 None
             }
         }
@@ -907,4 +927,56 @@ impl Probe {
             log("skip-encode", &self.decl, us);
         }
     }
+}
+
+/// The constants `e` names that `env` does not hold (for the log).
+fn missing_constants(
+    e: &Expr,
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut stack = vec![e.clone()];
+    while let Some(e) = stack.pop() {
+        match e.view() {
+            ExprView::Const { decl_name, .. } => {
+                let s = name_string(decl_name);
+                if seen.insert(s.clone())
+                    && !slean_env::environment::contains(env.clone(), decl_name.clone(), false)
+                {
+                    out.push(s);
+                }
+            }
+            ExprView::App { r#fn, arg } => {
+                stack.push(r#fn.clone());
+                stack.push(arg.clone());
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                stack.push(binder_type.clone());
+                stack.push(body.clone());
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                stack.push(r#type.clone());
+                stack.push(value.clone());
+                stack.push(body.clone());
+            }
+            ExprView::Mdata { expr, .. } => stack.push(expr.clone()),
+            ExprView::Proj { r#struct, .. } => stack.push(r#struct.clone()),
+            _ => {}
+        }
+        if out.len() >= 5 {
+            break;
+        }
+    }
+    out
 }
