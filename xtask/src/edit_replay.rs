@@ -14,7 +14,8 @@ use std::time::{Duration, Instant};
 pub const USAGE: &str =
     "  edit-replay [--slean BIN] [--root DIR] [--lean-path PATH] [--edits N] [--seed S]
                [--limit N] [--jobs N] [--timeout SECS] [--arg ARG]... [--kinds K,K...]
-               [--no-plain] [--back-to-back] [--keep] [--out FILE] <file or directory>...
+               [--same-proof K] [--no-plain] [--back-to-back] [--defer] [--keep] [--out FILE]
+               <file or directory>...
       B2's edit-replay oracle (spec 030 FR21, INCREMENTAL.md section 10). Each .lean file (or
       --limit files spread evenly under each directory) is copied into a scratch tree at its
       path relative to --root (default: the current directory) and edited --edits times
@@ -22,11 +23,15 @@ pub const USAGE: &str =
       failing tactic or `sorry` in a theorem's tactic proof, a renamed or restated theorem, a
       definition's body replaced by `sorry`, a theorem, an instance or an `open` added, a
       theorem deleted or swapped with the next, blank lines, two imports swapped, the original
-      text back (--kinds keeps the named ones). Each version is checked cold, by a daemon with
+      text back (--kinds keeps the named ones). With --same-proof K the edits type in proofs
+      instead: every K edits pick a theorem proved by tactics, and each adds a `skip` or a
+      failing tactic to its proof. Each version is checked cold, by a daemon with
       declaration-level reuse (SLEAN_DAEMON_FAST=1, FR18) and, unless --no-plain, by a daemon
       with Lean's reuse alone: stdout, stderr and exit codes must be byte-identical. With
       --back-to-back each daemon checks a file's versions one after the other before the cold
-      runs, as quick edits would reach it (a fast answer's full run then delays the next check). Prints,
+      runs, as quick edits would reach it (a fast answer's full run then delays the next check). With
+      --defer the fast daemon defers its full runs (SLEAN_DAEMON_FAST=defer, FR22): a deferred
+      answer its delayed check contradicts fails the run as a contradicted fast answer does. Prints,
       per kind of edit, the versions, the fast answers and the commands they reused, and the
       median times; --out writes one JSON line per version, and --keep every version's text
       (a mismatch's text is always kept). --lean-path sets LEAN_PATH; each
@@ -282,6 +287,7 @@ fn apply(
     text: &str,
     original: &str,
     k: usize,
+    target: Option<&str>,
     rng: &mut Rng,
 ) -> Option<(String, String)> {
     let lines: Vec<&str> = text.split('\n').collect();
@@ -300,7 +306,11 @@ fn apply(
             .map_or(0, |i| i + 1);
         bs[first..].iter().collect()
     };
-    let tactic_proofs: Vec<&Block> = bs.iter().filter(|b| !b.tactics.is_empty()).collect();
+    // With a target, the proof being typed in (`--same-proof`).
+    let tactic_proofs: Vec<&Block> = bs
+        .iter()
+        .filter(|b| !b.tactics.is_empty() && target.is_none_or(|t| b.name.as_deref() == Some(t)))
+        .collect();
     let named_theorems: Vec<&Block> = bs
         .iter()
         .filter(|b| b.decl == Decl::Theorem && b.name.is_some())
@@ -443,6 +453,7 @@ fn edit(
     original: &str,
     k: usize,
     kinds: &[(EditKind, &'static str, u64)],
+    target: Option<&str>,
     rng: &mut Rng,
 ) -> (EditKind, String, String) {
     let total: u64 = kinds.iter().map(|(_, _, w)| w).sum();
@@ -459,7 +470,7 @@ fn edit(
                 }
             })
             .map_or(EditKind::Revert, |(kd, _, _)| *kd);
-        if let Some((t, d)) = apply(kind, text, original, k, rng) {
+        if let Some((t, d)) = apply(kind, text, original, k, target, rng) {
             return (kind, t, d);
         }
     }
@@ -576,6 +587,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             "arg",
             "kinds",
             "out",
+            "same-proof",
         ],
     )?;
     args.check(&[
@@ -589,8 +601,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "jobs",
         "timeout",
         "kinds",
+        "same-proof",
         "no-plain",
         "back-to-back",
+        "defer",
         "keep",
         "out",
     ])?;
@@ -615,6 +629,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let plain = !args.has("no-plain");
     let keep_all = args.has("keep");
     let back_to_back = args.has("back-to-back");
+    let defer = args.has("defer");
+    let same_proof = num("same-proof", 0)? as usize;
     let kinds: Vec<(EditKind, &'static str, u64)> = match args.value("kinds") {
         None => KINDS.to_vec(),
         Some(list) => {
@@ -686,7 +702,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             ),
         ];
         if fast {
-            env.push(("SLEAN_DAEMON_FAST".into(), "1".into()));
+            let mode = if defer { "defer" } else { "1" };
+            env.push(("SLEAN_DAEMON_FAST".into(), mode.into()));
         }
         if let Some(lp) = args.value("lean-path") {
             env.push(("LEAN_PATH".into(), lp.to_string()));
@@ -720,8 +737,28 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 "the original text".to_string(),
                 original.clone(),
             )];
+            // `--same-proof`: the proof being typed in.
+            let mut target: Option<String> = None;
+            let typing = [
+                (EditKind::ProofNoop, "proof-noop", 3),
+                (EditKind::ProofFail, "proof-fail", 1),
+            ];
             for k in 1..=edits {
-                let (kd, t, d) = edit(&texts[k - 1].2, &original, k, &kinds, &mut rng);
+                if same_proof > 0 && (k - 1).is_multiple_of(same_proof) {
+                    let lines: Vec<&str> = texts[k - 1].2.split('\n').collect();
+                    let named: Vec<String> = blocks(&lines)
+                        .into_iter()
+                        .filter(|b| !b.tactics.is_empty())
+                        .filter_map(|b| b.name)
+                        .collect();
+                    target = pick(&named, &mut rng).cloned();
+                }
+                let (kd, t, d) = match &target {
+                    Some(name) => {
+                        edit(&texts[k - 1].2, &original, k, &typing, Some(name), &mut rng)
+                    }
+                    None => edit(&texts[k - 1].2, &original, k, &kinds, None, &mut rng),
+                };
                 texts.push((kind_name(kd), d, t));
             }
             let n = texts.len();
@@ -1011,7 +1048,7 @@ end Foo
 
     fn edited(kind: EditKind, seed: u64) -> Option<String> {
         let mut rng = Rng(seed);
-        apply(kind, FILE, FILE, 7, &mut rng).map(|(t, _)| t)
+        apply(kind, FILE, FILE, 7, None, &mut rng).map(|(t, _)| t)
     }
 
     /// spec 030 FR21: each kind of edit makes the change it names.
@@ -1078,6 +1115,13 @@ end Foo
         );
         // The original text has nothing to revert.
         assert!(edited(EditKind::Revert, 1).is_none());
+        // `--same-proof`: a target keeps the edits in that proof.
+        for seed in 0..8 {
+            let mut rng = Rng(seed);
+            let (t, _) =
+                apply(EditKind::ProofNoop, FILE, FILE, 7, Some("three"), &mut rng).unwrap();
+            assert!(t.contains(":= by\n  skip\n  trivial\n"), "{t}");
+        }
     }
 
     /// spec 030 FR21: a session is reproducible from its seed, and every kind shows up.
@@ -1088,7 +1132,7 @@ end Foo
             let mut text = FILE.to_string();
             let mut kinds = Vec::new();
             for k in 1..=200 {
-                let (kind, t, _) = edit(&text, FILE, k, &KINDS, &mut rng);
+                let (kind, t, _) = edit(&text, FILE, k, &KINDS, None, &mut rng);
                 text = t;
                 kinds.push(kind);
             }

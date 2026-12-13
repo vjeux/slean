@@ -475,6 +475,12 @@ pub struct Report<'a> {
     pub edit_lines: (u64, u64),
     /// A reused message points into the edited lines: where it goes is unknown.
     pub ambiguous: bool,
+    /// Check reused positions against `edit_lines` even when no line moved (a deferred file's
+    /// later commands, spec 030 FR22: the lines before them may have changed in place).
+    pub check_lines: bool,
+    /// The first line a moved message may land on (the new text's line of the later commands'
+    /// start; 0: unchecked), asserted in debug builds.
+    pub min_line: u64,
     /// Whether the previous run's messages are being reported.
     shifting: bool,
 }
@@ -499,6 +505,8 @@ impl<'a> Report<'a> {
             shift: 0,
             edit_lines: (0, 0),
             ambiguous: false,
+            check_lines: false,
+            min_line: 0,
             shifting: false,
         }
     }
@@ -527,8 +535,15 @@ impl<'a> Report<'a> {
                     .with_severity(MessageSeverity::from_repr(severity.view())),
                 None => msg.clone(),
             };
-            if self.shifting && self.shift != 0 {
+            if self.shifting && (self.shift != 0 || self.check_lines) {
                 let (by, lines) = (self.shift, self.edit_lines);
+                let line = msg.pos().line().to_u64().unwrap_or(0);
+                debug_assert!(
+                    self.min_line == 0
+                        || line <= lines.1
+                        || (line as i64 + by) as u64 >= self.min_line,
+                    "a reused message moved before the later commands"
+                );
                 let end = msg.end_pos().get().map(|e| shifted(e, by, lines));
                 let pos = shifted(msg.pos(), by, lines);
                 match (pos, end) {
@@ -579,6 +594,23 @@ impl<'a> Report<'a> {
                 self.exited = true;
             }
         }
+    }
+
+    /// One command's messages: its own, then its elaboration's, not the commands after it
+    /// (`shifted`: as the previous run's, moved; spec 030 FR22's delayed check).
+    pub fn command(&mut self, cmd: &CommandParsedSnapshot, shifted: bool) -> bool {
+        let t = command_tree(cmd);
+        self.shifting = shifted;
+        self.messages(t.element().diagnostics().msg_log());
+        let ok = match t.children().get(0) {
+            Some(elab) => {
+                self.tree(elab.task().get());
+                true
+            }
+            None => false,
+        };
+        self.shifting = false;
+        ok
     }
 
     /// `runAndReport`'s walk of a tree: the node's messages, then its children's in order.

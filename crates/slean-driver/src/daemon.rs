@@ -25,7 +25,7 @@ use slean_build::daemon::cache::{Cache, FileKey, HeaderKey, Start};
 use slean_build::daemon::fast;
 use slean_build::daemon::server::{self, CheckRequest, CheckResult, Engine, ServeConfig};
 use slean_build::record::{ConstPart, Recording};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -182,8 +182,10 @@ fn serve_main(_args: Obj) -> Result<Obj, Obj> {
     // Commands elaborate without incremental snapshots, as on the command line, so that their
     // messages come out in its order (spec 030 FR12).
     slean_elab::language::lean::main::set_elab_snapshots(false);
-    let fast = std::env::var_os("SLEAN_DAEMON_FAST").is_some_and(|v| v == "1")
-        && crate::carry_frames_to_tasks();
+    // `=1`: the fast path with its full runs (FR18); `=defer`: their full runs deferred (FR22).
+    let fast_mode = std::env::var("SLEAN_DAEMON_FAST").unwrap_or_default();
+    let defer = fast_mode == "defer";
+    let fast = (fast_mode == "1" || defer) && crate::carry_frames_to_tasks();
     if fast {
         slean_build::record::collect_commands(true);
     }
@@ -194,6 +196,8 @@ fn serve_main(_args: Obj) -> Result<Obj, Obj> {
         checks: 0,
         fast,
         fast_off: None,
+        defer,
+        defer_off: None,
         pending: None,
         fast_stats: FastStats::default(),
         collect_after_reply: None,
@@ -216,6 +220,99 @@ struct FileSnap {
     /// Each command's recording, by the byte position where the command starts, when commands
     /// are collected (spec 030 FR18); a command reused from an earlier run keeps that run's.
     recs: HashMap<u64, Recording>,
+    /// A deferred file's later commands (spec 030 FR22): `snap` then covers the text up to them.
+    tail: Option<Tail>,
+}
+
+/// The later commands of a deferred file (spec 030 FR22): a fast answer's snapshot covers the
+/// text up to them, and they keep the snapshots, recordings and messages of an earlier full run.
+#[derive(Clone)]
+struct Tail {
+    /// That run's snapshot, which holds them.
+    snap: HeaderParsedSnapshot,
+    /// The first of them among its commands.
+    first: usize,
+    /// Where they start in the current text and in that run's text, and that text.
+    start: usize,
+    old_start: usize,
+    old_len: usize,
+    old_text: std::sync::Arc<String>,
+    /// The lines their messages move by (every edit since that run).
+    line_delta: i64,
+    /// The line of that run's text they start on, and whether a command before them ends on it.
+    first_line: u64,
+    shared_line: bool,
+    /// Where the first edit since that run starts (the texts agree before it), and its line.
+    dirty_start: usize,
+    dirty_line: u64,
+    /// Their recordings, by their positions in that run's text.
+    recs: std::sync::Arc<HashMap<u64, Recording>>,
+    /// The fast answers since that run.
+    edits: u64,
+}
+
+/// The commands a fast check compares an edit against (spec 030 FR18), with their byte ranges in
+/// the file's current text: a full run's, or a deferred file's new commands followed by its
+/// tail's (FR22).
+struct OldCommands {
+    cmds: daemon_fast::Commands,
+    spans: Vec<(usize, usize)>,
+    /// The index of the tail's first command (the number of commands without a tail).
+    tail_first: usize,
+}
+
+impl OldCommands {
+    fn of(old: &FileSnap) -> Result<OldCommands, String> {
+        let oc = daemon_fast::commands(&old.snap).ok_or("no commands")?;
+        let Some(t) = &old.tail else {
+            let spans = oc.spans(old.text.len());
+            let tail_first = oc.cmds.len();
+            return Ok(OldCommands {
+                cmds: oc,
+                spans,
+                tail_first,
+            });
+        };
+        // The new commands up to the tail (the snapshot's last command is the end of its input,
+        // where the tail starts), then the tail's commands, moved to the current text.
+        let mut spans = oc.spans(t.start);
+        spans.pop();
+        let daemon_fast::Commands {
+            header_end,
+            header_state,
+            mut cmds,
+        } = oc;
+        cmds.pop();
+        let tail_first = cmds.len();
+        let tc = daemon_fast::commands(&t.snap).ok_or("no commands in the tail's run")?;
+        let tail_spans = tc.spans(t.old_len);
+        let delta = t.start as i64 - t.old_start as i64;
+        for (k, c) in tc.cmds.into_iter().enumerate().skip(t.first) {
+            let (s, e) = tail_spans[k];
+            spans.push(((s as i64 + delta) as usize, (e as i64 + delta) as usize));
+            cmds.push(c);
+        }
+        if spans.len() <= tail_first {
+            return Err("an empty tail".into());
+        }
+        Ok(OldCommands {
+            cmds: daemon_fast::Commands {
+                header_end,
+                header_state,
+                cmds,
+            },
+            spans,
+            tail_first,
+        })
+    }
+
+    /// The recording of the command starting at byte `pos` of the current text.
+    fn recording<'a>(&self, old: &'a FileSnap, pos: usize) -> Option<&'a Recording> {
+        match &old.tail {
+            Some(t) if pos >= t.start => t.recs.get(&((pos - t.start + t.old_start) as u64)),
+            _ => old.recs.get(&(pos as u64)),
+        }
+    }
 }
 
 /// What a check runs `runFrontend` with.
@@ -281,6 +378,12 @@ struct FastStats {
     mismatches: u64,
     /// Why checks of a changed file did not take the fast path, by reason.
     declined: std::collections::BTreeMap<String, u64>,
+    /// spec 030 FR22: fast answers left deferred, deferred files checked in full, the tail
+    /// commands their delayed checks compared, and the contradictions they found.
+    deferred: u64,
+    materialized: u64,
+    delayed_checked: u64,
+    contradicted: u64,
 }
 
 struct LeanEngine {
@@ -295,6 +398,10 @@ struct LeanEngine {
     fast: bool,
     /// Why the fast path was turned off (a fast answer its full run contradicted).
     fast_off: Option<String>,
+    /// `SLEAN_DAEMON_FAST=defer`: fast answers leave their full runs for later (spec 030 FR22).
+    defer: bool,
+    /// Why deferring was turned off (a deferred answer its full run contradicted).
+    defer_off: Option<String>,
     pending: Option<Pending>,
     fast_stats: FastStats,
     /// The file whose new commands' recordings are collected after the reply (spec 030 FR18:
@@ -381,6 +488,7 @@ impl LeanEngine {
                     snap: p.snap,
                     text: p.text,
                     recs,
+                    tail: None,
                 },
             );
             self.to_free.extend(dropped);
@@ -391,7 +499,9 @@ impl LeanEngine {
     /// and leave everything those commands read as the previous run left it, elaborates the text
     /// up to the end of the new commands alone and reports the later commands' messages from the
     /// previous run, moved by the lines the edit added or removed; the full run continues in the
-    /// background. `Err` says why not.
+    /// background. With `SLEAN_DAEMON_FAST=defer` (FR22) the full run waits instead: the file
+    /// keeps the new commands' snapshot with the later commands as its tail, which the next edit
+    /// of the same commands reuses again. `Err` says why not.
     fn fast_check(
         &mut self,
         old: &FileSnap,
@@ -401,20 +511,25 @@ impl LeanEngine {
         header_key: &Option<HeaderKey>,
     ) -> Result<CheckResult, String> {
         let started = Instant::now();
+        if old.tail.is_some() && !self.deferring() {
+            return Err("deferring is off".into());
+        }
         let e = fast::edit(&old.text, new_text).ok_or("unchanged text")?;
         // The later commands' messages move by the lines the edit added or removed.
         let shift = fast::line_shift(&old.text, new_text, &e);
-        let oc = daemon_fast::commands(&old.snap).ok_or("no commands")?;
-        let spans = oc.spans(old.text.len());
+        let view = OldCommands::of(old)?;
+        let (oc, spans) = (&view.cmds, &view.spans);
         // The edit replaces the old commands `i..j`; those from `j` on keep their text.
-        let (i, j) = fast::edited_commands(&spans, &e).ok_or("no command after the edit")?;
+        let (i, j) = fast::edited_commands(spans, &e).ok_or("no command after the edit")?;
+        if old.tail.is_some() && j != view.tail_first {
+            return Err("deferred: the edit reaches past the edited commands".into());
+        }
         let last = oc.cmds.len() - 1;
         let recorded = |range: &[(usize, usize)], what: &str| -> Result<Vec<&Recording>, String> {
             range
                 .iter()
                 .map(|span| {
-                    old.recs
-                        .get(&(span.0 as u64))
+                    view.recording(old, span.0)
                         .ok_or_else(|| format!("{what} was not recorded"))
                 })
                 .collect()
@@ -442,14 +557,34 @@ impl LeanEngine {
         }
         // The report waits for everything the new commands elaborate; their frames settle then.
         let mut report = daemon_fast::Report::new(&run.opts, run.json, &run.severity_overrides);
-        report.shift = shift;
-        let line_of = |at: usize| {
-            1 + old.text.as_bytes()[..at]
+        let line_of = |text: &str, at: usize| {
+            1 + text.as_bytes()[..at]
                 .iter()
                 .filter(|&&c| c == b'\n')
                 .count() as u64
         };
-        report.edit_lines = (line_of(e.start), line_of(e.old_end));
+        // A deferred file's tail (FR22): where the edits since its run start, in its text.
+        let dirty = old.tail.as_ref().map(|t| {
+            if e.start < t.dirty_start {
+                (e.start, line_of(&old.text, e.start))
+            } else {
+                (t.dirty_start, t.dirty_line)
+            }
+        });
+        match (&old.tail, dirty) {
+            (Some(t), Some((_, dirty_line))) => {
+                // The tail's messages are in its run's text: they move by every edit since, and
+                // one pointing between the first edit and the tail may have moved in place.
+                report.shift = t.line_delta + shift;
+                report.edit_lines = (dirty_line, t.first_line - u64::from(!t.shared_line));
+                report.check_lines = true;
+                report.min_line = line_of(new_text, cut);
+            }
+            _ => {
+                report.shift = shift;
+                report.edit_lines = (line_of(&old.text, e.start), line_of(&old.text, e.old_end));
+            }
+        }
         let rest = daemon_fast::command_tree(&oc.cmds[j]);
         if !report.spliced(
             &daemon_fast::header_tree(&tsnap),
@@ -482,11 +617,32 @@ impl LeanEngine {
         )?;
         let changed = &effects.changed;
         if !effects.quot_diff.is_empty() {
-            let taken = daemon_fast::quot_contexts(&oc.state_after(last))?;
-            let hints: Vec<u64> = oc.cmds[j..last]
-                .iter()
-                .filter_map(|c| daemon_fast::text_hint(&old.text, c))
-                .collect();
+            let (taken, hints): (HashSet<_>, Vec<u64>) = match &old.tail {
+                None => (
+                    daemon_fast::quot_contexts(&oc.state_after(last))?,
+                    oc.cmds[j..last]
+                        .iter()
+                        .filter_map(|c| daemon_fast::text_hint(&old.text, c))
+                        .collect(),
+                ),
+                // A deferred file (FR22): the contexts its new commands took, and those its tail's
+                // commands took in their run (the edits since did not move them); the tail's
+                // commands are in that run's text.
+                Some(t) => {
+                    let run_cmds =
+                        daemon_fast::commands(&t.snap).ok_or("no commands in the tail's run")?;
+                    let before = daemon_fast::quot_contexts(&run_cmds.state_before(t.first))?;
+                    let after =
+                        daemon_fast::quot_contexts(&run_cmds.state_after(run_cmds.cmds.len() - 1))?;
+                    let mut taken = daemon_fast::quot_contexts(&oc.state_before(view.tail_first))?;
+                    taken.extend(after.difference(&before).cloned());
+                    let hints = oc.cmds[j..last]
+                        .iter()
+                        .filter_map(|c| daemon_fast::text_hint(&t.old_text, c))
+                        .collect();
+                    (taken, hints)
+                }
+            };
             if !fast::quot_contexts_kept(&effects.quot_diff, &taken, &hints) {
                 return Err("a later command's quotation context may move".into());
             }
@@ -564,17 +720,68 @@ impl LeanEngine {
             .map(|(pos, r)| (*pos, r.clone()))
             .collect();
         recs.extend(new_recs);
-        let bg = run.process(new_text, LOption::some(tsnap));
-        self.pending = Some(Pending {
-            file_key: file_key.clone(),
-            header_key: header_key.clone(),
-            snap: bg,
-            text: new_text.to_string(),
-            recs,
-            answer: report.out,
-            code,
-            run: run.clone(),
-        });
+        let deferred_from = old.tail.as_ref().map(|t| t.edits);
+        if self.deferring() {
+            // spec 030 FR22: no full run; the later commands stay the earlier run's.
+            let tail = match (&old.tail, dirty) {
+                (Some(t), Some((dirty_start, dirty_line))) => Tail {
+                    start: cut,
+                    line_delta: t.line_delta + shift,
+                    dirty_start,
+                    dirty_line,
+                    edits: t.edits + 1,
+                    ..t.clone()
+                },
+                _ => {
+                    let at = spans[j].0;
+                    Tail {
+                        snap: old.snap.clone(),
+                        first: j,
+                        start: cut,
+                        old_start: at,
+                        old_len: old.text.len(),
+                        old_text: std::sync::Arc::new(old.text.clone()),
+                        line_delta: shift,
+                        first_line: line_of(&old.text, at),
+                        shared_line: at > 0 && old.text.as_bytes()[at - 1] != b'\n',
+                        dirty_start: e.start,
+                        dirty_line: line_of(&old.text, e.start),
+                        recs: std::sync::Arc::new(
+                            old.recs
+                                .iter()
+                                .filter(|(pos, _)| **pos >= at as u64)
+                                .map(|(pos, r)| (*pos, r.clone()))
+                                .collect(),
+                        ),
+                        edits: 1,
+                    }
+                }
+            };
+            let dropped = self.cache.insert(
+                file_key.clone(),
+                header_key.clone(),
+                FileSnap {
+                    snap: tsnap,
+                    text: new_text.to_string(),
+                    recs,
+                    tail: Some(tail),
+                },
+            );
+            self.to_free.extend(dropped);
+            self.fast_stats.deferred += 1;
+        } else {
+            let bg = run.process(new_text, LOption::some(tsnap));
+            self.pending = Some(Pending {
+                file_key: file_key.clone(),
+                header_key: header_key.clone(),
+                snap: bg,
+                text: new_text.to_string(),
+                recs,
+                answer: report.out,
+                code,
+                run: run.clone(),
+            });
+        }
         self.fast_stats.answered += 1;
         Ok(CheckResult::Exit {
             code,
@@ -584,11 +791,103 @@ impl LeanEngine {
                 "new_commands": m,
                 "later_commands": later.len(),
                 "line_shift": shift,
+                "deferred_edits": deferred_from,
                 "elab_ms": elab_ms,
                 "fast_ms": started.elapsed().as_secs_f64() * 1000.0,
             }),
             read: Vec::new(),
         })
+    }
+
+    /// Whether fast answers leave their full runs for later (spec 030 FR22).
+    fn deferring(&self) -> bool {
+        self.defer && self.defer_off.is_none()
+    }
+
+    /// spec 030 FR22's delayed check: the full check of a deferred file re-elaborated its tail's
+    /// commands before the edit, whose messages must be those the tail kept. A difference turns
+    /// deferring off for the daemon's life. Returns how many commands were compared.
+    fn delayed_check(
+        &mut self,
+        p: &FileSnap,
+        contents: &str,
+        snap: &HeaderParsedSnapshot,
+        run: &Run,
+    ) -> u64 {
+        let Some(t) = &p.tail else { return 0 };
+        let Some(e) = fast::edit(&p.text, contents) else {
+            return 0;
+        };
+        let (Some(nc), Some(tc)) = (daemon_fast::commands(snap), daemon_fast::commands(&t.snap))
+        else {
+            return 0;
+        };
+        let new_spans = nc.spans(contents.len());
+        let tail_spans = tc.spans(t.old_len);
+        let delta = t.start as i64 - t.old_start as i64;
+        let mut compared = 0;
+        let mut why = None;
+        // The tail's commands, without the end of the input.
+        for k in t.first..tc.cmds.len().saturating_sub(1) {
+            let (s, end) = tail_spans[k];
+            let (cs, ce) = ((s as i64 + delta) as usize, (end as i64 + delta) as usize);
+            // From the edit on, the full check may differ for good (a command ending where the edit
+            // starts takes the text it inserts as trailing whitespace).
+            if ce >= e.start {
+                break;
+            }
+            let Some(n) = new_spans.iter().position(|sp| sp.0 == cs) else {
+                why = Some(format!("no command starts at byte {cs} any more"));
+                break;
+            };
+            if new_spans[n].1 != ce {
+                why = Some(format!("the command at byte {cs} parsed differently"));
+                break;
+            }
+            let mut kept = daemon_fast::Report::new(&run.opts, run.json, &run.severity_overrides);
+            kept.shift = t.line_delta;
+            kept.edit_lines = (t.dirty_line, t.first_line - u64::from(!t.shared_line));
+            kept.check_lines = true;
+            kept.command(&tc.cmds[k], true);
+            if kept.ambiguous {
+                continue;
+            }
+            let mut now = daemon_fast::Report::new(&run.opts, run.json, &run.severity_overrides);
+            now.command(&nc.cmds[n], false);
+            if kept.out != now.out {
+                why = Some(format!(
+                    "the command at byte {cs}: kept\n{}--- full run\n{}",
+                    kept.out, now.out
+                ));
+                break;
+            }
+            compared += 1;
+        }
+        if let Some(why) = why {
+            self.fast_stats.contradicted += 1;
+            let note = format!(
+                "slean daemon: a deferred answer for {} differed from its full run, {} edits after \
+                 its tail's run; deferring off\n{why}\n",
+                run.file_name, t.edits
+            );
+            if let Some(cfg) = CONFIG.get() {
+                use std::io::Write;
+                let log = server::log_path(&cfg.socket);
+                if let Ok(mut f) = std::fs::OpenOptions::new()
+                    .append(true)
+                    .create(true)
+                    .open(log)
+                {
+                    let _ = f.write_all(note.as_bytes());
+                }
+            }
+            self.defer_off = Some(format!(
+                "a deferred answer for {} differed from its full run",
+                run.file_name
+            ));
+        }
+        self.fast_stats.delayed_checked += compared;
+        compared
     }
 
     /// The previous run's recordings of the commands before the first change, which Lean reused;
@@ -798,6 +1097,15 @@ impl Engine for LeanEngine {
         };
         let final_state =
             slean_elab::language::lean::main::wait_for_final_cmd_state_q(snap.clone());
+        // spec 030 FR22: a deferred file checked in full elaborated its tail's commands before
+        // the edit again: they must say what the tail said.
+        let mut delayed = None;
+        if let Some(p) = prev.as_ref().filter(|p| p.tail.is_some()) {
+            self.fast_stats.materialized += 1;
+            if final_state.get().is_some() {
+                delayed = Some(self.delayed_check(p, &contents, &snap, &run));
+            }
+        }
         let code = if has_errors || final_state.get().is_none() {
             1
         } else {
@@ -838,6 +1146,7 @@ impl Engine for LeanEngine {
                     snap,
                     text: contents,
                     recs,
+                    tail: None,
                 },
             );
             self.to_free.extend(dropped);
@@ -856,6 +1165,7 @@ impl Engine for LeanEngine {
                 "new_module_files": module_files,
                 "regions_ms": started.elapsed().as_secs_f64() * 1000.0 - elab_ms,
                 "fast_declined": declined,
+                "delayed_checked": delayed,
             }),
             read,
         }
@@ -910,6 +1220,16 @@ impl Engine for LeanEngine {
                 "mismatches": self.fast_stats.mismatches,
                 "unsettled_commands": UNSETTLED.load(std::sync::atomic::Ordering::Relaxed),
                 "declined": self.fast_stats.declined,
+            },
+            "deferred": {
+                "on": self.deferring(),
+                "off_because": self.defer_off,
+                "answers": self.fast_stats.deferred,
+                "materialized": self.fast_stats.materialized,
+                "delayed_checked": self.fast_stats.delayed_checked,
+                "contradicted": self.fast_stats.contradicted,
+                "files": self.cache.values().filter(|f| f.tail.is_some()).count(),
+                "tail_text_bytes": self.cache.values().filter_map(|f| f.tail.as_ref()).map(|t| t.old_len).sum::<usize>(),
             },
         })
     }
