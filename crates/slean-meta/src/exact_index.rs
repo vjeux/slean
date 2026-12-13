@@ -978,6 +978,10 @@ fn save_slice(data: &Obj, deps: &LArray<CompactedRegion>, path: &Path) {
         return;
     };
     let fname = FilePath::mk(LString::new(tmp_s));
+    let Some(path_s) = path.to_str() else {
+        return;
+    };
+    let final_name = FilePath::mk(LString::new(path_s));
     let base = Name::str(
         Name::str(Name::anonymous(), LString::new("_slean_exact_slice")),
         LString::new(stem),
@@ -992,16 +996,23 @@ fn save_slice(data: &Obj, deps: &LArray<CompactedRegion>, path: &Path) {
         if region_save(&fname, &key, data, deps, lean_types::Option::none(), 0).is_err() {
             break;
         }
-        if let Ok(pair) = region_read(&fname, deps) {
+        // Renamed first, then read back under its own name: the rename changes the file's
+        // identity (its change time), and the read-back records the identity readers will see
+        // as validated (spec 017 FR22), so the first process mapping the slice does not walk it.
+        // A file another process reads in between is validated by that reader.
+        if std::fs::rename(&tmp, path).is_err() {
+            break;
+        }
+        if let Ok(pair) = region_read(&final_name, deps) {
             let region = pair.snd().clone();
             std::mem::forget(pair);
             let _ = region_free(region);
-            kept = std::fs::rename(&tmp, path).is_ok();
-            if kept {
-                log("saved", path);
-            }
+            kept = true;
+            log("saved", path);
             break;
         }
+        // unreadable at its base address (an overlap with a dependency): another key
+        let _ = std::fs::remove_file(path);
     }
     if !kept {
         log("save-failed", path);
