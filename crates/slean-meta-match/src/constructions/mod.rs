@@ -213,7 +213,7 @@ pub fn ctor_elim_name(ind_name: &Name) -> Name {
 /// like `n2`.
 pub fn as_private_as(n1: &Name, n2: &Name) -> Name {
     let user = lean_calls::lean::private_name::private_to_user_name(n1.clone());
-    match lean_calls::lean::private_name::private_prefix_q(n2).get() {
+    match slean_meta::imports::private_prefix_q(n2).get() {
         Some(p) => lean_calls::init::prelude::name_append_core(p, user),
         None => user,
     }
